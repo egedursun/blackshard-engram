@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 use tokio_util::sync::CancellationToken;
 
 pub use attachments::{adopt_legacy, adopt_media, attach, ingest, unmoved, Unmoved, MAX_MEDIA_BYTES, clear_staging, discard, input_for, prepare_turn, resolve_paths, source_of, Attachment, Focus};
@@ -587,8 +587,8 @@ impl Backend {
     }
 }
 
-pub struct TurnContext {
-    pub app: AppHandle,
+pub struct TurnContext<R: Runtime = tauri::Wry> {
+    pub app: AppHandle<R>,
     pub data: Arc<UserData>,
     pub backend: Backend,
     pub settings: ChatSettings,
@@ -601,7 +601,7 @@ fn now_ms() -> i64 {
     crate::commands::now_ms()
 }
 
-pub(crate) fn emit<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str, message: &store::Message) {
+pub(crate) fn emit<R: Runtime>(app: &AppHandle<R>, profile: &str, message: &store::Message) {
     crate::alerts::emit_shown(app, profile, MESSAGE_EVENT, message);
 }
 
@@ -708,7 +708,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
     }
 }
 
-pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, mut input: TurnInput, mut history: Vec<(String, String)>) {
+pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: store::Message, mut input: TurnInput, mut history: Vec<(String, String)>) {
     let lang = crate::state::lang_of(&ctx.app, &ctx.data.profile_id);
     tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
         let token = ctx.guard.token.clone();
@@ -823,9 +823,13 @@ pub fn spawn_turn(ctx: TurnContext, session: String, assistant: store::Message, 
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::incoming::count_usage(&ctx.data, &session, message.usage.as_ref());
-        crate::collective::incoming::after_turn(&ctx.app, &ctx.data, &message);
+        if let Some(app) = crate::alerts::wry(&ctx.app) {
+            crate::collective::incoming::after_turn(app, &ctx.data, &message);
+        }
         if ctx.data.conn().ok().and_then(|c| crate::collective::threads::agent_threads(&c, &session).ok()).is_some_and(|t| !t.is_empty()) {
-            crate::collective::outgoing::kick(&ctx.app, Arc::clone(&ctx.data));
+            if let Some(app) = crate::alerts::wry(&ctx.app) {
+                crate::collective::outgoing::kick(app, Arc::clone(&ctx.data));
+            }
         }
     }));
 }
@@ -844,7 +848,7 @@ pub fn title_backend(backend: &Backend, settings: &ChatSettings) -> TitleBackend
     }
 }
 
-pub fn spawn_title(app: AppHandle, data: Arc<UserData>, backend: TitleBackend, session: String, text: String, provisional: String) {
+pub fn spawn_title<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>, backend: TitleBackend, session: String, text: String, provisional: String) {
     let lang = crate::state::lang_of(&app, &data.profile_id);
     tauri::async_runtime::spawn(crate::i18n::scope(lang, async move {
         let workdir = chat_dir(&data).join("workspace");

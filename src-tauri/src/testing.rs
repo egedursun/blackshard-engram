@@ -218,6 +218,131 @@ impl Drop for Indices {
     }
 }
 
+pub struct MockModel {
+    pub requests: Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
+}
+
+impl MockModel {
+    pub async fn start(streams: Vec<Vec<serde_json::Value>>, answer: &str) -> MockModel {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let requests = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let queue = Arc::new(std::sync::Mutex::new(std::collections::VecDeque::from(streams)));
+        let (seen, answer) = (Arc::clone(&requests), answer.to_string());
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else { return };
+                let (seen, queue, answer) = (Arc::clone(&seen), Arc::clone(&queue), answer.clone());
+                tokio::spawn(async move {
+                    let mut raw = Vec::new();
+                    let mut chunk = [0u8; 16384];
+                    let body = loop {
+                        let n = socket.read(&mut chunk).await.unwrap_or(0);
+                        raw.extend_from_slice(&chunk[..n]);
+                        let text = String::from_utf8_lossy(&raw).to_string();
+                        if let Some(end) = text.find("\r\n\r\n") {
+                            let length = text[..end].lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+                            if raw.len() >= end + 4 + length || n == 0 {
+                                break serde_json::from_slice::<serde_json::Value>(&raw[end + 4..]).unwrap_or(serde_json::Value::Null);
+                            }
+                        } else if n == 0 {
+                            return;
+                        }
+                    };
+                    let streamed = body.get("stream").and_then(serde_json::Value::as_bool).unwrap_or(false);
+                    seen.lock().unwrap().push(body);
+                    let reply = if streamed {
+                        let events = queue.lock().unwrap().pop_front().unwrap_or_else(|| vec![serde_json::json!({ "choices": [{ "delta": { "content": answer } }] }), serde_json::json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })]);
+                        let mut body: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
+                        body.push_str("data: [DONE]\n\n");
+                        format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n{body}")
+                    } else {
+                        let body = serde_json::json!({ "choices": [{ "message": { "role": "assistant", "content": answer } }], "usage": { "prompt_tokens": 3, "completion_tokens": 2 } }).to_string();
+                        format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+                    };
+                    let _ = socket.write_all(reply.as_bytes()).await;
+                    let _ = socket.shutdown().await;
+                });
+            }
+        });
+        crate::commands::chat::test_model::set(Some(base));
+        MockModel { requests }
+    }
+
+    pub fn text(events: &[&str]) -> Vec<serde_json::Value> {
+        let mut out: Vec<serde_json::Value> = events.iter().map(|t| serde_json::json!({ "choices": [{ "delta": { "content": t } }] })).collect();
+        out.push(serde_json::json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "usage": { "prompt_tokens": 10, "completion_tokens": 3 } }));
+        out
+    }
+
+    pub fn tool(id: &str, name: &str, arguments: serde_json::Value) -> Vec<serde_json::Value> {
+        vec![
+            serde_json::json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": id, "function": { "name": name, "arguments": arguments.to_string() } }] } }] }),
+            serde_json::json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] }),
+        ]
+    }
+}
+
+impl Drop for MockModel {
+    fn drop(&mut self) {
+        crate::commands::chat::test_model::set(None);
+    }
+}
+
+pub async fn reply_done(app: &MockApp, session: &str, message_id: &str) -> crate::chat::store::Message {
+    use tauri::Listener;
+    let done = Arc::new(tokio::sync::Notify::new());
+    let id = {
+        let done = Arc::clone(&done);
+        let session = session.to_string();
+        app.listen_any(crate::chat::MESSAGE_EVENT, move |event| {
+            let message: serde_json::Value = serde_json::from_str(event.payload()).unwrap_or_default();
+            if message["sessionId"] == session.as_str() && message["role"] == "assistant" && message["status"] != "streaming" {
+                done.notify_one();
+            }
+        })
+    };
+    let state = tauri::Manager::state::<crate::state::AppState>(app);
+    let finished = || {
+        let data = state.active_data().ok()?;
+        let conn = data.conn().ok()?;
+        crate::chat::store::get_message(&conn, message_id).ok().flatten().filter(|m| m.status != "streaming")
+    };
+    let wait = async {
+        loop {
+            let notified = done.notified();
+            if let Some(m) = finished() {
+                return m;
+            }
+            notified.await;
+        }
+    };
+    let message = tokio::time::timeout(std::time::Duration::from_secs(60), wait).await.expect("the reply finishes");
+    app.unlisten(id);
+    message
+}
+
+pub async fn wait_until(app: &MockApp, event: &str, ready: impl Fn() -> bool) {
+    use tauri::Listener;
+    let changed = Arc::new(tokio::sync::Notify::new());
+    let id = {
+        let changed = Arc::clone(&changed);
+        app.listen_any(event, move |_| changed.notify_one())
+    };
+    let wait = async {
+        loop {
+            let notified = changed.notified();
+            if ready() {
+                return;
+            }
+            notified.await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), wait).await.expect("the condition is reached");
+    app.unlisten(id);
+}
+
 #[cfg(test)]
 mod tests {
     mod integration {
