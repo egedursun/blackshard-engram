@@ -7,7 +7,7 @@ import type { ArchiveItem, Artifact, ArtifactView } from "@/lib/api";
 import { resetComposerDrafts } from "@/components/chat/composer-drafts";
 import { ChatPage } from "@/pages/chat-page";
 import { PROFILE_ID, fire, fixture, inLanguages, installBackend } from "@/test/backend";
-import { commandCalls, onCommand, onCommands } from "@/test/ipc";
+import { commandCalls, onCommand } from "@/test/ipc";
 import data from "@/test/fixtures/artifacts.json";
 
 const list = data.list as Artifact[];
@@ -45,7 +45,7 @@ beforeEach(() => {
     artifact_get: (a: { id: string; version: number | null }) => {
       const view = views[a.id];
       const version = a.version ?? view.version;
-      return { ...view, version, content: view.versions.find((v) => v.version === version)?.content ?? view.content };
+      return { ...view, version, content: version === view.version ? view.content : `${view.content.split("\n")[0]} (v${version})` };
     },
     artifact_formats: (a: { id: string }) => extra[a.id].formats,
     sheet_evaluate: () => extra[byKind("sheet").id].sheet,
