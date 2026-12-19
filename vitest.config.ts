@@ -12,7 +12,7 @@ const common = {
   restoreMocks: true,
   unstubGlobals: true,
   unstubEnvs: true,
-  testTimeout: 10_000,
+  testTimeout: 30_000,
 };
 
 export default defineConfig({

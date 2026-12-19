@@ -288,6 +288,8 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
     try {
       await onSave({ rateLimit, expiresAt: expiresAt(validity, item.expiresAt) });
       setEditing(false);
+    } catch {
+      return;
     } finally {
       setSaving(false);
     }

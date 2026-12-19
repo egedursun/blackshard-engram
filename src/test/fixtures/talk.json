@@ -1,0 +1,1402 @@
+{
+ "out": {
+  "items": [
+   {
+    "id": "o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1",
+    "title": "Deniz Kaya",
+    "createdAt": 1797664974836,
+    "updatedAt": 1797674574836,
+    "messageCount": 3,
+    "preview": "Döngü vektörleştirmede nereden başlamalıyım?",
+    "speaker": null,
+    "speakerSource": null,
+    "proactive": false,
+    "connection": false,
+    "unread": true,
+    "thread": "h2a",
+    "peer": "00000000000000000000000000000000"
+   },
+   {
+    "id": "o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2",
+    "title": "Can Öztürk",
+    "createdAt": 1797582174836,
+    "updatedAt": 1797582174836,
+    "messageCount": 0,
+    "preview": null,
+    "speaker": null,
+    "speakerSource": null,
+    "proactive": false,
+    "connection": false,
+    "unread": false,
+    "thread": "h2a",
+    "peer": "03030303030303030303030303030303"
+   },
+   {
+    "id": "o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3",
+    "title": "Kerem Polat",
+    "createdAt": 1797567774836,
+    "updatedAt": 1797567774836,
+    "messageCount": 0,
+    "preview": null,
+    "speaker": null,
+    "speakerSource": null,
+    "proactive": false,
+    "connection": false,
+    "unread": false,
+    "thread": "h2a",
+    "peer": "09090909090909090909090909090909"
+   }
+  ],
+  "total": 3,
+  "nextOffset": null
+ },
+ "messages:o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1": [
+  {
+   "id": "ouououououououououououououououou",
+   "sessionId": "o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1",
+   "seq": 1,
+   "role": "user",
+   "content": {
+    "text": "Merhaba Deniz, LLVM'de döngü vektörleştirme üzerine çalışıyorum. Nereden başlamamı önerirsin?",
+    "attachments": []
+   },
+   "status": "done",
+   "error": null,
+   "model": null,
+   "usage": null,
+   "audioFile": null,
+   "specter": null,
+   "createdAt": 1797664974836,
+   "updatedAt": 1797664974836
+  },
+  {
+   "id": "oaoaoaoaoaoaoaoaoaoaoaoaoaoaoaoa",
+   "sessionId": "o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1",
+   "seq": 2,
+   "role": "assistant",
+   "content": {
+    "origin": {
+     "kind": "collective_reply",
+     "peer": "00000000000000000000000000000000",
+     "name": "Deniz Kaya",
+     "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+     "message": "t1t1t1t1t1t1t1t1t1t1t1t1t1t1t1t1"
+    },
+    "blocks": [
+     {
+      "type": "text",
+      "text": "Önce LoopVectorize geçişinin maliyet modelini oku; sonra küçük bir döngüyle -Rpass=loop-vectorize çıktısına bak. Neden vektörleşmediğini çoğu zaman orada görürsün."
+     }
+    ],
+    "attachments": [
+     {
+      "id": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0",
+      "kind": "video",
+      "name": "Deniz Kaya.mp4",
+      "chars": null,
+      "truncated": false,
+      "path": "http://localhost:1420/preview/none.mp4"
+     },
+     {
+      "id": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1",
+      "kind": "audio",
+      "name": "Deniz Kaya.wav",
+      "chars": null,
+      "truncated": false,
+      "path": "http://localhost:1420/preview/none.wav"
+     },
+     {
+      "id": "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2",
+      "kind": "image",
+      "name": "Vektörleşme şeması.png",
+      "chars": null,
+      "truncated": false,
+      "path": "http://localhost:1420/about/engram.svg"
+     },
+     {
+      "id": "f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3",
+      "kind": "document",
+      "name": "Döngü notları.md",
+      "chars": 1800,
+      "truncated": false,
+      "path": ""
+     }
+    ]
+   },
+   "status": "done",
+   "error": null,
+   "model": null,
+   "usage": {
+    "inputTokens": 21400,
+    "outputTokens": 380,
+    "turns": 3,
+    "durationMs": 6400
+   },
+   "audioFile": null,
+   "specter": "expert",
+   "createdAt": 1797668574836,
+   "updatedAt": 1797668574836
+  },
+  {
+   "id": "ovovovovovovovovovovovovovovovov",
+   "sessionId": "o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1",
+   "seq": 3,
+   "role": "user",
+   "content": {
+    "text": "Teşekkürler! Bağımlılık analizi için de bir kaynak önerir misin?",
+    "attachments": []
+   },
+   "status": "done",
+   "error": null,
+   "model": null,
+   "usage": null,
+   "audioFile": null,
+   "specter": null,
+   "createdAt": 1797674574836,
+   "updatedAt": 1797674574836
+  }
+ ],
+ "thread:o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1": {
+  "thread": {
+   "direction": "out",
+   "peer": "00000000000000000000000000000000",
+   "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+   "kind": "h2a",
+   "sessionId": "o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1",
+   "specters": [
+    "expert"
+   ],
+   "createdAt": 1797664974836
+  },
+  "person": {
+   "peer": "00000000000000000000000000000000",
+   "name": "Deniz Kaya",
+   "photo": null,
+   "saved": true,
+   "blocked": false,
+   "updatedAt": 1797675774836
+  },
+  "messages": [
+   {
+    "id": "t1t1t1t1t1t1t1t1t1t1t1t1t1t1t1t1",
+    "direction": "out",
+    "peer": "00000000000000000000000000000000",
+    "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+    "sessionId": "o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1",
+    "chatMessage": "ouououououououououououououououou",
+    "specters": [
+     "expert"
+    ],
+    "priceMicro": 2000000,
+    "heldMicro": 3000001,
+    "chargedMicro": 2000002,
+    "state": "answered",
+    "reason": null,
+    "createdAt": 1797664974836,
+    "updatedAt": 1797668574836,
+    "rating": 4,
+    "ratingState": "sent",
+    "ratingBy": "owner",
+    "ratingUntil": 1813227774836
+   },
+   {
+    "id": "t2t2t2t2t2t2t2t2t2t2t2t2t2t2t2t2",
+    "direction": "out",
+    "peer": "00000000000000000000000000000000",
+    "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+    "sessionId": "o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1o1",
+    "chatMessage": "ovovovovovovovovovovovovovovovov",
+    "specters": [
+     "expert"
+    ],
+    "priceMicro": 2000000,
+    "heldMicro": 3000001,
+    "chargedMicro": null,
+    "state": "queued",
+    "reason": null,
+    "createdAt": 1797674574836,
+    "updatedAt": 1797674574836,
+    "rating": null,
+    "ratingState": null,
+    "ratingBy": null,
+    "ratingUntil": null
+   }
+  ]
+ },
+ "messages:o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2": [],
+ "thread:o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2": {
+  "thread": {
+   "direction": "out",
+   "peer": "03030303030303030303030303030303",
+   "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+   "kind": "h2a",
+   "sessionId": "o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2o2",
+   "specters": [],
+   "createdAt": 1797582174836
+  },
+  "person": {
+   "peer": "03030303030303030303030303030303",
+   "name": "Can Öztürk",
+   "photo": null,
+   "saved": true,
+   "blocked": false,
+   "updatedAt": 1797582174836
+  },
+  "messages": []
+ },
+ "messages:o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3": [],
+ "thread:o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3": {
+  "thread": {
+   "direction": "out",
+   "peer": "09090909090909090909090909090909",
+   "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+   "kind": "h2a",
+   "sessionId": "o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3o3",
+   "specters": [],
+   "createdAt": 1797567774836
+  },
+  "person": {
+   "peer": "09090909090909090909090909090909",
+   "name": "Kerem Polat",
+   "photo": null,
+   "saved": true,
+   "blocked": false,
+   "updatedAt": 1797567774836
+  },
+  "messages": []
+ },
+ "in": {
+  "items": [
+   {
+    "id": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+    "title": "Ayşe Demir",
+    "createdAt": 1797657774836,
+    "updatedAt": 1797668574836,
+    "messageCount": 2,
+    "preview": "Elbette, ilk adım veri bağımlılıklarını görmek.",
+    "speaker": "04040404040404040404040404040404",
+    "speakerSource": "user",
+    "proactive": false,
+    "connection": false,
+    "unread": false,
+    "thread": "in",
+    "peer": "04040404040404040404040404040404"
+   }
+  ],
+  "total": 1,
+  "nextOffset": null
+ },
+ "messages:i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1": [
+  {
+   "id": "iuiuiuiuiuiuiuiuiuiuiuiuiuiuiuiu",
+   "sessionId": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+   "seq": 1,
+   "role": "user",
+   "content": {
+    "text": "Merhaba, seramiğe yeni başladım; çamuru merkezlemekte zorlanıyorum. Senin bir yöntemin var mı?",
+    "attachments": [],
+    "origin": {
+     "kind": "collective",
+     "from": "04040404040404040404040404040404",
+     "name": "Ayşe Demir",
+     "message": "m1m1m1m1m1m1m1m1m1m1m1m1m1m1m1m1",
+     "specters": [
+      "bond"
+     ]
+    }
+   },
+   "status": "done",
+   "error": null,
+   "model": null,
+   "usage": null,
+   "audioFile": null,
+   "specter": null,
+   "createdAt": 1797657774836,
+   "updatedAt": 1797657774836
+  },
+  {
+   "id": "iaiaiaiaiaiaiaiaiaiaiaiaiaiaiaia",
+   "sessionId": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+   "seq": 2,
+   "role": "assistant",
+   "content": {
+    "blocks": [
+     {
+      "type": "text",
+      "text": "Elbette! Ben dirseklerimi dizime dayayıp çamuru avuç içimle aşağı doğru bastırırım; hız yüksekken su az olsun. İlk haftalarda herkes zorlanır."
+     }
+    ]
+   },
+   "status": "done",
+   "error": null,
+   "model": "claude-haiku-5-5",
+   "usage": null,
+   "audioFile": null,
+   "specter": "bond",
+   "createdAt": 1797668574836,
+   "updatedAt": 1797668574836
+  },
+  {
+   "id": "iviviviviviviviviviviviviviviviv",
+   "sessionId": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+   "seq": 3,
+   "role": "user",
+   "content": {
+    "text": "Sırları da sorabilir miyim? Bir sır ustasına danışıp bana özetler misin?",
+    "attachments": [],
+    "origin": {
+     "kind": "collective",
+     "from": "04040404040404040404040404040404",
+     "name": "Ayşe Demir",
+     "message": "iviviviviviviviviviviviviviviviv",
+     "specters": [
+      "expert"
+     ]
+    }
+   },
+   "status": "done",
+   "error": null,
+   "model": null,
+   "usage": null,
+   "audioFile": null,
+   "specter": null,
+   "createdAt": 1797669174836,
+   "updatedAt": 1797669174836
+  },
+  {
+   "id": "iwiwiwiwiwiwiwiwiwiwiwiwiwiwiwiw",
+   "sessionId": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+   "seq": 4,
+   "role": "assistant",
+   "content": {
+    "blocks": [
+     {
+      "type": "tool",
+      "id": "g1",
+      "name": "engram_contact",
+      "input": {
+       "to": "05050505050505050505050505050505",
+       "specters": [
+        "expert"
+       ],
+       "message": "Merhaba, seramik sırları konusunda yeni başlayan birine hangi sırla başlamasını önerirsin?",
+       "price": 0.5
+      },
+      "status": "done",
+      "result": "{\"status\":\"sent\",\"message_id\":\"t4t4t4t4t4t4t4t4t4t4t4t4t4t4t4t4\",\"conversation\":\"c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5\",\"held_credits\":1.5}"
+     },
+     {
+      "type": "text",
+      "text": "Emre Şahin'in Expert'ine sordum; cevabı gelince sana özetleyeceğim."
+     }
+    ]
+   },
+   "status": "done",
+   "error": null,
+   "model": "claude-haiku-5-5",
+   "usage": {
+    "inputTokens": 18400,
+    "outputTokens": 220,
+    "turns": 2,
+    "durationMs": 5200
+   },
+   "audioFile": null,
+   "specter": "expert",
+   "createdAt": 1797669234836,
+   "updatedAt": 1797669234836
+  },
+  {
+   "id": "iriririririririririririririririr",
+   "sessionId": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+   "seq": 90,
+   "role": "user",
+   "content": {
+    "text": "Yeni başlayan biri için en kolayı şeffaf bir taban sırrıdır; 1000 derecede pişen, akmayan hazır bir sırla başla. Kalınlığı kredi kartı kadar tut, fırın programını da ilk denemede not et.",
+    "attachments": [],
+    "origin": {
+     "kind": "collective_reply",
+     "peer": "05050505050505050505050505050505",
+     "name": "Emre Şahin",
+     "conversation": "c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5",
+     "message": "t4t4t4t4t4t4t4t4t4t4t4t4t4t4t4t4"
+    }
+   },
+   "status": "done",
+   "error": null,
+   "model": null,
+   "usage": null,
+   "audioFile": null,
+   "specter": null,
+   "createdAt": 1797669774836,
+   "updatedAt": 1797669774836
+  }
+ ],
+ "thread:i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1": {
+  "thread": {
+   "direction": "in",
+   "peer": "04040404040404040404040404040404",
+   "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+   "kind": "in",
+   "sessionId": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+   "specters": [
+    "bond"
+   ],
+   "createdAt": 1797657774836
+  },
+  "person": {
+   "peer": "04040404040404040404040404040404",
+   "name": "Ayşe Demir",
+   "photo": null,
+   "saved": false,
+   "blocked": false,
+   "updatedAt": 1797675774836
+  },
+  "messages": [
+   {
+    "id": "m1m1m1m1m1m1m1m1m1m1m1m1m1m1m1m1",
+    "direction": "in",
+    "peer": "04040404040404040404040404040404",
+    "conversation": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+    "sessionId": "i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1i1",
+    "chatMessage": "iaiaiaiaiaiaiaiaiaiaiaiaiaiaiaia",
+    "specters": [
+     "bond"
+    ],
+    "priceMicro": 0,
+    "heldMicro": 0,
+    "chargedMicro": 0,
+    "state": "answered",
+    "reason": null,
+    "createdAt": 1797657774836,
+    "updatedAt": 1797668574836,
+    "rating": 4,
+    "ratingState": "sent",
+    "ratingBy": "clone",
+    "ratingUntil": 1813227774836
+   }
+  ]
+ },
+ "collective_standing": {
+  "specters": [
+   {
+    "id": "legacy",
+    "detail": {
+     "prestige": null,
+     "spread": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "history": []
+    }
+   },
+   {
+    "id": "bond",
+    "detail": {
+     "prestige": {
+      "score": 4.6,
+      "raters": 214
+     },
+     "spread": [
+      3,
+      5,
+      14,
+      61,
+      131
+     ],
+     "history": [
+      {
+       "month": "2026-03",
+       "score": 4.1,
+       "raters": 21
+      },
+      {
+       "month": "2026-04",
+       "score": 4.3,
+       "raters": 43
+      },
+      {
+       "month": "2026-05",
+       "score": 4.2,
+       "raters": 64
+      },
+      {
+       "month": "2026-06",
+       "score": 4.2,
+       "raters": 86
+      },
+      {
+       "month": "2026-07",
+       "score": 4.5,
+       "raters": 107
+      },
+      {
+       "month": "2026-08",
+       "score": 4.4,
+       "raters": 128
+      },
+      {
+       "month": "2026-09",
+       "score": 4.4,
+       "raters": 150
+      },
+      {
+       "month": "2026-10",
+       "score": 4.6,
+       "raters": 171
+      },
+      {
+       "month": "2026-11",
+       "score": 4.5,
+       "raters": 193
+      },
+      {
+       "month": "2026-12",
+       "score": 4.6,
+       "raters": 214
+      }
+     ]
+    }
+   },
+   {
+    "id": "expert",
+    "detail": {
+     "prestige": {
+      "score": 4.3,
+      "raters": 1214
+     },
+     "spread": [
+      41,
+      58,
+      132,
+      402,
+      581
+     ],
+     "history": [
+      {
+       "month": "2026-01",
+       "score": 3.7,
+       "raters": 101
+      },
+      {
+       "month": "2026-02",
+       "score": 4,
+       "raters": 202
+      },
+      {
+       "month": "2026-03",
+       "score": 3.9,
+       "raters": 304
+      },
+      {
+       "month": "2026-04",
+       "score": 3.9,
+       "raters": 405
+      },
+      {
+       "month": "2026-05",
+       "score": 4.1,
+       "raters": 506
+      },
+      {
+       "month": "2026-06",
+       "score": 4,
+       "raters": 607
+      },
+      {
+       "month": "2026-07",
+       "score": 4.1,
+       "raters": 708
+      },
+      {
+       "month": "2026-08",
+       "score": 4.3,
+       "raters": 809
+      },
+      {
+       "month": "2026-09",
+       "score": 4.1,
+       "raters": 911
+      },
+      {
+       "month": "2026-10",
+       "score": 4.2,
+       "raters": 1012
+      },
+      {
+       "month": "2026-11",
+       "score": 4.4,
+       "raters": 1113
+      },
+      {
+       "month": "2026-12",
+       "score": 4.3,
+       "raters": 1214
+      }
+     ]
+    }
+   },
+   {
+    "id": "probe",
+    "detail": {
+     "prestige": {
+      "score": 3.8,
+      "raters": 9
+     },
+     "spread": [
+      0,
+      1,
+      2,
+      4,
+      2
+     ],
+     "history": [
+      {
+       "month": "2026-08",
+       "score": 3.3,
+       "raters": 2
+      },
+      {
+       "month": "2026-09",
+       "score": 3.6,
+       "raters": 4
+      },
+      {
+       "month": "2026-10",
+       "score": 3.6,
+       "raters": 5
+      },
+      {
+       "month": "2026-11",
+       "score": 3.7,
+       "raters": 7
+      },
+      {
+       "month": "2026-12",
+       "score": 3.8,
+       "raters": 9
+      }
+     ]
+    }
+   }
+  ],
+  "own": {
+   "prestige": {
+    "score": 4.4,
+    "raters": 27
+   },
+   "spread": [
+    0,
+    1,
+    3,
+    8,
+    15
+   ],
+   "history": [
+    {
+     "month": "2026-05",
+     "score": 3.9,
+     "raters": 3
+    },
+    {
+     "month": "2026-06",
+     "score": 4.1,
+     "raters": 7
+    },
+    {
+     "month": "2026-07",
+     "score": 4,
+     "raters": 10
+    },
+    {
+     "month": "2026-08",
+     "score": 4.1,
+     "raters": 14
+    },
+    {
+     "month": "2026-09",
+     "score": 4.3,
+     "raters": 17
+    },
+    {
+     "month": "2026-10",
+     "score": 4.3,
+     "raters": 20
+    },
+    {
+     "month": "2026-11",
+     "score": 4.3,
+     "raters": 24
+    },
+    {
+     "month": "2026-12",
+     "score": 4.4,
+     "raters": 27
+    }
+   ]
+  }
+ },
+ "specters_get": {
+  "paused": false,
+  "specters": [
+   {
+    "id": "legacy",
+    "kind": "legacy",
+    "name": null,
+    "description": null,
+    "fields": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     112,
+     113,
+     114,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     122,
+     123,
+     124,
+     125,
+     126,
+     127,
+     128,
+     129,
+     130,
+     131,
+     132,
+     133,
+     134,
+     135,
+     136,
+     137,
+     138,
+     139,
+     140,
+     141,
+     142,
+     143,
+     144,
+     145,
+     146,
+     147,
+     148,
+     149,
+     150,
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     164,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     171,
+     172,
+     173,
+     174,
+     175,
+     176,
+     177,
+     178,
+     179,
+     180,
+     181,
+     182,
+     183,
+     184,
+     185,
+     186,
+     187,
+     188,
+     189,
+     190,
+     191,
+     192,
+     193,
+     194,
+     195,
+     196,
+     197,
+     198,
+     199,
+     200,
+     201,
+     202,
+     203,
+     204,
+     205
+    ],
+    "mode": null,
+    "on": false,
+    "priceMicro": 0,
+    "everyone": false,
+    "people": [],
+    "workspace": false,
+    "card": true
+   },
+   {
+    "id": "bond",
+    "kind": "bond",
+    "name": null,
+    "description": null,
+    "fields": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     62,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     112,
+     113,
+     114,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     122,
+     123,
+     124,
+     125,
+     126,
+     127,
+     128,
+     129,
+     130,
+     131,
+     132,
+     133,
+     134,
+     135,
+     136,
+     137,
+     138,
+     139,
+     140,
+     141,
+     142,
+     143,
+     144,
+     145,
+     146,
+     147,
+     148,
+     149,
+     150,
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     164,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     171,
+     172,
+     173,
+     174,
+     175,
+     176,
+     177,
+     178,
+     179,
+     181,
+     182,
+     183,
+     184,
+     185,
+     187,
+     188,
+     189,
+     190,
+     192,
+     193,
+     194,
+     195,
+     196,
+     197,
+     198,
+     199,
+     200,
+     201,
+     202,
+     203,
+     204,
+     205
+    ],
+    "mode": "soft",
+    "on": false,
+    "priceMicro": 0,
+    "everyone": false,
+    "people": [],
+    "workspace": false,
+    "card": false
+   },
+   {
+    "id": "expert",
+    "kind": "expert",
+    "name": null,
+    "description": null,
+    "fields": [
+     1,
+     6,
+     11,
+     14,
+     16,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     79,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     122,
+     123,
+     124,
+     125,
+     126,
+     132,
+     133,
+     134,
+     135,
+     136,
+     139,
+     143,
+     144,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     164,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     171,
+     172,
+     173,
+     178,
+     180,
+     182,
+     183,
+     185,
+     186,
+     187,
+     188,
+     189,
+     190,
+     191,
+     194,
+     195,
+     196,
+     197,
+     199,
+     201,
+     202,
+     203,
+     204,
+     205
+    ],
+    "mode": "soft",
+    "on": false,
+    "priceMicro": 0,
+    "everyone": false,
+    "people": [],
+    "workspace": false,
+    "card": false
+   },
+   {
+    "id": "probe",
+    "kind": "probe",
+    "name": null,
+    "description": null,
+    "fields": [
+     1,
+     6,
+     11,
+     12,
+     13,
+     16,
+     18,
+     34,
+     36,
+     37,
+     48,
+     49,
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     73,
+     77,
+     78,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     95,
+     96,
+     97,
+     98,
+     99,
+     132,
+     139,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     169,
+     170,
+     171,
+     172,
+     173,
+     190
+    ],
+    "mode": "soft",
+    "on": false,
+    "priceMicro": 0,
+    "everyone": false,
+    "people": [],
+    "workspace": false,
+    "card": false
+   }
+  ],
+  "maxCustom": 16,
+  "maxNameChars": 40,
+  "priceStepMicro": 10000,
+  "workspaceSupported": true
+ },
+ "collective_people": [
+  {
+   "peer": "00000000000000000000000000000000",
+   "name": "Deniz Kaya",
+   "photo": null,
+   "saved": true,
+   "blocked": false,
+   "updatedAt": 1797675774836
+  },
+  {
+   "peer": "04040404040404040404040404040404",
+   "name": "Ayşe Demir",
+   "photo": null,
+   "saved": false,
+   "blocked": false,
+   "updatedAt": 1797675774836
+  },
+  {
+   "peer": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+   "name": "Tolga Erdem",
+   "photo": null,
+   "saved": false,
+   "blocked": true,
+   "updatedAt": 1797589374836
+  },
+  {
+   "peer": "03030303030303030303030303030303",
+   "name": "Can Öztürk",
+   "photo": null,
+   "saved": true,
+   "blocked": false,
+   "updatedAt": 1797582174836
+  },
+  {
+   "peer": "09090909090909090909090909090909",
+   "name": "Kerem Polat",
+   "photo": null,
+   "saved": true,
+   "blocked": false,
+   "updatedAt": 1797567774836
+  }
+ ]
+}

@@ -25,7 +25,7 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.archive`);
   const [view, setView] = useState<ArchiveView>(() => loadView(storageKey));
   const [opened, setOpened] = useState<ArchiveItem | null>(null);
-  const { page, last, loading, error, reload } = useArchive(view);
+  const { page, asked, last, loading, error, reload } = useArchive(view);
   const openedId = opened?.id ?? null;
   const [openError, setOpenError] = useState<string | null>(null);
   const [unmoved, setUnmoved] = useState<{ count: number; folders: string[] } | null>(null);
@@ -74,10 +74,10 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
   }, [last, openedId]);
 
   useEffect(() => {
-    if (!page) return;
+    if (!page || asked !== (view.page - 1) * view.pageSize) return;
     const wanted = Math.floor(page.offset / view.pageSize) + 1;
     if (wanted !== view.page) setView((prev) => ({ ...prev, page: wanted }));
-  }, [page, view.page, view.pageSize]);
+  }, [page, asked, view.page, view.pageSize]);
 
   const patch = useCallback(
     (next: Partial<ArchiveView>) => {
