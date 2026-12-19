@@ -535,7 +535,7 @@ mod tests {
             let (entry, changed) = upsert(&data, &input, 5).unwrap();
             assert!(changed && entry.env_keys == vec!["TOKEN".to_string()] && entry.header_keys.is_empty(), "a command server takes no headers");
             assert_eq!(secrets(&data, &entry.id).unwrap().env.get("TOKEN").map(String::as_str), Some("gizli-deger"));
-            let raw = crate::db::get_setting(&*data.conn().unwrap(), SETTING).unwrap().unwrap();
+            let raw = crate::db::get_setting(&data.conn().unwrap(), SETTING).unwrap().unwrap();
             assert!(!raw.contains("gizli-deger"), "secrets are not stored with the list");
             let same = ServerInput { id: Some(entry.id.clone()), env: vec![SecretField { key: "TOKEN".into(), value: None }], ..input.clone() };
             assert!(!upsert(&data, &same, 6).unwrap().1, "saving without changes doesn't restart the server");
