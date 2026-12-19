@@ -278,7 +278,7 @@ where
         id: ListenerId,
         socket_addr: SocketAddr,
     ) -> io::Result<ListenStream<T>> {
-        let socket = self.config.create_socket(socket_addr, PortUse::Reuse)?;
+        let socket = self.config.create_socket(socket_addr, PortUse::New)?;
         #[cfg(windows)]
         {
             socket.set_reuse_address(false)?;
@@ -382,7 +382,7 @@ where
             .map_err(TransportError::Other)?;
 
         let bind_addr = match self.port_reuse.local_dial_addr(&socket_addr.ip()) {
-            Some(socket_addr) if opts.port_use == PortUse::Reuse && !cfg!(windows) => {
+            Some(socket_addr) if opts.port_use == PortUse::Reuse && !cfg!(any(unix, windows)) => {
                 tracing::trace!(address=%addr, "Binding dial socket to listen socket address");
                 Some(socket_addr)
             }
@@ -717,7 +717,7 @@ fn ip_to_multiaddr(ip: IpAddr, port: u16) -> Multiaddr {
 
 #[cfg(all(test, feature = "tokio"))]
 mod tests {
-    #[cfg(not(windows))]
+    #[cfg(not(any(unix, windows)))]
     use futures::channel::oneshot;
     use futures::{channel::mpsc, future::poll_fn};
     use libp2p_core::{Endpoint, Transport as _};
@@ -909,7 +909,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(windows))]
+    #[cfg(not(any(unix, windows)))]
     fn port_reuse_dialing() {
         let _ = tracing_subscriber::fmt()
             .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -1015,8 +1015,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(windows)]
-    fn a_listening_port_is_never_shared_on_windows() {
+    fn a_listening_port_is_never_shared() {
         async fn listen_twice<T: Provider>(addr: Multiaddr) {
             let mut tcp = Transport::<T>::new(Config::new());
             tcp.listen_on(ListenerId::next(), addr).unwrap();
@@ -1024,13 +1023,24 @@ mod tests {
                 TransportEvent::NewAddress { listen_addr, .. } => {
                     let mut other = Transport::<T>::new(Config::new());
                     assert!(other.listen_on(ListenerId::next(), listen_addr.clone()).is_err());
-                    let held = listen_addr.iter().find_map(|p| match p {
-                        Protocol::Tcp(port) => Some(port),
-                        _ => None,
-                    });
-                    let reuse = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+                    let held = listen_addr
+                        .iter()
+                        .find_map(|p| match p {
+                            Protocol::Tcp(port) => Some(port),
+                            _ => None,
+                        })
+                        .unwrap();
+                    let at: SocketAddr = (Ipv4Addr::LOCALHOST, held).into();
+                    let reuse = Socket::new(Domain::IPV4, Type::STREAM, None).unwrap();
                     reuse.set_reuse_address(true).unwrap();
-                    assert!(reuse.bind(&std::net::SocketAddr::from(([127, 0, 0, 1], held.unwrap())).into()).is_err());
+                    assert!(reuse.bind(&at.into()).is_err());
+                    #[cfg(all(unix, not(any(target_os = "solaris", target_os = "illumos"))))]
+                    {
+                        let shared = Socket::new(Domain::IPV4, Type::STREAM, None).unwrap();
+                        shared.set_reuse_address(true).unwrap();
+                        shared.set_reuse_port(true).unwrap();
+                        assert!(shared.bind(&at.into()).is_err());
+                    }
                 }
                 e => panic!("Unexpected transport event: {e:?}"),
             }
@@ -1040,11 +1050,62 @@ mod tests {
             .enable_io()
             .build()
             .unwrap();
-        rt.block_on(listen_twice::<tokio::Tcp>("/ip4/127.0.0.1/tcp/0".parse().unwrap()));
+        rt.block_on(listen_twice::<tokio::Tcp>(
+            "/ip4/127.0.0.1/tcp/0".parse().unwrap(),
+        ));
     }
 
     #[test]
-    #[cfg(not(windows))]
+    fn a_dial_does_not_take_the_listening_port() {
+        async fn dial_while_listening<T: Provider>() {
+            let mut server = Transport::<T>::new(Config::new());
+            server
+                .listen_on(ListenerId::next(), "/ip4/127.0.0.1/tcp/0".parse().unwrap())
+                .unwrap();
+            let target = match poll_fn(|cx| Pin::new(&mut server).poll(cx)).await {
+                TransportEvent::NewAddress { listen_addr, .. } => listen_addr,
+                e => panic!("Unexpected transport event: {e:?}"),
+            };
+            let mut client = Transport::<T>::new(Config::new());
+            client
+                .listen_on(ListenerId::next(), "/ip4/127.0.0.1/tcp/0".parse().unwrap())
+                .unwrap();
+            let own = match poll_fn(|cx| Pin::new(&mut client).poll(cx)).await {
+                TransportEvent::NewAddress { listen_addr, .. } => listen_addr,
+                e => panic!("Unexpected transport event: {e:?}"),
+            };
+            let dial = client
+                .dial(
+                    target,
+                    DialOpts {
+                        role: Endpoint::Dialer,
+                        port_use: PortUse::Reuse,
+                    },
+                )
+                .unwrap();
+            let accepted = async {
+                loop {
+                    if let TransportEvent::Incoming { send_back_addr, .. } =
+                        poll_fn(|cx| Pin::new(&mut server).poll(cx)).await
+                    {
+                        return send_back_addr;
+                    }
+                }
+            };
+            let (stream, from) = futures::join!(dial, accepted);
+            stream.unwrap();
+            assert_ne!(from.iter().last(), own.iter().last());
+        }
+
+        let rt = ::tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .build()
+            .unwrap();
+        rt.block_on(dial_while_listening::<tokio::Tcp>());
+    }
+
+    #[test]
+    #[cfg(not(any(unix, windows)))]
     fn port_reuse_listening() {
         let _ = tracing_subscriber::fmt()
             .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
