@@ -578,11 +578,11 @@ async fn view_images<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, args:
         content.push(Content::text(serde_json::to_string(&meta).unwrap_or_default()));
         content.push(Content::image(base64::engine::general_purpose::STANDARD.encode(&jpeg), "image/jpeg"));
     }
-    if !missing.is_empty() {
-        content.push(Content::text(format!("Not found: {}", missing.join(", "))));
-    }
     if content.len() == 1 {
         return fail("None of these images exist for you.");
+    }
+    if !missing.is_empty() {
+        content.push(Content::text(format!("Not found: {}", missing.join(", "))));
     }
     CallToolResult::success(content)
 }

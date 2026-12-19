@@ -144,6 +144,44 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn images_shown_in_a_chat_are_listed_by_period_and_viewed_by_id() {
+        let d = desk("app-images");
+        let (ok, said) = d.call("image_list", json!({})).await;
+        assert!(!ok && said.contains("No one has sent you an image"), "{said}");
+        let id = crate::chat::store::new_id();
+        {
+            let conn = d.data.conn().unwrap();
+            let staging = d.t.root().join("gelen.jpg");
+            let mut jpeg = std::io::Cursor::new(Vec::new());
+            image::RgbImage::from_pixel(8, 6, image::Rgb([200, 120, 40])).write_to(&mut jpeg, image::ImageFormat::Jpeg).unwrap();
+            std::fs::write(&staging, jpeg.get_ref()).unwrap();
+            let owner = crate::agent::Owner::session(&conn, &d.session).unwrap();
+            crate::agent::promote(&d.data, &conn, &owner, &crate::agent::Staged { id: &id, kind: crate::agent::Kind::Image, name: "gün batımı.jpg", mime: "image/jpeg", bytes: jpeg.get_ref().len() as i64, chars: 0, path: &staging, original: None }, crate::commands::now_ms()).unwrap();
+        }
+        let (ok, listed) = d.call("image_list", json!({ "limit": 5 })).await;
+        assert!(ok && listed.contains(&id) && listed.contains("gün batımı.jpg"), "{listed}");
+        let (ok, said) = d.call("image_list", json!({ "from": "2001-01-01", "to": "2001-01-02" })).await;
+        assert!(!ok && said.contains("in this period"), "{said}");
+        assert!(!d.call("image_list", json!({ "from": "dün" })).await.0, "a day that isn't a date is refused");
+        let missing = crate::chat::store::new_id();
+        let shown = d.hub.call(&d.data, &d.caller, "image_view", json!({ "image_ids": [id.to_uppercase(), "bozuk", missing] })).await;
+        assert_ne!(shown.is_error, Some(true));
+        assert!(shown.content.iter().any(|c| c.as_image().is_some()), "the clone sees the image itself");
+        let text: String = shown.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+        assert!(text.contains("gün batımı.jpg") && text.contains(&format!("Not found: {missing}")), "{text}");
+        assert!(d.call("image_view", json!({ "image_ids": [] })).await.1.contains("32-character"));
+        let (ok, said) = d.call("image_view", json!({ "image_id": crate::chat::store::new_id() })).await;
+        assert!(!ok && said.contains("None of these images"), "asking only for images that don't exist is an error, not an empty success: {said}");
+        let (ok, said) = d.call("image_search", json!({ "query": "sunset" })).await;
+        assert!(!ok, "without the search engine image search says so: {said}");
+        assert!(!d.call("image_search", json!({})).await.0);
+        assert!(!d.call("doc_search", json!({})).await.0);
+        assert!(!d.call("doc_search", json!({ "query": "kira", "document_id": crate::chat::store::new_id() })).await.0);
+        let (ok, said) = d.call("doc_search", json!({ "query": "kira" })).await;
+        assert!(!ok, "without the search engine document search says so: {said}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn an_artifact_is_exported_into_the_workspace_and_remembered_as_made() {
         let d = desk("app-export");
         let ws = crate::testing::TempDir::new("app-export-ws");
