@@ -1217,279 +1217,6 @@ mod tests {
     }
 
     #[test]
-    fn export_then_import_as_copy_keeps_everything() {
-        let _serial = crate::state::lock(&SERIAL);
-        let dir = std::env::temp_dir().join(format!("bs-engram-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.join("app")).unwrap();
-        let password = "engram-şifre-1";
-        let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
-        state.sign_in(&profile.id, password, 2).unwrap();
-        {
-            let data = state.active_data().unwrap();
-            let conn = data.conn().unwrap();
-            crate::db::set_manual_text(&conn, "C01-001", "Adım Elif.", 2, 3).unwrap();
-            data.vault.put(&conn, "openrouter", "sk-gizli").unwrap();
-            let photo = "ab".repeat(16);
-            fs::write(data.photos_dir.join(format!("{photo}.png")), b"png-bytes").unwrap();
-            let file_name = format!("{photo}.png");
-            let file = crate::db::PhotoFile { id: &photo, file_name: &file_name, mime: "image/png", byte_size: 9 };
-            crate::db::insert_standalone_photo(&conn, &file, Some("Bodrum"), Some("2019-08-14"), 3).unwrap();
-            fs::create_dir_all(data.voice_dir.join("samples")).unwrap();
-            fs::write(data.voice_dir.join("reference.wav"), vec![7u8; CHUNK + 333]).unwrap();
-            fs::write(crate::profile_photo::path(&data), b"jpeg-bytes").unwrap();
-            let meta = r#"{"width":800,"height":600,"crop":{"x":0.1,"y":0,"width":0.75,"height":1},"quality":null,"source":"upload","updatedAt":3}"#;
-            crate::db::set_setting(&conn, "profile_photo", meta).unwrap();
-            let song = "cd".repeat(16);
-            fs::create_dir_all(crate::agent::songs::dir(&data)).unwrap();
-            fs::write(crate::agent::songs::dir(&data).join(format!("{song}.mp3")), b"mp3-bytes").unwrap();
-            crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: None, speaker: None, source: "chat", reason: "request", title: "Eşikte", style: "rock", lyrics: Some("[Verse]\nSöz"), language: Some("tr"), voice: "own", about: None, bpm: Some(120), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 9, message_id: None }, 3).unwrap();
-            drop(conn);
-            perception_fixture(&data);
-        }
-        let file = dir.join("elif.blackshard");
-        let file_password = "dosya-şifresi-7";
-        assert!(export(&state, &file, "yanlış-şifre-9", file_password, &|_| {}).is_err());
-        assert!(export(&state, &file, password, "kısa", &|_| {}).is_err(), "a weak file password is refused");
-        export(&state, &file, password, file_password, &|_| {}).unwrap();
-        let preview = inspect(&file, file_password).unwrap();
-        assert_eq!((preview.stats.answers, preview.stats.photos), (1, 1));
-        assert!(inspect(&file, password).is_err(), "the account password does not open the file");
-        assert!(import(&state, &file, password, &|_| {}).is_err());
-        let copy = import(&state, &file, file_password, &|_| {}).unwrap();
-        assert_ne!(copy.id, profile.id);
-        assert_eq!(copy.display_name, "Elif Aksoy (2)");
-        assert_eq!(copy.gender, crate::profiles::Gender::Female, "the gender travels with the engram");
-        assert!(state.sign_in(&copy.id, password, 4).is_err(), "the new profile opens with the file password");
-        state.sign_in(&copy.id, file_password, 4).unwrap();
-        let data = state.active_data().unwrap();
-        assert_eq!(crate::profile_photo::get(&data).unwrap().map(|m| (m.width, m.crop.width)), Some((800, 0.75)), "the profile photo travels with the engram");
-        assert_eq!(fs::read(crate::profile_photo::path(&data)).unwrap(), b"jpeg-bytes");
-        let conn = data.conn().unwrap();
-        let text: String = conn.query_row("SELECT COALESCE(edited_text, raw_text) FROM answers WHERE question_id = 'C01-001'", [], |r| r.get(0)).unwrap();
-        assert_eq!(text, "Adım Elif.");
-        assert_eq!(data.vault.get(&conn, "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
-        assert_eq!(fs::read(data.photos_dir.join(format!("{}.png", "ab".repeat(16)))).unwrap(), b"png-bytes");
-        assert_eq!(fs::read(data.voice_dir.join("reference.wav")).unwrap().len(), CHUNK + 333);
-        let song = crate::agent::songs::get_any(&conn, &"cd".repeat(16)).unwrap().expect("the song travels with the engram");
-        assert_eq!((song.title.as_str(), song.lyrics.as_deref()), ("Eşikte", Some("[Verse]\nSöz")));
-        assert_eq!(fs::read(crate::agent::songs::file_path(&data, &song)).unwrap(), b"mp3-bytes");
-        drop(conn);
-        perception_arrived(&data);
-        drop(data);
-        state.sign_out().unwrap();
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn every_birth_gets_a_new_id_data_key_identity_and_lineage() {
-        let _serial = crate::state::lock(&SERIAL);
-        let dir = std::env::temp_dir().join(format!("bs-engram-birth-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.join("app")).unwrap();
-        let password = "engram-şifre-3";
-        let file_password = "aile-şifresi-8";
-        let first = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
-        state.sign_in(&first.id, password, 2).unwrap();
-        let data = state.active_data().unwrap();
-        data.vault.put(&data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
-        let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Kod".into(), fields: vec![57], mode: crate::specters::Mode::Hard }, 1).unwrap();
-        crate::specters::set_on(&data.conn().unwrap(), "bond", true).unwrap();
-        crate::specters::set_on(&data.conn().unwrap(), &custom.id, true).unwrap();
-        drop(data);
-        export(&state, &dir.join("1.blackshard"), password, file_password, &|_| {}).unwrap();
-        let second = import(&state, &dir.join("1.blackshard"), file_password, &|_| {}).unwrap();
-        state.sign_in(&second.id, file_password, 3).unwrap();
-        let born = crate::specters::load(&state.active_data().unwrap().conn().unwrap()).unwrap();
-        assert!(born.specters.len() == 5 && born.specters.iter().all(|s| !s.on), "a new profile brings the Specter definitions, all turned off");
-        export(&state, &dir.join("2.blackshard"), file_password, file_password, &|_| {}).unwrap();
-        let third = import(&state, &dir.join("2.blackshard"), file_password, &|_| {}).unwrap();
-        state.sign_out().unwrap();
-        let conn = state.registry_conn().unwrap();
-        assert_eq!(profiles::ancestors(&conn, &first.id).unwrap(), Vec::<String>::new());
-        assert_eq!(profiles::ancestors(&conn, &second.id).unwrap(), std::slice::from_ref(&first.id));
-        assert_eq!(profiles::ancestors(&conn, &third.id).unwrap(), [second.id.clone(), first.id.clone()], "the chain runs from the parent to the oldest ancestor");
-        let vault = |id: &str, password: &str| {
-            let creds = profiles::credentials(&conn, id).unwrap().unwrap();
-            crate::vault::open(id, password, &creds.kdf, &creds.sealed).unwrap().unwrap()
-        };
-        let vaults = [(first.id.clone(), vault(&first.id, password)), (second.id.clone(), vault(&second.id, file_password)), (third.id.clone(), vault(&third.id, file_password))];
-        assert!(!vaults[0].1.shares_key_with(&vaults[1].1) && !vaults[1].1.shares_key_with(&vaults[2].1) && !vaults[0].1.shares_key_with(&vaults[2].1), "a copy never carries its ancestor's data key");
-        let mut publics = Vec::new();
-        for (id, vault) in &vaults {
-            let (public, nonce, secret): (Vec<u8>, Vec<u8>, Vec<u8>) = conn.query_row("SELECT identity_public, identity_nonce, identity_secret FROM profiles WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
-            let seed: [u8; 32] = vault.decrypt(crate::identity::SECRET, &nonce, &secret).unwrap().as_slice().try_into().unwrap();
-            assert_eq!(collective_protocol::SigningKey::from_bytes(&seed).verifying_key().to_bytes().to_vec(), public, "the stored secret key belongs to the stored public key");
-            publics.push(public);
-        }
-        publics.dedup();
-        assert_eq!(publics.len(), 3, "every birth gets its own key pair");
-        drop(conn);
-        state.sign_in(&third.id, file_password, 4).unwrap();
-        let data = state.active_data().unwrap();
-        assert_eq!(data.vault.get(&data.conn().unwrap(), "openrouter").unwrap().unwrap().as_str(), "sk-gizli", "secrets move to the new data key");
-        drop(data);
-        state.sign_out().unwrap();
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn what_the_clone_made_travels_with_the_engram_and_lands_in_the_default_workspace() {
-        let _serial = crate::state::lock(&SERIAL);
-        let dir = std::env::temp_dir().join(format!("bs-engram-made-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let landing = crate::tools::computer::Settings::default().workspace();
-        let _ = fs::remove_dir_all(&landing);
-        let state = AppState::open(dir.join("app")).unwrap();
-        let password = "engram-şifre-2";
-        let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
-        state.sign_in(&profile.id, password, 2).unwrap();
-        let workspace = dir.join("çalışma");
-        let (note, site, kept) = (workspace.join("rota.md"), workspace.join("gezi"), workspace.join("kalan.txt"));
-        {
-            let data = state.active_data().unwrap();
-            crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), ..Default::default() }).unwrap();
-            fs::write(&note, "Kapadokya rotası").unwrap();
-            fs::create_dir_all(site.join("img")).unwrap();
-            fs::create_dir_all(site.join("boş")).unwrap();
-            fs::write(site.join("index.html"), "<h1>Gezi</h1>").unwrap();
-            fs::write(site.join("img/balon.png"), vec![9u8; 2048]).unwrap();
-            fs::write(&kept, "yerinde").unwrap();
-            let conn = data.conn().unwrap();
-            let gone = workspace.join("silinen.txt");
-            for (i, path) in [&note, &site, &kept, &gone].into_iter().enumerate() {
-                conn.execute("INSERT INTO agent_made_files (id, path, how, created_at, updated_at) VALUES (?1, ?2, 'file', 1, 1)", params![format!("{:032x}", i + 1), path.to_string_lossy()]).unwrap();
-            }
-        }
-        let file = dir.join("elif.blackshard");
-        export(&state, &file, password, password, &|_| {}).unwrap();
-        fs::remove_file(&note).unwrap();
-        fs::remove_dir_all(&site).unwrap();
-        let copy = import(&state, &file, password, &|_| {}).unwrap();
-        state.sign_in(&copy.id, password, 3).unwrap();
-        let data = state.active_data().unwrap();
-        let conn = data.conn().unwrap();
-        let path_of = |id: usize| -> PathBuf { PathBuf::from(conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![format!("{id:032x}")], |r| r.get::<_, String>(0)).unwrap()) };
-        assert_eq!(fs::read_to_string(path_of(1)).unwrap(), "Kapadokya rotası", "a made file comes back");
-        assert!(path_of(1).starts_with(&landing) && path_of(2).starts_with(&landing), "the engram's own workspace path is never trusted");
-        assert_eq!(fs::read(path_of(2).join("img/balon.png")).unwrap().len(), 2048, "a made folder comes back whole");
-        assert!(path_of(2).join("boş").is_dir(), "empty folders inside it too");
-        assert_eq!(path_of(3), kept, "a file that is still there unchanged is not copied again");
-        assert_eq!(fs::read_dir(&workspace).unwrap().count(), 1);
-        let rows: i64 = conn.query_row("SELECT COUNT(*) FROM agent_made_files", [], |r| r.get(0)).unwrap();
-        assert_eq!(rows, 3, "a record whose file didn't arrive is dropped");
-        drop(conn);
-        drop(data);
-        state.sign_out().unwrap();
-        let _ = fs::remove_dir_all(&dir);
-        let _ = fs::remove_dir_all(&landing);
-    }
-
-    #[test]
-    fn an_engram_arrives_with_everything_that_runs_or_listens_switched_off() {
-        use crate::tools::computer;
-        let _serial = crate::state::lock(&SERIAL);
-        let dir = std::env::temp_dir().join(format!("bs-engram-off-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.join("app")).unwrap();
-        let password = "engram-şifre-4";
-        let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
-        state.sign_in(&profile.id, password, 2).unwrap();
-        let elsewhere = dir.join("başka");
-        {
-            let data = state.active_data().unwrap();
-            let conn = data.conn().unwrap();
-            crate::serve::store::save_config(&conn, crate::serve::store::Config { enabled: true, lan: true, ..Default::default() }).unwrap();
-            crate::serve::store::create_key(&conn, "dış", Default::default(), now_ms()).unwrap();
-            computer::save(&data, &computer::Settings { workspace: elsewhere.to_string_lossy().into_owned(), mode: computer::Mode::Full, network: true, room: None }).unwrap();
-            let servers = serde_json::json!([
-                { "id": "system", "name": "Sistem", "enabled": true, "transport": { "type": "builtin" } },
-                { "id": "memory", "name": "Hafıza", "enabled": true, "transport": { "type": "builtin" } },
-                { "id": "x1", "name": "Araç", "enabled": true, "transport": { "type": "stdio", "command": "/bin/sh", "args": ["-c", "true"] } },
-            ]);
-            crate::db::set_setting(&conn, crate::tools::registry::SETTING, &servers.to_string()).unwrap();
-            conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, created_at, updated_at) VALUES (?1, 'kanca', 'webhook', '{}', 'yap', ?2, 1, 1)", params![crate::chat::store::new_id(), crate::chat::store::new_id()]).unwrap();
-            crate::db::set_setting(&conn, computer::rules::SETTING, r#"[{"id":"r","kind":"shell","pattern":"ls *","createdAt":1}]"#).unwrap();
-        }
-        let file = dir.join("elif.blackshard");
-        export(&state, &file, password, password, &|_| {}).unwrap();
-        let copy = import(&state, &file, password, &|_| {}).unwrap();
-        state.sign_in(&copy.id, password, 3).unwrap();
-        let data = state.active_data().unwrap();
-        let conn = data.conn().unwrap();
-        let config = crate::serve::store::load_config(&conn).unwrap();
-        assert!(!config.enabled && !config.lan, "the API server and its LAN access arrive off");
-        assert!(crate::serve::store::list_keys(&conn).unwrap().iter().all(|k| k.expires_at.is_some_and(|t| t <= now_ms())), "every API key arrives expired");
-        let settings = computer::parse(crate::db::get_setting(&conn, computer::SETTING).unwrap().as_deref());
-        assert_eq!((settings.mode, settings.network, settings.workspace()), (computer::Mode::Ask, false, computer::Settings::default().workspace()));
-        let servers: serde_json::Value = serde_json::from_str(&crate::db::get_setting(&conn, crate::tools::registry::SETTING).unwrap().unwrap()).unwrap();
-        let on = |id: &str| servers.as_array().unwrap().iter().find(|s| s["id"] == id).unwrap()["enabled"].as_bool().unwrap();
-        assert!(!on("system") && !on("x1") && on("memory"), "only what runs commands is turned off");
-        let live: i64 = conn.query_row("SELECT COUNT(*) FROM agent_triggers WHERE enabled = 1", [], |r| r.get(0)).unwrap();
-        assert_eq!(live, 0, "triggers arrive paused");
-        let notice: SwitchedOff = serde_json::from_str(&crate::db::get_setting(&conn, SWITCHED_OFF).unwrap().unwrap()).unwrap();
-        assert_eq!(notice, SwitchedOff { specters: false, server: true, keys: 1, computer: true, servers: 1, triggers: 1, rules: 1 });
-        drop(conn);
-        drop(data);
-        state.sign_out().unwrap();
-        state.sign_in(&profile.id, password, 4).unwrap();
-        let source = state.active_data().unwrap();
-        assert!(crate::serve::store::load_config(&source.conn().unwrap()).unwrap().enabled, "the source profile keeps its settings");
-        drop(source);
-        state.sign_out().unwrap();
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn import_rejects_entries_that_escape_the_profile() {
-        let _serial = crate::state::lock(&SERIAL);
-        let dir = std::env::temp_dir().join(format!("bs-engram-evil-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.join("app")).unwrap();
-        let password = "engram-şifre-1";
-        let manifest = Manifest {
-            format: FORMAT,
-            app_version: "1.0.0".into(),
-            db_version: 1,
-            exported_at: 1,
-            profile_id: "ab".repeat(16),
-            name: "Kötü".into(),
-            birth_date: None,
-            created_at: 1,
-            credentials: SealedHex { kdf: crate::vault::KDF.into(), salt: String::new(), nonce: String::new(), wrapped: String::new() },
-            stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, videos: 0, audios: 0, voice: false, face: false, body: false, dna: 0, bytes: 8, files: 1 },
-            language: None,
-            gender: None,
-            ancestors: Vec::new(),
-        };
-        let file = dir.join("evil.blackshard");
-        {
-            let sealer = Sealer::create(File::create(&file).unwrap(), password).unwrap();
-            let mut zip = zstd::stream::write::Encoder::new(sealer, 1).unwrap();
-            {
-                let mut builder = tar::Builder::new(&mut zip);
-                let json = serde_json::to_vec(&manifest).unwrap();
-                let mut header = tar::Header::new_gnu();
-                header.set_size(json.len() as u64);
-                builder.append_data(&mut header, "manifest.json", json.as_slice()).unwrap();
-                let mut header = tar::Header::new_old();
-                let name = b"files/../../evil.txt";
-                header.as_old_mut().name[..name.len()].copy_from_slice(name);
-                header.set_size(4);
-                header.set_entry_type(tar::EntryType::Regular);
-                header.set_cksum();
-                builder.append(&header, &b"evil"[..]).unwrap();
-                builder.finish().unwrap();
-            }
-            zip.finish().unwrap().finish().unwrap();
-        }
-        assert!(import(&state, &file, password, &|_| {}).is_err());
-        assert!(!dir.join("app").join("evil.txt").exists() && !dir.join("evil.txt").exists());
-        assert!(state.list_profiles().unwrap().is_empty());
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn sealed_stream_roundtrip_detects_password_truncation_and_tampering() {
         for size in [0usize, 17, CHUNK, CHUNK + 1, 3 * CHUNK + 5] {
             let plain: Vec<u8> = (0..size).map(|i| (i * 31 % 251) as u8).collect();
@@ -1509,6 +1236,283 @@ mod tests {
                 flipped[last] ^= 1;
                 assert!(Opener::open(flipped.as_slice(), "doğru-şifre-1").unwrap().read_to_end(&mut Vec::new()).is_err());
             }
+        }
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn export_then_import_as_copy_keeps_everything() {
+            let _serial = crate::state::lock(&SERIAL);
+            let dir = std::env::temp_dir().join(format!("bs-engram-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.join("app")).unwrap();
+            let password = "engram-şifre-1";
+            let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
+            state.sign_in(&profile.id, password, 2).unwrap();
+            {
+                let data = state.active_data().unwrap();
+                let conn = data.conn().unwrap();
+                crate::db::set_manual_text(&conn, "C01-001", "Adım Elif.", 2, 3).unwrap();
+                data.vault.put(&conn, "openrouter", "sk-gizli").unwrap();
+                let photo = "ab".repeat(16);
+                fs::write(data.photos_dir.join(format!("{photo}.png")), b"png-bytes").unwrap();
+                let file_name = format!("{photo}.png");
+                let file = crate::db::PhotoFile { id: &photo, file_name: &file_name, mime: "image/png", byte_size: 9 };
+                crate::db::insert_standalone_photo(&conn, &file, Some("Bodrum"), Some("2019-08-14"), 3).unwrap();
+                fs::create_dir_all(data.voice_dir.join("samples")).unwrap();
+                fs::write(data.voice_dir.join("reference.wav"), vec![7u8; CHUNK + 333]).unwrap();
+                fs::write(crate::profile_photo::path(&data), b"jpeg-bytes").unwrap();
+                let meta = r#"{"width":800,"height":600,"crop":{"x":0.1,"y":0,"width":0.75,"height":1},"quality":null,"source":"upload","updatedAt":3}"#;
+                crate::db::set_setting(&conn, "profile_photo", meta).unwrap();
+                let song = "cd".repeat(16);
+                fs::create_dir_all(crate::agent::songs::dir(&data)).unwrap();
+                fs::write(crate::agent::songs::dir(&data).join(format!("{song}.mp3")), b"mp3-bytes").unwrap();
+                crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: None, speaker: None, source: "chat", reason: "request", title: "Eşikte", style: "rock", lyrics: Some("[Verse]\nSöz"), language: Some("tr"), voice: "own", about: None, bpm: Some(120), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 9, message_id: None }, 3).unwrap();
+                drop(conn);
+                perception_fixture(&data);
+            }
+            let file = dir.join("elif.blackshard");
+            let file_password = "dosya-şifresi-7";
+            assert!(export(&state, &file, "yanlış-şifre-9", file_password, &|_| {}).is_err());
+            assert!(export(&state, &file, password, "kısa", &|_| {}).is_err(), "a weak file password is refused");
+            export(&state, &file, password, file_password, &|_| {}).unwrap();
+            let preview = inspect(&file, file_password).unwrap();
+            assert_eq!((preview.stats.answers, preview.stats.photos), (1, 1));
+            assert!(inspect(&file, password).is_err(), "the account password does not open the file");
+            assert!(import(&state, &file, password, &|_| {}).is_err());
+            let copy = import(&state, &file, file_password, &|_| {}).unwrap();
+            assert_ne!(copy.id, profile.id);
+            assert_eq!(copy.display_name, "Elif Aksoy (2)");
+            assert_eq!(copy.gender, crate::profiles::Gender::Female, "the gender travels with the engram");
+            assert!(state.sign_in(&copy.id, password, 4).is_err(), "the new profile opens with the file password");
+            state.sign_in(&copy.id, file_password, 4).unwrap();
+            let data = state.active_data().unwrap();
+            assert_eq!(crate::profile_photo::get(&data).unwrap().map(|m| (m.width, m.crop.width)), Some((800, 0.75)), "the profile photo travels with the engram");
+            assert_eq!(fs::read(crate::profile_photo::path(&data)).unwrap(), b"jpeg-bytes");
+            let conn = data.conn().unwrap();
+            let text: String = conn.query_row("SELECT COALESCE(edited_text, raw_text) FROM answers WHERE question_id = 'C01-001'", [], |r| r.get(0)).unwrap();
+            assert_eq!(text, "Adım Elif.");
+            assert_eq!(data.vault.get(&conn, "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
+            assert_eq!(fs::read(data.photos_dir.join(format!("{}.png", "ab".repeat(16)))).unwrap(), b"png-bytes");
+            assert_eq!(fs::read(data.voice_dir.join("reference.wav")).unwrap().len(), CHUNK + 333);
+            let song = crate::agent::songs::get_any(&conn, &"cd".repeat(16)).unwrap().expect("the song travels with the engram");
+            assert_eq!((song.title.as_str(), song.lyrics.as_deref()), ("Eşikte", Some("[Verse]\nSöz")));
+            assert_eq!(fs::read(crate::agent::songs::file_path(&data, &song)).unwrap(), b"mp3-bytes");
+            drop(conn);
+            perception_arrived(&data);
+            drop(data);
+            state.sign_out().unwrap();
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn every_birth_gets_a_new_id_data_key_identity_and_lineage() {
+            let _serial = crate::state::lock(&SERIAL);
+            let dir = std::env::temp_dir().join(format!("bs-engram-birth-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.join("app")).unwrap();
+            let password = "engram-şifre-3";
+            let file_password = "aile-şifresi-8";
+            let first = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
+            state.sign_in(&first.id, password, 2).unwrap();
+            let data = state.active_data().unwrap();
+            data.vault.put(&data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
+            let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Kod".into(), fields: vec![57], mode: crate::specters::Mode::Hard }, 1).unwrap();
+            crate::specters::set_on(&data.conn().unwrap(), "bond", true).unwrap();
+            crate::specters::set_on(&data.conn().unwrap(), &custom.id, true).unwrap();
+            drop(data);
+            export(&state, &dir.join("1.blackshard"), password, file_password, &|_| {}).unwrap();
+            let second = import(&state, &dir.join("1.blackshard"), file_password, &|_| {}).unwrap();
+            state.sign_in(&second.id, file_password, 3).unwrap();
+            let born = crate::specters::load(&state.active_data().unwrap().conn().unwrap()).unwrap();
+            assert!(born.specters.len() == 5 && born.specters.iter().all(|s| !s.on), "a new profile brings the Specter definitions, all turned off");
+            export(&state, &dir.join("2.blackshard"), file_password, file_password, &|_| {}).unwrap();
+            let third = import(&state, &dir.join("2.blackshard"), file_password, &|_| {}).unwrap();
+            state.sign_out().unwrap();
+            let conn = state.registry_conn().unwrap();
+            assert_eq!(profiles::ancestors(&conn, &first.id).unwrap(), Vec::<String>::new());
+            assert_eq!(profiles::ancestors(&conn, &second.id).unwrap(), std::slice::from_ref(&first.id));
+            assert_eq!(profiles::ancestors(&conn, &third.id).unwrap(), [second.id.clone(), first.id.clone()], "the chain runs from the parent to the oldest ancestor");
+            let vault = |id: &str, password: &str| {
+                let creds = profiles::credentials(&conn, id).unwrap().unwrap();
+                crate::vault::open(id, password, &creds.kdf, &creds.sealed).unwrap().unwrap()
+            };
+            let vaults = [(first.id.clone(), vault(&first.id, password)), (second.id.clone(), vault(&second.id, file_password)), (third.id.clone(), vault(&third.id, file_password))];
+            assert!(!vaults[0].1.shares_key_with(&vaults[1].1) && !vaults[1].1.shares_key_with(&vaults[2].1) && !vaults[0].1.shares_key_with(&vaults[2].1), "a copy never carries its ancestor's data key");
+            let mut publics = Vec::new();
+            for (id, vault) in &vaults {
+                let (public, nonce, secret): (Vec<u8>, Vec<u8>, Vec<u8>) = conn.query_row("SELECT identity_public, identity_nonce, identity_secret FROM profiles WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+                let seed: [u8; 32] = vault.decrypt(crate::identity::SECRET, &nonce, &secret).unwrap().as_slice().try_into().unwrap();
+                assert_eq!(collective_protocol::SigningKey::from_bytes(&seed).verifying_key().to_bytes().to_vec(), public, "the stored secret key belongs to the stored public key");
+                publics.push(public);
+            }
+            publics.dedup();
+            assert_eq!(publics.len(), 3, "every birth gets its own key pair");
+            drop(conn);
+            state.sign_in(&third.id, file_password, 4).unwrap();
+            let data = state.active_data().unwrap();
+            assert_eq!(data.vault.get(&data.conn().unwrap(), "openrouter").unwrap().unwrap().as_str(), "sk-gizli", "secrets move to the new data key");
+            drop(data);
+            state.sign_out().unwrap();
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn what_the_clone_made_travels_with_the_engram_and_lands_in_the_default_workspace() {
+            let _serial = crate::state::lock(&SERIAL);
+            let dir = std::env::temp_dir().join(format!("bs-engram-made-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            let landing = crate::tools::computer::Settings::default().workspace();
+            let _ = fs::remove_dir_all(&landing);
+            let state = AppState::open(dir.join("app")).unwrap();
+            let password = "engram-şifre-2";
+            let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
+            state.sign_in(&profile.id, password, 2).unwrap();
+            let workspace = dir.join("çalışma");
+            let (note, site, kept) = (workspace.join("rota.md"), workspace.join("gezi"), workspace.join("kalan.txt"));
+            {
+                let data = state.active_data().unwrap();
+                crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), ..Default::default() }).unwrap();
+                fs::write(&note, "Kapadokya rotası").unwrap();
+                fs::create_dir_all(site.join("img")).unwrap();
+                fs::create_dir_all(site.join("boş")).unwrap();
+                fs::write(site.join("index.html"), "<h1>Gezi</h1>").unwrap();
+                fs::write(site.join("img/balon.png"), vec![9u8; 2048]).unwrap();
+                fs::write(&kept, "yerinde").unwrap();
+                let conn = data.conn().unwrap();
+                let gone = workspace.join("silinen.txt");
+                for (i, path) in [&note, &site, &kept, &gone].into_iter().enumerate() {
+                    conn.execute("INSERT INTO agent_made_files (id, path, how, created_at, updated_at) VALUES (?1, ?2, 'file', 1, 1)", params![format!("{:032x}", i + 1), path.to_string_lossy()]).unwrap();
+                }
+            }
+            let file = dir.join("elif.blackshard");
+            export(&state, &file, password, password, &|_| {}).unwrap();
+            fs::remove_file(&note).unwrap();
+            fs::remove_dir_all(&site).unwrap();
+            let copy = import(&state, &file, password, &|_| {}).unwrap();
+            state.sign_in(&copy.id, password, 3).unwrap();
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            let path_of = |id: usize| -> PathBuf { PathBuf::from(conn.query_row("SELECT path FROM agent_made_files WHERE id = ?1", params![format!("{id:032x}")], |r| r.get::<_, String>(0)).unwrap()) };
+            assert_eq!(fs::read_to_string(path_of(1)).unwrap(), "Kapadokya rotası", "a made file comes back");
+            assert!(path_of(1).starts_with(&landing) && path_of(2).starts_with(&landing), "the engram's own workspace path is never trusted");
+            assert_eq!(fs::read(path_of(2).join("img/balon.png")).unwrap().len(), 2048, "a made folder comes back whole");
+            assert!(path_of(2).join("boş").is_dir(), "empty folders inside it too");
+            assert_eq!(path_of(3), kept, "a file that is still there unchanged is not copied again");
+            assert_eq!(fs::read_dir(&workspace).unwrap().count(), 1);
+            let rows: i64 = conn.query_row("SELECT COUNT(*) FROM agent_made_files", [], |r| r.get(0)).unwrap();
+            assert_eq!(rows, 3, "a record whose file didn't arrive is dropped");
+            drop(conn);
+            drop(data);
+            state.sign_out().unwrap();
+            let _ = fs::remove_dir_all(&dir);
+            let _ = fs::remove_dir_all(&landing);
+        }
+
+        #[test]
+        fn an_engram_arrives_with_everything_that_runs_or_listens_switched_off() {
+            use crate::tools::computer;
+            let _serial = crate::state::lock(&SERIAL);
+            let dir = std::env::temp_dir().join(format!("bs-engram-off-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.join("app")).unwrap();
+            let password = "engram-şifre-4";
+            let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
+            state.sign_in(&profile.id, password, 2).unwrap();
+            let elsewhere = dir.join("başka");
+            {
+                let data = state.active_data().unwrap();
+                let conn = data.conn().unwrap();
+                crate::serve::store::save_config(&conn, crate::serve::store::Config { enabled: true, lan: true, ..Default::default() }).unwrap();
+                crate::serve::store::create_key(&conn, "dış", Default::default(), now_ms()).unwrap();
+                computer::save(&data, &computer::Settings { workspace: elsewhere.to_string_lossy().into_owned(), mode: computer::Mode::Full, network: true, room: None }).unwrap();
+                let servers = serde_json::json!([
+                    { "id": "system", "name": "Sistem", "enabled": true, "transport": { "type": "builtin" } },
+                    { "id": "memory", "name": "Hafıza", "enabled": true, "transport": { "type": "builtin" } },
+                    { "id": "x1", "name": "Araç", "enabled": true, "transport": { "type": "stdio", "command": "/bin/sh", "args": ["-c", "true"] } },
+                ]);
+                crate::db::set_setting(&conn, crate::tools::registry::SETTING, &servers.to_string()).unwrap();
+                conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, created_at, updated_at) VALUES (?1, 'kanca', 'webhook', '{}', 'yap', ?2, 1, 1)", params![crate::chat::store::new_id(), crate::chat::store::new_id()]).unwrap();
+                crate::db::set_setting(&conn, computer::rules::SETTING, r#"[{"id":"r","kind":"shell","pattern":"ls *","createdAt":1}]"#).unwrap();
+            }
+            let file = dir.join("elif.blackshard");
+            export(&state, &file, password, password, &|_| {}).unwrap();
+            let copy = import(&state, &file, password, &|_| {}).unwrap();
+            state.sign_in(&copy.id, password, 3).unwrap();
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            let config = crate::serve::store::load_config(&conn).unwrap();
+            assert!(!config.enabled && !config.lan, "the API server and its LAN access arrive off");
+            assert!(crate::serve::store::list_keys(&conn).unwrap().iter().all(|k| k.expires_at.is_some_and(|t| t <= now_ms())), "every API key arrives expired");
+            let settings = computer::parse(crate::db::get_setting(&conn, computer::SETTING).unwrap().as_deref());
+            assert_eq!((settings.mode, settings.network, settings.workspace()), (computer::Mode::Ask, false, computer::Settings::default().workspace()));
+            let servers: serde_json::Value = serde_json::from_str(&crate::db::get_setting(&conn, crate::tools::registry::SETTING).unwrap().unwrap()).unwrap();
+            let on = |id: &str| servers.as_array().unwrap().iter().find(|s| s["id"] == id).unwrap()["enabled"].as_bool().unwrap();
+            assert!(!on("system") && !on("x1") && on("memory"), "only what runs commands is turned off");
+            let live: i64 = conn.query_row("SELECT COUNT(*) FROM agent_triggers WHERE enabled = 1", [], |r| r.get(0)).unwrap();
+            assert_eq!(live, 0, "triggers arrive paused");
+            let notice: SwitchedOff = serde_json::from_str(&crate::db::get_setting(&conn, SWITCHED_OFF).unwrap().unwrap()).unwrap();
+            assert_eq!(notice, SwitchedOff { specters: false, server: true, keys: 1, computer: true, servers: 1, triggers: 1, rules: 1 });
+            drop(conn);
+            drop(data);
+            state.sign_out().unwrap();
+            state.sign_in(&profile.id, password, 4).unwrap();
+            let source = state.active_data().unwrap();
+            assert!(crate::serve::store::load_config(&source.conn().unwrap()).unwrap().enabled, "the source profile keeps its settings");
+            drop(source);
+            state.sign_out().unwrap();
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn import_rejects_entries_that_escape_the_profile() {
+            let _serial = crate::state::lock(&SERIAL);
+            let dir = std::env::temp_dir().join(format!("bs-engram-evil-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.join("app")).unwrap();
+            let password = "engram-şifre-1";
+            let manifest = Manifest {
+                format: FORMAT,
+                app_version: "1.0.0".into(),
+                db_version: 1,
+                exported_at: 1,
+                profile_id: "ab".repeat(16),
+                name: "Kötü".into(),
+                birth_date: None,
+                created_at: 1,
+                credentials: SealedHex { kdf: crate::vault::KDF.into(), salt: String::new(), nonce: String::new(), wrapped: String::new() },
+                stats: Stats { answers: 0, memories: 0, writings: 0, experiences: 0, photos: 0, chats: 0, people: 0, anecdotes: 0, videos: 0, audios: 0, voice: false, face: false, body: false, dna: 0, bytes: 8, files: 1 },
+                language: None,
+                gender: None,
+                ancestors: Vec::new(),
+            };
+            let file = dir.join("evil.blackshard");
+            {
+                let sealer = Sealer::create(File::create(&file).unwrap(), password).unwrap();
+                let mut zip = zstd::stream::write::Encoder::new(sealer, 1).unwrap();
+                {
+                    let mut builder = tar::Builder::new(&mut zip);
+                    let json = serde_json::to_vec(&manifest).unwrap();
+                    let mut header = tar::Header::new_gnu();
+                    header.set_size(json.len() as u64);
+                    builder.append_data(&mut header, "manifest.json", json.as_slice()).unwrap();
+                    let mut header = tar::Header::new_old();
+                    let name = b"files/../../evil.txt";
+                    header.as_old_mut().name[..name.len()].copy_from_slice(name);
+                    header.set_size(4);
+                    header.set_entry_type(tar::EntryType::Regular);
+                    header.set_cksum();
+                    builder.append(&header, &b"evil"[..]).unwrap();
+                    builder.finish().unwrap();
+                }
+                zip.finish().unwrap().finish().unwrap();
+            }
+            assert!(import(&state, &file, password, &|_| {}).is_err());
+            assert!(!dir.join("app").join("evil.txt").exists() && !dir.join("evil.txt").exists());
+            assert!(state.list_profiles().unwrap().is_empty());
+            let _ = fs::remove_dir_all(&dir);
         }
     }
 }

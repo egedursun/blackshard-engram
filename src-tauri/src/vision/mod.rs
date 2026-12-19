@@ -315,29 +315,33 @@ pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)
 mod tests {
     use super::*;
 
-    #[test]
-    fn photo_models_count_as_installed_only_while_their_files_are_on_disk() {
-        let base = std::env::temp_dir().join(format!("bs-vision-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&base);
-        let layout = Layout::new(&base);
-        fs::create_dir_all(&layout.root).unwrap();
-        for asset in assets() {
-            fs::write(layout.marker(asset.id), "ok").unwrap();
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn photo_models_count_as_installed_only_while_their_files_are_on_disk() {
+            let base = std::env::temp_dir().join(format!("bs-vision-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&base);
+            let layout = Layout::new(&base);
+            fs::create_dir_all(&layout.root).unwrap();
+            for asset in assets() {
+                fs::write(layout.marker(asset.id), "ok").unwrap();
+            }
+            assert!(!installed(&layout), "markers without files are not an installed model");
+            for asset in assets() {
+                let path = match asset.place {
+                    Place::File(rel) => layout.file(rel),
+                    Place::Runtime { variant, .. } => layout.root.join("runtime").join(variant).join(if cfg!(windows) { "llama-server.exe" } else { "llama-server" }),
+                };
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                let bytes = if matches!(asset.place, Place::File(_)) { asset.bytes } else { 1 };
+                fs::File::create(&path).unwrap().set_len(bytes).unwrap();
+            }
+            assert_eq!(installed(&layout), supported());
+            let model = layout.file("caption/model.gguf");
+            fs::File::create(&model).unwrap().set_len(1).unwrap();
+            assert!(!installed(&layout), "a truncated model sends the photo models back to download");
+            let _ = fs::remove_dir_all(&base);
         }
-        assert!(!installed(&layout), "markers without files are not an installed model");
-        for asset in assets() {
-            let path = match asset.place {
-                Place::File(rel) => layout.file(rel),
-                Place::Runtime { variant, .. } => layout.root.join("runtime").join(variant).join(if cfg!(windows) { "llama-server.exe" } else { "llama-server" }),
-            };
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            let bytes = if matches!(asset.place, Place::File(_)) { asset.bytes } else { 1 };
-            fs::File::create(&path).unwrap().set_len(bytes).unwrap();
-        }
-        assert_eq!(installed(&layout), supported());
-        let model = layout.file("caption/model.gguf");
-        fs::File::create(&model).unwrap().set_len(1).unwrap();
-        assert!(!installed(&layout), "a truncated model sends the photo models back to download");
-        let _ = fs::remove_dir_all(&base);
     }
 }

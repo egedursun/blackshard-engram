@@ -289,39 +289,43 @@ mod tests {
         out
     }
 
-    #[test]
-    fn a_saved_photo_is_upright_stripped_of_metadata_bounded_and_its_crop_stays_square_and_inside() {
-        let root = std::env::temp_dir().join(format!("bs-profile-photo-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        assert!(get(&data).unwrap().is_none());
+    mod integration {
+        use super::*;
 
-        let crop = Crop { x: 0.9, y: -0.2, width: 0.5, height: 0.9 };
-        let meta = save(&data, &rotated_by_exif(&jpeg(600, 800)), crop, None, Some("camera"), 7).unwrap();
-        assert_eq!((meta.width, meta.height, meta.source.as_str()), (800, 600, "camera"), "the photo is turned the way the camera held it");
-        let stored = fs::read(path(&data)).unwrap();
-        assert!(!stored.windows(4).any(|w| w == b"Exif"), "no metadata such as the place survives");
-        let side = (meta.crop.width * 800.0, meta.crop.height * 600.0);
-        assert!((side.0 - side.1).abs() < 1e-6 && side.0 <= 600.0, "{side:?}");
-        assert!(meta.crop.x >= 0.0 && meta.crop.y >= 0.0 && meta.crop.x + meta.crop.width <= 1.0 + 1e-9 && meta.crop.y + meta.crop.height <= 1.0 + 1e-9);
-        assert_eq!(get(&data).unwrap(), Some(meta.clone()));
+        #[test]
+        fn a_saved_photo_is_upright_stripped_of_metadata_bounded_and_its_crop_stays_square_and_inside() {
+            let root = std::env::temp_dir().join(format!("bs-profile-photo-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            assert!(get(&data).unwrap().is_none());
 
-        let big = save(&data, &jpeg(3000, 1000), Crop { x: 0.0, y: 0.0, width: 1.0 / 3.0, height: 1.0 }, None, None, 8).unwrap();
-        assert_eq!((big.width, big.height, big.source.as_str()), (2048, 683, "upload"));
-        assert!(save(&data, &jpeg(500, 900), crop, None, None, 9).is_err(), "a short side under 512 pixels is refused");
-        assert!(save(&data, b"\0\0\0\x18ftypheic", crop, None, None, 9).is_err(), "only JPEG, PNG and WebP are taken");
-        assert!(set_crop(&data, Crop { x: f64::NAN, ..crop }, 9).is_err());
-        assert_eq!(get(&data).unwrap().map(|m| m.updated_at), Some(8), "a refused photo leaves the saved one alone");
+            let crop = Crop { x: 0.9, y: -0.2, width: 0.5, height: 0.9 };
+            let meta = save(&data, &rotated_by_exif(&jpeg(600, 800)), crop, None, Some("camera"), 7).unwrap();
+            assert_eq!((meta.width, meta.height, meta.source.as_str()), (800, 600, "camera"), "the photo is turned the way the camera held it");
+            let stored = fs::read(path(&data)).unwrap();
+            assert!(!stored.windows(4).any(|w| w == b"Exif"), "no metadata such as the place survives");
+            let side = (meta.crop.width * 800.0, meta.crop.height * 600.0);
+            assert!((side.0 - side.1).abs() < 1e-6 && side.0 <= 600.0, "{side:?}");
+            assert!(meta.crop.x >= 0.0 && meta.crop.y >= 0.0 && meta.crop.x + meta.crop.width <= 1.0 + 1e-9 && meta.crop.y + meta.crop.height <= 1.0 + 1e-9);
+            assert_eq!(get(&data).unwrap(), Some(meta.clone()));
 
-        let moved = set_crop(&data, Crop { x: 0.5, y: 0.0, width: 0.4, height: 1.0 }, 10).unwrap();
-        assert_eq!(moved.updated_at, 10);
-        assert!((moved.crop.width * 2048.0 - moved.crop.height * 683.0).abs() < 1e-6);
+            let big = save(&data, &jpeg(3000, 1000), Crop { x: 0.0, y: 0.0, width: 1.0 / 3.0, height: 1.0 }, None, None, 8).unwrap();
+            assert_eq!((big.width, big.height, big.source.as_str()), (2048, 683, "upload"));
+            assert!(save(&data, &jpeg(500, 900), crop, None, None, 9).is_err(), "a short side under 512 pixels is refused");
+            assert!(save(&data, b"\0\0\0\x18ftypheic", crop, None, None, 9).is_err(), "only JPEG, PNG and WebP are taken");
+            assert!(set_crop(&data, Crop { x: f64::NAN, ..crop }, 9).is_err());
+            assert_eq!(get(&data).unwrap().map(|m| m.updated_at), Some(8), "a refused photo leaves the saved one alone");
 
-        remove(&data).unwrap();
-        assert!(get(&data).unwrap().is_none() && !path(&data).exists());
-        assert!(set_crop(&data, crop, 11).is_err());
-        drop(data);
-        let _ = fs::remove_dir_all(&root);
+            let moved = set_crop(&data, Crop { x: 0.5, y: 0.0, width: 0.4, height: 1.0 }, 10).unwrap();
+            assert_eq!(moved.updated_at, 10);
+            assert!((moved.crop.width * 2048.0 - moved.crop.height * 683.0).abs() < 1e-6);
+
+            remove(&data).unwrap();
+            assert!(get(&data).unwrap().is_none() && !path(&data).exists());
+            assert!(set_crop(&data, crop, 11).is_err());
+            drop(data);
+            let _ = fs::remove_dir_all(&root);
+        }
     }
 }

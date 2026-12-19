@@ -203,34 +203,38 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_one_time_state_is_spent_after_one_wake_and_a_lasting_one_stays_within_the_limits() {
-        let root = std::env::temp_dir().join(format!("bs-inner-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let draft = |kind, text: &str, once| Draft { kind, text: text.into(), once };
-        assert!(add(&data, &draft(Kind::Feeling, "   ", false), 1).is_err());
-        assert!(add(&data, &draft(Kind::Feeling, &"a".repeat(LOCAL.inner_state_chars as usize + 1), false), 1).is_err());
-        assert!(add(&data, &draft(Kind::Feeling, &"ş".repeat(LOCAL.inner_state_chars as usize), false), 1).is_ok());
-        let once = add(&data, &draft(Kind::Intent, "ona şarkı yap", true), 2).unwrap().pop().unwrap();
-        for i in 2..LOCAL.inner_states {
-            add(&data, &draft(Kind::Thought, &format!("düşünce {i}"), false), 3).unwrap();
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_one_time_state_is_spent_after_one_wake_and_a_lasting_one_stays_within_the_limits() {
+            let root = std::env::temp_dir().join(format!("bs-inner-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let draft = |kind, text: &str, once| Draft { kind, text: text.into(), once };
+            assert!(add(&data, &draft(Kind::Feeling, "   ", false), 1).is_err());
+            assert!(add(&data, &draft(Kind::Feeling, &"a".repeat(LOCAL.inner_state_chars as usize + 1), false), 1).is_err());
+            assert!(add(&data, &draft(Kind::Feeling, &"ş".repeat(LOCAL.inner_state_chars as usize), false), 1).is_ok());
+            let once = add(&data, &draft(Kind::Intent, "ona şarkı yap", true), 2).unwrap().pop().unwrap();
+            for i in 2..LOCAL.inner_states {
+                add(&data, &draft(Kind::Thought, &format!("düşünce {i}"), false), 3).unwrap();
+            }
+            assert!(add(&data, &draft(Kind::Curiosity, "bir fazla", false), 4).is_err());
+            let chat = chat(&data);
+            assert!(!chat.rules.is_empty() && chat.tail.contains("düşünce 2") && !chat.tail.contains("ona şarkı yap"), "only lasting states reach conversations");
+            let used = load(&data).unwrap();
+            let edited = edit(&data, &used[0].id, &draft(Kind::Curiosity, "değişti", false), 5).unwrap();
+            assert_eq!(edited[0].kind, Kind::Curiosity);
+            spend(&data, &used).unwrap();
+            let left = load(&data).unwrap();
+            assert_eq!(left.len(), LOCAL.inner_states as usize - 1);
+            assert!(!left.iter().any(|i| i.id == once.id));
+            let later = edit(&data, &left[1].id, &draft(Kind::Thought, "tek sefer oldu", true), 6).unwrap();
+            spend(&data, &[item(&later[1].id, Kind::Thought, true)]).unwrap();
+            assert!(load(&data).unwrap().iter().any(|i| i.id == later[1].id), "a state edited after the wake began is not spent");
+            assert_eq!(remove(&data, &later[0].id).unwrap().len(), LOCAL.inner_states as usize - 2);
+            let _ = std::fs::remove_dir_all(&root);
         }
-        assert!(add(&data, &draft(Kind::Curiosity, "bir fazla", false), 4).is_err());
-        let chat = chat(&data);
-        assert!(!chat.rules.is_empty() && chat.tail.contains("düşünce 2") && !chat.tail.contains("ona şarkı yap"), "only lasting states reach conversations");
-        let used = load(&data).unwrap();
-        let edited = edit(&data, &used[0].id, &draft(Kind::Curiosity, "değişti", false), 5).unwrap();
-        assert_eq!(edited[0].kind, Kind::Curiosity);
-        spend(&data, &used).unwrap();
-        let left = load(&data).unwrap();
-        assert_eq!(left.len(), LOCAL.inner_states as usize - 1);
-        assert!(!left.iter().any(|i| i.id == once.id));
-        let later = edit(&data, &left[1].id, &draft(Kind::Thought, "tek sefer oldu", true), 6).unwrap();
-        spend(&data, &[item(&later[1].id, Kind::Thought, true)]).unwrap();
-        assert!(load(&data).unwrap().iter().any(|i| i.id == later[1].id), "a state edited after the wake began is not spent");
-        assert_eq!(remove(&data, &later[0].id).unwrap().len(), LOCAL.inner_states as usize - 2);
-        let _ = std::fs::remove_dir_all(&root);
     }
 }

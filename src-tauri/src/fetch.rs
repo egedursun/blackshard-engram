@@ -297,37 +297,41 @@ pub fn single_child(dir: &Path) -> AppResult<PathBuf> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn pausing_a_stalled_download_returns_at_once_and_keeps_what_arrived() {
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        rt.block_on(async {
-            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            let port = listener.local_addr().unwrap().port();
-            std::thread::spawn(move || {
-                let (mut socket, _) = listener.accept().unwrap();
-                let mut request = [0u8; 1024];
-                let _ = socket.read(&mut request);
-                socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n").unwrap();
-                socket.write_all(&[7u8; 10]).unwrap();
-                socket.flush().unwrap();
-                std::thread::sleep(Duration::from_secs(20));
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn pausing_a_stalled_download_returns_at_once_and_keeps_what_arrived() {
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            rt.block_on(async {
+                let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+                let port = listener.local_addr().unwrap().port();
+                std::thread::spawn(move || {
+                    let (mut socket, _) = listener.accept().unwrap();
+                    let mut request = [0u8; 1024];
+                    let _ = socket.read(&mut request);
+                    socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n").unwrap();
+                    socket.write_all(&[7u8; 10]).unwrap();
+                    socket.flush().unwrap();
+                    std::thread::sleep(Duration::from_secs(20));
+                });
+                let dir = std::env::temp_dir().join(format!("bs-fetch-stall-{}", std::process::id()));
+                let _ = fs::remove_dir_all(&dir);
+                let transfer = std::sync::Arc::new(Transfer::default());
+                let pause = std::sync::Arc::clone(&transfer);
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    pause.request(false);
+                });
+                let client = reqwest::Client::builder().no_proxy().build().unwrap();
+                let started = std::time::Instant::now();
+                let url = format!("http://127.0.0.1:{port}/model.bin");
+                let result = download_controlled(&client, &url, 1000, &"0".repeat(64), &dir, "model", &|_| {}, Some(&transfer)).await;
+                assert!(matches!(result, Err(AppError::Cancelled(_))), "a pause ends the download as stopped");
+                assert!(started.elapsed() < Duration::from_secs(5), "a pause does not wait for the next chunk");
+                assert_eq!(partial_len(&dir, "model"), 10, "the part that arrived is kept for resuming");
+                let _ = fs::remove_dir_all(&dir);
             });
-            let dir = std::env::temp_dir().join(format!("bs-fetch-stall-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let transfer = std::sync::Arc::new(Transfer::default());
-            let pause = std::sync::Arc::clone(&transfer);
-            tokio::spawn(async move {
-                tokio::time::sleep(Duration::from_millis(500)).await;
-                pause.request(false);
-            });
-            let client = reqwest::Client::builder().no_proxy().build().unwrap();
-            let started = std::time::Instant::now();
-            let url = format!("http://127.0.0.1:{port}/model.bin");
-            let result = download_controlled(&client, &url, 1000, &"0".repeat(64), &dir, "model", &|_| {}, Some(&transfer)).await;
-            assert!(matches!(result, Err(AppError::Cancelled(_))), "a pause ends the download as stopped");
-            assert!(started.elapsed() < Duration::from_secs(5), "a pause does not wait for the next chunk");
-            assert_eq!(partial_len(&dir, "model"), 10, "the part that arrived is kept for resuming");
-            let _ = fs::remove_dir_all(&dir);
-        });
+        }
     }
 }

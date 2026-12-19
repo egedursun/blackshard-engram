@@ -238,49 +238,53 @@ mod tests {
         assert!(tokio::time::timeout(BOUND, lost.notified()).await.is_ok(), "the managed loop was not woken");
     }
 
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn the_desktop_reserves_again_after_the_relay_restarts_moves_or_is_unreachable() {
-        let relay_key = identity::Keypair::generate_ed25519();
-        let relay_peer = relay_key.public().to_peer_id();
-        let at = |port: u16| -> Vec<Multiaddr> { vec![format!("/ip4/127.0.0.1/tcp/{port}/p2p/{relay_peer}").parse().unwrap()] };
-        let key = identity::Keypair::generate_ed25519();
-        let me = key.public().to_peer_id();
-        let cert = libp2p_webrtc::tokio::Certificate::generate(&mut rand::rng()).unwrap();
-        let (arrivals, _incoming) = mpsc::unbounded_channel();
-        let swarm = build(key, cert, arrivals).unwrap();
-        let link = Arc::new(Mutex::new(Link::Idle));
-        let lost = Arc::new(Notify::new());
-        let (_orders, orders_rx) = mpsc::unbounded_channel();
-        let (relay, relay_rx) = mpsc::unbounded_channel();
-        tokio::spawn(drive(swarm, orders_rx, relay_rx, Circuit::new(Arc::clone(&link), Arc::clone(&lost)), |_| {}));
-        let (tx, mut rx) = mpsc::unbounded_channel();
-
-        let first = free_port();
-        relay.send(Relay::Listen(at(first))).unwrap();
-        woken(&lost).await;
-        assert!(matches!(*link.lock(), Link::Trying(n) if n >= UNREACHABLE_AFTER), "{:?}", *link.lock());
-
-        let server = relay_server(relay_key.clone(), first, tx.clone());
-        reserved(&mut rx, me, &link).await;
-
-        server.abort();
-        let _ = server.await;
-        woken(&lost).await;
-        let server = relay_server(relay_key.clone(), first, tx.clone());
-        reserved(&mut rx, me, &link).await;
-
-        server.abort();
-        let _ = server.await;
-        let second = free_port();
-        let _server = relay_server(relay_key, second, tx);
-        relay.send(Relay::Listen(at(second))).unwrap();
-        reserved(&mut rx, me, &link).await;
-    }
-
     #[test]
     fn retries_back_off_from_a_second_to_half_a_minute() {
         assert_eq!(backoff(1), Duration::from_secs(1));
         assert_eq!(backoff(3), Duration::from_secs(4));
         assert_eq!(backoff(40), Duration::from_secs(LAST_RETRY_SECS));
+    }
+
+    mod integration {
+        use super::*;
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn the_desktop_reserves_again_after_the_relay_restarts_moves_or_is_unreachable() {
+            let relay_key = identity::Keypair::generate_ed25519();
+            let relay_peer = relay_key.public().to_peer_id();
+            let at = |port: u16| -> Vec<Multiaddr> { vec![format!("/ip4/127.0.0.1/tcp/{port}/p2p/{relay_peer}").parse().unwrap()] };
+            let key = identity::Keypair::generate_ed25519();
+            let me = key.public().to_peer_id();
+            let cert = libp2p_webrtc::tokio::Certificate::generate(&mut rand::rng()).unwrap();
+            let (arrivals, _incoming) = mpsc::unbounded_channel();
+            let swarm = build(key, cert, arrivals).unwrap();
+            let link = Arc::new(Mutex::new(Link::Idle));
+            let lost = Arc::new(Notify::new());
+            let (_orders, orders_rx) = mpsc::unbounded_channel();
+            let (relay, relay_rx) = mpsc::unbounded_channel();
+            tokio::spawn(drive(swarm, orders_rx, relay_rx, Circuit::new(Arc::clone(&link), Arc::clone(&lost)), |_| {}));
+            let (tx, mut rx) = mpsc::unbounded_channel();
+
+            let first = free_port();
+            relay.send(Relay::Listen(at(first))).unwrap();
+            woken(&lost).await;
+            assert!(matches!(*link.lock(), Link::Trying(n) if n >= UNREACHABLE_AFTER), "{:?}", *link.lock());
+
+            let server = relay_server(relay_key.clone(), first, tx.clone());
+            reserved(&mut rx, me, &link).await;
+
+            server.abort();
+            let _ = server.await;
+            woken(&lost).await;
+            let server = relay_server(relay_key.clone(), first, tx.clone());
+            reserved(&mut rx, me, &link).await;
+
+            server.abort();
+            let _ = server.await;
+            let second = free_port();
+            let _server = relay_server(relay_key, second, tx);
+            relay.send(Relay::Listen(at(second))).unwrap();
+            reserved(&mut rx, me, &link).await;
+        }
     }
 }

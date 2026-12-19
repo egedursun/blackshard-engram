@@ -402,25 +402,27 @@ pub fn extract(file_name: &str, bytes: &[u8]) -> AppResult<Extracted> {
 mod tests {
     use super::*;
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_document_attached_from_inside_the_runtime_is_still_read_as_text() {
-        let root = std::env::temp_dir().join(format!("bs-extract-runtime-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Deniz", 1).unwrap().id;
-        let mail = b"From: Deniz <deniz@example.com>\r\nTo: Ali <ali@example.com>\r\nSubject: Rapor\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMerhaba, rapor ektedir.\r\n";
-        let attached = crate::chat::attach(&data, &session, "rapor.eml", "message/rfc822", mail).unwrap();
-        assert_eq!(attached.kind, "document", "extraction never blocks on the runtime it is called from");
-        drop(data);
-        let _ = std::fs::remove_dir_all(root);
-    }
-
     #[test]
     fn converter_metadata_never_becomes_document_text() {
         let made = "---\nmeta-Generator: Cocoa HTML Writer\nmeta-CreationTime: \"2002\"\n---\n\n**Giriş**\n\nMetin.";
         assert_eq!(tidy_document(made), "**Giriş**\n\nMetin.");
         let real = "---\nBu bir ayraç değil, cümle: devamı\n---\nMetin.";
         assert!(tidy_document(real).starts_with("---"), "ordinary text that starts with a rule stays");
+    }
+
+    mod integration {
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_document_attached_from_inside_the_runtime_is_still_read_as_text() {
+            let root = std::env::temp_dir().join(format!("bs-extract-runtime-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let session = crate::chat::store::create_session(&data.conn().unwrap(), "Deniz", 1).unwrap().id;
+            let mail = b"From: Deniz <deniz@example.com>\r\nTo: Ali <ali@example.com>\r\nSubject: Rapor\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMerhaba, rapor ektedir.\r\n";
+            let attached = crate::chat::attach(&data, &session, "rapor.eml", "message/rfc822", mail).unwrap();
+            assert_eq!(attached.kind, "document", "extraction never blocks on the runtime it is called from");
+            drop(data);
+            let _ = std::fs::remove_dir_all(root);
+        }
     }
 }

@@ -42,14 +42,17 @@ pub fn accept(state: &AppState, now: i64) -> AppResult<Status> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn acceptance_is_remembered_for_the_app_version_that_showed_the_terms() {
-        let dir = std::env::temp_dir().join(format!("bs-terms-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let state = crate::state::AppState::open(dir.join("app")).unwrap();
-        assert_eq!(super::status(&state).accepted_version, None);
-        super::accept(&state, 1).unwrap();
-        assert_eq!(super::status(&state).accepted_version.as_deref(), Some(crate::VERSION));
-        let _ = std::fs::remove_dir_all(&dir);
+
+    mod integration {
+        #[test]
+        fn acceptance_is_remembered_for_the_app_version_that_showed_the_terms() {
+            let dir = std::env::temp_dir().join(format!("bs-terms-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let state = crate::state::AppState::open(dir.join("app")).unwrap();
+            assert_eq!(super::super::status(&state).accepted_version, None);
+            super::super::accept(&state, 1).unwrap();
+            assert_eq!(super::super::status(&state).accepted_version.as_deref(), Some(crate::VERSION));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }

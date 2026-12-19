@@ -374,49 +374,6 @@ mod tests {
     }
 
     #[test]
-    fn every_people_change_works_inside_and_outside_a_transaction() {
-        let dir = std::env::temp_dir().join(format!("bs-people-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let conn = crate::db::open(&dir.join("t.db")).unwrap();
-        let alone = create(&conn, &input("Ayşe"), "manual", 1).unwrap();
-        let tx = conn.unchecked_transaction().unwrap();
-        let inside = create(&tx, &input("Cem"), "manual", 2).unwrap();
-        update(&tx, &inside, &input("Cem Baran"), 3).unwrap();
-        assert!(update(&tx, &"f".repeat(32), &input("Yok"), 4).is_err());
-        delete(&tx, &alone).unwrap();
-        assert!(delete(&tx, &alone).is_err());
-        tx.commit().unwrap();
-        assert_eq!(list(&conn).unwrap().into_iter().map(|p| p.name).collect::<Vec<_>>(), vec!["Cem Baran".to_string()]);
-        update(&conn, &inside, &input("Cem"), 5).unwrap();
-        delete(&conn, &inside).unwrap();
-        assert!(list(&conn).unwrap().is_empty());
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn deleting_a_teller_keeps_the_anecdote_and_its_name() {
-        let dir = std::env::temp_dir().join(format!("bs-people-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let conn = crate::db::open(&dir.join("t.db")).unwrap();
-        let mom = create(&conn, &input("Ayşe"), "manual", 1).unwrap();
-        let other = create(&conn, &input("Ayşe"), "vcard", 1).unwrap();
-        assert_ne!(mom, other, "aynı ad iki ayrı kişi olabilmeli");
-        let when = crate::memory::When { spec: "1995".into(), precision: crate::memory::Precision::Year, from: "1995-01-01".into(), to: "1995-12-31".into() };
-        let id = "a".repeat(32);
-        crate::memory::set_manual_text(&conn, crate::memory::Book::Anecdotes, &id, &when, "Sen küçükken...", 2, 1).unwrap();
-        set_teller(&conn, &id, &mom).unwrap();
-        update(&conn, &mom, &input("Annem Ayşe"), 2).unwrap();
-        assert_eq!(teller(&conn, &id).unwrap().unwrap().name, "Annem Ayşe");
-        delete(&conn, &mom).unwrap();
-        let kept = teller(&conn, &id).unwrap().unwrap();
-        assert_eq!((kept.person_id, kept.name.as_str()), (None, "Annem Ayşe"));
-        assert!(crate::memory::get_entry(&conn, crate::memory::Book::Anecdotes, &id).unwrap().is_some());
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn invalid_dates_and_contacts_are_refused() {
         let bad = |d: PersonDate| clean(PersonInput { dates: vec![d], ..input("X") }).is_err();
         assert!(bad(PersonDate { label: "Doğum günü".into(), year: Some(2023), month: 2, day: 29 }));
@@ -425,25 +382,6 @@ mod tests {
         assert!(clean(PersonInput { contacts: vec![Contact { kind: "fax".into(), label: None, value: "1".into() }], ..input("X") }).is_err());
         assert!(same_contact("phone", "+90 532 111 22 33", "0532 111 2233"));
         assert!(!same_contact("phone", "112", "112"));
-    }
-
-    #[test]
-    fn deleting_a_person_keeps_their_name_on_the_conversations_they_were_recognised_in() {
-        let dir = std::env::temp_dir().join(format!("bs-people-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let conn = crate::db::open(&dir.join("t.db")).unwrap();
-        let mom = create(&conn, &input("Ayşe"), "speaker", 1).unwrap();
-        let exp = "a".repeat(32);
-        conn.execute_batch(&format!(
-            "INSERT INTO experiences (id, occurred_on, source, status, word_count, created_at, updated_at) VALUES ('{exp}', '2026-11-02', 'audio', 'ready', 40, 1, 1);
-             INSERT INTO experience_speakers (experience_id, speaker, label, person_id, is_self, automatic) VALUES ('{exp}', 'S1', NULL, '{mom}', 0, 1), ('{exp}', 'S2', 'Komşu', NULL, 0, 0);"
-        ))
-        .unwrap();
-        delete(&conn, &mom).unwrap();
-        let labels: Vec<(String, Option<String>)> = conn.prepare("SELECT speaker, label FROM experience_speakers ORDER BY speaker").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
-        assert_eq!(labels, vec![("S1".to_string(), Some("Ayşe".to_string())), ("S2".to_string(), Some("Komşu".to_string()))]);
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -471,6 +409,72 @@ mod tests {
         let found = |q: &str| crate::search::people_index::find_offline(&all, q, 5).into_iter().map(|m| m.id).collect::<Vec<_>>();
         for q in ["05321112233", "532 111 22 33", "ismail@acme.com", "ismail", "İsmail", "ISMAIL kaya"] {
             assert_eq!(found(q), vec!["a".to_string()], "query {q}");
+        }
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn every_people_change_works_inside_and_outside_a_transaction() {
+            let dir = std::env::temp_dir().join(format!("bs-people-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let conn = crate::db::open(&dir.join("t.db")).unwrap();
+            let alone = create(&conn, &input("Ayşe"), "manual", 1).unwrap();
+            let tx = conn.unchecked_transaction().unwrap();
+            let inside = create(&tx, &input("Cem"), "manual", 2).unwrap();
+            update(&tx, &inside, &input("Cem Baran"), 3).unwrap();
+            assert!(update(&tx, &"f".repeat(32), &input("Yok"), 4).is_err());
+            delete(&tx, &alone).unwrap();
+            assert!(delete(&tx, &alone).is_err());
+            tx.commit().unwrap();
+            assert_eq!(list(&conn).unwrap().into_iter().map(|p| p.name).collect::<Vec<_>>(), vec!["Cem Baran".to_string()]);
+            update(&conn, &inside, &input("Cem"), 5).unwrap();
+            delete(&conn, &inside).unwrap();
+            assert!(list(&conn).unwrap().is_empty());
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[test]
+        fn deleting_a_teller_keeps_the_anecdote_and_its_name() {
+            let dir = std::env::temp_dir().join(format!("bs-people-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let conn = crate::db::open(&dir.join("t.db")).unwrap();
+            let mom = create(&conn, &input("Ayşe"), "manual", 1).unwrap();
+            let other = create(&conn, &input("Ayşe"), "vcard", 1).unwrap();
+            assert_ne!(mom, other, "aynı ad iki ayrı kişi olabilmeli");
+            let when = crate::memory::When { spec: "1995".into(), precision: crate::memory::Precision::Year, from: "1995-01-01".into(), to: "1995-12-31".into() };
+            let id = "a".repeat(32);
+            crate::memory::set_manual_text(&conn, crate::memory::Book::Anecdotes, &id, &when, "Sen küçükken...", 2, 1).unwrap();
+            set_teller(&conn, &id, &mom).unwrap();
+            update(&conn, &mom, &input("Annem Ayşe"), 2).unwrap();
+            assert_eq!(teller(&conn, &id).unwrap().unwrap().name, "Annem Ayşe");
+            delete(&conn, &mom).unwrap();
+            let kept = teller(&conn, &id).unwrap().unwrap();
+            assert_eq!((kept.person_id, kept.name.as_str()), (None, "Annem Ayşe"));
+            assert!(crate::memory::get_entry(&conn, crate::memory::Book::Anecdotes, &id).unwrap().is_some());
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn deleting_a_person_keeps_their_name_on_the_conversations_they_were_recognised_in() {
+            let dir = std::env::temp_dir().join(format!("bs-people-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let conn = crate::db::open(&dir.join("t.db")).unwrap();
+            let mom = create(&conn, &input("Ayşe"), "speaker", 1).unwrap();
+            let exp = "a".repeat(32);
+            conn.execute_batch(&format!(
+                "INSERT INTO experiences (id, occurred_on, source, status, word_count, created_at, updated_at) VALUES ('{exp}', '2026-11-02', 'audio', 'ready', 40, 1, 1);
+             INSERT INTO experience_speakers (experience_id, speaker, label, person_id, is_self, automatic) VALUES ('{exp}', 'S1', NULL, '{mom}', 0, 1), ('{exp}', 'S2', 'Komşu', NULL, 0, 0);"
+            ))
+            .unwrap();
+            delete(&conn, &mom).unwrap();
+            let labels: Vec<(String, Option<String>)> = conn.prepare("SELECT speaker, label FROM experience_speakers ORDER BY speaker").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+            assert_eq!(labels, vec![("S1".to_string(), Some("Ayşe".to_string())), ("S2".to_string(), Some("Komşu".to_string()))]);
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
         }
     }
 }

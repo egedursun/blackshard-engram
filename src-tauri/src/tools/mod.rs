@@ -1044,24 +1044,6 @@ mod tests {
         Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap())
     }
 
-    #[test]
-    fn each_open_profile_has_its_own_tool_hub() {
-        let root = std::env::temp_dir().join(format!("bs-tools-hubs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let (a, b) = ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
-        let data_a = Arc::new(UserData::open(&root, a, crate::vault::Vault::for_tests(a)).unwrap());
-        let data_b = Arc::new(UserData::open(&root, b, crate::vault::Vault::for_tests(b)).unwrap());
-        let template = Hub::default();
-        let (hub_a, hub_b) = (template.fork(&data_a), template.fork(&data_b));
-        assert_eq!(hub_a.bound().map(|d| d.profile_id.clone()).as_deref(), Some(a));
-        assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b));
-        hub_a.reset();
-        assert!(hub_a.bound().is_none(), "locking a profile clears its own hub");
-        assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b), "and leaves the other profile's hub alone");
-        assert!(template.bound().is_none(), "the app-wide hub never holds a profile");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
     fn attach_doc(data: &UserData, session: &str, text: &str) -> String {
         crate::chat::attach(data, session, "rapor.txt", "text/plain", text.as_bytes()).unwrap().id
     }
@@ -1074,114 +1056,6 @@ mod tests {
     fn saved_id(text: &str) -> String {
         let start = text.find("\\\"id\\\":\\\"").expect("an id is returned") + 9;
         text[start..start + 32].to_string()
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn session_server_serves_agent_memory_and_documents_to_the_right_person() {
-        use rmcp::ServiceExt;
-        remote::crypto();
-        let data = temp_data("server");
-        let (session, other) = {
-            let conn = data.conn().unwrap();
-            (crate::chat::store::create_session(&conn, "A", 1).unwrap().id, crate::chat::store::create_session(&conn, "B", 1).unwrap().id)
-        };
-        let mut body = String::from("# Giriş\n\nBu rapor uzun bir belge.\n\n");
-        for i in 0..800 {
-            body.push_str(&format!("## Bölüm {i}\n\nSıradan bir paragraf, numara {i}.\n\n"));
-        }
-        body.push_str("## Sonuç\n\nAnnemle Kapadokya'ya gittiğimiz yaz unutulmazdı.\n");
-        let unsent = attach_doc(&data, &session, "gönderilmeyen taslak");
-        crate::chat::discard(&data, &session, &unsent).unwrap();
-        assert!(crate::chat::prepare_turn(&data, &session, "oku", std::slice::from_ref(&unsent), None).is_err(), "a discarded attachment is gone");
-        let id = attach_doc(&data, &session, &body);
-        let (stored, _) = crate::chat::prepare_turn(&data, &session, "oku", std::slice::from_ref(&id), None).unwrap();
-        assert!(stored["attachments"][0]["path"].as_str().unwrap().contains("memory"), "a sent attachment lives in agent memory");
-
-        let hub = Hub::default();
-        let url = hub.endpoint(&data, &session).await.unwrap().expect("araçlar açık olmalı");
-        let client = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.clone())).await.unwrap();
-        let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
-        for tool in ["doc_read", "image_view", "web_fetch", "memory_store", "memory_search", "memory_list", "memory_read", "memory_update", "memory_delete", "speaker_set"] {
-            assert!(names.contains(&tool.to_string()), "{tool} missing from {names:?}");
-        }
-        assert!(!names.contains(&"web_search".to_string()), "arama kurulu değilken listelenmemeli");
-        let outline = call(&client, "doc_outline", serde_json::json!({ "document_id": id })).await;
-        assert!(outline.contains("Sonuç"), "{}", &outline[..outline.len().min(400)]);
-        assert!(().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.replace(&session, &other))).await.is_err(), "one conversation's address never opens another conversation's tools");
-        let stranger = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(hub.endpoint(&data, &other).await.unwrap().unwrap())).await.unwrap();
-        assert!(call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "anonymous documents follow the clone into other conversations");
-
-        assert!(call(&client, "speaker_set", serde_json::json!({ "name": "Ayşe" })).await.contains("Ayşe"));
-        let saved = call(&client, "memory_store", serde_json::json!({ "content": "Ayşe'nin kızı Elif Ankara'da tıp okuyor." })).await;
-        let note = saved_id(&saved);
-        assert!(call(&client, "memory_read", serde_json::json!({ "ids": [note] })).await.contains("tıp okuyor"));
-        let hidden = call(&stranger, "memory_read", serde_json::json!({ "ids": [note] })).await;
-        assert!(!hidden.contains("tıp okuyor"), "{hidden}");
-        assert!(!call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "Ayşe's document stays hers once she is known");
-        let listed = call(&client, "memory_list", serde_json::json!({ "kinds": ["document", "note"] })).await;
-        assert!(listed.contains(&id) && listed.contains(&note), "{listed}");
-        assert!(call(&client, "memory_update", serde_json::json!({ "id": note, "content": "Elif artık İzmir'de." })).await.contains("İzmir"));
-        let summary = {
-            let conn = data.conn().unwrap();
-            crate::agent::save_summary(&conn, &crate::agent::SummaryInput { session: &session, content: "Ayşe ile konuştuk.", message_count: 2, covered_seq: 2, started_at: 1, last_message_at: 2 }, 3).unwrap().id
-        };
-        assert!(call(&client, "memory_delete", serde_json::json!({ "id": summary })).await.contains("read-only"));
-        assert!(call(&client, "memory_delete", serde_json::json!({ "id": note })).await.contains("forgotten"));
-        assert!(call(&client, "doc_search", serde_json::json!({ "query": "kapadokya" })).await.contains("not available"), "search needs the memory engine");
-
-        let bad = url.replace("/s/", "/x/");
-        assert!(().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(bad)).await.is_err());
-        registry::set_enabled(&data, DOCUMENTS, false).unwrap();
-        registry::set_enabled(&data, MEMORY, false).unwrap();
-        let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
-        assert!(!names.iter().any(|n| n.starts_with("doc_") || n.starts_with("memory_") || n.starts_with("image_")), "{names:?}");
-        let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
-        assert!(!input.text.contains("mode=\"tools\"") && input.text.contains("Annemle"));
-        registry::set_enabled(&data, DOCUMENTS, true).unwrap();
-        let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
-        assert!(input.text.contains("mode=\"tools\"") && !input.text.contains("Annemle"));
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn artifact_tools_view_edit_and_grow_long_pieces_by_line() {
-        let data = temp_data("artifact-tools");
-        let session = crate::chat::store::create_session(&data.conn().unwrap(), "A", 1).unwrap().id;
-        let hub = Hub::default();
-        let caller = Caller::Chat(session.clone());
-        let call = |name: &'static str, args: serde_json::Value| {
-            let hub = hub.clone();
-            let data = Arc::clone(&data);
-            let caller = caller.clone();
-            async move { serde_json::to_string(&hub.call(&data, &caller, name, args).await).unwrap() }
-        };
-        let names: Vec<String> = hub.catalog(&data).into_iter().map(|e| e.tool.name.to_string()).collect();
-        for tool in ["artifact_create", "artifact_view", "artifact_str_replace", "artifact_insert", "artifact_list"] {
-            assert!(names.contains(&tool.to_string()), "{tool}");
-        }
-        let body: String = (1..=3000).map(|i| format!("Satır {i}: anılarımızdan bir parça; o yaz Ayvalık'ta her sabah denize girer, akşamları iskelede balık tutardık.")).collect::<Vec<_>>().join("\n");
-        let made = call("artifact_create", serde_json::json!({ "title": "Uzun anı defteri", "kind": "document", "content": body })).await;
-        let start = made.find("\\\"id\\\":\\\"").unwrap() + 9;
-        let id = made[start..start + 32].to_string();
-        let first = call("artifact_view", serde_json::json!({ "id": id })).await;
-        assert!(first.contains("continue with view_range"), "a long piece is shown in parts");
-        let middle = call("artifact_view", serde_json::json!({ "id": id, "view_range": [1500, 1502] })).await;
-        assert!(middle.contains("Satır 1500") && middle.contains("Satır 1502") && !middle.contains("Satır 1503:"), "{middle}");
-        let changed = call("artifact_str_replace", serde_json::json!({ "id": id, "old_str": "Satır 1501: anılarımızdan bir parça; o yaz Ayvalık'ta her sabah denize girer, akşamları iskelede balık tutardık.", "new_str": "Satır 1501: Kapadokya'da balona bindik." })).await;
-        assert!(changed.contains("1501-1501") && changed.contains("Kapadokya"), "{changed}");
-        let missing = call("artifact_str_replace", serde_json::json!({ "id": id, "old_str": "yok böyle bir satır", "new_str": "x" })).await;
-        assert!(missing.contains("not found") && missing.contains("isError"), "{missing}");
-        let grown = call("artifact_insert", serde_json::json!({ "id": id, "insert_line": 3000, "text": "Son söz." })).await;
-        assert!(grown.contains("3001-3001"), "{grown}");
-        let listed = call("artifact_list", serde_json::json!({})).await;
-        assert!(listed.contains("Uzun anı defteri") && listed.contains("\\\"version\\\":3"), "{listed}");
-        let rewritten = call("artifact_create", serde_json::json!({ "id": id, "title": "Kısa defter", "kind": "document", "content": "tek satır" })).await;
-        assert!(rewritten.contains("Kısa defter") && rewritten.contains("\\\"version\\\":4"), "{rewritten}");
-        let names_for = |caller: Caller| hub.toolbox(PhotoTools::new(Arc::new(NoMemory)), &data, caller).tool_list().into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
-        assert!(names_for(Caller::Chat(session.clone())).iter().any(|n| n.ends_with("artifact_create")));
-        assert!(names_for(Caller::Mcp(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.ends_with("artifact_create")));
-        assert!(names_for(Caller::Api(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.ends_with("artifact_create")), "an API client gets the pieces as links under the answer");
-        registry::set_enabled(&data, ARTIFACTS, false).unwrap();
-        assert!(!hub.catalog(&data).iter().any(|e| e.tool.name.starts_with("artifact_")));
     }
 
     #[cfg(windows)]
@@ -1226,176 +1100,6 @@ mod tests {
         computer::room::remove(&data, &incoming);
         let gone = std::process::Command::new(&winbox).arg("remove").arg(&store).output().unwrap();
         assert!(gone.status.success(), "{}", String::from_utf8_lossy(&gone.stderr));
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn an_incoming_clone_hands_over_files_from_its_work_folder_and_nothing_else() {
-        if !computer::room::available() {
-            return;
-        }
-        use crate::collective::threads::{self, Thread};
-        let data = temp_data("room-give");
-        registry::set_enabled(&data, SYSTEM, true).unwrap();
-        let (incoming, own) = {
-            let conn = data.conn().unwrap();
-            crate::specters::update(&conn, &"f".repeat(32), "expert", crate::specters::Patch { mode: None, price_micro: None, everyone: None, people: None, workspace: Some(true) }).unwrap();
-            let incoming = crate::chat::store::create_session(&conn, "Deniz", 1).unwrap().id;
-            threads::add_thread(&conn, &Thread { direction: "in".into(), peer: "a1".repeat(16), conversation: "b2".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
-            crate::specters::set_session_selection(&conn, &incoming, Some(&["expert".to_string()])).unwrap();
-            (incoming, crate::chat::store::create_session(&conn, "Kendi", 1).unwrap().id)
-        };
-        let hub = Hub::default();
-        let names = |caller: Caller| hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
-        assert!(names(Caller::Chat(incoming.clone())).contains(&"file_send".to_string()), "an incoming chat with a workspace can attach its files");
-        assert!(!names(Caller::Chat(incoming.clone())).contains(&"file_open".to_string()) && names(Caller::Chat(own.clone())).contains(&"file_open".to_string()), "only the owner's own chats open files in the owner's apps");
-        assert!(!names(Caller::Chat(own.clone())).contains(&"file_send".to_string()), "the owner's own chat has nobody to send them to");
-        let files = computer::room::folder(&data, &incoming).unwrap().join("files");
-        std::fs::create_dir_all(files.join("out")).unwrap();
-        std::fs::write(files.join("out/primes.txt"), "2 3 5 7").unwrap();
-        let secret = files.parent().unwrap().parent().unwrap().join("secret.txt");
-        std::fs::write(&secret, "gizli").unwrap();
-        let caller = Caller::Chat(incoming.clone());
-        let given = hub.call(&data, &caller, "file_send", serde_json::json!({ "path": "out/primes.txt" })).await;
-        assert_ne!(given.is_error, Some(true));
-        let text: String = given.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
-        let attach = serde_json::from_str::<serde_json::Value>(&text).unwrap()["attach"].as_str().unwrap().to_string();
-        let content = serde_json::json!({ "blocks": [{ "type": "tool", "name": "file_send", "status": "done", "result": text }] });
-        assert_eq!(crate::collective::cards::made_in(&content), vec![attach.clone()], "what the clone attached rides on its reply");
-        let mut letter = crate::collective::letters::Letter::text("al");
-        crate::collective::cards::pack(&data, &incoming, &[attach], &mut letter).unwrap();
-        assert_eq!((letter.head.files.len(), letter.head.files[0].name.as_str(), letter.files[0].as_slice()), (1, "primes.txt", b"2 3 5 7".as_slice()));
-        for outside in ["../../secret.txt".to_string(), secret.to_string_lossy().into_owned(), "yok.txt".to_string()] {
-            let refused = hub.call(&data, &caller, "file_send", serde_json::json!({ "path": outside })).await;
-            assert_eq!(refused.is_error, Some(true), "{outside} is not in the work folder");
-        }
-        let probe = |old: &'static str| {
-            let (hub, data, caller, path) = (hub.clone(), Arc::clone(&data), caller.clone(), secret.to_string_lossy().into_owned());
-            async move { serde_json::to_string(&hub.call(&data, &caller, "file_str_replace", serde_json::json!({ "path": path, "old_str": old, "new_str": "x" })).await).unwrap() }
-        };
-        assert_eq!(probe("gizli").await, probe("başka").await, "editing a file outside the work folder reveals nothing about what it holds");
-        assert_eq!(std::fs::read_to_string(&secret).unwrap(), "gizli");
-        assert_eq!(crate::agent::artifacts::without_extension("primes.py", &["py"]), "primes");
-        assert_eq!(crate::agent::artifacts::without_extension("Rapor.PDF", &["pdf"]), "Rapor");
-        assert_eq!(crate::agent::artifacts::without_extension(".py", &["py"]), ".py");
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn each_caller_gets_only_the_tools_it_can_use_and_files_respect_the_workspace() {
-        let data = temp_data("computer-hub");
-        let session = crate::chat::store::create_session(&data.conn().unwrap(), "A", 1).unwrap().id;
-        for id in [SYSTEM, SCREEN] {
-            registry::set_enabled(&data, id, true).unwrap();
-        }
-        let hub = Hub::default();
-        let names = |caller: Caller| hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
-        let chat = names(Caller::Chat(session.clone()));
-        for tool in ["shell_run", "file_view", "file_create", "file_str_replace", "file_insert", "computer", "task_create", "trigger_create", "agent_run"] {
-            assert!(chat.contains(&tool.to_string()), "chat lacks {tool}");
-        }
-        let helper = names(Caller::Agent(session.clone(), "r1-0".into()));
-        assert!(helper.contains(&"shell_run".to_string()) && helper.contains(&"task_create".to_string()));
-        assert!(!helper.contains(&"computer".to_string()) && !helper.contains(&"agent_run".to_string()), "helpers share no screen and start no helpers");
-        let api = names(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
-        assert!(api.iter().all(|n| !["shell_run", "file_view", "computer", "task_create", "trigger_create", "agent_run", "listen_audio", "artifact_export"].contains(&n.as_str())), "without a conversation to work in, nothing that needs one is offered: {api:?}");
-        let working = |outside: fn(Arc<crate::agent::SpeakerCell>) -> Caller| {
-            let cell = crate::agent::SpeakerCell::new(None, false);
-            cell.set_work(Some(session.clone()));
-            names(outside(cell))
-        };
-        for (label, tools) in [("api", working(Caller::Api)), ("mcp", working(Caller::Mcp))] {
-            for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "memory_search", "memory_list", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
-                assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
-            }
-            assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");
-        }
-        assert!(hub.data_catalog(&data).iter().any(|t| t.name == "shell_run") && !hub.data_catalog(&data).iter().any(|t| t.name == "ask_user"), "the MCP server lists what an MCP connection can call");
-        assert!(chat.contains(&"ask_user".to_string()) && chat.contains(&"stay_silent".to_string()));
-        assert!(!helper.contains(&"ask_user".to_string()) && helper.contains(&"stay_silent".to_string()), "nobody is there to answer a helper");
-        assert!(helper.contains(&"reach_out".to_string()) && chat.contains(&"reach_out".to_string()), "any work in the app can let the person know");
-        assert!(["reach_out_list", "agent_message", "agent_list", "agent_status"].iter().all(|t| chat.contains(&t.to_string())));
-        assert!(names(Caller::Agent(session.clone(), "proactive".into())).contains(&"reach_out".to_string()));
-        assert!(!api.contains(&"ask_user".to_string()) && api.contains(&"stay_silent".to_string()), "API clients get silence, not questions");
-        let mcp = names(Caller::Mcp(crate::agent::SpeakerCell::new(None, false)));
-        assert!(!mcp.contains(&"ask_user".to_string()) && !mcp.contains(&"stay_silent".to_string()));
-        assert!(chat.contains(&"listen_audio".to_string()) && helper.contains(&"listen_audio".to_string()), "every conversation in the app can listen");
-        assert!(mcp.contains(&"file_send".to_string()) && hub.data_catalog(&data).iter().any(|t| t.name == "file_send"), "an MCP client hands files over the way a chat attaches them");
-        assert!([&chat, &helper, &api].iter().all(|c| !c.contains(&"file_send".to_string())), "in the app and the API files come as attachments");
-        let refused = hub.call(&data, &Caller::Api(crate::agent::SpeakerCell::new(None, false)), "listen_audio", serde_json::json!({ "path": "/etc/hosts" })).await;
-        assert_eq!(refused.is_error, Some(true));
-        let refused = hub.call(&data, &Caller::Mcp(crate::agent::SpeakerCell::new(None, false)), "shell_run", serde_json::json!({ "command": "echo selam" })).await;
-        assert_eq!(refused.is_error, Some(true), "a client can't call a tool it wasn't offered");
-        let persona = crate::chat::Persona { name: "Elif Aksoy".into(), birth_date: None, gender: Default::default() };
-        let settings = crate::chat::ChatSettings::default();
-        let prompt_for = |caller: Caller| {
-            let viewer = caller.viewer(&data.conn().unwrap()).unwrap();
-            crate::chat::render_prompt(&data, &persona, &settings, &viewer).unwrap()
-        };
-        let in_chat = prompt_for(Caller::Chat(session.clone()));
-        assert!(in_chat.contains("`ask_user`") && in_chat.contains("`stay_silent`") && in_chat.contains("`listen_audio`"));
-        let in_helper = prompt_for(Caller::Agent(session.clone(), "r1-0".into()));
-        assert!(!in_helper.contains("`ask_user`"), "the prompt never offers a tool the caller lacks");
-        let in_api = prompt_for(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
-        assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`") && !in_api.contains("listen_audio") && !in_api.contains("shell_run"), "without a conversation to work in, the prompt doesn't promise those tools");
-        let api_at_work = {
-            let cell = crate::agent::SpeakerCell::new(None, false);
-            cell.set_work(Some(session.clone()));
-            prompt_for(Caller::Api(cell))
-        };
-        assert!(api_at_work.contains("`shell_run`") && api_at_work.contains("`trigger_create`") && api_at_work.contains("`reach_out`") && api_at_work.contains("`artifact_create`") && !api_at_work.contains("`ask_user`"), "an API connection is told about everything it can call");
-        assert!(in_chat.contains("`proactive_update`") && in_chat.contains("`reach_out`"));
-        assert!(!in_chat.contains("file_send") && !in_api.contains("file_send"));
-        for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap()] {
-            assert!(text.contains("`file_send`") && text.contains("blackshard://archive/"), "MCP clients are told how to hand over files and read them back");
-        }
-        for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_persona(&data, &persona, &settings).unwrap()] {
-            assert!(text.contains("`shell_run`") && text.contains("`trigger_create`") && text.contains("`reach_out`"), "an MCP connection is told about the work it can do");
-            assert!(["stay_silent", "ask_user"].iter().all(|tool| !text.contains(tool)), "MCP clients only get what they can call");
-        }
-
-        registry::set_tool(&data, AUDIO, "listen_audio", false).unwrap();
-        assert!(!names(Caller::Chat(session.clone())).contains(&"listen_audio".to_string()) && !prompt_for(Caller::Chat(session.clone())).contains("listen_audio"), "turned off, it is gone from the tools and the prompt");
-        registry::set_tool(&data, AUDIO, "listen_audio", true).unwrap();
-
-        let workspace = std::env::temp_dir().join(format!("bs-ws-hub-{}", std::process::id()));
-        crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: false , room: None }).unwrap();
-        let _ = std::fs::remove_dir_all(crate::chat::chat_dir(&data));
-        assert_eq!(crate::tools::computer::real_path(&crate::chat::turn_dir(&data)), crate::tools::computer::real_path(&workspace), "turns run in the workspace when the shell tools are on");
-        assert!(crate::chat::chat_dir(&data).is_dir(), "the app's own chat folder still exists for prompts and staging");
-
-        let caller = Caller::Chat(session.clone());
-        let call = |name: &'static str, args: serde_json::Value| {
-            let hub = hub.clone();
-            let data = Arc::clone(&data);
-            let caller = caller.clone();
-            async move { serde_json::to_string(&hub.call(&data, &caller, name, args).await).unwrap() }
-        };
-        let made = call("file_create", serde_json::json!({ "path": "notlar/liste.md", "file_text": "- süt\n- ekmek" })).await;
-        assert!(made.contains("\\\"created\\\":true"), "{made}");
-        let changed = call("file_str_replace", serde_json::json!({ "path": "notlar/liste.md", "old_str": "- ekmek", "new_str": "- ekmek\n- erik" })).await;
-        assert!(changed.contains("2-3"), "{changed}");
-        let added = call("file_insert", serde_json::json!({ "path": "notlar/liste.md", "insert_line": 0, "new_str": "# Market" })).await;
-        assert!(!added.contains("isError\\\":true"), "{added}");
-        assert_eq!(std::fs::read_to_string(workspace.join("notlar/liste.md")).unwrap(), "# Market\n- süt\n- ekmek\n- erik");
-        let viewed = call("file_view", serde_json::json!({ "path": "notlar", "view_range": [1, 2] })).await;
-        assert!(viewed.contains("liste.md"), "{viewed}");
-        let command = if cfg!(windows) { "pwd" } else { "wc -l < notlar/liste.md && pwd" };
-        if !crate::tools::computer::sandbox_available() {
-            for pattern in ["wc *", "pwd"] {
-                crate::tools::computer::rules::add(&data, crate::tools::computer::rules::Kind::Shell, pattern, 1).unwrap();
-            }
-        }
-        let ran = call("shell_run", serde_json::json!({ "command": command })).await;
-        assert!(ran.contains("\\\"exit_code\\\":0") && ran.contains("bs-ws-hub"), "{ran}");
-        let outside = dirs::home_dir().unwrap().join(format!("bs-outside-{}.txt", std::process::id()));
-        let denied = call("file_create", serde_json::json!({ "path": outside.to_string_lossy(), "file_text": "x" })).await;
-        assert!(denied.contains("did not allow") && !outside.exists(), "writing outside the workspace waits for the person: {denied}");
-        let scheduled = tokio::time::timeout(std::time::Duration::from_secs(5), call("trigger_create", serde_json::json!({ "name": "Sabah", "kind": "cron", "cron": "0 9 * * *", "prompt": "Günü özetle" }))).await.expect("setting up a trigger never blocks the database");
-        assert!(scheduled.contains("next_run"), "{scheduled}");
-        let task = tokio::time::timeout(std::time::Duration::from_secs(5), call("task_create", serde_json::json!({ "title": "Hediye bul", "due": "2026-12-20" }))).await.unwrap();
-        assert!(task.contains("Hediye bul"), "{task}");
-        let watched = call("trigger_create", serde_json::json!({ "name": "Klasör", "kind": "folder", "folder": "notlar", "prompt": "Bak" })).await;
-        assert!(watched.contains("bs-ws-hub") && watched.contains("notlar"), "a relative folder resolves inside the workspace: {watched}");
-        let _ = std::fs::remove_dir_all(&workspace);
     }
 
     struct NoMemory;
@@ -1517,5 +1221,305 @@ mod tests {
         assert!(!raw.contains("gizli"), "sırlar ayarlarda düz metin olmamalı");
         hub.delete(&data, &view.id).unwrap();
         assert!(hub.catalog(&data).iter().all(|e| !matches!(e.owner, Owner::Remote(_))));
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn each_open_profile_has_its_own_tool_hub() {
+            let root = std::env::temp_dir().join(format!("bs-tools-hubs-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let (a, b) = ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+            let data_a = Arc::new(UserData::open(&root, a, crate::vault::Vault::for_tests(a)).unwrap());
+            let data_b = Arc::new(UserData::open(&root, b, crate::vault::Vault::for_tests(b)).unwrap());
+            let template = Hub::default();
+            let (hub_a, hub_b) = (template.fork(&data_a), template.fork(&data_b));
+            assert_eq!(hub_a.bound().map(|d| d.profile_id.clone()).as_deref(), Some(a));
+            assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b));
+            hub_a.reset();
+            assert!(hub_a.bound().is_none(), "locking a profile clears its own hub");
+            assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b), "and leaves the other profile's hub alone");
+            assert!(template.bound().is_none(), "the app-wide hub never holds a profile");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn session_server_serves_agent_memory_and_documents_to_the_right_person() {
+            use rmcp::ServiceExt;
+            remote::crypto();
+            let data = temp_data("server");
+            let (session, other) = {
+                let conn = data.conn().unwrap();
+                (crate::chat::store::create_session(&conn, "A", 1).unwrap().id, crate::chat::store::create_session(&conn, "B", 1).unwrap().id)
+            };
+            let mut body = String::from("# Giriş\n\nBu rapor uzun bir belge.\n\n");
+            for i in 0..800 {
+                body.push_str(&format!("## Bölüm {i}\n\nSıradan bir paragraf, numara {i}.\n\n"));
+            }
+            body.push_str("## Sonuç\n\nAnnemle Kapadokya'ya gittiğimiz yaz unutulmazdı.\n");
+            let unsent = attach_doc(&data, &session, "gönderilmeyen taslak");
+            crate::chat::discard(&data, &session, &unsent).unwrap();
+            assert!(crate::chat::prepare_turn(&data, &session, "oku", std::slice::from_ref(&unsent), None).is_err(), "a discarded attachment is gone");
+            let id = attach_doc(&data, &session, &body);
+            let (stored, _) = crate::chat::prepare_turn(&data, &session, "oku", std::slice::from_ref(&id), None).unwrap();
+            assert!(stored["attachments"][0]["path"].as_str().unwrap().contains("memory"), "a sent attachment lives in agent memory");
+
+            let hub = Hub::default();
+            let url = hub.endpoint(&data, &session).await.unwrap().expect("araçlar açık olmalı");
+            let client = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.clone())).await.unwrap();
+            let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
+            for tool in ["doc_read", "image_view", "web_fetch", "memory_store", "memory_search", "memory_list", "memory_read", "memory_update", "memory_delete", "speaker_set"] {
+                assert!(names.contains(&tool.to_string()), "{tool} missing from {names:?}");
+            }
+            assert!(!names.contains(&"web_search".to_string()), "arama kurulu değilken listelenmemeli");
+            let outline = call(&client, "doc_outline", serde_json::json!({ "document_id": id })).await;
+            assert!(outline.contains("Sonuç"), "{}", &outline[..outline.len().min(400)]);
+            assert!(().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.replace(&session, &other))).await.is_err(), "one conversation's address never opens another conversation's tools");
+            let stranger = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(hub.endpoint(&data, &other).await.unwrap().unwrap())).await.unwrap();
+            assert!(call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "anonymous documents follow the clone into other conversations");
+
+            assert!(call(&client, "speaker_set", serde_json::json!({ "name": "Ayşe" })).await.contains("Ayşe"));
+            let saved = call(&client, "memory_store", serde_json::json!({ "content": "Ayşe'nin kızı Elif Ankara'da tıp okuyor." })).await;
+            let note = saved_id(&saved);
+            assert!(call(&client, "memory_read", serde_json::json!({ "ids": [note] })).await.contains("tıp okuyor"));
+            let hidden = call(&stranger, "memory_read", serde_json::json!({ "ids": [note] })).await;
+            assert!(!hidden.contains("tıp okuyor"), "{hidden}");
+            assert!(!call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "Ayşe's document stays hers once she is known");
+            let listed = call(&client, "memory_list", serde_json::json!({ "kinds": ["document", "note"] })).await;
+            assert!(listed.contains(&id) && listed.contains(&note), "{listed}");
+            assert!(call(&client, "memory_update", serde_json::json!({ "id": note, "content": "Elif artık İzmir'de." })).await.contains("İzmir"));
+            let summary = {
+                let conn = data.conn().unwrap();
+                crate::agent::save_summary(&conn, &crate::agent::SummaryInput { session: &session, content: "Ayşe ile konuştuk.", message_count: 2, covered_seq: 2, started_at: 1, last_message_at: 2 }, 3).unwrap().id
+            };
+            assert!(call(&client, "memory_delete", serde_json::json!({ "id": summary })).await.contains("read-only"));
+            assert!(call(&client, "memory_delete", serde_json::json!({ "id": note })).await.contains("forgotten"));
+            assert!(call(&client, "doc_search", serde_json::json!({ "query": "kapadokya" })).await.contains("not available"), "search needs the memory engine");
+
+            let bad = url.replace("/s/", "/x/");
+            assert!(().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(bad)).await.is_err());
+            registry::set_enabled(&data, DOCUMENTS, false).unwrap();
+            registry::set_enabled(&data, MEMORY, false).unwrap();
+            let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
+            assert!(!names.iter().any(|n| n.starts_with("doc_") || n.starts_with("memory_") || n.starts_with("image_")), "{names:?}");
+            let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
+            assert!(!input.text.contains("mode=\"tools\"") && input.text.contains("Annemle"));
+            registry::set_enabled(&data, DOCUMENTS, true).unwrap();
+            let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
+            assert!(input.text.contains("mode=\"tools\"") && !input.text.contains("Annemle"));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn artifact_tools_view_edit_and_grow_long_pieces_by_line() {
+            let data = temp_data("artifact-tools");
+            let session = crate::chat::store::create_session(&data.conn().unwrap(), "A", 1).unwrap().id;
+            let hub = Hub::default();
+            let caller = Caller::Chat(session.clone());
+            let call = |name: &'static str, args: serde_json::Value| {
+                let hub = hub.clone();
+                let data = Arc::clone(&data);
+                let caller = caller.clone();
+                async move { serde_json::to_string(&hub.call(&data, &caller, name, args).await).unwrap() }
+            };
+            let names: Vec<String> = hub.catalog(&data).into_iter().map(|e| e.tool.name.to_string()).collect();
+            for tool in ["artifact_create", "artifact_view", "artifact_str_replace", "artifact_insert", "artifact_list"] {
+                assert!(names.contains(&tool.to_string()), "{tool}");
+            }
+            let body: String = (1..=3000).map(|i| format!("Satır {i}: anılarımızdan bir parça; o yaz Ayvalık'ta her sabah denize girer, akşamları iskelede balık tutardık.")).collect::<Vec<_>>().join("\n");
+            let made = call("artifact_create", serde_json::json!({ "title": "Uzun anı defteri", "kind": "document", "content": body })).await;
+            let start = made.find("\\\"id\\\":\\\"").unwrap() + 9;
+            let id = made[start..start + 32].to_string();
+            let first = call("artifact_view", serde_json::json!({ "id": id })).await;
+            assert!(first.contains("continue with view_range"), "a long piece is shown in parts");
+            let middle = call("artifact_view", serde_json::json!({ "id": id, "view_range": [1500, 1502] })).await;
+            assert!(middle.contains("Satır 1500") && middle.contains("Satır 1502") && !middle.contains("Satır 1503:"), "{middle}");
+            let changed = call("artifact_str_replace", serde_json::json!({ "id": id, "old_str": "Satır 1501: anılarımızdan bir parça; o yaz Ayvalık'ta her sabah denize girer, akşamları iskelede balık tutardık.", "new_str": "Satır 1501: Kapadokya'da balona bindik." })).await;
+            assert!(changed.contains("1501-1501") && changed.contains("Kapadokya"), "{changed}");
+            let missing = call("artifact_str_replace", serde_json::json!({ "id": id, "old_str": "yok böyle bir satır", "new_str": "x" })).await;
+            assert!(missing.contains("not found") && missing.contains("isError"), "{missing}");
+            let grown = call("artifact_insert", serde_json::json!({ "id": id, "insert_line": 3000, "text": "Son söz." })).await;
+            assert!(grown.contains("3001-3001"), "{grown}");
+            let listed = call("artifact_list", serde_json::json!({})).await;
+            assert!(listed.contains("Uzun anı defteri") && listed.contains("\\\"version\\\":3"), "{listed}");
+            let rewritten = call("artifact_create", serde_json::json!({ "id": id, "title": "Kısa defter", "kind": "document", "content": "tek satır" })).await;
+            assert!(rewritten.contains("Kısa defter") && rewritten.contains("\\\"version\\\":4"), "{rewritten}");
+            let names_for = |caller: Caller| hub.toolbox(PhotoTools::new(Arc::new(NoMemory)), &data, caller).tool_list().into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
+            assert!(names_for(Caller::Chat(session.clone())).iter().any(|n| n.ends_with("artifact_create")));
+            assert!(names_for(Caller::Mcp(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.ends_with("artifact_create")));
+            assert!(names_for(Caller::Api(crate::agent::SpeakerCell::new(None, false))).iter().any(|n| n.ends_with("artifact_create")), "an API client gets the pieces as links under the answer");
+            registry::set_enabled(&data, ARTIFACTS, false).unwrap();
+            assert!(!hub.catalog(&data).iter().any(|e| e.tool.name.starts_with("artifact_")));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_incoming_clone_hands_over_files_from_its_work_folder_and_nothing_else() {
+            if !computer::room::available() {
+                return;
+            }
+            use crate::collective::threads::{self, Thread};
+            let data = temp_data("room-give");
+            registry::set_enabled(&data, SYSTEM, true).unwrap();
+            let (incoming, own) = {
+                let conn = data.conn().unwrap();
+                crate::specters::update(&conn, &"f".repeat(32), "expert", crate::specters::Patch { mode: None, price_micro: None, everyone: None, people: None, workspace: Some(true) }).unwrap();
+                let incoming = crate::chat::store::create_session(&conn, "Deniz", 1).unwrap().id;
+                threads::add_thread(&conn, &Thread { direction: "in".into(), peer: "a1".repeat(16), conversation: "b2".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+                crate::specters::set_session_selection(&conn, &incoming, Some(&["expert".to_string()])).unwrap();
+                (incoming, crate::chat::store::create_session(&conn, "Kendi", 1).unwrap().id)
+            };
+            let hub = Hub::default();
+            let names = |caller: Caller| hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
+            assert!(names(Caller::Chat(incoming.clone())).contains(&"file_send".to_string()), "an incoming chat with a workspace can attach its files");
+            assert!(!names(Caller::Chat(incoming.clone())).contains(&"file_open".to_string()) && names(Caller::Chat(own.clone())).contains(&"file_open".to_string()), "only the owner's own chats open files in the owner's apps");
+            assert!(!names(Caller::Chat(own.clone())).contains(&"file_send".to_string()), "the owner's own chat has nobody to send them to");
+            let files = computer::room::folder(&data, &incoming).unwrap().join("files");
+            std::fs::create_dir_all(files.join("out")).unwrap();
+            std::fs::write(files.join("out/primes.txt"), "2 3 5 7").unwrap();
+            let secret = files.parent().unwrap().parent().unwrap().join("secret.txt");
+            std::fs::write(&secret, "gizli").unwrap();
+            let caller = Caller::Chat(incoming.clone());
+            let given = hub.call(&data, &caller, "file_send", serde_json::json!({ "path": "out/primes.txt" })).await;
+            assert_ne!(given.is_error, Some(true));
+            let text: String = given.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+            let attach = serde_json::from_str::<serde_json::Value>(&text).unwrap()["attach"].as_str().unwrap().to_string();
+            let content = serde_json::json!({ "blocks": [{ "type": "tool", "name": "file_send", "status": "done", "result": text }] });
+            assert_eq!(crate::collective::cards::made_in(&content), vec![attach.clone()], "what the clone attached rides on its reply");
+            let mut letter = crate::collective::letters::Letter::text("al");
+            crate::collective::cards::pack(&data, &incoming, &[attach], &mut letter).unwrap();
+            assert_eq!((letter.head.files.len(), letter.head.files[0].name.as_str(), letter.files[0].as_slice()), (1, "primes.txt", b"2 3 5 7".as_slice()));
+            for outside in ["../../secret.txt".to_string(), secret.to_string_lossy().into_owned(), "yok.txt".to_string()] {
+                let refused = hub.call(&data, &caller, "file_send", serde_json::json!({ "path": outside })).await;
+                assert_eq!(refused.is_error, Some(true), "{outside} is not in the work folder");
+            }
+            let probe = |old: &'static str| {
+                let (hub, data, caller, path) = (hub.clone(), Arc::clone(&data), caller.clone(), secret.to_string_lossy().into_owned());
+                async move { serde_json::to_string(&hub.call(&data, &caller, "file_str_replace", serde_json::json!({ "path": path, "old_str": old, "new_str": "x" })).await).unwrap() }
+            };
+            assert_eq!(probe("gizli").await, probe("başka").await, "editing a file outside the work folder reveals nothing about what it holds");
+            assert_eq!(std::fs::read_to_string(&secret).unwrap(), "gizli");
+            assert_eq!(crate::agent::artifacts::without_extension("primes.py", &["py"]), "primes");
+            assert_eq!(crate::agent::artifacts::without_extension("Rapor.PDF", &["pdf"]), "Rapor");
+            assert_eq!(crate::agent::artifacts::without_extension(".py", &["py"]), ".py");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn each_caller_gets_only_the_tools_it_can_use_and_files_respect_the_workspace() {
+            let data = temp_data("computer-hub");
+            let session = crate::chat::store::create_session(&data.conn().unwrap(), "A", 1).unwrap().id;
+            for id in [SYSTEM, SCREEN] {
+                registry::set_enabled(&data, id, true).unwrap();
+            }
+            let hub = Hub::default();
+            let names = |caller: Caller| hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
+            let chat = names(Caller::Chat(session.clone()));
+            for tool in ["shell_run", "file_view", "file_create", "file_str_replace", "file_insert", "computer", "task_create", "trigger_create", "agent_run"] {
+                assert!(chat.contains(&tool.to_string()), "chat lacks {tool}");
+            }
+            let helper = names(Caller::Agent(session.clone(), "r1-0".into()));
+            assert!(helper.contains(&"shell_run".to_string()) && helper.contains(&"task_create".to_string()));
+            assert!(!helper.contains(&"computer".to_string()) && !helper.contains(&"agent_run".to_string()), "helpers share no screen and start no helpers");
+            let api = names(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
+            assert!(api.iter().all(|n| !["shell_run", "file_view", "computer", "task_create", "trigger_create", "agent_run", "listen_audio", "artifact_export"].contains(&n.as_str())), "without a conversation to work in, nothing that needs one is offered: {api:?}");
+            let working = |outside: fn(Arc<crate::agent::SpeakerCell>) -> Caller| {
+                let cell = crate::agent::SpeakerCell::new(None, false);
+                cell.set_work(Some(session.clone()));
+                names(outside(cell))
+            };
+            for (label, tools) in [("api", working(Caller::Api)), ("mcp", working(Caller::Mcp))] {
+                for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "memory_search", "memory_list", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
+                    assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
+                }
+                assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");
+            }
+            assert!(hub.data_catalog(&data).iter().any(|t| t.name == "shell_run") && !hub.data_catalog(&data).iter().any(|t| t.name == "ask_user"), "the MCP server lists what an MCP connection can call");
+            assert!(chat.contains(&"ask_user".to_string()) && chat.contains(&"stay_silent".to_string()));
+            assert!(!helper.contains(&"ask_user".to_string()) && helper.contains(&"stay_silent".to_string()), "nobody is there to answer a helper");
+            assert!(helper.contains(&"reach_out".to_string()) && chat.contains(&"reach_out".to_string()), "any work in the app can let the person know");
+            assert!(["reach_out_list", "agent_message", "agent_list", "agent_status"].iter().all(|t| chat.contains(&t.to_string())));
+            assert!(names(Caller::Agent(session.clone(), "proactive".into())).contains(&"reach_out".to_string()));
+            assert!(!api.contains(&"ask_user".to_string()) && api.contains(&"stay_silent".to_string()), "API clients get silence, not questions");
+            let mcp = names(Caller::Mcp(crate::agent::SpeakerCell::new(None, false)));
+            assert!(!mcp.contains(&"ask_user".to_string()) && !mcp.contains(&"stay_silent".to_string()));
+            assert!(chat.contains(&"listen_audio".to_string()) && helper.contains(&"listen_audio".to_string()), "every conversation in the app can listen");
+            assert!(mcp.contains(&"file_send".to_string()) && hub.data_catalog(&data).iter().any(|t| t.name == "file_send"), "an MCP client hands files over the way a chat attaches them");
+            assert!([&chat, &helper, &api].iter().all(|c| !c.contains(&"file_send".to_string())), "in the app and the API files come as attachments");
+            let refused = hub.call(&data, &Caller::Api(crate::agent::SpeakerCell::new(None, false)), "listen_audio", serde_json::json!({ "path": "/etc/hosts" })).await;
+            assert_eq!(refused.is_error, Some(true));
+            let refused = hub.call(&data, &Caller::Mcp(crate::agent::SpeakerCell::new(None, false)), "shell_run", serde_json::json!({ "command": "echo selam" })).await;
+            assert_eq!(refused.is_error, Some(true), "a client can't call a tool it wasn't offered");
+            let persona = crate::chat::Persona { name: "Elif Aksoy".into(), birth_date: None, gender: Default::default() };
+            let settings = crate::chat::ChatSettings::default();
+            let prompt_for = |caller: Caller| {
+                let viewer = caller.viewer(&data.conn().unwrap()).unwrap();
+                crate::chat::render_prompt(&data, &persona, &settings, &viewer).unwrap()
+            };
+            let in_chat = prompt_for(Caller::Chat(session.clone()));
+            assert!(in_chat.contains("`ask_user`") && in_chat.contains("`stay_silent`") && in_chat.contains("`listen_audio`"));
+            let in_helper = prompt_for(Caller::Agent(session.clone(), "r1-0".into()));
+            assert!(!in_helper.contains("`ask_user`"), "the prompt never offers a tool the caller lacks");
+            let in_api = prompt_for(Caller::Api(crate::agent::SpeakerCell::new(None, false)));
+            assert!(in_api.contains("`stay_silent`") && !in_api.contains("`ask_user`") && !in_api.contains("listen_audio") && !in_api.contains("shell_run"), "without a conversation to work in, the prompt doesn't promise those tools");
+            let api_at_work = {
+                let cell = crate::agent::SpeakerCell::new(None, false);
+                cell.set_work(Some(session.clone()));
+                prompt_for(Caller::Api(cell))
+            };
+            assert!(api_at_work.contains("`shell_run`") && api_at_work.contains("`trigger_create`") && api_at_work.contains("`reach_out`") && api_at_work.contains("`artifact_create`") && !api_at_work.contains("`ask_user`"), "an API connection is told about everything it can call");
+            assert!(in_chat.contains("`proactive_update`") && in_chat.contains("`reach_out`"));
+            assert!(!in_chat.contains("file_send") && !in_api.contains("file_send"));
+            for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_instructions(&data, &persona, &settings, true).unwrap()] {
+                assert!(text.contains("`file_send`") && text.contains("blackshard://archive/"), "MCP clients are told how to hand over files and read them back");
+            }
+            for text in [crate::chat::render_mcp_instructions(&data, &persona, &settings, false).unwrap(), crate::chat::render_mcp_persona(&data, &persona, &settings).unwrap()] {
+                assert!(text.contains("`shell_run`") && text.contains("`trigger_create`") && text.contains("`reach_out`"), "an MCP connection is told about the work it can do");
+                assert!(["stay_silent", "ask_user"].iter().all(|tool| !text.contains(tool)), "MCP clients only get what they can call");
+            }
+
+            registry::set_tool(&data, AUDIO, "listen_audio", false).unwrap();
+            assert!(!names(Caller::Chat(session.clone())).contains(&"listen_audio".to_string()) && !prompt_for(Caller::Chat(session.clone())).contains("listen_audio"), "turned off, it is gone from the tools and the prompt");
+            registry::set_tool(&data, AUDIO, "listen_audio", true).unwrap();
+
+            let workspace = std::env::temp_dir().join(format!("bs-ws-hub-{}", std::process::id()));
+            crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: false , room: None }).unwrap();
+            let _ = std::fs::remove_dir_all(crate::chat::chat_dir(&data));
+            assert_eq!(crate::tools::computer::real_path(&crate::chat::turn_dir(&data)), crate::tools::computer::real_path(&workspace), "turns run in the workspace when the shell tools are on");
+            assert!(crate::chat::chat_dir(&data).is_dir(), "the app's own chat folder still exists for prompts and staging");
+
+            let caller = Caller::Chat(session.clone());
+            let call = |name: &'static str, args: serde_json::Value| {
+                let hub = hub.clone();
+                let data = Arc::clone(&data);
+                let caller = caller.clone();
+                async move { serde_json::to_string(&hub.call(&data, &caller, name, args).await).unwrap() }
+            };
+            let made = call("file_create", serde_json::json!({ "path": "notlar/liste.md", "file_text": "- süt\n- ekmek" })).await;
+            assert!(made.contains("\\\"created\\\":true"), "{made}");
+            let changed = call("file_str_replace", serde_json::json!({ "path": "notlar/liste.md", "old_str": "- ekmek", "new_str": "- ekmek\n- erik" })).await;
+            assert!(changed.contains("2-3"), "{changed}");
+            let added = call("file_insert", serde_json::json!({ "path": "notlar/liste.md", "insert_line": 0, "new_str": "# Market" })).await;
+            assert!(!added.contains("isError\\\":true"), "{added}");
+            assert_eq!(std::fs::read_to_string(workspace.join("notlar/liste.md")).unwrap(), "# Market\n- süt\n- ekmek\n- erik");
+            let viewed = call("file_view", serde_json::json!({ "path": "notlar", "view_range": [1, 2] })).await;
+            assert!(viewed.contains("liste.md"), "{viewed}");
+            let command = if cfg!(windows) { "pwd" } else { "wc -l < notlar/liste.md && pwd" };
+            if !crate::tools::computer::sandbox_available() {
+                for pattern in ["wc *", "pwd"] {
+                    crate::tools::computer::rules::add(&data, crate::tools::computer::rules::Kind::Shell, pattern, 1).unwrap();
+                }
+            }
+            let ran = call("shell_run", serde_json::json!({ "command": command })).await;
+            assert!(ran.contains("\\\"exit_code\\\":0") && ran.contains("bs-ws-hub"), "{ran}");
+            let outside = dirs::home_dir().unwrap().join(format!("bs-outside-{}.txt", std::process::id()));
+            let denied = call("file_create", serde_json::json!({ "path": outside.to_string_lossy(), "file_text": "x" })).await;
+            assert!(denied.contains("did not allow") && !outside.exists(), "writing outside the workspace waits for the person: {denied}");
+            let scheduled = tokio::time::timeout(std::time::Duration::from_secs(5), call("trigger_create", serde_json::json!({ "name": "Sabah", "kind": "cron", "cron": "0 9 * * *", "prompt": "Günü özetle" }))).await.expect("setting up a trigger never blocks the database");
+            assert!(scheduled.contains("next_run"), "{scheduled}");
+            let task = tokio::time::timeout(std::time::Duration::from_secs(5), call("task_create", serde_json::json!({ "title": "Hediye bul", "due": "2026-12-20" }))).await.unwrap();
+            assert!(task.contains("Hediye bul"), "{task}");
+            let watched = call("trigger_create", serde_json::json!({ "name": "Klasör", "kind": "folder", "folder": "notlar", "prompt": "Bak" })).await;
+            assert!(watched.contains("bs-ws-hub") && watched.contains("notlar"), "a relative folder resolves inside the workspace: {watched}");
+            let _ = std::fs::remove_dir_all(&workspace);
+        }
     }
 }

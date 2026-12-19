@@ -1141,38 +1141,6 @@ mod own_face_tests {
         (photos, items.iter().filter(|c| c["type"] == "image").count())
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn the_clone_sees_the_real_photos_of_its_face_and_never_the_same_one_twice() {
-        let root = std::env::temp_dir().join(format!("bs-own-face-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
-        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
-        let listed = tools.tool_list().into_iter().find(|t| t.name == "see_own_face").expect("offered next to the photo tools");
-        assert_eq!(listed.input_schema.get("type").and_then(|v| v.as_str()), Some("object"));
-
-        let none = tools.invoke("see_own_face", serde_json::json!({})).await;
-        assert_ne!(none.is_error, Some(true));
-        assert_eq!(shown(&none), (vec![], 0), "nothing to show yet");
-
-        let full = crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 1.0, height: 1.0 };
-        crate::profile_photo::save(&data, &png(200), full, None, None, 1_700_000_000_000).unwrap();
-        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["profile".to_string()], 1));
-
-        std::fs::write(data.face_dir.join("source.png"), png(60)).unwrap();
-        let row = |kind: &str| crate::face::CloneRow { source_kind: kind.into(), generation_ms: 10, created_at: 1_700_000_100_000 };
-        crate::face::set_clone(&data.conn().unwrap(), &row("upload")).unwrap();
-        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["face".to_string(), "profile".to_string()], 2));
-
-        crate::face::set_clone(&data.conn().unwrap(), &row("profile")).unwrap();
-        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["face".to_string()], 1), "a face made from the profile photo is the same picture");
-
-        crate::face::clear_clone(&data.conn().unwrap()).unwrap();
-        crate::profile_photo::remove(&data).unwrap();
-        assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec![], 0), "a removed face is no longer shown");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
     fn meta(result: &rmcp::model::CallToolResult) -> serde_json::Value {
         let value = serde_json::to_value(result).unwrap();
         value["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).find_map(|t| serde_json::from_str::<serde_json::Value>(t).ok()).unwrap_or_default()
@@ -1182,138 +1150,174 @@ mod own_face_tests {
         serde_json::to_value(result).unwrap()["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n")
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn the_clone_sees_its_body_from_the_side_it_asks_for() {
-        let root = std::env::temp_dir().join(format!("bs-own-body-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
-        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
-        assert!(tools.router.has_route("see_own_body"), "reachable over MCP too");
-        let listed = tools.tool_list().into_iter().find(|t| t.name == "see_own_body").expect("offered next to the photo tools");
-        let schema = serde_json::to_value(&listed.input_schema).unwrap().to_string();
-        for view in crate::body::VIEWS {
-            assert!(schema.contains(&format!("\"{view}\"")), "{view} is offered in the schema");
+    mod integration {
+        use super::*;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_clone_sees_the_real_photos_of_its_face_and_never_the_same_one_twice() {
+            let root = std::env::temp_dir().join(format!("bs-own-face-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+            let listed = tools.tool_list().into_iter().find(|t| t.name == "see_own_face").expect("offered next to the photo tools");
+            assert_eq!(listed.input_schema.get("type").and_then(|v| v.as_str()), Some("object"));
+
+            let none = tools.invoke("see_own_face", serde_json::json!({})).await;
+            assert_ne!(none.is_error, Some(true));
+            assert_eq!(shown(&none), (vec![], 0), "nothing to show yet");
+
+            let full = crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 1.0, height: 1.0 };
+            crate::profile_photo::save(&data, &png(200), full, None, None, 1_700_000_000_000).unwrap();
+            assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["profile".to_string()], 1));
+
+            std::fs::write(data.face_dir.join("source.png"), png(60)).unwrap();
+            let row = |kind: &str| crate::face::CloneRow { source_kind: kind.into(), generation_ms: 10, created_at: 1_700_000_100_000 };
+            crate::face::set_clone(&data.conn().unwrap(), &row("upload")).unwrap();
+            assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["face".to_string(), "profile".to_string()], 2));
+
+            crate::face::set_clone(&data.conn().unwrap(), &row("profile")).unwrap();
+            assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec!["face".to_string()], 1), "a face made from the profile photo is the same picture");
+
+            crate::face::clear_clone(&data.conn().unwrap()).unwrap();
+            crate::profile_photo::remove(&data).unwrap();
+            assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec![], 0), "a removed face is no longer shown");
+            let _ = std::fs::remove_dir_all(&root);
         }
 
-        let none = tools.invoke("see_own_body", serde_json::json!({})).await;
-        assert_ne!(none.is_error, Some(true));
-        assert_eq!(shown(&none).1, 0, "nothing to show yet");
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_clone_sees_its_body_from_the_side_it_asks_for() {
+            let root = std::env::temp_dir().join(format!("bs-own-body-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+            assert!(tools.router.has_route("see_own_body"), "reachable over MCP too");
+            let listed = tools.tool_list().into_iter().find(|t| t.name == "see_own_body").expect("offered next to the photo tools");
+            let schema = serde_json::to_value(&listed.input_schema).unwrap().to_string();
+            for view in crate::body::VIEWS {
+                assert!(schema.contains(&format!("\"{view}\"")), "{view} is offered in the schema");
+            }
 
-        let photos = crate::body::photos_dir(&data);
-        std::fs::create_dir_all(&photos).unwrap();
-        std::fs::write(photos.join("0.png"), png(40)).unwrap();
-        std::fs::write(photos.join("2.png"), png(90)).unwrap();
+            let none = tools.invoke("see_own_body", serde_json::json!({})).await;
+            assert_ne!(none.is_error, Some(true));
+            assert_eq!(shown(&none).1, 0, "nothing to show yet");
 
-        let front = tools.invoke("see_own_body", serde_json::json!({})).await;
-        assert_eq!(shown(&front).1, 1, "the front by default");
-        assert_eq!(meta(&front)["view"], "front");
-        assert_eq!(meta(&front)["available_views"], serde_json::json!(["front", "right"]));
-        assert!(meta(&front).get("height_cm").is_none(), "no measurements before a clone exists");
+            let photos = crate::body::photos_dir(&data);
+            std::fs::create_dir_all(&photos).unwrap();
+            std::fs::write(photos.join("0.png"), png(40)).unwrap();
+            std::fs::write(photos.join("2.png"), png(90)).unwrap();
 
-        let right = tools.invoke("see_own_body", serde_json::json!({ "view": "right" })).await;
-        assert_eq!((meta(&right)["view"].clone(), shown(&right).1), (serde_json::json!("right"), 1));
+            let front = tools.invoke("see_own_body", serde_json::json!({})).await;
+            assert_eq!(shown(&front).1, 1, "the front by default");
+            assert_eq!(meta(&front)["view"], "front");
+            assert_eq!(meta(&front)["available_views"], serde_json::json!(["front", "right"]));
+            assert!(meta(&front).get("height_cm").is_none(), "no measurements before a clone exists");
 
-        let back = tools.invoke("see_own_body", serde_json::json!({ "view": "back" })).await;
-        assert_eq!(shown(&back).1, 0);
-        assert!(text(&back).contains("front, right"), "points to the sides that exist: {}", text(&back));
+            let right = tools.invoke("see_own_body", serde_json::json!({ "view": "right" })).await;
+            assert_eq!((meta(&right)["view"].clone(), shown(&right).1), (serde_json::json!("right"), 1));
 
-        let wrong = tools.invoke("see_own_body", serde_json::json!({ "view": "top" })).await;
-        assert_eq!(wrong.is_error, Some(true));
+            let back = tools.invoke("see_own_body", serde_json::json!({ "view": "back" })).await;
+            assert_eq!(shown(&back).1, 0);
+            assert!(text(&back).contains("front, right"), "points to the sides that exist: {}", text(&back));
 
-        crate::body::set_clone(&data.conn().unwrap(), &crate::body::CloneRow { height_cm: 178.0, weight_kg: Some(74.5), coverage: 0.9, generation_ms: 40_000, created_at: 1_700_000_000_000 }).unwrap();
-        let measured = meta(&tools.invoke("see_own_body", serde_json::json!({ "view": "front" })).await);
-        assert_eq!((measured["height_cm"].as_f64(), measured["weight_kg"].as_f64()), (Some(178.0), Some(74.5)));
-        let _ = std::fs::remove_dir_all(&root);
-    }
+            let wrong = tools.invoke("see_own_body", serde_json::json!({ "view": "top" })).await;
+            assert_eq!(wrong.is_error, Some(true));
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_photo_tool_turned_off_in_the_settings_is_neither_offered_nor_run() {
-        use crate::tools::registry::{set_enabled, set_tool, PHOTOS};
-        let root = std::env::temp_dir().join(format!("bs-photo-gate-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
-        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
-        let names = || tools.tool_list().into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
-        for name in super::PHOTO_TOOLS {
-            assert!(names().contains(&name.to_string()), "{name} is on by default");
-        }
-        assert_eq!(super::PhotoTools::definitions().len(), super::PHOTO_TOOLS.len(), "the settings list every photo tool");
-        for tool in tools.tool_list().into_iter().filter(|t| super::PHOTO_TOOLS.contains(&t.name.as_ref())) {
-            assert_eq!(tool.annotations.and_then(|a| a.read_only_hint), Some(true), "{} only reads, so MCP clients need not ask before each call", tool.name);
+            crate::body::set_clone(&data.conn().unwrap(), &crate::body::CloneRow { height_cm: 178.0, weight_kg: Some(74.5), coverage: 0.9, generation_ms: 40_000, created_at: 1_700_000_000_000 }).unwrap();
+            let measured = meta(&tools.invoke("see_own_body", serde_json::json!({ "view": "front" })).await);
+            assert_eq!((measured["height_cm"].as_f64(), measured["weight_kg"].as_f64()), (Some(178.0), Some(74.5)));
+            let _ = std::fs::remove_dir_all(&root);
         }
 
-        set_tool(&data, PHOTOS, "see_own_body", false).unwrap();
-        assert!(!names().contains(&"see_own_body".to_string()));
-        assert!(names().contains(&"see_own_face".to_string()), "only that tool is gone");
-        let refused = tools.invoke("see_own_body", serde_json::json!({})).await;
-        assert_eq!(refused.is_error, Some(true), "a hidden tool cannot be called by name either");
-        assert!(text(&refused).contains("user_caption"), "the refusal points to what still works: {}", text(&refused));
-        assert!(!tools.instructions().contains("see_own_body") && tools.instructions().contains("see_own_face"));
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_photo_tool_turned_off_in_the_settings_is_neither_offered_nor_run() {
+            use crate::tools::registry::{set_enabled, set_tool, PHOTOS};
+            let root = std::env::temp_dir().join(format!("bs-photo-gate-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+            let names = || tools.tool_list().into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
+            for name in super::super::PHOTO_TOOLS {
+                assert!(names().contains(&name.to_string()), "{name} is on by default");
+            }
+            assert_eq!(super::super::PhotoTools::definitions().len(), super::super::PHOTO_TOOLS.len(), "the settings list every photo tool");
+            for tool in tools.tool_list().into_iter().filter(|t| super::super::PHOTO_TOOLS.contains(&t.name.as_ref())) {
+                assert_eq!(tool.annotations.and_then(|a| a.read_only_hint), Some(true), "{} only reads, so MCP clients need not ask before each call", tool.name);
+            }
 
-        set_enabled(&data, PHOTOS, false).unwrap();
-        for name in super::PHOTO_TOOLS {
-            assert!(!names().contains(&name.to_string()), "{name} is off with its group");
+            set_tool(&data, PHOTOS, "see_own_body", false).unwrap();
+            assert!(!names().contains(&"see_own_body".to_string()));
+            assert!(names().contains(&"see_own_face".to_string()), "only that tool is gone");
+            let refused = tools.invoke("see_own_body", serde_json::json!({})).await;
+            assert_eq!(refused.is_error, Some(true), "a hidden tool cannot be called by name either");
+            assert!(text(&refused).contains("user_caption"), "the refusal points to what still works: {}", text(&refused));
+            assert!(!tools.instructions().contains("see_own_body") && tools.instructions().contains("see_own_face"));
+
+            set_enabled(&data, PHOTOS, false).unwrap();
+            for name in super::super::PHOTO_TOOLS {
+                assert!(!names().contains(&name.to_string()), "{name} is off with its group");
+            }
+            assert_eq!(tools.invoke("search_photos", serde_json::json!({ "query": "a beach" })).await.is_error, Some(true));
+            assert!(!tools.instructions().contains("photos by what they show"));
+            let _ = std::fs::remove_dir_all(&root);
         }
-        assert_eq!(tools.invoke("search_photos", serde_json::json!({ "query": "a beach" })).await.is_error, Some(true));
-        assert!(!tools.instructions().contains("photos by what they show"));
-        let _ = std::fs::remove_dir_all(&root);
-    }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn people_tools_answer_on_every_route_and_go_silent_with_their_group() {
-        use crate::commands::people::{import_cards, Pick};
-        use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
-        let root = std::env::temp_dir().join(format!("bs-people-gate-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
-        let card = |name: &str, org: &str| format!("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nORG:{org}\r\nPHOTO;ENCODING=b;TYPE=PNG:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\r\nEND:VCARD\r\n");
-        let cards = crate::vcard::parse(format!("{}{}", card("Ahmet Kaya", "Kadıköy Lisesi"), card("Ahmet Yılmaz", "Acme")).as_bytes());
-        import_cards(&data, &cards, &[Pick { index: 0, merge_into: None }, Pick { index: 1, merge_into: None }]).unwrap();
-        let photo_id = crate::db::list_photos(&data.conn().unwrap()).unwrap().into_iter().find(|p| p.owner_kind == "person").unwrap().id;
+        #[tokio::test(flavor = "multi_thread")]
+        async fn people_tools_answer_on_every_route_and_go_silent_with_their_group() {
+            use crate::commands::people::{import_cards, Pick};
+            use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
+            let root = std::env::temp_dir().join(format!("bs-people-gate-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            let card = |name: &str, org: &str| format!("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nORG:{org}\r\nPHOTO;ENCODING=b;TYPE=PNG:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\r\nEND:VCARD\r\n");
+            let cards = crate::vcard::parse(format!("{}{}", card("Ahmet Kaya", "Kadıköy Lisesi"), card("Ahmet Yılmaz", "Acme")).as_bytes());
+            import_cards(&data, &cards, &[Pick { index: 0, merge_into: None }, Pick { index: 1, merge_into: None }]).unwrap();
+            let photo_id = crate::db::list_photos(&data.conn().unwrap()).unwrap().into_iter().find(|p| p.owner_kind == "person").unwrap().id;
 
-        let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
-        let toolbox = crate::tools::Toolbox::memory_only(tools.clone());
-        let names = |list: Vec<rmcp::model::Tool>| list.into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
-        for name in super::PEOPLE_TOOLS {
-            assert!(names(tools.tool_list()).contains(&name.to_string()), "{name} is on by default");
-            assert!(names(toolbox.tool_list()).contains(&name.to_string()), "{name} reaches the chat and the OpenAI-compatible API");
+            let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+            let toolbox = crate::tools::Toolbox::memory_only(tools.clone());
+            let names = |list: Vec<rmcp::model::Tool>| list.into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
+            for name in super::super::PEOPLE_TOOLS {
+                assert!(names(tools.tool_list()).contains(&name.to_string()), "{name} is on by default");
+                assert!(names(toolbox.tool_list()).contains(&name.to_string()), "{name} reaches the chat and the OpenAI-compatible API");
+            }
+            assert_eq!(super::super::PhotoTools::people_definitions().len(), super::super::PEOPLE_TOOLS.len(), "the settings list every people tool");
+            for tool in tools.tool_list().into_iter().filter(|t| super::super::PEOPLE_TOOLS.contains(&t.name.as_ref())) {
+                assert_eq!(tool.annotations.and_then(|a| a.read_only_hint), Some(true), "{} only reads", tool.name);
+            }
+            assert!(tools.instructions().contains("find_people") && tools.instructions().contains("people alias"));
+
+            let found: serde_json::Value = serde_json::from_str(&text(&toolbox.invoke("find_people", serde_json::json!({ "query": "Ahmet" })).await)).unwrap();
+            assert_eq!(found["count"], 2, "both people named Ahmet come back, so the clone has to tell them apart: {found}");
+            let orgs: Vec<_> = found["people"].as_array().unwrap().iter().map(|p| p["workplace"].as_str().unwrap_or_default().to_string()).collect();
+            assert!(orgs.contains(&"Kadıköy Lisesi".to_string()) && orgs.contains(&"Acme".to_string()), "what tells them apart is in the result: {found}");
+            let id = found["people"][0]["person_id"].as_str().unwrap().to_string();
+            let read: serde_json::Value = serde_json::from_str(&text(&toolbox.invoke("read_person", serde_json::json!({ "person_id": id })).await)).unwrap();
+            assert!(read["person"]["name"].as_str().unwrap().starts_with("Ahmet"), "{read}");
+            assert_ne!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": [photo_id] })).await.is_error, Some(true), "a person's photo can be looked at while People is on");
+            let folk = crate::search::people_index::alias(profile);
+            assert_eq!(super::super::foreign_index("SearchIndexTool", &serde_json::json!({ "index": folk }), profile, true), None);
+
+            set_tool(&data, PEOPLE, "read_person", false).unwrap();
+            assert!(!names(toolbox.tool_list()).contains(&"read_person".to_string()) && names(toolbox.tool_list()).contains(&"find_people".to_string()));
+            assert_eq!(toolbox.invoke("read_person", serde_json::json!({ "person_id": id })).await.is_error, Some(true), "a hidden tool cannot be called by name");
+            set_tool(&data, PEOPLE, "read_person", true).unwrap();
+
+            set_enabled(&data, PEOPLE, false).unwrap();
+            for name in super::super::PEOPLE_TOOLS {
+                assert!(!names(tools.tool_list()).contains(&name.to_string()) && !names(toolbox.tool_list()).contains(&name.to_string()), "{name} is off with its group");
+                assert_eq!(toolbox.invoke(name, serde_json::json!({ "query": "Ahmet", "person_id": id })).await.is_error, Some(true));
+            }
+            assert!(!tools.instructions().contains("people alias"));
+            assert_eq!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": [photo_id] })).await.is_error, Some(true), "a person's photo stays out of reach");
+            assert!(super::super::foreign_index("SearchIndexTool", &serde_json::json!({ "index": folk }), profile, false).is_some(), "the people alias is closed to the search tools");
+            assert!(super::super::foreign_index("MsearchTool", &serde_json::json!({ "body": [{ "index": folk }, { "query": { "match_all": {} } }] }), profile, false).is_some());
+            drop(tools);
+            drop(toolbox);
+            let _ = std::fs::remove_dir_all(&root);
         }
-        assert_eq!(super::PhotoTools::people_definitions().len(), super::PEOPLE_TOOLS.len(), "the settings list every people tool");
-        for tool in tools.tool_list().into_iter().filter(|t| super::PEOPLE_TOOLS.contains(&t.name.as_ref())) {
-            assert_eq!(tool.annotations.and_then(|a| a.read_only_hint), Some(true), "{} only reads", tool.name);
-        }
-        assert!(tools.instructions().contains("find_people") && tools.instructions().contains("people alias"));
-
-        let found: serde_json::Value = serde_json::from_str(&text(&toolbox.invoke("find_people", serde_json::json!({ "query": "Ahmet" })).await)).unwrap();
-        assert_eq!(found["count"], 2, "both people named Ahmet come back, so the clone has to tell them apart: {found}");
-        let orgs: Vec<_> = found["people"].as_array().unwrap().iter().map(|p| p["workplace"].as_str().unwrap_or_default().to_string()).collect();
-        assert!(orgs.contains(&"Kadıköy Lisesi".to_string()) && orgs.contains(&"Acme".to_string()), "what tells them apart is in the result: {found}");
-        let id = found["people"][0]["person_id"].as_str().unwrap().to_string();
-        let read: serde_json::Value = serde_json::from_str(&text(&toolbox.invoke("read_person", serde_json::json!({ "person_id": id })).await)).unwrap();
-        assert!(read["person"]["name"].as_str().unwrap().starts_with("Ahmet"), "{read}");
-        assert_ne!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": [photo_id] })).await.is_error, Some(true), "a person's photo can be looked at while People is on");
-        let folk = crate::search::people_index::alias(profile);
-        assert_eq!(super::foreign_index("SearchIndexTool", &serde_json::json!({ "index": folk }), profile, true), None);
-
-        set_tool(&data, PEOPLE, "read_person", false).unwrap();
-        assert!(!names(toolbox.tool_list()).contains(&"read_person".to_string()) && names(toolbox.tool_list()).contains(&"find_people".to_string()));
-        assert_eq!(toolbox.invoke("read_person", serde_json::json!({ "person_id": id })).await.is_error, Some(true), "a hidden tool cannot be called by name");
-        set_tool(&data, PEOPLE, "read_person", true).unwrap();
-
-        set_enabled(&data, PEOPLE, false).unwrap();
-        for name in super::PEOPLE_TOOLS {
-            assert!(!names(tools.tool_list()).contains(&name.to_string()) && !names(toolbox.tool_list()).contains(&name.to_string()), "{name} is off with its group");
-            assert_eq!(toolbox.invoke(name, serde_json::json!({ "query": "Ahmet", "person_id": id })).await.is_error, Some(true));
-        }
-        assert!(!tools.instructions().contains("people alias"));
-        assert_eq!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": [photo_id] })).await.is_error, Some(true), "a person's photo stays out of reach");
-        assert!(super::foreign_index("SearchIndexTool", &serde_json::json!({ "index": folk }), profile, false).is_some(), "the people alias is closed to the search tools");
-        assert!(super::foreign_index("MsearchTool", &serde_json::json!({ "body": [{ "index": folk }, { "query": { "match_all": {} } }] }), profile, false).is_some());
-        drop(tools);
-        drop(toolbox);
-        let _ = std::fs::remove_dir_all(&root);
     }
 }

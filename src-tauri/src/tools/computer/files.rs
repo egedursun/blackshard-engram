@@ -476,24 +476,28 @@ mod tests {
         assert!(!blocked("/u/me/data/users/p/chat/turns/rapor.md") && !blocked("/u/me/Desktop/eski"), "work files and the person's own files are fine");
     }
 
-    #[test]
-    fn files_keep_their_line_endings_and_folders_list_two_levels() {
-        let root = std::env::temp_dir().join(format!("bs-files-{}", std::process::id()));
-        std::fs::create_dir_all(root.join("a/b/c")).unwrap();
-        std::fs::write(root.join("a/b/c/derin.txt"), "x").unwrap();
-        std::fs::write(root.join("a/not.txt"), "x").unwrap();
-        let list = listing(&root);
-        assert!(list.contains("a/") && list.contains("not.txt") && list.contains("b/") && !list.contains("derin.txt"), "{list}");
-        let windows = root.join("win.txt");
-        std::fs::write(&windows, "bir\r\niki\r\n").unwrap();
-        let (text_body, format) = editable(&windows).unwrap();
-        assert!(format.crlf && text_body == "bir\niki\n");
-        let done = text::replace(&text_body, "iki", "üç").unwrap();
-        write(&windows, &done.text, format).unwrap();
-        assert_eq!(std::fs::read_to_string(&windows).unwrap(), "bir\r\nüç\r\n");
-        let legacy = root.join("eski.txt");
-        std::fs::write(&legacy, [b'g', 0xFC, b'z', b'e', b'l']).unwrap();
-        assert!(editable(&legacy).unwrap_err().contains("encoding"), "a non-UTF-8 file is not silently re-encoded");
-        let _ = std::fs::remove_dir_all(&root);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn files_keep_their_line_endings_and_folders_list_two_levels() {
+            let root = std::env::temp_dir().join(format!("bs-files-{}", std::process::id()));
+            std::fs::create_dir_all(root.join("a/b/c")).unwrap();
+            std::fs::write(root.join("a/b/c/derin.txt"), "x").unwrap();
+            std::fs::write(root.join("a/not.txt"), "x").unwrap();
+            let list = listing(&root);
+            assert!(list.contains("a/") && list.contains("not.txt") && list.contains("b/") && !list.contains("derin.txt"), "{list}");
+            let windows = root.join("win.txt");
+            std::fs::write(&windows, "bir\r\niki\r\n").unwrap();
+            let (text_body, format) = editable(&windows).unwrap();
+            assert!(format.crlf && text_body == "bir\niki\n");
+            let done = text::replace(&text_body, "iki", "üç").unwrap();
+            write(&windows, &done.text, format).unwrap();
+            assert_eq!(std::fs::read_to_string(&windows).unwrap(), "bir\r\nüç\r\n");
+            let legacy = root.join("eski.txt");
+            std::fs::write(&legacy, [b'g', 0xFC, b'z', b'e', b'l']).unwrap();
+            assert!(editable(&legacy).unwrap_err().contains("encoding"), "a non-UTF-8 file is not silently re-encoded");
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

@@ -623,98 +623,102 @@ mod tests {
         }
     }
 
-    #[test]
-    fn photo_instructions_name_only_the_photo_tools_that_are_on() {
-        use crate::tools::registry::{set_enabled, set_tool, PHOTOS};
-        for lang in Lang::ALL {
-            for key in ["search", "view", "face", "body"] {
-                for variant in ["", "_ref"] {
-                    let full = format!("ai.agent.prompt.photo_{key}{variant}");
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn photo_instructions_name_only_the_photo_tools_that_are_on() {
+            use crate::tools::registry::{set_enabled, set_tool, PHOTOS};
+            for lang in Lang::ALL {
+                for key in ["search", "view", "face", "body"] {
+                    for variant in ["", "_ref"] {
+                        let full = format!("ai.agent.prompt.photo_{key}{variant}");
+                        assert_ne!(t_in(lang, &full), full, "{lang:?} {full}");
+                    }
+                }
+                for key in ["photos_both", "photos_search", "photos_view"] {
+                    let full = format!("ai.engrave.prompt.{key}");
                     assert_ne!(t_in(lang, &full), full, "{lang:?} {full}");
                 }
-            }
-            for key in ["photos_both", "photos_search", "photos_view"] {
-                let full = format!("ai.engrave.prompt.{key}");
-                assert_ne!(t_in(lang, &full), full, "{lang:?} {full}");
-            }
-            for (name, template) in [("system", system_prompt(lang)), ("mcp", mcp_prompt(lang)), ("engrave", engrave_prompt(lang))] {
-                for tool in crate::search::photo_mcp::PHOTO_TOOLS {
-                    assert!(!template.contains(tool), "{lang:?} {name}: {tool} is written only while it is on");
+                for (name, template) in [("system", system_prompt(lang)), ("mcp", mcp_prompt(lang)), ("engrave", engrave_prompt(lang))] {
+                    for tool in crate::search::photo_mcp::PHOTO_TOOLS {
+                        assert!(!template.contains(tool), "{lang:?} {name}: {tool} is written only while it is on");
+                    }
                 }
             }
-        }
-        let root = std::env::temp_dir().join(format!("bs-photo-prompt-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let persona = super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
-        let values = |data: &crate::user_data::UserData| super::photo_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
-        let all = values(&data);
-        for tool in crate::search::photo_mcp::PHOTO_TOOLS {
-            assert!(all["photo_tools"].contains(tool) && all["photo_tools_ref"].contains(tool), "{tool}");
-        }
-        assert!(!all["photo_tools_ref"].contains('{'), "the name is filled in");
-        assert!(all["photo_research"].contains("search_photos") && all["photo_research"].contains("view_photos"));
-
-        set_tool(&data, PHOTOS, "view_photos", false).unwrap();
-        set_tool(&data, PHOTOS, "see_own_face", false).unwrap();
-        let some = values(&data);
-        assert!(!some["photo_tools"].contains("view_photos") && !some["photo_tools"].contains("see_own_face"));
-        assert!(some["photo_tools"].contains("see_own_body") && some["photo_tools"].contains("search_photos"));
-        assert!(!some["photo_research"].contains("view_photos") && some["photo_research"].contains("search_photos"));
-
-        set_enabled(&data, PHOTOS, false).unwrap();
-        let none = values(&data);
-        assert!(none.values().all(String::is_empty), "nothing about photos is said while the group is off");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn the_people_section_follows_the_people_switch() {
-        use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
-        let root = std::env::temp_dir().join(format!("bs-people-prompt-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let persona = super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
-        let values = |data: &crate::user_data::UserData| super::people_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
-        let on = values(&data);
-        let alias = crate::search::people_index::alias(profile);
-        assert!(on["people_section"].contains(&alias) && on["people_section_ref"].contains("Elif") && on["people_research"].contains(&alias));
-        assert!(on["people_section"].contains("find_people") && on["people_section"].contains("read_person"));
-        assert!(!on.values().any(|v| v.contains('{')), "every placeholder is filled");
-        set_tool(&data, PEOPLE, "read_person", false).unwrap();
-        let some = values(&data);
-        assert!(some["people_section"].contains("find_people") && !some["people_section"].contains("read_person"));
-        set_enabled(&data, PEOPLE, false).unwrap();
-        assert!(values(&data).values().all(String::is_empty), "nothing about people is said while the group is off");
-        for lang in Lang::ALL {
-            for (name, template) in [("system", system_prompt(lang)), ("mcp", mcp_prompt(lang)), ("engrave", engrave_prompt(lang))] {
-                assert!(!template.contains("find_people") && !template.contains("read_person"), "{lang:?} {name}");
+            let root = std::env::temp_dir().join(format!("bs-photo-prompt-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let persona = super::super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
+            let values = |data: &crate::user_data::UserData| super::super::photo_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
+            let all = values(&data);
+            for tool in crate::search::photo_mcp::PHOTO_TOOLS {
+                assert!(all["photo_tools"].contains(tool) && all["photo_tools_ref"].contains(tool), "{tool}");
             }
-        }
-        let _ = std::fs::remove_dir_all(&root);
-    }
+            assert!(!all["photo_tools_ref"].contains('{'), "the name is filled in");
+            assert!(all["photo_research"].contains("search_photos") && all["photo_research"].contains("view_photos"));
 
-    #[test]
-    fn the_engrave_prompt_speaks_the_job_language_and_counts_people_only_while_they_are_visible() {
-        use crate::i18n::Lang;
-        let root = std::env::temp_dir().join(format!("bs-engrave-lang-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let persona = super::Persona { name: "Elif".into(), birth_date: Some("1990-05-04".into()), gender: Default::default() };
-        let settings = crate::chat::ChatSettings::default();
-        crate::people::create(&data.conn().unwrap(), &crate::people::PersonInput { name: "Ayşe".into(), ..Default::default() }, "manual", 1).unwrap();
-        let tr = super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();
-        let en = super::render_engrave_prompt(&data, &persona, &settings, Lang::En).unwrap();
-        assert!(tr.contains("röportaj cevabı") && tr.contains("Mayıs") && tr.contains("1 kişi"), "Turkish job, Turkish values");
-        assert!(en.contains("interview answers") && en.contains("May") && en.contains("1 people"), "English job, English values");
-        assert!(!en.contains("röportaj") && !tr.contains("interview answers"));
-        crate::tools::registry::set_enabled(&data, crate::tools::registry::PEOPLE, false).unwrap();
-        let hidden = super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();
-        assert!(!hidden.contains("1 kişi") && !hidden.contains(&crate::search::people_index::alias(profile)), "nothing about people while the group is off");
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
+            set_tool(&data, PHOTOS, "view_photos", false).unwrap();
+            set_tool(&data, PHOTOS, "see_own_face", false).unwrap();
+            let some = values(&data);
+            assert!(!some["photo_tools"].contains("view_photos") && !some["photo_tools"].contains("see_own_face"));
+            assert!(some["photo_tools"].contains("see_own_body") && some["photo_tools"].contains("search_photos"));
+            assert!(!some["photo_research"].contains("view_photos") && some["photo_research"].contains("search_photos"));
+
+            set_enabled(&data, PHOTOS, false).unwrap();
+            let none = values(&data);
+            assert!(none.values().all(String::is_empty), "nothing about photos is said while the group is off");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[test]
+        fn the_people_section_follows_the_people_switch() {
+            use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
+            let root = std::env::temp_dir().join(format!("bs-people-prompt-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let persona = super::super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
+            let values = |data: &crate::user_data::UserData| super::super::people_values(data, &persona).into_iter().collect::<std::collections::HashMap<_, _>>();
+            let on = values(&data);
+            let alias = crate::search::people_index::alias(profile);
+            assert!(on["people_section"].contains(&alias) && on["people_section_ref"].contains("Elif") && on["people_research"].contains(&alias));
+            assert!(on["people_section"].contains("find_people") && on["people_section"].contains("read_person"));
+            assert!(!on.values().any(|v| v.contains('{')), "every placeholder is filled");
+            set_tool(&data, PEOPLE, "read_person", false).unwrap();
+            let some = values(&data);
+            assert!(some["people_section"].contains("find_people") && !some["people_section"].contains("read_person"));
+            set_enabled(&data, PEOPLE, false).unwrap();
+            assert!(values(&data).values().all(String::is_empty), "nothing about people is said while the group is off");
+            for lang in Lang::ALL {
+                for (name, template) in [("system", system_prompt(lang)), ("mcp", mcp_prompt(lang)), ("engrave", engrave_prompt(lang))] {
+                    assert!(!template.contains("find_people") && !template.contains("read_person"), "{lang:?} {name}");
+                }
+            }
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[test]
+        fn the_engrave_prompt_speaks_the_job_language_and_counts_people_only_while_they_are_visible() {
+            use crate::i18n::Lang;
+            let root = std::env::temp_dir().join(format!("bs-engrave-lang-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let persona = super::super::Persona { name: "Elif".into(), birth_date: Some("1990-05-04".into()), gender: Default::default() };
+            let settings = crate::chat::ChatSettings::default();
+            crate::people::create(&data.conn().unwrap(), &crate::people::PersonInput { name: "Ayşe".into(), ..Default::default() }, "manual", 1).unwrap();
+            let tr = super::super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();
+            let en = super::super::render_engrave_prompt(&data, &persona, &settings, Lang::En).unwrap();
+            assert!(tr.contains("röportaj cevabı") && tr.contains("Mayıs") && tr.contains("1 kişi"), "Turkish job, Turkish values");
+            assert!(en.contains("interview answers") && en.contains("May") && en.contains("1 people"), "English job, English values");
+            assert!(!en.contains("röportaj") && !tr.contains("interview answers"));
+            crate::tools::registry::set_enabled(&data, crate::tools::registry::PEOPLE, false).unwrap();
+            let hidden = super::super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();
+            assert!(!hidden.contains("1 kişi") && !hidden.contains(&crate::search::people_index::alias(profile)), "nothing about people while the group is off");
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

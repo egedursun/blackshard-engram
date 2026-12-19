@@ -143,25 +143,29 @@ impl UserData {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_connection_can_be_taken_again_on_one_thread_while_other_threads_wait() {
-        let root = std::env::temp_dir().join(format!("bs-conn-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = std::sync::Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
-        let outer = data.conn().unwrap();
-        let inner = data.conn().unwrap();
-        inner.execute_batch("CREATE TABLE twice (x INTEGER)").unwrap();
-        outer.execute("INSERT INTO twice VALUES (1)", []).unwrap();
-        let other = {
-            let data = std::sync::Arc::clone(&data);
-            std::thread::spawn(move || data.conn().unwrap().query_row("SELECT count(*) FROM twice", [], |r| r.get::<_, i64>(0)).unwrap())
-        };
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        assert!(!other.is_finished(), "another thread waits while this one holds the connection");
-        drop(inner);
-        drop(outer);
-        assert_eq!(other.join().unwrap(), 1);
-        let _ = fs::remove_dir_all(&root);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn the_connection_can_be_taken_again_on_one_thread_while_other_threads_wait() {
+            let root = std::env::temp_dir().join(format!("bs-conn-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = std::sync::Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            let outer = data.conn().unwrap();
+            let inner = data.conn().unwrap();
+            inner.execute_batch("CREATE TABLE twice (x INTEGER)").unwrap();
+            outer.execute("INSERT INTO twice VALUES (1)", []).unwrap();
+            let other = {
+                let data = std::sync::Arc::clone(&data);
+                std::thread::spawn(move || data.conn().unwrap().query_row("SELECT count(*) FROM twice", [], |r| r.get::<_, i64>(0)).unwrap())
+            };
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            assert!(!other.is_finished(), "another thread waits while this one holds the connection");
+            drop(inner);
+            drop(outer);
+            assert_eq!(other.join().unwrap(), 1);
+            let _ = fs::remove_dir_all(&root);
+        }
     }
 }

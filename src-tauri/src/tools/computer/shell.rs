@@ -498,110 +498,6 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
 mod tests {
     use super::*;
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn the_shell_keeps_its_state_returns_exit_codes_and_respects_the_sandbox() {
-        let root = std::env::temp_dir().join(format!("bs-shell-{}", std::process::id()));
-        let workspace = root.join("ws");
-        std::fs::create_dir_all(&workspace).unwrap();
-        let shape = Shape { workspace: super::super::real_path(&workspace), sandbox: super::super::sandbox_available(), network: false, room: None };
-        let mut shell = spawn(&shape, &root.join("scripts"), "k").unwrap();
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let wait = Duration::from_secs(20);
-        let first = run(&mut shell, "mkdir -p alt && cd alt && echo merhaba > a.txt && export BS_X=42", wait, &cancel).await.unwrap();
-        assert_eq!(first.exit, Some(0), "{}", first.output);
-        let second = run(&mut shell, "cat a.txt; echo $BS_X; false", wait, &cancel).await.unwrap();
-        assert_eq!((second.output.as_str(), second.exit), ("merhaba\n42", Some(1)));
-        assert!(second.cwd.unwrap().ends_with("ws/alt"));
-        let multi = run(&mut shell, "for i in 1 2 3; do\n  echo $i\ndone", wait, &cancel).await.unwrap();
-        assert_eq!(multi.output, "1\n2\n3");
-        let slow = run(&mut shell, "sleep 5", Duration::from_millis(300), &cancel).await.unwrap();
-        assert!(slow.timed_out);
-        if shape.sandbox {
-            let mut fresh = spawn(&shape, &root.join("scripts"), "k2").unwrap();
-            let outside = dirs::home_dir().unwrap().join(format!("bs-sandbox-{}.txt", std::process::id()));
-            let denied = run(&mut fresh, &format!("echo x > '{}'", outside.display()), wait, &cancel).await.unwrap();
-            assert_ne!(denied.exit, Some(0));
-            assert!(!outside.exists(), "the sandbox keeps writes inside the workspace");
-            let escape = if cfg!(target_os = "macos") { "open -g -j /tmp" } else { "test -S \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus\"" };
-            let blocked = run(&mut fresh, escape, wait, &cancel).await.unwrap();
-            assert_ne!(blocked.exit, Some(0), "the sandboxed shell can't hand work to apps or services outside it: {}", blocked.output);
-        }
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[cfg(target_os = "macos")]
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
-        let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
-        let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
-        for dir in [&work, &tmp, &other] {
-            std::fs::create_dir_all(dir).unwrap();
-        }
-        std::fs::write(other.join("secret.txt"), "gizli").unwrap();
-        let port = super::super::proxy::port().await.unwrap();
-        let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: port, socket: None, full: false, limit_gb: 20 };
-        let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
-        let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let wait = Duration::from_secs(30);
-        let own = run(&mut shell, "echo merhaba > mine.txt && cat mine.txt && echo x > $TMPDIR/t && cat $TMPDIR/t", wait, &cancel).await.unwrap();
-        assert_eq!((own.exit, own.output.as_str()), (Some(0), "merhaba\nx"), "its own folders work");
-        let sibling = run(&mut shell, &format!("cat '{}'", super::super::real_path(&other.join("secret.txt")).display()), wait, &cancel).await.unwrap();
-        assert_ne!(sibling.exit, Some(0), "another conversation's folder is invisible: {}", sibling.output);
-        let home = dirs::home_dir().unwrap();
-        let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
-        assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
-        let elsewhere = run(&mut shell, "ls '/Library/Application Support' >/dev/null 2>&1 && echo seen || echo hidden; ls /usr/bin >/dev/null && echo system", wait, &cancel).await.unwrap();
-        assert_eq!(elsewhere.output, "hidden\nsystem", "only the system folders and the room can be read");
-        let outside = run(&mut shell, &format!("echo x > '{}'", super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
-        assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
-        let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
-        assert_eq!(local.output.trim(), "403", "the proxy refuses the local network");
-        let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '' --proxy $HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
-        assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost");
-        let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
-        assert_eq!(around.output.trim(), "000", "and localhost can't be reached around it");
-        let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
-        assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[cfg(target_os = "linux")]
-    #[tokio::test(flavor = "multi_thread")]
-    async fn on_linux_a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
-        let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
-        let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
-        for dir in [&work, &tmp, &other] {
-            std::fs::create_dir_all(dir).unwrap();
-        }
-        std::fs::write(other.join("secret.txt"), "gizli").unwrap();
-        assert!(super::super::room::available(), "bubblewrap and the relay must be available on Linux");
-        let socket = super::super::proxy::socket().await.unwrap();
-        let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: super::super::room::RELAY_PORT, socket: Some(socket), full: false, limit_gb: 20 };
-        let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
-        let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
-        let cancel = tokio_util::sync::CancellationToken::new();
-        let wait = Duration::from_secs(30);
-        let own = run(&mut shell, "echo merhaba > mine.txt && cat mine.txt && echo x > /tmp/t && cat /tmp/t", wait, &cancel).await.unwrap();
-        assert_eq!((own.exit, own.output.as_str()), (Some(0), "merhaba\nx"), "its own folders work");
-        let sibling = run(&mut shell, &format!("cat '{}'", super::super::real_path(&other.join("secret.txt")).display()), wait, &cancel).await.unwrap();
-        assert_ne!(sibling.exit, Some(0), "another conversation's folder is invisible: {}", sibling.output);
-        let home = dirs::home_dir().unwrap();
-        let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
-        assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
-        let outside = run(&mut shell, &format!("echo x > '{}'", super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
-        assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
-        let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
-        assert_eq!(local.output.trim(), "403", "the proxy refuses the local network");
-        let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '' --proxy $HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
-        assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost");
-        let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
-        assert_eq!(around.output.trim(), "000", "localhost inside the room is the room's own, not the owner's");
-        let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
-        assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
     #[cfg(target_os = "macos")]
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "reaches the internet"]
@@ -627,6 +523,114 @@ mod tests {
             assert_eq!(ran.output.trim(), expect, "{cmd}: {}", ran.output);
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    mod integration {
+        use super::*;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_shell_keeps_its_state_returns_exit_codes_and_respects_the_sandbox() {
+            let root = std::env::temp_dir().join(format!("bs-shell-{}", std::process::id()));
+            let workspace = root.join("ws");
+            std::fs::create_dir_all(&workspace).unwrap();
+            let shape = Shape { workspace: super::super::super::real_path(&workspace), sandbox: super::super::super::sandbox_available(), network: false, room: None };
+            let mut shell = spawn(&shape, &root.join("scripts"), "k").unwrap();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let wait = Duration::from_secs(20);
+            let first = run(&mut shell, "mkdir -p alt && cd alt && echo merhaba > a.txt && export BS_X=42", wait, &cancel).await.unwrap();
+            assert_eq!(first.exit, Some(0), "{}", first.output);
+            let second = run(&mut shell, "cat a.txt; echo $BS_X; false", wait, &cancel).await.unwrap();
+            assert_eq!((second.output.as_str(), second.exit), ("merhaba\n42", Some(1)));
+            assert!(second.cwd.unwrap().ends_with("ws/alt"));
+            let multi = run(&mut shell, "for i in 1 2 3; do\n  echo $i\ndone", wait, &cancel).await.unwrap();
+            assert_eq!(multi.output, "1\n2\n3");
+            let slow = run(&mut shell, "sleep 5", Duration::from_millis(300), &cancel).await.unwrap();
+            assert!(slow.timed_out);
+            if shape.sandbox {
+                let mut fresh = spawn(&shape, &root.join("scripts"), "k2").unwrap();
+                let outside = dirs::home_dir().unwrap().join(format!("bs-sandbox-{}.txt", std::process::id()));
+                let denied = run(&mut fresh, &format!("echo x > '{}'", outside.display()), wait, &cancel).await.unwrap();
+                assert_ne!(denied.exit, Some(0));
+                assert!(!outside.exists(), "the sandbox keeps writes inside the workspace");
+                let escape = if cfg!(target_os = "macos") { "open -g -j /tmp" } else { "test -S \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus\"" };
+                let blocked = run(&mut fresh, escape, wait, &cancel).await.unwrap();
+                assert_ne!(blocked.exit, Some(0), "the sandboxed shell can't hand work to apps or services outside it: {}", blocked.output);
+            }
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[cfg(target_os = "macos")]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
+            let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
+            let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
+            for dir in [&work, &tmp, &other] {
+                std::fs::create_dir_all(dir).unwrap();
+            }
+            std::fs::write(other.join("secret.txt"), "gizli").unwrap();
+            let port = super::super::super::proxy::port().await.unwrap();
+            let room = super::super::super::room::Room { work: super::super::super::real_path(&work), tmp: super::super::super::real_path(&tmp), proxy: port, socket: None, full: false, limit_gb: 20 };
+            let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+            let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let wait = Duration::from_secs(30);
+            let own = run(&mut shell, "echo merhaba > mine.txt && cat mine.txt && echo x > $TMPDIR/t && cat $TMPDIR/t", wait, &cancel).await.unwrap();
+            assert_eq!((own.exit, own.output.as_str()), (Some(0), "merhaba\nx"), "its own folders work");
+            let sibling = run(&mut shell, &format!("cat '{}'", super::super::super::real_path(&other.join("secret.txt")).display()), wait, &cancel).await.unwrap();
+            assert_ne!(sibling.exit, Some(0), "another conversation's folder is invisible: {}", sibling.output);
+            let home = dirs::home_dir().unwrap();
+            let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
+            assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
+            let elsewhere = run(&mut shell, "ls '/Library/Application Support' >/dev/null 2>&1 && echo seen || echo hidden; ls /usr/bin >/dev/null && echo system", wait, &cancel).await.unwrap();
+            assert_eq!(elsewhere.output, "hidden\nsystem", "only the system folders and the room can be read");
+            let outside = run(&mut shell, &format!("echo x > '{}'", super::super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
+            assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
+            let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
+            assert_eq!(local.output.trim(), "403", "the proxy refuses the local network");
+            let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '' --proxy $HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+            assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost");
+            let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+            assert_eq!(around.output.trim(), "000", "and localhost can't be reached around it");
+            let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
+            assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[cfg(target_os = "linux")]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn on_linux_a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
+            let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
+            let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
+            for dir in [&work, &tmp, &other] {
+                std::fs::create_dir_all(dir).unwrap();
+            }
+            std::fs::write(other.join("secret.txt"), "gizli").unwrap();
+            assert!(super::super::super::room::available(), "bubblewrap and the relay must be available on Linux");
+            let socket = super::super::super::proxy::socket().await.unwrap();
+            let room = super::super::super::room::Room { work: super::super::super::real_path(&work), tmp: super::super::super::real_path(&tmp), proxy: super::super::super::room::RELAY_PORT, socket: Some(socket), full: false, limit_gb: 20 };
+            let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+            let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let wait = Duration::from_secs(30);
+            let own = run(&mut shell, "echo merhaba > mine.txt && cat mine.txt && echo x > /tmp/t && cat /tmp/t", wait, &cancel).await.unwrap();
+            assert_eq!((own.exit, own.output.as_str()), (Some(0), "merhaba\nx"), "its own folders work");
+            let sibling = run(&mut shell, &format!("cat '{}'", super::super::super::real_path(&other.join("secret.txt")).display()), wait, &cancel).await.unwrap();
+            assert_ne!(sibling.exit, Some(0), "another conversation's folder is invisible: {}", sibling.output);
+            let home = dirs::home_dir().unwrap();
+            let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
+            assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
+            let outside = run(&mut shell, &format!("echo x > '{}'", super::super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
+            assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
+            let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
+            assert_eq!(local.output.trim(), "403", "the proxy refuses the local network");
+            let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '' --proxy $HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+            assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost");
+            let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+            assert_eq!(around.output.trim(), "000", "localhost inside the room is the room's own, not the owner's");
+            let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
+            assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }
 

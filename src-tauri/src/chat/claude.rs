@@ -469,18 +469,22 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_account_guard_is_laid_out_and_used_only_where_it_is_understood() {
-        assert!(version_at_least("2.1.326 (Claude Code)", GUARD_SINCE) && version_at_least("2.1.317", GUARD_SINCE) && version_at_least("3.0.0", GUARD_SINCE));
-        assert!(!version_at_least("2.1.316 (Claude Code)", GUARD_SINCE) && !version_at_least("1.9.999", GUARD_SINCE) && !version_at_least("", GUARD_SINCE));
-        let dir = std::env::temp_dir().join(format!("bs-guard-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        prepare_guard(&dir);
-        let module = std::fs::read_to_string(dir.join("claude-guard/hooks/register.ts")).unwrap();
-        assert!(module.contains("'prompt.context'") && module.contains("blocks: []"), "every injected context block is dropped");
-        let manifest: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/.claude-plugin/plugin.json")).unwrap()).unwrap();
-        let hooks: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/hooks/hooks.json")).unwrap()).unwrap();
-        assert_eq!((manifest["name"].as_str(), hooks["modules"][0].as_str()), (Some("blackshard-guard"), Some("./register.ts")));
-        let _ = std::fs::remove_dir_all(&dir);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn the_account_guard_is_laid_out_and_used_only_where_it_is_understood() {
+            assert!(version_at_least("2.1.326 (Claude Code)", GUARD_SINCE) && version_at_least("2.1.317", GUARD_SINCE) && version_at_least("3.0.0", GUARD_SINCE));
+            assert!(!version_at_least("2.1.316 (Claude Code)", GUARD_SINCE) && !version_at_least("1.9.999", GUARD_SINCE) && !version_at_least("", GUARD_SINCE));
+            let dir = std::env::temp_dir().join(format!("bs-guard-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            prepare_guard(&dir);
+            let module = std::fs::read_to_string(dir.join("claude-guard/hooks/register.ts")).unwrap();
+            assert!(module.contains("'prompt.context'") && module.contains("blocks: []"), "every injected context block is dropped");
+            let manifest: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/.claude-plugin/plugin.json")).unwrap()).unwrap();
+            let hooks: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/hooks/hooks.json")).unwrap()).unwrap();
+            assert_eq!((manifest["name"].as_str(), hooks["modules"][0].as_str()), (Some("blackshard-guard"), Some("./register.ts")));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }

@@ -486,28 +486,6 @@ mod tests {
     }
 
     #[test]
-    fn a_model_counts_as_installed_only_while_every_file_it_placed_is_on_disk() {
-        let l = temp_layout("assets");
-        fs::create_dir_all(&l.base).unwrap();
-        for asset in ASSETS {
-            fs::write(marker(&l.base, asset.name), "ok").unwrap();
-            assert!(!asset_done(&l, asset), "{}: a marker without its files is not an installed model", asset.name);
-            place_asset(&l, asset);
-            assert!(asset_done(&l, asset), "{}", asset.name);
-        }
-        let tracking = l.root.join("lam/model_zoo/flame_tracking_models/68_keypoints_model.pkl");
-        fs::remove_file(&tracking).unwrap();
-        assert!(!ASSETS.iter().all(|a| asset_done(&l, a)), "a missing file sends the model back to download");
-        place(&tracking, 1);
-        assert!(!ASSETS.iter().all(|a| asset_done(&l, a)), "a truncated file sends the model back to download");
-        let weights = ASSETS.iter().find(|a| matches!(a.placement, Placement::File(_)) && a.bytes > 1_000_000).unwrap();
-        let Placement::File(rel) = weights.placement else { unreachable!() };
-        fs::remove_file(l.root.join(rel)).unwrap();
-        assert!(!asset_done(&l, weights));
-        let _ = fs::remove_dir_all(&l.base);
-    }
-
-    #[test]
     fn model_files_never_live_where_engine_sources_are_replaced() {
         for asset in ASSETS {
             if let Placement::Extract { into, files } = asset.placement {
@@ -520,30 +498,56 @@ mod tests {
         }
     }
 
-    #[test]
-    fn plain_and_gzipped_archives_both_unpack_and_skip_macos_metadata() {
-        let l = temp_layout("tar");
-        fs::create_dir_all(&l.base).unwrap();
-        let mut builder = tar::Builder::new(Vec::new());
-        for (name, body) in [("assets/sample/skin.glb", b"glb".as_slice()), ("assets/sample/._skin.glb", b"x".as_slice())] {
-            let mut header = tar::Header::new_gnu();
-            header.set_size(body.len() as u64);
-            header.set_mode(0o644);
-            header.set_cksum();
-            builder.append_data(&mut header, name, body).unwrap();
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_model_counts_as_installed_only_while_every_file_it_placed_is_on_disk() {
+            let l = temp_layout("assets");
+            fs::create_dir_all(&l.base).unwrap();
+            for asset in ASSETS {
+                fs::write(marker(&l.base, asset.name), "ok").unwrap();
+                assert!(!asset_done(&l, asset), "{}: a marker without its files is not an installed model", asset.name);
+                place_asset(&l, asset);
+                assert!(asset_done(&l, asset), "{}", asset.name);
+            }
+            let tracking = l.root.join("lam/model_zoo/flame_tracking_models/68_keypoints_model.pkl");
+            fs::remove_file(&tracking).unwrap();
+            assert!(!ASSETS.iter().all(|a| asset_done(&l, a)), "a missing file sends the model back to download");
+            place(&tracking, 1);
+            assert!(!ASSETS.iter().all(|a| asset_done(&l, a)), "a truncated file sends the model back to download");
+            let weights = ASSETS.iter().find(|a| matches!(a.placement, Placement::File(_)) && a.bytes > 1_000_000).unwrap();
+            let Placement::File(rel) = weights.placement else { unreachable!() };
+            fs::remove_file(l.root.join(rel)).unwrap();
+            assert!(!asset_done(&l, weights));
+            let _ = fs::remove_dir_all(&l.base);
         }
-        let plain = builder.into_inner().unwrap();
-        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-        gz.write_all(&plain).unwrap();
-        let gzipped = gz.finish().unwrap();
-        for (tag, bytes) in [("plain", plain), ("gzip", gzipped)] {
-            let archive = l.base.join(format!("{tag}.tar"));
-            fs::write(&archive, bytes).unwrap();
-            let into = l.root.join(tag);
-            extract_tar(&archive, &into).unwrap();
-            assert_eq!(fs::read(into.join("assets/sample/skin.glb")).unwrap(), b"glb", "{tag}");
-            assert!(!into.join("assets/sample/._skin.glb").exists(), "{tag}");
+
+        #[test]
+        fn plain_and_gzipped_archives_both_unpack_and_skip_macos_metadata() {
+            let l = temp_layout("tar");
+            fs::create_dir_all(&l.base).unwrap();
+            let mut builder = tar::Builder::new(Vec::new());
+            for (name, body) in [("assets/sample/skin.glb", b"glb".as_slice()), ("assets/sample/._skin.glb", b"x".as_slice())] {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(body.len() as u64);
+                header.set_mode(0o644);
+                header.set_cksum();
+                builder.append_data(&mut header, name, body).unwrap();
+            }
+            let plain = builder.into_inner().unwrap();
+            let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            gz.write_all(&plain).unwrap();
+            let gzipped = gz.finish().unwrap();
+            for (tag, bytes) in [("plain", plain), ("gzip", gzipped)] {
+                let archive = l.base.join(format!("{tag}.tar"));
+                fs::write(&archive, bytes).unwrap();
+                let into = l.root.join(tag);
+                extract_tar(&archive, &into).unwrap();
+                assert_eq!(fs::read(into.join("assets/sample/skin.glb")).unwrap(), b"glb", "{tag}");
+                assert!(!into.join("assets/sample/._skin.glb").exists(), "{tag}");
+            }
+            let _ = fs::remove_dir_all(&l.base);
         }
-        let _ = fs::remove_dir_all(&l.base);
     }
 }

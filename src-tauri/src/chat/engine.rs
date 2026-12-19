@@ -481,19 +481,23 @@ pub fn render_history(turns: &[(String, String)]) -> Option<String> {
 mod home_tests {
     use super::Home;
 
-    #[test]
-    fn each_profile_signs_in_to_claude_and_codex_in_its_own_folder_and_codex_keeps_the_sign_in_in_a_file() {
-        let root = std::env::temp_dir().join(format!("bs-engine-home-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let home = Home::at(root.join("engines"));
-        assert_eq!((home.claude(), home.codex()), (root.join("engines/claude"), root.join("engines/codex")));
-        std::fs::create_dir_all(home.codex()).unwrap();
-        std::fs::write(home.codex().join("config.toml"), "model = \"gpt\"\n").unwrap();
-        home.prepare();
-        home.prepare();
-        let config = std::fs::read_to_string(home.codex().join("config.toml")).unwrap();
-        assert_eq!(config, "cli_auth_credentials_store = \"file\"\nmodel = \"gpt\"\n", "the key goes first, once, and the person's settings stay");
-        assert!(home.claude().is_dir());
-        let _ = std::fs::remove_dir_all(&root);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn each_profile_signs_in_to_claude_and_codex_in_its_own_folder_and_codex_keeps_the_sign_in_in_a_file() {
+            let root = std::env::temp_dir().join(format!("bs-engine-home-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let home = Home::at(root.join("engines"));
+            assert_eq!((home.claude(), home.codex()), (root.join("engines/claude"), root.join("engines/codex")));
+            std::fs::create_dir_all(home.codex()).unwrap();
+            std::fs::write(home.codex().join("config.toml"), "model = \"gpt\"\n").unwrap();
+            home.prepare();
+            home.prepare();
+            let config = std::fs::read_to_string(home.codex().join("config.toml")).unwrap();
+            assert_eq!(config, "cli_auth_credentials_store = \"file\"\nmodel = \"gpt\"\n", "the key goes first, once, and the person's settings stay");
+            assert!(home.claude().is_dir());
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

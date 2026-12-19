@@ -133,24 +133,28 @@ mod tests {
         Secrets { devices: vec![Device { id: "phone".into(), name: String::new(), paired_at: 0, last_seen: None, push: None, trusted }], ..Secrets::default() }
     }
 
-    #[test]
-    fn a_phone_revoked_while_the_profile_is_locked_stays_revoked_after_a_restart() {
-        let dir = std::env::temp_dir().join(format!("bs-revoked-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("profiles.db");
-        crate::profiles::revoke_mobile(&crate::profiles::open(&path).unwrap(), "locked", "phone").unwrap();
-        let restarted = crate::profiles::open(&path).unwrap();
-        let mut stale = phone(true);
-        super::untrust_revoked(&restarted, "locked", &mut stale).unwrap();
-        assert!(!stale.devices[0].trusted, "the sealed copy still says trusted, the record wins");
-        let mut elsewhere = phone(true);
-        super::untrust_revoked(&restarted, "other", &mut elsewhere).unwrap();
-        assert!(elsewhere.devices[0].trusted, "another profile is not touched");
-        crate::profiles::restore_mobile(&restarted, "locked", "phone").unwrap();
-        drop(restarted);
-        let mut granted = phone(true);
-        super::untrust_revoked(&crate::profiles::open(&path).unwrap(), "locked", &mut granted).unwrap();
-        assert!(granted.devices[0].trusted, "a password or QR grant clears the record");
-        let _ = std::fs::remove_dir_all(&dir);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_phone_revoked_while_the_profile_is_locked_stays_revoked_after_a_restart() {
+            let dir = std::env::temp_dir().join(format!("bs-revoked-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("profiles.db");
+            crate::profiles::revoke_mobile(&crate::profiles::open(&path).unwrap(), "locked", "phone").unwrap();
+            let restarted = crate::profiles::open(&path).unwrap();
+            let mut stale = phone(true);
+            super::super::untrust_revoked(&restarted, "locked", &mut stale).unwrap();
+            assert!(!stale.devices[0].trusted, "the sealed copy still says trusted, the record wins");
+            let mut elsewhere = phone(true);
+            super::super::untrust_revoked(&restarted, "other", &mut elsewhere).unwrap();
+            assert!(elsewhere.devices[0].trusted, "another profile is not touched");
+            crate::profiles::restore_mobile(&restarted, "locked", "phone").unwrap();
+            drop(restarted);
+            let mut granted = phone(true);
+            super::super::untrust_revoked(&crate::profiles::open(&path).unwrap(), "locked", &mut granted).unwrap();
+            assert!(granted.devices[0].trusted, "a password or QR grant clears the record");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }

@@ -456,32 +456,36 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, text: &s
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_song_for_one_person_stays_hidden_from_others_and_leaves_with_its_reply() {
-        let root = std::env::temp_dir().join(format!("bs-songs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let add = |id: &str, speaker: Option<&str>, lyrics: Option<&str>| {
-            let file_name = format!("{id}.mp3");
-            std::fs::create_dir_all(dir(&data)).unwrap();
-            std::fs::write(dir(&data).join(&file_name), b"mp3").unwrap();
-            let voice = if lyrics.is_some() { "own" } else { "none" };
-            insert(&conn, &NewSong { id, session: None, speaker, source: "api", reason: "request", title: "Çay", style: "warm folk ballad", lyrics, language: Some("tr"), voice, about: None, bpm: Some(90), keyscale: Some("A minor"), timesignature: Some("4"), duration_ms: 120_000, seed: 7, model: "m", revision: "r", file_name: &file_name, byte_size: 3, message_id: None }, 1).unwrap()
-        };
-        let (deniz, open) = ("a".repeat(32), "b".repeat(32));
-        add(&deniz, Some("Deniz"), Some("[Verse]\nSabah çayı"));
-        let free = add(&open, None, None);
-        assert!(free.lyrics.is_none() && free.voice == "none");
-        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true, works: false, specters: None };
-        assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not hear what was made for Deniz");
-        assert!(get(&conn, &ali, &open).unwrap().is_some());
-        assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1);
-        conn.execute("UPDATE songs SET message_id = 'm' WHERE id = ?1", params![deniz]).unwrap();
-        let rolled = rollback_messages(&data, &conn, &["m".to_string()]).unwrap();
-        assert!(rolled.len() == 1 && get_any(&conn, &deniz).unwrap().is_none() && !dir(&data).join(format!("{deniz}.mp3")).exists());
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&root);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_song_for_one_person_stays_hidden_from_others_and_leaves_with_its_reply() {
+            let root = std::env::temp_dir().join(format!("bs-songs-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let add = |id: &str, speaker: Option<&str>, lyrics: Option<&str>| {
+                let file_name = format!("{id}.mp3");
+                std::fs::create_dir_all(dir(&data)).unwrap();
+                std::fs::write(dir(&data).join(&file_name), b"mp3").unwrap();
+                let voice = if lyrics.is_some() { "own" } else { "none" };
+                insert(&conn, &NewSong { id, session: None, speaker, source: "api", reason: "request", title: "Çay", style: "warm folk ballad", lyrics, language: Some("tr"), voice, about: None, bpm: Some(90), keyscale: Some("A minor"), timesignature: Some("4"), duration_ms: 120_000, seed: 7, model: "m", revision: "r", file_name: &file_name, byte_size: 3, message_id: None }, 1).unwrap()
+            };
+            let (deniz, open) = ("a".repeat(32), "b".repeat(32));
+            add(&deniz, Some("Deniz"), Some("[Verse]\nSabah çayı"));
+            let free = add(&open, None, None);
+            assert!(free.lyrics.is_none() && free.voice == "none");
+            let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true, works: false, specters: None };
+            assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not hear what was made for Deniz");
+            assert!(get(&conn, &ali, &open).unwrap().is_some());
+            assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1);
+            conn.execute("UPDATE songs SET message_id = 'm' WHERE id = ?1", params![deniz]).unwrap();
+            let rolled = rollback_messages(&data, &conn, &["m".to_string()]).unwrap();
+            assert!(rolled.len() == 1 && get_any(&conn, &deniz).unwrap().is_none() && !dir(&data).join(format!("{deniz}.mp3")).exists());
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

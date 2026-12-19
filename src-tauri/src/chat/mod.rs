@@ -927,21 +927,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_saved_context_below_the_minimum_is_lifted_without_losing_other_settings() {
-        let root = std::env::temp_dir().join(format!("bs-chat-settings-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let old = ChatSettings { context_tokens: 20_000, max_turns: 7, ..ChatSettings::default() };
-        crate::db::set_setting(&data.conn().unwrap(), SETTINGS_KEY, &serde_json::to_string(&old).unwrap()).unwrap();
-        let loaded = load_settings(&data).unwrap();
-        assert_eq!((loaded.context_tokens, loaded.max_turns), (CONTEXT_MIN, 7));
-        assert!(save_settings(&data, ChatSettings { context_tokens: 100_000, ..loaded }).is_err());
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
     fn a_running_reply_can_be_read_back_until_it_is_stored() {
         let chat = Arc::new(Chat::default());
         let guard = chat.begin("s1", "a").unwrap();
@@ -1008,5 +993,24 @@ mod tests {
         assert!(is_silent(&content));
         assert!(content["blocks"].as_array().unwrap().iter().all(|b| b["type"] != json!("text") && b["type"] != json!("note")), "{content}");
         assert_eq!(store::preview_of(&content).as_deref(), Some(crate::t!("core.chat.silent_preview").as_str()));
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_saved_context_below_the_minimum_is_lifted_without_losing_other_settings() {
+            let root = std::env::temp_dir().join(format!("bs-chat-settings-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let old = ChatSettings { context_tokens: 20_000, max_turns: 7, ..ChatSettings::default() };
+            crate::db::set_setting(&data.conn().unwrap(), SETTINGS_KEY, &serde_json::to_string(&old).unwrap()).unwrap();
+            let loaded = load_settings(&data).unwrap();
+            assert_eq!((loaded.context_tokens, loaded.max_turns), (CONTEXT_MIN, 7));
+            assert!(save_settings(&data, ChatSettings { context_tokens: 100_000, ..loaded }).is_err());
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

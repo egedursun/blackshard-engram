@@ -268,61 +268,65 @@ pub async fn vcard_discard(state: State<'_, AppState>, token: String) -> AppResu
 mod tests {
     use super::*;
 
-    #[test]
-    fn imported_contact_photos_are_stored_once_and_readable() {
-        let root = std::env::temp_dir().join(format!("bs-vcard-import-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ayşe\r\nTEL:+90 532 111 22 33\r\nPHOTO;ENCODING=b;TYPE=PNG:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\r\nEND:VCARD\r\n";
-        let cards = crate::vcard::parse(text.as_bytes());
-        let first = import_cards(&data, &cards, &[Pick { index: 0, merge_into: None }]).unwrap();
-        assert_eq!((first.created, first.photos), (1, 1));
-        let photos = || db::list_photos(&data.conn().unwrap()).unwrap().into_iter().filter(|p| p.owner_kind == "person").collect::<Vec<_>>();
-        let stored = photos();
-        assert_eq!(stored.len(), 1);
-        assert!(image::load_from_memory(&std::fs::read(data.photos_dir.join(&stored[0].file_name)).unwrap()).is_ok());
-        let again = import_cards(&data, &cards, &[Pick { index: 0, merge_into: Some(stored[0].owner_key.clone()) }]).unwrap();
-        assert_eq!((again.merged, again.photos), (1, 0));
-        assert_eq!(photos().len(), 1, "merging the same contact again must not add a second photo");
-        let photo_file = data.photos_dir.join(&stored[0].file_name);
-        delete_person(&data, &stored[0].owner_key).unwrap();
-        assert!(photos().is_empty() && !photo_file.exists(), "deleting a person through the command removes them, their photo row and its file");
-        assert!(delete_person(&data, &stored[0].owner_key).is_err(), "deleting twice reports the missing person");
-        delete_person(&data, &stored[0].owner_key).ok();
-        assert!(data.conn().unwrap().execute_batch("BEGIN; COMMIT;").is_ok(), "a failed delete leaves no transaction open");
-        let twice = crate::vcard::parse("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Cem\r\nTEL:0555 444 33 22\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Cem\r\nTEL:+90 555 444 33 22\r\nEMAIL:cem@example.com\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Elif\r\nTEL:0555 444 33 22\r\nEND:VCARD\r\n".as_bytes());
-        let picks: Vec<Pick> = (0..3).map(|index| Pick { index, merge_into: None }).collect();
-        let done = import_cards(&data, &twice, &picks).unwrap();
-        assert_eq!((done.created, done.merged), (2, 1), "the same contact twice in one file is one person; someone else sharing the landline is not");
-        let cem = people::list(&data.conn().unwrap()).unwrap().into_iter().find(|p| p.name == "Cem").unwrap();
-        assert!(cem.contacts.iter().any(|c| c.value == "cem@example.com"));
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
-    }
+    mod integration {
+        use super::*;
 
-    #[test]
-    fn the_startup_sweep_keeps_every_recording_that_is_still_in_use() {
-        let root = std::env::temp_dir().join(format!("bs-sweep-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        data.conn()
-            .unwrap()
-            .execute_batch(&format!(
-                "INSERT INTO memories (id, date_spec, date_from, date_to, audio_file, created_at, updated_at) VALUES ('{m}', '2001', '2001-01-01', '2001-12-31', 'memory.wav', 1, 1);
-                 INSERT INTO anecdotes (id, date_spec, date_from, date_to, audio_file, created_at, updated_at) VALUES ('{a}', '1990', '1990-01-01', '1990-12-31', 'anecdote.wav', 1, 1);",
-                m = "a".repeat(32),
-                a = "b".repeat(32)
-            ))
-            .unwrap();
-        for name in ["memory.wav", "anecdote.wav", "orphan.wav"] {
-            std::fs::write(data.recordings_dir.join(name), b"RIFF").unwrap();
+        #[test]
+        fn imported_contact_photos_are_stored_once_and_readable() {
+            let root = std::env::temp_dir().join(format!("bs-vcard-import-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ayşe\r\nTEL:+90 532 111 22 33\r\nPHOTO;ENCODING=b;TYPE=PNG:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\r\nEND:VCARD\r\n";
+            let cards = crate::vcard::parse(text.as_bytes());
+            let first = import_cards(&data, &cards, &[Pick { index: 0, merge_into: None }]).unwrap();
+            assert_eq!((first.created, first.photos), (1, 1));
+            let photos = || db::list_photos(&data.conn().unwrap()).unwrap().into_iter().filter(|p| p.owner_kind == "person").collect::<Vec<_>>();
+            let stored = photos();
+            assert_eq!(stored.len(), 1);
+            assert!(image::load_from_memory(&std::fs::read(data.photos_dir.join(&stored[0].file_name)).unwrap()).is_ok());
+            let again = import_cards(&data, &cards, &[Pick { index: 0, merge_into: Some(stored[0].owner_key.clone()) }]).unwrap();
+            assert_eq!((again.merged, again.photos), (1, 0));
+            assert_eq!(photos().len(), 1, "merging the same contact again must not add a second photo");
+            let photo_file = data.photos_dir.join(&stored[0].file_name);
+            delete_person(&data, &stored[0].owner_key).unwrap();
+            assert!(photos().is_empty() && !photo_file.exists(), "deleting a person through the command removes them, their photo row and its file");
+            assert!(delete_person(&data, &stored[0].owner_key).is_err(), "deleting twice reports the missing person");
+            delete_person(&data, &stored[0].owner_key).ok();
+            assert!(data.conn().unwrap().execute_batch("BEGIN; COMMIT;").is_ok(), "a failed delete leaves no transaction open");
+            let twice = crate::vcard::parse("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Cem\r\nTEL:0555 444 33 22\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Cem\r\nTEL:+90 555 444 33 22\r\nEMAIL:cem@example.com\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Elif\r\nTEL:0555 444 33 22\r\nEND:VCARD\r\n".as_bytes());
+            let picks: Vec<Pick> = (0..3).map(|index| Pick { index, merge_into: None }).collect();
+            let done = import_cards(&data, &twice, &picks).unwrap();
+            assert_eq!((done.created, done.merged), (2, 1), "the same contact twice in one file is one person; someone else sharing the landline is not");
+            let cem = people::list(&data.conn().unwrap()).unwrap().into_iter().find(|p| p.name == "Cem").unwrap();
+            assert!(cem.contacts.iter().any(|c| c.value == "cem@example.com"));
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
         }
-        data.sweep_orphan_recordings().unwrap();
-        assert!(data.recordings_dir.join("memory.wav").exists() && data.recordings_dir.join("anecdote.wav").exists(), "an anecdote's recording survives a restart");
-        assert!(!data.recordings_dir.join("orphan.wav").exists());
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
+
+        #[test]
+        fn the_startup_sweep_keeps_every_recording_that_is_still_in_use() {
+            let root = std::env::temp_dir().join(format!("bs-sweep-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            data.conn()
+                .unwrap()
+                .execute_batch(&format!(
+                    "INSERT INTO memories (id, date_spec, date_from, date_to, audio_file, created_at, updated_at) VALUES ('{m}', '2001', '2001-01-01', '2001-12-31', 'memory.wav', 1, 1);
+                 INSERT INTO anecdotes (id, date_spec, date_from, date_to, audio_file, created_at, updated_at) VALUES ('{a}', '1990', '1990-01-01', '1990-12-31', 'anecdote.wav', 1, 1);",
+                    m = "a".repeat(32),
+                    a = "b".repeat(32)
+                ))
+                .unwrap();
+            for name in ["memory.wav", "anecdote.wav", "orphan.wav"] {
+                std::fs::write(data.recordings_dir.join(name), b"RIFF").unwrap();
+            }
+            data.sweep_orphan_recordings().unwrap();
+            assert!(data.recordings_dir.join("memory.wav").exists() && data.recordings_dir.join("anecdote.wav").exists(), "an anecdote's recording survives a restart");
+            assert!(!data.recordings_dir.join("orphan.wav").exists());
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

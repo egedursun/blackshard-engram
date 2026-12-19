@@ -118,16 +118,6 @@ mod tests {
         )
     }
 
-    #[test]
-    fn the_interface_reads_the_rules_from_here() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/rules.generated.ts");
-        if std::env::var_os("BLACKSHARD_WRITE_RULES").is_some() {
-            std::fs::write(&path, interface()).unwrap();
-        }
-        let written = std::fs::read_to_string(&path).unwrap_or_default();
-        assert_eq!(written, interface(), "src/lib/rules.generated.ts is behind the rules; run BLACKSHARD_WRITE_RULES=1 cargo test the_interface_reads_the_rules_from_here");
-    }
-
     fn root() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
     }
@@ -487,6 +477,20 @@ mod tests {
             }
         }
         assert!(found.is_empty(), "a Collective number belongs in RULES (shared) or LOCAL (BlackShard only); a technical one goes in TECHNICAL:\n{}", found.join("\n"));
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn the_interface_reads_the_rules_from_here() {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/rules.generated.ts");
+            if std::env::var_os("BLACKSHARD_WRITE_RULES").is_some() {
+                std::fs::write(&path, interface()).unwrap();
+            }
+            let written = std::fs::read_to_string(&path).unwrap_or_default();
+            assert_eq!(written, interface(), "src/lib/rules.generated.ts is behind the rules; run BLACKSHARD_WRITE_RULES=1 cargo test the_interface_reads_the_rules_from_here");
+        }
     }
 }
 

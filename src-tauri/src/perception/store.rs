@@ -356,48 +356,52 @@ mod tests {
         path
     }
 
-    #[test]
-    fn each_file_belongs_to_one_scope_and_its_derived_data_goes_with_it() {
-        let (root, data) = tenant("scopes");
-        let source = root.join("tatil.mov");
-        fs::write(&source, b"video").unwrap();
-        let video = crate::media::import(&data, &source, "standalone", "", None, None, 1).unwrap();
-        let conn = data.conn().unwrap();
-        let sent = recording(&data, &conn, &"ab".repeat(16), Some("Ayşe"));
+    mod integration {
+        use super::*;
 
-        assert_eq!(owner_of(&data, &conn, &data.media_dir.join(&video.file_name)).unwrap().map(|o| (o.scope, o.id, o.anecdote)), Some((Scope::Engram, video.id.clone(), false)));
-        assert_eq!(owner_of(&data, &conn, &sent).unwrap().map(|o| (o.scope, o.speaker)), Some((Scope::Agent, Some("Ayşe".into()))));
-        assert_eq!(owner_of(&data, &conn, &source).unwrap(), None, "a file outside the profile belongs to no scope");
-        assert!(!inside_scope_dirs(&data, &source));
-        let stray = data.media_dir.join("bilinmeyen.mp4");
-        fs::write(&stray, b"x").unwrap();
-        assert!(owner_of(&data, &conn, &stray).unwrap().is_none() && inside_scope_dirs(&data, &stray), "an unknown file inside the profile is refused, not treated as an outside file");
+        #[test]
+        fn each_file_belongs_to_one_scope_and_its_derived_data_goes_with_it() {
+            let (root, data) = tenant("scopes");
+            let source = root.join("tatil.mov");
+            fs::write(&source, b"video").unwrap();
+            let video = crate::media::import(&data, &source, "standalone", "", None, None, 1).unwrap();
+            let conn = data.conn().unwrap();
+            let sent = recording(&data, &conn, &"ab".repeat(16), Some("Ayşe"));
 
-        let seen = Caption { window_start_ms: 0, window_end_ms: 16_000, caption: "Waves break on rocks.".into() };
-        save_segments(&conn, Scope::Engram, &video.id, Modality::Visual, std::slice::from_ref(&seen), true, 2).unwrap();
-        save_segments(&conn, Scope::Engram, &video.id, Modality::Visual, &[seen], false, 3).unwrap();
-        assert_eq!(indexed_segments(&conn, Scope::Engram).unwrap().len(), 1, "asking again for an indexed window keeps it indexed and single");
-        let asked = Caption { window_start_ms: 1_000, window_end_ms: 3_000, caption: "A gull lands.".into() };
-        save_segments(&conn, Scope::Engram, &video.id, Modality::Visual, &[asked], false, 4).unwrap();
-        assert_eq!(indexed_segments(&conn, Scope::Engram).unwrap().len(), 1, "a caption made on request is kept but not indexed");
-        assert!(indexed_segments(&conn, Scope::Agent).unwrap().is_empty(), "engram captions never land in the agent's tables");
+            assert_eq!(owner_of(&data, &conn, &data.media_dir.join(&video.file_name)).unwrap().map(|o| (o.scope, o.id, o.anecdote)), Some((Scope::Engram, video.id.clone(), false)));
+            assert_eq!(owner_of(&data, &conn, &sent).unwrap().map(|o| (o.scope, o.speaker)), Some((Scope::Agent, Some("Ayşe".into()))));
+            assert_eq!(owner_of(&data, &conn, &source).unwrap(), None, "a file outside the profile belongs to no scope");
+            assert!(!inside_scope_dirs(&data, &source));
+            let stray = data.media_dir.join("bilinmeyen.mp4");
+            fs::write(&stray, b"x").unwrap();
+            assert!(owner_of(&data, &conn, &stray).unwrap().is_none() && inside_scope_dirs(&data, &stray), "an unknown file inside the profile is refused, not treated as an outside file");
 
-        fs::create_dir_all(Scope::Engram.features_dir(&data)).unwrap();
-        let features = feature_path(&data, Scope::Engram, &video.id, Mode::Video);
-        fs::write(&features, b"f").unwrap();
-        let name = features.file_name().unwrap().to_string_lossy().into_owned();
-        let done = Finish { status: "done", duration_ms: Some(16_000), source_hash: None, file_name: Some(&name), encoder: None, fingerprint: None, clip_ms: Some(2000), clips: Some(8) };
-        finish(&conn, Scope::Engram, &video.id, "video_features", &done, 5).unwrap();
-        sweep(&data, &conn, Scope::Engram).unwrap();
-        assert!(features.exists(), "features a run points to survive the sweep");
+            let seen = Caption { window_start_ms: 0, window_end_ms: 16_000, caption: "Waves break on rocks.".into() };
+            save_segments(&conn, Scope::Engram, &video.id, Modality::Visual, std::slice::from_ref(&seen), true, 2).unwrap();
+            save_segments(&conn, Scope::Engram, &video.id, Modality::Visual, &[seen], false, 3).unwrap();
+            assert_eq!(indexed_segments(&conn, Scope::Engram).unwrap().len(), 1, "asking again for an indexed window keeps it indexed and single");
+            let asked = Caption { window_start_ms: 1_000, window_end_ms: 3_000, caption: "A gull lands.".into() };
+            save_segments(&conn, Scope::Engram, &video.id, Modality::Visual, &[asked], false, 4).unwrap();
+            assert_eq!(indexed_segments(&conn, Scope::Engram).unwrap().len(), 1, "a caption made on request is kept but not indexed");
+            assert!(indexed_segments(&conn, Scope::Agent).unwrap().is_empty(), "engram captions never land in the agent's tables");
 
-        let file = crate::db::delete_media(&conn, &video.id).unwrap();
-        crate::media::remove_files(&data, file);
-        assert!(segments(&conn, Scope::Engram, &video.id, Modality::Visual).unwrap().is_empty() && run(&conn, Scope::Engram, &video.id, "video_features").unwrap().is_none(), "deleting the video deletes what was derived from it");
-        sweep(&data, &conn, Scope::Engram).unwrap();
-        assert!(!features.exists(), "and its features file");
-        drop(conn);
-        drop(data);
-        let _ = fs::remove_dir_all(&root);
+            fs::create_dir_all(Scope::Engram.features_dir(&data)).unwrap();
+            let features = feature_path(&data, Scope::Engram, &video.id, Mode::Video);
+            fs::write(&features, b"f").unwrap();
+            let name = features.file_name().unwrap().to_string_lossy().into_owned();
+            let done = Finish { status: "done", duration_ms: Some(16_000), source_hash: None, file_name: Some(&name), encoder: None, fingerprint: None, clip_ms: Some(2000), clips: Some(8) };
+            finish(&conn, Scope::Engram, &video.id, "video_features", &done, 5).unwrap();
+            sweep(&data, &conn, Scope::Engram).unwrap();
+            assert!(features.exists(), "features a run points to survive the sweep");
+
+            let file = crate::db::delete_media(&conn, &video.id).unwrap();
+            crate::media::remove_files(&data, file);
+            assert!(segments(&conn, Scope::Engram, &video.id, Modality::Visual).unwrap().is_empty() && run(&conn, Scope::Engram, &video.id, "video_features").unwrap().is_none(), "deleting the video deletes what was derived from it");
+            sweep(&data, &conn, Scope::Engram).unwrap();
+            assert!(!features.exists(), "and its features file");
+            drop(conn);
+            drop(data);
+            let _ = fs::remove_dir_all(&root);
+        }
     }
 }

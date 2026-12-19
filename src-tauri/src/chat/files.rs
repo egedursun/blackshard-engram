@@ -139,25 +139,29 @@ fn tar_entries<R: Read>(reader: R) -> Vec<String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn kinds_names_and_package_listings() {
-        assert_eq!((kind_of("a.MKV"), kind_of("b.opus"), kind_of("c.zip")), (Some(Kind::Video), Some(Kind::Audio), None));
-        assert_eq!((kept_kind("x.tar.gz"), kept_kind("y.psd"), kept_kind("Makefile")), (Kind::Package, Kind::File, Kind::File));
-        assert_eq!((mime_of("Kira.PDF"), mime_of("notlar.txt"), mime_of("gezi.zip"), mime_of("Makefile")), ("application/pdf", "text/plain", "application/zip", "application/octet-stream"));
-        assert_eq!((kept_name("ab", "x.tar.gz"), kept_name("ab", "Makefile"), kept_name("ab", "a.j/son")), ("ab.file.gz".to_string(), "ab.file".to_string(), "ab.file".to_string()));
-        let dir = std::env::temp_dir().join(format!("bs-chat-files-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("p.file.zip");
-        {
-            let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
-            w.add_directory("fotoğraflar/", zip::write::SimpleFileOptions::default()).unwrap();
-            w.start_file("fotoğraflar/deniz.jpg", zip::write::SimpleFileOptions::default()).unwrap();
-            std::io::Write::write_all(&mut w, b"x").unwrap();
-            w.finish().unwrap();
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn kinds_names_and_package_listings() {
+            assert_eq!((kind_of("a.MKV"), kind_of("b.opus"), kind_of("c.zip")), (Some(Kind::Video), Some(Kind::Audio), None));
+            assert_eq!((kept_kind("x.tar.gz"), kept_kind("y.psd"), kept_kind("Makefile")), (Kind::Package, Kind::File, Kind::File));
+            assert_eq!((mime_of("Kira.PDF"), mime_of("notlar.txt"), mime_of("gezi.zip"), mime_of("Makefile")), ("application/pdf", "text/plain", "application/zip", "application/octet-stream"));
+            assert_eq!((kept_name("ab", "x.tar.gz"), kept_name("ab", "Makefile"), kept_name("ab", "a.j/son")), ("ab.file.gz".to_string(), "ab.file".to_string(), "ab.file".to_string()));
+            let dir = std::env::temp_dir().join(format!("bs-chat-files-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("p.file.zip");
+            {
+                let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+                w.add_directory("fotoğraflar/", zip::write::SimpleFileOptions::default()).unwrap();
+                w.start_file("fotoğraflar/deniz.jpg", zip::write::SimpleFileOptions::default()).unwrap();
+                std::io::Write::write_all(&mut w, b"x").unwrap();
+                w.finish().unwrap();
+            }
+            assert_eq!(package_entries(&path), vec!["fotoğraflar/deniz.jpg".to_string()]);
+            std::fs::write(dir.join("q.file.rar"), b"Rar!").unwrap();
+            assert!(package_entries(&dir.join("q.file.rar")).is_empty());
+            let _ = std::fs::remove_dir_all(&dir);
         }
-        assert_eq!(package_entries(&path), vec!["fotoğraflar/deniz.jpg".to_string()]);
-        std::fs::write(dir.join("q.file.rar"), b"Rar!").unwrap();
-        assert!(package_entries(&dir.join("q.file.rar")).is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

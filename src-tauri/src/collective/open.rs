@@ -255,16 +255,19 @@ pub async fn download(state: &AppState, id: &str, report: impl Fn(u64, u64) + Se
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn an_interrupted_download_keeps_its_name_until_the_copy_changes() {
-        let work = std::env::temp_dir().join(format!("bs-resume-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&work);
-        let first = super::resume_of(&work, 3).unwrap();
-        std::fs::write(work.join("piece"), b"half").unwrap();
-        assert_eq!(super::resume_of(&work, 3).unwrap(), first, "the same copy resumes without a second charge");
-        assert!(work.join("piece").exists());
-        assert_ne!(super::resume_of(&work, 4).unwrap(), first, "a newer copy starts over");
-        assert!(!work.join("piece").exists(), "and nothing of the older version is mixed in");
-        let _ = std::fs::remove_dir_all(&work);
+
+    mod integration {
+        #[test]
+        fn an_interrupted_download_keeps_its_name_until_the_copy_changes() {
+            let work = std::env::temp_dir().join(format!("bs-resume-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&work);
+            let first = super::super::resume_of(&work, 3).unwrap();
+            std::fs::write(work.join("piece"), b"half").unwrap();
+            assert_eq!(super::super::resume_of(&work, 3).unwrap(), first, "the same copy resumes without a second charge");
+            assert!(work.join("piece").exists());
+            assert_ne!(super::super::resume_of(&work, 4).unwrap(), first, "a newer copy starts over");
+            assert!(!work.join("piece").exists(), "and nothing of the older version is mixed in");
+            let _ = std::fs::remove_dir_all(&work);
+        }
     }
 }

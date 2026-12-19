@@ -640,83 +640,6 @@ mod tests {
     }
 
     #[test]
-    fn the_sent_list_shows_what_the_clone_wrote_first_and_only_to_whom_it_belongs() {
-        let root = std::env::temp_dir().join(format!("bs-sent-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let write = |speaker: Option<&str>, text: &str, origin: &str, at: i64| {
-            let id = store::create_session(&conn, "x", at).unwrap().id;
-            if let Some(name) = speaker {
-                super::super::set_session_speaker(&conn, &id, Some(name), true, at).unwrap();
-            }
-            let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": origin } });
-            store::insert_message(&conn, store::NewMessage { session_id: &id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
-        };
-        write(Some("Deniz"), "Deniz'e özel", "proactive", 10);
-        write(None, "Herkese açık", "proactive", 20);
-        write(Some("Ali"), "Ali'ye", "proactive", 30);
-        write(Some("Ali"), "Normal cevap", "trigger", 40);
-        let ali = super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false, specters: None };
-        let seen: Vec<String> = sent(&conn, &ali, None, None, 10).unwrap().into_iter().map(|m| m.text).collect();
-        assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string()], "newest first, never another person's, never ordinary replies");
-        assert_eq!(sent(&conn, &ali, Some(25), None, 10).unwrap().len(), 1, "the date range is applied");
-        let ids: Vec<String> = store::list_sessions(&conn).unwrap().into_iter().map(|s| s.id).collect();
-        let mut stored = Stored::default();
-        for (i, id) in ids.iter().enumerate() {
-            stored.people.insert(format!("p{i}"), id.clone());
-        }
-        drop(conn);
-        store(&data, &stored).unwrap();
-        let first = conversations(&data, 0, 3).unwrap();
-        let rest = conversations(&data, 3, 3).unwrap();
-        assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 4, Some(3), 1, None), "every conversation is reachable page by page");
-        assert!(first.items.windows(2).all(|w| w[0].updated_at >= w[1].updated_at) && first.items[2].updated_at >= rest.items[0].updated_at, "newest first across pages");
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn only_people_who_wrote_lately_get_their_own_private_check_in() {
-        let root = std::env::temp_dir().join(format!("bs-proactive-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let now = 30 * 86_400_000;
-        let said = |speaker: &str, role: &str, content: Value, at: i64| {
-            let id = store::create_session(&conn, "x", at).unwrap().id;
-            super::super::set_session_speaker(&conn, &id, Some(speaker), true, at).unwrap();
-            store::insert_message(&conn, store::NewMessage { session_id: &id, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
-        };
-        said("Deniz", "user", json!({ "text": "selam" }), now - 3_600_000);
-        said("Ali", "user", json!({ "text": "kontrol", "origin": { "kind": "trigger" } }), now - 3_600_000);
-        said("Can", "assistant", json!({ "blocks": [], "origin": { "kind": "proactive" } }), now - 3_600_000);
-        said("Eda", "user", json!({ "text": "eski" }), now - 10 * 86_400_000);
-        said("deniz", "user", json!({ "text": "yine ben" }), now - 7_200_000);
-        let week = now - crate::rules::LOCAL.reach_lookback_ms();
-        assert_eq!(people(&conn, week, now).unwrap(), vec!["Deniz".to_string()], "triggers and the clone's own messages don't count, someone quiet for longer than the look-back isn't picked, and a person is checked once");
-        assert_eq!(people(&conn, week, now).unwrap(), vec!["Deniz".to_string()], "someone already thought about is thought about again at the next check");
-        assert_eq!(last_talk(&conn, Some("DENIZ"), now).unwrap(), Some((now - 3_600_000, true)), "the last talk is the newest one with that person, and they wrote it");
-        assert_eq!(last_talk(&conn, Some("Can"), now).unwrap(), Some((now - 3_600_000, false)), "a message the clone sent on its own makes it the last to write");
-        assert_eq!(last_talk(&conn, Some("Ali"), now).unwrap(), None, "a trigger's message is not the person talking");
-        let caller = "ab".repeat(16);
-        said(&caller, "user", json!({ "text": "merhaba" }), now - 600);
-        let incoming = conn.query_row("SELECT id FROM chat_sessions WHERE speaker = ?1", [&caller], |r| r.get::<_, String>(0)).unwrap();
-        crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: caller.clone(), conversation: "cd".repeat(16), kind: "in".into(), session_id: incoming, specters: vec!["bond".into()], created_at: now }).unwrap();
-        assert!(people(&conn, now - 1_000, now).unwrap().is_empty(), "a caller from Collective is never picked for a check-in");
-
-        let mut stored = Stored::default();
-        let first = session_for(&conn, &mut stored, Some("Deniz"), now).unwrap();
-        assert_eq!(session_for(&conn, &mut stored, Some("DENİZ"), now).unwrap(), first, "the same person keeps one conversation");
-        assert_eq!(super::super::session_speaker(&conn, &first).unwrap().map(|s| s.0).as_deref(), Some("Deniz"));
-        let open = session_for(&conn, &mut stored, None, now).unwrap();
-        assert!(open != first && stored.session_id.as_deref() == Some(open.as_str()));
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
     fn the_rhythm_is_any_number_of_minutes_hours_days_weeks_or_months() {
         let at = |y: i32, mo: u32, d: u32, h: u32| Local.with_ymd_and_hms(y, mo, d, h, 0, 0).single().unwrap().timestamp_millis();
         let every = |n: u32, unit: Unit| Settings { enabled: true, every: n, unit, ..Settings::default() };
@@ -764,5 +687,86 @@ mod tests {
         let day = Settings { quiet_from: 13, quiet_to: 15, ..settings.clone() };
         assert_eq!(shown(next_slot(&day, at(14, 0))), "07 15:00");
         assert_eq!(shown(next_slot(&Settings { quiet_from: 8, quiet_to: 8, ..settings }, at(3, 0))), "07 03:00", "no quiet hours when they match");
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn the_sent_list_shows_what_the_clone_wrote_first_and_only_to_whom_it_belongs() {
+            let root = std::env::temp_dir().join(format!("bs-sent-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let write = |speaker: Option<&str>, text: &str, origin: &str, at: i64| {
+                let id = store::create_session(&conn, "x", at).unwrap().id;
+                if let Some(name) = speaker {
+                    super::super::super::set_session_speaker(&conn, &id, Some(name), true, at).unwrap();
+                }
+                let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": origin } });
+                store::insert_message(&conn, store::NewMessage { session_id: &id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+            };
+            write(Some("Deniz"), "Deniz'e özel", "proactive", 10);
+            write(None, "Herkese açık", "proactive", 20);
+            write(Some("Ali"), "Ali'ye", "proactive", 30);
+            write(Some("Ali"), "Normal cevap", "trigger", 40);
+            let ali = super::super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false, specters: None };
+            let seen: Vec<String> = sent(&conn, &ali, None, None, 10).unwrap().into_iter().map(|m| m.text).collect();
+            assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string()], "newest first, never another person's, never ordinary replies");
+            assert_eq!(sent(&conn, &ali, Some(25), None, 10).unwrap().len(), 1, "the date range is applied");
+            let ids: Vec<String> = store::list_sessions(&conn).unwrap().into_iter().map(|s| s.id).collect();
+            let mut stored = Stored::default();
+            for (i, id) in ids.iter().enumerate() {
+                stored.people.insert(format!("p{i}"), id.clone());
+            }
+            drop(conn);
+            store(&data, &stored).unwrap();
+            let first = conversations(&data, 0, 3).unwrap();
+            let rest = conversations(&data, 3, 3).unwrap();
+            assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 4, Some(3), 1, None), "every conversation is reachable page by page");
+            assert!(first.items.windows(2).all(|w| w[0].updated_at >= w[1].updated_at) && first.items[2].updated_at >= rest.items[0].updated_at, "newest first across pages");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[test]
+        fn only_people_who_wrote_lately_get_their_own_private_check_in() {
+            let root = std::env::temp_dir().join(format!("bs-proactive-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let now = 30 * 86_400_000;
+            let said = |speaker: &str, role: &str, content: Value, at: i64| {
+                let id = store::create_session(&conn, "x", at).unwrap().id;
+                super::super::super::set_session_speaker(&conn, &id, Some(speaker), true, at).unwrap();
+                store::insert_message(&conn, store::NewMessage { session_id: &id, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+            };
+            said("Deniz", "user", json!({ "text": "selam" }), now - 3_600_000);
+            said("Ali", "user", json!({ "text": "kontrol", "origin": { "kind": "trigger" } }), now - 3_600_000);
+            said("Can", "assistant", json!({ "blocks": [], "origin": { "kind": "proactive" } }), now - 3_600_000);
+            said("Eda", "user", json!({ "text": "eski" }), now - 10 * 86_400_000);
+            said("deniz", "user", json!({ "text": "yine ben" }), now - 7_200_000);
+            let week = now - crate::rules::LOCAL.reach_lookback_ms();
+            assert_eq!(people(&conn, week, now).unwrap(), vec!["Deniz".to_string()], "triggers and the clone's own messages don't count, someone quiet for longer than the look-back isn't picked, and a person is checked once");
+            assert_eq!(people(&conn, week, now).unwrap(), vec!["Deniz".to_string()], "someone already thought about is thought about again at the next check");
+            assert_eq!(last_talk(&conn, Some("DENIZ"), now).unwrap(), Some((now - 3_600_000, true)), "the last talk is the newest one with that person, and they wrote it");
+            assert_eq!(last_talk(&conn, Some("Can"), now).unwrap(), Some((now - 3_600_000, false)), "a message the clone sent on its own makes it the last to write");
+            assert_eq!(last_talk(&conn, Some("Ali"), now).unwrap(), None, "a trigger's message is not the person talking");
+            let caller = "ab".repeat(16);
+            said(&caller, "user", json!({ "text": "merhaba" }), now - 600);
+            let incoming = conn.query_row("SELECT id FROM chat_sessions WHERE speaker = ?1", [&caller], |r| r.get::<_, String>(0)).unwrap();
+            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: caller.clone(), conversation: "cd".repeat(16), kind: "in".into(), session_id: incoming, specters: vec!["bond".into()], created_at: now }).unwrap();
+            assert!(people(&conn, now - 1_000, now).unwrap().is_empty(), "a caller from Collective is never picked for a check-in");
+
+            let mut stored = Stored::default();
+            let first = session_for(&conn, &mut stored, Some("Deniz"), now).unwrap();
+            assert_eq!(session_for(&conn, &mut stored, Some("DENİZ"), now).unwrap(), first, "the same person keeps one conversation");
+            assert_eq!(super::super::super::session_speaker(&conn, &first).unwrap().map(|s| s.0).as_deref(), Some("Deniz"));
+            let open = session_for(&conn, &mut stored, None, now).unwrap();
+            assert!(open != first && stored.session_id.as_deref() == Some(open.as_str()));
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

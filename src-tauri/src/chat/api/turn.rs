@@ -604,36 +604,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn context_fit_keeps_structure() {
-        let mut messages = vec![
-            json!({ "role": "system", "content": "s" }),
-            json!({ "role": "user", "content": "eski soru ".repeat(2_000) }),
-            json!({ "role": "assistant", "content": "eski cevap ".repeat(2_000) }),
-            json!({ "role": "user", "content": "son soru" }),
-            json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": "a" }] }),
-            json!({ "role": "tool", "tool_call_id": "a", "content": "x".repeat(30_000) }),
-            json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": "b" }] }),
-            json!({ "role": "tool", "tool_call_id": "b", "content": "y".repeat(30_000) }),
-        ];
-        let mut pinned = messages.clone();
-        let mut prompt = 3;
-        let dir = std::env::temp_dir().join(format!("bs-fit-{}", std::process::id()));
-        fit(&mut messages, 3_000, &mut prompt, 0, Some(&dir));
-        assert_eq!(prompt, 1);
-        assert_eq!(messages[1]["content"], "son soru");
-        let mut at = 3;
-        fit(&mut pinned, 3_000, &mut at, 1, Some(&dir));
-        assert!(pinned[1]["content"].as_str().unwrap().starts_with("eski soru"), "the first message survives trimming");
-        assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
-        let last = messages[5]["content"].as_str().unwrap();
-        assert!(last.contains("result_page") && last.len() < 30_000, "a result that doesn't fit comes in pages, nothing is cut away");
-        let id = last.split("id \"").nth(1).unwrap().split('"').next().unwrap();
-        let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }), Some(&dir));
-        assert!(second.content[0].as_text().unwrap().text.starts_with('y'), "the rest can be read");
-        assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");
-    }
-
-    #[test]
     fn sse_lines_keep_utf8_across_chunks() {
         let text = "data: {\"choices\":[{\"delta\":{\"content\":\"ş\"}}]}\n";
         let bytes = text.as_bytes();
@@ -731,32 +701,66 @@ mod tests {
         (outcome, events)
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_passing_gateway_failure_is_retried_but_a_real_error_or_a_half_written_answer_is_not() {
-        let answer = [json!({ "choices": [{ "delta": { "content": "Merhaba" } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })];
-        let retries = |events: &[TurnEvent]| events.iter().filter_map(|e| if let TurnEvent::Retry { attempt, of, seconds } = e { Some((*attempt, *of, *seconds)) } else { None }).collect::<Vec<_>>();
+    mod integration {
+        use super::*;
 
-        let (base, served) = gateway(vec![status(502, "upstream failed"), stream(&answer, true)]).await;
-        let started = Instant::now();
-        let (outcome, events) = run(base).await;
-        assert!(outcome.ok, "{:?}", outcome.error);
-        assert_eq!(retries(&events), vec![(1, 3, RETRY_WAITS[0])]);
-        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
-        assert!(started.elapsed() >= Duration::from_secs(RETRY_WAITS[0]));
-        assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Merhaba")));
+        #[test]
+        fn context_fit_keeps_structure() {
+            let mut messages = vec![
+                json!({ "role": "system", "content": "s" }),
+                json!({ "role": "user", "content": "eski soru ".repeat(2_000) }),
+                json!({ "role": "assistant", "content": "eski cevap ".repeat(2_000) }),
+                json!({ "role": "user", "content": "son soru" }),
+                json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": "a" }] }),
+                json!({ "role": "tool", "tool_call_id": "a", "content": "x".repeat(30_000) }),
+                json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": "b" }] }),
+                json!({ "role": "tool", "tool_call_id": "b", "content": "y".repeat(30_000) }),
+            ];
+            let mut pinned = messages.clone();
+            let mut prompt = 3;
+            let dir = std::env::temp_dir().join(format!("bs-fit-{}", std::process::id()));
+            fit(&mut messages, 3_000, &mut prompt, 0, Some(&dir));
+            assert_eq!(prompt, 1);
+            assert_eq!(messages[1]["content"], "son soru");
+            let mut at = 3;
+            fit(&mut pinned, 3_000, &mut at, 1, Some(&dir));
+            assert!(pinned[1]["content"].as_str().unwrap().starts_with("eski soru"), "the first message survives trimming");
+            assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
+            let last = messages[5]["content"].as_str().unwrap();
+            assert!(last.contains("result_page") && last.len() < 30_000, "a result that doesn't fit comes in pages, nothing is cut away");
+            let id = last.split("id \"").nth(1).unwrap().split('"').next().unwrap();
+            let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }), Some(&dir));
+            assert!(second.content[0].as_text().unwrap().text.starts_with('y'), "the rest can be read");
+            assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");
+        }
 
-        let (base, served) = gateway(vec![status(400, "bad request")]).await;
-        let (outcome, events) = run(base).await;
-        assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1);
-        assert!(outcome.error.unwrap_or_default().contains("bad request"));
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_passing_gateway_failure_is_retried_but_a_real_error_or_a_half_written_answer_is_not() {
+            let answer = [json!({ "choices": [{ "delta": { "content": "Merhaba" } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })];
+            let retries = |events: &[TurnEvent]| events.iter().filter_map(|e| if let TurnEvent::Retry { attempt, of, seconds } = e { Some((*attempt, *of, *seconds)) } else { None }).collect::<Vec<_>>();
 
-        let half = [json!({ "choices": [{ "delta": { "content": "Yarım" } }] }), json!({ "error": { "message": "overloaded" } })];
-        let (base, served) = gateway(vec![stream(&half, false), stream(&answer, true)]).await;
-        let (outcome, events) = run(base).await;
-        assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1, "text already shown is never sent twice");
+            let (base, served) = gateway(vec![status(502, "upstream failed"), stream(&answer, true)]).await;
+            let started = Instant::now();
+            let (outcome, events) = run(base).await;
+            assert!(outcome.ok, "{:?}", outcome.error);
+            assert_eq!(retries(&events), vec![(1, 3, RETRY_WAITS[0])]);
+            assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
+            assert!(started.elapsed() >= Duration::from_secs(RETRY_WAITS[0]));
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Merhaba")));
 
-        assert_eq!(RETRY_WAITS.iter().scan(0, |total, w| { *total += w; Some(*total) }).collect::<Vec<_>>(), vec![2, 6, 18]);
-        assert!(transient(502) && transient(529) && transient(429) && !transient(400) && !transient(401) && !transient(404));
+            let (base, served) = gateway(vec![status(400, "bad request")]).await;
+            let (outcome, events) = run(base).await;
+            assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1);
+            assert!(outcome.error.unwrap_or_default().contains("bad request"));
+
+            let half = [json!({ "choices": [{ "delta": { "content": "Yarım" } }] }), json!({ "error": { "message": "overloaded" } })];
+            let (base, served) = gateway(vec![stream(&half, false), stream(&answer, true)]).await;
+            let (outcome, events) = run(base).await;
+            assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1, "text already shown is never sent twice");
+
+            assert_eq!(RETRY_WAITS.iter().scan(0, |total, w| { *total += w; Some(*total) }).collect::<Vec<_>>(), vec![2, 6, 18]);
+            assert!(transient(502) && transient(529) && transient(429) && !transient(400) && !transient(401) && !transient(404));
+        }
     }
 }
 

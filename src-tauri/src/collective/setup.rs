@@ -244,15 +244,19 @@ mod tests {
         collective_protocol::ServerInfo { protocol: collective_protocol::Supported { min: 1, max: 2 }, rules: None, prices, packages, support_address: None, maintenance: None }
     }
 
-    #[tokio::test]
-    async fn prices_and_packages_come_from_the_version_answer_and_older_servers_still_work() {
-        let current = vec![api::Package { id: "credits-500".into(), credits: 500, price_cents: 4990, currency: "USD".into() }];
-        let client = Client::at(&serve(info(Some(prices(1_500_000)), Some(current.clone()))).await);
-        assert_eq!(prices_with(&client).await.unwrap().storage_month_micro_per_gb, 1_500_000, "the version answer wins");
-        let list = packages_with(&client).await.unwrap();
-        assert_eq!((list.packages, list.checkout), (current, api::Checkout::Hosted), "packages from the version answer, checkout from the packages answer");
-        let older = Client::at(&serve(info(None, None)).await);
-        assert_eq!(prices_with(&older).await.unwrap().storage_month_micro_per_gb, 1_000_000, "a server without prices in its version answer is read the old way");
-        assert_eq!(packages_with(&older).await.unwrap().packages[0].price_cents, 4490);
+    mod integration {
+        use super::*;
+
+        #[tokio::test]
+        async fn prices_and_packages_come_from_the_version_answer_and_older_servers_still_work() {
+            let current = vec![api::Package { id: "credits-500".into(), credits: 500, price_cents: 4990, currency: "USD".into() }];
+            let client = Client::at(&serve(info(Some(prices(1_500_000)), Some(current.clone()))).await);
+            assert_eq!(prices_with(&client).await.unwrap().storage_month_micro_per_gb, 1_500_000, "the version answer wins");
+            let list = packages_with(&client).await.unwrap();
+            assert_eq!((list.packages, list.checkout), (current, api::Checkout::Hosted), "packages from the version answer, checkout from the packages answer");
+            let older = Client::at(&serve(info(None, None)).await);
+            assert_eq!(prices_with(&older).await.unwrap().storage_month_micro_per_gb, 1_000_000, "a server without prices in its version answer is read the old way");
+            assert_eq!(packages_with(&older).await.unwrap().packages[0].price_cents, 4490);
+        }
     }
 }

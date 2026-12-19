@@ -379,55 +379,59 @@ pub fn counts(conn: &Connection) -> AppResult<(i64, i64)> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_session_is_unread_while_the_clone_wrote_after_it_was_last_read() {
-        let root = std::env::temp_dir().join(format!("bs-unread-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let mine = create_session(&conn, "Benim", 10).unwrap();
-        let theirs = create_session(&conn, "Onun", 10).unwrap();
-        let say = |id: &str, role: &str, now: i64| insert_message(&conn, NewMessage { session_id: id, role, content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now }).unwrap();
-        say(&mine.id, "user", 20);
-        assert_eq!(unread_count(&conn).unwrap(), 0, "the person's own message is never unread");
-        say(&mine.id, "assistant", 30);
-        say(&theirs.id, "assistant", 31);
-        assert_eq!(unread_count(&conn).unwrap(), 2);
-        mark_read(&conn, &mine.id, 40).unwrap();
-        let listed = list_sessions(&conn).unwrap();
-        let unread = |id: &str| listed.iter().find(|s| s.id == id).unwrap().unread;
-        assert!(!unread(&mine.id) && unread(&theirs.id));
-        mark_read(&conn, &mine.id, 5).unwrap();
-        assert_eq!(unread_count(&conn).unwrap(), 1, "reading never moves back in time");
-        say(&mine.id, "assistant", 50);
-        assert_eq!(unread_count(&conn).unwrap(), 2, "a later message makes it unread again");
-        drop(conn);
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
-    }
+    mod integration {
+        use super::*;
 
-    #[test]
-    fn sessions_come_page_by_page_and_search_ignores_turkish_letters() {
-        let root = std::env::temp_dir().join(format!("bs-sessions-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        for i in 0..5 {
-            let id = create_session(&conn, &format!("Sohbet {i}"), 10 + i).unwrap().id;
-            insert_message(&conn, NewMessage { session_id: &id, role: "user", content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now: 10 + i }).unwrap();
+        #[test]
+        fn a_session_is_unread_while_the_clone_wrote_after_it_was_last_read() {
+            let root = std::env::temp_dir().join(format!("bs-unread-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let mine = create_session(&conn, "Benim", 10).unwrap();
+            let theirs = create_session(&conn, "Onun", 10).unwrap();
+            let say = |id: &str, role: &str, now: i64| insert_message(&conn, NewMessage { session_id: id, role, content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now }).unwrap();
+            say(&mine.id, "user", 20);
+            assert_eq!(unread_count(&conn).unwrap(), 0, "the person's own message is never unread");
+            say(&mine.id, "assistant", 30);
+            say(&theirs.id, "assistant", 31);
+            assert_eq!(unread_count(&conn).unwrap(), 2);
+            mark_read(&conn, &mine.id, 40).unwrap();
+            let listed = list_sessions(&conn).unwrap();
+            let unread = |id: &str| listed.iter().find(|s| s.id == id).unwrap().unread;
+            assert!(!unread(&mine.id) && unread(&theirs.id));
+            mark_read(&conn, &mine.id, 5).unwrap();
+            assert_eq!(unread_count(&conn).unwrap(), 1, "reading never moves back in time");
+            say(&mine.id, "assistant", 50);
+            assert_eq!(unread_count(&conn).unwrap(), 2, "a later message makes it unread again");
+            drop(conn);
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
         }
-        let tea = create_session(&conn, "Çay sohbeti", 100).unwrap().id;
-        let blank = create_session(&conn, "Yeni", 200).unwrap().id;
-        let first = sessions_page(&conn, None, 0, 3).unwrap();
-        let rest = sessions_page(&conn, None, 3, 10).unwrap();
-        assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 7, Some(3), 4, None));
-        assert_eq!(first.items[0].id, blank, "newest first");
-        let found = sessions_page(&conn, Some("cay"), 0, 10).unwrap();
-        assert_eq!((found.total, found.items[0].id.as_str()), (1, tea.as_str()), "the search ignores Turkish letters and case");
-        assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank), "a new chat reuses the newest empty one");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&root);
+
+        #[test]
+        fn sessions_come_page_by_page_and_search_ignores_turkish_letters() {
+            let root = std::env::temp_dir().join(format!("bs-sessions-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            for i in 0..5 {
+                let id = create_session(&conn, &format!("Sohbet {i}"), 10 + i).unwrap().id;
+                insert_message(&conn, NewMessage { session_id: &id, role: "user", content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "selam" }] }), status: "done", parent_session: None, model: None, provider: None, now: 10 + i }).unwrap();
+            }
+            let tea = create_session(&conn, "Çay sohbeti", 100).unwrap().id;
+            let blank = create_session(&conn, "Yeni", 200).unwrap().id;
+            let first = sessions_page(&conn, None, 0, 3).unwrap();
+            let rest = sessions_page(&conn, None, 3, 10).unwrap();
+            assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 7, Some(3), 4, None));
+            assert_eq!(first.items[0].id, blank, "newest first");
+            let found = sessions_page(&conn, Some("cay"), 0, 10).unwrap();
+            assert_eq!((found.total, found.items[0].id.as_str()), (1, tea.as_str()), "the search ignores Turkish letters and case");
+            assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank), "a new chat reuses the newest empty one");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

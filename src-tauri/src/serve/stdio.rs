@@ -272,21 +272,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn event_streams_are_split_into_messages() {
-        let body = "retry: 3000\ndata:\n\nid: 1\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n\ndata: {\"jsonrpc\":\"2.0\",\ndata: \"id\":2,\"result\":{}}\n";
-        let messages = sse_messages(body);
-        assert_eq!(messages.len(), 2);
-        assert_eq!(messages[1]["id"], 2);
-        assert_eq!(http_error_message(reqwest::StatusCode::UNAUTHORIZED, r#"{"error":{"message":"bad key"}}"#), "bad key");
-        assert_eq!(http_error_message(reqwest::StatusCode::BAD_GATEWAY, "oops"), "HTTP 502 Bad Gateway");
-    }
-
-    #[test]
     fn initialize_and_notifications_go_in_order_requests_in_parallel() {
         assert!(in_order(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize" })));
         assert!(in_order(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })));
         assert!(!in_order(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })));
         assert!(!in_order(&json!({ "jsonrpc": "2.0", "id": 3, "result": {} })));
         assert!(!in_order(&json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 2 } })), "a cancellation must not wait for the call it cancels");
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn event_streams_are_split_into_messages() {
+            let body = "retry: 3000\ndata:\n\nid: 1\ndata: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n\ndata: {\"jsonrpc\":\"2.0\",\ndata: \"id\":2,\"result\":{}}\n";
+            let messages = sse_messages(body);
+            assert_eq!(messages.len(), 2);
+            assert_eq!(messages[1]["id"], 2);
+            assert_eq!(http_error_message(reqwest::StatusCode::UNAUTHORIZED, r#"{"error":{"message":"bad key"}}"#), "bad key");
+            assert_eq!(http_error_message(reqwest::StatusCode::BAD_GATEWAY, "oops"), "HTTP 502 Bad Gateway");
+        }
     }
 }

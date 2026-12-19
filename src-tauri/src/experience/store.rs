@@ -417,18 +417,21 @@ pub fn count(conn: &Connection) -> AppResult<i64> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_name_shared_by_two_people_is_not_guessed() {
-        let dir = std::env::temp_dir().join(format!("bs-store-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let conn = crate::db::open(&dir.join("t.db")).unwrap();
-        let input = crate::people::PersonInput { name: "Ahmet".into(), ..Default::default() };
-        let first = crate::people::create(&conn, &input, "vcard", 1).unwrap();
-        assert_eq!(super::person_by_name(&conn, "ahmet").unwrap(), Some(first.clone()));
-        crate::people::create(&conn, &input, "manual", 2).unwrap();
-        assert_eq!(super::person_by_name(&conn, "Ahmet").unwrap(), None, "a transcript speaker called Ahmet stays unlinked when two people share the name");
-        assert_eq!(super::ensure_person(&conn, "Ahmet", 3).unwrap(), super::ensure_person(&conn, "Ahmet", 4).unwrap(), "remembering a voice picks the same person every time");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
+
+    mod integration {
+        #[test]
+        fn a_name_shared_by_two_people_is_not_guessed() {
+            let dir = std::env::temp_dir().join(format!("bs-store-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let conn = crate::db::open(&dir.join("t.db")).unwrap();
+            let input = crate::people::PersonInput { name: "Ahmet".into(), ..Default::default() };
+            let first = crate::people::create(&conn, &input, "vcard", 1).unwrap();
+            assert_eq!(super::super::person_by_name(&conn, "ahmet").unwrap(), Some(first.clone()));
+            crate::people::create(&conn, &input, "manual", 2).unwrap();
+            assert_eq!(super::super::person_by_name(&conn, "Ahmet").unwrap(), None, "a transcript speaker called Ahmet stays unlinked when two people share the name");
+            assert_eq!(super::super::ensure_person(&conn, "Ahmet", 3).unwrap(), super::super::ensure_person(&conn, "Ahmet", 4).unwrap(), "remembering a voice picks the same person every time");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }

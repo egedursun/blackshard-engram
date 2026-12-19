@@ -134,48 +134,52 @@ mod tests {
         conn
     }
 
-    #[test]
-    fn rewinding_puts_files_back_as_they_were() {
-        let root = std::env::temp_dir().join(format!("bs-ckpt-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        let conn = table();
-        let kept = root.join("liste.md");
-        let made = root.join("yeni.md");
-        std::fs::write(&kept, "süt\r\n").unwrap();
-        save(&conn, "s", &kept, 10).unwrap();
-        std::fs::write(&kept, "süt\r\nekmek\r\n").unwrap();
-        save(&conn, "s", &kept, 20).unwrap();
-        std::fs::write(&kept, "süt\r\nekmek\r\nerik\r\n").unwrap();
-        save(&conn, "s", &made, 20).unwrap();
-        std::fs::write(&made, "x").unwrap();
-        assert_eq!(changed_since(&conn, "s", 15).unwrap().len(), 2);
-        let restored = restore(&conn, "s", 15).unwrap();
-        assert_eq!(restored.len(), 2);
-        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "süt\r\nekmek\r\n", "back to how it was before that point, bytes intact");
-        assert!(!made.exists(), "a file made after that point is removed");
-        assert_eq!(changed_since(&conn, "s", 0).unwrap().len(), 1, "earlier checkpoints stay");
-        let _ = std::fs::remove_dir_all(&root);
-    }
+    mod integration {
+        use super::*;
 
-    #[test]
-    fn rewinding_brings_back_moved_and_deleted_folders_in_the_right_order() {
-        let root = std::env::temp_dir().join(format!("bs-ckpt-move-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("proje/alt")).unwrap();
-        std::fs::write(root.join("proje/alt/not.txt"), "ilk").unwrap();
-        let conn = table();
-        let (a, b) = (root.join("proje"), root.join("arsiv/proje"));
-        relocate(&a, &b).unwrap();
-        moved(&conn, "s", &a, &b, 10).unwrap();
-        save(&conn, "s", &b.join("alt/not.txt"), 11).unwrap();
-        std::fs::write(b.join("alt/not.txt"), "değişti").unwrap();
-        let held = root.join("deleted/x/proje");
-        relocate(&b, &held).unwrap();
-        moved(&conn, "s", &b, &held, 12).unwrap();
-        assert!(!a.exists() && !b.exists());
-        restore(&conn, "s", 0).unwrap();
-        assert_eq!(std::fs::read_to_string(a.join("alt/not.txt")).unwrap(), "ilk", "deleted, edited and moved: all undone, newest first");
-        assert!(!b.exists() && !held.exists());
-        let _ = std::fs::remove_dir_all(&root);
+        #[test]
+        fn rewinding_puts_files_back_as_they_were() {
+            let root = std::env::temp_dir().join(format!("bs-ckpt-{}", std::process::id()));
+            std::fs::create_dir_all(&root).unwrap();
+            let conn = table();
+            let kept = root.join("liste.md");
+            let made = root.join("yeni.md");
+            std::fs::write(&kept, "süt\r\n").unwrap();
+            save(&conn, "s", &kept, 10).unwrap();
+            std::fs::write(&kept, "süt\r\nekmek\r\n").unwrap();
+            save(&conn, "s", &kept, 20).unwrap();
+            std::fs::write(&kept, "süt\r\nekmek\r\nerik\r\n").unwrap();
+            save(&conn, "s", &made, 20).unwrap();
+            std::fs::write(&made, "x").unwrap();
+            assert_eq!(changed_since(&conn, "s", 15).unwrap().len(), 2);
+            let restored = restore(&conn, "s", 15).unwrap();
+            assert_eq!(restored.len(), 2);
+            assert_eq!(std::fs::read_to_string(&kept).unwrap(), "süt\r\nekmek\r\n", "back to how it was before that point, bytes intact");
+            assert!(!made.exists(), "a file made after that point is removed");
+            assert_eq!(changed_since(&conn, "s", 0).unwrap().len(), 1, "earlier checkpoints stay");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[test]
+        fn rewinding_brings_back_moved_and_deleted_folders_in_the_right_order() {
+            let root = std::env::temp_dir().join(format!("bs-ckpt-move-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(root.join("proje/alt")).unwrap();
+            std::fs::write(root.join("proje/alt/not.txt"), "ilk").unwrap();
+            let conn = table();
+            let (a, b) = (root.join("proje"), root.join("arsiv/proje"));
+            relocate(&a, &b).unwrap();
+            moved(&conn, "s", &a, &b, 10).unwrap();
+            save(&conn, "s", &b.join("alt/not.txt"), 11).unwrap();
+            std::fs::write(b.join("alt/not.txt"), "değişti").unwrap();
+            let held = root.join("deleted/x/proje");
+            relocate(&b, &held).unwrap();
+            moved(&conn, "s", &b, &held, 12).unwrap();
+            assert!(!a.exists() && !b.exists());
+            restore(&conn, "s", 0).unwrap();
+            assert_eq!(std::fs::read_to_string(a.join("alt/not.txt")).unwrap(), "ilk", "deleted, edited and moved: all undone, newest first");
+            assert!(!b.exists() && !held.exists());
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

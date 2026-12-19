@@ -154,67 +154,71 @@ mod tests {
         (root, data)
     }
 
-    #[test]
-    fn media_is_copied_kept_with_its_owner_and_removed_with_it() {
-        let (root, data) = tenant("owner");
-        let source_dir = root.join("source");
-        fs::create_dir_all(&source_dir).unwrap();
-        let song = source_dir.join("Doğum günü şarkısı.m4a");
-        let clip = source_dir.join("dans.mov");
-        fs::write(&song, b"audio-bytes").unwrap();
-        fs::write(&clip, b"video-bytes").unwrap();
-        let id = "a".repeat(32);
-        let when = crate::memory::resolve("2019-09-21", Some("1988-11-17")).unwrap();
-        crate::memory::set_manual_text(&data.conn().unwrap(), crate::memory::Book::Memories, &id, &when, "Düğün", 1, 1).unwrap();
+    mod integration {
+        use super::*;
 
-        let audio = import(&data, &song, "memory", &id, Some("Annemin söylediği şarkı"), None, 2).unwrap();
-        let video = import(&data, &clip, "memory", &id, None, None, 3).unwrap();
-        assert_eq!((audio.kind.as_str(), video.kind.as_str()), ("audio", "video"));
-        assert_eq!(audio.original_name, "Doğum günü şarkısı.m4a");
-        assert_eq!(audio.caption.as_deref(), Some("Annemin söylediği şarkı"));
-        assert_eq!(fs::read(data.media_dir.join(&audio.file_name)).unwrap(), b"audio-bytes", "the file is copied, not moved");
-        assert!(song.exists());
-        assert_eq!((audio.position, video.position), (0, 1));
+        #[test]
+        fn media_is_copied_kept_with_its_owner_and_removed_with_it() {
+            let (root, data) = tenant("owner");
+            let source_dir = root.join("source");
+            fs::create_dir_all(&source_dir).unwrap();
+            let song = source_dir.join("Doğum günü şarkısı.m4a");
+            let clip = source_dir.join("dans.mov");
+            fs::write(&song, b"audio-bytes").unwrap();
+            fs::write(&clip, b"video-bytes").unwrap();
+            let id = "a".repeat(32);
+            let when = crate::memory::resolve("2019-09-21", Some("1988-11-17")).unwrap();
+            crate::memory::set_manual_text(&data.conn().unwrap(), crate::memory::Book::Memories, &id, &when, "Düğün", 1, 1).unwrap();
 
-        fs::write(data.media_dir.join("leftover.mov"), b"x").unwrap();
-        fs::write(data.media_dir.join("copying.mov.part"), b"x").unwrap();
-        let copying = Importing::start("copying.mov");
-        data.sweep_orphan_media().unwrap();
-        assert!(data.media_dir.join(&audio.file_name).exists() && data.media_dir.join(&video.file_name).exists(), "the startup sweep keeps every file a record points to");
-        assert!(!data.media_dir.join("leftover.mov").exists());
-        assert!(data.media_dir.join("copying.mov.part").exists(), "a copy still in progress survives the sweep");
-        drop(copying);
+            let audio = import(&data, &song, "memory", &id, Some("Annemin söylediği şarkı"), None, 2).unwrap();
+            let video = import(&data, &clip, "memory", &id, None, None, 3).unwrap();
+            assert_eq!((audio.kind.as_str(), video.kind.as_str()), ("audio", "video"));
+            assert_eq!(audio.original_name, "Doğum günü şarkısı.m4a");
+            assert_eq!(audio.caption.as_deref(), Some("Annemin söylediği şarkı"));
+            assert_eq!(fs::read(data.media_dir.join(&audio.file_name)).unwrap(), b"audio-bytes", "the file is copied, not moved");
+            assert!(song.exists());
+            assert_eq!((audio.position, video.position), (0, 1));
 
-        assert!(import(&data, &source_dir.join("notlar.txt"), "memory", &id, None, None, 4).is_err(), "only video and audio are accepted");
-        for i in 0..4 {
-            import(&data, &song, "memory", &id, None, None, 10 + i).unwrap();
+            fs::write(data.media_dir.join("leftover.mov"), b"x").unwrap();
+            fs::write(data.media_dir.join("copying.mov.part"), b"x").unwrap();
+            let copying = Importing::start("copying.mov");
+            data.sweep_orphan_media().unwrap();
+            assert!(data.media_dir.join(&audio.file_name).exists() && data.media_dir.join(&video.file_name).exists(), "the startup sweep keeps every file a record points to");
+            assert!(!data.media_dir.join("leftover.mov").exists());
+            assert!(data.media_dir.join("copying.mov.part").exists(), "a copy still in progress survives the sweep");
+            drop(copying);
+
+            assert!(import(&data, &source_dir.join("notlar.txt"), "memory", &id, None, None, 4).is_err(), "only video and audio are accepted");
+            for i in 0..4 {
+                import(&data, &song, "memory", &id, None, None, 10 + i).unwrap();
+            }
+            let sixth = import(&data, &song, "memory", &id, None, None, 20).unwrap_err().to_string();
+            assert!(sixth.contains('5'), "a record holds five recordings: {sixth}");
+            assert!(import(&data, &clip, "memory", &id, None, None, 21).is_ok(), "videos have their own five");
+            let gone = import(&data, &song, "memory", &"b".repeat(32), None, None, 5).unwrap_err().to_string();
+            assert_eq!(gone, crate::t!("core.media.owner_missing"), "a missing record is not reported as full");
+            assert!(import(&data, &song, "person", &id, None, None, 6).is_err());
+
+            let files = db::delete_media_for_owner(&data.conn().unwrap(), "memory", &id).unwrap();
+            remove_files(&data, files);
+            assert!(db::list_media(&data.conn().unwrap()).unwrap().is_empty());
+            assert!(!data.media_dir.join(&audio.file_name).exists());
+            drop(data);
+            let _ = fs::remove_dir_all(&root);
         }
-        let sixth = import(&data, &song, "memory", &id, None, None, 20).unwrap_err().to_string();
-        assert!(sixth.contains('5'), "a record holds five recordings: {sixth}");
-        assert!(import(&data, &clip, "memory", &id, None, None, 21).is_ok(), "videos have their own five");
-        let gone = import(&data, &song, "memory", &"b".repeat(32), None, None, 5).unwrap_err().to_string();
-        assert_eq!(gone, crate::t!("core.media.owner_missing"), "a missing record is not reported as full");
-        assert!(import(&data, &song, "person", &id, None, None, 6).is_err());
 
-        let files = db::delete_media_for_owner(&data.conn().unwrap(), "memory", &id).unwrap();
-        remove_files(&data, files);
-        assert!(db::list_media(&data.conn().unwrap()).unwrap().is_empty());
-        assert!(!data.media_dir.join(&audio.file_name).exists());
-        drop(data);
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_standalone_recording_is_its_own_owner_and_keeps_its_date() {
-        let (root, data) = tenant("standalone");
-        let song = root.join("sarki.mp3");
-        fs::write(&song, b"audio").unwrap();
-        let row = import(&data, &song, "standalone", "", Some("Bir yaz akşamı"), Some("2010-07-14"), 1).unwrap();
-        assert_eq!(row.owner_key, row.id);
-        assert_eq!(row.taken_on.as_deref(), Some("2010-07-14"));
-        let changed = db::update_media_date(&data.conn().unwrap(), &row.id, Some("2011-07-14"), 2).unwrap().unwrap();
-        assert_eq!(changed.taken_on.as_deref(), Some("2011-07-14"));
-        drop(data);
-        let _ = fs::remove_dir_all(&root);
+        #[test]
+        fn a_standalone_recording_is_its_own_owner_and_keeps_its_date() {
+            let (root, data) = tenant("standalone");
+            let song = root.join("sarki.mp3");
+            fs::write(&song, b"audio").unwrap();
+            let row = import(&data, &song, "standalone", "", Some("Bir yaz akşamı"), Some("2010-07-14"), 1).unwrap();
+            assert_eq!(row.owner_key, row.id);
+            assert_eq!(row.taken_on.as_deref(), Some("2010-07-14"));
+            let changed = db::update_media_date(&data.conn().unwrap(), &row.id, Some("2011-07-14"), 2).unwrap().unwrap();
+            assert_eq!(changed.taken_on.as_deref(), Some("2011-07-14"));
+            drop(data);
+            let _ = fs::remove_dir_all(&root);
+        }
     }
 }

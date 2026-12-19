@@ -643,174 +643,178 @@ mod tests {
     use super::*;
     use crate::db;
 
-    #[test]
-    fn a_profile_without_an_identity_gets_one_the_next_time_it_is_unlocked() {
-        let dir = std::env::temp_dir().join(format!("blackshard-identity-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.clone()).unwrap();
-        let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
-        let public = || state.registry_conn().unwrap().query_row("SELECT identity_public FROM profiles WHERE id = ?1", [&ali.id], |r| r.get::<_, Option<Vec<u8>>>(0)).unwrap();
-        let born = public().expect("a new profile is born with its key pair");
-        state.registry_conn().unwrap().execute("UPDATE profiles SET identity_public = NULL, identity_nonce = NULL, identity_secret = NULL WHERE id = ?1", [&ali.id]).unwrap();
-        assert!(state.unlock(&ali.id, "yanlis-sifre-9", 2).is_err());
-        assert!(public().is_none(), "a wrong password creates nothing");
-        state.unlock(&ali.id, "gizli-sifre-1", 3).unwrap();
-        let later = public().expect("the key pair is created at unlock");
-        assert_ne!(later, born);
-        state.unlock(&ali.id, "gizli-sifre-1", 4).unwrap();
-        assert_eq!(public(), Some(later), "an existing key pair is never replaced");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
+    mod integration {
+        use super::*;
 
-    #[test]
-    fn users_are_isolated_and_deletion_removes_data() {
-        let dir = std::env::temp_dir().join(format!("blackshard-users-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.clone()).unwrap();
-
-        assert!(state.active_data().is_err(), "oturum yokken veri erişimi kapalı olmalı");
-
-        assert!(state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Female, "kisa", crate::i18n::Lang::Tr, 1).is_err(), "kısa şifre reddedilmeli");
-        let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
-        assert_eq!(ali.gender, crate::profiles::Gender::Male);
-        crate::profiles::set_gender(&state.registry_conn().unwrap(), &ali.id, crate::profiles::Gender::Other).unwrap();
-        assert_eq!(crate::profiles::get(&state.registry_conn().unwrap(), &ali.id).unwrap().unwrap().gender, crate::profiles::Gender::Other, "the gender can be changed later");
-        assert!(crate::profiles::Gender::require("").is_err() && crate::profiles::Gender::require("unknown").is_err(), "a gender must be chosen");
-        let ayse = state.create_profile("  Ayşe ", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
-        assert_eq!(ayse.display_name, "Ayşe", "ad kırpılmalı");
-        assert!(state.create_profile("ali", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "büyük/küçük harf farkı aynı ad sayılmalı");
-        assert!(state.create_profile("   ", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err());
-        assert!(state.create_profile("Zeynep", "", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "doğum tarihi zorunlu");
-
-        assert!(state.sign_in(&ali.id, "ayşenin-şifresi", 5).is_err(), "başkasının şifresiyle girilmemeli");
-        assert!(state.active_data().is_err());
-        state.sign_in(&ali.id, "gizli-sifre-1", 10).unwrap();
-        {
-            let data = state.active_data().unwrap();
-            let conn = data.conn().unwrap();
-            db::upsert_recording(&conn, "C01-001", "a.wav", 1000, 1).unwrap();
-        }
-        state.sign_out().unwrap();
-        assert!(state.active_data().is_err());
-
-        state.sign_in(&ayse.id, "ayşenin-şifresi", 20).unwrap();
-        {
-            let data = state.active_data().unwrap();
-            let conn = data.conn().unwrap();
-            assert!(db::list_answers(&conn).unwrap().is_empty(), "Ali'nin verisi Ayşe'ye sızdı");
-        }
-        state.sign_out().unwrap();
-
-        state.sign_in(&ayse.id, "ayşenin-şifresi", 24).unwrap();
-        assert!(state.change_password("yanlis-sifre", "yeni-sifre-99", 25).is_err());
-        state.change_password("ayşenin-şifresi", "yeni-sifre-99", 26).unwrap();
-        state.sign_out().unwrap();
-        assert!(state.sign_in(&ayse.id, "ayşenin-şifresi", 27).is_err(), "eski şifre geçersiz olmalı");
-        state.sign_in(&ayse.id, "yeni-sifre-99", 28).unwrap();
-        state.sign_out().unwrap();
-
-        state.sign_in(&ali.id, "gizli-sifre-1", 30).unwrap();
-        {
-            let data = state.active_data().unwrap();
-            let conn = data.conn().unwrap();
-            assert_eq!(db::list_answers(&conn).unwrap().len(), 1, "çıkıştan sonra veri kayboldu");
+        #[test]
+        fn a_profile_without_an_identity_gets_one_the_next_time_it_is_unlocked() {
+            let dir = std::env::temp_dir().join(format!("blackshard-identity-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.clone()).unwrap();
+            let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+            let public = || state.registry_conn().unwrap().query_row("SELECT identity_public FROM profiles WHERE id = ?1", [&ali.id], |r| r.get::<_, Option<Vec<u8>>>(0)).unwrap();
+            let born = public().expect("a new profile is born with its key pair");
+            state.registry_conn().unwrap().execute("UPDATE profiles SET identity_public = NULL, identity_nonce = NULL, identity_secret = NULL WHERE id = ?1", [&ali.id]).unwrap();
+            assert!(state.unlock(&ali.id, "yanlis-sifre-9", 2).is_err());
+            assert!(public().is_none(), "a wrong password creates nothing");
+            state.unlock(&ali.id, "gizli-sifre-1", 3).unwrap();
+            let later = public().expect("the key pair is created at unlock");
+            assert_ne!(later, born);
+            state.unlock(&ali.id, "gizli-sifre-1", 4).unwrap();
+            assert_eq!(public(), Some(later), "an existing key pair is never replaced");
+            let _ = std::fs::remove_dir_all(&dir);
         }
 
-        assert!(state.delete_profile(&ayse.id, "gizli-sifre-1", 31).is_err(), "silme için kendi şifresi gerekmeli");
-        state.delete_profile(&ayse.id, "yeni-sifre-99", 32).unwrap();
-        assert!(!dir.join("users").join(&ayse.id).exists());
-        assert!(state.list_profiles().unwrap().iter().all(|p| p.id != ayse.id));
-        assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(ali.id.as_str()));
+        #[test]
+        fn users_are_isolated_and_deletion_removes_data() {
+            let dir = std::env::temp_dir().join(format!("blackshard-users-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.clone()).unwrap();
 
-        for i in 0..5 {
-            assert!(state.delete_profile(&ali.id, "hatali-sifre", 40 + i).is_err());
+            assert!(state.active_data().is_err(), "oturum yokken veri erişimi kapalı olmalı");
+
+            assert!(state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Female, "kisa", crate::i18n::Lang::Tr, 1).is_err(), "kısa şifre reddedilmeli");
+            let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+            assert_eq!(ali.gender, crate::profiles::Gender::Male);
+            crate::profiles::set_gender(&state.registry_conn().unwrap(), &ali.id, crate::profiles::Gender::Other).unwrap();
+            assert_eq!(crate::profiles::get(&state.registry_conn().unwrap(), &ali.id).unwrap().unwrap().gender, crate::profiles::Gender::Other, "the gender can be changed later");
+            assert!(crate::profiles::Gender::require("").is_err() && crate::profiles::Gender::require("unknown").is_err(), "a gender must be chosen");
+            let ayse = state.create_profile("  Ayşe ", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
+            assert_eq!(ayse.display_name, "Ayşe", "ad kırpılmalı");
+            assert!(state.create_profile("ali", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "büyük/küçük harf farkı aynı ad sayılmalı");
+            assert!(state.create_profile("   ", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err());
+            assert!(state.create_profile("Zeynep", "", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::Tr, 3).is_err(), "doğum tarihi zorunlu");
+
+            assert!(state.sign_in(&ali.id, "ayşenin-şifresi", 5).is_err(), "başkasının şifresiyle girilmemeli");
+            assert!(state.active_data().is_err());
+            state.sign_in(&ali.id, "gizli-sifre-1", 10).unwrap();
+            {
+                let data = state.active_data().unwrap();
+                let conn = data.conn().unwrap();
+                db::upsert_recording(&conn, "C01-001", "a.wav", 1000, 1).unwrap();
+            }
+            state.sign_out().unwrap();
+            assert!(state.active_data().is_err());
+
+            state.sign_in(&ayse.id, "ayşenin-şifresi", 20).unwrap();
+            {
+                let data = state.active_data().unwrap();
+                let conn = data.conn().unwrap();
+                assert!(db::list_answers(&conn).unwrap().is_empty(), "Ali'nin verisi Ayşe'ye sızdı");
+            }
+            state.sign_out().unwrap();
+
+            state.sign_in(&ayse.id, "ayşenin-şifresi", 24).unwrap();
+            assert!(state.change_password("yanlis-sifre", "yeni-sifre-99", 25).is_err());
+            state.change_password("ayşenin-şifresi", "yeni-sifre-99", 26).unwrap();
+            state.sign_out().unwrap();
+            assert!(state.sign_in(&ayse.id, "ayşenin-şifresi", 27).is_err(), "eski şifre geçersiz olmalı");
+            state.sign_in(&ayse.id, "yeni-sifre-99", 28).unwrap();
+            state.sign_out().unwrap();
+
+            state.sign_in(&ali.id, "gizli-sifre-1", 30).unwrap();
+            {
+                let data = state.active_data().unwrap();
+                let conn = data.conn().unwrap();
+                assert_eq!(db::list_answers(&conn).unwrap().len(), 1, "çıkıştan sonra veri kayboldu");
+            }
+
+            assert!(state.delete_profile(&ayse.id, "gizli-sifre-1", 31).is_err(), "silme için kendi şifresi gerekmeli");
+            state.delete_profile(&ayse.id, "yeni-sifre-99", 32).unwrap();
+            assert!(!dir.join("users").join(&ayse.id).exists());
+            assert!(state.list_profiles().unwrap().iter().all(|p| p.id != ayse.id));
+            assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(ali.id.as_str()));
+
+            for i in 0..5 {
+                assert!(state.delete_profile(&ali.id, "hatali-sifre", 40 + i).is_err());
+            }
+            let locked = crate::i18n::within(crate::i18n::Lang::Tr, || state.delete_profile(&ali.id, "gizli-sifre-1", 50).unwrap_err().to_string());
+            assert!(locked.contains("Çok fazla hatalı deneme"), "{locked}");
+            state.delete_profile(&ali.id, "gizli-sifre-1", 50 + 31_000).unwrap();
+            assert!(state.active_profile_id().unwrap().is_none());
+
+            let _ = std::fs::remove_dir_all(&dir);
         }
-        let locked = crate::i18n::within(crate::i18n::Lang::Tr, || state.delete_profile(&ali.id, "gizli-sifre-1", 50).unwrap_err().to_string());
-        assert!(locked.contains("Çok fazla hatalı deneme"), "{locked}");
-        state.delete_profile(&ali.id, "gizli-sifre-1", 50 + 31_000).unwrap();
-        assert!(state.active_profile_id().unwrap().is_none());
 
-        let _ = std::fs::remove_dir_all(&dir);
-    }
+        #[test]
+        fn profiles_keep_running_in_the_background_until_they_are_locked_and_then_leave_no_key_in_memory() {
+            let dir = std::env::temp_dir().join(format!("blackshard-runtime-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.clone()).unwrap();
+            let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+            let ayse = state.create_profile("Ayşe", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
 
-    #[test]
-    fn profiles_keep_running_in_the_background_until_they_are_locked_and_then_leave_no_key_in_memory() {
-        let dir = std::env::temp_dir().join(format!("blackshard-runtime-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.clone()).unwrap();
-        let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
-        let ayse = state.create_profile("Ayşe", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
+            state.sign_in(&ali.id, "gizli-sifre-1", 10).unwrap();
+            let runtime = state.runtime(&ali.id).expect("signing in opens the profile's runtime");
+            assert_eq!((runtime.data.profile_id.as_str(), runtime.lang()), (ali.id.as_str(), crate::i18n::Lang::Tr));
+            runtime.set_lang(crate::i18n::Lang::En);
+            assert_eq!(runtime.lang(), crate::i18n::Lang::En, "the runtime keeps the profile's own language");
+            runtime.set_lang(crate::i18n::Lang::Tr);
+            let ali_data = Arc::downgrade(&runtime.data);
+            drop(runtime);
 
-        state.sign_in(&ali.id, "gizli-sifre-1", 10).unwrap();
-        let runtime = state.runtime(&ali.id).expect("signing in opens the profile's runtime");
-        assert_eq!((runtime.data.profile_id.as_str(), runtime.lang()), (ali.id.as_str(), crate::i18n::Lang::Tr));
-        runtime.set_lang(crate::i18n::Lang::En);
-        assert_eq!(runtime.lang(), crate::i18n::Lang::En, "the runtime keeps the profile's own language");
-        runtime.set_lang(crate::i18n::Lang::Tr);
-        let ali_data = Arc::downgrade(&runtime.data);
-        drop(runtime);
+            assert!(state.sign_in(&ayse.id, "yanlis-sifre", 15).is_err(), "switching to another profile needs its password");
+            state.sign_in(&ayse.id, "ayşenin-şifresi", 20).unwrap();
+            assert!(state.runtime(&ali.id).is_some() && ali_data.upgrade().is_some(), "switching leaves the previous profile running");
+            assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(ayse.id.as_str()));
+            state.note_unseen(&ali.id);
+            state.note_unseen(&ali.id);
+            assert_eq!((state.unseen(&ali.id), state.unseen(&ayse.id)), (2, 0), "notifications of a profile that is not on screen are counted for it");
 
-        assert!(state.sign_in(&ayse.id, "yanlis-sifre", 15).is_err(), "switching to another profile needs its password");
-        state.sign_in(&ayse.id, "ayşenin-şifresi", 20).unwrap();
-        assert!(state.runtime(&ali.id).is_some() && ali_data.upgrade().is_some(), "switching leaves the previous profile running");
-        assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(ayse.id.as_str()));
-        state.note_unseen(&ali.id);
-        state.note_unseen(&ali.id);
-        assert_eq!((state.unseen(&ali.id), state.unseen(&ayse.id)), (2, 0), "notifications of a profile that is not on screen are counted for it");
+            state.sign_out().unwrap();
+            assert!(state.runtime(&ayse.id).is_some() && state.active_profile_id().unwrap().is_none(), "leaving the screen keeps the profile running");
+            assert!(state.sign_in(&ali.id, "yanlis-sifre", 25).is_err(), "a profile running in the background still needs its password on screen");
+            state.sign_in(&ali.id, "gizli-sifre-1", 30).unwrap();
+            assert!(ali_data.upgrade().is_some(), "coming back uses the same runtime");
+            assert_eq!(state.unseen(&ali.id), 0, "entering the profile clears its count");
 
-        state.sign_out().unwrap();
-        assert!(state.runtime(&ayse.id).is_some() && state.active_profile_id().unwrap().is_none(), "leaving the screen keeps the profile running");
-        assert!(state.sign_in(&ali.id, "yanlis-sifre", 25).is_err(), "a profile running in the background still needs its password on screen");
-        state.sign_in(&ali.id, "gizli-sifre-1", 30).unwrap();
-        assert!(ali_data.upgrade().is_some(), "coming back uses the same runtime");
-        assert_eq!(state.unseen(&ali.id), 0, "entering the profile clears its count");
+            state.lock_profile().unwrap();
+            assert!(state.runtime(&ali.id).is_none() && ali_data.upgrade().is_none(), "locking leaves no copy of the profile's data, and so of its key");
+            assert!(state.runtime(&ayse.id).is_some() && state.active_profile_id().unwrap().is_none(), "and touches no other profile");
+            let ayse_data = Arc::downgrade(&state.runtime(&ayse.id).unwrap().data);
+            state.lock_all();
+            assert!(state.open_runtimes().is_empty() && ayse_data.upgrade().is_none(), "quitting locks every profile");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
 
-        state.lock_profile().unwrap();
-        assert!(state.runtime(&ali.id).is_none() && ali_data.upgrade().is_none(), "locking leaves no copy of the profile's data, and so of its key");
-        assert!(state.runtime(&ayse.id).is_some() && state.active_profile_id().unwrap().is_none(), "and touches no other profile");
-        let ayse_data = Arc::downgrade(&state.runtime(&ayse.id).unwrap().data);
-        state.lock_all();
-        assert!(state.open_runtimes().is_empty() && ayse_data.upgrade().is_none(), "quitting locks every profile");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
+        #[test]
+        fn a_phone_opens_another_profile_only_with_its_password_and_sees_that_profile_while_the_desktop_keeps_its_own() {
+            let dir = std::env::temp_dir().join(format!("blackshard-phone-switch-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.clone()).unwrap();
+            let venera = state.create_profile("Venera", "1990-01-01", crate::profiles::Gender::Female, "veneranin-sifresi", crate::i18n::Lang::Tr, 1).unwrap();
+            let ege = state.create_profile("Ege", "1991-01-01", crate::profiles::Gender::Male, "egenin-sifresi-1", crate::i18n::Lang::Tr, 2).unwrap();
+            state.sign_in(&venera.id, "veneranin-sifresi", 10).unwrap();
 
-    #[test]
-    fn a_phone_opens_another_profile_only_with_its_password_and_sees_that_profile_while_the_desktop_keeps_its_own() {
-        let dir = std::env::temp_dir().join(format!("blackshard-phone-switch-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.clone()).unwrap();
-        let venera = state.create_profile("Venera", "1990-01-01", crate::profiles::Gender::Female, "veneranin-sifresi", crate::i18n::Lang::Tr, 1).unwrap();
-        let ege = state.create_profile("Ege", "1991-01-01", crate::profiles::Gender::Male, "egenin-sifresi-1", crate::i18n::Lang::Tr, 2).unwrap();
-        state.sign_in(&venera.id, "veneranin-sifresi", 10).unwrap();
+            assert!(state.open_in_background(&ege.id, "veneranin-sifresi", 20).is_err(), "another profile's password never opens a locked profile");
+            assert!(state.runtime(&ege.id).is_none());
+            state.open_in_background(&ege.id, "egenin-sifresi-1", 30).unwrap();
 
-        assert!(state.open_in_background(&ege.id, "veneranin-sifresi", 20).is_err(), "another profile's password never opens a locked profile");
-        assert!(state.runtime(&ege.id).is_none());
-        state.open_in_background(&ege.id, "egenin-sifresi-1", 30).unwrap();
+            let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            let seen = |profile: &str| rt.block_on(crate::caller::on_behalf_of(Some(profile.to_string()), async { (state.active_profile_id().unwrap(), state.active_data().unwrap().profile_id.clone()) }));
+            assert_eq!(seen(&ege.id), (Some(ege.id.clone()), ege.id.clone()), "the phone in Ege is served Ege's profile and data");
+            assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(venera.id.as_str()), "the desktop screen stays on Venera");
+            assert!(state.runtime(&venera.id).is_some(), "opening Ege for the phone does not lock Venera");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
 
-        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
-        let seen = |profile: &str| rt.block_on(crate::caller::on_behalf_of(Some(profile.to_string()), async { (state.active_profile_id().unwrap(), state.active_data().unwrap().profile_id.clone()) }));
-        assert_eq!(seen(&ege.id), (Some(ege.id.clone()), ege.id.clone()), "the phone in Ege is served Ege's profile and data");
-        assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(venera.id.as_str()), "the desktop screen stays on Venera");
-        assert!(state.runtime(&venera.id).is_some(), "opening Ege for the phone does not lock Venera");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn forced_password_change_blocks_activation() {
-        let dir = std::env::temp_dir().join(format!("blackshard-forced-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let state = AppState::open(dir.clone()).unwrap();
-        let p = state.create_profile("Eski", "1980-01-01", crate::profiles::Gender::Female, "gecici-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
-        state.registry_conn().unwrap().execute("UPDATE profiles SET password_change_required = 1 WHERE id = ?1", [&p.id]).unwrap();
-        let signed = state.sign_in(&p.id, "gecici-sifre-1", 2).unwrap();
-        assert!(signed.password_change_required);
-        assert!(state.active_data().is_err(), "şifre değişmeden profil etkinleşmemeli");
-        assert!(state.create_profile("Yeni", "1990-01-01", crate::profiles::Gender::Female, crate::vault::LEGACY_PASSWORD, crate::i18n::Lang::Tr, 3).is_err());
-        let changed = state.change_password("gecici-sifre-1", "kalici-sifre-2", 4).unwrap();
-        assert!(!changed.password_change_required);
-        assert!(state.active_data().is_ok());
-        state.sign_out().unwrap();
-        assert!(state.sign_in(&p.id, "gecici-sifre-1", 5).is_err());
-        let _ = std::fs::remove_dir_all(&dir);
+        #[test]
+        fn forced_password_change_blocks_activation() {
+            let dir = std::env::temp_dir().join(format!("blackshard-forced-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let state = AppState::open(dir.clone()).unwrap();
+            let p = state.create_profile("Eski", "1980-01-01", crate::profiles::Gender::Female, "gecici-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+            state.registry_conn().unwrap().execute("UPDATE profiles SET password_change_required = 1 WHERE id = ?1", [&p.id]).unwrap();
+            let signed = state.sign_in(&p.id, "gecici-sifre-1", 2).unwrap();
+            assert!(signed.password_change_required);
+            assert!(state.active_data().is_err(), "şifre değişmeden profil etkinleşmemeli");
+            assert!(state.create_profile("Yeni", "1990-01-01", crate::profiles::Gender::Female, crate::vault::LEGACY_PASSWORD, crate::i18n::Lang::Tr, 3).is_err());
+            let changed = state.change_password("gecici-sifre-1", "kalici-sifre-2", 4).unwrap();
+            assert!(!changed.password_change_required);
+            assert!(state.active_data().is_ok());
+            state.sign_out().unwrap();
+            assert!(state.sign_in(&p.id, "gecici-sifre-1", 5).is_err());
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }

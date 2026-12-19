@@ -2149,21 +2149,6 @@ mod tests {
     use crate::memory;
 
     #[test]
-    fn data_saved_by_a_newer_app_is_never_opened() {
-        let dir = std::env::temp_dir().join(format!("bs-newer-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let (user, registry) = (dir.join("blackshard.db"), dir.join("profiles.db"));
-        assert!(!crate::profiles::newer_than_app(&registry), "a missing registry is not newer");
-        for path in [&user, &registry] {
-            Connection::open(path).unwrap().pragma_update(None, "user_version", 9_999).unwrap();
-        }
-        assert!(open(&user).is_err());
-        assert!(crate::profiles::newer_than_app(&registry) && crate::profiles::open(&registry).is_err());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn a_migration_that_already_ran_is_never_edited() {
         const APPLIED: &[(i64, u64)] = &[
             (1, 0x283dd7e7cf427479), (2, 0xdc1dfe282c40b4e8), (3, 0xa5ce3219ebc7fcd7), (4, 0x96ea1b67f3bd58fc), (5, 0xa3493dd8664caa7a), (6, 0x1924c68d94f97a2c), (7, 0xd8436aa3116132c7), (8, 0x10fdbed1ec23655e),
@@ -2184,104 +2169,123 @@ mod tests {
         (open(&dir.join("t.db")).unwrap(), dir)
     }
 
-    #[test]
-    fn a_face_clone_from_the_profile_photo_is_stored_and_an_older_clone_survives_the_upgrade() {
-        let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let conn = connect(&dir.join("t.db")).unwrap();
-        let before = MIGRATIONS.iter().position(|m| m.0 == 26).unwrap();
-        migrate(&conn, &MIGRATIONS[..before]).unwrap();
-        crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "camera".into(), generation_ms: 61_000, created_at: 7 }).unwrap();
-        assert!(crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "profile".into(), generation_ms: 1, created_at: 8 }).is_err());
-        migrate(&conn, MIGRATIONS).unwrap();
-        let kept = crate::face::get_clone(&conn).unwrap().unwrap();
-        assert_eq!((kept.source_kind.as_str(), kept.generation_ms, kept.created_at), ("camera", 61_000, 7));
-        crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "profile".into(), generation_ms: 58_000, created_at: 9 }).unwrap();
-        assert_eq!(crate::face::get_clone(&conn).unwrap().map(|r| r.source_kind), Some("profile".into()));
-        assert!(crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "elsewhere".into(), generation_ms: 1, created_at: 10 }).is_err());
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
+    mod integration {
+        use super::*;
 
-    #[test]
-    fn text_and_audio_lifecycle() {
-        let (conn, dir) = temp_db();
-        set_manual_text(&conn, "C01-001", "elle yazdım", 2, 1).unwrap();
-        let row = get_answer(&conn, "C01-001").unwrap().unwrap();
-        assert_eq!(row.status(), AnswerStatus::Transcribed);
-        assert!(row.audio_file.is_none());
+        #[test]
+        fn data_saved_by_a_newer_app_is_never_opened() {
+            let dir = std::env::temp_dir().join(format!("bs-newer-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let (user, registry) = (dir.join("blackshard.db"), dir.join("profiles.db"));
+            assert!(!crate::profiles::newer_than_app(&registry), "a missing registry is not newer");
+            for path in [&user, &registry] {
+                Connection::open(path).unwrap().pragma_update(None, "user_version", 9_999).unwrap();
+            }
+            assert!(open(&user).is_err());
+            assert!(crate::profiles::newer_than_app(&registry) && crate::profiles::open(&registry).is_err());
+            let _ = std::fs::remove_dir_all(&dir);
+        }
 
-        upsert_recording(&conn, "C01-001", "a.wav", 1000, 2).unwrap();
-        let row = get_answer(&conn, "C01-001").unwrap().unwrap();
-        assert_eq!(row.raw_text.as_deref(), Some("elle yazdım"), "ses eklenince elle yazılan metin korunmalı");
-        assert_eq!(row.audio_file.as_deref(), Some("a.wav"));
+        #[test]
+        fn a_face_clone_from_the_profile_photo_is_stored_and_an_older_clone_survives_the_upgrade() {
+            let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let conn = connect(&dir.join("t.db")).unwrap();
+            let before = MIGRATIONS.iter().position(|m| m.0 == 26).unwrap();
+            migrate(&conn, &MIGRATIONS[..before]).unwrap();
+            crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "camera".into(), generation_ms: 61_000, created_at: 7 }).unwrap();
+            assert!(crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "profile".into(), generation_ms: 1, created_at: 8 }).is_err());
+            migrate(&conn, MIGRATIONS).unwrap();
+            let kept = crate::face::get_clone(&conn).unwrap().unwrap();
+            assert_eq!((kept.source_kind.as_str(), kept.generation_ms, kept.created_at), ("camera", 61_000, 7));
+            crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "profile".into(), generation_ms: 58_000, created_at: 9 }).unwrap();
+            assert_eq!(crate::face::get_clone(&conn).unwrap().map(|r| r.source_kind), Some("profile".into()));
+            assert!(crate::face::set_clone(&conn, &crate::face::CloneRow { source_kind: "elsewhere".into(), generation_ms: 1, created_at: 10 }).is_err());
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
 
-        let stale = Expected { audio_file: "b.wav", raw_text: Some("elle yazdım"), edited_text: None };
-        assert!(set_transcript(&conn, "C01-001", &stale, "yanlış", 1, 1, 3).is_err());
-        let current = Expected { audio_file: "a.wav", raw_text: Some("elle yazdım"), edited_text: None };
-        set_transcript(&conn, "C01-001", &current, "sesten", 1, 1, 3).unwrap();
-        assert_eq!(get_answer(&conn, "C01-001").unwrap().unwrap().raw_text.as_deref(), Some("sesten"));
+        #[test]
+        fn text_and_audio_lifecycle() {
+            let (conn, dir) = temp_db();
+            set_manual_text(&conn, "C01-001", "elle yazdım", 2, 1).unwrap();
+            let row = get_answer(&conn, "C01-001").unwrap().unwrap();
+            assert_eq!(row.status(), AnswerStatus::Transcribed);
+            assert!(row.audio_file.is_none());
 
-        upsert_recording(&conn, "C01-001", "c.wav", 1000, 4).unwrap();
-        let row = get_answer(&conn, "C01-001").unwrap().unwrap();
-        assert!(row.raw_text.is_none(), "var olan sesin yerine kayıt metni temizlemeli");
-        assert_eq!(row.status(), AnswerStatus::Recorded);
+            upsert_recording(&conn, "C01-001", "a.wav", 1000, 2).unwrap();
+            let row = get_answer(&conn, "C01-001").unwrap().unwrap();
+            assert_eq!(row.raw_text.as_deref(), Some("elle yazdım"), "ses eklenince elle yazılan metin korunmalı");
+            assert_eq!(row.audio_file.as_deref(), Some("a.wav"));
 
-        set_manual_text(&conn, "C01-002", "metin", 1, 5).unwrap();
-        upsert_recording(&conn, "C01-002", "d.wav", 1000, 6).unwrap();
-        assert_eq!(clear_audio(&conn, "C01-002", 7).unwrap().as_deref(), Some("d.wav"));
-        let row = get_answer(&conn, "C01-002").unwrap().unwrap();
-        assert!(row.audio_file.is_none());
-        assert_eq!(row.raw_text.as_deref(), Some("metin"));
+            let stale = Expected { audio_file: "b.wav", raw_text: Some("elle yazdım"), edited_text: None };
+            assert!(set_transcript(&conn, "C01-001", &stale, "yanlış", 1, 1, 3).is_err());
+            let current = Expected { audio_file: "a.wav", raw_text: Some("elle yazdım"), edited_text: None };
+            set_transcript(&conn, "C01-001", &current, "sesten", 1, 1, 3).unwrap();
+            assert_eq!(get_answer(&conn, "C01-001").unwrap().unwrap().raw_text.as_deref(), Some("sesten"));
 
-        let ids: Vec<String> = ["a", "b", "c", "d"].iter().map(|c| c.repeat(32)).collect();
-        let file = |i: usize, name: &'static str| PhotoFile { id: &ids[i], file_name: name, mime: "image/jpeg", byte_size: 10 };
-        assert!(insert_photo(&conn, &file(0, "x.jpg"), "answer", "C09-999", 5, 8).is_err());
-        assert!(insert_photo(&conn, &file(1, "y.jpg"), "answer", "C01-002", 5, 8).is_ok());
+            upsert_recording(&conn, "C01-001", "c.wav", 1000, 4).unwrap();
+            let row = get_answer(&conn, "C01-001").unwrap().unwrap();
+            assert!(row.raw_text.is_none(), "var olan sesin yerine kayıt metni temizlemeli");
+            assert_eq!(row.status(), AnswerStatus::Recorded);
 
-        let memory_id = "e".repeat(32);
-        let when = memory::resolve("2020-05", Some("1990-01-01")).unwrap();
-        memory::set_manual_text(&conn, crate::memory::Book::Memories, &memory_id, &when, "anı", 1, 9).unwrap();
-        assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", "2020-05", 5, 9).is_err());
-        assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", &memory_id, 5, 9).is_ok());
-        let standalone = insert_standalone_photo(&conn, &file(3, "s.jpg"), Some("Deniz"), Some("2019-07-01"), 10).unwrap();
-        assert_eq!(standalone.owner_kind, "standalone");
-        assert_eq!(standalone.owner_key, "d".repeat(32));
-        assert_eq!(standalone.taken_on.as_deref(), Some("2019-07-01"));
-        assert_eq!(set_photo_taken_on(&conn, &"d".repeat(32), None, 11).unwrap().taken_on, None);
-        assert!(set_photo_taken_on(&conn, &"c".repeat(32), Some("2020-01-01"), 12).is_err());
+            set_manual_text(&conn, "C01-002", "metin", 1, 5).unwrap();
+            upsert_recording(&conn, "C01-002", "d.wav", 1000, 6).unwrap();
+            assert_eq!(clear_audio(&conn, "C01-002", 7).unwrap().as_deref(), Some("d.wav"));
+            let row = get_answer(&conn, "C01-002").unwrap().unwrap();
+            assert!(row.audio_file.is_none());
+            assert_eq!(row.raw_text.as_deref(), Some("metin"));
 
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
-    }
+            let ids: Vec<String> = ["a", "b", "c", "d"].iter().map(|c| c.repeat(32)).collect();
+            let file = |i: usize, name: &'static str| PhotoFile { id: &ids[i], file_name: name, mime: "image/jpeg", byte_size: 10 };
+            assert!(insert_photo(&conn, &file(0, "x.jpg"), "answer", "C09-999", 5, 8).is_err());
+            assert!(insert_photo(&conn, &file(1, "y.jpg"), "answer", "C01-002", 5, 8).is_ok());
 
-    #[test]
-    fn day_keyed_memories_move_to_ids_with_their_links() {
-        let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let conn = connect(&dir.join("t.db")).unwrap();
-        let before: Vec<(i64, &str)> = MIGRATIONS.iter().copied().filter(|m| m.0 <= 20).collect();
-        migrate(&conn, &before).unwrap();
-        conn.execute_batch(
-            "INSERT INTO memories (memory_date, audio_file, duration_ms, raw_text, created_at, updated_at) VALUES ('2015-03-12', 'm.wav', 5, 'deniz', 1, 2);
+            let memory_id = "e".repeat(32);
+            let when = memory::resolve("2020-05", Some("1990-01-01")).unwrap();
+            memory::set_manual_text(&conn, crate::memory::Book::Memories, &memory_id, &when, "anı", 1, 9).unwrap();
+            assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", "2020-05", 5, 9).is_err());
+            assert!(insert_photo(&conn, &file(2, "z.jpg"), "memory", &memory_id, 5, 9).is_ok());
+            let standalone = insert_standalone_photo(&conn, &file(3, "s.jpg"), Some("Deniz"), Some("2019-07-01"), 10).unwrap();
+            assert_eq!(standalone.owner_kind, "standalone");
+            assert_eq!(standalone.owner_key, "d".repeat(32));
+            assert_eq!(standalone.taken_on.as_deref(), Some("2019-07-01"));
+            assert_eq!(set_photo_taken_on(&conn, &"d".repeat(32), None, 11).unwrap().taken_on, None);
+            assert!(set_photo_taken_on(&conn, &"c".repeat(32), Some("2020-01-01"), 12).is_err());
+
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[test]
+        fn day_keyed_memories_move_to_ids_with_their_links() {
+            let dir = std::env::temp_dir().join(format!("bs-db-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let conn = connect(&dir.join("t.db")).unwrap();
+            let before: Vec<(i64, &str)> = MIGRATIONS.iter().copied().filter(|m| m.0 <= 20).collect();
+            migrate(&conn, &before).unwrap();
+            conn.execute_batch(
+                "INSERT INTO memories (memory_date, audio_file, duration_ms, raw_text, created_at, updated_at) VALUES ('2015-03-12', 'm.wav', 5, 'deniz', 1, 2);
              INSERT INTO memories (memory_date, audio_file, duration_ms, raw_text, created_at, updated_at) VALUES ('2016-01-01', NULL, 0, 'yılbaşı', 3, 4);
              INSERT INTO photos (id, owner_kind, owner_key, file_name, mime, byte_size, position, created_at, updated_at)
                VALUES ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'memory', '2015-03-12', 'a.jpg', 'image/jpeg', 1, 0, 1, 1),
                       ('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'memory', '1999-09-09', 'b.jpg', 'image/jpeg', 1, 0, 1, 1);
              INSERT INTO voice_clone (id, reference_text, duration_ms, source_kind, source_key, created_at) VALUES (1, 'ses', 10, 'memory', '2015-03-12', 1);",
-        )
-        .unwrap();
-        migrate(&conn, MIGRATIONS).unwrap();
-        let rows = memory::list_entries(&conn, crate::memory::Book::Memories).unwrap();
-        assert_eq!(rows.len(), 2);
-        let first = rows.iter().find(|m| m.date_spec == "2015-03-12").unwrap();
-        assert_eq!((first.date_from.as_str(), first.date_to.as_str(), first.raw_text.as_deref()), ("2015-03-12", "2015-03-12", Some("deniz")));
-        assert!(crate::profiles::is_valid_id(&first.id));
-        let owners: Vec<String> = list_photos(&conn).unwrap().into_iter().map(|p| p.owner_key).collect();
-        assert_eq!(owners, vec![first.id.clone()], "fotoğraf yeni kimliğe bağlanmalı, sahipsiz olan düşmeli");
-        let source: Option<String> = conn.query_row("SELECT source_key FROM voice_clone", [], |r| r.get(0)).unwrap();
-        assert_eq!(source.as_deref(), Some(first.id.as_str()));
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
+            )
+            .unwrap();
+            migrate(&conn, MIGRATIONS).unwrap();
+            let rows = memory::list_entries(&conn, crate::memory::Book::Memories).unwrap();
+            assert_eq!(rows.len(), 2);
+            let first = rows.iter().find(|m| m.date_spec == "2015-03-12").unwrap();
+            assert_eq!((first.date_from.as_str(), first.date_to.as_str(), first.raw_text.as_deref()), ("2015-03-12", "2015-03-12", Some("deniz")));
+            assert!(crate::profiles::is_valid_id(&first.id));
+            let owners: Vec<String> = list_photos(&conn).unwrap().into_iter().map(|p| p.owner_key).collect();
+            assert_eq!(owners, vec![first.id.clone()], "fotoğraf yeni kimliğe bağlanmalı, sahipsiz olan düşmeli");
+            let source: Option<String> = conn.query_row("SELECT source_key FROM voice_clone", [], |r| r.get(0)).unwrap();
+            assert_eq!(source.as_deref(), Some(first.id.as_str()));
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }

@@ -158,35 +158,39 @@ fn walk(dir: &Path, visit: &mut dyn FnMut(&Path, bool) -> bool) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn written_files_are_kept_followed_when_moved_and_only_new_ones_count_after_a_command() {
-        let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(
-            "CREATE TABLE chat_sessions (id TEXT PRIMARY KEY);
-             CREATE TABLE agent_made_files (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, how TEXT NOT NULL, session_id TEXT REFERENCES chat_sessions(id), speaker TEXT, source TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);",
-        )
-        .unwrap();
-        let origin = Origin { session: Some("gone".into()), speaker: Some("Ali".into()), source: "chat".into() };
-        let base = std::env::temp_dir().join(format!("made-{}", crate::chat::store::new_id()));
-        record(&conn, &base.join("a/plan.md"), "file", &origin, 1).unwrap();
-        record(&conn, &base.join("b.txt"), "export", &origin, 2).unwrap();
-        assert!(touch(&conn, &base.join("a/plan.md"), 5).unwrap() && !touch(&conn, &base.join("other.md"), 5).unwrap(), "editing counts only for a file it made");
-        let kept = all(&conn).unwrap();
-        let plan = kept.iter().find(|f| f.path.ends_with("plan.md")).unwrap();
-        assert_eq!((kept.len(), plan.created_at, plan.updated_at, plan.session_id.as_deref()), (2, 1, 5, None));
-        moved(&conn, &base.join("a"), &base.join("c"), 9).unwrap();
-        assert!(all(&conn).unwrap().iter().any(|f| Path::new(&f.path) == base.join("c").join("plan.md")), "moving a folder carries the files made in it");
+    mod integration {
+        use super::*;
 
-        let root = base.join("work");
-        std::fs::create_dir_all(root.join("repo/src")).unwrap();
-        std::fs::write(root.join("repo/src/main.rs"), "x").unwrap();
-        let before = snapshot(&root);
-        std::fs::write(root.join("repo/src/main.rs"), "changed").unwrap();
-        std::fs::write(root.join("repo/video.mp4"), "x").unwrap();
-        std::fs::create_dir_all(root.join("site/assets")).unwrap();
-        std::fs::write(root.join("site/assets/a.css"), "x").unwrap();
-        std::fs::write(root.join(".DS_Store"), "x").unwrap();
-        assert_eq!(created(&root, &before), vec![root.join("repo/video.mp4"), root.join("site")], "a changed file is not new, a new folder is one entry, hidden files don't count");
-        let _ = std::fs::remove_dir_all(&base);
+        #[test]
+        fn written_files_are_kept_followed_when_moved_and_only_new_ones_count_after_a_command() {
+            let conn = Connection::open_in_memory().unwrap();
+            conn.execute_batch(
+                "CREATE TABLE chat_sessions (id TEXT PRIMARY KEY);
+             CREATE TABLE agent_made_files (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, how TEXT NOT NULL, session_id TEXT REFERENCES chat_sessions(id), speaker TEXT, source TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);",
+            )
+            .unwrap();
+            let origin = Origin { session: Some("gone".into()), speaker: Some("Ali".into()), source: "chat".into() };
+            let base = std::env::temp_dir().join(format!("made-{}", crate::chat::store::new_id()));
+            record(&conn, &base.join("a/plan.md"), "file", &origin, 1).unwrap();
+            record(&conn, &base.join("b.txt"), "export", &origin, 2).unwrap();
+            assert!(touch(&conn, &base.join("a/plan.md"), 5).unwrap() && !touch(&conn, &base.join("other.md"), 5).unwrap(), "editing counts only for a file it made");
+            let kept = all(&conn).unwrap();
+            let plan = kept.iter().find(|f| f.path.ends_with("plan.md")).unwrap();
+            assert_eq!((kept.len(), plan.created_at, plan.updated_at, plan.session_id.as_deref()), (2, 1, 5, None));
+            moved(&conn, &base.join("a"), &base.join("c"), 9).unwrap();
+            assert!(all(&conn).unwrap().iter().any(|f| Path::new(&f.path) == base.join("c").join("plan.md")), "moving a folder carries the files made in it");
+
+            let root = base.join("work");
+            std::fs::create_dir_all(root.join("repo/src")).unwrap();
+            std::fs::write(root.join("repo/src/main.rs"), "x").unwrap();
+            let before = snapshot(&root);
+            std::fs::write(root.join("repo/src/main.rs"), "changed").unwrap();
+            std::fs::write(root.join("repo/video.mp4"), "x").unwrap();
+            std::fs::create_dir_all(root.join("site/assets")).unwrap();
+            std::fs::write(root.join("site/assets/a.css"), "x").unwrap();
+            std::fs::write(root.join(".DS_Store"), "x").unwrap();
+            assert_eq!(created(&root, &before), vec![root.join("repo/video.mp4"), root.join("site")], "a changed file is not new, a new folder is one entry, hidden files don't count");
+            let _ = std::fs::remove_dir_all(&base);
+        }
     }
 }

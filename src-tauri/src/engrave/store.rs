@@ -300,79 +300,83 @@ mod tests {
         }
     }
 
-    #[test]
-    fn an_empty_card_written_by_engrave_still_counts_as_the_specters_card() {
-        let (dir, conn) = conn();
-        let bond = crate::specters::Specter::preset(crate::specters::Kind::Bond);
-        let legacy = crate::specters::Specter::preset(crate::specters::Kind::Legacy);
-        assert!(!has_card(&conn, &bond).unwrap() && specter_card(&conn, &bond).unwrap().is_none());
-        assert!(!has_card(&conn, &legacy).unwrap() && specter_card(&conn, &legacy).unwrap().is_none());
-        write(&conn, META, &Meta { version: 2, lang: "tr".into(), created_at: 1, started_at: 1, provider: String::new(), model: String::new(), records: 0, sections: 0, fields: 0, filled: 0 }).unwrap();
-        db::set_setting(&conn, BODY, "").unwrap();
-        db::set_setting(&conn, &specter_card_key(&bond.id), "").unwrap();
-        for specter in [&bond, &legacy] {
-            assert!(has_card(&conn, specter).unwrap());
-            assert_eq!(specter_card(&conn, specter).unwrap().as_deref(), Some(""));
-        }
-        assert!(card_rows(&conn, &bond).unwrap().is_some_and(|(_, rows)| rows.is_empty()), "an empty card is indexed with no rows instead of dropping the Specter");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn cancelling_discards_every_staged_part_and_never_touches_the_published_card() {
-        let (dir, conn) = conn();
-        assert!(meta(&conn).unwrap().is_none() && body(&conn).unwrap().is_none());
-        let snapshot: Ledger = [("answer:C01-001".to_string(), "p".to_string())].into();
-        begin(&conn, &sample_job(), &snapshot).unwrap();
-        fill(&conn, 3);
-        assert_eq!(staged(&conn).unwrap().len(), 3);
-        assert!(stage(&conn, "C01.04", &vec![json!("x"); 99]).is_err() && stage(&conn, "C99.01", &vec![json!("x")]).is_err());
-        db::set_setting(&conn, &format!("{STAGE}C01.04"), &json!(vec!["x"; 99]).to_string()).unwrap();
-        db::set_setting(&conn, &format!("{STAGE}C99.01"), "[\"x\"]").unwrap();
-        assert_eq!(staged(&conn).unwrap().len(), 3, "a part of another shape or an unknown section is not finished");
-        let raw: serde_json::Value = serde_json::from_str(&db::get_setting(&conn, &format!("{STAGE}C01.01")).unwrap().unwrap()).unwrap();
-        let first = &schema::sections()[0];
-        assert_eq!(raw.get(card::key(&first.fields[0])), Some(&json!("x")), "a staged part is keyed by permanent field ids");
-        let legacy = schema::find("C01.04").unwrap();
-        let mut positional = vec![Value::Null; legacy.fields.len()];
-        positional[0] = json!("eski");
-        db::set_setting(&conn, &format!("{STAGE}C01.04"), &serde_json::to_string(&positional).unwrap()).unwrap();
-        assert_eq!(staged(&conn).unwrap().len(), 4, "a part staged before field ids still counts, in schema order");
-        discard(&conn).unwrap();
-        assert!(job_is_gone(&conn));
-        assert!(staged(&conn).unwrap().is_empty());
-        assert!(meta(&conn).unwrap().is_none() && body(&conn).unwrap().is_none());
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
     fn job_is_gone(conn: &Connection) -> bool {
         job(conn).unwrap().is_none() && db::get_setting(conn, JOB_LEDGER).unwrap().is_none()
     }
 
-    #[test]
-    fn publishing_needs_every_section_then_replaces_the_card_atomically_and_clears_the_job() {
-        let (dir, conn) = conn();
-        let snapshot: Ledger = [("answer:C01-001".to_string(), "p".to_string()), ("memory:m".to_string(), "q".to_string())].into();
-        begin(&conn, &sample_job(), &snapshot).unwrap();
-        fill(&conn, schema::total() - 1);
-        assert!(publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).is_err());
-        assert!(meta(&conn).unwrap().is_none(), "a partial card is never published");
-        fill(&conn, schema::total());
-        let meta = publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).unwrap().unwrap();
-        assert_eq!((meta.version, meta.records, meta.sections, meta.filled, meta.started_at, meta.created_at), (schema::version(), 2, schema::total(), schema::total(), 5, 9));
-        assert!(job_is_gone(&conn) && staged(&conn).unwrap().is_empty());
-        let (lang, text) = body(&conn).unwrap().unwrap();
-        assert_eq!(lang, Lang::Tr);
-        assert!(text.starts_with("## Kimlik, Aile Kökeni ve Yaşam Öyküsü"));
-        assert_eq!(ledger(&conn).unwrap().unwrap(), snapshot);
+    mod integration {
+        use super::*;
 
-        begin(&conn, &Job { id: "k".into(), ..sample_job() }, &Ledger::new()).unwrap();
-        fill(&conn, 10);
-        discard(&conn).unwrap();
-        assert_eq!(body(&conn).unwrap().unwrap().1, text, "discarding a rebuild keeps the previous card");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
+        #[test]
+        fn an_empty_card_written_by_engrave_still_counts_as_the_specters_card() {
+            let (dir, conn) = conn();
+            let bond = crate::specters::Specter::preset(crate::specters::Kind::Bond);
+            let legacy = crate::specters::Specter::preset(crate::specters::Kind::Legacy);
+            assert!(!has_card(&conn, &bond).unwrap() && specter_card(&conn, &bond).unwrap().is_none());
+            assert!(!has_card(&conn, &legacy).unwrap() && specter_card(&conn, &legacy).unwrap().is_none());
+            write(&conn, META, &Meta { version: 2, lang: "tr".into(), created_at: 1, started_at: 1, provider: String::new(), model: String::new(), records: 0, sections: 0, fields: 0, filled: 0 }).unwrap();
+            db::set_setting(&conn, BODY, "").unwrap();
+            db::set_setting(&conn, &specter_card_key(&bond.id), "").unwrap();
+            for specter in [&bond, &legacy] {
+                assert!(has_card(&conn, specter).unwrap());
+                assert_eq!(specter_card(&conn, specter).unwrap().as_deref(), Some(""));
+            }
+            assert!(card_rows(&conn, &bond).unwrap().is_some_and(|(_, rows)| rows.is_empty()), "an empty card is indexed with no rows instead of dropping the Specter");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[test]
+        fn cancelling_discards_every_staged_part_and_never_touches_the_published_card() {
+            let (dir, conn) = conn();
+            assert!(meta(&conn).unwrap().is_none() && body(&conn).unwrap().is_none());
+            let snapshot: Ledger = [("answer:C01-001".to_string(), "p".to_string())].into();
+            begin(&conn, &sample_job(), &snapshot).unwrap();
+            fill(&conn, 3);
+            assert_eq!(staged(&conn).unwrap().len(), 3);
+            assert!(stage(&conn, "C01.04", &vec![json!("x"); 99]).is_err() && stage(&conn, "C99.01", &vec![json!("x")]).is_err());
+            db::set_setting(&conn, &format!("{STAGE}C01.04"), &json!(vec!["x"; 99]).to_string()).unwrap();
+            db::set_setting(&conn, &format!("{STAGE}C99.01"), "[\"x\"]").unwrap();
+            assert_eq!(staged(&conn).unwrap().len(), 3, "a part of another shape or an unknown section is not finished");
+            let raw: serde_json::Value = serde_json::from_str(&db::get_setting(&conn, &format!("{STAGE}C01.01")).unwrap().unwrap()).unwrap();
+            let first = &schema::sections()[0];
+            assert_eq!(raw.get(card::key(&first.fields[0])), Some(&json!("x")), "a staged part is keyed by permanent field ids");
+            let legacy = schema::find("C01.04").unwrap();
+            let mut positional = vec![Value::Null; legacy.fields.len()];
+            positional[0] = json!("eski");
+            db::set_setting(&conn, &format!("{STAGE}C01.04"), &serde_json::to_string(&positional).unwrap()).unwrap();
+            assert_eq!(staged(&conn).unwrap().len(), 4, "a part staged before field ids still counts, in schema order");
+            discard(&conn).unwrap();
+            assert!(job_is_gone(&conn));
+            assert!(staged(&conn).unwrap().is_empty());
+            assert!(meta(&conn).unwrap().is_none() && body(&conn).unwrap().is_none());
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[test]
+        fn publishing_needs_every_section_then_replaces_the_card_atomically_and_clears_the_job() {
+            let (dir, conn) = conn();
+            let snapshot: Ledger = [("answer:C01-001".to_string(), "p".to_string()), ("memory:m".to_string(), "q".to_string())].into();
+            begin(&conn, &sample_job(), &snapshot).unwrap();
+            fill(&conn, schema::total() - 1);
+            assert!(publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).is_err());
+            assert!(meta(&conn).unwrap().is_none(), "a partial card is never published");
+            fill(&conn, schema::total());
+            let meta = publish(&conn, Publish { provider: "claude", model: "m", now: 9 }).unwrap().unwrap();
+            assert_eq!((meta.version, meta.records, meta.sections, meta.filled, meta.started_at, meta.created_at), (schema::version(), 2, schema::total(), schema::total(), 5, 9));
+            assert!(job_is_gone(&conn) && staged(&conn).unwrap().is_empty());
+            let (lang, text) = body(&conn).unwrap().unwrap();
+            assert_eq!(lang, Lang::Tr);
+            assert!(text.starts_with("## Kimlik, Aile Kökeni ve Yaşam Öyküsü"));
+            assert_eq!(ledger(&conn).unwrap().unwrap(), snapshot);
+
+            begin(&conn, &Job { id: "k".into(), ..sample_job() }, &Ledger::new()).unwrap();
+            fill(&conn, 10);
+            discard(&conn).unwrap();
+            assert_eq!(body(&conn).unwrap().unwrap().1, text, "discarding a rebuild keeps the previous card");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }

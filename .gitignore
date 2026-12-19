@@ -38,3 +38,8 @@ experiments/dna-analysis/data/
 # local notes
 FINDINGS.md
 src-tauri/.dev-signin.json
+
+# tests
+/target/
+/coverage/
+e2e/.results/

@@ -552,78 +552,81 @@ pub fn adopt_legacy(data: &UserData) -> AppResult<()> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn audio_video_and_any_other_file_is_kept_in_agent_memory_and_handed_to_the_model_by_path() {
-        let root = std::env::temp_dir().join(format!("bs-chat-media-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let session = store::create_session(&data.conn().unwrap(), "Sohbet", 1).unwrap().id;
-        let clip = attach(&data, &session, "doğum günü.mp4", "video/mp4", b"video-bytes").unwrap();
-        let song = attach(&data, &session, "şarkı.mp3", "audio/mpeg", b"audio-bytes").unwrap();
-        let archive = attach(&data, &session, "fotoğraflar.zip", "application/zip", b"PK\x03\x04zip-bytes").unwrap();
-        let broken = attach(&data, &session, "taranmış.pdf", "application/pdf", b"not really a pdf").unwrap();
-        let bare = attach(&data, &session, "Makefile.json", "", &[0u8, 159, 146, 150]).unwrap();
-        assert_eq!(bare.mime, "application/json", "a missing media type comes from the name");
-        let mut packed = std::io::Cursor::new(Vec::new());
-        {
-            let mut w = zip::ZipWriter::new(&mut packed);
-            w.start_file("kapadokya/balon.jpg", zip::write::SimpleFileOptions::default()).unwrap();
-            std::io::Write::write_all(&mut w, b"x").unwrap();
-            w.finish().unwrap();
-        }
-        let trip = attach(&data, &session, "gezi.zip", "application/zip", packed.get_ref()).unwrap();
-        assert_eq!((clip.kind.as_str(), song.kind.as_str(), archive.kind.as_str(), broken.kind.as_str(), bare.kind.as_str()), ("video", "audio", "package", "file", "file"), "what can't be read as text still comes along");
-        assert!(bare.path.ends_with(".file.json"), "a kept file never takes the name of its own metadata");
-        let (stored, input) = prepare_turn(&data, &session, "bak", &[clip.id.clone(), song.id.clone(), archive.id.clone(), broken.id.clone(), bare.id.clone(), trip.id.clone()], None).unwrap();
-        assert!(input.text.contains("kapadokya/balon.jpg"), "the model sees what is inside a package");
-        let conn = data.conn().unwrap();
-        let recorded = agent::get_any(&conn, &clip.id).unwrap().expect("a video joins agent memory like documents and images");
-        assert_eq!((recorded.kind, recorded.heard.as_deref(), recorded.session_id.as_deref()), (Kind::Video, Some("pending"), Some(session.as_str())), "and waits to be listened to");
-        let kept = agent::file_path(&data, &recorded).unwrap();
-        assert_eq!(std::fs::read(&kept).unwrap(), b"video-bytes", "the file moves out of staging and stays with the clone");
-        let zip = agent::file_path(&data, &agent::get_any(&conn, &archive.id).unwrap().unwrap()).unwrap();
-        assert!(zip.to_string_lossy().ends_with(".file.zip") && input.text.contains(&zip.to_string_lossy().into_owned()) && input.text.contains("fotoğraflar.zip"));
-        assert!(input.text.contains(&kept.to_string_lossy().into_owned()), "the model gets the path to inspect it with its tools");
-        assert!(input.images.is_empty());
-        drop(conn);
-        let again = input_for(&data, &session, &stored).unwrap();
-        assert!(again.text.contains(&kept.to_string_lossy().into_owned()), "a later turn still finds it");
-        let mut shown = stored.clone();
-        resolve_paths(&data, &mut shown);
-        assert_eq!((shown["attachments"][0]["bytes"].as_i64(), shown["attachments"][0]["missing"].as_bool()), (Some(11), Some(false)), "the chat shows each file's size and that it is there");
-        std::fs::remove_file(&kept).unwrap();
-        agent::remove_any(&data, &data.conn().unwrap(), &archive.id).unwrap();
-        let mut shown = stored.clone();
-        resolve_paths(&data, &mut shown);
-        assert_eq!((shown["attachments"][0]["missing"].as_bool(), shown["attachments"][2]["missing"].as_bool()), (Some(true), Some(true)), "a file deleted from disk or forgotten in the Archive shows as missing");
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
-    }
+    mod integration {
+        use super::*;
 
-
-    #[test]
-    fn old_chat_media_is_adopted_from_this_profiles_own_folder_only() {
-        let root = std::env::temp_dir().join(format!("bs-chat-adopt-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let session = store::create_session(&data.conn().unwrap(), "Sohbet", 1).unwrap().id;
-        let (kept, gone) = (store::new_id(), store::new_id());
-        let folder = media_root(&data).join(&session);
-        std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(format!("{kept}.mp4")), b"video").unwrap();
-        for (id, kind, name, file) in [(&kept, "video", "tatil.mp4", format!("{kept}.mp4")), (&gone, "file", "eski.zip", format!("{gone}.file.zip"))] {
-            let meta = Attachment { id: id.clone(), kind: kind.into(), name: name.into(), mime: String::new(), bytes: 5, chars: None, truncated: false, path: format!("/elsewhere/{file}"), original: None, inside: None };
-            std::fs::write(meta_path(&folder, id), serde_json::to_vec(&meta).unwrap()).unwrap();
+        #[test]
+        fn audio_video_and_any_other_file_is_kept_in_agent_memory_and_handed_to_the_model_by_path() {
+            let root = std::env::temp_dir().join(format!("bs-chat-media-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let session = store::create_session(&data.conn().unwrap(), "Sohbet", 1).unwrap().id;
+            let clip = attach(&data, &session, "doğum günü.mp4", "video/mp4", b"video-bytes").unwrap();
+            let song = attach(&data, &session, "şarkı.mp3", "audio/mpeg", b"audio-bytes").unwrap();
+            let archive = attach(&data, &session, "fotoğraflar.zip", "application/zip", b"PK\x03\x04zip-bytes").unwrap();
+            let broken = attach(&data, &session, "taranmış.pdf", "application/pdf", b"not really a pdf").unwrap();
+            let bare = attach(&data, &session, "Makefile.json", "", &[0u8, 159, 146, 150]).unwrap();
+            assert_eq!(bare.mime, "application/json", "a missing media type comes from the name");
+            let mut packed = std::io::Cursor::new(Vec::new());
+            {
+                let mut w = zip::ZipWriter::new(&mut packed);
+                w.start_file("kapadokya/balon.jpg", zip::write::SimpleFileOptions::default()).unwrap();
+                std::io::Write::write_all(&mut w, b"x").unwrap();
+                w.finish().unwrap();
+            }
+            let trip = attach(&data, &session, "gezi.zip", "application/zip", packed.get_ref()).unwrap();
+            assert_eq!((clip.kind.as_str(), song.kind.as_str(), archive.kind.as_str(), broken.kind.as_str(), bare.kind.as_str()), ("video", "audio", "package", "file", "file"), "what can't be read as text still comes along");
+            assert!(bare.path.ends_with(".file.json"), "a kept file never takes the name of its own metadata");
+            let (stored, input) = prepare_turn(&data, &session, "bak", &[clip.id.clone(), song.id.clone(), archive.id.clone(), broken.id.clone(), bare.id.clone(), trip.id.clone()], None).unwrap();
+            assert!(input.text.contains("kapadokya/balon.jpg"), "the model sees what is inside a package");
+            let conn = data.conn().unwrap();
+            let recorded = agent::get_any(&conn, &clip.id).unwrap().expect("a video joins agent memory like documents and images");
+            assert_eq!((recorded.kind, recorded.heard.as_deref(), recorded.session_id.as_deref()), (Kind::Video, Some("pending"), Some(session.as_str())), "and waits to be listened to");
+            let kept = agent::file_path(&data, &recorded).unwrap();
+            assert_eq!(std::fs::read(&kept).unwrap(), b"video-bytes", "the file moves out of staging and stays with the clone");
+            let zip = agent::file_path(&data, &agent::get_any(&conn, &archive.id).unwrap().unwrap()).unwrap();
+            assert!(zip.to_string_lossy().ends_with(".file.zip") && input.text.contains(&zip.to_string_lossy().into_owned()) && input.text.contains("fotoğraflar.zip"));
+            assert!(input.text.contains(&kept.to_string_lossy().into_owned()), "the model gets the path to inspect it with its tools");
+            assert!(input.images.is_empty());
+            drop(conn);
+            let again = input_for(&data, &session, &stored).unwrap();
+            assert!(again.text.contains(&kept.to_string_lossy().into_owned()), "a later turn still finds it");
+            let mut shown = stored.clone();
+            resolve_paths(&data, &mut shown);
+            assert_eq!((shown["attachments"][0]["bytes"].as_i64(), shown["attachments"][0]["missing"].as_bool()), (Some(11), Some(false)), "the chat shows each file's size and that it is there");
+            std::fs::remove_file(&kept).unwrap();
+            agent::remove_any(&data, &data.conn().unwrap(), &archive.id).unwrap();
+            let mut shown = stored.clone();
+            resolve_paths(&data, &mut shown);
+            assert_eq!((shown["attachments"][0]["missing"].as_bool(), shown["attachments"][2]["missing"].as_bool()), (Some(true), Some(true)), "a file deleted from disk or forgotten in the Archive shows as missing");
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
         }
-        let message = json!({ "text": "bak", "attachments": [{ "id": kept }, { "id": gone }] });
-        store::insert_message(&data.conn().unwrap(), store::NewMessage { session_id: &session, role: "user", content: &message, status: "done", parent_session: None, model: None, provider: None, now: 2 }).unwrap();
-        assert_eq!(adopt_media(&data).unwrap(), 1, "a file is found by its name in this profile's folder, wherever an older build said it was");
-        let record = agent::get_any(&data.conn().unwrap(), &kept).unwrap().unwrap();
-        assert_eq!((record.kind, record.mime.as_deref()), (Kind::Video, Some("video/mp4")));
-        assert!(media_root(&data).is_dir(), "the old folder stays while something it lists is still missing");
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
+
+        #[test]
+        fn old_chat_media_is_adopted_from_this_profiles_own_folder_only() {
+            let root = std::env::temp_dir().join(format!("bs-chat-adopt-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let session = store::create_session(&data.conn().unwrap(), "Sohbet", 1).unwrap().id;
+            let (kept, gone) = (store::new_id(), store::new_id());
+            let folder = media_root(&data).join(&session);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join(format!("{kept}.mp4")), b"video").unwrap();
+            for (id, kind, name, file) in [(&kept, "video", "tatil.mp4", format!("{kept}.mp4")), (&gone, "file", "eski.zip", format!("{gone}.file.zip"))] {
+                let meta = Attachment { id: id.clone(), kind: kind.into(), name: name.into(), mime: String::new(), bytes: 5, chars: None, truncated: false, path: format!("/elsewhere/{file}"), original: None, inside: None };
+                std::fs::write(meta_path(&folder, id), serde_json::to_vec(&meta).unwrap()).unwrap();
+            }
+            let message = json!({ "text": "bak", "attachments": [{ "id": kept }, { "id": gone }] });
+            store::insert_message(&data.conn().unwrap(), store::NewMessage { session_id: &session, role: "user", content: &message, status: "done", parent_session: None, model: None, provider: None, now: 2 }).unwrap();
+            assert_eq!(adopt_media(&data).unwrap(), 1, "a file is found by its name in this profile's folder, wherever an older build said it was");
+            let record = agent::get_any(&data.conn().unwrap(), &kept).unwrap().unwrap();
+            assert_eq!((record.kind, record.mime.as_deref()), (Kind::Video, Some("video/mp4")));
+            assert!(media_root(&data).is_dir(), "the old folder stays while something it lists is still missing");
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

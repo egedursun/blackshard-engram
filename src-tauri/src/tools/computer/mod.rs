@@ -372,14 +372,18 @@ mod tests {
 
     use super::*;
 
-    #[test]
-    fn paths_resolve_against_the_workspace_and_cannot_climb_out_of_it_unnoticed() {
-        let ws = std::env::temp_dir().join(format!("bs-ws-{}", std::process::id()));
-        std::fs::create_dir_all(&ws).unwrap();
-        assert_eq!(expand("notlar/a.txt", &ws), ws.join("notlar/a.txt"));
-        assert!(inside(&ws, &expand("notlar/yeni/a.txt", &ws)));
-        assert!(!inside(&ws, &expand("../başka.txt", &ws)));
-        assert!(!inside(&ws, &expand("~/x", &ws)));
-        assert!(expand("~/x", &ws).starts_with(dirs::home_dir().unwrap()));
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn paths_resolve_against_the_workspace_and_cannot_climb_out_of_it_unnoticed() {
+            let ws = std::env::temp_dir().join(format!("bs-ws-{}", std::process::id()));
+            std::fs::create_dir_all(&ws).unwrap();
+            assert_eq!(expand("notlar/a.txt", &ws), ws.join("notlar/a.txt"));
+            assert!(inside(&ws, &expand("notlar/yeni/a.txt", &ws)));
+            assert!(!inside(&ws, &expand("../başka.txt", &ws)));
+            assert!(!inside(&ws, &expand("~/x", &ws)));
+            assert!(expand("~/x", &ws).starts_with(dirs::home_dir().unwrap()));
+        }
     }
 }

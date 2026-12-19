@@ -302,36 +302,40 @@ pub async fn media_delete(state: State<'_, AppState>, media_id: String) -> AppRe
 mod tests {
     use super::*;
 
-    #[test]
-    fn one_pick_sorts_photos_and_recordings_and_reports_what_it_could_not_keep() {
-        let root = std::env::temp_dir().join(format!("bs-attach-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let id = "c".repeat(32);
-        let when = crate::memory::resolve("2015", Some("1988-11-17")).unwrap();
-        crate::memory::set_manual_text(&data.conn().unwrap(), crate::memory::Book::Memories, &id, &when, "Bir gün", 2, 1).unwrap();
-        let png = {
-            let image = image::RgbImage::from_pixel(64, 48, image::Rgb([200, 120, 90]));
-            let mut out = std::io::Cursor::new(Vec::new());
-            image.write_to(&mut out, image::ImageFormat::Png).unwrap();
-            out.into_inner()
-        };
-        let files = [("foto.png", png), ("sarki.mp3", b"mp3".to_vec()), ("klip.mp4", b"mp4".to_vec()), ("liste.txt", b"x".to_vec()), ("bozuk.jpg", b"not an image".to_vec())];
-        let paths: Vec<PathBuf> = files
-            .iter()
-            .map(|(name, bytes)| {
-                let path = root.join(name);
-                std::fs::write(&path, bytes).unwrap();
-                path
-            })
-            .collect();
-        let added = add_files(&data, &paths, "memory", &id);
-        assert_eq!(added.photos.len(), 1);
-        assert_eq!(added.media.iter().map(|m| m.kind.as_str()).collect::<Vec<_>>(), vec!["audio", "video"]);
-        assert_eq!(added.rejected.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["liste.txt", "bozuk.jpg"]);
-        assert!(db::list_photos(&data.conn().unwrap()).unwrap().iter().all(|p| p.owner_kind == "memory"));
-        drop(data);
-        let _ = std::fs::remove_dir_all(&root);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn one_pick_sorts_photos_and_recordings_and_reports_what_it_could_not_keep() {
+            let root = std::env::temp_dir().join(format!("bs-attach-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let id = "c".repeat(32);
+            let when = crate::memory::resolve("2015", Some("1988-11-17")).unwrap();
+            crate::memory::set_manual_text(&data.conn().unwrap(), crate::memory::Book::Memories, &id, &when, "Bir gün", 2, 1).unwrap();
+            let png = {
+                let image = image::RgbImage::from_pixel(64, 48, image::Rgb([200, 120, 90]));
+                let mut out = std::io::Cursor::new(Vec::new());
+                image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+                out.into_inner()
+            };
+            let files = [("foto.png", png), ("sarki.mp3", b"mp3".to_vec()), ("klip.mp4", b"mp4".to_vec()), ("liste.txt", b"x".to_vec()), ("bozuk.jpg", b"not an image".to_vec())];
+            let paths: Vec<PathBuf> = files
+                .iter()
+                .map(|(name, bytes)| {
+                    let path = root.join(name);
+                    std::fs::write(&path, bytes).unwrap();
+                    path
+                })
+                .collect();
+            let added = add_files(&data, &paths, "memory", &id);
+            assert_eq!(added.photos.len(), 1);
+            assert_eq!(added.media.iter().map(|m| m.kind.as_str()).collect::<Vec<_>>(), vec!["audio", "video"]);
+            assert_eq!(added.rejected.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["liste.txt", "bozuk.jpg"]);
+            assert!(db::list_photos(&data.conn().unwrap()).unwrap().iter().all(|p| p.owner_kind == "memory"));
+            drop(data);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

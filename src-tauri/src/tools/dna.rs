@@ -508,27 +508,31 @@ mod tests {
         (root, data)
     }
 
-    #[test]
-    fn overview_and_drug_lists_page_without_dropping_entries() {
-        let runs: Vec<Value> = (0..30).map(|i| json!({ "chrom": "1", "length_mb": 30 - i })).collect();
-        let drug = json!({
-            "genes": [{ "gene": "CYP2C19", "diplotype": "*1/*2", "phenotype": "Intermediate Metabolizer" }],
-            "guidance": [{ "drug": "clopidogrel", "genotypes": ["CYP2C19 *1/*2"], "implications": [] }],
-            "annotations": [{ "drugs": "clopidogrel", "gene": "CYP2C19", "level": "1A" }]
-        });
-        let markers = json!([
-            { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4244285", "label": "*2", "genotype": "AG" },
-            { "category": "pgx", "gene": "CYP2C9", "rsid": "rs1799853", "label": "*2", "genotype": "CC" },
-            { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4986893", "label": "*3", "genotype": null }
-        ]);
-        let (root, data) = user_with_results("paging", &[("homozygosity", json!({ "runs": runs, "total_mb": 1 })), ("drug_response", drug), ("markers", markers)]);
-        let first = overview(&data, &json!({})).unwrap()["runs_of_homozygosity"]["runs"].clone();
-        assert_eq!((first["total"].as_u64(), first["items"].as_array().map(Vec::len), first["next_offset"].as_u64()), (Some(30), Some(25), Some(25)));
-        let rest = overview(&data, &json!({ "offset": 25 })).unwrap()["runs_of_homozygosity"]["runs"].clone();
-        assert_eq!((rest["items"].as_array().map(Vec::len), rest["next_offset"].is_null()), (Some(5), true));
-        let listed = drugs(&data.conn().unwrap(), &json!({ "gene": "CYP2C19" })).unwrap();
-        let types: Vec<&str> = listed["items"].as_array().unwrap().iter().filter_map(|i| i["type"].as_str()).collect();
-        assert_eq!(types, ["guideline", "marker", "pharmgkb_annotation"]);
-        let _ = std::fs::remove_dir_all(&root);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn overview_and_drug_lists_page_without_dropping_entries() {
+            let runs: Vec<Value> = (0..30).map(|i| json!({ "chrom": "1", "length_mb": 30 - i })).collect();
+            let drug = json!({
+                "genes": [{ "gene": "CYP2C19", "diplotype": "*1/*2", "phenotype": "Intermediate Metabolizer" }],
+                "guidance": [{ "drug": "clopidogrel", "genotypes": ["CYP2C19 *1/*2"], "implications": [] }],
+                "annotations": [{ "drugs": "clopidogrel", "gene": "CYP2C19", "level": "1A" }]
+            });
+            let markers = json!([
+                { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4244285", "label": "*2", "genotype": "AG" },
+                { "category": "pgx", "gene": "CYP2C9", "rsid": "rs1799853", "label": "*2", "genotype": "CC" },
+                { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4986893", "label": "*3", "genotype": null }
+            ]);
+            let (root, data) = user_with_results("paging", &[("homozygosity", json!({ "runs": runs, "total_mb": 1 })), ("drug_response", drug), ("markers", markers)]);
+            let first = overview(&data, &json!({})).unwrap()["runs_of_homozygosity"]["runs"].clone();
+            assert_eq!((first["total"].as_u64(), first["items"].as_array().map(Vec::len), first["next_offset"].as_u64()), (Some(30), Some(25), Some(25)));
+            let rest = overview(&data, &json!({ "offset": 25 })).unwrap()["runs_of_homozygosity"]["runs"].clone();
+            assert_eq!((rest["items"].as_array().map(Vec::len), rest["next_offset"].is_null()), (Some(5), true));
+            let listed = drugs(&data.conn().unwrap(), &json!({ "gene": "CYP2C19" })).unwrap();
+            let types: Vec<&str> = listed["items"].as_array().unwrap().iter().filter_map(|i| i["type"].as_str()).collect();
+            assert_eq!(types, ["guideline", "marker", "pharmgkb_annotation"]);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

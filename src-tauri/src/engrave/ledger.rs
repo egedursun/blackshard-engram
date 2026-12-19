@@ -121,47 +121,51 @@ mod tests {
     }
 
     #[test]
-    fn naming_a_speaker_or_a_person_changes_a_conversation_without_reading_its_transcript() {
-        let dir = std::env::temp_dir().join(format!("bs-ledger-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let conn = crate::db::open(&dir.join("t.db")).unwrap();
-        let id = "a".repeat(32);
-        let person = "b".repeat(32);
-        conn.execute_batch(&format!(
-            "INSERT INTO experiences (id, occurred_on, source, status, word_count, created_at, updated_at) VALUES ('{id}', '2026-11-02', 'text', 'ready', 40, 1, 1);
-             INSERT INTO experiences (id, occurred_on, source, status, word_count, created_at, updated_at) VALUES ('{}', '2026-11-03', 'text', 'processing', 0, 1, 1);
-             INSERT INTO experience_speakers (experience_id, speaker, is_self) VALUES ('{id}', 'S1', 1), ('{id}', 'S2', 0);",
-            "c".repeat(32)
-        ))
-        .unwrap();
-        conn.execute_batch(&format!(
-            "INSERT INTO people (id, name, relation, source, created_at, updated_at) VALUES ('{person}', 'Cem', 'arkadaşım', 'manual', 1, 1);
-             INSERT INTO people (id, name, source, created_at, updated_at) VALUES ('{}', 'Rehberdeki biri', 'vcard', 1, 1);",
-            "d".repeat(32)
-        ))
-        .unwrap();
-        let first = snapshot(&conn).unwrap();
-        assert_eq!(first.keys().filter(|k| k.starts_with("person:")).count(), 1, "a bare contact says nothing about the person and does not make the identity card stale");
-        let entries = serde_json::json!([{ "id": "people", "enabled": false }]);
-        crate::db::set_setting(&conn, crate::tools::registry::SETTING, &entries.to_string()).unwrap();
-        assert!(collect(&conn).unwrap().iter().all(|(k, _)| !k.starts_with("person:")), "with People off the identity card does not count people it cannot see");
-        conn.execute("DELETE FROM settings WHERE key = ?1", [crate::tools::registry::SETTING]).unwrap();
-        assert_eq!(first.keys().filter(|k| k.starts_with("experience:")).count(), 1, "only finished conversations count");
-        conn.execute_batch(&format!("UPDATE experience_speakers SET person_id = '{person}' WHERE speaker = 'S2';")).unwrap();
-        let named = snapshot(&conn).unwrap();
-        assert_eq!(changes(&first, &named), 1);
-        conn.execute("UPDATE people SET name = 'Cem Baran' WHERE id = ?1", [&person]).unwrap();
-        assert_eq!(changes(&named, &snapshot(&conn).unwrap()), 2, "the person's card and the conversation that names them");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
     fn the_threshold_is_ten_percent_of_the_records_with_a_floor() {
         assert_eq!(threshold(0), 20);
         assert_eq!(threshold(40), 20);
         assert_eq!(threshold(500), 50);
         assert_eq!(threshold(2968), 297);
         assert_eq!(threshold(201), 21);
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn naming_a_speaker_or_a_person_changes_a_conversation_without_reading_its_transcript() {
+            let dir = std::env::temp_dir().join(format!("bs-ledger-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let conn = crate::db::open(&dir.join("t.db")).unwrap();
+            let id = "a".repeat(32);
+            let person = "b".repeat(32);
+            conn.execute_batch(&format!(
+                "INSERT INTO experiences (id, occurred_on, source, status, word_count, created_at, updated_at) VALUES ('{id}', '2026-11-02', 'text', 'ready', 40, 1, 1);
+             INSERT INTO experiences (id, occurred_on, source, status, word_count, created_at, updated_at) VALUES ('{}', '2026-11-03', 'text', 'processing', 0, 1, 1);
+             INSERT INTO experience_speakers (experience_id, speaker, is_self) VALUES ('{id}', 'S1', 1), ('{id}', 'S2', 0);",
+                "c".repeat(32)
+            ))
+            .unwrap();
+            conn.execute_batch(&format!(
+                "INSERT INTO people (id, name, relation, source, created_at, updated_at) VALUES ('{person}', 'Cem', 'arkadaşım', 'manual', 1, 1);
+             INSERT INTO people (id, name, source, created_at, updated_at) VALUES ('{}', 'Rehberdeki biri', 'vcard', 1, 1);",
+                "d".repeat(32)
+            ))
+            .unwrap();
+            let first = snapshot(&conn).unwrap();
+            assert_eq!(first.keys().filter(|k| k.starts_with("person:")).count(), 1, "a bare contact says nothing about the person and does not make the identity card stale");
+            let entries = serde_json::json!([{ "id": "people", "enabled": false }]);
+            crate::db::set_setting(&conn, crate::tools::registry::SETTING, &entries.to_string()).unwrap();
+            assert!(collect(&conn).unwrap().iter().all(|(k, _)| !k.starts_with("person:")), "with People off the identity card does not count people it cannot see");
+            conn.execute("DELETE FROM settings WHERE key = ?1", [crate::tools::registry::SETTING]).unwrap();
+            assert_eq!(first.keys().filter(|k| k.starts_with("experience:")).count(), 1, "only finished conversations count");
+            conn.execute_batch(&format!("UPDATE experience_speakers SET person_id = '{person}' WHERE speaker = 'S2';")).unwrap();
+            let named = snapshot(&conn).unwrap();
+            assert_eq!(changes(&first, &named), 1);
+            conn.execute("UPDATE people SET name = 'Cem Baran' WHERE id = ?1", [&person]).unwrap();
+            assert_eq!(changes(&named, &snapshot(&conn).unwrap()), 2, "the person's card and the conversation that names them");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }

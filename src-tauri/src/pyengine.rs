@@ -600,33 +600,37 @@ mod tests {
         (layout, engine)
     }
 
-    #[test]
-    fn a_one_off_engine_closes_right_after_its_job_and_an_active_one_stays() {
-        let (layout, src) = stub("idle");
-        let log = layout.base.join("log.txt");
-        let one_off = Engine::new(spec(AFTER_JOB));
-        let active = Engine::new(spec(Duration::from_secs(600)));
-        one_off.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-        active.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-        std::thread::sleep(AFTER_JOB_GRACE + Duration::from_millis(1500));
-        assert!(!one_off.alive(), "a clone engine shuts down once its job is done");
-        assert!(active.alive(), "an actively used engine keeps its model loaded");
-        active.shutdown();
-        let _ = fs::remove_dir_all(&layout.base);
-    }
+    mod integration {
+        use super::*;
 
-    #[test]
-    fn a_job_that_follows_quickly_keeps_a_one_off_engine_running() {
-        let (layout, src) = stub("queue");
-        let log = layout.base.join("log.txt");
-        let engine = Engine::new(spec(AFTER_JOB));
-        engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-        let first = engine.lock_child().as_ref().map(|c| c.id());
-        std::thread::sleep(Duration::from_millis(500));
-        engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-        assert_eq!(engine.lock_child().as_ref().map(|c| c.id()), first, "the next queued file reuses the running worker");
-        engine.shutdown();
-        let _ = fs::remove_dir_all(&layout.base);
+        #[test]
+        fn a_one_off_engine_closes_right_after_its_job_and_an_active_one_stays() {
+            let (layout, src) = stub("idle");
+            let log = layout.base.join("log.txt");
+            let one_off = Engine::new(spec(AFTER_JOB));
+            let active = Engine::new(spec(Duration::from_secs(600)));
+            one_off.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+            active.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+            std::thread::sleep(AFTER_JOB_GRACE + Duration::from_millis(1500));
+            assert!(!one_off.alive(), "a clone engine shuts down once its job is done");
+            assert!(active.alive(), "an actively used engine keeps its model loaded");
+            active.shutdown();
+            let _ = fs::remove_dir_all(&layout.base);
+        }
+
+        #[test]
+        fn a_job_that_follows_quickly_keeps_a_one_off_engine_running() {
+            let (layout, src) = stub("queue");
+            let log = layout.base.join("log.txt");
+            let engine = Engine::new(spec(AFTER_JOB));
+            engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+            let first = engine.lock_child().as_ref().map(|c| c.id());
+            std::thread::sleep(Duration::from_millis(500));
+            engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
+            assert_eq!(engine.lock_child().as_ref().map(|c| c.id()), first, "the next queued file reuses the running worker");
+            engine.shutdown();
+            let _ = fs::remove_dir_all(&layout.base);
+        }
     }
 }
 

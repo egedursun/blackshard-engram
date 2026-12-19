@@ -856,21 +856,25 @@ mod tests {
         assert_eq!(copy_name(&record(Kind::Image, "deniz.png"), kept), "deniz.jpg", "an older image without its original is saved as the JPEG it is");
     }
 
-    #[test]
-    fn a_made_folder_lists_its_files_and_never_lets_a_path_out() {
-        let root = std::env::temp_dir().join(format!("bs-folder-{}", crate::chat::store::new_id()));
-        std::fs::create_dir_all(root.join("img")).unwrap();
-        std::fs::write(root.join("index.html"), "<h1>x</h1>").unwrap();
-        std::fs::write(root.join("img/a.jpg"), "abc").unwrap();
-        std::fs::write(root.join(".DS_Store"), "x").unwrap();
-        std::fs::write(root.with_extension("secret"), "x").unwrap();
-        let listed: Vec<(String, Option<i64>)> = folder_entries(&root).into_iter().map(|e| (e.path, e.bytes)).collect();
-        assert_eq!(listed, vec![("img/a.jpg".to_string(), Some(3)), ("index.html".to_string(), Some(10))], "hidden files are left out, sizes come along");
-        assert!(join_inside(&root, "index.html").is_ok());
-        for bad in ["../x", "/etc/passwd", "img/../../x"] {
-            assert!(join_inside(&root, bad).is_err(), "{bad} must not leave the folder");
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_made_folder_lists_its_files_and_never_lets_a_path_out() {
+            let root = std::env::temp_dir().join(format!("bs-folder-{}", crate::chat::store::new_id()));
+            std::fs::create_dir_all(root.join("img")).unwrap();
+            std::fs::write(root.join("index.html"), "<h1>x</h1>").unwrap();
+            std::fs::write(root.join("img/a.jpg"), "abc").unwrap();
+            std::fs::write(root.join(".DS_Store"), "x").unwrap();
+            std::fs::write(root.with_extension("secret"), "x").unwrap();
+            let listed: Vec<(String, Option<i64>)> = folder_entries(&root).into_iter().map(|e| (e.path, e.bytes)).collect();
+            assert_eq!(listed, vec![("img/a.jpg".to_string(), Some(3)), ("index.html".to_string(), Some(10))], "hidden files are left out, sizes come along");
+            assert!(join_inside(&root, "index.html").is_ok());
+            for bad in ["../x", "/etc/passwd", "img/../../x"] {
+                assert!(join_inside(&root, bad).is_err(), "{bad} must not leave the folder");
+            }
+            let _ = std::fs::remove_dir_all(&root);
+            let _ = std::fs::remove_file(root.with_extension("secret"));
         }
-        let _ = std::fs::remove_dir_all(&root);
-        let _ = std::fs::remove_file(root.with_extension("secret"));
     }
 }

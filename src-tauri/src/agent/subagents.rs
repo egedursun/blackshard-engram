@@ -746,26 +746,6 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_resumed_helper_is_delivered_alone_and_earlier_reports_are_not_sent_twice() {
-        let root = std::env::temp_dir().join(format!("bs-helpers-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let session = crate::chat::store::create_session(&conn, "x", 1).unwrap().id;
-        for idx in 0..3 {
-            conn.execute("INSERT INTO agent_helper_runs (run_id, idx, session_id, title, prompt, status, started_at) VALUES ('r', ?1, ?2, 't', 'p', 'done', 1)", rusqlite::params![idx, session]).unwrap();
-        }
-        assert_eq!(super::take_delivery(&conn, "r").unwrap(), vec![0, 1, 2]);
-        assert!(super::take_delivery(&conn, "r").unwrap().is_empty(), "reports go out once");
-        conn.execute("UPDATE agent_helper_runs SET delivered = 0 WHERE idx = 1", []).unwrap();
-        assert_eq!(super::take_delivery(&conn, "r").unwrap(), vec![1], "only the helper that was picked up again reports");
-        let text = super::steering_text(&[("<<one>>".into(), true), ("<<two>>".into(), false)]);
-        assert!(text.find("<<one>>").zip(text.find("<<two>>")).is_some_and(|(a, b)| a < b), "every note reaches the helper, in order");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&root);
-    }
 
     #[test]
     fn steering_a_helper_records_the_message_and_restarts_only_the_current_attempt() {
@@ -779,5 +759,28 @@ mod tests {
         assert_eq!(steps.blocks[0]["status"], "done");
         assert_eq!((steps.blocks[2]["type"].as_str(), steps.blocks[2]["from"].as_str()), (Some("steer"), Some("clone")), "a note from the clone is told apart from one by the person");
         assert_eq!(steps.last_text, "Buldum.");
+    }
+
+    mod integration {
+        #[test]
+        fn a_resumed_helper_is_delivered_alone_and_earlier_reports_are_not_sent_twice() {
+            let root = std::env::temp_dir().join(format!("bs-helpers-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let session = crate::chat::store::create_session(&conn, "x", 1).unwrap().id;
+            for idx in 0..3 {
+                conn.execute("INSERT INTO agent_helper_runs (run_id, idx, session_id, title, prompt, status, started_at) VALUES ('r', ?1, ?2, 't', 'p', 'done', 1)", rusqlite::params![idx, session]).unwrap();
+            }
+            assert_eq!(super::super::take_delivery(&conn, "r").unwrap(), vec![0, 1, 2]);
+            assert!(super::super::take_delivery(&conn, "r").unwrap().is_empty(), "reports go out once");
+            conn.execute("UPDATE agent_helper_runs SET delivered = 0 WHERE idx = 1", []).unwrap();
+            assert_eq!(super::super::take_delivery(&conn, "r").unwrap(), vec![1], "only the helper that was picked up again reports");
+            let text = super::super::steering_text(&[("<<one>>".into(), true), ("<<two>>".into(), false)]);
+            assert!(text.find("<<one>>").zip(text.find("<<two>>")).is_some_and(|(a, b)| a < b), "every note reaches the helper, in order");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

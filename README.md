@@ -532,6 +532,26 @@ cd src-tauri && cargo clippy --all-targets && cargo test --lib
 
 The Rust test suite runs in a few seconds. Long end-to-end tests that need the models and the memory index are marked `#[ignore]`.
 
+### Tests
+
+One Node runner drives both sides the same way on macOS, Windows and Linux. It installs `cargo-llvm-cov`, `cargo-nextest` and the Playwright browser when they are missing.
+
+| Command | Runs |
+| --- | --- |
+| `npm test` | unit + integration, backend and frontend in parallel |
+| `npm run test:unit` / `test:integration` | one layer only |
+| `npm run test:e2e` | Playwright against the preview build; backend e2e against a throwaway Collective server |
+| `npm run test:all` | unit + integration + e2e |
+| `npm run test:coverage` | unit + integration with line coverage into `coverage/backend`, `coverage/frontend` and `coverage/combined` |
+| `npm run test:live` | opt-in tests that reach the internet or real models |
+| `npm run test:clean` | removes coverage, test temp files and profiles; `-- --all` also removes the test build cache |
+
+Add `-- --backend` or `-- --frontend` to any command for one side. Inside a Rust package the same layers are cargo aliases: `cargo test-unit`, `cargo test-integration`, `cargo test-unit-integration`, `cargo test-live` (pass `--lib` in `src-tauri`).
+
+- Unit tests live in the module's `tests` module; tests that touch the file system, SQLite on disk, sockets or child processes go in a nested `mod integration`. Frontend unit tests are `*.test.ts(x)` next to the code, integration tests `*.integration.test.ts(x)`; Tauri commands are mocked with `src/test/ipc.ts`.
+- Every test build goes to `<target>/llvm-cov-target` (`CARGO_TARGET_DIR`, default `src-tauri/target`), so plain and coverage runs share one cache. Test temp files go to `<target>/test-tmp` and are removed after each run; leftovers are listed.
+- Backend e2e needs `BLACKSHARD_COLLECTIVE_URL` and `BLACKSHARD_E2E_MAILPIT_URL`; without them it is skipped, and it refuses the development server on port 7900.
+
 ### Releases
 
 Pushing a tag such as `v0.1.0` runs the [release workflow](.github/workflows/release.yml), which builds the macOS, Windows and Linux installers and attaches them to a draft GitHub release. Code signing turns on automatically once the Apple signing secrets are added to the repository.

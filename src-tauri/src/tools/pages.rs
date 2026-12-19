@@ -171,49 +171,53 @@ pub fn call(args: &Value, dir: Option<&Path>) -> CallToolResult {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_long_result_comes_in_pages_that_fit_and_lose_nothing() {
-        let line = "Bugün sabah erkenden kalktım, kahvemi aldım ve deniz kenarında uzun bir yürüyüşe çıktım.\n";
-        let long = line.repeat(4_000);
-        let one_line = "x".repeat(20_000);
-        for text in [line.repeat(200), one_line] {
-            let text = text.as_str();
-            let pages = split(text, 500);
-            assert!(pages.len() > 1);
-            assert!(pages.iter().all(|p| tokens(p) <= 500), "every page fits");
-            assert_eq!(pages.concat(), text, "joined back, the pages are the whole result");
-        }
-        let dir = std::env::temp_dir().join(format!("bs-pages-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let at = Some(dir.as_path());
-        let paged = page(CallToolResult::success(vec![Content::text(long.clone())]), at);
-        let first = paged.content[0].as_text().unwrap().text.clone();
-        assert!(tokens(&first) <= PAGE_TOKENS + 100 && first.contains("result_page"));
-        let id = first.split("id \"").nth(1).unwrap().split('"').next().unwrap().to_string();
-        let mut joined = first.rsplit_once("\n\n[Page").unwrap().0.to_string();
-        let mut n = 2;
-        loop {
-            let next = call(&json!({ "id": id, "page": n }), at);
-            let text = next.content[0].as_text().unwrap().text.clone();
-            joined.push_str(text.rsplit_once("\n\n[Page").unwrap().0);
-            if text.contains("the end of this result") {
-                break;
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_long_result_comes_in_pages_that_fit_and_lose_nothing() {
+            let line = "Bugün sabah erkenden kalktım, kahvemi aldım ve deniz kenarında uzun bir yürüyüşe çıktım.\n";
+            let long = line.repeat(4_000);
+            let one_line = "x".repeat(20_000);
+            for text in [line.repeat(200), one_line] {
+                let text = text.as_str();
+                let pages = split(text, 500);
+                assert!(pages.len() > 1);
+                assert!(pages.iter().all(|p| tokens(p) <= 500), "every page fits");
+                assert_eq!(pages.concat(), text, "joined back, the pages are the whole result");
             }
-            n += 1;
+            let dir = std::env::temp_dir().join(format!("bs-pages-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let at = Some(dir.as_path());
+            let paged = page(CallToolResult::success(vec![Content::text(long.clone())]), at);
+            let first = paged.content[0].as_text().unwrap().text.clone();
+            assert!(tokens(&first) <= PAGE_TOKENS + 100 && first.contains("result_page"));
+            let id = first.split("id \"").nth(1).unwrap().split('"').next().unwrap().to_string();
+            let mut joined = first.rsplit_once("\n\n[Page").unwrap().0.to_string();
+            let mut n = 2;
+            loop {
+                let next = call(&json!({ "id": id, "page": n }), at);
+                let text = next.content[0].as_text().unwrap().text.clone();
+                joined.push_str(text.rsplit_once("\n\n[Page").unwrap().0);
+                if text.contains("the end of this result") {
+                    break;
+                }
+                n += 1;
+            }
+            assert_eq!(joined, long, "reading every page gives back the whole result");
+            let second = call(&json!({ "id": id, "page": 2 }), at);
+            assert!(tokens(&second.content[0].as_text().unwrap().text) <= PAGE_TOKENS, "a page with its note stays within one page");
+            let again = page(second.clone(), at);
+            assert_eq!(again.content[0].as_text().unwrap().text, second.content[0].as_text().unwrap().text, "a page read with result_page is never paged again");
+            for _ in 0..100 {
+                remember(&dir, &["a".to_string(), "b".to_string()]);
+            }
+            assert!(call(&json!({ "id": id, "page": 1 }), at).is_error != Some(true), "a paged result is kept however many come after it");
+            assert_eq!(call(&json!({ "id": "../../etc/passwd", "page": 1 }), at).is_error, Some(true));
+            let small = page(CallToolResult::success(vec![Content::text("kısa")]), at);
+            assert_eq!(small.content[0].as_text().unwrap().text, "kısa", "a short result is left as it is");
+            let _ = std::fs::remove_dir_all(&dir);
         }
-        assert_eq!(joined, long, "reading every page gives back the whole result");
-        let second = call(&json!({ "id": id, "page": 2 }), at);
-        assert!(tokens(&second.content[0].as_text().unwrap().text) <= PAGE_TOKENS, "a page with its note stays within one page");
-        let again = page(second.clone(), at);
-        assert_eq!(again.content[0].as_text().unwrap().text, second.content[0].as_text().unwrap().text, "a page read with result_page is never paged again");
-        for _ in 0..100 {
-            remember(&dir, &["a".to_string(), "b".to_string()]);
-        }
-        assert!(call(&json!({ "id": id, "page": 1 }), at).is_error != Some(true), "a paged result is kept however many come after it");
-        assert_eq!(call(&json!({ "id": "../../etc/passwd", "page": 1 }), at).is_error, Some(true));
-        let small = page(CallToolResult::success(vec![Content::text("kısa")]), at);
-        assert_eq!(small.content[0].as_text().unwrap().text, "kısa", "a short result is left as it is");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

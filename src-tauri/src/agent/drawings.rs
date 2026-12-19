@@ -439,33 +439,37 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Draw
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_drawing_for_one_person_stays_hidden_from_others_and_unclaimed_ones_can_be_claimed_once() {
-        let root = std::env::temp_dir().join(format!("bs-drawings-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let add = |id: &str, speaker: Option<&str>| {
-            let file_name = format!("{id}.png");
-            std::fs::create_dir_all(dir(&data)).unwrap();
-            std::fs::write(dir(&data).join(&file_name), b"png").unwrap();
-            insert(&conn, &NewDrawing { id, session: None, speaker, source: "api", reason: "request", title: "Çay", prompt: "Charcoal drawing of a tulip-shaped tea glass", depicts: None, seed: 7, model: "m", revision: "r", width: 1280, height: 720, steps: 9, file_name: &file_name, byte_size: 3, message_id: None }, 1).unwrap()
-        };
-        let (deniz, open) = ("a".repeat(32), "b".repeat(32));
-        add(&deniz, Some("Deniz"));
-        add(&open, None);
-        let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false, specters: None };
-        assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not see what was drawn for Deniz");
-        assert!(get(&conn, &ali, &open).unwrap().is_some());
-        assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1, "only the unowned drawing is claimed");
-        assert_eq!(get_any(&conn, &open).unwrap().unwrap().speaker.as_deref(), Some("Ali"));
-        let removed = remove(&data, &conn, &open).unwrap().unwrap();
-        assert!(!file_path(&data, &removed).exists() && get_any(&conn, &open).unwrap().is_none());
-        conn.execute("UPDATE drawings SET message_id = 'm' WHERE id = ?1", params![deniz]).unwrap();
-        let rolled = rollback_messages(&data, &conn, &["m".to_string(), "other".to_string()]).unwrap();
-        assert!(rolled.len() == 1 && get_any(&conn, &deniz).unwrap().is_none(), "a discarded reply takes its drawings with it");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&root);
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_drawing_for_one_person_stays_hidden_from_others_and_unclaimed_ones_can_be_claimed_once() {
+            let root = std::env::temp_dir().join(format!("bs-drawings-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let add = |id: &str, speaker: Option<&str>| {
+                let file_name = format!("{id}.png");
+                std::fs::create_dir_all(dir(&data)).unwrap();
+                std::fs::write(dir(&data).join(&file_name), b"png").unwrap();
+                insert(&conn, &NewDrawing { id, session: None, speaker, source: "api", reason: "request", title: "Çay", prompt: "Charcoal drawing of a tulip-shaped tea glass", depicts: None, seed: 7, model: "m", revision: "r", width: 1280, height: 720, steps: 9, file_name: &file_name, byte_size: 3, message_id: None }, 1).unwrap()
+            };
+            let (deniz, open) = ("a".repeat(32), "b".repeat(32));
+            add(&deniz, Some("Deniz"));
+            add(&open, None);
+            let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false, specters: None };
+            assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not see what was drawn for Deniz");
+            assert!(get(&conn, &ali, &open).unwrap().is_some());
+            assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1, "only the unowned drawing is claimed");
+            assert_eq!(get_any(&conn, &open).unwrap().unwrap().speaker.as_deref(), Some("Ali"));
+            let removed = remove(&data, &conn, &open).unwrap().unwrap();
+            assert!(!file_path(&data, &removed).exists() && get_any(&conn, &open).unwrap().is_none());
+            conn.execute("UPDATE drawings SET message_id = 'm' WHERE id = ?1", params![deniz]).unwrap();
+            let rolled = rollback_messages(&data, &conn, &["m".to_string(), "other".to_string()]).unwrap();
+            assert!(rolled.len() == 1 && get_any(&conn, &deniz).unwrap().is_none(), "a discarded reply takes its drawings with it");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 }

@@ -21,24 +21,6 @@ fn the_local_sync_folder_never_travels_with_an_engram() {
     assert!(crate::engram::skip(std::path::Path::new("sync"), any));
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_document_in_a_letter_is_read_as_text_when_it_lands_from_an_async_task() {
-    let root = std::env::temp_dir().join(format!("bs-collective-stage-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let profile = "0123456789abcdef0123456789abcdef";
-    let data = Arc::new(crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
-    let session = crate::chat::store::create_session(&data.conn().unwrap(), "Deniz", 1).unwrap().id;
-    let mail = b"From: Deniz <deniz@example.com>\r\nTo: Ali <ali@example.com>\r\nSubject: Rapor\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMerhaba, rapor ektedir.\r\n".to_vec();
-    let mut letter = super::letters::Letter::text("Rapor ekte.");
-    letter.head.files.push(super::letters::FileHead { name: "rapor.eml".into(), mime: "message/rfc822".into(), size: mail.len() as u64, kind: None });
-    letter.files.push(mail);
-    let ids = super::cards::stage(&data, &session, &letter).await;
-    let (stored, _) = crate::chat::prepare_turn(&data, &session, "", &ids, None).unwrap();
-    assert_eq!(stored["attachments"][0]["kind"], "document", "the mail is read as text, not kept as an opaque file");
-    drop(data);
-    let _ = fs::remove_dir_all(root);
-}
-
 fn add_photo(data: &crate::user_data::UserData, id: &str, bytes: &[u8]) {
     let file_name = format!("{id}.png");
     fs::write(data.photos_dir.join(&file_name), bytes).unwrap();
@@ -46,8 +28,16 @@ fn add_photo(data: &crate::user_data::UserData, id: &str, bytes: &[u8]) {
     crate::db::insert_standalone_photo(&data.conn().unwrap(), &file, Some("Bodrum"), Some("2019-08-14"), 3).unwrap();
 }
 
+fn e2e(tag: &str) -> (std::path::PathBuf, AppState) {
+    let server = std::env::var(super::client::ENV).expect("BLACKSHARD_COLLECTIVE_URL names a throwaway Collective server");
+    assert!(!server.contains(":7900"), "the e2e tests never run against the dev server on 7900");
+    assert!(std::env::var("BLACKSHARD_E2E_MAILPIT_URL").is_ok(), "BLACKSHARD_E2E_MAILPIT_URL names the throwaway server's Mailpit API");
+    fresh(tag)
+}
+
 async fn code_from_mailpit(to: &str) -> String {
-    let messages: serde_json::Value = reqwest::get("http://127.0.0.1:8025/api/v1/messages").await.unwrap().json().await.unwrap();
+    let mailpit = std::env::var("BLACKSHARD_E2E_MAILPIT_URL").unwrap();
+    let messages: serde_json::Value = reqwest::get(format!("{}/api/v1/messages", mailpit.trim_end_matches('/'))).await.unwrap().json().await.unwrap();
     let found = messages["messages"].as_array().unwrap().iter().find(|m| m["To"][0]["Address"].as_str() == Some(to)).expect("the code reached Mailpit");
     found["Subject"].as_str().unwrap().rsplit(' ').next().unwrap().to_string()
 }
@@ -55,7 +45,7 @@ async fn code_from_mailpit(to: &str) -> String {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
 async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
-    let (dir, state) = fresh("e2e");
+    let (dir, state) = e2e("e2e");
     let password = "collective-şifre-1";
     let profile = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
     state.sign_in(&profile.id, password, 2).unwrap();
@@ -175,7 +165,7 @@ async fn start(state: &AppState, data: &Arc<crate::user_data::UserData>, key: &s
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
 async fn a_deleted_lineage_stays_off_collective_until_its_ancestor_returns() {
-    let (dir, state) = fresh("lineage");
+    let (dir, state) = e2e("lineage");
     let password = "soy-şifresi-1";
     let parent = state.create_profile("Ata Profil", "1960-01-01", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
     let data = enter(&state, &parent.id, password, 2);
@@ -280,7 +270,7 @@ async fn joined(state: &AppState, name: &str, password: &str, at: i64) -> Arc<cr
 async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
     use collective_protocol::api::{SpecterSetting, SpecterSettings};
     use collective_protocol::conversations::Happened;
-    let (dir, state) = fresh("talk");
+    let (dir, state) = e2e("talk");
     let password = "konuşma-şifresi-1";
     let owner = joined(&state, "Selin Uzman", password, 1).await;
     let caller = joined(&state, "Mert Arayan", password, 3).await;
@@ -325,7 +315,7 @@ async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
 async fn files_travel_both_ways_and_land_in_the_callers_memory() {
     use collective_protocol::api::{SpecterSetting, SpecterSettings};
     use collective_protocol::conversations::Happened;
-    let (dir, state) = fresh("files");
+    let (dir, state) = e2e("files");
     let password = "dosya-şifresi-1";
     let owner = joined(&state, "Selin Uzman", password, 1).await;
     let caller = joined(&state, "Mert Arayan", password, 3).await;
@@ -403,53 +393,6 @@ fn a_reply_names_what_it_made_once() {
 }
 
 #[test]
-fn the_archive_names_who_each_collective_file_came_from() {
-    use super::threads::{self, Thread};
-    use crate::chat::store::{self, NewMessage};
-    let (dir, state) = fresh("archive-people");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "arsiv-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "arsiv-sifresi-1", 2);
-    let (deniz, ali, ayse) = ("a1".repeat(16), "b2".repeat(16), "c3".repeat(16));
-    let conn = data.conn().unwrap();
-    for (peer, name) in [(&deniz, "Deniz Leyla Aksu"), (&ali, "Ali Veli"), (&ayse, "Ayşe Demir")] {
-        threads::remember(&conn, peer, name, None, 3).unwrap();
-    }
-    let message = |session: &str, role: &'static str, content: serde_json::Value| {
-        store::insert_message(&conn, NewMessage { session_id: session, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: 4 }).unwrap();
-    };
-    let staged = |session: &str, name: &str| crate::chat::attach(&data, session, name, "text/plain", name.as_bytes()).unwrap().id;
-    let kept = |session: &str, ids: &[String]| crate::chat::prepare_turn(&data, session, "", ids, None).unwrap().0["attachments"].clone();
-
-    let outgoing = store::create_session(&conn, "Deniz", 3).unwrap().id;
-    threads::add_thread(&conn, &Thread { direction: "out".into(), peer: deniz.clone(), conversation: "d4".repeat(16), kind: "h2a".into(), session_id: outgoing.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
-    let mine = kept(&outgoing, &[staged(&outgoing, "benim-gonderdigim.txt")]);
-    message(&outgoing, "user", serde_json::json!({ "text": "al", "attachments": mine }));
-    let reply = kept(&outgoing, &[staged(&outgoing, "denizin-cevabi.txt")]);
-    message(&outgoing, "assistant", serde_json::json!({ "blocks": [], "attachments": reply }));
-
-    let own = store::create_session(&conn, "Ajan", 3).unwrap().id;
-    let a2a = kept(&own, &[staged(&own, "alinin-cevabi.txt")]);
-    message(&own, "user", serde_json::json!({ "text": "cevap", "attachments": a2a, "origin": { "kind": "collective_reply", "peer": ali, "name": "Ali Veli", "conversation": "e5".repeat(16), "message": "f6".repeat(16) } }));
-
-    let incoming = store::create_session(&conn, "Ayşe", 3).unwrap().id;
-    crate::agent::set_session_speaker(&conn, &incoming, Some(&ayse), true, 3).unwrap();
-    let theirs = kept(&incoming, &[staged(&incoming, "aysenin-dosyasi.txt")]);
-    message(&incoming, "user", serde_json::json!({ "text": "bak", "attachments": theirs }));
-    drop(conn);
-
-    let query = crate::commands::archive::ArchiveQuery { side: "sent".into(), category: None, query: None, sort: None, speaker: None, unnamed: None, source: None, offset: 0, limit: 50 };
-    let page = crate::commands::archive::page(&data, &query).unwrap();
-    let who = |title: &str| page.items.iter().find(|i| i.title == title).map(|i| (i.speaker.clone(), i.speaker_name.clone(), i.sent_by_you)).expect(title);
-    assert_eq!(who("benim-gonderdigim.txt"), (Some(deniz.clone()), Some("Deniz Leyla Aksu".into()), true), "what you sent from Outgoing names who it went to");
-    assert_eq!(who("denizin-cevabi.txt"), (Some(deniz.clone()), Some("Deniz Leyla Aksu".into()), false), "a reply's file names who sent it");
-    assert_eq!(who("alinin-cevabi.txt"), (Some(ali.clone()), Some("Ali Veli".into()), false), "a reply to the agent names who sent it");
-    assert_eq!(who("aysenin-dosyasi.txt"), (Some(ayse.clone()), Some("Ayşe Demir".into()), false), "a caller's file names the caller");
-    let filtered = crate::commands::archive::page(&data, &crate::commands::archive::ArchiveQuery { speaker: Some(deniz.clone()), ..query }).unwrap();
-    assert_eq!(filtered.items.len(), 2, "the person filter finds everything exchanged with them");
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
 fn clips_are_named_by_what_they_say_and_when() {
     let at = 1_765_843_920_000;
     let one = super::cards::clip_name("Deniz Leyla Aksu", "Selam, iyiyim, teşekkür ederim. Biraz yorgunum aslında, gece yarısını geçmiş.", at);
@@ -470,310 +413,6 @@ fn a_reply_letter_carries_the_owners_time_and_tokens() {
 }
 
 #[test]
-fn every_model_call_in_a_callers_conversation_counts_toward_that_caller() {
-    use super::threads::{self, Thread};
-    let (dir, state) = fresh("token-count");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sayac-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "sayac-sifresi-1", 2);
-    let caller = "a1".repeat(16);
-    let conn = data.conn().unwrap();
-    let incoming = crate::chat::store::create_session(&conn, "Deniz", 3).unwrap().id;
-    threads::add_thread(&conn, &Thread { direction: "in".into(), peer: caller.clone(), conversation: "d4".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
-    let outgoing = crate::chat::store::create_session(&conn, "Deniz", 3).unwrap().id;
-    threads::add_thread(&conn, &Thread { direction: "out".into(), peer: caller.clone(), conversation: "e5".repeat(16), kind: "h2a".into(), session_id: outgoing.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
-    let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
-    drop(conn);
-    let now = crate::commands::now_ms();
-    let usage = serde_json::json!({ "inputTokens": 1200, "outputTokens": 300 });
-    super::incoming::count_usage(&data, &incoming, Some(&usage));
-    super::incoming::count(&data, &incoming, 500);
-    super::incoming::count_usage(&data, &outgoing, Some(&usage));
-    super::incoming::count_usage(&data, &own, Some(&usage));
-    super::incoming::count(&data, &incoming, -7);
-    let conn = data.conn().unwrap();
-    assert_eq!(threads::tokens_this_hour(&conn, Some(&caller), now).unwrap(), 2000, "a turn, a helper or a summary in the caller's conversation all count toward the caller");
-    assert_eq!(threads::tokens_this_hour(&conn, None, now).unwrap(), 2000, "the owner's own chats and outgoing conversations never count toward incoming limits");
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn a_callers_jobs_go_with_their_conversation_their_access_a_block_or_a_new_profile() {
-    use super::threads::{self, Thread};
-    use rusqlite::params;
-    let (dir, state) = fresh("caller-jobs");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "isler-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "isler-sifresi-1", 2);
-    let conn = data.conn().unwrap();
-    let (ali, ayse) = ("a1".repeat(16), "b2".repeat(16));
-    let mut sessions = Vec::new();
-    for (peer, specter) in [(&ali, "bond"), (&ali, "expert"), (&ayse, "bond")] {
-        let session = crate::chat::store::create_session(&conn, peer, 3).unwrap().id;
-        threads::add_thread(&conn, &Thread { direction: "in".into(), peer: peer.clone(), conversation: crate::chat::store::new_id(), kind: "in".into(), session_id: session.clone(), specters: vec![specter.into()], created_at: 3 }).unwrap();
-        sessions.push((peer.clone(), specter.to_string(), session));
-    }
-    let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
-    let job = |session: &str, peer: Option<&str>, specter: &str| {
-        let key = peer.map(crate::agent::speaker_key);
-        conn.execute("INSERT INTO agent_tasks (id, title, status, session_id, speaker, speaker_key, source, created_at, updated_at) VALUES (?1, 'iş', 'open', ?2, ?3, ?4, 'chat', 1, 1)", params![crate::chat::store::new_id(), session, peer, key]).unwrap();
-        conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, session_id, speaker, speaker_key, created_at, updated_at, specters) VALUES (?1, 'iş', 'cron', '{}', 'yap', ?2, ?3, ?4, ?5, 1, 1, ?6)", params![crate::chat::store::new_id(), crate::chat::store::new_id(), session, peer, key, serde_json::json!([specter]).to_string()]).unwrap();
-    };
-    for name in ["bond", "expert"] {
-        crate::specters::update(&conn, &profile.id, name, crate::specters::Patch { everyone: Some(true), ..Default::default() }).unwrap();
-    }
-    for (peer, specter, session) in &sessions {
-        job(session, Some(peer), specter);
-    }
-    job(&own, None, "bond");
-    let count = |table: &str, peer: Option<&str>| -> i64 {
-        match peer {
-            Some(p) => conn.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE speaker_key = ?1"), params![crate::agent::speaker_key(p)], |r| r.get(0)).unwrap(),
-            None => conn.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE speaker_key IS NULL"), [], |r| r.get(0)).unwrap(),
-        }
-    };
-    crate::specters::update(&conn, &profile.id, "expert", crate::specters::Patch { price_micro: Some(10_000), ..Default::default() }).unwrap();
-    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (2, 2), "a change that keeps access removes nothing");
-
-    super::work::forget_conversation(&conn, &sessions[1].2).unwrap();
-    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (1, 1), "deleting a conversation takes the jobs set up in it");
-
-    crate::specters::update(&conn, &profile.id, "bond", crate::specters::Patch { everyone: Some(false), people: Some(vec![crate::specters::Person { id: ayse.clone(), price_micro: None }]), ..Default::default() }).unwrap();
-    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (0, 0), "a caller taken off a Specter's access loses the jobs tied to it");
-    assert_eq!((count("agent_tasks", Some(&ayse)), count("agent_triggers", Some(&ayse))), (1, 1), "someone still on the list keeps theirs");
-
-    threads::set_blocked(&conn, &ayse, true, 5).unwrap();
-    assert_eq!((count("agent_tasks", Some(&ayse)), count("agent_triggers", Some(&ayse))), (0, 0), "a block takes every job of the blocked caller");
-
-    job(&sessions[0].2, Some(&ali), "bond");
-    super::work::forget_all_callers(&conn).unwrap();
-    assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (0, 0), "a profile born from this one starts without callers' jobs");
-    assert_eq!((count("agent_tasks", None), count("agent_triggers", None)), (1, 1), "the owner's own jobs are never touched");
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn every_turn_in_an_incoming_chat_runs_as_its_specters_and_spends_from_one_chain() {
-    use super::threads::{self, NewTracked, Thread};
-    use serde_json::json;
-    let (dir, state) = fresh("chain");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "zincir-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "zincir-sifresi-1", 2);
-    let caller = "a1".repeat(16);
-    let conn = data.conn().unwrap();
-    let incoming = crate::chat::store::create_session(&conn, "Ali", 3).unwrap().id;
-    threads::add_thread(&conn, &Thread { direction: "in".into(), peer: caller.clone(), conversation: "d4".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["expert".into()], created_at: 3 }).unwrap();
-    let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
-    drop(conn);
-    let pick = |session: &str, origin: serde_json::Value| crate::commands::chat::incoming_selection(&data, session, Some(&origin)).unwrap();
-    assert_eq!(pick(&incoming, json!({ "kind": "helpers" })), Some(vec!["expert".to_string()]), "a helper report runs as the conversation's Specters, never as the full clone");
-    assert_eq!(pick(&incoming, json!({ "kind": "collective_reply", "specters": ["bond"] })), Some(vec!["expert".to_string()]), "the other side's Specters never choose ours");
-    assert_eq!(pick(&incoming, json!({ "kind": "trigger", "specters": ["expert", "probe"] })), Some(vec!["expert".to_string(), "probe".to_string()]), "a trigger runs as the Specters it was set up with");
-    assert_eq!(crate::commands::chat::incoming_selection(&data, &incoming, None).unwrap(), Some(vec!["expert".to_string()]));
-    assert_eq!(pick(&own, json!({ "kind": "helpers" })), None, "the owner's own chats keep the chat setting");
-
-    let conn = data.conn().unwrap();
-    let track = |conn: &rusqlite::Connection, id: &str, state: &str, at: i64| {
-        threads::track(conn, NewTracked { id, direction: "in", peer: &caller, conversation: &"d4".repeat(16), session_id: &incoming, chat_message: None, specters: &["expert".to_string()], price_micro: 50_000, state }, at).unwrap();
-    };
-    let (paid, later) = ("e5".repeat(16), "f6".repeat(16));
-    track(&conn, &paid, "processing", 10);
-    threads::set_chain(&conn, &paid, &paid).unwrap();
-    drop(conn);
-    super::incoming::count(&data, &incoming, 700);
-    let conn = data.conn().unwrap();
-    assert_eq!(threads::chain_of_session(&conn, &incoming).unwrap().as_deref(), Some(paid.as_str()));
-    track(&conn, &later, "queued", 20);
-    threads::set_chain(&conn, &later, &paid).unwrap();
-    drop(conn);
-    super::incoming::count(&data, &incoming, 300);
-    let conn = data.conn().unwrap();
-    assert_eq!(threads::chain_tokens(&conn, &paid).unwrap(), 1000, "work born from a paid turn spends from that turn's chain");
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn an_incoming_chat_with_a_workspace_may_hand_work_on_within_its_budget_only() {
-    use super::threads::{self, NewTracked};
-    use crate::tools::SpecterGate;
-    let gate = |incoming: bool, workspace: bool| SpecterGate { legacy: false, workspace, incoming };
-    assert_eq!(gate(false, true).server_reason("collective", true, false), Some("trial"), "trying a Specter in the owner's chat never reaches Collective");
-    assert_eq!(gate(true, false).server_reason("collective", true, false), Some("workspace"), "without a workspace an incoming chat only talks");
-    assert_eq!(gate(true, true).server_reason("collective", true, false), None);
-    for tool in ["engram_search", "engram_inspect", "engram_card", "engram_contact"] {
-        assert!(gate(true, true).tool_open("collective", tool), "{tool} opens with the workspace");
-    }
-    for tool in ["engram_save", "engram_list", "engram_delete", "engram_block"] {
-        assert_eq!(gate(true, true).tool_reason("collective", tool), Some("owner"), "{tool} touches the owner's people and never opens");
-    }
-
-    let (dir, state) = fresh("budget");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "butce-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "butce-sifresi-1", 2);
-    let conn = data.conn().unwrap();
-    let session = crate::chat::store::create_session(&conn, "Ali", 3).unwrap().id;
-    let (caller, expert) = ("a1".repeat(16), "b2".repeat(16));
-    let track = |id: &str, direction: &str, peer: &str, price: i64| threads::track(&conn, NewTracked { id, direction, peer, conversation: &"c3".repeat(16), session_id: &session, chat_message: None, specters: &["expert".to_string()], price_micro: price, state: "queued" }, 1).unwrap();
-    let opener = "d4".repeat(16);
-    track(&opener, "in", &caller, 5_000_000);
-    threads::set_chain(&conn, &opener, &opener).unwrap();
-    assert_eq!(threads::chain_budget(&conn, &opener).unwrap(), (4_000_000, 0), "the budget is the owner's eighty percent of what the caller paid");
-    let (first, second, dropped) = ("e5".repeat(16), "f6".repeat(16), "a7".repeat(16));
-    for id in [&first, &second, &dropped] {
-        track(id, "out", &expert, 1_000_000);
-        threads::set_chain(&conn, id, &opener).unwrap();
-        threads::set_money(&conn, id, Some(2_000_000), None, 2).unwrap();
-    }
-    threads::set_money(&conn, &first, None, Some(1_000_100), 3).unwrap();
-    threads::set_state(&conn, &dropped, "dropped", Some("unreachable"), 3).unwrap();
-    assert_eq!(threads::chain_budget(&conn, &opener).unwrap(), (4_000_000, 3_000_100), "a delivered reply costs what it was charged, a waiting one what is held, a dropped one nothing");
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn a_caller_never_sees_the_owners_own_tasks_or_triggers() {
-    use rusqlite::params;
-    let (dir, state) = fresh("owner-jobs");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sahip-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "sahip-sifresi-1", 2);
-    let conn = data.conn().unwrap();
-    let caller = "a1".repeat(16);
-    for (peer, name) in [(None, "benim işim"), (Some(caller.as_str()), "arayanın işi")] {
-        let key = peer.map(crate::agent::speaker_key);
-        conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, speaker, speaker_key, created_at, updated_at) VALUES (?1, ?2, 'cron', '{}', 'yap', ?3, ?4, ?5, 1, 1)", params![crate::chat::store::new_id(), name, crate::chat::store::new_id(), peer, key]).unwrap();
-    }
-    let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
-    let owner = crate::agent::Viewer { session: None, speaker: None, present: true, replies: true, works: true, specters: None };
-    let names = |viewer: &crate::agent::Viewer| crate::agent::triggers::list(&conn, Some(viewer)).unwrap().into_iter().map(|t| t.name).collect::<Vec<_>>();
-    assert_eq!(names(&as_caller), vec!["arayanın işi".to_string()], "the owner's own triggers never reach a caller's turn");
-    assert!(names(&owner).contains(&"benim işim".to_string()));
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn a_caller_never_reaches_the_owners_own_pieces_or_a_specter_that_stopped_serving() {
-    use crate::agent::{artifacts, Author, Source};
-    let (dir, state) = fresh("owner-pieces");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "parca-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "parca-sifresi-1", 2);
-    let conn = data.conn().unwrap();
-    let (caller, stranger) = ("a1".repeat(16), "b2".repeat(16));
-    let piece = |speaker: Option<&str>| artifacts::create(&conn, &Author { source: Source::Chat, session: None, speaker: speaker.map(str::to_string) }, &artifacts::NewArtifact { kind: "document", language: None, title: "Not", content: "gizli" }, None, 3).unwrap().id;
-    let (owners, callers) = (piece(None), piece(Some(&caller)));
-    let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
-    assert!(artifacts::get(&conn, &as_caller, &owners).unwrap().is_none(), "the owner's own artifact never opens in a caller's turn");
-    assert!(artifacts::get(&conn, &as_caller, &callers).unwrap().is_some());
-    assert!(!super::cards::visible_to(&data, &as_caller, &owners).unwrap(), "the owner's artifact can't be handed on to another engram");
-    assert!(super::cards::visible_to(&data, &as_caller, &callers).unwrap());
-
-    crate::specters::update(&conn, &profile.id, "expert", crate::specters::Patch { people: Some(vec![crate::specters::Person { id: caller.clone(), price_micro: None }]), ..Default::default() }).unwrap();
-    let expert = vec!["expert".to_string()];
-    assert!(!super::incoming::serves(&data, &caller, &expert), "a Specter that is off serves no one, whatever the server still has");
-    crate::specters::set_on(&conn, "expert", true).unwrap();
-    assert!(super::incoming::serves(&data, &caller, &expert));
-    assert!(!super::incoming::serves(&data, &stranger, &expert), "someone off the access list is not served");
-    assert!(!super::incoming::serves(&data, &caller, &[]), "a message that names no Specter is not served");
-    super::threads::remember(&conn, &caller, "Ali", None, 4).unwrap();
-    super::threads::set_blocked(&conn, &caller, true, 4).unwrap();
-    assert!(!super::incoming::serves(&data, &caller, &expert), "a blocked caller is not served");
-    super::threads::set_blocked(&conn, &caller, false, 5).unwrap();
-    crate::specters::set_paused(&conn, true).unwrap();
-    assert!(!super::incoming::serves(&data, &caller, &expert), "paused Specters serve no one");
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn a_received_letter_is_checked_against_its_sender_and_kept_as_proof() {
-    use super::letters::{FileHead, Letter, Seal};
-    use collective_protocol::letters::{FileDigest, LetterProof};
-    let (dir, state) = fresh("letters");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "mektup-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "mektup-sifresi-1", 2);
-    let (ali, eve) = (collective_protocol::SigningKey::from_bytes(&[7; 32]), collective_protocol::SigningKey::from_bytes(&[9; 32]));
-    let ali_key = hex::encode(ali.verifying_key().to_bytes());
-    let (id, sender) = ("a1".repeat(16), "b2".repeat(16));
-    let mut plain = Letter::text("Merhaba");
-    plain.head.files.push(FileHead { name: "not.txt".into(), mime: "text/plain".into(), size: 3, kind: None });
-    plain.files.push(b"abc".to_vec());
-    let signed = plain.signed(&ali, &id);
-    assert_eq!(signed.seal(&id, &ali_key), Seal::Signed);
-    assert_eq!(plain.seal(&id, &ali_key), Seal::Unsigned, "a letter from an older app has no signature");
-    assert_eq!(plain.signed(&eve, &id).seal(&id, &ali_key), Seal::Invalid, "someone else's signature is refused");
-    assert_eq!(signed.seal(&"c3".repeat(16), &ali_key), Seal::Invalid, "a signature for another message is refused");
-    let mut changed = signed.clone();
-    changed.files[0] = b"abd".to_vec();
-    assert_eq!(changed.seal(&id, &ali_key), Seal::Invalid, "a changed file breaks the signature");
-
-    let conn = data.conn().unwrap();
-    super::threads::keep_letter(&conn, &id, &id, &sender, &signed, 3).unwrap();
-    super::threads::keep_letter(&conn, &"d4".repeat(16), &id, &sender, &plain, 4).unwrap();
-    let kept: Vec<(String, String, String, Option<String>)> = conn.prepare("SELECT id, text, files, signature FROM collective_letters ORDER BY received_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().collect::<Result<_, _>>().unwrap();
-    let (letter, text, files, signature) = kept[0].clone();
-    let proof = LetterProof { message: letter, sender: sender.clone(), text, files: serde_json::from_str::<Vec<FileDigest>>(&files).unwrap(), signature: signature.unwrap() };
-    assert!(proof.verify(&ali.verifying_key()), "what is kept is enough to prove the letter later");
-    assert!(kept[1].3.is_none(), "an unsigned letter is kept as unsigned");
-    let listed = super::threads::letters_from(&conn, &sender).unwrap();
-    assert_eq!(listed.iter().map(|l| (l.id.as_str(), l.signed)).collect::<Vec<_>>(), vec![("d4".repeat(16).as_str(), false), (id.as_str(), true)], "the report picker lists the newest first and says which are signed");
-    let proofs = super::threads::proofs(&conn, &sender, std::slice::from_ref(&id)).unwrap();
-    assert!(proofs[0].verify(&ali.verifying_key()), "a report carries a proof the server can check");
-    assert!(super::threads::proofs(&conn, &sender, &["d4".repeat(16)]).is_err(), "an unsigned letter can't be attached");
-    assert!(super::threads::proofs(&conn, &"e5".repeat(16), std::slice::from_ref(&id)).is_err(), "a letter is attached only against its own sender");
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn every_collective_contact_becomes_an_owner_only_memory_with_its_id_and_what_you_talked_about() {
-    use super::threads::{self, Thread};
-    let (dir, state) = fresh("contacts");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "kisi-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "kisi-sifresi-1", 2);
-    let conn = data.conn().unwrap();
-    let (deniz, ayse, stranger) = ("a1".repeat(16), "b2".repeat(16), "c3".repeat(16));
-    threads::remember(&conn, &deniz, "Deniz Kaya", None, 3).unwrap();
-    threads::remember(&conn, &ayse, "Ayşe Demir", None, 3).unwrap();
-    threads::remember(&conn, &stranger, "Yabancı", None, 3).unwrap();
-    let asked = crate::chat::store::create_session(&conn, "Derleyici sorusu", 3).unwrap().id;
-    threads::add_thread(&conn, &Thread { direction: "out".into(), peer: deniz.clone(), conversation: "d4".repeat(16), kind: "a2a".into(), session_id: asked.clone(), specters: vec!["expert".into()], created_at: 4 }).unwrap();
-    conn.execute("INSERT INTO agent_memory (id, kind, session_id, source, content, created_at, updated_at) VALUES (?1, 'summary', ?2, 'auto', 'Döngü vektörleştirme için LLVM kaynakları konuşuldu.', 5, 5)", rusqlite::params![crate::chat::store::new_id(), asked]).unwrap();
-    let theirs = crate::chat::store::create_session(&conn, "Ayşe Demir", 3).unwrap().id;
-    threads::add_thread(&conn, &Thread { direction: "in".into(), peer: ayse.clone(), conversation: "e5".repeat(16), kind: "in".into(), session_id: theirs.clone(), specters: vec!["bond".into()], created_at: 6 }).unwrap();
-    conn.execute("INSERT INTO agent_memory (id, kind, session_id, speaker, speaker_key, source, content, created_at, updated_at) VALUES (?1, 'summary', ?2, ?3, ?4, 'auto', 'Ayşe seramik sırrını anlattı.', 7, 7)", rusqlite::params![crate::chat::store::new_id(), theirs, ayse, crate::agent::speaker_key(&ayse)]).unwrap();
-    threads::set_blocked(&conn, &ayse, true, 8).unwrap();
-    let contacts = super::work::contacts(&conn).unwrap();
-    assert_eq!(contacts.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), vec!["Deniz Kaya", "Ayşe Demir"], "someone you never saved or talked with is no contact");
-    let deniz_doc = &contacts[0].text;
-    assert!(deniz_doc.contains(&deniz) && deniz_doc.contains("Derleyici sorusu") && deniz_doc.contains("LLVM"), "the contact carries the id, the chat and what it was about: {deniz_doc}");
-    let ayse_doc = &contacts[1].text;
-    assert!(ayse_doc.contains("Bond") && !ayse_doc.contains("seramik"), "a caller's own conversation stays theirs; only that they wrote shows: {ayse_doc}");
-    assert!(ayse_doc.contains(&crate::i18n::t("ai.collective.contact.blocked")));
-    assert_eq!(crate::agent::Kind::parse("contact"), Some(crate::agent::Kind::Contact));
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
-fn a_contact_sent_over_the_api_reads_as_what_was_asked_when_the_reply_comes() {
-    let (dir, state) = fresh("remote-contact");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "uzak-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "uzak-sifre-1", 2);
-    let conn = data.conn().unwrap();
-    let session = crate::chat::store::create_session(&conn, "Deniz Kaya · API", 3).unwrap().id;
-    let peer = "a1".repeat(16);
-    let content = serde_json::json!({ "blocks": [{ "type": "tool", "id": "contact-1", "name": "engram_contact", "input": { "to": peer, "specters": ["expert"], "message": "primes.py yazıp çalıştırır mısın?" }, "status": "done", "result": "{}" }], "origin": { "kind": "remote_contact", "via": "mcp" } });
-    crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: 4 }).unwrap();
-    let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
-    assert_eq!(history.len(), 1, "the contact is not dropped from what the model sees");
-    assert!(history[0].1.contains("primes.py") && history[0].1.contains(&peer) && history[0].1.contains("MCP"), "{}", history[0].1);
-    drop(conn);
-    let _ = fs::remove_dir_all(dir);
-}
-
-#[test]
 fn input_read_from_the_cache_counts_a_tenth_toward_the_limits() {
     assert_eq!(crate::chat::counted(100_000, 90_000, 500), 10_000 + 9_000 + 500);
     assert_eq!(crate::chat::counted(1_000, 0, 10), 1_010, "nothing cached counts in full");
@@ -782,35 +421,12 @@ fn input_read_from_the_cache_counts_a_tenth_toward_the_limits() {
     assert_eq!(super::incoming::tokens_of(Some(&usage)), 40_000 + 30_000 + 2_000);
 }
 
-#[test]
-fn someone_the_agent_talked_with_stays_in_outgoing_after_being_unsaved() {
-    use super::threads::{self, Thread};
-    let (dir, state) = fresh("outgoing-history");
-    let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "giden-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
-    let data = enter(&state, &profile.id, "giden-sifresi-1", 2);
-    let conn = data.conn().unwrap();
-    let (talked, saved) = ("a1".repeat(16), "b2".repeat(16));
-    let agent = crate::chat::store::create_session(&conn, "Ajan", 3).unwrap().id;
-    threads::add_thread(&conn, &Thread { direction: "out".into(), peer: talked.clone(), conversation: "c3".repeat(16), kind: "a2a".into(), session_id: agent, specters: vec!["bond".into()], created_at: 3 }).unwrap();
-    crate::commands::talk::ensure_thread(&conn, &talked, "Deniz", None, 4).unwrap();
-    crate::commands::talk::ensure_thread(&conn, &saved, "Ali", None, 4).unwrap();
-    crate::commands::talk::unsave(&conn, &talked, 5).unwrap();
-    crate::commands::talk::unsave(&conn, &saved, 5).unwrap();
-    let outgoing: Vec<String> = conn.prepare("SELECT peer FROM collective_threads WHERE kind = 'h2a' ORDER BY peer").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
-    assert_eq!(outgoing, vec![talked.clone()], "conversation history keeps a person in Outgoing; a saved person with nothing else goes");
-    let listed: Vec<String> = crate::chat::store::sessions_page_in(&conn, Some("out"), None, 0, 50).unwrap().items.into_iter().filter_map(|x| x.peer).collect();
-    assert_eq!(listed, vec![talked.clone()], "and the Outgoing tab lists them");
-    drop(conn);
-    drop(data);
-    let _ = std::fs::remove_dir_all(dir);
-}
-
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Collective server with simulated payments and payouts and Mailpit from blackshard-obsidian-collective; run with --ignored"]
 async fn earnings_are_blocked_withdrawn_and_charged_back_through_the_app() {
     use collective_protocol::api::{LedgerKind, SpecterSetting, SpecterSettings, MICRO_PER_CREDIT as C};
     use collective_protocol::earnings::paths as epaths;
-    let (dir, state) = fresh("earnings");
+    let (dir, state) = e2e("earnings");
     let password = "kazanç-şifresi-1";
     let owner = joined(&state, "Selin Kazanan", password, 1).await;
     let caller = joined(&state, "Mert Ödeyen", password, 3).await;
@@ -872,4 +488,400 @@ async fn earnings_are_blocked_withdrawn_and_charged_back_through_the_app() {
     assert!(ledger.items.iter().any(|e| e.kind == LedgerKind::Chargeback));
     drop((owner, caller));
     let _ = fs::remove_dir_all(dir);
+}
+
+mod integration {
+    use super::*;
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_document_in_a_letter_is_read_as_text_when_it_lands_from_an_async_task() {
+        let root = std::env::temp_dir().join(format!("bs-collective-stage-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let profile = "0123456789abcdef0123456789abcdef";
+        let data = Arc::new(crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Deniz", 1).unwrap().id;
+        let mail = b"From: Deniz <deniz@example.com>\r\nTo: Ali <ali@example.com>\r\nSubject: Rapor\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMerhaba, rapor ektedir.\r\n".to_vec();
+        let mut letter = super::super::letters::Letter::text("Rapor ekte.");
+        letter.head.files.push(super::super::letters::FileHead { name: "rapor.eml".into(), mime: "message/rfc822".into(), size: mail.len() as u64, kind: None });
+        letter.files.push(mail);
+        let ids = super::super::cards::stage(&data, &session, &letter).await;
+        let (stored, _) = crate::chat::prepare_turn(&data, &session, "", &ids, None).unwrap();
+        assert_eq!(stored["attachments"][0]["kind"], "document", "the mail is read as text, not kept as an opaque file");
+        drop(data);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_archive_names_who_each_collective_file_came_from() {
+        use super::super::threads::{self, Thread};
+        use crate::chat::store::{self, NewMessage};
+        let (dir, state) = fresh("archive-people");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "arsiv-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "arsiv-sifresi-1", 2);
+        let (deniz, ali, ayse) = ("a1".repeat(16), "b2".repeat(16), "c3".repeat(16));
+        let conn = data.conn().unwrap();
+        for (peer, name) in [(&deniz, "Deniz Leyla Aksu"), (&ali, "Ali Veli"), (&ayse, "Ayşe Demir")] {
+            threads::remember(&conn, peer, name, None, 3).unwrap();
+        }
+        let message = |session: &str, role: &'static str, content: serde_json::Value| {
+            store::insert_message(&conn, NewMessage { session_id: session, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: 4 }).unwrap();
+        };
+        let staged = |session: &str, name: &str| crate::chat::attach(&data, session, name, "text/plain", name.as_bytes()).unwrap().id;
+        let kept = |session: &str, ids: &[String]| crate::chat::prepare_turn(&data, session, "", ids, None).unwrap().0["attachments"].clone();
+
+        let outgoing = store::create_session(&conn, "Deniz", 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "out".into(), peer: deniz.clone(), conversation: "d4".repeat(16), kind: "h2a".into(), session_id: outgoing.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
+        let mine = kept(&outgoing, &[staged(&outgoing, "benim-gonderdigim.txt")]);
+        message(&outgoing, "user", serde_json::json!({ "text": "al", "attachments": mine }));
+        let reply = kept(&outgoing, &[staged(&outgoing, "denizin-cevabi.txt")]);
+        message(&outgoing, "assistant", serde_json::json!({ "blocks": [], "attachments": reply }));
+
+        let own = store::create_session(&conn, "Ajan", 3).unwrap().id;
+        let a2a = kept(&own, &[staged(&own, "alinin-cevabi.txt")]);
+        message(&own, "user", serde_json::json!({ "text": "cevap", "attachments": a2a, "origin": { "kind": "collective_reply", "peer": ali, "name": "Ali Veli", "conversation": "e5".repeat(16), "message": "f6".repeat(16) } }));
+
+        let incoming = store::create_session(&conn, "Ayşe", 3).unwrap().id;
+        crate::agent::set_session_speaker(&conn, &incoming, Some(&ayse), true, 3).unwrap();
+        let theirs = kept(&incoming, &[staged(&incoming, "aysenin-dosyasi.txt")]);
+        message(&incoming, "user", serde_json::json!({ "text": "bak", "attachments": theirs }));
+        drop(conn);
+
+        let query = crate::commands::archive::ArchiveQuery { side: "sent".into(), category: None, query: None, sort: None, speaker: None, unnamed: None, source: None, offset: 0, limit: 50 };
+        let page = crate::commands::archive::page(&data, &query).unwrap();
+        let who = |title: &str| page.items.iter().find(|i| i.title == title).map(|i| (i.speaker.clone(), i.speaker_name.clone(), i.sent_by_you)).expect(title);
+        assert_eq!(who("benim-gonderdigim.txt"), (Some(deniz.clone()), Some("Deniz Leyla Aksu".into()), true), "what you sent from Outgoing names who it went to");
+        assert_eq!(who("denizin-cevabi.txt"), (Some(deniz.clone()), Some("Deniz Leyla Aksu".into()), false), "a reply's file names who sent it");
+        assert_eq!(who("alinin-cevabi.txt"), (Some(ali.clone()), Some("Ali Veli".into()), false), "a reply to the agent names who sent it");
+        assert_eq!(who("aysenin-dosyasi.txt"), (Some(ayse.clone()), Some("Ayşe Demir".into()), false), "a caller's file names the caller");
+        let filtered = crate::commands::archive::page(&data, &crate::commands::archive::ArchiveQuery { speaker: Some(deniz.clone()), ..query }).unwrap();
+        assert_eq!(filtered.items.len(), 2, "the person filter finds everything exchanged with them");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn every_model_call_in_a_callers_conversation_counts_toward_that_caller() {
+        use super::super::threads::{self, Thread};
+        let (dir, state) = fresh("token-count");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sayac-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "sayac-sifresi-1", 2);
+        let caller = "a1".repeat(16);
+        let conn = data.conn().unwrap();
+        let incoming = crate::chat::store::create_session(&conn, "Deniz", 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "in".into(), peer: caller.clone(), conversation: "d4".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
+        let outgoing = crate::chat::store::create_session(&conn, "Deniz", 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "out".into(), peer: caller.clone(), conversation: "e5".repeat(16), kind: "h2a".into(), session_id: outgoing.clone(), specters: vec!["bond".into()], created_at: 3 }).unwrap();
+        let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
+        drop(conn);
+        let now = crate::commands::now_ms();
+        let usage = serde_json::json!({ "inputTokens": 1200, "outputTokens": 300 });
+        super::super::incoming::count_usage(&data, &incoming, Some(&usage));
+        super::super::incoming::count(&data, &incoming, 500);
+        super::super::incoming::count_usage(&data, &outgoing, Some(&usage));
+        super::super::incoming::count_usage(&data, &own, Some(&usage));
+        super::super::incoming::count(&data, &incoming, -7);
+        let conn = data.conn().unwrap();
+        assert_eq!(threads::tokens_this_hour(&conn, Some(&caller), now).unwrap(), 2000, "a turn, a helper or a summary in the caller's conversation all count toward the caller");
+        assert_eq!(threads::tokens_this_hour(&conn, None, now).unwrap(), 2000, "the owner's own chats and outgoing conversations never count toward incoming limits");
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_callers_jobs_go_with_their_conversation_their_access_a_block_or_a_new_profile() {
+        use super::super::threads::{self, Thread};
+        use rusqlite::params;
+        let (dir, state) = fresh("caller-jobs");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "isler-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "isler-sifresi-1", 2);
+        let conn = data.conn().unwrap();
+        let (ali, ayse) = ("a1".repeat(16), "b2".repeat(16));
+        let mut sessions = Vec::new();
+        for (peer, specter) in [(&ali, "bond"), (&ali, "expert"), (&ayse, "bond")] {
+            let session = crate::chat::store::create_session(&conn, peer, 3).unwrap().id;
+            threads::add_thread(&conn, &Thread { direction: "in".into(), peer: peer.clone(), conversation: crate::chat::store::new_id(), kind: "in".into(), session_id: session.clone(), specters: vec![specter.into()], created_at: 3 }).unwrap();
+            sessions.push((peer.clone(), specter.to_string(), session));
+        }
+        let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
+        let job = |session: &str, peer: Option<&str>, specter: &str| {
+            let key = peer.map(crate::agent::speaker_key);
+            conn.execute("INSERT INTO agent_tasks (id, title, status, session_id, speaker, speaker_key, source, created_at, updated_at) VALUES (?1, 'iş', 'open', ?2, ?3, ?4, 'chat', 1, 1)", params![crate::chat::store::new_id(), session, peer, key]).unwrap();
+            conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, session_id, speaker, speaker_key, created_at, updated_at, specters) VALUES (?1, 'iş', 'cron', '{}', 'yap', ?2, ?3, ?4, ?5, 1, 1, ?6)", params![crate::chat::store::new_id(), crate::chat::store::new_id(), session, peer, key, serde_json::json!([specter]).to_string()]).unwrap();
+        };
+        for name in ["bond", "expert"] {
+            crate::specters::update(&conn, &profile.id, name, crate::specters::Patch { everyone: Some(true), ..Default::default() }).unwrap();
+        }
+        for (peer, specter, session) in &sessions {
+            job(session, Some(peer), specter);
+        }
+        job(&own, None, "bond");
+        let count = |table: &str, peer: Option<&str>| -> i64 {
+            match peer {
+                Some(p) => conn.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE speaker_key = ?1"), params![crate::agent::speaker_key(p)], |r| r.get(0)).unwrap(),
+                None => conn.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE speaker_key IS NULL"), [], |r| r.get(0)).unwrap(),
+            }
+        };
+        crate::specters::update(&conn, &profile.id, "expert", crate::specters::Patch { price_micro: Some(10_000), ..Default::default() }).unwrap();
+        assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (2, 2), "a change that keeps access removes nothing");
+
+        super::super::work::forget_conversation(&conn, &sessions[1].2).unwrap();
+        assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (1, 1), "deleting a conversation takes the jobs set up in it");
+
+        crate::specters::update(&conn, &profile.id, "bond", crate::specters::Patch { everyone: Some(false), people: Some(vec![crate::specters::Person { id: ayse.clone(), price_micro: None }]), ..Default::default() }).unwrap();
+        assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (0, 0), "a caller taken off a Specter's access loses the jobs tied to it");
+        assert_eq!((count("agent_tasks", Some(&ayse)), count("agent_triggers", Some(&ayse))), (1, 1), "someone still on the list keeps theirs");
+
+        threads::set_blocked(&conn, &ayse, true, 5).unwrap();
+        assert_eq!((count("agent_tasks", Some(&ayse)), count("agent_triggers", Some(&ayse))), (0, 0), "a block takes every job of the blocked caller");
+
+        job(&sessions[0].2, Some(&ali), "bond");
+        super::super::work::forget_all_callers(&conn).unwrap();
+        assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (0, 0), "a profile born from this one starts without callers' jobs");
+        assert_eq!((count("agent_tasks", None), count("agent_triggers", None)), (1, 1), "the owner's own jobs are never touched");
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn every_turn_in_an_incoming_chat_runs_as_its_specters_and_spends_from_one_chain() {
+        use super::super::threads::{self, NewTracked, Thread};
+        use serde_json::json;
+        let (dir, state) = fresh("chain");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "zincir-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "zincir-sifresi-1", 2);
+        let caller = "a1".repeat(16);
+        let conn = data.conn().unwrap();
+        let incoming = crate::chat::store::create_session(&conn, "Ali", 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "in".into(), peer: caller.clone(), conversation: "d4".repeat(16), kind: "in".into(), session_id: incoming.clone(), specters: vec!["expert".into()], created_at: 3 }).unwrap();
+        let own = crate::chat::store::create_session(&conn, "Kendi", 3).unwrap().id;
+        drop(conn);
+        let pick = |session: &str, origin: serde_json::Value| crate::commands::chat::incoming_selection(&data, session, Some(&origin)).unwrap();
+        assert_eq!(pick(&incoming, json!({ "kind": "helpers" })), Some(vec!["expert".to_string()]), "a helper report runs as the conversation's Specters, never as the full clone");
+        assert_eq!(pick(&incoming, json!({ "kind": "collective_reply", "specters": ["bond"] })), Some(vec!["expert".to_string()]), "the other side's Specters never choose ours");
+        assert_eq!(pick(&incoming, json!({ "kind": "trigger", "specters": ["expert", "probe"] })), Some(vec!["expert".to_string(), "probe".to_string()]), "a trigger runs as the Specters it was set up with");
+        assert_eq!(crate::commands::chat::incoming_selection(&data, &incoming, None).unwrap(), Some(vec!["expert".to_string()]));
+        assert_eq!(pick(&own, json!({ "kind": "helpers" })), None, "the owner's own chats keep the chat setting");
+
+        let conn = data.conn().unwrap();
+        let track = |conn: &rusqlite::Connection, id: &str, state: &str, at: i64| {
+            threads::track(conn, NewTracked { id, direction: "in", peer: &caller, conversation: &"d4".repeat(16), session_id: &incoming, chat_message: None, specters: &["expert".to_string()], price_micro: 50_000, state }, at).unwrap();
+        };
+        let (paid, later) = ("e5".repeat(16), "f6".repeat(16));
+        track(&conn, &paid, "processing", 10);
+        threads::set_chain(&conn, &paid, &paid).unwrap();
+        drop(conn);
+        super::super::incoming::count(&data, &incoming, 700);
+        let conn = data.conn().unwrap();
+        assert_eq!(threads::chain_of_session(&conn, &incoming).unwrap().as_deref(), Some(paid.as_str()));
+        track(&conn, &later, "queued", 20);
+        threads::set_chain(&conn, &later, &paid).unwrap();
+        drop(conn);
+        super::super::incoming::count(&data, &incoming, 300);
+        let conn = data.conn().unwrap();
+        assert_eq!(threads::chain_tokens(&conn, &paid).unwrap(), 1000, "work born from a paid turn spends from that turn's chain");
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_incoming_chat_with_a_workspace_may_hand_work_on_within_its_budget_only() {
+        use super::super::threads::{self, NewTracked};
+        use crate::tools::SpecterGate;
+        let gate = |incoming: bool, workspace: bool| SpecterGate { legacy: false, workspace, incoming };
+        assert_eq!(gate(false, true).server_reason("collective", true, false), Some("trial"), "trying a Specter in the owner's chat never reaches Collective");
+        assert_eq!(gate(true, false).server_reason("collective", true, false), Some("workspace"), "without a workspace an incoming chat only talks");
+        assert_eq!(gate(true, true).server_reason("collective", true, false), None);
+        for tool in ["engram_search", "engram_inspect", "engram_card", "engram_contact"] {
+            assert!(gate(true, true).tool_open("collective", tool), "{tool} opens with the workspace");
+        }
+        for tool in ["engram_save", "engram_list", "engram_delete", "engram_block"] {
+            assert_eq!(gate(true, true).tool_reason("collective", tool), Some("owner"), "{tool} touches the owner's people and never opens");
+        }
+
+        let (dir, state) = fresh("budget");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "butce-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "butce-sifresi-1", 2);
+        let conn = data.conn().unwrap();
+        let session = crate::chat::store::create_session(&conn, "Ali", 3).unwrap().id;
+        let (caller, expert) = ("a1".repeat(16), "b2".repeat(16));
+        let track = |id: &str, direction: &str, peer: &str, price: i64| threads::track(&conn, NewTracked { id, direction, peer, conversation: &"c3".repeat(16), session_id: &session, chat_message: None, specters: &["expert".to_string()], price_micro: price, state: "queued" }, 1).unwrap();
+        let opener = "d4".repeat(16);
+        track(&opener, "in", &caller, 5_000_000);
+        threads::set_chain(&conn, &opener, &opener).unwrap();
+        assert_eq!(threads::chain_budget(&conn, &opener).unwrap(), (4_000_000, 0), "the budget is the owner's eighty percent of what the caller paid");
+        let (first, second, dropped) = ("e5".repeat(16), "f6".repeat(16), "a7".repeat(16));
+        for id in [&first, &second, &dropped] {
+            track(id, "out", &expert, 1_000_000);
+            threads::set_chain(&conn, id, &opener).unwrap();
+            threads::set_money(&conn, id, Some(2_000_000), None, 2).unwrap();
+        }
+        threads::set_money(&conn, &first, None, Some(1_000_100), 3).unwrap();
+        threads::set_state(&conn, &dropped, "dropped", Some("unreachable"), 3).unwrap();
+        assert_eq!(threads::chain_budget(&conn, &opener).unwrap(), (4_000_000, 3_000_100), "a delivered reply costs what it was charged, a waiting one what is held, a dropped one nothing");
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_caller_never_sees_the_owners_own_tasks_or_triggers() {
+        use rusqlite::params;
+        let (dir, state) = fresh("owner-jobs");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sahip-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "sahip-sifresi-1", 2);
+        let conn = data.conn().unwrap();
+        let caller = "a1".repeat(16);
+        for (peer, name) in [(None, "benim işim"), (Some(caller.as_str()), "arayanın işi")] {
+            let key = peer.map(crate::agent::speaker_key);
+            conn.execute("INSERT INTO agent_triggers (id, name, kind, spec, prompt, token, speaker, speaker_key, created_at, updated_at) VALUES (?1, ?2, 'cron', '{}', 'yap', ?3, ?4, ?5, 1, 1)", params![crate::chat::store::new_id(), name, crate::chat::store::new_id(), peer, key]).unwrap();
+        }
+        let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
+        let owner = crate::agent::Viewer { session: None, speaker: None, present: true, replies: true, works: true, specters: None };
+        let names = |viewer: &crate::agent::Viewer| crate::agent::triggers::list(&conn, Some(viewer)).unwrap().into_iter().map(|t| t.name).collect::<Vec<_>>();
+        assert_eq!(names(&as_caller), vec!["arayanın işi".to_string()], "the owner's own triggers never reach a caller's turn");
+        assert!(names(&owner).contains(&"benim işim".to_string()));
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_caller_never_reaches_the_owners_own_pieces_or_a_specter_that_stopped_serving() {
+        use crate::agent::{artifacts, Author, Source};
+        let (dir, state) = fresh("owner-pieces");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "parca-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "parca-sifresi-1", 2);
+        let conn = data.conn().unwrap();
+        let (caller, stranger) = ("a1".repeat(16), "b2".repeat(16));
+        let piece = |speaker: Option<&str>| artifacts::create(&conn, &Author { source: Source::Chat, session: None, speaker: speaker.map(str::to_string) }, &artifacts::NewArtifact { kind: "document", language: None, title: "Not", content: "gizli" }, None, 3).unwrap().id;
+        let (owners, callers) = (piece(None), piece(Some(&caller)));
+        let as_caller = crate::agent::Viewer { session: None, speaker: Some(caller.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
+        assert!(artifacts::get(&conn, &as_caller, &owners).unwrap().is_none(), "the owner's own artifact never opens in a caller's turn");
+        assert!(artifacts::get(&conn, &as_caller, &callers).unwrap().is_some());
+        assert!(!super::super::cards::visible_to(&data, &as_caller, &owners).unwrap(), "the owner's artifact can't be handed on to another engram");
+        assert!(super::super::cards::visible_to(&data, &as_caller, &callers).unwrap());
+
+        crate::specters::update(&conn, &profile.id, "expert", crate::specters::Patch { people: Some(vec![crate::specters::Person { id: caller.clone(), price_micro: None }]), ..Default::default() }).unwrap();
+        let expert = vec!["expert".to_string()];
+        assert!(!super::super::incoming::serves(&data, &caller, &expert), "a Specter that is off serves no one, whatever the server still has");
+        crate::specters::set_on(&conn, "expert", true).unwrap();
+        assert!(super::super::incoming::serves(&data, &caller, &expert));
+        assert!(!super::super::incoming::serves(&data, &stranger, &expert), "someone off the access list is not served");
+        assert!(!super::super::incoming::serves(&data, &caller, &[]), "a message that names no Specter is not served");
+        super::super::threads::remember(&conn, &caller, "Ali", None, 4).unwrap();
+        super::super::threads::set_blocked(&conn, &caller, true, 4).unwrap();
+        assert!(!super::super::incoming::serves(&data, &caller, &expert), "a blocked caller is not served");
+        super::super::threads::set_blocked(&conn, &caller, false, 5).unwrap();
+        crate::specters::set_paused(&conn, true).unwrap();
+        assert!(!super::super::incoming::serves(&data, &caller, &expert), "paused Specters serve no one");
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_received_letter_is_checked_against_its_sender_and_kept_as_proof() {
+        use super::super::letters::{FileHead, Letter, Seal};
+        use collective_protocol::letters::{FileDigest, LetterProof};
+        let (dir, state) = fresh("letters");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "mektup-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "mektup-sifresi-1", 2);
+        let (ali, eve) = (collective_protocol::SigningKey::from_bytes(&[7; 32]), collective_protocol::SigningKey::from_bytes(&[9; 32]));
+        let ali_key = hex::encode(ali.verifying_key().to_bytes());
+        let (id, sender) = ("a1".repeat(16), "b2".repeat(16));
+        let mut plain = Letter::text("Merhaba");
+        plain.head.files.push(FileHead { name: "not.txt".into(), mime: "text/plain".into(), size: 3, kind: None });
+        plain.files.push(b"abc".to_vec());
+        let signed = plain.signed(&ali, &id);
+        assert_eq!(signed.seal(&id, &ali_key), Seal::Signed);
+        assert_eq!(plain.seal(&id, &ali_key), Seal::Unsigned, "a letter from an older app has no signature");
+        assert_eq!(plain.signed(&eve, &id).seal(&id, &ali_key), Seal::Invalid, "someone else's signature is refused");
+        assert_eq!(signed.seal(&"c3".repeat(16), &ali_key), Seal::Invalid, "a signature for another message is refused");
+        let mut changed = signed.clone();
+        changed.files[0] = b"abd".to_vec();
+        assert_eq!(changed.seal(&id, &ali_key), Seal::Invalid, "a changed file breaks the signature");
+
+        let conn = data.conn().unwrap();
+        super::super::threads::keep_letter(&conn, &id, &id, &sender, &signed, 3).unwrap();
+        super::super::threads::keep_letter(&conn, &"d4".repeat(16), &id, &sender, &plain, 4).unwrap();
+        let kept: Vec<(String, String, String, Option<String>)> = conn.prepare("SELECT id, text, files, signature FROM collective_letters ORDER BY received_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        let (letter, text, files, signature) = kept[0].clone();
+        let proof = LetterProof { message: letter, sender: sender.clone(), text, files: serde_json::from_str::<Vec<FileDigest>>(&files).unwrap(), signature: signature.unwrap() };
+        assert!(proof.verify(&ali.verifying_key()), "what is kept is enough to prove the letter later");
+        assert!(kept[1].3.is_none(), "an unsigned letter is kept as unsigned");
+        let listed = super::super::threads::letters_from(&conn, &sender).unwrap();
+        assert_eq!(listed.iter().map(|l| (l.id.as_str(), l.signed)).collect::<Vec<_>>(), vec![("d4".repeat(16).as_str(), false), (id.as_str(), true)], "the report picker lists the newest first and says which are signed");
+        let proofs = super::super::threads::proofs(&conn, &sender, std::slice::from_ref(&id)).unwrap();
+        assert!(proofs[0].verify(&ali.verifying_key()), "a report carries a proof the server can check");
+        assert!(super::super::threads::proofs(&conn, &sender, &["d4".repeat(16)]).is_err(), "an unsigned letter can't be attached");
+        assert!(super::super::threads::proofs(&conn, &"e5".repeat(16), std::slice::from_ref(&id)).is_err(), "a letter is attached only against its own sender");
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn every_collective_contact_becomes_an_owner_only_memory_with_its_id_and_what_you_talked_about() {
+        use super::super::threads::{self, Thread};
+        let (dir, state) = fresh("contacts");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "kisi-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "kisi-sifresi-1", 2);
+        let conn = data.conn().unwrap();
+        let (deniz, ayse, stranger) = ("a1".repeat(16), "b2".repeat(16), "c3".repeat(16));
+        threads::remember(&conn, &deniz, "Deniz Kaya", None, 3).unwrap();
+        threads::remember(&conn, &ayse, "Ayşe Demir", None, 3).unwrap();
+        threads::remember(&conn, &stranger, "Yabancı", None, 3).unwrap();
+        let asked = crate::chat::store::create_session(&conn, "Derleyici sorusu", 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "out".into(), peer: deniz.clone(), conversation: "d4".repeat(16), kind: "a2a".into(), session_id: asked.clone(), specters: vec!["expert".into()], created_at: 4 }).unwrap();
+        conn.execute("INSERT INTO agent_memory (id, kind, session_id, source, content, created_at, updated_at) VALUES (?1, 'summary', ?2, 'auto', 'Döngü vektörleştirme için LLVM kaynakları konuşuldu.', 5, 5)", rusqlite::params![crate::chat::store::new_id(), asked]).unwrap();
+        let theirs = crate::chat::store::create_session(&conn, "Ayşe Demir", 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "in".into(), peer: ayse.clone(), conversation: "e5".repeat(16), kind: "in".into(), session_id: theirs.clone(), specters: vec!["bond".into()], created_at: 6 }).unwrap();
+        conn.execute("INSERT INTO agent_memory (id, kind, session_id, speaker, speaker_key, source, content, created_at, updated_at) VALUES (?1, 'summary', ?2, ?3, ?4, 'auto', 'Ayşe seramik sırrını anlattı.', 7, 7)", rusqlite::params![crate::chat::store::new_id(), theirs, ayse, crate::agent::speaker_key(&ayse)]).unwrap();
+        threads::set_blocked(&conn, &ayse, true, 8).unwrap();
+        let contacts = super::super::work::contacts(&conn).unwrap();
+        assert_eq!(contacts.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), vec!["Deniz Kaya", "Ayşe Demir"], "someone you never saved or talked with is no contact");
+        let deniz_doc = &contacts[0].text;
+        assert!(deniz_doc.contains(&deniz) && deniz_doc.contains("Derleyici sorusu") && deniz_doc.contains("LLVM"), "the contact carries the id, the chat and what it was about: {deniz_doc}");
+        let ayse_doc = &contacts[1].text;
+        assert!(ayse_doc.contains("Bond") && !ayse_doc.contains("seramik"), "a caller's own conversation stays theirs; only that they wrote shows: {ayse_doc}");
+        assert!(ayse_doc.contains(&crate::i18n::t("ai.collective.contact.blocked")));
+        assert_eq!(crate::agent::Kind::parse("contact"), Some(crate::agent::Kind::Contact));
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_contact_sent_over_the_api_reads_as_what_was_asked_when_the_reply_comes() {
+        let (dir, state) = fresh("remote-contact");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "uzak-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "uzak-sifre-1", 2);
+        let conn = data.conn().unwrap();
+        let session = crate::chat::store::create_session(&conn, "Deniz Kaya · API", 3).unwrap().id;
+        let peer = "a1".repeat(16);
+        let content = serde_json::json!({ "blocks": [{ "type": "tool", "id": "contact-1", "name": "engram_contact", "input": { "to": peer, "specters": ["expert"], "message": "primes.py yazıp çalıştırır mısın?" }, "status": "done", "result": "{}" }], "origin": { "kind": "remote_contact", "via": "mcp" } });
+        crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: 4 }).unwrap();
+        let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
+        assert_eq!(history.len(), 1, "the contact is not dropped from what the model sees");
+        assert!(history[0].1.contains("primes.py") && history[0].1.contains(&peer) && history[0].1.contains("MCP"), "{}", history[0].1);
+        drop(conn);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn someone_the_agent_talked_with_stays_in_outgoing_after_being_unsaved() {
+        use super::super::threads::{self, Thread};
+        let (dir, state) = fresh("outgoing-history");
+        let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "giden-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
+        let data = enter(&state, &profile.id, "giden-sifresi-1", 2);
+        let conn = data.conn().unwrap();
+        let (talked, saved) = ("a1".repeat(16), "b2".repeat(16));
+        let agent = crate::chat::store::create_session(&conn, "Ajan", 3).unwrap().id;
+        threads::add_thread(&conn, &Thread { direction: "out".into(), peer: talked.clone(), conversation: "c3".repeat(16), kind: "a2a".into(), session_id: agent, specters: vec!["bond".into()], created_at: 3 }).unwrap();
+        crate::commands::talk::ensure_thread(&conn, &talked, "Deniz", None, 4).unwrap();
+        crate::commands::talk::ensure_thread(&conn, &saved, "Ali", None, 4).unwrap();
+        crate::commands::talk::unsave(&conn, &talked, 5).unwrap();
+        crate::commands::talk::unsave(&conn, &saved, 5).unwrap();
+        let outgoing: Vec<String> = conn.prepare("SELECT peer FROM collective_threads WHERE kind = 'h2a' ORDER BY peer").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(outgoing, vec![talked.clone()], "conversation history keeps a person in Outgoing; a saved person with nothing else goes");
+        let listed: Vec<String> = crate::chat::store::sessions_page_in(&conn, Some("out"), None, 0, 50).unwrap().items.into_iter().filter_map(|x| x.peer).collect();
+        assert_eq!(listed, vec![talked.clone()], "and the Outgoing tab lists them");
+        drop(conn);
+        drop(data);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

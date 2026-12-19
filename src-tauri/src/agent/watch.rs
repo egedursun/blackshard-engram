@@ -292,144 +292,148 @@ async fn listen_socket<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn a_command_watch_turns_each_line_into_an_event_and_reports_how_it_ended() {
-        let root = std::env::temp_dir().join(format!("bs-watch-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let workspace = root.join("workspace");
-        let settings = crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), ..Default::default() };
-        crate::tools::computer::save(&data, &settings).unwrap();
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let push = {
-            let seen = Arc::clone(&seen);
-            move |line: String| crate::state::lock(&seen).push(line)
-        };
-        let script = if cfg!(windows) { "1..3 | ForEach-Object { \"olay $_\" }; [Console]::Error.WriteLine('bitti'); exit 3" } else { "for i in 1 2 3; do echo \"olay $i\"; done; echo bitti >&2; exit 3" };
-        let ended = watch_command(&data, "w", script, &CancellationToken::new(), push).await.unwrap();
-        assert_eq!(*crate::state::lock(&seen), vec!["olay 1", "olay 2", "olay 3"]);
-        assert!(ended.contains('3') && ended.contains("bitti"), "the exit code and the error output reach the clone: {ended}");
-        let _ = std::fs::remove_dir_all(&root);
-    }
+    mod integration {
+        use super::*;
 
-    #[cfg(target_os = "macos")]
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_watch_set_up_as_a_specter_runs_in_that_conversations_room_and_goes_when_its_custom_does() {
-        let root = std::env::temp_dir().join(format!("bs-watch-room-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let custom = crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "İzleyici".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 1).unwrap();
-        let new = super::super::triggers::NewTrigger { name: "Bekçi", kind: "watch", spec: spec(&json!({ "command": "pwd" })).unwrap(), prompt: "Bak.", speaker: None };
-        let trigger = super::super::triggers::create(&conn, &new, 2).unwrap();
-        let chat = crate::chat::store::create_session(&conn, "Deneme", 2).unwrap();
-        super::super::triggers::bind_to_specters(&conn, &trigger.id, std::slice::from_ref(&custom.id), &chat.id).unwrap();
-        let bound = super::super::triggers::get(&conn, &trigger.id).unwrap().unwrap();
-        assert_eq!((bound.specters.as_deref(), bound.session_id.as_deref()), (Some(std::slice::from_ref(&custom.id)), Some(chat.id.as_str())), "it keeps the Specter it was set up with and fires into that conversation");
-        assert!(!super::super::triggers::workspace_open(&conn, &bound), "it doesn't fire while the workspace is off");
-        crate::specters::update(&conn, profile, &custom.id, crate::specters::Patch { workspace: Some(true), ..Default::default() }).unwrap();
-        assert!(super::super::triggers::workspace_open(&conn, &bound));
-        drop(conn);
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let push = {
-            let seen = Arc::clone(&seen);
-            move |line: String| crate::state::lock(&seen).push(line)
-        };
-        let home = dirs::home_dir().unwrap();
-        let script = format!("pwd; cat /etc/hosts >/dev/null && echo system; ls '{}' >/dev/null 2>&1 || echo no-home", home.display());
-        watch_command(&data, &trigger.id, &script, &CancellationToken::new(), push).await.unwrap();
-        let lines = crate::state::lock(&seen).clone();
-        let room = crate::tools::computer::real_path(&crate::tools::computer::room::root(&data).join(&chat.id).join("files"));
-        assert_eq!(lines, vec![room.to_string_lossy().into_owned(), "system".into(), "no-home".into()], "it runs in the room, sees the system but not the owner's home");
-        let conn = data.conn().unwrap();
-        crate::specters::delete(&conn, &custom.id).unwrap();
-        assert!(super::super::triggers::get(&conn, &trigger.id).unwrap().is_none(), "deleting the Custom deletes its triggers");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[tokio::test]
-    async fn a_socket_watch_turns_each_message_into_an_event_and_reports_the_close() {
-        use std::io::{BufRead, Read, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        std::thread::spawn(move || {
-            let (mut socket, _) = listener.accept().unwrap();
-            let mut reader = std::io::BufReader::new(socket.try_clone().unwrap());
-            let mut key = String::new();
-            loop {
-                let mut line = String::new();
-                reader.read_line(&mut line).unwrap();
-                if let Some(v) = line.strip_prefix("Sec-WebSocket-Key:").or_else(|| line.strip_prefix("sec-websocket-key:")) {
-                    key = v.trim().to_string();
-                }
-                if line == "\r\n" {
-                    break;
-                }
-            }
-            let accept = tokio_tungstenite::tungstenite::handshake::derive_accept_key(key.as_bytes());
-            write!(socket, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").unwrap();
-            for text in ["fiyat 100", "fiyat 90"] {
-                socket.write_all(&[0x81, text.len() as u8]).unwrap();
-                socket.write_all(text.as_bytes()).unwrap();
-            }
-            socket.write_all(&[0x88, 0x02, 0x03, 0xE8]).unwrap();
-            let mut rest = [0u8; 64];
-            let _ = socket.read(&mut rest);
-        });
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let push = {
-            let seen = Arc::clone(&seen);
-            move |line: String| crate::state::lock(&seen).push(line)
-        };
-        let ended = watch_socket(&format!("ws://127.0.0.1:{port}/akis"), &CancellationToken::new(), push).await.unwrap();
-        assert_eq!(*crate::state::lock(&seen), vec!["fiyat 100", "fiyat 90"]);
-        assert!(ended.contains("1000"), "the close reaches the clone: {ended}");
-    }
-
-    #[test]
-    fn a_watch_is_stored_as_a_trigger_ends_cleanly_and_its_events_are_kept() {
-        let root = std::env::temp_dir().join(format!("bs-watch-db-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
-        let conn = data.conn().unwrap();
-        let new = super::super::triggers::NewTrigger { name: "Log", kind: "watch", spec: spec(&json!({ "command": "tail -f x.log" })).unwrap(), prompt: "Bak.", speaker: None };
-        let made = super::super::triggers::create(&conn, &new, 1).unwrap();
-        assert!(made.enabled && made.next_run_at.is_none());
-        super::super::triggers::end_watch(&conn, &made.id).unwrap();
-        let ended = super::super::triggers::get(&conn, &made.id).unwrap().unwrap();
-        assert!(!ended.enabled && ended.last_status.as_deref() == Some("ended"));
-        conn.execute("INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, started_at, event) VALUES (?1, ?2, 'watch', 'running', 2, 'olay 1')", rusqlite::params!["e".repeat(32), made.id]).unwrap();
-        conn.execute("INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, started_at, event) VALUES (?1, ?2, 'watch', 'running', 3, 'son')", rusqlite::params!["f".repeat(32), made.id]).unwrap();
-        super::super::triggers::finish_run(&conn, &made.id, "done", None, 4).unwrap();
-        let runs = super::super::triggers::runs(&conn, &made.id, 5).unwrap();
-        assert_eq!((runs[1].event.as_deref(), runs[1].status.as_str(), runs[0].status.as_str()), (Some("olay 1"), "done", "running"), "the oldest run closes first; a later event never closes an earlier turn");
-        drop(conn);
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_watch_takes_exactly_one_source_and_keeps_every_line() {
-        assert!(spec(&json!({ "command": "tail -f x.log | grep --line-buffered ERROR" })).is_ok());
-        assert!(spec(&json!({ "url": "wss://events.example.com/stream" })).is_ok());
-        assert!(spec(&json!({ "url": "https://example.com" })).is_err() && spec(&json!({})).is_err());
-        assert!(spec(&json!({ "command": "x", "url": "wss://y" })).is_err());
-        let mut pending = Pending::default();
-        let long = "ş".repeat(50_000);
-        for i in 0..20_000 {
-            pending.push(format!("satır {i}"));
+        #[tokio::test]
+        async fn a_command_watch_turns_each_line_into_an_event_and_reports_how_it_ended() {
+            let root = std::env::temp_dir().join(format!("bs-watch-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let workspace = root.join("workspace");
+            let settings = crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), ..Default::default() };
+            crate::tools::computer::save(&data, &settings).unwrap();
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let push = {
+                let seen = Arc::clone(&seen);
+                move |line: String| crate::state::lock(&seen).push(line)
+            };
+            let script = if cfg!(windows) { "1..3 | ForEach-Object { \"olay $_\" }; [Console]::Error.WriteLine('bitti'); exit 3" } else { "for i in 1 2 3; do echo \"olay $i\"; done; echo bitti >&2; exit 3" };
+            let ended = watch_command(&data, "w", script, &CancellationToken::new(), push).await.unwrap();
+            assert_eq!(*crate::state::lock(&seen), vec!["olay 1", "olay 2", "olay 3"]);
+            assert!(ended.contains('3') && ended.contains("bitti"), "the exit code and the error output reach the clone: {ended}");
+            let _ = std::fs::remove_dir_all(&root);
         }
-        pending.push(long.clone());
-        let lines = pending.take().unwrap();
-        assert_eq!(lines.len(), 20_001, "every line of a busy minute is kept");
-        assert_eq!(lines.last().unwrap(), &long, "a long line is kept whole");
-        let dir = std::env::temp_dir().join(format!("bs-watch-pages-{}", std::process::id()));
-        let text = event_text(&lines, &dir);
-        assert!(text.contains("result_page"), "a large event comes in pages the clone can read to the end");
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(pending.take().is_none());
+
+        #[cfg(target_os = "macos")]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_watch_set_up_as_a_specter_runs_in_that_conversations_room_and_goes_when_its_custom_does() {
+            let root = std::env::temp_dir().join(format!("bs-watch-room-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let custom = crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "İzleyici".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 1).unwrap();
+            let new = super::super::super::triggers::NewTrigger { name: "Bekçi", kind: "watch", spec: spec(&json!({ "command": "pwd" })).unwrap(), prompt: "Bak.", speaker: None };
+            let trigger = super::super::super::triggers::create(&conn, &new, 2).unwrap();
+            let chat = crate::chat::store::create_session(&conn, "Deneme", 2).unwrap();
+            super::super::super::triggers::bind_to_specters(&conn, &trigger.id, std::slice::from_ref(&custom.id), &chat.id).unwrap();
+            let bound = super::super::super::triggers::get(&conn, &trigger.id).unwrap().unwrap();
+            assert_eq!((bound.specters.as_deref(), bound.session_id.as_deref()), (Some(std::slice::from_ref(&custom.id)), Some(chat.id.as_str())), "it keeps the Specter it was set up with and fires into that conversation");
+            assert!(!super::super::super::triggers::workspace_open(&conn, &bound), "it doesn't fire while the workspace is off");
+            crate::specters::update(&conn, profile, &custom.id, crate::specters::Patch { workspace: Some(true), ..Default::default() }).unwrap();
+            assert!(super::super::super::triggers::workspace_open(&conn, &bound));
+            drop(conn);
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let push = {
+                let seen = Arc::clone(&seen);
+                move |line: String| crate::state::lock(&seen).push(line)
+            };
+            let home = dirs::home_dir().unwrap();
+            let script = format!("pwd; cat /etc/hosts >/dev/null && echo system; ls '{}' >/dev/null 2>&1 || echo no-home", home.display());
+            watch_command(&data, &trigger.id, &script, &CancellationToken::new(), push).await.unwrap();
+            let lines = crate::state::lock(&seen).clone();
+            let room = crate::tools::computer::real_path(&crate::tools::computer::room::root(&data).join(&chat.id).join("files"));
+            assert_eq!(lines, vec![room.to_string_lossy().into_owned(), "system".into(), "no-home".into()], "it runs in the room, sees the system but not the owner's home");
+            let conn = data.conn().unwrap();
+            crate::specters::delete(&conn, &custom.id).unwrap();
+            assert!(super::super::super::triggers::get(&conn, &trigger.id).unwrap().is_none(), "deleting the Custom deletes its triggers");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[tokio::test]
+        async fn a_socket_watch_turns_each_message_into_an_event_and_reports_the_close() {
+            use std::io::{BufRead, Read, Write};
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = listener.local_addr().unwrap().port();
+            std::thread::spawn(move || {
+                let (mut socket, _) = listener.accept().unwrap();
+                let mut reader = std::io::BufReader::new(socket.try_clone().unwrap());
+                let mut key = String::new();
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    if let Some(v) = line.strip_prefix("Sec-WebSocket-Key:").or_else(|| line.strip_prefix("sec-websocket-key:")) {
+                        key = v.trim().to_string();
+                    }
+                    if line == "\r\n" {
+                        break;
+                    }
+                }
+                let accept = tokio_tungstenite::tungstenite::handshake::derive_accept_key(key.as_bytes());
+                write!(socket, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").unwrap();
+                for text in ["fiyat 100", "fiyat 90"] {
+                    socket.write_all(&[0x81, text.len() as u8]).unwrap();
+                    socket.write_all(text.as_bytes()).unwrap();
+                }
+                socket.write_all(&[0x88, 0x02, 0x03, 0xE8]).unwrap();
+                let mut rest = [0u8; 64];
+                let _ = socket.read(&mut rest);
+            });
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let push = {
+                let seen = Arc::clone(&seen);
+                move |line: String| crate::state::lock(&seen).push(line)
+            };
+            let ended = watch_socket(&format!("ws://127.0.0.1:{port}/akis"), &CancellationToken::new(), push).await.unwrap();
+            assert_eq!(*crate::state::lock(&seen), vec!["fiyat 100", "fiyat 90"]);
+            assert!(ended.contains("1000"), "the close reaches the clone: {ended}");
+        }
+
+        #[test]
+        fn a_watch_is_stored_as_a_trigger_ends_cleanly_and_its_events_are_kept() {
+            let root = std::env::temp_dir().join(format!("bs-watch-db-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let new = super::super::super::triggers::NewTrigger { name: "Log", kind: "watch", spec: spec(&json!({ "command": "tail -f x.log" })).unwrap(), prompt: "Bak.", speaker: None };
+            let made = super::super::super::triggers::create(&conn, &new, 1).unwrap();
+            assert!(made.enabled && made.next_run_at.is_none());
+            super::super::super::triggers::end_watch(&conn, &made.id).unwrap();
+            let ended = super::super::super::triggers::get(&conn, &made.id).unwrap().unwrap();
+            assert!(!ended.enabled && ended.last_status.as_deref() == Some("ended"));
+            conn.execute("INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, started_at, event) VALUES (?1, ?2, 'watch', 'running', 2, 'olay 1')", rusqlite::params!["e".repeat(32), made.id]).unwrap();
+            conn.execute("INSERT INTO agent_trigger_runs (id, trigger_id, reason, status, started_at, event) VALUES (?1, ?2, 'watch', 'running', 3, 'son')", rusqlite::params!["f".repeat(32), made.id]).unwrap();
+            super::super::super::triggers::finish_run(&conn, &made.id, "done", None, 4).unwrap();
+            let runs = super::super::super::triggers::runs(&conn, &made.id, 5).unwrap();
+            assert_eq!((runs[1].event.as_deref(), runs[1].status.as_str(), runs[0].status.as_str()), (Some("olay 1"), "done", "running"), "the oldest run closes first; a later event never closes an earlier turn");
+            drop(conn);
+            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[test]
+        fn a_watch_takes_exactly_one_source_and_keeps_every_line() {
+            assert!(spec(&json!({ "command": "tail -f x.log | grep --line-buffered ERROR" })).is_ok());
+            assert!(spec(&json!({ "url": "wss://events.example.com/stream" })).is_ok());
+            assert!(spec(&json!({ "url": "https://example.com" })).is_err() && spec(&json!({})).is_err());
+            assert!(spec(&json!({ "command": "x", "url": "wss://y" })).is_err());
+            let mut pending = Pending::default();
+            let long = "ş".repeat(50_000);
+            for i in 0..20_000 {
+                pending.push(format!("satır {i}"));
+            }
+            pending.push(long.clone());
+            let lines = pending.take().unwrap();
+            assert_eq!(lines.len(), 20_001, "every line of a busy minute is kept");
+            assert_eq!(lines.last().unwrap(), &long, "a long line is kept whole");
+            let dir = std::env::temp_dir().join(format!("bs-watch-pages-{}", std::process::id()));
+            let text = event_text(&lines, &dir);
+            assert!(text.contains("result_page"), "a large event comes in pages the clone can read to the end");
+            let _ = std::fs::remove_dir_all(&dir);
+            assert!(pending.take().is_none());
+        }
     }
 }

@@ -718,175 +718,179 @@ mod tests {
         store::publish(&conn, store::Publish { provider: "claude", model: "claude-haiku-5-5", now: 2 }).unwrap();
     }
 
-    #[test]
-    fn a_record_kept_out_of_specters_never_reaches_a_specter_card_and_a_custom_joining_late_holds_back_publishing() {
-        let data = temp_data("spectral-hidden");
-        {
-            let conn = data.conn().unwrap();
-            crate::db::set_manual_text(&conn, "C01-001", "Gizli cevabım.", 3, 1).unwrap();
-            crate::db::set_manual_text(&conn, "C01-002", "Açık cevabım.", 3, 1).unwrap();
-            crate::specters::set_hidden(&conn, "answer:C01-001", true).unwrap();
-            let all = agent::answers(&conn).unwrap();
-            let open = agent::open_answers(&conn).unwrap();
-            assert!(all.contains_key("C01-001"), "the main card still reads every answer");
-            assert!(!open.contains_key("C01-001") && open.contains_key("C01-002"), "Specter cards never get an answer kept out of Specters");
-        }
-        begin(&data, 1).unwrap();
-        let conn = data.conn().unwrap();
-        for section in schema::sections() {
-            store::stage(&conn, &section.key, &vec![Value::Null; section.fields.len()]).unwrap();
-        }
-        let book = crate::specters::load(&conn).unwrap();
-        for specter in book.specters.iter().filter(|s| !s.is_legacy()) {
-            for section in store::sections_for(&field_set(specter)) {
-                store::spectral_stage(&conn, &specter.id, &section.key, &vec![Value::Null; section.fields.len()]).unwrap();
-            }
-        }
-        assert!(!specters_missing(&conn).unwrap());
-        let custom = crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Geç gelen".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 5).unwrap();
-        drop(conn);
-        begin_custom(&data, &custom.id, 6).unwrap();
-        let conn = data.conn().unwrap();
-        assert!(specters_missing(&conn).unwrap(), "a Custom joining the running job holds back publishing until its card is written");
-    }
+    mod integration {
+        use super::*;
 
-    #[test]
-    fn the_main_engrave_writes_every_specter_card_together_and_a_new_custom_gets_its_own() {
-        let data = temp_data("spectral");
-        {
-            let conn = data.conn().unwrap();
+        #[test]
+        fn a_record_kept_out_of_specters_never_reaches_a_specter_card_and_a_custom_joining_late_holds_back_publishing() {
+            let data = temp_data("spectral-hidden");
+            {
+                let conn = data.conn().unwrap();
+                crate::db::set_manual_text(&conn, "C01-001", "Gizli cevabım.", 3, 1).unwrap();
+                crate::db::set_manual_text(&conn, "C01-002", "Açık cevabım.", 3, 1).unwrap();
+                crate::specters::set_hidden(&conn, "answer:C01-001", true).unwrap();
+                let all = agent::answers(&conn).unwrap();
+                let open = agent::open_answers(&conn).unwrap();
+                assert!(all.contains_key("C01-001"), "the main card still reads every answer");
+                assert!(!open.contains_key("C01-001") && open.contains_key("C01-002"), "Specter cards never get an answer kept out of Specters");
+            }
             begin(&data, 1).unwrap();
+            let conn = data.conn().unwrap();
             for section in schema::sections() {
                 store::stage(&conn, &section.key, &vec![Value::Null; section.fields.len()]).unwrap();
             }
-            assert!(store::publish(&conn, store::Publish { provider: "claude", model: "m", now: 2 }).is_err(), "the main card is never published without the Specter cards");
-            assert!(store::meta(&conn).unwrap().is_none());
-            store::discard(&conn).unwrap();
-        }
-        begin(&data, 3).unwrap();
-        finish_all(&data);
-        let conn = data.conn().unwrap();
-        let book = crate::specters::load(&conn).unwrap();
-        for specter in &book.specters {
-            let card = store::specter_card(&conn, specter).unwrap().expect("every Specter has a card once the main Engrave is written");
-            if specter.is_legacy() {
-                assert_eq!(Some(card), store::body(&conn).unwrap().map(|(_, b)| b), "Legacy's card is the main card");
-            } else {
-                assert!(card.contains(&specter.id), "{card}");
+            let book = crate::specters::load(&conn).unwrap();
+            for specter in book.specters.iter().filter(|s| !s.is_legacy()) {
+                for section in store::sections_for(&field_set(specter)) {
+                    store::spectral_stage(&conn, &specter.id, &section.key, &vec![Value::Null; section.fields.len()]).unwrap();
+                }
             }
-        }
-        let expert = book.get("expert").unwrap();
-        let card = store::specter_card(&conn, expert).unwrap().unwrap();
-        assert!(!card.contains("bond "), "a Specter's card holds only its own fields");
-        drop(conn);
-
-        let custom = {
+            assert!(!specters_missing(&conn).unwrap());
+            let custom = crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Geç gelen".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 5).unwrap();
+            drop(conn);
+            begin_custom(&data, &custom.id, 6).unwrap();
             let conn = data.conn().unwrap();
-            crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Kod mentoru".into(), fields: vec![104, 105], mode: crate::specters::Mode::Hard }, 5).unwrap()
-        };
-        begin_custom(&data, &custom.id, 6).unwrap();
-        let fresh = status(&data).unwrap();
-        assert!(!fresh.main && fresh.specters.iter().map(|p| p.id.as_str()).eq([custom.id.as_str()]), "with an up-to-date main card only the new Custom's card is written");
-        assert!(fresh.missing_cards.contains(&custom.id));
-        let conn = data.conn().unwrap();
-        let before = store::body(&conn).unwrap();
-        for section in store::sections_for(&field_set(&custom)) {
-            let values: Vec<Value> = section.fields.iter().map(|f| if [104, 105].contains(&f.id) { json!("mentor") } else { Value::Null }).collect();
-            store::spectral_stage(&conn, &custom.id, &section.key, &values).unwrap();
+            assert!(specters_missing(&conn).unwrap(), "a Custom joining the running job holds back publishing until its card is written");
         }
-        assert!(store::publish(&conn, store::Publish { provider: "claude", model: "m", now: 7 }).unwrap().is_none(), "a Custom's card leaves the main card as it is");
-        assert_eq!(store::body(&conn).unwrap(), before);
-        assert!(store::specter_card(&conn, &custom).unwrap().unwrap().contains("mentor"));
-        drop(conn);
-        assert!(status(&data).unwrap().missing_cards.is_empty());
-    }
 
-    #[test]
-    fn a_specter_prompt_carries_only_what_its_fields_open() {
-        let data = temp_data("specter-prompt");
-        let settings = ChatSettings::default();
-        let lang = crate::i18n::current();
-        let person = Persona { gender: crate::profiles::Gender::Female, ..persona() };
-        let gender = format!("**{}", t_in(lang, "ai.specter.basics_gender").split("**").nth(1).unwrap());
-        let viewer = crate::agent::Viewer { specters: Some(vec!["x".into()]), ..crate::agent::Viewer::anonymous() };
-        let projection = |legacy: bool, fields: &[u16]| crate::chat::Projection { legacy, fields: fields.iter().copied().collect(), cards: vec!["SPECTER-KARTI".into(), "IKINCI-KART".into()], archive: "SPECTER-ARSIVI".into() };
-        let render = |p: &crate::chat::Projection| crate::chat::render_specter_prompt(&data, &person, &settings, true, &viewer, p).unwrap();
-
-        let closed = render(&projection(false, &[38]));
-        assert!(!closed.contains("{{"));
-        assert!(!closed.contains(&person.name) && !closed.contains(&gender), "name, birth and gender stay out when their fields are closed");
-        assert!(closed.contains(&t_in(lang, "ai.specter.basics_hidden").trim().to_string()));
-        assert_eq!(closed.matches(&t_in(lang, "ai.specter.basics_heading")).count(), 1);
-        assert!(closed.contains("SPECTER-ARSIVI") && closed.contains("SPECTER-KARTI") && closed.contains("IKINCI-KART"), "the archive comes from the role and the cards are given together");
-
-        let open = render(&projection(false, &[1, 3]));
-        assert!(open.contains(&person.name) && open.contains(&gender));
-        assert!(!open.contains(&t_in(lang, "ai.specter.basics_hidden").trim().to_string()));
-
-        let legacy = render(&projection(true, &[]));
-        assert!(legacy.contains(&person.name) && legacy.contains(&gender));
-    }
-
-    #[test]
-    fn the_card_enters_every_prompt_only_once_published_and_the_status_follows_the_job() {
-        let data = temp_data("prompt");
-        let settings = ChatSettings::default();
-        let lang = crate::i18n::current();
-        let heading = t_in(lang, "ai.engrave.prompt.section").lines().nth(1).unwrap().to_string();
-
-        let plain = crate::chat::render_prompt(&data, &persona(), &settings, &crate::agent::Viewer::anonymous()).unwrap();
-        assert!(!plain.contains("{{") && !plain.contains(&heading));
-        assert!(plain.contains(&t_in(lang, "ai.engrave.prompt.recall_plain")));
-        assert_eq!(status(&data).unwrap().phase, Phase::Idle);
-
-        {
+        #[test]
+        fn the_main_engrave_writes_every_specter_card_together_and_a_new_custom_gets_its_own() {
+            let data = temp_data("spectral");
+            {
+                let conn = data.conn().unwrap();
+                begin(&data, 1).unwrap();
+                for section in schema::sections() {
+                    store::stage(&conn, &section.key, &vec![Value::Null; section.fields.len()]).unwrap();
+                }
+                assert!(store::publish(&conn, store::Publish { provider: "claude", model: "m", now: 2 }).is_err(), "the main card is never published without the Specter cards");
+                assert!(store::meta(&conn).unwrap().is_none());
+                store::discard(&conn).unwrap();
+            }
+            begin(&data, 3).unwrap();
+            finish_all(&data);
             let conn = data.conn().unwrap();
-            crate::db::set_manual_text(&conn, "C01-001", "Benim adım Deniz.", 3, 1).unwrap();
-        }
-        begin(&data, 1).unwrap();
-        assert!(begin(&data, 1).is_err(), "only one job at a time");
-        {
+            let book = crate::specters::load(&conn).unwrap();
+            for specter in &book.specters {
+                let card = store::specter_card(&conn, specter).unwrap().expect("every Specter has a card once the main Engrave is written");
+                if specter.is_legacy() {
+                    assert_eq!(Some(card), store::body(&conn).unwrap().map(|(_, b)| b), "Legacy's card is the main card");
+                } else {
+                    assert!(card.contains(&specter.id), "{card}");
+                }
+            }
+            let expert = book.get("expert").unwrap();
+            let card = store::specter_card(&conn, expert).unwrap().unwrap();
+            assert!(!card.contains("bond "), "a Specter's card holds only its own fields");
+            drop(conn);
+
+            let custom = {
+                let conn = data.conn().unwrap();
+                crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Kod mentoru".into(), fields: vec![104, 105], mode: crate::specters::Mode::Hard }, 5).unwrap()
+            };
+            begin_custom(&data, &custom.id, 6).unwrap();
+            let fresh = status(&data).unwrap();
+            assert!(!fresh.main && fresh.specters.iter().map(|p| p.id.as_str()).eq([custom.id.as_str()]), "with an up-to-date main card only the new Custom's card is written");
+            assert!(fresh.missing_cards.contains(&custom.id));
             let conn = data.conn().unwrap();
-            store::stage(&conn, "C01.01", &vec![Value::Null; schema::find("C01.01").unwrap().fields.len()]).unwrap();
-        }
-        let running = status(&data).unwrap();
-        let specter_sections: usize = crate::specters::load(&data.conn().unwrap()).unwrap().specters.iter().filter(|s| !s.is_legacy()).map(|s| store::sections_for(&field_set(s)).len()).sum();
-        assert_eq!((running.phase, running.done, running.total), (Phase::Running, 1, schema::total() + specter_sections), "the job writes the main card and every Specter card but Legacy's");
-        assert!(running.main && running.specters.iter().map(|p| p.id.as_str()).eq(["bond", "expert", "probe"]));
-        let building = crate::chat::render_prompt(&data, &persona(), &settings, &crate::agent::Viewer::anonymous()).unwrap();
-        assert!(!building.contains(&heading) && building.contains(&t_in(lang, "ai.engrave.prompt.recall_plain")), "a card being built never reaches the prompt");
-
-        finish_all(&data);
-        let engraved = crate::chat::render_prompt(&data, &persona(), &settings, &crate::agent::Viewer::anonymous()).unwrap();
-        assert!(!engraved.contains("{{"));
-        let at = engraved.find(&heading).expect("the card section is in the prompt");
-        assert!(engraved[..at].contains(&t_in(lang, "ai.mcp.who_heading")) && engraved[at..].contains("Deniz Leyla Aksu; gündelikte Deniz."));
-        assert!(engraved.contains(&t_in(lang, "ai.engrave.prompt.recall_card")) && !engraved.contains(&t_in(lang, "ai.engrave.prompt.recall_plain")));
-        assert_eq!(engraved.matches(&heading).count(), 1);
-
-        let narrator = crate::chat::render_mcp_instructions(&data, &persona(), &settings, true).unwrap();
-        assert!(!narrator.contains("{{") && narrator.contains("Deniz Leyla Aksu; gündelikte Deniz.") && !narrator.contains(&heading));
-        let persona_mode = crate::chat::render_mcp_instructions(&data, &persona(), &settings, false).unwrap();
-        assert!(!persona_mode.contains("{{") && persona_mode.contains(&heading));
-        let become_text = crate::chat::render_mcp_persona(&data, &persona(), &settings).unwrap();
-        assert!(!become_text.contains("{{") && become_text.contains(&heading) && become_text.contains("Deniz Leyla Aksu; gündelikte Deniz."));
-        for extra in [true, false] {
-            let api = crate::chat::render_prompt_with(&data, &persona(), &settings, extra, &crate::agent::Viewer::anonymous()).unwrap();
-            assert!(!api.contains("{{") && api.matches(&heading).count() == 1 && api.contains("Deniz Leyla Aksu; gündelikte Deniz."), "the API server prompt carries the card");
+            let before = store::body(&conn).unwrap();
+            for section in store::sections_for(&field_set(&custom)) {
+                let values: Vec<Value> = section.fields.iter().map(|f| if [104, 105].contains(&f.id) { json!("mentor") } else { Value::Null }).collect();
+                store::spectral_stage(&conn, &custom.id, &section.key, &values).unwrap();
+            }
+            assert!(store::publish(&conn, store::Publish { provider: "claude", model: "m", now: 7 }).unwrap().is_none(), "a Custom's card leaves the main card as it is");
+            assert_eq!(store::body(&conn).unwrap(), before);
+            assert!(store::specter_card(&conn, &custom).unwrap().unwrap().contains("mentor"));
+            drop(conn);
+            assert!(status(&data).unwrap().missing_cards.is_empty());
         }
 
-        let research = crate::chat::render_engrave_prompt(&data, &persona(), &settings, lang).unwrap();
-        assert!(!research.contains("{{") && !research.contains(&heading) && research.contains("Deniz Leyla Aksu"));
+        #[test]
+        fn a_specter_prompt_carries_only_what_its_fields_open() {
+            let data = temp_data("specter-prompt");
+            let settings = ChatSettings::default();
+            let lang = crate::i18n::current();
+            let person = Persona { gender: crate::profiles::Gender::Female, ..persona() };
+            let gender = format!("**{}", t_in(lang, "ai.specter.basics_gender").split("**").nth(1).unwrap());
+            let viewer = crate::agent::Viewer { specters: Some(vec!["x".into()]), ..crate::agent::Viewer::anonymous() };
+            let projection = |legacy: bool, fields: &[u16]| crate::chat::Projection { legacy, fields: fields.iter().copied().collect(), cards: vec!["SPECTER-KARTI".into(), "IKINCI-KART".into()], archive: "SPECTER-ARSIVI".into() };
+            let render = |p: &crate::chat::Projection| crate::chat::render_specter_prompt(&data, &person, &settings, true, &viewer, p).unwrap();
 
-        let done = status(&data).unwrap();
-        assert_eq!((done.phase, done.pending, done.threshold, done.stale, done.language_changed), (Phase::Done, 0, 20, false, false));
-        assert_eq!(done.card.as_ref().map(|c| (c.records, c.filled)), Some((1, 1)));
-        {
-            let conn = data.conn().unwrap();
-            crate::db::set_manual_text(&conn, "C01-001", "Benim adım Deniz Leyla.", 4, 3).unwrap();
-            crate::db::set_manual_text(&conn, "C01-002", "Nüfusta Deniz Leyla Aksu.", 4, 3).unwrap();
+            let closed = render(&projection(false, &[38]));
+            assert!(!closed.contains("{{"));
+            assert!(!closed.contains(&person.name) && !closed.contains(&gender), "name, birth and gender stay out when their fields are closed");
+            assert!(closed.contains(&t_in(lang, "ai.specter.basics_hidden").trim().to_string()));
+            assert_eq!(closed.matches(&t_in(lang, "ai.specter.basics_heading")).count(), 1);
+            assert!(closed.contains("SPECTER-ARSIVI") && closed.contains("SPECTER-KARTI") && closed.contains("IKINCI-KART"), "the archive comes from the role and the cards are given together");
+
+            let open = render(&projection(false, &[1, 3]));
+            assert!(open.contains(&person.name) && open.contains(&gender));
+            assert!(!open.contains(&t_in(lang, "ai.specter.basics_hidden").trim().to_string()));
+
+            let legacy = render(&projection(true, &[]));
+            assert!(legacy.contains(&person.name) && legacy.contains(&gender));
         }
-        let later = status(&data).unwrap();
-        assert_eq!((later.pending, later.stale), (2, false));
+
+        #[test]
+        fn the_card_enters_every_prompt_only_once_published_and_the_status_follows_the_job() {
+            let data = temp_data("prompt");
+            let settings = ChatSettings::default();
+            let lang = crate::i18n::current();
+            let heading = t_in(lang, "ai.engrave.prompt.section").lines().nth(1).unwrap().to_string();
+
+            let plain = crate::chat::render_prompt(&data, &persona(), &settings, &crate::agent::Viewer::anonymous()).unwrap();
+            assert!(!plain.contains("{{") && !plain.contains(&heading));
+            assert!(plain.contains(&t_in(lang, "ai.engrave.prompt.recall_plain")));
+            assert_eq!(status(&data).unwrap().phase, Phase::Idle);
+
+            {
+                let conn = data.conn().unwrap();
+                crate::db::set_manual_text(&conn, "C01-001", "Benim adım Deniz.", 3, 1).unwrap();
+            }
+            begin(&data, 1).unwrap();
+            assert!(begin(&data, 1).is_err(), "only one job at a time");
+            {
+                let conn = data.conn().unwrap();
+                store::stage(&conn, "C01.01", &vec![Value::Null; schema::find("C01.01").unwrap().fields.len()]).unwrap();
+            }
+            let running = status(&data).unwrap();
+            let specter_sections: usize = crate::specters::load(&data.conn().unwrap()).unwrap().specters.iter().filter(|s| !s.is_legacy()).map(|s| store::sections_for(&field_set(s)).len()).sum();
+            assert_eq!((running.phase, running.done, running.total), (Phase::Running, 1, schema::total() + specter_sections), "the job writes the main card and every Specter card but Legacy's");
+            assert!(running.main && running.specters.iter().map(|p| p.id.as_str()).eq(["bond", "expert", "probe"]));
+            let building = crate::chat::render_prompt(&data, &persona(), &settings, &crate::agent::Viewer::anonymous()).unwrap();
+            assert!(!building.contains(&heading) && building.contains(&t_in(lang, "ai.engrave.prompt.recall_plain")), "a card being built never reaches the prompt");
+
+            finish_all(&data);
+            let engraved = crate::chat::render_prompt(&data, &persona(), &settings, &crate::agent::Viewer::anonymous()).unwrap();
+            assert!(!engraved.contains("{{"));
+            let at = engraved.find(&heading).expect("the card section is in the prompt");
+            assert!(engraved[..at].contains(&t_in(lang, "ai.mcp.who_heading")) && engraved[at..].contains("Deniz Leyla Aksu; gündelikte Deniz."));
+            assert!(engraved.contains(&t_in(lang, "ai.engrave.prompt.recall_card")) && !engraved.contains(&t_in(lang, "ai.engrave.prompt.recall_plain")));
+            assert_eq!(engraved.matches(&heading).count(), 1);
+
+            let narrator = crate::chat::render_mcp_instructions(&data, &persona(), &settings, true).unwrap();
+            assert!(!narrator.contains("{{") && narrator.contains("Deniz Leyla Aksu; gündelikte Deniz.") && !narrator.contains(&heading));
+            let persona_mode = crate::chat::render_mcp_instructions(&data, &persona(), &settings, false).unwrap();
+            assert!(!persona_mode.contains("{{") && persona_mode.contains(&heading));
+            let become_text = crate::chat::render_mcp_persona(&data, &persona(), &settings).unwrap();
+            assert!(!become_text.contains("{{") && become_text.contains(&heading) && become_text.contains("Deniz Leyla Aksu; gündelikte Deniz."));
+            for extra in [true, false] {
+                let api = crate::chat::render_prompt_with(&data, &persona(), &settings, extra, &crate::agent::Viewer::anonymous()).unwrap();
+                assert!(!api.contains("{{") && api.matches(&heading).count() == 1 && api.contains("Deniz Leyla Aksu; gündelikte Deniz."), "the API server prompt carries the card");
+            }
+
+            let research = crate::chat::render_engrave_prompt(&data, &persona(), &settings, lang).unwrap();
+            assert!(!research.contains("{{") && !research.contains(&heading) && research.contains("Deniz Leyla Aksu"));
+
+            let done = status(&data).unwrap();
+            assert_eq!((done.phase, done.pending, done.threshold, done.stale, done.language_changed), (Phase::Done, 0, 20, false, false));
+            assert_eq!(done.card.as_ref().map(|c| (c.records, c.filled)), Some((1, 1)));
+            {
+                let conn = data.conn().unwrap();
+                crate::db::set_manual_text(&conn, "C01-001", "Benim adım Deniz Leyla.", 4, 3).unwrap();
+                crate::db::set_manual_text(&conn, "C01-002", "Nüfusta Deniz Leyla Aksu.", 4, 3).unwrap();
+            }
+            let later = status(&data).unwrap();
+            assert_eq!((later.pending, later.stale), (2, false));
+        }
     }
 }
