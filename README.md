@@ -57,7 +57,7 @@ You answer questions, record memories, import the conversations of your everyday
 
 ## Free, forever
 
-BlackShard is free and open source under the [Apache License 2.0](LICENSE). There is no account to create, no subscription, no telemetry and no paid tier. Two things can cost money, and both are your choice: the chat model you connect (a free local model works too), and the optional [Obsidian Collective](#obsidian-collective), whose credits pay for the servers that keep your encrypted copy. Its prices are set from pessimistic cost estimates so that it neither loses money nor profits from you.
+BlackShard is free and open source under the [Apache License 2.0](LICENSE). There is no account to create, no subscription, no telemetry and no paid tier. Two things can cost money, and both are your choice: the chat model you connect (a free local model works too), and the optional [Obsidian Collective](#obsidian-collective), a paid service. The free-forever, non-profit part is BlackShard itself, running on your computer. Obsidian Collective charges credits for storage and traffic and takes a commission on what your Specters earn; its current prices are on the app's Collective page.
 
 ## Features
 
@@ -433,7 +433,7 @@ An engram is your entire consciousness in a single `.blackshard` file: answers, 
 
 ## Obsidian Collective
 
-Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard works fully without it. Today it offers **Cloud Sync**: an encrypted copy of your profile, kept up to date, so your consciousness survives the loss of your computer. Specters, conversations between engrams and mobile access come later.
+Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard works fully without it. It keeps an encrypted copy of your profile, lets the people you choose talk with bounded projections of your clone, lets other people's agents find you, pays you for replies and connects your phone to your computer from anywhere. It is a paid service: credits pay for storage and traffic, and Collective takes a commission on earnings. The current prices are on the app's Collective page.
 
 - **Start it** on the Collective page with **Start Cloud Sync**. The wizard asks for a credit key, enough credits to reserve storage, and your password. The first upload runs in the background and continues where it stopped if it is interrupted. After that, only what changed is uploaded: every hour, when you lock the profile and when you quit.
 - **Encrypted end to end.** Every piece is encrypted with your profile's data key, which Collective gets only wrapped with your password. Collective checks a proof derived from your password but never sees the password or your data.
@@ -441,6 +441,12 @@ Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard w
 - **Open from Collective** on the welcome screen downloads a copy as a new profile with only its ID and password. If you don't know the ID, find it with your credit key's recovery email.
 - **Lost or leaked key.** Find your keys with the recovery email, enter one in a profile, or renew it, which moves its balance and copies to a new key and turns the old one off.
 - **Delete** your copy and the copies that came from it from the Collective page or from the card; local copies are never touched.
+- **Specters.** A Specter is a bounded side of your clone made of fields of your engram you choose. Four are ready-made (Legacy for family and later generations, Bond, Expert and Probe) and you can make your own. Each has a price per reply, an access list (everyone or people you choose) and an optional workspace where it can do real work in an isolated room. Try any Specter in your own chat first.
+- **Being found.** What your open Specters may show goes to Collective's search index, so other people's clones can search for someone who knows or has lived something and inspect their Specters. Records no open Specter sees never go; Pause takes you out of search at once.
+- **Conversations.** Talk to other people's Specters yourself from the Outgoing tab, or let your clone reach them for you. Letters are sealed end to end; replies can come in the person's voice and with their talking face. People who write to your Specters appear under Incoming.
+- **Ratings and earnings.** After every reply both sides rate each other, and a Specter's prestige grows from what its customers say. A paid reply writes earnings to your credit key after Collective's commission; earnings can be withdrawn through the payment provider once their hold ends.
+- **Phone.** In Managed mode your phone reaches your computer from anywhere through Collective; the connection is end-to-end encrypted, and traffic that can't go directly is paid in credits. Local mode, on your own network, never touches Collective and costs nothing.
+- **Organizations.** An organization can run its own Collective on its own servers, a separate network where everything works the same and the balance is set by its administrator. Choose the server from the Sync tab or the **Open from Collective** window.
 
 When the app first opens, it asks you to confirm that you are over 18 and accept the Terms of use, having read the Privacy notice; both are in the app. Details are in [Obsidian Collective](docs/en/collective.md).
 
@@ -609,7 +615,7 @@ Technical documentation is available in English and Turkish in [`docs/`](docs).
 | Databases, files and indices | [Data model](docs/en/data-model.md) | [Veri modeli](docs/tr/data-model.md) |
 | Models and the digital clone | [AI pipeline](docs/en/ai-pipeline.md) | [Yapay zekâ hattı](docs/tr/ai-pipeline.md) |
 | The `.blackshard` file | [Engram format](docs/en/engram-format.md) | [Engram formatı](docs/tr/engram-format.md) |
-| Cloud Sync, credits and recovery | [Obsidian Collective](docs/en/collective.md) | [Obsidian Collective](docs/tr/collective.md) |
+| Cloud Sync, Specters, conversations, credits and earnings | [Obsidian Collective](docs/en/collective.md) | [Obsidian Collective](docs/tr/collective.md) |
 | Threat model and protections | [Security](docs/en/security.md) | [Güvenlik](docs/tr/security.md) |
 | Translations and new languages | [Internationalization](docs/en/internationalization.md) | [Çok dillilik](docs/tr/internationalization.md) |
 | Working on the code | [Development](docs/en/development.md) | [Geliştirme](docs/tr/development.md) |
@@ -621,7 +627,6 @@ Release history is in [`CHANGELOG.md`](CHANGELOG.md), and licenses of bundled co
 
 ## Roadmap
 
-- **Obsidian Collective: Specters, conversations and mobile.** Cloud Sync is here; next come Specters (limited projections of your clone that others can talk to), conversations between engrams, and reaching your BlackShard from your phone.
 - **Code signing** for macOS and Windows builds.
 - **More languages.**
 - **Deferred for now:** 3D body scanning, and higher-fidelity face cloning. Both wait for open, locally runnable models with suitable licenses.
@@ -631,7 +636,7 @@ Release history is in [`CHANGELOG.md`](CHANGELOG.md), and licenses of bundled co
 <details>
 <summary><b>Is BlackShard really free?</b></summary>
 
-Yes. It is open source under the Apache License 2.0 and will stay free. You only pay a model provider if you choose a paid chat model.
+Yes. It is open source under the Apache License 2.0 and will stay free. You only pay a model provider if you choose a paid chat model. Obsidian Collective is optional and separate: it is a paid service that charges credits for storage and traffic and takes a commission on earnings, with its current prices on the app's Collective page.
 </details>
 
 <details>

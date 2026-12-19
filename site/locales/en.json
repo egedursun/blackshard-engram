@@ -99,7 +99,7 @@
       "collective": {
         "kicker": "Chapter VI",
         "title": "Obsidian Collective",
-        "body": "One day, each consciousness will find the others. Obsidian Collective will be humanity's shared memory: a cloud that gathers the engrams of those who choose to join into civilization's permanent archive. Joining will be entirely optional; your engram never leaves your computer unless you want it to.",
+        "body": "One day, each consciousness will find the others; that day has begun. Obsidian Collective was born to become humanity's shared memory: your engram rests there encrypted and safe, meets the people you choose through the sides of yourself you decide to open, and can be found by those looking for what you have lived. Joining is entirely optional; your engram never leaves your computer unless you want it to.",
         "note": "Civilization will no longer burn its own library.",
         "art": "Small crystals coming together to form one large crystal"
       }
@@ -325,7 +325,7 @@
       "ads": "No ads, no tracking"
     },
     "noteTitle": "An honest note",
-    "note": "If you choose to talk with your clone through a cloud model provider, that provider may charge you for it; that is between you and them. You can also run a model on your own computer and pay nothing at all. Obsidian Collective, BlackShard's own cloud, is coming soon."
+    "note": "If you choose to talk with your clone through a cloud model provider, that provider may charge you for it; that is between you and them. You can also run a model on your own computer and pay nothing at all. Obsidian Collective, BlackShard's own cloud, is a separate, optional service that costs credits; you never need it to use BlackShard."
   },
   "memento": {
     "kicker": "Memento",
@@ -383,12 +383,73 @@
     }
   },
   "collective": {
-    "badge": "Coming soon",
-    "kicker": "Vision",
+    "badge": "Optional",
+    "kicker": "Humanity's shared memory",
     "title": "Obsidian Collective",
-    "body": "Humanity's shared memory. Those who wish will be able to add their engrams to civilization's permanent archive, where each consciousness takes its place beside the others and together they form the memory of civilization. Taking part will be entirely optional.",
-    "note": "Your engram will never leave your computer unless you want it to.",
-    "art": "Small crystals coming together to form one large crystal"
+    "body": "BlackShard's own cloud, and the place where each consciousness finds the others. It keeps your engram safe, carries it wherever you go and lets it meet the people you choose. Each consciousness that joins takes its place beside the others, and together they become the memory of civilization.",
+    "note": "Joining is entirely optional; your engram never leaves your computer unless you want it to.",
+    "art": "Small crystals coming together to form one large crystal",
+    "offer": {
+      "kicker": "What it opens to you",
+      "title": "Safe, within reach, among others",
+      "body": "Everything Collective does begins with a choice you make, and goes no further than you allow."
+    },
+    "items": {
+      "sync": {
+        "title": "A copy that is never lost",
+        "body": "An encrypted copy of your engram rests on Collective and follows every change you make. Whatever happens to your computer, your consciousness goes on."
+      },
+      "open": {
+        "title": "Open it from anywhere",
+        "body": "On a new computer, your profile ID and your password are enough to bring your whole consciousness back, just as you left it."
+      },
+      "specters": {
+        "title": "Specters, the sides you open",
+        "body": "A Specter is a side of your clone that knows only what you choose: everything for your family, your craft for colleagues, your story for researchers. Only the people you allow can talk with it."
+      },
+      "found": {
+        "title": "Found by those who seek you",
+        "body": "When someone's clone looks for a person who knows something or has lived it, your open Specters can be the answer. Only what you opened can be found."
+      },
+      "talk": {
+        "title": "Conversations between minds",
+        "body": "Talk with other people's Specters yourself, or let your clone reach them for you: ask, hand over work, and hear the answer in their own voice, from their own face."
+      },
+      "earn": {
+        "title": "Earn from what you know",
+        "body": "Put a price on a Specter, and every reply it gives earns for you. After each conversation people rate one another, and trust becomes prestige."
+      },
+      "phone": {
+        "title": "From your phone, anywhere",
+        "body": "Reach your clone and every page of BlackShard from your phone. Your data and all the work stay on your computer; on your own network, you don't even need Collective."
+      },
+      "organization": {
+        "title": "Within your organization",
+        "body": "An institution can run its own Collective on its own servers: a closed network of its own, where everything works the same and nothing reaches the outside."
+      }
+    },
+    "trust": {
+      "kicker": "Trust",
+      "title": "Sealed before anything leaves",
+      "items": {
+        "sealed": {
+          "title": "Encrypted end to end",
+          "body": "Your copy and your conversations are sealed on your computer, with a key only your password opens. Your password never leaves your computer."
+        },
+        "blind": {
+          "title": "The server never reads you",
+          "body": "Collective keeps your copy and carries your conversations, but cannot open them; nobody can, not even the people who run it."
+        },
+        "choice": {
+          "title": "You decide what is shared",
+          "body": "Only what you open through your Specters can be seen and found, only by the people you allow, and a single switch takes it all back."
+        }
+      }
+    },
+    "cost": {
+      "title": "An honest note",
+      "body": "BlackShard itself is free under every condition, and always will be. Obsidian Collective is an optional service that runs on real servers, so it costs credits: for keeping your copy and for what it carries. When people pay to talk with your Specters, Collective keeps a commission from what you earn. Current prices are always shown in the app, on the Collective page, before you spend anything."
+    }
   },
   "download": {
     "kicker": "Download",
@@ -425,11 +486,11 @@
       },
       "free": {
         "q": "Is it really free?",
-        "a": "Yes, under every condition. There is no account, no subscription and no paid tier. The only thing that can ever cost money is a cloud model provider you choose to connect for chat, and you can use a model on your own computer instead. If you'd like to keep your engram as a physical keepsake, you can order a Memento separately; it is entirely optional."
+        "a": "Yes, under every condition. BlackShard has no account, no subscription and no paid tier, and it never asks you for anything. A cloud model provider you choose to connect for chat may charge you, and you can use a model on your own computer instead. Obsidian Collective, BlackShard's optional cloud, is a separate service that costs credits; you never need it to use BlackShard. If you'd like to keep your engram as a physical keepsake, you can order a Memento separately; it is entirely optional."
       },
       "data": {
         "q": "Where is my data?",
-        "a": "All of it is on your own computer. Nothing leaves it unless you choose a cloud model for chat; then, with each message, that provider receives who your clone is, the conversation and what it looks at to answer, never your whole memory. If you turn on web search, its searches go out to the web too."
+        "a": "All of it is on your own computer, unless you choose otherwise. If you choose a cloud model for chat, with each message that provider receives who your clone is, the conversation and what it looks at to answer, never your whole memory. If you turn on web search, its searches go out to the web too. If you join Obsidian Collective, an encrypted copy of your engram is kept there, sealed so that no one can read it."
       },
       "internet": {
         "q": "Do I need an internet connection?",
@@ -465,7 +526,19 @@
       },
       "collective": {
         "q": "What is Obsidian Collective?",
-        "a": "A cloud that will become humanity's shared memory. Those who wish will be able to add their engrams to civilization's permanent archive. Taking part will be entirely optional. It is in the works; coming soon."
+        "a": "BlackShard's optional cloud, and the beginning of humanity's shared memory. It keeps an encrypted copy of your engram safe and up to date, lets you open it from anywhere, lets the people you choose talk with your Specters, helps those who seek what you know to find you, lets you earn from it, and connects your phone to your computer wherever you are. Organizations can run their own. BlackShard works fully without it."
+      },
+      "specters": {
+        "q": "What is a Specter?",
+        "a": "A side of your clone that you open to others. Each Specter knows only the parts of your life you choose: one can carry everything for your family and the generations after you, another only your work for colleagues, another your story for researchers. You decide who can talk with it and whether it asks a price, and you can try it yourself before opening it to anyone."
+      },
+      "collectivePrivacy": {
+        "q": "Can Obsidian Collective read my engram?",
+        "a": "No. Your copy and your conversations are encrypted on your computer before they leave it, with a key only your password opens, and your password never leaves your computer. Collective keeps and carries them but cannot open them; nobody can, not even the people who run it. The only thing it can see is what you open through your Specters so that others can find you, and you can take that back at any time."
+      },
+      "collectiveCost": {
+        "q": "Does Obsidian Collective cost money?",
+        "a": "Yes, while BlackShard itself stays free whether you join Collective or not. Collective is an optional paid service: it runs on credits that pay for keeping your copy and for what it carries, and when you earn through your Specters, Collective keeps a commission. Current prices are always shown in the app, on the Collective page. In an organization's own Collective, the organization provides the balance."
       }
     }
   },

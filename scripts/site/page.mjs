@@ -48,6 +48,15 @@ const ICONS = {
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  ghost: '<path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  sliders: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
 };
 
 const GITHUB_MARK =
@@ -76,6 +85,17 @@ const ORDER_FIELDS = [
   { key: "message", type: "textarea", autocomplete: "off", required: false, max: 400, rows: 3, wide: true },
 ];
 const CONNECT = [["api", "code"], ["mcp", "plug"]];
+const COLLECTIVE = [
+  ["sync", "cloud"],
+  ["open", "key"],
+  ["specters", "ghost"],
+  ["found", "search"],
+  ["talk", "experiences"],
+  ["earn", "coins"],
+  ["phone", "phone"],
+  ["organization", "building"],
+];
+const TRUST = [["sealed", "lock"], ["blind", "eyeOff"], ["choice", "sliders"]];
 const AUDIENCE = [
   ["descendants", "sprout"],
   ["loved", "home"],
@@ -458,6 +478,39 @@ function collective(d) {
           <blockquote class="note">${esc(s.note)}</blockquote>
         </div>
       </div>
+      <header class="head cx-head reveal">
+        <p class="kicker">${esc(s.offer.kicker)}</p>
+        <h3 class="h2">${esc(s.offer.title)}</h3>
+        <p class="lead">${esc(s.offer.body)}</p>
+      </header>
+      <ul class="grid4 cx-grid">
+        ${COLLECTIVE.map(
+          ([k, ic], i) => `<li class="card facet reveal" data-spot>
+            ${badge(ic, HUES[i % 3])}
+            <h4 class="h4">${esc(s.items[k].title)}</h4>
+            <p>${esc(s.items[k].body)}</p>
+          </li>`,
+        ).join("")}
+      </ul>
+      <div class="cx-trust reveal">
+        <div class="cx-trust-head">
+          <p class="kicker">${esc(s.trust.kicker)}</p>
+          <h3 class="h3">${esc(s.trust.title)}</h3>
+        </div>
+        <ul class="cx-trust-list">
+          ${TRUST.map(
+            ([k, ic], i) => `<li data-hue="${HUES[i % 3]}">
+              ${badge(ic, HUES[i % 3])}
+              <h4 class="h4">${esc(s.trust.items[k].title)}</h4>
+              <p>${esc(s.trust.items[k].body)}</p>
+            </li>`,
+          ).join("")}
+        </ul>
+      </div>
+      <aside class="free-note cx-note reveal">
+        <h3 class="h4">${icon("info")}<span>${esc(s.cost.title)}</span></h3>
+        <p>${esc(s.cost.body)}</p>
+      </aside>
     </div>
   </section>`;
 }

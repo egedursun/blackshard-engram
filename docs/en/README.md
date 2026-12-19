@@ -12,7 +12,7 @@ This is the technical documentation for BlackShard. To install and use the app, 
 | [OpenAI-compatible API and MCP](http-api.md) | Opening the digital clone to other apps and AI tools: endpoints, parameters, MCP modes, keys with validity and limits, errors and security. |
 | [AI pipeline](ai-pipeline.md) | Every model, the experience pipeline, the memory index and how a chat turn works. |
 | [Engram format](engram-format.md) | The encrypted `.blackshard` export file, byte by byte. |
-| [Obsidian Collective](collective.md) | Cloud Sync, credits and credit keys, opening and downloading a copy, recovery, the requests the app sends and the terms it asks you to accept. |
+| [Obsidian Collective](collective.md) | Cloud Sync, credits and credit keys, earnings and withdrawals, opening and downloading a copy, recovery, Specters, the Discovery Index, conversations, ratings, the phone connection, organizations' own servers, the requests the app sends and the terms it asks you to accept. |
 | [Security](security.md) | Threat model, passwords and secrets, the IPC surface, untrusted content, reporting vulnerabilities. |
 | [Internationalization](internationalization.md) | How translation works in the interface and the core, and how to add a language. |
 | [Development](development.md) | Setup, the browser preview, conventions, checks, test data and releases. |

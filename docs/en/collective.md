@@ -2,7 +2,7 @@
 
 [Türkçe](../tr/collective.md) · English
 
-Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard works fully without it. This document covers the part that exists today: Cloud Sync, credits and credit keys, opening a copy from Collective, recovery, Specters and how what they see is enforced, and the terms the app asks you to accept. Conversations with Specters, the Discovery Index, A2A and H2A conversations and the Managed mobile connection come later.
+Obsidian Collective is BlackShard's optional shared infrastructure. BlackShard works fully without it, and BlackShard itself is free. Collective is a paid service: credits pay for storing copies and the search index, a monthly server share per copy, downloads and the traffic of the Managed phone connection, and Collective takes a commission on what Specters earn. The current prices are on the app's Collective page. This document covers Cloud Sync, credits and credit keys, earnings and withdrawals, opening a copy from Collective, recovery, Specters and how what they see is enforced, the Discovery Index and search, conversations with Specters (A2A and H2A), ratings, the Managed mobile connection, the Collective server and Collective inside an organization, and the terms the app asks you to accept.
 
 The pieces live in three places:
 
@@ -86,7 +86,7 @@ The Credits tab shows the three amounts, when the next blocked earnings open, **
 
 ## Specters
 
-A Specter is a bounded projection of the identity: chosen fields of the engram, what falls in them, and the assets allowed. Every profile has four ready-made Specters (Legacy, Bond, Expert, Probe) and up to 16 Customs. Definitions are kept in the profile database (`src-tauri/src/specters/`, settings `specters` and `specters.hidden`) and travel with exports and copies; an imported or downloaded profile, and a profile whose copy is deleted, gets all of them turned off. Conversations with other people come in a later stage; the owner can already try any Specter in their own chat.
+A Specter is a bounded projection of the identity: chosen fields of the engram, what falls in them, and the assets allowed. Every profile has four ready-made Specters (Legacy, Bond, Expert, Probe) and up to 16 Customs. Definitions are kept in the profile database (`src-tauri/src/specters/`, settings `specters` and `specters.hidden`) and travel with exports and copies; an imported or downloaded profile, and a profile whose copy is deleted, gets all of them turned off. Other people talk to them as described under [Conversations](#conversations); the owner can also try any Specter in their own chat.
 
 - **Ready-made Specters** start off, can't be deleted, and keep the field lists written in `src-tauri/engrave/specters.json` by permanent field id (Legacy has every field). Their settings change.
 - **Customs** are made from a name (1 to 64 characters, unique ignoring case), a description (100 to 300 characters: who it is for and what it knows), fields chosen section by section from the 45 sections of the Engrave schema (optionally starting from a ready-made template) and a mode. The name, description and fields can't change later; a Custom can only be deleted, which takes its card with it.

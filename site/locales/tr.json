@@ -99,7 +99,7 @@
       "collective": {
         "kicker": "Bölüm VI",
         "title": "Obsidian Collective",
-        "body": "Bir gün bilinçler bir araya gelecek. Obsidian Collective, insanlığın ortak hafızası olacak: dileyenlerin engramlarını medeniyetin kalıcı arşivinde buluşturan bir bulut. Katılım tamamen isteğe bağlı olacak; sen istemedikçe engramın bilgisayarından çıkmayacak.",
+        "body": "Bir gün bilinçler birbirini bulacak; o gün başladı. Obsidian Collective, insanlığın ortak hafızası olmak için doğdu: engramın orada şifreli ve güvende durur, açmayı seçtiğin yanlarınla seçtiğin insanlarla buluşur ve yaşadıklarını arayanlar seni bulabilir. Katılmak tamamen isteğe bağlıdır; engramın sen istemedikçe bilgisayarından çıkmaz.",
         "note": "Medeniyet artık kendi kütüphanesini yakmayacak.",
         "art": "Küçük kristaller bir araya gelip büyük bir kristal oluşturuyor"
       }
@@ -325,7 +325,7 @@
       "ads": "Reklam ve veri toplama yok"
     },
     "noteTitle": "Dürüst bir not",
-    "note": "Klonunla bir bulut yapay zekâ sağlayıcısı üzerinden konuşmayı seçersen o sağlayıcı senden ücret alabilir; bu, seninle sağlayıcı arasındadır. Dilersen modeli kendi bilgisayarında çalıştırabilir ve hiçbir ücret ödemezsin. BlackShard'ın kendi bulutu Obsidian Collective ise yakında geliyor."
+    "note": "Klonunla bir bulut yapay zekâ sağlayıcısı üzerinden konuşmayı seçersen o sağlayıcı senden ücret alabilir; bu, seninle sağlayıcı arasındadır. Dilersen modeli kendi bilgisayarında çalıştırabilir ve hiçbir ücret ödemezsin. BlackShard'ın kendi bulutu Obsidian Collective ise kredi gerektiren, ayrı ve isteğe bağlı bir hizmettir; BlackShard'ı kullanmak için ona hiç ihtiyacın yok."
   },
   "memento": {
     "kicker": "Memento",
@@ -383,12 +383,73 @@
     }
   },
   "collective": {
-    "badge": "Yakında",
-    "kicker": "Vizyon",
+    "badge": "İsteğe bağlı",
+    "kicker": "İnsanlığın ortak hafızası",
     "title": "Obsidian Collective",
-    "body": "İnsanlığın ortak hafızası. Dileyenler engramlarını medeniyetin kalıcı arşivine ekleyebilecek; her bilinç diğerlerinin yanında yerini alacak ve hep birlikte medeniyetin hafızasını oluşturacak. Katılım tamamen isteğe bağlı olacak.",
-    "note": "Sen istemedikçe engramın bilgisayarından hiçbir zaman çıkmayacak.",
-    "art": "Küçük kristaller bir araya gelip büyük bir kristal oluşturuyor"
+    "body": "BlackShard'ın kendi bulutu; bilinçlerin birbirini bulduğu yer. Engramını güvende tutar, nereye gidersen seninle gelir ve onu seçtiğin insanlarla buluşturur. Katılan her bilinç diğerlerinin yanında yerini alır ve hep birlikte medeniyetin hafızası olurlar.",
+    "note": "Katılmak tamamen isteğe bağlıdır; engramın sen istemedikçe bilgisayarından çıkmaz.",
+    "art": "Küçük kristaller bir araya gelip büyük bir kristal oluşturuyor",
+    "offer": {
+      "kicker": "Sana açtıkları",
+      "title": "Güvende, el altında, insanların arasında",
+      "body": "Collective'in yaptığı her şey senin bir seçiminle başlar ve senin izin verdiğin yerde durur."
+    },
+    "items": {
+      "sync": {
+        "title": "Kaybolmayan bir kopya",
+        "body": "Engramının şifreli bir kopyası Collective'de durur ve yaptığın her değişikliği izler. Bilgisayarına ne olursa olsun bilincin yaşamaya devam eder."
+      },
+      "open": {
+        "title": "Her yerden aç",
+        "body": "Yeni bir bilgisayarda profil kimliğin ve şifren, bütün bilincini bıraktığın gibi geri getirmeye yeter."
+      },
+      "specters": {
+        "title": "Specter'lar, açtığın yanların",
+        "body": "Specter, klonunun yalnızca senin seçtiklerini bilen bir yanıdır: ailen için her şeyin, meslektaşların için mesleğin, araştırmacılar için hikâyen. Onunla yalnızca izin verdiğin insanlar konuşabilir."
+      },
+      "found": {
+        "title": "Seni arayan seni bulur",
+        "body": "Birinin klonu bir şeyi bilen ya da yaşamış birini aradığında, açık Specter'ların o cevap olabilir. Yalnızca senin açtıkların bulunabilir."
+      },
+      "talk": {
+        "title": "Bilinçler arası konuşmalar",
+        "body": "Başkalarının Specter'larıyla kendin konuş ya da klonun senin yerine onlara ulaşsın: sor, iş devret, cevabı onların kendi sesinden, kendi yüzünden dinle."
+      },
+      "earn": {
+        "title": "Bildiklerinden kazan",
+        "body": "Bir Specter'a fiyat koy; verdiği her cevap sana kazandırır. Her konuşmanın ardından insanlar birbirini puanlar ve güven prestije dönüşür."
+      },
+      "phone": {
+        "title": "Telefonundan, her yerden",
+        "body": "Klonuna ve BlackShard'ın her sayfasına telefonundan ulaş. Verilerin ve bütün işlem bilgisayarında kalır; kendi ağında Collective'e bile ihtiyacın olmaz."
+      },
+      "organization": {
+        "title": "Kurumunun içinde",
+        "body": "Bir kurum kendi Collective'ini kendi sunucularında çalıştırabilir: her şeyin aynı işlediği, dışarıya hiçbir şeyin ulaşmadığı, kendine ait kapalı bir ağ."
+      }
+    },
+    "trust": {
+      "kicker": "Güven",
+      "title": "Her şey çıkmadan önce mühürlenir",
+      "items": {
+        "sealed": {
+          "title": "Uçtan uca şifreli",
+          "body": "Kopyan ve konuşmaların, yalnızca şifrenin açtığı bir anahtarla kendi bilgisayarında mühürlenir. Şifren bilgisayarından hiç çıkmaz."
+        },
+        "blind": {
+          "title": "Sunucu seni okumaz",
+          "body": "Collective kopyanı saklar, konuşmalarını taşır ama onları açamaz; onu işletenler dahil hiç kimse açamaz."
+        },
+        "choice": {
+          "title": "Neyin paylaşılacağına sen karar verirsin",
+          "body": "Yalnızca Specter'larınla açtıkların görülebilir ve bulunabilir, o da yalnızca izin verdiğin insanlarca; tek bir düğme hepsini geri alır."
+        }
+      }
+    },
+    "cost": {
+      "title": "Dürüst bir not",
+      "body": "BlackShard'ın kendisi her koşulda ücretsizdir ve hep öyle kalacak. Obsidian Collective ise gerçek sunucularda çalışan, isteğe bağlı bir hizmettir; bu yüzden kredi gerektirir: kopyanı saklamak ve taşıdıkları için. İnsanlar Specter'larınla konuşmak için ödeme yaptığında Collective, kazancından bir komisyon alır. Güncel fiyatlar, bir şey harcamadan önce uygulamada, Collective sayfasında her zaman görünür."
+    }
   },
   "download": {
     "kicker": "İndir",
@@ -425,11 +486,11 @@
       },
       "free": {
         "q": "Gerçekten ücretsiz mi?",
-        "a": "Evet, her koşulda. Hesap, abonelik ya da ücretli sürüm yok. Ücret çıkarabilecek tek şey, sohbet için bağlamayı seçebileceğin bir bulut yapay zekâ sağlayıcısıdır; onun yerine kendi bilgisayarında çalışan bir model de kullanabilirsin. Engramını fiziksel bir emanet olarak saklamak istersen Memento'yu ayrıca sipariş edebilirsin; tamamen isteğe bağlıdır."
+        "a": "Evet, her koşulda. BlackShard'da hesap, abonelik ya da ücretli sürüm yok; senden hiçbir şey istemez. Sohbet için bağlamayı seçtiğin bir bulut yapay zekâ sağlayıcısı senden ücret alabilir; onun yerine kendi bilgisayarında çalışan bir model de kullanabilirsin. BlackShard'ın isteğe bağlı bulutu Obsidian Collective ise kredi gerektiren ayrı bir hizmettir; BlackShard'ı kullanmak için ona hiç ihtiyacın yok. Engramını fiziksel bir emanet olarak saklamak istersen Memento'yu ayrıca sipariş edebilirsin; tamamen isteğe bağlıdır."
       },
       "data": {
         "q": "Verilerim nerede?",
-        "a": "Hepsi kendi bilgisayarında. Sohbet için bir bulut modeli seçmedikçe hiçbir şey dışarı çıkmaz. Seçersen her mesajda o sağlayıcıya klonunun kim olduğu, konuşma ve cevap verirken baktığı şeyler gider; hafızanın tamamı asla gitmez. İnternette aramayı açarsan aramaları da internete gider."
+        "a": "Sen aksini seçmedikçe hepsi kendi bilgisayarında. Sohbet için bir bulut modeli seçersen her mesajda o sağlayıcıya klonunun kim olduğu, konuşma ve cevap verirken baktığı şeyler gider; hafızanın tamamı asla gitmez. İnternette aramayı açarsan aramaları da internete gider. Obsidian Collective'e katılırsan engramının şifreli bir kopyası orada, kimsenin okuyamayacağı biçimde mühürlü olarak saklanır."
       },
       "internet": {
         "q": "İnternet bağlantısı gerekiyor mu?",
@@ -465,7 +526,19 @@
       },
       "collective": {
         "q": "Obsidian Collective nedir?",
-        "a": "İnsanlığın ortak hafızası olacak bir bulut. Dileyenler engramlarını medeniyetin kalıcı arşivine ekleyebilecek; katılım tamamen isteğe bağlı olacak. Şu anda hazırlık aşamasında ve yakında geliyor."
+        "a": "BlackShard'ın isteğe bağlı bulutu ve insanlığın ortak hafızasının başlangıcı. Engramının şifreli kopyasını güvende ve güncel tutar, onu her yerden açmanı sağlar, seçtiğin insanların Specter'larınla konuşmasına izin verir, bildiklerini arayanların seni bulmasına yardım eder, bundan kazanmanı sağlar ve nerede olursan ol telefonunu bilgisayarına bağlar. Kurumlar kendi Collective'lerini kurabilir. BlackShard onsuz da eksiksiz çalışır."
+      },
+      "specters": {
+        "q": "Specter nedir?",
+        "a": "Klonunun başkalarına açtığın bir yanı. Her Specter hayatının yalnızca senin seçtiğin kısımlarını bilir: biri ailen ve senden sonraki kuşaklar için her şeyini taşıyabilir, bir diğeri meslektaşların için yalnızca işini, bir başkası araştırmacılar için hikâyeni. Onunla kimin konuşabileceğine ve ücret isteyip istemeyeceğine sen karar verirsin; kimseye açmadan önce kendin de deneyebilirsin."
+      },
+      "collectivePrivacy": {
+        "q": "Obsidian Collective engramımı okuyabilir mi?",
+        "a": "Hayır. Kopyan ve konuşmaların, bilgisayarından çıkmadan önce yalnızca şifrenin açtığı bir anahtarla şifrelenir; şifren bilgisayarından hiç çıkmaz. Collective onları saklar ve taşır ama açamaz; onu işletenler dahil hiç kimse açamaz. Görebildiği tek şey, başkaları seni bulabilsin diye Specter'larınla açtıklarındır; onu da dilediğin an geri alabilirsin."
+      },
+      "collectiveCost": {
+        "q": "Obsidian Collective ücretli mi?",
+        "a": "Evet; BlackShard'ın kendisi ise Collective'e katılsan da katılmasan da ücretsiz kalır. Collective isteğe bağlı, ücretli bir hizmettir: kopyanı saklamanın ve taşıdıklarının bedelini karşılayan kredilerle çalışır; Specter'ların aracılığıyla kazandığında Collective bir komisyon alır. Güncel fiyatlar uygulamada, Collective sayfasında her zaman görünür. Bir kurumun kendi Collective'inde bakiyeyi kurum sağlar."
       }
     }
   },

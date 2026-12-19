@@ -2,7 +2,7 @@
 
 Türkçe · [English](../en/collective.md)
 
-Obsidian Collective, BlackShard'ın isteğe bağlı ortak altyapısıdır; BlackShard onsuz da eksiksiz çalışır. Bu belge bugün var olan kısmı anlatır: Cloud Sync, krediler ve kredi anahtarları, Collective'den kopya açmak, kurtarma, Specter'lar ve gördüklerinin nasıl zorlandığı, uygulamanın kabul etmeni istediği koşullar. Specter'larla konuşmalar, Discovery Index, A2A ve H2A konuşmaları ve mobilde Managed bağlantı daha sonra gelecek.
+Obsidian Collective, BlackShard'ın isteğe bağlı ortak altyapısıdır; BlackShard onsuz da eksiksiz çalışır ve BlackShard'ın kendisi ücretsizdir. Collective ise ücretli bir hizmettir: krediler kopyaların ve arama endeksinin depolanmasını, kopya başına aylık sunucu payını, indirmeleri ve mobilde Managed bağlantının trafiğini karşılar; Specter'ların kazancından da Collective komisyon alır. Güncel fiyatlar uygulamanın Collective sayfasındadır. Bu belge Cloud Sync'i, kredileri ve kredi anahtarlarını, kazancı ve çekimi, Collective'den kopya açmayı, kurtarmayı, Specter'ları ve gördüklerinin nasıl zorlandığını, Discovery Index'i ve aramayı, Specter'larla konuşmaları (A2A ve H2A), puanlamayı, mobilde Managed bağlantıyı, Collective sunucusunu ve kurum içi Collective'i, uygulamanın kabul etmeni istediği koşulları anlatır.
 
 Parçalar üç yerde durur:
 
@@ -86,7 +86,7 @@ Krediler sekmesi bu üç tutarı, bir sonraki blokajın ne zaman açılacağın�
 
 ## Specter'lar
 
-Specter, kimliğin sınırlı bir projeksiyonudur: engramın seçilmiş alanları, o alanlara düşen içerik ve izin verilen varlıklar. Her profilin dört hazır Specter'ı (Legacy, Bond, Expert, Probe) ve en fazla 16 Custom'ı vardır. Tanımlar profil veritabanında durur (`src-tauri/src/specters/`, `specters` ve `specters.hidden` ayarları) ve dışa aktarım ile kopyalarla taşınır; içe aktarılan ya da indirilen profilde ve kopyası silinen profilde hepsi kapalı gelir. Başkalarıyla konuşmalar sonraki aşamada gelir; sahibi her Specter'ı şimdiden kendi sohbetinde deneyebilir.
+Specter, kimliğin sınırlı bir projeksiyonudur: engramın seçilmiş alanları, o alanlara düşen içerik ve izin verilen varlıklar. Her profilin dört hazır Specter'ı (Legacy, Bond, Expert, Probe) ve en fazla 16 Custom'ı vardır. Tanımlar profil veritabanında durur (`src-tauri/src/specters/`, `specters` ve `specters.hidden` ayarları) ve dışa aktarım ile kopyalarla taşınır; içe aktarılan ya da indirilen profilde ve kopyası silinen profilde hepsi kapalı gelir. Başkaları onlarla [Konuşmalar](#konuşmalar) bölümünde anlatıldığı gibi konuşur; sahibi her Specter'ı kendi sohbetinde de deneyebilir.
 
 - **Hazır Specter'lar** kapalı başlar, silinemez ve `src-tauri/engrave/specters.json` dosyasında kalıcı alan id'leriyle yazılı alan listelerini korur (Legacy'de bütün alanlar vardır). Ayarları değişir.
 - **Custom'lar** bir ad (1–64 karakter, büyük küçük harf ayırt edilmeden tek), bir açıklama (100–300 karakter: kimin için olduğu ve neyi bildiği), Engrav şemasının 45 bölümünden bölüm bölüm seçilen alanlar (istenirse hazır bir şablondan başlayarak) ve bir modla oluşturulur. Adı, açıklaması ve alanları sonradan değişmez; Custom yalnızca silinebilir ve kartı da onunla gider.

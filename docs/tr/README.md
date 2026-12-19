@@ -12,7 +12,7 @@ Bu, BlackShard'ın teknik belgeleridir. Uygulamayı kurmak ve kullanmak için [R
 | [OpenAI uyumlu API ve MCP](http-api.md) | Dijital ikizi başka uygulamalara ve yapay zekâ araçlarına açmak: uç noktalar, parametreler, MCP modları, geçerlilik süreli ve sınırlı anahtarlar, hatalar ve güvenlik. |
 | [Yapay zekâ hattı](ai-pipeline.md) | Tüm modeller, yaşantı işleme hattı, hafıza dizini ve bir sohbet turunun işleyişi. |
 | [Engram formatı](engram-format.md) | Şifreli `.blackshard` dışa aktarım dosyası, bayt bayt. |
-| [Obsidian Collective](collective.md) | Cloud Sync, krediler ve kredi anahtarları, kopya açıp indirmek, kurtarma, uygulamanın gönderdiği istekler ve kabul etmeni istediği koşullar. |
+| [Obsidian Collective](collective.md) | Cloud Sync, krediler ve kredi anahtarları, kazanç ve çekim, kopya açıp indirmek, kurtarma, Specter'lar, Discovery Index, konuşmalar, puanlama, telefon bağlantısı, kurumların kendi sunucuları, uygulamanın gönderdiği istekler ve kabul etmeni istediği koşullar. |
 | [Güvenlik](security.md) | Tehdit modeli, şifreler ve gizli bilgiler, IPC yüzeyi, güvenilmeyen içerik, güvenlik açığı bildirimi. |
 | [Çok dillilik](internationalization.md) | Arayüzde ve çekirdekte çevirinin nasıl çalıştığı ve yeni bir dilin nasıl ekleneceği. |
 | [Geliştirme](development.md) | Kurulum, tarayıcı önizlemesi, kurallar, denetimler, test verisi ve sürüm yayınlama. |
