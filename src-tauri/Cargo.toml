@@ -123,6 +123,7 @@ vulkan = ["whisper-rs/vulkan"]
 cuda = ["whisper-rs/cuda"]
 
 [patch.crates-io]
+libp2p-webrtc = { path = "../crates/libp2p-webrtc" }
 webrtc = { path = "../crates/webrtc" }
 turn = { path = "../crates/turn" }
 
