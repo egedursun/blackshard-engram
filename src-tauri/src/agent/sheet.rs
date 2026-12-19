@@ -752,6 +752,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_spreadsheet_function_answers_and_bad_input_gives_its_error() {
+        let row = |formulas: &[&str]| compute(&parse_csv(&format!("3,4,-2.5,metin\n{}", formulas.join(","))), false).remove(1);
+        let n = |x: f64| V::Number(x);
+        let e = |x: &str| V::Error(x.into());
+        assert_eq!(row(&["=PRODUCT(A1:B1)", "=MIN(A1:C1)", "=MAX(A1:C1)", "=MEDIAN(A1:C1)", "=MEDIAN(A1:B1)", "=COUNT(A1:D1)", "=COUNTA(A1:D1)", "=AVG(A1:B1)"]), vec![n(12.0), n(-2.5), n(4.0), n(3.0), n(3.5), n(3.0), n(4.0), n(3.5)]);
+        assert_eq!(row(&["=MIN(D1:D1)", "=MAX(D1:D1)", "=MEDIAN(D1:D1)", "=AVERAGE(D1:D1)", "=SUM(D1)"]), vec![n(0.0), n(0.0), e("#NUM!"), e("#DIV/0!"), e("#VALUE!")], "a range skips text, a single cell of text is an error");
+        assert_eq!(row(&["=ABS(C1)", "=ROUND(2.345;2)", "=ROUNDUP(C1)", "=ROUNDDOWN(2.99;1)", "=INT(C1)", "=SQRT(16)", "=SQRT(C1)", "=ABS()", "=ROUND(1;D1)", "=ABS(D1)"]), vec![n(2.5), n(2.35), n(-3.0), n(2.9), n(-3.0), n(4.0), e("#NUM!"), e("#VALUE!"), e("#VALUE!"), e("#VALUE!")]);
+        assert_eq!(row(&["=IF(A1>B1;1;2)", "=IF(A1<B1)", "=IF(A1>B1)", "=IF()", "=IF(D1;1;2)", "=AND(A1>1;B1>1)", "=OR(A1>9;B1>9)", "=AND(D1)", "=NOT(A1>B1)", "=NOT()", "=NOT(D1)"]), vec![n(2.0), V::Bool(true), V::Bool(false), e("#VALUE!"), e("#VALUE!"), V::Bool(true), V::Bool(false), e("#VALUE!"), V::Bool(true), e("#VALUE!"), e("#VALUE!")]);
+        assert_eq!(row(&["=LEN(D1)", "=UPPER(D1)", "=LOWER(\"ABC\")", "=TRIM(\"  a   b \")", "=LEN()", "=CONCATENATE(A1;D1)", "=LEN(1/0)", "=CONCAT(1/0)"]), vec![n(5.0), V::Text("METIN".into()), V::Text("abc".into()), V::Text("a b".into()), e("#VALUE!"), V::Text("3metin".into()), e("#DIV/0!"), e("#DIV/0!")]);
+    }
+
+    #[test]
     fn formulas_compute_like_a_spreadsheet_and_errors_and_loops_are_named() {
         let text = "Ürün,Adet,Fiyat,Tutar\nÇay,2,15.5,=B2*C2\n\"Simit, susamlı\",3,10,=B3*C3\nToplam,=SUM(B2:B3),,=SUM(D2:D3)\nOrtalama,,,=ROUND(AVERAGE(D2:D3);1)\nPahalı mı,,,\"=IF(D4>50,\"\"evet\"\",\"\"hayır\"\")\"\nHata,,,=D2/0\nDöngü,,,=D8+1\nAd,,,=CONCAT(A2;\" & \";A3)\nYüzde,,,=50%*D4";
         let cells = parse_csv(text);
