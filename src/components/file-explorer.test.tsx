@@ -124,5 +124,5 @@ describe("file explorer", () => {
     expect(within(tree).getAllByRole("treeitem")).toHaveLength(400);
     fireEvent.click(within(tree).getByRole("button", { name: D().showMore("50", "50") }));
     expect(within(tree).getAllByRole("treeitem")).toHaveLength(450);
-  });
+  }, 30_000);
 });

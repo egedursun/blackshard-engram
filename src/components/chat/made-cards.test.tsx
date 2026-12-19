@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -59,6 +59,7 @@ describe("drawings in chat", () => {
     );
     const open = await screen.findByRole("button", { name: t.chat.drawing.open("Kapadokya balonları") });
     expect(screen.getByText(t.archive.card.proactive)).toBeInTheDocument();
+    await act(async () => undefined);
     await user.click(open);
     expect(await screen.findByRole("dialog", {}, { timeout: 4000 })).toBeInTheDocument();
   });

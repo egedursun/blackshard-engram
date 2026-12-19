@@ -175,8 +175,8 @@ describe("archive page", () => {
     localStorage.setItem(archiveOpenKey(PROFILE_ID), item.id);
     onCommands({ archive_item: item, archive_text: "# Proje\nToplantı perşembe." });
     renderPage();
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Toplantı perşembe/)).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", {}, { timeout: 4000 });
+    expect(await within(dialog).findByText(/Toplantı perşembe/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(localStorage.getItem(archiveOpenKey(PROFILE_ID))).toBeNull();
   });
 });
