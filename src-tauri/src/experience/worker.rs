@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use rusqlite::params;
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 
 use super::audio_in::{self, RATE};
 use super::speech::{self, cosine, normalize, Models};
@@ -67,21 +67,21 @@ impl Worker {
         }
     }
 
-    fn report(&self, app: &AppHandle, profile: &str, progress: Progress) {
+    fn report<R: Runtime>(&self, app: &AppHandle<R>, profile: &str, progress: Progress) {
         crate::alerts::emit_shown(app, profile, PROGRESS_EVENT, &progress);
         if let Ok(mut map) = self.progress.lock() {
             map.insert(progress.id.clone(), progress);
         }
     }
 
-    fn done(&self, app: &AppHandle, profile: &str, id: &str) {
+    fn done<R: Runtime>(&self, app: &AppHandle<R>, profile: &str, id: &str) {
         if let Ok(mut map) = self.progress.lock() {
             map.remove(id);
         }
         crate::alerts::emit_shown(app, profile, CHANGED_EVENT, id);
     }
 
-    async fn ensure_models(&self, app: &AppHandle, profile: &str, models_dir: &Path, id: &str) -> AppResult<Arc<Models>> {
+    async fn ensure_models<R: Runtime>(&self, app: &AppHandle<R>, profile: &str, models_dir: &Path, id: &str) -> AppResult<Arc<Models>> {
         if !models_ready(models_dir) {
             let client = crate::fetch::client()?;
             let total: u64 = crate::model::SPEECH_ASSETS.iter().map(|a| a.bytes).sum();
@@ -94,7 +94,7 @@ impl Worker {
         tauri::async_runtime::spawn_blocking(move || Models::shared(&dir)).await.map_err(|e| AppError::Internal(e.to_string()))?
     }
 
-    pub fn kick(state: AppState, app: AppHandle) {
+    pub fn kick<R: Runtime>(state: AppState, app: AppHandle<R>) {
         if state.experiences.running.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -165,7 +165,7 @@ fn next_item(state: &AppState, after: Option<&str>) -> Option<(Arc<crate::state:
     })
 }
 
-async fn process(state: &AppState, app: &AppHandle, data: &Arc<UserData>, id: &str, generation: u64) -> AppResult<()> {
+async fn process<R: Runtime>(state: &AppState, app: &AppHandle<R>, data: &Arc<UserData>, id: &str, generation: u64) -> AppResult<()> {
     let row = store::row(&*data.conn()?, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.experience.not_found")))?;
     if row.source != "audio" {
         store::finish(&*data.conn()?, id, now_ms())?;

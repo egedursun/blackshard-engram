@@ -81,7 +81,7 @@ fn editable(conn: &rusqlite::Connection, id: &str) -> AppResult<()> {
     }
 }
 
-fn changed(app: &AppHandle, id: &str) {
+fn changed<R: tauri::Runtime>(app: &AppHandle<R>, id: &str) {
     crate::alerts::emit_all(app, CHANGED_EVENT, id);
 }
 
@@ -204,7 +204,7 @@ fn save_transcript(data: &UserData, transcript: &Transcript, date: &str, time: O
 }
 
 #[crate::command]
-pub async fn experience_import_file(app: AppHandle, state: State<'_, AppState>, path: String, date: String, time: Option<String>) -> AppResult<Vec<String>> {
+pub async fn experience_import_file<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, path: String, date: String, time: Option<String>) -> AppResult<Vec<String>> {
     let tenant = state.active_data()?;
     let owner = persona(&state)?.name;
     store::valid_date(&date)?;
@@ -267,7 +267,7 @@ pub async fn experience_import_file(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[crate::command]
-pub async fn experience_import_text(app: AppHandle, state: State<'_, AppState>, text: String, date: String, time: Option<String>) -> AppResult<String> {
+pub async fn experience_import_text<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, text: String, date: String, time: Option<String>) -> AppResult<String> {
     let tenant = state.active_data()?;
     let owner = persona(&state)?.name;
     store::valid_date(&date)?;
@@ -286,7 +286,7 @@ pub async fn experience_import_text(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[crate::command]
-pub async fn experience_update_when(app: AppHandle, state: State<'_, AppState>, id: String, date: String, time: Option<String>) -> AppResult<ExperienceDetail> {
+pub async fn experience_update_when<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, date: String, time: Option<String>) -> AppResult<ExperienceDetail> {
     valid_id(&id)?;
     store::valid_date(&date)?;
     let time = store::valid_time(&time)?;
@@ -303,7 +303,7 @@ pub async fn experience_update_when(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[crate::command]
-pub async fn experience_update_segment(app: AppHandle, state: State<'_, AppState>, id: String, seq: i64, text: Option<String>, speaker: Option<String>, clear_speaker: Option<bool>) -> AppResult<()> {
+pub async fn experience_update_segment<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, seq: i64, text: Option<String>, speaker: Option<String>, clear_speaker: Option<bool>) -> AppResult<()> {
     valid_id(&id)?;
     if text.as_ref().map(|t| t.len() > 1_000_000).unwrap_or(false) {
         return Err(AppError::Validation(crate::t!("core.experience.line_too_long")));
@@ -369,7 +369,7 @@ pub async fn experience_new_speaker(state: State<'_, AppState>, id: String) -> A
 
 #[crate::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, id: String, key: String, name: Option<String>, person_id: Option<String>, is_self: bool, remember: bool) -> AppResult<ExperienceDetail> {
+pub async fn experience_set_speaker<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, key: String, name: Option<String>, person_id: Option<String>, is_self: bool, remember: bool) -> AppResult<ExperienceDetail> {
     valid_id(&id)?;
     let picked = match person_id.filter(|p| !p.is_empty()) {
         Some(pid) => {
@@ -447,7 +447,7 @@ pub async fn experience_set_speaker(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[crate::command]
-pub async fn experience_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn experience_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid_id(&id)?;
     let tenant = state.active_data()?;
     let key = id.clone();
@@ -474,7 +474,7 @@ pub async fn experience_delete(app: AppHandle, state: State<'_, AppState>, id: S
 }
 
 #[crate::command]
-pub async fn experience_retry(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn experience_retry<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid_id(&id)?;
     let tenant = state.active_data()?;
     let key = id.clone();
@@ -493,7 +493,7 @@ pub async fn experience_retry(app: AppHandle, state: State<'_, AppState>, id: St
 }
 
 #[crate::command]
-pub async fn experience_resume(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+pub async fn experience_resume<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<()> {
     if state.active_data().is_ok() {
         Worker::kick(state.inner().clone(), app);
     }
@@ -521,4 +521,102 @@ pub async fn experience_search(state: State<'_, AppState>, query: String) -> App
 pub async fn people_list(state: State<'_, AppState>) -> AppResult<Vec<Person>> {
     let tenant = state.active_data()?;
     blocking(move || store::people(&*tenant.conn()?)).await
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{Ipc, Signed};
+        use serde_json::json;
+
+        fn ipc(signed: &Signed) -> Ipc {
+            use super::super::*;
+            Ipc::new(
+                &signed.state,
+                tauri::generate_handler![
+                    experiences_list,
+                    experience_get,
+                    experience_inspect_files,
+                    experience_import_file,
+                    experience_import_text,
+                    experience_update_when,
+                    experience_update_segment,
+                    experience_new_speaker,
+                    experience_set_speaker,
+                    experience_delete,
+                    experience_retry,
+                    experience_resume,
+                    experience_search,
+                    people_list
+                ],
+            )
+        }
+
+        const TALK: &str = "Ben: Anne, bu hafta sonu börek yapalım mı?\nAnnem: Olur kızım, ıspanaklı yaparız.\nBen: Harika!";
+
+        #[test]
+        fn a_conversation_is_imported_edited_relabelled_searched_and_deleted() {
+            let signed = Signed::new("experience");
+            let ipc = ipc(&signed);
+            assert!(ipc.call("experience_import_text", json!({ "text": TALK, "date": "2026-13-01" })).is_err());
+            assert!(ipc.call("experience_import_text", json!({ "text": TALK, "date": "2026-11-20", "time": "25:00" })).is_err());
+            let id = ipc.call("experience_import_text", json!({ "text": TALK, "date": "2026-11-20", "time": "19:30" })).unwrap().as_str().unwrap().to_string();
+            let detail = ipc.call("experience_get", json!({ "id": id })).unwrap();
+            assert_eq!((detail["experience"]["status"].as_str(), detail["segments"].as_array().unwrap().len()), (Some("ready"), 3));
+            let speakers = detail["experience"]["speakers"].as_array().unwrap();
+            assert!(speakers.iter().any(|s| s["isSelf"] == true), "'Ben' is the person themself");
+            let mom = speakers.iter().find(|s| s["isSelf"] == false).unwrap()["key"].as_str().unwrap().to_string();
+            let listed = ipc.call("experiences_list", json!({})).unwrap();
+            assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+            assert_eq!(ipc.call("experience_search", json!({ "query": "börek ıspanaklı" })).unwrap(), json!([id]));
+            assert_eq!(ipc.call("experience_search", json!({ "query": "100%_" })).unwrap(), json!([]), "LIKE wildcards are matched literally");
+            assert_eq!(ipc.call("experience_search", json!({ "query": "a" })).unwrap(), json!([]), "one-letter terms are ignored");
+            let moved = ipc.call("experience_update_when", json!({ "id": id, "date": "2026-11-21", "time": null })).unwrap();
+            assert_eq!((moved["experience"]["occurredOn"].as_str(), moved["experience"]["startTime"].as_str()), (Some("2026-11-21"), None));
+            ipc.call("experience_update_segment", json!({ "id": id, "seq": 2, "text": "Olur kızım, peynirli yaparız." })).unwrap();
+            assert_eq!(ipc.call("experience_search", json!({ "query": "peynirli" })).unwrap(), json!([id]));
+            assert!(ipc.call("experience_update_segment", json!({ "id": id, "seq": 2, "speaker": "S9" })).is_err(), "an unknown speaker is refused");
+            let extra = ipc.call("experience_new_speaker", json!({ "id": id })).unwrap().as_str().unwrap().to_string();
+            ipc.call("experience_update_segment", json!({ "id": id, "seq": 3, "speaker": extra })).unwrap();
+            ipc.call("experience_update_segment", json!({ "id": id, "seq": 3, "speaker": "self" })).unwrap();
+            ipc.call("experience_update_segment", json!({ "id": id, "seq": 1, "clearSpeaker": true })).unwrap();
+            let named = ipc.call("experience_set_speaker", json!({ "id": id, "key": mom, "name": "Annem", "isSelf": false, "remember": true })).unwrap();
+            let person = named["people"].as_array().unwrap().iter().find(|p| p["name"] == "Annem").expect("remembering a name keeps the person");
+            assert_eq!(ipc.call("people_list", json!({})).unwrap().as_array().unwrap().len(), 1);
+            let person_id = person["id"].as_str().unwrap().to_string();
+            let merged = ipc.call("experience_set_speaker", json!({ "id": id, "key": extra, "personId": person_id, "isSelf": false, "remember": false })).unwrap();
+            assert_eq!(merged["experience"]["speakers"].as_array().unwrap().iter().filter(|s| s["personId"] == person_id.as_str()).count(), 1, "two labels for one person become one speaker");
+            assert!(ipc.call("experience_set_speaker", json!({ "id": id, "key": "S77", "isSelf": true, "remember": false })).is_err());
+            assert!(ipc.call("experience_set_speaker", json!({ "id": id, "key": mom, "personId": "f".repeat(32), "isSelf": false, "remember": false })).is_err());
+            assert!(ipc.call("experience_set_speaker", json!({ "id": id, "key": mom, "name": "x".repeat(81), "isSelf": false, "remember": false })).is_err());
+            assert!(ipc.call("experience_retry", json!({ "id": id })).is_err(), "a typed conversation has nothing to reprocess");
+            ipc.call("experience_resume", json!({})).unwrap();
+            ipc.call("experience_delete", json!({ "id": id })).unwrap();
+            assert!(ipc.call("experience_get", json!({ "id": id })).is_err());
+            assert!(ipc.call("experience_delete", json!({ "id": "../x" })).is_err());
+        }
+
+        #[test]
+        fn files_are_inspected_and_imported_without_touching_the_original() {
+            let signed = Signed::new("experience-files");
+            let ipc = ipc(&signed);
+            let srt = signed.dir.join("konusma.srt");
+            std::fs::write(&srt, "1\n00:00:01,000 --> 00:00:03,500\nElif: Nasılsın?\n\n2\n00:00:04,000 --> 00:00:06,000\nAhmet: İyiyim, sen?\n").unwrap();
+            let wav = signed.dir.join("ses.wav");
+            crate::audio::write_wav(&wav, &vec![0.1f32; 16_000]).unwrap();
+            let broken = signed.dir.join("bozuk.mp3");
+            std::fs::write(&broken, b"not audio").unwrap();
+            let picked = ipc.call("experience_inspect_files", json!({ "paths": [srt, wav, broken, signed.dir.join("yok.txt")] })).unwrap();
+            let picked = picked.as_array().unwrap();
+            assert_eq!((picked[0]["kind"].as_str(), picked[0]["conversations"].as_u64(), picked[0]["error"].is_null()), (Some("text"), Some(1), true));
+            assert_eq!((picked[1]["kind"].as_str(), picked[1]["durationMs"].as_i64()), (Some("audio"), Some(1000)));
+            assert!(picked[2]["error"].is_string() && picked[3]["error"].is_string());
+            let ids = ipc.call("experience_import_file", json!({ "path": srt, "date": "2026-01-02" })).unwrap();
+            assert_eq!(ids.as_array().unwrap().len(), 1);
+            assert!(srt.is_file(), "the original file stays where it was");
+            assert!(ipc.call("experience_import_file", json!({ "path": signed.dir.join("yok.txt"), "date": "2026-01-02" })).is_err());
+            let ahmet = ipc.call("experience_get", json!({ "id": ids[0] })).unwrap();
+            assert!(ahmet["experience"]["speakers"].as_array().unwrap().iter().any(|s| s["name"] == "Ahmet"));
+        }
+    }
 }
