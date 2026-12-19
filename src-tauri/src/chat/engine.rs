@@ -501,3 +501,82 @@ mod home_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod helper_tests {
+    use super::*;
+
+    #[test]
+    fn executables_are_looked_for_on_the_path_and_in_the_usual_install_folders() {
+        let found = path_candidates("claude");
+        let name = exe_name("claude");
+        assert!(found.iter().all(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("claude"))));
+        if let Some(h) = home() {
+            assert!(found.contains(&h.join(".local").join("bin").join(&name)) && found.contains(&h.join(".bun").join("bin").join(&name)));
+        }
+        if let Some(first) = std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).next()) {
+            assert_eq!(found[0], first.join(&name), "the PATH comes first");
+        }
+        assert_eq!(find_url("Open https://claude.ai/oauth?code=1, then come back."), Some("https://claude.ai/oauth?code=1".to_string()));
+        assert_eq!(find_url("http://plain.example is not offered"), None);
+        assert!(safe_id("0b1c-22") && !safe_id("../x") && !safe_id("") && !safe_id(&"a".repeat(81)));
+        assert_eq!(sanitized(Path::new("/tmp/a b.c")), "-tmp-a-b-c");
+    }
+
+    #[test]
+    fn earlier_turns_are_given_to_a_fresh_engine_with_summaries_unlabelled() {
+        assert_eq!(render_history(&[]), None);
+        let turns = vec![(crate::chat::SUMMARY_ROLE.to_string(), " Özet: tatil planı ".to_string()), ("user".to_string(), "Nereye gidelim?".to_string()), ("assistant".to_string(), "Kaş olabilir.".to_string())];
+        let text = render_history(&turns).unwrap();
+        assert!(text.starts_with(&crate::t!("ai.chat.history.open")) && text.ends_with(&crate::t!("ai.chat.history.close")));
+        assert!(text.contains("\nÖzet: tatil planı\n"), "{text}");
+        assert!(text.contains(&format!("[{}]\nNereye gidelim?", crate::t!("ai.chat.history.user"))) && text.contains(&format!("[{}]\nKaş olabilir.", crate::t!("ai.chat.history.assistant"))));
+    }
+
+    #[cfg(unix)]
+    mod integration {
+        use super::*;
+
+        #[tokio::test]
+        async fn an_installer_runs_from_its_address_and_a_failing_one_reports_its_last_lines() {
+            let dir = crate::testing::TempDir::new("engine-installer");
+            std::fs::write(dir.join("ok.sh"), "echo kuruluyor\nexit 0\n").unwrap();
+            std::fs::write(dir.join("bad.sh"), "echo bir\necho iki\necho 'ağ yok' >&2\nexit 7\n").unwrap();
+            let url = |name: &str| format!("file://{}", dir.join(name).display());
+            run_installer("Claude Code", &url("ok.sh"), "unused", &dir.join("ok.log")).await.unwrap();
+            assert!(std::fs::read_to_string(dir.join("ok.log")).unwrap().contains("kuruluyor"));
+            let Err(AppError::Model(message)) = run_installer("Claude Code", &url("bad.sh"), "unused", &dir.join("bad.log")).await else { panic!("a failing installer is an error") };
+            assert!(message.contains("ağ yok") && message.contains("iki"), "{message}");
+            assert!(shell_lookup("rm;ls").await.is_none(), "only plain names are looked up through the shell");
+        }
+
+        #[tokio::test]
+        async fn a_sign_in_hands_back_the_address_the_cli_prints_and_can_be_cancelled() {
+            let dir = crate::testing::TempDir::new("engine-login");
+            let cli = crate::testing::FakeCli::new(&dir.join("bin"), "claude", "1.0.0", "Visit https://claude.ai/oauth/authorize?code=abc. to sign in\n", "", 0, true);
+            let login = Login::default();
+            let home = Home::at(dir.join("engines"));
+            let url = login.start("Claude Code", &cli.exe, &["auth", "login"], &home).await.unwrap();
+            assert_eq!(url.as_deref(), Some("https://claude.ai/oauth/authorize?code=abc"));
+            assert_eq!(cli.args(), ["auth", "login"]);
+            login.cancel();
+            login.cancel();
+        }
+
+        #[tokio::test]
+        async fn forgetting_removes_only_the_named_claude_transcripts() {
+            let dir = crate::testing::TempDir::new("engine-forget");
+            let home = Home::at(dir.join("engines"));
+            let workdir = dir.join("turns");
+            let transcripts = claude_transcripts(&home, &workdir);
+            std::fs::create_dir_all(transcripts.join("abc-1")).unwrap();
+            for name in ["abc-1.jsonl", "keep-2.jsonl"] {
+                std::fs::write(transcripts.join(name), "{}").unwrap();
+            }
+            std::fs::write(dir.join("outside.jsonl"), "{}").unwrap();
+            forget(vec![("claude".into(), "abc-1".into()), ("claude".into(), "../../../outside".into()), ("other".into(), "keep-2".into())], vec![workdir], home).await;
+            assert!(!transcripts.join("abc-1.jsonl").exists() && !transcripts.join("abc-1").exists());
+            assert!(transcripts.join("keep-2.jsonl").exists() && dir.join("outside.jsonl").exists(), "nothing else is touched, and ids that leave the folder are ignored");
+        }
+    }
+}

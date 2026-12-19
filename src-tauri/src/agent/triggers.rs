@@ -26,7 +26,12 @@ const MISSED_DAYS: i64 = 7;
 const MISSED_MAX: usize = 50;
 pub const KINDS: [&str; 5] = ["at", "cron", "webhook", "folder", "watch"];
 const TICK: Duration = Duration::from_secs(15);
+#[cfg(not(test))]
 const SETTLE: Duration = Duration::from_secs(3);
+#[cfg(test)]
+const SETTLE: Duration = Duration::from_millis(20);
+const BUSY_WAIT: Duration = Duration::from_secs(3600);
+const BUSY_POLL: Duration = Duration::from_millis(800);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -634,7 +639,7 @@ impl Runner {
         crate::state::lock(&self.pending).retain(|key, _| !key.starts_with(&format!("{profile}/")));
     }
 
-    pub fn start(&self, app: AppHandle) {
+    pub fn start<R: tauri::Runtime>(&self, app: AppHandle<R>) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -656,7 +661,7 @@ impl Runner {
         });
     }
 
-    fn sync_watchers(&self, app: &AppHandle, data: &UserData) {
+    fn sync_watchers<R: tauri::Runtime>(&self, app: &AppHandle<R>, data: &UserData) {
         let wanted: HashMap<String, PathBuf> = data
             .conn()
             .ok()
@@ -733,12 +738,12 @@ impl Runner {
     }
 }
 
-async fn tick(app: &AppHandle, state: &AppState, data: &Arc<UserData>) {
+async fn tick<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>) {
     state.triggers.sync_watchers(app, data);
     let wanted: HashMap<String, Value> = data.conn().ok().and_then(|c| watches(&c).ok().map(|all| all.into_iter().filter(|t| workspace_open(&c, t)).collect::<Vec<_>>())).unwrap_or_default().into_iter().map(|t| (t.id, t.spec)).collect();
     state.triggers.watches.sync(app, data, wanted);
     let now = crate::commands::now_ms();
-    super::proactive::tick(app, data, now, state.search.mcp_url_for(&data.profile_id).is_some());
+    super::proactive::tick(app, data, now, super::proactive::memory_ready(state, &data.profile_id));
     let ready = data.conn().ok().and_then(|c| due(&c, now).ok()).unwrap_or_default();
     for trigger in ready {
         let next = next_run(&trigger.kind, &trigger.spec, now).ok().flatten();
@@ -873,15 +878,16 @@ async fn for_caller<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>,
 }
 
 pub async fn fire_when_free<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, id: &str, event: String, reason: &str) {
-    let started = std::time::Instant::now();
+    let mut waited = Duration::ZERO;
     loop {
         let Some(state) = app.try_state::<AppState>() else { return };
         let session = data.conn().ok().and_then(|c| get(&c, id).ok().flatten()).and_then(|t| t.session_id);
         let busy = session.as_deref().is_some_and(|s| state.chat.is_running(s));
-        if !busy || started.elapsed() > Duration::from_secs(3600) {
+        if !busy || waited > BUSY_WAIT {
             break;
         }
-        tokio::time::sleep(Duration::from_millis(800)).await;
+        crate::clock::sleep(BUSY_POLL).await;
+        waited += BUSY_POLL;
     }
     let Some(state) = app.try_state::<AppState>() else { return };
     fire(app, &state, data, id, Some(event), reason, None).await;
@@ -1005,6 +1011,124 @@ mod tests {
             assert_eq!(messages.last().unwrap().content["blocks"][0]["text"], "Günaydın!");
             assert_eq!(get(&data.conn().unwrap(), &trigger.id).unwrap().unwrap().last_status.as_deref(), Some("done"));
             fire(t.handle(), &t.state(), &data, "yok", None, "manual", None).await;
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_webhook_fires_its_trigger_with_the_posted_body_and_unknown_tokens_do_nothing() {
+            let t = crate::testing::TestApp::new("triggers-webhook");
+            let _model = crate::testing::MockModel::start(vec![], "Geldi.").await;
+            let data = t.data();
+            let hook = create(&data.conn().unwrap(), &new("Kanca", "webhook", json!({}), None), crate::commands::now_ms()).unwrap();
+            assert!(!fire_webhook(t.handle(), &t.profile, "yok", "x".into()).await.unwrap());
+            assert!(!fire_webhook(t.handle(), "baska", &hook.token, "x".into()).await.unwrap());
+            assert!(fire_webhook(t.handle(), &t.profile, &hook.token, "{\"siparis\": 42}".into()).await.unwrap());
+            let done = || runs(&data.conn().unwrap(), &hook.id, 5).unwrap().first().is_some_and(|r| r.status == "done");
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, done).await;
+            let session = get(&data.conn().unwrap(), &hook.id).unwrap().unwrap().session_id.unwrap();
+            let first = &crate::chat::store::messages(&data.conn().unwrap(), &session).unwrap()[0];
+            assert!(first.content["origin"]["event"].as_str().is_some_and(|e| e.contains("siparis")), "the body reaches the turn");
+            set_enabled(&data.conn().unwrap(), &hook.id, false, crate::commands::now_ms()).unwrap();
+            assert!(!fire_webhook(t.handle(), &t.profile, &hook.token, "x".into()).await.unwrap(), "a paused webhook doesn't fire");
+            fire_when_free(t.handle(), &data, &hook.id, "serbest".into(), "manual").await;
+            let twice = || runs(&data.conn().unwrap(), &hook.id, 5).unwrap().len() >= 2;
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, twice).await;
+        }
+
+        fn due_now(data: &UserData, id: &str, at: i64) {
+            data.conn().unwrap().execute("UPDATE agent_triggers SET next_run_at = ?2 WHERE id = ?1", params![id, at]).unwrap();
+        }
+
+        fn passed(data: &UserData, id: &str) {
+            let minute_ago = (Local::now() - chrono::Duration::minutes(1)).format("%Y-%m-%d %H:%M").to_string();
+            data.conn().unwrap().execute("UPDATE agent_triggers SET spec = ?2, next_run_at = ?3 WHERE id = ?1", params![id, json!({ "at": minute_ago }).to_string(), crate::commands::now_ms() - 1_000]).unwrap();
+        }
+
+        fn later() -> String {
+            (Local::now() + chrono::Duration::days(3)).format("%Y-%m-%d %H:%M").to_string()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_runner_fires_due_and_missed_schedules_and_wakes_when_a_trigger_changes() {
+            let t = crate::testing::TestApp::new("triggers-runner");
+            let _model = crate::testing::MockModel::start(Vec::new(), "Tamam.").await;
+            let data = t.data();
+            let now = crate::commands::now_ms();
+            let once = create(&data.conn().unwrap(), &new("Bir kez", "at", json!({ "at": later() }), None), now).unwrap();
+            let daily = create(&data.conn().unwrap(), &new("Her sabah", "cron", json!({ "cron": "0 9 * * *" }), None), now).unwrap();
+            passed(&data, &once.id);
+            due_now(&data, &daily.id, now - 3 * 86_400_000);
+            let done = |id: String, n: usize| {
+                let data = Arc::clone(&data);
+                move || runs(&data.conn().unwrap(), &id, 100).unwrap().iter().filter(|r| r.status == "done").count() >= n
+            };
+            t.state().triggers.start(t.handle().clone());
+            t.state().triggers.start(t.handle().clone());
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, done(once.id.clone(), 1)).await;
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, done(daily.id.clone(), 1)).await;
+            let fired = get(&data.conn().unwrap(), &once.id).unwrap().unwrap();
+            assert!(!fired.enabled && fired.next_run_at.is_none(), "a one-time trigger is done after it fired");
+            assert_eq!(runs(&data.conn().unwrap(), &once.id, 10).unwrap()[0].reason, "schedule");
+            let history = runs(&data.conn().unwrap(), &daily.id, 100).unwrap();
+            let skipped = history.iter().filter(|r| r.status == "skipped" && r.reason == "missed").count();
+            assert!((2..=3).contains(&skipped), "the mornings missed while the app was closed are recorded: {history:?}");
+            let ran = history.iter().find(|r| r.status == "done").unwrap();
+            assert_eq!(ran.reason, "missed");
+            assert_eq!(ran.event.as_deref(), Some(crate::t!("ai.triggers.missed_event").as_str()));
+            let again = get(&data.conn().unwrap(), &daily.id).unwrap().unwrap();
+            assert!(again.enabled && again.next_run_at.is_some_and(|at| at > now), "a schedule keeps going");
+            let woken = create(&data.conn().unwrap(), &new("Uyandır", "at", json!({ "at": later() }), None), now).unwrap();
+            passed(&data, &woken.id);
+            t.state().triggers.wake();
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, done(woken.id.clone(), 1)).await;
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_folder_trigger_fires_once_for_a_burst_of_changes_and_stops_watching_when_removed() {
+            let t = crate::testing::TestApp::new("triggers-folder");
+            let _model = crate::testing::MockModel::start(Vec::new(), "Gördüm.").await;
+            let data = t.data();
+            let folder = crate::testing::TempDir::new("triggers-folder-watched");
+            let trigger = create(&data.conn().unwrap(), &new("Gelen kutusu", "folder", json!({ "folder": folder.to_string_lossy() }), None), crate::commands::now_ms()).unwrap();
+            tick(t.handle(), &t.state(), &data).await;
+            assert!(crate::state::lock(&t.state().triggers.watchers).get(&t.profile).is_some_and(|w| w.contains_key(&trigger.id)));
+            std::fs::write(folder.join(".gizli"), "x").unwrap();
+            std::fs::write(folder.join("fatura.pdf"), "pdf").unwrap();
+            std::fs::write(folder.join("not.txt"), "not").unwrap();
+            let fired = || runs(&data.conn().unwrap(), &trigger.id, 10).unwrap().iter().any(|r| r.status == "done");
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, fired).await;
+            let history = runs(&data.conn().unwrap(), &trigger.id, 10).unwrap();
+            let event = history.iter().find(|r| r.status == "done").and_then(|r| r.event.clone()).unwrap();
+            assert!(event.contains("fatura.pdf") && !event.contains(".gizli"), "hidden files are not reported: {event}");
+            assert_eq!(history.iter().find(|r| r.status == "done").unwrap().reason, "folder");
+            delete(&data.conn().unwrap(), &trigger.id).unwrap();
+            tick(t.handle(), &t.state(), &data).await;
+            assert!(crate::state::lock(&t.state().triggers.watchers).get(&t.profile).is_some_and(|w| w.is_empty()), "a removed trigger's folder is no longer watched");
+            t.state().triggers.reset(&t.profile);
+            assert!(crate::state::lock(&t.state().triggers.watchers).get(&t.profile).is_none());
+        }
+
+        #[cfg(unix)]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_command_watch_fires_with_its_lines_and_once_more_when_the_command_ends() {
+            let t = crate::testing::TestApp::new("triggers-watch");
+            let _model = crate::testing::MockModel::start(Vec::new(), "İzledim.").await;
+            let data = t.data();
+            let ws = crate::testing::TempDir::new("triggers-watch-ws");
+            crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: ws.to_string_lossy().into_owned(), ..Default::default() }).unwrap();
+            let trigger = create(&data.conn().unwrap(), &new("Bekçi", "watch", json!({ "command": "echo bir; echo iki; echo bozuldu >&2; exit 4" }), None), crate::commands::now_ms()).unwrap();
+            tick(t.handle(), &t.state(), &data).await;
+            let ended = || {
+                let conn = data.conn().unwrap();
+                let all = runs(&conn, &trigger.id, 10).unwrap();
+                all.iter().any(|r| r.status == "done" && r.event.as_deref().is_some_and(|e| e.contains("bozuldu"))) && all.iter().all(|r| r.status != "running")
+            };
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, ended).await;
+            let all = runs(&data.conn().unwrap(), &trigger.id, 10).unwrap();
+            let events: String = all.iter().filter_map(|r| r.event.clone()).collect::<Vec<_>>().join("\n");
+            assert!(events.contains("bir") && events.contains("iki") && events.contains('4'), "every line and the exit code reach the clone: {events}");
+            assert!(all.iter().all(|r| r.reason == "watch"));
+            let after = get(&data.conn().unwrap(), &trigger.id).unwrap().unwrap();
+            assert!(!after.enabled && after.last_status.as_deref() == Some("ended"), "an ended watch stays ended after its last turn: {:?}", after.last_status);
         }
 
         #[test]

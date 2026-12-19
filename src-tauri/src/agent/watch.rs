@@ -65,7 +65,7 @@ impl Watches {
         }
     }
 
-    pub fn sync(&self, app: &AppHandle, data: &Arc<UserData>, wanted: HashMap<String, Value>) {
+    pub fn sync<R: tauri::Runtime>(&self, app: &AppHandle<R>, data: &Arc<UserData>, wanted: HashMap<String, Value>) {
         let mut all = crate::state::lock(&self.running);
         let running = all.entry(data.profile_id.clone()).or_default();
         running.retain(|id, (spec, token)| {
@@ -95,23 +95,26 @@ impl Watches {
     }
 }
 
-async fn run(app: AppHandle, data: Arc<UserData>, id: String, spec: Value, token: CancellationToken) {
+async fn run<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, id: String, spec: Value, token: CancellationToken) {
     let pending = Arc::new(Mutex::new(Pending::default()));
     let arrived = Arc::new(tokio::sync::Notify::new());
+    let done = CancellationToken::new();
     let flusher = {
-        let (app, data, id, pending, arrived, token) = (app.clone(), Arc::clone(&data), id.clone(), Arc::clone(&pending), Arc::clone(&arrived), token.clone());
+        let (app, data, id, pending, arrived, token, done) = (app.clone(), Arc::clone(&data), id.clone(), Arc::clone(&pending), Arc::clone(&arrived), token.clone(), done.clone());
         tauri::async_runtime::spawn(async move {
             let mut last: Option<Instant> = None;
             loop {
                 tokio::select! {
                     _ = arrived.notified() => {}
                     _ = token.cancelled() => return,
+                    _ = done.cancelled() => return,
                 }
                 if let Some(at) = last {
                     let wait = MIN_GAP.saturating_sub(at.elapsed());
                     tokio::select! {
                         _ = tokio::time::sleep(wait) => {}
                         _ = token.cancelled() => return,
+                        _ = done.cancelled() => return,
                     }
                 }
                 let Some(lines) = crate::state::lock(&pending).take() else { continue };
@@ -138,7 +141,8 @@ async fn run(app: AppHandle, data: Arc<UserData>, id: String, spec: Value, token
         },
         _ => Some(crate::t!("ai.triggers.watch_failed", detail = "no source")),
     };
-    flusher.abort();
+    done.cancel();
+    let _ = flusher.await;
     if let Some(state) = app.try_state::<AppState>() {
         state.triggers.watches.finished(&data.profile_id, &id);
     }

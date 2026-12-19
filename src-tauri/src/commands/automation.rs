@@ -279,7 +279,7 @@ async fn inner_change<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, App
 }
 
 #[crate::command]
-pub async fn proactive_run(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+pub async fn proactive_run<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<()> {
     let tenant = state.active_data()?;
     tauri::async_runtime::spawn(async move { proactive::run(&app, &tenant).await });
     Ok(())

@@ -975,7 +975,8 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             }
             let _indices = crate::testing::Indices::of_profile(&p.id);
             let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
-            p.state.search.ready_for_tests(Arc::clone(&p.data), port);
+            p.state.search.open_profile(Arc::clone(&p.data), crate::i18n::Lang::Tr);
+            p.state.search.attach_test_node(port);
             let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
             let state = p.state.clone();
             let server = serve(p, Config { enabled: true, ..Config::default() }).await;
@@ -1004,7 +1005,8 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             }
             crate::agent::index::sync(&client, &p.data).await.unwrap();
             let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
-            p.state.search.ready_for_tests(Arc::clone(&p.data), port);
+            p.state.search.open_profile(Arc::clone(&p.data), crate::i18n::Lang::Tr);
+            p.state.search.attach_test_node(port);
             let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
             let server = serve(p, Config { enabled: true, openai: false, ..Config::default() }).await;
             let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } } });

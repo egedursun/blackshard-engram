@@ -517,6 +517,49 @@ mod tests {
             (q.seq, a.seq)
         }
 
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_helper_model_writes_summary_parts_and_compacts_and_the_sweep_finds_idle_conversations() {
+            let t = crate::testing::TestApp::new("summary-model");
+            let model = crate::testing::MockModel::start(Vec::new(), "```\n# Özet\nAyşe ile Kaş tatilini konuştular.\n```").await;
+            let data = t.data();
+            let session = {
+                let conn = data.conn().unwrap();
+                let session = store::create_session(&conn, "Tatil", 1).unwrap().id;
+                crate::agent::set_session_speaker(&conn, &session, Some("Ayşe"), true, 1).unwrap();
+                turn(&conn, &session, "Kaş'a gidelim mi?", "Olur, Ağustos'ta.", 10);
+                turn(&conn, &session, "Otel?", "Deniz kenarında.", 20);
+                session
+            };
+            let state = t.state();
+            let held = state.summaries.claim(&session).unwrap();
+            assert!(!summarize(t.handle(), &data, &session).await, "a conversation being summarised is not summarised twice at once");
+            drop(held);
+            assert!(summarize(t.handle(), &data, &session).await);
+            let written = parts(&data.conn().unwrap(), &session).unwrap();
+            assert_eq!((written.len(), written[0].content.as_str()), (1, "Ayşe ile Kaş tatilini konuştular."), "fences and headings are cleaned away");
+            let asked = model.requests.lock().unwrap().last().cloned().unwrap().to_string();
+            assert!(asked.contains("Kaş'a gidelim mi?") && asked.contains("Ayşe"), "{asked}");
+            assert!(!summarize(t.handle(), &data, &session).await, "nothing new, nothing written");
+            let cut = last_finished(&data.conn().unwrap(), &session).unwrap().unwrap();
+            assert!(compact(t.handle(), &data, &session, cut).await);
+            assert_eq!(compact_of(&data.conn().unwrap(), &session).unwrap().unwrap().to_seq, cut);
+            assert!(!compact(t.handle(), &data, &session, cut - 2).await, "a cut before the last compact is refused");
+            let quiet = {
+                let conn = data.conn().unwrap();
+                let quiet = store::create_session(&conn, "Eski", 1).unwrap().id;
+                turn(&conn, &quiet, "Dün ne yaptın?", "Kitap okudum.", 30);
+                quiet
+            };
+            crate::tools::registry::set_enabled(&data, crate::tools::registry::MEMORY, false).unwrap();
+            assert!(!enabled(&data));
+            sweep(t.handle()).await;
+            assert!(parts(&data.conn().unwrap(), &quiet).unwrap().is_empty(), "a switched-off memory is not swept");
+            crate::tools::registry::set_enabled(&data, crate::tools::registry::MEMORY, true).unwrap();
+            sweep(t.handle()).await;
+            assert_eq!(parts(&data.conn().unwrap(), &quiet).unwrap().len(), 1, "an idle conversation gets its summary on the sweep");
+            assert!(crate::agent::summary_of(&data.conn().unwrap(), &quiet).unwrap().is_some());
+        }
+
         #[test]
         fn summary_parts_become_the_conversation_memory_and_follow_rewinds() {
             let data = crate::testing::temp_data("summary-parts");

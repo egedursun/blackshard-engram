@@ -467,7 +467,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -506,6 +506,153 @@ mod tests {
         }
         drop(conn);
         (root, data)
+    }
+
+    pub(crate) fn index(path: &std::path::Path, reference: bool, rsids: &[(&str, &str, i64)], called: &[(&str, i64, &str)], nocalls: &[(&str, i64)], unknown: &[(&str, i64, i64)]) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let db = Connection::open(path).unwrap();
+        db.execute_batch("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE rsids (rsid TEXT, chrom TEXT, pos INTEGER); CREATE TABLE genotypes (chrom TEXT, pos INTEGER, genotype TEXT); CREATE TABLE nocalls (chrom TEXT, pos INTEGER); CREATE TABLE unknown (chrom TEXT, start INTEGER, finish INTEGER);").unwrap();
+        db.execute("INSERT INTO meta VALUES ('absent_is_reference', ?1)", [if reference { "1" } else { "0" }]).unwrap();
+        for (rsid, chrom, pos) in rsids {
+            db.execute("INSERT INTO rsids VALUES (?1, ?2, ?3)", params![rsid, chrom, pos]).unwrap();
+        }
+        for (chrom, pos, genotype) in called {
+            db.execute("INSERT INTO genotypes VALUES (?1, ?2, ?3)", params![chrom, pos, genotype]).unwrap();
+        }
+        for (chrom, pos) in nocalls {
+            db.execute("INSERT INTO nocalls VALUES (?1, ?2)", params![chrom, pos]).unwrap();
+        }
+        for (chrom, start, finish) in unknown {
+            db.execute("INSERT INTO unknown VALUES (?1, ?2, ?3)", params![chrom, start, finish]).unwrap();
+        }
+    }
+
+    pub(crate) fn fixture() -> Vec<(&'static str, Value)> {
+        vec![
+            ("markers", json!([
+                { "category": "trait", "label": "Eye colour", "gene": "HERC2", "rsid": "rs12913832", "genotype": "AG" },
+                { "category": "ancestry", "label": "Lactase persistence", "gene": "MCM6", "rsid": "rs4988235", "genotype": "GG" },
+                { "category": "trait", "label": "Bitter taste", "gene": "TAS2R38", "rsid": "rs713598", "genotype": null },
+                { "category": "health", "label": "APOE e4", "gene": "APOE", "rsid": "rs429358", "genotype": "CT" },
+                { "category": "carrier", "label": "HFE C282Y", "gene": "HFE", "rsid": "rs1800562", "genotype": "AG" },
+                { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4244285", "label": "*2", "genotype": "AG", "interpretation": "reduced clopidogrel activation" }
+            ])),
+            ("polygenic_scores", json!([
+                { "pgs_id": "PGS000297", "trait": "Height", "category": "Body measurement", "band": "very_high", "strength": "strong", "compared_with": "EUR" },
+                { "pgs_id": "PGS000115", "trait": "LDL cholesterol", "category": "Lipid or lipoprotein measurement", "band": "average", "strength": "moderate" },
+                { "pgs_id": "PGS000018", "trait": "Coronary artery disease", "category": "Cardiovascular disease", "band": "very_low", "strength": "moderate" },
+                { "pgs_id": "PGS000004", "trait": "Breast cancer", "category": "Cancer", "band": "high", "strength": "weak" }
+            ])),
+            ("notable_variants", json!([{ "trait": "Type 2 diabetes", "gene": "TCF7L2", "variant": "rs7903146", "strength": "strong", "odds_ratio": 1.6 }])),
+            ("clinvar", json!([
+                { "gene": "HFE", "variant": "rs1800562", "conditions": ["Hemochromatosis"], "carrier": true, "chip_caution": false },
+                { "gene": "BRCA2", "variant": "rs80359550", "conditions": ["Breast cancer"], "carrier": false, "chip_caution": true }
+            ])),
+            ("continental_ancestry", json!({ "EUR": 0.82, "SAS": 0.18 })),
+            ("mtdna", json!({ "haplogroup": "H1" })),
+            ("homozygosity", json!({ "runs": [{ "chrom": "6", "length_mb": 4.2 }], "total_mb": 4.2, "longer_than_5mb": 0 })),
+            ("drug_response", json!({
+                "genes": [{ "gene": "CYP2C19", "diplotype": "*1/*2", "phenotype": "Intermediate Metabolizer" }, { "gene": "CYP2D6", "diplotype": "*1/*1", "phenotype": "Normal Metabolizer" }],
+                "guidance": [{ "drug": "clopidogrel", "genotypes": ["CYP2C19 *1/*2"], "implications": ["CYP2C19: reduced activation"] }, { "drug": "codeine", "genotypes": ["CYP2D6 *1/*1"], "implications": [] }],
+                "annotations": [{ "drugs": "clopidogrel", "gene": "CYP2C19", "level": "1A", "variant": "rs4244285" }, { "drugs": "warfarin", "gene": "CYP2C9;VKORC1", "level": "3", "variant": "rs9923231" }],
+                "positions_read": 90, "positions_total": 120
+            })),
+        ]
+    }
+
+    mod fixture_integration {
+        mod integration {
+            use super::super::*;
+
+            fn items(v: &Value) -> Vec<Value> {
+                v["items"].as_array().cloned().unwrap_or_default()
+            }
+
+            fn labels(v: &Value, key: &str) -> Vec<String> {
+                items(v).iter().filter_map(|i| i[key].as_str().map(str::to_string)).collect()
+            }
+
+            #[test]
+            fn every_section_is_filtered_paged_and_looked_up_from_a_small_dna_fixture() {
+                let (root, data) = user_with_results("fixture", &fixture());
+                let conn = data.conn().unwrap();
+                let chip = store::list(&conn).unwrap().remove(0);
+                index(&store::genotypes_path(&data, &chip.id), false, &[("rs429358", "19", 45411941), ("rs7412", "19", 45412079)], &[("19", 45411941, "TC")], &[], &[]);
+
+                let traits_all = traits(&conn, &json!({}), false).unwrap();
+                assert_eq!(labels(&traits_all, "type"), ["marker", "marker", "polygenic_score", "polygenic_score"], "traits list trait and ancestry markers that were read and the non-disease scores");
+                assert!(traits_all["score_categories"].get("Cancer").is_none() && traits_all["how_to_read"].is_string());
+                assert_eq!(labels(&traits(&conn, &json!({ "query": "lact" }), false).unwrap(), "label"), ["Lactase persistence"]);
+                assert_eq!(labels(&traits(&conn, &json!({ "band": "very_high" }), false).unwrap(), "trait"), ["Height"], "a band filter keeps only scores");
+                assert_eq!(labels(&traits(&conn, &json!({ "category": "lipid or lipoprotein measurement" }), false).unwrap(), "trait"), ["LDL cholesterol"]);
+                let health = traits(&conn, &json!({}), true).unwrap();
+                assert_eq!(labels(&health, "type"), ["marker", "marker", "notable_variant", "polygenic_score", "polygenic_score"]);
+                assert_eq!(health["score_categories"]["Cancer"], 1);
+                assert_eq!(labels(&traits(&conn, &json!({ "strength": "strong" }), true).unwrap(), "type"), ["notable_variant"]);
+                assert_eq!(labels(&traits(&conn, &json!({ "query": "tcf7" }), true).unwrap(), "gene"), ["TCF7L2"]);
+
+                let findings = clinvar(&conn, &json!({})).unwrap();
+                assert_eq!((findings["total"].as_u64(), findings["source"]["file"].as_str()), (Some(2), Some("chip.txt")));
+                assert_eq!(labels(&clinvar(&conn, &json!({ "carrier_only": true })).unwrap(), "gene"), ["HFE"]);
+                assert_eq!(labels(&clinvar(&conn, &json!({ "gene": "brca2" })).unwrap(), "gene"), ["BRCA2"]);
+
+                let medicines = drugs(&conn, &json!({ "drug": "clopidogrel" })).unwrap();
+                assert_eq!(labels(&medicines, "type"), ["guideline", "marker", "pharmgkb_annotation"]);
+                assert_eq!((medicines["positions_read"]["read"].as_u64(), medicines["genes"].as_array().map(Vec::len)), (Some(90), Some(2)));
+                assert_eq!(labels(&drugs(&conn, &json!({ "level": "3" })).unwrap(), "drugs"), ["warfarin"], "a level filter keeps only annotations");
+                assert_eq!(labels(&drugs(&conn, &json!({ "gene": "vkorc1" })).unwrap(), "type"), ["pharmgkb_annotation"]);
+
+                let seen = overview(&data, &json!({})).unwrap();
+                assert_eq!((seen["files"][0]["file"].as_str(), seen["maternal_haplogroup"]["result"]["haplogroup"].as_str()), (Some("chip.txt"), Some("H1")));
+                assert_eq!((seen["clinvar"]["findings"].as_u64(), seen["clinvar"]["carrier_states"].as_u64(), seen["clinvar"]["likely_chip_errors"].as_u64()), (Some(2), Some(1), Some(1)));
+                let clear: Vec<&str> = seen["polygenic_scores"]["clearest_signals"].as_array().unwrap().iter().filter_map(|s| s["trait"].as_str()).collect();
+                assert_eq!(clear, ["Height", "Coronary artery disease"], "only very high or very low bands from strong or moderate scores stand out");
+                assert_eq!(seen["polygenic_scores"]["compared_with"], "EUR");
+                let notable: Vec<&str> = seen["drug_response"]["genes_with_a_non_typical_result"].as_array().unwrap().iter().filter_map(|g| g["gene"].as_str()).collect();
+                assert_eq!(notable, ["CYP2C19"]);
+                assert!(seen.get("paternal_haplogroup").is_none(), "a section with no result is left out");
+
+                let apoe = lookup(&data, &json!({ "variant": "rs429358" })).unwrap();
+                assert_eq!((apoe["result"]["genotype"].as_str(), apoe["result"]["basis"].as_str(), apoe["coordinates"].as_str()), (Some("CT"), Some("called"), Some("GRCh37")));
+                assert!(apoe["mentioned_in"].as_array().unwrap().iter().any(|m| m["section"] == "markers" && m["entry"]["label"] == "APOE e4"));
+                let by_position = lookup(&data, &json!({ "variant": "chr19:45,411,941" })).unwrap();
+                assert_eq!(by_position["rsid"], "rs429358", "a position finds its rsID");
+                let unmeasured = lookup(&data, &json!({ "variant": "rs7412" })).unwrap();
+                assert!(unmeasured["result"].is_null() && unmeasured["note"].as_str().unwrap().contains("measured"));
+                let unknown = lookup(&data, &json!({ "variant": "rs99999999" })).unwrap();
+                assert!(unknown["result"].is_null() && unknown["note"].as_str().unwrap().contains("position is unknown"));
+                assert_eq!(lookup(&data, &json!({})).unwrap_err(), crate::t!("core.dna.tools.variant_required"));
+                assert_eq!(lookup(&data, &json!({ "variant": "muz" })).unwrap_err(), crate::t!("core.dna.tools.variant_invalid"));
+
+                let genome_src = data.dna_dir.join("genome.vcf");
+                std::fs::write(&genome_src, "##fileformat=VCFv4.2\n").unwrap();
+                let genome = store::add(&data, &genome_src, "genome.vcf").unwrap();
+                conn.execute("UPDATE dna_files SET status = 'done', kind = 'wgs', genotypes = 4000000, analyzed_at = 2 WHERE id = ?1", [&genome.id]).unwrap();
+                index(&store::genotypes_path(&data, &genome.id), true, &[], &[("1", 100, "GA")], &[("1", 500)], &[("2", 100, 200)]);
+                let at = |v: &str| lookup(&data, &json!({ "variant": v })).unwrap();
+                assert_eq!((at("1:100")["result"]["genotype"].as_str(), at("1:100")["source"]["file"].as_str()), (Some("AG"), Some("genome.vcf")), "a whole genome answers first and alleles are sorted");
+                assert_eq!(at("1:500")["result"]["basis"], "not_called");
+                assert_eq!(at("2:150")["result"]["basis"], "not_called", "a stretch the genome could not read is not claimed as reference");
+                assert_eq!(at("3:1000")["result"]["basis"], "matches_reference");
+                assert_eq!(at("rs429358")["result"]["basis"], "matches_reference", "an rsID known from the chip is looked up in the genome at its position");
+                assert_eq!(clinvar(&conn, &json!({})).unwrap()["source"]["file"], "chip.txt", "a section the genome lacks still comes from the chip");
+                assert_eq!(overview(&data, &json!({})).unwrap()["files"].as_array().map(Vec::len), Some(2));
+                drop(conn);
+                let _ = std::fs::remove_dir_all(&root);
+            }
+
+            #[test]
+            fn without_analysed_files_every_tool_says_so() {
+                let data = crate::testing::temp_data("dna-empty");
+                let conn = data.conn().unwrap();
+                assert!(!available(&data));
+                assert_eq!(overview(&data, &json!({})).unwrap_err(), crate::t!("core.dna.tools.no_files"));
+                for result in [traits(&conn, &json!({}), false), traits(&conn, &json!({}), true), clinvar(&conn, &json!({})), drugs(&conn, &json!({}))] {
+                    assert_eq!(result.unwrap_err(), crate::t!("core.dna.tools.no_results"));
+                }
+                assert_eq!(lookup(&data, &json!({ "variant": "rs1" })).unwrap_err(), crate::t!("core.dna.tools.no_results"));
+            }
+        }
     }
 
     mod integration {

@@ -139,6 +139,59 @@ fn tar_entries<R: Read>(reader: R) -> Vec<String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn every_known_extension_gets_its_media_type_and_the_rest_are_bytes() {
+        let cases = [
+            ("not.TXT", "text/plain"), ("a.md", "text/markdown"), ("t.csv", "text/csv"), ("t.tsv", "text/tab-separated-values"), ("p.htm", "text/html"), ("s.css", "text/css"), ("x.xml", "application/xml"), ("j.json", "application/json"), ("c.yml", "application/yaml"), ("m.mjs", "text/javascript"), ("main.rs", "text/plain"),
+            ("r.pdf", "application/pdf"), ("w.doc", "application/msword"), ("w.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), ("e.xls", "application/vnd.ms-excel"), ("e.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ("p.ppt", "application/vnd.ms-powerpoint"), ("p.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ("o.odt", "application/vnd.oasis.opendocument.text"), ("o.ods", "application/vnd.oasis.opendocument.spreadsheet"), ("r.rtf", "application/rtf"), ("b.epub", "application/epub+zip"),
+            ("a.zip", "application/zip"), ("a.rar", "application/vnd.rar"), ("a.7z", "application/x-7z-compressed"), ("a.tar", "application/x-tar"), ("a.tgz", "application/gzip"), ("a.bz2", "application/x-bzip2"), ("a.txz", "application/x-xz"), ("a.zst", "application/zstd"),
+            ("i.png", "image/png"), ("i.jpeg", "image/jpeg"), ("i.gif", "image/gif"), ("i.webp", "image/webp"), ("i.heic", "image/heic"), ("i.tif", "image/tiff"), ("i.bmp", "image/bmp"), ("i.svg", "image/svg+xml"), ("i.psd", "image/vnd.adobe.photoshop"),
+            ("s.mp3", "audio/mpeg"), ("s.m4a", "audio/mp4"), ("s.aac", "audio/aac"), ("s.wav", "audio/wav"), ("s.flac", "audio/flac"), ("s.oga", "audio/ogg"), ("s.opus", "audio/opus"), ("s.aiff", "audio/aiff"), ("s.caf", "audio/x-caf"), ("s.wma", "audio/x-ms-wma"), ("s.amr", "audio/amr"), ("s.weba", "audio/webm"),
+            ("v.m4v", "video/mp4"), ("v.mov", "video/quicktime"), ("v.webm", "video/webm"), ("v.mkv", "video/x-matroska"), ("v.avi", "video/x-msvideo"), ("v.wmv", "video/x-ms-wmv"), ("v.flv", "video/x-flv"), ("v.mpeg", "video/mpeg"), ("v.3gp", "video/3gpp"), ("v.m2ts", "video/mp2t"),
+            ("bilinmeyen.xyz", "application/octet-stream"), ("uzantısız", "application/octet-stream"),
+        ];
+        for (name, mime) in cases {
+            assert_eq!(mime_of(name), mime, "{name}");
+        }
+    }
+
+    mod package_integration {
+        mod integration {
+            use super::super::*;
+
+            #[test]
+            fn archives_list_their_files_but_not_their_folders() {
+                use std::io::Write;
+                let dir = crate::testing::TempDir::new("files-archives");
+                let zip_path = dir.join("paket.zip");
+                {
+                    let mut zip = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+                    zip.add_directory("klasör/", zip::write::SimpleFileOptions::default()).unwrap();
+                    zip.start_file("klasör/not.txt", zip::write::SimpleFileOptions::default()).unwrap();
+                    zip.write_all(b"not").unwrap();
+                    zip.finish().unwrap();
+                }
+                assert_eq!(package_entries(&zip_path), vec!["klasör/not.txt".to_string()]);
+                let tar_bytes = {
+                    let mut builder = tar::Builder::new(Vec::new());
+                    let mut header = tar::Header::new_gnu();
+                    header.set_size(3);
+                    header.set_cksum();
+                    builder.append_data(&mut header, "veri/a.csv", &b"1,2"[..]).unwrap();
+                    builder.into_inner().unwrap()
+                };
+                std::fs::write(dir.join("arsiv.tar"), &tar_bytes).unwrap();
+                assert_eq!(package_entries(&dir.join("arsiv.tar")), vec!["veri/a.csv".to_string()]);
+                let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                gz.write_all(&tar_bytes).unwrap();
+                std::fs::write(dir.join("arsiv.tar.gz"), gz.finish().unwrap()).unwrap();
+                assert_eq!(package_entries(&dir.join("arsiv.tar.gz")), vec!["veri/a.csv".to_string()]);
+                std::fs::write(dir.join("bozuk.zip"), b"zip degil").unwrap();
+                assert!(package_entries(&dir.join("bozuk.zip")).is_empty() && package_entries(&dir.join("yok.tar")).is_empty() && package_entries(&dir.join("belge.pdf")).is_empty());
+            }
+        }
+    }
+
     mod integration {
         use super::*;
 

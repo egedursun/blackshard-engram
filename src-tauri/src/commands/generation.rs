@@ -67,7 +67,7 @@ fn set_music(data: &UserData, on: bool) -> AppResult<()> {
     crate::db::set_setting(&*data.conn()?, MUSIC_SETTING, if on { "1" } else { "0" })
 }
 
-fn current(app: &AppHandle, state: &AppState) -> GenerationStatus {
+fn current<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> GenerationStatus {
     let image = imagegen::status(app, &state.models_dir, state.image_installing.load(Ordering::SeqCst));
     let music = musicgen::status(app, &state.models_dir, state.music_installing.load(Ordering::SeqCst));
     let data = state.active_data().ok();
@@ -76,17 +76,17 @@ fn current(app: &AppHandle, state: &AppState) -> GenerationStatus {
     GenerationStatus { image, image_enabled, music, music_enabled }
 }
 
-fn announce(app: &AppHandle, state: &AppState) {
+fn announce<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     crate::alerts::emit_all(app, CHANGED_EVENT, current(app, state));
 }
 
 #[crate::command]
-pub async fn generation_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
+pub async fn generation_status<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     Ok(current(&app, &state))
 }
 
 #[crate::command]
-pub async fn generation_image_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
+pub async fn generation_image_install<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     let inner = state.clone_inner();
     let data = state.active_data()?;
     {
@@ -113,7 +113,7 @@ pub async fn generation_image_install(app: AppHandle, state: State<'_, AppState>
 }
 
 #[crate::command]
-pub async fn generation_image_set(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> AppResult<GenerationStatus> {
+pub async fn generation_image_set<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>, enabled: bool) -> AppResult<GenerationStatus> {
     let data = state.active_data()?;
     if enabled && !imagegen::ready(&app, &state.models_dir) {
         return Err(AppError::Validation(crate::t!("core.image.not_installed")));
@@ -127,7 +127,7 @@ pub async fn generation_image_set(app: AppHandle, state: State<'_, AppState>, en
 }
 
 #[crate::command]
-pub async fn generation_image_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
+pub async fn generation_image_remove<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     if state.image_installing.load(Ordering::SeqCst) {
         return Err(AppError::Validation(crate::t!("core.image.busy")));
     }
@@ -140,7 +140,7 @@ pub async fn generation_image_remove(app: AppHandle, state: State<'_, AppState>)
 }
 
 #[crate::command]
-pub async fn generation_music_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
+pub async fn generation_music_install<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     let inner = state.clone_inner();
     let data = state.active_data()?;
     {
@@ -167,7 +167,7 @@ pub async fn generation_music_install(app: AppHandle, state: State<'_, AppState>
 }
 
 #[crate::command]
-pub async fn generation_music_set(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> AppResult<GenerationStatus> {
+pub async fn generation_music_set<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>, enabled: bool) -> AppResult<GenerationStatus> {
     let data = state.active_data()?;
     if enabled && !musicgen::ready(&app, &state.models_dir) {
         return Err(AppError::Validation(crate::t!("core.music.not_installed")));
@@ -181,7 +181,7 @@ pub async fn generation_music_set(app: AppHandle, state: State<'_, AppState>, en
 }
 
 #[crate::command]
-pub async fn generation_music_remove(app: AppHandle, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
+pub async fn generation_music_remove<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<GenerationStatus> {
     if state.music_installing.load(Ordering::SeqCst) {
         return Err(AppError::Validation(crate::t!("core.music.busy")));
     }
