@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import type { BrainStats } from "@/lib/api";
 import { formatInteger, formatMonthYear } from "@/lib/format";
 
@@ -240,7 +240,7 @@ function portrait(ctx: CanvasRenderingContext2D, person: CardPerson, x: number, 
     g.addColorStop(1, "#1c3d4a");
     ctx.fillStyle = g;
     ctx.fillRect(x, y, size, size);
-    const initials = person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toLocaleUpperCase()).join("");
+    const initials = person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => Array.from(p)[0]!.toLocaleUpperCase(locale())).join("");
     ctx.textBaseline = "middle";
     text(ctx, initials, x + size / 2, y + size / 2 + 3, { weight: 700, size: 60, color: INK, align: "center", track: -1 });
     ctx.textBaseline = "alphabetic";
