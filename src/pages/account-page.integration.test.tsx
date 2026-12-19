@@ -169,3 +169,26 @@ describe("account actions", () => {
     expect(switches[1]).toBeChecked();
   });
 });
+
+describe("data cleanup", () => {
+  test.each(["tr", "en"] as const)("clearing chats asks, then removes and shows the new counts (%s)", async (lang) => {
+    setDeviceLanguage(lang);
+    let fail = true;
+    backend({ data_clear: (args: unknown) => (fail ? Promise.reject({ message: "locked" }) : { ...stats, sessions: 0, messages: 0, scope: (args as { scope: string }).scope }) });
+    const user = userEvent.setup();
+    render(<Harness />);
+    const section = (await screen.findByText(t.account.cleanup.title)).closest("section")!;
+    const row = within(section).getByText(t.account.cleanup.rows.chats.title).closest(".border-b") as HTMLElement;
+    await waitFor(() => expect(within(row).getByText(t.account.cleanup.count("chats", 4))).toBeInTheDocument());
+    await user.click(within(row).getByRole("button", { name: new RegExp(t.account.cleanup.delete) }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(t.account.cleanup.confirm.chats.title);
+    await user.click(within(dialog).getByRole("button", { name: new RegExp(t.account.cleanup.confirm.chats.action) }));
+    expect(await within(dialog).findByText("locked")).toBeInTheDocument();
+    fail = false;
+    await user.click(within(dialog).getByRole("button", { name: new RegExp(t.account.cleanup.confirm.chats.action) }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(commandCalls("data_clear").at(-1)?.args).toEqual({ scope: "chats" });
+    await waitFor(() => expect(within(row).getByText(t.account.cleanup.count("chats", 0))).toBeInTheDocument());
+  });
+});
