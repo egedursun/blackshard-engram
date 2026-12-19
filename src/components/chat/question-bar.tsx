@@ -86,13 +86,14 @@ export function QuestionBar({ question, waiting, name, onAnswer }: { question: C
   const action = useAction();
   const { clear } = action;
 
+  const count = items.length;
   useEffect(() => {
     setStep(0);
-    setReplies(items.map(() => EMPTY));
+    setReplies(Array.from({ length: count }, () => EMPTY));
     setFocused(null);
     setBusy(false);
     clear();
-  }, [question.id, items, clear]);
+  }, [question.id, count, clear]);
 
   const item = items[step];
   const reply = replies[step] ?? EMPTY;
