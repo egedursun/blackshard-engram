@@ -395,7 +395,7 @@ mod tests {
             assert!(set_saved(&conn, &caller, true, 7).unwrap());
             assert!(!set_saved(&conn, "nobody", true, 7).unwrap());
             assert!(set_blocked(&conn, &caller, true, 8).unwrap());
-            assert_eq!(blocked(&conn).unwrap(), [caller.clone()]);
+            assert_eq!(blocked(&conn).unwrap(), std::slice::from_ref(&caller));
             assert!(set_blocked(&conn, &caller, false, 9).unwrap());
             assert!(blocked(&conn).unwrap().is_empty());
             assert_eq!(name_of(&conn, &caller).as_deref(), Some("Ayşe Kaya"));

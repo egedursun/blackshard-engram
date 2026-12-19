@@ -326,14 +326,14 @@ mod tests {
             let caller = "c".repeat(32);
             for (kind, conversation) in [("a2a", "11"), ("in", "12"), ("h2a", "13")] {
                 let session = crate::chat::store::create_session(&p.data.conn().unwrap(), "gelen", 1).unwrap().id;
-                threads::add_thread(&*p.data.conn().unwrap(), &thread("in", kind, &caller, &conversation.repeat(16), &session)).unwrap();
+                threads::add_thread(&p.data.conn().unwrap(), &thread("in", kind, &caller, &conversation.repeat(16), &session)).unwrap();
                 forget_session(&p.state, &p.data, &session).await.unwrap();
             }
             assert!(fake.all().is_empty(), "an incoming conversation is deleted only here: {:?}", fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect::<Vec<_>>());
 
             let out = crate::chat::store::create_session(&p.data.conn().unwrap(), "giden", 2).unwrap().id;
             let conversation = "ab".repeat(16);
-            threads::add_thread(&*p.data.conn().unwrap(), &thread("out", "a2a", &caller, &conversation, &out)).unwrap();
+            threads::add_thread(&p.data.conn().unwrap(), &thread("out", "a2a", &caller, &conversation, &out)).unwrap();
             fake.json("DELETE", "/v1/conversations/{id}", serde_json::Value::Null);
             forget_session(&p.state, &p.data, &out).await.unwrap();
             let sent: Vec<String> = fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect();

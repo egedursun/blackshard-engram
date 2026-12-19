@@ -312,11 +312,13 @@ mod tests {
             }
         }
 
+        type Call = (String, Option<String>, Option<String>);
+
         #[derive(Default)]
         struct Upstream {
             sessions: Mutex<u32>,
             live: Mutex<Option<String>>,
-            seen: Mutex<Vec<(String, Option<String>, Option<String>)>>,
+            seen: Mutex<Vec<Call>>,
         }
 
         async fn upstream() -> (String, Arc<Upstream>) {

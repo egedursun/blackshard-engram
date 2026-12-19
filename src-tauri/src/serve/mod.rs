@@ -834,7 +834,7 @@ mod tests {
             let status = response.status();
             let session = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string);
             let text = response.text().await.unwrap();
-            let value = serde_json::from_str(&text).or_else(|_| serde_json::from_str(text.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("null"))).unwrap_or_else(|_| serde_json::Value::String(text.clone()));
+            let value = serde_json::from_str(&text).or_else(|_| serde_json::from_str(text.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("null"))).unwrap_or_else(|_| serde_json::Value::String(text.clone()));
             (status, session, value)
         }
 
