@@ -1,13 +1,13 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
 import type { ArchiveItem, Artifact, ArtifactView } from "@/lib/api";
 import { resetComposerDrafts } from "@/components/chat/composer-drafts";
 import { ChatPage } from "@/pages/chat-page";
 import { PROFILE_ID, fire, fixture, inLanguages, installBackend } from "@/test/backend";
-import { commandCalls, onCommand } from "@/test/ipc";
+import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 import data from "@/test/fixtures/artifacts.json";
 
 const list = data.list as Artifact[];
@@ -165,4 +165,46 @@ describe("artifacts", () => {
     await userEvent.click(within(panel).getByRole("button", { name: L().close }));
     await waitFor(() => expect(screen.queryByRole("region", { name: L().library })).not.toBeInTheDocument());
   });
+
+  test("drawings, songs and written files open in their own view with copy, reveal and forget", async () => {
+    const song = fixture("archive_item") as unknown as ArchiveItem;
+    const drawingItem: ArchiveItem = { ...song, id: "da".repeat(16), kind: "drawing", category: "images", title: "Balonlar", path: "/data/d.png", width: 1280, height: 720, song: null, prompt: "hot air balloons", seed: 42 };
+    const written: ArchiveItem = { ...base, id: "wr".repeat(16), side: "made", kind: "document", category: "documents", title: "rapor.md", written: true, path: "/Users/elif/rapor.md", missing: false };
+    const items = [drawingItem, song, written];
+    onCommands({
+      archive_list: () => ({ ...fixture("archive_list"), items, total: items.length, offset: 0 }),
+      archive_item: (a: { id: string }) => items.find((i) => i.id === a.id) ?? null,
+      archive_save_copy: "/Users/elif/Downloads/kopya",
+      archive_reveal: null,
+      archive_file_forget: null,
+      archive_text: "rapor metni",
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => undefined);
+    const D = t.archive.detail;
+    const panel = await openLibrary();
+    await userEvent.click(await within(panel).findByRole("button", { name: /Balonlar/ }));
+    expect(await within(panel).findByText("hot air balloons")).toBeInTheDocument();
+    expect(within(panel).getByText("42")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: new RegExp(D.saveCopy) }));
+    expect(await within(panel).findByText(D.savedTo("/Users/elif/Downloads/kopya"))).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: new RegExp(D.reveal) }));
+    await waitFor(() => expect(commandCalls("archive_reveal")[0]?.args).toEqual({ id: drawingItem.id }));
+    await userEvent.click(within(panel).getByRole("button", { name: L().back }));
+    await userEvent.click(await within(panel).findByRole("button", { name: new RegExp(song.title) }));
+    expect(await within(panel).findByText(D.voice)).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: L().back }));
+    await userEvent.click(await within(panel).findByRole("button", { name: /rapor\.md/ }));
+    await userEvent.click(await within(panel).findByRole("button", { name: new RegExp(D.forget) }));
+    await waitFor(() => expect(commandCalls("archive_file_forget")[0]?.args).toEqual({ id: written.id }));
+  });
+
+  test("a made piece that is gone says so and leads back", async () => {
+    const song = fixture("archive_item") as unknown as ArchiveItem;
+    onCommands({ archive_list: () => ({ ...fixture("archive_list"), items: [{ ...song, kind: "song" }], total: 1, offset: 0 }), archive_item: null });
+    const panel = await openLibrary();
+    await userEvent.click(await within(panel).findByRole("button", { name: new RegExp(song.title) }));
+    expect(await within(panel).findByText(L().unavailable)).toBeInTheDocument();
+  });
 });
+
