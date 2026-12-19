@@ -155,7 +155,7 @@ fn served(name: &str) -> Option<Served> {
     })
 }
 
-pub async fn file(State(ctx): State<Ctx>, Path(name): Path<String>, Query(signed): Query<Signed>, headers: HeaderMap) -> Response {
+pub async fn file<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, Path(name): Path<String>, Query(signed): Query<Signed>, headers: HeaderMap) -> Response {
     let Some(target) = served(&name) else { return error_response(&not_found()) };
     let id = match &target {
         Served::Drawing(id) | Served::Song(id) | Served::Piece(id, _) => id.clone(),

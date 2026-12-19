@@ -89,15 +89,20 @@ pub struct Server {
     gate: tokio::sync::Mutex<()>,
 }
 
-#[derive(Clone)]
-struct Ctx {
-    app: AppHandle,
+struct Ctx<R: tauri::Runtime = tauri::Wry> {
+    app: AppHandle<R>,
     owner: String,
     stats: Arc<Stats>,
     cancel: CancellationToken,
     slots: Arc<Semaphore>,
     limiter: Arc<Limiter>,
     port: u16,
+}
+
+impl<R: tauri::Runtime> Clone for Ctx<R> {
+    fn clone(&self) -> Self {
+        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port }
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -230,24 +235,8 @@ impl Server {
             limiter: Arc::clone(&limiter),
             port: config.port,
         };
-        let mut router: Router<Ctx> = Router::new().route("/hooks/{token}", post(hook));
-        if config.openai {
-            router = router.route("/v1/models", get(models)).route("/v1/chat/completions", post(completions)).route("/v1/files/{name}", get(files::file));
-        }
-        if config.mcp {
-            let persona = mcp::PersonaServer::new(app, owner.clone(), Arc::clone(&stats), cancel.child_token());
-            let mut http = StreamableHttpServerConfig::default()
-                .with_legacy_session_mode(true)
-                .with_json_response(true)
-                .with_cancellation_token(cancel.child_token())
-                .with_max_request_body_bytes(MAX_BODY_BYTES)
-                .with_allowed_origins(MCP_ORIGINS);
-            http = if config.lan { http.disable_allowed_hosts() } else { http.with_allowed_hosts(MCP_HOSTS) };
-            let service = StreamableHttpService::new(move || Ok(persona.clone()), Arc::new(LocalSessionManager::default()), http);
-            let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard));
-            router = router.merge(mcp_router);
-        }
-        let router = router.fallback(not_found).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx);
+        let hooks: Router<Ctx> = Router::new().route("/hooks/{token}", post(hook));
+        let router = routes(hooks, config, ctx);
         let (tx, rx) = oneshot::channel::<()>();
         tauri::async_runtime::spawn(async move {
             let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move {
@@ -320,6 +309,27 @@ impl Server {
     }
 }
 
+fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) -> Router {
+    let mut router = base;
+    if config.openai {
+        router = router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/files/{name}", get(files::file::<R>));
+    }
+    if config.mcp {
+        let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token());
+        let mut http = StreamableHttpServerConfig::default()
+            .with_legacy_session_mode(true)
+            .with_json_response(true)
+            .with_cancellation_token(ctx.cancel.child_token())
+            .with_max_request_body_bytes(MAX_BODY_BYTES)
+            .with_allowed_origins(MCP_ORIGINS);
+        http = if config.lan { http.disable_allowed_hosts() } else { http.with_allowed_hosts(MCP_HOSTS) };
+        let service = StreamableHttpService::new(move || Ok(persona.clone()), Arc::new(LocalSessionManager::default()), http);
+        let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard::<R>));
+        router = router.merge(mcp_router);
+    }
+    router.fallback(not_found).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)).with_state(ctx)
+}
+
 const MCP_HOSTS: [&str; 4] = ["localhost", "127.0.0.1", "::1", "host.docker.internal"];
 const MCP_ORIGINS: [&str; 4] = ["http://localhost:*", "https://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"];
 const METERED: [&str; 3] = ["tools/call", "prompts/get", "resources/read"];
@@ -337,7 +347,7 @@ fn mcp_cost(body: &[u8]) -> usize {
     }
 }
 
-async fn mcp_guard(State(ctx): State<Ctx>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+async fn mcp_guard<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let (mut parts, body) = request.into_parts();
     let bytes = if parts.method == Method::POST {
         match axum::body::to_bytes(body, MAX_BODY_BYTES).await {
@@ -385,7 +395,7 @@ async fn not_found() -> Response {
     error_response(&RequestError::new(404, "invalid_request_error", "not_found", crate::t!("core.serve.not_found")))
 }
 
-async fn authorize(ctx: &Ctx, headers: &HeaderMap, cost: usize) -> Result<(Arc<crate::user_data::UserData>, String), RequestError> {
+async fn authorize<R: tauri::Runtime>(ctx: &Ctx<R>, headers: &HeaderMap, cost: usize) -> Result<(Arc<crate::user_data::UserData>, String), RequestError> {
     let state = ctx.app.state::<AppState>();
     let data = state.runtime(&ctx.owner).map(|r| Arc::clone(&r.data)).ok_or_else(|| unavailable(crate::t!("core.serve.signed_out")))?;
     let invalid = || RequestError::new(401, "invalid_request_error", "invalid_api_key", crate::t!("core.serve.invalid_key"));
@@ -417,30 +427,30 @@ async fn authorize(ctx: &Ctx, headers: &HeaderMap, cost: usize) -> Result<(Arc<c
     }
 }
 
-async fn models(State(ctx): State<Ctx>, headers: HeaderMap) -> Response {
+async fn models<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap) -> Response {
     match authorize(&ctx, &headers, 0).await {
         Ok(_) => json_response(StatusCode::OK, &openai::models(now_ms() / 1000)),
         Err(e) => error_response(&e),
     }
 }
 
-struct Prepared {
+struct Prepared<R: tauri::Runtime = tauri::Wry> {
     spec: crate::chat::api::TurnSpec,
-    keep: Option<KeySpeaker>,
+    keep: Option<KeySpeaker<R>>,
     made: Arc<crate::agent::SpeakerCell>,
     data: Arc<crate::user_data::UserData>,
 }
 
-struct KeySpeaker {
+struct KeySpeaker<R: tauri::Runtime = tauri::Wry> {
     data: Arc<crate::user_data::UserData>,
     key: String,
     known: Option<String>,
     cell: Arc<crate::agent::SpeakerCell>,
-    app: AppHandle,
+    app: AppHandle<R>,
     sent: Vec<String>,
 }
 
-impl KeySpeaker {
+impl<R: tauri::Runtime> KeySpeaker<R> {
     fn persist(&self) {
         let now = self.cell.get();
         if now == self.known {
@@ -484,7 +494,7 @@ fn incoming(images: Vec<openai::Image>, audios: Vec<openai::Audio>, files: Vec<o
     images.chain(audios).chain(files).collect()
 }
 
-async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: &str) -> Result<Prepared, RequestError> {
+async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: &str) -> Result<Prepared<R>, RequestError> {
     let state = ctx.app.state::<AppState>();
     let settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
     if settings.provider != Provider::Api {
@@ -544,10 +554,10 @@ async fn prepare(ctx: &Ctx, data: Arc<crate::user_data::UserData>, parsed: opena
     Ok(Prepared { spec, keep, made: speaker, data })
 }
 
-struct Activity(Arc<Stats>, AppHandle);
+struct Activity<R: tauri::Runtime = tauri::Wry>(Arc<Stats>, AppHandle<R>);
 
-impl Activity {
-    fn begin(stats: &Arc<Stats>, app: &AppHandle) -> Self {
+impl<R: tauri::Runtime> Activity<R> {
+    fn begin(stats: &Arc<Stats>, app: &AppHandle<R>) -> Self {
         stats.requests.fetch_add(1, Ordering::SeqCst);
         stats.active.fetch_add(1, Ordering::SeqCst);
         stats.last_request_at.store(now_ms(), Ordering::SeqCst);
@@ -556,7 +566,7 @@ impl Activity {
     }
 }
 
-impl Drop for Activity {
+impl<R: tauri::Runtime> Drop for Activity<R> {
     fn drop(&mut self) {
         let mut current = self.0.active.load(Ordering::SeqCst);
         while current > 0 {
@@ -592,7 +602,7 @@ async fn hook(State(ctx): State<Ctx>, axum::extract::Path(token): axum::extract:
     }
 }
 
-async fn completions(State(ctx): State<Ctx>, headers: HeaderMap, body: Bytes) -> Response {
+async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, body: Bytes) -> Response {
     let (data, key) = match authorize(&ctx, &headers, 1).await {
         Ok(found) => found,
         Err(e) => return error_response(&e),
@@ -728,5 +738,133 @@ mod tests {
         assert!(!rejects_sampling(Some("Rate limit exceeded")));
         assert!(!rejects_sampling(Some("invalid api key")));
         assert!(!rejects_sampling(None));
+    }
+
+    mod integration {
+        use super::super::*;
+        use crate::collective::testkit;
+        use serde_json::json;
+
+        struct Served {
+            base: String,
+            http: reqwest::Client,
+            _app: tauri::App<tauri::test::MockRuntime>,
+            _profile: testkit::Profile,
+        }
+
+        async fn serve(p: testkit::Profile, config: Config) -> Served {
+            let app = p.app();
+            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: Arc::new(Semaphore::new(MAX_CONCURRENT)), limiter: Arc::default(), port: 7911 };
+            let router = routes(Router::new(), config, ctx);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
+            });
+            Served { base, http: reqwest::Client::new(), _app: app, _profile: p }
+        }
+
+        fn key(p: &testkit::Profile, limits: KeyLimits) -> String {
+            store::create_key(&p.data.conn().unwrap(), "Test istemcisi", limits, now_ms()).unwrap().secret
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn every_route_wants_a_live_key_and_says_why_it_refuses() {
+            let p = testkit::profile("serve-keys");
+            let good = key(&p, KeyLimits { rate_limit: Some(1), expires_at: None });
+            let old = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let conn = p.data.conn().unwrap();
+            let mut keys = store::list_keys(&conn).unwrap();
+            keys.sort_by_key(|k| k.created_at);
+            drop(conn);
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            let get = |path: &str, bearer: Option<&str>| {
+                let mut request = server.http.get(format!("{}{path}", server.base));
+                if let Some(b) = bearer {
+                    request = request.bearer_auth(b);
+                }
+                request.send()
+            };
+            let none = get("/v1/models", None).await.unwrap();
+            assert_eq!(none.status(), 401);
+            assert_eq!(none.headers().get("www-authenticate").unwrap(), "Bearer");
+            let body: serde_json::Value = none.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "invalid_api_key");
+            assert_eq!(get("/v1/models", Some("bsk_not-a-key")).await.unwrap().status(), 401);
+            assert_eq!(get("/v1/models", Some("sk-other-vendor")).await.unwrap().status(), 401);
+            let models: serde_json::Value = get("/v1/models", Some(&good)).await.unwrap().json().await.unwrap();
+            assert_eq!(models["data"][0]["id"], openai::MODEL_ID);
+            let missing = get("/v1/nothing", Some(&good)).await.unwrap();
+            assert_eq!(missing.status(), 404);
+
+            let post = |bearer: &str, body: &str| server.http.post(format!("{}/v1/chat/completions", server.base)).bearer_auth(bearer).header("content-type", "application/json").body(body.to_string()).send();
+            let broken = post(&good, "{not json").await.unwrap();
+            assert_eq!(broken.status(), 400);
+            let limited = post(&good, "{}").await.unwrap();
+            assert_eq!(limited.status(), 429, "a key with one request a minute is held to it");
+            assert!(limited.headers().get("retry-after").is_some());
+            let subscription = post(&old, &json!({ "model": openai::MODEL_ID, "messages": [{ "role": "user", "content": "Merhaba" }] }).to_string()).await.unwrap();
+            assert_eq!(subscription.status(), 409, "the API needs an API-key model provider");
+            let body: serde_json::Value = subscription.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "subscription_provider");
+            let invalid = post(&old, &json!({ "messages": [] }).to_string()).await.unwrap();
+            assert_eq!(invalid.status(), 400);
+
+            let file = get(&format!("/v1/files/{}.png?sig=00", "ab".repeat(16)), Some(&old)).await.unwrap();
+            assert_eq!(file.status(), 404);
+            let traversal = get("/v1/files/..%2F..%2Fprofile.db", Some(&old)).await.unwrap();
+            assert_eq!(traversal.status(), 404);
+
+            store::expire_all(&server._profile.data.conn().unwrap(), now_ms()).unwrap();
+            let expired: serde_json::Value = get("/v1/models", Some(&old)).await.unwrap().json().await.unwrap();
+            assert_eq!(expired["error"]["code"], "expired_api_key");
+            server._profile.state.sign_out().unwrap();
+            assert_eq!(get("/v1/models", Some(&old)).await.unwrap().status(), 503, "a locked profile answers that it is unavailable");
+        }
+
+        async fn rpc(server: &Served, bearer: &str, session: Option<&str>, body: serde_json::Value) -> (reqwest::StatusCode, Option<String>, serde_json::Value) {
+            let mut request = server.http.post(format!("{}/mcp", server.base)).bearer_auth(bearer).header("accept", "application/json, text/event-stream").header("content-type", "application/json").json(&body);
+            if let Some(id) = session {
+                request = request.header("mcp-session-id", id);
+            }
+            let response = request.send().await.unwrap();
+            let status = response.status();
+            let session = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string);
+            let text = response.text().await.unwrap();
+            let value = serde_json::from_str(&text).or_else(|_| serde_json::from_str(text.lines().find_map(|l| l.strip_prefix("data:")).unwrap_or("null").trim())).unwrap_or(serde_json::Value::Null);
+            (status, session, value)
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_mcp_server_introduces_the_persona_and_lists_its_tools_prompts_and_resources() {
+            let p = testkit::profile("serve-mcp");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let server = serve(p, Config { enabled: true, openai: false, ..Config::default() }).await;
+            let (status, _, _) = rpc(&server, "bsk_wrong", None, json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} })).await;
+            assert_eq!(status, 401);
+            let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } } });
+            let (status, session, hello) = rpc(&server, &secret, None, init).await;
+            assert_eq!(status, 200, "{hello}");
+            assert!(hello["result"]["serverInfo"]["name"].is_string());
+            let session = session.as_deref();
+            let _ = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+            let (_, _, tools) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+            let names: Vec<&str> = tools["result"]["tools"].as_array().map(|t| t.iter().filter_map(|x| x["name"].as_str()).collect()).unwrap_or_default();
+            assert!(names.contains(&mcp::BECOME), "{tools}");
+            let (_, _, prompts) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 3, "method": "prompts/list" })).await;
+            assert_eq!(prompts["result"]["prompts"][0]["name"], mcp::PROMPT);
+            let (_, _, resources) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 4, "method": "resources/list" })).await;
+            assert!(resources["result"]["resources"].as_array().is_some_and(|r| r.iter().any(|x| x["uri"] == mcp::PERSONA_URI)), "{resources}");
+            let (_, _, persona) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": { "uri": mcp::PROFILE_URI } })).await;
+            assert!(persona.to_string().contains("Deniz Aksu"), "{persona}");
+            let (_, _, prompt) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 6, "method": "prompts/get", "params": { "name": mcp::PROMPT } })).await;
+            assert!(prompt["result"]["messages"].is_array(), "{prompt}");
+            let (_, _, became) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": mcp::BECOME, "arguments": {} } })).await;
+            assert!(became["result"]["content"].is_array(), "{became}");
+            let (_, _, unknown) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": { "name": "no_such_tool", "arguments": {} } })).await;
+            assert!(unknown.get("error").is_some() || unknown["result"]["isError"] == true, "{unknown}");
+            let (_, _, missing) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 9, "method": "resources/read", "params": { "uri": "blackshard://archive/../../etc" } })).await;
+            assert!(missing.get("error").is_some(), "{missing}");
+        }
     }
 }

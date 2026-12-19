@@ -190,4 +190,23 @@ describe("the Collective page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByText("collective.kurum.example")).toBeInTheDocument();
   });
+
+  test("a lost key is found by the recovery email and renewed, and a failed entry still shows the new key", { timeout: 30_000 }, async () => {
+    const R = () => C().recovery;
+    const { backend, user } = await page({ collective_recovery_rotate: { key: "BSC-W4NE-W7KE-Y2RE-NEW3-D9XA-5TQM", adopted: false, adoptError: "Couldn't reach Collective.", balance: { balanceMicro: 0, reservedMicro: 0, availableMicro: 0, copies: 1, bytes: 0, indexBytes: 0, purchasedMicro: 0, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 } } }, "sync=on");
+    await user.click(screen.getByRole("tab", { name: /Credits/ }));
+    await user.click(await screen.findByRole("button", { name: R().open }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(R().email), "deniz@example.test");
+    await user.click(within(dialog).getByRole("button", { name: C().key.sendCode }));
+    await user.type(await within(dialog).findByLabelText(C().key.code), "123456");
+    expect(await within(dialog).findByText(R().keysTitle)).toBeInTheDocument();
+    expect(within(dialog).getByText(R().inThisProfile)).toBeInTheDocument();
+    await user.click(within(dialog).getAllByRole("button", { name: R().renew })[0]);
+    expect(await within(dialog).findByText(R().renewTitle)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: R().renewConfirm }));
+    expect(await within(dialog).findByText(R().renewedNotEntered("Couldn't reach Collective."))).toBeInTheDocument();
+    expect(dialog.textContent).toContain("BSC-W4NE-W7KE-Y2RE-NEW3-D9XA-5TQM");
+    expect(backend.called("collective_recovery_start")[0]).toMatchObject({ email: "deniz@example.test" });
+  });
 });
