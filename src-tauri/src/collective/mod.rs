@@ -263,6 +263,9 @@ pub fn load(state: &AppState, profile: &str) -> Local {
 }
 
 pub fn save(state: &AppState, profile: &str, local: &Local) -> AppResult<()> {
+    if !state.users_root.join(profile).is_dir() {
+        return Ok(());
+    }
     write_json(&local_dir(state, profile).join("state.json"), local)
 }
 

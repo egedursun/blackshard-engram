@@ -468,6 +468,14 @@ impl Inner {
         self.search.set_active(None);
     }
 
+    #[cfg(test)]
+    pub fn release_files(&self) {
+        self.lock_all();
+        if let Ok(memory) = Connection::open_in_memory() {
+            *lock(&self.registry) = memory;
+        }
+    }
+
     fn leave_screen(&self) {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
@@ -648,9 +656,8 @@ mod tests {
 
         #[test]
         fn a_profile_without_an_identity_gets_one_the_next_time_it_is_unlocked() {
-            let dir = std::env::temp_dir().join(format!("blackshard-identity-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            let state = AppState::open(dir.clone()).unwrap();
+            let dir = crate::testing::TempDir::new("state-identity");
+            let state = AppState::open(dir.path().to_path_buf()).unwrap();
             let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
             let public = || state.registry_conn().unwrap().query_row("SELECT identity_public FROM profiles WHERE id = ?1", [&ali.id], |r| r.get::<_, Option<Vec<u8>>>(0)).unwrap();
             let born = public().expect("a new profile is born with its key pair");
@@ -662,14 +669,25 @@ mod tests {
             assert_ne!(later, born);
             state.unlock(&ali.id, "gizli-sifre-1", 4).unwrap();
             assert_eq!(public(), Some(later), "an existing key pair is never replaced");
-            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn a_sync_that_finishes_after_its_profile_was_deleted_writes_nothing_back() {
+            let dir = crate::testing::TempDir::new("state-erased-sync");
+            let state = AppState::open(dir.path().to_path_buf()).unwrap();
+            let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+            state.sign_in(&ali.id, "gizli-sifre-1", 2).unwrap();
+            crate::collective::save(&state, &ali.id, &crate::collective::Local::default()).unwrap();
+            assert!(crate::collective::local_dir(&state, &ali.id).join("state.json").is_file());
+            state.erase_profile(&ali.id).unwrap();
+            crate::collective::save(&state, &ali.id, &crate::collective::Local::default()).unwrap();
+            assert!(!dir.join("users").join(&ali.id).exists(), "a deleted profile's folder is not created again");
         }
 
         #[test]
         fn users_are_isolated_and_deletion_removes_data() {
-            let dir = std::env::temp_dir().join(format!("blackshard-users-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            let state = AppState::open(dir.clone()).unwrap();
+            let dir = crate::testing::TempDir::new("state-users");
+            let state = AppState::open(dir.path().to_path_buf()).unwrap();
 
             assert!(state.active_data().is_err(), "oturum yokken veri erişimi kapalı olmalı");
 
@@ -733,14 +751,12 @@ mod tests {
             state.delete_profile(&ali.id, "gizli-sifre-1", 50 + 31_000).unwrap();
             assert!(state.active_profile_id().unwrap().is_none());
 
-            let _ = std::fs::remove_dir_all(&dir);
         }
 
         #[test]
         fn profiles_keep_running_in_the_background_until_they_are_locked_and_then_leave_no_key_in_memory() {
-            let dir = std::env::temp_dir().join(format!("blackshard-runtime-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            let state = AppState::open(dir.clone()).unwrap();
+            let dir = crate::testing::TempDir::new("state-runtime");
+            let state = AppState::open(dir.path().to_path_buf()).unwrap();
             let ali = state.create_profile("Ali", "1990-01-01", crate::profiles::Gender::Male, "gizli-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
             let ayse = state.create_profile("Ayşe", "1995-05-05", crate::profiles::Gender::Female, "ayşenin-şifresi", crate::i18n::Lang::Tr, 2).unwrap();
 
@@ -774,14 +790,12 @@ mod tests {
             let ayse_data = Arc::downgrade(&state.runtime(&ayse.id).unwrap().data);
             state.lock_all();
             assert!(state.open_runtimes().is_empty() && ayse_data.upgrade().is_none(), "quitting locks every profile");
-            let _ = std::fs::remove_dir_all(&dir);
         }
 
         #[test]
         fn a_phone_opens_another_profile_only_with_its_password_and_sees_that_profile_while_the_desktop_keeps_its_own() {
-            let dir = std::env::temp_dir().join(format!("blackshard-phone-switch-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            let state = AppState::open(dir.clone()).unwrap();
+            let dir = crate::testing::TempDir::new("state-phone-switch");
+            let state = AppState::open(dir.path().to_path_buf()).unwrap();
             let venera = state.create_profile("Venera", "1990-01-01", crate::profiles::Gender::Female, "veneranin-sifresi", crate::i18n::Lang::Tr, 1).unwrap();
             let ege = state.create_profile("Ege", "1991-01-01", crate::profiles::Gender::Male, "egenin-sifresi-1", crate::i18n::Lang::Tr, 2).unwrap();
             state.sign_in(&venera.id, "veneranin-sifresi", 10).unwrap();
@@ -795,14 +809,12 @@ mod tests {
             assert_eq!(seen(&ege.id), (Some(ege.id.clone()), ege.id.clone()), "the phone in Ege is served Ege's profile and data");
             assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(venera.id.as_str()), "the desktop screen stays on Venera");
             assert!(state.runtime(&venera.id).is_some(), "opening Ege for the phone does not lock Venera");
-            let _ = std::fs::remove_dir_all(&dir);
         }
 
         #[test]
         fn forced_password_change_blocks_activation() {
-            let dir = std::env::temp_dir().join(format!("blackshard-forced-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            let state = AppState::open(dir.clone()).unwrap();
+            let dir = crate::testing::TempDir::new("state-forced");
+            let state = AppState::open(dir.path().to_path_buf()).unwrap();
             let p = state.create_profile("Eski", "1980-01-01", crate::profiles::Gender::Female, "gecici-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
             state.registry_conn().unwrap().execute("UPDATE profiles SET password_change_required = 1 WHERE id = ?1", [&p.id]).unwrap();
             let signed = state.sign_in(&p.id, "gecici-sifre-1", 2).unwrap();
@@ -814,7 +826,6 @@ mod tests {
             assert!(state.active_data().is_ok());
             state.sign_out().unwrap();
             assert!(state.sign_in(&p.id, "gecici-sifre-1", 5).is_err());
-            let _ = std::fs::remove_dir_all(&dir);
         }
 
         #[test]
