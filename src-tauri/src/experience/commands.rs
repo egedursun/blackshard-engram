@@ -500,19 +500,34 @@ pub async fn experience_resume<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
     Ok(())
 }
 
+fn folded(text: &str) -> String {
+    text.chars().map(crate::agent::fold).collect()
+}
+
 #[crate::command]
 pub async fn experience_search(state: State<'_, AppState>, query: String) -> AppResult<Vec<String>> {
     let tenant = state.active_data()?;
-    let terms: Vec<String> = query.split_whitespace().filter(|t| t.chars().count() >= 2).take(6).map(|t| format!("%{}%", t.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))).collect();
+    let terms: Vec<String> = query.split_whitespace().filter(|t| t.chars().count() >= 2).take(6).map(folded).collect();
     if terms.is_empty() {
         return Ok(Vec::new());
     }
     blocking(move || {
         let conn = tenant.conn()?;
-        let clause = terms.iter().enumerate().map(|(i, _)| format!("EXISTS (SELECT 1 FROM experience_segments g WHERE g.experience_id = e.id AND g.text LIKE ?{} ESCAPE '\\')", i + 1)).collect::<Vec<_>>().join(" AND ");
-        let mut stmt = conn.prepare(&format!("SELECT e.id FROM experiences e WHERE {clause}"))?;
-        let ids = stmt.query_map(rusqlite::params_from_iter(terms.iter()), |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
-        Ok(ids)
+        let mut stmt = conn.prepare("SELECT e.id, g.text FROM experiences e JOIN experience_segments g ON g.experience_id = e.id ORDER BY e.id")?;
+        let mut found: Vec<(String, Vec<bool>)> = Vec::new();
+        for row in stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+            let (id, text) = row?;
+            if found.last().map(|(last, _)| last != &id).unwrap_or(true) {
+                found.push((id, vec![false; terms.len()]));
+            }
+            let text = folded(&text);
+            if let Some((_, seen)) = found.last_mut() {
+                for (hit, term) in seen.iter_mut().zip(&terms) {
+                    *hit |= text.contains(term.as_str());
+                }
+            }
+        }
+        Ok(found.into_iter().filter(|(_, seen)| seen.iter().all(|s| *s)).map(|(id, _)| id).collect())
     })
     .await
 }
@@ -571,6 +586,9 @@ mod tests {
             assert_eq!(ipc.call("experience_search", json!({ "query": "börek ıspanaklı" })).unwrap(), json!([id]));
             assert_eq!(ipc.call("experience_search", json!({ "query": "100%_" })).unwrap(), json!([]), "LIKE wildcards are matched literally");
             assert_eq!(ipc.call("experience_search", json!({ "query": "a" })).unwrap(), json!([]), "one-letter terms are ignored");
+            assert_eq!(ipc.call("experience_search", json!({ "query": "BÖREK ISPANAKLI" })).unwrap(), json!([id]), "Turkish capitals match their small letters");
+            assert_eq!(ipc.call("experience_search", json!({ "query": "borek ispanakli" })).unwrap(), json!([id]), "typing without Turkish letters still finds the words");
+            assert_eq!(ipc.call("experience_search", json!({ "query": "börek pizza" })).unwrap(), json!([]), "every word must appear");
             let moved = ipc.call("experience_update_when", json!({ "id": id, "date": "2026-11-21", "time": null })).unwrap();
             assert_eq!((moved["experience"]["occurredOn"].as_str(), moved["experience"]["startTime"].as_str()), (Some("2026-11-21"), None));
             ipc.call("experience_update_segment", json!({ "id": id, "seq": 2, "text": "Olur kızım, peynirli yaparız." })).unwrap();

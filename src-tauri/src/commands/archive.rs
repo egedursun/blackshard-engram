@@ -927,6 +927,52 @@ mod tests {
             assert!(made_file.exists(), "forgetting a made file never deletes it from the computer");
         }
 
+        #[test]
+        fn drawings_songs_and_documents_the_clone_made_are_listed_detailed_and_deleted_with_their_files() {
+            use crate::testdir::{Ipc, Signed};
+            use serde_json::json;
+            let signed = Signed::new("archive-made");
+            let data = signed.data();
+            let (drawing, song, doc) = {
+                let conn = data.conn().unwrap();
+                let session = crate::chat::store::create_session(&conn, "Resim", 1).unwrap().id;
+                let drawing_id = crate::chat::store::new_id();
+                std::fs::create_dir_all(agent::drawings::dir(&data)).unwrap();
+                let drawing_file = format!("{drawing_id}.png");
+                std::fs::write(agent::drawings::dir(&data).join(&drawing_file), crate::testdir::png(8, 8)).unwrap();
+                let drawing = agent::drawings::insert(&conn, &agent::drawings::NewDrawing { id: &drawing_id, session: Some(&session), speaker: Some("Ayşe"), source: "chat", reason: "request", title: "Deniz feneri", prompt: "a lighthouse at dusk", depicts: None, seed: 7, model: "z-image", revision: "r1", width: 8, height: 8, steps: 4, file_name: &drawing_file, byte_size: 10, message_id: None }, 10).unwrap();
+                let song_id = crate::chat::store::new_id();
+                std::fs::create_dir_all(agent::songs::dir(&data)).unwrap();
+                let song_file = format!("{song_id}.mp3");
+                std::fs::write(agent::songs::dir(&data).join(&song_file), b"ID3").unwrap();
+                let song = agent::songs::insert(&conn, &agent::songs::NewSong { id: &song_id, session: Some(&session), speaker: None, source: "chat", reason: "request", title: "Ninni", style: "folk", lyrics: Some("Dandini dandini"), language: Some("tr"), voice: "own", about: None, bpm: Some(90), keyscale: Some("C major"), timesignature: Some("4"), duration_ms: 30_000, seed: 1, model: "ace-step", revision: "r1", file_name: &song_file, byte_size: 3, message_id: None }, 20).unwrap();
+                let author = agent::Author { source: agent::Source::Chat, session: Some(session.clone()), speaker: None };
+                let doc = artifacts::create(&conn, &author, &artifacts::NewArtifact { kind: "document", language: Some("markdown"), title: "Gezi planı", content: "# Plan\nKapadokya balon turu" }, None, 30).unwrap();
+                artifacts::create(&conn, &author, &artifacts::NewArtifact { kind: "svg", language: None, title: "Logo", content: "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" }, None, 40).unwrap();
+                (drawing, song, doc)
+            };
+            let made = page_of(&data, query("made"));
+            assert_eq!(made.total, 4);
+            assert_eq!((made.counts["made"]["images"], made.counts["made"]["audio"], made.counts["made"]["documents"]), (2, 1, 1));
+            let sung = made.items.iter().find(|i| i.id == song.id).unwrap();
+            assert_eq!(sung.song.as_ref().map(|s| (s.voice.as_str(), s.bpm)), Some(("own", Some(90))));
+            let drawn = made.items.iter().find(|i| i.id == drawing.id).unwrap();
+            assert_eq!((drawn.prompt.as_deref(), drawn.width, drawn.speaker.as_deref()), (Some("a lighthouse at dusk"), Some(8), Some("Ayşe")));
+            assert!(made.items.iter().find(|i| i.kind == "svg").and_then(|i| i.svg.as_deref()).is_some_and(|s| s.starts_with("<svg")));
+            assert_eq!(page_of(&data, ArchiveQuery { query: Some("balon".into()), ..query("made") }).items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), [doc.id.as_str()], "a made document is found by its words");
+            assert_eq!(item(&data, &drawing.id).unwrap().map(|i| i.title), Some("Deniz feneri".into()));
+            assert_eq!(item(&data, &song.id).unwrap().map(|i| i.category), Some("audio".into()));
+            assert_eq!(item(&data, &doc.id).unwrap().map(|i| i.side), Some("made".into()));
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![archive_drawing_delete, archive_song_delete, archive_list]);
+            let drawing_path = agent::drawings::file_path(&data, &drawing);
+            ipc.call("archive_drawing_delete", json!({ "id": drawing.id })).unwrap();
+            ipc.call("archive_song_delete", json!({ "id": song.id })).unwrap();
+            ipc.call("archive_song_delete", json!({ "id": song.id })).unwrap();
+            assert!(!drawing_path.exists() && !agent::songs::file_path(&data, &song).exists(), "deleting removes the files too");
+            assert_eq!(ipc.call("archive_list", json!({ "query": query_json("made") })).unwrap()["total"].as_u64(), Some(2));
+            assert!(ipc.call("archive_drawing_delete", json!({ "id": "nope" })).is_err());
+        }
+
         fn page_of(data: &UserData, q: ArchiveQuery) -> ArchivePage {
             page(data, &q).unwrap()
         }
