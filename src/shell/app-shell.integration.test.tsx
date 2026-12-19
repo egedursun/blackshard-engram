@@ -6,7 +6,7 @@ import { setDeviceLanguage, t } from "@/i18n";
 import type { Profile } from "@/lib/api";
 import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY } from "@/lib/open-page";
 import { AppShell } from "@/shell/app-shell";
-import { PROFILE_ID, inLanguages, installBackend } from "@/test/backend";
+import { PROFILE_ID, fire, inLanguages, installBackend } from "@/test/backend";
 import { commandCalls, onCommand } from "@/test/ipc";
 
 const PAGE = `blackshard.page.${PROFILE_ID}`;
@@ -127,4 +127,39 @@ describe("app shell", () => {
     expect(within(bar).getByRole("button", { name: new RegExp(t.shell.nav.chat) })).toBeInTheDocument();
     expect(document.querySelectorAll("nav")).toHaveLength(1);
   });
+
+  test("on a phone the Engram sheet opens a page and closes", async () => {
+    setPhone(true);
+    renderShell();
+    const bar = await nav();
+    await userEvent.click(within(bar).getByRole("button", { name: new RegExp(t.shell.engram.label) }));
+    const sheet = await screen.findByRole("dialog");
+    await userEvent.click(within(sheet).getByRole("button", { name: new RegExp(t.shell.nav.memories) }));
+    await waitFor(() => expect(localStorage.getItem(PAGE)).toBe(JSON.stringify("memories")));
+    await waitFor(() => expect(document.title).toBe(`${t.shell.nav.memories} · BlackShard`));
+  });
+
+  test("the mark opens the guide and its title is just BlackShard", async () => {
+    renderShell();
+    const bar = await nav();
+    await userEvent.click(within(bar).getByRole("button", { name: new RegExp(t.shell.whatIs) }));
+    await waitFor(() => expect(localStorage.getItem(PAGE)).toBe(JSON.stringify("about")));
+    await waitFor(() => expect(document.title).toBe("BlackShard"));
+  });
+
+  test("the Engram group opens the overview", async () => {
+    renderShell();
+    const bar = await nav();
+    await userEvent.click(within(bar).getByRole("button", { name: t.shell.engram.label }));
+    await waitFor(() => expect(within(bar).getByRole("button", { current: "page" })).toHaveAccessibleName(new RegExp(t.shell.nav.overview)));
+  });
+
+  test("an external change reloads the data", async () => {
+    renderShell();
+    await nav();
+    const before = commandCalls("list_answers").length;
+    await fire("data://external", null);
+    await waitFor(() => expect(commandCalls("list_answers").length).toBeGreaterThan(before));
+  });
 });
+
