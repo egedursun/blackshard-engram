@@ -981,8 +981,7 @@ mod tests {
 
         #[test]
         fn the_sent_list_shows_what_the_clone_wrote_first_and_only_to_whom_it_belongs() {
-            let root = std::env::temp_dir().join(format!("bs-sent-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("sent");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -1013,13 +1012,11 @@ mod tests {
             let rest = conversations(&data, 3, 3).unwrap();
             assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 4, Some(3), 1, None), "every conversation is reachable page by page");
             assert!(first.items.windows(2).all(|w| w[0].updated_at >= w[1].updated_at) && first.items[2].updated_at >= rest.items[0].updated_at, "newest first across pages");
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[test]
         fn only_people_who_wrote_lately_get_their_own_private_check_in() {
-            let root = std::env::temp_dir().join(format!("bs-proactive-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("proactive");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -1053,7 +1050,6 @@ mod tests {
             let open = session_for(&conn, &mut stored, None, now).unwrap();
             assert!(open != first && stored.session_id.as_deref() == Some(open.as_str()));
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

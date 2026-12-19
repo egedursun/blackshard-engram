@@ -161,7 +161,12 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
         let _ = stdin.write_all(input.as_bytes()).await;
         let _ = stdin.shutdown().await;
     }
-    let output = tokio::time::timeout(timeout, child.wait_with_output()).await.ok()?.ok()?;
+    let pid = child.id();
+    let Ok(output) = tokio::time::timeout(timeout, child.wait_with_output()).await else {
+        super::engine::kill_tree(pid);
+        return None;
+    };
+    let output = output.ok()?;
     let parsed: Value = serde_json::from_slice(&output.stdout).ok()?;
     if parsed.get("is_error").and_then(Value::as_bool).unwrap_or(false) {
         return None;
@@ -321,7 +326,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     loop {
         let next = tokio::select! {
             _ = cancel.cancelled() => {
-                let _ = child.start_kill();
+                super::engine::stop(&mut child);
                 outcome.stopped = true;
                 break;
             }
@@ -330,7 +335,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let line = match next {
             Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
-                let _ = child.start_kill();
+                super::engine::stop(&mut child);
                 outcome.error = Some(crate::t!("core.chat.idle_timeout", name = LABEL));
                 break;
             }
@@ -482,7 +487,6 @@ mod tests {
             assert_eq!((manifest["name"].as_str(), hooks["modules"][0].as_str()), (Some("blackshard-guard"), Some("./register.ts")));
         }
 
-        #[cfg(unix)]
         fn spec(cli: &crate::testing::FakeCli, dir: &Path, parent: Option<&str>, tools: Option<&str>) -> TurnSpec {
             TurnSpec {
                 exe: cli.exe.clone(),
@@ -501,14 +505,12 @@ mod tests {
             }
         }
 
-        #[cfg(unix)]
         async fn turn(cli: &crate::testing::FakeCli, dir: &Path, parent: Option<&str>) -> (TurnOutcome, Vec<TurnEvent>) {
             let mut events = Vec::new();
             let outcome = run_turn(spec(cli, dir, parent, Some("http://127.0.0.1:1/s/x/mcp")), CancellationToken::new(), |e| events.push(e)).await;
             (outcome, events)
         }
 
-        #[cfg(unix)]
         #[tokio::test(flavor = "multi_thread")]
         async fn a_turn_streams_text_and_tools_from_the_cli_and_never_hands_it_an_api_key() {
             std::env::set_var("ANTHROPIC_API_KEY", "sk-ant-gizli");
@@ -545,13 +547,12 @@ mod tests {
             assert_eq!(mcp["mcpServers"]["tools"]["url"], "http://127.0.0.1:1/s/x/mcp");
             assert_eq!(after("--allowedTools").as_deref(), Some("mcp__memory__*,mcp__tools__*"));
             assert!(!cli.env().contains("sk-ant-gizli"), "the person's API key is never handed to the CLI");
-            assert!(cli.env().contains(&format!("CLAUDE_CONFIG_DIR={}", dir.join("engines/claude").display())), "each profile signs in in its own folder");
+            assert!(cli.env().contains(&format!("CLAUDE_CONFIG_DIR={}", dir.join("engines").join("claude").display())), "each profile signs in in its own folder");
             let sent: Value = serde_json::from_str(cli.stdin().trim()).unwrap();
             let text = sent["message"]["content"][0]["text"].as_str().unwrap();
             assert!(text.starts_with("önceki konuşma") && text.contains("Merhaba") && text.ends_with("hatırlatma"));
         }
 
-        #[cfg(unix)]
         #[tokio::test(flavor = "multi_thread")]
         async fn failures_from_the_cli_become_plain_reasons() {
             let dir = crate::testing::TempDir::new("claude-fail");
@@ -576,7 +577,6 @@ mod tests {
             assert!(outcome.error.unwrap().contains("Claude Code"));
         }
 
-        #[cfg(unix)]
         #[tokio::test(flavor = "multi_thread")]
         async fn stopping_the_turn_stops_the_cli() {
             let dir = crate::testing::TempDir::new("claude-stop");
@@ -593,7 +593,6 @@ mod tests {
             assert!(outcome.stopped && !outcome.ok && outcome.error.is_none());
         }
 
-        #[cfg(unix)]
         #[tokio::test(flavor = "multi_thread")]
         async fn a_quick_completion_reads_the_json_result_and_a_title_is_cleaned() {
             let dir = crate::testing::TempDir::new("claude-quick");

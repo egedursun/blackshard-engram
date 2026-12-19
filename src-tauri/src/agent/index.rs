@@ -544,7 +544,7 @@ mod tests {
         async fn the_agent_index_follows_the_records_and_keeps_each_speaker_to_themselves() {
             let data = crate::testing::TempData::unique("agent-index");
             let _indices = crate::testing::Indices::of_profile(&data.profile_id);
-            let client = crate::testing::search_client();
+            let Some(client) = crate::testing::search_client() else { return };
             let (mine, hers, his) = {
                 let conn = data.conn().unwrap();
                 (
@@ -555,7 +555,7 @@ mod tests {
             };
             assert_eq!(sync(&client, &data).await.unwrap(), 0);
             let search_as = |viewer: Viewer, text: &'static str| {
-                let client = crate::testing::search_client();
+                let client = client.clone();
                 let profile = data.profile_id.clone();
                 async move { search(&client, &profile, &viewer, &Query { text, kinds: &[Kind::Note], from: None, to: None, record: None, limit: 10, skip: 0, per_record: true }).await.unwrap() }
             };

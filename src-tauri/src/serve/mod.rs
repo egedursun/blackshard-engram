@@ -749,11 +749,16 @@ mod tests {
         use super::super::*;
 
         const FAKE_GATEWAY: &str = r#"#!/usr/bin/env python3
-import json, os, sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import json, os, socketserver, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+class S(ThreadingHTTPServer):
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 args = sys.argv[1:]
 port = int(args[args.index('-port') + 1])
 class H(BaseHTTPRequestHandler):
+    timeout = 10
     def log_message(self, *a):
         pass
     def send(self, code, body, kind='application/json'):
@@ -780,7 +785,7 @@ class H(BaseHTTPRequestHandler):
             data = ''.join('data: ' + json.dumps(e) + '\n\n' for e in events) + 'data: [DONE]\n\n'
             return self.send(200, data.encode(), 'text/event-stream')
         self.send(200, {'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': 'Merhaba, ben Deniz.'}, 'finish_reason': 'stop'}], 'usage': usage})
-HTTPServer(('127.0.0.1', port), H).serve_forever()
+S(('127.0.0.1', port), H).serve_forever()
 "#;
         use crate::collective::testkit;
         use serde_json::json;
@@ -979,7 +984,7 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
                 crate::chat::save_settings(&p.data, settings).unwrap();
             }
             let _indices = crate::testing::Indices::of_profile(&p.id);
-            let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
+            let Some(port) = crate::testing::search_port() else { return };
             p.state.search.open_profile(Arc::clone(&p.data), crate::i18n::Lang::Tr);
             p.state.search.attach_test_node(port);
             let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
@@ -1021,14 +1026,14 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
         async fn mcp_memory_tools_search_the_engram_once_its_index_is_ready() {
             let p = testkit::profile("serve-memory");
             let _indices = crate::testing::Indices::of_profile(&p.id);
-            let client = crate::testing::search_client();
+            let Some(client) = crate::testing::search_client() else { return };
             {
                 let conn = p.data.conn().unwrap();
                 let author = crate::agent::Author { source: crate::agent::Source::Chat, session: None, speaker: None };
                 crate::agent::store_note(&conn, &author, "Bodrum'da denize girmeyi severim.", 1).unwrap();
             }
             crate::agent::index::sync(&client, &p.data).await.unwrap();
-            let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
+            let Some(port) = crate::testing::search_port() else { return };
             p.state.search.open_profile(Arc::clone(&p.data), crate::i18n::Lang::Tr);
             p.state.search.attach_test_node(port);
             let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });

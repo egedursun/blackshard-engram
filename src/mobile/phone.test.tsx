@@ -65,7 +65,7 @@ vi.mock("@/lib/api/core", async (importOriginal) => {
 const push = await import("./push");
 const bridge = await import("./bridge");
 const { RemoteError } = await import("./link");
-const { Phone } = await import("./phone");
+const { MIN_CONNECTING_MS, Phone, REDIAL_MS } = await import("./phone");
 
 const PROFILE = "a".repeat(32);
 
@@ -287,17 +287,15 @@ describe("the phone", () => {
     desk.hello = async () => hello({ keychain: false });
     render(<Phone />);
     await screen.findByText("the app");
+    const link = desk.links.at(-1)!;
+    await waitFor(() => expect(link.status.length).toBeGreaterThan(0));
     desk.connect = async () => {
       throw new RemoteError("unreachable", "");
     };
-    act(() => desk.links.at(-1)!.status.forEach((listener) => listener(false)));
-    await waitFor(
-      async () => {
-        await act(async () => vi.advanceTimersByTimeAsync(500));
-        expect(screen.getByText(P().unreachableTitle)).toBeInTheDocument();
-      },
-      { timeout: 10_000 },
-    );
+    act(() => link.status.forEach((listener) => listener(false)));
+    await act(() => vi.advanceTimersByTimeAsync(REDIAL_MS));
+    await act(() => vi.advanceTimersByTimeAsync(MIN_CONNECTING_MS));
+    expect(screen.getByText(P().unreachableTitle)).toBeInTheDocument();
     expect(screen.getByText(P().unlockOnDesktop)).toBeInTheDocument();
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: P().rescan }));
     expect(screen.getByText(`scanner:${P().rescanHint}`)).toBeInTheDocument();

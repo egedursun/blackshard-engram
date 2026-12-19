@@ -149,6 +149,23 @@ impl TurnOutcome {
     }
 }
 
+pub fn kill_tree(pid: Option<u32>) {
+    #[cfg(windows)]
+    if let Some(pid) = pid {
+        let mut tree = std::process::Command::new("taskkill");
+        tree.args(["/T", "/F", "/PID", &pid.to_string()]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        crate::procs::hide_window(&mut tree);
+        let _ = tree.status();
+    }
+    #[cfg(not(windows))]
+    let _ = pid;
+}
+
+pub fn stop(child: &mut Child) {
+    kill_tree(child.id());
+    let _ = child.start_kill();
+}
+
 pub fn hide(command: &mut Command) {
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
@@ -315,10 +332,15 @@ pub async fn capture(label: &str, exe: &Path, args: &[&str], home: Option<&Home>
         home.apply(&mut command);
     }
     hide(&mut command);
-    let output = tokio::time::timeout(timeout, command.output())
-        .await
-        .map_err(|_| AppError::Model(crate::t!("core.chat.no_response", name = label)))?
-        .map_err(|e| AppError::Model(crate::t!("core.chat.run_failed", name = label, detail = e)))?;
+    let child = command.spawn().map_err(|e| AppError::Model(crate::t!("core.chat.run_failed", name = label, detail = e)))?;
+    let pid = child.id();
+    let output = match tokio::time::timeout(timeout, child.wait_with_output()).await {
+        Ok(done) => done.map_err(|e| AppError::Model(crate::t!("core.chat.run_failed", name = label, detail = e)))?,
+        Err(_) => {
+            kill_tree(pid);
+            return Err(AppError::Model(crate::t!("core.chat.no_response", name = label)));
+        }
+    };
     Ok((output.status.success(), String::from_utf8_lossy(&output.stdout).into_owned(), String::from_utf8_lossy(&output.stderr).into_owned()))
 }
 
@@ -381,7 +403,7 @@ pub fn last_lines(text: &str, count: usize, keep: impl Fn(&str) -> bool) -> Stri
 
 pub async fn reap(child: &mut Child, pid: Option<u32>) {
     if tokio::time::timeout(Duration::from_secs(5), child.wait()).await.is_err() {
-        let _ = child.start_kill();
+        stop(child);
         let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
     }
     if let Some(pid) = pid {
@@ -431,10 +453,12 @@ impl Login {
             tokio::select! {
                 _ = child.wait() => {}
                 _ = token.cancelled() => {
-                    let _ = child.kill().await;
+                    stop(&mut child);
+                    let _ = child.wait().await;
                 }
                 _ = tokio::time::sleep(LOGIN_LIMIT) => {
-                    let _ = child.kill().await;
+                    stop(&mut child);
+                    let _ = child.wait().await;
                 }
             }
         });
@@ -577,10 +601,10 @@ mod helper_tests {
         assert!(text.contains(&format!("[{}]\nNereye gidelim?", crate::t!("ai.chat.history.user"))) && text.contains(&format!("[{}]\nKaş olabilir.", crate::t!("ai.chat.history.assistant"))));
     }
 
-    #[cfg(unix)]
     mod integration {
         use super::*;
 
+        #[cfg(unix)]
         #[tokio::test]
         async fn an_installer_runs_from_its_address_and_a_failing_one_reports_its_last_lines() {
             let dir = crate::testing::TempDir::new("engine-installer");

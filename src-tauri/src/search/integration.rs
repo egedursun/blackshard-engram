@@ -9,7 +9,7 @@ use crate::testdir::TempDir;
 use crate::user_data::UserData;
 
 fn server() -> Option<Client> {
-    Some(crate::testing::search_client())
+    crate::testing::search_client()
 }
 
 struct Profile {
@@ -484,7 +484,7 @@ fn a_node_that_keeps_dying_is_restarted_a_few_times_and_then_reported_as_a_crash
     let dir = TempDir::new("supervise");
     let service = super::Service::default();
     let _ = service.0.paths.set(super::Paths::new(&dir.join("models"), dir.join("resources"), dir.path()));
-    let elif = Profile::new(&crate::testing::search_client(), "supervise-profile");
+    let elif = Profile::new(&Client::new(base.clone(), None).unwrap(), "supervise-profile");
     db::set_manual_text(&elif.conn(), "C01-001", "Adım Elif.", 2, 1).unwrap();
     service.open_profile(Arc::clone(&elif.data), crate::i18n::Lang::Tr);
     service.set_active(Some(Arc::clone(&elif.data)));
@@ -511,6 +511,8 @@ fn a_node_that_keeps_dying_is_restarted_a_few_times_and_then_reported_as_a_crash
     let calls = shared.lock().unwrap().calls.clone();
     assert!(calls.iter().any(|c| c.contains(&format!("bs-text-{}", elif.id()))), "each start syncs the open profile: {calls:?}");
     assert!(service.client().is_none(), "a stopped node leaves no client");
+    service.set_active(None);
+    service.close_profile(elif.id());
 }
 
 #[test]
@@ -542,8 +544,7 @@ fn a_node_that_cannot_start_is_reported_and_retried_after_a_back_off() {
 #[test]
 fn the_photo_round_indexes_ready_photos_and_waits_while_photo_analysis_is_paused() {
     use std::sync::atomic::AtomicUsize;
-    let client = crate::testing::search_client();
-    let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
+    let (Some(client), Some(port)) = (crate::testing::search_client(), crate::testing::search_port()) else { return };
     let elif = Profile::new(&client, "photo-round");
     let dir = TempDir::new("photo-round");
     let service = super::Service::default();

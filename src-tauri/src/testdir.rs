@@ -33,7 +33,7 @@ impl Signed {
 
 impl Drop for Signed {
     fn drop(&mut self) {
-        self.state.lock_all();
+        self.state.release_files();
     }
 }
 

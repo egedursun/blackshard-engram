@@ -23,7 +23,7 @@ const PACKAGES = [
 ];
 
 const COMMANDS = ["unit", "integration", "unit-integration", "e2e", "all", "coverage", "live", "clean"];
-const USAGE = `usage: node scripts/test/run.mjs <${COMMANDS.join("|")}> [--backend|--frontend] [--lenient-tmp] [--all]`;
+const USAGE = `usage: node scripts/test/run.mjs <${COMMANDS.join("|")}> [--backend|--frontend] [--lenient-tmp] [--all] [--fail-under=<percent>]`;
 
 const args = process.argv.slice(2);
 const command = args.find((a) => !a.startsWith("--"));
@@ -32,6 +32,16 @@ if (!command || !COMMANDS.includes(command)) {
   console.error(USAGE);
   process.exit(2);
 }
+const failUnder = (() => {
+  const given = args.find((a) => a.startsWith("--fail-under="));
+  if (!given) return null;
+  const value = Number(given.slice("--fail-under=".length));
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  return value;
+})();
 const PROVIDER_SECRET = /(^|_)(API_KEY|AUTH_TOKEN|OAUTH_TOKEN|ACCESS_TOKEN|SECRET_ACCESS_KEY|BEARER_TOKEN[A-Z_]*)$|^(HF_TOKEN|HUGGING_FACE_HUB_TOKEN|GITHUB_TOKEN|GH_TOKEN)$/;
 if (command !== "live") {
   const removed = Object.keys(process.env).filter((name) => PROVIDER_SECRET.test(name)).sort();
@@ -211,17 +221,40 @@ function freshTmp(side) {
   return { dir, env: { TMPDIR: dir, TMP: dir, TEMP: dir } };
 }
 
-const BUILD_LEFTOVER = /^\.tmp\w{6}.*\.(a|o|rlib|rmeta)$/;
+const BUILD_LEFTOVER = /^\.tmp\w{6}.*\.(a|o|rlib|rmeta)$|^MSBuildTemp[0-9a-f]{32}$/;
+
+function filesIn(dir, limit) {
+  const out = [];
+  const walk = (at) => {
+    if (out.length >= limit) return;
+    let entries;
+    try {
+      entries = fs.readdirSync(at, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (out.length >= limit) return;
+      const full = path.join(at, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else out.push(path.relative(dir, full));
+    }
+  };
+  walk(dir);
+  return out;
+}
 
 function sweepTmp(side, dir) {
   const left = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((name) => !BUILD_LEFTOVER.test(name));
+  const samples = left.slice(0, 3).map((name) => `${name}: ${filesIn(path.join(dir, name), 8).join(", ") || "(empty)"}`);
   fs.rmSync(dir, { recursive: true, force: true });
   if (fs.existsSync(tmpRoot) && fs.readdirSync(tmpRoot).length === 0) fs.rmSync(tmpRoot, { recursive: true, force: true });
   if (!left.length) return true;
-  const shown = left.slice(0, 20).join(", ");
+  const shown = left.join(", ");
   const lenient = flag("lenient-tmp");
   const say = lenient ? console.warn : console.error;
-  say(`[${side}] tests left ${left.length} temporary entr${left.length === 1 ? "y" : "ies"} behind (removed${lenient ? "" : "; failing the run, use crate::testing::TempDir or pass --lenient-tmp"}): ${shown}${left.length > 20 ? ", …" : ""}`);
+  say(`[${side}] tests left ${left.length} temporary entr${left.length === 1 ? "y" : "ies"} behind (removed${lenient ? "" : "; failing the run, use crate::testing::TempDir or pass --lenient-tmp"}): ${shown}`);
+  for (const sample of samples) say(`[${side}]   ${sample}`);
   return lenient;
 }
 
@@ -384,6 +417,20 @@ async function main() {
   } else {
     results = [];
     for (const s of sides) results.push(await side(s, command, null));
+  }
+  if (command === "coverage" && failUnder !== null) {
+    for (const s of sides) {
+      const file = path.join(coverageRoot, s, "summary.json");
+      if (!fs.existsSync(file)) {
+        console.error(`\n${s} coverage: no report, so the ${failUnder}% floor cannot be checked`);
+        results.push(false);
+        continue;
+      }
+      const { percent } = JSON.parse(fs.readFileSync(file, "utf8")).total;
+      const ok = percent >= failUnder;
+      (ok ? console.log : console.error)(`\n${s} coverage ${percent}% ${ok ? "meets" : "is below"} the ${failUnder}% floor`);
+      if (!ok) results.push(false);
+    }
   }
   if (command === "coverage" && sides.length > 1) {
     const merged = path.join(coverageRoot, "combined", "lcov.info");

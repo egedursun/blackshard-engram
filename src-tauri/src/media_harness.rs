@@ -272,6 +272,12 @@ pub struct Desk {
     pub profile: String,
 }
 
+impl Drop for Desk {
+    fn drop(&mut self) {
+        tauri::Manager::state::<crate::state::AppState>(&self.app).release_files();
+    }
+}
+
 impl Desk {
     pub fn open(tag: &str) -> Self {
         std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
@@ -384,7 +390,7 @@ impl Desk {
             cmd: cmd.into(),
             callback: tauri::ipc::CallbackFn(0),
             error: tauri::ipc::CallbackFn(1),
-            url: "tauri://localhost".parse().unwrap(),
+            url: if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" }.parse().unwrap(),
             body,
             headers: map,
             invoke_key: tauri::test::INVOKE_KEY.into(),

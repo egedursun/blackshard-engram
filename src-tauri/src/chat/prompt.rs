@@ -646,8 +646,7 @@ mod tests {
                     }
                 }
             }
-            let root = std::env::temp_dir().join(format!("bs-photo-prompt-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("photo-prompt");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let persona = super::super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
@@ -669,14 +668,12 @@ mod tests {
             set_enabled(&data, PHOTOS, false).unwrap();
             let none = values(&data);
             assert!(none.values().all(String::is_empty), "nothing about photos is said while the group is off");
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[test]
         fn the_people_section_follows_the_people_switch() {
             use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
-            let root = std::env::temp_dir().join(format!("bs-people-prompt-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("people-prompt");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let persona = super::super::Persona { name: "Elif".into(), birth_date: None, gender: Default::default() };
@@ -696,14 +693,12 @@ mod tests {
                     assert!(!template.contains("find_people") && !template.contains("read_person"), "{lang:?} {name}");
                 }
             }
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[test]
         fn the_engrave_prompt_speaks_the_job_language_and_counts_people_only_while_they_are_visible() {
             use crate::i18n::Lang;
-            let root = std::env::temp_dir().join(format!("bs-engrave-lang-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("engrave-lang");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let persona = super::super::Persona { name: "Elif".into(), birth_date: Some("1990-05-04".into()), gender: Default::default() };
@@ -718,7 +713,6 @@ mod tests {
             let hidden = super::super::render_engrave_prompt(&data, &persona, &settings, Lang::Tr).unwrap();
             assert!(!hidden.contains("1 kişi") && !hidden.contains(&crate::search::people_index::alias(profile)), "nothing about people while the group is off");
             drop(data);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

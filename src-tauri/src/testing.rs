@@ -46,9 +46,28 @@ impl AsRef<Path> for TempDir {
     }
 }
 
+pub fn remove_tree(path: &Path) {
+    let result = std::fs::remove_dir_all(path);
+    #[cfg(windows)]
+    let result = {
+        let mut result = result;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while result.is_err() && path.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            result = std::fs::remove_dir_all(path);
+        }
+        result
+    };
+    if let Err(error) = result {
+        if path.exists() && !std::thread::panicking() {
+            panic!("the test folder {} could not be removed ({error}): a file in it is still open or a process still runs from it", path.display());
+        }
+    }
+}
+
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
+        remove_tree(&self.path);
     }
 }
 
@@ -138,8 +157,14 @@ impl TestApp {
 impl Drop for TestApp {
     fn drop(&mut self) {
         let state = self.state();
-        state.active_tools().map(|hub| hub.shutdown()).ok();
+        if let Ok(hub) = state.active_tools() {
+            hub.reset();
+            hub.detach_test();
+        }
+        state.tools.reset();
+        state.tools.detach_test();
         let _ = state.sign_out();
+        state.release_files();
     }
 }
 
@@ -147,11 +172,31 @@ pub fn caller() -> crate::caller::Caller {
     crate::caller::Caller::current()
 }
 
-#[cfg(unix)]
 pub struct FakeCli {
     pub exe: PathBuf,
     dir: PathBuf,
     name: String,
+}
+
+#[cfg(windows)]
+impl FakeCli {
+    pub fn new(dir: &Path, name: &str, version: &str, stdout: &str, stderr: &str, exit: i32, hang: bool) -> FakeCli {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(format!("{name}.out")), stdout).unwrap();
+        std::fs::write(dir.join(format!("{name}.err")), stderr).unwrap();
+        let text = |s: &str| serde_json::to_string(s).unwrap();
+        let tail = if hang { "time.sleep(30)\n".to_string() } else { format!("sys.exit({exit})\n") };
+        let script = format!(
+            "import os, sys, time\nhere = {here}\nname = {name}\nargs = sys.argv[1:]\nif args[:1] == ['--version']:\n    print({version})\n    sys.exit(0)\ndef keep(suffix, data):\n    with open(os.path.join(here, name + suffix), 'wb') as f:\n        f.write(data)\nkeep('.args', ''.join(a + '\\n' for a in args).encode('utf-8'))\nkeep('.env', ''.join(k + '=' + v + '\\n' for k, v in os.environ.items()).encode('utf-8'))\nkeep('.stdin', sys.stdin.buffer.read())\nwith open(os.path.join(here, name + '.out'), 'rb') as f:\n    sys.stdout.buffer.write(f.read())\nsys.stdout.flush()\nwith open(os.path.join(here, name + '.err'), 'rb') as f:\n    sys.stderr.buffer.write(f.read())\nsys.stderr.flush()\n{tail}",
+            here = text(&dir.to_string_lossy()),
+            name = text(name),
+            version = text(version),
+        );
+        std::fs::write(dir.join(format!("{name}.py")), script).unwrap();
+        let exe = dir.join(format!("{name}.cmd"));
+        std::fs::write(&exe, format!("@echo off\r\n\"{}\" \"%~dp0{name}.py\" %*\r\nexit /b %ERRORLEVEL%\r\n", crate::media_harness::test_python().display())).unwrap();
+        FakeCli { exe, dir: dir.to_path_buf(), name: name.to_string() }
+    }
 }
 
 #[cfg(unix)]
@@ -171,7 +216,9 @@ impl FakeCli {
         std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
         FakeCli { exe, dir: dir.to_path_buf(), name: name.to_string() }
     }
+}
 
+impl FakeCli {
     pub fn args(&self) -> Vec<String> {
         std::fs::read_to_string(self.dir.join(format!("{}.args", self.name))).unwrap_or_default().lines().map(str::to_string).collect()
     }
@@ -189,12 +236,20 @@ pub fn lines(events: &[serde_json::Value]) -> String {
     events.iter().map(|e| format!("{e}\n")).collect()
 }
 
-pub fn search_base() -> String {
-    std::env::var("BLACKSHARD_TEST_OPENSEARCH").unwrap_or_else(|_| "http://127.0.0.1:59220".into())
+pub fn search_base() -> Option<String> {
+    let found = ["BLACKSHARD_TEST_OPENSEARCH", "BLACKSHARD_TEST_OPENSEARCH_URL", "TEST_OPENSEARCH_URL"].iter().find_map(|name| std::env::var(name).ok().map(|v| v.trim().trim_end_matches('/').to_string()).filter(|v| !v.is_empty()));
+    if found.is_none() {
+        eprintln!("skipped: no OpenSearch (set TEST_OPENSEARCH_URL to run this test)");
+    }
+    found
 }
 
-pub fn search_client() -> crate::search::indexer::Client {
-    crate::search::indexer::Client::new(search_base(), None).expect("a search client")
+pub fn search_client() -> Option<crate::search::indexer::Client> {
+    search_base().map(|base| crate::search::indexer::Client::new(base, None).expect("a search client"))
+}
+
+pub fn search_port() -> Option<u16> {
+    search_base().map(|base| base.rsplit(':').next().and_then(|p| p.parse().ok()).expect("TEST_OPENSEARCH_URL ends in a port, e.g. http://127.0.0.1:9200"))
 }
 
 pub struct Indices(Vec<String>);
@@ -211,7 +266,7 @@ impl Drop for Indices {
         let _ = std::thread::spawn(move || {
             let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return };
             rt.block_on(async {
-                let client = search_client();
+                let Some(client) = search_client() else { return };
                 for pattern in patterns {
                     for (name, _) in client.indices(&pattern).await.unwrap_or_default() {
                         let _ = client.delete_index(&name).await;
@@ -295,6 +350,8 @@ impl Drop for MockModel {
     }
 }
 
+const EVENT_RECHECK: std::time::Duration = std::time::Duration::from_millis(100);
+
 pub async fn reply_done(app: &MockApp, session: &str, message_id: &str) -> crate::chat::store::Message {
     use tauri::Listener;
     let done = Arc::new(tokio::sync::Notify::new());
@@ -320,7 +377,7 @@ pub async fn reply_done(app: &MockApp, session: &str, message_id: &str) -> crate
             if let Some(m) = finished() {
                 return m;
             }
-            notified.await;
+            let _ = tokio::time::timeout(EVENT_RECHECK, notified).await;
         }
     };
     let message = tokio::time::timeout(std::time::Duration::from_secs(60), wait).await.expect("the reply finishes");
@@ -341,7 +398,7 @@ pub async fn wait_until(app: &MockApp, event: &str, ready: impl Fn() -> bool) {
             if ready() {
                 return;
             }
-            notified.await;
+            let _ = tokio::time::timeout(EVENT_RECHECK, notified).await;
         }
     };
     tokio::time::timeout(std::time::Duration::from_secs(60), wait).await.expect("the condition is reached");
@@ -405,10 +462,18 @@ mod tests {
             let data = temp_data("data");
             let root = data.root().to_path_buf();
             assert!(data.profile_dir.starts_with(&root) && data.profile_dir.is_dir());
-            let held = data.arc();
-            drop(data);
-            assert!(!root.exists());
-            drop(held);
+            #[cfg(unix)]
+            {
+                let held = data.arc();
+                drop(data);
+                assert!(!root.exists(), "the tree goes even while someone still holds the data");
+                drop(held);
+            }
+            #[cfg(windows)]
+            {
+                drop(data);
+                assert!(!root.exists(), "the tree goes with the last handle; Windows keeps an open database file until then");
+            }
         }
     }
 }

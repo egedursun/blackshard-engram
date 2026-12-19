@@ -190,11 +190,11 @@ pub async fn run(state: AppState, profile: String, identity: libp2p::identity::K
             break;
         }
         if super::mode_of(&profile) != super::Mode::Managed {
+            *shared.route.lock() = None;
+            set(&shared, Managed::Off);
             if std::mem::take(&mut listening) {
                 let _ = relay.send(Relay::Stop);
             }
-            *shared.route.lock() = None;
-            set(&shared, Managed::Off);
             shared.wake.notified().await;
             continue;
         }
@@ -206,20 +206,20 @@ pub async fn run(state: AppState, profile: String, identity: libp2p::identity::K
             Ok((grant, hosts, ips, collective)) => {
                 let (route, tcp) = routes(&grant, &hosts, &ips, collective);
                 *shared.route.lock() = Some(route);
+                set(&shared, Managed::Ready);
                 if !tcp.is_empty() {
                     let _ = relay.send(Relay::Listen(tcp));
                     listening = true;
                 }
-                set(&shared, Managed::Ready);
                 let left = u64::try_from((grant.expires_at - crate::commands::now_ms()) / 2_000).unwrap_or(0);
                 Duration::from_secs(left.clamp(RETRY_SECS, RENEW_SECS))
             }
             Err(kind) => {
+                *shared.route.lock() = None;
+                set(&shared, kind);
                 if std::mem::take(&mut listening) {
                     let _ = relay.send(Relay::Stop);
                 }
-                *shared.route.lock() = None;
-                set(&shared, kind);
                 Duration::from_secs(RETRY_SECS)
             }
         };

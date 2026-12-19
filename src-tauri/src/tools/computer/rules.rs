@@ -320,9 +320,22 @@ pub fn allows(rules: &[Rule], kind: Kind, subject: &str) -> bool {
             let pieces = parts(subject);
             !pieces.is_empty() && pieces.iter().all(|piece| of_kind.iter().any(|r| glob(&r.pattern, piece, false)))
         }
-        Kind::Read | Kind::Write => of_kind.iter().any(|r| glob(&r.pattern, subject, true)),
+        Kind::Read | Kind::Write => path_allowed(&of_kind, subject, cfg!(windows)),
         Kind::App => of_kind.iter().any(|r| r.pattern.eq_ignore_ascii_case(subject.trim())),
     }
+}
+
+fn path_key(path: &str, windows: bool) -> String {
+    if windows {
+        path.replace('\\', "/").to_lowercase()
+    } else {
+        path.to_string()
+    }
+}
+
+fn path_allowed(rules: &[&Rule], subject: &str, windows: bool) -> bool {
+    let subject = path_key(subject, windows);
+    rules.iter().any(|r| glob(&path_key(&r.pattern, windows), &subject, true))
 }
 
 pub fn suggest(kind: Kind, subject: &str) -> Option<String> {
@@ -386,6 +399,12 @@ mod tests {
         assert_eq!(suggest(Kind::Shell, "rm -rf eski"), None);
         assert_eq!(suggest(Kind::Shell, "ls && rm x"), None);
         assert_eq!(suggest(Kind::Write, "/Users/elif/Notlar/a.md").as_deref(), Some("/Users/elif/Notlar/**"));
+        let windows = [rule(Kind::Write, "C:\\Users\\Elif\\Notlar/**")];
+        let windows: Vec<&Rule> = windows.iter().collect();
+        assert!(path_allowed(&windows, "C:\\Users\\Elif\\Notlar\\2026\\aralik.md", true), "a Windows rule matches whichever separator either side uses");
+        assert!(path_allowed(&windows, "c:/users/elif/notlar/a.md", true), "Windows paths match without regard to case");
+        assert!(!path_allowed(&windows, "C:\\Users\\Elif\\Notlar-eski\\a.md", true));
+        assert!(!path_allowed(&windows, "C:\\Users\\Elif\\Notlar\\a.md", false), "elsewhere a backslash is part of a name");
         let apps = Apps::default();
         assert!(blocked(&apps, "1Password 7") && blocked(&apps, "Keychain Access") && !blocked(&apps, "Notes") && !blocked(&apps, "Wiser"));
     }

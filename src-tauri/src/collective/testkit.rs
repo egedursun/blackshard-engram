@@ -31,7 +31,7 @@ impl TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        crate::testing::remove_tree(&self.0);
     }
 }
 
@@ -155,6 +155,12 @@ pub fn profile_named(tag: &str, name: &str) -> Profile {
     state.sign_in(&made.id, PASSWORD, 2).unwrap();
     let data = state.active_data().unwrap();
     Profile { state, id: made.id, data, dir }
+}
+
+impl Drop for Profile {
+    fn drop(&mut self) {
+        self.state.release_files();
+    }
 }
 
 impl Profile {

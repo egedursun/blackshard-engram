@@ -222,7 +222,7 @@ struct Inner {
     machine: computer::Machine,
     live_changed: tokio::sync::Notify,
     #[cfg(test)]
-    test_app: OnceLock<AppHandle<tauri::test::MockRuntime>>,
+    test_app: std::sync::Mutex<Option<AppHandle<tauri::test::MockRuntime>>>,
 }
 
 #[derive(Clone, Default)]
@@ -278,8 +278,8 @@ impl Hub {
             let _ = hub.0.search.set(search.clone());
         }
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            let _ = hub.0.test_app.set(app.clone());
+        if let Some(app) = self.test_app() {
+            hub.attach_test(app);
         }
         if let Some(engine) = self.0.web.engine() {
             hub.0.web.set_engine(engine);
@@ -663,16 +663,16 @@ impl Hub {
 
     fn drawing_on(&self, data: &Arc<UserData>) -> bool {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return crate::commands::generation::image_on(app, &tauri::Manager::state::<crate::state::AppState>(app), data);
+        if let Some(app) = self.test_app() {
+            return crate::commands::generation::image_on(&app, &tauri::Manager::state::<crate::state::AppState>(&app), data);
         }
         crate::commands::generation::drawing_available(data)
     }
 
     fn composing_on(&self, data: &Arc<UserData>) -> bool {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return crate::commands::generation::music_on(app, &tauri::Manager::state::<crate::state::AppState>(app), data);
+        if let Some(app) = self.test_app() {
+            return crate::commands::generation::music_on(&app, &tauri::Manager::state::<crate::state::AppState>(&app), data);
         }
         crate::commands::generation::composing_available(data)
     }
@@ -777,23 +777,33 @@ impl Hub {
 
     fn perception_on(&self, data: &UserData) -> bool {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return crate::perception::on(app, data);
+        if let Some(app) = self.test_app() {
+            return crate::perception::on(&app, data);
         }
         self.0.app.get().is_some_and(|app| crate::perception::on(app, data))
     }
 
     fn collective_unavailable(&self, profile: &str) -> Option<String> {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return collective::unavailable(Some(app), profile);
+        if let Some(app) = self.test_app() {
+            return collective::unavailable(Some(&app), profile);
         }
         collective::unavailable(self.0.app.get(), profile)
     }
 
     #[cfg(test)]
     pub fn attach_test(&self, app: AppHandle<tauri::test::MockRuntime>) {
-        let _ = self.0.test_app.set(app);
+        *self.0.test_app.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(app);
+    }
+
+    #[cfg(test)]
+    pub fn detach_test(&self) {
+        self.0.test_app.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+    }
+
+    #[cfg(test)]
+    fn test_app(&self) -> Option<AppHandle<tauri::test::MockRuntime>> {
+        self.0.test_app.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     #[cfg(test)]
@@ -803,8 +813,8 @@ impl Hub {
 
     async fn dispatch(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return self.dispatch_in(Some(app), data, caller, name, arguments).await;
+        if let Some(app) = self.test_app() {
+            return self.dispatch_in(Some(&app), data, caller, name, arguments).await;
         }
         self.dispatch_in(self.0.app.get(), data, caller, name, arguments).await
     }
@@ -1287,8 +1297,7 @@ mod tests {
 
         #[test]
         fn each_open_profile_has_its_own_tool_hub() {
-            let root = std::env::temp_dir().join(format!("bs-tools-hubs-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("tools-hubs");
             let (a, b) = ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
             let data_a = Arc::new(UserData::open(&root, a, crate::vault::Vault::for_tests(a)).unwrap());
             let data_b = Arc::new(UserData::open(&root, b, crate::vault::Vault::for_tests(b)).unwrap());
@@ -1300,7 +1309,6 @@ mod tests {
             assert!(hub_a.bound().is_none(), "locking a profile clears its own hub");
             assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b), "and leaves the other profile's hub alone");
             assert!(template.bound().is_none(), "the app-wide hub never holds a profile");
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -1367,6 +1375,8 @@ mod tests {
             registry::set_enabled(&data, DOCUMENTS, true).unwrap();
             let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
             assert!(input.text.contains("mode=\"tools\"") && !input.text.contains("Annemle"));
+            drop(client);
+            hub.reset();
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -1539,7 +1549,7 @@ mod tests {
             assert!(!names(Caller::Chat(session.clone())).contains(&"listen_audio".to_string()) && !prompt_for(Caller::Chat(session.clone())).contains("listen_audio"), "turned off, it is gone from the tools and the prompt");
             registry::set_tool(&data, AUDIO, "listen_audio", true).unwrap();
 
-            let workspace = std::env::temp_dir().join(format!("bs-ws-hub-{}", std::process::id()));
+            let workspace = crate::testing::TempDir::new("ws-hub");
             crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: false , room: None }).unwrap();
             let _ = std::fs::remove_dir_all(crate::chat::chat_dir(&data));
             assert_eq!(crate::tools::computer::real_path(&crate::chat::turn_dir(&data)), crate::tools::computer::real_path(&workspace), "turns run in the workspace when the shell tools are on");
@@ -1578,7 +1588,7 @@ mod tests {
             assert!(task.contains("Hediye bul"), "{task}");
             let watched = call("trigger_create", serde_json::json!({ "name": "Klasör", "kind": "folder", "folder": "notlar", "prompt": "Bak" })).await;
             assert!(watched.contains("bs-ws-hub") && watched.contains("notlar"), "a relative folder resolves inside the workspace: {watched}");
-            let _ = std::fs::remove_dir_all(&workspace);
+            hub.reset();
         }
     }
 }

@@ -7,9 +7,8 @@ fn quiet() -> super::sync::Report {
     Arc::new(|_, _, _| {})
 }
 
-fn fresh(tag: &str) -> (std::path::PathBuf, AppState) {
-    let dir = std::env::temp_dir().join(format!("bs-collective-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+fn fresh(tag: &str) -> (crate::testing::TempDir, AppState) {
+    let dir = crate::testing::TempDir::new(&format!("collective-{tag}"));
     let state = AppState::open(dir.join("app")).unwrap();
     (dir, state)
 }
@@ -28,7 +27,7 @@ fn add_photo(data: &crate::user_data::UserData, id: &str, bytes: &[u8]) {
     crate::db::insert_standalone_photo(&data.conn().unwrap(), &file, Some("Bodrum"), Some("2019-08-14"), 3).unwrap();
 }
 
-fn e2e(tag: &str) -> (std::path::PathBuf, AppState) {
+fn e2e(tag: &str) -> (crate::testing::TempDir, AppState) {
     let server = std::env::var(super::client::ENV).expect("BLACKSHARD_COLLECTIVE_URL names a throwaway Collective server");
     assert!(!server.contains(":7900"), "the e2e tests never run against the dev server on 7900");
     assert!(std::env::var("BLACKSHARD_E2E_MAILPIT_URL").is_ok(), "BLACKSHARD_E2E_MAILPIT_URL names the throwaway server's Mailpit API");
@@ -45,7 +44,7 @@ async fn code_from_mailpit(to: &str) -> String {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
 async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
-    let (dir, state) = e2e("e2e");
+    let (_dir, state) = e2e("e2e");
     let password = "collective-şifre-1";
     let profile = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
     state.sign_in(&profile.id, password, 2).unwrap();
@@ -140,7 +139,6 @@ async fn a_profile_syncs_only_what_changed_and_comes_back_as_a_new_profile() {
     assert_eq!(super::open::delete(&state, &profile.id).await.unwrap(), 1);
     assert!(!super::load(&state, &profile.id).started, "deleting the copy ends Cloud Sync for the profile");
     state.sign_out().unwrap();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 fn enter(state: &AppState, id: &str, password: &str, at: i64) -> Arc<crate::user_data::UserData> {
@@ -165,7 +163,7 @@ async fn start(state: &AppState, data: &Arc<crate::user_data::UserData>, key: &s
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Collective server and Mailpit from blackshard-obsidian-collective; run with --ignored"]
 async fn a_deleted_lineage_stays_off_collective_until_its_ancestor_returns() {
-    let (dir, state) = e2e("lineage");
+    let (_dir, state) = e2e("lineage");
     let password = "soy-şifresi-1";
     let parent = state.create_profile("Ata Profil", "1960-01-01", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
     let data = enter(&state, &parent.id, password, 2);
@@ -250,7 +248,6 @@ async fn a_deleted_lineage_stays_off_collective_until_its_ancestor_returns() {
     drop(parent_data);
 
     state.sign_out().unwrap();
-    let _ = fs::remove_dir_all(&dir);
 }
 
 async fn joined(state: &AppState, name: &str, password: &str, at: i64) -> Arc<crate::user_data::UserData> {
@@ -270,7 +267,7 @@ async fn joined(state: &AppState, name: &str, password: &str, at: i64) -> Arc<cr
 async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
     use collective_protocol::api::{SpecterSetting, SpecterSettings};
     use collective_protocol::conversations::Happened;
-    let (dir, state) = e2e("talk");
+    let (_dir, state) = e2e("talk");
     let password = "konuşma-şifresi-1";
     let owner = joined(&state, "Selin Uzman", password, 1).await;
     let caller = joined(&state, "Mert Arayan", password, 3).await;
@@ -307,7 +304,6 @@ async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
     }
     assert!(super::talk::outbox(&caller_me).await.unwrap().events.is_empty());
     drop((owner, caller));
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -315,7 +311,7 @@ async fn a_sealed_letter_reaches_a_specter_and_its_reply_comes_back() {
 async fn files_travel_both_ways_and_land_in_the_callers_memory() {
     use collective_protocol::api::{SpecterSetting, SpecterSettings};
     use collective_protocol::conversations::Happened;
-    let (dir, state) = e2e("files");
+    let (_dir, state) = e2e("files");
     let password = "dosya-şifresi-1";
     let owner = joined(&state, "Selin Uzman", password, 1).await;
     let caller = joined(&state, "Mert Arayan", password, 3).await;
@@ -376,7 +372,6 @@ async fn files_travel_both_ways_and_land_in_the_callers_memory() {
         super::talk::ack(&caller_me, event.id).await.unwrap();
     }
     drop((owner, caller));
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -426,7 +421,7 @@ fn input_read_from_the_cache_counts_a_tenth_toward_the_limits() {
 async fn earnings_are_blocked_withdrawn_and_charged_back_through_the_app() {
     use collective_protocol::api::{LedgerKind, SpecterSetting, SpecterSettings, MICRO_PER_CREDIT as C};
     use collective_protocol::earnings::paths as epaths;
-    let (dir, state) = e2e("earnings");
+    let (_dir, state) = e2e("earnings");
     let password = "kazanç-şifresi-1";
     let owner = joined(&state, "Selin Kazanan", password, 1).await;
     let caller = joined(&state, "Mert Ödeyen", password, 3).await;
@@ -487,7 +482,6 @@ async fn earnings_are_blocked_withdrawn_and_charged_back_through_the_app() {
     assert_eq!(charged.balance_micro, before.balance_micro - 500 * C, "the whole disputed purchase comes off the payer");
     assert!(ledger.items.iter().any(|e| e.kind == LedgerKind::Chargeback));
     drop((owner, caller));
-    let _ = fs::remove_dir_all(dir);
 }
 
 mod integration {
@@ -515,7 +509,7 @@ mod integration {
     fn the_archive_names_who_each_collective_file_came_from() {
         use super::super::threads::{self, Thread};
         use crate::chat::store::{self, NewMessage};
-        let (dir, state) = fresh("archive-people");
+        let (_dir, state) = fresh("archive-people");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "arsiv-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "arsiv-sifresi-1", 2);
         let (deniz, ali, ayse) = ("a1".repeat(16), "b2".repeat(16), "c3".repeat(16));
@@ -555,13 +549,12 @@ mod integration {
         assert_eq!(who("aysenin-dosyasi.txt"), (Some(ayse.clone()), Some("Ayşe Demir".into()), false), "a caller's file names the caller");
         let filtered = crate::commands::archive::page(&data, &crate::commands::archive::ArchiveQuery { speaker: Some(deniz.clone()), ..query }).unwrap();
         assert_eq!(filtered.items.len(), 2, "the person filter finds everything exchanged with them");
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn every_model_call_in_a_callers_conversation_counts_toward_that_caller() {
         use super::super::threads::{self, Thread};
-        let (dir, state) = fresh("token-count");
+        let (_dir, state) = fresh("token-count");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sayac-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "sayac-sifresi-1", 2);
         let caller = "a1".repeat(16);
@@ -583,14 +576,13 @@ mod integration {
         assert_eq!(threads::tokens_this_hour(&conn, Some(&caller), now).unwrap(), 2000, "a turn, a helper or a summary in the caller's conversation all count toward the caller");
         assert_eq!(threads::tokens_this_hour(&conn, None, now).unwrap(), 2000, "the owner's own chats and outgoing conversations never count toward incoming limits");
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_callers_jobs_go_with_their_conversation_their_access_a_block_or_a_new_profile() {
         use super::super::threads::{self, Thread};
         use rusqlite::params;
-        let (dir, state) = fresh("caller-jobs");
+        let (_dir, state) = fresh("caller-jobs");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "isler-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "isler-sifresi-1", 2);
         let conn = data.conn().unwrap();
@@ -638,14 +630,13 @@ mod integration {
         assert_eq!((count("agent_tasks", Some(&ali)), count("agent_triggers", Some(&ali))), (0, 0), "a profile born from this one starts without callers' jobs");
         assert_eq!((count("agent_tasks", None), count("agent_triggers", None)), (1, 1), "the owner's own jobs are never touched");
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn every_turn_in_an_incoming_chat_runs_as_its_specters_and_spends_from_one_chain() {
         use super::super::threads::{self, NewTracked, Thread};
         use serde_json::json;
-        let (dir, state) = fresh("chain");
+        let (_dir, state) = fresh("chain");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "zincir-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "zincir-sifresi-1", 2);
         let caller = "a1".repeat(16);
@@ -679,7 +670,6 @@ mod integration {
         let conn = data.conn().unwrap();
         assert_eq!(threads::chain_tokens(&conn, &paid).unwrap(), 1000, "work born from a paid turn spends from that turn's chain");
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -697,7 +687,7 @@ mod integration {
             assert_eq!(gate(true, true).tool_reason("collective", tool), Some("owner"), "{tool} touches the owner's people and never opens");
         }
 
-        let (dir, state) = fresh("budget");
+        let (_dir, state) = fresh("budget");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "butce-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "butce-sifresi-1", 2);
         let conn = data.conn().unwrap();
@@ -718,13 +708,12 @@ mod integration {
         threads::set_state(&conn, &dropped, "dropped", Some("unreachable"), 3).unwrap();
         assert_eq!(threads::chain_budget(&conn, &opener).unwrap(), (4_000_000, 3_000_100), "a delivered reply costs what it was charged, a waiting one what is held, a dropped one nothing");
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_caller_never_sees_the_owners_own_tasks_or_triggers() {
         use rusqlite::params;
-        let (dir, state) = fresh("owner-jobs");
+        let (_dir, state) = fresh("owner-jobs");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "sahip-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "sahip-sifresi-1", 2);
         let conn = data.conn().unwrap();
@@ -739,13 +728,12 @@ mod integration {
         assert_eq!(names(&as_caller), vec!["arayanın işi".to_string()], "the owner's own triggers never reach a caller's turn");
         assert!(names(&owner).contains(&"benim işim".to_string()));
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_caller_never_reaches_the_owners_own_pieces_or_a_specter_that_stopped_serving() {
         use crate::agent::{artifacts, Author, Source};
-        let (dir, state) = fresh("owner-pieces");
+        let (_dir, state) = fresh("owner-pieces");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "parca-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "parca-sifresi-1", 2);
         let conn = data.conn().unwrap();
@@ -772,14 +760,13 @@ mod integration {
         crate::specters::set_paused(&conn, true).unwrap();
         assert!(!super::super::incoming::serves(&data, &caller, &expert), "paused Specters serve no one");
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_received_letter_is_checked_against_its_sender_and_kept_as_proof() {
         use super::super::letters::{FileHead, Letter, Seal};
         use collective_protocol::letters::{FileDigest, LetterProof};
-        let (dir, state) = fresh("letters");
+        let (_dir, state) = fresh("letters");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "mektup-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "mektup-sifresi-1", 2);
         let (ali, eve) = (collective_protocol::SigningKey::from_bytes(&[7; 32]), collective_protocol::SigningKey::from_bytes(&[9; 32]));
@@ -812,13 +799,12 @@ mod integration {
         assert!(super::super::threads::proofs(&conn, &sender, &["d4".repeat(16)]).is_err(), "an unsigned letter can't be attached");
         assert!(super::super::threads::proofs(&conn, &"e5".repeat(16), std::slice::from_ref(&id)).is_err(), "a letter is attached only against its own sender");
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn every_collective_contact_becomes_an_owner_only_memory_with_its_id_and_what_you_talked_about() {
         use super::super::threads::{self, Thread};
-        let (dir, state) = fresh("contacts");
+        let (_dir, state) = fresh("contacts");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "kisi-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "kisi-sifresi-1", 2);
         let conn = data.conn().unwrap();
@@ -842,12 +828,11 @@ mod integration {
         assert!(ayse_doc.contains(&crate::i18n::t("ai.collective.contact.blocked")));
         assert_eq!(crate::agent::Kind::parse("contact"), Some(crate::agent::Kind::Contact));
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_contact_sent_over_the_api_reads_as_what_was_asked_when_the_reply_comes() {
-        let (dir, state) = fresh("remote-contact");
+        let (_dir, state) = fresh("remote-contact");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "uzak-sifre-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "uzak-sifre-1", 2);
         let conn = data.conn().unwrap();
@@ -859,13 +844,12 @@ mod integration {
         assert_eq!(history.len(), 1, "the contact is not dropped from what the model sees");
         assert!(history[0].1.contains("primes.py") && history[0].1.contains(&peer) && history[0].1.contains("MCP"), "{}", history[0].1);
         drop(conn);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn someone_the_agent_talked_with_stays_in_outgoing_after_being_unsaved() {
         use super::super::threads::{self, Thread};
-        let (dir, state) = fresh("outgoing-history");
+        let (_dir, state) = fresh("outgoing-history");
         let profile = state.create_profile("Ege", "1990-01-01", crate::profiles::Gender::Other, "giden-sifresi-1", crate::i18n::Lang::Tr, 1).unwrap();
         let data = enter(&state, &profile.id, "giden-sifresi-1", 2);
         let conn = data.conn().unwrap();
@@ -882,6 +866,5 @@ mod integration {
         assert_eq!(listed, vec![talked.clone()], "and the Outgoing tab lists them");
         drop(conn);
         drop(data);
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

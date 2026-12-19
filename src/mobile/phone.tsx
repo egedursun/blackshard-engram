@@ -17,7 +17,8 @@ import { forgetPairing, Link, RemoteError, savePairing, storedPairing, storedPai
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
 
-const MIN_CONNECTING_MS = 1400;
+export const MIN_CONNECTING_MS = 1400;
+export const REDIAL_MS = 600;
 
 type Screen =
   | { kind: "boot" }
@@ -340,7 +341,7 @@ export function Phone() {
             connectStarted.current = Date.now();
             unreachableNow();
           });
-      }, 600);
+      }, REDIAL_MS);
     });
   }, [screen.kind, unreachableNow]);
 

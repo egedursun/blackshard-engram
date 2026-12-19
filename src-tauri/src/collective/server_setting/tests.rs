@@ -157,10 +157,10 @@ mod integration {
 
     #[test]
     fn the_server_cannot_change_while_a_profile_has_cloud_sync_started() {
-        let dir = std::env::temp_dir().join(format!("bs-collective-lock-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::testing::TempDir::new("collective-lock");
         let state = crate::state::AppState::open(dir.join("app")).unwrap();
         let synced = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, "kilit-şifre-1", crate::i18n::Lang::Tr, 1).unwrap();
+        state.sign_in(&synced.id, "kilit-şifre-1", 2).unwrap();
         state.create_profile("Ayla Kaya", "1990-02-03", crate::profiles::Gender::Other, "kilit-şifre-2", crate::i18n::Lang::Tr, 2).unwrap();
         assert!(super::super::locked_by_sync(&state).is_empty());
         crate::collective::save(&state, &synced.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
@@ -173,7 +173,6 @@ mod integration {
         }
         assert_eq!(super::super::chosen(), before);
         assert!(!super::super::path(&state).exists());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test(flavor = "multi_thread")]

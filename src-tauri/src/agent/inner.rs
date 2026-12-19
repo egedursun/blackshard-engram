@@ -208,8 +208,7 @@ mod tests {
 
         #[test]
         fn a_one_time_state_is_spent_after_one_wake_and_a_lasting_one_stays_within_the_limits() {
-            let root = std::env::temp_dir().join(format!("bs-inner-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("inner");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let draft = |kind, text: &str, once| Draft { kind, text: text.into(), once };
@@ -234,7 +233,6 @@ mod tests {
             spend(&data, &[item(&later[1].id, Kind::Thought, true)]).unwrap();
             assert!(load(&data).unwrap().iter().any(|i| i.id == later[1].id), "a state edited after the wake began is not spent");
             assert_eq!(remove(&data, &later[0].id).unwrap().len(), LOCAL.inner_states as usize - 2);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

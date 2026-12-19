@@ -256,7 +256,7 @@ mod tests {
         async fn images_people_showed_are_found_by_their_caption_and_only_by_who_showed_them() {
             let data = crate::testing::TempData::unique("agent-images");
             let _indices = crate::testing::Indices::of_profile(&data.profile_id);
-            let client = crate::testing::search_client();
+            let Some(client) = crate::testing::search_client() else { return };
             let (mine, hers) = ("c".repeat(32), "d".repeat(32));
             {
                 let conn = data.conn().unwrap();
