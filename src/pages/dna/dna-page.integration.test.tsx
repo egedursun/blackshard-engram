@@ -93,6 +93,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   onCommand("dna_section", (args?: Record<string, unknown>) => {
     const name = (args as { section: string }).section;
     return { section: name, source: file({}), value: SECTIONS[name] ?? null };

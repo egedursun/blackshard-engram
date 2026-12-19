@@ -405,4 +405,47 @@ mod tests {
         assert_ne!(hash(&doc, ""), hash(&doc, "the owner's own caption"), "a changed caption reindexes the segment");
         assert_eq!(hash(&doc, "x"), hash(&doc, "x"));
     }
+
+    mod integration {
+        use super::*;
+
+        fn server() -> Option<Client> {
+            let Ok(url) = std::env::var("BLACKSHARD_TEST_OPENSEARCH_URL") else {
+                eprintln!("BLACKSHARD_TEST_OPENSEARCH_URL is not set; this OpenSearch test has nothing to talk to");
+                return None;
+            };
+            Some(Client::new(url.trim_end_matches('/').to_string(), None).unwrap())
+        }
+
+        #[test]
+        fn captions_are_indexed_once_updated_when_their_file_changes_and_removed_with_it() {
+            let Some(client) = server() else { return };
+            let dir = crate::media_harness::TempDir::new("perception-index");
+            let id = uuid::Uuid::new_v4().simple().to_string();
+            let data = UserData::open(dir.path(), &id, crate::vault::Vault::for_tests(&id)).unwrap();
+            let media = crate::commands::common::new_id();
+            std::fs::write(data.media_dir.join("clip.mp4"), b"x").unwrap();
+            {
+                let conn = data.conn().unwrap();
+                db::insert_media(&conn, &db::MediaFile { id: &media, kind: "video", file_name: "clip.mp4", original_name: "clip.mp4", mime: "video/mp4", byte_size: 1, caption: Some("Our dog"), taken_on: Some("2010-06-01") }, "standalone", "", 100, 1).unwrap();
+                let captions = [crate::perception::Caption { window_start_ms: 0, window_end_ms: 16_000, caption: "a dog runs on a beach".into() }, crate::perception::Caption { window_start_ms: 16_000, window_end_ms: 20_000, caption: "waves".into() }];
+                store::save_segments(&conn, Scope::Engram, &media, store::Modality::Visual, &captions, true, 1).unwrap();
+            }
+            let count = |client: &Client| {
+                let found = crate::media_harness::block_on(client.search(&alias(Scope::Engram, &id), json!({ "query": { "match_all": {} }, "size": 0, "track_total_hits": true }))).unwrap();
+                found["hits"]["total"]["value"].as_u64().unwrap()
+            };
+            crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
+            assert_eq!(count(&client), 2);
+            crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
+            assert_eq!(count(&client), 2, "a second pass changes nothing");
+            db::delete_media(&*data.conn().unwrap(), &media).unwrap();
+            crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
+            assert_eq!(count(&client), 0, "captions of a deleted file leave the index");
+            crate::media_harness::block_on(sync(&client, &data, Scope::Agent)).unwrap();
+            for scope in [Scope::Engram, Scope::Agent] {
+                let _ = crate::media_harness::block_on(client.delete_index(&index(scope, &id)));
+            }
+        }
+    }
 }

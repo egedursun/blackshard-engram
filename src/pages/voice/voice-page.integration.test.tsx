@@ -80,6 +80,8 @@ Element.prototype.scrollTo ??= function scrollTo() {};
 mockConvertFileSrc("macos");
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   recorder.started = 0;
   recorder.samples = 16_000 * 12;
   recorder.fail = null;

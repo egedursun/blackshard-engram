@@ -573,4 +573,80 @@ mod tests {
             assert_ne!(crate::i18n::t(key), key, "{key}");
         }
     }
+
+    fn seg(start_ms: i64, end_ms: i64, text: &str) -> crate::transcribe::Segment {
+        crate::transcribe::Segment { start_ms, end_ms, text: text.into() }
+    }
+
+    #[test]
+    fn the_longest_clear_stretch_under_the_limit_becomes_the_reference_clip() {
+        let segments = [seg(0, 4_000, " Hello there "), seg(4_100, 9_000, "my  name is Deniz."), seg(9_200, 20_000, "I grew up by the sea."), seg(30_000, 60_000, "far too long")];
+        let window = pick_window(&segments, 45_000, 60_000).unwrap();
+        assert_eq!(window, Window { start_ms: 0, end_ms: 20_150, text: "Hello there my name is Deniz. I grew up by the sea.".into() });
+        assert!(pick_window(&[seg(0, 2_000, "short")], 45_000, 2_000).is_none(), "under three seconds is not enough");
+        assert!(pick_window(&[seg(0, 5_000, "   ")], 45_000, 5_000).is_none(), "a window with no words is not a reference");
+        let analysed = pick_window(&[seg(0, 10_000, "kept"), seg(44_900, 49_000, "cut at the edge")], 45_000, 90_000).unwrap();
+        assert_eq!(analysed.text, "kept", "a segment running past the analysed part is dropped");
+        let next = pick_window(&[seg(1_000, 10_000, "a"), seg(10_050, 40_000, "b")], 45_000, 40_000).unwrap();
+        assert_eq!(next.end_ms, 10_050, "the clip ends before the next segment starts");
+    }
+
+    #[test]
+    fn long_text_splits_at_sentences_then_commas_then_words() {
+        assert_eq!(split_text("One. Two!\nThree? Four", 100), vec!["One. Two! Three? Four"]);
+        assert_eq!(split_text("First sentence here. Second one.", 22), vec!["First sentence here.", "Second one."]);
+        let commas = split_text("alpha beta, gamma delta, epsilon zeta, eta theta.", 20);
+        assert!(commas.iter().all(|c| c.chars().count() <= 20), "{commas:?}");
+        assert_eq!(commas.join(" "), "alpha beta, gamma delta, epsilon zeta, eta theta.");
+        let words = split_text(&"word ".repeat(30), 12);
+        assert!(words.iter().all(|c| c.chars().count() <= 12));
+        assert_eq!(split_text("3.5 litres", 100), vec!["3.5 litres"], "a dot inside a number is not a sentence end");
+        assert!(split_text("   ", 10).is_empty());
+    }
+
+    #[test]
+    fn reference_text_and_length_are_checked() {
+        assert_eq!(normalize_text("  a \n b ", 10, "x").unwrap(), "a b");
+        assert!(normalize_text("   ", 10, "x").is_err());
+        assert!(normalize_text("abcdef", 5, "x").is_err());
+        assert!(validate_reference_duration(MIN_REFERENCE_MS).is_ok());
+        assert!(validate_reference_duration(MIN_REFERENCE_MS - 1).is_err());
+        assert!(validate_reference_duration(MAX_REFERENCE_MS + 1).is_err());
+        assert!(new_seed() <= 0x7fff_ffff);
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn the_clone_and_its_samples_live_in_the_profile_database() {
+            let dir = crate::media_harness::TempDir::new("voice-db");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(dir.path(), profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            assert!(get_clone(&conn).unwrap().is_none());
+            let row = CloneRow { reference_text: "hi".into(), duration_ms: 4_000, source_kind: "recording".into(), source_key: None, clip_start_ms: 0, source_duration_ms: 4_000, created_at: 1 };
+            set_clone(&conn, &row).unwrap();
+            set_clone(&conn, &CloneRow { reference_text: "again".into(), ..row.clone() }).unwrap();
+            assert_eq!(get_clone(&conn).unwrap().unwrap().reference_text, "again", "there is one voice per profile");
+            let (a, b) = ("a".repeat(32), "b".repeat(32));
+            for (id, at) in [(&a, 1), (&b, 2)] {
+                insert_sample(&conn, &SampleRow { id: id.clone(), text: id.clone(), file_name: format!("{id}.wav"), duration_ms: 1, created_at: at }).unwrap();
+            }
+            assert_eq!(list_samples(&conn).unwrap().iter().map(|s| s.id.clone()).collect::<Vec<_>>(), vec![b.clone(), a.clone()], "newest first");
+            assert_eq!(delete_sample(&conn, &a).unwrap(), Some(format!("{a}.wav")));
+            assert!(delete_sample(&conn, &a).unwrap().is_none());
+            assert!(insert_sample(&conn, &SampleRow { id: "../x".into(), text: String::new(), file_name: "x.wav".into(), duration_ms: 1, created_at: 3 }).is_err(), "the database refuses ids that are not ours");
+            assert_eq!(clear_clone(&conn).unwrap(), vec![format!("{b}.wav")]);
+            assert!(get_clone(&conn).unwrap().is_none() && list_samples(&conn).unwrap().is_empty());
+            let models = dir.join("models");
+            std::fs::create_dir_all(models.join("audio8")).unwrap();
+            std::fs::write(models.join("audio8-worker.log"), b"x").unwrap();
+            remove_retired(&models);
+            assert!(!models.join("audio8").exists() && !models.join("audio8-worker.log").exists(), "the retired voice engine is cleaned up");
+            std::fs::create_dir_all(layout(&models).downloads).unwrap();
+            discard_partial(&models);
+            assert!(!layout(&models).downloads.exists());
+        }
+    }
 }

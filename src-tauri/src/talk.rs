@@ -615,3 +615,96 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, unix))]
+mod engine_tests {
+    use super::*;
+    use crate::media_harness::{block_on, engine_files, fake_uv, place_assets, ready_runtime, uv_calls, ManualClock, TempDir};
+
+    const WORKER: &str = r#"import json, sys
+print(json.dumps({'event': 'ready'}), flush=True)
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r['id']
+    if r['op'] == 'benchmark':
+        print(json.dumps({'event': 'done', 'id': rid, 'ms_per_frame': -1}), flush=True)
+    elif r['op'] == 'speak':
+        if 'noface' in r['photo']:
+            print(json.dumps({'event': 'error', 'id': rid, 'kind': 'no_face'}), flush=True)
+            continue
+        if 'silent' not in r['text']:
+            open(r['output'], 'wb').write(b'mp4')
+        print(json.dumps({'event': 'done', 'id': rid, 'frames': 25, 'emotion': r['chain_key'] or 'calm'}), flush=True)
+    else:
+        print(json.dumps({'event': 'done', 'id': rid}), flush=True)
+"#;
+
+    struct Rig {
+        dir: TempDir,
+        root: PathBuf,
+        engine: Engine,
+    }
+
+    fn rig(installed: bool) -> Rig {
+        let dir = TempDir::new("talk");
+        let root = engine_files(&dir.join("resources"), "talk-engine", WORKER, &["ampixa_talkinghead/avatar.py"]);
+        let models = dir.join("models");
+        if installed {
+            place_assets(&test_assets(&models));
+            ready_runtime(&layout(&models), ".runtime.done", &root.join("requirements.txt"));
+        }
+        Rig { dir, root, engine: Engine::with_clock(&SPEC, std::sync::Arc::new(ManualClock::default())) }
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn speaking_needs_the_install_and_reports_the_emotion_and_length() {
+            let r = rig(false);
+            let models = r.dir.join("models");
+            let out = r.dir.join("out.mp4");
+            let photo = r.dir.join("face.jpg");
+            assert!(matches!(speak_at(&r.root, &r.engine, &models, &photo, &photo, "hi", &out, None), Err(AppError::Validation(m)) if m == crate::t!("core.talk.not_installed")));
+            assert!(matches!(benchmark_at(&r.root, &r.engine, &models), Err(AppError::Validation(_))));
+            let parts = parts_at(Some(&r.root), &models);
+            assert!(!parts.models_ready && !parts.runtime_ready && parts.engine_available && parts.required_bytes > parts.expected_bytes);
+            let r = rig(true);
+            let models = r.dir.join("models");
+            assert!(ready_at(&r.root, &models));
+            let spoken = speak_at(&r.root, &r.engine, &models, &photo, &photo, "hello", &out, Some(Chain { key: "joy", index: 2 })).unwrap();
+            assert_eq!((spoken.emotion.as_str(), spoken.duration_ms), ("joy", 25 * FRAME_MS));
+            assert!(matches!(speak_at(&r.root, &r.engine, &models, &photo, &photo, "silent", &r.dir.join("none.mp4"), None), Err(AppError::Model(_))), "a reply without a video is a failure");
+            assert!(matches!(speak_at(&r.root, &r.engine, &models, &r.dir.join("noface.jpg"), &photo, "hi", &out, None), Err(AppError::Validation(m)) if m == crate::t!("core.talk.no_face")));
+            assert!(matches!(benchmark_at(&r.root, &r.engine, &models), Err(AppError::Model(_))), "a nonsense speed is not stored");
+            assert!(!benchmark_path(&layout(&models)).exists());
+            let stale = Benchmark { ms_per_frame: 50.0, backend: "cpu".into(), stamp: "old".into() };
+            fs::write(benchmark_path(&layout(&models)), serde_json::to_vec(&stale).unwrap()).unwrap();
+            assert!(stored_benchmark(&layout(&models)).is_none(), "a benchmark from another runtime is measured again");
+            r.engine.shutdown();
+        }
+
+        #[test]
+        fn the_runtime_is_built_once_and_ffmpeg_is_found_inside_it() {
+            let r = rig(false);
+            let models = r.dir.join("models");
+            let tools = r.dir.join("tools");
+            let uv = fake_uv(&tools, false);
+            let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
+            block_on(runtime_at(r.root.clone(), uv.clone(), models.clone(), std::sync::Arc::clone(&transfer))).unwrap();
+            assert!(uv_calls(&tools)[0].starts_with("venv --python 3.11"));
+            let calls = uv_calls(&tools).len();
+            block_on(runtime_at(r.root.clone(), uv, models.clone(), transfer)).unwrap();
+            assert_eq!(uv_calls(&tools).len(), calls, "a ready runtime is not rebuilt");
+            assert_eq!(fs::read_to_string(kind_marker(&layout(&models))).unwrap(), "cpu");
+            assert!(ffmpeg(&models).is_none());
+            let binaries = layout(&models).env.join("lib/python3.11/site-packages/imageio_ffmpeg/binaries");
+            fs::create_dir_all(&binaries).unwrap();
+            fs::write(binaries.join("ffmpeg-macos-aarch64-v7.1"), b"").unwrap();
+            assert!(ffmpeg(&models).is_some_and(|p| p.starts_with(&binaries)));
+            discard_partial(&models);
+        }
+    }
+}

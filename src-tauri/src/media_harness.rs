@@ -266,7 +266,7 @@ pub fn uv_calls(dir: &Path) -> Vec<String> {
 pub struct Desk {
     pub app: tauri::App<tauri::test::MockRuntime>,
     pub webview: tauri::WebviewWindow<tauri::test::MockRuntime>,
-    pub dir: TempDir,
+    _dir: TempDir,
     pub profile: String,
 }
 
@@ -346,7 +346,7 @@ impl Desk {
             .unwrap();
         tauri::Manager::manage(&app, state);
         let webview = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default()).build().unwrap();
-        Self { app, webview, dir, profile: profile.id }
+        Self { app, webview, _dir: dir, profile: profile.id }
     }
 
     pub fn handle(&self) -> tauri::AppHandle<tauri::test::MockRuntime> {
@@ -392,10 +392,6 @@ impl Desk {
             Err(error) => Err(error.get("message").and_then(serde_json::Value::as_str).map(str::to_string).unwrap_or_else(|| error.to_string())),
         }
     }
-}
-
-pub fn caller() -> crate::caller::Caller {
-    crate::caller::Caller::current()
 }
 
 pub fn block_on<F: std::future::Future>(work: F) -> F::Output {

@@ -99,6 +99,8 @@ function camera(error?: string) {
 }
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   renderer.mode = "ok";
   renderer.disposed = 0;
   onCommands({ get_profile_photo: null, cancel_face: null });
