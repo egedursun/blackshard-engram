@@ -366,4 +366,40 @@ mod integration {
         let mcp = Caller::Mcp(std::sync::Arc::new(crate::agent::SpeakerCell::default()));
         assert!(!crate::agent::conversation::allowed(&mcp, "stay_silent") && !crate::agent::conversation::allowed(&helper, "proactive_update") && !crate::agent::conversation::allowed(&mcp, "ask_user") && !crate::agent::conversation::allowed(&mcp, "nothing"));
     }
+
+    #[cfg(unix)]
+    const FAKE_MCP: &str = "import json, os, sys\nsys.stderr.write('fake server up\\n')\nfor line in sys.stdin:\n    msg = json.loads(line)\n    mid, method = msg.get('id'), msg.get('method')\n    if mid is None:\n        continue\n    if method == 'initialize':\n        res = {'protocolVersion': msg['params']['protocolVersion'], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'fake', 'version': '1'}}\n    elif method == 'tools/list':\n        res = {'tools': [{'name': 'echo', 'description': 'Echoes', 'inputSchema': {'type': 'object', 'properties': {'text': {'type': 'string'}}}}]}\n    elif method == 'tools/call':\n        args = msg['params'].get('arguments') or {}\n        res = {'content': [{'type': 'text', 'text': args.get('text', '') + '|' + os.environ.get('FAKE_TOKEN', '') + '|' + os.getcwd()}]}\n    else:\n        res = {}\n    sys.stdout.write(json.dumps({'jsonrpc': '2.0', 'id': mid, 'result': res}) + '\\n')\n    sys.stdout.flush()\n";
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_server_gets_its_secrets_as_environment_and_its_failures_are_explained() {
+        let bed = bed("stdio-remote", Mode::Workspace);
+        let dir = TempDir::new("stdio-server");
+        let script = dir.join("server.py");
+        std::fs::write(&script, FAKE_MCP).unwrap();
+        let stdio = |command: &str, args: Vec<String>, cwd: Option<String>| registry::ServerInput { id: None, name: "Yerel komut".into(), transport: registry::Transport::Stdio { command: command.into(), args, cwd }, env: vec![registry::SecretField { key: "FAKE_TOKEN".into(), value: Some("gizli-jeton".into()) }], headers: Vec::new() };
+        let good = stdio("python3", vec![script.to_string_lossy().into_owned()], Some(dir.to_string_lossy().into_owned()));
+        let tested = bed.hub.test(&bed.data, &good).await.unwrap();
+        assert!(tested.ok, "{:?}", tested.error);
+        assert_eq!(tested.tools.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["echo"]);
+        let missing = bed.hub.test(&bed.data, &stdio("blackshard-olmayan-komut", Vec::new(), None)).await.unwrap();
+        assert!(!missing.ok && missing.error.unwrap_or_default().contains("blackshard-olmayan-komut"));
+        let broken = bed.hub.test(&bed.data, &stdio("python3", vec!["-c".into(), "import sys; sys.stderr.write('kirik sunucu\\n'); sys.exit(3)".into()], None)).await.unwrap();
+        assert!(!broken.ok && broken.error.unwrap_or_default().contains("kirik sunucu"), "the server's own last words explain why it didn't start");
+        let saved = bed.hub.save(&bed.data, &good, 1).unwrap();
+        bed.hub.prepare(&bed.data).await;
+        let views = bed.hub.views(&bed.data).unwrap();
+        let view = views.iter().find(|v| v.id == saved.id).unwrap();
+        assert_eq!(view.env_keys, vec!["FAKE_TOKEN".to_string()]);
+        assert!(!serde_json::to_string(&views).unwrap().contains("gizli-jeton"), "secret values never appear in the list");
+        let echo = bed.hub.catalog_for(&bed.data, &bed.caller).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__echo")).expect("the command server's tool is offered");
+        let (ok, said) = bed.call(&echo, json!({ "text": "merhaba" })).await;
+        assert!(ok && said.contains("merhaba|gizli-jeton|"), "{said}");
+        assert!(said.contains(&std::fs::canonicalize(dir.path()).unwrap().display().to_string()) || said.contains(&dir.display().to_string()), "it runs in the folder it was given: {said}");
+        bed.hub.reconnect(&bed.data, &saved.id).unwrap();
+        bed.hub.prepare(&bed.data).await;
+        assert!(bed.call(&echo, json!({ "text": "yine" })).await.1.contains("yine"));
+        bed.hub.delete(&bed.data, &saved.id).unwrap();
+        assert!(!bed.hub.catalog_for(&bed.data, &bed.caller).iter().any(|e| e.tool.name.ends_with("__echo")));
+    }
 }
