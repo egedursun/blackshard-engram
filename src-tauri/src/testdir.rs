@@ -1,32 +1,9 @@
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-pub struct TempDir(PathBuf);
-
-impl TempDir {
-    pub fn new(tag: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("bs-{tag}-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&path).expect("a test folder can be created");
-        Self(path)
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.0
-    }
-
-    pub fn join(&self, part: impl AsRef<Path>) -> PathBuf {
-        self.0.join(part)
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
+pub use crate::testing::TempDir;
 
 pub const PASSWORD: &str = "gizli-sifre-1";
 

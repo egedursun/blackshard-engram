@@ -8,14 +8,8 @@ use crate::db;
 use crate::testdir::TempDir;
 use crate::user_data::UserData;
 
-pub const SERVER_VAR: &str = "BLACKSHARD_TEST_OPENSEARCH_URL";
-
 fn server() -> Option<Client> {
-    let Ok(url) = std::env::var(SERVER_VAR) else {
-        eprintln!("{SERVER_VAR} is not set; this OpenSearch test has nothing to talk to");
-        return None;
-    };
-    Some(Client::new(url.trim_end_matches('/').to_string(), None).unwrap())
+    Some(crate::testing::search_client())
 }
 
 struct Profile {
