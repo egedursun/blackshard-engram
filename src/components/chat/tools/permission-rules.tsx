@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Ban, FilePen, FileSearch, Plus, ShieldCheck, SquareTerminal, X, type LucideIcon } from "lucide-react";
 
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { api, toBackendError, type Permissions, type RuleKind } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "@/components/chat/shared";
@@ -100,8 +100,8 @@ function RuleCard({
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const shown = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    return q ? items.filter((i) => i.label.toLocaleLowerCase().includes(q) || i.tag?.toLocaleLowerCase().includes(q)) : items;
+    const q = query.trim().toLocaleLowerCase(locale());
+    return q ? items.filter((i) => i.label.toLocaleLowerCase(locale()).includes(q) || i.tag?.toLocaleLowerCase(locale()).includes(q)) : items;
   }, [items, query]);
   const pageCount = Math.max(1, Math.ceil(shown.length / PAGE));
   const current = Math.min(page, pageCount);

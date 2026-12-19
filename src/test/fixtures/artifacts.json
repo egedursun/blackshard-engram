@@ -1,0 +1,319 @@
+{
+ "list": [
+  {
+   "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+   "sessionId": "cccccccccccccccccccccccccccccccc",
+   "speaker": "Deniz",
+   "source": "chat",
+   "kind": "document",
+   "language": null,
+   "title": "Deniz'e teşekkür mektubu",
+   "version": 2,
+   "chars": 292,
+   "lines": 10,
+   "createdAt": 1797673869674,
+   "updatedAt": 1797673889674
+  },
+  {
+   "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+   "sessionId": "cccccccccccccccccccccccccccccccc",
+   "speaker": "Deniz",
+   "source": "chat",
+   "kind": "slides",
+   "language": null,
+   "title": "Yaz planı",
+   "version": 1,
+   "chars": 260,
+   "lines": 17,
+   "createdAt": 1797670309674,
+   "updatedAt": 1797670309674
+  },
+  {
+   "id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+   "sessionId": "cccccccccccccccccccccccccccccccc",
+   "speaker": "Deniz",
+   "source": "chat",
+   "kind": "sheet",
+   "language": null,
+   "title": "Alışveriş",
+   "version": 1,
+   "chars": 70,
+   "lines": 4,
+   "createdAt": 1797666709674,
+   "updatedAt": 1797666709674
+  },
+  {
+   "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+   "sessionId": null,
+   "speaker": null,
+   "source": "mcp",
+   "kind": "code",
+   "language": "python",
+   "title": "Emeklilik birikimi hesabı",
+   "version": 1,
+   "chars": 120,
+   "lines": 6,
+   "createdAt": 1797587509674,
+   "updatedAt": 1797587509674
+  }
+ ],
+ "views": {
+  "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+   "artifact": {
+    "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "sessionId": "cccccccccccccccccccccccccccccccc",
+    "speaker": "Deniz",
+    "source": "chat",
+    "kind": "document",
+    "language": null,
+    "title": "Deniz'e teşekkür mektubu",
+    "version": 2,
+    "chars": 292,
+    "lines": 10,
+    "createdAt": 1797673869674,
+    "updatedAt": 1797673889674
+   },
+   "version": 2,
+   "content": "# Deniz'e\n\nSevgili Deniz,\n\nGeçen hafta getirdiğin rende hâlâ masamın üstünde duruyor. Her baktığımda babamın dükkânı geliyor aklıma; talaş kokusu, kepengin gıcırtısı, babamın ocakta demlediği akşamüstü çayı.\n\nBana o günleri yeniden hatırlattığın için sana çok teşekkür ederim.\n\nSevgiyle,\nAyşe",
+   "versions": [
+    {
+     "version": 1,
+     "op": "create",
+     "byAssistant": true,
+     "createdAt": 1797673869674
+    },
+    {
+     "version": 2,
+     "op": "replace",
+     "byAssistant": true,
+     "createdAt": 1797673889674
+    }
+   ]
+  },
+  "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+   "artifact": {
+    "id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "sessionId": "cccccccccccccccccccccccccccccccc",
+    "speaker": "Deniz",
+    "source": "chat",
+    "kind": "slides",
+    "language": null,
+    "title": "Yaz planı",
+    "version": 1,
+    "chars": 260,
+    "lines": 17,
+    "createdAt": 1797670309674,
+    "updatedAt": 1797670309674
+   },
+   "version": 1,
+   "content": "# Yaz planı\nAile toplantısı · Ağustos 2026\n\n---\n\n## Nereye gidiyoruz\n- Kapadokya: **balon turu** sabah altıda\n  - Göreme'de iki gece\n- Ege kıyısı: Ayvalık, *sakin* bir hafta\n- Bütçe: kişi başı `18.000 TL`\n\nNotes: Önce bütçeyi sor.\n\n---\n\n## Takvim\n1. Haziran sonu: biletler\n2. Temmuz: oteller",
+   "versions": [
+    {
+     "version": 1,
+     "op": "create",
+     "byAssistant": true,
+     "createdAt": 1797670309674
+    }
+   ]
+  },
+  "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4": {
+   "artifact": {
+    "id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+    "sessionId": "cccccccccccccccccccccccccccccccc",
+    "speaker": "Deniz",
+    "source": "chat",
+    "kind": "sheet",
+    "language": null,
+    "title": "Alışveriş",
+    "version": 1,
+    "chars": 70,
+    "lines": 4,
+    "createdAt": 1797666709674,
+    "updatedAt": 1797666709674
+   },
+   "version": 1,
+   "content": "Ürün,Adet,Fiyat,Tutar\nÇay,2,15.5,31\nSimit,3,10,30\nToplam,5,,61",
+   "versions": [
+    {
+     "version": 1,
+     "op": "create",
+     "byAssistant": true,
+     "createdAt": 1797666709674
+    }
+   ]
+  },
+  "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+   "artifact": {
+    "id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "sessionId": null,
+    "speaker": null,
+    "source": "mcp",
+    "kind": "code",
+    "language": "python",
+    "title": "Emeklilik birikimi hesabı",
+    "version": 1,
+    "chars": 120,
+    "lines": 6,
+    "createdAt": 1797587509674,
+    "updatedAt": 1797587509674
+   },
+   "version": 1,
+   "content": "aylik = 2500\nyil = 15\nfaiz = 0.04\ntoplam = 0\nfor _ in range(yil * 12):\n    toplam = toplam * (1 + faiz / 12) + aylik",
+   "versions": [
+    {
+     "version": 1,
+     "op": "create",
+     "byAssistant": true,
+     "createdAt": 1797587509674
+    }
+   ]
+  }
+ },
+ "extra": {
+  "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+   "formats": [
+    "md"
+   ]
+  },
+  "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+   "formats": [
+    "md"
+   ],
+   "deck": [
+    {
+     "title": "Yaz planı",
+     "body": [
+      {
+       "type": "para",
+       "text": "Aile toplantısı · Ağustos 2026"
+      }
+     ],
+     "notes": ""
+    },
+    {
+     "title": "Nereye gidiyoruz",
+     "body": [
+      {
+       "type": "bullet",
+       "level": 0,
+       "text": "Kapadokya: **balon turu** sabah altıda"
+      },
+      {
+       "type": "bullet",
+       "level": 1,
+       "text": "Göreme'de iki gece"
+      },
+      {
+       "type": "bullet",
+       "level": 0,
+       "text": "Ege kıyısı: Ayvalık, *sakin* bir hafta"
+      },
+      {
+       "type": "bullet",
+       "level": 0,
+       "text": "Bütçe: kişi başı `18.000 TL`"
+      }
+     ],
+     "notes": "Önce bütçeyi sor."
+    },
+    {
+     "title": "Takvim",
+     "body": [
+      {
+       "type": "para",
+       "text": "1. Haziran sonu: biletler"
+      },
+      {
+       "type": "para",
+       "text": "2. Temmuz: oteller"
+      }
+     ],
+     "notes": ""
+    }
+   ]
+  },
+  "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4": {
+   "formats": [
+    "md"
+   ],
+   "sheet": [
+    [
+     {
+      "type": "text",
+      "value": "Ürün"
+     },
+     {
+      "type": "text",
+      "value": "Adet"
+     },
+     {
+      "type": "text",
+      "value": "Fiyat"
+     },
+     {
+      "type": "text",
+      "value": "Tutar"
+     }
+    ],
+    [
+     {
+      "type": "text",
+      "value": "Çay"
+     },
+     {
+      "type": "number",
+      "value": 2
+     },
+     {
+      "type": "number",
+      "value": 15.5
+     },
+     {
+      "type": "number",
+      "value": 31
+     }
+    ],
+    [
+     {
+      "type": "text",
+      "value": "Simit"
+     },
+     {
+      "type": "number",
+      "value": 3
+     },
+     {
+      "type": "number",
+      "value": 10
+     },
+     {
+      "type": "number",
+      "value": 30
+     }
+    ],
+    [
+     {
+      "type": "text",
+      "value": "Toplam"
+     },
+     {
+      "type": "number",
+      "value": 5
+     },
+     {
+      "type": "empty"
+     },
+     {
+      "type": "number",
+      "value": 61
+     }
+    ]
+   ]
+  },
+  "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+   "formats": [
+    "md"
+   ]
+  }
+ }
+}

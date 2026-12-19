@@ -15,10 +15,12 @@ export function useCopy(): [boolean, (text: string) => void, boolean] {
     timer.current = window.setTimeout(() => setResult(null), 1400);
   };
   const copy = (text: string) => {
-    void navigator.clipboard.writeText(text).then(
-      () => show("copied"),
-      () => show("failed"),
-    );
+    void Promise.resolve()
+      .then(() => navigator.clipboard.writeText(text))
+      .then(
+        () => show("copied"),
+        () => show("failed"),
+      );
   };
   return [result === "copied", copy, result === "failed"];
 }

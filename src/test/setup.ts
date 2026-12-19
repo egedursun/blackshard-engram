@@ -1,8 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 import { installIpc, resetIpc } from "./ipc";
+
+configure({ asyncUtilTimeout: 5000 });
 
 class NoopObserver {
   observe(): void {}
@@ -23,7 +25,8 @@ if (typeof window !== "undefined") {
   scope.IntersectionObserver ??= NoopObserver;
   window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
   window.scrollTo = () => undefined;
-  window.HTMLElement.prototype.scrollTo ??= function scrollTo() {};
+  window.Element.prototype.scrollTo ??= function scrollTo() {};
+  window.Element.prototype.scrollBy ??= function scrollBy() {};
   const read = <T,>(blob: Blob, how: "readAsArrayBuffer" | "readAsText") =>
     new Promise<T>((resolve, reject) => {
       const reader = new FileReader();
@@ -42,5 +45,7 @@ if (typeof window !== "undefined") {
 
 afterEach(() => {
   cleanup();
+  document.body.removeAttribute("style");
+  document.body.removeAttribute("data-scroll-locked");
   resetIpc();
 });

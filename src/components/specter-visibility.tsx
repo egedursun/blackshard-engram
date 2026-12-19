@@ -5,24 +5,40 @@ import { t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/chat/toggle";
+import { InlineError } from "@/components/ui/inline-error";
 
 let known: Set<string> | null = null;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
-function publish(list: string[]) {
-  known = new Set(list);
+let failed: string | null = null;
+
+function notify() {
   for (const listen of listeners) listen();
 }
 
+function publish(list: string[]) {
+  known = new Set(list);
+  failed = null;
+  notify();
+}
+
 function load(): Promise<void> {
-  loading ??= api.spectersHidden().then(publish, () => {
+  loading ??= api.spectersHidden().then(publish, (err) => {
     loading = null;
+    failed = errorText(err);
+    notify();
   });
   return loading;
 }
 
-function useHidden(key: string): boolean | null {
+function retry() {
+  failed = null;
+  notify();
+  void load();
+}
+
+function useHidden(key: string): { hidden: boolean | null; failed: string | null } {
   const [, tick] = useState(0);
   useEffect(() => {
     const listen = () => tick((n) => n + 1);
@@ -32,12 +48,12 @@ function useHidden(key: string): boolean | null {
       listeners.delete(listen);
     };
   }, []);
-  return known ? known.has(key) : null;
+  return { hidden: known ? known.has(key) : null, failed: known ? null : failed };
 }
 
 export function SpecterVisibility({ recordKey, item = false, className }: { recordKey: string; item?: boolean; className?: string }) {
   const H = t.collective.specters.hide;
-  const hidden = useHidden(recordKey);
+  const { hidden, failed: loadError } = useHidden(recordKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,6 +77,7 @@ export function SpecterVisibility({ recordKey, item = false, className }: { reco
           {error}
         </p>
       )}
+      <InlineError message={loadError} onRetry={retry} className="pl-12 text-[11.5px] leading-4" />
     </div>
   );
 }

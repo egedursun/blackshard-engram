@@ -85,7 +85,7 @@ export function paternalMeaning(lineage: string[] | undefined, haplogroup: strin
 }
 
 export function drugsFor(guidance: DrugGuidance[]): string[] {
-  return [...new Set(guidance.map((g) => g.drug.toLocaleLowerCase()))].sort();
+  return [...new Set(guidance.map((g) => g.drug.toLowerCase()))].sort();
 }
 
 export interface Phenotype {
