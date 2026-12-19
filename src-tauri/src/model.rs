@@ -351,30 +351,39 @@ mod tests {
         }
 
         #[test]
-        fn a_stopped_transfer_never_starts_and_a_running_one_stops_while_waiting() {
+        fn a_stopped_transfer_never_starts_and_a_paused_one_keeps_what_arrived() {
             let server = FileServer::start();
             let dir = TempDir::new("fetch-stop");
-            let good = body(10_000);
-            server.put("m.bin", Served { stall_after: Some(100), ..Served::file(good.clone()) });
+            let good = body(1_000_000);
+            server.put("m.bin", Served { stall_after: Some(600_000), ..Served::file(good.clone()) });
             let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
             transfer.request(false);
             let never = block_on(crate::fetch::download_controlled(&client(), &format!("{}/m.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "m", &|_| {}, Some(&transfer)));
             assert!(matches!(never, Err(AppError::Cancelled(_))));
             assert!(server.hits().is_empty(), "a stopped transfer does not even connect");
             transfer.begin();
-            let stopper = std::sync::Arc::clone(&transfer);
+            let seen = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
             let url = format!("{}/m.bin", server.base());
             let run = std::thread::spawn({
                 let dir = dir.path().to_path_buf();
                 let good = good.clone();
                 let transfer = std::sync::Arc::clone(&transfer);
-                move || block_on(crate::fetch::download_controlled(&client(), &url, good.len() as u64, &sha256(&good), &dir, "m", &|_| {}, Some(&transfer)))
+                let seen = std::sync::Arc::clone(&seen);
+                move || block_on(crate::fetch::download_controlled(&client(), &url, good.len() as u64, &sha256(&good), &dir, "m", &|n| seen.store(n, std::sync::atomic::Ordering::SeqCst), Some(&transfer)))
             });
-            server.wait_for_stalls(1);
-            stopper.request(true);
+            while seen.load(std::sync::atomic::Ordering::SeqCst) < 512 * 1024 {
+                std::thread::yield_now();
+            }
+            transfer.request(false);
             assert!(matches!(run.join().unwrap(), Err(AppError::Cancelled(_))));
-            assert!(transfer.discarding());
-            assert_eq!(crate::fetch::partial_len(dir.path(), "m"), 100, "the bytes that arrived are flushed for a later resume");
+            assert!(!transfer.discarding(), "a pause is not a discard");
+            let kept = crate::fetch::partial_len(dir.path(), "m");
+            assert!((512 * 1024..=600_000).contains(&kept), "the bytes that arrived are flushed for a later resume: {kept}");
+            server.put("m.bin", Served::file(good.clone()));
+            transfer.begin();
+            let path = block_on(crate::fetch::download_controlled(&client(), &format!("{}/m.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "m", &|_| {}, Some(&transfer))).unwrap();
+            assert_eq!(fs::read(path).unwrap(), good, "the paused download resumes to the whole file");
+            assert_eq!(server.hits().last().unwrap().from, Some(kept));
         }
 
         #[test]

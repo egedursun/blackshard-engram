@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
@@ -258,6 +258,7 @@ pub async fn talk_sample<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use std::path::Path;
     use crate::media_harness::{engine_files, fake_uv, place, place_assets, png, ready_runtime, seams_for, uv_calls, Desk, FileServer, Served, TempDir};
     use serde_json::{json, Value};
 
