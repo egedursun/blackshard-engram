@@ -173,3 +173,46 @@ describe("experience import", () => {
     await waitFor(() => expect(commandCalls("experience_import_file")).toHaveLength(2));
   });
 });
+
+describe("speakers and line speakers", () => {
+  test("a speaker gets a known person, the self flag, or loses the name", async () => {
+    setDeviceLanguage("en");
+    const audioExp = { ...E1, source: "audio" as const, hasAudio: true };
+    backend([audioExp], {
+      people_all: [{ id: "p9", name: "Zeynep", nickname: null, relation: null, title: null, organization: null, description: null, dates: [], contacts: [], source: "manual", hasVoice: false, experiences: 0, lastTalked: null, anecdotes: 0, createdAt: 0, updatedAt: 0 }],
+      list_photos: [],
+      experience_set_speaker: () => detail(audioExp),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Bütçeyi konuşalım.");
+    const section = screen.getByText(t.experiences.speakers.title).closest("section, div")!.parentElement!;
+    await user.click(within(section).getByText("Ayşe"));
+    const search = await screen.findByRole("combobox", { name: t.people.picker.search });
+    expect(screen.getByRole("switch", { name: new RegExp(t.experiences.speakerEditor.rememberVoice) })).toBeChecked();
+    await user.type(search, "zey");
+    await user.click(await screen.findByText("Zeynep"));
+    await waitFor(() => expect(commandCalls("experience_set_speaker")[0]?.args).toEqual({ id: "e1", key: "s1", name: "Zeynep", personId: "p9", isSelf: false, remember: true }));
+    await user.click(within(section).getByText("Ayşe"));
+    await user.click(await screen.findByRole("button", { name: new RegExp(t.experiences.speakerEditor.clearName) }));
+    await waitFor(() => expect(commandCalls("experience_set_speaker")[1]?.args).toMatchObject({ key: "s1", name: null, isSelf: false }));
+    await user.click(within(section).getByText("Ayşe"));
+    await user.click(await screen.findByRole("button", { name: new RegExp(t.experiences.speakerEditor.thisIsMe) }));
+    await waitFor(() => expect(commandCalls("experience_set_speaker")[2]?.args).toMatchObject({ key: "s1", isSelf: true }));
+  });
+
+  test("a line can be moved to another or a new speaker", async () => {
+    setDeviceLanguage("en");
+    backend([E1], { experience_update_segment: null, experience_new_speaker: "s9" });
+    const user = userEvent.setup();
+    renderPage();
+    const line = await screen.findByText("Tamam, başlayalım.");
+    const bubble = line.closest("[data-seq]") as HTMLElement;
+    await user.selectOptions(within(bubble).getByLabelText(t.experiences.dialogue.changeLineSpeaker), "me");
+    await waitFor(() => expect(commandCalls("experience_update_segment")[0]?.args).toMatchObject({ seq: 2, speaker: "me" }));
+    const again = (await screen.findByText("Tamam, başlayalım.")).closest("[data-seq]") as HTMLElement;
+    await user.selectOptions(within(again).getByLabelText(t.experiences.dialogue.changeLineSpeaker), "__new__");
+    await waitFor(() => expect(commandCalls("experience_update_segment")[1]?.args).toMatchObject({ speaker: "s9" }));
+    expect(commandCalls("experience_new_speaker")[0]?.args).toEqual({ id: "e1" });
+  });
+});
