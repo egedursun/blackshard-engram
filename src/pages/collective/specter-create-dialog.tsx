@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ChevronDown, Loader2, Plus, Shapes, ShieldAlert } from "lucide-react";
 
 import type { SpecterMode, SpecterSchema } from "@/lib/api";
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -36,12 +36,13 @@ function Check({ state, label, onChange, size = "md" }: { state: "all" | "some" 
 function Sections({ schema, chosen, setChosen, query }: { schema: SpecterSchema; chosen: Set<number>; setChosen: (next: Set<number>) => void; query: string }) {
   const C = t.collective.specters.create;
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const needle = query.trim().toLocaleLowerCase();
+  const tag = locale();
+  const needle = query.trim().toLocaleLowerCase(tag);
   const shown = schema.sections
     .map((section) => {
       const title = localized(section.title);
-      const titleHit = needle !== "" && title.toLocaleLowerCase().includes(needle);
-      const fields = needle && !titleHit ? section.fields.filter((f) => localized(f.label).toLocaleLowerCase().includes(needle) || (f.note && localized(f.note).toLocaleLowerCase().includes(needle))) : section.fields;
+      const titleHit = needle !== "" && title.toLocaleLowerCase(tag).includes(needle);
+      const fields = needle && !titleHit ? section.fields.filter((f) => localized(f.label).toLocaleLowerCase(tag).includes(needle) || (f.note && localized(f.note).toLocaleLowerCase(tag).includes(needle))) : section.fields;
       return { section, title, fields, expanded: open.has(section.key) || (needle !== "" && !titleHit) };
     })
     .filter((s) => s.fields.length > 0);

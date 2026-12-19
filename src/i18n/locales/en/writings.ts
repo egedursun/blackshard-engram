@@ -85,7 +85,7 @@ export const writings: Messages["writings"] = {
     removeSource: "Remove source file info",
     removeSourceHint: "The text stays; only the file info is removed",
     bodyLabel: "Writing text",
-    bodyPlaceholderFor: () => "Type or paste your text here, or drag in a file",
+    bodyPlaceholderFor: (label: string) => `Type or paste your ${label.toLocaleLowerCase("en-US")} here, or drag in a file`,
     bodyPlaceholder: "Type or paste your text here, or drag in a file",
     reading: (name: string) => `Reading ${name}…`,
     dropHere: "Drop the file to import its text",

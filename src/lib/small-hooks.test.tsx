@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } from "vitest";
 
 import { useAction, errorText } from "@/lib/use-action";
 import { useCountdown } from "@/lib/use-countdown";
@@ -351,7 +351,8 @@ describe("one-shot stores", () => {
 
   test("a body left without pointer events is released once no modal is open", async () => {
     vi.useFakeTimers();
-    releaseStuckModals();
+    const stop = releaseStuckModals();
+    onTestFinished(stop);
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("data-state", "open");
@@ -362,5 +363,31 @@ describe("one-shot stores", () => {
     dialog.remove();
     await vi.advanceTimersByTimeAsync(500);
     expect(document.body.style.pointerEvents).toBe("");
+  });
+
+  test("a stopped guard drops its pending release and watches nothing more", async () => {
+    vi.useFakeTimers();
+    const stop = releaseStuckModals();
+    document.body.style.pointerEvents = "none";
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+    document.body.style.pointerEvents = "auto";
+    document.body.style.pointerEvents = "none";
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(document.body.style.pointerEvents).toBe("none");
+    stop();
+  });
+
+  test("leaving the page stops the guard", async () => {
+    vi.useFakeTimers();
+    releaseStuckModals();
+    window.dispatchEvent(new Event("pagehide"));
+    document.body.style.pointerEvents = "none";
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

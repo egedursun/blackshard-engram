@@ -1,0 +1,224 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+
+import { setDeviceLanguage, t } from "@/i18n";
+import type { ServeConfig, ServeStatus } from "@/lib/api";
+import { resetComposerDrafts } from "@/components/chat/composer-drafts";
+import { ChatPage } from "@/pages/chat-page";
+import { PROFILE_ID, fixture, inLanguages, installBackend } from "@/test/backend";
+import { commandCalls, onCommand, onCommands } from "@/test/ipc";
+
+const S = () => t.chat.settings;
+
+async function openSettings(tab?: keyof ReturnType<typeof S>["tabs"]) {
+  render(<ChatPage profileId={PROFILE_ID} name="Elif" photos={[]} voiceClone={null} faceStatus={null} onOpenTasks={() => undefined} />);
+  const button = await screen.findByRole("button", { name: new RegExp(`^${t.chat.page.settings} · `) });
+  await waitFor(() => expect(button).toHaveAccessibleName(new RegExp("Claude")));
+  await userEvent.click(button);
+  const dialog = await screen.findByRole("dialog");
+  if (tab) await userEvent.click(within(dialog).getByRole("tab", { name: new RegExp(S().tabs[tab]) }));
+  return dialog;
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  setDeviceLanguage("tr");
+  installBackend({ chat_settings_set: (a: { settings: unknown }) => a.settings });
+});
+
+afterEach(() => resetComposerDrafts());
+
+describe("chat settings", () => {
+  test(
+    "opens on the model when connected and every tab shows its panel",
+    inLanguages(async () => {
+      const dialog = await openSettings();
+      const tabs = within(dialog).getByRole("tablist", { name: S().title });
+      expect(within(tabs).getByRole("tab", { selected: true })).toHaveTextContent(S().tabs.model);
+      for (const key of ["connection", "specter", "research", "tools", "media", "generation", "server", "model"] as const) {
+        await userEvent.click(within(tabs).getByRole("tab", { name: new RegExp(S().tabs[key]) }));
+        expect(within(dialog).getByRole("tabpanel", { name: S().tabs[key] })).toBeInTheDocument();
+      }
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      document.body.innerHTML = "";
+    }),
+  );
+
+  test("choosing another model and saving stores it and says it is saved", async () => {
+    const dialog = await openSettings();
+    await userEvent.click(within(dialog).getByRole("option", { name: /Opus 5.5/ }));
+    await userEvent.click(within(dialog).getByRole("radio", { name: new RegExp(S().efforts.high.label) }));
+    await userEvent.click(within(dialog).getByRole("button", { name: t.common.save }));
+    await waitFor(() => expect(commandCalls("chat_settings_set")[0]?.args).toMatchObject({ settings: { model: "claude-opus-5-5", effort: "high" } }));
+    expect(await within(dialog).findByRole("button", { name: S().saved })).toBeInTheDocument();
+  });
+
+  test("a custom model name cannot be saved empty", async () => {
+    const dialog = await openSettings();
+    await userEvent.click(within(dialog).getByRole("option", { name: new RegExp(S().otherModel) }));
+    const input = within(dialog).getByPlaceholderText(S().otherModelPlaceholder);
+    expect(input).toHaveValue("claude-haiku-5-5");
+    await userEvent.clear(input);
+    await userEvent.type(input, "   ");
+    expect(within(dialog).getByRole("button", { name: t.common.save })).toBeDisabled();
+    await userEvent.type(input, "claude-next  ");
+    await userEvent.click(within(dialog).getByRole("button", { name: t.common.save }));
+    await waitFor(() => expect(commandCalls("chat_settings_set")[0]?.args).toMatchObject({ settings: { model: "claude-next" } }));
+  });
+
+  test("a failed save keeps the dialog open with the reason", async () => {
+    onCommand("chat_settings_set", () => {
+      throw { code: "io", message: "Ayarlar yazılamadı." };
+    });
+    const dialog = await openSettings();
+    await userEvent.click(within(dialog).getByRole("option", { name: /Sonnet 5.5/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: t.common.save }));
+    expect(await within(dialog).findByText("Ayarlar yazılamadı.")).toBeInTheDocument();
+  });
+
+  test("research numbers can be stepped, typed and are kept within their range", async () => {
+    const dialog = await openSettings("research");
+    const R = S().research;
+    const queries = within(dialog).getByRole("spinbutton", { name: R.queries.label });
+    const start = Number(queries.getAttribute("aria-valuenow"));
+    await userEvent.click(within(dialog).getByRole("button", { name: S().increase(R.queries.label) }));
+    expect(queries).toHaveAttribute("aria-valuenow", String(start + 1));
+    await userEvent.clear(queries);
+    await userEvent.type(queries, "99{Enter}");
+    expect(queries).toHaveAttribute("aria-valuenow", "10");
+    expect(within(dialog).getByRole("button", { name: S().increase(R.queries.label) })).toBeDisabled();
+    const context = within(dialog).getByRole("spinbutton", { name: R.context.label });
+    await userEvent.clear(context);
+    await userEvent.type(context, "abc");
+    await userEvent.tab();
+    expect(context).toHaveAttribute("aria-valuenow", "250000");
+    await userEvent.click(within(dialog).getByRole("button", { name: t.common.save }));
+    await waitFor(() => expect(commandCalls("chat_settings_set")[0]?.args).toMatchObject({ settings: { queryCount: 10, contextTokens: 250000 } }));
+  });
+
+  test("defaults put the numbers back without changing the provider", async () => {
+    onCommand("chat_settings_get", { ...fixture("chat_settings_get"), queryCount: 9, maxTurns: 80 });
+    const dialog = await openSettings("research");
+    await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(S().defaults) }));
+    expect(within(dialog).getByRole("spinbutton", { name: S().research.queries.label })).toHaveAttribute("aria-valuenow", "5");
+    expect(within(dialog).getByRole("spinbutton", { name: S().research.turns.label })).toHaveAttribute("aria-valuenow", "24");
+  });
+});
+
+describe("server settings", () => {
+  let status: ServeStatus;
+
+  beforeEach(() => {
+    status = fixture("serve_status") as ServeStatus;
+    onCommands({
+      serve_status: () => status,
+      serve_configure: (a: { config: ServeConfig }) => {
+        status = { ...status, config: a.config, running: a.config.enabled, address: a.config.enabled ? `http://127.0.0.1:${a.config.port}/v1` : null, mcpAddress: a.config.enabled ? `http://127.0.0.1:${a.config.port}/mcp` : null };
+        return status;
+      },
+    });
+  });
+
+  test("turning the server on shows its addresses", async () => {
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.click(within(dialog).getByRole("switch", { name: L.enable }));
+    await waitFor(() => expect(commandCalls("serve_configure")[0]?.args).toMatchObject({ config: { enabled: true } }));
+    expect(await within(dialog).findByText("http://127.0.0.1:7731/v1")).toBeInTheDocument();
+    expect(within(dialog).getByText("http://127.0.0.1:7731/mcp")).toBeInTheDocument();
+  });
+
+  test("a port below 1024 cannot be applied and a valid one is", async () => {
+    const dialog = await openSettings("server");
+    const L = S().server;
+    const port = within(dialog).getByLabelText(L.port);
+    await userEvent.clear(port);
+    await userEvent.type(port, "80");
+    expect(port).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByRole("button", { name: L.applyPort })).toBeDisabled();
+    await userEvent.clear(port);
+    await userEvent.type(port, "8123");
+    await userEvent.click(within(dialog).getByRole("button", { name: L.applyPort }));
+    await waitFor(() => expect(commandCalls("serve_configure")[0]?.args).toMatchObject({ config: { port: 8123 } }));
+  });
+
+  test("a new key is shown once and the limits are checked first", async () => {
+    onCommand("serve_key_create", { key: { ...status.keys[0], id: "n".repeat(32), name: "Telefon" }, secret: "bsk_live_7Q2w9Xc4" });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.type(within(dialog).getByLabelText(L.keyName), "Telefon");
+    const rate = within(dialog).getAllByLabelText(new RegExp(L.rateLimit))[0];
+    await userEvent.type(rate, "20000");
+    expect(within(dialog).getByText(L.rateLimitInvalid)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: new RegExp(L.createKey) })).toBeDisabled();
+    await userEvent.clear(rate);
+    await userEvent.type(rate, "1.000");
+    await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(L.createKey) }));
+    await waitFor(() => expect(commandCalls("serve_key_create")[0]?.args).toMatchObject({ name: "Telefon", limits: { rateLimit: 1000 } }));
+    expect(await within(dialog).findByText("bsk_live_7Q2w9Xc4")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: L.done }));
+    expect(within(dialog).queryByText("bsk_live_7Q2w9Xc4")).not.toBeInTheDocument();
+  });
+
+  test("revoking a key asks first", async () => {
+    onCommand("serve_key_revoke", () => status.keys.slice(1));
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.revoke) })[0]);
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent(L.revokeBody("Open WebUI"));
+    await userEvent.click(within(confirm).getByRole("button", { name: L.revoke }));
+    await waitFor(() => expect(commandCalls("serve_key_revoke")[0]?.args).toEqual({ id: status.keys[0].id }));
+    await waitFor(() => expect(within(dialog).queryByText("Open WebUI")).not.toBeInTheDocument());
+  });
+
+  test("editing a key's limits saves them, and a failed save keeps the form open", async () => {
+    let fail = true;
+    onCommand("serve_key_update", (a: { id: string; limits: { rateLimit: number | null } }) => {
+      if (fail) throw { code: "validation", message: "Anahtar güncellenemedi." };
+      return { ...status.keys[0], rateLimit: a.limits.rateLimit };
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    const rate = within(dialog).getAllByLabelText(new RegExp(L.rateLimit))[1];
+    await userEvent.clear(rate);
+    await userEvent.type(rate, "30");
+    await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
+    expect(await within(dialog).findByText("Anahtar güncellenemedi.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: L.save })).toBeEnabled();
+    fail = false;
+    await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: L.save })).not.toBeInTheDocument());
+    expect(commandCalls("serve_key_update").at(-1)?.args).toMatchObject({ id: status.keys[0].id, limits: { rateLimit: 30 } });
+  });
+
+  test("a key that knows who uses it can forget them", async () => {
+    onCommand("serve_key_forget_speaker", () => status.keys.map((k) => ({ ...k, speaker: null })));
+    const dialog = await openSettings("server");
+    await userEvent.click(within(dialog).getByRole("button", { name: S().server.forgetSpeaker("Deniz") }));
+    await waitFor(() => expect(commandCalls("serve_key_forget_speaker")[0]?.args).toEqual({ id: status.keys[1].id }));
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: S().server.forgetSpeaker("Deniz") })).not.toBeInTheDocument());
+  });
+
+  test("the usage snippets switch between MCP clients and the OpenAI API", async () => {
+    const dialog = await openSettings("server");
+    const L = S().server;
+    expect(within(dialog).getByText(/claude mcp add --transport http elif-aksoy/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("tab", { name: L.mcpClients.codex.label }));
+    expect(within(dialog).getByText(/\[mcp_servers\.elif-aksoy\]/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("tab", { name: L.usageKinds.openai }));
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Python" }));
+    expect(within(dialog).getByText(/from openai import OpenAI/)).toBeInTheDocument();
+  });
+
+  test("a failed status load says so", async () => {
+    onCommand("serve_status", () => {
+      throw { code: "io", message: "Sunucu durumu okunamadı." };
+    });
+    const dialog = await openSettings("server");
+    expect(await within(dialog).findByText("Sunucu durumu okunamadı.")).toBeInTheDocument();
+  });
+});

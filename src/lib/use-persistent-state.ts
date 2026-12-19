@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 
 import { prefs } from "@/lib/utils";
 
-export function usePersistentState<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): [T, (value: T) => void] {
+export function usePersistentState<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): [T, Dispatch<SetStateAction<T>>] {
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = prefs.get(key);

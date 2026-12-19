@@ -3,7 +3,7 @@ import { ArrowRight, FileText, Loader2, ScrollText, ShieldCheck, type LucideIcon
 
 import { api, type TermsStatus } from "@/lib/api";
 import { t } from "@/i18n";
-import { useAction } from "@/lib/use-action";
+import { errorText, useAction } from "@/lib/use-action";
 import { Button } from "@/components/ui/button";
 import { ConsentCheck } from "@/components/clone/consent-check";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -157,25 +157,29 @@ function Updated({ status, onDone }: { status: TermsStatus; onDone: (status: Ter
 export function ConsentGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<TermsStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    api.termsStatus().then(
-      async (current) => {
+    setError(null);
+    void (async () => {
+      try {
+        let current = await api.termsStatus();
         const accepted = current.acceptedVersion;
         if (accepted && accepted !== current.currentVersion && changesSince(accepted, current.currentVersion).length === 0) {
           current = await api.termsAccept();
         }
         if (alive) setStatus(current);
-      },
-      (err) => alive && setError(String(err)),
-    );
+      } catch (err) {
+        if (alive) setError(errorText(err));
+      }
+    })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
-  if (error) return <InlineError message={error} className="m-8" />;
+  if (error) return <InlineError message={error} onRetry={() => setAttempt((n) => n + 1)} className="m-8" />;
   if (!status) {
     return (
       <div role="status" className="grid h-full place-items-center">
