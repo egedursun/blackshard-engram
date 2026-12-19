@@ -18,6 +18,7 @@ export async function collectiveBackend(extra: Record<string, Handler | unknown>
   window.history.replaceState(null, "", `/${search ? `?${search}` : ""}`);
   vi.resetModules();
   const { collectivePreview, NOT_COLLECTIVE } = await import("@/lib/preview-collective");
+  const { mobilePreview, NOT_MOBILE } = await import("@/lib/preview-mobile");
   const handlers = new Map<string, Handler>();
   const on = (cmd: string, handler: Handler | unknown) => handlers.set(cmd, typeof handler === "function" ? (handler as Handler) : () => handler);
   for (const [cmd, handler] of Object.entries(extra)) on(cmd, handler);
@@ -31,6 +32,8 @@ export async function collectiveBackend(extra: Record<string, Handler | unknown>
       if (handler) return handler(payload);
       const answer = await collectivePreview(cmd, payload, (event, data) => void emit(event, data), () => PROFILE_ID, adopt);
       if (answer !== NOT_COLLECTIVE) return answer;
+      const phone = mobilePreview(cmd, payload);
+      if (phone !== NOT_MOBILE) return phone;
       throw new Error(`no test handler for command "${cmd}"`);
     },
     { shouldMockEvents: true },
