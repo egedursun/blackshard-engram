@@ -217,6 +217,7 @@ struct Inner {
     app: OnceLock<AppHandle>,
     search: OnceLock<crate::search::Service>,
     generation: AtomicU64,
+    connecting: Mutex<CancellationToken>,
     approvals: approval::Approvals,
     questions: question::Questions,
     machine: computer::Machine,
@@ -316,6 +317,9 @@ impl Hub {
     pub fn reset(&self) {
         self.shutdown();
         self.0.generation.fetch_add(1, Ordering::SeqCst);
+        if let Ok(mut connecting) = self.0.connecting.lock() {
+            std::mem::take(&mut *connecting).cancel();
+        }
         if let Ok(mut slot) = self.0.data.write() {
             *slot = None;
         }
@@ -359,6 +363,13 @@ impl Hub {
 
     fn log_path(data: &UserData, id: &str) -> PathBuf {
         crate::chat::chat_dir(data).join("tools").join(format!("{id}.log"))
+    }
+
+    async fn connect_cancellable(&self, data: Arc<UserData>, entry: ServerEntry, cancelled: CancellationToken) {
+        tokio::select! {
+            _ = self.connect_one(data, entry) => {}
+            _ = cancelled.cancelled() => {}
+        }
     }
 
     async fn connect_one(&self, data: Arc<UserData>, entry: ServerEntry) {
@@ -418,7 +429,8 @@ impl Hub {
     fn spawn_connect(&self, data: &Arc<UserData>, entry: ServerEntry) {
         let hub = self.clone();
         let data = Arc::clone(data);
-        tauri::async_runtime::spawn(async move { hub.connect_one(data, entry).await });
+        let cancelled = self.0.connecting.lock().map(|c| c.clone()).unwrap_or_default();
+        tauri::async_runtime::spawn(async move { hub.connect_cancellable(data, entry, cancelled).await });
     }
 
     pub fn warm(&self, data: &Arc<UserData>) {
@@ -1031,7 +1043,8 @@ impl Hub {
                 Ok(()) => {
                     hub.set_live(&id, Live::new(State::Idle));
                     if let Ok(entry) = registry::find(&data, &id) {
-                        hub.connect_one(data, entry).await;
+                        let cancelled = hub.0.connecting.lock().map(|c| c.clone()).unwrap_or_default();
+                        hub.connect_cancellable(data, entry, cancelled).await;
                     }
                 }
                 Err(message) => hub.set_live(&id, Live { state: State::Auth, error: Some(message), tools: Vec::new(), at: Instant::now() }),
@@ -1470,6 +1483,35 @@ mod tests {
             assert_eq!(crate::agent::artifacts::without_extension("primes.py", &["py"]), "primes");
             assert_eq!(crate::agent::artifacts::without_extension("Rapor.PDF", &["pdf"]), "Rapor");
             assert_eq!(crate::agent::artifacts::without_extension(".py", &["py"]), ".py");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn resetting_a_hub_drops_a_connection_that_is_still_being_made() {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+            let silent = tokio::spawn(async move {
+                let mut held = Vec::new();
+                while let Ok((socket, _)) = listener.accept().await {
+                    held.push(socket);
+                }
+            });
+            let data = temp_data("hub-pending");
+            let hub = Hub::default();
+            let input = registry::ServerInput { id: None, name: "Sessiz".into(), transport: registry::Transport::Http { url }, env: Vec::new(), headers: Vec::new() };
+            let saved = hub.save(&data, &input, 1).unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while hub.live(&saved.id).state != State::Connecting {
+                assert!(std::time::Instant::now() < deadline, "the connection starts");
+                tokio::task::yield_now().await;
+            }
+            assert!(Arc::strong_count(&data) > 2, "the pending connection holds the profile");
+            hub.reset();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while Arc::strong_count(&data) > 1 {
+                assert!(std::time::Instant::now() < deadline, "a reset lets go of the profile while the server still says nothing");
+                tokio::task::yield_now().await;
+            }
+            silent.abort();
         }
 
         #[tokio::test(flavor = "multi_thread")]
