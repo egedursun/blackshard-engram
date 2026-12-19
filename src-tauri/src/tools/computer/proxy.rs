@@ -98,9 +98,9 @@ async fn keep_tcp(first: TcpListener, port: u16) {
 pub async fn socket() -> Result<std::path::PathBuf, String> {
     SOCKET
         .get_or_try_init(|| async {
-            let dir = std::env::temp_dir().join(format!("blackshard-proxy-{}", std::process::id()));
-            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-            let path = dir.join("proxy.sock");
+            let bases = [std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from), Some(std::path::PathBuf::from("/tmp")), Some(std::env::temp_dir())];
+            let dir = socket_dir(&bases.into_iter().flatten().collect::<Vec<_>>())?;
+            let path = dir.join(SOCKET_NAME);
             let _ = std::fs::remove_file(&path);
             let std_listener = std::os::unix::net::UnixListener::bind(&path).map_err(|e| e.to_string())?;
             std_listener.set_nonblocking(true).map_err(|e| e.to_string())?;
@@ -115,6 +115,46 @@ pub async fn socket() -> Result<std::path::PathBuf, String> {
         })
         .await
         .cloned()
+}
+
+#[cfg(target_os = "linux")]
+const SOCKET_NAME: &str = "proxy.sock";
+
+#[cfg(target_os = "linux")]
+const SOCKET_PATH_MAX: usize = 107;
+
+#[cfg(target_os = "linux")]
+const SOCKET_DIR_PREFIX: &str = "blackshard-proxy-";
+
+#[cfg(target_os = "linux")]
+fn socket_dir(bases: &[std::path::PathBuf]) -> Result<std::path::PathBuf, String> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    let name = format!("{SOCKET_DIR_PREFIX}{}-{}", std::process::id(), uuid::Uuid::new_v4().simple());
+    let base = bases
+        .iter()
+        .find(|base| base.is_absolute() && base.is_dir() && base.join(&name).join(SOCKET_NAME).as_os_str().len() <= SOCKET_PATH_MAX)
+        .ok_or_else(|| format!("no folder with a path short enough for the proxy socket among {bases:?}"))?;
+    let dir = base.join(&name);
+    std::fs::DirBuilder::new().mode(0o700).create(&dir).map_err(|e| e.to_string())?;
+    let uid = std::fs::symlink_metadata(&dir).map_err(|e| e.to_string())?.uid();
+    sweep_socket_dirs(base, uid);
+    Ok(dir)
+}
+
+#[cfg(target_os = "linux")]
+fn sweep_socket_dirs(base: &std::path::Path, uid: u32) {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(entries) = std::fs::read_dir(base) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(pid) = name.to_str().and_then(|n| n.strip_prefix(SOCKET_DIR_PREFIX)).and_then(|rest| rest.split('-').next()).and_then(|p| p.parse::<u32>().ok()) else { continue };
+        if pid == std::process::id() || std::path::Path::new("/proc").join(pid.to_string()).exists() {
+            continue;
+        }
+        if entry.metadata().is_ok_and(|m| m.is_dir() && m.uid() == uid) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -337,6 +377,37 @@ mod tests {
         assert!(!plain.tunnel && plain.port == 80 && head.starts_with("GET /a?b=1 HTTP/1.1\r\n") && head.contains("Host: example.com") && !head.contains("Proxy-Connection") && head.ends_with("Connection: close\r\n\r\n"), "{head}");
         for bad in [&b"\x05\x01\x00"[..], b"GET /relative HTTP/1.1\r\n\r\n", b"GET ftp://x/ HTTP/1.1\r\n\r\n", b"SSH-2.0-OpenSSH\r\n\r\n"] {
             assert!(matches!(parse(bad), Err(Refusal::Protocol)));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    mod integration {
+        use super::super::*;
+        use std::os::unix::fs::PermissionsExt;
+
+        #[test]
+        fn the_socket_lives_in_a_short_private_folder_and_folders_of_ended_runs_are_swept() {
+            let long = crate::testing::TempDir::new("proxy-long");
+            let deep = long.join("x".repeat(120));
+            std::fs::create_dir_all(&deep).unwrap();
+            let dir = socket_dir(&[deep.clone(), std::path::PathBuf::from("/tmp")]).unwrap();
+            let kept = std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777;
+            let socket_len = dir.join(SOCKET_NAME).as_os_str().len();
+            std::fs::remove_dir_all(&dir).unwrap();
+            assert!(dir.starts_with("/tmp") && socket_len <= SOCKET_PATH_MAX, "a folder whose socket path would be too long is passed over: {dir:?}");
+            assert_eq!(kept, 0o700, "only this user can reach the socket");
+            assert!(socket_dir(&[deep]).is_err(), "no short folder is an error, not a bind failure later");
+
+            let base = crate::testing::TempDir::new("proxy-sweep");
+            let uid = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata(base.path()).unwrap());
+            let mine = format!("blackshard-proxy-{}-mine", std::process::id());
+            for name in ["blackshard-proxy-4294000000", "blackshard-proxy-4294000001-abc", mine.as_str(), "blackshard-proxy-1-init", "other-4294000000"] {
+                std::fs::create_dir(base.join(name)).unwrap();
+            }
+            sweep_socket_dirs(base.path(), uid);
+            let mut left: Vec<String> = std::fs::read_dir(base.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+            left.sort();
+            assert_eq!(left, vec!["blackshard-proxy-1-init".to_string(), mine, "other-4294000000".to_string()]);
         }
     }
 
