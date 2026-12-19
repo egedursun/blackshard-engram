@@ -2818,6 +2818,18 @@ button {
     white-space: normal;
   }
 
+  .order-sent {
+    padding: 20px 18px;
+  }
+
+  .order-actions .btn {
+    height: auto;
+    min-height: 38px;
+    padding-block: 8px;
+    white-space: normal;
+    text-align: left;
+  }
+
   .qa summary {
     padding: 18px 16px 18px 20px;
     font-size: 16px;
