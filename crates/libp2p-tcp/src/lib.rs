@@ -279,6 +279,11 @@ where
         socket_addr: SocketAddr,
     ) -> io::Result<ListenStream<T>> {
         let socket = self.config.create_socket(socket_addr, PortUse::Reuse)?;
+        #[cfg(windows)]
+        {
+            socket.set_reuse_address(false)?;
+            socket.set_exclusive_address(true)?;
+        }
         socket.bind(&socket_addr.into())?;
         socket.listen(self.config.backlog as _)?;
         socket.set_nonblocking(true)?;
@@ -377,7 +382,7 @@ where
             .map_err(TransportError::Other)?;
 
         let bind_addr = match self.port_reuse.local_dial_addr(&socket_addr.ip()) {
-            Some(socket_addr) if opts.port_use == PortUse::Reuse => {
+            Some(socket_addr) if opts.port_use == PortUse::Reuse && !cfg!(windows) => {
                 tracing::trace!(address=%addr, "Binding dial socket to listen socket address");
                 Some(socket_addr)
             }
@@ -712,10 +717,9 @@ fn ip_to_multiaddr(ip: IpAddr, port: u16) -> Multiaddr {
 
 #[cfg(all(test, feature = "tokio"))]
 mod tests {
-    use futures::{
-        channel::{mpsc, oneshot},
-        future::poll_fn,
-    };
+    #[cfg(not(windows))]
+    use futures::channel::oneshot;
+    use futures::{channel::mpsc, future::poll_fn};
     use libp2p_core::{Endpoint, Transport as _};
 
     use super::*;
@@ -905,6 +909,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(windows))]
     fn port_reuse_dialing() {
         let _ = tracing_subscriber::fmt()
             .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -1010,6 +1015,36 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
+    fn a_listening_port_is_never_shared_on_windows() {
+        async fn listen_twice<T: Provider>(addr: Multiaddr) {
+            let mut tcp = Transport::<T>::new(Config::new());
+            tcp.listen_on(ListenerId::next(), addr).unwrap();
+            match poll_fn(|cx| Pin::new(&mut tcp).poll(cx)).await {
+                TransportEvent::NewAddress { listen_addr, .. } => {
+                    let mut other = Transport::<T>::new(Config::new());
+                    assert!(other.listen_on(ListenerId::next(), listen_addr.clone()).is_err());
+                    let held = listen_addr.iter().find_map(|p| match p {
+                        Protocol::Tcp(port) => Some(port),
+                        _ => None,
+                    });
+                    let reuse = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None).unwrap();
+                    reuse.set_reuse_address(true).unwrap();
+                    assert!(reuse.bind(&std::net::SocketAddr::from(([127, 0, 0, 1], held.unwrap())).into()).is_err());
+                }
+                e => panic!("Unexpected transport event: {e:?}"),
+            }
+        }
+
+        let rt = ::tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .build()
+            .unwrap();
+        rt.block_on(listen_twice::<tokio::Tcp>("/ip4/127.0.0.1/tcp/0".parse().unwrap()));
+    }
+
+    #[test]
+    #[cfg(not(windows))]
     fn port_reuse_listening() {
         let _ = tracing_subscriber::fmt()
             .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())

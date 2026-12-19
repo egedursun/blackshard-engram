@@ -65,7 +65,7 @@ version = "0.2"
 version = "0.44.0"
 
 [dependencies.socket2]
-version = "0.6"
+version = "0.6.7"
 features = ["all"]
 
 [dependencies.tokio]
