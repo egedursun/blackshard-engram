@@ -181,7 +181,19 @@ const TLS_ONLY: bool = !cfg!(debug_assertions);
 
 const DEFAULT_URL: Option<&str> = option_env!("BLACKSHARD_DEFAULT_COLLECTIVE_URL");
 
+#[cfg(not(test))]
 const DEBUG_URL: &str = "http://127.0.0.1:7900";
+
+#[cfg(test)]
+const DEBUG_URL: &str = "http://127.0.0.1:9";
+
+#[cfg(test)]
+pub(crate) fn refuse_developer_server(url: &str) {
+    let parsed = url::Url::parse(url).ok();
+    let port = parsed.as_ref().and_then(url::Url::port_or_known_default);
+    let local = parsed.as_ref().and_then(|u| u.host_str().map(str::to_string)).is_some_and(|h| matches!(h.as_str(), "127.0.0.1" | "localhost" | "[::1]" | "::1"));
+    assert!(!(local && port == Some(7900)), "tests must never reach the developer's Collective server at {url}; point {ENV} at a throwaway server");
+}
 
 fn acceptable(url: &str, tls_only: bool) -> bool {
     url.starts_with("https://") || (!tls_only && url.starts_with("http://"))
@@ -259,7 +271,11 @@ pub fn current_url() -> Option<String> {
 
 pub fn server_url() -> std::result::Result<String, AppError> {
     match pick(locked().as_deref(), super::server_setting::chosen().as_deref(), DEFAULT_URL, TLS_ONLY, cfg!(debug_assertions)) {
-        Address::Found(url) => Ok(url),
+        Address::Found(url) => {
+            #[cfg(test)]
+            refuse_developer_server(&url);
+            Ok(url)
+        }
         Address::Insecure => Err(AppError::Validation(crate::t!("core.collective.insecure_url"))),
         Address::Missing => Err(AppError::Validation(crate::t!("core.collective.not_configured"))),
     }
@@ -288,6 +304,7 @@ impl Client {
 
     #[cfg(test)]
     pub fn at(base: &str) -> Self {
+        refuse_developer_server(base);
         Self { http: reqwest::Client::new(), base: base.trim_end_matches('/').to_string() }
     }
 
@@ -394,6 +411,16 @@ mod tests {
             assert_eq!(super::when(at("2026-12-19 14:30"), now), "today at 2:30 PM");
             assert_eq!(super::when(at("2026-12-24 22:00"), now), "December 24 at 10:00 PM");
         });
+    }
+
+    #[test]
+    fn tests_fall_back_to_a_closed_port_and_refuse_the_developer_server() {
+        assert_eq!(super::DEBUG_URL, "http://127.0.0.1:9");
+        super::refuse_developer_server("http://127.0.0.1:7901");
+        super::refuse_developer_server("https://collective.example:7900");
+        for url in ["http://127.0.0.1:7900", "http://localhost:7900/", "http://[::1]:7900"] {
+            assert!(std::panic::catch_unwind(|| super::refuse_developer_server(url)).is_err(), "{url}");
+        }
     }
 
     #[test]
