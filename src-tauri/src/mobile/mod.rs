@@ -1,5 +1,7 @@
 pub mod addrs;
 mod circuit;
+#[cfg(test)]
+mod dual_stack_tests;
 #[cfg(debug_assertions)]
 pub mod devtunnel;
 pub mod dispatch;
@@ -238,6 +240,21 @@ pub(crate) fn build(key: identity::Keypair, cert: libp2p_webrtc::tokio::Certific
     Ok(swarm)
 }
 
+pub(crate) fn listen_direct(swarm: &mut libp2p::Swarm<Behaviour>, port: u16) -> Vec<String> {
+    let mut failed = Vec::new();
+    for listen in [format!("/ip4/0.0.0.0/udp/{port}/webrtc-direct"), format!("/ip6/::/udp/{port}/webrtc-direct")] {
+        match listen.parse::<Multiaddr>() {
+            Ok(addr) => {
+                if let Err(error) = swarm.listen_on(addr) {
+                    failed.push(format!("{listen}: {error:?}"));
+                }
+            }
+            Err(error) => failed.push(format!("{listen}: {error}")),
+        }
+    }
+    failed
+}
+
 fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -> AppResult<()> {
     secrets::untrust_revoked(&*state.registry_conn()?, profile, &mut secrets)?;
     let key = identity::Keypair::from_protobuf_encoding(&secrets.key).map_err(|e| AppError::Internal(e.to_string()))?;
@@ -254,10 +271,8 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     let identity = key.clone();
     let (arrivals, mut incoming) = tokio::sync::mpsc::unbounded_channel();
     let mut swarm = build(key, cert, arrivals)?;
-    for listen in [format!("/ip4/0.0.0.0/udp/{port}/webrtc-direct"), format!("/ip6/::/udp/{port}/webrtc-direct")] {
-        if let Ok(addr) = listen.parse::<Multiaddr>() {
-            let _ = swarm.listen_on(addr);
-        }
+    for failure in listen_direct(&mut swarm, port) {
+        eprintln!("phones cannot reach this desktop on {failure}");
     }
     #[cfg(debug_assertions)]
     if let Ok(addr) = format!("/ip4/127.0.0.1/tcp/{port}/ws").parse::<Multiaddr>() {
