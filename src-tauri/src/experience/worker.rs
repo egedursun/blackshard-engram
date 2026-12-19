@@ -681,5 +681,30 @@ mod tests {
             assert!(audio_dir(&mine).ends_with("experiences"));
             assert!(!models_ready(&signed.state.models_dir));
         }
+
+        #[test]
+        fn a_kicked_worker_works_through_the_queue_and_announces_each_finished_item() {
+            use tauri::Listener;
+            let signed = crate::testdir::Signed::new("worker-kick");
+            let data = signed.data();
+            let ids = ["a".repeat(32), "b".repeat(32)];
+            for id in &ids {
+                store::insert(&data.conn().unwrap(), id, "2026-01-01", None, "text", None, None, 0, "queued", 1).unwrap();
+            }
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let (tx, rx) = std::sync::mpsc::channel::<String>();
+            ipc.app.listen_any(CHANGED_EVENT, move |event| {
+                let _ = tx.send(event.payload().trim_matches('"').to_string());
+            });
+            Worker::kick(signed.state.clone(), ipc.app.handle().clone());
+            Worker::kick(signed.state.clone(), ipc.app.handle().clone());
+            let mut done: Vec<String> = (0..2).map(|_| rx.recv_timeout(std::time::Duration::from_secs(30)).expect("each item is announced")).collect();
+            done.sort();
+            assert_eq!(done, ids.to_vec());
+            for id in &ids {
+                assert_eq!(store::row(&data.conn().unwrap(), id).unwrap().unwrap().status, "ready");
+            }
+            assert!(next_item(&signed.state, None).is_none(), "the queue is empty");
+        }
     }
 }
