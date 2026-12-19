@@ -23,6 +23,8 @@ if (typeof window !== "undefined") {
   scope.IntersectionObserver ??= NoopObserver;
   window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
   window.scrollTo = () => undefined;
+  window.Element.prototype.scrollTo ??= function scrollTo() {};
+  window.Element.prototype.scrollBy ??= function scrollBy() {};
   if (!Blob.prototype.arrayBuffer) {
     Blob.prototype.arrayBuffer = function arrayBuffer(this: Blob) {
       return new Promise<ArrayBuffer>((resolve, reject) => {
