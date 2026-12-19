@@ -95,6 +95,7 @@ rand = "0.10"
 
 [dev-dependencies]
 rustls-native-certs = "0.8"
+tokio = { version = "1", features = ["test-util"] }
 tauri = { version = "2", features = ["protocol-asset", "test"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -5,11 +5,8 @@ use serde_json::json;
 use super::*;
 use crate::chat::store;
 
-fn temp_data(tag: &str) -> Arc<UserData> {
-    let root = std::env::temp_dir().join(format!("bs-agent-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let profile = "0123456789abcdef0123456789abcdef";
-    Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap())
+fn temp_data(tag: &str) -> crate::testing::TempData {
+    crate::testing::temp_data(tag)
 }
 
 fn author(session: Option<&str>, speaker: Option<&str>) -> Author {
@@ -341,4 +338,89 @@ mod integration {
         let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
         assert_eq!(history.last().map(|(_, t)| t.as_str()), Some(crate::t!("ai.chat.silent").as_str()));
     }
+}
+
+#[test]
+fn stored_files_never_leave_their_folder_whatever_name_a_record_carries() {
+    let root = std::path::Path::new("/veri/memory");
+    assert_eq!(stored_file(root, "abc.file.pdf"), root.join("abc.file.pdf"));
+    for evil in ["../../.ssh/id_rsa", "/etc/passwd", "..", ".", "a/b.txt", "", "a\\..\\..\\b"] {
+        let path = stored_file(root, evil);
+        assert!(path.starts_with(root) && path.components().count() == root.components().count() + 1, "{evil} -> {}", path.display());
+    }
+}
+
+mod records {
+    use super::*;
+
+    mod integration {
+    use super::*;
+
+    fn stage(data: &UserData, id: &str, name: &str, kind: Kind, body: &[u8]) -> std::path::PathBuf {
+        let staging = crate::chat::chat_dir(data).join("staging-test");
+        std::fs::create_dir_all(&staging).unwrap();
+        let path = staging.join(format!("{id}.file.{}", crate::chat::files::extension(name)));
+        std::fs::write(&path, body).unwrap();
+        let _ = kind;
+        path
+    }
+
+    #[test]
+    fn kept_files_are_listed_browsed_heard_and_removed_with_their_files() {
+        let data = temp_data("records");
+        let conn = data.conn().unwrap();
+        let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+        set_session_speaker(&conn, &session, Some("Deniz"), true, 2).unwrap();
+        let owner = Owner::session(&conn, &session).unwrap();
+        let (audio_id, doc_id) = (store::new_id(), store::new_id());
+        let audio_path = stage(&data, &audio_id, "ses.m4a", Kind::Audio, b"m4a");
+        let audio = promote(&data, &conn, &owner, &Staged { id: &audio_id, kind: Kind::Audio, name: "ses.m4a", mime: "audio/mp4", bytes: 3, chars: 0, path: &audio_path, original: None }, 10).unwrap();
+        assert_eq!((audio.speaker.as_deref(), audio.heard.as_deref()), (Some("Deniz"), Some("pending")));
+        assert!(file_path(&data, &audio).unwrap().is_file() && !audio_path.exists(), "the staged file moves into memory");
+        assert_eq!(promote(&data, &conn, &owner, &Staged { id: &audio_id, kind: Kind::Audio, name: "x", mime: "x", bytes: 0, chars: 0, path: &audio_path, original: None }, 11).unwrap().id, audio_id, "promoting twice keeps the first");
+        let doc_path = stage(&data, &doc_id, "rapor.txt", Kind::Document, b"Rapor metni");
+        let doc = promote(&data, &conn, &Owner { source: Source::Api, session: None, speaker: None }, &Staged { id: &doc_id, kind: Kind::Document, name: "rapor.txt", mime: "text/plain", bytes: 11, chars: 11, path: &doc_path, original: None }, 12).unwrap();
+        assert_eq!(document_text(&data, &doc).unwrap(), "Rapor metni");
+        assert_eq!(pending_hearing(&conn).unwrap().map(|r| r.id), Some(audio_id.clone()));
+        save_hearing(&conn, &audio_id, None, 13).unwrap();
+        assert_eq!(get_any(&conn, &audio_id).unwrap().unwrap().heard.as_deref(), Some("failed"));
+        assert_eq!(retry_failed_hearing(&conn).unwrap(), 0, "a recording that couldn't be heard is not retried by itself");
+        hearing_waits_for_models(&conn, &audio_id, 14).unwrap();
+        assert_eq!(retry_failed_hearing(&conn).unwrap(), 1, "one waiting for the models is retried once they are there");
+        save_hearing(&conn, &audio_id, Some(("Merhaba dedi", 4_000)), 15).unwrap();
+        let heard = get_any(&conn, &audio_id).unwrap().unwrap();
+        assert_eq!((heard.content.as_str(), heard.heard.as_deref()), ("Merhaba dedi", Some("ready")));
+        assert!(pending_hearing(&conn).unwrap().is_none());
+        let deniz = Viewer { speaker: Some("Deniz".into()), ..Viewer::default() };
+        let (listed, total) = list(&conn, &deniz, &Filter { kinds: vec![Kind::Audio, Kind::Document], limit: 10, ..Default::default() }).unwrap();
+        assert_eq!((listed.len(), total), (2, 2));
+        let (dated, _) = list(&conn, &deniz, &Filter { from: Some(11), to: Some(20), session: None, limit: 10, ..Default::default() }).unwrap();
+        assert!(dated.iter().all(|r| r.id != audio_id));
+        let (in_session, _) = list(&conn, &deniz, &Filter { session: Some(session.clone()), limit: 10, ..Default::default() }).unwrap();
+        assert_eq!(in_session.iter().map(|r| r.id.clone()).collect::<Vec<_>>(), vec![audio_id.clone()]);
+        let (found, count) = browse(&conn, None, "merhaba", 10, 0).unwrap();
+        assert_eq!((found.len(), count), (1, 1));
+        assert_eq!(browse(&conn, Some(Kind::Document), "", 10, 0).unwrap().1, 1);
+        assert_eq!(by_file(&conn, &doc.file_name.clone().unwrap()).unwrap().map(|r| r.id), Some(doc_id.clone()));
+        assert!(edit_any(&conn, &doc_id, "değişti", 16).is_err(), "a document is read-only");
+        let note = store_note(&conn, &Author { source: Source::Chat, session: None, speaker: None }, "Not", 17).unwrap();
+        assert!(edit_any(&conn, &note.id, "", 18).is_err());
+        assert_eq!(edit_any(&conn, &note.id, " Yeni not ", 18).unwrap().content, "Yeni not");
+        let stats = stats(&conn).unwrap();
+        assert_eq!((stats.notes, stats.documents), (1, 1));
+        std::fs::write(dir(&data).join("yetim.file"), b"x").unwrap();
+        sweep_orphan_files(&data, &conn).unwrap();
+        assert!(!dir(&data).join("yetim.file").exists() && file_path(&data, &doc).unwrap().is_file(), "only files no record owns are swept");
+        remove_any(&data, &conn, &doc_id).unwrap();
+        assert!(!file_path(&data, &doc).unwrap().exists() && remove_any(&data, &conn, &doc_id).is_err());
+        assert_eq!(remove_kinds(&data, &conn, &[Kind::Audio]).unwrap(), 1);
+        assert!(!file_path(&data, &heard).unwrap().exists());
+        assert_eq!(reset(&data, &conn).unwrap(), 1);
+        assert_eq!(stats_of_empty(&conn), 0);
+    }
+
+    fn stats_of_empty(conn: &Connection) -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM agent_memory", [], |r| r.get(0)).unwrap()
+    }
+}
 }

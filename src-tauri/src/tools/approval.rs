@@ -215,12 +215,17 @@ mod tests {
         let app = tauri::test::mock_builder().plugin(tauri_plugin_notification::init()).build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
         let approvals = std::sync::Arc::new(Approvals::default());
         let seen = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
+        let asked = std::sync::Arc::new(tokio::sync::Notify::new());
         {
             let approvals = std::sync::Arc::clone(&approvals);
             let seen = std::sync::Arc::clone(&seen);
+            let asked = std::sync::Arc::clone(&asked);
             app.listen_any(EVENT, move |event| {
                 let request: serde_json::Value = serde_json::from_str(event.payload()).unwrap();
                 seen.lock().unwrap().push(request["status"].as_str().unwrap_or("").to_string());
+                if request["status"] == "pending" && request["detail"] == "/etc/hosts" {
+                    asked.notify_one();
+                }
                 if request["status"] == "pending" && request["detail"] == "ls" {
                     approvals.decide(request["id"].as_str().unwrap(), if request["scope"] == "screen" { Choice::Deny } else { Choice::Session });
                 }
@@ -240,7 +245,7 @@ mod tests {
             let session = session.clone();
             tokio::spawn(async move { approvals.ask(Some(&handle), Asking { session: &session, scope: Scope::Write, tool: "file_create", detail: "/etc/hosts", cwd: None, agent: None, suggestion: None, remote: false }, Some(cancel)).await })
         };
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        asked.notified().await;
         assert_eq!(approvals.pending().len(), 1);
         cancel.cancel();
         assert_eq!(waiting.await.unwrap(), Outcome::Cancelled, "stopping the turn ends the wait");

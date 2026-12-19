@@ -689,6 +689,60 @@ mod tests {
         assert_eq!(shown(next_slot(&Settings { quiet_from: 8, quiet_to: 8, ..settings }, at(3, 0))), "07 03:00", "no quiet hours when they match");
     }
 
+    mod reach_integration {
+        mod integration {
+            use super::super::*;
+
+            fn say(conn: &rusqlite::Connection, session: &str, role: &str, content: Value, at: i64) {
+                store::insert_message(conn, store::NewMessage { session_id: session, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+            }
+
+            #[test]
+            fn the_clone_knows_whom_it_talked_to_lately_and_what_it_already_said() {
+                let data = crate::testing::temp_data("proactive-reach");
+                let conn = data.conn().unwrap();
+                let now = Local::now().timestamp_millis();
+                let hour = 3_600_000;
+                let mut stored = Stored::default();
+                let owner = session_for(&conn, &mut stored, None, now - 10 * hour).unwrap();
+                let ayse = session_for(&conn, &mut stored, Some("Ayşe"), now - 10 * hour).unwrap();
+                assert_eq!(session_for(&conn, &mut stored, Some("ayşe"), now).unwrap(), ayse, "each person keeps one proactive conversation");
+                assert_eq!(session_for(&conn, &mut stored, None, now).unwrap(), owner);
+                let cem = store::create_session(&conn, "Cem ile", now).unwrap().id;
+                crate::agent::set_session_speaker(&conn, &cem, Some("Cem"), true, now).unwrap();
+                say(&conn, &cem, "user", json!({ "text": "Selam" }), now - 2 * hour);
+                say(&conn, &ayse, "user", json!({ "text": "Nasılsın?" }), now - 3 * hour);
+                say(&conn, &ayse, "assistant", json!({ "origin": { "kind": "proactive" }, "blocks": [{ "type": "text", "text": "Seni düşündüm" }] }), now - hour);
+                say(&conn, &ayse, "user", json!({ "text": "tetik", "origin": { "kind": "trigger" } }), now - hour / 2);
+                let lately = people(&conn, now - 24 * hour, now).unwrap();
+                assert_eq!(lately, vec!["Cem".to_string(), "Ayşe".to_string()], "the most recent first, messages from triggers don't count");
+                assert!(people(&conn, now - hour, now).unwrap().is_empty());
+                let (at, theirs) = last_talk(&conn, Some("Ayşe"), now).unwrap().unwrap();
+                assert!(at == now - hour && !theirs, "the clone spoke last to Ayşe");
+                assert!(last_talk(&conn, Some("Cem"), now).unwrap().unwrap().1);
+                assert!(last_talk(&conn, Some("Kimse"), now).unwrap().is_none());
+                assert_eq!(last_line(None), crate::t!("ai.proactive.last_never"));
+                assert!(!last_line(Some((now, true))).is_empty() && last_line(Some((now, true))) != last_line(Some((now, false))));
+                assert!(earlier(&conn, &ayse).contains("Seni düşündüm"));
+                assert_eq!(earlier(&conn, &owner), crate::t!("ai.proactive.nothing_yet"));
+                let sees_ayse = crate::agent::Viewer { speaker: Some("Ayşe".into()), ..Default::default() };
+                let list = sent(&conn, &sees_ayse, None, None, 10).unwrap();
+                assert_eq!(list.len(), 1);
+                assert_eq!((list[0].to.as_deref(), list[0].text.as_str()), (Some("Ayşe"), "Seni düşündüm"));
+                assert!(sent(&conn, &crate::agent::Viewer { speaker: Some("Cem".into()), ..Default::default() }, None, None, 10).unwrap().is_empty(), "what the clone wrote to Ayşe is hers");
+                assert!(sent(&conn, &sees_ayse, Some(now), None, 10).unwrap().is_empty());
+                store(&data, &stored).unwrap();
+                let page = conversations(&data, 0, 1).unwrap();
+                assert_eq!((page.total, page.items.len(), page.next_offset), (1, 1, None), "only conversations with messages are listed");
+                assert_eq!(page.items[0].session_id, ayse);
+                assert!(save(&data, Settings { every: 0, ..Settings::default() }, now).is_err());
+                assert!(save(&data, Settings { quiet_from: 24, ..Settings::default() }, now).is_err());
+                let off = save(&data, Settings { enabled: false, ..Settings::default() }, now).unwrap();
+                assert!(off.next_at.is_none());
+            }
+        }
+    }
+
     mod integration {
         use super::*;
 

@@ -476,15 +476,139 @@ mod tests {
         fn the_account_guard_is_laid_out_and_used_only_where_it_is_understood() {
             assert!(version_at_least("2.1.326 (Claude Code)", GUARD_SINCE) && version_at_least("2.1.317", GUARD_SINCE) && version_at_least("3.0.0", GUARD_SINCE));
             assert!(!version_at_least("2.1.316 (Claude Code)", GUARD_SINCE) && !version_at_least("1.9.999", GUARD_SINCE) && !version_at_least("", GUARD_SINCE));
-            let dir = std::env::temp_dir().join(format!("bs-guard-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
+            let dir = crate::testing::TempDir::new("guard");
             prepare_guard(&dir);
             let module = std::fs::read_to_string(dir.join("claude-guard/hooks/register.ts")).unwrap();
             assert!(module.contains("'prompt.context'") && module.contains("blocks: []"), "every injected context block is dropped");
             let manifest: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/.claude-plugin/plugin.json")).unwrap()).unwrap();
             let hooks: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("claude-guard/hooks/hooks.json")).unwrap()).unwrap();
             assert_eq!((manifest["name"].as_str(), hooks["modules"][0].as_str()), (Some("blackshard-guard"), Some("./register.ts")));
-            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        #[cfg(unix)]
+        fn spec(cli: &crate::testing::FakeCli, dir: &Path, parent: Option<&str>, tools: Option<&str>) -> TurnSpec {
+            TurnSpec {
+                exe: cli.exe.clone(),
+                cwd: dir.to_path_buf(),
+                home: crate::chat::engine::Home::at(dir.join("engines")),
+                system_prompt: dir.join("system.md"),
+                mcp_url: "http://127.0.0.1:1/memory".into(),
+                tools_url: tools.map(str::to_string),
+                model: "claude-test".into(),
+                effort: "low".into(),
+                context_tokens: 1,
+                max_turns: 7,
+                parent: parent.map(str::to_string),
+                input: TurnInput { text: "Merhaba".into(), images: Vec::new(), history: Some("önceki konuşma".into()) },
+                reminder: "hatırlatma".into(),
+            }
+        }
+
+        #[cfg(unix)]
+        async fn turn(cli: &crate::testing::FakeCli, dir: &Path, parent: Option<&str>) -> (TurnOutcome, Vec<TurnEvent>) {
+            let mut events = Vec::new();
+            let outcome = run_turn(spec(cli, dir, parent, Some("http://127.0.0.1:1/s/x/mcp")), CancellationToken::new(), |e| events.push(e)).await;
+            (outcome, events)
+        }
+
+        #[cfg(unix)]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_turn_streams_text_and_tools_from_the_cli_and_never_hands_it_an_api_key() {
+            std::env::set_var("ANTHROPIC_API_KEY", "sk-ant-gizli");
+            let dir = crate::testing::TempDir::new("claude-turn");
+            let events = [
+                json!({ "type": "system", "subtype": "init", "session_id": "oturum-1" }),
+                json!({ "type": "stream_event", "event": { "type": "content_block_start", "index": 0, "content_block": { "type": "text" } } }),
+                json!({ "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "Mer" } } }),
+                json!({ "type": "stream_event", "event": { "type": "content_block_stop", "index": 0 } }),
+                json!({ "type": "stream_event", "event": { "type": "content_block_start", "index": 1, "content_block": { "type": "tool_use", "id": "t1", "name": "mcp__memory__memory_search" } } }),
+                json!({ "type": "stream_event", "event": { "type": "content_block_delta", "index": 1, "delta": { "type": "input_json_delta", "partial_json": "{\"q\":" } } }),
+                json!({ "type": "stream_event", "event": { "type": "content_block_stop", "index": 1 } }),
+                json!({ "type": "assistant", "message": { "id": "m1", "model": "claude-test", "usage": { "input_tokens": 10, "cache_read_input_tokens": 5, "output_tokens": 3 }, "content": [{ "type": "text", "text": "Merhaba" }, { "type": "tool_use", "id": "t1", "name": "mcp__memory__memory_search", "input": { "q": "deniz" } }] } }),
+                json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "tool_use_id": "t1", "content": [{ "type": "text", "text": "bulundu" }, { "type": "image" }], "is_error": false }] } }),
+                json!({ "type": "assistant", "message": { "id": "m2", "model": "<synthetic>", "content": [{ "type": "text", "text": "gizli sistem metni" }] } }),
+                json!({ "type": "result", "subtype": "success", "is_error": false, "session_id": "oturum-2", "num_turns": 2, "duration_ms": 12, "usage": { "input_tokens": 10, "cache_read_input_tokens": 5, "cache_creation_input_tokens": 1, "output_tokens": 3 } }),
+            ];
+            let cli = crate::testing::FakeCli::new(&dir, "claude", "2.1.400 (Claude Code)", &format!("ignored\n{}", crate::testing::lines(&events)), "", 0, false);
+            let (outcome, seen) = turn(&cli, &dir, Some("ebeveyn")).await;
+            assert!(outcome.ok, "{:?}", outcome.error);
+            assert_eq!(outcome.session.as_deref(), Some("oturum-2"));
+            assert_eq!(outcome.usage.as_ref().unwrap()["inputTokens"], 16);
+            let kinds: Vec<String> = seen.iter().map(|e| format!("{e:?}").split(['(', ' ']).next().unwrap().to_string()).collect();
+            assert_eq!(kinds, ["TextDelta", "ToolStart", "ToolInput", "TextBlock", "ToolUse", "ToolResult"]);
+            assert!(seen.iter().any(|e| matches!(e, TurnEvent::ToolResult { text, is_error: false, .. } if text == "bulundu\n[image]")));
+            assert!(!seen.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t.contains("gizli"))), "synthetic messages are not shown");
+            let args = cli.args();
+            let after = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].clone());
+            assert_eq!(after("--model").as_deref(), Some("claude-test"));
+            assert_eq!(after("--resume").as_deref(), Some("ebeveyn"));
+            assert!(args.contains(&"--fork-session".to_string()) && args.contains(&"--strict-mcp-config".to_string()));
+            assert_eq!(after("--autocompact"), Some(crate::chat::CONTEXT_MIN.to_string()), "the context size is kept within bounds");
+            let mcp: Value = serde_json::from_str(&after("--mcp-config").unwrap()).unwrap();
+            assert_eq!(mcp["mcpServers"]["tools"]["url"], "http://127.0.0.1:1/s/x/mcp");
+            assert_eq!(after("--allowedTools").as_deref(), Some("mcp__memory__*,mcp__tools__*"));
+            assert!(!cli.env().contains("sk-ant-gizli"), "the person's API key is never handed to the CLI");
+            assert!(cli.env().contains(&format!("CLAUDE_CONFIG_DIR={}", dir.join("engines/claude").display())), "each profile signs in in its own folder");
+            let sent: Value = serde_json::from_str(cli.stdin().trim()).unwrap();
+            let text = sent["message"]["content"][0]["text"].as_str().unwrap();
+            assert!(text.starts_with("önceki konuşma") && text.contains("Merhaba") && text.ends_with("hatırlatma"));
+        }
+
+        #[cfg(unix)]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn failures_from_the_cli_become_plain_reasons() {
+            let dir = crate::testing::TempDir::new("claude-fail");
+            let result = |subtype: &str, text: &str| crate::testing::lines(&[json!({ "type": "result", "subtype": subtype, "is_error": true, "result": text })]);
+            let login = crate::testing::FakeCli::new(&dir, "login", "2.0.0", &result("error_during_execution", "Invalid API key · Please run /login"), "", 1, false);
+            let (outcome, _) = turn(&login, &dir, None).await;
+            assert!(!outcome.ok && outcome.needs_login(), "{:?}", outcome.error);
+            assert!(!login.args().contains(&"--plugin-dir".to_string()), "an old CLI gets no guard plugin it can't read");
+            let limit = crate::testing::FakeCli::new(&dir, "limit", "2.0.0", &crate::testing::lines(&[json!({ "type": "result", "subtype": "error_max_turns", "is_error": true })]), "", 0, false);
+            let (outcome, _) = turn(&limit, &dir, None).await;
+            assert!(outcome.error.unwrap().contains('7'), "the turn limit is named");
+            let model = crate::testing::FakeCli::new(&dir, "model", "2.0.0", &result("error", "model not found: claude-x"), "", 1, false);
+            assert_eq!(turn(&model, &dir, None).await.0.issue, Some(Issue::Model));
+            let crashed = crate::testing::FakeCli::new(&dir, "crash", "2.0.0", "", "panic: boom\nrate limit reached\n", 2, false);
+            let (outcome, _) = turn(&crashed, &dir, None).await;
+            assert!(outcome.error.unwrap().contains("rate limit reached"), "the end of stderr explains a crash");
+            let silent = crate::testing::FakeCli::new(&dir, "silent", "2.0.0", "", "", 2, false);
+            assert!(turn(&silent, &dir, None).await.0.error.is_some());
+            let mut gone = spec(&silent, &dir, None, None);
+            gone.exe = dir.join("yok");
+            let outcome = run_turn(gone, CancellationToken::new(), |_| {}).await;
+            assert!(outcome.error.unwrap().contains("Claude Code"));
+        }
+
+        #[cfg(unix)]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn stopping_the_turn_stops_the_cli() {
+            let dir = crate::testing::TempDir::new("claude-stop");
+            let events = [json!({ "type": "stream_event", "event": { "type": "content_block_start", "index": 0, "content_block": { "type": "text" } } }), json!({ "type": "stream_event", "event": { "type": "content_block_delta", "index": 0, "delta": { "text": "ilk" } } })];
+            let cli = crate::testing::FakeCli::new(&dir, "hang", "2.0.0", &crate::testing::lines(&events), "", 0, true);
+            let cancel = CancellationToken::new();
+            let stop = cancel.clone();
+            let outcome = run_turn(spec(&cli, &dir, None, None), cancel, move |e| {
+                if matches!(e, TurnEvent::TextDelta(_)) {
+                    stop.cancel();
+                }
+            })
+            .await;
+            assert!(outcome.stopped && !outcome.ok && outcome.error.is_none());
+        }
+
+        #[cfg(unix)]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_quick_completion_reads_the_json_result_and_a_title_is_cleaned() {
+            let dir = crate::testing::TempDir::new("claude-quick");
+            let home = crate::chat::engine::Home::at(dir.join("engines"));
+            let ok = crate::testing::FakeCli::new(&dir, "quick", "2.0.0", &json!({ "result": "Başlık: \"Deniz kenarında bir gün.\"", "usage": { "input_tokens": 4, "cache_read_input_tokens": 2, "output_tokens": 3 } }).to_string(), "", 0, false);
+            let title = quick_title(&ok.exe, &dir, &home, "m", "Bugün denize gittik").await;
+            assert_eq!(title.as_deref(), Some("Deniz kenarında bir gün"));
+            assert!(ok.stdin().contains("Bugün denize gittik"));
+            let failed = crate::testing::FakeCli::new(&dir, "quick-err", "2.0.0", &json!({ "is_error": true, "result": "x" }).to_string(), "", 0, false);
+            assert!(quick_complete(&failed.exe, &dir, &home, "m", "s", "i", Duration::from_secs(20)).await.is_none());
+            assert_eq!(clean_title("\n\n**Title:** Bir yolculuk!"), Some("Bir yolculuk".into()));
+            assert_eq!(clean_title(&"uzun ".repeat(40)), None);
         }
     }
 }

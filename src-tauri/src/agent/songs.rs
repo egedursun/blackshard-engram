@@ -80,7 +80,7 @@ pub fn dir(data: &UserData) -> PathBuf {
 }
 
 pub fn file_path(data: &UserData, song: &Song) -> PathBuf {
-    dir(data).join(&song.file_name)
+    super::stored_file(&dir(data), &song.file_name)
 }
 
 pub fn sees(viewer: &Viewer, song: &Song) -> bool {
@@ -461,10 +461,7 @@ mod tests {
 
         #[test]
         fn a_song_for_one_person_stays_hidden_from_others_and_leaves_with_its_reply() {
-            let root = std::env::temp_dir().join(format!("bs-songs-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
-            let profile = "0123456789abcdef0123456789abcdef";
-            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let data = crate::testing::temp_data("songs");
             let conn = data.conn().unwrap();
             let add = |id: &str, speaker: Option<&str>, lyrics: Option<&str>| {
                 let file_name = format!("{id}.mp3");
@@ -485,7 +482,31 @@ mod tests {
             let rolled = rollback_messages(&data, &conn, &["m".to_string()]).unwrap();
             assert!(rolled.len() == 1 && get_any(&conn, &deniz).unwrap().is_none() && !dir(&data).join(format!("{deniz}.mp3")).exists());
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn songs_are_found_by_what_they_are_about_and_only_by_who_may_hear_them() {
+            let data = crate::testing::TempData::unique("songs-index");
+            let _indices = crate::testing::Indices::of_profile(&data.profile_id);
+            let client = crate::testing::search_client();
+            let (mine, hers) = ("c".repeat(32), "d".repeat(32));
+            {
+                let conn = data.conn().unwrap();
+                let add = |id: &str, speaker: Option<&str>, title: &str, style: &str| insert(&conn, &NewSong { id, session: None, speaker, source: "chat", reason: "request", title, style, lyrics: Some("[Verse]\nDeniz kenarı"), language: Some("tr"), voice: "own", about: Some("deniz kıyısında bir yaz"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 60_000, seed: 1, model: "m", revision: "r", file_name: &format!("{id}.mp3"), byte_size: 3, message_id: None }, 5).unwrap();
+                add(&mine, None, "Yaz Şarkısı", "summer pop");
+                add(&hers, Some("Ayşe"), "Ayşe için ninni", "lullaby");
+            }
+            sync(&client, &data).await.unwrap();
+            let owner = Viewer::default();
+            let (found, total) = search(&client, &data.profile_id, &owner, "yaz", 10, 0).await.unwrap();
+            assert_eq!((found.iter().map(|h| h.song_id.clone()).collect::<Vec<_>>(), total), (vec![mine.clone()], 1), "the owner's own chat sees only songs made without a speaker");
+            let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
+            let (theirs, _) = search(&client, &data.profile_id, &ayse, "ninni", 10, 0).await.unwrap();
+            assert_eq!(theirs.iter().map(|h| h.song_id.clone()).collect::<Vec<_>>(), vec![hers.clone()]);
+            assert!(search(&client, &data.profile_id, &ayse, "yaz", 10, 0).await.unwrap().0.iter().all(|h| h.song_id == hers), "a Specter caller never finds the owner's songs");
+            remove(&data, &data.conn().unwrap(), &mine).unwrap();
+            sync(&client, &data).await.unwrap();
+            assert!(search(&client, &data.profile_id, &owner, "yaz", 10, 0).await.unwrap().0.is_empty(), "a deleted song leaves the index");
         }
     }
 }

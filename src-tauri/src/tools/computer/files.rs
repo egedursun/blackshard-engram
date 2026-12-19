@@ -185,9 +185,17 @@ fn in_room(settings: &Settings, path: &Path, writing: bool) -> Option<Result<(),
     Some(Ok(()))
 }
 
+fn own_data(real: &Path, workspace: &Path, own: &Path) -> bool {
+    real.starts_with(own) && !real.starts_with(workspace)
+}
+
 async fn allow_write(ctx: &Ctx<'_>, settings: &Settings, tool: &str, path: &Path) -> Result<(), String> {
     if let Some(verdict) = in_room(settings, path, true) {
         return verdict;
+    }
+    let real = super::real_path(path);
+    if own_data(&real, &super::real_path(&settings.workspace()), &super::real_path(&ctx.data.profile_dir)) {
+        return Err(format!("{} holds your own stored data; file tools can't write there.", real.display()));
     }
     let needs = match settings.mode {
         Mode::Full => false,

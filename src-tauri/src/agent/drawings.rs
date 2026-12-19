@@ -73,7 +73,7 @@ pub fn dir(data: &UserData) -> PathBuf {
 }
 
 pub fn file_path(data: &UserData, drawing: &Drawing) -> PathBuf {
-    dir(data).join(&drawing.file_name)
+    super::stored_file(&dir(data), &drawing.file_name)
 }
 
 pub fn sees(viewer: &Viewer, drawing: &Drawing) -> bool {
@@ -444,10 +444,7 @@ mod tests {
 
         #[test]
         fn a_drawing_for_one_person_stays_hidden_from_others_and_unclaimed_ones_can_be_claimed_once() {
-            let root = std::env::temp_dir().join(format!("bs-drawings-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
-            let profile = "0123456789abcdef0123456789abcdef";
-            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let data = crate::testing::temp_data("drawings");
             let conn = data.conn().unwrap();
             let add = |id: &str, speaker: Option<&str>| {
                 let file_name = format!("{id}.png");
@@ -469,7 +466,28 @@ mod tests {
             let rolled = rollback_messages(&data, &conn, &["m".to_string(), "other".to_string()]).unwrap();
             assert!(rolled.len() == 1 && get_any(&conn, &deniz).unwrap().is_none(), "a discarded reply takes its drawings with it");
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn drawings_are_found_by_their_words_and_only_by_who_may_see_them() {
+            let data = crate::testing::TempData::unique("drawings-index");
+            let _indices = crate::testing::Indices::of_profile(&data.profile_id);
+            let client = crate::testing::search_client();
+            let (mine, hers) = ("c".repeat(32), "d".repeat(32));
+            {
+                let conn = data.conn().unwrap();
+                let add = |id: &str, speaker: Option<&str>, title: &str, prompt: &str| insert(&conn, &NewDrawing { id, session: None, speaker, source: "chat", reason: "request", title, prompt, depicts: Some("deniz feneri"), seed: 1, model: "m", revision: "r", width: 64, height: 64, steps: 4, file_name: &format!("{id}.png"), byte_size: 3, message_id: None }, 5).unwrap();
+                add(&mine, None, "Fener", "a lighthouse on a cliff at dusk");
+                add(&hers, Some("Ayşe"), "Ayşe'nin kedisi", "a ginger cat asleep on a windowsill");
+            }
+            sync(&client, &data).await.unwrap();
+            let query = |text| DrawingQuery { vector: None, text, limit: 5, skip: 0 };
+            let (found, more) = search(&client, &data.profile_id, &Viewer::default(), &query("lighthouse")).await.unwrap();
+            assert_eq!(found.iter().map(|h| h.drawing_id.clone()).collect::<Vec<_>>(), vec![mine.clone()]);
+            assert!(more.is_null());
+            let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
+            assert_eq!(search(&client, &data.profile_id, &ayse, &query("cat")).await.unwrap().0.iter().map(|h| h.drawing_id.clone()).collect::<Vec<_>>(), vec![hers.clone()]);
+            assert!(search(&client, &data.profile_id, &ayse, &query("lighthouse")).await.unwrap().0.is_empty());
         }
     }
 }
