@@ -479,7 +479,7 @@ pub struct TestAsset {
 }
 
 pub fn mirror_path(url: &str) -> String {
-    url.trim_start_matches("https://huggingface.co/").to_string()
+    url.trim_start_matches("https://").to_string()
 }
 
 pub fn seams_for(resources: &Path, tools: Option<&Path>, server: Option<&FileServer>) -> crate::seams::test::Installed {

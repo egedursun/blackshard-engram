@@ -345,3 +345,62 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod install_tests {
+    use super::*;
+    use crate::media_harness::{block_on, mirror_path, place, seams_for, FileServer, Served, TempDir};
+
+    #[test]
+    fn photo_helpers_scale_large_pictures_and_round_trip_embeddings() {
+        let big = crate::media_harness::png(1024 + 200, 50);
+        let small = prepare_jpeg(&big).unwrap();
+        let decoded = image::load_from_memory(&small).unwrap();
+        assert!(decoded.width() <= 1024);
+        assert!(matches!(prepare_jpeg(b"not a photo"), Err(AppError::Validation(_))));
+        let v: Vec<f32> = (0..EMBED_DIM).map(|i| i as f32 / 10.0).collect();
+        assert_eq!(from_blob(&to_blob(&v)).unwrap(), v);
+        assert!(from_blob(&[0u8; 12]).is_none(), "a blob of the wrong size is not an embedding");
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn the_photo_models_download_from_their_pinned_sources_and_refuse_a_tampered_file() {
+            let server = FileServer::start();
+            let dir = TempDir::new("vision");
+            let resources = TempDir::new("vision-res");
+            let seams = seams_for(resources.path(), None, Some(&server));
+            let layout = Layout::new(dir.path());
+            let empty = status(&layout, false, false);
+            assert!(!empty.ready && empty.downloaded_bytes == 0 && empty.required_bytes == empty.expected_bytes);
+            for asset in MODELS.iter().skip(1) {
+                let Place::File(rel) = asset.place else { continue };
+                place(&layout.file(rel), asset.bytes);
+                fs::write(layout.marker(asset.id), "ok").unwrap();
+            }
+            let partial = downloaded_bytes(&layout);
+            fs::create_dir_all(downloads(&layout)).unwrap();
+            fs::write(downloads(&layout).join(format!("{}.part", MODELS[0].id)), vec![0u8; 100]).unwrap();
+            assert_eq!(downloaded_bytes(&layout), partial + 100, "a partial file counts towards the download");
+            fs::create_dir_all(layout.root.join("staging-metal")).unwrap();
+            discard_partial(&layout);
+            assert!(!downloads(&layout).exists() && !layout.root.join("staging-metal").exists());
+            assert_eq!(downloaded_bytes(&layout), partial);
+            for asset in assets() {
+                server.put(&mirror_path(asset.url), Served::file(vec![1u8; 1000]));
+            }
+            let steps = std::sync::Mutex::new(Vec::new());
+            let report = |stage: &str, _: u64, _: u64| steps.lock().unwrap().push(stage.to_string());
+            let failed = block_on(install(&layout, &report, None));
+            if supported() {
+                assert!(matches!(&failed, Err(AppError::Model(m)) if *m == crate::t!("core.vision.verify_failed")), "{failed:?}");
+                assert!(server.hits().iter().any(|h| h.path.starts_with("github.com/ggml-org/llama.cpp/")), "the runtime comes from its pinned release");
+            }
+            seams.update(|s| s.free_space = Some(Some(1)));
+            let full = block_on(install(&layout, &report, None));
+            assert!(matches!(&full, Err(AppError::Validation(_))) || !supported(), "{full:?}");
+        }
+    }
+}

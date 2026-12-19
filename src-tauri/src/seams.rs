@@ -3,9 +3,6 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager, Runtime};
 
-#[cfg(test)]
-const MIRROR: &str = "https://huggingface.co/";
-
 pub fn resource_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     #[cfg(test)]
     if let Some(dir) = test::get(|s| s.resources.clone()) {
@@ -25,7 +22,7 @@ pub fn exe_dir() -> Option<PathBuf> {
 pub fn download_url(url: &str) -> Cow<'_, str> {
     #[cfg(test)]
     if let Some(base) = test::get(|s| s.mirror.clone()) {
-        if let Some(rest) = url.strip_prefix(MIRROR) {
+        if let Some(rest) = url.strip_prefix("https://") {
             return Cow::Owned(format!("{}/{rest}", base.trim_end_matches('/')));
         }
     }
@@ -102,8 +99,8 @@ mod tests {
         let url = "https://huggingface.co/egedursun/blackshard-models/resolve/abc/x.bin";
         assert_eq!(download_url(url), url);
         let seams = test::install(test::Seams { mirror: Some("http://127.0.0.1:9/".into()), free_space: Some(Some(7)), ..Default::default() });
-        assert_eq!(download_url(url), "http://127.0.0.1:9/egedursun/blackshard-models/resolve/abc/x.bin");
-        assert_eq!(download_url("https://example.com/x.bin"), "https://example.com/x.bin", "only the model host is redirected");
+        assert_eq!(download_url(url), "http://127.0.0.1:9/huggingface.co/egedursun/blackshard-models/resolve/abc/x.bin");
+        assert_eq!(download_url("http://example.com/x.bin"), "http://example.com/x.bin", "only secure addresses are redirected");
         assert_eq!(free_space(|| Some(1)), Some(7));
         seams.update(|s| s.free_space = None);
         assert_eq!(free_space(|| Some(1)), Some(1));

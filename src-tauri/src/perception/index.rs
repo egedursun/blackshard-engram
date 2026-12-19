@@ -355,3 +355,54 @@ async fn flush(client: &Client, data: &UserData, scope: Scope, lines: &mut Strin
     lines.clear();
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn segment(parent: &str) -> Segment {
+        Segment { id: "s1".into(), parent_id: parent.into(), modality: store::Modality::Visual, window_start_ms: 0, window_end_ms: 16_000, caption: "a dog runs".into(), language: "en".into(), model: "m".into(), model_revision: "r".into(), indexed: true, created_at: 1 }
+    }
+
+    fn item(scope: Scope, video: bool, speaker: Option<&str>) -> Item {
+        Item { scope, id: "m1".into(), video, path: PathBuf::from("/media/m1.mp4"), speaker: speaker.map(str::to_string), title: "Beach day".into(), event_ms: 42 }
+    }
+
+    #[test]
+    fn index_names_are_versioned_per_profile_and_scope() {
+        assert_eq!(alias(Scope::Engram, "p"), "bs-media-p");
+        assert_eq!(index(Scope::Agent, "p"), format!("bs-agentmedia-p-v{VERSION}"));
+        assert!(index(Scope::Engram, "p").starts_with(&prefix(Scope::Engram, "p")));
+        assert_ne!(setting(Scope::Engram), setting(Scope::Agent));
+    }
+
+    #[test]
+    fn the_index_schema_is_strict_and_only_the_new_index_takes_the_alias() {
+        let with = body(Scope::Engram, Some("bs-media-p"));
+        assert_eq!(with["mappings"]["dynamic"], "strict");
+        assert_eq!(with["mappings"]["_meta"]["schema_version"], VERSION);
+        assert!(with["aliases"]["bs-media-p"].is_object());
+        assert!(with["mappings"]["properties"]["media_id"].is_object());
+        let agent = body(Scope::Agent, None);
+        assert!(agent.get("aliases").is_none());
+        assert!(agent["mappings"]["properties"]["speaker"].is_object());
+        assert!(guide(Scope::Engram)["fields"]["content"].is_string() && guide(Scope::Agent)["purpose"].is_string());
+    }
+
+    #[test]
+    fn documents_carry_the_owner_record_and_day_or_the_speaker() {
+        let owner = Owner { record_key: Some("memory:abc".into()), owner_kind: "memory".into(), taken_on: Some("1999-05-01".into()), caption: None };
+        let doc = document(Scope::Engram, &segment("m1"), &item(Scope::Engram, true, None), Some(&owner));
+        assert_eq!((doc["media_id"].as_str(), doc["record_key"].as_str(), doc["event_date"].as_str(), doc["event_end"].as_str()), (Some("m1"), Some("memory:abc"), Some("1999-05-01"), Some("1999-05-01")));
+        assert_eq!(doc["name"], "Beach day");
+        let loose = document(Scope::Engram, &segment("m1"), &item(Scope::Engram, true, None), None);
+        assert!(loose.get("record_key").is_none() && loose.get("owner_kind").is_none());
+        let agent = document(Scope::Agent, &segment("m1"), &item(Scope::Agent, false, Some("Ayşe")), None);
+        assert_eq!((agent["kind"].as_str(), agent["speaker_name"].as_str(), agent["when"].as_i64()), (Some("audio"), Some("Ayşe"), Some(42)));
+        let untitled = document(Scope::Agent, &segment("m1"), &Item { title: String::new(), ..item(Scope::Agent, true, None) }, None);
+        assert!(untitled.get("title").is_none() && untitled.get("speaker").is_none());
+        assert_ne!(hash(&doc, ""), hash(&doc, "the owner's own caption"), "a changed caption reindexes the segment");
+        assert_eq!(hash(&doc, "x"), hash(&doc, "x"));
+    }
+}

@@ -550,7 +550,7 @@ pub fn test_assets() -> Vec<(&'static str, u64)> {
 
 #[cfg(test)]
 pub fn test_url(index: usize) -> String {
-    ASSETS[index].url.trim_start_matches("https://huggingface.co/").to_string()
+    crate::media_harness::mirror_path(ASSETS[index].url)
 }
 
 #[cfg(test)]

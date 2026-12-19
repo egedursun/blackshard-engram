@@ -232,7 +232,7 @@ mod tests {
     use crate::media_harness::{block_on, place, sha256, FileServer, Hit, Served, TempDir};
 
     fn mirror_path(url: &str) -> String {
-        url.strip_prefix("https://huggingface.co/").unwrap().to_string()
+        crate::media_harness::mirror_path(url)
     }
 
     fn body(len: usize) -> Vec<u8> {

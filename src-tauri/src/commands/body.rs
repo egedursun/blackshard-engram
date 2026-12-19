@@ -120,6 +120,21 @@ fn prepare_inputs(sources: &[Option<PathBuf>], work: &Path) -> AppResult<Vec<Str
 }
 
 #[crate::command]
+pub async fn body_status<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
+    Ok(body::status(&app, &state.models_dir, state.body_installing.load(Ordering::SeqCst)))
+}
+
+#[crate::command]
+pub async fn body_install<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
+    let inner = state.clone_inner();
+    let _busy = Busy::acquire(&inner.body_installing, super::common::already_downloading)?;
+    inner.body_transfer.begin();
+    let result = body::install(app.clone(), inner.models_dir.clone(), std::sync::Arc::clone(&inner.body_transfer)).await;
+    super::speech::finish_transfer(result, &inner.body_transfer, || body::discard_partial(&inner.models_dir))?;
+    Ok(body::status(&app, &inner.models_dir, false))
+}
+
+#[crate::command]
 pub async fn body_photos(state: State<'_, AppState>) -> AppResult<Vec<Option<String>>> {
     let tenant = state.active_data()?;
     blocking(move || Ok(photos(&tenant).iter().map(|p| p.as_deref().map(path_string)).collect())).await
