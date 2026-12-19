@@ -308,7 +308,7 @@ pub async fn cancel_body(state: State<'_, AppState>) -> AppResult<()> {
     Ok(())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::media_harness::{engine_files, fake_uv, install_rejects_tampering_then_succeeds, jpeg, place_assets, png, ready_runtime, seams_for, uv_calls, Desk, FileServer, TempDir};

@@ -162,6 +162,7 @@ pub async fn download_tagging(client: &reqwest::Client, models_dir: &Path, progr
         let report = |received: u64| progress(base + received.min(asset.bytes));
         let downloaded = crate::fetch::download_controlled(client, asset.url, asset.bytes, asset.sha256, &downloads, asset.file, &report, transfer).await?;
         fs::rename(&downloaded, dir.join(asset.file))?;
+        crate::verify::record(&dir, asset.file, &dir.join(asset.file), asset.sha256)?;
         base += asset.bytes;
     }
     let _ = fs::remove_dir_all(downloads);
@@ -182,6 +183,7 @@ pub async fn download_speech(client: &reqwest::Client, models_dir: &Path, progre
         let report = |received: u64| progress(base + received.min(asset.bytes));
         let downloaded = crate::fetch::download_controlled(client, asset.url, asset.bytes, asset.sha256, &speech_downloads(models_dir), asset.file, &report, transfer).await?;
         fs::rename(&downloaded, dir.join(asset.file))?;
+        crate::verify::record(&dir, asset.file, &dir.join(asset.file), asset.sha256)?;
         base += asset.bytes;
     }
     let _ = fs::remove_dir_all(speech_downloads(models_dir));
@@ -214,15 +216,22 @@ pub async fn download<R: tauri::Runtime>(app: AppHandle<R>, models_dir: PathBuf,
     };
     if !current.ready {
         let whisper = |received: u64| report(received.min(MODEL_SIZE_BYTES));
-        crate::fetch::download_controlled(&client, MODEL_URL, MODEL_SIZE_BYTES, MODEL_SHA256, &models_dir, PARTIAL_NAME, &whisper, Some(transfer))
+        let placed = crate::fetch::download_controlled(&client, MODEL_URL, MODEL_SIZE_BYTES, MODEL_SHA256, &models_dir, PARTIAL_NAME, &whisper, Some(transfer))
             .await
             .map_err(unverified)?;
+        crate::verify::record(&models_dir, MODEL_FILE_NAME, &placed, MODEL_SHA256)?;
     }
+    crate::verify::ensure(&models_dir, MODEL_FILE_NAME, &model_path(&models_dir), MODEL_SHA256).map_err(unverified)?;
     let speech = |received: u64| report(MODEL_SIZE_BYTES + received);
     download_speech(&client, &models_dir, &speech, Some(transfer)).await.map_err(unverified)?;
     let speech_total = MODEL_SIZE_BYTES + SPEECH_ASSETS.iter().map(|a| a.bytes).sum::<u64>();
     let tagging = |received: u64| report(speech_total + received);
     download_tagging(&client, &models_dir, &tagging, Some(transfer)).await.map_err(unverified)?;
+    for (dir, assets) in [(speech_dir(&models_dir), &SPEECH_ASSETS), (crate::tagging::dir(&models_dir), &TAGGING_ASSETS)] {
+        for asset in assets {
+            crate::verify::ensure(&dir, asset.file, &dir.join(asset.file), asset.sha256).map_err(unverified)?;
+        }
+    }
     Ok(())
 }
 

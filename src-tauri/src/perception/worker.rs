@@ -173,7 +173,7 @@ fn features(runner: &Runner, data: &UserData, item: &Item, mode: Mode, gate: &Ga
     store::finish(&*data.conn()?, item.scope, &item.id, mode.stage(), &finish, crate::commands::now_ms())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 pub mod tests {
     use super::*;
     use crate::media_harness::{engine_files, place_assets, ready_runtime, Desk, ManualClock, TempDir};

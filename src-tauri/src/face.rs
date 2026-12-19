@@ -362,6 +362,7 @@ pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfe
         let base = l.base.clone();
         let name = asset.name;
         let placement = asset.placement;
+        let sha256 = asset.sha256;
         tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
             match placement {
                 Placement::Extract { into, .. } => {
@@ -375,6 +376,7 @@ pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfe
                     }
                     let _ = fs::remove_file(&target);
                     fs::rename(&path, &target).or_else(|_| fs::copy(&path, &target).map(|_| ()).and_then(|_| fs::remove_file(&path)))?;
+                    crate::verify::record(&base, name, &target, sha256)?;
                 }
             }
             fs::write(marker(&base, name), "ok")?;
@@ -383,6 +385,14 @@ pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfe
         .await
         .map_err(|e| AppError::Internal(e.to_string()))??;
         done += asset.bytes;
+    }
+    for asset in ASSETS {
+        if let Placement::File(rel) = asset.placement {
+            crate::verify::ensure(&l.base, asset.name, &l.root.join(rel), asset.sha256).map_err(|e| match e {
+                AppError::Validation(_) => AppError::Model(crate::t!("core.face.download_unverified")),
+                other => other,
+            })?;
+        }
     }
     crate::talk::download(&models_dir, &transfer, |received, _| emit_install(&app, "download", face_total + received, total, None)).await?;
     sync_sources(&engine, &l)?;
@@ -465,12 +475,15 @@ pub fn place_for_tests(models_dir: &Path, except: Option<&str>) -> Option<crate:
     for asset in ASSETS {
         if Some(asset.name) == except {
             if let Placement::File(rel) = asset.placement {
-                skipped = Some(crate::media_harness::TestAsset { path: l.root.join(rel), bytes: asset.bytes, url: crate::media_harness::mirror_path(asset.url) });
+                skipped = Some(crate::media_harness::TestAsset { path: l.root.join(rel), bytes: asset.bytes, url: crate::media_harness::mirror_path(asset.url), seal: Some((l.base.clone(), asset.name.to_string(), asset.sha256.to_string())) });
             }
             continue;
         }
         match asset.placement {
-            Placement::File(rel) => crate::media_harness::place(&l.root.join(rel), asset.bytes),
+            Placement::File(rel) => {
+                crate::media_harness::place(&l.root.join(rel), asset.bytes);
+                crate::verify::record(&l.base, asset.name, &l.root.join(rel), asset.sha256).unwrap();
+            }
             Placement::Extract { into, files } => {
                 for (rel, bytes) in files {
                     crate::media_harness::place(&l.root.join(into).join(rel), *bytes);
@@ -484,7 +497,13 @@ pub fn place_for_tests(models_dir: &Path, except: Option<&str>) -> Option<crate:
 
 #[cfg(test)]
 pub fn finish_placed_for_tests(models_dir: &Path, name: &str) {
-    fs::write(marker(&layout(models_dir).base, name), "ok").unwrap();
+    let l = layout(models_dir);
+    fs::write(marker(&l.base, name), "ok").unwrap();
+    if let Some(asset) = ASSETS.iter().find(|a| a.name == name) {
+        if let Placement::File(rel) = asset.placement {
+            crate::verify::record(&l.base, name, &l.root.join(rel), asset.sha256).unwrap();
+        }
+    }
 }
 
 #[cfg(test)]

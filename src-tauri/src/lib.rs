@@ -32,6 +32,7 @@ mod musicgen;
 mod perception;
 mod pyengine;
 mod seams;
+mod verify;
 #[cfg(test)]
 mod media_harness;
 mod search;

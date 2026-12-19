@@ -255,7 +255,7 @@ pub async fn talk_sample<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
     .await
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::media_harness::{engine_files, fake_uv, place, place_assets, png, ready_runtime, seams_for, uv_calls, Desk, FileServer, Served, TempDir};
