@@ -94,13 +94,13 @@ pub async fn agent_memory_page(state: State<'_, AppState>, kind: Option<String>,
     .await
 }
 
-fn memory_changed(app: &AppHandle, state: &AppState) {
+fn memory_changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
     state.search.agent_changed();
     crate::alerts::emit_all(app, agent::CHANGED_EVENT, ());
 }
 
 #[crate::command]
-pub async fn agent_memory_edit(app: AppHandle, state: State<'_, AppState>, id: String, content: String) -> AppResult<Record> {
+pub async fn agent_memory_edit<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, content: String) -> AppResult<Record> {
     let tenant = state.active_data()?;
     let record = blocking(move || agent::edit_any(&*tenant.conn()?, &id, &content, now_ms())).await?;
     memory_changed(&app, &state);
@@ -108,7 +108,7 @@ pub async fn agent_memory_edit(app: AppHandle, state: State<'_, AppState>, id: S
 }
 
 #[crate::command]
-pub async fn agent_memory_remove(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn agent_memory_remove<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     let tenant = state.active_data()?;
     blocking(move || agent::remove_any(&tenant, &*tenant.conn()?, &id)).await?;
     memory_changed(&app, &state);
@@ -139,7 +139,7 @@ fn clear_chats(state: &AppState, tenant: &crate::user_data::UserData) -> AppResu
 }
 
 #[crate::command]
-pub async fn data_clear(app: AppHandle, state: State<'_, AppState>, scope: Scope) -> AppResult<DataStats> {
+pub async fn data_clear<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, scope: Scope) -> AppResult<DataStats> {
     let tenant = state.active_data()?;
     let shared = state.inner().clone();
     let all = scope == Scope::All;

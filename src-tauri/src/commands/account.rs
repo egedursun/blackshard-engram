@@ -292,3 +292,82 @@ pub async fn update_birth_date(state: State<'_, AppState>, date: String) -> AppR
     search.poke();
     profile
 }
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{Ipc, Signed, PASSWORD};
+        use serde_json::json;
+
+        fn ipc(signed: &Signed) -> Ipc {
+            use super::super::*;
+            use tauri::Manager;
+            let ipc = Ipc::new(
+                &signed.state,
+                tauri::generate_handler![
+                    startup_status,
+                    list_profiles,
+                    create_profile,
+                    update_gender,
+                    delete_profile,
+                    sign_out,
+                    lock_profile,
+                    profile_runtimes,
+                    active_profile,
+                    update_birth_date,
+                    crate::commands::memories::memory_save_text,
+                    crate::commands::memories::list_memories
+                ],
+            );
+            ipc.app.manage(crate::state::Startup { newer_data: false });
+            ipc
+        }
+
+        #[test]
+        fn profiles_are_created_listed_and_deleted_only_with_their_own_password() {
+            let signed = Signed::new("account");
+            let ipc = ipc(&signed);
+            assert_eq!(ipc.call("startup_status", json!({})).unwrap()["newerData"].as_bool(), Some(false));
+            assert!(ipc.call("create_profile", json!({ "name": "Mert", "birthDate": "1990-01-01", "gender": "", "password": "mertin-sifresi-1", "language": "en" })).is_err(), "a gender is required");
+            assert!(ipc.call("create_profile", json!({ "name": "Mert", "birthDate": "1990-01-01", "gender": "male", "password": "kisa", "language": "en" })).is_err());
+            let mert = ipc.call("create_profile", json!({ "name": "Mert", "birthDate": "1990-01-01", "gender": "male", "password": "mertin-sifresi-1", "language": "xx" })).unwrap();
+            assert_eq!((mert["language"].as_str(), mert["gender"].as_str()), (Some("tr"), Some("male")), "an unknown language falls back to the default");
+            let mert_id = mert["id"].as_str().unwrap().to_string();
+            let runtimes = ipc.call("profile_runtimes", json!({})).unwrap();
+            let open: Vec<(String, bool)> = runtimes.as_array().unwrap().iter().map(|r| (r["id"].as_str().unwrap().to_string(), r["open"].as_bool().unwrap())).collect();
+            assert!(open.contains(&(signed.id.clone(), true)) && open.contains(&(mert_id.clone(), false)));
+            assert_eq!(ipc.call("active_profile", json!({})).unwrap()["id"].as_str(), Some(signed.id.as_str()));
+            assert_eq!(ipc.call("update_gender", json!({ "gender": "other" })).unwrap()["gender"].as_str(), Some("other"));
+            assert!(ipc.call("update_gender", json!({ "gender": "robot" })).is_err());
+            assert!(ipc.call("delete_profile", json!({ "profileId": mert_id, "password": PASSWORD })).is_err(), "another profile's password deletes nothing");
+            assert!(ipc.call("delete_profile", json!({ "profileId": "../../x", "password": "mertin-sifresi-1" })).is_err());
+            ipc.call("delete_profile", json!({ "profileId": mert_id, "password": "mertin-sifresi-1" })).unwrap();
+            assert_eq!(ipc.call("list_profiles", json!({})).unwrap().as_array().unwrap().len(), 1);
+            ipc.call("sign_out", json!({})).unwrap();
+            assert!(ipc.call("active_profile", json!({})).unwrap().is_null());
+            assert!(ipc.call("update_gender", json!({ "gender": "male" })).is_err(), "nothing changes without a profile on screen");
+            assert!(signed.state.runtime(&signed.id).is_some(), "signing out leaves the profile running");
+            signed.state.sign_in(&signed.id, PASSWORD, 9).unwrap();
+            ipc.call("lock_profile", json!({})).unwrap();
+            assert!(signed.state.runtime(&signed.id).is_none(), "locking closes it");
+            ipc.call("lock_profile", json!({})).unwrap();
+        }
+
+        #[test]
+        fn a_new_birth_date_moves_age_dated_memories_and_cannot_pass_a_memory() {
+            let signed = Signed::new("account-birth");
+            let ipc = ipc(&signed);
+            ipc.call("memory_save_text", json!({ "memoryId": "a".repeat(32), "when": "age:10", "text": "on yaşımda" })).unwrap();
+            ipc.call("memory_save_text", json!({ "memoryId": "b".repeat(32), "when": "1985", "text": "beş yaşımda" })).unwrap();
+            assert!(ipc.call("update_birth_date", json!({ "date": "1986-01-01" })).is_err(), "a memory would fall before the birth");
+            assert!(ipc.call("update_birth_date", json!({ "date": "1899-12-31" })).is_err());
+            assert!(ipc.call("update_birth_date", json!({ "date": "2999-01-01" })).is_err());
+            assert!(ipc.call("update_birth_date", json!({ "date": "1980-02-30" })).is_err());
+            let profile = ipc.call("update_birth_date", json!({ "date": "1975-06-15" })).unwrap();
+            assert_eq!(profile["birthDate"].as_str(), Some("1975-06-15"));
+            let memories = ipc.call("list_memories", json!({})).unwrap();
+            let aged = memories.as_array().unwrap().iter().find(|m| m["when"] == "age:10").unwrap();
+            assert_eq!((aged["dateFrom"].as_str(), aged["dateTo"].as_str()), (Some("1985-06-15"), Some("1986-06-14")), "an age moves with the birth date");
+        }
+    }
+}

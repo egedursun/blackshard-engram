@@ -627,7 +627,7 @@ fn valid(id: &str) -> AppResult<()> {
     }
 }
 
-fn expose(app: &AppHandle, items: &[&ArchiveItem]) {
+fn expose<R: tauri::Runtime>(app: &AppHandle<R>, items: &[&ArchiveItem]) {
     use tauri::Manager;
     let scope = app.asset_protocol_scope();
     for item in items.iter().filter(|i| i.written && !i.missing) {
@@ -643,7 +643,7 @@ pub async fn archive_unmoved(state: State<'_, AppState>) -> AppResult<crate::cha
 }
 
 #[crate::command]
-pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
+pub async fn archive_list<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
     let tenant = state.active_data()?;
     let page = blocking(move || page(&tenant, &query)).await?;
     expose(&app, &page.items.iter().collect::<Vec<_>>());
@@ -651,7 +651,7 @@ pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: Arc
 }
 
 #[crate::command]
-pub async fn archive_item(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Option<ArchiveItem>> {
+pub async fn archive_item<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<Option<ArchiveItem>> {
     valid(&id)?;
     let tenant = state.active_data()?;
     let found = blocking(move || item(&tenant, &id)).await?;
@@ -747,7 +747,7 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
 }
 
 #[crate::command]
-pub async fn archive_drawing_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn archive_drawing_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -761,7 +761,7 @@ pub async fn archive_drawing_delete(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[crate::command]
-pub async fn archive_song_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn archive_song_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -797,7 +797,7 @@ pub async fn archive_entry_reveal(app: AppHandle, state: State<'_, AppState>, id
 }
 
 #[crate::command]
-pub async fn archive_file_forget(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn archive_file_forget<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     
     valid(&id)?;
     let tenant = state.active_data()?;
