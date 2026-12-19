@@ -90,8 +90,8 @@ export function useTools(): ToolsState {
       setError(null);
     } catch (err) {
       const message = toBackendError(err).message;
-      setError(message);
       await refresh();
+      setError(message);
       throw err;
     }
   }, [refresh]);

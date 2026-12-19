@@ -1,4 +1,4 @@
-import { mockIPC } from "@tauri-apps/api/mocks";
+import { mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 
 export type CommandArgs = Record<string, unknown> | undefined;
 export type CommandHandler = (args: CommandArgs) => unknown;
@@ -17,6 +17,7 @@ export function installIpc(): void {
     },
     { shouldMockEvents: true },
   );
+  mockConvertFileSrc("macos");
 }
 
 export function onCommand(cmd: string, handler: CommandHandler | unknown): void {

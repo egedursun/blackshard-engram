@@ -1,5 +1,6 @@
 mod audio;
 mod caller;
+mod clock;
 mod collective;
 mod commands;
 mod db;
@@ -51,6 +52,8 @@ mod alerts;
 mod lenient;
 #[cfg(test)]
 mod persona_seed;
+#[cfg(test)]
+mod testing;
 mod tray;
 mod desktop;
 mod mobile;

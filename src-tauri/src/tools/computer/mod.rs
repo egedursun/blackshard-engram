@@ -59,7 +59,7 @@ impl Default for Settings {
 
 #[cfg(test)]
 fn default_workspace() -> PathBuf {
-    std::env::temp_dir().join(format!("bs-default-workspace-{}", std::process::id())).join("BlackShard")
+    std::env::temp_dir().join(format!("bs-default-workspace-{}-BlackShard", std::process::id()))
 }
 
 #[cfg(not(test))]
@@ -377,8 +377,8 @@ mod tests {
 
         #[test]
         fn paths_resolve_against_the_workspace_and_cannot_climb_out_of_it_unnoticed() {
-            let ws = std::env::temp_dir().join(format!("bs-ws-{}", std::process::id()));
-            std::fs::create_dir_all(&ws).unwrap();
+            let dir = crate::testing::TempDir::new("ws");
+            let ws = dir.path().to_path_buf();
             assert_eq!(expand("notlar/a.txt", &ws), ws.join("notlar/a.txt"));
             assert!(inside(&ws, &expand("notlar/yeni/a.txt", &ws)));
             assert!(!inside(&ws, &expand("../başka.txt", &ws)));

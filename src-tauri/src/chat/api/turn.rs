@@ -545,7 +545,7 @@ async fn pause(cancel: &CancellationToken, retries: usize, on_event: &mut impl F
     on_event(TurnEvent::Retry { attempt: retries as u32 + 1, of: RETRY_WAITS.len() as u32, seconds });
     tokio::select! {
         _ = cancel.cancelled() => false,
-        _ = tokio::time::sleep(Duration::from_secs(seconds)) => true,
+        _ = crate::clock::sleep(Duration::from_secs(seconds)) => true,
     }
 }
 
@@ -718,20 +718,44 @@ mod tests {
             ];
             let mut pinned = messages.clone();
             let mut prompt = 3;
-            let dir = std::env::temp_dir().join(format!("bs-fit-{}", std::process::id()));
-            fit(&mut messages, 3_000, &mut prompt, 0, Some(&dir));
+            let dir = crate::testing::TempDir::new("fit");
+            let dir = dir.path();
+            fit(&mut messages, 3_000, &mut prompt, 0, Some(dir));
             assert_eq!(prompt, 1);
             assert_eq!(messages[1]["content"], "son soru");
             let mut at = 3;
-            fit(&mut pinned, 3_000, &mut at, 1, Some(&dir));
+            fit(&mut pinned, 3_000, &mut at, 1, Some(dir));
             assert!(pinned[1]["content"].as_str().unwrap().starts_with("eski soru"), "the first message survives trimming");
             assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
             let last = messages[5]["content"].as_str().unwrap();
             assert!(last.contains("result_page") && last.len() < 30_000, "a result that doesn't fit comes in pages, nothing is cut away");
             let id = last.split("id \"").nth(1).unwrap().split('"').next().unwrap();
-            let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }), Some(&dir));
+            let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }), Some(dir));
             assert!(second.content[0].as_text().unwrap().text.starts_with('y'), "the rest can be read");
             assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_tool_call_streams_in_pieces_runs_and_its_result_goes_back_to_the_model() {
+            let call = [
+                json!({ "choices": [{ "delta": { "content": "Bakıyorum" } }] }),
+                json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": "c1", "function": { "name": "search_photos", "arguments": "{\"query\":" } }] } }] }),
+                json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "function": { "arguments": "\"deniz\"}" } }] } }] }),
+                json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 1, "id": "c2", "function": { "name": "search_photos", "arguments": "{bozuk" } }] } }] }),
+                json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }], "usage": { "prompt_tokens": 100, "completion_tokens": 10, "prompt_tokens_details": { "cached_tokens": 40 } } }),
+            ];
+            let answer = [json!({ "choices": [{ "delta": { "content": "Bulamadım." } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "usage": { "prompt_tokens": 150, "completion_tokens": 5 } })];
+            let (base, served) = gateway(vec![stream(&call, true), stream(&answer, true)]).await;
+            let (outcome, events) = run(base).await;
+            assert!(outcome.ok, "{:?}", outcome.error);
+            assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolStart { id, name } if id == "c1" && name == "search_photos")));
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolInput { id, delta } if id == "c1" && delta.contains("deniz"))));
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolUse { id, input, .. } if id == "c1" && input["query"] == "deniz")));
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolResult { id, is_error: true, text } if id == "c2" && text.contains("not valid JSON"))), "broken arguments are told back to the model");
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Bulamadım.")));
+            let usage = outcome.usage.unwrap();
+            assert_eq!((usage["inputTokens"].as_u64(), usage["cachedTokens"].as_u64(), usage["outputTokens"].as_u64(), usage["turns"].as_u64()), (Some(250), Some(40), Some(15), Some(2)));
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -740,12 +764,12 @@ mod tests {
             let retries = |events: &[TurnEvent]| events.iter().filter_map(|e| if let TurnEvent::Retry { attempt, of, seconds } = e { Some((*attempt, *of, *seconds)) } else { None }).collect::<Vec<_>>();
 
             let (base, served) = gateway(vec![status(502, "upstream failed"), stream(&answer, true)]).await;
-            let started = Instant::now();
-            let (outcome, events) = run(base).await;
+            let clock = crate::clock::Fake::new();
+            let (outcome, events) = clock.run(run(base)).await;
             assert!(outcome.ok, "{:?}", outcome.error);
             assert_eq!(retries(&events), vec![(1, 3, RETRY_WAITS[0])]);
             assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
-            assert!(started.elapsed() >= Duration::from_secs(RETRY_WAITS[0]));
+            assert_eq!(clock.asked(), vec![Duration::from_secs(RETRY_WAITS[0])], "the retry waits the announced time");
             assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Merhaba")));
 
             let (base, served) = gateway(vec![status(400, "bad request")]).await;
@@ -758,6 +782,13 @@ mod tests {
             let (outcome, events) = run(base).await;
             assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1, "text already shown is never sent twice");
 
+            let (base, served) = gateway(vec![status(502, "a"), status(503, "b"), status(529, "c"), status(502, "son hata")]).await;
+            let clock = crate::clock::Fake::new();
+            let (outcome, events) = clock.run(run(base)).await;
+            assert!(!outcome.ok && served.load(std::sync::atomic::Ordering::SeqCst) == 4, "every retry is used before giving up");
+            assert_eq!(retries(&events).len(), 3);
+            assert_eq!(clock.asked(), RETRY_WAITS.iter().map(|s| Duration::from_secs(*s)).collect::<Vec<_>>());
+            assert!(outcome.error.unwrap_or_default().contains("son hata"));
             assert_eq!(RETRY_WAITS.iter().scan(0, |total, w| { *total += w; Some(*total) }).collect::<Vec<_>>(), vec![2, 6, 18]);
             assert!(transient(502) && transient(529) && transient(429) && !transient(400) && !transient(401) && !transient(404));
         }

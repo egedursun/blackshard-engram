@@ -581,9 +581,9 @@ mod tests {
         }))
     }
 
-    fn stub(tag: &str) -> (Layout, PathBuf) {
-        let base = std::env::temp_dir().join(format!("bs-pyengine-{tag}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&base);
+    fn stub(tag: &str) -> (crate::testing::TempDir, Layout, PathBuf) {
+        let dir = crate::testing::TempDir::new(&format!("pyengine-{tag}"));
+        let base = dir.join("base");
         let layout = Layout::new(&base, "engine");
         let engine = base.join("src");
         fs::create_dir_all(engine.join("engine")).unwrap();
@@ -597,7 +597,7 @@ mod tests {
             "import json, sys\nprint(json.dumps({'event': 'ready'}), flush=True)\nfor line in sys.stdin:\n    r = json.loads(line)\n    if r.get('op') == 'shutdown':\n        break\n    print(json.dumps({'event': 'done', 'id': r.get('id', '')}), flush=True)\n",
         )
         .unwrap();
-        (layout, engine)
+        (dir, layout, engine)
     }
 
     mod integration {
@@ -605,7 +605,7 @@ mod tests {
 
         #[test]
         fn a_one_off_engine_closes_right_after_its_job_and_an_active_one_stays() {
-            let (layout, src) = stub("idle");
+            let (_dir, layout, src) = stub("idle");
             let log = layout.base.join("log.txt");
             let one_off = Engine::new(spec(AFTER_JOB));
             let active = Engine::new(spec(Duration::from_secs(600)));
@@ -615,12 +615,11 @@ mod tests {
             assert!(!one_off.alive(), "a clone engine shuts down once its job is done");
             assert!(active.alive(), "an actively used engine keeps its model loaded");
             active.shutdown();
-            let _ = fs::remove_dir_all(&layout.base);
         }
 
         #[test]
         fn a_job_that_follows_quickly_keeps_a_one_off_engine_running() {
-            let (layout, src) = stub("queue");
+            let (_dir, layout, src) = stub("queue");
             let log = layout.base.join("log.txt");
             let engine = Engine::new(spec(AFTER_JOB));
             engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
@@ -629,7 +628,6 @@ mod tests {
             engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
             assert_eq!(engine.lock_child().as_ref().map(|c| c.id()), first, "the next queued file reuses the running worker");
             engine.shutdown();
-            let _ = fs::remove_dir_all(&layout.base);
         }
     }
 }

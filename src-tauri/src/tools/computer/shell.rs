@@ -93,8 +93,25 @@ impl Shells {
     }
 }
 
+#[cfg(not(windows))]
 fn quote(path: &Path) -> String {
     format!("\"{}\"", path.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn sh_word(path: &Path) -> String {
+    format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"))
+}
+
+fn ps_word(path: &Path) -> String {
+    let mut out = String::from("'");
+    for c in path.to_string_lossy().chars() {
+        if matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{201b}') {
+            out.push(c);
+        }
+        out.push(c);
+    }
+    out.push('\'');
+    out
 }
 
 #[cfg(not(windows))]
@@ -283,9 +300,9 @@ async fn ended(shell: &mut Shell) -> String {
 async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio_util::sync::CancellationToken) -> Result<Ran, String> {
     std::fs::write(&shell.script, command).map_err(|e| e.to_string())?;
     let line = if cfg!(windows) {
-        format!(". {}; $__bs = if ($?) {{ if ($LASTEXITCODE) {{ $LASTEXITCODE }} else {{ 0 }} }} else {{ 1 }}; Write-Output (\"`n{} \" + $__bs + \" \" + (Get-Location).Path)\n", quote(&shell.seen).replace('"', "'"), shell.marker)
+        format!(". {}; $__bs = if ($?) {{ if ($LASTEXITCODE) {{ $LASTEXITCODE }} else {{ 0 }} }} else {{ 1 }}; Write-Output (\"`n{} \" + $__bs + \" \" + (Get-Location).Path)\n", ps_word(&shell.seen), shell.marker)
     } else {
-        format!("source {} < /dev/null 2>&1; __bs=$?; printf '\\n%s %d %s\\n' '{}' \"$__bs\" \"$PWD\"\n", quote(&shell.seen), shell.marker)
+        format!("source {} < /dev/null 2>&1; __bs=$?; printf '\\n%s %d %s\\n' '{}' \"$__bs\" \"$PWD\"\n", sh_word(&shell.seen), shell.marker)
     };
     shell.stdin.write_all(line.as_bytes()).await.map_err(|e| format!("The shell closed: {e}"))?;
     shell.stdin.flush().await.map_err(|e| e.to_string())?;
@@ -502,7 +519,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "reaches the internet"]
     async fn a_specter_room_reaches_the_internet_and_package_registries_through_the_proxy() {
-        let root = std::env::temp_dir().join(format!("bs-room-net-{}", std::process::id()));
+        let root = crate::testing::TempDir::new("room-net");
         let (work, tmp) = (root.join("files"), root.join("tmp"));
         for dir in [&work, &tmp] {
             std::fs::create_dir_all(dir).unwrap();
@@ -522,15 +539,34 @@ mod tests {
             let ran = run(&mut shell, cmd, Duration::from_secs(120), &cancel).await.unwrap();
             assert_eq!(ran.output.trim(), expect, "{cmd}: {}", ran.output);
         }
-        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn script_paths_are_quoted_so_neither_shell_expands_them() {
+        assert_eq!(sh_word(Path::new("/a b/O'Brien/$(x)`y`")), "'/a b/O'\\''Brien/$(x)`y`'");
+        assert_eq!(ps_word(Path::new("C:\\Users\\O'Brien\\a\u{2019}b $x")), "'C:\\Users\\O''Brien\\a\u{2019}\u{2019}b $x'");
     }
 
     mod integration {
         use super::*;
 
         #[tokio::test(flavor = "multi_thread")]
+        async fn a_script_folder_with_quotes_and_dollar_signs_is_never_run_as_a_command() {
+            let root = crate::testing::TempDir::new("shell-quote");
+            let workspace = root.join("ws");
+            std::fs::create_dir_all(&workspace).unwrap();
+            let scripts = root.join("O'Brien $(touch pwned) `touch pwned2` \"q\"");
+            let shape = Shape { workspace: super::super::super::real_path(&workspace), sandbox: false, network: false, room: None };
+            let mut shell = spawn(&shape, &scripts, "k").unwrap();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let ran = run(&mut shell, "echo ok", Duration::from_secs(20), &cancel).await.unwrap();
+            assert_eq!((ran.output.as_str(), ran.exit), ("ok", Some(0)));
+            assert!(!workspace.join("pwned").exists() && !workspace.join("pwned2").exists(), "the folder name is not executed");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
         async fn the_shell_keeps_its_state_returns_exit_codes_and_respects_the_sandbox() {
-            let root = std::env::temp_dir().join(format!("bs-shell-{}", std::process::id()));
+            let root = crate::testing::TempDir::new("shell");
             let workspace = root.join("ws");
             std::fs::create_dir_all(&workspace).unwrap();
             let shape = Shape { workspace: super::super::super::real_path(&workspace), sandbox: super::super::super::sandbox_available(), network: false, room: None };
@@ -556,13 +592,12 @@ mod tests {
                 let blocked = run(&mut fresh, escape, wait, &cancel).await.unwrap();
                 assert_ne!(blocked.exit, Some(0), "the sandboxed shell can't hand work to apps or services outside it: {}", blocked.output);
             }
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[cfg(target_os = "macos")]
         #[tokio::test(flavor = "multi_thread")]
         async fn a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
-            let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
+            let root = crate::testing::TempDir::new("room");
             let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
             for dir in [&work, &tmp, &other] {
                 std::fs::create_dir_all(dir).unwrap();
@@ -593,13 +628,12 @@ mod tests {
             assert_eq!(around.output.trim(), "000", "and localhost can't be reached around it");
             let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
             assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[cfg(target_os = "linux")]
         #[tokio::test(flavor = "multi_thread")]
         async fn on_linux_a_specter_room_reads_and_writes_only_its_own_folders_and_reaches_out_only_through_the_proxy() {
-            let root = std::env::temp_dir().join(format!("bs-room-{}", std::process::id()));
+            let root = crate::testing::TempDir::new("room");
             let (work, tmp, other) = (root.join("a/files"), root.join("a/tmp"), root.join("b/files"));
             for dir in [&work, &tmp, &other] {
                 std::fs::create_dir_all(dir).unwrap();
@@ -629,7 +663,6 @@ mod tests {
             assert_eq!(around.output.trim(), "000", "localhost inside the room is the room's own, not the owner's");
             let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
             assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

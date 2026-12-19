@@ -225,7 +225,7 @@ fn error_message(body: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     use serde_json::json;
     use tokio_util::sync::CancellationToken;
@@ -256,10 +256,8 @@ mod tests {
     async fn live_openrouter_gateway() {
         let key = std::fs::read_to_string(std::env::var("BS_OPENROUTER_KEY_FILE").expect("BS_OPENROUTER_KEY_FILE")).unwrap();
         let models_root = PathBuf::from(std::env::var("BS_MODELS_ROOT").expect("BS_MODELS_ROOT"));
-        let root = std::env::temp_dir().join(format!("bs-api-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+        let data = crate::testing::temp_data("api");
+        let (root, profile) = (data.root().to_path_buf(), crate::testing::PROFILE);
         save_connection(&data, "openrouter", Some(key.trim()), None, 1).unwrap();
         let listed = list_connections(&data).unwrap();
         assert!(listed[0].has_key && listed[0].key_hint.as_deref().unwrap().contains("••••"));
@@ -310,11 +308,12 @@ mod tests {
         assert!(title.is_some());
         let cancel = CancellationToken::new();
         let c = cancel.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            c.cancel();
-        });
-        let stopped = run_turn(spec("Bana çocukluğunu çok uzun, en az on paragraf anlat.", vec![]), cancel, |_| {}).await;
+        let stopped = run_turn(spec("Bana çocukluğunu çok uzun, en az on paragraf anlat.", vec![]), cancel, move |e| {
+            if matches!(e, TurnEvent::TextDelta(_)) {
+                c.cancel();
+            }
+        })
+        .await;
         assert!(stopped.stopped, "{:?}", stopped.error);
         let mut missing = spec("Merhaba", vec![]);
         missing.model = "openrouter/blackshard/olmayan-model".into();
@@ -330,6 +329,5 @@ mod tests {
         eprintln!("bad key: {:?} login={}", bad.error, bad.needs_login());
         assert!(!bad.ok && bad.needs_login(), "{:?}", bad.error);
         gateway.stop().await;
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
