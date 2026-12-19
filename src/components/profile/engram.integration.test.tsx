@@ -105,7 +105,7 @@ describe("engram export edges", () => {
     await user.click(within(dialog).getByRole("button", { name: t.common.retry }));
     await user.click(within(dialog).getByRole("button", { name: new RegExp(t.engram.export.submit) }));
     await within(dialog).findByText(t.engram.export.runningTitle);
-    await user.click(within(dialog).getByRole("button", { name: new RegExp(t.engram.cancel) }));
+    await user.click(within(dialog).getByRole("button", { name: new RegExp(t.engram.transfer.cancel) }));
     expect(await within(dialog).findByRole("button", { name: new RegExp(t.engram.export.submit) })).toBeInTheDocument();
   });
 });

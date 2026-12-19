@@ -18,7 +18,7 @@ const seedPhotos = () => [
   photo("w1", { ownerKind: "writing", ownerKey: "wr", caption: "Zarf", createdAt: NOW - 3000 }),
 ];
 
-function Harness({ initialMedia = [] as MediaItem[], handlers = {} as Record<string, ReturnType<typeof vi.fn>> }) {
+function Harness({ initialMedia = [] as MediaItem[], handlers = {} as Record<string, (id: string) => void> }) {
   const [photos, setPhotos] = useState<Photo[]>(seedPhotos());
   const [items, setItems] = useState(initialMedia);
   const store = {

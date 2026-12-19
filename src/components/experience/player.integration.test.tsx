@@ -17,7 +17,7 @@ const segments: ExperienceSegment[] = [
 ];
 const speakers = [{ key: "a", name: "A", isSelf: true }, { key: "b", name: "B", isSelf: false }] as ExperienceSpeaker[];
 
-let ready = HTMLMediaElement.HAVE_ENOUGH_DATA;
+let ready: number = HTMLMediaElement.HAVE_ENOUGH_DATA;
 let failPlay = false;
 
 beforeEach(() => {
