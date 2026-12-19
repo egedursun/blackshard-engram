@@ -404,5 +404,48 @@ mod tests {
             assert_eq!(lines[0]["error"]["code"], UNREACHABLE);
             assert!(!missing.clone().reinitialize().await, "nothing to reinitialize without an initialize");
         }
+
+        #[tokio::test]
+        async fn server_messages_on_the_listening_stream_reach_the_client() {
+            use axum::http::{HeaderMap, StatusCode};
+            use axum::response::IntoResponse;
+            let asked: Arc<Mutex<Vec<(Option<String>, Option<String>)>>> = Arc::default();
+            let seen = Arc::clone(&asked);
+            let post = |body: String| async move {
+                let message: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                if message["method"] == "initialize" {
+                    let reply = json!({ "jsonrpc": "2.0", "id": message["id"], "result": { "protocolVersion": "2025-06-18" } });
+                    return (StatusCode::OK, [("content-type", "application/json"), ("mcp-session-id", "live")], reply.to_string()).into_response();
+                }
+                (StatusCode::OK, [("content-type", "application/json"), ("mcp-session-id", "live")], "not json".to_string()).into_response()
+            };
+            let get = move |headers: HeaderMap| {
+                let seen = Arc::clone(&seen);
+                async move {
+                    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
+                    seen.lock().unwrap().push((header("mcp-session-id"), header("mcp-protocol-version")));
+                    let note = json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" });
+                    (StatusCode::OK, [("content-type", "text/event-stream")], format!(": hi\n\ndata: {note}\n\n")).into_response()
+                }
+            };
+            let app = axum::Router::new().route("/mcp", axum::routing::post(post).get(get));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let _ = axum::serve(listener, app).await;
+            });
+            let out = Out::default();
+            let b = bridge(&url, "bsk_test", &out);
+            b.forward(json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} })).await;
+            b.forward(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+            let started = std::time::Instant::now();
+            while !out.lines().iter().any(|m| m["method"] == "notifications/tools/list_changed") {
+                assert!(started.elapsed() < Duration::from_secs(10), "{:?}", out.lines());
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            assert_eq!(asked.lock().unwrap()[0], (Some("live".to_string()), Some("2025-06-18".to_string())), "the stream is opened for the live session and version");
+            assert_eq!(out.lines().iter().filter(|m| m.get("id").is_some()).count(), 1, "an unreadable answer sends nothing");
+            b.session().listening += 1;
+        }
     }
 }

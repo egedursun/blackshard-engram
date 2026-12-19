@@ -202,4 +202,72 @@ mod tests {
         assert_eq!(parse("0 then 3"), Some(3));
         assert_eq!(parse("none"), None);
     }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit::{self, Fake};
+        use serde_json::json;
+
+        fn answered(p: &testkit::Profile, id: &str) {
+            let conn = p.data.conn().unwrap();
+            threads::track(&conn, threads::NewTracked { id, direction: "in", peer: "peer", conversation: "conv", session_id: "s", chat_message: None, specters: &[], price_micro: 0, state: "answered" }, 1).unwrap();
+            threads::set_asked(&conn, id, "Soru").unwrap();
+            threads::add_answered(&conn, id, "Cevap").unwrap();
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_rating_is_checked_sent_and_settled_by_what_collective_says() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("ratings");
+            p.state.sign_in(&p.id, testkit::PASSWORD, 9).unwrap();
+            crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            for id in ["sentxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "closedxxxxxxxxxxxxxxxxxxxxxxxxxx", "refusedxxxxxxxxxxxxxxxxxxxxxxxxx", "laterxxxxxxxxxxxxxxxxxxxxxxxxxxx"] {
+                answered(&p, id);
+            }
+            {
+                let conn = p.data.conn().unwrap();
+                threads::track(&conn, threads::NewTracked { id: "busyxxxxxxxxxxxxxxxxxxxxxxxxxxxx", direction: "in", peer: "peer", conversation: "conv", session_id: "s", chat_message: None, specters: &[], price_micro: 0, state: "processing" }, 1).unwrap();
+            }
+            assert!(give(&p.state, &p.data, "sentxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 9, BY_OWNER).await.is_err(), "out of range");
+            assert!(give(&p.state, &p.data, "missingxxxxxxxxxxxxxxxxxxxxxxxxx", 3, BY_OWNER).await.is_err());
+            assert!(give(&p.state, &p.data, "busyxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 3, BY_OWNER).await.is_err(), "not answered yet");
+            fake.on("PUT", "/v1/messages/*", |seen| {
+                if seen.path.contains("/closedxxxxxxxxxxxxxxxxxxxxxxxxxx/") {
+                    testkit::error(409, ErrorCode::RatingClosed)
+                } else if seen.path.contains("/refusedxxxxxxxxxxxxxxxxxxxxxxxxx/") {
+                    testkit::error(403, ErrorCode::NotPermitted)
+                } else if seen.path.contains("/laterxxxxxxxxxxxxxxxxxxxxxxxxxxx/") {
+                    (503, b"down".to_vec())
+                } else {
+                    testkit::ok(json!({ "side": "provider", "score": seen.json()["score"], "until": 9_999_999_999_999i64 }))
+                }
+            });
+            let sent = give(&p.state, &p.data, "sentxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 4, BY_OWNER).await.unwrap();
+            assert_eq!(sent.rating, Some(4));
+            assert!(give(&p.state, &p.data, "closedxxxxxxxxxxxxxxxxxxxxxxxxxx", 4, BY_AGENT).await.is_err());
+            assert!(give(&p.state, &p.data, "refusedxxxxxxxxxxxxxxxxxxxxxxxxx", 4, BY_CLONE).await.is_err());
+            give(&p.state, &p.data, "laterxxxxxxxxxxxxxxxxxxxxxxxxxxx", 2, BY_OWNER).await.unwrap();
+            assert_eq!(threads::pending_ratings(&p.data.conn().unwrap()).unwrap(), vec![("laterxxxxxxxxxxxxxxxxxxxxxxxxxxx".to_string(), 2)], "an outage keeps the rating to send later");
+            flush(&p.state, &p.data).await;
+            assert_eq!(fake.seen("PUT", "/v1/messages/*").iter().filter(|s| s.path.contains("/laterxxxxxxxxxxxxxxxxxxxxxxxxxxx/")).count(), 2, "flush tries again");
+            {
+                let conn = p.data.conn().unwrap();
+                threads::rating_settled(&conn, "sentxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "sent", Some(1)).unwrap();
+            }
+            assert!(give(&p.state, &p.data, "sentxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 5, BY_OWNER).await.is_err(), "the rating window has closed");
+            fake.json("GET", "/v1/copies/*", serde_json::to_value(Standing::default()).unwrap());
+            assert!(standing(&p.state, &p.data).await.unwrap().specters.is_empty());
+            fake.on("POST", "/v1/copies/*", |seen| {
+                let ids: Vec<String> = serde_json::from_value(seen.json()["ids"].clone()).unwrap();
+                testkit::ok(json!({ "callers": ids.iter().map(|id| json!({ "id": id, "standing": { "score": 4.5, "raters": 3 } })).collect::<Vec<_>>() }))
+            });
+            let many: Vec<String> = (0..MAX_CALLERS + 5).map(|i| format!("c{i}")).collect();
+            assert_eq!(callers(&p.state, &p.data, many).await.unwrap().len(), MAX_CALLERS + 5, "large lists go in chunks");
+            assert_eq!(caller(&p.state, &p.data, "c1").await.unwrap().unwrap().raters, 3);
+            let app = p.app();
+            spawn_judged(app.handle(), &p.data, "missingxxxxxxxxxxxxxxxxxxxxxxxxx", Side::Provider, BY_AGENT);
+            spawn_judged(app.handle(), &p.data, "sentxxxxxxxxxxxxxxxxxxxxxxxxxxxx", Side::Caller, BY_AGENT);
+            emit(app.handle());
+        }
+    }
 }

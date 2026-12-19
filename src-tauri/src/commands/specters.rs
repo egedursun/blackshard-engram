@@ -475,5 +475,53 @@ mod tests {
             assert!(gone.specters.iter().all(|s| s.kind != Kind::Custom));
             assert!(specters_delete(Caller::current(), handle.clone(), state(), "bond".into()).await.is_err(), "a ready-made Specter can't be deleted");
         }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_synced_profile_reads_its_sanctions_looks_people_up_and_is_told_what_turning_on_needs() {
+            use serde_json::json;
+            let fake = Fake::current().await;
+            let p = testkit::profile("commands-specters-synced");
+            p.state.sign_in(&p.id, testkit::PASSWORD, 9).unwrap();
+            crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            let app = p.app();
+            let handle = app.handle().clone();
+            let state = || app.state::<AppState>();
+            let later = now_ms() + 3_600_000;
+            fake.json("GET", &paths::state(&p.id), json!({ "status": "active", "generation": 1, "bytes": 1, "last_sync_at": null, "balance": null, "locks": [{ "specter": "bond", "reason": "spam" }], "suspension": { "until": later, "reason": "abuse" } }));
+            let sanctions = specters_sanctions(Caller::current(), state()).await.unwrap();
+            assert_eq!(sanctions.locks.len(), 1);
+            assert_eq!(sanctions.suspension.as_ref().map(|s| s.until), Some(later));
+            assert_eq!(crate::collective::load(&p.state, &p.id).admin_locks.len(), 1, "the sanction is kept for when Collective is out of reach");
+            fake.json("GET", &paths::state(&p.id), json!({ "status": "active", "generation": 1, "bytes": 1, "last_sync_at": null, "balance": null, "suspension": { "until": 1, "reason": "old" } }));
+            let lifted = specters_sanctions(Caller::current(), state()).await.unwrap();
+            assert!(lifted.locks.is_empty() && lifted.suspension.is_none(), "an ended suspension isn't shown");
+            assert!(specters_lookup(Caller::current(), state(), p.id.clone()).await.is_err(), "you can't add yourself");
+            let other = "cd".repeat(16);
+            fake.json("GET", &paths::public_profile(&other), json!({ "id": other, "name": "Ayşe", "photo": "/9j/", "public_key": "" }));
+            let found = specters_lookup(Caller::current(), state(), format!(" {} ", other.to_uppercase())).await.unwrap();
+            assert_eq!(found.name, "Ayşe");
+            assert!(found.photo.unwrap().starts_with("data:image/jpeg;base64,"));
+            let unknown = "ef".repeat(16);
+            fake.on("GET", &paths::public_profile(&unknown), |_| testkit::error(404, collective_protocol::ErrorCode::UnknownId));
+            let missing = specters_lookup(Caller::current(), state(), unknown).await.err().map(|e| e.to_string());
+            assert_eq!(missing, Some(crate::t!("core.specters.not_found")));
+            let on = specters_set_on(Caller::current(), handle.clone(), state(), "bond".into(), true).await;
+            assert!(on.is_err(), "the tagging model isn't installed in tests");
+            let off = specters_set_on(Caller::current(), handle.clone(), state(), "bond".into(), false).await.unwrap();
+            assert!(off.specters.iter().all(|s| !s.on));
+            let mut settings = crate::chat::load_settings(&p.data).unwrap();
+            settings.provider = crate::chat::engine::Provider::Api;
+            settings.api_model = String::new();
+            crate::chat::save_settings(&p.data, settings.clone()).unwrap();
+            assert!(specters_readiness(Caller::current(), state(), "bond".into()).await.unwrap().connection.is_some(), "an API provider without a model says so");
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&p.data, settings).unwrap();
+            assert!(specters_readiness(Caller::current(), state(), "bond".into()).await.unwrap().connection.is_some(), "and without a connection");
+            crate::chat::api::save_connection(&p.data, "openrouter", Some("sk-or-v1-gizli-anahtar-0123456789"), None, 1).unwrap();
+            let ready = specters_readiness(Caller::current(), state(), "bond".into()).await.unwrap();
+            assert!(ready.started && ready.connection.is_none() && !ready.engraved);
+            assert!(specters_readiness(Caller::current(), state(), "nope".into()).await.is_err());
+            assert!(specters_card(Caller::current(), state(), "nope".into()).await.is_err());
+        }
     }
 }

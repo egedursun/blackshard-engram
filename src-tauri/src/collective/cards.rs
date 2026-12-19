@@ -234,3 +234,52 @@ pub async fn stage(data: &std::sync::Arc<UserData>, session: &str, letter: &Lett
     let files: Vec<(FileHead, Vec<u8>)> = letter.head.files.iter().cloned().zip(letter.files.iter().cloned()).take(MAX_FILES).collect();
     crate::commands::off_worker(move || files.iter().filter_map(|(head, bytes)| crate::chat::attach(&data, &session, &head.name, &head.mime, bytes).ok().map(|a| a.id)).collect()).await.unwrap_or_default()
 }
+
+#[cfg(test)]
+mod letter_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn made_files_are_found_once_and_clip_names_are_safe_and_short() {
+        let content = json!({ "blocks": [
+            { "type": "tool", "name": "draw", "status": "done", "result": json!({ "drawing_id": "d1" }).to_string() },
+            { "type": "tool", "name": "compose", "status": "done", "result": format!("{}\n{}", json!({ "song_id": "s1" }), json!({ "song_id": "s1" })) },
+            { "type": "tool", "name": "draw", "status": "error", "result": json!({ "drawing_id": "d2" }).to_string() },
+            { "type": "text", "text": "x" },
+        ] });
+        assert_eq!(made_in(&content), ["d1", "s1"]);
+        assert!(made_in(&json!({})).is_empty());
+        let name = clip_name("Deniz/Aksu", "Merhaba: bu çok uzun bir cevabın ilk kelimeleridir ve kırk sekiz karakterden fazladır...", 0);
+        assert!(name.starts_with("Deniz Aksu · Merhaba  bu") || name.starts_with("Deniz Aksu · Merhaba bu"), "{name}");
+        assert!(!name.contains('/') && !name.contains(':'), "{name}");
+        assert_eq!(titled("Bütçe: 2026!.pdf", Path::new("x.pdf"), "doc"), "Bütçe 2026.pdf");
+        assert_eq!(titled("???", Path::new("x"), "drawing"), "drawing");
+    }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_piece_goes_into_the_letter_and_a_letter_file_lands_in_the_chat() {
+            let p = testkit::profile("cards");
+            let conn = p.data.conn().unwrap();
+            let session = crate::chat::store::create_session(&conn, "s", 1).unwrap().id;
+            let author = crate::agent::Author { source: crate::agent::Source::Chat, session: Some(session.clone()), speaker: None };
+            let piece = artifacts::create(&conn, &author, &artifacts::NewArtifact { kind: "document", language: None, title: "Not", content: "# Başlık\nmetin" }, None, 1).unwrap();
+            drop(conn);
+            assert!(visible_to(&p.data, &crate::agent::Viewer::default(), &piece.id).unwrap());
+            assert!(visible_to(&p.data, &crate::agent::Viewer::default(), "room:any").unwrap());
+            assert!(visible_to(&p.data, &crate::agent::Viewer::default(), "nothing").unwrap());
+            let mut letter = Letter::text("Ekte not var");
+            let left = pack(&p.data, &session, &[piece.id.clone(), "missing".into()], &mut letter).unwrap();
+            assert!(left.is_empty());
+            assert_eq!(letter.head.files.len(), 1);
+            assert!(letter.head.files[0].name.ends_with(".md") && letter.head.files[0].kind.as_deref() == Some("artifact"));
+            let staged = stage(&p.data, &session, &letter).await;
+            assert_eq!(staged.len(), 1, "the received file is attached in the chat");
+            assert!(room_file(&p.data, &session, "../../etc/passwd").is_none());
+        }
+    }
+}

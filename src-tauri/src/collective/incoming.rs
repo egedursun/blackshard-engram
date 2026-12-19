@@ -697,5 +697,37 @@ mod tests {
             forget(&w.owner.id);
             assert_eq!(busy(&w.owner.id), 0);
         }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_owners_own_turns_wake_the_thread_add_to_the_reply_or_wait_when_the_chain_is_spent() {
+            let w = world("incoming-owner").await;
+            let incoming = queue(&w, "İlk soru").await;
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            until("the turn", || !turns::sent().is_empty()).await;
+            let session = turns::sent()[0].session.clone();
+            let handle = w.app.handle().clone();
+            assert!(extra(&handle, &w.owner.data, "none", "x").await.is_none(), "a session that isn't an incoming thread has no extras");
+            extra(&handle, &w.owner.data, &session, "Bir de şunu ekleyeyim").await.unwrap().unwrap();
+            assert!(!w.fake.seen("POST", "/v1/messages/{id}/replies").is_empty(), "the extra goes to the caller as part of the reply");
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [] }));
+            w.fake.json("POST", collective_protocol::conversations::paths::TURNS, json!({ "price_micro": 0, "held_micro": 0 }));
+            wake(&handle, &w.owner.data, &session, "Hatırlatma zamanı".into(), Vec::new(), json!({ "kind": "trigger" })).await.unwrap().unwrap();
+            until("the owner's turn", || turns::sent().iter().any(|s| s.text == "Hatırlatma zamanı")).await;
+            {
+                let conn = w.owner.data.conn().unwrap();
+                threads::add_chain_tokens(&conn, &session, 10_000_000).unwrap();
+                let chain = threads::chain_of_session(&conn, &session).unwrap().expect("the owner's turn joins a chain");
+                assert!(threads::chain_tokens(&conn, &chain).unwrap() >= 10_000_000);
+            }
+            save_limits(&w.owner.data, &Limits { engram_tokens: 1, total_tokens: 2, ..Limits::default() }).unwrap();
+            let before = w.fake.seen("POST", collective_protocol::conversations::paths::TURNS).len();
+            wake(&handle, &w.owner.data, &session, "Bir şey daha".into(), Vec::new(), json!({ "kind": "trigger" })).await.unwrap().unwrap();
+            assert!(w.fake.seen("POST", collective_protocol::conversations::paths::TURNS).len() > before, "a spent chain still tells the caller why it stopped");
+            assert!(!turns::sent().iter().any(|s| s.text == "Bir şey daha"), "no turn runs on a spent chain");
+            assert!(crate::chat::store::messages(&w.owner.data.conn().unwrap(), &session).unwrap().iter().any(|m| m.content.to_string().contains("Bir şey daha")), "the owner's words are kept in the chat for later");
+            count(&w.owner.data, &session, 0);
+            count_usage(&w.owner.data, &session, Some(&json!({ "inputTokens": 5, "outputTokens": 5 })));
+        }
     }
 }

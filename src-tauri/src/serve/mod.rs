@@ -1022,5 +1022,72 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             let (_, _, resources) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": { "uri": mcp::PERSONA_URI } })).await;
             assert!(resources["result"]["contents"].is_array(), "{resources}");
         }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_mcp_client_sends_files_reads_the_archive_and_calls_data_tools() {
+            use base64::Engine as _;
+            let p = testkit::profile("serve-files-mcp");
+            let piece = {
+                let conn = p.data.conn().unwrap();
+                let author = crate::agent::Author { source: crate::agent::Source::Mcp, session: None, speaker: None };
+                crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "document", language: None, title: "Plan", content: "# Plan\nadım" }, None, 1).unwrap()
+            };
+            let on_disk = p.data.profile_dir.join("gelen.txt");
+            std::fs::write(&on_disk, "diskten gelen not").unwrap();
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let server = serve(p, Config { enabled: true, openai: false, ..Config::default() }).await;
+            let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } } });
+            let (_, session, _) = rpc(&server, &secret, None, init).await;
+            let session = session.as_deref();
+            let _ = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+            let (_, _, tools) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+            let names: Vec<String> = tools["result"]["tools"].as_array().map(|t| t.iter().filter_map(|x| x["name"].as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let call = |id: u32, name: &str, arguments: serde_json::Value| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": arguments } });
+            let (_, _, instructions) = rpc(&server, &secret, session, call(3, mcp::INSTRUCTIONS, json!({}))).await;
+            assert!(instructions["result"]["content"].is_array(), "{instructions}");
+            assert!(names.iter().any(|n| n == crate::tools::documents::FILE_SEND), "{names:?}");
+            {
+                let send = crate::tools::documents::FILE_SEND;
+                for (args, why) in [
+                    (json!({}), "Give path"),
+                    (json!({ "path": "x", "data": "eA==" }), "not both"),
+                    (json!({ "data": "eA==" }), "name is required"),
+                    (json!({ "data": "%%%", "name": "a.txt" }), "base64"),
+                    (json!({ "path": "/no/such/file.txt" }), "no file"),
+                ] {
+                    let (_, _, refused) = rpc(&server, &secret, session, call(4, send, args)).await;
+                    assert_eq!(refused["result"]["isError"], true, "{refused}");
+                    assert!(refused.to_string().contains(why), "{why}: {refused}");
+                }
+                let data = base64::engine::general_purpose::STANDARD.encode("Bodrum notları");
+                let (_, _, kept) = rpc(&server, &secret, session, call(5, send, json!({ "data": format!("data:text/plain;base64,{data}"), "name": "notlar.txt" }))).await;
+                assert!(kept.to_string().contains("Kept in their archive"), "{kept}");
+                let (_, _, from_disk) = rpc(&server, &secret, session, call(6, send, json!({ "path": on_disk.to_string_lossy() }))).await;
+                assert!(from_disk.to_string().contains("gelen.txt"), "{from_disk}");
+            }
+            for name in names.iter().filter(|n| n.as_str() != mcp::BECOME && n.as_str() != mcp::INSTRUCTIONS && n.as_str() != crate::tools::documents::FILE_SEND).take(8) {
+                let (_, _, done) = rpc(&server, &secret, session, call(7, name, json!({}))).await;
+                assert!(done.get("result").is_some() || done.get("error").is_some(), "{name}: {done}");
+            }
+            let (_, _, listed) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 8, "method": "resources/list" })).await;
+            let uris: Vec<String> = listed["result"]["resources"].as_array().map(|r| r.iter().filter_map(|x| x["uri"].as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let artifact = format!("{}{}", mcp::ARTIFACT_URI, piece.id);
+            assert!(uris.contains(&artifact), "{uris:?}");
+            assert!(uris.iter().filter(|u| u.starts_with(mcp::ARCHIVE_URI)).count() >= 2, "{uris:?}");
+            {
+                let (_, _, read) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 9, "method": "resources/read", "params": { "uri": artifact } })).await;
+                assert_eq!(read["result"]["contents"][0]["mimeType"], "text/markdown", "{read}");
+            }
+            for uri in uris.iter().filter(|u| u.starts_with(mcp::ARCHIVE_URI)) {
+                let (_, _, read) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 10, "method": "resources/read", "params": { "uri": uri } })).await;
+                assert!(read["result"]["contents"].is_array(), "{read}");
+            }
+            for uri in [format!("{}{}", mcp::DRAWING_URI, "ab".repeat(16)), format!("{}{}", mcp::SONG_URI, "ab".repeat(16)), format!("{}{}", mcp::ARTIFACT_URI, "ab".repeat(16))] {
+                let (_, _, missing) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 11, "method": "resources/read", "params": { "uri": uri } })).await;
+                assert!(missing.get("error").is_some(), "{missing}");
+            }
+            let (_, _, wrong) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 12, "method": "prompts/get", "params": { "name": "other" } })).await;
+            assert!(wrong.get("error").is_some(), "{wrong}");
+        }
     }
 }

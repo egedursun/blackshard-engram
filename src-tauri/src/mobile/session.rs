@@ -649,6 +649,23 @@ mod tests {
             let _ = tokio::time::timeout(std::time::Duration::from_secs(5), link.served).await;
         }
 
+        #[tokio::test(flavor = "multi_thread")]
+        async fn joining_another_profile_starts_its_node_pairs_the_phone_there_and_trusts_it() {
+            let p = testkit::profile("session-join");
+            let (other, _data) = p.another("Ayşe Kaya");
+            let phone = phone_id();
+            let (_, _orders) = testing::node(&p.id, vec![testing::device(&phone, true)]);
+            let joined = tokio::time::timeout(std::time::Duration::from_secs(30), ask(&p, phone, serde_json::json!({ "t": "join", "profile": other, "password": testkit::PASSWORD }))).await.unwrap();
+            let (peer, certhash) = crate::mobile::identity_of(&other).expect("the other profile's node runs");
+            assert_eq!((joined["ok"]["peer"].as_str(), joined["ok"]["certhash"].as_str()), (Some(peer.as_str()), Some(certhash.as_str())), "{joined}");
+            assert_eq!(joined["ok"]["hello"]["profile"], other.as_str());
+            assert!(crate::mobile::device_of(&other, &phone).is_some(), "the phone is paired with the joined profile");
+            assert!(crate::mobile::is_trusted(&other, &phone));
+            let again = tokio::time::timeout(std::time::Duration::from_secs(30), ask(&p, phone, serde_json::json!({ "t": "join", "profile": other, "password": testkit::PASSWORD }))).await.unwrap();
+            assert!(again["ok"].is_object(), "joining again keeps the pairing");
+            crate::mobile::stop(&other);
+        }
+
         #[test]
         fn names_and_gzip_answers_are_bounded() {
             assert_eq!(clean_name("\u{7}\u{1b}  "), crate::t!("core.mobile.unnamed_device"));

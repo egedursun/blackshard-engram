@@ -481,5 +481,65 @@ mod tests {
             assert!(collective_simulate_payout(Caller::current(), "../x".into(), true).await.is_err());
             assert!(collective_inspect(Caller::current(), state(), vec!["bad".into()]).await.is_err());
         }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_key_recovery_email_and_payout_commands_pass_through_to_collective() {
+            let fake = testkit::Fake::current().await;
+            let p = testkit::profile("commands-wrappers");
+            let app = p.app();
+            let handle = app.handle().clone();
+            let state = || app.state::<AppState>();
+            use collective_protocol::api::paths;
+            use serde_json::json;
+            for (method, path, value) in [
+                ("POST", paths::CREDIT_KEYS, json!({})),
+                ("POST", paths::CREDIT_KEYS_VERIFY, json!({})),
+                ("POST", paths::RECOVERY, json!({})),
+                ("POST", paths::RECOVERY_VERIFY, json!({ "token": "t", "expires_at": 9 })),
+                ("GET", paths::RECOVERY_KEYS, json!({ "keys": [] })),
+                ("GET", paths::RECOVERY_COPIES, json!({ "copies": [] })),
+                ("POST", paths::EMAIL_CHANGE_START, json!({})),
+                ("POST", paths::EMAIL_CHANGE, json!({})),
+                ("POST", paths::EMAIL_CHANGE_CONFIRM, json!({ "masked": "d•••@example.test" })),
+                ("GET", paths::EMAIL_CHANGE, json!({ "masked": "d•••@example.test" })),
+                ("GET", paths::PACKAGES, json!({ "packages": [], "checkout": "hosted" })),
+                ("GET", collective_protocol::VERSION_PATH, json!({ "protocol": { "min": 1, "max": 99 } })),
+                ("GET", paths::ANNOUNCEMENTS, json!({ "announcements": [] })),
+                ("GET", collective_protocol::earnings::paths::PAYOUTS, json!({ "provider": "hosted", "account": { "status": "missing" }, "rate_micro_usd": 1, "items": [], "total": 0, "next_offset": null })),
+                ("POST", collective_protocol::earnings::paths::ACCOUNT, json!({ "status": "pending" })),
+                ("POST", collective_protocol::earnings::paths::SIMULATE_ACCOUNT, json!({ "status": "ready" })),
+                ("POST", collective_protocol::earnings::paths::QUOTE, json!({ "credits_micro": 1, "rate_micro_usd": 1, "gross_cents": 1, "fee_cents": 0, "net_cents": 1, "expires_at": 9 })),
+                ("GET", paths::BALANCE, serde_json::to_value(testkit::balance(1)).unwrap()),
+            ] {
+                fake.json(method, path, value);
+            }
+            collective_credit_key_new(Caller::current(), state(), "a@example.test".into()).await.unwrap();
+            let made = collective_credit_key_verify(Caller::current(), handle.clone(), state(), "123456".into()).await.unwrap();
+            assert!(!made.waiting);
+            collective_recovery_start(Caller::current(), "a@example.test".into()).await.unwrap();
+            collective_recovery_verify(Caller::current(), "a@example.test".into(), "1".into()).await.unwrap();
+            assert!(collective_recovery_keys(Caller::current(), state()).await.unwrap().is_empty());
+            assert!(collective_recovery_copies(Caller::current()).await.unwrap().is_empty());
+            assert!(collective_recovery_reveal(Caller::current(), "x".into()).await.unwrap().is_empty());
+            assert!(collective_recovery_use(Caller::current(), handle.clone(), state(), "none".into()).await.is_err());
+            assert!(collective_recovery_rotate(Caller::current(), handle.clone(), state(), "none".into()).await.is_err());
+            collective_email_change_start(Caller::current(), state()).await.unwrap();
+            collective_email_change(Caller::current(), state(), "1".into(), "b@example.test".into()).await.unwrap();
+            assert_eq!(collective_email_change_confirm(Caller::current(), state(), "2".into()).await.unwrap(), "d•••@example.test");
+            assert_eq!(collective_recovery_email(Caller::current(), state()).await.unwrap().as_deref(), Some("d•••@example.test"));
+            assert!(collective_packages(Caller::current()).await.unwrap().packages.is_empty());
+            assert!(collective_notices(Caller::current()).await.unwrap().announcements.is_empty());
+            assert_eq!(collective_payouts(Caller::current(), state(), None).await.unwrap().account, "missing");
+            assert_eq!(collective_payout_account(Caller::current(), state()).await.unwrap().status, "pending");
+            assert_eq!(collective_simulate_payout_account(Caller::current(), state(), true).await.unwrap().status, "ready");
+            assert_eq!(collective_payout_quote(Caller::current(), state(), 1).await.unwrap().net_cents, 1);
+            assert!(collective_withdraw(Caller::current(), state(), 1, 1).await.is_err());
+            assert!(collective_simulate_mature(Caller::current(), state()).await.is_err());
+            assert!(collective_open_delete(Caller::current(), state(), "f".repeat(32)).await.is_err(), "no open session, nothing to delete");
+            assert!(collective_search(Caller::current(), state(), serde_json::from_value(json!({ "criteria": ["Rust"], "rank": [], "online": false, "page": 0 })).unwrap()).await.is_err(), "search needs Cloud Sync");
+            let before = fake.all().len();
+            assert!(collective_inspect(Caller::current(), state(), vec!["bad".into(), "  ".into()]).await.is_err());
+            assert_eq!(fake.all().len(), before, "nothing malformed is asked of Collective");
+        }
     }
 }
