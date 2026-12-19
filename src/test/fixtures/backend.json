@@ -4973,5 +4973,157 @@
   "songs": 0,
   "tasks": 3,
   "triggers": 5
+ },
+ "collective_agent_conversations": [
+  {
+   "thread": {
+    "direction": "out",
+    "peer": "00000000000000000000000000000000",
+    "conversation": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "kind": "a2a",
+    "sessionId": "ctctctctctctctctctctctctctctctct",
+    "specters": [
+     "expert"
+    ],
+    "createdAt": 1797673579797
+   },
+   "person": {
+    "peer": "00000000000000000000000000000000",
+    "name": "Deniz Kaya",
+    "photo": null,
+    "saved": true,
+    "blocked": false,
+    "updatedAt": 1797673579797
+   },
+   "messages": [
+    {
+     "id": "t3t3t3t3t3t3t3t3t3t3t3t3t3t3t3t3",
+     "direction": "out",
+     "peer": "00000000000000000000000000000000",
+     "conversation": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+     "sessionId": "ctctctctctctctctctctctctctctctct",
+     "chatMessage": null,
+     "specters": [
+      "expert"
+     ],
+     "priceMicro": 2000000,
+     "heldMicro": 3000001,
+     "chargedMicro": null,
+     "state": "processing",
+     "reason": null,
+     "createdAt": 1797671419797,
+     "updatedAt": 1797671419797,
+     "rating": null,
+     "ratingState": null,
+     "ratingBy": null,
+     "ratingUntil": null
+    }
+   ]
+  }
+ ],
+ "collective_inspect": {
+  "people": [
+   {
+    "id": "00000000000000000000000000000000",
+    "found": true,
+    "name": "Deniz Kaya",
+    "specters": [
+     {
+      "id": "expert",
+      "kind": "expert",
+      "name": null,
+      "price_per_reply_credits": 2,
+      "model": "claude-opus-5-5",
+      "workspace": true,
+      "prestige": {
+       "score": 4.8,
+       "raters": 214
+      },
+      "online": true,
+      "card": "## Kimlik ve Konuşma Biçimi\n\n### Kimlik\n\n- **Adlar ve doğum:** Adın Deniz Kaya.\n- **Diller:** Türkçe ve İngilizce konuşursun.\n\n## Meslek, İş ve Eğitim\n\n### Şu anki iş\n\n- **Şu anki iş:** Derleyici optimizasyonları üzerine çalışan bir yazılım mühendisisin; LLVM'e katkı veriyorsun.\n- **Güncel projeler:** Döngü vektörleştirme için yeni bir geçiş yazıyorsun.\n\n## Teknoloji ve Araçlar\n\n- **Cihazlar ve teknoloji:** Linux masaüstü, Neovim ve kendi derlediğin araç zinciri.\n\n## Değerler\n\n- **Temel değerler:** Açıklık, sabır ve işi kökünden anlamak.",
+      "price_micro": 2000000
+     },
+     {
+      "id": "c1",
+      "kind": "custom",
+      "name": "Mentorluk",
+      "description": "Yazılıma yeni başlayanlar ve genç mühendisler için; kod incelemesi, kariyer seçimleri ve ilk ekip deneyimleri konusunda on yıllık birikimimi bilir.",
+      "price_per_reply_credits": 0.5,
+      "model": "claude-opus-5-5",
+      "workspace": false,
+      "prestige": null,
+      "online": true,
+      "card": "## Kimlik ve Konuşma Biçimi\n\n### Kimlik\n\n- **Adlar ve doğum:** Adın Deniz Kaya.\n- **Diller:** Türkçe ve İngilizce konuşursun.\n\n## Meslek, İş ve Eğitim\n\n### Şu anki iş\n\n- **Mentorluk:** Yeni başlayan mühendislere kod incelemesi ve kariyer konusunda yol gösterirsin.\n\n## Teknoloji ve Araçlar\n\n- **Cihazlar ve teknoloji:** Linux masaüstü, Neovim ve kendi derlediğin araç zinciri.\n\n## Değerler\n\n- **Temel değerler:** Açıklık, sabır ve işi kökünden anlamak.",
+      "price_micro": 500000
+     }
+    ],
+    "photo": null
+   },
+   {
+    "id": "01010101010101010101010101010101",
+    "found": true,
+    "name": "Mert Aydın",
+    "specters": [
+     {
+      "id": "expert",
+      "kind": "expert",
+      "name": null,
+      "price_per_reply_credits": 0,
+      "model": null,
+      "workspace": false,
+      "prestige": null,
+      "online": false,
+      "card": "## Kimlik ve Konuşma Biçimi\n\n### Kimlik\n\n- **Adlar ve doğum:** Adın Mert Aydın.\n- **Diller:** Türkçe ve İngilizce konuşursun.\n\n## Meslek, İş ve Eğitim\n\n### Şu anki iş\n\n- **Şu anki iş:** Rust ile gömülü sistemler geliştiriyorsun; açık kaynak bir RTOS'un bakımcısısın.\n\n## Teknoloji ve Araçlar\n\n- **Cihazlar ve teknoloji:** Linux masaüstü, Neovim ve kendi derlediğin araç zinciri.\n\n## Değerler\n\n- **Temel değerler:** Açıklık, sabır ve işi kökünden anlamak.",
+      "price_micro": 0
+     }
+    ],
+    "photo": null
+   }
+  ]
+ },
+ "archive_item": {
+  "id": "dcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc",
+  "side": "made",
+  "mime": "audio/mpeg",
+  "bytes": 2420000,
+  "chars": 0,
+  "durationMs": 123000,
+  "heard": null,
+  "speaker": "Deniz",
+  "speakerName": null,
+  "sentByYou": false,
+  "source": "chat",
+  "sessionId": "cccccccccccccccccccccccccccccccc",
+  "sessionTitle": "Kapadokya planı",
+  "path": "http://localhost:3000/preview-song.mp3",
+  "language": "tr",
+  "version": null,
+  "lines": null,
+  "files": null,
+  "excerpt": "Deniz'le Kadıköy'deki sabahlar",
+  "svg": null,
+  "thumb": null,
+  "textOnly": false,
+  "prompt": "warm indie folk ballad, fingerpicked acoustic guitar, soft piano, brushed drums, intimate male vocal in his thirties",
+  "seed": 1234,
+  "reason": "proactive",
+  "width": null,
+  "height": null,
+  "written": false,
+  "missing": false,
+  "song": {
+   "style": "warm indie folk ballad, fingerpicked acoustic guitar, soft piano, brushed drums, intimate male vocal in his thirties",
+   "lyrics": "[Verse 1]\nSabah çayı buğulanır camda\nBir şarkı kalır yarım ağzımda\n\n[Chorus]\nGel otur yanıma, anlat bana\nGünler geçer ama biz kalırız burada",
+   "voice": "own",
+   "about": "Deniz'le Kadıköy'deki sabahlar",
+   "bpm": 92,
+   "keyscale": "A minor",
+   "timesignature": "4"
+  },
+  "createdAt": 1797668178709,
+  "updatedAt": 1797668178709,
+  "kind": "song",
+  "category": "audio",
+  "title": "Sabah çayı"
  }
 }
