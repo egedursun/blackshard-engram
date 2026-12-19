@@ -184,4 +184,23 @@ mod tests {
         assert_eq!(host_in("INF see https://developers.cloudflare.com/x"), None);
         assert!(is_cloudflared("\"cloudflared.exe\",\"4242\",\"Console\",\"1\",\"30,112 K\"") && !is_cloudflared("INFO: No tasks are running which match the specified criteria."));
     }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_saved_tunnel_counts_only_while_its_cloudflared_still_runs() {
+            let port = 40_000 + (std::process::id() % 20_000) as u16;
+            remember("profile-a", port);
+            remember("profile-a", port);
+            assert_eq!(known_ports().get("profile-a"), Some(&port));
+            assert!(host(port).is_none(), "nothing saved yet");
+            save(port, &Saved { pid: std::process::id(), host: "x.trycloudflare.com".into(), ready: true });
+            assert_eq!(saved(port).map(|s| s.host), Some("x.trycloudflare.com".into()));
+            assert!(host(port).is_none(), "a pid that isn't cloudflared doesn't count");
+            assert!(!pending(port));
+            let _ = std::fs::remove_file(state_file(port));
+            let _ = std::fs::remove_file(ports_file());
+        }
+    }
 }
