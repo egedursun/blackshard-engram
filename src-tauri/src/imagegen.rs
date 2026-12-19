@@ -430,6 +430,7 @@ pub fn draw<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, 
         "seed": request.seed,
         "output": request.output.to_string_lossy(),
     });
+    let _ = fs::remove_file(request.output);
     engine.arm();
     let reply = engine.run(&l, &engine_root, &log, body, |stage, value| {
         crate::alerts::emit_all(app, PROGRESS_EVENT, DrawProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
@@ -455,6 +456,12 @@ fn engine_error(kind: &str, reply: &Value) -> AppError {
 }
 
 #[cfg(test)]
+pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: model_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(a.url) }).collect()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -467,5 +474,64 @@ mod tests {
         let names: std::collections::HashSet<_> = ASSETS.iter().map(|a| a.name).collect();
         assert_eq!(names.len(), ASSETS.len(), "partial downloads would collide");
         assert!(expected_bytes() > 6_000_000_000);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod engine_tests {
+    use super::*;
+    use crate::media_harness::{direct_install_rejects_tampering, engine_files, fake_uv, seams_for, uv_calls, FileServer, ManualClock, TempDir};
+
+    const WORKER: &str = r#"import json, sys
+print(json.dumps({'event': 'ready'}), flush=True)
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r['id']
+    if 'huge' in r['prompt']:
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'memory'}), flush=True)
+        continue
+    if 'nothing' in r['prompt']:
+        print(json.dumps({'event': 'done', 'id': rid}), flush=True)
+        continue
+    print(json.dumps({'event': 'progress', 'id': rid, 'stage': 'denoise', 'progress': 0.5}), flush=True)
+    open(r['output'], 'wb').write(b'\x89PNG' + b'0' * 60)
+    print(json.dumps({'event': 'done', 'id': rid, 'width': r['width'], 'height': r['height'], 'steps': 8}), flush=True)
+"#;
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_drawing_is_installed_made_and_removed() {
+            let resources = TempDir::new("image-res");
+            let tools = TempDir::new("image-uv");
+            let models = TempDir::new("image-models");
+            let server = FileServer::start();
+            let _seams = seams_for(resources.path(), Some(tools.path()), Some(&server));
+            let app = tauri::test::mock_app();
+            let handle = app.handle().clone();
+            let engine = Engine::with_clock(&SPEC, std::sync::Arc::new(ManualClock::default()));
+            let out = models.join("a.png");
+            let request = |prompt: &'static str| Request { prompt, width: 512, height: 768, seed: 7, output: &out };
+            assert!(matches!(draw(&handle, &engine, models.path(), "j", &request("cat")), Err(AppError::Validation(m)) if m == crate::t!("core.image.not_installed")));
+            assert!(!status(&handle, models.path(), false).ready);
+            assert!(matches!(crate::media_harness::block_on(install(handle.clone(), models.path().to_path_buf(), Default::default())), Err(AppError::Model(m)) if m == crate::t!("core.image.engine_missing")));
+            engine_files(resources.path(), "image-engine", WORKER, &[]);
+            fake_uv(tools.path(), false);
+            let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
+            direct_install_rejects_tampering(&server, &test_assets(models.path()), &crate::t!("core.image.download_unverified"), || install(handle.clone(), models.path().to_path_buf(), std::sync::Arc::clone(&transfer)));
+            assert!(uv_calls(tools.path())[0].starts_with("venv --python 3.12"));
+            let ready = status(&handle, models.path(), false);
+            assert!(ready.ready && ready.runtime_ready && ready.required_bytes == 0, "{ready:?}");
+            let drawn = draw(&handle, &engine, models.path(), "j", &request("a cat on a roof")).unwrap();
+            assert_eq!((drawn.width, drawn.height, drawn.steps, drawn.bytes), (512, 768, 8, 64));
+            assert!(matches!(draw(&handle, &engine, models.path(), "j", &request("huge mural")), Err(AppError::Model(m)) if m == crate::t!("core.image.memory")));
+            assert!(matches!(draw(&handle, &engine, models.path(), "j", &request("draw nothing")), Err(AppError::Model(_))), "an old file at the output path does not count as a new drawing");
+            remove(&engine, models.path()).unwrap();
+            assert!(!layout(models.path()).base.exists());
+            assert!(!status(&handle, models.path(), false).models_ready);
+        }
     }
 }

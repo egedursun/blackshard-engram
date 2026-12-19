@@ -301,7 +301,7 @@ export function FilesSection({ files, best, progress, started, ready, status, on
               <p className="text-[13px] font-medium text-foreground">{F.data.title}</p>
               <p className="text-[12px] text-muted-foreground">{F.data.body(formatBytes(status.expectedBytes))}</p>
             </div>
-            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={removing || files.some((f) => f.status === "running")} onClick={() => setConfirmRemove(true)}>
+            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={removing || files.some((f) => f.status === "running" || progress[f.id]?.status === "running")} onClick={() => setConfirmRemove(true)}>
               {removing ? <Loader2 className="animate-spin" /> : <Trash2 />} {F.data.remove}
             </Button>
           </div>

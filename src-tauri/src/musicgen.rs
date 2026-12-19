@@ -503,6 +503,7 @@ pub fn compose<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Pat
         "seed": request.seed,
         "output": request.output.to_string_lossy(),
     });
+    let _ = fs::remove_file(request.output);
     engine.arm();
     let reply = engine.run(&l, &engine_root, &log, body, |stage, value| {
         crate::alerts::emit_all(app, PROGRESS_EVENT, ComposeProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
@@ -535,6 +536,12 @@ fn engine_error(kind: &str, reply: &Value) -> AppError {
 }
 
 #[cfg(test)]
+pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: model_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(a.url) }).collect()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -547,5 +554,62 @@ mod tests {
         let names: std::collections::HashSet<_> = ASSETS.iter().map(|a| a.name).collect();
         assert_eq!(names.len(), ASSETS.len(), "partial downloads would collide");
         assert!(expected_bytes() > 10_000_000_000);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod engine_tests {
+    use super::*;
+    use crate::media_harness::{direct_install_rejects_tampering, engine_files, fake_uv, seams_for, FileServer, ManualClock, TempDir};
+
+    const WORKER: &str = r#"import json, sys
+print(json.dumps({'event': 'ready'}), flush=True)
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r['id']
+    if r['caption'] == 'bad':
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'bad_request', 'message': 'no style'}), flush=True)
+        continue
+    if r['caption'] == 'broken':
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'runtime', 'message': 'decoder failed\nstack'}), flush=True)
+        continue
+    open(r['output'], 'wb').write(b'RIFF' + b'0' * 40)
+    print(json.dumps({'event': 'done', 'id': rid, 'seconds': 31.25 if r['instrumental'] else 12.0, 'bpm': r['bpm'] or 0, 'keyscale': ' C major ', 'timesignature': ''}), flush=True)
+"#;
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_song_is_installed_composed_and_its_metadata_cleaned() {
+            let resources = TempDir::new("music-res");
+            let tools = TempDir::new("music-uv");
+            let models = TempDir::new("music-models");
+            let server = FileServer::start();
+            let _seams = seams_for(resources.path(), Some(tools.path()), Some(&server));
+            let app = tauri::test::mock_app();
+            let handle = app.handle().clone();
+            let engine = Engine::with_clock(&SPEC, std::sync::Arc::new(ManualClock::default()));
+            let out = models.join("song.wav");
+            let request = |style: &'static str, lyrics: Option<&'static str>, bpm: Option<i64>| Request { style, lyrics, language: Some("en"), duration: Some(30.0), bpm, keyscale: None, timesignature: None, reference: None, seed: 1, output: &out };
+            assert!(matches!(compose(&handle, &engine, models.path(), "j", &request("jazz", None, None)), Err(AppError::Validation(m)) if m == crate::t!("core.music.not_installed")));
+            engine_files(resources.path(), "music-engine", WORKER, &["ace-step/acestep/__init__.py"]);
+            fake_uv(tools.path(), false);
+            let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
+            direct_install_rejects_tampering(&server, &test_assets(models.path()), &crate::t!("core.music.download_unverified"), || install(handle.clone(), models.path().to_path_buf(), std::sync::Arc::clone(&transfer)));
+            let st = status(&handle, models.path(), true);
+            assert!(st.ready && st.installing && st.recommended_memory_bytes > 0, "{st:?}");
+            let song = compose(&handle, &engine, models.path(), "j", &request("jazz", None, Some(120))).unwrap();
+            assert_eq!((song.duration_ms, song.bpm, song.keyscale.as_deref(), song.timesignature.as_deref(), song.bytes), (31_250, Some(120), Some("C major"), None, 44));
+            let sung = compose(&handle, &engine, models.path(), "j", &request("pop", Some("la la"), None)).unwrap();
+            assert_eq!((sung.duration_ms, sung.bpm), (12_000, None), "a zero tempo is unknown");
+            assert!(matches!(compose(&handle, &engine, models.path(), "j", &request("bad", None, None)), Err(AppError::Validation(m)) if m == crate::t!("core.music.bad_request", detail = "no style")));
+            let Err(AppError::Model(message)) = compose(&handle, &engine, models.path(), "j", &request("broken", None, None)) else { panic!("an engine failure is a model error") };
+            assert!(message.contains("decoder failed") && !message.contains("stack"));
+            remove(&engine, models.path()).unwrap();
+            assert!(!status(&handle, models.path(), false).models_ready);
+        }
     }
 }

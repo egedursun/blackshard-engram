@@ -391,6 +391,7 @@ mod tests {
             exe_dir: uv.map(Path::to_path_buf),
             mirror,
             free_space: Some(Some(u64::MAX / 4)),
+            java: None,
         })
     }
 

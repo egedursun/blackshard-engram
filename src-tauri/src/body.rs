@@ -360,6 +360,12 @@ pub fn clear_clone(conn: &Connection) -> AppResult<()> {
 }
 
 #[cfg(test)]
+pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: model_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(a.url) }).collect()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

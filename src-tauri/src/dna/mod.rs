@@ -171,7 +171,7 @@ pub struct InstallProgress {
 }
 
 pub fn java<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    app.state::<crate::state::AppState>().search.java()
+    crate::seams::java(|| app.state::<crate::state::AppState>().search.java())
 }
 
 pub fn status<R: Runtime>(app: &AppHandle<R>, models_dir: &Path, installing: bool) -> DnaStatus {
@@ -368,6 +368,19 @@ fn engine_error(kind: &str, reply: &Value) -> AppError {
             AppError::Model(crate::t!("core.dna.engine_error", detail = message.lines().next().filter(|l| !l.is_empty()).unwrap_or(&unknown)))
         }
     }
+}
+
+#[cfg(test)]
+pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: asset_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(&url(a)) }).collect()
+}
+
+#[cfg(test)]
+pub fn mark_unpacked_for_tests(models_dir: &Path) {
+    let l = layout(models_dir);
+    fs::create_dir_all(&l.base).unwrap();
+    fs::write(unpacked_marker(&l), COMMIT).unwrap();
 }
 
 #[cfg(test)]

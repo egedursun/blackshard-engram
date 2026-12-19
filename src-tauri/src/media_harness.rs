@@ -272,6 +272,7 @@ pub struct Desk {
 
 impl Desk {
     pub fn open(tag: &str) -> Self {
+        std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
         let dir = TempDir::new(tag);
         let state = crate::state::AppState::open(dir.join("data")).unwrap();
         let profile = state.create_profile("Deniz", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::En, 1).unwrap();
@@ -469,4 +470,80 @@ pub fn ready_runtime(layout: &crate::pyengine::Layout, marker: &str, requirement
     link_python(&layout.python());
     std::fs::create_dir_all(&layout.base).unwrap();
     std::fs::write(layout.base.join(marker), sha256(&std::fs::read(requirements).unwrap_or_default())).unwrap();
+}
+
+pub struct TestAsset {
+    pub path: PathBuf,
+    pub bytes: u64,
+    pub url: String,
+}
+
+pub fn mirror_path(url: &str) -> String {
+    url.trim_start_matches("https://huggingface.co/").to_string()
+}
+
+pub fn seams_for(resources: &Path, tools: Option<&Path>, server: Option<&FileServer>) -> crate::seams::test::Installed {
+    crate::seams::test::install(crate::seams::test::Seams {
+        resources: Some(resources.to_path_buf()),
+        exe_dir: tools.map(Path::to_path_buf),
+        mirror: server.map(FileServer::base),
+        free_space: Some(Some(u64::MAX / 4)),
+        java: None,
+    })
+}
+
+pub fn place_assets(assets: &[TestAsset]) {
+    for asset in assets {
+        place(&asset.path, asset.bytes);
+    }
+}
+
+pub fn install_rejects_tampering_then_succeeds(desk: &Desk, server: &FileServer, command: &str, assets: &[TestAsset], unverified: &str) -> serde_json::Value {
+    let smallest = assets.iter().enumerate().min_by_key(|(_, a)| a.bytes).map(|(i, _)| i).unwrap();
+    for (i, asset) in assets.iter().enumerate() {
+        if i != smallest {
+            place(&asset.path, asset.bytes);
+        }
+    }
+    let target = &assets[smallest];
+    server.put(&target.url, Served::file(vec![b'x'; target.bytes as usize]));
+    let failed = desk.call::<serde_json::Value>(command, serde_json::json!({}));
+    assert_eq!(failed.unwrap_err(), unverified, "{command}: a tampered file is refused");
+    assert!(!target.path.exists(), "{command}: a tampered file never lands");
+    place(&target.path, target.bytes);
+    desk.call::<serde_json::Value>(command, serde_json::json!({})).unwrap()
+}
+
+pub fn png(width: u32, height: u32) -> Vec<u8> {
+    let image = image::RgbImage::from_fn(width, height, |x, y| image::Rgb([(x % 255) as u8, (y % 255) as u8, 90]));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+pub fn jpeg(width: u32, height: u32) -> Vec<u8> {
+    let image = image::RgbImage::from_fn(width, height, |x, y| image::Rgb([(y % 255) as u8, (x % 255) as u8, 40]));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+    out.into_inner()
+}
+
+pub fn direct_install_rejects_tampering<F, Fut>(server: &FileServer, assets: &[TestAsset], unverified: &str, install: F)
+where
+    F: Fn() -> Fut,
+    Fut: std::future::Future<Output = crate::error::AppResult<()>>,
+{
+    let smallest = assets.iter().enumerate().min_by_key(|(_, a)| a.bytes).map(|(i, _)| i).unwrap();
+    for (i, asset) in assets.iter().enumerate() {
+        if i != smallest {
+            place(&asset.path, asset.bytes);
+        }
+    }
+    let target = &assets[smallest];
+    server.put(&target.url, Served::file(vec![b'x'; target.bytes as usize]));
+    let failed = block_on(install());
+    assert!(matches!(&failed, Err(crate::error::AppError::Model(m)) if m == unverified), "{failed:?}");
+    assert!(!target.path.exists());
+    place(&target.path, target.bytes);
+    block_on(install()).unwrap();
 }

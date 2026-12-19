@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
@@ -145,6 +145,10 @@ pub async fn create_face_clone<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
             let _ = fs::remove_file(&preview_next);
             return Err(err);
         }
+        if !staging.is_file() {
+            let _ = fs::remove_file(&preview_next);
+            return Err(AppError::Model(crate::t!("core.face.engine_error", detail = crate::t!("core.face.unknown_error"))));
+        }
         fs::rename(&staging, face_package(&tenant))?;
         if preview_next.is_file() {
             fs::rename(&preview_next, face_preview(&tenant))?;
@@ -249,4 +253,156 @@ pub async fn talk_sample<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
         Ok(sample)
     })
     .await
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::media_harness::{engine_files, fake_uv, place, place_assets, png, ready_runtime, seams_for, uv_calls, Desk, FileServer, Served, TempDir};
+    use serde_json::{json, Value};
+
+    const FACE_WORKER: &str = r#"import json, os, struct, sys
+print(json.dumps({'event': 'ready'}), flush=True)
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r['id']
+    width = struct.unpack('>I', open(r['image'], 'rb').read()[16:20])[0]
+    if width == 600:
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'no_face'}), flush=True)
+        continue
+    print(json.dumps({'event': 'progress', 'id': rid, 'stage': 'fit', 'progress': 0.4}), flush=True)
+    if width != 700:
+        open(r['output'], 'wb').write(b'PK')
+        open(r['preview'], 'wb').write(b'png')
+    print(json.dumps({'event': 'done', 'id': rid}), flush=True)
+"#;
+
+    const TALK_WORKER: &str = r#"import json, sys
+print(json.dumps({'event': 'ready'}), flush=True)
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r['id']
+    if r['op'] == 'benchmark':
+        print(json.dumps({'event': 'done', 'id': rid, 'ms_per_frame': 80.0, 'backend': 'coreml'}), flush=True)
+    elif r['op'] == 'speak':
+        open(r['output'], 'wb').write(b'mp4')
+        print(json.dumps({'event': 'done', 'id': rid, 'frames': 50, 'emotion': 'happy'}), flush=True)
+    else:
+        print(json.dumps({'event': 'done', 'id': rid}), flush=True)
+"#;
+
+    struct Rig {
+        desk: Desk,
+        resources: TempDir,
+        _seams: crate::seams::test::Installed,
+    }
+
+    fn rig(tag: &str, tools: Option<&Path>, server: Option<&FileServer>) -> Rig {
+        let desk = Desk::open(tag);
+        let resources = TempDir::new("face-res");
+        let seams = seams_for(resources.path(), tools, server);
+        engine_files(resources.path(), "face-engine", FACE_WORKER, &["lam/lam/__init__.py", "lam/configs/a.yaml"]);
+        let talk = engine_files(resources.path(), "talk-engine", TALK_WORKER, &["ampixa_talkinghead/avatar.py", "sample/speech.wav"]);
+        place_assets(&crate::talk::test_assets(&desk.models()));
+        let _ = talk;
+        Rig { desk, resources, _seams: seams }
+    }
+
+    fn finish_runtimes(r: &Rig) {
+        let models = r.desk.models();
+        ready_runtime(&face::layout(&models), ".runtime.done", &r.resources.join("face-engine/requirements.txt"));
+        ready_runtime(&crate::talk::layout(&models), ".runtime.done", &r.resources.join("talk-engine/requirements.txt"));
+    }
+
+    fn upload(desk: &Desk, bytes: Vec<u8>, source: &str) -> Result<Value, String> {
+        desk.upload("create_face_clone", bytes, &[("x-source", source)])
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_face_is_made_from_a_photo_and_engine_refusals_leave_nothing_behind() {
+            let r = rig("face-create", None, None);
+            let desk = &r.desk;
+            assert_eq!(upload(desk, png(800, 800), "upload").unwrap_err(), crate::t!("core.commands.face.install_first"));
+            face::place_for_tests(&desk.models(), None);
+            finish_runtimes(&r);
+            let status: Value = desk.call("face_status", json!({})).unwrap();
+            assert_eq!(status["ready"], true, "{status}");
+            assert_eq!(upload(desk, b"nope".to_vec(), "upload").unwrap_err(), crate::t!("core.commands.face.photo_unreadable"));
+            assert_eq!(upload(desk, png(200, 800), "camera").unwrap_err(), crate::t!("core.commands.face.photo_too_small", min = MIN_SOURCE_EDGE));
+            assert_eq!(upload(desk, vec![0u8; MAX_SOURCE_BYTES + 1], "upload").unwrap_err(), crate::t!("core.commands.face.photo_too_large"));
+            assert_eq!(upload(desk, Vec::new(), "profile").unwrap_err(), crate::t!("core.profile_photo.missing"));
+            assert_eq!(upload(desk, png(600, 600), "upload").unwrap_err(), crate::t!("core.face.no_face"));
+            assert_eq!(upload(desk, png(700, 700), "upload").unwrap_err(), crate::t!("core.face.engine_error", detail = crate::t!("core.face.unknown_error")), "a reply without an avatar is a failure");
+            let tenant = desk.data();
+            assert!(!tenant.face_dir.join("avatar.next.zip").exists() && !face_package(&tenant).exists());
+            let made = upload(desk, png(2000, 1800), "camera").unwrap();
+            assert_eq!(made["sourceKind"], "camera");
+            assert!(Path::new(made["packagePath"].as_str().unwrap()).is_file() && made["previewPath"].is_string());
+            let (w, h) = image::image_dimensions(tenant.face_dir.join("source.png")).unwrap();
+            assert_eq!(w.max(h), MAX_SOURCE_EDGE, "large photos are scaled down before the engine sees them");
+            assert!(face::layout(&desk.models()).root.join("lam/configs/a.yaml").is_file(), "engine sources are synced into the model folder");
+            let fetched: Option<Value> = desk.call("get_face_clone", json!({})).unwrap();
+            assert_eq!(fetched.unwrap()["sourceKind"], "camera");
+            desk.call::<()>("cancel_face", json!({})).unwrap();
+            desk.call::<()>("delete_face_clone", json!({})).unwrap();
+            assert!(desk.call::<Option<Value>>("get_face_clone", json!({})).unwrap().is_none());
+            assert!(tenant.face_dir.is_dir());
+        }
+
+        #[test]
+        fn the_talking_sample_is_benchmarked_made_once_and_cached_per_photo() {
+            let r = rig("face-talk", None, None);
+            let desk = &r.desk;
+            let status: Value = desk.call("talk_status", json!({})).unwrap();
+            assert_eq!(status["ready"], false);
+            finish_runtimes(&r);
+            let status: Value = desk.call("talk_status", json!({})).unwrap();
+            assert_eq!((status["ready"].as_bool(), status["msPerFrame"].as_f64(), status["recommended"].as_bool()), (Some(true), Some(80.0), Some(true)), "{status}");
+            assert!(desk.call::<Option<Value>>("talk_sample_cached", json!({})).unwrap().is_none());
+            assert_eq!(desk.call::<Value>("talk_sample", json!({})).unwrap_err(), crate::t!("core.profile_photo.missing"));
+            let crop = r#"{"x":0,"y":0,"width":1,"height":1}"#;
+            let _: Value = desk.upload("save_profile_photo", png(900, 700), &[("x-crop", crop)]).unwrap();
+            let sample: Value = desk.call("talk_sample", json!({})).unwrap();
+            assert_eq!(sample["durationMs"].as_i64(), Some(50 * 40));
+            assert!(Path::new(sample["path"].as_str().unwrap()).is_file());
+            let cached: Option<Value> = desk.call("talk_sample_cached", json!({})).unwrap();
+            assert_eq!(cached.unwrap()["path"], sample["path"]);
+            let again: Value = desk.call("talk_sample", json!({})).unwrap();
+            assert_eq!(again["generationMs"], sample["generationMs"], "the cached sample is reused");
+            let _: Value = desk.upload("save_profile_photo", png(900, 800), &[("x-crop", crop)]).unwrap();
+            assert!(desk.call::<Option<Value>>("talk_sample_cached", json!({})).unwrap().is_none(), "a new photo needs a new sample");
+            desk.state().talk_engine.shutdown();
+        }
+
+        #[test]
+        fn installing_the_face_also_installs_talking_and_rejects_a_tampered_file() {
+            let tools = TempDir::new("face-uv");
+            let server = FileServer::start();
+            let r = rig("face-install", Some(tools.path()), Some(&server));
+            let desk = &r.desk;
+            fake_uv(tools.path(), false);
+            let config = face::place_for_tests(&desk.models(), Some("lam-config.json")).unwrap();
+            server.put(&config.url, Served::file(vec![b'{'; config.bytes as usize]));
+            assert_eq!(desk.call::<Value>("face_install", json!({})).unwrap_err(), crate::t!("core.face.download_unverified"));
+            assert!(!config.path.exists());
+            place(&config.path, config.bytes);
+            face::finish_placed_for_tests(&desk.models(), "lam-config.json");
+            let status: Value = desk.call("face_install", json!({})).unwrap();
+            assert_eq!(status["ready"], true, "{status}");
+            let calls = uv_calls(tools.path());
+            assert!(calls.iter().any(|c| c.starts_with("venv --python 3.10")) && calls.iter().any(|c| c.starts_with("venv --python 3.11")), "{calls:?}");
+            let talk: Value = desk.call("talk_status", json!({})).unwrap();
+            assert_eq!(talk["msPerFrame"].as_f64(), Some(80.0), "the install measured how fast the face can talk");
+            desk.state().face_installing.store(true, Ordering::SeqCst);
+            assert_eq!(desk.call::<Value>("face_install", json!({})).unwrap_err(), crate::t!("core.commands.model.already_downloading"));
+            desk.state().talk_engine.shutdown();
+        }
+    }
 }

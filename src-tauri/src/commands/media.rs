@@ -339,3 +339,64 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod command_tests {
+    use crate::media_harness::{seams_for, Desk, TempDir};
+    use serde_json::{json, Value};
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn picked_recordings_are_checked_then_kept_with_their_caption_and_date() {
+            let desk = Desk::open("media-cmds");
+            let dir = TempDir::new("media-src");
+            for (name, body) in [("talk.mp3", b"mp3".as_slice()), ("clip.mp4", b"mp4"), ("notes.txt", b"x")] {
+                std::fs::write(dir.join(name), body).unwrap();
+            }
+            assert_eq!(desk.call::<Value>("media_pick_paths", json!({ "kind": "photo", "paths": [] })).unwrap_err(), crate::t!("core.media.unsupported"));
+            assert!(desk.call::<Option<Value>>("media_pick_paths", json!({ "kind": "audio", "paths": [] })).unwrap().is_none());
+            let picked: Value = desk.call("media_pick_paths", json!({ "kind": "audio", "paths": [dir.join("talk.mp3"), dir.join("clip.mp4"), dir.join("notes.txt"), dir.join("gone.mp3")] })).unwrap();
+            let candidates = picked["candidates"].as_array().unwrap();
+            assert_eq!(candidates[0]["kind"], "audio");
+            assert_eq!(candidates[0]["byteSize"], 3);
+            assert_eq!(candidates[1]["error"], crate::t!("core.media.not_audio"));
+            assert!(candidates[2]["error"].is_string() && candidates[3]["error"].is_string());
+            let token = picked["token"].as_str().unwrap().to_string();
+            assert_eq!(desk.call::<Value>("media_add_standalone", json!({ "token": "wrong", "items": [{ "index": 0 }] })).unwrap_err(), crate::t!("core.media.pick_expired"));
+            assert_eq!(desk.call::<Value>("media_add_standalone", json!({ "token": token, "items": [{ "index": 9 }] })).unwrap_err(), crate::t!("core.media.pick_expired"));
+            let added: Value = desk.call("media_add_standalone", json!({ "token": token, "items": [{ "index": 0, "caption": "  Grandpa talking  ", "takenOn": "1998-07-01" }, { "index": 0 }, { "index": 2 }] })).unwrap();
+            assert_eq!(added["media"].as_array().unwrap().len(), 1);
+            assert_eq!(added["rejected"][0]["name"], "notes.txt");
+            let kept = &added["media"][0];
+            assert_eq!((kept["caption"].as_str(), kept["takenOn"].as_str(), kept["ownerKind"].as_str()), (Some("Grandpa talking"), Some("1998-07-01"), Some("standalone")));
+            assert_eq!(desk.call::<Value>("media_add_standalone", json!({ "token": token, "items": [{ "index": 0 }] })).unwrap_err(), crate::t!("core.media.pick_expired"), "a pick is used once");
+            let id = kept["id"].as_str().unwrap().to_string();
+            let captioned: Value = desk.call("media_update_caption", json!({ "mediaId": id, "caption": null })).unwrap();
+            assert!(captioned["caption"].is_null());
+            let dated: Value = desk.call("media_update_date", json!({ "mediaId": id, "takenOn": "2001-02-03" })).unwrap();
+            assert_eq!(dated["takenOn"], "2001-02-03");
+            assert_eq!(desk.call::<Value>("media_update_caption", json!({ "mediaId": "../x", "caption": "a" })).unwrap_err(), crate::t!("core.media.not_found"));
+            assert_eq!(desk.call::<Value>("media_update_date", json!({ "mediaId": "0123456789abcdef0123456789abcdef", "takenOn": null })).unwrap_err(), crate::t!("core.media.not_found"));
+            assert_eq!(desk.call::<Vec<Value>>("media_list", json!({})).unwrap().len(), 1);
+            desk.call::<()>("media_delete", json!({ "mediaId": id })).unwrap();
+            assert!(desk.call::<Vec<Value>>("media_list", json!({})).unwrap().is_empty());
+            assert!(std::fs::read_dir(&desk.data().media_dir).unwrap().next().is_none(), "the copied file is removed with its row");
+        }
+
+        #[test]
+        fn a_full_disk_refuses_the_import_and_leaves_nothing_behind() {
+            let desk = Desk::open("media-full");
+            let resources = TempDir::new("media-res");
+            let seams = seams_for(resources.path(), None, None);
+            seams.update(|s| s.free_space = Some(Some(10)));
+            let dir = TempDir::new("media-src");
+            std::fs::write(dir.join("talk.mp3"), b"mp3").unwrap();
+            let picked: Value = desk.call("media_pick_paths", json!({ "kind": "audio", "paths": [dir.join("talk.mp3")] })).unwrap();
+            let added: Value = desk.call("media_add_standalone", json!({ "token": picked["token"], "items": [{ "index": 0 }] })).unwrap();
+            assert_eq!(added["rejected"][0]["reason"], crate::t!("core.media.no_space"));
+            assert!(std::fs::read_dir(&desk.data().media_dir).unwrap().next().is_none());
+        }
+    }
+}

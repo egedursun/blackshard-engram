@@ -32,6 +32,14 @@ pub fn download_url(url: &str) -> Cow<'_, str> {
     Cow::Borrowed(url)
 }
 
+pub fn java(real: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(java) = test::get(|s| s.java.clone()) {
+        return Some(java);
+    }
+    real()
+}
+
 pub fn free_space(real: impl FnOnce() -> Option<u64>) -> Option<u64> {
     #[cfg(test)]
     if let Some(free) = test::get(|s| s.free_space) {
@@ -51,6 +59,7 @@ pub mod test {
         pub exe_dir: Option<PathBuf>,
         pub mirror: Option<String>,
         pub free_space: Option<Option<u64>>,
+        pub java: Option<PathBuf>,
     }
 
     static CURRENT: Mutex<Option<Seams>> = Mutex::new(None);

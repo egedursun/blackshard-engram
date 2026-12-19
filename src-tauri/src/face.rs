@@ -458,6 +458,36 @@ pub fn clear_clone(conn: &Connection) -> AppResult<()> {
 }
 
 #[cfg(test)]
+pub fn place_for_tests(models_dir: &Path, except: Option<&str>) -> Option<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    fs::create_dir_all(&l.base).unwrap();
+    let mut skipped = None;
+    for asset in ASSETS {
+        if Some(asset.name) == except {
+            if let Placement::File(rel) = asset.placement {
+                skipped = Some(crate::media_harness::TestAsset { path: l.root.join(rel), bytes: asset.bytes, url: crate::media_harness::mirror_path(asset.url) });
+            }
+            continue;
+        }
+        match asset.placement {
+            Placement::File(rel) => crate::media_harness::place(&l.root.join(rel), asset.bytes),
+            Placement::Extract { into, files } => {
+                for (rel, bytes) in files {
+                    crate::media_harness::place(&l.root.join(into).join(rel), *bytes);
+                }
+            }
+        }
+        fs::write(marker(&l.base, asset.name), "ok").unwrap();
+    }
+    skipped
+}
+
+#[cfg(test)]
+pub fn finish_placed_for_tests(models_dir: &Path, name: &str) {
+    fs::write(marker(&layout(models_dir).base, name), "ok").unwrap();
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::fs::File;
