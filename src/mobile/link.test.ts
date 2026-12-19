@@ -218,9 +218,10 @@ describe("the link to the desktop", () => {
     const raw = (await l.call("bytes")) as ArrayBuffer;
     expect([...new Uint8Array(raw)]).toEqual([7, 8, 9]);
     expect(await l.upload("dna_add", new Uint8Array([1, 2]), { name: "x" })).toEqual({ echoed: "upload" });
-    const { Blob: NodeBlob } = await import("node:buffer");
     const progress: number[] = [];
-    expect(await l.stage(new NodeBlob([new Uint8Array(10)]) as unknown as Blob, "a.wav", (n) => progress.push(n))).toBe("/staging/a.wav");
+    const file = new Blob([new Uint8Array(10)]);
+    vi.spyOn(Blob.prototype, "slice").mockImplementation((start = 0, end = 10) => ({ arrayBuffer: async () => new Uint8Array(end - start).buffer }) as unknown as Blob);
+    expect(await l.stage(file, "a.wav", (n) => progress.push(n))).toBe("/staging/a.wav");
     expect(progress).toEqual([10]);
     await expect(l.call("fails")).rejects.toMatchObject({ code: "denied", message: "no" });
     await expect(l.call("bare")).rejects.toMatchObject({ code: "unknown" });

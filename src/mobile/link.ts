@@ -242,6 +242,7 @@ export class Link {
   private connecting: Promise<Connection> | null = null;
   private readonly handlers = new Map<string, Set<Handler>>();
   private events: Stream | null = null;
+  private eventsOpening: Promise<void> | null = null;
   private readonly listeners = new Set<(up: boolean) => void>();
 
   constructor(private pairing: Pairing | Ticket) {}
@@ -383,8 +384,15 @@ export class Link {
     }
   }
 
-  private async openEvents(): Promise<void> {
-    if (this.events) return;
+  private openEvents(): Promise<void> {
+    if (this.events) return Promise.resolve();
+    this.eventsOpening ??= this.startEvents().finally(() => {
+      this.eventsOpening = null;
+    });
+    return this.eventsOpening;
+  }
+
+  private async startEvents(): Promise<void> {
     const stream = await this.open();
     this.events = stream;
     await sendJson(stream, { t: "events" });
@@ -414,7 +422,7 @@ export class Link {
     }
     set.add(handler);
     if (this.events && first) await sendJson(this.events, { on: event }).catch(() => undefined);
-    else if (!this.events) void this.openEvents().catch(() => undefined);
+    else if (!this.events && !this.eventsOpening) void this.openEvents().catch(() => undefined);
     return () => {
       const current = this.handlers.get(event);
       if (!current) return;
