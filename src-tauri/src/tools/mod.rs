@@ -220,6 +220,7 @@ struct Inner {
     approvals: approval::Approvals,
     questions: question::Questions,
     machine: computer::Machine,
+    live_changed: tokio::sync::Notify,
 }
 
 #[derive(Clone, Default)]
@@ -332,6 +333,7 @@ impl Hub {
         if let Ok(mut map) = self.0.live.lock() {
             map.insert(id.to_string(), live);
         }
+        self.0.live_changed.notify_waiters();
         self.changed();
     }
 
@@ -424,13 +426,15 @@ impl Hub {
 
     pub async fn prepare(&self, data: &Arc<UserData>) {
         self.warm(data);
-        let started = Instant::now();
-        while started.elapsed() < TURN_WAIT {
-            let pending = registry::load(data).unwrap_or_default().iter().any(|e| e.enabled && !e.builtin() && self.live(&e.id).state == State::Connecting);
-            if !pending {
+        let deadline = tokio::time::Instant::now() + TURN_WAIT;
+        loop {
+            let changed = self.0.live_changed.notified();
+            tokio::pin!(changed);
+            changed.as_mut().enable();
+            let pending = registry::load(data).unwrap_or_default().iter().any(|e| e.enabled && !e.builtin() && matches!(self.live(&e.id).state, State::Connecting | State::Idle) && !self.remote(&e.id).is_some_and(|r| r.alive()));
+            if !pending || tokio::time::timeout_at(deadline, changed).await.is_err() {
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(120)).await;
         }
     }
 

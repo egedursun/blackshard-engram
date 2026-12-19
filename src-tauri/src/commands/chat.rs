@@ -113,6 +113,10 @@ async fn api_choice(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSet
 }
 
 pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings) -> AppResult<chat::TitleBackend> {
+    #[cfg(test)]
+    if let Some(endpoint) = test_model::endpoint() {
+        return Ok(chat::TitleBackend::Api { endpoint, model: "test/model".into(), info: None });
+    }
     match settings.provider {
         Provider::Claude => {
             let exe = chat::claude::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.claude_missing_hint")))?;
@@ -131,6 +135,15 @@ pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, set
 }
 
 async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>, specter: Option<&crate::search::specter_scope::SpecterScope>) -> AppResult<Backend> {
+    #[cfg(test)]
+    if let Some(endpoint) = test_model::endpoint() {
+        let memory = crate::search::photo_mcp::PhotoTools::new(std::sync::Arc::new(test_model::NoMemory));
+        let tools = Arc::new(match caller {
+            Some(caller) => state.tools_for(&tenant.profile_id)?.toolbox(memory, tenant, caller),
+            None => crate::tools::Toolbox::memory_only(memory),
+        });
+        return Ok(Backend::Api { endpoint, model: "test/model".into(), info: None, tools, _keep: None });
+    }
     let keep: chat::Keep = match (&caller, specter) {
         (Some(caller), None) => {
             let selection = caller.viewer(&*tenant.conn()?)?.specters;
@@ -245,7 +258,7 @@ pub async fn chat_settings_get(state: State<'_, AppState>) -> AppResult<ChatSett
 }
 
 #[crate::command]
-pub async fn chat_settings_set(app: AppHandle, state: State<'_, AppState>, settings: ChatSettings) -> AppResult<ChatSettings> {
+pub async fn chat_settings_set<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, settings: ChatSettings) -> AppResult<ChatSettings> {
     let tenant = state.active_data()?;
     let before = chat::load_settings(&tenant).ok().and_then(|s| crate::collective::presence::model_of(&s));
     let data = Arc::clone(&tenant);
@@ -438,7 +451,7 @@ pub async fn chat_attach(state: State<'_, AppState>, request: Request<'_>) -> Ap
 }
 
 #[crate::command]
-pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>) -> AppResult<ChatSendResult> {
+pub async fn chat_send<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>) -> AppResult<ChatSendResult> {
     let tenant = state.active_data()?;
     if crate::collective::threads::thread_of_session(&*tenant.conn()?, &session_id)?.is_some_and(|t| t.direction == "in") {
         return Err(AppError::Validation(crate::t!("core.collective.talk.read_only")));
@@ -446,13 +459,13 @@ pub async fn chat_send(app: AppHandle, state: State<'_, AppState>, session_id: S
     send(&app, &state, session_id, text, attachments, artifact, None).await
 }
 
-pub(crate) async fn send(app: &AppHandle, state: &AppState, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
+pub(crate) async fn send<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
     let tenant = state.active_data()?;
     send_as(app, state, tenant, session_id, text, attachments, artifact, origin).await
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
+pub(crate) async fn send_as<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
     let app = app.clone();
     valid_session(&session_id)?;
     let text = text.trim().to_string();
@@ -526,7 +539,7 @@ pub(crate) async fn send_as(app: &AppHandle, state: &AppState, tenant: Arc<UserD
 }
 
 #[crate::command]
-pub async fn chat_retry(app: AppHandle, state: State<'_, AppState>, message_id: String, restore_files: Option<bool>) -> AppResult<store::Message> {
+pub async fn chat_retry<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String, restore_files: Option<bool>) -> AppResult<store::Message> {
     valid_message(&message_id)?;
     let tenant = state.active_data()?;
     let data = Arc::clone(&tenant);
@@ -709,7 +722,7 @@ pub async fn chat_stop(state: State<'_, AppState>, session_id: String) -> AppRes
 }
 
 #[crate::command]
-pub async fn chat_speak(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<ChatSpeech> {
+pub async fn chat_speak<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String) -> AppResult<ChatSpeech> {
     valid_message(&message_id)?;
     let tenant = state.active_data()?;
     let inner = state.clone_inner();
@@ -836,7 +849,7 @@ where
 }
 
 #[crate::command]
-pub async fn chat_talk(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<ChatTalk> {
+pub async fn chat_talk<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String) -> AppResult<ChatTalk> {
     valid_message(&message_id)?;
     let tenant = state.active_data()?;
     let inner = state.clone_inner();
@@ -984,6 +997,37 @@ pub async fn chat_overview(state: State<'_, AppState>) -> AppResult<ChatOverview
 }
 
 #[cfg(test)]
+pub(crate) mod test_model {
+    static BASE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+    pub fn set(base: Option<String>) {
+        *BASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = base;
+    }
+
+    pub fn endpoint() -> Option<crate::chat::api::Endpoint> {
+        let base = BASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()?;
+        Some(crate::chat::api::Endpoint { base, vk: zeroize::Zeroizing::new("vk".to_string()) })
+    }
+
+    pub struct NoMemory;
+
+    impl crate::search::photo_mcp::PhotoBackend for NoMemory {
+        fn active_data(&self) -> Option<std::sync::Arc<crate::user_data::UserData>> {
+            None
+        }
+        fn client(&self) -> Option<crate::search::indexer::Client> {
+            None
+        }
+        fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<std::sync::Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+            Box::pin(async { Err("no image model in tests".to_string()) })
+        }
+        fn bridge(&self) -> Option<std::sync::Arc<crate::search::bridge::Bridge>> {
+            None
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -999,6 +1043,53 @@ mod tests {
 
         fn say(conn: &rusqlite::Connection, session: &str, role: &str, content: serde_json::Value, at: i64) -> store::Message {
             store::insert_message(conn, store::NewMessage { session_id: session, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_sent_message_gets_a_streamed_reply_a_title_and_can_be_retried() {
+            let t = TestApp::new("cmd-chat-send");
+            let model = crate::testing::MockModel::start(vec![crate::testing::MockModel::text(&["Mer", "haba!"]), crate::testing::MockModel::text(&["Yeniden merhaba!"])], "Kahve sohbeti").await;
+            let app = t.handle().clone();
+            let session = chat_create_session(caller(), t.state()).await.unwrap();
+            assert!(chat_send(caller(), app.clone(), t.state(), session.id.clone(), "   ".into(), Vec::new(), None).await.is_err(), "an empty message is refused");
+            assert!(chat_send(caller(), app.clone(), t.state(), session.id.clone(), "x".into(), vec!["a".into(); MAX_ATTACHMENTS + 1], None).await.is_err());
+            assert!(chat_send(caller(), app.clone(), t.state(), "kisa".into(), "x".into(), Vec::new(), None).await.is_err());
+            let sent = chat_send(caller(), app.clone(), t.state(), session.id.clone(), "Merhaba, kahve içelim mi?".into(), Vec::new(), None).await.unwrap();
+            assert_eq!((sent.user.role.as_str(), sent.assistant.status.as_str()), ("user", "streaming"));
+            assert_eq!(sent.session.title, chat::title_from("Merhaba, kahve içelim mi?"), "the first words name the conversation until the model names it");
+            let reply = crate::testing::reply_done(&t.app, &session.id, &sent.assistant.id).await;
+            assert_eq!(reply.status, "done", "{:?}", reply.error);
+            assert_eq!(reply.content["blocks"][0]["text"], "Merhaba!");
+            assert_eq!(reply.provider.as_deref(), Some("api"));
+            let asked = model.requests.lock().unwrap().iter().find(|r| r["stream"] == true).cloned().unwrap();
+            let said = asked["messages"].to_string();
+            assert!(said.contains("Merhaba, kahve içelim mi?") && asked["messages"][0]["role"] == "system", "the turn carries the persona prompt and the question");
+            assert!(asked["tools"].as_array().is_some_and(|t| !t.is_empty()), "the tools go with the turn");
+            chat_send(caller(), app.clone(), t.state(), session.id.clone(), "İkinci".into(), Vec::new(), None).await.unwrap();
+            let latest = store::messages(&t.data().conn().unwrap(), &session.id).unwrap().into_iter().filter(|m| m.role == "assistant").last().unwrap();
+            crate::testing::reply_done(&t.app, &session.id, &latest.id).await;
+            let retried = chat_retry(caller(), app.clone(), t.state(), latest.id.clone(), None).await.unwrap();
+            let again = crate::testing::reply_done(&t.app, &session.id, &retried.id).await;
+            assert_eq!(again.status, "done");
+            assert!(chat_retry(caller(), app.clone(), t.state(), sent.user.id.clone(), None).await.is_err(), "only a reply can be retried");
+            assert!(chat_speak(caller(), app.clone(), t.state(), again.id.clone()).await.is_err(), "without a voice clone nothing is spoken");
+            assert!(chat_talk(caller(), app.clone(), t.state(), again.id.clone()).await.is_err(), "without a face photo nothing talks");
+            assert!(chat_speak(caller(), app, t.state(), "yok".into()).await.is_err());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_reply_that_uses_a_tool_shows_the_call_and_a_failing_model_shows_the_error() {
+            let t = TestApp::new("cmd-chat-tool");
+            let note = json!({ "content": "Ege şekersiz kahve içer." });
+            let _model = crate::testing::MockModel::start(vec![crate::testing::MockModel::tool("c1", "memory_store", note), crate::testing::MockModel::text(&["Not aldım."])], "Başlık").await;
+            let app = t.handle().clone();
+            let session = chat_create_session(caller(), t.state()).await.unwrap();
+            let sent = chat_send(caller(), app.clone(), t.state(), session.id.clone(), "Bunu hatırla".into(), Vec::new(), None).await.unwrap();
+            let reply = crate::testing::reply_done(&t.app, &session.id, &sent.assistant.id).await;
+            assert_eq!(reply.status, "done", "{:?}", reply.error);
+            let blocks = reply.content["blocks"].as_array().unwrap();
+            assert!(blocks.iter().any(|b| b["type"] == "tool" && b["name"] == "memory_store" && b["status"] == "done"), "{blocks:?}");
+            assert!(crate::agent::all(&t.data().conn().unwrap(), &[crate::agent::Kind::Note]).unwrap().iter().any(|n| n.content.contains("şekersiz")), "the tool ran on this profile");
         }
 
         #[tokio::test(flavor = "multi_thread")]

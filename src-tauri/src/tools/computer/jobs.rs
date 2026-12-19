@@ -42,6 +42,7 @@ struct Job {
     log: PathBuf,
     pid: Option<u32>,
     kill: tokio_util::sync::CancellationToken,
+    changed: tokio::sync::Notify,
 }
 
 pub struct JobHandle(Arc<Job>);
@@ -70,6 +71,34 @@ fn size(path: &PathBuf) -> u64 {
 }
 
 impl Jobs {
+    async fn changed(&self, id: &str, seen: u64, until: tokio::time::Instant) {
+        let Some(job) = self.get(id) else { return };
+        let finished = job.changed.notified();
+        tokio::pin!(finished);
+        finished.as_mut().enable();
+        if lock(&job.view).status != "running" {
+            return;
+        }
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<()>();
+        let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+            if event.is_ok_and(|e| matches!(e.kind, notify::EventKind::Modify(_) | notify::EventKind::Create(_))) {
+                let _ = tx.send(());
+            }
+        });
+        let _watching = watcher.ok().and_then(|mut w| {
+            use notify::Watcher;
+            w.watch(&job.log, notify::RecursiveMode::NonRecursive).ok().map(|_| w)
+        });
+        if size(&job.log) > seen {
+            return;
+        }
+        tokio::select! {
+            _ = finished => {}
+            _ = rx.recv() => {}
+            _ = tokio::time::sleep_until(until) => {}
+        }
+    }
+
     fn get(&self, id: &str) -> Option<Arc<Job>> {
         lock(&self.all).get(id.trim()).cloned()
     }
@@ -177,7 +206,7 @@ impl Jobs {
         let mut stdin = child.stdin().take().ok_or("The command has no input.")?;
         let script = command.to_string();
         let view = JobView { id: id.clone(), session_id: session.to_string(), command: command.to_string(), cwd: cwd.to_string_lossy().into_owned(), status: "running", exit_code: None, started_at: crate::commands::now_ms(), finished_at: None, bytes: 0 };
-        let job = Arc::new(Job { view: Mutex::new(view.clone()), log, pid, kill: tokio_util::sync::CancellationToken::new() });
+        let job = Arc::new(Job { view: Mutex::new(view.clone()), log, pid, kill: tokio_util::sync::CancellationToken::new(), changed: tokio::sync::Notify::new() });
         lock(&self.all).insert(id.clone(), Arc::clone(&job));
         let app = app.cloned();
         let profile = profile.to_string();
@@ -209,6 +238,7 @@ impl Jobs {
                 view.bytes = size(&job.log);
                 view.clone()
             };
+            job.changed.notify_waiters();
             if let Some(app) = &app {
                 crate::alerts::emit_shown(app, &profile, EVENT, &finished);
             }
@@ -272,7 +302,10 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
                     }
                     return ok(result);
                 }
-                tokio::time::sleep(Duration::from_millis(300)).await;
+                tokio::select! {
+                    _ = ctx.machine.jobs.changed(&id, offset, deadline) => {}
+                    _ = cancel.cancelled() => {}
+                }
             }
         }
     }
