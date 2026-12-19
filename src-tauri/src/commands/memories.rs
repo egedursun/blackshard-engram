@@ -204,7 +204,7 @@ async fn import_audio(state: &AppState, request: &Request<'_>, book: Book) -> Ap
     .await
 }
 
-async fn transcribe(app: AppHandle, state: &AppState, book: Book, id: String, force: bool) -> AppResult<MemoryDto> {
+async fn transcribe<R: tauri::Runtime>(app: AppHandle<R>, state: &AppState, book: Book, id: String, force: bool) -> AppResult<MemoryDto> {
     poking(state, async {
         let tenant = state.active_data()?;
         valid_id(book, &id)?;
@@ -381,7 +381,7 @@ pub async fn memory_import_audio(state: State<'_, AppState>, request: Request<'_
 }
 
 #[crate::command]
-pub async fn memory_transcribe(app: AppHandle, state: State<'_, AppState>, memory_id: String, force: bool) -> AppResult<MemoryDto> {
+pub async fn memory_transcribe<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, memory_id: String, force: bool) -> AppResult<MemoryDto> {
     transcribe(app, &state, Book::Memories, memory_id, force).await
 }
 
@@ -436,7 +436,7 @@ pub async fn anecdote_import_audio(state: State<'_, AppState>, request: Request<
 }
 
 #[crate::command]
-pub async fn anecdote_transcribe(app: AppHandle, state: State<'_, AppState>, anecdote_id: String, force: bool) -> AppResult<MemoryDto> {
+pub async fn anecdote_transcribe<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, anecdote_id: String, force: bool) -> AppResult<MemoryDto> {
     transcribe(app, &state, Book::Anecdotes, anecdote_id, force).await
 }
 
@@ -524,6 +524,9 @@ mod tests {
                     anecdote_recording_file,
                     anecdote_recording_peaks,
                     anecdote_save_edit,
+                    memory_transcribe,
+                    anecdote_transcribe,
+                    anecdote_import_audio,
                     crate::commands::people::person_create
                 ],
             )
@@ -604,6 +607,26 @@ mod tests {
             ipc.call("anecdote_delete", json!({ "anecdoteId": recorded })).unwrap();
             ipc.call("anecdote_delete", json!({ "anecdoteId": id })).unwrap();
             assert!(ipc.call("list_anecdotes", json!({})).unwrap().as_array().unwrap().is_empty());
+        }
+
+        #[test]
+        fn uploaded_recordings_are_kept_and_transcription_waits_for_the_speech_model() {
+            let signed = Signed::new("memories-import");
+            let ipc = ipc(&signed);
+            let wav = signed.dir.join("ani.wav");
+            crate::audio::write_wav(&wav, &(0..16_000).map(|i| 0.4 * (i as f32 * 0.1).sin()).collect::<Vec<_>>()).unwrap();
+            let bytes = std::fs::read(&wav).unwrap();
+            let id = "a".repeat(32);
+            let saved = ipc.raw("memory_import_audio", bytes.clone(), &[("x-memory-id", &id), ("x-memory-when", "2001"), ("x-file-name", "ani.wav")]).unwrap();
+            assert_eq!(saved["durationMs"].as_i64(), Some(1000));
+            assert!(ipc.call("memory_transcribe", json!({ "memoryId": id, "force": false })).is_err(), "no speech model is installed");
+            transcribe(&signed, crate::memory::Book::Memories, &id, "deniz");
+            ipc.call("memory_save_edit", json!({ "memoryId": id, "text": "deniz kıyısı" })).unwrap();
+            assert!(ipc.call("memory_transcribe", json!({ "memoryId": id, "force": false })).is_err(), "an edited text is not overwritten without asking");
+            let teller = ipc.call("person_create", json!({ "person": { "name": "Ninem" } })).unwrap()["id"].as_str().unwrap().to_string();
+            let anecdote = "b".repeat(32);
+            ipc.raw("anecdote_import_audio", bytes, &[("x-memory-id", &anecdote), ("x-memory-when", "1999"), ("x-memory-teller", &teller), ("x-file-name", "hikaye.wav")]).unwrap();
+            assert!(ipc.call("anecdote_transcribe", json!({ "anecdoteId": anecdote, "force": true })).is_err());
         }
 
         #[test]

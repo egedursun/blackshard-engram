@@ -37,7 +37,7 @@ impl Node {
         match self.opensearch.as_mut() {
             Some(process) => process.alive(),
             #[cfg(test)]
-            None => self.lives.fetch_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |n| n.checked_sub(1)).is_ok(),
+            None => self.lives.try_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |n| n.checked_sub(1)).is_ok(),
             #[cfg(not(test))]
             None => false,
         }

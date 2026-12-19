@@ -649,5 +649,37 @@ mod tests {
             assert!(speech::cosine(&speech::from_blob(&print), &voice(0.0, 1.0)) > 0.99);
             mark_self(&conn, &second, "S9", 5).unwrap();
         }
+
+        #[test]
+        fn the_worker_finishes_typed_conversations_and_takes_the_next_item_from_each_open_profile_in_turn() {
+            let signed = crate::testdir::Signed::new("worker-queue");
+            let other = signed.another("Mert", "mertin-sifresi-1");
+            signed.state.open_in_background(&other, "mertin-sifresi-1", 5).unwrap();
+            let mine = signed.data();
+            let theirs = std::sync::Arc::clone(&signed.state.runtime(&other).unwrap().data);
+            let (first, second) = ("a".repeat(32), "b".repeat(32));
+            store::insert(&mine.conn().unwrap(), &first, "2026-01-01", None, "text", None, None, 0, "queued", 1).unwrap();
+            store::insert(&theirs.conn().unwrap(), &second, "2026-01-02", None, "text", None, None, 0, "queued", 1).unwrap();
+            let (start, _) = next_item(&signed.state, None).unwrap();
+            let (after, _) = next_item(&signed.state, Some(&start.data.profile_id)).unwrap();
+            assert_ne!(start.data.profile_id, after.data.profile_id, "profiles take turns");
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let app = ipc.app.handle().clone();
+            tauri::async_runtime::block_on(process(&signed.state, &app, &mine, &first, 0)).unwrap();
+            assert_eq!(store::row(&mine.conn().unwrap(), &first).unwrap().unwrap().status, "ready");
+            assert!(tauri::async_runtime::block_on(process(&signed.state, &app, &mine, &"c".repeat(32), 0)).is_err(), "an item that is gone is reported");
+            signed.state.experiences.report(&app, &mine.profile_id, Progress { id: second.clone(), stage: "models".into(), ..Default::default() });
+            assert_eq!(signed.state.experiences.progress().len(), 1);
+            signed.state.experiences.done(&app, &mine.profile_id, &second);
+            assert!(signed.state.experiences.progress().is_empty());
+            *signed.state.experiences.current.lock().unwrap() = Some(other.clone());
+            let before = signed.state.experiences.generation.load(Ordering::SeqCst);
+            signed.state.experiences.stop(&mine.profile_id);
+            assert_eq!(signed.state.experiences.generation.load(Ordering::SeqCst), before, "stopping another profile leaves the running item alone");
+            signed.state.experiences.stop(&other);
+            assert_eq!(signed.state.experiences.generation.load(Ordering::SeqCst), before + 1, "stopping its own profile interrupts it");
+            assert!(audio_dir(&mine).ends_with("experiences"));
+            assert!(!models_ready(&signed.state.models_dir));
+        }
     }
 }

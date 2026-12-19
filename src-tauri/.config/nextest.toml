@@ -9,3 +9,10 @@ leak-timeout = "500ms"
 [profile.ci]
 failure-output = "immediate-final"
 status-level = "fail"
+
+[test-groups]
+opensearch = { max-threads = 3 }
+
+[[profile.default.overrides]]
+filter = 'test(/^search::integration::/) | test(/^agent::(drawings|images|songs|index)::.*integration::/)'
+test-group = 'opensearch'

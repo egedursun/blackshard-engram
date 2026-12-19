@@ -974,6 +974,32 @@ mod tests {
             assert!(ipc.call("archive_drawing_delete", json!({ "id": "nope" })).is_err());
         }
 
+        #[test]
+        fn a_made_folder_is_browsed_through_the_commands_and_its_text_read_only_from_inside() {
+            use crate::testdir::{Ipc, Signed};
+            use serde_json::json;
+            let signed = Signed::new("archive-folder");
+            let data = signed.data();
+            let site = signed.dir.join("site");
+            std::fs::create_dir_all(site.join("css")).unwrap();
+            std::fs::write(site.join("index.html"), "<h1>Merhaba</h1>").unwrap();
+            std::fs::write(site.join("css/a.css"), "h1{}").unwrap();
+            std::fs::write(signed.dir.join("secret.txt"), "gizli").unwrap();
+            made::record(&data.conn().unwrap(), &site, "file", &made::Origin { session: None, speaker: None, source: "chat".into() }, 1).unwrap();
+            let id = made::all(&data.conn().unwrap()).unwrap()[0].id.clone();
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![archive_entries, archive_entry_text, archive_text, archive_item]);
+            let listed = ipc.call("archive_entries", json!({ "id": id })).unwrap();
+            let paths: Vec<&str> = listed.as_array().unwrap().iter().filter_map(|e| e["path"].as_str()).collect();
+            assert_eq!(paths, ["css/a.css", "index.html"]);
+            assert_eq!(ipc.call("archive_entry_text", json!({ "id": id, "path": "index.html" })).unwrap().as_str(), Some("<h1>Merhaba</h1>"));
+            assert!(ipc.call("archive_entry_text", json!({ "id": id, "path": "../secret.txt" })).is_err(), "nothing outside the folder is read");
+            assert!(ipc.call("archive_entry_text", json!({ "id": id, "path": "missing.html" })).is_err());
+            assert!(ipc.call("archive_entries", json!({ "id": "f".repeat(32) })).is_err());
+            assert_eq!(ipc.call("archive_item", json!({ "id": id })).unwrap()["kind"].as_str().map(|k| !k.is_empty()), Some(true));
+            std::fs::remove_dir_all(&site).unwrap();
+            assert!(ipc.call("archive_text", json!({ "id": id })).is_err(), "a made file that is gone is reported");
+        }
+
         fn page_of(data: &UserData, q: ArchiveQuery) -> ArchivePage {
             page(data, &q).unwrap()
         }

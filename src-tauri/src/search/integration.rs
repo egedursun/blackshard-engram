@@ -569,3 +569,68 @@ fn the_photo_round_indexes_ready_photos_and_waits_while_photo_analysis_is_paused
     assert_eq!(photos.stats.map(|s| s.total), Some(2));
     assert!(!service.photo_blocked());
 }
+
+#[test]
+fn a_ready_node_offers_memory_tools_grants_specters_and_counts_what_a_specter_may_see() {
+    use std::sync::atomic::AtomicUsize;
+    let (base, shared) = fake::start(fake::Cluster::default());
+    let port: u16 = base.rsplit(':').next().unwrap().parse().unwrap();
+    let dir = TempDir::new("specter-paths");
+    let data = Arc::new(UserData::open(dir.path(), A, crate::vault::Vault::for_tests(A)).unwrap());
+    let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Okul".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 1).unwrap();
+    let service = super::Service::default();
+    assert!(tauri::async_runtime::block_on(service.grant_specters_now(A)).is_err(), "nothing is granted before the node runs");
+    *service.0.node.lock().unwrap() = Some(super::node::Node::fake(port, Arc::new(AtomicUsize::new(1_000))));
+    service.open_profile(Arc::clone(&data), crate::i18n::Lang::Tr);
+    assert!(service.memory_tools_for(A).is_none(), "tools wait for the node to be ready");
+    service.update(|s| s.phase = super::Phase::Ready);
+    let tools = service.memory_tools_for(A).expect("a ready node offers the memory tools");
+    assert!(!tools.tool_list().is_empty());
+    assert!(service.mcp_url_for(A).is_none(), "no bridge runs in this test");
+    assert!(service.memory_tools_for(B).is_none(), "a profile that is not open gets nothing");
+    tauri::async_runtime::block_on(service.grant_specters_now(A)).unwrap();
+    let role = super::scopes::specter_role_name(A, &custom.id);
+    assert!(shared.lock().unwrap().security["roles"].contains_key(&role), "the Specter's role is written");
+    let selection = vec![custom.id.clone()];
+    let archive = tauri::async_runtime::block_on(service.specter_archive(A, &selection, crate::i18n::Lang::En, true)).unwrap();
+    assert!(!archive.is_empty());
+    let user = super::scopes::specter_user_name(A, &selection);
+    assert!(shared.lock().unwrap().security["internalusers"].contains_key(&user), "a Specter reads through its own user");
+    let first = tauri::async_runtime::block_on(service.specter_credentials(A, &selection)).unwrap().unwrap();
+    let again = tauri::async_runtime::block_on(service.specter_credentials(A, &selection)).unwrap().unwrap();
+    assert_eq!(first.password, again.password, "the Specter user is made once per open profile");
+    assert!(!tauri::async_runtime::block_on(service.visible_to(A, &selection, super::scopes::Item::Media("m1"))).unwrap(), "nothing is visible in an empty index");
+    assert!(tauri::async_runtime::block_on(service.specter_scope(A, &selection)).is_err(), "a Specter scope needs its bridge");
+    tauri::async_runtime::block_on(async { service.specters_changed(A) });
+    tauri::async_runtime::block_on(service.release_specter_scopes(A));
+    service.close_profile(A);
+    assert!(service.memory_tools_for(A).is_none());
+    let backend = super::scopes::ScopeBackend::new(service.clone(), Arc::new(super::scopes::Scope::new(Arc::clone(&data), crate::i18n::Lang::Tr)));
+    use super::photo_mcp::PhotoBackend;
+    assert!(backend.active_data().is_some() && backend.client().is_some() && backend.bridge().is_none());
+    service.shutdown();
+    assert!(service.client().is_none(), "shutting down stops the node");
+}
+
+#[test]
+fn photo_analysis_can_be_paused_resumed_and_discarded_without_downloading_anything() {
+    let dir = TempDir::new("vision-controls");
+    let service = super::Service::default();
+    assert!(service.vision_status().is_none(), "no status before the paths are known");
+    assert!(tauri::async_runtime::block_on(service.install_vision()).is_err());
+    let _ = service.0.vision.set(crate::vision::Layout::new(&dir.join("models")));
+    let status = service.vision_status().unwrap();
+    assert!(!status.ready && !status.paused && !status.downloading);
+    service.stop_vision(true);
+    assert!(service.vision_status().unwrap().paused);
+    assert!(tauri::async_runtime::block_on(service.install_vision()).is_err(), "a paused install does not start");
+    service.install_vision_in_background();
+    let refused = tauri::async_runtime::block_on(service.ready_embedder()).err().expect("no image model in this test");
+    if crate::vision::supported() {
+        assert!(refused.contains('%'), "the reason tells how far the download got: {refused}");
+    }
+    service.resume_vision();
+    assert!(!service.vision_status().unwrap().paused);
+    service.stop_vision(false);
+    assert!(service.embedder().is_none() && service.tagger().is_none());
+}

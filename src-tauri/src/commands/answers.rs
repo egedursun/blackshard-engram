@@ -115,7 +115,7 @@ pub async fn import_answer_audio(state: State<'_, AppState>, request: Request<'_
 }
 
 #[crate::command]
-pub async fn transcribe_answer(app: AppHandle, state: State<'_, AppState>, question_id: String, force: bool) -> AppResult<AnswerDto> {
+pub async fn transcribe_answer<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, question_id: String, force: bool) -> AppResult<AnswerDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
         validate_question_id(&question_id)?;
@@ -274,7 +274,8 @@ mod tests {
                     super::super::remove_answer_audio,
                     super::super::delete_answer,
                     super::super::recording_file,
-                    super::super::recording_peaks
+                    super::super::recording_peaks,
+                    super::super::transcribe_answer
                 ],
             )
         }
@@ -325,6 +326,20 @@ mod tests {
             ipc.call("delete_answer", json!({ "questionId": "C02-003" })).unwrap();
             assert!(ipc.call("recording_file", json!({ "questionId": "C02-003" })).unwrap().is_null());
             assert!(ipc.call("recording_peaks", json!({ "questionId": "C02-003", "bins": 32 })).is_err());
+        }
+
+        #[test]
+        fn an_uploaded_recording_is_kept_and_transcription_waits_for_the_speech_model() {
+            let signed = Signed::new("answers-import");
+            let ipc = ipc(&signed);
+            let wav = signed.dir.join("cevap.wav");
+            crate::audio::write_wav(&wav, &(0..16_000).map(|i| 0.4 * (i as f32 * 0.1).sin()).collect::<Vec<_>>()).unwrap();
+            let saved = ipc.raw("import_answer_audio", std::fs::read(&wav).unwrap(), &[("x-question-id", "C03-004"), ("x-file-name", "cevap%20kayd%C4%B1.wav")]).unwrap();
+            assert_eq!((saved["hasAudio"].as_bool(), saved["durationMs"].as_i64()), (Some(true), Some(1000)));
+            assert!(ipc.call("transcribe_answer", json!({ "questionId": "C03-004", "force": false })).is_err(), "no speech model is installed");
+            assert!(ipc.call("transcribe_answer", json!({ "questionId": "C09-999", "force": false })).is_err(), "an unknown answer");
+            ipc.call("save_answer_text", json!({ "questionId": "C04-001", "text": "yazılı" })).unwrap();
+            assert!(ipc.call("transcribe_answer", json!({ "questionId": "C04-001", "force": true })).is_err(), "a typed answer has no audio");
         }
 
         #[test]
