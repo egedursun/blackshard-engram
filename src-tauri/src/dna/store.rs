@@ -7,7 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
@@ -248,7 +248,7 @@ fn running_key(data: &UserData, id: &str) -> String {
     format!("{}:{id}", data.profile_id)
 }
 
-fn emit(app: &AppHandle, profile: &str, event: AnalysisEvent) {
+fn emit<R: Runtime>(app: &AppHandle<R>, profile: &str, event: AnalysisEvent) {
     let done = event.status == "done";
     crate::alerts::emit_shown(app, profile, super::ANALYSIS_EVENT, event);
     if done {
@@ -256,7 +256,7 @@ fn emit(app: &AppHandle, profile: &str, event: AnalysisEvent) {
     }
 }
 
-pub fn kick(app: AppHandle, data: Arc<UserData>) {
+pub fn kick<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>) {
     let owner = format!("{}:", data.profile_id);
     {
         let Ok(mut running) = RUNNING.lock() else { return };

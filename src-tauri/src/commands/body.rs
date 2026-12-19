@@ -116,14 +116,14 @@ fn prepare_inputs(sources: &[Option<PathBuf>], work: &Path) -> AppResult<Vec<Str
 }
 
 #[crate::command]
-pub async fn body_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
+pub async fn body_status<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
     Ok({
     body::status(&app, &state.models_dir, state.body_installing.load(Ordering::SeqCst))
 })
 }
 
 #[crate::command]
-pub async fn body_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
+pub async fn body_install<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<body::BodyStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.body_installing, super::common::already_downloading)?;
     inner.body_transfer.begin();
@@ -201,7 +201,7 @@ pub async fn get_body_clone(state: State<'_, AppState>) -> AppResult<Option<Body
 }
 
 #[crate::command]
-pub async fn create_body_clone(app: AppHandle, state: State<'_, AppState>, height_cm: f64, weight_kg: Option<f64>) -> AppResult<BodyCloneDto> {
+pub async fn create_body_clone<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, height_cm: f64, weight_kg: Option<f64>) -> AppResult<BodyCloneDto> {
     if !(MIN_HEIGHT_CM..=MAX_HEIGHT_CM).contains(&height_cm) {
         return Err(AppError::Validation(crate::t!("core.commands.body.height_range", min = MIN_HEIGHT_CM, max = MAX_HEIGHT_CM)));
     }

@@ -265,6 +265,7 @@ pub fn uv_calls(dir: &Path) -> Vec<String> {
 
 pub struct Desk {
     pub app: tauri::App<tauri::test::MockRuntime>,
+    pub webview: tauri::WebviewWindow<tauri::test::MockRuntime>,
     pub dir: TempDir,
     pub profile: String,
 }
@@ -275,9 +276,76 @@ impl Desk {
         let state = crate::state::AppState::open(dir.join("data")).unwrap();
         let profile = state.create_profile("Deniz", "1990-01-01", crate::profiles::Gender::Female, "gizli-sifre-1", crate::i18n::Lang::En, 1).unwrap();
         state.sign_in(&profile.id, "gizli-sifre-1", 2).unwrap();
-        let app = tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
+        use crate::commands::{body, dna, face, media, perception, profile_photo, speech, voice};
+        let app = tauri::test::mock_builder()
+            .invoke_handler(tauri::generate_handler![
+                speech::model_status,
+                speech::download_model,
+                speech::download_stop,
+                speech::transcribe_clip,
+                body::body_status,
+                body::body_install,
+                body::body_photos,
+                body::save_body_photo,
+                body::delete_body_photo,
+                body::get_body_clone,
+                body::create_body_clone,
+                body::delete_body_clone,
+                body::cancel_body,
+                dna::dna_status,
+                dna::dna_install,
+                dna::dna_remove,
+                dna::dna_files,
+                dna::dna_add,
+                dna::dna_upload_begin,
+                dna::dna_upload_chunk,
+                dna::dna_upload_finish,
+                dna::dna_upload_abort,
+                dna::dna_delete,
+                dna::dna_reanalyze,
+                dna::dna_section,
+                perception::perception_status,
+                perception::perception_install,
+                perception::perception_set,
+                perception::perception_remove,
+                perception::perception_retry,
+                media::media_pick_paths,
+                media::media_list,
+                media::media_add_standalone,
+                media::media_update_caption,
+                media::media_update_date,
+                media::media_delete,
+                voice::voice_model_status,
+                voice::install_voice_model,
+                voice::get_voice_clone,
+                voice::save_voice_clone_recording,
+                voice::create_voice_clone_from_entry,
+                voice::delete_voice_clone,
+                voice::list_voice_samples,
+                voice::synthesize_voice,
+                voice::cancel_voice,
+                voice::delete_voice_sample,
+                voice::voice_audio_peaks,
+                face::face_status,
+                face::face_install,
+                face::get_face_clone,
+                face::create_face_clone,
+                face::delete_face_clone,
+                face::cancel_face,
+                face::talk_status,
+                face::talk_sample,
+                face::talk_sample_cached,
+                profile_photo::get_profile_photo,
+                profile_photo::profile_photo_card,
+                profile_photo::save_profile_photo,
+                profile_photo::set_profile_photo_crop,
+                profile_photo::delete_profile_photo,
+            ])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
         tauri::Manager::manage(&app, state);
-        Self { app, dir, profile: profile.id }
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default()).build().unwrap();
+        Self { app, webview, dir, profile: profile.id }
     }
 
     pub fn handle(&self) -> tauri::AppHandle<tauri::test::MockRuntime> {
@@ -294,6 +362,34 @@ impl Desk {
 
     pub fn models(&self) -> PathBuf {
         self.state().models_dir.clone()
+    }
+
+    pub fn call<T: serde::de::DeserializeOwned>(&self, cmd: &str, args: serde_json::Value) -> Result<T, String> {
+        self.send(cmd, tauri::ipc::InvokeBody::Json(args), &[])
+    }
+
+    pub fn upload<T: serde::de::DeserializeOwned>(&self, cmd: &str, body: Vec<u8>, headers: &[(&str, &str)]) -> Result<T, String> {
+        self.send(cmd, tauri::ipc::InvokeBody::Raw(body), headers)
+    }
+
+    fn send<T: serde::de::DeserializeOwned>(&self, cmd: &str, body: tauri::ipc::InvokeBody, headers: &[(&str, &str)]) -> Result<T, String> {
+        let mut map = tauri::http::HeaderMap::new();
+        for (name, value) in headers {
+            map.insert(tauri::http::HeaderName::from_bytes(name.as_bytes()).unwrap(), tauri::http::HeaderValue::from_str(value).unwrap());
+        }
+        let request = tauri::webview::InvokeRequest {
+            cmd: cmd.into(),
+            callback: tauri::ipc::CallbackFn(0),
+            error: tauri::ipc::CallbackFn(1),
+            url: "tauri://localhost".parse().unwrap(),
+            body,
+            headers: map,
+            invoke_key: tauri::test::INVOKE_KEY.into(),
+        };
+        match tauri::test::get_ipc_response(&self.webview, request) {
+            Ok(body) => Ok(body.deserialize::<T>().unwrap()),
+            Err(error) => Err(error.get("message").and_then(serde_json::Value::as_str).map(str::to_string).unwrap_or_else(|| error.to_string())),
+        }
     }
 }
 
@@ -317,4 +413,60 @@ pub fn wav_bytes(samples: &[f32]) -> Vec<u8> {
 pub fn tone(ms: usize, amplitude: f32) -> Vec<f32> {
     let rate = crate::audio::SAMPLE_RATE as usize;
     (0..rate * ms / 1000).map(|i| amplitude * ((i as f32) * 2.0 * std::f32::consts::PI * 220.0 / rate as f32).sin()).collect()
+}
+
+pub const VOICE_WORKER: &str = r#"import json, math, struct, sys, wave
+print(json.dumps({'event': 'ready'}), flush=True)
+attempts = {}
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r.get('id', '')
+    if r.get('op') != 'synthesize':
+        print(json.dumps({'event': 'done', 'id': rid}), flush=True)
+        continue
+    text = r['text']
+    attempts[text] = attempts.get(text, 0) + 1
+    with open(r['output'] + '.log', 'a') as log:
+        log.write(text + '\n')
+    if 'unreadable' in text:
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'reference'}), flush=True)
+        continue
+    if 'broken' in text:
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'runtime', 'message': 'device lost\ntrace'}), flush=True)
+        continue
+    if 'silent' in text:
+        print(json.dumps({'event': 'done', 'id': rid, 'stop_reason': 'eos'}), flush=True)
+        continue
+    factor = 4.0 if ('stretch' in text or ('once' in text and attempts[text] == 1)) else 1.0
+    stop = 'max_length' if 'mumble' in text else 'eos'
+    seconds = max(len(text) / 14.0, 0.8) * factor
+    frames = int(16000 * seconds)
+    pad = int(16000 * 0.3)
+    with wave.open(r['output'], 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b'\x00\x00' * pad + b''.join(struct.pack('<h', int(9000 * math.sin(i * 0.07))) for i in range(frames)) + b'\x00\x00' * pad)
+    print(json.dumps({'event': 'done', 'id': rid, 'stop_reason': stop}), flush=True)
+"#;
+
+pub fn engine_files(resources: &Path, name: &str, worker: &str, extra: &[&str]) -> PathBuf {
+    let dir = resources.join(name);
+    write_worker(&dir, worker);
+    std::fs::write(dir.join("requirements.txt"), "numpy==2.0.0\n").unwrap();
+    for file in extra {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"").unwrap();
+    }
+    dir
+}
+
+#[cfg(unix)]
+pub fn ready_runtime(layout: &crate::pyengine::Layout, marker: &str, requirements: &Path) {
+    link_python(&layout.python());
+    std::fs::create_dir_all(&layout.base).unwrap();
+    std::fs::write(layout.base.join(marker), sha256(&std::fs::read(requirements).unwrap_or_default())).unwrap();
 }

@@ -21,7 +21,7 @@ pub async fn model_status(state: State<'_, AppState>) -> AppResult<ModelStatus> 
 }
 
 #[crate::command]
-pub async fn download_model(app: AppHandle, state: State<'_, AppState>) -> AppResult<ModelStatus> {
+pub async fn download_model<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<ModelStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.downloading, already_downloading)?;
     inner.speech_transfer.begin();

@@ -84,7 +84,7 @@ fn filters(images: bool, only: Option<&str>) -> Vec<(String, Vec<&'static str>)>
     out
 }
 
-async fn pick(app: AppHandle, images: bool, only: Option<&str>) -> AppResult<Vec<PathBuf>> {
+async fn pick<R: tauri::Runtime>(app: AppHandle<R>, images: bool, only: Option<&str>) -> AppResult<Vec<PathBuf>> {
     use tauri_plugin_dialog::DialogExt;
     let filters = filters(images, only);
     let picked = tauri::async_runtime::spawn_blocking(move || {
@@ -135,7 +135,7 @@ pub async fn media_list(state: State<'_, AppState>) -> AppResult<Vec<MediaDto>> 
 }
 
 #[crate::command]
-pub async fn attachments_add(app: AppHandle, state: State<'_, AppState>, owner_kind: String, owner_key: String) -> AppResult<Added> {
+pub async fn attachments_add<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, owner_kind: String, owner_key: String) -> AppResult<Added> {
     validate_owner(&owner_kind, &owner_key)?;
     let tenant = state.active_data()?;
     let (check_tenant, kind, key) = (tenant.clone(), owner_kind.clone(), owner_key.clone());
@@ -165,7 +165,7 @@ pub struct Picked {
 }
 
 #[crate::command]
-pub async fn media_pick(app: AppHandle, state: State<'_, AppState>, kind: String) -> AppResult<Option<Picked>> {
+pub async fn media_pick<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, kind: String) -> AppResult<Option<Picked>> {
     if kind != "video" && kind != "audio" {
         return Err(AppError::Validation(crate::t!("core.media.unsupported")));
     }

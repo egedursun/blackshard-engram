@@ -544,6 +544,16 @@ pub fn split_text(text: &str, max: usize) -> Vec<String> {
 }
 
 #[cfg(test)]
+pub fn test_assets() -> Vec<(&'static str, u64)> {
+    ASSETS.iter().map(|a| (a.path, a.bytes)).collect()
+}
+
+#[cfg(test)]
+pub fn test_url(index: usize) -> String {
+    ASSETS[index].url.trim_start_matches("https://huggingface.co/").to_string()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
