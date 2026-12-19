@@ -1,0 +1,62 @@
+name: OpenSearch for tests
+description: Starts the OpenSearch distribution and k-NN plugin the app installs, on 127.0.0.1:9200, for runners without service containers; opensearch-ready waits for it.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: "25"
+
+    - name: Cache the OpenSearch download
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/opensearch-download
+        key: opensearch-3.10.1-knn-3.10.1.0
+
+    - name: Download and unpack OpenSearch
+      shell: bash
+      run: |
+        set -euo pipefail
+        dl="$RUNNER_TEMP/opensearch-download"
+        mkdir -p "$dl"
+        fetch() {
+          if [ ! -f "$dl/$2" ]; then curl -fsSL --retry 5 -o "$dl/$2" "$1"; fi
+          if command -v sha256sum > /dev/null; then echo "$3  $dl/$2" | sha256sum -c -; else echo "$3  $dl/$2" | shasum -a 256 -c -; fi
+        }
+        unpack() {
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z x -y -bd -o"$2" "$1" > /dev/null; else unzip -q "$1" -d "$2"; fi
+        }
+        fetch https://repo1.maven.org/maven2/org/opensearch/distribution/integ-test-zip/opensearch/3.10.1/opensearch-3.10.1.zip opensearch.zip 258ebf6053b35e22c08f97678ac024341bb656c1b021181fce3817186778f8e6
+        fetch https://repo1.maven.org/maven2/org/opensearch/plugin/opensearch-knn/3.10.1.0/opensearch-knn-3.10.1.0.zip knn.zip c438f69f3ecf03252a495c3fa5280a5f1c990b176ff369f7afcb09d642ec84f5
+        home="$RUNNER_TEMP/opensearch"
+        rm -rf "$home" "$RUNNER_TEMP/opensearch-3.10.1"
+        unpack "$dl/opensearch.zip" "$RUNNER_TEMP"
+        mv "$RUNNER_TEMP/opensearch-3.10.1" "$home"
+        mkdir -p "$home/plugins/opensearch-knn"
+        unpack "$dl/knn.zip" "$home/plugins/opensearch-knn"
+        printf '\ndiscovery.type: single-node\nnetwork.host: 127.0.0.1\nhttp.port: 9200\n' >> "$home/config/opensearch.yml"
+        if [ "$RUNNER_OS" = "Windows" ]; then home="$(cygpath -w "$home")"; fi
+        echo "OPENSEARCH_TEST_HOME=$home" >> "$GITHUB_ENV"
+
+    - name: Start OpenSearch (macOS, Linux)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+      run: |
+        export OPENSEARCH_JAVA_HOME="$JAVA_HOME"
+        nohup "$OPENSEARCH_TEST_HOME/bin/opensearch" > "$RUNNER_TEMP/opensearch.log" 2> "$RUNNER_TEMP/opensearch.err.log" &
+
+    - name: Start OpenSearch (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+      run: |
+        $env:OPENSEARCH_JAVA_HOME = $env:JAVA_HOME
+        $bat = Join-Path $env:OPENSEARCH_TEST_HOME "bin\opensearch.bat"
+        $log = Join-Path $env:RUNNER_TEMP "opensearch.log"
+        $err = Join-Path $env:RUNNER_TEMP "opensearch.err.log"
+        Start-Process -FilePath $bat -RedirectStandardOutput $log -RedirectStandardError $err -NoNewWindow

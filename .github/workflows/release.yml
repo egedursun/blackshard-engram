@@ -3,9 +3,22 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/build-*.sh"
+      - "src-tauri/tauri.conf.json"
+      - "src-tauri/Cargo.toml"
+      - "src-tauri/build.rs"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   MACOSX_DEPLOYMENT_TARGET: "13.4"
+  PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
   BLACKSHARD_DEFAULT_COLLECTIVE_URL: ${{ vars.BLACKSHARD_DEFAULT_COLLECTIVE_URL }}
 
 permissions:
@@ -13,7 +26,7 @@ permissions:
 
 jobs:
   release:
-    name: Create the draft release
+    name: ${{ github.event_name == 'push' && 'Create the draft release' || 'Check the release (nothing is published)' }}
     runs-on: ubuntu-24.04
     outputs:
       id: ${{ steps.create.outputs.id }}
@@ -21,6 +34,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Check that the tag matches the app version
+        if: env.PUBLISH == 'true'
         shell: bash
         run: |
           version="$(node -p "require('./package.json').version")"
@@ -30,6 +44,7 @@ jobs:
           fi
 
       - name: Check that the Collective address is set
+        if: env.PUBLISH == 'true'
         shell: bash
         run: |
           case "${BLACKSHARD_DEFAULT_COLLECTIVE_URL}" in
@@ -41,6 +56,7 @@ jobs:
           esac
 
       - name: Create or reuse the draft release
+        if: env.PUBLISH == 'true'
         id: create
         shell: bash
         env:
@@ -207,11 +223,18 @@ jobs:
       - run: npm ci
 
       - name: Build and upload installers
+        if: env.PUBLISH == 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.release.outputs.id }}
+          args: --target ${{ matrix.target }}
+
+      - name: Build installers without publishing
+        if: env.PUBLISH != 'true'
+        uses: tauri-apps/tauri-action@v0
+        with:
           args: --target ${{ matrix.target }}
 
       - name: Package portable builds
@@ -278,6 +301,11 @@ jobs:
               FILE="$NAME.tar.gz"
               ;;
           esac
+          ls -l "$OUT/$FILE"
+          if [ "$PUBLISH" != "true" ]; then
+            echo "Built $FILE; this run publishes nothing."
+            exit 0
+          fi
           existing="$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" \
             | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=JSON.parse(d).find(x=>x.name===process.argv[1]);if(a)console.log(a.id)})' "$FILE")"

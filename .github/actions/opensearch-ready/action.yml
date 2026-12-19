@@ -1,0 +1,20 @@
+name: OpenSearch ready
+description: Waits for the OpenSearch that the opensearch action started and points the tests at it.
+
+runs:
+  using: composite
+  steps:
+    - name: Wait for OpenSearch
+      shell: bash
+      run: |
+        for _ in $(seq 1 120); do
+          if curl -fs "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s" > /dev/null; then
+            curl -fs http://127.0.0.1:9200/_cat/plugins
+            echo "TEST_OPENSEARCH_URL=http://127.0.0.1:9200" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "::error::OpenSearch did not start"
+        tail -n 80 "$RUNNER_TEMP/opensearch.log" "$RUNNER_TEMP/opensearch.err.log" "$OPENSEARCH_TEST_HOME"/logs/*.log || true
+        exit 1

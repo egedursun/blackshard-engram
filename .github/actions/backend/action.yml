@@ -1,0 +1,64 @@
+name: Backend toolchain
+description: Rust with clippy and coverage tools, the system libraries Tauri links, Python for the engine stand-ins, and stub sidecars.
+
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, llvm-tools-preview
+
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-llvm-cov,cargo-nextest
+
+    - uses: actions/setup-node@v5
+      with:
+        node-version: 22
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+
+    - uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: src-tauri
+
+    - name: Install Linux dependencies
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good bubblewrap
+
+    - name: Install Windows dependencies
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $root = $env:VCPKG_INSTALLATION_ROOT
+        & "$root\vcpkg.exe" install zlib:x64-windows-static-md
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $lib = Join-Path $root "installed\x64-windows-static-md\lib"
+        Get-ChildItem $lib -Filter *.lib | ForEach-Object { Write-Host "zlib candidate: $($_.Name)" }
+        $known = "zlibstatic.lib", "zlib.lib", "zs.lib", "z.lib" | Where-Object { Test-Path (Join-Path $lib $_) }
+        if (-not $known) {
+          $found = Get-ChildItem $lib -Filter *.lib | Where-Object { $_.Name -match "z" } | Select-Object -First 1
+          if (-not $found) { throw "vcpkg did not produce a static zlib library in $lib" }
+          Copy-Item $found.FullName (Join-Path $lib "zlib.lib")
+        }
+        "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: Stub sidecars and resources
+      shell: bash
+      run: |
+        TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
+        EXT=""; case "$TRIPLE" in *windows*) EXT=".exe" ;; esac
+        mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine src-tauri/resources/image-engine src-tauri/resources/music-engine src-tauri/resources/voice-engine src-tauri/resources/talk-engine src-tauri/resources/perception-engine src-tauri/resources/dna-engine dist
+        echo "<!doctype html>" > dist/index.html
+        touch "src-tauri/binaries/uv-$TRIPLE$EXT" "src-tauri/binaries/ffmpeg-$TRIPLE$EXT" "src-tauri/binaries/ffprobe-$TRIPLE$EXT" "src-tauri/binaries/blackshard-winbox-$TRIPLE$EXT"
+
+    - name: Check that the music engine can write MP3 here
+      shell: bash
+      run: |
+        python -m pip install --quiet soundfile==0.14.0 numpy
+        python -c "import numpy, soundfile, tempfile, os; p = os.path.join(tempfile.mkdtemp(), 'a.mp3'); soundfile.write(p, numpy.zeros((48000, 2), 'float32'), 48000, format='MP3', subtype='MPEG_LAYER_III'); assert os.path.getsize(p) > 0"

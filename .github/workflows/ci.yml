@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,21 +12,35 @@ concurrency:
 
 env:
   MACOSX_DEPLOYMENT_TARGET: "13.4"
+  CARGO_TERM_COLOR: always
 
 jobs:
   frontend:
-    name: Frontend
-    runs-on: ubuntu-24.04
+    name: Frontend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run test:ui
-      - run: npx vite build
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        if: runner.os == 'Linux'
+        run: npm run typecheck
+      - name: Build
+        if: runner.os == 'Linux'
+        run: npx vite build
+      - name: Unit and integration tests with coverage (at least 80 %)
+        if: runner.os == 'Linux'
+        run: npm run test:coverage:frontend -- --fail-under=80
+      - name: Unit and integration tests
+        if: runner.os != 'Linux'
+        run: npm run test:frontend
 
   protocol:
     name: Collective protocol (${{ matrix.os }})
@@ -49,68 +64,60 @@ jobs:
       - run: cargo clippy --all-targets --features vectors -- -D warnings
       - run: cargo test
 
+  backend-linux:
+    name: Backend (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    services:
+      opensearch:
+        image: opensearchproject/opensearch:3.10.1
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: "true"
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -fs http://127.0.0.1:9200/_cluster/health || exit 1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 60
+    env:
+      TEST_OPENSEARCH_URL: http://127.0.0.1:9200
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/backend
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets
+      - name: Prepare the workspace sandbox
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          cargo build --release --locked --manifest-path crates/relay/Cargo.toml --target-dir src-tauri/target
+          echo "$PWD/src-tauri/target/release" >> "$GITHUB_PATH"
+      - name: Unit and integration tests with coverage (at least 80 %)
+        run: npm run test:coverage:backend -- --fail-under=80
+      - name: Coverage summary
+        if: always()
+        run: cat coverage/backend/summary.txt || true
+
   backend:
     name: Backend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-24.04, windows-latest]
+        os: [macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good
-      - name: Install Windows dependencies
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $root = $env:VCPKG_INSTALLATION_ROOT
-          & "$root\vcpkg.exe" install zlib:x64-windows-static-md
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $lib = Join-Path $root "installed\x64-windows-static-md\lib"
-          Get-ChildItem $lib -Filter *.lib | ForEach-Object { Write-Host "zlib candidate: $($_.Name)" }
-          $known = "zlibstatic.lib", "zlib.lib", "zs.lib", "z.lib" | Where-Object { Test-Path (Join-Path $lib $_) }
-          if (-not $known) {
-            $found = Get-ChildItem $lib -Filter *.lib | Where-Object { $_.Name -match "z" } | Select-Object -First 1
-            if (-not $found) { throw "vcpkg did not produce a static zlib library in $lib" }
-            Copy-Item $found.FullName (Join-Path $lib "zlib.lib")
-          }
-          "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Stub sidecars and resources
-        shell: bash
-        run: |
-          TRIPLE="$(rustc -vV | sed -n 's/^host: //p')"
-          EXT=""; case "$TRIPLE" in *windows*) EXT=".exe" ;; esac
-          mkdir -p src-tauri/binaries src-tauri/resources/face-engine src-tauri/resources/body-engine src-tauri/resources/image-engine src-tauri/resources/music-engine src-tauri/resources/voice-engine src-tauri/resources/talk-engine src-tauri/resources/perception-engine src-tauri/resources/dna-engine dist
-          echo "<!doctype html>" > dist/index.html
-          touch "src-tauri/binaries/uv-$TRIPLE$EXT" "src-tauri/binaries/ffmpeg-$TRIPLE$EXT" "src-tauri/binaries/ffprobe-$TRIPLE$EXT" "src-tauri/binaries/blackshard-winbox-$TRIPLE$EXT"
-      - name: Check that the music engine can write MP3 here
-        shell: bash
-        run: |
-          python -m pip install --quiet soundfile==0.14.0 numpy
-          python -c "import numpy, soundfile, tempfile, os; p = os.path.join(tempfile.mkdtemp(), 'a.mp3'); soundfile.write(p, numpy.zeros((48000, 2), 'float32'), 48000, format='MP3', subtype='MPEG_LAYER_III'); assert os.path.getsize(p) > 0"
+      - uses: ./.github/actions/opensearch
+      - uses: ./.github/actions/backend
       - name: Clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets ${{ runner.os == 'macOS' && '-- -D warnings' || '' }}
-      - name: Prepare the workspace sandbox (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get install -y bubblewrap
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          cargo build --release --locked --manifest-path crates/relay/Cargo.toml
-          echo "$PWD/crates/relay/target/release" >> "$GITHUB_PATH"
       - name: Windows workspace sandbox helper
         if: runner.os == 'Windows'
-        run: cargo test --locked --manifest-path crates/winbox/Cargo.toml -- --include-ignored --nocapture
-      - name: Tests
-        working-directory: src-tauri
-        run: cargo test --lib
+        run: cargo test --locked --manifest-path crates/winbox/Cargo.toml --target-dir src-tauri/target -- --include-ignored --nocapture
+      - uses: ./.github/actions/opensearch-ready
+      - name: Unit and integration tests
+        run: npm run test:backend
