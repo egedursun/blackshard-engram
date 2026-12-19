@@ -1,0 +1,25 @@
+name: Probe
+
+on:
+  push:
+    branches: [ci-green-probe]
+
+jobs:
+  windows-cleanup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/backend
+      - name: The four tests that held their folder, five times
+        shell: pwsh
+        working-directory: src-tauri
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP "probe-tmp"
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          $env:TMP = $tmp; $env:TEMP = $tmp; $env:TMPDIR = $tmp
+          cargo nextest run --locked --lib --stress-count 5 -E 'test(/servers_are_listed_saved_switched_and_deleted_through_the_commands|the_hourly_token_limit_holds_messages_and_a_model_failure_requeues_them|another_profile_uses_these_tools_as_a_connected_server_and_the_address_is_per_conversation|session_server_serves_agent_memory_and_documents_to_the_right_person|resetting_a_hub_drops_a_connection_that_is_still_being_made/)'
+          $code = $LASTEXITCODE
+          $left = Get-ChildItem $tmp | Where-Object { $_.Name -notmatch '^MSBuildTemp[0-9a-f]{32}$' -and $_.Name -notmatch '^\.tmp' }
+          Write-Host "leftovers: $($left.Count)"
+          $left | ForEach-Object { Write-Host "  $($_.Name)" }
+          if ($code -ne 0 -or $left.Count -gt 0) { exit 1 }
