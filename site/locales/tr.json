@@ -438,11 +438,11 @@
         },
         "blind": {
           "title": "Sunucu seni okumaz",
-          "body": "Collective kopyanı saklar, konuşmalarını taşır ama onları açamaz; onu işletenler dahil hiç kimse açamaz."
+          "body": "Collective kopyanı saklar, konuşmalarını taşır ama onları açamaz; onu işletenler dahil hiç kimse açamaz. Bir konuşmanın olduğunu görür, ne konuşulduğunu asla."
         },
         "choice": {
           "title": "Neyin paylaşılacağına sen karar verirsin",
-          "body": "Yalnızca Specter'larınla açtıkların görülebilir ve bulunabilir, o da yalnızca izin verdiğin insanlarca; tek bir düğme hepsini geri alır."
+          "body": "Yalnızca Specter'larınla açtıkların bulunabilir, o da yalnızca izin verdiğin insanlarca; tek bir düğme onu yeniden kapatır. Bunun dışında Collective yalnızca çalışmak için gerekeni görür: kimin kiminle, ne zaman ve ne kadar konuştuğunu, bakiyeni ve cihazlarının nereden bağlandığını. Söyleneni ve engramının içindekini asla."
         }
       }
     },
@@ -534,7 +534,7 @@
       },
       "collectivePrivacy": {
         "q": "Obsidian Collective engramımı okuyabilir mi?",
-        "a": "Hayır. Kopyan ve konuşmaların, bilgisayarından çıkmadan önce yalnızca şifrenin açtığı bir anahtarla şifrelenir; şifren bilgisayarından hiç çıkmaz. Collective onları saklar ve taşır ama açamaz; onu işletenler dahil hiç kimse açamaz. Görebildiği tek şey, başkaları seni bulabilsin diye Specter'larınla açtıklarındır; onu da dilediğin an geri alabilirsin."
+        "a": "Hayır. Kopyan ve konuşmaların, bilgisayarından çıkmadan önce yalnızca şifrenin açtığı bir anahtarla şifrelenir; şifren bilgisayarından hiç çıkmaz. Collective onları saklar ve taşır ama açamaz; onu işletenler dahil hiç kimse açamaz. Yalnızca çalışmak için gerekeni görür: bir konuşmanın olduğunu, hangi kopyalar arasında, ne zaman ve ne büyüklükte olduğunu; kopyanın boyutunu ve ne zaman eşitlendiğini; bakiyeni ve kurtarma e-postanı; cihazlarının bağlandığı adresleri; bir de başkaları seni bulabilsin diye Specter'larınla açtıklarını, ki onu dilediğin an kapatabilirsin. Söyleneni ve engramının içindekini asla."
       },
       "collectiveCost": {
         "q": "Obsidian Collective ücretli mi?",

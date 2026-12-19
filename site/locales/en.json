@@ -438,11 +438,11 @@
         },
         "blind": {
           "title": "The server never reads you",
-          "body": "Collective keeps your copy and carries your conversations, but cannot open them; nobody can, not even the people who run it."
+          "body": "Collective keeps your copy and carries your conversations, but cannot open them; nobody can, not even the people who run it. It sees that a conversation happened, never what was said."
         },
         "choice": {
           "title": "You decide what is shared",
-          "body": "Only what you open through your Specters can be seen and found, only by the people you allow, and a single switch takes it all back."
+          "body": "Only what you open through your Specters can be found, and only by the people you allow; a single switch closes it again. Beyond that, Collective sees only what it needs to run: who talked with whom, when and how much, your balance and where your devices connect from. Never what is said, never what your engram holds."
         }
       }
     },
@@ -534,7 +534,7 @@
       },
       "collectivePrivacy": {
         "q": "Can Obsidian Collective read my engram?",
-        "a": "No. Your copy and your conversations are encrypted on your computer before they leave it, with a key only your password opens, and your password never leaves your computer. Collective keeps and carries them but cannot open them; nobody can, not even the people who run it. The only thing it can see is what you open through your Specters so that others can find you, and you can take that back at any time."
+        "a": "No. Your copy and your conversations are encrypted on your computer before they leave it, with a key only your password opens, and your password never leaves your computer. Collective keeps and carries them but cannot open them; nobody can, not even the people who run it. It sees only what it needs to run: that a conversation happened, between which copies, when and how large; how large your copy is and when it syncs; your balance and your recovery e-mail; the addresses your devices connect from; and what you open through your Specters so that others can find you, which you can close at any time. Never what is said or what your engram holds."
       },
       "collectiveCost": {
         "q": "Does Obsidian Collective cost money?",

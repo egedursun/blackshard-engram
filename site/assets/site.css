@@ -1913,7 +1913,12 @@ button {
   gap: 20px;
 }
 
+.vision-text .kicker {
+  flex-wrap: wrap;
+}
+
 .soon {
+  white-space: nowrap;
   padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -1927,6 +1932,10 @@ button {
 
 .cx-head {
   margin-top: clamp(96px, 12vw, 150px);
+}
+
+.cx-grid .h4 {
+  min-height: calc(2em * 1.32);
 }
 
 .cx-trust {
@@ -2511,6 +2520,40 @@ button {
 }
 
 @media (max-width: 600px) {
+  .vision-text .kicker {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .cx-grid .facet {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 12px 14px;
+    padding: 20px 20px 22px;
+  }
+
+  .cx-grid .facet .badge-icon {
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    border-radius: 11px;
+  }
+
+  .cx-grid .facet .badge-icon .i {
+    width: 17px;
+    height: 17px;
+  }
+
+  .cx-grid .h4 {
+    min-height: 0;
+  }
+
+  .cx-grid .facet p {
+    grid-column: 1 / -1;
+  }
+
   .cx-trust {
     padding: 28px 20px;
     border-radius: 26px;
