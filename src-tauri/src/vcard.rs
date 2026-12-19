@@ -402,4 +402,21 @@ mod tests {
         assert_eq!(cards.iter().map(|c| c.person.name.as_str()).collect::<Vec<_>>(), vec!["Ayla", "Cem"]);
         assert!(cards[0].person.dates.is_empty());
     }
+
+    #[test]
+    fn phone_and_mail_types_become_translated_labels() {
+        let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Cem\r\nTEL;TYPE=FAX:111\r\nTEL;TYPE=PAGER:222\r\nTEL;TYPE=iPhone:333\r\nTEL;TYPE=MAIN:444\r\nTEL;TYPE=OTHER:555\r\nEMAIL;TYPE=HOME:cem@ev.com\r\nEMAIL;TYPE=SCHOOL:cem@okul.edu\r\nTEL;TYPE=WORK;TYPE=VOICE:666\r\nEND:VCARD\r\n";
+        for lang in crate::i18n::Lang::ALL {
+            let card = crate::i18n::within(lang, || parse(text.as_bytes()).remove(0).person);
+            let label = |value: &str| card.contacts.iter().find(|c| c.value == value).and_then(|c| c.label.clone());
+            assert_eq!(label("111"), Some(crate::i18n::t_in(lang, "core.people.label.fax")), "{lang:?}");
+            assert_eq!(label("222"), Some(crate::i18n::t_in(lang, "core.people.label.pager")));
+            assert_eq!(label("333").as_deref(), Some("iPhone"));
+            assert_eq!(label("444"), Some(crate::i18n::t_in(lang, "core.people.label.main")));
+            assert_eq!(label("555"), Some(crate::i18n::t_in(lang, "core.people.label.other")));
+            assert_eq!(label("cem@ev.com"), Some(crate::i18n::t_in(lang, "core.people.label.home")));
+            assert_eq!(label("cem@okul.edu"), Some(crate::i18n::t_in(lang, "core.people.label.school")));
+            assert_eq!(label("666"), Some(crate::i18n::t_in(lang, "core.people.label.work")));
+        }
+    }
 }
