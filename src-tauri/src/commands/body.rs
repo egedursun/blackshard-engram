@@ -389,7 +389,7 @@ for line in sys.stdin:
                 photo(&desk, &slot.to_string(), png(480, 480)).unwrap();
             }
             assert_eq!(create(&desk, 170.0, None).unwrap_err(), crate::t!("core.commands.body.photo_missing", photo = PHOTO_SLOTS));
-            photo(&desk, "7", png(2100, 1200)).unwrap();
+            photo(&desk, "7", png(2060, 480)).unwrap();
             let made = create(&desk, 172.0, Some(68.5)).unwrap();
             assert_eq!((made["heightCm"].as_f64(), made["weightKg"].as_f64(), made["coverage"].as_f64()), (Some(172.0), Some(68.5), Some(1.0)));
             assert_eq!(made["photosChanged"], false);
