@@ -610,10 +610,12 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_queued_message_is_claimed_answered_and_the_reply_goes_back_sealed() {
             let w = world("incoming-answer").await;
+            let _judge = crate::testing::MockModel::start(Vec::new(), "4").await;
             let incoming = queue(&w, "Merhaba Deniz, nasılsın?").await;
             w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
             kick(w.app.handle(), Arc::clone(&w.owner.data));
             until("the turn", || !turns::sent().is_empty()).await;
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [] }));
             let sent = turns::sent()[0].clone();
             assert_eq!(sent.text, "Merhaba Deniz, nasılsın?");
             assert_eq!(sent.origin.as_ref().unwrap()["from"], w.caller_id.as_str());
@@ -636,7 +638,9 @@ mod tests {
             let back = talk::read_reply(&w.caller, &incoming.id, &reply_id, 1, &owner_key).await.unwrap();
             assert_eq!(back.head.text, "Cevap: Merhaba Deniz, nasılsın?");
             assert_eq!(threads::exchange(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().1, "Cevap: Merhaba Deniz, nasılsın?");
-            until("the desk to empty", || busy(&w.owner.id) == 0).await;
+            until("the clone's own rating", || threads::tracked(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().unwrap().rating == Some(4)).await;
+            until("the desk to settle", || busy(&w.owner.id) == 0 && with_desk(&w.owner.id, |d| !d.pulling)).await;
+            assert_eq!(turns::sent().len(), 1, "an answered message is taken once");
         }
 
         #[tokio::test(flavor = "multi_thread")]

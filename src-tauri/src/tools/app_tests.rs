@@ -25,6 +25,13 @@ impl Desk {
         let text: String = result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n");
         (result.is_error != Some(true), text)
     }
+
+    async fn replies(&self, count: usize) -> String {
+        let state = self.t.state();
+        let messages = || crate::chat::store::messages(&self.data.conn().unwrap(), &self.session).unwrap();
+        crate::testing::wait_until(&self.t.app, crate::chat::MESSAGE_EVENT, || !state.chat.is_running(&self.session) && messages().iter().filter(|m| m.role == "assistant" && m.status != "streaming").count() >= count).await;
+        serde_json::to_string(&messages()).unwrap()
+    }
 }
 
 fn json_in(text: &str) -> Value {
@@ -45,6 +52,8 @@ mod integration {
         let (ok, started) = d.call("agent_run", json!({ "tasks": [{ "title": "Dağ", "prompt": "Dağı anlat" }, { "title": "Göl", "prompt": "Gölü anlat" }] })).await;
         assert!(ok, "{started}");
         let run_id = json_in(&started)["run_id"].as_str().map(str::to_string).expect("a background run has an id");
+        let reports = d.replies(1).await;
+        assert!(reports.contains("Dağ") && reports.contains("Göl"), "the finished helpers report back into the conversation: {reports}");
         let (ok, waited) = d.call("agent_wait", json!({ "run_id": run_id, "timeout": 60 })).await;
         assert!(ok && waited.contains("deniz mavi"), "{waited}");
         let (ok, listed) = d.call("agent_list", json!({})).await;
@@ -71,11 +80,13 @@ mod integration {
         assert!(!ok && said == crate::t!("core.subagents.empty_message"), "{said}");
         let (ok, said) = d.call("agent_message", json!({ "run_id": run_id, "index": 0, "message": "En yükseğini de söyle" })).await;
         assert!(ok && said.contains("resumed"), "{said}");
+        assert!(d.replies(1).await.contains("dağlar yüksek"), "the resumed helper reports back into the conversation");
         let (ok, waited) = d.call("agent_wait", json!({ "run_id": run_id, "timeout": 60 })).await;
         assert!(ok && waited.contains("dağlar yüksek"), "{waited}");
         let transcript = crate::agent::subagents::transcript(&d.data.conn().unwrap(), &run_id, 0).unwrap().unwrap();
         assert!(serde_json::to_string(&transcript).unwrap().contains("En yükseğini de söyle"), "the follow-up is part of the helper's transcript");
         assert!(crate::commands::tools::helper_message(crate::testing::caller(), d.t.handle().clone(), d.t.state(), run_id.clone(), 0, "Bir de nehirler".into()).await.unwrap());
+        d.replies(2).await;
         let (ok, waited) = d.call("agent_wait", json!({ "run_id": run_id, "timeout": 60 })).await;
         assert!(ok && waited.contains("dağlar yüksek"), "{waited}");
         assert!(crate::commands::tools::helper_message(crate::testing::caller(), d.t.handle().clone(), d.t.state(), "yok".into(), 0, "x".into()).await.is_err());
