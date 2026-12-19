@@ -70,6 +70,8 @@ describe("display helpers", () => {
     setDeviceLanguage("en");
     expect(initialOf("ilker")).toBe("I");
     expect(initialOf("   ")).toBe("?");
+    expect(initialOf("😀 Deniz")).toBe("😀");
+    expect(initialOf("𝒜da")).toBe("𝒜");
   });
 
   test("subtitle joins relation, nickname and work", () => {

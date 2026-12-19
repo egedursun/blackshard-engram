@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -8,6 +8,7 @@ import type { Experience, ExperienceSpeaker, Profile } from "@/lib/api";
 import { resetExperienceImport } from "@/lib/experience-import";
 import { experienceShortDate } from "@/lib/experiences";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
+import { prefs } from "@/lib/utils";
 import { NOW, experience, idleTask, modelReady } from "@/test/engram-fixtures";
 
 import { ExperiencesPage } from "./experiences-page";
@@ -214,5 +215,33 @@ describe("speakers and line speakers", () => {
     await user.selectOptions(within(again).getByLabelText(t.experiences.dialogue.changeLineSpeaker), "__new__");
     await waitFor(() => expect(commandCalls("experience_update_segment")[1]?.args).toMatchObject({ speaker: "s9" }));
     expect(commandCalls("experience_new_speaker")[0]?.args).toEqual({ id: "e1" });
+  });
+});
+
+describe("experience list filters", () => {
+  test("two filter changes in the same moment both stick", async () => {
+    setDeviceLanguage("en");
+    backend([E1, E2]);
+    renderPage();
+    await aside().findByText(t.experiences.page.count(2));
+    fireEvent.click(aside().getByRole("button", { name: new RegExp(t.common.filters) }));
+    const person = aside().getByLabelText(t.experiences.page.filterByPerson);
+    const kind = aside().getByLabelText(t.experiences.page.filterByKind);
+    const onChange = (el: HTMLElement) => {
+      const key = Object.keys(el).find((k) => k.startsWith("__reactProps$"))!;
+      return (el as unknown as Record<string, { onChange: (e: { target: { value: string } }) => void }>)[key].onChange;
+    };
+    await act(async () => {
+      await new Promise<void>((done) =>
+        setTimeout(() => {
+          onChange(person)({ target: { value: "Ayşe" } });
+          onChange(kind)({ target: { value: "text" } });
+          done();
+        }, 0),
+      );
+    });
+    const saved = JSON.parse(prefs.get("blackshard.experiences.view.prof1") ?? "{}");
+    expect(saved).toMatchObject({ person: "Ayşe", kind: "text" });
+    expect(aside().getByText(t.experiences.page.countFiltered(1, 2))).toBeInTheDocument();
   });
 });

@@ -58,6 +58,7 @@ export const people: Messages["people"] = {
     addFirstDateHint: "A birthday, an anniversary… Your twin remembers these days.",
     addFirstContact: "Add contact details",
     allSaved: "All changes saved",
+    photoFailed: (name: string, reason: string) => `${name} was saved, but the photo couldn't be added: ${reason}`,
     shortcut: (keys: string) => `Save with ${keys}`,
     added: (date: string) => `Added on ${date}`,
     newTitle: "New person",
