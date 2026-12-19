@@ -175,7 +175,7 @@ impl Jobs {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn start(&self, app: Option<&AppHandle>, profile: &str, session: &str, command: &str, mut cmd: tokio::process::Command, cwd: PathBuf, log_dir: PathBuf, done: Option<Done>) -> Result<JobView, String> {
+    pub fn start<R: tauri::Runtime>(&self, app: Option<&AppHandle<R>>, profile: &str, session: &str, command: &str, mut cmd: tokio::process::Command, cwd: PathBuf, log_dir: PathBuf, done: Option<Done>) -> Result<JobView, String> {
         let running = lock(&self.all).values().filter(|j| {
             let v = lock(&j.view);
             v.session_id == session && v.status == "running"
@@ -270,13 +270,13 @@ pub fn tools() -> Vec<Tool> {
     ]
 }
 
-fn owned(ctx: &Ctx<'_>, id: &str) -> Option<JobView> {
+fn owned<R: tauri::Runtime>(ctx: &Ctx<'_, R>, id: &str) -> Option<JobView> {
     let view = ctx.machine.jobs.view(id)?;
     let session = ctx.session()?;
     (view.session_id == session).then_some(view)
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let id = args.get("job_id").and_then(Value::as_str).unwrap_or("").trim().to_string();
     if owned(ctx, &id).is_none() {
         return fail(format!("No background command with id {id} in this conversation."));

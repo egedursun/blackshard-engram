@@ -397,7 +397,7 @@ fn target_app(action: &str, args: &Value) -> Option<String> {
     found.or_else(|| windows.iter().find(usable)).and_then(|w| w.app_name().ok())
 }
 
-pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args: &Value) -> CallToolResult {
     let action = args.get("action").and_then(Value::as_str).unwrap_or("").to_string();
     if !ACTIONS.contains(&action.as_str()) {
         return fail(format!("action must be one of: {}.", ACTIONS.join(", ")));
@@ -432,7 +432,7 @@ pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolR
     };
     let args_owned = args.clone();
     let action_owned = action.clone();
-    let app = ctx.app.cloned();
+    let app = ctx.app.and_then(crate::alerts::wry).cloned();
     let outcome = tokio::task::spawn_blocking(move || -> Result<Acted, String> {
         let (_, geometry) = primary()?;
         let position = act_safely(app, &action_owned, &args_owned, geometry)?;
