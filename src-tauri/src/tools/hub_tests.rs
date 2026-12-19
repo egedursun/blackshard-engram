@@ -347,4 +347,23 @@ mod integration {
         let slow = bed.ok("shell_run", json!({ "command": "sleep 5", "timeout": 1 })).await;
         assert!(slow["note"].as_str().unwrap().contains("Stopped after 1 seconds"));
     }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn conversation_tools_check_their_arguments_and_need_the_app_to_reach_anyone() {
+        let bed = bed("conversation-tools", Mode::Workspace);
+        assert!(bed.call("stay_silent", json!({})).await.1.contains("stay silent"));
+        assert!(bed.err("reach_out", json!({ "message": "  " })).await.contains("message is required"));
+        assert!(bed.err("reach_out", json!({ "message": "Merhaba" })).await.contains("only be sent from the app"));
+        let sent = bed.call("reach_out_list", json!({ "from": "2020-01-01", "to": "2099-12-31", "limit": 500 })).await;
+        assert!(sent.0, "{}", sent.1);
+        for bad in [json!({}), json!({ "questions": [] }), json!({ "question": "Hangisi?", "options": ["Tek"] }), json!({ "question": " ", "options": ["a", "b"] }), json!({ "question": "Hangisi?", "options": ["a", "A"] })] {
+            assert!(!bed.call("ask_user", bad.clone()).await.0, "{bad}");
+        }
+        let helper = Caller::Agent(bed.session.clone(), crate::agent::conversation::REACH_LANE.into());
+        let quiet = bed.hub.call(&bed.data, &helper, "reach_out", json!({ "message": "Selam" })).await;
+        assert_ne!(quiet.is_error, Some(true), "inside a proactive check the message is collected, not sent twice");
+        assert!(crate::agent::conversation::is_silence("stay_silent") && crate::agent::conversation::is_silence("mcp__tools__stay_silent") && !crate::agent::conversation::is_silence("reach_out"));
+        let mcp = Caller::Mcp(std::sync::Arc::new(crate::agent::SpeakerCell::default()));
+        assert!(!crate::agent::conversation::allowed(&mcp, "stay_silent") && !crate::agent::conversation::allowed(&helper, "proactive_update") && !crate::agent::conversation::allowed(&mcp, "ask_user") && !crate::agent::conversation::allowed(&mcp, "nothing"));
+    }
 }

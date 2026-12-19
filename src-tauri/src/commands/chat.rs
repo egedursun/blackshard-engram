@@ -329,7 +329,7 @@ pub async fn chat_rename_session(state: State<'_, AppState>, session_id: String,
 }
 
 #[crate::command]
-pub async fn chat_set_speaker(app: AppHandle, state: State<'_, AppState>, session_id: String, speaker: Option<String>) -> AppResult<store::Session> {
+pub async fn chat_set_speaker<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, session_id: String, speaker: Option<String>) -> AppResult<store::Session> {
     valid_session(&session_id)?;
     if speaker.as_deref().map(|s| s.trim().chars().count() > crate::agent::MAX_SPEAKER).unwrap_or(false) {
         return Err(AppError::Validation(crate::t!("core.commands.chat.speaker_length", max = crate::agent::MAX_SPEAKER)));
@@ -647,7 +647,7 @@ pub async fn chat_rewind_preview(state: State<'_, AppState>, message_id: String)
 }
 
 #[crate::command]
-pub async fn chat_rewind(app: AppHandle, state: State<'_, AppState>, message_id: String, mode: RewindMode) -> AppResult<Rewound> {
+pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String, mode: RewindMode) -> AppResult<Rewound> {
     valid_message(&message_id)?;
     let tenant = state.active_data()?;
     let session = blocking({
@@ -994,6 +994,97 @@ mod tests {
 
     mod integration {
         use super::*;
+        use crate::testing::{caller, TestApp};
+        use serde_json::json;
+
+        fn say(conn: &rusqlite::Connection, session: &str, role: &str, content: serde_json::Value, at: i64) -> store::Message {
+            store::insert_message(conn, store::NewMessage { session_id: session, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn sessions_are_created_named_read_and_listed_through_the_commands() {
+            let t = TestApp::new("cmd-chat-sessions");
+            assert!(chat_empty_session(caller(), t.state()).await.unwrap().is_none());
+            let session = chat_create_session(caller(), t.state()).await.unwrap();
+            assert!(chat::is_default_title(&session.title));
+            assert_eq!(chat_empty_session(caller(), t.state()).await.unwrap().map(|s| s.id), Some(session.id.clone()), "an empty conversation is reused instead of making another");
+            assert!(chat_rename_session(caller(), t.state(), session.id.clone(), "   ".into()).await.is_err());
+            assert!(chat_rename_session(caller(), t.state(), session.id.clone(), "x".repeat(201)).await.is_err());
+            assert!(chat_rename_session(caller(), t.state(), "../x".into(), "Ad".into()).await.is_err());
+            chat_rename_session(caller(), t.state(), session.id.clone(), "  Kahve   sohbeti ".into()).await.unwrap();
+            assert_eq!(chat_get_session(caller(), t.state(), session.id.clone()).await.unwrap().unwrap().title, "Kahve sohbeti");
+            {
+                let data = t.data();
+                let conn = data.conn().unwrap();
+                say(&conn, &session.id, "user", json!({ "text": "Merhaba" }), 10);
+                say(&conn, &session.id, "assistant", json!({ "blocks": [{ "type": "text", "text": "Selam" }] }), 11);
+            }
+            let messages = chat_messages(caller(), t.state(), session.id.clone()).await.unwrap();
+            assert_eq!(messages.len(), 2);
+            assert!(chat_messages(caller(), t.state(), "bozuk".into()).await.is_err());
+            assert_eq!(chat_list_sessions(caller(), t.state()).await.unwrap().len(), 1);
+            let page = chat_sessions_page(caller(), t.state(), Some("kahve".into()), 0, 10, None).await.unwrap();
+            assert_eq!(serde_json::to_value(&page).unwrap()["items"].as_array().map(Vec::len), Some(1), "{}", serde_json::to_value(&page).unwrap());
+            let unread = chat_unread_count(caller(), t.state()).await.unwrap();
+            assert!(chat_mark_read(caller(), t.state(), session.id.clone()).await.unwrap() <= unread);
+            assert_eq!(chat_unread_outgoing(caller(), t.state()).await.unwrap(), 0);
+            let overview = chat_overview(caller(), t.state()).await.unwrap();
+            assert_eq!((overview.sessions, overview.messages), (1, 2));
+            assert_eq!(overview.latest.map(|s| s.id), Some(session.id.clone()));
+            assert!(chat_running(caller(), t.state()).await.unwrap().is_empty());
+            chat_stop(caller(), t.state(), session.id.clone()).await.unwrap();
+            let stats = agent_memory_stats(caller(), t.state()).await.unwrap();
+            assert_eq!(serde_json::to_value(&stats).unwrap()["notes"], 0);
+            assert_eq!(chat_settings_get(caller(), t.state()).await.unwrap(), chat::load_settings(&t.data()).unwrap());
+            chat_discard_attachment(caller(), t.state(), session.id.clone(), "yok".into()).await.unwrap();
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_speaker_is_set_per_conversation_and_kept_short() {
+            let t = TestApp::new("cmd-chat-speaker");
+            let app = t.handle().clone();
+            let session = chat_create_session(caller(), t.state()).await.unwrap();
+            assert!(chat_set_speaker(caller(), app.clone(), t.state(), session.id.clone(), Some("a".repeat(200))).await.is_err());
+            assert!(chat_set_speaker(caller(), app.clone(), t.state(), "kisa".into(), Some("Ayşe".into())).await.is_err());
+            let set = chat_set_speaker(caller(), app.clone(), t.state(), session.id.clone(), Some("  Ayşe  ".into())).await.unwrap();
+            assert_eq!(serde_json::to_value(&set).unwrap()["speaker"], "Ayşe");
+            let cleared = chat_set_speaker(caller(), app, t.state(), session.id.clone(), None).await.unwrap();
+            assert!(serde_json::to_value(&cleared).unwrap()["speaker"].is_null());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn rewinding_drops_the_later_messages_and_can_bring_files_back() {
+            let t = TestApp::new("cmd-chat-rewind");
+            let app = t.handle().clone();
+            let session = chat_create_session(caller(), t.state()).await.unwrap();
+            let file = t.root().join("not.txt");
+            std::fs::write(&file, "ilk").unwrap();
+            let (first, reply, second) = {
+                let data = t.data();
+                let conn = data.conn().unwrap();
+                let first = say(&conn, &session.id, "user", json!({ "text": "Bir not yaz" }), 10);
+                crate::tools::computer::checkpoints::save(&conn, &session.id, &file, 11).unwrap();
+                std::fs::write(&file, "değişti").unwrap();
+                let reply = say(&conn, &session.id, "assistant", json!({ "blocks": [{ "type": "text", "text": "Yazdım" }] }), 12);
+                let second = say(&conn, &session.id, "user", json!({ "text": "Teşekkürler" }), 20);
+                say(&conn, &session.id, "assistant", json!({ "blocks": [] }), 21);
+                (first, reply, second)
+            };
+            let preview = chat_rewind_preview(caller(), t.state(), first.id.clone()).await.unwrap();
+            assert_eq!(preview.messages, 4);
+            assert_eq!(preview.files.len(), 1, "the changed file is listed before rewinding");
+            assert!(chat_rewind(caller(), app.clone(), t.state(), reply.id.clone(), RewindMode::Both).await.is_err(), "only a question can be rewound to");
+            assert!(chat_rewind(caller(), app.clone(), t.state(), store::new_id(), RewindMode::Both).await.is_err());
+            let kept = chat_rewind(caller(), app.clone(), t.state(), second.id.clone(), RewindMode::Chat).await.unwrap();
+            assert_eq!(kept.text, "Teşekkürler");
+            assert!(kept.restored.is_empty());
+            assert_eq!(chat_messages(caller(), t.state(), session.id.clone()).await.unwrap().len(), 2);
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "değişti", "rewinding only the chat leaves files as they are");
+            let back = chat_rewind(caller(), app, t.state(), first.id.clone(), RewindMode::Both).await.unwrap();
+            assert_eq!(back.restored.len(), 1);
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "ilk", "the file comes back as it was before the question");
+            assert!(chat_messages(caller(), t.state(), session.id.clone()).await.unwrap().is_empty());
+        }
 
         #[test]
         fn talk_parts_play_in_order_and_replay_from_the_manifest() {
