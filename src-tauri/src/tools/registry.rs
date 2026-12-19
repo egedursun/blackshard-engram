@@ -334,12 +334,20 @@ pub fn prepare(data: &UserData, input: &ServerInput) -> AppResult<(String, Trans
         return Err(AppError::Validation(crate::t!("core.registry.name_length")));
     }
     let transport = validate_transport(&input.transport)?;
-    let existing = match input.id.as_deref() {
+    let mut existing = match input.id.as_deref() {
         Some(id) => secrets(data, id)?,
         None => Secrets::default(),
     };
+    let previous = input.id.as_deref().and_then(|id| load(data).ok()?.into_iter().find(|e| e.id == id)).map(|e| e.transport);
+    let moved = matches!((&previous, &transport), (Some(Transport::Http { url: old }), Transport::Http { url: new }) if old != new);
+    let header_fields: Vec<SecretField> = if moved {
+        existing.headers.clear();
+        input.headers.iter().filter(|f| f.value.is_some()).cloned().collect()
+    } else {
+        input.headers.clone()
+    };
     let env = if matches!(transport, Transport::Stdio { .. }) { merge(&input.env, &existing.env, valid_env_key, false)? } else { BTreeMap::new() };
-    let headers = if matches!(transport, Transport::Http { .. }) { merge(&input.headers, &existing.headers, valid_header, true)? } else { BTreeMap::new() };
+    let headers = if matches!(transport, Transport::Http { .. }) { merge(&header_fields, &existing.headers, valid_header, true)? } else { BTreeMap::new() };
     Ok((name, transport, Secrets { env, headers }))
 }
 
@@ -524,6 +532,23 @@ mod tests {
 
     mod integration {
         use super::*;
+
+        #[test]
+        fn a_new_address_never_receives_the_old_servers_header_secrets() {
+            let data = crate::testing::temp_data("registry-moved");
+            let field = |key: &str, value: Option<&str>| SecretField { key: key.into(), value: value.map(str::to_string) };
+            let http = |id: Option<String>, url: &str, headers: Vec<SecretField>| ServerInput { id, name: "Uzak".into(), transport: Transport::Http { url: url.into() }, env: Vec::new(), headers };
+            let (entry, _) = upsert(&data, &http(None, "https://mcp.example.com/mcp", vec![field("Authorization", Some("Bearer eski-gizli")), field("X-Team", Some("ekip"))]), 1).unwrap();
+            let (same, changed) = upsert(&data, &http(Some(entry.id.clone()), "https://mcp.example.com/mcp", vec![field("Authorization", None), field("X-Team", None)]), 2).unwrap();
+            assert!(!changed && same.header_keys.len() == 2);
+            assert_eq!(secrets(&data, &entry.id).unwrap().headers.get("Authorization").map(String::as_str), Some("Bearer eski-gizli"), "the same address keeps its stored secrets");
+            let (moved, changed) = upsert(&data, &http(Some(entry.id.clone()), "https://baska.example.org/mcp", vec![field("Authorization", None), field("X-Team", Some("yeni-ekip"))]), 3).unwrap();
+            assert!(changed);
+            let kept = secrets(&data, &entry.id).unwrap().headers;
+            assert!(!kept.contains_key("Authorization") && !kept.values().any(|v| v.contains("eski-gizli")), "a header left unchanged is dropped when the address moves: {kept:?}");
+            assert_eq!(kept.get("X-Team").map(String::as_str), Some("yeni-ekip"), "a header typed again for the new address is kept");
+            assert_eq!(moved.header_keys, vec!["X-Team".to_string()]);
+        }
 
         #[test]
         fn entries_keep_built_ins_in_order_and_secrets_in_the_vault() {
