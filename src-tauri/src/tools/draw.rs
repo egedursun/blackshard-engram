@@ -153,7 +153,10 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
     .await;
     let drawn = match drawn {
         Ok(Ok(d)) => d,
-        Ok(Err(e)) => return fail(e.to_string()),
+        Ok(Err(e)) => {
+            let _ = std::fs::remove_file(&output);
+            return fail(e.to_string());
+        }
         Err(e) => return fail(e.to_string()),
     };
     let reason = if ctx.caller.lane() == Some("proactive") { "proactive" } else { "request" };

@@ -652,7 +652,7 @@ impl Hub {
             let tool = draw::draw_tool();
             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Draw });
         }
-        if crate::commands::generation::composing_available(data) {
+        if self.composing_on(data) {
             let tool = compose::compose_tool(crate::commands::voice::own_voice(data).is_some());
             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Compose });
         }
@@ -662,7 +662,19 @@ impl Hub {
     }
 
     fn drawing_on(&self, data: &Arc<UserData>) -> bool {
+        #[cfg(test)]
+        if let Some(app) = self.0.test_app.get() {
+            return crate::commands::generation::image_on(app, &tauri::Manager::state::<crate::state::AppState>(app), data);
+        }
         crate::commands::generation::drawing_available(data)
+    }
+
+    fn composing_on(&self, data: &Arc<UserData>) -> bool {
+        #[cfg(test)]
+        if let Some(app) = self.0.test_app.get() {
+            return crate::commands::generation::music_on(app, &tauri::Manager::state::<crate::state::AppState>(app), data);
+        }
+        crate::commands::generation::composing_available(data)
     }
 
     fn search(&self) -> Option<crate::search::Service> {

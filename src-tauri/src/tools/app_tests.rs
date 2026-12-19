@@ -112,6 +112,38 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn dna_tools_appear_once_a_file_is_analysed_and_answer_through_the_hub() {
+        let d = desk("app-dna");
+        registry::set_enabled(&d.data, registry::DNA, true).unwrap();
+        assert!(!d.call("dna_overview", json!({})).await.0, "without an analysed file the DNA tools are not offered");
+        let source = d.data.dna_dir.join("chip.txt");
+        std::fs::create_dir_all(&d.data.dna_dir).unwrap();
+        std::fs::write(&source, "rs1\t1\t100\tAA\n").unwrap();
+        let file = crate::dna::store::add(&d.data, &source, "chip.txt").unwrap();
+        {
+            let conn = d.data.conn().unwrap();
+            conn.execute("UPDATE dna_files SET status = 'done', kind = 'chip', genotypes = 1, analyzed_at = 1 WHERE id = ?1", [&file.id]).unwrap();
+            for (section, body) in dna::tests::fixture() {
+                conn.execute("INSERT INTO dna_results (file_id, section, body) VALUES (?1, ?2, ?3)", rusqlite::params![file.id, section, body.to_string()]).unwrap();
+            }
+        }
+        dna::tests::index(&crate::dna::store::genotypes_path(&d.data, &file.id), false, &[("rs429358", "19", 45411941)], &[("19", 45411941, "CT")], &[], &[]);
+        for (name, args, needle) in [
+            ("dna_overview", json!({}), "H1"),
+            ("dna_traits", json!({ "query": "height" }), "PGS000297"),
+            ("dna_health_risks", json!({ "category": "Cancer" }), "Breast cancer"),
+            ("dna_clinvar", json!({ "carrier_only": true }), "Hemochromatosis"),
+            ("dna_drug_response", json!({ "drug": "clopidogrel" }), "Intermediate Metabolizer"),
+            ("dna_lookup", json!({ "variant": "rs429358" }), "\"genotype\":\"CT\""),
+        ] {
+            let (ok, text) = d.call(name, args).await;
+            assert!(ok && text.contains(needle) && text.contains("not a diagnosis"), "{name}: {text}");
+        }
+        let (ok, text) = d.call("dna_lookup", json!({ "variant": "kromozom" })).await;
+        assert!(!ok && text == crate::t!("core.dna.tools.variant_invalid"), "{text}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn an_artifact_is_exported_into_the_workspace_and_remembered_as_made() {
         let d = desk("app-export");
         let ws = crate::testing::TempDir::new("app-export-ws");
@@ -174,6 +206,182 @@ mod collective_integration {
             let (ok, said) = call("engram_contact", json!({ "to": "x", "message": "Merhaba" })).await;
             assert!(!ok, "{said}");
             assert!(fake.all().iter().all(|s| !s.path.contains("7900")));
+        }
+    }
+}
+
+#[cfg(unix)]
+mod media_integration {
+    mod integration {
+        use super::super::*;
+        use crate::commands::generation;
+        use crate::media_harness::{engine_files, place_assets, ready_runtime, seams_for};
+        use crate::testing::caller;
+
+        const DRAWER: &str = r#"import json, struct, sys, zlib
+def png(w, h):
+    raw = b''.join(b'\x00' + b'\x80\x40\x20' * w for _ in range(h))
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+print(json.dumps({'event': 'ready'}), flush=True)
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r['id']
+    if 'huge' in r['prompt']:
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'memory'}), flush=True)
+        continue
+    if 'torn' in r['prompt']:
+        open(r['output'], 'wb').write(b'half')
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'runtime', 'message': 'decoder failed'}), flush=True)
+        continue
+    print(json.dumps({'event': 'progress', 'id': rid, 'stage': 'denoise', 'progress': 0.5}), flush=True)
+    open(r['output'], 'wb').write(png(r['width'] // 40, r['height'] // 40))
+    print(json.dumps({'event': 'done', 'id': rid, 'width': r['width'], 'height': r['height'], 'steps': 8}), flush=True)
+"#;
+
+        const COMPOSER: &str = r#"import json, sys
+print(json.dumps({'event': 'ready'}), flush=True)
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('op') == 'shutdown':
+        break
+    rid = r['id']
+    if r['caption'] == 'bad':
+        open(r['output'], 'wb').write(b'half')
+        print(json.dumps({'event': 'error', 'id': rid, 'kind': 'bad_request', 'message': 'no style'}), flush=True)
+        continue
+    open(r['output'], 'wb').write(b'ID3' + b'0' * 40)
+    print(json.dumps({'event': 'done', 'id': rid, 'seconds': r['duration'] or 42.4, 'bpm': r['bpm'] or 96, 'keyscale': ' A minor ', 'timesignature': r['timesignature'] or '4'}), flush=True)
+"#;
+
+        fn names(d: &Desk) -> Vec<String> {
+            d.hub.catalog_for(&d.data, &d.caller).into_iter().map(|e| e.tool.name.to_string()).collect()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_drawing_is_made_through_the_tool_kept_listed_and_gone_with_the_engine() {
+            let d = desk("app-draw");
+            let resources = crate::testing::TempDir::new("app-draw-res");
+            let _seams = seams_for(resources.path(), None, None);
+            let models = d.t.state().models_dir.clone();
+            let app = d.t.handle().clone();
+            assert!(generation::generation_image_install(caller(), app.clone(), d.t.state()).await.is_err(), "without the engine files nothing is installed");
+            assert!(!generation::image_switch(&d.data));
+            assert!(generation::generation_image_set(caller(), app.clone(), d.t.state(), true).await.is_err(), "drawing can't be switched on before it is installed");
+            let engine = engine_files(resources.path(), "image-engine", DRAWER, &[]);
+            place_assets(&crate::imagegen::test_assets(&models));
+            ready_runtime(&crate::imagegen::layout(&models), ".runtime.done", &engine.join("requirements.txt"));
+            assert!(!names(&d).contains(&"draw".to_string()), "the draw tool is offered only once drawing is on");
+            let on = generation::generation_image_set(caller(), app.clone(), d.t.state(), true).await.unwrap();
+            assert!(on.image_enabled && on.image.ready);
+            assert!(names(&d).contains(&"draw".to_string()));
+            assert!(d.call("draw", json!({ "title": "Fener" })).await.1.contains("prompt is required"));
+            assert!(d.call("draw", json!({ "prompt": "a lighthouse" })).await.1.contains("title is required"));
+            assert!(d.call("draw", json!({ "prompt": "a lighthouse", "title": "Fener", "orientation": "round" })).await.1.contains("orientation"));
+            let result = d.hub.call(&d.data, &d.caller, "draw", json!({ "prompt": "charcoal lighthouse at dusk", "title": "Fener", "orientation": "portrait", "depicts": "Bozcaada" })).await;
+            assert_ne!(result.is_error, Some(true), "{result:?}");
+            let made = json_in(result.content[0].as_text().map(|t| t.text.as_str()).unwrap_or_default());
+            assert_eq!((made["width"].as_i64(), made["height"].as_i64(), made["title"].as_str()), (Some(720), Some(1280), Some("Fener")));
+            assert!(result.content.iter().any(|c| c.as_image().is_some_and(|i| i.mime_type == "image/jpeg")), "the clone sees what it drew");
+            let id = made["drawing_id"].as_str().unwrap().to_string();
+            let drawing = crate::agent::drawings::get(&d.data.conn().unwrap(), &crate::agent::Viewer::default(), &id).unwrap().unwrap();
+            assert_eq!((drawing.depicts.as_deref(), drawing.reason.as_str(), drawing.session_id.as_deref(), drawing.steps), (Some("Bozcaada"), "request", Some(d.session.as_str()), 8));
+            assert!(crate::agent::drawings::file_path(&d.data, &drawing).is_file());
+            let (failed, said) = d.call("draw", json!({ "prompt": "a huge mural", "title": "Duvar" })).await;
+            assert!(!failed && said == crate::t!("core.image.memory"), "{said}");
+            assert_eq!(crate::agent::drawings::count(&d.data.conn().unwrap()).unwrap(), 1, "a failed drawing leaves no record");
+            let files = || std::fs::read_dir(crate::agent::drawings::dir(&d.data)).unwrap().count();
+            let before = files();
+            let (failed, said) = d.call("draw", json!({ "prompt": "a torn canvas", "title": "Yırtık" })).await;
+            assert!(!failed && said.contains("decoder failed"), "{said}");
+            assert_eq!(files(), before, "a half-written file of a failed drawing is removed");
+            let (ok, listed) = d.call("drawing_list", json!({ "limit": 1 })).await;
+            assert!(ok && listed.contains(&id), "{listed}");
+            let off = generation::generation_image_set(caller(), app.clone(), d.t.state(), false).await.unwrap();
+            assert!(!off.image_enabled && off.image.ready);
+            assert!(!names(&d).contains(&"draw".to_string()));
+            let gone = generation::generation_image_remove(caller(), app.clone(), d.t.state()).await.unwrap();
+            assert!(!gone.image.models_ready && !generation::generation_status(caller(), app, d.t.state()).await.unwrap().image.ready);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_song_is_composed_through_the_tool_with_its_checks_and_a_failure_leaves_nothing_behind() {
+            let d = desk("app-compose");
+            let resources = crate::testing::TempDir::new("app-compose-res");
+            let _seams = seams_for(resources.path(), None, None);
+            let models = d.t.state().models_dir.clone();
+            let app = d.t.handle().clone();
+            assert!(generation::generation_music_install(caller(), app.clone(), d.t.state()).await.is_err());
+            assert!(generation::generation_music_set(caller(), app.clone(), d.t.state(), true).await.is_err());
+            let engine = engine_files(resources.path(), "music-engine", COMPOSER, &["ace-step/acestep/__init__.py"]);
+            place_assets(&crate::musicgen::test_assets(&models));
+            ready_runtime(&crate::musicgen::layout(&models), ".runtime.done", &engine.join("requirements.txt"));
+            let (refused, said) = d.call("compose", json!({ "title": "Yaz", "style": "folk", "lyrics": "[Verse]\nDeniz" })).await;
+            assert!(!refused, "{said}");
+            assert!(generation::generation_music_set(caller(), app.clone(), d.t.state(), true).await.unwrap().music_enabled);
+            assert!(names(&d).contains(&"compose".to_string()));
+            for (args, needle) in [
+                (json!({ "style": "folk", "lyrics": "x" }), "title is required"),
+                (json!({ "title": "Yaz", "lyrics": "x" }), "style is required"),
+                (json!({ "title": "Yaz", "style": "folk" }), "lyrics are required"),
+                (json!({ "title": "Yaz", "style": "folk", "instrumental": true, "duration": 5 }), "duration"),
+                (json!({ "title": "Yaz", "style": "folk", "instrumental": "true", "bpm": "500" }), "bpm"),
+                (json!({ "title": "Yaz", "style": "folk", "instrumental": true, "time_signature": "5" }), "time_signature"),
+            ] {
+                let (ok, said) = d.call("compose", args.clone()).await;
+                assert!(!ok && said.contains(needle), "{args}: {said}");
+            }
+            let (ok, made) = d.call("compose", json!({ "title": "Yaz şarkısı", "style": "turkish folk, saz", "lyrics": "[Verse]\nDeniz kenarı", "language": "TR", "own_voice": true, "bpm": 110.4, "key": "A minor", "about": "Bodrum yazı" })).await;
+            assert!(ok, "{made}");
+            let song = json_in(&made);
+            assert_eq!((song["length"].as_str(), song["bpm"].as_i64(), song["key"].as_str(), song["time_signature"].as_str()), (Some("0:42"), Some(110), Some("A minor"), Some("4")));
+            assert_eq!(song["sung_with"], "your voice as described in the style", "without a recorded voice the style carries it");
+            let id = song["song_id"].as_str().unwrap().to_string();
+            let kept = crate::agent::songs::get(&d.data.conn().unwrap(), &crate::agent::Viewer::default(), &id).unwrap().unwrap();
+            assert_eq!((kept.language.as_deref(), kept.voice.as_str(), kept.about.as_deref(), kept.duration_ms), (Some("tr"), "own", Some("Bodrum yazı"), 42_400));
+            assert!(crate::agent::songs::file_path(&d.data, &kept).is_file());
+            let (ok, made) = d.call("compose", json!({ "title": "Ezgi", "style": "ambient", "instrumental": true, "duration": 30, "lyrics": "yok sayılır" })).await;
+            assert!(ok, "{made}");
+            assert_eq!((json_in(&made)["sung_with"].as_str(), json_in(&made)["length"].as_str()), (Some("no singing"), Some("0:30")));
+            let before = std::fs::read_dir(crate::agent::songs::dir(&d.data)).unwrap().count();
+            let (ok, said) = d.call("compose", json!({ "title": "Bozuk", "style": "bad", "instrumental": true })).await;
+            assert!(!ok && said == crate::t!("core.music.bad_request", detail = "no style"), "{said}");
+            assert_eq!(std::fs::read_dir(crate::agent::songs::dir(&d.data)).unwrap().count(), before, "a half-written file of a failed song is removed");
+            let (ok, listed) = d.call("song_list", json!({})).await;
+            assert!(ok && listed.contains(&id) && listed.contains("nobody: instrumental"), "{listed}");
+            let (ok, opened) = d.call("song_open", json!({ "song_ids": [id] })).await;
+            assert!(ok && opened.contains("Deniz kenarı"), "{opened}");
+            assert!(!generation::generation_music_set(caller(), app.clone(), d.t.state(), false).await.unwrap().music_enabled);
+            assert!(!generation::generation_music_remove(caller(), app, d.t.state()).await.unwrap().music.models_ready);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_drawing_made_during_a_check_in_is_attached_to_the_message_it_sends() {
+            let d = desk("app-proactive-draw");
+            let resources = crate::testing::TempDir::new("app-proactive-draw-res");
+            let _seams = seams_for(resources.path(), None, None);
+            let models = d.t.state().models_dir.clone();
+            let engine = engine_files(resources.path(), "image-engine", DRAWER, &[]);
+            place_assets(&crate::imagegen::test_assets(&models));
+            ready_runtime(&crate::imagegen::layout(&models), ".runtime.done", &engine.join("requirements.txt"));
+            generation::generation_image_set(caller(), d.t.handle().clone(), d.t.state(), true).await.unwrap();
+            let streams = vec![MockModel::tool("d1", "draw", json!({ "prompt": "watercolor tea glasses", "title": "Çay", "orientation": "square" })), MockModel::text(&["Sana bir çay çizdim."])];
+            let _model = MockModel::start(streams, "Başlık").await;
+            crate::agent::proactive::test_memory::ready_after(&d.t.profile, 0);
+            crate::agent::proactive::run(d.t.handle(), &d.data).await;
+            let stored = crate::agent::proactive::load(&d.data).unwrap();
+            assert_eq!(stored.last_outcome.as_deref(), Some("spoke"), "{:?}", stored.last_error);
+            let messages = crate::chat::store::messages(&d.data.conn().unwrap(), stored.session_id.as_deref().unwrap()).unwrap();
+            let blocks = messages[0].content["blocks"].as_array().unwrap().clone();
+            assert_eq!(blocks[0]["text"], "Sana bir çay çizdim.");
+            assert_eq!((blocks[1]["name"].as_str(), blocks[1]["input"]["orientation"].as_str()), (Some("draw"), Some("square")));
+            let drawing_id = json_in(blocks[1]["result"].as_str().unwrap())["drawing_id"].as_str().unwrap().to_string();
+            let drawing = crate::agent::drawings::get(&d.data.conn().unwrap(), &crate::agent::Viewer::default(), &drawing_id).unwrap().unwrap();
+            assert_eq!((drawing.reason.as_str(), drawing.message_id.as_deref()), ("proactive", Some(messages[0].id.as_str())), "the drawing belongs to the check-in message");
+            generation::generation_image_set(caller(), d.t.handle().clone(), d.t.state(), false).await.unwrap();
         }
     }
 }
