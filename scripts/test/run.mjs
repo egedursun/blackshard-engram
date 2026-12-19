@@ -80,8 +80,9 @@ function exec(label, cmd, argv, { cwd = root, env = {}, tag = null, allowFail = 
       console.error(`${label}: ${error.message}`);
       resolve(false);
     });
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       const ok = code === 0;
+      if (signal) console.error(`${label}: stopped by ${signal}`);
       timings.push({ label, ms: Date.now() - started, ok: ok || allowFail });
       resolve(ok);
     });
@@ -152,6 +153,19 @@ function removeProfiles() {
     if (name.endsWith(".profraw") || name.endsWith(".profdata")) fs.rmSync(path.join(covTarget, name), { force: true });
   }
   removeBuildLeftovers();
+}
+
+function toolTmp(side) {
+  const dir = path.join(coverageRoot, ".tmp", `${side}-${process.pid}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  return { dir, env: { TMPDIR: dir, TMP: dir, TEMP: dir } };
+}
+
+function dropToolTmp(dir) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  const parent = path.dirname(dir);
+  if (fs.existsSync(parent) && fs.readdirSync(parent).length === 0) fs.rmSync(parent, { recursive: true, force: true });
 }
 
 function freshTmp(side) {
@@ -241,7 +255,7 @@ async function backendE2e(tag) {
 
 async function frontendRun(kind, tag) {
   ensureFrontendTools();
-  const tmp = freshTmp("frontend");
+  const tmp = toolTmp("frontend");
   let argv;
   const env = { ...tmp.env };
   if (kind === "unit") argv = ["run", "--project", "unit"];
@@ -254,7 +268,7 @@ async function frontendRun(kind, tag) {
     argv = ["run", "--passWithNoTests", "--coverage"];
   } else return true;
   let ok = await exec(`frontend ${kind}`, node, [vitest, ...argv], { env, tag });
-  ok = sweepTmp("frontend", tmp.dir) && ok;
+  dropToolTmp(tmp.dir);
   if (kind === "coverage") {
     const dir = path.join(coverageRoot, "frontend");
     const lcov = path.join(dir, "lcov.info");
@@ -321,11 +335,16 @@ async function main() {
     for (const s of sides) results.push(await side(s, command, null));
   }
   if (command === "coverage" && sides.length > 1) {
-    const parts = ["backend", "frontend"].map((s) => path.join(coverageRoot, s, "lcov.info")).filter((p) => fs.existsSync(p));
     const merged = path.join(coverageRoot, "combined", "lcov.info");
     fs.rmSync(path.dirname(merged), { recursive: true, force: true });
-    mergeLcov(parts, merged, root);
-    writeSummary(summarize(readLcov(merged, root), root), path.dirname(merged), "combined");
+    const missing = sides.filter((s) => !fs.existsSync(path.join(coverageRoot, s, "lcov.info")));
+    if (missing.length) {
+      console.error(`\nno combined coverage: the ${missing.join(" and ")} report is missing, so a combined number would only repeat the other side`);
+      results.push(false);
+    } else {
+      mergeLcov(sides.map((s) => path.join(coverageRoot, s, "lcov.info")), merged, root);
+      writeSummary(summarize(readLcov(merged, root), root), path.dirname(merged), "combined");
+    }
   }
   console.log("\ntimings");
   for (const t of timings) console.log(`  ${t.ok ? "ok  " : "FAIL"} ${seconds(t.ms).padStart(7)}  ${t.label}`);
