@@ -627,7 +627,7 @@ fn valid(id: &str) -> AppResult<()> {
     }
 }
 
-fn expose(app: &AppHandle, items: &[&ArchiveItem]) {
+fn expose<R: tauri::Runtime>(app: &AppHandle<R>, items: &[&ArchiveItem]) {
     use tauri::Manager;
     let scope = app.asset_protocol_scope();
     for item in items.iter().filter(|i| i.written && !i.missing) {
@@ -643,7 +643,7 @@ pub async fn archive_unmoved(state: State<'_, AppState>) -> AppResult<crate::cha
 }
 
 #[crate::command]
-pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
+pub async fn archive_list<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, query: ArchiveQuery) -> AppResult<ArchivePage> {
     let tenant = state.active_data()?;
     let page = blocking(move || page(&tenant, &query)).await?;
     expose(&app, &page.items.iter().collect::<Vec<_>>());
@@ -651,7 +651,7 @@ pub async fn archive_list(app: AppHandle, state: State<'_, AppState>, query: Arc
 }
 
 #[crate::command]
-pub async fn archive_item(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Option<ArchiveItem>> {
+pub async fn archive_item<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<Option<ArchiveItem>> {
     valid(&id)?;
     let tenant = state.active_data()?;
     let found = blocking(move || item(&tenant, &id)).await?;
@@ -747,7 +747,7 @@ pub async fn archive_save_copy(app: AppHandle, state: State<'_, AppState>, id: S
 }
 
 #[crate::command]
-pub async fn archive_drawing_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn archive_drawing_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -761,7 +761,7 @@ pub async fn archive_drawing_delete(app: AppHandle, state: State<'_, AppState>, 
 }
 
 #[crate::command]
-pub async fn archive_song_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn archive_song_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -797,7 +797,7 @@ pub async fn archive_entry_reveal(app: AppHandle, state: State<'_, AppState>, id
 }
 
 #[crate::command]
-pub async fn archive_file_forget(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn archive_file_forget<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     
     valid(&id)?;
     let tenant = state.active_data()?;
@@ -858,6 +858,155 @@ mod tests {
 
     mod integration {
         use super::*;
+
+        #[allow(clippy::too_many_arguments)]
+        fn sent(data: &UserData, conn: &Connection, kind: Kind, name: &str, body: &[u8], session: Option<&str>, speaker: Option<&str>, now: i64) -> agent::Record {
+            let id = crate::chat::store::new_id();
+            let staged = data.recordings_dir.parent().unwrap().join(format!("{id}-staged"));
+            std::fs::write(&staged, body).unwrap();
+            let owner = agent::Owner { source: agent::Source::Chat, session: session.map(str::to_string), speaker: speaker.map(str::to_string) };
+            agent::promote(data, conn, &owner, &agent::Staged { id: &id, kind, name, mime: "application/octet-stream", bytes: body.len() as i64, chars: 0, path: &staged, original: None }, now).unwrap()
+        }
+
+        fn query(side: &str) -> ArchiveQuery {
+            ArchiveQuery { side: side.into(), category: None, query: None, sort: None, speaker: None, unnamed: None, source: None, offset: 0, limit: 50 }
+        }
+
+        #[test]
+        fn the_archive_lists_sends_and_makes_with_counts_filters_search_and_paging() {
+            use crate::testdir::{Ipc, Signed};
+            use serde_json::json;
+            let signed = Signed::new("archive");
+            let data = signed.data();
+            let made_file = signed.dir.join("rapor.md");
+            std::fs::write(&made_file, "# Rapor\nKapadokya gezisi").unwrap();
+            let (image, doc) = {
+                let conn = data.conn().unwrap();
+                let session = crate::chat::store::create_session(&conn, "Tatil planı", 1).unwrap().id;
+                let image = sent(&data, &conn, Kind::Image, "deniz.jpg", &crate::testdir::png(4, 4), Some(&session), Some("Ayşe"), 10);
+                let doc = sent(&data, &conn, Kind::Document, "Kira sözleşmesi.pdf", b"kira bedeli", Some(&session), None, 20);
+                std::fs::write(agent::dir(&data).join(format!("{}.txt", doc.id)), "Kira bedeli on bin lira").unwrap();
+                sent(&data, &conn, Kind::File, "plan.psd", b"psd", None, Some("Mert"), 30);
+                made::record(&conn, &made_file, "file", &made::Origin { session: Some(session), speaker: None, source: "chat".into() }, 40).unwrap();
+                (image, doc)
+            };
+            let page = page(&data, &query("sent")).unwrap();
+            assert_eq!(page.total, 3);
+            assert_eq!(page.items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["plan.psd", "Kira sözleşmesi.pdf", "deniz.jpg"], "newest first");
+            assert_eq!(page.counts["sent"]["images"], 1);
+            assert_eq!(page.counts["sent"]["documents"], 1);
+            assert_eq!(page.speakers, ["Ayşe", "Mert"]);
+            assert_eq!(page.items[2].session_title.as_deref(), Some("Tatil planı"));
+            assert!(page.items[2].thumb.is_some(), "an image gets a thumbnail path");
+            let deep = page_of(&data, ArchiveQuery { query: Some("on BİN".into()), ..query("sent") });
+            assert_eq!(deep.items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), [doc.id.as_str()], "a document is found by the words inside it, ignoring case and Turkish letters");
+            let only = page_of(&data, ArchiveQuery { category: Some("images".into()), ..query("sent") });
+            assert_eq!((only.total, only.counts["shown"]["documents"]), (1, 1), "the counts show what the other categories would hold");
+            assert_eq!(page_of(&data, ArchiveQuery { speaker: Some("ayşe".into()), ..query("sent") }).total, 1);
+            assert_eq!(page_of(&data, ArchiveQuery { unnamed: Some(true), ..query("sent") }).total, 1);
+            assert_eq!(page_of(&data, ArchiveQuery { sort: Some("name".into()), ..query("sent") }).items[0].title, "deniz.jpg");
+            assert_eq!(page_of(&data, ArchiveQuery { sort: Some("largest".into()), ..query("sent") }).items[0].id, image.id);
+            assert_eq!(page_of(&data, ArchiveQuery { sort: Some("oldest".into()), ..query("sent") }).items[0].id, image.id);
+            let paged = page_of(&data, ArchiveQuery { offset: 99, limit: 2, ..query("sent") });
+            assert_eq!((paged.offset, paged.items.len()), (2, 1), "an offset past the end lands on the last page");
+            assert_eq!(page_of(&data, ArchiveQuery { limit: 0, ..query("sent") }).items.len(), 1, "a zero limit still shows one item");
+            let made_side = page_of(&data, query("made"));
+            assert_eq!(made_side.items.iter().filter(|i| i.path.as_deref() == Some(made_file.to_str().unwrap())).count(), 1);
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![archive_list, archive_item, archive_text, archive_entries, archive_entry_text, archive_file_forget, archive_unmoved]);
+            assert_eq!(ipc.call("archive_list", json!({ "query": query_json("sent") })).unwrap()["total"].as_u64(), Some(3));
+            assert_eq!(ipc.call("archive_item", json!({ "id": image.id })).unwrap()["title"].as_str(), Some("deniz.jpg"));
+            assert!(ipc.call("archive_item", json!({ "id": "../x" })).is_err());
+            assert!(ipc.call("archive_item", json!({ "id": "f".repeat(32) })).unwrap().is_null());
+            assert_eq!(ipc.call("archive_text", json!({ "id": doc.id })).unwrap().as_str(), Some("Kira bedeli on bin lira"));
+            let made_id = made::all(&data.conn().unwrap()).unwrap()[0].id.clone();
+            assert!(ipc.call("archive_text", json!({ "id": made_id })).unwrap().as_str().unwrap().contains("Kapadokya"));
+            assert!(ipc.call("archive_text", json!({ "id": image.id })).is_ok());
+            assert!(ipc.call("archive_entry_text", json!({ "id": made_id, "path": "../../etc/passwd" })).is_err());
+            ipc.call("archive_unmoved", json!({})).unwrap();
+            ipc.call("archive_file_forget", json!({ "id": made_id })).unwrap();
+            assert!(made::all(&data.conn().unwrap()).unwrap().is_empty());
+            assert!(made_file.exists(), "forgetting a made file never deletes it from the computer");
+        }
+
+        #[test]
+        fn drawings_songs_and_documents_the_clone_made_are_listed_detailed_and_deleted_with_their_files() {
+            use crate::testdir::{Ipc, Signed};
+            use serde_json::json;
+            let signed = Signed::new("archive-made");
+            let data = signed.data();
+            let (drawing, song, doc) = {
+                let conn = data.conn().unwrap();
+                let session = crate::chat::store::create_session(&conn, "Resim", 1).unwrap().id;
+                let drawing_id = crate::chat::store::new_id();
+                std::fs::create_dir_all(agent::drawings::dir(&data)).unwrap();
+                let drawing_file = format!("{drawing_id}.png");
+                std::fs::write(agent::drawings::dir(&data).join(&drawing_file), crate::testdir::png(8, 8)).unwrap();
+                let drawing = agent::drawings::insert(&conn, &agent::drawings::NewDrawing { id: &drawing_id, session: Some(&session), speaker: Some("Ayşe"), source: "chat", reason: "request", title: "Deniz feneri", prompt: "a lighthouse at dusk", depicts: None, seed: 7, model: "z-image", revision: "r1", width: 8, height: 8, steps: 4, file_name: &drawing_file, byte_size: 10, message_id: None }, 10).unwrap();
+                let song_id = crate::chat::store::new_id();
+                std::fs::create_dir_all(agent::songs::dir(&data)).unwrap();
+                let song_file = format!("{song_id}.mp3");
+                std::fs::write(agent::songs::dir(&data).join(&song_file), b"ID3").unwrap();
+                let song = agent::songs::insert(&conn, &agent::songs::NewSong { id: &song_id, session: Some(&session), speaker: None, source: "chat", reason: "request", title: "Ninni", style: "folk", lyrics: Some("Dandini dandini"), language: Some("tr"), voice: "own", about: None, bpm: Some(90), keyscale: Some("C major"), timesignature: Some("4"), duration_ms: 30_000, seed: 1, model: "ace-step", revision: "r1", file_name: &song_file, byte_size: 3, message_id: None }, 20).unwrap();
+                let author = agent::Author { source: agent::Source::Chat, session: Some(session.clone()), speaker: None };
+                let doc = artifacts::create(&conn, &author, &artifacts::NewArtifact { kind: "document", language: Some("markdown"), title: "Gezi planı", content: "# Plan\nKapadokya balon turu" }, None, 30).unwrap();
+                artifacts::create(&conn, &author, &artifacts::NewArtifact { kind: "svg", language: None, title: "Logo", content: "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" }, None, 40).unwrap();
+                (drawing, song, doc)
+            };
+            let made = page_of(&data, query("made"));
+            assert_eq!(made.total, 4);
+            assert_eq!((made.counts["made"]["images"], made.counts["made"]["audio"], made.counts["made"]["documents"]), (2, 1, 1));
+            let sung = made.items.iter().find(|i| i.id == song.id).unwrap();
+            assert_eq!(sung.song.as_ref().map(|s| (s.voice.as_str(), s.bpm)), Some(("own", Some(90))));
+            let drawn = made.items.iter().find(|i| i.id == drawing.id).unwrap();
+            assert_eq!((drawn.prompt.as_deref(), drawn.width, drawn.speaker.as_deref()), (Some("a lighthouse at dusk"), Some(8), Some("Ayşe")));
+            assert!(made.items.iter().find(|i| i.kind == "svg").and_then(|i| i.svg.as_deref()).is_some_and(|s| s.starts_with("<svg")));
+            assert_eq!(page_of(&data, ArchiveQuery { query: Some("balon".into()), ..query("made") }).items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), [doc.id.as_str()], "a made document is found by its words");
+            assert_eq!(item(&data, &drawing.id).unwrap().map(|i| i.title), Some("Deniz feneri".into()));
+            assert_eq!(item(&data, &song.id).unwrap().map(|i| i.category), Some("audio".into()));
+            assert_eq!(item(&data, &doc.id).unwrap().map(|i| i.side), Some("made".into()));
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![archive_drawing_delete, archive_song_delete, archive_list]);
+            let drawing_path = agent::drawings::file_path(&data, &drawing);
+            ipc.call("archive_drawing_delete", json!({ "id": drawing.id })).unwrap();
+            ipc.call("archive_song_delete", json!({ "id": song.id })).unwrap();
+            ipc.call("archive_song_delete", json!({ "id": song.id })).unwrap();
+            assert!(!drawing_path.exists() && !agent::songs::file_path(&data, &song).exists(), "deleting removes the files too");
+            assert_eq!(ipc.call("archive_list", json!({ "query": query_json("made") })).unwrap()["total"].as_u64(), Some(2));
+            assert!(ipc.call("archive_drawing_delete", json!({ "id": "nope" })).is_err());
+        }
+
+        #[test]
+        fn a_made_folder_is_browsed_through_the_commands_and_its_text_read_only_from_inside() {
+            use crate::testdir::{Ipc, Signed};
+            use serde_json::json;
+            let signed = Signed::new("archive-folder");
+            let data = signed.data();
+            let site = signed.dir.join("site");
+            std::fs::create_dir_all(site.join("css")).unwrap();
+            std::fs::write(site.join("index.html"), "<h1>Merhaba</h1>").unwrap();
+            std::fs::write(site.join("css/a.css"), "h1{}").unwrap();
+            std::fs::write(signed.dir.join("secret.txt"), "gizli").unwrap();
+            made::record(&data.conn().unwrap(), &site, "file", &made::Origin { session: None, speaker: None, source: "chat".into() }, 1).unwrap();
+            let id = made::all(&data.conn().unwrap()).unwrap()[0].id.clone();
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![archive_entries, archive_entry_text, archive_text, archive_item]);
+            let listed = ipc.call("archive_entries", json!({ "id": id })).unwrap();
+            let paths: Vec<&str> = listed.as_array().unwrap().iter().filter_map(|e| e["path"].as_str()).collect();
+            assert_eq!(paths, ["css/a.css", "index.html"]);
+            assert_eq!(ipc.call("archive_entry_text", json!({ "id": id, "path": "index.html" })).unwrap().as_str(), Some("<h1>Merhaba</h1>"));
+            assert!(ipc.call("archive_entry_text", json!({ "id": id, "path": "../secret.txt" })).is_err(), "nothing outside the folder is read");
+            assert!(ipc.call("archive_entry_text", json!({ "id": id, "path": "missing.html" })).is_err());
+            assert!(ipc.call("archive_entries", json!({ "id": "f".repeat(32) })).is_err());
+            assert_eq!(ipc.call("archive_item", json!({ "id": id })).unwrap()["kind"].as_str().map(|k| !k.is_empty()), Some(true));
+            std::fs::remove_dir_all(&site).unwrap();
+            assert!(ipc.call("archive_text", json!({ "id": id })).is_err(), "a made file that is gone is reported");
+        }
+
+        fn page_of(data: &UserData, q: ArchiveQuery) -> ArchivePage {
+            page(data, &q).unwrap()
+        }
+
+        fn query_json(side: &str) -> serde_json::Value {
+            serde_json::json!({ "side": side, "offset": 0, "limit": 50 })
+        }
 
         #[test]
         fn a_made_folder_lists_its_files_and_never_lets_a_path_out() {

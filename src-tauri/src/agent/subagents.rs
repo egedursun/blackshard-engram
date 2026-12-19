@@ -576,7 +576,7 @@ async fn wait_for(data: &UserData, run_id: &str, timeout: Duration, cancel: &Can
     }
 }
 
-pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let (Some(app), Some(work)) = (ctx.app, ctx.caller.work_session()) else { return fail("Helpers need a conversation in BlackShard.") };
     let session = &work;
     let in_app = matches!(ctx.caller, Caller::Chat(_));

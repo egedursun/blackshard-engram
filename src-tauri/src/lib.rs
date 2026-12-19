@@ -57,6 +57,8 @@ mod lenient;
 #[cfg(test)]
 mod persona_seed;
 #[cfg(test)]
+mod testdir;
+#[cfg(test)]
 mod testing;
 mod tray;
 mod desktop;

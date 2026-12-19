@@ -62,3 +62,39 @@ pub async fn vision_install(state: State<'_, AppState>) -> AppResult<crate::visi
     search.install_vision().await?;
     vision_status_or_err(&state)
 }
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{Ipc, Signed};
+        use serde_json::json;
+
+        #[test]
+        fn the_brain_counts_what_the_profile_holds_and_nothing_of_another_profile() {
+            let signed = Signed::new("brain");
+            let data = signed.data();
+            {
+                let conn = data.conn().unwrap();
+                crate::db::set_manual_text(&conn, "C01-001", "bir", 1, 1).unwrap();
+                crate::db::set_manual_text(&conn, "C01-002", "iki", 1, 1).unwrap();
+                crate::db::set_manual_text(&conn, "C02-001", "üç", 1, 1).unwrap();
+                crate::memory::set_manual_text(&conn, crate::memory::Book::Memories, &"a".repeat(32), &crate::memory::resolve("1999", Some("1980-01-01")).unwrap(), "anı", 1, 1).unwrap();
+                crate::people::create(&conn, &crate::people::PersonInput { name: "Ayşe".into(), relation: Some("kardeş".into()), ..Default::default() }, "manual", 1).unwrap();
+                crate::people::create(&conn, &crate::people::PersonInput { name: "Rehberden".into(), ..Default::default() }, "vcard", 1).unwrap();
+                crate::db::set_setting(&conn, "engram.last_export", "1234").unwrap();
+            }
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![super::super::brain_stats, super::super::search_status, super::super::search_retry, super::super::vision_status]);
+            let stats = ipc.call("brain_stats", json!({})).unwrap();
+            assert_eq!(stats["answered"], json!({ "C01": 2, "C02": 1 }));
+            assert_eq!((stats["memories"].as_i64(), stats["people"].as_i64(), stats["lastExport"].as_i64()), (Some(1), Some(1), Some(1234)), "a bare contact is not someone the clone knows");
+            assert_eq!((stats["voice"].as_bool(), stats["body"].as_bool()), (Some(false), Some(false)));
+            let other = signed.another("Mert", "mertin-sifresi-1");
+            signed.state.open_in_background(&other, "mertin-sifresi-1", 5).unwrap();
+            assert_eq!(ipc.call_as(&other, "brain_stats", json!({})).unwrap()["answered"], json!({}));
+            assert_eq!(ipc.call("search_status", json!({})).unwrap()["phase"].as_str(), Some("idle"));
+            assert_eq!(ipc.call_as(&other, "search_status", json!({})).unwrap()["phase"].as_str(), Some("idle"));
+            assert_eq!(ipc.call("search_retry", json!({})).unwrap()["phase"].as_str(), Some("idle"), "nothing to retry while idle");
+            assert!(ipc.call("vision_status", json!({})).is_err(), "photo analysis is not set up in this test");
+        }
+    }
+}

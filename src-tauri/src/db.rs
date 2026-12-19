@@ -2157,10 +2157,127 @@ mod tests {
             (25, 0xbf6916b1a94f083f), (26, 0xeacc7a0cabf1764a), (27, 0x8831ac0708f2499e), (28, 0xa0e85f0bf0da6637), (29, 0xac604fa044be29a0), (30, 0x5a04fd846a001934), (31, 0x4cc4e5b743f4a65b), (32, 0xb49b299370438319),
             (33, 0xfe90a23567ab1b39), (34, 0x48321dc0447656f5), (35, 0x7e5a63deb499965e), (36, 0x698589634a3c3bd4), (37, 0xb9a3653a26e6b030), (38, 0x6089ba7303e327a2), (39, 0x53a1e2e8a7fbc206), (40, 0x2e91bf772209a43c),
             (41, 0xdaaf7f90dcea9550), (42, 0xfbdedd67a64210eb), (43, 0x61e3feb674525f9d), (44, 0x596bc9b93c452b58),
+            (45, 0xa1d69b273ffbbbb2), (46, 0x052dc5056f23d106), (47, 0xc3181c3f91cdaa50), (48, 0xaae153d359d3532c), (49, 0x337447d7eda77757), (50, 0xf327254803bcf0c5),
         ];
         let now = fingerprints(MIGRATIONS);
         assert!(now.len() >= APPLIED.len() && now.windows(2).all(|w| w[1].0 == w[0].0 + 1), "versions only grow, one at a time");
         assert_eq!(&now[..APPLIED.len()], APPLIED, "a profile that already ran this version never sees the edit; add a new migration and record it here");
+    }
+
+    fn memory_db() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        migrate(&conn, MIGRATIONS).unwrap();
+        conn
+    }
+
+    #[test]
+    fn a_profile_from_any_older_version_upgrades_to_the_latest_schema() {
+        let last = MIGRATIONS.len() - 1;
+        for stop in [0, 20, 35, last - 6, last - 2, last] {
+            let conn = Connection::open_in_memory().unwrap();
+            conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+            migrate(&conn, &MIGRATIONS[..stop]).unwrap();
+            migrate(&conn, MIGRATIONS).unwrap_or_else(|e| panic!("from version {stop}: {e}"));
+            let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+            assert_eq!(version, latest_version());
+            let broken: i64 = conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get(0)).unwrap();
+            assert_eq!(broken, 0, "from version {stop}");
+        }
+        let conn = memory_db();
+        migrate(&conn, MIGRATIONS).unwrap();
+        assert!(refuse_newer(&conn, latest_version()).is_ok() && refuse_newer(&conn, latest_version() - 1).is_err());
+    }
+
+    #[test]
+    fn a_failing_migration_leaves_no_half_applied_change_behind() {
+        let conn = memory_db();
+        let next = latest_version() + 1;
+        let broken: Vec<(i64, &str)> = MIGRATIONS.iter().copied().chain([(next, "CREATE TABLE half_done (x INTEGER); INSERT INTO no_such_table VALUES (1);")]).collect();
+        assert!(migrate(&conn, &broken).is_err());
+        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(version, latest_version());
+        assert!(conn.prepare("SELECT * FROM half_done").is_err(), "the half-made table is rolled back");
+        let rebuild: Vec<(i64, &str)> = MIGRATIONS.iter().copied().chain([(next, "CREATE TABLE child (id INTEGER PRIMARY KEY, parent TEXT REFERENCES memories(id)); INSERT INTO child VALUES (1, 'missing'); DROP TABLE IF EXISTS nothing_here;")]).collect();
+        assert!(migrate(&conn, &rebuild).is_err(), "a rebuild that breaks a link is refused");
+        assert!(conn.prepare("SELECT * FROM child").is_err());
+        let keys: i64 = conn.pragma_query_value(None, "foreign_keys", |r| r.get(0)).unwrap();
+        assert_eq!(keys, 1, "links are checked again after a refused rebuild");
+    }
+
+    #[test]
+    fn media_belong_to_existing_entries_respect_limits_and_leave_with_their_owner() {
+        let conn = memory_db();
+        fn file<'a>(id: &'a str, kind: &'a str) -> MediaFile<'a> {
+            MediaFile { id, kind, file_name: id, original_name: "kayit.mp4", mime: "video/mp4", byte_size: 10, caption: Some("doğum günü"), taken_on: None }
+        }
+        let ids = ["a".repeat(32), "b".repeat(32), "c".repeat(32), "d".repeat(32)];
+        assert!(insert_media(&conn, &file(&ids[0], "video"), "answer", "C01-001", 1, 1).is_err(), "the answer must exist");
+        set_manual_text(&conn, "C01-001", "cevap", 1, 1).unwrap();
+        let first = insert_media(&conn, &file(&ids[0], "video"), "answer", "C01-001", 1, 2).unwrap();
+        assert_eq!((first.position, first.owner_key.as_str()), (0, "C01-001"));
+        let refused = insert_media(&conn, &file(&ids[1], "video"), "answer", "C01-001", 1, 3).unwrap_err().to_string();
+        assert!(refused.contains('1'), "the limit is named: {refused}");
+        let audio = insert_media(&conn, &file(&ids[1], "audio"), "answer", "C01-001", 1, 3).unwrap();
+        assert_eq!(audio.position, 1, "audio has its own limit and comes next");
+        assert_eq!(media_count(&conn, "answer", "C01-001", "video").unwrap(), 1);
+        let alone = insert_media(&conn, &file(&ids[2], "video"), "standalone", "ignored", 0, 4).unwrap();
+        assert_eq!(alone.owner_key, ids[2], "a standalone item owns itself");
+        assert!(update_media_date(&conn, &ids[0], Some("2020-01-01"), 5).is_err(), "an attached item takes its owner's date");
+        assert_eq!(update_media_date(&conn, &ids[2], Some("2020-01-01"), 5).unwrap().unwrap().taken_on.as_deref(), Some("2020-01-01"));
+        assert!(update_media_date(&conn, &ids[3], None, 5).unwrap().is_none());
+        assert_eq!(update_media_caption(&conn, &ids[2], None, 6).unwrap().unwrap().caption, None);
+        assert_eq!(list_media(&conn).unwrap().len(), 3);
+        assert_eq!(delete_media_for_owner(&conn, "answer", "C01-001").unwrap().len(), 2);
+        assert_eq!(delete_media(&conn, &ids[2]).unwrap(), Some(ids[2].clone()));
+        assert_eq!(delete_media(&conn, &ids[2]).unwrap(), None);
+        assert!(list_media_file_names(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn photo_analysis_index_state_and_settings_keep_their_own_rows() {
+        let conn = memory_db();
+        let photo = "a".repeat(32);
+        insert_standalone_photo(&conn, &PhotoFile { id: &photo, file_name: "a.jpg", mime: "image/jpeg", byte_size: 1 }, None, None, 1).unwrap();
+        record_embed_failure(&conn, AiTable::Photos, &photo, "boom").unwrap();
+        record_caption_failure(&conn, AiTable::Photos, &photo, "boom").unwrap();
+        record_caption_failure(&conn, AiTable::Photos, &photo, "again").unwrap();
+        let ai = load_photo_ai(&conn, AiTable::Photos).unwrap();
+        assert_eq!((ai[&photo].embed_failures, ai[&photo].caption_failures), (1, 2));
+        save_photo_embedding(&conn, AiTable::Photos, &photo, "clip", &[7u8; 3072], 5).unwrap();
+        save_photo_caption(&conn, AiTable::Photos, &photo, "florence", "A beach.", 6).unwrap();
+        let ai = load_photo_ai(&conn, AiTable::Photos).unwrap();
+        assert_eq!((ai[&photo].embed_failures, ai[&photo].caption_failures, ai[&photo].embedding.clone()), (0, 0, Some(vec![7u8; 3072])), "a success clears the failures");
+        assert_eq!(get_photo_caption(&conn, AiTable::Photos, &photo, "florence").unwrap().as_deref(), Some("A beach."));
+        assert_eq!(get_photo_caption(&conn, AiTable::Photos, &photo, "other-model").unwrap(), None, "a caption from another model does not count");
+        assert!(load_photo_ai(&conn, AiTable::Agent).unwrap().is_empty() && load_photo_ai(&conn, AiTable::Drawings).unwrap().is_empty());
+        let hash = |c: char| c.to_string().repeat(64);
+        record_indexed(&conn, IndexState::Engram, "answer:C01-001", &hash('1'), 2, 1).unwrap();
+        record_indexed(&conn, IndexState::Engram, "photo:x", &hash('2'), 1, 1).unwrap();
+        record_indexed(&conn, IndexState::Engram, "answer:C01-001", &hash('3'), 3, 2).unwrap();
+        assert_eq!(load_index_state(&conn, IndexState::Engram).unwrap()["answer:C01-001"].content_hash, hash('3'));
+        clear_index_state(&conn, IndexState::Engram, false).unwrap();
+        assert_eq!(load_index_state(&conn, IndexState::Engram).unwrap().keys().collect::<Vec<_>>(), ["photo:x"], "clearing text keeps the photos");
+        clear_index_state(&conn, IndexState::Engram, true).unwrap();
+        assert!(load_index_state(&conn, IndexState::Engram).unwrap().is_empty());
+        for state in [IndexState::Agent, IndexState::People, IndexState::Drawings, IndexState::Songs, IndexState::Media, IndexState::AgentMedia] {
+            record_indexed(&conn, state, "key", &hash('4'), 1, 1).unwrap();
+            forget_indexed(&conn, state, "key").unwrap();
+            assert!(load_index_state(&conn, state).unwrap().is_empty());
+        }
+        assert_eq!(get_setting(&conn, "x").unwrap(), None);
+        set_setting(&conn, "x", "1").unwrap();
+        set_setting(&conn, "x", "2").unwrap();
+        assert_eq!(get_setting(&conn, "x").unwrap().as_deref(), Some("2"));
+        delete_setting(&conn, "x").unwrap();
+        assert_eq!(get_setting(&conn, "x").unwrap(), None);
+        let undone: AppResult<()> = atomically(&conn, || {
+            set_setting(&conn, "y", "1")?;
+            Err(AppError::Validation("no".into()))
+        });
+        assert!(undone.is_err() && get_setting(&conn, "y").unwrap().is_none(), "a failed change is undone whole");
+        atomically(&conn, || set_setting(&conn, "y", "1")).unwrap();
+        assert_eq!(get_setting(&conn, "y").unwrap().as_deref(), Some("1"));
     }
 
     fn temp_db() -> (Connection, std::path::PathBuf) {

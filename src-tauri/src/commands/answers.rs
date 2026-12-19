@@ -115,7 +115,7 @@ pub async fn import_answer_audio(state: State<'_, AppState>, request: Request<'_
 }
 
 #[crate::command]
-pub async fn transcribe_answer(app: AppHandle, state: State<'_, AppState>, question_id: String, force: bool) -> AppResult<AnswerDto> {
+pub async fn transcribe_answer<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, question_id: String, force: bool) -> AppResult<AnswerDto> {
     poking(&state, async {
         let tenant = state.active_data()?;
         validate_question_id(&question_id)?;
@@ -254,4 +254,129 @@ pub async fn recording_peaks(state: State<'_, AppState>, question_id: String, bi
         Ok(audio::peaks(&samples, bins))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{pcm, Ipc, Signed};
+        use serde_json::json;
+
+        fn ipc(signed: &Signed) -> Ipc {
+            Ipc::new(
+                &signed.state,
+                tauri::generate_handler![
+                    super::super::list_answers,
+                    super::super::save_recording,
+                    super::super::import_answer_audio,
+                    super::super::save_edit,
+                    super::super::save_answer_text,
+                    super::super::remove_answer_audio,
+                    super::super::delete_answer,
+                    super::super::recording_file,
+                    super::super::recording_peaks,
+                    super::super::transcribe_answer
+                ],
+            )
+        }
+
+        #[test]
+        fn an_answer_goes_from_recording_to_edit_to_removal_through_the_real_ipc() {
+            let signed = Signed::new("answers");
+            let ipc = ipc(&signed);
+            let saved = ipc.raw("save_recording", pcm(1.0, 0.5), &[("x-question-id", "C01-001")]).unwrap();
+            assert_eq!((saved["status"].as_str(), saved["hasAudio"].as_bool(), saved["durationMs"].as_i64()), (Some("recorded"), Some(true), Some(1000)));
+            let file = ipc.call("recording_file", json!({ "questionId": "C01-001" })).unwrap();
+            let path = std::path::PathBuf::from(file.as_str().unwrap());
+            assert!(path.starts_with(&signed.data().recordings_dir) && path.is_file());
+            let peaks = ipc.call("recording_peaks", json!({ "questionId": "C01-001", "bins": 1 })).unwrap();
+            assert_eq!(peaks.as_array().unwrap().len(), 16, "too few bins are raised to the smallest allowed");
+            let again = ipc.raw("save_recording", pcm(2.0, 0.5), &[("x-question-id", "C01-001")]).unwrap();
+            assert_eq!(again["durationMs"].as_i64(), Some(2000));
+            assert!(!path.exists(), "a new recording replaces the old file");
+            assert!(ipc.call("save_edit", json!({ "questionId": "C01-001", "text": "erken" })).is_err(), "there is nothing to edit before a transcript");
+            {
+                let data = signed.data();
+                let conn = data.conn().unwrap();
+                let row = crate::db::get_answer(&conn, "C01-001").unwrap().unwrap();
+                let expected = crate::db::Expected { audio_file: row.audio_file.as_deref().unwrap(), raw_text: None, edited_text: None };
+                crate::db::set_transcript(&conn, "C01-001", &expected, "sesten gelen", 10, 2, 5).unwrap();
+            }
+            let edited = ipc.call("save_edit", json!({ "questionId": "C01-001", "text": "  düzeltilmiş metin  " })).unwrap();
+            assert_eq!((edited["editedText"].as_str(), edited["rawText"].as_str()), (Some("düzeltilmiş metin"), Some("sesten gelen")));
+            let kept = ipc.call("remove_answer_audio", json!({ "questionId": "C01-001" })).unwrap();
+            assert_eq!((kept["hasAudio"].as_bool(), kept["editedText"].as_str()), (Some(false), Some("düzeltilmiş metin")), "the transcript outlives its audio");
+            ipc.raw("save_recording", pcm(1.0, 0.5), &[("x-question-id", "C01-002")]).unwrap();
+            assert!(ipc.call("remove_answer_audio", json!({ "questionId": "C01-002" })).unwrap().is_null(), "an answer with no transcript goes away with its audio");
+            ipc.call("delete_answer", json!({ "questionId": "C01-001" })).unwrap();
+            assert!(ipc.call("list_answers", json!({})).unwrap().as_array().unwrap().is_empty());
+            assert_eq!(std::fs::read_dir(&signed.data().recordings_dir).unwrap().count(), 0, "no audio is left behind");
+        }
+
+        #[test]
+        fn typed_answers_keep_their_text_when_the_audio_goes() {
+            let signed = Signed::new("answers-text");
+            let ipc = ipc(&signed);
+            let typed = ipc.call("save_answer_text", json!({ "questionId": "C02-003", "text": "Bir iki üç" })).unwrap();
+            assert_eq!((typed["status"].as_str(), typed["wordCount"].as_i64()), (Some("transcribed"), Some(3)));
+            assert!(ipc.call("save_answer_text", json!({ "questionId": "C02-003", "text": "ikinci" })).is_err(), "a written answer is not overwritten");
+            ipc.raw("save_recording", pcm(1.0, 0.5), &[("x-question-id", "C02-003")]).unwrap();
+            let kept = ipc.call("remove_answer_audio", json!({ "questionId": "C02-003" })).unwrap();
+            assert_eq!((kept["hasAudio"].as_bool(), kept["rawText"].as_str()), (Some(false), Some("Bir iki üç")), "typed text survives adding and removing audio");
+            ipc.call("delete_answer", json!({ "questionId": "C02-003" })).unwrap();
+            assert!(ipc.call("recording_file", json!({ "questionId": "C02-003" })).unwrap().is_null());
+            assert!(ipc.call("recording_peaks", json!({ "questionId": "C02-003", "bins": 32 })).is_err());
+        }
+
+        #[test]
+        fn an_uploaded_recording_is_kept_and_transcription_waits_for_the_speech_model() {
+            let signed = Signed::new("answers-import");
+            let ipc = ipc(&signed);
+            let wav = signed.dir.join("cevap.wav");
+            crate::audio::write_wav(&wav, &(0..16_000).map(|i| 0.4 * (i as f32 * 0.1).sin()).collect::<Vec<_>>()).unwrap();
+            let saved = ipc.raw("import_answer_audio", std::fs::read(&wav).unwrap(), &[("x-question-id", "C03-004"), ("x-file-name", "cevap%20kayd%C4%B1.wav")]).unwrap();
+            assert_eq!((saved["hasAudio"].as_bool(), saved["durationMs"].as_i64()), (Some(true), Some(1000)));
+            assert!(ipc.call("transcribe_answer", json!({ "questionId": "C03-004", "force": false })).is_err(), "no speech model is installed");
+            assert!(ipc.call("transcribe_answer", json!({ "questionId": "C09-999", "force": false })).is_err(), "an unknown answer");
+            ipc.call("save_answer_text", json!({ "questionId": "C04-001", "text": "yazılı" })).unwrap();
+            assert!(ipc.call("transcribe_answer", json!({ "questionId": "C04-001", "force": true })).is_err(), "a typed answer has no audio");
+        }
+
+        #[test]
+        fn malformed_requests_are_refused_before_anything_is_written() {
+            let signed = Signed::new("answers-bad");
+            let ipc = ipc(&signed);
+            assert!(ipc.raw("save_recording", pcm(1.0, 0.5), &[]).is_err(), "the question id header is required");
+            for bad in ["C1-001", "../../x", "C01-00a"] {
+                assert!(ipc.raw("save_recording", pcm(1.0, 0.5), &[("x-question-id", bad)]).is_err(), "{bad}");
+                assert!(ipc.call("save_edit", json!({ "questionId": bad, "text": "x" })).is_err(), "{bad}");
+            }
+            assert!(ipc.raw("save_recording", vec![0u8; 7], &[("x-question-id", "C01-001")]).is_err(), "misaligned samples");
+            assert!(ipc.raw("save_recording", Vec::new(), &[("x-question-id", "C01-001")]).is_err(), "empty audio");
+            assert!(ipc.call("save_recording", json!({ "questionId": "C01-001" })).is_err(), "audio must come as raw bytes");
+            assert!(ipc.call("save_answer_text", json!({ "questionId": "C01-001", "text": "   " })).is_err());
+            assert!(ipc.call("remove_answer_audio", json!({ "questionId": "C01-001" })).is_err(), "nothing to remove");
+            assert!(ipc.raw("import_answer_audio", b"not audio".to_vec(), &[("x-question-id", "C01-001"), ("x-file-name", "a%20b.mp3")]).is_err());
+            assert!(ipc.call("list_answers", json!({})).unwrap().as_array().unwrap().is_empty());
+            assert_eq!(std::fs::read_dir(&signed.data().recordings_dir).unwrap().count(), 0);
+        }
+
+        #[test]
+        fn a_phone_reaches_only_the_profile_it_names_and_only_while_that_profile_is_open() {
+            let signed = Signed::new("answers-caller");
+            let other = signed.another("Mert", "mertin-sifresi-1");
+            let ipc = ipc(&signed);
+            ipc.call("save_answer_text", json!({ "questionId": "C01-001", "text": "Elif'in cevabı" })).unwrap();
+            assert!(ipc.call_as(&other, "list_answers", json!({})).is_err(), "a locked profile is not reachable");
+            signed.state.open_in_background(&other, "mertin-sifresi-1", 10).unwrap();
+            assert!(ipc.call_as(&other, "list_answers", json!({})).unwrap().as_array().unwrap().is_empty(), "Mert sees none of Elif's answers");
+            ipc.call_as(&other, "save_answer_text", json!({ "questionId": "C01-001", "text": "Mert'in cevabı" })).unwrap();
+            let mine = ipc.call("list_answers", json!({})).unwrap();
+            assert_eq!(mine[0]["rawText"].as_str(), Some("Elif'in cevabı"), "the desktop still sees its own profile");
+            let theirs = ipc.call_as(&other, "list_answers", json!({})).unwrap();
+            assert_eq!(theirs.as_array().unwrap().len(), 1);
+            assert_eq!(theirs[0]["rawText"].as_str(), Some("Mert'in cevabı"));
+            assert!(ipc.call_as("ffffffffffffffffffffffffffffffff", "list_answers", json!({})).is_err());
+        }
+    }
 }

@@ -149,11 +149,11 @@ fn known_people(data: &UserData, name: &str) -> Vec<Value> {
         .collect()
 }
 
-pub struct Ctx<'a> {
+pub struct Ctx<'a, R: tauri::Runtime = tauri::Wry> {
     pub data: &'a Arc<UserData>,
     pub caller: &'a Caller,
     pub search: Option<&'a crate::search::Service>,
-    pub app: Option<&'a AppHandle>,
+    pub app: Option<&'a AppHandle<R>>,
 }
 
 fn fail(message: impl Into<String>) -> CallToolResult {
@@ -307,24 +307,24 @@ fn full(data: &UserData, record: &Record, local: bool) -> Value {
     item
 }
 
-async fn fresh_index(ctx: &Ctx<'_>) -> Result<crate::search::indexer::Client, String> {
+async fn fresh_index<R: tauri::Runtime>(ctx: &Ctx<'_, R>) -> Result<crate::search::indexer::Client, String> {
     let search = ctx.search.ok_or_else(|| "Memory search is not available.".to_string())?;
     search.sync_agent_for(ctx.data).await.map_err(|e| e.to_string())?;
     search.client().ok_or_else(|| "Memory search is starting; try again in a few seconds.".to_string())
 }
 
-fn viewer(ctx: &Ctx<'_>) -> Result<Viewer, String> {
+fn viewer<R: tauri::Runtime>(ctx: &Ctx<'_, R>) -> Result<Viewer, String> {
     let conn = ctx.data.conn().map_err(|e| e.to_string())?;
     ctx.caller.viewer(&conn).map_err(|e| e.to_string())
 }
 
-fn changed(ctx: &Ctx<'_>) {
+fn changed<R: tauri::Runtime>(ctx: &Ctx<'_, R>) {
     if let Some(search) = ctx.search {
         search.agent_changed();
     }
 }
 
-async fn similar(ctx: &Ctx<'_>, viewer: &Viewer, text: &str, skip: &str) -> Vec<Value> {
+async fn similar<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, text: &str, skip: &str) -> Vec<Value> {
     let Ok(client) = fresh_index(ctx).await else { return Vec::new() };
     let probe: String = text.split_whitespace().take(40).collect::<Vec<_>>().join(" ");
     let q = index::Query { text: &probe, kinds: &[Kind::Note], from: None, to: None, record: None, limit: SIMILAR + 1, skip: 0, per_record: true };
@@ -341,7 +341,7 @@ async fn similar(ctx: &Ctx<'_>, viewer: &Viewer, text: &str, skip: &str) -> Vec<
         .collect()
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let viewer = match viewer(ctx) {
         Ok(v) => v,
         Err(e) => return fail(e),

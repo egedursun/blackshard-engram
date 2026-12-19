@@ -53,3 +53,30 @@ impl Serialize for AppError {
 }
 
 pub type AppResult<T> = Result<T, AppError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_error_reaches_the_interface_with_a_stable_code_and_a_translated_message() {
+        let cases: Vec<(AppError, &str)> = vec![
+            (AppError::Db(rusqlite::Error::InvalidQuery), "db"),
+            (AppError::Io(std::io::Error::other("disk")), "io"),
+            (AppError::Validation("v".into()), "validation"),
+            (AppError::Model("m".into()), "model"),
+            (AppError::Transcription("t".into()), "transcription"),
+            (AppError::Internal("i".into()), "internal"),
+            (AppError::Cancelled("c".into()), "cancelled"),
+        ];
+        for (error, code) in cases {
+            let wire = serde_json::to_value(&error).unwrap();
+            assert_eq!(wire["code"], code);
+            assert_eq!(wire["message"].as_str(), Some(error.to_string().as_str()));
+        }
+        for lang in crate::i18n::Lang::ALL {
+            let text = crate::i18n::within(lang, || AppError::Io(std::io::Error::other("disk dolu")).to_string());
+            assert!(text.contains("disk dolu") && text != "disk dolu", "{lang:?}: the detail is wrapped in a translated sentence: {text}");
+        }
+    }
+}

@@ -478,12 +478,12 @@ fn ok(value: Value) -> CallToolResult {
     CallToolResult::success(vec![Content::text(serde_json::to_string(&value).unwrap_or_default())])
 }
 
-fn webhook_url(app: Option<&AppHandle>, profile: &str, token: &str) -> Option<String> {
+fn webhook_url<R: tauri::Runtime>(app: Option<&AppHandle<R>>, profile: &str, token: &str) -> Option<String> {
     let state = app?.try_state::<AppState>()?;
     state.serve.webhook_base(profile).map(|base| format!("{base}/hooks/{token}"))
 }
 
-pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let now = crate::commands::now_ms();
     let settings = crate::tools::computer::settings_for(ctx.data, ctx.caller).await.ok();
     let room = settings.as_ref().and_then(|s| s.room.clone());

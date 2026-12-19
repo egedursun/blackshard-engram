@@ -47,7 +47,7 @@ fn fail(message: impl Into<String>) -> CallToolResult {
     CallToolResult::error(vec![Content::text(message.into())])
 }
 
-pub async fn call(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let Some(app) = ctx.app else { return fail("Listening is not available here.") };
     let raw = args.get("path").and_then(Value::as_str).map(str::trim).unwrap_or("");
     if raw.is_empty() {
@@ -81,7 +81,7 @@ pub async fn call(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     }
 }
 
-async fn specter_may_hear<R: Runtime>(ctx: &Ctx<'_>, app: &AppHandle<R>, path: &Path) -> bool {
+async fn specter_may_hear<R: Runtime>(ctx: &Ctx<'_, R>, app: &AppHandle<R>, path: &Path) -> bool {
     let looked = {
         let Ok(conn) = ctx.data.conn() else { return false };
         let Ok(viewer) = ctx.caller.viewer(&conn) else { return false };

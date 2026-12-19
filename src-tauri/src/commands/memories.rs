@@ -204,7 +204,7 @@ async fn import_audio(state: &AppState, request: &Request<'_>, book: Book) -> Ap
     .await
 }
 
-async fn transcribe(app: AppHandle, state: &AppState, book: Book, id: String, force: bool) -> AppResult<MemoryDto> {
+async fn transcribe<R: tauri::Runtime>(app: AppHandle<R>, state: &AppState, book: Book, id: String, force: bool) -> AppResult<MemoryDto> {
     poking(state, async {
         let tenant = state.active_data()?;
         valid_id(book, &id)?;
@@ -381,7 +381,7 @@ pub async fn memory_import_audio(state: State<'_, AppState>, request: Request<'_
 }
 
 #[crate::command]
-pub async fn memory_transcribe(app: AppHandle, state: State<'_, AppState>, memory_id: String, force: bool) -> AppResult<MemoryDto> {
+pub async fn memory_transcribe<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, memory_id: String, force: bool) -> AppResult<MemoryDto> {
     transcribe(app, &state, Book::Memories, memory_id, force).await
 }
 
@@ -436,7 +436,7 @@ pub async fn anecdote_import_audio(state: State<'_, AppState>, request: Request<
 }
 
 #[crate::command]
-pub async fn anecdote_transcribe(app: AppHandle, state: State<'_, AppState>, anecdote_id: String, force: bool) -> AppResult<MemoryDto> {
+pub async fn anecdote_transcribe<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, anecdote_id: String, force: bool) -> AppResult<MemoryDto> {
     transcribe(app, &state, Book::Anecdotes, anecdote_id, force).await
 }
 
@@ -491,4 +491,160 @@ pub async fn anecdote_recording_file(state: State<'_, AppState>, anecdote_id: St
 #[crate::command]
 pub async fn anecdote_recording_peaks(state: State<'_, AppState>, anecdote_id: String, bins: u32) -> AppResult<Vec<f32>> {
     recording_peaks(&state, Book::Anecdotes, anecdote_id, bins).await
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{pcm, Ipc, Signed};
+        use serde_json::json;
+
+        fn ipc(signed: &Signed) -> Ipc {
+            use super::super::*;
+            Ipc::new(
+                &signed.state,
+                tauri::generate_handler![
+                    list_memories,
+                    memory_save_recording,
+                    memory_import_audio,
+                    memory_save_edit,
+                    memory_save_text,
+                    memory_set_when,
+                    memory_remove_audio,
+                    memory_delete,
+                    memory_recording_file,
+                    memory_recording_peaks,
+                    list_anecdotes,
+                    anecdote_save_recording,
+                    anecdote_save_text,
+                    anecdote_set_when,
+                    anecdote_set_teller,
+                    anecdote_remove_audio,
+                    anecdote_delete,
+                    anecdote_recording_file,
+                    anecdote_recording_peaks,
+                    anecdote_save_edit,
+                    memory_transcribe,
+                    anecdote_transcribe,
+                    anecdote_import_audio,
+                    crate::commands::people::person_create
+                ],
+            )
+        }
+
+        fn transcribe(signed: &Signed, book: crate::memory::Book, id: &str, text: &str) {
+            let data = signed.data();
+            let conn = data.conn().unwrap();
+            let row = crate::memory::get_entry(&conn, book, id).unwrap().unwrap();
+            let expected = crate::db::Expected { audio_file: row.audio_file.as_deref().unwrap(), raw_text: row.raw_text.as_deref(), edited_text: row.edited_text.as_deref() };
+            crate::memory::set_transcript(&conn, book, id, &expected, text, 5, 1, 9).unwrap();
+        }
+
+        #[test]
+        fn a_memory_is_recorded_dated_redated_edited_and_removed() {
+            let signed = Signed::new("memories");
+            let ipc = ipc(&signed);
+            let id = "a".repeat(32);
+            assert!(ipc.raw("memory_save_recording", pcm(1.0, 0.4), &[("x-memory-id", &id)]).is_err(), "a new memory needs a date");
+            let saved = ipc.raw("memory_save_recording", pcm(1.0, 0.4), &[("x-memory-id", &id), ("x-memory-when", "1999-summer")]).unwrap();
+            assert_eq!((saved["when"].as_str(), saved["precision"].as_str(), saved["dateFrom"].as_str(), saved["dateTo"].as_str()), (Some("1999-summer"), Some("season"), Some("1999-06-01"), Some("1999-08-31")));
+            let again = ipc.raw("memory_save_recording", pcm(2.0, 0.4), &[("x-memory-id", &id), ("x-memory-when", "2005")]).unwrap();
+            assert_eq!((again["when"].as_str(), again["durationMs"].as_i64()), (Some("1999-summer"), Some(2000)), "a new recording keeps the memory's date");
+            assert_eq!(ipc.call("memory_recording_peaks", json!({ "memoryId": id, "bins": 9999 })).unwrap().as_array().unwrap().len(), 400);
+            assert!(ipc.call("memory_save_edit", json!({ "memoryId": id, "text": "erken" })).is_err());
+            transcribe(&signed, crate::memory::Book::Memories, &id, "deniz kenarında");
+            let edited = ipc.call("memory_save_edit", json!({ "memoryId": id, "text": "deniz kenarında bir yaz" })).unwrap();
+            assert_eq!(edited["status"].as_str(), Some("edited"));
+            let moved = ipc.call("memory_set_when", json!({ "memoryId": id, "when": "age:10" })).unwrap();
+            assert_eq!((moved["precision"].as_str(), moved["dateFrom"].as_str(), moved["dateTo"].as_str()), (Some("age"), Some("1990-01-01"), Some("1990-12-31")));
+            assert!(ipc.call("memory_set_when", json!({ "memoryId": id, "when": "1975" })).is_err(), "before birth");
+            assert!(ipc.call("memory_set_when", json!({ "memoryId": "b".repeat(32), "when": "1999" })).is_err(), "unknown memory");
+            let file = ipc.call("memory_recording_file", json!({ "memoryId": id })).unwrap();
+            let file = std::path::PathBuf::from(file.as_str().unwrap());
+            let kept = ipc.call("memory_remove_audio", json!({ "memoryId": id })).unwrap();
+            assert_eq!((kept["hasAudio"].as_bool(), kept["editedText"].as_str()), (Some(false), Some("deniz kenarında bir yaz")));
+            assert!(!file.exists());
+            ipc.call("memory_delete", json!({ "memoryId": id })).unwrap();
+            assert!(ipc.call("list_memories", json!({})).unwrap().as_array().unwrap().is_empty());
+            let typed = "c".repeat(32);
+            ipc.call("memory_save_text", json!({ "memoryId": typed, "when": "2001-05", "text": "mayıs" })).unwrap();
+            assert!(ipc.call("memory_save_text", json!({ "memoryId": typed, "text": "ikinci" })).is_err());
+            ipc.raw("memory_save_recording", pcm(1.0, 0.4), &[("x-memory-id", &"d".repeat(32)), ("x-memory-when", "2002")]).unwrap();
+            assert!(ipc.call("memory_remove_audio", json!({ "memoryId": "d".repeat(32) })).unwrap().is_null());
+            let listed = ipc.call("list_memories", json!({})).unwrap();
+            assert_eq!(listed.as_array().unwrap().len(), 1);
+            assert!(listed[0].get("teller").is_none(), "memories have no teller");
+        }
+
+        #[test]
+        fn an_anecdote_needs_a_real_teller_and_shows_who_told_it() {
+            let signed = Signed::new("anecdotes");
+            let ipc = ipc(&signed);
+            let id = "e".repeat(32);
+            assert!(ipc.call("anecdote_save_text", json!({ "anecdoteId": id, "when": "1960", "text": "dedemin hikâyesi" })).is_err(), "an anecdote needs a teller");
+            assert!(ipc.call("anecdote_save_text", json!({ "anecdoteId": id, "when": "1960", "teller": "f".repeat(32), "text": "x" })).is_err(), "the teller must exist");
+            let grandpa = ipc.call("person_create", json!({ "person": { "name": "Dedem" } })).unwrap()["id"].as_str().unwrap().to_string();
+            let grandma = ipc.call("person_create", json!({ "person": { "name": "Ninem" } })).unwrap()["id"].as_str().unwrap().to_string();
+            assert!(ipc.call("anecdote_save_text", json!({ "anecdoteId": id, "when": "1960", "teller": grandpa, "text": "x" })).is_err(), "an anecdote is about the person's own life");
+            let saved = ipc.call("anecdote_save_text", json!({ "anecdoteId": id, "when": "1980", "teller": grandpa, "text": "dedemin hikâyesi" })).unwrap();
+            assert_eq!(saved["teller"]["name"].as_str(), Some("Dedem"));
+            assert_eq!(saved["dateFrom"].as_str(), Some("1980-01-01"));
+            let retold = ipc.call("anecdote_set_teller", json!({ "anecdoteId": id, "personId": grandma })).unwrap();
+            assert_eq!(retold["teller"]["name"].as_str(), Some("Ninem"));
+            assert!(ipc.call("anecdote_set_teller", json!({ "anecdoteId": id, "personId": "../../x" })).is_err());
+            assert!(ipc.call("anecdote_set_teller", json!({ "anecdoteId": "0".repeat(32), "personId": grandma })).is_err());
+            ipc.call("anecdote_set_when", json!({ "anecdoteId": id, "when": "1985..1987" })).unwrap();
+            let recorded = "0".repeat(32);
+            ipc.raw("anecdote_save_recording", pcm(1.0, 0.4), &[("x-memory-id", &recorded), ("x-memory-when", "1990"), ("x-memory-teller", &grandpa)]).unwrap();
+            assert!(ipc.call("anecdote_recording_file", json!({ "anecdoteId": recorded })).unwrap().is_string());
+            assert_eq!(ipc.call("anecdote_recording_peaks", json!({ "anecdoteId": recorded, "bins": 32 })).unwrap().as_array().unwrap().len(), 32);
+            transcribe(&signed, crate::memory::Book::Anecdotes, &recorded, "sesli");
+            ipc.call("anecdote_save_edit", json!({ "anecdoteId": recorded, "text": "sesli hikâye" })).unwrap();
+            let listed = ipc.call("list_anecdotes", json!({})).unwrap();
+            let tellers: Vec<&str> = listed.as_array().unwrap().iter().map(|a| a["teller"]["name"].as_str().unwrap()).collect();
+            assert_eq!(tellers, ["Dedem", "Ninem"], "newest first, each with its teller");
+            assert!(ipc.call("anecdote_remove_audio", json!({ "anecdoteId": recorded })).unwrap().is_object());
+            ipc.call("anecdote_delete", json!({ "anecdoteId": recorded })).unwrap();
+            ipc.call("anecdote_delete", json!({ "anecdoteId": id })).unwrap();
+            assert!(ipc.call("list_anecdotes", json!({})).unwrap().as_array().unwrap().is_empty());
+        }
+
+        #[test]
+        fn uploaded_recordings_are_kept_and_transcription_waits_for_the_speech_model() {
+            let signed = Signed::new("memories-import");
+            let ipc = ipc(&signed);
+            let wav = signed.dir.join("ani.wav");
+            crate::audio::write_wav(&wav, &(0..16_000).map(|i| 0.4 * (i as f32 * 0.1).sin()).collect::<Vec<_>>()).unwrap();
+            let bytes = std::fs::read(&wav).unwrap();
+            let id = "a".repeat(32);
+            let saved = ipc.raw("memory_import_audio", bytes.clone(), &[("x-memory-id", &id), ("x-memory-when", "2001"), ("x-file-name", "ani.wav")]).unwrap();
+            assert_eq!(saved["durationMs"].as_i64(), Some(1000));
+            assert!(ipc.call("memory_transcribe", json!({ "memoryId": id, "force": false })).is_err(), "no speech model is installed");
+            transcribe(&signed, crate::memory::Book::Memories, &id, "deniz");
+            ipc.call("memory_save_edit", json!({ "memoryId": id, "text": "deniz kıyısı" })).unwrap();
+            assert!(ipc.call("memory_transcribe", json!({ "memoryId": id, "force": false })).is_err(), "an edited text is not overwritten without asking");
+            let teller = ipc.call("person_create", json!({ "person": { "name": "Ninem" } })).unwrap()["id"].as_str().unwrap().to_string();
+            let anecdote = "b".repeat(32);
+            ipc.raw("anecdote_import_audio", bytes, &[("x-memory-id", &anecdote), ("x-memory-when", "1999"), ("x-memory-teller", &teller), ("x-file-name", "hikaye.wav")]).unwrap();
+            assert!(ipc.call("anecdote_transcribe", json!({ "anecdoteId": anecdote, "force": true })).is_err());
+        }
+
+        #[test]
+        fn ids_and_bodies_are_checked_before_any_file_is_written() {
+            let signed = Signed::new("memories-bad");
+            let ipc = ipc(&signed);
+            for bad in ["", "short", "../../../../etc/passwd", &"G".repeat(32)] {
+                assert!(ipc.raw("memory_save_recording", pcm(1.0, 0.4), &[("x-memory-id", bad), ("x-memory-when", "2000")]).is_err(), "{bad}");
+                assert!(ipc.call("memory_delete", json!({ "memoryId": bad })).is_err(), "{bad}");
+                assert!(ipc.call("anecdote_recording_file", json!({ "anecdoteId": bad })).is_err(), "{bad}");
+            }
+            let id = "a".repeat(32);
+            assert!(ipc.raw("memory_save_recording", pcm(1.0, 0.4), &[("x-memory-id", &id), ("x-memory-when", "2999")]).is_err(), "future");
+            assert!(ipc.raw("memory_import_audio", b"RIFF-not-really".to_vec(), &[("x-memory-id", &id), ("x-memory-when", "2000"), ("x-file-name", "kayit.wav")]).is_err());
+            assert!(ipc.call("memory_save_text", json!({ "memoryId": id, "when": "2000", "text": "" })).is_err());
+            assert!(ipc.call("memory_remove_audio", json!({ "memoryId": id })).is_err());
+            assert!(ipc.call("memory_recording_file", json!({ "memoryId": id })).unwrap().is_null());
+            assert_eq!(std::fs::read_dir(&signed.data().recordings_dir).unwrap().count(), 0);
+        }
+    }
 }

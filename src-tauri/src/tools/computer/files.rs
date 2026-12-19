@@ -189,7 +189,7 @@ fn own_data(real: &Path, workspace: &Path, own: &Path) -> bool {
     real.starts_with(own) && !real.starts_with(workspace)
 }
 
-async fn allow_write(ctx: &Ctx<'_>, settings: &Settings, tool: &str, path: &Path) -> Result<(), String> {
+async fn allow_write<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, tool: &str, path: &Path) -> Result<(), String> {
     if let Some(verdict) = in_room(settings, path, true) {
         return verdict;
     }
@@ -208,7 +208,7 @@ async fn allow_write(ctx: &Ctx<'_>, settings: &Settings, tool: &str, path: &Path
     Ok(())
 }
 
-async fn allow_read(ctx: &Ctx<'_>, settings: &Settings, path: &Path) -> Result<(), String> {
+async fn allow_read<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, path: &Path) -> Result<(), String> {
     if let Some(verdict) = in_room(settings, path, false) {
         return verdict;
     }
@@ -232,7 +232,7 @@ fn editable(path: &Path) -> Result<(String, Format), String> {
     }
 }
 
-fn remember(ctx: &Ctx<'_>, path: &Path) {
+fn remember<R: tauri::Runtime>(ctx: &Ctx<'_, R>, path: &Path) {
     if let (Some(session), Ok(conn)) = (ctx.session(), ctx.data.conn()) {
         let _ = super::checkpoints::save(&conn, &session, path, crate::commands::now_ms());
     }
@@ -248,7 +248,7 @@ fn forbidden(real: &Path, workspace: &Path, own: &Path, home: Option<&Path>) -> 
     None
 }
 
-fn guarded(ctx: &Ctx<'_>, settings: &Settings, path: &Path, must_exist: bool) -> Result<PathBuf, String> {
+fn guarded<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, path: &Path, must_exist: bool) -> Result<PathBuf, String> {
     let real = super::real_path(path);
     let workspace = super::real_path(&settings.workspace());
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).map(|h| super::real_path(&h));
@@ -261,7 +261,7 @@ fn guarded(ctx: &Ctx<'_>, settings: &Settings, path: &Path, must_exist: bool) ->
     Ok(real)
 }
 
-async fn relocate_tracked(ctx: &Ctx<'_>, from: &Path, to: &Path) -> Result<(), String> {
+async fn relocate_tracked<R: tauri::Runtime>(ctx: &Ctx<'_, R>, from: &Path, to: &Path) -> Result<(), String> {
     let Some(session) = ctx.session() else { return Err("Moving and deleting files needs a conversation in the app.".into()) };
     let (from, to) = (from.to_path_buf(), to.to_path_buf());
     let moved = tauri::async_runtime::spawn_blocking({
@@ -277,7 +277,7 @@ async fn relocate_tracked(ctx: &Ctx<'_>, from: &Path, to: &Path) -> Result<(), S
     Ok(())
 }
 
-pub async fn call(ctx: &Ctx<'_>, settings: &Settings, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, name: &str, args: &Value) -> CallToolResult {
     let Some(raw) = args.get("path").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) else { return fail("path is required.") };
     let path: PathBuf = expand(raw, &settings.workspace());
     if let Some(Err(e)) = in_room(settings, &path, false) {

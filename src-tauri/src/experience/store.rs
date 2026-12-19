@@ -433,5 +433,45 @@ mod tests {
             drop(conn);
             let _ = std::fs::remove_dir_all(dir);
         }
+
+        #[test]
+        fn a_conversation_is_rendered_with_clock_times_and_speakers_and_its_people_are_counted() {
+            use super::super::*;
+            let dir = crate::testing::TempDir::new("store-rendered");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(dir.path(), profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let (timed, plain) = ("a".repeat(32), "b".repeat(32));
+            insert(&conn, &timed, "2026-11-20", Some("19:30"), "audio", Some("a.m4a"), Some("a.m4a"), 0, "queued", 1).unwrap();
+            set_progress(&conn, &timed, 1_000, "transcribing").unwrap();
+            assert_eq!(row(&conn, &timed).unwrap().unwrap().status, "processing");
+            set_duration(&conn, &timed, 7_200_000).unwrap();
+            assert_eq!(row(&conn, &timed).unwrap().unwrap().duration_ms, 7_200_000);
+            let mom = ensure_person(&conn, "Annem", 2).unwrap();
+            assert_eq!(ensure_person(&conn, "annem", 3).unwrap(), mom, "a name is one person, whatever its case");
+            assert_eq!(person_by_name(&conn, "ANNEM").unwrap(), Some(mom.clone()));
+            upsert_speaker(&conn, &timed, "self", None, None, true, false, None).unwrap();
+            upsert_speaker(&conn, &timed, "S1", None, Some(&mom), false, true, None).unwrap();
+            add_segment(&conn, &timed, Some(0), Some(1_000), Some("self"), "Merhaba", None).unwrap();
+            add_segment(&conn, &timed, Some(1_500), Some(2_000), Some("self"), "anne.", None).unwrap();
+            add_segment(&conn, &timed, Some(3_700_000), Some(3_701_000), Some("S1"), "Hoş geldin.", None).unwrap();
+            finish(&conn, &timed, 4).unwrap();
+            insert(&conn, &plain, "2026-11-21", None, "text", None, None, 0, "ready", 1).unwrap();
+            add_segment(&conn, &plain, Some(3_725_000), None, None, "Uzun bir not.", None).unwrap();
+            add_segment(&conn, &plain, Some(65_000), None, None, "Kısa.", None).unwrap();
+            let all = rendered(&conn).unwrap();
+            let first = all.iter().find(|r| r.id == timed).unwrap();
+            assert!(first.text.contains("[19:30] ") && first.text.contains("Merhaba anne."), "lines of one speaker run together: {}", first.text);
+            assert!(first.text.contains("[20:31] Annem: Hoş geldin."), "{}", first.text);
+            assert_eq!(first.participants, vec!["Annem".to_string()]);
+            let second = all.iter().find(|r| r.id == plain).unwrap();
+            assert!(second.text.contains("[1:02:05]") && second.text.contains("[01:05]"), "without a start time the offset is shown: {}", second.text);
+            let counted = people(&conn).unwrap();
+            assert_eq!(counted.iter().find(|p| p.id == mom).map(|p| p.experiences), Some(1));
+            set_status(&conn, &timed, "failed", Some("speakers"), Some("model"), 5).unwrap();
+            assert_eq!(get(&conn, &timed).unwrap().unwrap().error.as_deref(), Some("model"));
+            assert!(rendered(&conn).unwrap().iter().all(|r| r.id != timed), "only ready conversations are rendered");
+            assert_eq!(delete(&conn, &timed).unwrap().as_deref(), Some("a.m4a"));
+        }
     }
 }

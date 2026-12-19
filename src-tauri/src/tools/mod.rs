@@ -221,6 +221,8 @@ struct Inner {
     questions: question::Questions,
     machine: computer::Machine,
     live_changed: tokio::sync::Notify,
+    #[cfg(test)]
+    test_app: OnceLock<AppHandle<tauri::test::MockRuntime>>,
 }
 
 #[derive(Clone, Default)]
@@ -274,6 +276,10 @@ impl Hub {
         }
         if let Some(search) = self.0.search.get() {
             let _ = hub.0.search.set(search.clone());
+        }
+        #[cfg(test)]
+        if let Some(app) = self.0.test_app.get() {
+            let _ = hub.0.test_app.set(app.clone());
         }
         if let Some(engine) = self.0.web.engine() {
             hub.0.web.set_engine(engine);
@@ -461,14 +467,14 @@ impl Hub {
                 AUDIO => (State::Ready, None, listen::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect()),
                 PERCEPTION => {
                     let tools = perceive::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect();
-                    match self.0.app.get() {
-                        Some(app) if crate::perception::on(app, data) => (State::Ready, None, tools),
-                        _ => (State::Error, Some(crate::t!("core.perception.tools_unavailable")), tools),
+                    match self.perception_on(data) {
+                        true => (State::Ready, None, tools),
+                        false => (State::Error, Some(crate::t!("core.perception.tools_unavailable")), tools),
                     }
                 }
                 COLLECTIVE => {
                     let tools = collective::tools().iter().map(|t| tool_view(t, t.name.to_string(), entry.tool_enabled(&t.name))).collect();
-                    match collective::unavailable(self.0.app.get(), &data.profile_id) {
+                    match self.collective_unavailable(&data.profile_id) {
                         None => (State::Ready, None, tools),
                         Some(reason) => (State::Error, Some(reason), tools),
                     }
@@ -555,14 +561,14 @@ impl Hub {
                     }
                 }
                 PERCEPTION => {
-                    if self.0.app.get().is_some_and(|app| crate::perception::on(app, data)) {
+                    if self.perception_on(data) {
                         for tool in perceive::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Perception });
                         }
                     }
                 }
                 COLLECTIVE => {
-                    if collective::unavailable(self.0.app.get(), &data.profile_id).is_none() {
+                    if self.collective_unavailable(&data.profile_id).is_none() {
                         for tool in collective::tools().into_iter().filter(|t| entry.tool_enabled(&t.name)) {
                             out.push(Exposed { original: tool.name.to_string(), tool, owner: Owner::Collective });
                         }
@@ -757,14 +763,43 @@ impl Hub {
         pages::page(result, Some(&pages::dir(data)))
     }
 
+    fn perception_on(&self, data: &UserData) -> bool {
+        #[cfg(test)]
+        if let Some(app) = self.0.test_app.get() {
+            return crate::perception::on(app, data);
+        }
+        self.0.app.get().is_some_and(|app| crate::perception::on(app, data))
+    }
+
+    fn collective_unavailable(&self, profile: &str) -> Option<String> {
+        #[cfg(test)]
+        if let Some(app) = self.0.test_app.get() {
+            return collective::unavailable(Some(app), profile);
+        }
+        collective::unavailable(self.0.app.get(), profile)
+    }
+
+    #[cfg(test)]
+    pub fn attach_test(&self, app: AppHandle<tauri::test::MockRuntime>) {
+        let _ = self.0.test_app.set(app);
+    }
+
     async fn dispatch(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
+        #[cfg(test)]
+        if let Some(app) = self.0.test_app.get() {
+            return self.dispatch_in(Some(app), data, caller, name, arguments).await;
+        }
+        self.dispatch_in(self.0.app.get(), data, caller, name, arguments).await
+    }
+
+    async fn dispatch_in<R: tauri::Runtime>(&self, app: Option<&AppHandle<R>>, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
         let Some(exposed) = self.catalog_for(data, caller).into_iter().find(|e| e.tool.name == name) else {
             return CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {name}"))]);
         };
         let work = caller.work_session();
         let _busy = work.as_deref().map(approval::busy);
         let search = self.search();
-        let ctx = crate::agent::tools::Ctx { data, caller, search: search.as_ref(), app: self.0.app.get() };
+        let ctx = crate::agent::tools::Ctx { data, caller, search: search.as_ref(), app };
         match exposed.owner {
             Owner::Memory => crate::agent::tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
@@ -782,7 +817,7 @@ impl Hub {
                     let settings = computer::load(data).unwrap_or_default();
                     let shell = computer::shell::background(&settings);
                     if settings.mode != computer::Mode::Full && !shell.sandboxed {
-                        let machine = computer::Ctx { data, caller, app: self.0.app.get(), approvals: &self.0.approvals, machine: &self.0.machine };
+                        let machine = computer::Ctx { data, caller, app, approvals: &self.0.approvals, machine: &self.0.machine };
                         if let Err(e) = computer::shell::permit_command(&machine, &settings, &exposed.original, command, &shell.workspace).await {
                             return CallToolResult::error(vec![Content::text(e)]);
                         }
@@ -793,7 +828,7 @@ impl Hub {
             Owner::Agents => crate::agent::subagents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Conversation => crate::agent::conversation::call(&ctx, &exposed.original, &arguments).await,
             Owner::System | Owner::Screen => {
-                let machine = computer::Ctx { data, caller, app: self.0.app.get(), approvals: &self.0.approvals, machine: &self.0.machine };
+                let machine = computer::Ctx { data, caller, app, approvals: &self.0.approvals, machine: &self.0.machine };
                 computer::call(&machine, &exposed.original, &arguments).await
             }
             Owner::Web => self.0.web.call(&exposed.original, &arguments).await,
@@ -1039,6 +1074,9 @@ impl Toolbox {
 
 #[cfg(test)]
 mod hub_tests;
+
+#[cfg(test)]
+mod app_tests;
 
 #[cfg(test)]
 mod tests {

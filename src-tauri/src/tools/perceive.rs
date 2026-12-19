@@ -138,7 +138,7 @@ struct Target {
     owner: Option<(Scope, String)>,
 }
 
-fn resolve(ctx: &Ctx<'_>, args: &Value) -> Result<Target, String> {
+fn resolve<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> Result<Target, String> {
     let raw = args.get("path").and_then(Value::as_str).map(str::trim).unwrap_or("");
     if raw.is_empty() {
         return Err(crate::t!("core.perception.errors.path_required"));
@@ -168,7 +168,7 @@ fn resolve(ctx: &Ctx<'_>, args: &Value) -> Result<Target, String> {
     }
 }
 
-async fn specter_may_open(ctx: &Ctx<'_>, target: &Target) -> Result<(), String> {
+async fn specter_may_open<R: tauri::Runtime>(ctx: &Ctx<'_, R>, target: &Target) -> Result<(), String> {
     let selection = ctx.data.conn().and_then(|c| ctx.caller.viewer(&c)).map_err(|e| e.to_string())?.specters;
     let (Some(selection), Some((Scope::Engram, id))) = (selection, target.owner.as_ref()) else { return Ok(()) };
     let Some(app) = ctx.app else { return Err(crate::t!("core.perception.errors.no_file", path = target.path.display())) };
@@ -183,19 +183,20 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> AppResult<T> + Send 
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let Some(app) = ctx.app else { return fail("Looking at videos and recordings is not available here.") };
     if !perception::on(app, ctx.data) {
         return fail("Video and sound perception is not installed or is turned off.");
     }
-    let result = run(ctx, Runner::of(app), name, args).await;
+    let Some(wry) = crate::alerts::wry(app) else { return fail("Looking at videos and recordings is not available here.") };
+    let result = run(ctx, Runner::of(wry), name, args).await;
     if !result.is_error.unwrap_or(false) {
-        announce(app);
+        announce(wry);
     }
     result
 }
 
-pub(crate) async fn run(ctx: &Ctx<'_>, runner: Runner, name: &str, args: &Value) -> CallToolResult {
+pub(crate) async fn run<R: tauri::Runtime>(ctx: &Ctx<'_, R>, runner: Runner, name: &str, args: &Value) -> CallToolResult {
     let target = match resolve(ctx, args) {
         Ok(t) => t,
         Err(e) => return fail(e),

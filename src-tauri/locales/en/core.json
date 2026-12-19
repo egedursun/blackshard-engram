@@ -288,6 +288,7 @@
     "name_empty": "The user name can't be empty.",
     "name_too_long": "The user name can't be longer than {max} characters.",
     "name_control_chars": "The user name can't contain control characters.",
+    "save_failed": "The profile could not be saved: {detail}",
     "name_taken": "A user with this name already exists."
   },
   "voice": {

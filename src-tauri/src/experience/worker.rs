@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use rusqlite::params;
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 
 use super::audio_in::{self, RATE};
 use super::speech::{self, cosine, normalize, Models};
@@ -67,21 +67,21 @@ impl Worker {
         }
     }
 
-    fn report(&self, app: &AppHandle, profile: &str, progress: Progress) {
+    fn report<R: Runtime>(&self, app: &AppHandle<R>, profile: &str, progress: Progress) {
         crate::alerts::emit_shown(app, profile, PROGRESS_EVENT, &progress);
         if let Ok(mut map) = self.progress.lock() {
             map.insert(progress.id.clone(), progress);
         }
     }
 
-    fn done(&self, app: &AppHandle, profile: &str, id: &str) {
+    fn done<R: Runtime>(&self, app: &AppHandle<R>, profile: &str, id: &str) {
         if let Ok(mut map) = self.progress.lock() {
             map.remove(id);
         }
         crate::alerts::emit_shown(app, profile, CHANGED_EVENT, id);
     }
 
-    async fn ensure_models(&self, app: &AppHandle, profile: &str, models_dir: &Path, id: &str) -> AppResult<Arc<Models>> {
+    async fn ensure_models<R: Runtime>(&self, app: &AppHandle<R>, profile: &str, models_dir: &Path, id: &str) -> AppResult<Arc<Models>> {
         if !models_ready(models_dir) {
             let client = crate::fetch::client()?;
             let total: u64 = crate::model::SPEECH_ASSETS.iter().map(|a| a.bytes).sum();
@@ -94,7 +94,7 @@ impl Worker {
         tauri::async_runtime::spawn_blocking(move || Models::shared(&dir)).await.map_err(|e| AppError::Internal(e.to_string()))?
     }
 
-    pub fn kick(state: AppState, app: AppHandle) {
+    pub fn kick<R: Runtime>(state: AppState, app: AppHandle<R>) {
         if state.experiences.running.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -165,7 +165,7 @@ fn next_item(state: &AppState, after: Option<&str>) -> Option<(Arc<crate::state:
     })
 }
 
-async fn process(state: &AppState, app: &AppHandle, data: &Arc<UserData>, id: &str, generation: u64) -> AppResult<()> {
+async fn process<R: Runtime>(state: &AppState, app: &AppHandle<R>, data: &Arc<UserData>, id: &str, generation: u64) -> AppResult<()> {
     let row = store::row(&*data.conn()?, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.experience.not_found")))?;
     if row.source != "audio" {
         store::finish(&*data.conn()?, id, now_ms())?;
@@ -403,6 +403,10 @@ pub fn people_prints(conn: &rusqlite::Connection) -> AppResult<Vec<(String, Vec<
 }
 
 pub(crate) fn diarize(data: &UserData, models: &Models, id: &str) -> AppResult<()> {
+    diarize_with(data, models.embedder.dim, || self_voice(data, models), id)
+}
+
+fn diarize_with(data: &UserData, dim: usize, own_voice: impl FnOnce() -> AppResult<Option<Vec<f32>>>, id: &str) -> AppResult<()> {
     let rows: Vec<(i64, Option<Vec<u8>>, i64)> = {
         let conn = data.conn()?;
         let mut stmt = conn.prepare("SELECT seq, embedding, COALESCE(end_ms, 0) - COALESCE(start_ms, 0) FROM experience_segments WHERE experience_id = ?1 ORDER BY seq")?;
@@ -429,7 +433,7 @@ pub(crate) fn diarize(data: &UserData, models: &Models, id: &str) -> AppResult<(
         }
     }
     let count = labels.iter().flatten().max().map(|m| m + 1).unwrap_or(1);
-    let mut centroids: Vec<Vec<f32>> = vec![vec![0.0; models.embedder.dim]; count];
+    let mut centroids: Vec<Vec<f32>> = vec![vec![0.0; dim]; count];
     let mut weights = vec![0f32; count];
     for (i, v) in &with {
         if let Some(l) = labels[*i] {
@@ -439,7 +443,7 @@ pub(crate) fn diarize(data: &UserData, models: &Models, id: &str) -> AppResult<(
         }
     }
     let centroids: Vec<Option<Vec<f32>>> = centroids.into_iter().zip(&weights).map(|(c, w)| (*w > 0.0).then(|| normalize(c))).collect();
-    let me = self_voice(data, models)?;
+    let me = own_voice()?;
     let people = people_prints(&*data.conn()?)?;
     let mut self_label: Option<usize> = None;
     if let Some(me) = &me {
@@ -508,8 +512,8 @@ pub fn remember(conn: &rusqlite::Connection, id: &str, key: &str, person_id: &st
         _ => centroid,
     };
     conn.execute("UPDATE people SET voiceprint = ?2, voice_model = ?3, samples = samples + 1, updated_at = ?4 WHERE id = ?1", params![person_id, speech::to_blob(&print), VOICE_MODEL, now])?;
-    let mut stmt = conn.prepare("SELECT experience_id, speaker, centroid FROM experience_speakers WHERE automatic = 1 AND is_self = 0 AND person_id IS NULL AND centroid IS NOT NULL")?;
-    let candidates: Vec<(String, String, Vec<u8>)> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    let mut stmt = conn.prepare("SELECT experience_id, speaker, centroid FROM experience_speakers WHERE automatic = 1 AND is_self = 0 AND person_id IS NULL AND centroid IS NOT NULL AND NOT (experience_id = ?1 AND speaker = ?2)")?;
+    let candidates: Vec<(String, String, Vec<u8>)> = stmt.query_map(params![id, key], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
     let mut matched = 0;
     for (exp, spk, blob) in candidates {
         let taken: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM experience_speakers WHERE experience_id = ?1 AND person_id = ?2)", params![exp, person_id], |r| r.get(0))?;
@@ -536,4 +540,171 @@ pub fn mark_self(conn: &rusqlite::Connection, id: &str, key: &str, now: i64) -> 
         )?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn speech_is_cut_into_windows_that_never_pass_the_cut_and_close_gaps_are_joined() {
+        let second = RATE;
+        assert!(windows(&[], 10 * second).is_empty());
+        let joined = windows(&[(0, 5 * second), (6 * second, 10 * second)], 60 * second);
+        assert_eq!(joined, vec![(0, 10 * second)], "a short pause joins two pieces into one window");
+        let apart = windows(&[(0, 5 * second), (9 * second, 12 * second)], 60 * second);
+        assert_eq!(apart.len(), 2, "a long pause keeps them apart");
+        let long = windows(&[(0, 70 * second)], 60 * second);
+        assert!(long.iter().all(|(a, b)| b - a <= WINDOW && *b <= 60 * second), "{long:?}");
+        assert_eq!(long.last().unwrap().1, 60 * second);
+        assert!(windows(&[(61 * second, 62 * second)], 60 * second).is_empty(), "speech after the cut waits for the next block");
+    }
+
+    #[test]
+    fn a_tiny_cluster_joins_the_nearest_big_one_and_labels_stay_dense() {
+        let a = speech::normalize(vec![1.0, 0.0, 0.0]);
+        let b = speech::normalize(vec![0.0, 1.0, 0.0]);
+        let near_a = speech::normalize(vec![0.9, 0.1, 0.0]);
+        let with = vec![(0, a.clone()), (1, a.clone()), (2, a.clone()), (3, b.clone()), (4, b.clone()), (5, b), (6, near_a)];
+        let rows: Vec<(i64, Option<Vec<u8>>, i64)> = (0..7).map(|i| (i, None, 1000)).collect();
+        let mut labels = vec![Some(0), Some(0), Some(0), Some(2), Some(2), Some(2), Some(3)];
+        absorb_small(&mut labels, &with, &rows);
+        assert_eq!(labels, vec![Some(0), Some(0), Some(0), Some(1), Some(1), Some(1), Some(0)]);
+        let mut single = vec![Some(0), Some(0)];
+        absorb_small(&mut single, &with[..2], &rows[..2]);
+        assert_eq!(single, vec![Some(0), Some(0)], "one speaker is left alone");
+    }
+
+    mod integration {
+        use super::*;
+        use crate::testdir::TempDir;
+
+        const PROFILE: &str = "0123456789abcdef0123456789abcdef";
+
+        fn voice(x: f32, y: f32) -> Vec<f32> {
+            speech::normalize(vec![x, y, 0.05])
+        }
+
+        #[test]
+        fn speakers_are_told_apart_the_owner_is_recognised_and_known_people_are_matched() {
+            let dir = TempDir::new("diarize");
+            let data = UserData::open(dir.path(), PROFILE, crate::vault::Vault::for_tests(PROFILE)).unwrap();
+            let id = "e".repeat(32);
+            let mom = {
+                let conn = data.conn().unwrap();
+                store::insert(&conn, &id, "2026-11-20", None, "audio", None, Some("a.wav"), 0, "processing", 1).unwrap();
+                let mom = store::ensure_person(&conn, "Annem", 1).unwrap();
+                conn.execute("UPDATE people SET voiceprint = ?2, voice_model = ?3, samples = 1 WHERE id = ?1", params![mom, speech::to_blob(&voice(0.0, 1.0)), VOICE_MODEL]).unwrap();
+                for (i, (embedding, text)) in [(Some(voice(1.0, 0.0)), "Anne, nasılsın?"), (Some(voice(0.0, 1.0)), "İyiyim kızım."), (None, "Hı hı."), (Some(voice(0.98, 0.02)), "Börek yapalım."), (Some(voice(0.02, 0.98)), "Olur.")].into_iter().enumerate() {
+                    let at = i as i64 * 5_000;
+                    store::add_segment(&conn, &id, Some(at), Some(at + 4_500), None, text, embedding.as_ref().map(|e| speech::to_blob(e)).as_deref()).unwrap();
+                }
+                mom
+            };
+            diarize_with(&data, 3, || Ok(Some(voice(1.0, 0.0))), &id).unwrap();
+            let conn = data.conn().unwrap();
+            let speakers: Vec<(String, Option<i64>, Option<String>)> = conn
+                .prepare("SELECT s.speaker, s.is_self, s.person_id FROM experience_speakers s WHERE s.experience_id = ?1 ORDER BY s.speaker")
+                .unwrap()
+                .query_map(params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(speakers, vec![("S1".to_string(), Some(0), Some(mom.clone())), ("self".to_string(), Some(1), None)]);
+            let said: Vec<Option<String>> = conn.prepare("SELECT speaker FROM experience_segments WHERE experience_id = ?1 ORDER BY seq").unwrap().query_map(params![id], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+            assert_eq!(said, [Some("self"), Some("S1"), Some("S1"), Some("self"), Some("S1")].map(|s| s.map(str::to_string)), "a line without a voice print takes its neighbour's speaker");
+            drop(conn);
+            diarize_with(&data, 3, || Ok(None), &id).unwrap();
+            let again: i64 = data.conn().unwrap().query_row("SELECT COUNT(*) FROM experience_speakers WHERE experience_id = ?1 AND is_self = 1", params![id], |r| r.get(0)).unwrap();
+            assert_eq!(again, 0, "without the owner's voice nobody is marked as them");
+            let empty = "f".repeat(32);
+            store::insert(&data.conn().unwrap(), &empty, "2026-11-20", None, "audio", None, Some("b.wav"), 0, "processing", 1).unwrap();
+            diarize_with(&data, 3, || panic!("an empty recording needs no voice"), &empty).unwrap();
+        }
+
+        #[test]
+        fn naming_a_speaker_teaches_the_voice_and_finds_it_in_other_conversations() {
+            let dir = TempDir::new("remember");
+            let data = UserData::open(dir.path(), PROFILE, crate::vault::Vault::for_tests(PROFILE)).unwrap();
+            let conn = data.conn().unwrap();
+            let (first, second) = ("a".repeat(32), "b".repeat(32));
+            for id in [&first, &second] {
+                store::insert(&conn, id, "2026-11-20", None, "audio", None, None, 0, "ready", 1).unwrap();
+            }
+            store::upsert_speaker(&conn, &first, "S1", None, None, false, true, Some(&speech::to_blob(&voice(1.0, 0.0)))).unwrap();
+            store::upsert_speaker(&conn, &second, "S2", None, None, false, true, Some(&speech::to_blob(&voice(0.97, 0.03)))).unwrap();
+            store::upsert_speaker(&conn, &second, "S3", None, None, false, true, Some(&speech::to_blob(&voice(0.0, 1.0)))).unwrap();
+            let dad = store::ensure_person(&conn, "Babam", 1).unwrap();
+            assert_eq!(remember(&conn, &first, "missing", &dad, 2).unwrap(), 0, "an unknown speaker teaches nothing");
+            assert_eq!(remember(&conn, &first, "S1", &dad, 2).unwrap(), 1, "the same voice elsewhere is recognised");
+            assert_eq!(people_prints(&conn).unwrap().len(), 1);
+            let matched: Option<String> = conn.query_row("SELECT person_id FROM experience_speakers WHERE experience_id = ?1 AND speaker = 'S2'", params![second], |r| r.get(0)).unwrap();
+            assert_eq!(matched.as_deref(), Some(dad.as_str()));
+            let other: Option<String> = conn.query_row("SELECT person_id FROM experience_speakers WHERE experience_id = ?1 AND speaker = 'S3'", params![second], |r| r.get(0)).unwrap();
+            assert_eq!(other, None, "a different voice stays unnamed");
+            mark_self(&conn, &second, "S3", 3).unwrap();
+            mark_self(&conn, &second, "S3", 4).unwrap();
+            let (print, sources): (Vec<u8>, i64) = conn.query_row("SELECT voiceprint, sources FROM self_voice WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+            assert_eq!(sources, 4);
+            assert!(speech::cosine(&speech::from_blob(&print), &voice(0.0, 1.0)) > 0.99);
+            mark_self(&conn, &second, "S9", 5).unwrap();
+        }
+
+        #[test]
+        fn the_worker_finishes_typed_conversations_and_takes_the_next_item_from_each_open_profile_in_turn() {
+            let signed = crate::testdir::Signed::new("worker-queue");
+            let other = signed.another("Mert", "mertin-sifresi-1");
+            signed.state.open_in_background(&other, "mertin-sifresi-1", 5).unwrap();
+            let mine = signed.data();
+            let theirs = std::sync::Arc::clone(&signed.state.runtime(&other).unwrap().data);
+            let (first, second) = ("a".repeat(32), "b".repeat(32));
+            store::insert(&mine.conn().unwrap(), &first, "2026-01-01", None, "text", None, None, 0, "queued", 1).unwrap();
+            store::insert(&theirs.conn().unwrap(), &second, "2026-01-02", None, "text", None, None, 0, "queued", 1).unwrap();
+            let (start, _) = next_item(&signed.state, None).unwrap();
+            let (after, _) = next_item(&signed.state, Some(&start.data.profile_id)).unwrap();
+            assert_ne!(start.data.profile_id, after.data.profile_id, "profiles take turns");
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let app = ipc.app.handle().clone();
+            tauri::async_runtime::block_on(process(&signed.state, &app, &mine, &first, 0)).unwrap();
+            assert_eq!(store::row(&mine.conn().unwrap(), &first).unwrap().unwrap().status, "ready");
+            assert!(tauri::async_runtime::block_on(process(&signed.state, &app, &mine, &"c".repeat(32), 0)).is_err(), "an item that is gone is reported");
+            signed.state.experiences.report(&app, &mine.profile_id, Progress { id: second.clone(), stage: "models".into(), ..Default::default() });
+            assert_eq!(signed.state.experiences.progress().len(), 1);
+            signed.state.experiences.done(&app, &mine.profile_id, &second);
+            assert!(signed.state.experiences.progress().is_empty());
+            *signed.state.experiences.current.lock().unwrap() = Some(other.clone());
+            let before = signed.state.experiences.generation.load(Ordering::SeqCst);
+            signed.state.experiences.stop(&mine.profile_id);
+            assert_eq!(signed.state.experiences.generation.load(Ordering::SeqCst), before, "stopping another profile leaves the running item alone");
+            signed.state.experiences.stop(&other);
+            assert_eq!(signed.state.experiences.generation.load(Ordering::SeqCst), before + 1, "stopping its own profile interrupts it");
+            assert!(audio_dir(&mine).ends_with("experiences"));
+            assert!(!models_ready(&signed.state.models_dir));
+        }
+
+        #[test]
+        fn a_kicked_worker_works_through_the_queue_and_announces_each_finished_item() {
+            use tauri::Listener;
+            let signed = crate::testdir::Signed::new("worker-kick");
+            let data = signed.data();
+            let ids = ["a".repeat(32), "b".repeat(32)];
+            for id in &ids {
+                store::insert(&data.conn().unwrap(), id, "2026-01-01", None, "text", None, None, 0, "queued", 1).unwrap();
+            }
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let (tx, rx) = std::sync::mpsc::channel::<String>();
+            ipc.app.listen_any(CHANGED_EVENT, move |event| {
+                let _ = tx.send(event.payload().trim_matches('"').to_string());
+            });
+            Worker::kick(signed.state.clone(), ipc.app.handle().clone());
+            Worker::kick(signed.state.clone(), ipc.app.handle().clone());
+            let mut done: Vec<String> = (0..2).map(|_| rx.recv_timeout(std::time::Duration::from_secs(30)).expect("each item is announced")).collect();
+            done.sort();
+            assert_eq!(done, ids.to_vec());
+            for id in &ids {
+                assert_eq!(store::row(&data.conn().unwrap(), id).unwrap().unwrap().status, "ready");
+            }
+            assert!(next_item(&signed.state, None).is_none(), "the queue is empty");
+        }
+    }
 }

@@ -107,7 +107,7 @@ fn shown(path: &std::path::Path) -> Option<Content> {
     Some(Content::image(base64::engine::general_purpose::STANDARD.encode(&jpeg), "image/jpeg"))
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     match name {
         DRAW => draw(ctx, args).await,
         SEARCH => search(ctx, args).await,
@@ -117,7 +117,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
     }
 }
 
-async fn draw(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let Some(app) = ctx.app else { return fail("Drawing is not available here.") };
     let Some(prompt) = text(args, "prompt") else { return fail("prompt is required: the artwork described in English.") };
     let Some(title) = text(args, "title") else { return fail("title is required: a short title in the language you are speaking.") };
@@ -211,7 +211,7 @@ async fn draw(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     CallToolResult::success(content)
 }
 
-async fn search(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn search<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let Some(query) = text(args, "query") else { return fail("query must describe what the drawing shows.") };
     let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
         Ok(v) => v,
@@ -238,7 +238,7 @@ async fn search(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     }
 }
 
-async fn view(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn view<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
         Ok(v) => v,
         Err(e) => return fail(e),
@@ -274,7 +274,7 @@ async fn view(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     CallToolResult::success(content)
 }
 
-async fn list(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn list<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let listed = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
         let viewer = ctx.caller.viewer(&conn).map_err(|e| e.to_string())?;
         drawings::visible(&conn, &viewer).map_err(|e| e.to_string())
