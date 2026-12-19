@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { AnswerDto, Photo, Profile } from "@/lib/api";
 import { t } from "@/i18n";
@@ -70,14 +70,16 @@ export function QuestionsPage({
     prefs.set(lastQuestionKey(profileId), selected.id);
   }, []);
 
+  const locked = useRef(navLocked);
+  locked.current = navLocked;
   const select = useCallback(
     (question: Question) => {
-      if (navLocked) return;
+      if (locked.current) return;
       setSelected(question);
       setOpenPart(question.partId);
       prefs.set(lastQuestionKey(profileId), question.id);
     },
-    [navLocked, profileId, setOpenPart],
+    [profileId, setOpenPart],
   );
 
   const selectById = useCallback(
