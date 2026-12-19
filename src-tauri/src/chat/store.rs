@@ -384,8 +384,7 @@ mod tests {
 
         #[test]
         fn a_session_is_unread_while_the_clone_wrote_after_it_was_last_read() {
-            let root = std::env::temp_dir().join(format!("bs-unread-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("unread");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -407,13 +406,11 @@ mod tests {
             assert_eq!(unread_count(&conn).unwrap(), 2, "a later message makes it unread again");
             drop(conn);
             drop(data);
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[test]
         fn sessions_come_page_by_page_and_search_ignores_turkish_letters() {
-            let root = std::env::temp_dir().join(format!("bs-sessions-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("sessions");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -431,7 +428,6 @@ mod tests {
             assert_eq!((found.total, found.items[0].id.as_str()), (1, tea.as_str()), "the search ignores Turkish letters and case");
             assert_eq!(empty_session(&conn).unwrap().map(|s| s.id), Some(blank), "a new chat reuses the newest empty one");
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

@@ -221,7 +221,7 @@ function freshTmp(side) {
   return { dir, env: { TMPDIR: dir, TMP: dir, TEMP: dir } };
 }
 
-const BUILD_LEFTOVER = /^\.tmp\w{6}.*\.(a|o|rlib|rmeta)$/;
+const BUILD_LEFTOVER = /^\.tmp\w{6}.*\.(a|o|rlib|rmeta)$|^MSBuildTemp[0-9a-f]{32}$/;
 
 function filesIn(dir, limit) {
   const out = [];

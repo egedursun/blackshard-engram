@@ -792,8 +792,7 @@ mod tests {
     mod integration {
         #[test]
         fn a_resumed_helper_is_delivered_alone_and_earlier_reports_are_not_sent_twice() {
-            let root = std::env::temp_dir().join(format!("bs-helpers-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("helpers");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -808,7 +807,6 @@ mod tests {
             let text = super::super::steering_text(&[("<<one>>".into(), true), ("<<two>>".into(), false)]);
             assert!(text.find("<<one>>").zip(text.find("<<two>>")).is_some_and(|(a, b)| a < b), "every note reaches the helper, in order");
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

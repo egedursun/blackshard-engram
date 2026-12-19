@@ -491,9 +491,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn user_with_results(tag: &str, results: &[(&str, Value)]) -> (std::path::PathBuf, UserData) {
-        let root = std::env::temp_dir().join(format!("bs-dna-tools-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+    fn user_with_results(tag: &str, results: &[(&str, Value)]) -> (crate::testing::TempDir, UserData) {
+        let root = crate::testing::TempDir::new(&format!("dna-tools-{tag}"));
         let profile = "0123456789abcdef0123456789abcdef";
         let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
         let source = data.dna_dir.join("chip.txt");
@@ -574,7 +573,7 @@ pub(crate) mod tests {
 
             #[test]
             fn every_section_is_filtered_paged_and_looked_up_from_a_small_dna_fixture() {
-                let (root, data) = user_with_results("fixture", &fixture());
+                let (_root, data) = user_with_results("fixture", &fixture());
                 let conn = data.conn().unwrap();
                 let chip = store::list(&conn).unwrap().remove(0);
                 index(&store::genotypes_path(&data, &chip.id), false, &[("rs429358", "19", 45411941), ("rs7412", "19", 45412079)], &[("19", 45411941, "TC")], &[], &[]);
@@ -638,7 +637,6 @@ pub(crate) mod tests {
                 assert_eq!(clinvar(&conn, &json!({})).unwrap()["source"]["file"], "chip.txt", "a section the genome lacks still comes from the chip");
                 assert_eq!(overview(&data, &json!({})).unwrap()["files"].as_array().map(Vec::len), Some(2));
                 drop(conn);
-                let _ = std::fs::remove_dir_all(&root);
             }
 
             #[test]
@@ -671,7 +669,7 @@ pub(crate) mod tests {
                 { "category": "pgx", "gene": "CYP2C9", "rsid": "rs1799853", "label": "*2", "genotype": "CC" },
                 { "category": "pgx", "gene": "CYP2C19", "rsid": "rs4986893", "label": "*3", "genotype": null }
             ]);
-            let (root, data) = user_with_results("paging", &[("homozygosity", json!({ "runs": runs, "total_mb": 1 })), ("drug_response", drug), ("markers", markers)]);
+            let (_root, data) = user_with_results("paging", &[("homozygosity", json!({ "runs": runs, "total_mb": 1 })), ("drug_response", drug), ("markers", markers)]);
             let first = overview(&data, &json!({})).unwrap()["runs_of_homozygosity"]["runs"].clone();
             assert_eq!((first["total"].as_u64(), first["items"].as_array().map(Vec::len), first["next_offset"].as_u64()), (Some(30), Some(25), Some(25)));
             let rest = overview(&data, &json!({ "offset": 25 })).unwrap()["runs_of_homozygosity"]["runs"].clone();
@@ -679,7 +677,6 @@ pub(crate) mod tests {
             let listed = drugs(&data.conn().unwrap(), &json!({ "gene": "CYP2C19" })).unwrap();
             let types: Vec<&str> = listed["items"].as_array().unwrap().iter().filter_map(|i| i["type"].as_str()).collect();
             assert_eq!(types, ["guideline", "marker", "pharmgkb_annotation"]);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

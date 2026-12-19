@@ -549,21 +549,7 @@ pub(crate) fn release<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         return;
     }
     let Some(state) = app.try_state::<AppState>() else { return };
-    state.voice_engine.shutdown();
-    state.face_engine.shutdown();
-    state.talk_engine.shutdown();
-    state.body_engine.shutdown();
-    state.dna_engine.shutdown();
-    state.image_engine.shutdown();
-    state.music_engine.shutdown();
-    state.perception_engine.shutdown();
-    state.lock_all();
-    state.engrave.stop_all();
-    state.serve.stop();
-    state.chat.stop_all();
-    state.chat.claude_login.cancel();
-    state.chat.codex_login.cancel();
-    state.search.shutdown();
+    state.shut_down();
 }
 
 #[cfg(target_os = "linux")]

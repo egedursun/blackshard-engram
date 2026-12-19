@@ -46,9 +46,28 @@ impl AsRef<Path> for TempDir {
     }
 }
 
+pub fn remove_tree(path: &Path) {
+    let result = std::fs::remove_dir_all(path);
+    #[cfg(windows)]
+    let result = {
+        let mut result = result;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while result.is_err() && path.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            result = std::fs::remove_dir_all(path);
+        }
+        result
+    };
+    if let Err(error) = result {
+        if path.exists() && !std::thread::panicking() {
+            panic!("the test folder {} could not be removed ({error}): a file in it is still open or a process still runs from it", path.display());
+        }
+    }
+}
+
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
+        remove_tree(&self.path);
     }
 }
 

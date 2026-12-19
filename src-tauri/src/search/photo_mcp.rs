@@ -1155,8 +1155,7 @@ mod own_face_tests {
 
         #[tokio::test(flavor = "multi_thread")]
         async fn the_clone_sees_the_real_photos_of_its_face_and_never_the_same_one_twice() {
-            let root = std::env::temp_dir().join(format!("bs-own-face-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("own-face");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
             let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
@@ -1182,13 +1181,11 @@ mod own_face_tests {
             crate::face::clear_clone(&data.conn().unwrap()).unwrap();
             crate::profile_photo::remove(&data).unwrap();
             assert_eq!(shown(&tools.invoke("see_own_face", serde_json::json!({})).await), (vec![], 0), "a removed face is no longer shown");
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[tokio::test(flavor = "multi_thread")]
         async fn the_clone_sees_its_body_from_the_side_it_asks_for() {
-            let root = std::env::temp_dir().join(format!("bs-own-body-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("own-body");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
             let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
@@ -1227,14 +1224,12 @@ mod own_face_tests {
             crate::body::set_clone(&data.conn().unwrap(), &crate::body::CloneRow { height_cm: 178.0, weight_kg: Some(74.5), coverage: 0.9, generation_ms: 40_000, created_at: 1_700_000_000_000 }).unwrap();
             let measured = meta(&tools.invoke("see_own_body", serde_json::json!({ "view": "front" })).await);
             assert_eq!((measured["height_cm"].as_f64(), measured["weight_kg"].as_f64()), (Some(178.0), Some(74.5)));
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[tokio::test(flavor = "multi_thread")]
         async fn a_photo_tool_turned_off_in_the_settings_is_neither_offered_nor_run() {
             use crate::tools::registry::{set_enabled, set_tool, PHOTOS};
-            let root = std::env::temp_dir().join(format!("bs-photo-gate-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("photo-gate");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
             let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
@@ -1261,7 +1256,6 @@ mod own_face_tests {
             }
             assert_eq!(tools.invoke("search_photos", serde_json::json!({ "query": "a beach" })).await.is_error, Some(true));
             assert!(!tools.instructions().contains("photos by what they show"));
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -1313,8 +1307,7 @@ mod own_face_tests {
         async fn people_tools_answer_on_every_route_and_go_silent_with_their_group() {
             use crate::commands::people::{import_cards, Pick};
             use crate::tools::registry::{set_enabled, set_tool, PEOPLE};
-            let root = std::env::temp_dir().join(format!("bs-people-gate-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("people-gate");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
             let card = |name: &str, org: &str| format!("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nORG:{org}\r\nPHOTO;ENCODING=b;TYPE=PNG:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\r\nEND:VCARD\r\n");
@@ -1362,7 +1355,6 @@ mod own_face_tests {
             assert!(super::super::foreign_index("MsearchTool", &serde_json::json!({ "body": [{ "index": folk }, { "query": { "match_all": {} } }] }), profile, false).is_some());
             drop(tools);
             drop(toolbox);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

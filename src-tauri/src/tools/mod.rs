@@ -1297,8 +1297,7 @@ mod tests {
 
         #[test]
         fn each_open_profile_has_its_own_tool_hub() {
-            let root = std::env::temp_dir().join(format!("bs-tools-hubs-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("tools-hubs");
             let (a, b) = ("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
             let data_a = Arc::new(UserData::open(&root, a, crate::vault::Vault::for_tests(a)).unwrap());
             let data_b = Arc::new(UserData::open(&root, b, crate::vault::Vault::for_tests(b)).unwrap());
@@ -1310,7 +1309,6 @@ mod tests {
             assert!(hub_a.bound().is_none(), "locking a profile clears its own hub");
             assert_eq!(hub_b.bound().map(|d| d.profile_id.clone()).as_deref(), Some(b), "and leaves the other profile's hub alone");
             assert!(template.bound().is_none(), "the app-wide hub never holds a profile");
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -1377,6 +1375,8 @@ mod tests {
             registry::set_enabled(&data, DOCUMENTS, true).unwrap();
             let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
             assert!(input.text.contains("mode=\"tools\"") && !input.text.contains("Annemle"));
+            drop(client);
+            hub.shutdown();
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -1549,7 +1549,7 @@ mod tests {
             assert!(!names(Caller::Chat(session.clone())).contains(&"listen_audio".to_string()) && !prompt_for(Caller::Chat(session.clone())).contains("listen_audio"), "turned off, it is gone from the tools and the prompt");
             registry::set_tool(&data, AUDIO, "listen_audio", true).unwrap();
 
-            let workspace = std::env::temp_dir().join(format!("bs-ws-hub-{}", std::process::id()));
+            let workspace = crate::testing::TempDir::new("ws-hub");
             crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: workspace.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: false , room: None }).unwrap();
             let _ = std::fs::remove_dir_all(crate::chat::chat_dir(&data));
             assert_eq!(crate::tools::computer::real_path(&crate::chat::turn_dir(&data)), crate::tools::computer::real_path(&workspace), "turns run in the workspace when the shell tools are on");
@@ -1588,7 +1588,7 @@ mod tests {
             assert!(task.contains("Hediye bul"), "{task}");
             let watched = call("trigger_create", serde_json::json!({ "name": "Klasör", "kind": "folder", "folder": "notlar", "prompt": "Bak" })).await;
             assert!(watched.contains("bs-ws-hub") && watched.contains("notlar"), "a relative folder resolves inside the workspace: {watched}");
-            let _ = std::fs::remove_dir_all(&workspace);
+            hub.shutdown();
         }
     }
 }

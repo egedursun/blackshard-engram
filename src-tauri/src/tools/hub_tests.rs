@@ -11,6 +11,12 @@ pub(super) struct Bed {
     pub ws: TempDir,
 }
 
+impl Drop for Bed {
+    fn drop(&mut self) {
+        self.hub.shutdown();
+    }
+}
+
 pub(super) fn bed(tag: &str, mode: computer::Mode) -> Bed {
     let data = crate::testing::temp_data(tag);
     let ws = TempDir::new(&format!("{tag}-ws"));

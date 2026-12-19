@@ -366,8 +366,7 @@ mod tests {
 
         #[test]
         fn each_key_keeps_one_work_conversation_marked_as_a_connection() {
-            let root = std::env::temp_dir().join(format!("bs-serve-work-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("serve-work");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -380,7 +379,6 @@ mod tests {
             assert!(found.connection && found.title.contains("Open WebUI") && found.speaker.as_deref() == Some("Ayşe"));
             assert!(!listed.iter().find(|s| s.id == plain.id).unwrap().connection);
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

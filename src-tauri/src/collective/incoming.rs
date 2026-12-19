@@ -543,11 +543,11 @@ mod tests {
 
         struct World {
             fake: Fake,
-            owner: testkit::Profile,
             caller: Me,
             caller_id: String,
             app: tauri::App<tauri::test::MockRuntime>,
             parts: Arc<std::sync::Mutex<HashMap<String, Vec<u8>>>>,
+            owner: testkit::Profile,
         }
 
         async fn world(tag: &str) -> World {

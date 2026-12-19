@@ -511,6 +511,8 @@ fn a_node_that_keeps_dying_is_restarted_a_few_times_and_then_reported_as_a_crash
     let calls = shared.lock().unwrap().calls.clone();
     assert!(calls.iter().any(|c| c.contains(&format!("bs-text-{}", elif.id()))), "each start syncs the open profile: {calls:?}");
     assert!(service.client().is_none(), "a stopped node leaves no client");
+    service.set_active(None);
+    service.close_profile(elif.id());
 }
 
 #[test]

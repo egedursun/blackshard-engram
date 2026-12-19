@@ -301,8 +301,7 @@ mod tests {
 
         #[tokio::test]
         async fn a_command_watch_turns_each_line_into_an_event_and_reports_how_it_ended() {
-            let root = std::env::temp_dir().join(format!("bs-watch-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("watch");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let workspace = root.join("workspace");
@@ -317,14 +316,12 @@ mod tests {
             let ended = watch_command(&data, "w", script, &CancellationToken::new(), push).await.unwrap();
             assert_eq!(*crate::state::lock(&seen), vec!["olay 1", "olay 2", "olay 3"]);
             assert!(ended.contains('3') && ended.contains("bitti"), "the exit code and the error output reach the clone: {ended}");
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[cfg(target_os = "macos")]
         #[tokio::test(flavor = "multi_thread")]
         async fn a_watch_set_up_as_a_specter_runs_in_that_conversations_room_and_goes_when_its_custom_does() {
-            let root = std::env::temp_dir().join(format!("bs-watch-room-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("watch-room");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -354,7 +351,6 @@ mod tests {
             crate::specters::delete(&conn, &custom.id).unwrap();
             assert!(super::super::super::triggers::get(&conn, &trigger.id).unwrap().is_none(), "deleting the Custom deletes its triggers");
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[tokio::test]
@@ -398,8 +394,7 @@ mod tests {
 
         #[test]
         fn a_watch_is_stored_as_a_trigger_ends_cleanly_and_its_events_are_kept() {
-            let root = std::env::temp_dir().join(format!("bs-watch-db-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
+            let root = crate::testing::TempDir::new("watch-db");
             let profile = "0123456789abcdef0123456789abcdef";
             let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
             let conn = data.conn().unwrap();
@@ -415,7 +410,6 @@ mod tests {
             let runs = super::super::super::triggers::runs(&conn, &made.id, 5).unwrap();
             assert_eq!((runs[1].event.as_deref(), runs[1].status.as_str(), runs[0].status.as_str()), (Some("olay 1"), "done", "running"), "the oldest run closes first; a later event never closes an earlier turn");
             drop(conn);
-            let _ = std::fs::remove_dir_all(&root);
         }
 
         #[test]
@@ -433,10 +427,9 @@ mod tests {
             let lines = pending.take().unwrap();
             assert_eq!(lines.len(), 20_001, "every line of a busy minute is kept");
             assert_eq!(lines.last().unwrap(), &long, "a long line is kept whole");
-            let dir = std::env::temp_dir().join(format!("bs-watch-pages-{}", std::process::id()));
+            let dir = crate::testing::TempDir::new("watch-pages");
             let text = event_text(&lines, &dir);
             assert!(text.contains("result_page"), "a large event comes in pages the clone can read to the end");
-            let _ = std::fs::remove_dir_all(&dir);
             assert!(pending.take().is_none());
         }
     }

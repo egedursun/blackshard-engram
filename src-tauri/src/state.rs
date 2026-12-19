@@ -468,9 +468,27 @@ impl Inner {
         self.search.set_active(None);
     }
 
+    pub fn shut_down(&self) {
+        self.voice_engine.shutdown();
+        self.face_engine.shutdown();
+        self.talk_engine.shutdown();
+        self.body_engine.shutdown();
+        self.dna_engine.shutdown();
+        self.image_engine.shutdown();
+        self.music_engine.shutdown();
+        self.perception_engine.shutdown();
+        self.lock_all();
+        self.engrave.stop_all();
+        self.serve.stop();
+        self.chat.stop_all();
+        self.chat.claude_login.cancel();
+        self.chat.codex_login.cancel();
+        self.search.shutdown();
+    }
+
     #[cfg(test)]
     pub fn release_files(&self) {
-        self.lock_all();
+        self.shut_down();
         if let Ok(memory) = Connection::open_in_memory() {
             *lock(&self.registry) = memory;
         }

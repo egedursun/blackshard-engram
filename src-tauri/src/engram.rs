@@ -1281,8 +1281,7 @@ mod tests {
         #[test]
         fn export_then_import_as_copy_keeps_everything() {
             let _serial = crate::state::lock(&SERIAL);
-            let dir = std::env::temp_dir().join(format!("bs-engram-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
+            let dir = crate::testing::TempDir::new("engram");
             let state = AppState::open(dir.join("app")).unwrap();
             let password = "engram-şifre-1";
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
@@ -1340,14 +1339,12 @@ mod tests {
             perception_arrived(&data);
             drop(data);
             state.sign_out().unwrap();
-            let _ = fs::remove_dir_all(&dir);
         }
 
         #[test]
         fn every_birth_gets_a_new_id_data_key_identity_and_lineage() {
             let _serial = crate::state::lock(&SERIAL);
-            let dir = std::env::temp_dir().join(format!("bs-engram-birth-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
+            let dir = crate::testing::TempDir::new("engram-birth");
             let state = AppState::open(dir.join("app")).unwrap();
             let password = "engram-şifre-3";
             let file_password = "aile-şifresi-8";
@@ -1392,14 +1389,12 @@ mod tests {
             assert_eq!(data.vault.get(&data.conn().unwrap(), "openrouter").unwrap().unwrap().as_str(), "sk-gizli", "secrets move to the new data key");
             drop(data);
             state.sign_out().unwrap();
-            let _ = fs::remove_dir_all(&dir);
         }
 
         #[test]
         fn what_the_clone_made_travels_with_the_engram_and_lands_in_the_default_workspace() {
             let _serial = crate::state::lock(&SERIAL);
-            let dir = std::env::temp_dir().join(format!("bs-engram-made-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
+            let dir = crate::testing::TempDir::new("engram-made");
             let landing = crate::tools::computer::Settings::default().workspace();
             let _ = fs::remove_dir_all(&landing);
             let _landing = crate::testing::TempDir::claim(landing.clone());
@@ -1444,7 +1439,6 @@ mod tests {
             drop(conn);
             drop(data);
             state.sign_out().unwrap();
-            let _ = fs::remove_dir_all(&dir);
             let _ = fs::remove_dir_all(&landing);
         }
 
@@ -1452,8 +1446,7 @@ mod tests {
         fn an_engram_arrives_with_everything_that_runs_or_listens_switched_off() {
             use crate::tools::computer;
             let _serial = crate::state::lock(&SERIAL);
-            let dir = std::env::temp_dir().join(format!("bs-engram-off-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
+            let dir = crate::testing::TempDir::new("engram-off");
             let state = AppState::open(dir.join("app")).unwrap();
             let password = "engram-şifre-4";
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
@@ -1500,14 +1493,12 @@ mod tests {
             assert!(crate::serve::store::load_config(&source.conn().unwrap()).unwrap().enabled, "the source profile keeps its settings");
             drop(source);
             state.sign_out().unwrap();
-            let _ = fs::remove_dir_all(&dir);
         }
 
         #[test]
         fn import_rejects_entries_that_escape_the_profile() {
             let _serial = crate::state::lock(&SERIAL);
-            let dir = std::env::temp_dir().join(format!("bs-engram-evil-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
+            let dir = crate::testing::TempDir::new("engram-evil");
             let state = AppState::open(dir.join("app")).unwrap();
             let password = "engram-şifre-1";
             let manifest = Manifest {
@@ -1549,7 +1540,6 @@ mod tests {
             assert!(import(&state, &file, password, &|_| {}).is_err());
             assert!(!dir.join("app").join("evil.txt").exists() && !dir.join("evil.txt").exists());
             assert!(state.list_profiles().unwrap().is_empty());
-            let _ = fs::remove_dir_all(&dir);
         }
     }
 }
