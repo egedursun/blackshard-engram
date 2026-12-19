@@ -127,7 +127,7 @@ fn minutes(ms: i64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     match name {
         COMPOSE => compose(ctx, args).await,
         SEARCH => search(ctx, args).await,
@@ -137,7 +137,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
     }
 }
 
-async fn compose(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn compose<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let Some(app) = ctx.app else { return fail("Composing is not available here.") };
     let Some(title) = text(args, "title") else { return fail("title is required: the song's title in the language you are speaking.") };
     let Some(style) = text(args, "style") else { return fail("style is required: the music described in English.") };
@@ -283,7 +283,7 @@ async fn compose(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     )])
 }
 
-async fn search(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn search<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let Some(query) = text(args, "query") else { return fail("query must describe the song.") };
     let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
         Ok(v) => v,
@@ -314,7 +314,7 @@ fn sung_by(voice: &str) -> &'static str {
     }
 }
 
-async fn list(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn list<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let listed = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
         let viewer = ctx.caller.viewer(&conn).map_err(|e| e.to_string())?;
         songs::visible(&conn, &viewer).map_err(|e| e.to_string())
@@ -337,7 +337,7 @@ async fn list(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
     CallToolResult::success(vec![Content::text(NOTICE), Content::text(serde_json::to_string(&json!({ "total": total, "count": items.len(), "songs": items, "next_offset": next })).unwrap_or_default())])
 }
 
-async fn open(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+async fn open<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
         Ok(v) => v,
         Err(e) => return fail(e),

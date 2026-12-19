@@ -158,7 +158,7 @@ fn question_of(session: &str, args: &Value) -> Result<Question, String> {
     Ok(Question { id: crate::chat::store::new_id(), session_id: session.to_string(), questions, created_at: crate::commands::now_ms(), status: "pending" })
 }
 
-pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     match name {
         SILENT => CallToolResult::success(vec![Content::text("You stay silent: no reply is sent. End your turn now without writing anything.")]),
         REACH => {
@@ -171,7 +171,7 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             }
             let Some(app) = ctx.app else { return fail("Messages can only be sent from the app.") };
             if let Some(session) = ctx.caller.session() {
-                if let Some(done) = crate::collective::incoming::extra(app, ctx.data, session, message).await {
+                if let Some(done) = match crate::alerts::wry(app) { Some(wry) => crate::collective::incoming::extra(wry, ctx.data, session, message).await, None => None } {
                     return match done {
                         Ok(()) => CallToolResult::success(vec![Content::text(crate::t!("ai.chat.collective_extra_sent"))]),
                         Err(e) => fail(e.to_string()),

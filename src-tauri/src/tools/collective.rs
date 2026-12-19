@@ -147,7 +147,7 @@ fn writes(destructive: bool) -> ToolAnnotations {
     a
 }
 
-pub fn unavailable(app: Option<&tauri::AppHandle>, profile: &str) -> Option<String> {
+pub fn unavailable<R: tauri::Runtime>(app: Option<&tauri::AppHandle<R>>, profile: &str) -> Option<String> {
     let state = app?.try_state::<AppState>()?;
     discovery::unavailable(&state, profile).map(|u| match u {
         Unavailable::NeedsSync => crate::t!("core.collective.tools.needs_sync"),
@@ -289,7 +289,7 @@ pub fn request_of(args: &Value) -> Result<SearchRequest, String> {
     Ok(request)
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let Some(state) = ctx.app.and_then(|a| a.try_state::<AppState>()) else { return fail(crate::t!("core.collective.search.needs_sync")) };
     let lang = crate::i18n::current();
     match name {
@@ -370,7 +370,7 @@ async fn save(state: &AppState, data: &crate::user_data::UserData, id: &str, now
     Ok(json!({ "saved": id, "name": profile.name }))
 }
 
-async fn list(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResult {
+async fn list<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &Value) -> CallToolResult {
     let page = args.get("page").and_then(Value::as_u64).unwrap_or(1).max(1) as usize;
     let people = match ctx.data.conn().and_then(|c| {
         let mut stmt = c.prepare("SELECT p.peer FROM collective_people p WHERE p.saved = 1 OR EXISTS (SELECT 1 FROM collective_threads t WHERE t.peer = p.peer AND t.direction = 'out') ORDER BY p.updated_at DESC")?;
@@ -417,7 +417,7 @@ fn chain_lock(profile: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
     std::sync::Arc::clone(locks.entry(profile.to_string()).or_default())
 }
 
-async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResult {
+async fn contact<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &Value) -> CallToolResult {
     let mut made = None;
     let result = contact_once(ctx, state, args, &mut made).await;
     if let (Some(session), Some(true)) = (made, result.is_error) {
@@ -431,7 +431,7 @@ async fn contact(ctx: &Ctx<'_>, state: &AppState, args: &Value) -> CallToolResul
     result
 }
 
-async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut Option<String>) -> CallToolResult {
+async fn contact_once<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &Value, made: &mut Option<String>) -> CallToolResult {
     let Some(to) = args.get("to").and_then(Value::as_str).map(|s| s.trim().to_lowercase()).filter(|i| crate::profiles::is_valid_id(i)) else {
         return fail(crate::t!("core.collective.search.bad_ids", max = 1));
     };
@@ -558,7 +558,7 @@ async fn contact_once(ctx: &Ctx<'_>, state: &AppState, args: &Value, made: &mut 
 
 const REMOTE_CONTACT: &str = "remote_contact";
 
-async fn carried(ctx: &Ctx<'_>, session: &str, speaker: Option<String>, item: &Value) -> Result<String, String> {
+async fn carried<R: tauri::Runtime>(ctx: &Ctx<'_, R>, session: &str, speaker: Option<String>, item: &Value) -> Result<String, String> {
     use base64::Engine as _;
     let name = item.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| crate::t!("core.collective.tools.contact_file_name"))?;
     let data = item.get("data").and_then(Value::as_str).unwrap_or("");
@@ -576,7 +576,7 @@ async fn carried(ctx: &Ctx<'_>, session: &str, speaker: Option<String>, item: &V
     crate::commands::off_worker(move || crate::chat::ingest(&data, &owner, &name, &mime, &bytes)).await.and_then(|made| made).map(|a| a.id).map_err(|e| e.to_string())
 }
 
-fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bool, made: &mut Option<String>) -> crate::error::AppResult<String> {
+fn remote_session<R: tauri::Runtime>(ctx: &Ctx<'_, R>, to: &str, conversation: Option<&str>, fresh: bool, made: &mut Option<String>) -> crate::error::AppResult<String> {
     let conn = ctx.data.conn()?;
     if let Some(conversation) = conversation {
         if let Some(thread) = crate::collective::threads::thread(&conn, "out", to, conversation)?.filter(|t| t.kind == "a2a") {
@@ -603,7 +603,7 @@ fn remote_session(ctx: &Ctx<'_>, to: &str, conversation: Option<&str>, fresh: bo
     Ok(id)
 }
 
-fn record_remote(ctx: &Ctx<'_>, session: &str, args: &Value, result: &Value) -> crate::error::AppResult<()> {
+fn record_remote<R: tauri::Runtime>(ctx: &Ctx<'_, R>, session: &str, args: &Value, result: &Value) -> crate::error::AppResult<()> {
     let conn = ctx.data.conn()?;
     let now = crate::commands::now_ms();
     let mut input = args.clone();

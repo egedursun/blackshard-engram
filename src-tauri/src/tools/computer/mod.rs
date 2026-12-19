@@ -205,15 +205,15 @@ pub fn inside(workspace: &Path, path: &Path) -> bool {
     real_path(path).starts_with(real_path(workspace))
 }
 
-pub struct Ctx<'a> {
+pub struct Ctx<'a, R: tauri::Runtime = tauri::Wry> {
     pub data: &'a Arc<UserData>,
     pub caller: &'a Caller,
-    pub app: Option<&'a AppHandle>,
+    pub app: Option<&'a AppHandle<R>>,
     pub approvals: &'a Approvals,
     pub machine: &'a Machine,
 }
 
-impl Ctx<'_> {
+impl<R: tauri::Runtime> Ctx<'_, R> {
     pub fn session(&self) -> Option<String> {
         self.caller.work_session()
     }
@@ -336,7 +336,7 @@ pub async fn settings_for(data: &UserData, caller: &Caller) -> Result<Settings, 
     Ok(Settings { workspace: room.work.to_string_lossy().into_owned(), mode: Mode::Workspace, network: true, room: Some(room) })
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     if ctx.session().is_none() {
         return fail("This tool only works in a conversation in the app.");
     }

@@ -110,6 +110,11 @@ impl TestApp {
         let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, PASSWORD, crate::i18n::Lang::Tr, 1).expect("a profile is created");
         state.sign_in(&profile.id, PASSWORD, 2).expect("the profile signs in");
         let app = tauri::test::mock_builder().plugin(tauri_plugin_notification::init()).manage(state).build(tauri::test::mock_context(tauri::test::noop_assets())).expect("mock app builds");
+        let state = tauri::Manager::state::<crate::state::AppState>(&app);
+        state.tools.attach_test(app.handle().clone());
+        if let Ok(hub) = state.active_tools() {
+            hub.attach_test(app.handle().clone());
+        }
         TestApp { app, profile: profile.id, dir }
     }
 

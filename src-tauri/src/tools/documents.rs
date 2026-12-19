@@ -449,7 +449,7 @@ pub fn outline(text: &[char], name: &str) -> Vec<Value> {
     chosen
 }
 
-async fn search_documents(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallToolResult {
+async fn search_documents<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, args: &Value) -> CallToolResult {
     let Some(query) = text_arg(args, "query") else { return fail("query is required.") };
     let limit = number(args, "limit").unwrap_or(10).clamp(1, 30);
     let only = match text_arg(args, "document_id") {
@@ -483,7 +483,7 @@ async fn search_documents(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallT
     }
 }
 
-async fn search_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallToolResult {
+async fn search_images<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, args: &Value) -> CallToolResult {
     let Some(query) = text_arg(args, "query") else { return fail("query must describe what the image should show.") };
     let (from, to) = match range(args) {
         Ok(r) => r,
@@ -517,7 +517,7 @@ async fn search_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallTool
     }
 }
 
-fn list_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallToolResult {
+fn list_images<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, args: &Value) -> CallToolResult {
     let (from, to) = match range(args) {
         Ok(r) => r,
         Err(e) => return fail(e),
@@ -545,7 +545,7 @@ fn list_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallToolResult {
     }
 }
 
-async fn view_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallToolResult {
+async fn view_images<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, args: &Value) -> CallToolResult {
     let mut ids: Vec<String> = Vec::new();
     for id in strings(args, "image_ids").into_iter().chain(text_arg(args, "image_id").map(str::to_string)) {
         let id = id.to_ascii_lowercase();
@@ -587,7 +587,7 @@ async fn view_images(ctx: &Ctx<'_>, viewer: &Viewer, args: &Value) -> CallToolRe
     CallToolResult::success(content)
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let viewer = match ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| ctx.caller.viewer(&c).map_err(|e| e.to_string())) {
         Ok(v) => v,
         Err(e) => return fail(e),
@@ -626,7 +626,7 @@ pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
     }
 }
 
-fn give_from_room(ctx: &Ctx<'_>, args: &Value) -> CallToolResult {
+fn give_from_room<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResult {
     let incoming = ctx.caller.session().filter(|s| ctx.data.conn().ok().and_then(|c| crate::collective::threads::thread_of_session(&c, s).ok().flatten()).is_some_and(|t| t.direction == "in"));
     let Some(session) = incoming else { return fail("file_send works only through the MCP connection.") };
     let Some(path) = text_arg(args, "path") else { return fail(crate::t!("ai.workspace.file_send_path")) };

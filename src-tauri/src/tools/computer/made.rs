@@ -90,7 +90,7 @@ pub fn forget(conn: &Connection, id: &str) -> AppResult<bool> {
     Ok(conn.execute("DELETE FROM agent_made_files WHERE id = ?1", params![id])? > 0)
 }
 
-pub fn note(data: &Arc<UserData>, app: Option<&AppHandle>, origin: &Origin, paths: &[PathBuf], how: &str) {
+pub fn note<R: tauri::Runtime>(data: &Arc<UserData>, app: Option<&AppHandle<R>>, origin: &Origin, paths: &[PathBuf], how: &str) {
     if paths.is_empty() {
         return;
     }
@@ -105,7 +105,7 @@ pub fn note(data: &Arc<UserData>, app: Option<&AppHandle>, origin: &Origin, path
     }
 }
 
-pub fn edited(data: &Arc<UserData>, app: Option<&AppHandle>, path: &Path) {
+pub fn edited<R: tauri::Runtime>(data: &Arc<UserData>, app: Option<&AppHandle<R>>, path: &Path) {
     let Ok(conn) = data.conn() else { return };
     let any = touch(&conn, path, crate::commands::now_ms()).unwrap_or(false);
     if let (true, Some(app)) = (any, app) {
