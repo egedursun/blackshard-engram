@@ -10,6 +10,7 @@ import { installCanvas } from "@/test/canvas";
 import { BRAIN_META, CAT_POINTS, CAT_UNITS, LIFE_CAPS, REGIONS, REGION_POINTS, REPLAY_ORDER, TOTAL_POINTS } from "./catalog";
 import { computeFill, percentLabel, regionTitle } from "./fill";
 import { decode, generate, type BrainData } from "./generate";
+import type { CardPerson } from "./share-card";
 
 const engine = vi.hoisted(() => ({ view: null as unknown }));
 
@@ -141,7 +142,7 @@ describe("generate", () => {
 });
 
 describe("share card", () => {
-  const person = { id: "abcd1234ffff", name: "ilknur şahin", since: new Date(2026, 0, 1).getTime(), photo: null, crop: null };
+  const person: CardPerson = { id: "abcd1234ffff", name: "ilknur şahin", since: new Date(2026, 0, 1).getTime(), photo: null, crop: null };
 
   function view() {
     return { setActive: vi.fn(), resize: vi.fn(), setFill: vi.fn(), setOrb: vi.fn(), capture: vi.fn(), dispose: vi.fn() };
@@ -154,7 +155,7 @@ describe("share card", () => {
     Object.defineProperty(document, "fonts", { configurable: true, value: { ready: Promise.resolve() } });
     vi.spyOn(window, "Image").mockImplementation(function (this: { onerror?: () => void }) {
       queueMicrotask(() => this.onerror?.());
-      return this as HTMLImageElement;
+      return this as unknown as HTMLImageElement;
     } as never);
     const canvas = installCanvas({ alpha: (x, y, w, h) => (x > w / 4 && x < (3 * w) / 4 && y > h / 4 && y < (3 * h) / 4 ? 255 : 0) });
     const blob = await renderShareCard(computeFill(stats, ""), stats, who, new Date(2026, 0, 10));

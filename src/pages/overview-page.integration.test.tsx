@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import "@/test/heavy-page";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
@@ -11,6 +12,10 @@ import { DAY, NOW, anecdote, answer, bodyMissing, engramBackend, faceMissing, id
 
 import { OverviewPage } from "./overview-page";
 
+vi.mock("@/components/icons", async (original) => ({
+  ...(await original<object>()),
+  CoverageMosaic: ({ cells }: { cells: unknown[] }) => <div data-testid="mosaic" data-cells={cells.length} />,
+}));
 vi.mock("@/brain/engine", () => ({ createBrain: () => null }));
 vi.mock("@/brain/data", () => ({ loadBrain: () => Promise.reject(new Error("no webgl")) }));
 

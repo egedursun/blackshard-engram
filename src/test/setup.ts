@@ -23,6 +23,7 @@ if (typeof window !== "undefined") {
   scope.IntersectionObserver ??= NoopObserver;
   window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
   window.scrollTo = () => undefined;
+  window.HTMLElement.prototype.scrollTo ??= function scrollTo() {};
   const read = <T,>(blob: Blob, how: "readAsArrayBuffer" | "readAsText") =>
     new Promise<T>((resolve, reject) => {
       const reader = new FileReader();

@@ -33,7 +33,7 @@ export function installCanvas(options: { alpha?: (x: number, y: number, w: numbe
       drawImage: (img: unknown) => {
         record.images.push(img);
       },
-      getImageData: (x: number, y: number, w: number, h: number) => {
+      getImageData: (_x: number, _y: number, w: number, h: number) => {
         const data = new Uint8ClampedArray(w * h * 4);
         for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) data[(py * w + px) * 4 + 3] = options.alpha?.(px, py, w, h) ?? 255;
         return { data, width: w, height: h };
