@@ -171,4 +171,23 @@ describe("the Collective page", () => {
     expect(made.fields.length).toBe(99);
     expect(await screen.findByText(C().specters.custom.created("Kitap kulübü"))).toBeInTheDocument();
   });
+
+  test("the server can be switched to an organization's address after a connection test", { timeout: 30_000 }, async () => {
+    const { backend, user } = await page();
+    await user.click(await screen.findByRole("button", { name: C().server.change }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByText(C().server.custom));
+    const address = within(dialog).getByPlaceholderText(C().server.placeholder);
+    await user.type(address, "http://collective.kurum.example");
+    await user.click(within(dialog).getByRole("button", { name: C().server.test }));
+    expect(await within(dialog).findByText(C().server.err.insecure)).toBeInTheDocument();
+    await user.clear(address);
+    await user.type(address, "https://collective.kurum.example");
+    await user.click(within(dialog).getByRole("button", { name: C().server.test }));
+    expect(await within(dialog).findByText(C().server.ok.internal)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: C().server.save }));
+    await waitFor(() => expect(backend.called("collective_server_set")).toEqual([{ url: "https://collective.kurum.example" }]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("collective.kurum.example")).toBeInTheDocument();
+  });
 });
