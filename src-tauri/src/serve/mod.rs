@@ -1089,5 +1089,47 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             let (_, _, wrong) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 12, "method": "prompts/get", "params": { "name": "other" } })).await;
             assert!(wrong.get("error").is_some(), "{wrong}");
         }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn drawings_and_written_pieces_are_served_by_signed_link_or_key_and_never_otherwise() {
+            let p = testkit::profile("serve-file-route");
+            let drawing_id = "d0".repeat(16);
+            let (piece, slides) = {
+                let conn = p.data.conn().unwrap();
+                let author = crate::agent::Author { source: crate::agent::Source::Api, session: None, speaker: None };
+                let piece = crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "sheet", language: None, title: "Çalışma Bütçesi", content: "ad,tutar\nkira,10\n" }, None, 1).unwrap();
+                let slides = crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "slides", language: None, title: "Sunum", content: "# Bir\n\n---\n\n# İki\n" }, None, 1).unwrap();
+                std::fs::create_dir_all(crate::agent::drawings::dir(&p.data)).unwrap();
+                std::fs::write(crate::agent::drawings::dir(&p.data).join("d.png"), b"\x89PNG fake").unwrap();
+                crate::agent::drawings::insert(&conn, &crate::agent::drawings::NewDrawing { id: &drawing_id, session: None, speaker: None, source: "api", reason: "request", title: "Deniz", prompt: "deniz", depicts: None, seed: 1, model: "m", revision: "r", width: 1, height: 1, steps: 1, file_name: "d.png", byte_size: 10, message_id: None }, 1).unwrap();
+                (piece, slides)
+            };
+            let text = files::appended(&p.data, &axum::http::HeaderMap::new(), 7911, &[drawing_id.clone()], &[piece.id.clone(), slides.id.clone()]);
+            let links: Vec<String> = text.split("http://127.0.0.1:7911").skip(1).map(|rest| rest.split(')').next().unwrap().to_string()).collect();
+            assert_eq!(links.len(), 5, "{text}");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            for link in &links {
+                let got = server.http.get(format!("{}{link}", server.base)).send().await.unwrap();
+                assert_eq!(got.status(), 200, "{link}");
+                let disposition = got.headers().get("content-disposition").map(|v| v.to_str().unwrap().to_string());
+                let bytes = got.bytes().await.unwrap();
+                assert!(!bytes.is_empty(), "{link}");
+                if link.contains(".csv") {
+                    assert!(disposition.unwrap().contains("filename=\"Calisma Butcesi.csv\""), "a Turkish name gets an ASCII fallback");
+                }
+                let forged = link.replace("sig=", "sig=0");
+                assert_eq!(server.http.get(format!("{}{forged}", server.base)).send().await.unwrap().status(), 404, "{forged}");
+            }
+            let keyed = server.http.get(format!("{}/v1/files/{drawing_id}.png", server.base)).bearer_auth(&secret).send().await.unwrap();
+            assert_eq!(keyed.status(), 200, "a key sees what it may see");
+            assert_eq!(keyed.bytes().await.unwrap().as_ref(), b"\x89PNG fake");
+            let piece_by_key = server.http.get(format!("{}/v1/files/{}.xlsx", server.base, piece.id)).bearer_auth(&secret).send().await.unwrap();
+            assert_eq!(piece_by_key.status(), 200);
+            let wrong_format = server.http.get(format!("{}/v1/files/{}.exe", server.base, piece.id)).bearer_auth(&secret).send().await.unwrap();
+            assert_ne!(wrong_format.status(), 200);
+            assert_eq!(server.http.get(format!("{}/v1/files/{}.mp3", server.base, "e0".repeat(16))).bearer_auth(&secret).send().await.unwrap().status(), 404);
+            assert_eq!(server.http.get(format!("{}/v1/files/{drawing_id}.png", server.base)).send().await.unwrap().status(), 401);
+        }
     }
 }

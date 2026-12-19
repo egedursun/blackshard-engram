@@ -7,7 +7,7 @@ use collective_protocol::api::CREDIT_KEY_HEADER;
 use collective_protocol::mobile::{self as proto, Grant, GrantRequest};
 use collective_protocol::ErrorCode;
 use futures_util::{AsyncReadExt, AsyncWriteExt};
-use libp2p::{Multiaddr, PeerId, Stream, StreamProtocol};
+use libp2p::{Multiaddr, PeerId, StreamProtocol};
 use parking_lot::Mutex;
 use serde::Serialize;
 use tokio::sync::{mpsc, Notify};
@@ -332,12 +332,12 @@ pub fn accepts(profile: &str, remote: &PeerId) -> bool {
     super::device_of(profile, remote).is_some() || super::inviting(profile)
 }
 
-pub async fn answer(state: AppState, profile: String, remote: PeerId, stream: Stream, shared: Shared) {
+pub async fn answer<S: futures_util::AsyncRead + futures_util::AsyncWrite + Send + Unpin + 'static>(state: AppState, profile: String, remote: PeerId, stream: S, shared: Shared) {
     let Some(route) = shared.route.lock().clone() else { return };
     let _ = tokio::time::timeout(Duration::from_secs(SIGNAL_SECS), negotiate(&state, &profile, remote, stream, &route, &shared)).await;
 }
 
-async fn negotiate(state: &AppState, profile: &str, remote: PeerId, stream: Stream, route: &Route, shared: &Shared) -> std::io::Result<()> {
+async fn negotiate<S: futures_util::AsyncRead + futures_util::AsyncWrite + Send + Unpin + 'static>(state: &AppState, profile: &str, remote: PeerId, stream: S, route: &Route, shared: &Shared) -> std::io::Result<()> {
     let (mut reader, mut writer) = stream.split();
     let (outbox, mut queue) = mpsc::unbounded_channel::<Vec<u8>>();
     tokio::spawn(async move {
@@ -618,6 +618,65 @@ mod tests {
             drop(listened);
             shared.wake.notify_one();
             tokio::time::timeout(Duration::from_secs(10), task).await.unwrap().unwrap();
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_phone_connects_over_webrtc_through_the_signalling_stream_and_reaches_its_session() {
+            let p = testkit::profile("managed-webrtc");
+            let phone = libp2p::identity::Keypair::generate_ed25519().public().to_peer_id();
+            let (_, _orders) = testing::node(&p.id, vec![testing::device(&phone, true)]);
+            let shared = Shared::default();
+            *shared.route.lock() = Some(Route::default());
+            let (desk, ours) = tokio::io::duplex(1 << 20);
+            let answering = tokio::spawn(answer(p.state.clone(), p.id.clone(), phone, desk.compat(), shared.clone()));
+            let (mut reader, mut writer) = AsyncReadExt::split(ours.compat());
+            let mut settings = SettingEngine::default();
+            settings.detach_data_channels();
+            settings.set_include_loopback_candidate(true);
+            let client = Arc::new(APIBuilder::new().with_setting_engine(settings).build().new_peer_connection(RTCConfiguration::default()).await.unwrap());
+            client.create_data_channel("init", None).await.unwrap();
+            let channel = client.create_data_channel("mobile", None).await.unwrap();
+            let (opened, mut open) = mpsc::unbounded_channel();
+            let detached = Arc::clone(&channel);
+            channel.on_open(Box::new(move || {
+                Box::pin(async move {
+                    let _ = opened.send(detached.detach().await.ok());
+                })
+            }));
+            let offer = client.create_offer(None).await.unwrap();
+            let mut gathered = client.gathering_complete_promise().await;
+            client.set_local_description(offer).await.unwrap();
+            let _ = gathered.recv().await;
+            let sdp = client.local_description().await.unwrap().sdp;
+            writer.write_all(&encode(OFFER, &sdp)).await.unwrap();
+            writer.flush().await.unwrap();
+            let (kind, answer_sdp) = read_message(&mut reader).await.unwrap();
+            assert_eq!(kind, ANSWER);
+            client.set_remote_description(RTCSessionDescription::answer(answer_sdp).unwrap()).await.unwrap();
+            let remote_side = Arc::clone(&client);
+            tokio::spawn(async move {
+                while let Ok((kind, data)) = read_message(&mut reader).await {
+                    if kind == CANDIDATE {
+                        if let Ok(init) = serde_json::from_str::<RTCIceCandidateInit>(&data) {
+                            let _ = remote_side.add_ice_candidate(init).await;
+                        }
+                    }
+                }
+            });
+            let raw = tokio::time::timeout(Duration::from_secs(20), open.recv()).await.expect("the data channel opens").flatten().unwrap();
+            let mut link = webrtc::data::data_channel::PollDataChannel::new(raw).compat();
+            link.get_mut().set_read_buf_capacity(libp2p_webrtc_utils::MAX_MSG_LEN);
+            let (stream, _dropped) = libp2p_webrtc_utils::Stream::new(link);
+            let (_, mut session) = multistream_select::dialer_select_proto(stream, [crate::mobile::wire::PROTOCOL.as_ref()], multistream_select::Version::V1).await.unwrap();
+            crate::mobile::wire::write_json(&mut session, &serde_json::json!({ "t": "hello" })).await.unwrap();
+            let hello: serde_json::Value = crate::mobile::wire::read_json(&mut session, crate::mobile::wire::MAX_HEADER).await.unwrap();
+            assert_eq!(hello["ok"]["profile"], p.id.as_str(), "{hello}");
+            tokio::time::timeout(Duration::from_secs(20), answering).await.unwrap().unwrap();
+            assert_eq!(shared.connections.lock().get(&phone).map(Vec::len), Some(1), "the connection is kept for the phone");
+            close(&shared.connections, &phone);
+            assert!(shared.connections.lock().is_empty());
+            close_all(&shared.connections);
+            let _ = client.close().await;
         }
     }
 }

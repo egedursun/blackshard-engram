@@ -636,4 +636,37 @@ mod tests {
         assert!(firewalld_opens("1025-65535/udp 1025-65535/tcp", 58007));
         assert!(!firewalld_opens("58007/tcp 8080/udp", 58007));
     }
+
+    mod integration {
+        use super::super::*;
+
+        #[test]
+        fn reading_this_computers_firewall_only_looks_and_names_its_own_guard() {
+            let found = check(58_007);
+            let expected = if cfg!(target_os = "macos") {
+                vec![Guard::Macos]
+            } else if cfg!(windows) {
+                vec![Guard::Windows]
+            } else {
+                vec![Guard::Ufw, Guard::Firewalld, Guard::None]
+            };
+            assert!(expected.contains(&found.guard), "{found:?}");
+            assert!(!(found.locked && found.can_open_settings), "a locked firewall can't be opened here");
+            let json = serde_json::to_value(&found).unwrap();
+            assert!(json.get("canAllow").is_some() && json.get("blockAll").is_some(), "{json}");
+        }
+
+        #[cfg(unix)]
+        #[test]
+        fn a_tool_that_hangs_is_given_up_on_and_its_output_is_kept_when_it_answers() {
+            let mut slow = Command::new("/bin/sh");
+            slow.args(["-c", "while :; do :; done"]);
+            assert!(run_within(slow, Duration::from_millis(50)).is_none(), "a tool that never ends is stopped");
+            let mut quick = Command::new("/bin/sh");
+            quick.args(["-c", "echo out; echo err 1>&2"]);
+            let done = run_within(quick, LIMIT).unwrap();
+            assert!(done.status.success());
+            assert_eq!((done.stdout.as_slice(), done.stderr.as_slice()), (b"out\n".as_slice(), b"err\n".as_slice()));
+        }
+    }
 }
