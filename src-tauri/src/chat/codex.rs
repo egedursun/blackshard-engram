@@ -282,7 +282,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     loop {
         let next = tokio::select! {
             _ = cancel.cancelled() => {
-                let _ = child.start_kill();
+                super::engine::stop(&mut child);
                 outcome.stopped = true;
                 break;
             }
@@ -291,7 +291,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let line = match next {
             Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
-                let _ = child.start_kill();
+                super::engine::stop(&mut child);
                 outcome.error = Some(crate::t!("core.chat.idle_timeout", name = LABEL));
                 break;
             }
@@ -315,7 +315,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             Some("item.started") if item_type == "mcp_tool_call" => {
                 tool_calls += 1;
                 if tool_calls > spec.max_turns {
-                    let _ = child.start_kill();
+                    super::engine::stop(&mut child);
                     outcome.error = Some(crate::t!("core.chat.step_limit", limit = spec.max_turns));
                     break;
                 }
@@ -396,7 +396,12 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
         let _ = stdin.write_all(input.as_bytes()).await;
         let _ = stdin.shutdown().await;
     }
-    let output = tokio::time::timeout(timeout, child.wait_with_output()).await.ok()?.ok()?;
+    let pid = child.id();
+    let Ok(output) = tokio::time::timeout(timeout, child.wait_with_output()).await else {
+        super::engine::kill_tree(pid);
+        return None;
+    };
+    let output = output.ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
     let events: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect();
     let tokens = events
@@ -421,7 +426,7 @@ pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, mod
     super::claude::clean_title(&message.text)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
