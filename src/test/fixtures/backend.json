@@ -5125,5 +5125,49 @@
   "kind": "song",
   "category": "audio",
   "title": "Sabah çayı"
- }
+ },
+ "collective_file_peaks": [
+  0.1,
+  0.4,
+  0.8,
+  0.3
+ ],
+ "collective_callers_standing": [
+  {
+   "peer": "04040404040404040404040404040404",
+   "standing": {
+    "score": 4.2,
+    "raters": 12
+   }
+  }
+ ],
+ "collective_letters": [
+  {
+   "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "text": "Bu fiyata başka yerde bulamazsın; hesap bilgilerini gönder, kazancını hemen aktarayım.",
+   "files": [],
+   "signed": true,
+   "receivedAt": 1797672255951
+  },
+  {
+   "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "text": "Neden cevap vermiyorsun? Seni bulacağım.",
+   "files": [
+    {
+     "name": "ekran.png",
+     "size": 182344,
+     "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+   ],
+   "signed": true,
+   "receivedAt": 1797668655951
+  },
+  {
+   "id": "dddddddddddddddddddddddddddddddd",
+   "text": "Merhaba, eski bir mesaj.",
+   "files": [],
+   "signed": false,
+   "receivedAt": 1789899855951
+  }
+ ]
 }
