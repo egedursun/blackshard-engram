@@ -288,3 +288,126 @@ pub async fn pick_folder(app: AppHandle, start: Option<String>) -> AppResult<Opt
     Ok(picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
 }
 
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testing::{caller, TestApp};
+        use crate::tools::approval::{Asking, Choice, Outcome, Scope};
+        use crate::tools::computer::rules::Kind;
+        use crate::tools::registry::{ServerInput, Transport};
+        use super::super::*;
+
+        fn http(name: &str, url: &str) -> ServerInput {
+            ServerInput { id: None, name: name.into(), transport: Transport::Http { url: url.into() }, env: Vec::new(), headers: vec![crate::tools::registry::SecretField { key: "Authorization".into(), value: Some("Bearer gizli-anahtar".into()) }] }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn servers_are_listed_saved_switched_and_deleted_through_the_commands() {
+            let t = TestApp::new("cmd-tools");
+            let listed = tools_list(caller(), t.state()).await.unwrap();
+            assert!(listed.iter().any(|v| v.id == crate::tools::registry::SYSTEM && v.builtin && !v.enabled), "the computer tools start switched off");
+            let on = tools_set_enabled(caller(), t.state(), crate::tools::registry::SYSTEM.into(), true).await.unwrap();
+            assert!(on.iter().any(|v| v.id == crate::tools::registry::SYSTEM && v.enabled));
+            assert!(tools_save(caller(), t.state(), http("Uzak", "http://example.com/mcp")).await.is_err(), "plain http is only for this computer");
+            assert!(tools_save(caller(), t.state(), http("Uzak", "ftp://example.com/mcp")).await.is_err());
+            assert!(tools_save(caller(), t.state(), http("Uzak", "https://user:pw@example.com/mcp")).await.is_err(), "credentials never go in the address");
+            let saved = tools_save(caller(), t.state(), http("Yerel", "http://127.0.0.1:9/mcp")).await.unwrap();
+            assert_eq!(saved.header_keys, vec!["Authorization".to_string()], "only the header name is shown, never its value");
+            assert!(!serde_json::to_string(&saved).unwrap().contains("gizli-anahtar"));
+            assert!(tools_save(caller(), t.state(), http("yerel", "http://localhost:9/mcp")).await.is_err(), "names are unique regardless of case");
+            let off = tools_set_tool(caller(), t.state(), saved.id.clone(), "ara".into(), false).await.unwrap();
+            assert!(off.iter().any(|v| v.id == saved.id));
+            assert!(tools_set_in_specters(caller(), t.state(), saved.id.clone(), true).await.unwrap().iter().any(|v| v.id == saved.id && v.in_specters));
+            assert!(tools_set_in_specters(caller(), t.state(), crate::tools::registry::MEMORY.into(), true).await.is_err(), "built-in tools have no Specter switch");
+            assert!(tools_logout(caller(), t.state(), saved.id.clone()).await.is_ok());
+            assert!(tools_login_cancel(caller(), t.state(), saved.id.clone()).await.is_ok());
+            assert!(tools_reconnect(caller(), t.state(), saved.id.clone()).await.is_ok());
+            assert!(tools_delete(caller(), t.state(), crate::tools::registry::MEMORY.into()).await.is_err(), "built-in tools can't be deleted");
+            let left = tools_delete(caller(), t.state(), saved.id.clone()).await.unwrap();
+            assert!(left.iter().all(|v| v.id != saved.id));
+            assert!(crate::tools::registry::secrets(&t.data(), &saved.id).unwrap().headers.is_empty(), "deleting a server deletes its secrets");
+            assert!(tools_delete(caller(), t.state(), saved.id).await.is_err());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn permission_rules_and_blocked_apps_round_trip() {
+            let t = TestApp::new("cmd-perms");
+            let start = permissions_get(caller(), t.state()).await.unwrap();
+            assert!(start.rules.is_empty() && start.apps.blocked.len() == start.blocked_default.len());
+            for wide in ["*", "**", "/**", "   "] {
+                assert!(permission_rule_add(caller(), t.state(), Kind::Write, wide.into()).await.is_err(), "{wide:?} would allow everything");
+            }
+            let added = permission_rule_add(caller(), t.state(), Kind::Shell, "  git   status *  ".into()).await.unwrap();
+            assert_eq!(added.rules.len(), 1);
+            assert_eq!(added.rules[0].pattern, "git status *", "spaces are normalised");
+            let twice = permission_rule_add(caller(), t.state(), Kind::Shell, "git status *".into()).await.unwrap();
+            assert_eq!(twice.rules.len(), 1, "the same rule is stored once");
+            let removed = permission_rule_remove(caller(), t.state(), added.rules[0].id.clone()).await.unwrap();
+            assert!(removed.rules.is_empty());
+            let apps = blocked_apps_save(caller(), t.state(), vec!["Kasa".into(), " kasa ".into(), "".into(), "Banka".into()]).await.unwrap();
+            assert_eq!(apps.apps.blocked, vec!["Kasa".to_string(), "Banka".to_string()]);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn always_allow_saves_a_rule_and_answers_the_waiting_request() {
+            use tauri::Listener;
+            let t = TestApp::new("cmd-approve");
+            let hub = t.state().active_tools().unwrap();
+            hub.approvals().set_owner("");
+            let asked = std::sync::Arc::new(tokio::sync::Notify::new());
+            {
+                let asked = std::sync::Arc::clone(&asked);
+                t.app.listen_any(crate::tools::approval::EVENT, move |event| {
+                    if event.payload().contains("\"pending\"") {
+                        asked.notify_one();
+                    }
+                });
+            }
+            assert!(tools_approval_decide(caller(), t.state(), "yok".into(), Choice::Always, None).await.is_err(), "a request that is gone can't be answered");
+            assert!(!tools_approval_decide(caller(), t.state(), "yok".into(), Choice::Once, None).await.unwrap());
+            let session = "s".repeat(32);
+            let waiting = {
+                let hub = hub.clone();
+                let handle = t.handle().clone();
+                let session = session.clone();
+                tokio::spawn(async move { hub.approvals().ask(Some(&handle), Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "git log --oneline", cwd: None, agent: None, suggestion: Some("git log *".into()), remote: false }, None).await })
+            };
+            asked.notified().await;
+            let pending = tools_approvals(caller(), t.state()).await.unwrap();
+            assert_eq!(pending.len(), 1);
+            assert!(tools_approval_decide(caller(), t.state(), pending[0].id.clone(), Choice::Always, None).await.unwrap());
+            assert_eq!(waiting.await.unwrap(), Outcome::Allowed);
+            let rules = permissions_get(caller(), t.state()).await.unwrap().rules;
+            assert_eq!((rules.len(), rules[0].kind, rules[0].pattern.as_str()), (1, Kind::Shell, "git log *"), "the suggested rule is kept");
+            let screen = {
+                let hub = hub.clone();
+                let handle = t.handle().clone();
+                let session = session.clone();
+                tokio::spawn(async move { hub.approvals().ask(Some(&handle), Asking { session: &session, scope: Scope::Screen, tool: "computer", detail: "click", cwd: None, agent: None, suggestion: None, remote: false }, None).await })
+            };
+            asked.notified().await;
+            let id = tools_approvals(caller(), t.state()).await.unwrap()[0].id.clone();
+            assert!(tools_approval_decide(caller(), t.state(), id.clone(), Choice::Always, None).await.is_err(), "the screen is never allowed for good");
+            assert!(tools_approval_decide(caller(), t.state(), id, Choice::Deny, None).await.unwrap());
+            assert_eq!(screen.await.unwrap(), Outcome::Denied);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn empty_queues_answer_plainly() {
+            let t = TestApp::new("cmd-empty");
+            let session = crate::chat::store::new_id();
+            assert!(chat_questions(caller(), t.state()).await.unwrap().is_empty());
+            assert!(!chat_question_answer(caller(), t.state(), "yok".into(), Default::default()).await.unwrap());
+            assert!(shell_jobs(caller(), t.state(), session.clone()).await.unwrap().is_empty());
+            assert!(shell_job_output(caller(), t.state(), "yok".into(), None).await.unwrap().is_none());
+            assert!(!shell_job_stop(caller(), t.state(), "yok".into()).await.unwrap());
+            assert!(helpers_list(caller(), t.state(), session.clone()).await.unwrap().is_empty());
+            assert!(helpers_of_run(caller(), t.state(), "yok".into()).await.unwrap().is_empty());
+            assert!(helper_transcript(caller(), t.state(), "yok".into(), 0).await.unwrap().is_none());
+            assert_eq!(helper_stop(caller(), "yok".into(), None).await, 0);
+            let status = computer_status(caller(), t.state()).await.unwrap();
+            assert_eq!(status.settings.mode, crate::tools::computer::Mode::Workspace);
+        }
+    }
+}

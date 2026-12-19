@@ -156,10 +156,15 @@ mod tests {
         use tauri::Listener;
         let app = tauri::test::mock_builder().plugin(tauri_plugin_notification::init()).build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
         let questions = std::sync::Arc::new(Questions::default());
+        let asked = std::sync::Arc::new(tokio::sync::Notify::new());
         {
             let questions = std::sync::Arc::clone(&questions);
+            let asked = std::sync::Arc::clone(&asked);
             app.listen_any(EVENT, move |event| {
                 let q: serde_json::Value = serde_json::from_str(event.payload()).unwrap();
+                if q["status"] == "pending" && q["questions"][0]["question"] == "Ne zaman?" {
+                    asked.notify_one();
+                }
                 if q["status"] == "pending" && q["questions"][0]["question"] == "Hangisi?" {
                     let id = q["id"].as_str().unwrap();
                     let one = |choices: Vec<&str>| Reply { choices: choices.into_iter().map(String::from).collect(), other: None };
@@ -181,7 +186,7 @@ mod tests {
             let q = question("Ne zaman?", vec![item("", false)]);
             tokio::spawn(async move { questions.ask(&handle, q, cancel).await })
         };
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        asked.notified().await;
         assert_eq!(questions.pending().len(), 1);
         cancel.cancel();
         assert_eq!(waiting.await.unwrap(), None);

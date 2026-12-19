@@ -463,10 +463,10 @@ mod tests {
     use std::fs::File;
     use std::io::Write;
 
-    fn temp_layout(tag: &str) -> Layout {
-        let dir = std::env::temp_dir().join(format!("bs-face-{tag}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        layout(&dir)
+    fn temp_layout(tag: &str) -> (crate::testing::TempDir, Layout) {
+        let dir = crate::testing::TempDir::new(&format!("face-{tag}"));
+        let l = layout(&dir);
+        (dir, l)
     }
 
     fn place(path: &Path, bytes: u64) {
@@ -503,7 +503,7 @@ mod tests {
 
         #[test]
         fn a_model_counts_as_installed_only_while_every_file_it_placed_is_on_disk() {
-            let l = temp_layout("assets");
+            let (_dir, l) = temp_layout("assets");
             fs::create_dir_all(&l.base).unwrap();
             for asset in ASSETS {
                 fs::write(marker(&l.base, asset.name), "ok").unwrap();
@@ -525,7 +525,7 @@ mod tests {
 
         #[test]
         fn plain_and_gzipped_archives_both_unpack_and_skip_macos_metadata() {
-            let l = temp_layout("tar");
+            let (_dir, l) = temp_layout("tar");
             fs::create_dir_all(&l.base).unwrap();
             let mut builder = tar::Builder::new(Vec::new());
             for (name, body) in [("assets/sample/skin.glb", b"glb".as_slice()), ("assets/sample/._skin.glb", b"x".as_slice())] {

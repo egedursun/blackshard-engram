@@ -136,3 +136,43 @@ pub async fn api_gateway_status(state: State<'_, AppState>) -> AppResult<api::Ga
     state.chat.gateway.status(&state.models_dir)
 })
 }
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::testing::{caller, TestApp};
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn api_keys_are_kept_in_the_vault_and_only_a_hint_comes_back() {
+            let t = TestApp::new("cmd-api");
+            assert!(api_providers(caller()).await.iter().any(|p| p.kind == "openrouter"));
+            let key = "sk-or-v1-0123456789abcdefSECRET";
+            assert!(api_connection_save(caller(), t.state(), "openrouter".into(), None, None).await.is_err(), "a cloud provider needs a key");
+            assert!(api_connection_save(caller(), t.state(), "openrouter".into(), Some("kısa".into()), None).await.is_err());
+            assert!(api_connection_save(caller(), t.state(), "openrouter".into(), Some("sk or v1 with spaces".into()), None).await.is_err());
+            assert!(api_connection_save(caller(), t.state(), "bilinmeyen".into(), Some(key.into()), None).await.is_err());
+            let saved = api_connection_save(caller(), t.state(), "openrouter".into(), Some(format!("  {key}  ")), None).await.unwrap();
+            assert_eq!(saved.len(), 1);
+            assert!(saved[0].has_key && saved[0].key_hint.as_deref() == Some("sk-o••••CRET"));
+            assert!(!serde_json::to_string(&saved).unwrap().contains(key), "the key itself never leaves the vault");
+            let db = t.data().profile_dir.join("blackshard.db");
+            let raw = std::fs::read(&db).unwrap_or_default();
+            assert!(!raw.windows(key.len()).any(|w| w == key.as_bytes()), "the key is not stored in plain text");
+            assert!(api_connection_clear_key(caller(), t.state(), "openrouter".into()).await.is_err(), "a cloud key can only be replaced, not removed");
+            assert!(api_connection_save(caller(), t.state(), "ollama".into(), Some(key.into()), None).await.is_err(), "Ollama takes no key");
+            assert!(api_connection_save(caller(), t.state(), "ollama".into(), None, Some("file:///etc/passwd".into())).await.is_err());
+            assert!(api_connection_save(caller(), t.state(), "ollama".into(), None, Some("http://u:p@localhost:11434".into())).await.is_err(), "credentials never go in the address");
+            let local = api_connection_save(caller(), t.state(), "ollama".into(), None, Some("http://localhost:11434/".into())).await.unwrap();
+            assert_eq!(local.iter().find(|c| c.kind == "ollama").unwrap().base_url.as_deref(), Some("http://localhost:11434"));
+            let vllm = api_connection_save(caller(), t.state(), "vllm".into(), Some(key.into()), None).await.unwrap();
+            assert!(vllm.iter().find(|c| c.kind == "vllm").unwrap().has_key);
+            let cleared = api_connection_clear_key(caller(), t.state(), "vllm".into()).await.unwrap();
+            assert!(!cleared.iter().find(|c| c.kind == "vllm").unwrap().has_key);
+            let left = api_connection_delete(caller(), t.state(), "openrouter".into()).await.unwrap();
+            assert!(left.iter().all(|c| c.kind != "openrouter"));
+            assert_eq!(api_connections(caller(), t.state()).await.unwrap().len(), 2);
+            assert!(crate::chat::api::save_connection(&t.data(), "openrouter", None, None, 9).is_err(), "deleting a connection deletes its key too");
+        }
+    }
+}

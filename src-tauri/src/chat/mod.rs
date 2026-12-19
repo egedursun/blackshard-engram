@@ -92,7 +92,7 @@ const SETTINGS_KEY: &str = "chat.settings";
 
 impl ChatSettings {
     pub fn validate(mut self) -> AppResult<Self> {
-        let valid = |m: &str| m.len() <= 200 && m.chars().all(|c| c.is_ascii_alphanumeric() || "._:-/[]@+".contains(c));
+        let valid = |m: &str| m.len() <= 200 && !m.starts_with('-') && m.chars().all(|c| c.is_ascii_alphanumeric() || "._:-/[]@+".contains(c));
         self.model = self.model.trim().to_string();
         self.codex_model = self.codex_model.trim().to_string();
         self.api_model = self.api_model.trim().to_string();
@@ -995,22 +995,116 @@ mod tests {
         assert_eq!(store::preview_of(&content).as_deref(), Some(crate::t!("core.chat.silent_preview").as_str()));
     }
 
+    #[test]
+    fn settings_refuse_model_names_that_could_pass_as_cli_flags() {
+        let ok = ChatSettings::default();
+        assert!(ok.clone().validate().is_ok());
+        for model in ["--dangerously-skip-permissions", "-p", "a b", "x;rm", &"m".repeat(201)] {
+            assert!(ChatSettings { model: model.to_string(), ..ok.clone() }.validate().is_err(), "{model}");
+            assert!(ChatSettings { codex_model: model.to_string(), ..ok.clone() }.validate().is_err(), "{model}");
+        }
+        assert!(ChatSettings { provider: Provider::Api, api_model: "yalniz".into(), ..ok.clone() }.validate().is_err(), "an API model names its provider");
+        assert!(ChatSettings { provider: Provider::Api, api_model: "openrouter/x-ai/grok".into(), ..ok.clone() }.validate().is_ok());
+        assert!(ChatSettings { effort: "aşırı".into(), ..ok.clone() }.validate().is_err());
+        assert!(ChatSettings { max_turns: 0, ..ok.clone() }.validate().is_err());
+        assert!(ChatSettings { query_count: 11, ..ok.clone() }.validate().is_err());
+        assert!(ChatSettings { retrieval_size: 2, ..ok.clone() }.validate().is_err());
+        assert!(ChatSettings { association_size: 0, ..ok.clone() }.validate().is_err());
+        assert!(ChatSettings { summary_every: 51, ..ok.clone() }.validate().is_err());
+        assert!(ChatSettings { specter: "../x".into(), ..ok.clone() }.validate().is_err());
+        assert_eq!(ChatSettings { model: "  claude-x  ".into(), ..ok }.validate().unwrap().model, "claude-x");
+    }
+
+    #[test]
+    fn small_helpers_name_titles_origins_and_failures() {
+        assert_eq!(title_from("  bir   iki\nüç "), "bir iki üç");
+        assert_eq!(title_from(&"a".repeat(80)).chars().count(), 61);
+        assert_eq!(title_from("   "), default_title());
+        assert!(is_default_title(&default_title()) && is_default_title(&crate::i18n::t_in(Lang::En, "core.chat.default_title")) && !is_default_title("Kahve"));
+        let failed = |e: &str| TurnOutcome { error: Some(e.into()), ..Default::default() };
+        assert!(missing_session(&failed("No conversation found with session ID x")) && missing_session(&failed("thread not found")));
+        assert!(!missing_session(&failed("model not found")) && !missing_session(&TurnOutcome::default()));
+        assert_eq!(counted(100, 40, 10), 100 - 40 + 40 / CACHED_SHARE + 10);
+        assert_eq!(counted(10, 50, 0), 10 / CACHED_SHARE, "cached tokens never exceed the input");
+        assert_eq!(short_tool_name("mcp__memory__memory_search"), "memory_search");
+        assert_eq!(short_tool_name("mcp__tools__shell_run"), "shell_run");
+        assert_eq!(short_tool_name("diger"), "diger");
+        assert!(origin_note(&json!({ "kind": "trigger", "name": "Sabah", "event": " dosya geldi " })).contains("dosya geldi"));
+        assert!(origin_note(&json!({ "kind": "trigger", "name": "Sabah" })).contains("Sabah"));
+        assert!(origin_note(&json!({ "kind": "collective", "name": "Deniz" })).contains("Deniz"));
+        assert!(origin_note(&json!({ "kind": "collective_reply", "name": "Deniz", "conversation": "k1" })).contains("Deniz"));
+        assert!(origin_note(&json!({ "kind": "collective_dropped", "name": "Deniz", "conversation": "k1" })).contains("Deniz"));
+        let spoken = speech_text(&json!({ "blocks": [{ "type": "text", "text": "# Başlık\n- **kalın** madde\n> alıntı `kod`\n\n" }, { "type": "tool", "text": "x" }, { "type": "text", "text": "__son__" }] }));
+        assert_eq!(spoken, "Başlık\nkalın madde\nalıntı kod\nson");
+        let refs = artifact_refs(&json!({ "blocks": [
+            { "type": "tool", "name": "artifact_create", "status": "done", "result": "ok {\"artifact\":{\"id\":\"a1\",\"title\":\"Mektup\"}}" },
+            { "type": "tool", "name": "mcp__tools__artifact_str_replace", "status": "done", "result": "{\"artifact\":{\"id\":\"a1\",\"title\":\"Mektup 2\"}}" },
+            { "type": "tool", "name": "artifact_insert", "status": "error", "result": "{\"artifact\":{\"id\":\"a2\",\"title\":\"x\"}}" },
+            { "type": "tool", "name": "memory_store", "status": "done", "result": "{}" }
+        ] }));
+        assert_eq!(refs, vec![("a1".to_string(), "Mektup 2".to_string())], "each artifact once, with its latest title, only when the write worked");
+    }
+
+    #[test]
+    fn a_retry_shows_until_the_next_event_and_unfinished_tools_close_with_a_reason() {
+        let mut live = Live::default();
+        assert!(live.apply(TurnEvent::Retry { attempt: 1, of: 3, seconds: 2 }));
+        assert_eq!(live.content()["retry"]["seconds"], 2);
+        assert!(live.apply(TurnEvent::TextDelta("a".into())), "the first word after a wait is shown at once");
+        assert!(!live.apply(TurnEvent::TextDelta("b".into())));
+        assert!(live.content().get("retry").is_none());
+        live.apply(TurnEvent::ToolUse { id: "t".into(), name: "shell_run".into(), input: json!({ "command": "ls" }) });
+        live.apply(TurnEvent::ToolResult { id: "yok".into(), text: "x".into(), is_error: false });
+        live.apply(TurnEvent::ToolStart { id: "t".into(), name: "shell_run".into() });
+        live.close_running("durduruldu");
+        let blocks = live.content()["blocks"].as_array().cloned().unwrap();
+        assert_eq!(blocks.len(), 2, "a repeated start doesn't add a second block: {blocks:?}");
+        assert_eq!((blocks[1]["status"].clone(), blocks[1]["result"].clone()), (json!("error"), json!("durduruldu")));
+        assert_eq!(blocks[0]["type"], "note", "words before a tool are a note");
+    }
+
     mod integration {
         use super::*;
 
+        fn say(conn: &rusqlite::Connection, session: &str, role: &str, content: Value, status: &str, at: i64) -> store::Message {
+            let message = store::insert_message(conn, store::NewMessage { session_id: session, role, content: &content, status: if status == "streaming" { "streaming" } else { "done" }, parent_session: None, model: None, provider: None, now: at }).unwrap();
+            if status == "error" {
+                store::finish_message(conn, &message.id, store::Finish { content: &content, status: "error", error: Some("x"), engine_session: None, usage: None, now: at }).unwrap();
+            }
+            message
+        }
+
+        #[test]
+        fn history_keeps_what_was_said_and_drops_errors_and_notices() {
+            let data = crate::testing::temp_data("chat-history");
+            let conn = data.conn().unwrap();
+            let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+            say(&conn, &session, "user", json!({ "text": "Merhaba", "attachments": [{ "name": "rapor.pdf", "kind": "document", "id": "d1" }, { "name": "foto.jpg", "kind": "image", "id": "i1" }, { "name": "ses.m4a" }] }), "done", 1);
+            say(&conn, &session, "assistant", json!({ "blocks": [{ "type": "text", "text": "Selam!" }] }), "done", 2);
+            say(&conn, &session, "assistant", json!({ "blocks": [{ "type": "text", "text": "bozuk" }] }), "error", 3);
+            say(&conn, &session, "assistant", json!({ "origin": { "kind": "collective_notice" }, "blocks": [{ "type": "text", "text": "duyuru" }] }), "done", 4);
+            say(&conn, &session, "user", json!({ "text": "Buna bak", "artifact": { "id": "a1", "title": "Mektup" } }), "done", 5);
+            say(&conn, &session, "assistant", json!({ "silent": true, "blocks": [] }), "done", 6);
+            let ask = say(&conn, &session, "user", json!({ "text": "Son soru" }), "done", 7);
+            let reply = say(&conn, &session, "assistant", json!({ "blocks": [] }), "streaming", 8);
+            let past = history(&conn, &session, ask.seq).unwrap();
+            let roles: Vec<&str> = past.iter().map(|(r, _)| r.as_str()).collect();
+            assert_eq!(roles, ["user", "assistant", "user", "assistant"]);
+            assert!(past[0].1.contains("rapor.pdf [document_id: d1]") && past[0].1.contains("foto.jpg [image_id: i1]") && past[0].1.contains("ses.m4a"));
+            assert!(!past.iter().any(|(_, t)| t.contains("bozuk") || t.contains("duyuru")), "failed replies and notices are not history");
+            assert!(past[2].1.contains("a1") && past[2].1.contains("Mektup"));
+            assert_eq!(past[3].1, crate::t!("ai.chat.silent"));
+            assert_eq!(reply_history(&conn, &session, reply.seq).unwrap(), past, "a reply's history ends before the question it answers");
+        }
+
         #[test]
         fn a_saved_context_below_the_minimum_is_lifted_without_losing_other_settings() {
-            let root = std::env::temp_dir().join(format!("bs-chat-settings-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&root);
-            let profile = "0123456789abcdef0123456789abcdef";
-            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let data = crate::testing::temp_data("chat-settings");
             let old = ChatSettings { context_tokens: 20_000, max_turns: 7, ..ChatSettings::default() };
             crate::db::set_setting(&data.conn().unwrap(), SETTINGS_KEY, &serde_json::to_string(&old).unwrap()).unwrap();
             let loaded = load_settings(&data).unwrap();
             assert_eq!((loaded.context_tokens, loaded.max_turns), (CONTEXT_MIN, 7));
             assert!(save_settings(&data, ChatSettings { context_tokens: 100_000, ..loaded }).is_err());
-            drop(data);
-            let _ = std::fs::remove_dir_all(&root);
         }
     }
 }

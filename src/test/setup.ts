@@ -25,16 +25,19 @@ if (typeof window !== "undefined") {
   window.scrollTo = () => undefined;
   window.Element.prototype.scrollTo ??= function scrollTo() {};
   window.Element.prototype.scrollBy ??= function scrollBy() {};
-  if (!Blob.prototype.arrayBuffer) {
-    Blob.prototype.arrayBuffer = function arrayBuffer(this: Blob) {
-      return new Promise<ArrayBuffer>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as ArrayBuffer);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsArrayBuffer(this);
-      });
-    };
-  }
+  const read = <T,>(blob: Blob, how: "readAsArrayBuffer" | "readAsText") =>
+    new Promise<T>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as T);
+      reader.onerror = () => reject(reader.error);
+      reader[how](blob);
+    });
+  Blob.prototype.arrayBuffer ??= function arrayBuffer(this: Blob) {
+    return read<ArrayBuffer>(this, "readAsArrayBuffer");
+  };
+  Blob.prototype.text ??= function text(this: Blob) {
+    return read<string>(this, "readAsText");
+  };
   installIpc();
 }
 

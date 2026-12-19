@@ -687,11 +687,8 @@ mod tests {
     use crate::chat::ChatSettings;
     use crate::i18n::t_in;
 
-    fn temp_data(tag: &str) -> Arc<UserData> {
-        let root = std::env::temp_dir().join(format!("bs-engrave-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let profile = "0123456789abcdef0123456789abcdef";
-        Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap())
+    fn temp_data(tag: &str) -> crate::testing::TempData {
+        crate::testing::temp_data(tag)
     }
 
     fn persona() -> Persona {

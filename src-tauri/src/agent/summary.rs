@@ -478,3 +478,112 @@ pub async fn compact<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, sessi
     });
     finish(app, wrote)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_summary_is_cleaned_of_fences_and_headings() {
+        assert_eq!(clean("```markdown\n# Özet\nDeniz'den konuştuk.\n```").as_deref(), Some("Deniz'den konuştuk."));
+        assert_eq!(clean("  düz metin  ").as_deref(), Some("düz metin"));
+        assert_eq!(clean("# yalnız başlık"), None);
+        assert_eq!(clean("   "), None);
+    }
+
+    #[test]
+    fn the_memory_text_uses_the_newer_parts_once_they_reach_back_past_the_compact() {
+        let part = |kind: &str, from: i64, to: i64, content: &str| Part { kind: kind.into(), from_seq: from, to_seq: to, content: content.into() };
+        assert_eq!(memory_text(&[part("compact", 0, 10, "eski"), part("part", 10, 20, "yeni")]), "eski\n\nyeni");
+        assert_eq!(memory_text(&[part("compact", 0, 10, "eski"), part("part", 0, 20, "hepsi")]), "hepsi", "a part reaching back past the compact replaces it");
+        assert_eq!(memory_text(&[part("part", 1, 2, "  ")]), "");
+    }
+
+    mod integration {
+        use super::*;
+        use serde_json::json;
+
+        fn say(conn: &Connection, session: &str, role: &str, content: Value, status: &str, at: i64) -> store::Message {
+            let message = store::insert_message(conn, store::NewMessage { session_id: session, role, content: &content, status: "streaming", parent_session: None, model: None, provider: Some("api"), now: at }).unwrap();
+            if status != "streaming" {
+                store::finish_message(conn, &message.id, store::Finish { content: &content, status, error: None, engine_session: None, usage: None, now: at }).unwrap();
+            }
+            message
+        }
+
+        fn turn(conn: &Connection, session: &str, ask: &str, answer: &str, at: i64) -> (i64, i64) {
+            let q = say(conn, session, "user", json!({ "text": ask }), "done", at);
+            let a = say(conn, session, "assistant", json!({ "blocks": [{ "type": "text", "text": answer }] }), "done", at + 1);
+            (q.seq, a.seq)
+        }
+
+        #[test]
+        fn summary_parts_become_the_conversation_memory_and_follow_rewinds() {
+            let data = crate::testing::temp_data("summary-parts");
+            let conn = data.conn().unwrap();
+            let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+            let (_, first) = turn(&conn, &session, "Merhaba", "Selam", 10);
+            let (_, second) = turn(&conn, &session, "Kahve?", "Olur", 20);
+            assert!(due_after_turn(&conn, &session, 2).unwrap() && !due_after_turn(&conn, &session, 3).unwrap());
+            assert_eq!(idle_sessions(&conn, 100, 10).unwrap(), vec![session.clone()]);
+            assert!(idle_sessions(&conn, 5, 10).unwrap().is_empty(), "a conversation still talking is not idle");
+            add_part(&conn, &session, 0, first, "Selamlaştılar.", 30).unwrap();
+            add_part(&conn, &session, first, second, "Kahve içtiler.", 31).unwrap();
+            assert_eq!(covered(&conn, &session).unwrap(), second);
+            assert!(!sync_memory(&conn, &session, false, 32).unwrap(), "without create, no memory appears by itself");
+            assert!(sync_memory(&conn, &session, true, 33).unwrap());
+            let memory = crate::agent::summary_of(&conn, &session).unwrap().unwrap();
+            assert_eq!(memory.content, "Selamlaştılar.\n\nKahve içtiler.");
+            replace_compact(&conn, &session, first, "Kısaca selam.", 34).unwrap();
+            assert_eq!(compact_of(&conn, &session).unwrap().unwrap().content, "Kısaca selam.");
+            assert_eq!(parts(&conn, &session).unwrap().iter().filter(|p| p.kind == "part").count(), 1, "parts the compact covers are folded into it");
+            override_memory(&conn, &session, "Elle yazıldı.", 35).unwrap();
+            sync_memory(&conn, &session, false, 36).unwrap();
+            assert_eq!(crate::agent::summary_of(&conn, &session).unwrap().unwrap().content, "Elle yazıldı.");
+            drop_from(&conn, &session, 0).unwrap();
+            assert!(!sync_memory(&conn, &session, false, 37).unwrap());
+            assert!(crate::agent::summary_of(&conn, &session).unwrap().is_none(), "rewinding to the start leaves no memory of it");
+            assert!(idle_sessions(&conn, 100, 10).unwrap().contains(&session));
+        }
+
+        #[test]
+        fn a_transcript_names_each_side_and_skips_what_was_not_said() {
+            let data = crate::testing::temp_data("summary-transcript");
+            let conn = data.conn().unwrap();
+            let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+            crate::agent::set_session_speaker(&conn, &session, Some("Ayşe"), true, 2).unwrap();
+            say(&conn, &session, "user", json!({ "text": "Bak", "attachments": [{ "name": "foto.jpg" }] }), "done", 3);
+            say(&conn, &session, "assistant", json!({ "blocks": [{ "type": "text", "text": "Güzel" }, { "type": "tool", "name": "artifact_create", "status": "done", "result": "{\"artifact\":{\"id\":\"a1\",\"title\":\"Şiir\"}}" }] }), "done", 4);
+            say(&conn, &session, "assistant", json!({ "silent": true, "blocks": [] }), "done", 5);
+            say(&conn, &session, "assistant", json!({ "blocks": [{ "type": "text", "text": "yarım" }] }), "error", 6);
+            say(&conn, &session, "user", json!({ "text": "  " }), "done", 7);
+            let text = transcript(&conn, &session, "Elif", 0, i64::MAX).unwrap();
+            let lines: Vec<&str> = text.split("\n\n").collect();
+            assert_eq!(lines.len(), 3, "{text}");
+            assert!(lines[0].contains("Ayşe: Bak") && lines[0].contains("foto.jpg"));
+            assert!(lines[1].contains("Elif: Güzel") && lines[1].contains("«Şiir»"));
+            assert!(lines[2].contains("Elif:"));
+            assert!(!text.contains("yarım"));
+        }
+
+        #[test]
+        fn compaction_is_planned_only_when_the_window_fills_and_cuts_at_a_finished_turn() {
+            let data = crate::testing::temp_data("summary-plan");
+            let conn = data.conn().unwrap();
+            let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
+            let cache = Mutex::new(HashMap::new());
+            assert_eq!(plan(&conn, &session, 0, 1000, &cache).unwrap(), None, "an empty conversation needs nothing");
+            let long = "kelime ".repeat(400);
+            let mut ends = Vec::new();
+            for i in 0..6 {
+                ends.push(turn(&conn, &session, &long, &long, 10 + i * 10).1);
+            }
+            assert_eq!(plan(&conn, &session, 0, 1_000_000, &cache).unwrap(), None, "a roomy window needs no compaction");
+            let cut = plan(&conn, &session, 100, 3_000, &cache).unwrap().expect("a full window is compacted");
+            assert!(ends.contains(&cut) && cut < *ends.last().unwrap(), "the cut lands on a finished turn before the last one");
+            replace_compact(&conn, &session, cut, "kısa", 99).unwrap();
+            let again = plan(&conn, &session, 100, 3_000, &cache).unwrap();
+            assert!(again.is_none_or(|c| c >= cut));
+        }
+    }
+}
