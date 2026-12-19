@@ -1030,7 +1030,7 @@ mod tests {
             set_enabled(&data.conn().unwrap(), &hook.id, false, crate::commands::now_ms()).unwrap();
             assert!(!fire_webhook(t.handle(), &t.profile, &hook.token, "x".into()).await.unwrap(), "a paused webhook doesn't fire");
             fire_when_free(t.handle(), &data, &hook.id, "serbest".into(), "manual").await;
-            let twice = || runs(&data.conn().unwrap(), &hook.id, 5).unwrap().len() >= 2;
+            let twice = || runs(&data.conn().unwrap(), &hook.id, 5).unwrap().iter().filter(|r| r.status == "done").count() >= 2;
             crate::testing::wait_until(&t.app, CHANGED_EVENT, twice).await;
         }
 
