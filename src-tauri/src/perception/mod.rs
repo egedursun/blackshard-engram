@@ -445,7 +445,7 @@ fn expected_bytes() -> u64 {
 }
 
 pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    let dir = app.path().resource_dir().ok()?.join("perception-engine");
+    let dir = crate::seams::resource_dir(app)?.join("perception-engine");
     (dir.join("engine").join("worker.py").is_file() && dir.join("vendor").join("lighthouse").is_dir()).then_some(dir)
 }
 

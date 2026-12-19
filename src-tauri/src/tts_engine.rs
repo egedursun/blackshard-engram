@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{json, Value};
 
@@ -64,22 +64,14 @@ enum ChunkFailure {
 }
 
 pub(crate) struct Watchdog {
-    done: Arc<AtomicBool>,
+    done: Option<std::sync::mpsc::Sender<()>>,
 }
 
 impl Watchdog {
     pub(crate) fn arm(child: Arc<Mutex<Option<Child>>>, timeout: Duration) -> Self {
-        let done = Arc::new(AtomicBool::new(false));
-        let flag = Arc::clone(&done);
+        let (done, finished) = std::sync::mpsc::channel::<()>();
         std::thread::spawn(move || {
-            let deadline = Instant::now() + timeout;
-            while Instant::now() < deadline {
-                if flag.load(Ordering::SeqCst) {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(200));
-            }
-            if !flag.load(Ordering::SeqCst) {
+            if matches!(finished.recv_timeout(timeout), Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
                 if let Ok(mut slot) = child.lock() {
                     if let Some(c) = slot.as_mut() {
                         let _ = c.kill();
@@ -87,13 +79,13 @@ impl Watchdog {
                 }
             }
         });
-        Watchdog { done }
+        Watchdog { done: Some(done) }
     }
 }
 
 impl Drop for Watchdog {
     fn drop(&mut self) {
-        self.done.store(true, Ordering::SeqCst);
+        self.done.take();
     }
 }
 

@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Runtime};
 
 use crate::error::{AppError, AppResult};
 pub use crate::pyengine::Layout;
@@ -161,7 +161,7 @@ fn expected_bytes() -> u64 {
 }
 
 pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    let dir = app.path().resource_dir().ok()?.join("voice-engine");
+    let dir = crate::seams::resource_dir(app)?.join("voice-engine");
     (dir.join("engine").join("worker.py").is_file() && dir.join("voxcpm").join("model").join("voxcpm2.py").is_file()).then_some(dir)
 }
 

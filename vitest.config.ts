@@ -18,7 +18,12 @@ const common = {
 export default defineConfig({
   plugins: shared.plugins,
   optimizeDeps: shared.optimizeDeps,
-  resolve: { alias: { "@": path.join(root, "src") } },
+  resolve: {
+    alias: [
+      { find: "@", replacement: path.join(root, "src") },
+      { find: /^gaussian-splat-renderer-for-lam$/, replacement: path.join(root, "node_modules/gaussian-splat-renderer-for-lam/build/gaussian-splat-renderer-for-lam.module.js") },
+    ],
+  },
   define: { __APP_VERSION__: JSON.stringify("0.0.0-test"), __BUILD_ID__: JSON.stringify("test") },
   test: {
     pool: "threads",

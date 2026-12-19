@@ -86,6 +86,10 @@ pub fn stopped() -> AppError {
 const SPACE_MARGIN: u64 = 512 * 1024 * 1024;
 
 pub fn free_space(path: &Path) -> Option<u64> {
+    crate::seams::free_space(|| disk_free(path))
+}
+
+fn disk_free(path: &Path) -> Option<u64> {
     let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;
     let probe = path.ancestors().find(|p| p.exists()).map(Path::to_path_buf).unwrap_or_else(|| path.to_path_buf());
     let probe = probe.canonicalize().unwrap_or(probe);
@@ -173,7 +177,8 @@ pub async fn download_controlled(
             0
         }
     };
-    let mut request = client.get(url);
+    let url = crate::seams::download_url(url);
+    let mut request = client.get(url.as_ref());
     if received > 0 {
         request = request.header(reqwest::header::RANGE, format!("bytes={received}-"));
     }

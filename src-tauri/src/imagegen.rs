@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Runtime};
 
 use crate::error::{AppError, AppResult};
 pub use crate::pyengine::Layout;
@@ -222,7 +222,7 @@ fn expected_bytes() -> u64 {
 }
 
 pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    let dir = app.path().resource_dir().ok()?.join("image-engine");
+    let dir = crate::seams::resource_dir(app)?.join("image-engine");
     dir.join("engine").join("worker.py").is_file().then_some(dir)
 }
 

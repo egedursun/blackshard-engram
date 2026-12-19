@@ -30,6 +30,9 @@ mod imagegen;
 mod musicgen;
 mod perception;
 mod pyengine;
+mod seams;
+#[cfg(test)]
+mod media_harness;
 mod search;
 mod fetch;
 mod procs;

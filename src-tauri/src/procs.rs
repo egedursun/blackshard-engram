@@ -25,6 +25,11 @@ pub(crate) fn adopt(pid: u32) {
     watch(pid);
 }
 
+#[cfg(test)]
+pub fn tracked(pid: u32) -> bool {
+    LIVE.lock().map(|live| live.contains(&pid)).unwrap_or(false)
+}
+
 pub fn unregister(pid: u32) {
     if let Ok(mut live) = LIVE.lock() {
         live.remove(&pid);
