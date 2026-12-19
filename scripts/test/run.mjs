@@ -126,11 +126,32 @@ function ensureFrontendTools() {
   if (install.status !== 0) process.exit(1);
 }
 
+function removeBuildLeftovers() {
+  for (const profile of ["debug", "release"]) {
+    const base = path.join(covTarget, profile);
+    fs.rmSync(path.join(base, "incremental"), { recursive: true, force: true });
+    const build = path.join(base, "build");
+    if (!fs.existsSync(build)) continue;
+    for (const crate of fs.readdirSync(build)) {
+      const crateDir = path.join(build, crate);
+      if (!fs.statSync(crateDir).isDirectory()) continue;
+      for (const hash of fs.readdirSync(crateDir)) {
+        const out = path.join(crateDir, hash, "out");
+        if (!fs.existsSync(out) || !fs.statSync(out).isDirectory()) continue;
+        for (const name of fs.readdirSync(out)) {
+          if (name.endsWith(".rcgu.o")) fs.rmSync(path.join(out, name), { force: true });
+        }
+      }
+    }
+  }
+}
+
 function removeProfiles() {
   if (!fs.existsSync(covTarget)) return;
   for (const name of fs.readdirSync(covTarget)) {
     if (name.endsWith(".profraw") || name.endsWith(".profdata")) fs.rmSync(path.join(covTarget, name), { force: true });
   }
+  removeBuildLeftovers();
 }
 
 function freshTmp(side) {
@@ -172,7 +193,7 @@ async function backendRun(kind, tag) {
     fs.rmSync(path.join(coverageRoot, "backend"), { recursive: true, force: true });
     fs.mkdirSync(parts, { recursive: true });
   }
-  const env = { ...tmp.env, CARGO_TARGET_DIR: target };
+  const env = { ...tmp.env, CARGO_TARGET_DIR: target, CARGO_INCREMENTAL: "0" };
   let ok = true;
   const reported = [];
   for (const pkg of PACKAGES) {
@@ -213,7 +234,7 @@ async function backendE2e(tag) {
   removeProfiles();
   const tmp = freshTmp("backend-e2e");
   const manifest = path.join(root, "src-tauri", "Cargo.toml");
-  const ok = await exec("backend e2e src-tauri", "cargo", ["llvm-cov", "nextest", "--no-report", "--locked", "--manifest-path", manifest, "--lib", "--run-ignored", "only", "-E", "test(/^collective::tests::/)", "--test-threads", "1"], { cwd: path.join(root, "src-tauri"), env: { ...tmp.env, CARGO_TARGET_DIR: target }, tag });
+  const ok = await exec("backend e2e src-tauri", "cargo", ["llvm-cov", "nextest", "--no-report", "--locked", "--manifest-path", manifest, "--lib", "--run-ignored", "only", "-E", "test(/^collective::tests::/)", "--test-threads", "1"], { cwd: path.join(root, "src-tauri"), env: { ...tmp.env, CARGO_TARGET_DIR: target, CARGO_INCREMENTAL: "0" }, tag });
   removeProfiles();
   return sweepTmp("backend", tmp.dir) && ok;
 }
