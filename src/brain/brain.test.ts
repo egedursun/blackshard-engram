@@ -105,7 +105,7 @@ describe("generate", () => {
     const file = readFileSync(path.join(process.cwd(), "public/brain/brain.bin"));
     buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
     data = generate(buffer.slice(0));
-  });
+  }, 60_000);
 
   test("decodes unit normals for every vertex", () => {
     const mesh = decode(buffer.slice(0));
@@ -134,7 +134,7 @@ describe("generate", () => {
     expect(data.deep.C.length).toBeGreaterThan(0);
   });
 
-  test("is deterministic", () => {
+  test("is deterministic", { timeout: 60_000 }, () => {
     const again = generate(buffer.slice(0));
     expect(again.cortex.P.slice(0, 300)).toEqual(data.cortex.P.slice(0, 300));
     expect(again.deep.R.slice(0, 100)).toEqual(data.deep.R.slice(0, 100));

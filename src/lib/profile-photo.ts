@@ -52,7 +52,10 @@ const cards = new Map<string, Promise<ProfilePhotoCard | null>>();
 export function profileCard(profileId: string): Promise<ProfilePhotoCard | null> {
   let pending = cards.get(profileId);
   if (!pending) {
-    pending = api.profilePhotoCard(profileId).catch(() => null);
+    pending = api.profilePhotoCard(profileId).catch(() => {
+      if (cards.get(profileId) === pending) cards.delete(profileId);
+      return null;
+    });
     cards.set(profileId, pending);
   }
   return pending;

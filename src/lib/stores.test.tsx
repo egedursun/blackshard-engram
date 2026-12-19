@@ -432,6 +432,16 @@ describe("profile photo store", () => {
     await profileCard("x");
     expect(commandCalls("profile_photo_card")).toHaveLength(2);
   });
+
+  test("a failed card load is retried on the next request", async () => {
+    let fail = true;
+    onCommand("profile_photo_card", () => (fail ? Promise.reject({ message: "busy" }) : { id: "y" }));
+    expect(await profileCard("y")).toBeNull();
+    fail = false;
+    expect(await profileCard("y")).toEqual({ id: "y" });
+    expect(await profileCard("y")).toEqual({ id: "y" });
+    expect(commandCalls("profile_photo_card")).toHaveLength(2);
+  });
 });
 
 describe("chat unread", () => {
