@@ -40,39 +40,48 @@ function seconds(ms) {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-function prefixer(tag, stream) {
+function prefixer(tag, stream, onJson = null) {
   let rest = "";
+  const emit = (line) => {
+    if (onJson && line.startsWith('{"reason":')) {
+      try {
+        onJson(JSON.parse(line));
+        return;
+      } catch {}
+    }
+    stream.write(tag ? `${tag} ${line}\n` : `${line}\n`);
+  };
   return {
     write(chunk) {
       const text = rest + chunk.toString();
       const lines = text.split(/\r?\n/);
       rest = lines.pop() ?? "";
-      for (const line of lines) stream.write(`${tag} ${line}\n`);
+      for (const line of lines) emit(line);
     },
     end() {
-      if (rest) stream.write(`${tag} ${rest}\n`);
+      if (rest) emit(rest);
       rest = "";
     },
   };
 }
 
-function exec(label, cmd, argv, { cwd = root, env = {}, tag = null, allowFail = false } = {}) {
+function exec(label, cmd, argv, { cwd = root, env = {}, tag = null, allowFail = false, onJson = null } = {}) {
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(cmd, argv, {
       cwd,
       env: { ...process.env, ...(tty ? { CARGO_TERM_COLOR: "always", FORCE_COLOR: "1" } : {}), ...env },
-      stdio: tag ? ["ignore", "pipe", "pipe"] : "inherit",
+      stdio: tag ? ["ignore", "pipe", "pipe"] : onJson ? ["ignore", "pipe", "inherit"] : "inherit",
       windowsHide: true,
     });
-    if (tag) {
-      const out = prefixer(tag, process.stdout);
-      const err = prefixer(tag, process.stderr);
+    if (tag || onJson) {
+      const out = prefixer(tag, process.stdout, onJson);
+      const err = tag ? prefixer(tag, process.stderr) : null;
       child.stdout.on("data", (d) => out.write(d));
-      child.stderr.on("data", (d) => err.write(d));
+      child.stderr?.on("data", (d) => err.write(d));
       child.on("close", () => {
         out.end();
-        err.end();
+        err?.end();
       });
     }
     child.on("error", (error) => {
@@ -142,6 +151,27 @@ function removeBuildLeftovers() {
         for (const name of fs.readdirSync(out)) {
           if (name.endsWith(".rcgu.o")) fs.rmSync(path.join(out, name), { force: true });
         }
+      }
+    }
+  }
+}
+
+const HASHED = /^(.+)-[0-9a-f]{16}(\.exe)?$/;
+
+function dropStaleTestBinaries(current) {
+  const keep = new Set(current.map((file) => path.resolve(file)).filter((file) => file.startsWith(covTarget + path.sep)));
+  for (const exe of keep) {
+    const stem = HASHED.exec(path.basename(exe))?.[1];
+    if (!stem) continue;
+    const dir = path.dirname(exe);
+    const unitDirs = path.basename(dir) === "out" ? path.dirname(path.dirname(dir)) : null;
+    const dirs = unitDirs ? fs.readdirSync(unitDirs).map((hash) => path.join(unitDirs, hash, "out")) : [dir];
+    for (const d of dirs) {
+      if (!fs.existsSync(d) || !fs.statSync(d).isDirectory()) continue;
+      for (const name of fs.readdirSync(d)) {
+        const file = path.join(d, name);
+        if (keep.has(file) || HASHED.exec(name)?.[1] !== stem || !fs.statSync(file).isFile()) continue;
+        fs.rmSync(file, { force: true });
       }
     }
   }
@@ -224,9 +254,13 @@ async function backendRun(kind, tag) {
   for (const pkg of PACKAGES) {
     if (kind === "live" && pkg.name !== "src-tauri") continue;
     const manifest = path.join(root, pkg.dir, "Cargo.toml");
-    const passed = await exec(`backend ${kind} ${pkg.name}`, "cargo", [alias, "--manifest-path", manifest, ...(pkg.targets ?? [])], { cwd: path.join(root, pkg.dir), env, tag });
+    const built = [];
+    const onJson = coverage ? (msg) => msg.reason === "compiler-artifact" && msg.profile?.test && msg.executable && built.push(msg.executable) : null;
+    const argv = [alias, "--manifest-path", manifest, ...(pkg.targets ?? []), ...(coverage ? ["--cargo-message-format", "json-render-diagnostics"] : [])];
+    const passed = await exec(`backend ${kind} ${pkg.name}`, "cargo", argv, { cwd: path.join(root, pkg.dir), env, tag, onJson });
     ok = passed && ok;
     if (coverage) {
+      dropStaleTestBinaries(built);
       const out = path.join(parts, `${pkg.name}.lcov`);
       const made = await exec(`backend report ${pkg.name}`, "cargo", ["llvm-cov", "report", "--manifest-path", manifest, "--lcov", "--output-path", out], { cwd: path.join(root, pkg.dir), env, tag, allowFail: true });
       if (made && fs.existsSync(out)) reported.push(out);
