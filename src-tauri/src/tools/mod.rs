@@ -1034,6 +1034,9 @@ impl Toolbox {
 }
 
 #[cfg(test)]
+mod hub_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
