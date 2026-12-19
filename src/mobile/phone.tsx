@@ -500,7 +500,7 @@ export function Phone() {
     case "unreachable":
       return (
         <Stage icon={<WifiOff className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.unreachableTitle} body={unreachableBody}>
-          <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => pairing && void open(pairing)}>
+          <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => (pairing ? void open(pairing) : pending && void pair(pending))}>
             <RefreshCw /> {P.retry}
           </Button>
           <Button size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" onClick={() => setScreen({ kind: "scan", message: P.rescanHint })}>
