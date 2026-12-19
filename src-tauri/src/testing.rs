@@ -85,6 +85,97 @@ pub fn temp_data(tag: &str) -> TempData {
     TempData::new(tag)
 }
 
+pub type MockApp = tauri::App<tauri::test::MockRuntime>;
+
+pub const PASSWORD: &str = "deneme-şifre-1";
+
+pub struct TestApp {
+    pub app: MockApp,
+    pub profile: String,
+    dir: TempDir,
+}
+
+impl TestApp {
+    pub fn new(tag: &str) -> TestApp {
+        let dir = TempDir::new(tag);
+        let state = crate::state::AppState::open(dir.join("app")).expect("app state opens");
+        let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, PASSWORD, crate::i18n::Lang::Tr, 1).expect("a profile is created");
+        state.sign_in(&profile.id, PASSWORD, 2).expect("the profile signs in");
+        let app = tauri::test::mock_builder().plugin(tauri_plugin_notification::init()).manage(state).build(tauri::test::mock_context(tauri::test::noop_assets())).expect("mock app builds");
+        TestApp { app, profile: profile.id, dir }
+    }
+
+    pub fn state(&self) -> tauri::State<'_, crate::state::AppState> {
+        tauri::Manager::state::<crate::state::AppState>(&self.app)
+    }
+
+    pub fn handle(&self) -> &tauri::AppHandle<tauri::test::MockRuntime> {
+        self.app.handle()
+    }
+
+    pub fn data(&self) -> Arc<UserData> {
+        self.state().active_data().expect("a signed-in profile has data")
+    }
+
+    pub fn root(&self) -> &Path {
+        self.dir.path()
+    }
+}
+
+impl Drop for TestApp {
+    fn drop(&mut self) {
+        let state = self.state();
+        state.active_tools().map(|hub| hub.shutdown()).ok();
+        let _ = state.sign_out();
+    }
+}
+
+pub fn caller() -> crate::caller::Caller {
+    crate::caller::Caller::current()
+}
+
+#[cfg(unix)]
+pub struct FakeCli {
+    pub exe: PathBuf,
+    dir: PathBuf,
+    name: String,
+}
+
+#[cfg(unix)]
+impl FakeCli {
+    pub fn new(dir: &Path, name: &str, version: &str, stdout: &str, stderr: &str, exit: i32, hang: bool) -> FakeCli {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(format!("{name}.out")), stdout).unwrap();
+        std::fs::write(dir.join(format!("{name}.err")), stderr).unwrap();
+        let here = dir.to_string_lossy().replace('\'', "'\\''");
+        let tail = if hang { "exec sleep 30".to_string() } else { format!("exit {exit}") };
+        let script = format!(
+            "#!/bin/sh\nhere='{here}'\nif [ \"$1\" = \"--version\" ]; then echo '{version}'; exit 0; fi\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > \"$here/{name}.args\"\nenv > \"$here/{name}.env\"\ncat > \"$here/{name}.stdin\"\ncat \"$here/{name}.out\"\ncat \"$here/{name}.err\" >&2\n{tail}\n"
+        );
+        let exe = dir.join(name);
+        std::fs::write(&exe, script).unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        FakeCli { exe, dir: dir.to_path_buf(), name: name.to_string() }
+    }
+
+    pub fn args(&self) -> Vec<String> {
+        std::fs::read_to_string(self.dir.join(format!("{}.args", self.name))).unwrap_or_default().lines().map(str::to_string).collect()
+    }
+
+    pub fn env(&self) -> String {
+        std::fs::read_to_string(self.dir.join(format!("{}.env", self.name))).unwrap_or_default()
+    }
+
+    pub fn stdin(&self) -> String {
+        std::fs::read_to_string(self.dir.join(format!("{}.stdin", self.name))).unwrap_or_default()
+    }
+}
+
+pub fn lines(events: &[serde_json::Value]) -> String {
+    events.iter().map(|e| format!("{e}\n")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     mod integration {
@@ -123,6 +214,18 @@ mod tests {
             std::fs::create_dir_all(claimed.join("inner")).unwrap();
             drop(guard);
             assert!(!claimed.exists() && base.is_dir());
+        }
+
+        #[test]
+        fn a_test_app_signs_in_one_profile_and_cleans_up() {
+            let root;
+            {
+                let app = TestApp::new("app");
+                root = app.root().to_path_buf();
+                assert_eq!(app.data().profile_id, app.profile);
+                assert!(app.state().active_tools().is_ok());
+            }
+            assert!(!root.exists());
         }
 
         #[test]
