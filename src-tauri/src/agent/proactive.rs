@@ -16,6 +16,9 @@ pub const CHANGED_EVENT: &str = "proactive://changed";
 pub const MAX_EVERY: u32 = 999;
 const LANE: &str = crate::agent::conversation::REACH_LANE;
 const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
+const MEMORY_POLL: std::time::Duration = std::time::Duration::from_secs(1);
+const BUSY_WAIT: std::time::Duration = std::time::Duration::from_secs(3600);
+const BUSY_POLL: std::time::Duration = std::time::Duration::from_millis(800);
 
 fn running() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static RUNNING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
@@ -238,7 +241,7 @@ pub fn tick<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, now: i6
     if store(data, &stored).is_err() {
         return;
     }
-    if quiet(&stored.settings, Local::now().hour()) {
+    if Local.timestamp_millis_opt(now).single().is_some_and(|at| quiet(&stored.settings, at.hour())) {
         return;
     }
     let app = app.clone();
@@ -279,9 +282,10 @@ pub async fn reach<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
         (session, title)
     };
     let state = app.state::<AppState>();
-    let started = std::time::Instant::now();
-    while state.chat.is_running(&session) && started.elapsed() < std::time::Duration::from_secs(3600) {
-        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    let mut waited = std::time::Duration::ZERO;
+    while state.chat.is_running(&session) && waited < BUSY_WAIT {
+        crate::clock::sleep(BUSY_POLL).await;
+        waited += BUSY_POLL;
     }
     let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "proactive" } });
     let message = store::insert_message(&*data.conn()?, store::NewMessage { session_id: &session, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now: crate::commands::now_ms() })?;
@@ -458,11 +462,48 @@ pub async fn run<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
+pub fn memory_ready(state: &AppState, profile: &str) -> bool {
+    #[cfg(test)]
+    if let Some(ready) = test_memory::ready(profile) {
+        return ready;
+    }
+    state.search.mcp_url_for(profile).is_some()
+}
+
 async fn memory<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
     let state = app.state::<AppState>();
-    let started = std::time::Instant::now();
-    while state.search.mcp_url_for(profile).is_none() && started.elapsed() < MEMORY_WAIT {
-        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    let mut waited = std::time::Duration::ZERO;
+    while !memory_ready(&state, profile) && waited < MEMORY_WAIT {
+        crate::clock::sleep(MEMORY_POLL).await;
+        waited += MEMORY_POLL;
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod test_memory {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, PoisonError};
+
+    static AFTER: Mutex<Option<HashMap<String, usize>>> = Mutex::new(None);
+
+    pub fn ready_after(profile: &str, checks: usize) {
+        AFTER.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(profile.to_string(), checks);
+    }
+
+    pub fn never(profile: &str) {
+        ready_after(profile, usize::MAX);
+    }
+
+    pub(super) fn ready(profile: &str) -> Option<bool> {
+        let mut all = AFTER.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = all.as_mut()?.get_mut(profile)?;
+        if *left == 0 {
+            return Some(true);
+        }
+        if *left != usize::MAX {
+            *left -= 1;
+        }
+        Some(false)
     }
 }
 
@@ -687,6 +728,184 @@ mod tests {
         let day = Settings { quiet_from: 13, quiet_to: 15, ..settings.clone() };
         assert_eq!(shown(next_slot(&day, at(14, 0))), "07 15:00");
         assert_eq!(shown(next_slot(&Settings { quiet_from: 8, quiet_to: 8, ..settings }, at(3, 0))), "07 03:00", "no quiet hours when they match");
+    }
+
+    mod run_integration {
+        mod integration {
+            use super::super::*;
+            use crate::testing::{MockModel, TestApp};
+
+            const HOUR: i64 = 3_600_000;
+
+            fn enable(data: &UserData, settings: Settings) {
+                let mut stored = load(data).unwrap();
+                stored.settings = settings;
+                store(data, &stored).unwrap();
+            }
+
+            fn daytime() -> Settings {
+                Settings { enabled: true, every: 2, unit: Unit::Hour, quiet_from: 22, quiet_to: 9 }
+            }
+
+            fn at(h: u32) -> i64 {
+                Local.with_ymd_and_hms(2027, 3, 10, h, 0, 0).single().unwrap().timestamp_millis()
+            }
+
+            async fn refusing_model() -> tokio::task::JoinHandle<()> {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                crate::commands::chat::test_model::set(Some(format!("http://{}", listener.local_addr().unwrap())));
+                tokio::spawn(async move {
+                    while let Ok((mut socket, _)) = listener.accept().await {
+                        let mut chunk = [0u8; 65536];
+                        let _ = socket.read(&mut chunk).await;
+                        let body = r#"{"error":{"message":"insufficient credit"}}"#;
+                        let _ = socket.write_all(format!("HTTP/1.1 402 Payment Required\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+                        let _ = socket.shutdown().await;
+                    }
+                })
+            }
+
+            fn texts(data: &UserData, session: &str) -> Vec<String> {
+                store::messages(&data.conn().unwrap(), session).unwrap().into_iter().map(|m| m.content["blocks"][0]["text"].as_str().unwrap_or_default().to_string()).collect()
+            }
+
+            #[tokio::test(flavor = "multi_thread")]
+            async fn a_check_waits_for_memory_by_the_clock_and_a_written_reply_reaches_the_owner() {
+                let t = TestApp::new("proactive-run");
+                let data = t.data();
+                let model = MockModel::start(vec![MockModel::text(&["Bugün seni düşündüm."])], "Başlık").await;
+                test_memory::ready_after(&t.profile, 3);
+                let clock = crate::clock::Fake::new();
+                clock.run(run(t.handle(), &data)).await;
+                assert_eq!(clock.asked(), vec![MEMORY_POLL; 3], "the check waits for memory in one-second steps without real time passing");
+                let stored = load(&data).unwrap();
+                assert_eq!((stored.checks, stored.reached, stored.last_outcome.as_deref(), stored.last_error.as_deref()), (1, 1, Some("spoke"), None));
+                assert!(stored.last_at.is_some() && !is_running(&t.profile));
+                let session = stored.session_id.expect("the owner's proactive conversation is kept");
+                let messages = store::messages(&data.conn().unwrap(), &session).unwrap();
+                assert_eq!((messages.len(), messages[0].content["origin"]["kind"].as_str(), messages[0].role.as_str()), (1, Some("proactive"), "assistant"));
+                assert!(messages[0].content["blocks"][0]["text"].as_str().unwrap().contains("seni düşündüm"));
+                let asked = model.requests.lock().unwrap().iter().find(|r| r["stream"] == true).cloned().unwrap();
+                assert!(asked.to_string().contains(&crate::t!("ai.proactive.last_never")), "the model is told it never talked to the owner yet");
+            }
+
+            #[tokio::test(flavor = "multi_thread")]
+            async fn memory_that_never_comes_up_is_waited_for_five_minutes_and_silence_leaves_no_empty_conversation() {
+                let t = TestApp::new("proactive-silent");
+                let data = t.data();
+                let _model = MockModel::start(vec![MockModel::tool("s1", conversation_silent(), json!({ "reason": "Daha yeni konuştuk" })), MockModel::text(&[])], "Başlık").await;
+                test_memory::never(&t.profile);
+                let clock = crate::clock::Fake::new();
+                clock.run(run(t.handle(), &data)).await;
+                let asked = clock.asked();
+                assert_eq!((asked.len(), asked.iter().sum::<std::time::Duration>()), (300, MEMORY_WAIT), "the wait gives up after five minutes of clock time");
+                let stored = load(&data).unwrap();
+                assert_eq!((stored.checks, stored.reached, stored.last_outcome.as_deref()), (1, 0, Some("silent")));
+                assert_eq!(stored.last_reasons.len(), 1);
+                assert_eq!((stored.last_reasons[0].person.as_deref(), stored.last_reasons[0].reason.as_str()), (None, "Daha yeni konuştuk"));
+                assert!(stored.session_id.is_none(), "a conversation the clone stayed silent in is removed again");
+                assert!(store::list_sessions(&data.conn().unwrap()).unwrap().is_empty());
+            }
+
+            fn conversation_silent() -> &'static str {
+                crate::agent::conversation::SILENT
+            }
+
+            #[tokio::test(flavor = "multi_thread")]
+            async fn everyone_who_wrote_lately_gets_their_own_check_and_a_reach_out_lands_in_their_conversation() {
+                let t = TestApp::new("proactive-people");
+                let data = t.data();
+                {
+                    let conn = data.conn().unwrap();
+                    let now = crate::commands::now_ms();
+                    let talk = store::create_session(&conn, "Ayşe ile", now - HOUR).unwrap().id;
+                    crate::agent::set_session_speaker(&conn, &talk, Some("Ayşe"), true, now - HOUR).unwrap();
+                    store::insert_message(&conn, store::NewMessage { session_id: &talk, role: "user", content: &json!({ "text": "Sınavım yarın" }), status: "done", parent_session: None, model: None, provider: None, now: now - HOUR }).unwrap();
+                }
+                let streams = vec![
+                    MockModel::text(&["<invoke name=\"reach_out\">\n<parameter name=\"message\">Selam</parameter>\n</invoke>"]),
+                    MockModel::tool("r1", crate::agent::conversation::REACH, json!({ "message": "Ayşe, sınavın nasıl geçti?" })),
+                    MockModel::text(&[]),
+                ];
+                let model = MockModel::start(streams, "Başlık").await;
+                test_memory::ready_after(&t.profile, 0);
+                let clock = crate::clock::Fake::new();
+                clock.run(run(t.handle(), &data)).await;
+                assert!(clock.asked().is_empty());
+                let stored = load(&data).unwrap();
+                assert_eq!((stored.checks, stored.reached, stored.last_outcome.as_deref()), (1, 1, Some("spoke")));
+                assert!(stored.session_id.is_none(), "a call written out as text is never sent, so the owner's conversation stays empty and goes");
+                let ayse = stored.people.get(&crate::agent::speaker_key("Ayşe")).cloned().expect("Ayşe has her own proactive conversation");
+                assert_eq!(texts(&data, &ayse), vec!["Ayşe, sınavın nasıl geçti?".to_string()]);
+                assert_eq!(crate::agent::session_speaker(&data.conn().unwrap(), &ayse).unwrap().map(|s| s.0).as_deref(), Some("Ayşe"));
+                let streamed: Vec<serde_json::Value> = model.requests.lock().unwrap().iter().filter(|r| r["stream"] == true).cloned().collect();
+                assert!(streamed.iter().any(|r| r.to_string().contains("Ayşe")), "Ayşe's check names her to the model");
+            }
+
+            #[tokio::test(flavor = "multi_thread")]
+            async fn a_refusing_model_is_recorded_as_an_error_and_a_second_check_never_overlaps() {
+                let t = TestApp::new("proactive-error");
+                let data = t.data();
+                let server = refusing_model().await;
+                test_memory::ready_after(&t.profile, 0);
+                let clock = crate::clock::Fake::new();
+                clock.run(run(t.handle(), &data)).await;
+                let stored = load(&data).unwrap();
+                assert_eq!((stored.checks, stored.reached, stored.last_outcome.as_deref()), (1, 0, Some("error")));
+                assert!(stored.last_error.as_deref().is_some_and(|e| e.contains("insufficient credit")), "{:?}", stored.last_error);
+                assert!(stored.session_id.is_none(), "a failed check leaves no empty conversation");
+                crate::state::lock(running()).insert(t.profile.clone());
+                run(t.handle(), &data).await;
+                assert_eq!(load(&data).unwrap().checks, 1, "a check already running for this profile is not started twice");
+                crate::state::lock(running()).remove(&t.profile);
+                crate::commands::chat::test_model::set(None);
+                server.abort();
+            }
+
+            #[tokio::test(flavor = "multi_thread")]
+            async fn the_periodic_tick_schedules_waits_for_memory_keeps_quiet_hours_and_runs_when_due() {
+                let t = TestApp::new("proactive-tick");
+                let data = t.data();
+                let _model = MockModel::start(Vec::new(), "Günün nasıl geçti?").await;
+                test_memory::ready_after(&t.profile, 0);
+                tick(t.handle(), &data, at(14), true);
+                assert!(load(&data).unwrap().next_at.is_none(), "nothing is scheduled while check-ins are off");
+                enable(&data, daytime());
+                tick(t.handle(), &data, at(14), true);
+                assert_eq!(load(&data).unwrap().next_at, Some(at(16)), "the first tick only schedules the next check");
+                tick(t.handle(), &data, at(15), true);
+                assert_eq!(load(&data).unwrap().next_at, Some(at(16)), "nothing happens before it is due");
+                tick(t.handle(), &data, at(16), false);
+                assert_eq!(load(&data).unwrap().next_at, Some(at(16)), "a due check waits while memory is not ready");
+                crate::state::lock(running()).insert(t.profile.clone());
+                tick(t.handle(), &data, at(16), true);
+                assert_eq!(load(&data).unwrap().next_at, Some(at(16)), "a due check waits while one is still running");
+                crate::state::lock(running()).remove(&t.profile);
+                let mut stored = load(&data).unwrap();
+                stored.next_at = Some(at(23));
+                store(&data, &stored).unwrap();
+                enable(&data, Settings { quiet_from: 23, quiet_to: 9, ..daytime() });
+                tick(t.handle(), &data, at(23), true);
+                let morning = Local.with_ymd_and_hms(2027, 3, 11, 9, 0, 0).single().unwrap().timestamp_millis();
+                assert_eq!(load(&data).unwrap().next_at, Some(morning), "a slot inside quiet hours moves to the morning without a check");
+                assert_eq!(load(&data).unwrap().checks, 0);
+                tick(t.handle(), &data, morning, true);
+                assert_eq!(load(&data).unwrap().next_at, Some(morning + 2 * HOUR));
+                let ran = |n: u32| {
+                    let data = std::sync::Arc::clone(&data);
+                    let profile = t.profile.clone();
+                    move || load(&data).map(|s| s.checks >= n).unwrap_or(false) && !is_running(&profile)
+                };
+                crate::testing::wait_until(&t.app, CHANGED_EVENT, ran(1)).await;
+                let stored = load(&data).unwrap();
+                assert_eq!((stored.checks, stored.last_outcome.as_deref()), (1, Some("spoke")));
+                assert_eq!(texts(&data, stored.session_id.as_deref().unwrap()), vec!["Günün nasıl geçti?".to_string()]);
+                crate::commands::automation::proactive_run(crate::testing::caller(), t.handle().clone(), t.state()).await.unwrap();
+                crate::testing::wait_until(&t.app, CHANGED_EVENT, ran(2)).await;
+                assert_eq!(texts(&data, load(&data).unwrap().session_id.as_deref().unwrap()).len(), 2, "a check started by hand writes into the same conversation");
+            }
+        }
     }
 
     mod reach_integration {
