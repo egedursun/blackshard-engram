@@ -200,9 +200,9 @@ describe("the Collective page", () => {
     await user.type(within(dialog).getByLabelText(R().email), "deniz@example.test");
     await user.click(within(dialog).getByRole("button", { name: C().key.sendCode }));
     await user.type(await within(dialog).findByLabelText(C().key.code), "123456");
-    expect(await within(dialog).findByText(R().keysTitle)).toBeInTheDocument();
+    expect(await within(dialog).findByText(R().keysBody)).toBeInTheDocument();
     expect(within(dialog).getByText(R().inThisProfile)).toBeInTheDocument();
-    await user.click(within(dialog).getAllByRole("button", { name: R().renew })[0]);
+    await user.click(within(dialog).getAllByRole("button", { name: new RegExp(`^${R().renew}`) })[0]);
     expect(await within(dialog).findByText(R().renewTitle)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: R().renewConfirm }));
     expect(await within(dialog).findByText(R().renewedNotEntered("Couldn't reach Collective."))).toBeInTheDocument();
