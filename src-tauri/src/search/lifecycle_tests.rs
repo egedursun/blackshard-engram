@@ -153,7 +153,7 @@ fn live_service_lifecycle() {
         assert!(tools["content"][0]["text"].as_str().unwrap_or("").contains("how_to_search"), "{tools}");
 
         if std::env::var("BS_CLAUDE").is_ok() {
-            let exe = crate::chat::claude::locate().await.expect("claude");
+            let exe = crate::chat::engine::test_cli::system("claude").await.expect("claude");
             let persona = crate::chat::Persona { name: "Elif".into(), birth_date: Some("1990-05-14".into()), gender: Default::default() };
             let settings = crate::chat::ChatSettings::default();
             let prompt = crate::chat::render_prompt(&data_a, &persona, &settings, &crate::agent::Viewer::anonymous()).unwrap();
@@ -286,7 +286,7 @@ fn live_service_lifecycle() {
             gateway.stop().await;
         }
         if std::env::var("BS_CODEX").is_ok() {
-            let exe = crate::chat::codex::locate().await.expect("codex");
+            let exe = crate::chat::engine::test_cli::system("codex").await.expect("codex");
             let model = std::env::var("BS_CODEX_MODEL").unwrap_or_else(|_| "gpt-6.2-sol".into());
             let work = root.join("codex-work");
             std::fs::create_dir_all(&work).unwrap();

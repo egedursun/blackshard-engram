@@ -432,6 +432,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn specters_are_listed_changed_created_and_deleted_through_their_commands() {
             let fake = Fake::current().await;
+            crate::chat::engine::test_cli::set("claude", None);
             let p = testkit::profile("commands-specters");
             let app = p.app();
             let handle = app.handle().clone();

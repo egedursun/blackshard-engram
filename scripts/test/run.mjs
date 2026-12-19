@@ -32,6 +32,12 @@ if (!command || !COMMANDS.includes(command)) {
   console.error(USAGE);
   process.exit(2);
 }
+const PROVIDER_SECRET = /(^|_)(API_KEY|AUTH_TOKEN|OAUTH_TOKEN|ACCESS_TOKEN|SECRET_ACCESS_KEY|BEARER_TOKEN[A-Z_]*)$|^(HF_TOKEN|HUGGING_FACE_HUB_TOKEN|GITHUB_TOKEN|GH_TOKEN)$/;
+if (command !== "live") {
+  const removed = Object.keys(process.env).filter((name) => PROVIDER_SECRET.test(name)).sort();
+  for (const name of removed) delete process.env[name];
+  if (removed.length) console.log(`tests run without ${removed.join(", ")} from this shell`);
+}
 const sides = flag("backend") && !flag("frontend") ? ["backend"] : flag("frontend") && !flag("backend") ? ["frontend"] : ["backend", "frontend"];
 const timings = [];
 const tty = process.stdout.isTTY;

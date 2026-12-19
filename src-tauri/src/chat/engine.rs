@@ -200,6 +200,50 @@ pub fn path_candidates(base: &str) -> Vec<PathBuf> {
     out
 }
 
+#[cfg(not(test))]
+pub async fn installed(base: &str, candidates: Vec<PathBuf>) -> Option<PathBuf> {
+    if let Some(found) = candidates.into_iter().find(|p| p.is_file()) {
+        return Some(found);
+    }
+    shell_lookup(base).await
+}
+
+#[cfg(test)]
+pub async fn installed(base: &str, _candidates: Vec<PathBuf>) -> Option<PathBuf> {
+    test_cli::chosen(base)
+}
+
+#[cfg(test)]
+pub mod test_cli {
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    static CHOSEN: Mutex<Option<HashMap<String, Option<PathBuf>>>> = Mutex::new(None);
+
+    pub fn set(base: &str, exe: Option<PathBuf>) {
+        CHOSEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(base.to_string(), exe);
+    }
+
+    pub async fn system(base: &str) -> Option<PathBuf> {
+        let candidates = super::path_candidates(base);
+        let found = match candidates.into_iter().find(|p| p.is_file()) {
+            Some(found) => Some(found),
+            None => super::shell_lookup(base).await,
+        };
+        set(base, found.clone());
+        found
+    }
+
+    pub(super) fn chosen(base: &str) -> Option<PathBuf> {
+        if let Some(exe) = CHOSEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref().and_then(|m| m.get(base)) {
+            return exe.clone();
+        }
+        eprintln!("a test looked for the installed `{base}` CLI, which tests never use: answer through crate::testing::MockModel (the chat test model seam), give a fake one with crate::chat::engine::test_cli::set(\"{base}\", Some(FakeCli.exe)), or say it is missing with test_cli::set(\"{base}\", None)");
+        std::process::exit(101);
+    }
+}
+
 pub async fn shell_lookup(base: &str) -> Option<PathBuf> {
     if cfg!(windows) || !base.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return None;

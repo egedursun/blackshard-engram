@@ -47,10 +47,7 @@ fn candidates() -> Vec<PathBuf> {
 }
 
 pub async fn locate() -> Option<PathBuf> {
-    if let Some(found) = candidates().into_iter().find(|p| p.is_file()) {
-        return Some(found);
-    }
-    super::engine::shell_lookup("codex").await
+    super::engine::installed("codex", candidates()).await
 }
 
 async fn capture(exe: &Path, args: &[&str], timeout: Duration) -> AppResult<(bool, String, String)> {
