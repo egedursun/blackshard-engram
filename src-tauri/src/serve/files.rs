@@ -334,7 +334,7 @@ mod link_tests {
             let piece = crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "sheet", language: None, title: "Bütçe [özet]", content: "a,b\n1,2\n" }, None, 1).unwrap();
             drop(conn);
             assert_eq!(appended(&p.data, &HeaderMap::new(), 7911, &[], &[]), "");
-            let text = appended(&p.data, &HeaderMap::new(), 7911, &["cd".repeat(16)], &[piece.id.clone()]);
+            let text = appended(&p.data, &HeaderMap::new(), 7911, &["cd".repeat(16)], std::slice::from_ref(&piece.id));
             assert!(text.contains("**Bütçe  özet**"), "{text}");
             assert!(text.contains(&format!("http://127.0.0.1:7911/v1/files/{}.xlsx?sig=", piece.id)) && text.contains(".csv?sig="), "{text}");
             let key = secret(&p.data).unwrap();

@@ -1106,7 +1106,7 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
                 crate::agent::drawings::insert(&conn, &crate::agent::drawings::NewDrawing { id: &drawing_id, session: None, speaker: None, source: "api", reason: "request", title: "Deniz", prompt: "deniz", depicts: None, seed: 1, model: "m", revision: "r", width: 1, height: 1, steps: 1, file_name: "d.png", byte_size: 10, message_id: None }, 1).unwrap();
                 (piece, slides)
             };
-            let text = files::appended(&p.data, &axum::http::HeaderMap::new(), 7911, &[drawing_id.clone()], &[piece.id.clone(), slides.id.clone()]);
+            let text = files::appended(&p.data, &axum::http::HeaderMap::new(), 7911, std::slice::from_ref(&drawing_id), &[piece.id.clone(), slides.id.clone()]);
             let links: Vec<String> = text.split("http://127.0.0.1:7911").skip(1).map(|rest| rest.split(')').next().unwrap().to_string()).collect();
             assert_eq!(links.len(), 5, "{text}");
             let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });

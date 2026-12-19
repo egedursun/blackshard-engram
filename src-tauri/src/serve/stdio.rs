@@ -409,7 +409,8 @@ mod tests {
         async fn server_messages_on_the_listening_stream_reach_the_client() {
             use axum::http::{HeaderMap, StatusCode};
             use axum::response::IntoResponse;
-            let asked: Arc<Mutex<Vec<(Option<String>, Option<String>)>>> = Arc::default();
+            type Opened = (Option<String>, Option<String>);
+            let asked: Arc<Mutex<Vec<Opened>>> = Arc::default();
             let seen = Arc::clone(&asked);
             let post = |body: String| async move {
                 let message: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
