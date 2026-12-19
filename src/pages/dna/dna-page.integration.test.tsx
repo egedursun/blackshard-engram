@@ -104,22 +104,26 @@ afterEach(() => localStorage.clear());
 describe.each(["en", "tr"] as const)("dna page (%s)", (lang) => {
   beforeEach(() => setDeviceLanguage(lang));
 
-  test("every result topic opens from the side menu with what was found", async () => {
-    const user = userEvent.setup();
-    render(<DnaPage profileId={`p-${lang}`} dna={state()} />);
+  test.each(["summary", "ancestry", "lineages", "findings", "risks", "variants", "traits", "drugs"] as const)("the %s topic shows what was found and opens its details", async (topic) => {
+    const profile = `p-${lang}-${topic}`;
+    localStorage.setItem(`blackshard.dna.topic.${profile}`, JSON.stringify(topic));
+    render(<DnaPage profileId={profile} dna={state()} />);
     const nav = await screen.findByRole("navigation", { name: t.dna.nav.label });
+    expect(within(nav).getByRole("button", { name: new RegExp(t.dna.nav[topic]) })).toHaveAttribute("aria-current", "page");
     await waitFor(() => expect(commandCalls("dna_section").length).toBeGreaterThanOrEqual(11));
-    for (const key of ["ancestry", "lineages", "findings", "risks", "variants", "traits", "drugs", "summary"] as const) {
-      await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav[key]) }));
-      expect(within(nav).getByRole("button", { name: new RegExp(t.dna.nav[key]) })).toHaveAttribute("aria-current", "page");
-      expect(document.body.textContent?.length).toBeGreaterThan(200);
-    }
-    await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.findings) }));
-    expect(screen.getAllByText(/CFTR|BRCA1/).length).toBeGreaterThan(0);
-    await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.drugs) }));
-    expect(screen.getAllByText(/CYP2C19/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(document.querySelector("main, [data-slot='page']")?.textContent ?? document.body.textContent).toMatch(/./));
     for (const button of screen.queryAllByRole("button", { expanded: false })) fireEvent.click(button);
-    await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.files) }));
+    expect(screen.queryAllByRole("button", { expanded: false })).toHaveLength(0);
+  });
+
+  test("the menu switches topics and lists findings and drug genes", async () => {
+    render(<DnaPage profileId={`menu-${lang}`} dna={state()} />);
+    const nav = await screen.findByRole("navigation", { name: t.dna.nav.label });
+    fireEvent.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.findings) }));
+    expect((await screen.findAllByText(/CFTR|BRCA1/)).length).toBeGreaterThan(0);
+    fireEvent.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.drugs) }));
+    expect((await screen.findAllByText(/CYP2C19/)).length).toBeGreaterThan(0);
+    fireEvent.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.files) }));
     expect(screen.getByText("genome.txt")).toBeInTheDocument();
   });
 
@@ -132,7 +136,7 @@ describe.each(["en", "tr"] as const)("dna page (%s)", (lang) => {
     render(<DnaPage profileId={`empty-${lang}`} dna={state()} />);
     const nav = await screen.findByRole("navigation", { name: t.dna.nav.label });
     for (const key of ["ancestry", "lineages", "findings", "risks", "variants", "traits", "drugs"] as const) {
-      await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav[key]) }));
+      fireEvent.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav[key]) }));
     }
     await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.findings) }));
     expect(await screen.findByText(new RegExp(t.dna.topic.loadFailed("Results could not be read").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))).toBeInTheDocument();

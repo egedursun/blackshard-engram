@@ -1,4 +1,6 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { emit } from "@tauri-apps/api/event";
+import { mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -49,9 +51,9 @@ const answers = {
 } as never;
 const memories = [{ id: "m1", hasAudio: true, durationMs: 2_000, updatedAt: 9, when: "1999", text: "Tiny memory", title: "Kite" }] as never;
 
-function Harness({ clone: initialClone = null, status = READY, sttReady = true }: { clone?: VoiceClone | null; status?: VoiceModelStatus | null; sttReady?: boolean }) {
+function Harness({ clone: initialClone = null, status = READY, sttReady = true, samples: initialSamples = [] }: { clone?: VoiceClone | null; status?: VoiceModelStatus | null; sttReady?: boolean; samples?: VoiceSample[] }) {
   const [clone, setClone] = useState<VoiceClone | null>(initialClone);
-  const [samples, setSamples] = useState<VoiceSample[]>([]);
+  const [samples, setSamples] = useState<VoiceSample[]>(initialSamples);
   const install = { active: false, progress: null, stats: { bytesPerSecond: null, etaMs: null }, stageStartedAt: null, error: null, stopping: null, start: vi.fn(), pause: vi.fn(), cancel: vi.fn(), dismissError: vi.fn() };
   return (
     <>
@@ -75,6 +77,7 @@ function Harness({ clone: initialClone = null, status = READY, sttReady = true }
 
 let unregister: () => void = () => {};
 Element.prototype.scrollTo ??= function scrollTo() {};
+mockConvertFileSrc("macos");
 
 beforeEach(() => {
   recorder.started = 0;
@@ -205,5 +208,56 @@ describe.each(["en", "tr"] as const)("voice page (%s)", (lang) => {
     expect(await screen.findByText("The voice engine stopped")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.common.close }));
     expect(screen.queryByText("The voice engine stopped")).not.toBeInTheDocument();
+  });
+
+  test("a kept clip opens for listening and can be deleted", async () => {
+    const user = userEvent.setup();
+    onCommand("delete_voice_sample", null);
+    render(<Harness clone={CLONE} samples={[SAMPLE, { ...SAMPLE, id: "s2", text: "Second clip" }]} />);
+    expect(screen.getByTestId("sample-count")).toHaveTextContent("2");
+    await user.click(screen.getAllByRole("button", { name: new RegExp(t.voice.clips.listen) })[0]);
+    expect(screen.getByText(t.voice.sample.synthetic)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(t.voice.clips.close) }));
+    expect(screen.queryByText(t.voice.sample.synthetic)).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: new RegExp(t.voice.clips.listen) })[0]);
+    const detail = screen.getByText(t.voice.sample.synthetic).parentElement!;
+    await user.click(within(detail).getByRole("button", { name: new RegExp(t.common.delete) }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.voice.confirm.delete }));
+    await waitFor(() => expect(commandCalls("delete_voice_sample")[0].args).toEqual({ id: "s1" }));
+    await waitFor(() => expect(screen.getByTestId("sample-count")).toHaveTextContent("1"));
+  });
+
+  test("the first parts of a long text can be heard while the rest is still being made", async () => {
+    const user = userEvent.setup();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    let release: (sample: VoiceSample) => void = () => {};
+    onCommand("synthesize_voice", () => new Promise<VoiceSample>((resolve) => (release = resolve)));
+    render(<Harness clone={CLONE} />);
+    await user.type(screen.getByRole("textbox", { name: t.voice.tryIt.title }), "A long letter in three parts.");
+    await user.click(screen.getByRole("button", { name: new RegExp(t.voice.tryIt.generate) }));
+    await waitFor(() => expect(commandCalls("synthesize_voice")).toHaveLength(1));
+    await act(async () => {
+      await emit("voice://synthesis-progress", { index: 1, total: 3, path: "/jobs/segment-0001.wav", durationMs: 4_000 });
+    });
+    expect(await screen.findByText(t.voice.live.ready(1, 3, "00:04"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(t.voice.live.listen) }));
+    expect(play).toHaveBeenCalled();
+    expect(screen.getByText(t.voice.live.playing(1, 1, 3))).toBeInTheDocument();
+    const audio = play.mock.contexts[0] as HTMLAudioElement;
+    act(() => {
+      fireEvent(audio, new Event("ended"));
+    });
+    expect(await screen.findByText(t.voice.live.partDone(1))).toBeInTheDocument();
+    await act(async () => {
+      await emit("voice://synthesis-progress", { index: 2, total: 3, path: "/jobs/segment-0002.wav", durationMs: 3_000 });
+    });
+    expect(await screen.findByText(t.voice.live.playing(2, 2, 3))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(t.voice.live.pause) }));
+    expect(screen.getByRole("button", { name: new RegExp(t.voice.live.resume) })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${t.voice.tryIt.cancel}$`) }));
+    await waitFor(() => expect(commandCalls("cancel_voice")).toHaveLength(1));
+    await act(async () => release(SAMPLE));
   });
 });
