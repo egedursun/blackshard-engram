@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { streamPair, type FakeStream } from "@/test/fake-stream";
+import type { FakeStream } from "@/test/fake-stream";
 
 import { Reader, sendBody, sendFrame, sendJson } from "./wire";
 
@@ -173,7 +173,7 @@ describe("the link to the desktop", () => {
     expect(net.created).toBeGreaterThan(0);
     const before = net.dialed.length;
     await l.accounts();
-    expect(net.dialed.length).toBe(before, "an open connection is reused");
+    expect(net.dialed.length, "an open connection is reused").toBe(before);
     net.closeListeners.forEach((fn) => fn({ detail: net.connections.find((c) => !c.closed) }));
     expect(states).toEqual([true, false]);
     await l.stop();

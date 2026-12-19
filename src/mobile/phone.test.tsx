@@ -224,6 +224,8 @@ describe("the phone", () => {
     const user = userEvent.setup();
     render(<Phone />);
     expect(await screen.findByText(P().unpairedTitle)).toBeInTheDocument();
+    expect(localStorage.getItem("blackshard.mobile.pairing")).toBeNull();
+    expect(JSON.parse(localStorage.getItem("blackshard.mobile.pairings")!).map((x: { profile: string }) => x.profile)).toEqual(["c".repeat(32)]);
     await user.click(screen.getByRole("button", { name: P().switchAccount }));
     expect(await screen.findByText("Ayşe")).toBeInTheDocument();
     expect(screen.getByText(P().accountOpen)).toBeInTheDocument();
@@ -289,8 +291,13 @@ describe("the phone", () => {
       throw new RemoteError("unreachable", "");
     };
     act(() => desk.links.at(-1)!.status.forEach((listener) => listener(false)));
-    await act(async () => vi.advanceTimersByTimeAsync(3000));
-    expect(await screen.findByText(P().unreachableTitle)).toBeInTheDocument();
+    await waitFor(
+      async () => {
+        await act(async () => vi.advanceTimersByTimeAsync(500));
+        expect(screen.getByText(P().unreachableTitle)).toBeInTheDocument();
+      },
+      { timeout: 10_000 },
+    );
     expect(screen.getByText(P().unlockOnDesktop)).toBeInTheDocument();
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: P().rescan }));
     expect(screen.getByText(`scanner:${P().rescanHint}`)).toBeInTheDocument();

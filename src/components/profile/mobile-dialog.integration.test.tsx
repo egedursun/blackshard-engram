@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { setDeviceLanguage, t } from "@/i18n";
+import { setDeviceLanguage } from "@/i18n";
 import { MobileDialog } from "@/components/profile/mobile-dialog";
 import { collectiveBackend } from "@/test/collective-backend";
 

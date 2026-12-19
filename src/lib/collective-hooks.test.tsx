@@ -25,7 +25,7 @@ describe("the API server hook", () => {
         if (reads === 2) throw { code: "io", message: "server busy" };
         return status([key("k1")]);
       },
-      serve_configure: (args) => ({ ...status([]), config: (args as { config: unknown }).config }),
+      serve_configure: (args: unknown) => ({ ...status([]), config: (args as { config: unknown }).config }),
       serve_key_create: { key: key("k2", "Phone"), secret: "bsk_secret" },
       serve_key_update: key("k1", "Laptop"),
       serve_key_revoke: [key("k2", "Phone")],

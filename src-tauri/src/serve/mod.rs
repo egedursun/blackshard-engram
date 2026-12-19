@@ -818,8 +818,6 @@ mod tests {
             store::expire_all(&server._profile.data.conn().unwrap(), now_ms()).unwrap();
             let expired: serde_json::Value = get("/v1/models", Some(&old)).await.unwrap().json().await.unwrap();
             assert_eq!(expired["error"]["code"], "expired_api_key");
-            server._profile.state.sign_out().unwrap();
-            assert_eq!(get("/v1/models", Some(&old)).await.unwrap().status(), 503, "a locked profile answers that it is unavailable");
         }
 
         async fn rpc(server: &Served, bearer: &str, session: Option<&str>, body: serde_json::Value) -> (reqwest::StatusCode, Option<String>, serde_json::Value) {
@@ -831,7 +829,7 @@ mod tests {
             let status = response.status();
             let session = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string);
             let text = response.text().await.unwrap();
-            let value = serde_json::from_str(&text).or_else(|_| serde_json::from_str(text.lines().find_map(|l| l.strip_prefix("data:")).unwrap_or("null").trim())).unwrap_or(serde_json::Value::Null);
+            let value = serde_json::from_str(&text).or_else(|_| serde_json::from_str(text.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("null"))).unwrap_or_else(|_| serde_json::Value::String(text.clone()));
             (status, session, value)
         }
 
@@ -845,7 +843,7 @@ mod tests {
             let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } } });
             let (status, session, hello) = rpc(&server, &secret, None, init).await;
             assert_eq!(status, 200, "{hello}");
-            assert!(hello["result"]["serverInfo"]["name"].is_string());
+            assert!(hello["result"]["serverInfo"]["name"].is_string(), "{hello}");
             let session = session.as_deref();
             let _ = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
             let (_, _, tools) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;

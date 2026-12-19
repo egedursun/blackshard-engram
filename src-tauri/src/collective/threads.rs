@@ -435,11 +435,11 @@ mod tests {
             add_answered(&conn, M1, "Sen?").unwrap();
             assert_eq!(exchange(&conn, M1).unwrap(), ("Nasılsın?".to_string(), "İyiyim.\n\nSen?".to_string()));
             assert_eq!(exchange(&conn, NONE).unwrap(), (String::new(), String::new()));
-            set_rating(&conn, O1, 8, "agent").unwrap();
-            assert_eq!(pending_ratings(&conn).unwrap(), [(O1.to_string(), 8)]);
+            set_rating(&conn, O1, 4, "agent").unwrap();
+            assert_eq!(pending_ratings(&conn).unwrap(), [(O1.to_string(), 4)]);
             rating_settled(&conn, O1, "sent", Some(99)).unwrap();
             let rated = tracked(&conn, O1).unwrap().unwrap();
-            assert_eq!((rated.rating, rated.rating_state.as_deref(), rated.rating_by.as_deref(), rated.rating_until), (Some(8), Some("sent"), Some("agent"), Some(99)));
+            assert_eq!((rated.rating, rated.rating_state.as_deref(), rated.rating_by.as_deref(), rated.rating_until), (Some(4), Some("sent"), Some("agent"), Some(99)));
             assert!(pending_ratings(&conn).unwrap().is_empty());
 
             let hour = 3_600_000;

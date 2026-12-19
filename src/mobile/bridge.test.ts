@@ -7,8 +7,6 @@ import { RemoteError, type Link } from "./link";
 import { allow, markAsked, pushSupported, register, shouldAsk } from "./push";
 import { watchSafeArea } from "./safe-area";
 
-type Listener = (event: MessageEvent) => void;
-
 function fakeWorker() {
   const listeners = new Map<string, Set<(event: unknown) => void>>();
   const worker = {

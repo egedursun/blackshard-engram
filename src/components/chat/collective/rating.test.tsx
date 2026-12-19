@@ -37,7 +37,7 @@ describe("rating replies", () => {
 
   test("picking a score sends it once and shows what Collective kept; a refusal shows its message", async () => {
     let fail = false;
-    onCommand("collective_rate", (args) => {
+    onCommand("collective_rate", (args: unknown) => {
       if (fail) throw { code: "validation", message: "Rating window closed" };
       return message({ rating: (args as { score: number }).score, ratingState: "pending", ratingBy: "owner" });
     });

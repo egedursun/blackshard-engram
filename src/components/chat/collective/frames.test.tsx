@@ -23,7 +23,7 @@ function block(status: ChatToolBlock["status"], input: unknown, result?: unknown
 
 beforeEach(() => {
   setDeviceLanguage("en");
-  onCommands({ specters_lookup: (args) => ({ id: (args as { id: string }).id, name: "Ada", photo: null }) });
+  onCommands({ specters_lookup: (args: unknown) => ({ id: (args as { id: string }).id, name: "Ada", photo: null }) });
 });
 
 describe("Collective search in a chat", () => {
