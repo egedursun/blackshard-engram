@@ -40,5 +40,7 @@ if (typeof window !== "undefined") {
 
 afterEach(() => {
   cleanup();
+  document.body.removeAttribute("style");
+  document.body.removeAttribute("data-scroll-locked");
   resetIpc();
 });

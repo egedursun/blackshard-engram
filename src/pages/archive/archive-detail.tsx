@@ -442,16 +442,25 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
     }
   }
 
-  const remove = () =>
-    run("delete", async () => {
-      setConfirm(false);
+  async function remove() {
+    if (!item) return;
+    setRunning("delete");
+    setError(null);
+    try {
       if (sent) await api.agentMemoryRemove(item.id);
       else if (item.written) await api.fileForget(item.id);
       else if (drawing) await api.drawingDelete(item.id);
       else if (song) await api.songDelete(item.id);
       else await api.artifactDelete(item.id);
+      setConfirm(false);
       onClose();
-    });
+    } catch (err) {
+      setError(toBackendError(err).message);
+      setConfirm(false);
+    } finally {
+      setRunning(null);
+    }
+  }
 
   const keep = () =>
     run("keep", async () => {
@@ -529,20 +538,22 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
           </div>
         </DialogFooter>
       </DialogContent>
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
+      <AlertDialog open={confirm} onOpenChange={(open) => !busy && setConfirm(open)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{D.confirmTitle[confirmKey]}</AlertDialogTitle>
             <AlertDialogDescription>{D.confirmBody[confirmKey]}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
+              disabled={busy}
               onClick={(e) => {
                 e.preventDefault();
                 void remove();
               }}
             >
+              {running === "delete" && <Loader2 className="animate-spin" />}
               {item.written ? D.forget : D.deleteForever}
             </AlertDialogAction>
           </AlertDialogFooter>
