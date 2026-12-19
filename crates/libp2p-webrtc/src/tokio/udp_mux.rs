@@ -103,7 +103,16 @@ pub(crate) struct UDPMuxNewAddr {
 
 impl UDPMuxNewAddr {
     pub(crate) fn listen_on(addr: SocketAddr) -> Result<Self, io::Error> {
-        let std_sock = std::net::UdpSocket::bind(addr)?;
+        let socket = socket2::Socket::new(
+            socket2::Domain::for_address(addr),
+            socket2::Type::DGRAM,
+            Some(socket2::Protocol::UDP),
+        )?;
+        if addr.is_ipv6() {
+            socket.set_only_v6(true)?;
+        }
+        socket.bind(&addr.into())?;
+        let std_sock: std::net::UdpSocket = socket.into();
         std_sock.set_nonblocking(true)?;
 
         let tokio_socket = UdpSocket::from_std(std_sock)?;
