@@ -23,7 +23,7 @@ const PACKAGES = [
 ];
 
 const COMMANDS = ["unit", "integration", "unit-integration", "e2e", "all", "coverage", "live", "clean"];
-const USAGE = `usage: node scripts/test/run.mjs <${COMMANDS.join("|")}> [--backend|--frontend] [--strict-tmp] [--all]`;
+const USAGE = `usage: node scripts/test/run.mjs <${COMMANDS.join("|")}> [--backend|--frontend] [--lenient-tmp] [--all]`;
 
 const args = process.argv.slice(2);
 const command = args.find((a) => !a.startsWith("--"));
@@ -148,8 +148,10 @@ function sweepTmp(side, dir) {
   if (fs.existsSync(tmpRoot) && fs.readdirSync(tmpRoot).length === 0) fs.rmSync(tmpRoot, { recursive: true, force: true });
   if (!left.length) return true;
   const shown = left.slice(0, 20).join(", ");
-  console.warn(`[${side}] tests left ${left.length} temporary entr${left.length === 1 ? "y" : "ies"} behind (removed): ${shown}${left.length > 20 ? ", …" : ""}`);
-  return !flag("strict-tmp");
+  const lenient = flag("lenient-tmp");
+  const say = lenient ? console.warn : console.error;
+  say(`[${side}] tests left ${left.length} temporary entr${left.length === 1 ? "y" : "ies"} behind (removed${lenient ? "" : "; failing the run, use crate::testing::TempDir or pass --lenient-tmp"}): ${shown}${left.length > 20 ? ", …" : ""}`);
+  return lenient;
 }
 
 const FILTERS = {

@@ -997,9 +997,8 @@ mod tests {
 
         #[test]
         fn talk_parts_play_in_order_and_replay_from_the_manifest() {
-            let videos = std::env::temp_dir().join(format!("bs-talk-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&videos);
-            fs::create_dir_all(&videos).unwrap();
+            let dir = crate::testing::TempDir::new("talk");
+            let videos = dir.path().to_path_buf();
             let parts = talk_pipeline(videos.clone(), fake_part, |send| {
                 for (i, emotion) in ["joy", "sadness", "surprise"].iter().enumerate() {
                     send((i + 1, 3, PathBuf::new(), emotion.to_string()));
@@ -1012,14 +1011,12 @@ mod tests {
             assert_eq!(cached.iter().map(|p| (p.index, p.total, p.emotion.as_str())).collect::<Vec<_>>(), [(1, 3, "joy"), (2, 3, "sadness"), (3, 3, "surprise")]);
             fs::remove_file(videos.join("0002.mp4")).unwrap();
             assert!(cached_talk(&videos, "m").is_none(), "a missing video means the reply is rendered again");
-            let _ = fs::remove_dir_all(&videos);
         }
 
         #[test]
         fn a_failed_render_still_lets_the_voice_finish_and_reports_the_error() {
-            let videos = std::env::temp_dir().join(format!("bs-talk-fail-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&videos);
-            fs::create_dir_all(&videos).unwrap();
+            let dir = crate::testing::TempDir::new("talk-fail");
+            let videos = dir.path().to_path_buf();
             let fed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let counter = std::sync::Arc::clone(&fed);
             let result = talk_pipeline(videos.clone(), |_: &TalkJob, _: &std::path::Path| Err(AppError::Validation("no face".into())), move |send| {
@@ -1032,26 +1029,28 @@ mod tests {
             assert!(matches!(result, Err(AppError::Validation(_))));
             assert_eq!(fed.load(std::sync::atomic::Ordering::SeqCst), 3, "speech synthesis is not cut short by the face");
             assert!(!videos.join("manifest.json").exists());
-            let _ = fs::remove_dir_all(&videos);
         }
 
         #[test]
         fn the_next_part_is_voiced_only_after_the_previous_face_is_rendered() {
-            let videos = std::env::temp_dir().join(format!("bs-talk-order-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&videos);
-            fs::create_dir_all(&videos).unwrap();
+            let dir = crate::testing::TempDir::new("talk-order");
+            let videos = dir.path().to_path_buf();
             let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
             let rendered = std::sync::Arc::clone(&log);
             talk_pipeline(
                 videos.clone(),
                 move |job: &TalkJob, output: &std::path::Path| {
-                    std::thread::sleep(std::time::Duration::from_millis(30));
-                    rendered.lock().unwrap().push(format!("face {}", job.0));
+                    let mut log = rendered.lock().unwrap();
+                    assert_eq!(log.last().map(String::as_str), Some(format!("voice {}", job.0).as_str()), "a face renders right after its own voice part");
+                    log.push(format!("face {}", job.0));
                     fake_part(job, output)
                 },
                 |send| {
                     for i in 1..=3 {
-                        log.lock().unwrap().push(format!("voice {i}"));
+                        let mut entries = log.lock().unwrap();
+                        assert!(i == 1 || entries.last() == Some(&format!("face {}", i - 1)), "voice {i} waits for face {}", i - 1);
+                        entries.push(format!("voice {i}"));
+                        drop(entries);
                         send((i, 3, PathBuf::new(), String::new()));
                     }
                     Ok(())
@@ -1059,7 +1058,6 @@ mod tests {
             )
             .unwrap();
             assert_eq!(*log.lock().unwrap(), ["voice 1", "face 1", "voice 2", "face 2", "voice 3", "face 3"]);
-            let _ = fs::remove_dir_all(&videos);
         }
     }
 }

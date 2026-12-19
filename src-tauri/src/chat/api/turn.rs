@@ -545,7 +545,7 @@ async fn pause(cancel: &CancellationToken, retries: usize, on_event: &mut impl F
     on_event(TurnEvent::Retry { attempt: retries as u32 + 1, of: RETRY_WAITS.len() as u32, seconds });
     tokio::select! {
         _ = cancel.cancelled() => false,
-        _ = tokio::time::sleep(Duration::from_secs(seconds)) => true,
+        _ = crate::clock::sleep(Duration::from_secs(seconds)) => true,
     }
 }
 
@@ -718,18 +718,19 @@ mod tests {
             ];
             let mut pinned = messages.clone();
             let mut prompt = 3;
-            let dir = std::env::temp_dir().join(format!("bs-fit-{}", std::process::id()));
-            fit(&mut messages, 3_000, &mut prompt, 0, Some(&dir));
+            let dir = crate::testing::TempDir::new("fit");
+            let dir = dir.path();
+            fit(&mut messages, 3_000, &mut prompt, 0, Some(dir));
             assert_eq!(prompt, 1);
             assert_eq!(messages[1]["content"], "son soru");
             let mut at = 3;
-            fit(&mut pinned, 3_000, &mut at, 1, Some(&dir));
+            fit(&mut pinned, 3_000, &mut at, 1, Some(dir));
             assert!(pinned[1]["content"].as_str().unwrap().starts_with("eski soru"), "the first message survives trimming");
             assert!(messages[3]["content"].as_str().unwrap().len() < 200, "eski araç sonucu kısaltılmalı");
             let last = messages[5]["content"].as_str().unwrap();
             assert!(last.contains("result_page") && last.len() < 30_000, "a result that doesn't fit comes in pages, nothing is cut away");
             let id = last.split("id \"").nth(1).unwrap().split('"').next().unwrap();
-            let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }), Some(&dir));
+            let second = crate::tools::pages::call(&json!({ "id": id, "page": 2 }), Some(dir));
             assert!(second.content[0].as_text().unwrap().text.starts_with('y'), "the rest can be read");
             assert_eq!(messages.iter().filter(|m| m["role"] == "tool").count(), 2, "araç mesajları silinmemeli");
         }
@@ -740,12 +741,12 @@ mod tests {
             let retries = |events: &[TurnEvent]| events.iter().filter_map(|e| if let TurnEvent::Retry { attempt, of, seconds } = e { Some((*attempt, *of, *seconds)) } else { None }).collect::<Vec<_>>();
 
             let (base, served) = gateway(vec![status(502, "upstream failed"), stream(&answer, true)]).await;
-            let started = Instant::now();
-            let (outcome, events) = run(base).await;
+            let clock = crate::clock::Fake::new();
+            let (outcome, events) = clock.run(run(base)).await;
             assert!(outcome.ok, "{:?}", outcome.error);
             assert_eq!(retries(&events), vec![(1, 3, RETRY_WAITS[0])]);
             assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
-            assert!(started.elapsed() >= Duration::from_secs(RETRY_WAITS[0]));
+            assert_eq!(clock.asked(), vec![Duration::from_secs(RETRY_WAITS[0])], "the retry waits the announced time");
             assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Merhaba")));
 
             let (base, served) = gateway(vec![status(400, "bad request")]).await;

@@ -5,11 +5,8 @@ use serde_json::json;
 use super::*;
 use crate::chat::store;
 
-fn temp_data(tag: &str) -> Arc<UserData> {
-    let root = std::env::temp_dir().join(format!("bs-agent-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let profile = "0123456789abcdef0123456789abcdef";
-    Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap())
+fn temp_data(tag: &str) -> crate::testing::TempData {
+    crate::testing::temp_data(tag)
 }
 
 fn author(session: Option<&str>, speaker: Option<&str>) -> Author {
