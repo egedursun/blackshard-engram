@@ -816,5 +816,51 @@ mod tests {
             assert!(state.sign_in(&p.id, "gecici-sifre-1", 5).is_err());
             let _ = std::fs::remove_dir_all(&dir);
         }
+
+        #[test]
+        fn a_phone_locks_only_its_own_profile_and_an_erased_background_profile_leaves_nothing() {
+            let signed = crate::testdir::Signed::new("state-phone");
+            let state = &signed.state;
+            let other = signed.another("Mert", "mertin-sifresi-1");
+            state.open_in_background(&other, "mertin-sifresi-1", 5).unwrap();
+            assert!(state.open_in_background(&other, "yanlis-sifre-9", 6).is_err());
+            let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            rt.block_on(crate::caller::on_behalf_of(Some(other.clone()), async { state.lock_profile().unwrap() }));
+            assert!(state.runtime(&other).is_none(), "the phone's profile is locked");
+            assert_eq!(state.active_profile_id().unwrap().as_deref(), Some(signed.id.as_str()), "the desktop keeps its own profile");
+            state.open_in_background(&other, "mertin-sifresi-1", 7).unwrap();
+            assert!(rt.block_on(crate::caller::on_behalf_of(Some(other.clone()), async { state.tools_for(&other).is_ok() && state.active_tools().is_ok() })), "the phone gets its own profile's tools");
+            let folder = state.users_root.join(&other);
+            assert!(folder.is_dir());
+            state.erase_profile(&other).unwrap();
+            assert!(!folder.exists() && state.runtime(&other).is_none() && state.list_profiles().unwrap().iter().all(|p| p.id != other));
+            assert!(state.tools_for(&other).is_err());
+            assert!(state.whisper_context().is_err(), "no speech model is installed in a fresh folder");
+            let english = state.set_profile_language(crate::i18n::Lang::En).unwrap();
+            assert_eq!((english.language.as_str(), state.runtime(&signed.id).unwrap().lang()), ("en", crate::i18n::Lang::En));
+            assert_eq!(crate::i18n::interface(), crate::i18n::Lang::En);
+            assert_eq!(state.active_birth_date().unwrap().as_deref(), Some("1980-01-01"));
+            assert_eq!(state.screen_profile_id().as_deref(), Some(signed.id.as_str()));
+            state.sign_out().unwrap();
+            assert!(state.set_profile_language(crate::i18n::Lang::Tr).is_err() && state.active_birth_date().is_err());
+            assert!(state.change_password(crate::testdir::PASSWORD, "yeni-sifre-77", 9).is_err(), "nobody is signed in");
+        }
+
+        #[test]
+        fn a_corrupt_registry_is_refused_and_a_password_change_checks_its_rules_first() {
+            let dir = crate::testdir::TempDir::new("state-corrupt");
+            std::fs::write(dir.join("profiles.db"), vec![0x42u8; 4096]).unwrap();
+            assert!(AppState::open(dir.path().to_path_buf()).is_err(), "a damaged profile list is an error, not a panic");
+            let signed = crate::testdir::Signed::new("state-rules");
+            let state = &signed.state;
+            assert!(state.change_password(crate::testdir::PASSWORD, "kisa", 3).is_err());
+            assert!(state.change_password(crate::testdir::PASSWORD, crate::testdir::PASSWORD, 3).is_err(), "the same password is not a change");
+            assert!(state.change_password(crate::testdir::PASSWORD, crate::vault::LEGACY_PASSWORD, 3).is_err());
+            let changed = state.change_password(crate::testdir::PASSWORD, "yepyeni-sifre-1", 4).unwrap();
+            assert!(!changed.password_change_required);
+            state.lock_all();
+            assert!(state.sign_in(&signed.id, "yepyeni-sifre-1", 5).is_ok());
+        }
+
     }
 }

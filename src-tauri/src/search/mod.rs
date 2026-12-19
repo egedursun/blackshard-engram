@@ -14,6 +14,8 @@ pub mod scopes;
 pub mod specter_scope;
 pub mod tags;
 pub mod secure;
+#[cfg(test)]
+mod integration;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

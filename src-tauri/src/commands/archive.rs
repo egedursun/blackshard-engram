@@ -859,6 +859,82 @@ mod tests {
     mod integration {
         use super::*;
 
+        fn sent(data: &UserData, conn: &Connection, kind: Kind, name: &str, body: &[u8], session: Option<&str>, speaker: Option<&str>, now: i64) -> agent::Record {
+            let id = crate::chat::store::new_id();
+            let staged = data.recordings_dir.parent().unwrap().join(format!("{id}-staged"));
+            std::fs::write(&staged, body).unwrap();
+            let owner = agent::Owner { source: agent::Source::Chat, session: session.map(str::to_string), speaker: speaker.map(str::to_string) };
+            agent::promote(data, conn, &owner, &agent::Staged { id: &id, kind, name, mime: "application/octet-stream", bytes: body.len() as i64, chars: 0, path: &staged, original: None }, now).unwrap()
+        }
+
+        fn query(side: &str) -> ArchiveQuery {
+            ArchiveQuery { side: side.into(), category: None, query: None, sort: None, speaker: None, unnamed: None, source: None, offset: 0, limit: 50 }
+        }
+
+        #[test]
+        fn the_archive_lists_sends_and_makes_with_counts_filters_search_and_paging() {
+            use crate::testdir::{Ipc, Signed};
+            use serde_json::json;
+            let signed = Signed::new("archive");
+            let data = signed.data();
+            let made_file = signed.dir.join("rapor.md");
+            std::fs::write(&made_file, "# Rapor\nKapadokya gezisi").unwrap();
+            let (image, doc) = {
+                let conn = data.conn().unwrap();
+                let session = crate::chat::store::create_session(&conn, "Tatil planı", 1).unwrap().id;
+                let image = sent(&data, &conn, Kind::Image, "deniz.jpg", &crate::testdir::png(4, 4), Some(&session), Some("Ayşe"), 10);
+                let doc = sent(&data, &conn, Kind::Document, "Kira sözleşmesi.pdf", b"kira bedeli", Some(&session), None, 20);
+                std::fs::write(agent::dir(&data).join(format!("{}.txt", doc.id)), "Kira bedeli on bin lira").unwrap();
+                sent(&data, &conn, Kind::File, "plan.psd", b"psd", None, Some("Mert"), 30);
+                made::record(&conn, &made_file, "file", &made::Origin { session: Some(session), speaker: None, source: "chat".into() }, 40).unwrap();
+                (image, doc)
+            };
+            let page = page(&data, &query("sent")).unwrap();
+            assert_eq!(page.total, 3);
+            assert_eq!(page.items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["plan.psd", "Kira sözleşmesi.pdf", "deniz.jpg"], "newest first");
+            assert_eq!(page.counts["sent"]["images"], 1);
+            assert_eq!(page.counts["sent"]["documents"], 1);
+            assert_eq!(page.speakers, ["Ayşe", "Mert"]);
+            assert_eq!(page.items[2].session_title.as_deref(), Some("Tatil planı"));
+            assert!(page.items[2].thumb.is_some(), "an image gets a thumbnail path");
+            let deep = page_of(&data, ArchiveQuery { query: Some("on BİN".into()), ..query("sent") });
+            assert_eq!(deep.items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), [doc.id.as_str()], "a document is found by the words inside it, ignoring case and Turkish letters");
+            let only = page_of(&data, ArchiveQuery { category: Some("images".into()), ..query("sent") });
+            assert_eq!((only.total, only.counts["shown"]["documents"]), (1, 1), "the counts show what the other categories would hold");
+            assert_eq!(page_of(&data, ArchiveQuery { speaker: Some("ayşe".into()), ..query("sent") }).total, 1);
+            assert_eq!(page_of(&data, ArchiveQuery { unnamed: Some(true), ..query("sent") }).total, 1);
+            assert_eq!(page_of(&data, ArchiveQuery { sort: Some("name".into()), ..query("sent") }).items[0].title, "deniz.jpg");
+            assert_eq!(page_of(&data, ArchiveQuery { sort: Some("largest".into()), ..query("sent") }).items[0].id, image.id);
+            assert_eq!(page_of(&data, ArchiveQuery { sort: Some("oldest".into()), ..query("sent") }).items[0].id, image.id);
+            let paged = page_of(&data, ArchiveQuery { offset: 99, limit: 2, ..query("sent") });
+            assert_eq!((paged.offset, paged.items.len()), (2, 1), "an offset past the end lands on the last page");
+            assert_eq!(page_of(&data, ArchiveQuery { limit: 0, ..query("sent") }).items.len(), 1, "a zero limit still shows one item");
+            let made_side = page_of(&data, query("made"));
+            assert_eq!(made_side.items.iter().filter(|i| i.path.as_deref() == Some(made_file.to_str().unwrap())).count(), 1);
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![archive_list, archive_item, archive_text, archive_entries, archive_entry_text, archive_file_forget, archive_unmoved]);
+            assert_eq!(ipc.call("archive_list", json!({ "query": query_json("sent") })).unwrap()["total"].as_u64(), Some(3));
+            assert_eq!(ipc.call("archive_item", json!({ "id": image.id })).unwrap()["title"].as_str(), Some("deniz.jpg"));
+            assert!(ipc.call("archive_item", json!({ "id": "../x" })).is_err());
+            assert!(ipc.call("archive_item", json!({ "id": "f".repeat(32) })).unwrap().is_null());
+            assert_eq!(ipc.call("archive_text", json!({ "id": doc.id })).unwrap().as_str(), Some("Kira bedeli on bin lira"));
+            let made_id = made::all(&data.conn().unwrap()).unwrap()[0].id.clone();
+            assert!(ipc.call("archive_text", json!({ "id": made_id })).unwrap().as_str().unwrap().contains("Kapadokya"));
+            assert!(ipc.call("archive_text", json!({ "id": image.id })).is_ok());
+            assert!(ipc.call("archive_entry_text", json!({ "id": made_id, "path": "../../etc/passwd" })).is_err());
+            ipc.call("archive_unmoved", json!({})).unwrap();
+            ipc.call("archive_file_forget", json!({ "id": made_id })).unwrap();
+            assert!(made::all(&data.conn().unwrap()).unwrap().is_empty());
+            assert!(made_file.exists(), "forgetting a made file never deletes it from the computer");
+        }
+
+        fn page_of(data: &UserData, q: ArchiveQuery) -> ArchivePage {
+            page(data, &q).unwrap()
+        }
+
+        fn query_json(side: &str) -> serde_json::Value {
+            serde_json::json!({ "side": side, "offset": 0, "limit": 50 })
+        }
+
         #[test]
         fn a_made_folder_lists_its_files_and_never_lets_a_path_out() {
             let root = std::env::temp_dir().join(format!("bs-folder-{}", crate::chat::store::new_id()));

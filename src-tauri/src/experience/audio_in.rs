@@ -236,3 +236,75 @@ pub fn decode_upload(bytes: &[u8], file_name: &str, max_ms: i64) -> AppResult<Ve
     }
     Ok(samples)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recording_dates_are_read_from_every_common_tag_shape() {
+        assert_eq!(parse_recorded("2024-05-06 07:08:09"), Some(("2024-05-06".into(), Some("07:08".into()))));
+        assert_eq!(parse_recorded("2024:05:06 07:08:09"), Some(("2024-05-06".into(), Some("07:08".into()))));
+        assert_eq!(parse_recorded("2024-05-06T07:08"), Some(("2024-05-06".into(), Some("07:08".into()))));
+        assert_eq!(parse_recorded(" 2024-05-06 "), Some(("2024-05-06".into(), None)));
+        assert!(parse_recorded("2024-05-06T07:08:09Z").is_some_and(|(day, time)| day.len() == 10 && time.is_some()));
+        assert_eq!(parse_recorded("dün akşam"), None);
+        assert_eq!(parse_recorded(""), None);
+        let tag = |key: &str, value: &str| symphonia::core::meta::Tag::new(None, key, symphonia::core::meta::Value::from(value));
+        assert_eq!(id3_parts(&[tag("TYER", "2019"), tag("TDAT", "1408"), tag("TIME", "0930")]), Some(("2019-08-14".into(), Some("09:30".into()))));
+        assert_eq!(id3_parts(&[tag("TYER", "2019"), tag("TDAT", "3102")]), None, "the 31st of February is not a day");
+        assert_eq!(id3_parts(&[tag("TYER", "19"), tag("TDAT", "1408")]), None);
+    }
+
+    mod integration {
+        use super::*;
+        use crate::testdir::TempDir;
+
+        fn tone(seconds: f32, rate: u32) -> Vec<f32> {
+            (0..(seconds * rate as f32) as usize).map(|i| 0.4 * (i as f32 * 2.0 * std::f32::consts::PI * 220.0 / rate as f32).sin()).collect()
+        }
+
+        #[test]
+        fn audio_at_any_rate_is_read_as_16_khz_mono_in_pieces() {
+            let dir = TempDir::new("audio-in");
+            let native = dir.join("native.wav");
+            crate::audio::write_wav(&native, &tone(2.0, 16_000)).unwrap();
+            let mut stream = open(&native).unwrap();
+            assert_eq!(stream.duration_ms, Some(2000));
+            stream.skip(RATE / 2).unwrap();
+            let mut rest = 0;
+            while let Some(chunk) = stream.read(RATE / 4).unwrap() {
+                assert!(chunk.len() <= RATE / 4);
+                rest += chunk.len();
+            }
+            assert_eq!(rest, RATE * 3 / 2, "skipping half a second leaves the rest");
+            let cd = dir.join("cd.wav");
+            crate::audio::write_wav_at(&cd, &tone(1.5, 44_100), 44_100).unwrap();
+            let samples = read_all(&cd, RATE * 10).unwrap();
+            assert!((samples.len() as i64 - (RATE as i64 * 3 / 2)).abs() < RATE as i64 / 20, "within the resampler's delay of the real length: {} samples", samples.len());
+            assert_eq!(read_all(&cd, RATE / 2).unwrap().len(), RATE / 2, "the limit stops reading early");
+            std::fs::write(dir.join("voice.opus"), b"OggS").unwrap();
+            assert!(open(&dir.join("voice.opus")).is_err());
+            std::fs::write(dir.join("broken.mp3"), b"not audio at all").unwrap();
+            assert!(open(&dir.join("broken.mp3")).is_err());
+            assert!(open(&dir.join("missing.wav")).is_err());
+        }
+
+        #[test]
+        fn an_upload_is_decoded_from_a_private_temporary_file_that_is_always_removed() {
+            let dir = TempDir::new("audio-upload");
+            let file = dir.join("u.wav");
+            crate::audio::write_wav(&file, &tone(1.0, 16_000)).unwrap();
+            let bytes = std::fs::read(&file).unwrap();
+            let before = std::fs::read_dir(std::env::temp_dir()).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("bs-audio-")).count();
+            assert_eq!(decode_upload(&bytes, "Kayıt.WAV", 60_000).unwrap().len(), RATE);
+            assert!(decode_upload(&bytes, "kayit.wav", 500).is_err(), "longer than allowed");
+            assert!(decode_upload(&bytes, "kayit.exe", 60_000).is_err());
+            crate::audio::write_wav(&file, &vec![0.0; 16_000]).unwrap();
+            assert!(decode_upload(&std::fs::read(&file).unwrap(), "sessiz.wav", 60_000).is_err(), "silence is refused");
+            assert!(decode_upload(b"garbage", "bozuk.mp3", 60_000).is_err());
+            let after = std::fs::read_dir(std::env::temp_dir()).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("bs-audio-")).count();
+            assert_eq!(before, after, "no upload copy is left behind, even after a failure");
+        }
+    }
+}

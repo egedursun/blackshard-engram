@@ -184,3 +184,51 @@ pub async fn data_clear<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, A
     }
     data_stats(crate::caller::Caller::current(), state).await
 }
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{Ipc, Signed};
+        use serde_json::json;
+
+        #[test]
+        fn the_clones_memory_is_counted_browsed_edited_and_cleared_by_scope() {
+            let signed = Signed::new("data");
+            let data = signed.data();
+            let (note, session) = {
+                let conn = data.conn().unwrap();
+                let session = crate::chat::store::create_session(&conn, "Sohbet", 1).unwrap().id;
+                let author = crate::agent::Author { source: crate::agent::Source::Chat, session: Some(session.clone()), speaker: None };
+                let note = crate::agent::store_note(&conn, &author, "Elif çayı şekersiz içer.", 2).unwrap();
+                crate::agent::store_note(&conn, &author, "Kedisinin adı Pamuk.", 3).unwrap();
+                conn.execute("INSERT INTO agent_tasks (id, title, status, created_at, updated_at) VALUES ('t1', 'görev', 'open', 1, 1)", []).ok();
+                (note, session)
+            };
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![super::super::data_stats, super::super::agent_memory_page, super::super::agent_memory_edit, super::super::agent_memory_remove, super::super::data_clear]);
+            let stats = ipc.call("data_stats", json!({})).unwrap();
+            assert_eq!((stats["notes"].as_i64(), stats["sessions"].as_i64()), (Some(2), Some(1)));
+            let found = ipc.call("agent_memory_page", json!({ "kind": "note", "query": "pamuk" })).unwrap();
+            assert_eq!(found["total"].as_u64(), Some(1));
+            assert!(ipc.call("agent_memory_page", json!({ "kind": "artifact" })).is_err(), "artifacts are not browsed here");
+            assert!(ipc.call("agent_memory_page", json!({ "kind": "nonsense" })).is_err());
+            assert_eq!(ipc.call("agent_memory_page", json!({ "limit": 1, "offset": 1 })).unwrap()["items"].as_array().unwrap().len(), 1);
+            let edited = ipc.call("agent_memory_edit", json!({ "id": note.id, "content": "Elif çayı az şekerli içer." })).unwrap();
+            assert_eq!(edited["content"].as_str(), Some("Elif çayı az şekerli içer."));
+            assert!(ipc.call("agent_memory_edit", json!({ "id": note.id, "content": "  " })).is_err());
+            ipc.call("agent_memory_remove", json!({ "id": note.id })).unwrap();
+            assert_eq!(ipc.call("data_stats", json!({})).unwrap()["notes"].as_i64(), Some(1));
+            let after = ipc.call("data_clear", json!({ "scope": "memory" })).unwrap();
+            assert_eq!((after["notes"].as_i64(), after["sessions"].as_i64()), (Some(0), Some(1)), "clearing memory keeps the chats");
+            let after = ipc.call("data_clear", json!({ "scope": "chats" })).unwrap();
+            assert_eq!(after["sessions"].as_i64(), Some(0));
+            assert!(crate::chat::store::get_session(&data.conn().unwrap(), &session).unwrap().is_none());
+            for scope in ["sent", "artifacts", "tasks", "triggers", "all"] {
+                ipc.call("data_clear", json!({ "scope": scope })).unwrap();
+            }
+            assert!(ipc.call("data_clear", json!({ "scope": "everything" })).is_err());
+            let other = signed.another("Mert", "mertin-sifresi-1");
+            signed.state.open_in_background(&other, "mertin-sifresi-1", 9).unwrap();
+            assert_eq!(ipc.call_as(&other, "data_stats", json!({})).unwrap()["notes"].as_i64(), Some(0));
+        }
+    }
+}
