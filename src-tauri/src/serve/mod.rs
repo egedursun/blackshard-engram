@@ -600,11 +600,7 @@ async fn hook<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, axum::extract::Path(
         return not_found().await;
     }
     let text = String::from_utf8_lossy(&body).into_owned();
-    let fired = match (&ctx.app as &dyn std::any::Any).downcast_ref::<AppHandle<tauri::Wry>>() {
-        Some(app) => crate::agent::triggers::fire_webhook(app, &ctx.owner, &token, text).await,
-        None => Ok(false),
-    };
-    match fired {
+    match crate::agent::triggers::fire_webhook(&ctx.app, &ctx.owner, &token, text).await {
         Ok(true) => json_response(StatusCode::ACCEPTED, &serde_json::json!({ "accepted": true })),
         Ok(false) => not_found().await,
         Err(e) => error_response(&unavailable(e.to_string())),

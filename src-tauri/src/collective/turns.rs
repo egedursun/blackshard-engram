@@ -3,7 +3,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
 
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
 use crate::state::AppState;
 use crate::user_data::UserData;
 
@@ -12,15 +12,13 @@ pub(crate) async fn send<R: Runtime>(app: &AppHandle<R>, state: &AppState, tenan
     if let Some(answer) = testing::answer(&tenant, &session, &text, &files, origin.as_ref()) {
         return answer;
     }
-    let Some(desktop) = (app as &dyn std::any::Any).downcast_ref::<AppHandle<tauri::Wry>>() else {
-        return Err(AppError::Internal(crate::t!("core.serve.not_ready")));
-    };
-    Ok(crate::commands::chat::send_as(desktop, state, tenant, session, text, files, None, origin).await?.assistant.id)
+    Ok(crate::commands::chat::send_as(app, state, tenant, session, text, files, None, origin).await?.assistant.id)
 }
 
 #[cfg(test)]
 pub(crate) mod testing {
     use super::*;
+    use crate::error::AppError;
 
     #[derive(Clone, Debug)]
     #[allow(dead_code)]
