@@ -182,6 +182,62 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn notes_documents_drawings_and_songs_are_found_through_the_search_engine() {
+        let d = desk("app-search");
+        let _indices = crate::testing::Indices::of_profile(&d.t.profile);
+        let port: u16 = crate::testing::search_base().trim_end_matches('/').rsplit(':').next().unwrap().parse().unwrap();
+        let search = d.t.state().search.clone();
+        search.attach_test_node(port);
+        d.hub.attach_test_search(search);
+        let first = d.call("memory_store", json!({ "content": "Ege kahveyi şekersiz ve sade içer." })).await;
+        assert!(first.0, "{}", first.1);
+        let (ok, second) = d.call("memory_store", json!({ "content": "Ege sabahları kahve içmeden çalışamaz." })).await;
+        assert!(ok && second.contains("şekersiz"), "a new note is shown the similar ones already kept: {second}");
+        let (ok, found) = d.call("memory_search", json!({ "query": "kahve", "kinds": ["note"], "limit": 5 })).await;
+        assert!(ok && found.contains("sabahları") && found.contains("\"matches\":2"), "{found}");
+        let (ok, none) = d.call("memory_search", json!({ "query": "zürafa" })).await;
+        assert!(ok && none.contains("identity snapshot"), "an empty result says where else to look: {none}");
+        assert!(!d.call("memory_search", json!({})).await.0);
+        assert!(!d.call("memory_search", json!({ "query": "kahve", "kinds": ["uçak"] })).await.0);
+        assert!(!d.call("memory_search", json!({ "query": "kahve", "from": "geçen yıl" })).await.0);
+        let doc = crate::chat::store::new_id();
+        {
+            let conn = d.data.conn().unwrap();
+            let staging = d.t.root().join("kira.txt");
+            let text = "Kira sözleşmesi: aylık kira 20.000 lira, depozito iki aylık.";
+            std::fs::write(&staging, text).unwrap();
+            let owner = crate::agent::Owner::session(&conn, &d.session).unwrap();
+            crate::agent::promote(&d.data, &conn, &owner, &crate::agent::Staged { id: &doc, kind: crate::agent::Kind::Document, name: "kira.txt", mime: "text/plain", bytes: text.len() as i64, chars: text.chars().count() as i64, path: &staging, original: None }, crate::commands::now_ms()).unwrap();
+        }
+        let (ok, passages) = d.call("doc_search", json!({ "query": "depozito" })).await;
+        assert!(ok && passages.contains(&doc), "{passages}");
+        let (ok, inside) = d.call("doc_search", json!({ "query": "kira", "document_id": doc })).await;
+        assert!(ok && inside.contains("kira.txt"), "{inside}");
+        let (ok, nothing) = d.call("doc_search", json!({ "query": "uzay" })).await;
+        assert!(ok && nothing.contains("No match"), "{nothing}");
+        let (ok, said) = d.call("drawing_search", json!({ "query": "lighthouse" })).await;
+        assert!(!ok && said.contains("haven't drawn"), "{said}");
+        let (ok, said) = d.call("song_search", json!({ "query": "yaz" })).await;
+        assert!(!ok && said.contains("haven't composed"), "{said}");
+        let (song, drawing) = ("c".repeat(32), "d".repeat(32));
+        {
+            let conn = d.data.conn().unwrap();
+            std::fs::create_dir_all(crate::agent::songs::dir(&d.data)).unwrap();
+            std::fs::write(crate::agent::songs::dir(&d.data).join(format!("{song}.mp3")), b"mp3").unwrap();
+            crate::agent::songs::insert(&conn, &crate::agent::songs::NewSong { id: &song, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Yaz akşamı", style: "turkish folk", lyrics: Some("[Verse]\nDeniz kenarında yaz akşamı"), language: Some("tr"), voice: "own", about: Some("Bodrum"), bpm: Some(100), keyscale: None, timesignature: None, duration_ms: 1000, seed: 1, model: "m", revision: "r", file_name: &format!("{song}.mp3"), byte_size: 3, message_id: None }, 5).unwrap();
+            std::fs::create_dir_all(crate::agent::drawings::dir(&d.data)).unwrap();
+            image::RgbImage::new(4, 4).save(crate::agent::drawings::dir(&d.data).join(format!("{drawing}.png"))).unwrap();
+            crate::agent::drawings::insert(&conn, &crate::agent::drawings::NewDrawing { id: &drawing, session: Some(&d.session), speaker: None, source: "chat", reason: "request", title: "Fener", prompt: "a lighthouse on a cliff in charcoal", depicts: Some("Bozcaada"), seed: 1, model: "m", revision: "r", width: 4, height: 4, steps: 1, file_name: &format!("{drawing}.png"), byte_size: 3, message_id: None }, 5).unwrap();
+        }
+        let (ok, said) = d.call("drawing_search", json!({ "query": "lighthouse" })).await;
+        assert!(ok && said.contains(&drawing), "drawings are found by their words while the image model is away: {said}");
+        let (ok, said) = d.call("song_search", json!({ "query": "deniz" })).await;
+        assert!(ok && said.contains(&song), "{said}");
+        let (ok, said) = d.call("image_search", json!({ "query": "sunset" })).await;
+        assert!(!ok && said.contains("starting"), "image search needs the image model: {said}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn an_artifact_is_exported_into_the_workspace_and_remembered_as_made() {
         let d = desk("app-export");
         let ws = crate::testing::TempDir::new("app-export-ws");

@@ -796,6 +796,11 @@ impl Hub {
         let _ = self.0.test_app.set(app);
     }
 
+    #[cfg(test)]
+    pub fn attach_test_search(&self, search: crate::search::Service) {
+        let _ = self.0.search.set(search);
+    }
+
     async fn dispatch(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
         #[cfg(test)]
         if let Some(app) = self.0.test_app.get() {

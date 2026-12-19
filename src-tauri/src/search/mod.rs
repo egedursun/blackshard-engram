@@ -511,6 +511,12 @@ impl Service {
     }
 
     #[cfg(test)]
+    pub fn attach_test_node(&self, port: u16) {
+        *self.0.node.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(node::Node::fake(port, Arc::new(std::sync::atomic::AtomicUsize::new(usize::MAX))));
+        self.update(|s| s.phase = Phase::Ready);
+    }
+
+    #[cfg(test)]
     fn fake_node(&self) -> Option<AppResult<node::Node>> {
         self.0.launcher.get().map(|launch| launch())
     }
