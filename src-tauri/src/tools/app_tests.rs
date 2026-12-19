@@ -126,3 +126,54 @@ mod integration {
         assert_eq!(std::fs::read_to_string(file.path()).unwrap(), "A,B\n1,2");
     }
 }
+
+mod collective_integration {
+    mod integration {
+        use super::super::*;
+        use crate::collective::testkit::{self, Fake};
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn engram_tools_search_inspect_and_keep_contacts_through_the_server() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("app-collective");
+            let app = p.app();
+            p.state.tools.attach_test(app.handle().clone());
+            let hub = p.state.active_tools().unwrap();
+            hub.attach_test(app.handle().clone());
+            let session = crate::chat::store::create_session(&p.data.conn().unwrap(), "Masa", 1).unwrap().id;
+            let caller = Caller::Chat(session);
+            let call = |name: &'static str, args: Value| {
+                let (hub, data, caller) = (hub.clone(), Arc::clone(&p.data), caller.clone());
+                async move {
+                    let r = hub.call(&data, &caller, name, args).await;
+                    (r.is_error != Some(true), r.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n"))
+                }
+            };
+            let (ok, said) = call("engram_search", json!({ "criteria": ["deniz"] })).await;
+            assert!(!ok, "before Cloud Sync there is no Collective search: {said}");
+            testkit::started(&p);
+            let mut local = crate::collective::load(&p.state, &p.id);
+            local.started = true;
+            crate::collective::save(&p.state, &p.id, &local).unwrap();
+            fake.json("POST", collective_protocol::discovery::paths::SEARCH, json!({ "total": 0, "criteria": 1, "partial": false, "page": 1, "pages": 0, "cards": [] }));
+            let (_, said) = call("engram_search", json!({ "criteria": ["deniz"], "online": true })).await;
+            assert_eq!(fake.seen("POST", collective_protocol::discovery::paths::SEARCH).len(), 1, "the search goes to the server: {said}");
+            let id = "ab".repeat(16);
+            fake.json("POST", collective_protocol::discovery::paths::INSPECT, json!({ "people": [{ "id": id, "found": false, "name": null, "photo": null, "specters": [] }] }));
+            let (_, said) = call("engram_inspect", json!({ "ids": [id] })).await;
+            assert!(!fake.seen("POST", collective_protocol::discovery::paths::INSPECT).is_empty(), "{said}");
+            assert!(!call("engram_inspect", json!({ "ids": ["kisa"] })).await.0, "an id that isn't an engram id is refused before the server");
+            assert!(!call("engram_card", json!({ "id": id, "specter": "uzman" })).await.0, "an unknown Specter has no card");
+            assert!(!call("engram_card", json!({ "id": "x" })).await.0);
+            for name in ["engram_save", "engram_delete", "engram_block"] {
+                assert!(!call(name, json!({ "id": "x" })).await.0, "{name} checks the id");
+                let _ = call(name, json!({ "id": id })).await;
+            }
+            let (ok, said) = call("engram_list", json!({})).await;
+            assert!(ok, "{said}");
+            let (ok, said) = call("engram_contact", json!({ "to": "x", "message": "Merhaba" })).await;
+            assert!(!ok, "{said}");
+            assert!(fake.all().iter().all(|s| !s.path.contains("7900")));
+        }
+    }
+}

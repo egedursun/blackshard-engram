@@ -1007,6 +1007,27 @@ mod tests {
             fire(t.handle(), &t.state(), &data, "yok", None, "manual", None).await;
         }
 
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_webhook_fires_its_trigger_with_the_posted_body_and_unknown_tokens_do_nothing() {
+            let t = crate::testing::TestApp::new("triggers-webhook");
+            let _model = crate::testing::MockModel::start(vec![], "Geldi.").await;
+            let data = t.data();
+            let hook = create(&data.conn().unwrap(), &new("Kanca", "webhook", json!({}), None), crate::commands::now_ms()).unwrap();
+            assert!(!fire_webhook(t.handle(), &t.profile, "yok", "x".into()).await.unwrap());
+            assert!(!fire_webhook(t.handle(), "baska", &hook.token, "x".into()).await.unwrap());
+            assert!(fire_webhook(t.handle(), &t.profile, &hook.token, "{\"siparis\": 42}".into()).await.unwrap());
+            let done = || runs(&data.conn().unwrap(), &hook.id, 5).unwrap().first().is_some_and(|r| r.status == "done");
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, done).await;
+            let session = get(&data.conn().unwrap(), &hook.id).unwrap().unwrap().session_id.unwrap();
+            let first = &crate::chat::store::messages(&data.conn().unwrap(), &session).unwrap()[0];
+            assert!(first.content["origin"]["event"].as_str().is_some_and(|e| e.contains("siparis")), "the body reaches the turn");
+            set_enabled(&data.conn().unwrap(), &hook.id, false, crate::commands::now_ms()).unwrap();
+            assert!(!fire_webhook(t.handle(), &t.profile, &hook.token, "x".into()).await.unwrap(), "a paused webhook doesn't fire");
+            fire_when_free(t.handle(), &data, &hook.id, "serbest".into(), "manual").await;
+            let twice = || runs(&data.conn().unwrap(), &hook.id, 5).unwrap().len() >= 2;
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, twice).await;
+        }
+
         #[test]
         fn triggers_keep_their_runs_their_tokens_and_their_owners() {
             let data = crate::testing::temp_data("triggers-db");
