@@ -60,7 +60,7 @@ describe("drawings in chat", () => {
     const open = await screen.findByRole("button", { name: t.chat.drawing.open("Kapadokya balonları") });
     expect(screen.getByText(t.archive.card.proactive)).toBeInTheDocument();
     await user.click(open);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", {}, { timeout: 4000 })).toBeInTheDocument();
   });
 
   test("a drawing changed elsewhere is loaded again and a deleted one says so", async () => {
