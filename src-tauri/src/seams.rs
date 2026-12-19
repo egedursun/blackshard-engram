@@ -139,7 +139,7 @@ mod tests {
             include_str!("vision/mod.rs"),
             include_str!("dna/mod.rs"),
         ];
-        let not_yet_mirrored = ["https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/LAM_human_model.tar", "https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/thirdparty_models.tar"];
+        let flame_academic_licence_forbids_redistribution = ["https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/LAM_human_model.tar", "https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/thirdparty_models.tar"];
         for source in sources {
             let mut seen = 0;
             for (at, _) in source.match_indices("\"https://") {
@@ -148,7 +148,7 @@ mod tests {
                     continue;
                 }
                 seen += 1;
-                if not_yet_mirrored.contains(&url) {
+                if flame_academic_licence_forbids_redistribution.contains(&url) {
                     continue;
                 }
                 let commit = url.strip_prefix("https://huggingface.co/egedursun/blackshard-models/resolve/").and_then(|rest| rest.split('/').next());
