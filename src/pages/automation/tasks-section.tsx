@@ -17,7 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
+import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 
 const STATUS_FILTERS = ["active", "open", "in_progress", "done", "cancelled", "all"] as const;
 const DUE_FILTERS = ["any", "overdue", "today", "week", "none"] as const;
@@ -203,7 +203,7 @@ function TaskDetail({ task, onStatus, onCancel, onDelete, onOpenChat }: { task: 
   );
 }
 
-export function TasksPanel({ tasks, act, onOpenChat }: { tasks: AgentTask[] | null; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void }) {
+export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, act, onOpenChat }: { tasks: AgentTask[] | null; failed?: string | null; onRetry?: () => void; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void }) {
   const L = t.automation.tasks;
   const [view, patch] = useStoredView<View>("blackshard.automation.tasks.view", DEFAULT_VIEW, (v) => ({
     query: typeof v.query === "string" ? v.query : "",
@@ -272,7 +272,7 @@ export function TasksPanel({ tasks, act, onOpenChat }: { tasks: AgentTask[] | nu
           />
         }
         list={
-          tasks === null ? null : shown.length === 0 ? (
+          tasks === null ? <ListPending failed={failed} onRetry={onRetry} /> : shown.length === 0 ? (
             <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{(tasks ?? []).length === 0 ? L.empty : L.noMatch}</p>
           ) : (
             <ul className="space-y-0.5">
@@ -309,7 +309,7 @@ export function TasksPanel({ tasks, act, onOpenChat }: { tasks: AgentTask[] | nu
         }
         footer={shown.length > 0 ? <ListFooter range={L.range(paged.first, paged.last, shown.length)} page={paged.current} pageCount={paged.pageCount} onPage={setPage} /> : undefined}
         detail={
-          selected ? (
+          tasks === null ? null : selected ? (
             <TaskDetail
               task={selected}
               onStatus={(status) => setStatus(selected, status)}

@@ -28,7 +28,7 @@ const keepTogether = (text: string) => text.replace(/ /g, "\u00a0");
 
 export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat: (sessionId: string) => void }) {
   const L = t.automation;
-  const { tasks, triggers, error, act, loadTriggers } = useAutomation();
+  const { tasks, triggers, failed, error, act, loadTasks, loadTriggers } = useAutomation();
   const proactive = useProactive();
   const [tab, setTab] = useState<Tab>(initialTab);
 
@@ -82,8 +82,8 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
         <div className="mb-3">
           <p className="text-[13px] leading-5 text-muted-foreground">{tab === "tasks" ? L.tasks.hint : tab === "triggers" ? L.triggers.hint : L.proactive.panelHint}</p>
         </div>
-        {tab === "tasks" && <TasksPanel tasks={tasks} act={act} onOpenChat={onOpenChat} />}
-        {tab === "triggers" && <TriggersPanel triggers={triggers} act={act} onOpenChat={onOpenChat} onChanged={loadTriggers} />}
+        {tab === "tasks" && <TasksPanel tasks={tasks} failed={failed.tasks} onRetry={loadTasks} act={act} onOpenChat={onOpenChat} />}
+        {tab === "triggers" && <TriggersPanel triggers={triggers} failed={failed.triggers} act={act} onOpenChat={onOpenChat} onChanged={loadTriggers} />}
         {tab === "proactive" && <ProactivePanel name={name} state={proactive} onOpenChat={onOpenChat} />}
       </div>
     </Page>

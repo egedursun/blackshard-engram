@@ -21,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
+import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 import { TriggerDialog } from "./trigger-dialog";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
@@ -82,9 +82,13 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
   const busy = useRef(false);
   const box = useRef<HTMLOListElement | null>(null);
   const sentinel = useRef<HTMLLIElement | null>(null);
+  const shownId = useRef(trigger.id);
+  shownId.current = trigger.id;
   const load = useCallback(() => {
+    const id = trigger.id;
     void run(() =>
-      api.triggerRuns(trigger.id, 0, Math.max(RUN_PAGE, loaded.current)).then((page) => {
+      api.triggerRuns(id, 0, Math.max(RUN_PAGE, loaded.current)).then((page) => {
+        if (shownId.current !== id) return;
         loaded.current = page.items.length;
         setRuns(page.items);
         setNext(page.nextOffset);
@@ -93,13 +97,17 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
   }, [trigger.id, run]);
   useEffect(() => {
     loaded.current = 0;
+    setRuns(null);
+    setNext(null);
   }, [trigger.id]);
   useEffect(() => load(), [load, trigger.runs, trigger.lastStatus]);
   const more = useCallback(() => {
     if (busy.current || next === null) return;
     busy.current = true;
+    const id = trigger.id;
     void run(() =>
-      api.triggerRuns(trigger.id, next, RUN_PAGE).then((page) => {
+      api.triggerRuns(id, next, RUN_PAGE).then((page) => {
+        if (shownId.current !== id) return;
         setRuns((old) => {
           const merged = [...(old ?? []), ...page.items.filter((r) => !(old ?? []).some((o) => o.id === r.id))];
           loaded.current = merged.length;
@@ -260,7 +268,7 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
   );
 }
 
-export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { triggers: AgentTrigger[] | null; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void; onChanged: () => void }) {
+export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChanged }: { triggers: AgentTrigger[] | null; failed?: string | null; act: (fn: () => Promise<unknown>) => Promise<boolean>; onOpenChat: (id: string) => void; onChanged: () => void }) {
   const L = t.automation.triggers;
   const [view, patch] = useStoredView<View>("blackshard.automation.triggers.view", DEFAULT_VIEW, (v) => ({
     query: typeof v.query === "string" ? v.query : "",
@@ -324,7 +332,7 @@ export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { trigge
           />
         }
         list={
-          triggers === null ? null : shown.length === 0 ? (
+          triggers === null ? <ListPending failed={failed} onRetry={onChanged} /> : shown.length === 0 ? (
             <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{triggers.length === 0 ? L.empty : L.noMatch}</p>
           ) : (
             <ul className="space-y-0.5">
@@ -346,7 +354,7 @@ export function TriggersPanel({ triggers, act, onOpenChat, onChanged }: { trigge
         }
         footer={shown.length > 0 ? <ListFooter range={L.range(paged.first, paged.last, shown.length)} page={paged.current} pageCount={paged.pageCount} onPage={setPage} /> : undefined}
         detail={
-          selected ? (
+          triggers === null ? null : selected ? (
             <TriggerDetail trigger={selected} act={act} onOpenChat={onOpenChat} onEdit={() => setEditing(selected)} onDelete={() => setDeleting(selected)} />
           ) : (
             <EmptyState

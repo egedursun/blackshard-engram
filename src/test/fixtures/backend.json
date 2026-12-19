@@ -4824,5 +4824,69 @@
    "recommendedMemoryBytes": 17179869184
   },
   "enabled": false
+ },
+ "proactive_conversations": {
+  "items": [
+   {
+    "sessionId": "s-pro-deniz",
+    "person": "Deniz",
+    "messages": 1,
+    "updatedAt": 1797669052148
+   },
+   {
+    "sessionId": "s-pro",
+    "person": null,
+    "messages": 1,
+    "updatedAt": 1797586252148
+   }
+  ],
+  "total": 2,
+  "nextOffset": null
+ },
+ "trigger_runs": {
+  "items": [
+   {
+    "event": null,
+    "id": "u1u1u1u1u1u1u1u1u1u1u1u1u1u1u1u1",
+    "reason": "schedule",
+    "status": "done",
+    "error": null,
+    "sessionId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+    "dueAt": 1797636652147,
+    "startedAt": 1797636652147,
+    "finishedAt": 1797636694147
+   },
+   {
+    "event": null,
+    "id": "u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2",
+    "reason": "missed",
+    "status": "skipped",
+    "error": "Bu saatte BlackShard kapalıydı.",
+    "sessionId": null,
+    "dueAt": 1797550252147,
+    "startedAt": 1797550252147,
+    "finishedAt": 1797550252147
+   },
+   {
+    "event": null,
+    "id": "u3u3u3u3u3u3u3u3u3u3u3u3u3u3u3u3",
+    "reason": "manual",
+    "status": "done",
+    "error": null,
+    "sessionId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+    "dueAt": null,
+    "startedAt": 1797463852147,
+    "finishedAt": 1797463917147
+   }
+  ],
+  "nextOffset": null
+ },
+ "cron_preview": {
+  "next": [
+   1797746400000,
+   1797832800000,
+   1797919200000
+  ],
+  "error": null
  }
 }

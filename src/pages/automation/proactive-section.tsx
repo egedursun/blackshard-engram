@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Loader2, MessageCircleHeart, MessageSquare, Sparkles, UserRound } from "lucide-react";
 
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { api, toBackendError, type ProactiveConversation, type ProactiveSettings, type ProactiveUnit, type ProactiveView } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { Advanced } from "./inner-states";
 import { EmptyState } from "./panel";
+import { InlineError } from "@/components/ui/inline-error";
 
 const UNITS: ProactiveUnit[] = ["minute", "hour", "day", "week", "month"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -77,7 +78,7 @@ function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
           return (
             <li key={`${who}-${i}`} className="flex min-w-0 gap-3 rounded-xl bg-muted/15 px-3.5 py-3 ring-1 ring-inset ring-border/60">
               <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/12 text-[12px] font-semibold text-primary ring-1 ring-inset ring-primary/25">
-                {r.person ? who.trim().charAt(0).toLocaleUpperCase() : <UserRound className="size-3.5" />}
+                {r.person ? who.trim().charAt(0).toLocaleUpperCase(locale()) : <UserRound className="size-3.5" />}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12.5px] font-medium text-foreground">{who}</p>
@@ -139,7 +140,15 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
     });
   };
 
-  if (!view || !settings) return null;
+  if (!view || !settings) {
+    return error ? (
+      <InlineError message={error} onRetry={load} className="rounded-2xl bg-card/30 px-5 py-6 ring-1 ring-inset ring-border/70" />
+    ) : (
+      <div role="status" aria-label={t.common.loading} className="flex justify-center rounded-2xl bg-card/30 py-16 ring-1 ring-inset ring-border/70">
+        <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
+      </div>
+    );
+  }
   const reasons = view.lastReasons ?? [];
 
   return (
