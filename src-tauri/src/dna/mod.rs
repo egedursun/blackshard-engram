@@ -9,7 +9,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::error::{AppError, AppResult};
 pub use crate::pyengine::Layout;
@@ -119,8 +119,8 @@ fn runtime_marker(l: &Layout) -> PathBuf {
     l.base.join(".runtime.done")
 }
 
-pub fn engine_dir(app: &AppHandle) -> Option<PathBuf> {
-    let dir = app.path().resource_dir().ok()?.join("dna-engine");
+pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let dir = crate::seams::resource_dir(app)?.join("dna-engine");
     dir.join("engine").join("worker.py").is_file().then_some(dir)
 }
 
@@ -170,11 +170,11 @@ pub struct InstallProgress {
     pub total_bytes: u64,
 }
 
-pub fn java(app: &AppHandle) -> Option<PathBuf> {
-    app.state::<crate::state::AppState>().search.java()
+pub fn java<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    crate::seams::java(|| app.state::<crate::state::AppState>().search.java())
 }
 
-pub fn status(app: &AppHandle, models_dir: &Path, installing: bool) -> DnaStatus {
+pub fn status<R: Runtime>(app: &AppHandle<R>, models_dir: &Path, installing: bool) -> DnaStatus {
     let l = layout(models_dir);
     let engine = engine_dir(app);
     let data_ready = ASSETS.iter().all(|a| asset_done(&l, a)) && unpacked(&l);
@@ -195,7 +195,7 @@ pub fn status(app: &AppHandle, models_dir: &Path, installing: bool) -> DnaStatus
     }
 }
 
-pub fn ready(app: &AppHandle, models_dir: &Path) -> bool {
+pub fn ready<R: Runtime>(app: &AppHandle<R>, models_dir: &Path) -> bool {
     status(app, models_dir, false).ready
 }
 
@@ -203,7 +203,7 @@ pub fn uv_path() -> AppResult<PathBuf> {
     crate::pyengine::uv_path(&SPEC.texts)
 }
 
-fn emit_install(app: &AppHandle, stage: &str, done: u64, total: u64) {
+fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64) {
     crate::alerts::emit_all(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
 }
 
@@ -227,7 +227,7 @@ fn unpack(l: &Layout) -> AppResult<()> {
     Ok(())
 }
 
-pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: Arc<crate::fetch::Transfer>) -> AppResult<()> {
+pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: Arc<crate::fetch::Transfer>) -> AppResult<()> {
     let engine = engine_dir(&app).ok_or_else(|| AppError::Model(crate::t!("core.dna.engine_missing")))?;
     let uv = uv_path()?;
     let l = layout(&models_dir);
@@ -336,7 +336,7 @@ pub struct Job<'a> {
     pub genotypes: &'a Path,
 }
 
-pub fn analyze<F>(app: &AppHandle, engine: &Engine, models_dir: &Path, job: &Job<'_>, on_progress: F) -> AppResult<Value>
+pub fn analyze<R: Runtime, F>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, job: &Job<'_>, on_progress: F) -> AppResult<Value>
 where
     F: FnMut(&crate::pyengine::Progress<'_>),
 {
@@ -368,6 +368,19 @@ fn engine_error(kind: &str, reply: &Value) -> AppError {
             AppError::Model(crate::t!("core.dna.engine_error", detail = message.lines().next().filter(|l| !l.is_empty()).unwrap_or(&unknown)))
         }
     }
+}
+
+#[cfg(test)]
+pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: asset_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(&url(a)) }).collect()
+}
+
+#[cfg(test)]
+pub fn mark_unpacked_for_tests(models_dir: &Path) {
+    let l = layout(models_dir);
+    fs::create_dir_all(&l.base).unwrap();
+    fs::write(unpacked_marker(&l), COMMIT).unwrap();
 }
 
 #[cfg(test)]

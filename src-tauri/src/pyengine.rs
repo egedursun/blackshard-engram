@@ -102,8 +102,7 @@ pub struct Progress<'a> {
 }
 
 pub fn uv_path(texts: &Texts) -> AppResult<PathBuf> {
-    let exe = std::env::current_exe()?;
-    let dir = exe.parent().ok_or_else(|| AppError::Internal(crate::i18n::t(texts.app_dir_missing)))?;
+    let dir = crate::seams::exe_dir().ok_or_else(|| AppError::Internal(crate::i18n::t(texts.app_dir_missing)))?;
     let candidate = dir.join(if cfg!(windows) { "uv.exe" } else { "uv" });
     if candidate.is_file() {
         Ok(candidate)
@@ -287,13 +286,40 @@ struct Io {
     stdout: BufReader<ChildStdout>,
 }
 
-#[derive(Default)]
+pub trait Clock: Send + Sync {
+    fn sleep(&self, duration: Duration);
+}
+
+struct RealClock;
+
+impl Clock for RealClock {
+    fn sleep(&self, duration: Duration) {
+        std::thread::sleep(duration);
+    }
+}
+
 struct Shared {
     io: Mutex<Option<Io>>,
     child: Arc<Mutex<Option<Child>>>,
     cancelled: AtomicBool,
     activity: AtomicU64,
     waiting: AtomicUsize,
+    clock: Arc<dyn Clock>,
+    reaper: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+impl Shared {
+    fn new(clock: Arc<dyn Clock>) -> Self {
+        Self {
+            io: Mutex::new(None),
+            child: Arc::default(),
+            cancelled: AtomicBool::new(false),
+            activity: AtomicU64::new(0),
+            waiting: AtomicUsize::new(0),
+            clock,
+            reaper: Mutex::new(None),
+        }
+    }
 }
 
 impl Drop for Shared {
@@ -312,7 +338,11 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(spec: &'static Spec) -> Self {
-        Self { spec, shared: Arc::default() }
+        Self::with_clock(spec, Arc::new(RealClock))
+    }
+
+    pub fn with_clock(spec: &'static Spec, clock: Arc<dyn Clock>) -> Self {
+        Self { spec, shared: Arc::new(Shared::new(clock)) }
     }
 
     fn text(&self, key: &str) -> String {
@@ -399,7 +429,7 @@ impl Engine {
         crate::procs::adopt(child.id());
         *self.lock_child() = Some(child);
         let mut io = Io { stdin, stdout: BufReader::new(stdout) };
-        let ready = self.read(&mut io, self.spec.ready_timeout, |v| matches!(v.get("event").and_then(Value::as_str), Some("ready" | "fatal")))?;
+        let ready = self.read(&mut io, self.spec.ready_timeout, |v| matches!(v.get("event").and_then(Value::as_str), Some("ready" | "fatal"))).inspect_err(|_| self.kill())?;
         if ready.get("event").and_then(Value::as_str) != Some("ready") {
             self.kill();
             return Err(AppError::Model(self.text(texts.start_failed)));
@@ -470,6 +500,10 @@ impl Engine {
         let Some(io) = slot.as_mut() else { return Err(AppError::Model(self.text(texts.stopped))) };
         if io.stdin.write_all(line.as_bytes()).and_then(|_| io.stdin.flush()).is_err() {
             *slot = None;
+            self.kill();
+            if self.shared.cancelled.load(Ordering::SeqCst) {
+                return Err(AppError::Validation(self.text(texts.cancelled)));
+            }
             return Err(AppError::Model(self.text(texts.request_failed)));
         }
         let result = self.read(io, self.spec.job_timeout, |v| {
@@ -510,11 +544,15 @@ impl Engine {
 
     fn touch(&self) {
         let stamp = self.shared.activity.fetch_add(1, Ordering::SeqCst) + 1;
-        let engine = self.clone();
-        let idle = self.spec.idle_shutdown.max(AFTER_JOB_GRACE);
-        std::thread::spawn(move || {
-            std::thread::sleep(idle);
+        let shared = Arc::downgrade(&self.shared);
+        let spec = self.spec;
+        let clock = Arc::clone(&self.shared.clock);
+        let idle = spec.idle_shutdown.max(AFTER_JOB_GRACE);
+        let reaper = std::thread::spawn(move || {
+            clock.sleep(idle);
             loop {
+                let Some(shared) = shared.upgrade() else { return };
+                let engine = Engine { spec, shared };
                 if engine.shared.activity.load(Ordering::SeqCst) != stamp || engine.waiting() {
                     return;
                 }
@@ -524,9 +562,11 @@ impl Engine {
                     }
                     return;
                 }
-                std::thread::sleep(Duration::from_millis(200));
+                drop(engine);
+                clock.sleep(Duration::from_millis(200));
             }
         });
+        *self.shared.reaper.lock().unwrap_or_else(|e| e.into_inner()) = Some(reaper);
     }
 
     fn stop(&self, io: &mut Option<Io>) {
@@ -565,69 +605,339 @@ impl Engine {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::media_harness::{link_python, write_worker, ManualClock, TempDir, ECHO_WORKER};
 
-    fn spec(idle: Duration) -> &'static Spec {
+    fn spec(idle: Duration, job_timeout: Duration) -> &'static Spec {
         Box::leak(Box::new(Spec {
             root_env: "BS_TEST_ROOT",
             threads_env: "BS_TEST_THREADS",
             ready_timeout: Duration::from_secs(20),
-            job_timeout: Duration::from_secs(20),
+            job_timeout,
             idle_shutdown: idle,
-            private_torch_home: false,
+            private_torch_home: true,
             threads: || 1,
-            low_priority: false,
+            low_priority: true,
             texts: crate::talk::SPEC.texts,
-            error: |_, _| AppError::Internal("worker error".into()),
+            error: |kind, reply| AppError::Validation(format!("{kind}:{}", reply.get("message").and_then(Value::as_str).unwrap_or(""))),
         }))
     }
 
-    fn stub(tag: &str) -> (crate::testing::TempDir, Layout, PathBuf) {
-        let dir = crate::testing::TempDir::new(&format!("pyengine-{tag}"));
-        let base = dir.join("base");
-        let layout = Layout::new(&base, "engine");
-        let engine = base.join("src");
-        fs::create_dir_all(engine.join("engine")).unwrap();
+    struct Stub {
+        _dir: TempDir,
+        layout: Layout,
+        src: PathBuf,
+        log: PathBuf,
+    }
+
+    fn stub(script: &str) -> Stub {
+        let dir = TempDir::new("pyengine");
+        let layout = Layout::new(dir.path(), "engine");
+        let src = dir.join("src");
+        write_worker(&src, script);
         fs::create_dir_all(&layout.root).unwrap();
-        fs::create_dir_all(layout.python().parent().unwrap()).unwrap();
-        let real = Command::new("python3").args(["-c", "import os, sys; print(os.path.realpath(sys.executable))"]).output().expect("python3");
-        let python = String::from_utf8_lossy(&real.stdout).trim().to_string();
-        std::os::unix::fs::symlink(python, layout.python()).unwrap();
-        fs::write(
-            engine.join("engine").join("worker.py"),
-            "import json, sys\nprint(json.dumps({'event': 'ready'}), flush=True)\nfor line in sys.stdin:\n    r = json.loads(line)\n    if r.get('op') == 'shutdown':\n        break\n    print(json.dumps({'event': 'done', 'id': r.get('id', '')}), flush=True)\n",
-        )
-        .unwrap();
-        (dir, layout, engine)
+        link_python(&layout.python());
+        let log = dir.join("log.txt");
+        Stub { _dir: dir, layout, src, log }
+    }
+
+    fn work(engine: &Engine, s: &Stub, request: Value) -> AppResult<Value> {
+        engine.run_queued_steps(&s.layout, &s.src, &s.log, request, |_| {})
+    }
+
+    fn pid(engine: &Engine) -> Option<u32> {
+        engine.lock_child().as_ref().map(|c| c.id())
+    }
+
+    fn settle(engine: &Engine) {
+        if let Some(reaper) = engine.shared.reaper.lock().unwrap().take() {
+            reaper.join().unwrap();
+        }
+    }
+
+    fn gone(pid: u32) -> bool {
+        !std::process::Command::new("kill").args(["-0", &pid.to_string()]).stderr(Stdio::null()).status().unwrap().success()
     }
 
     mod integration {
         use super::*;
 
         #[test]
-        fn a_one_off_engine_closes_right_after_its_job_and_an_active_one_stays() {
-            let (_dir, layout, src) = stub("idle");
-            let log = layout.base.join("log.txt");
-            let one_off = Engine::new(spec(AFTER_JOB));
-            let active = Engine::new(spec(Duration::from_secs(600)));
-            one_off.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-            active.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-            std::thread::sleep(AFTER_JOB_GRACE + Duration::from_millis(1500));
+        fn a_one_off_engine_closes_once_its_grace_passes_and_an_active_one_stays() {
+            let s = stub(ECHO_WORKER);
+            let clock = Arc::new(ManualClock::default());
+            let one_off = Engine::with_clock(spec(AFTER_JOB, Duration::from_secs(20)), clock.clone());
+            let active = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), clock.clone());
+            work(&one_off, &s, json!({ "op": "work" })).unwrap();
+            work(&active, &s, json!({ "op": "work" })).unwrap();
+            let (first, second) = (pid(&one_off).unwrap(), pid(&active).unwrap());
+            clock.wait_for_sleepers(2);
+            clock.advance(AFTER_JOB_GRACE - Duration::from_millis(1));
+            assert!(one_off.alive(), "the grace period is not over yet");
+            clock.advance(Duration::from_millis(1));
+            settle(&one_off);
             assert!(!one_off.alive(), "a clone engine shuts down once its job is done");
+            assert!(gone(first) && !crate::procs::tracked(first), "the worker process is gone and no longer tracked");
             assert!(active.alive(), "an actively used engine keeps its model loaded");
             active.shutdown();
+            assert!(gone(second) && !crate::procs::tracked(second));
         }
 
         #[test]
         fn a_job_that_follows_quickly_keeps_a_one_off_engine_running() {
-            let (_dir, layout, src) = stub("queue");
-            let log = layout.base.join("log.txt");
-            let engine = Engine::new(spec(AFTER_JOB));
-            engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-            let first = engine.lock_child().as_ref().map(|c| c.id());
-            std::thread::sleep(Duration::from_millis(500));
-            engine.run_queued_steps(&layout, &src, &log, serde_json::json!({ "op": "work" }), |_| {}).unwrap();
-            assert_eq!(engine.lock_child().as_ref().map(|c| c.id()), first, "the next queued file reuses the running worker");
+            let s = stub(ECHO_WORKER);
+            let clock = Arc::new(ManualClock::default());
+            let engine = Engine::with_clock(spec(AFTER_JOB, Duration::from_secs(20)), clock.clone());
+            work(&engine, &s, json!({ "op": "work" })).unwrap();
+            let first = pid(&engine);
+            work(&engine, &s, json!({ "op": "work" })).unwrap();
+            assert_eq!(pid(&engine), first, "the next queued file reuses the running worker");
+            clock.wait_for_sleepers(2);
+            clock.advance(AFTER_JOB_GRACE);
+            settle(&engine);
+            assert!(!engine.alive(), "the newest job's grace period still ends the worker");
+        }
+
+        #[test]
+        fn concurrent_requests_queue_on_one_loaded_worker_and_an_impatient_one_is_told_busy() {
+            let s = Arc::new(stub(ECHO_WORKER));
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), Arc::new(ManualClock::default()));
+            let started = Arc::new(std::sync::Barrier::new(4));
+            let replies: Vec<_> = (0..4)
+                .map(|_| {
+                    let (engine, s, started) = (engine.clone(), Arc::clone(&s), Arc::clone(&started));
+                    std::thread::spawn(move || {
+                        started.wait();
+                        work(&engine, &s, json!({ "op": "work" })).unwrap()
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(|t| t.join().unwrap())
+                .collect();
+            let pids: std::collections::HashSet<_> = replies.iter().map(|r| r["pid"].as_u64().unwrap()).collect();
+            assert_eq!(pids.len(), 1, "every request was served by the same loaded model");
+            let ids: std::collections::HashSet<_> = replies.iter().map(|r| r["id"].as_str().unwrap().to_string()).collect();
+            assert_eq!(ids.len(), 4, "each caller got its own reply");
+            let held = engine.shared.io.lock().unwrap();
+            let busy = engine.run(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {});
+            assert!(matches!(busy, Err(AppError::Validation(m)) if m == crate::i18n::t(crate::talk::SPEC.texts.busy)));
+            assert!(engine.busy());
+            drop(held);
             engine.shutdown();
+        }
+
+        #[test]
+        fn progress_for_the_job_reaches_the_caller_and_other_lines_are_ignored() {
+            let s = stub(ECHO_WORKER);
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), Arc::new(ManualClock::default()));
+            let mut seen = Vec::new();
+            engine.run_queued_steps(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |p| seen.push((p.stage.to_string(), p.value, p.part, p.parts))).unwrap();
+            assert_eq!(seen, vec![("start".into(), 0.01, None, None), ("work".into(), 0.5, Some(1), Some(2))]);
+            let mut plain = Vec::new();
+            engine.run_queued(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |stage, value| plain.push((stage.to_string(), value))).unwrap();
+            assert_eq!(plain, vec![("work".to_string(), 0.5)], "a running worker does not report a start again");
+            engine.shutdown();
+        }
+
+        #[test]
+        fn a_worker_error_is_translated_and_the_worker_stays_loaded() {
+            let s = stub(ECHO_WORKER);
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), Arc::new(ManualClock::default()));
+            let failed = work(&engine, &s, json!({ "op": "fail", "kind": "no_face", "message": "nobody here" }));
+            assert!(matches!(failed, Err(AppError::Validation(m)) if m == "no_face:nobody here"));
+            let first = pid(&engine);
+            work(&engine, &s, json!({ "op": "fail" })).unwrap_err();
+            assert_eq!(pid(&engine), first, "an engine error does not restart the model");
+            engine.shutdown();
+        }
+
+        #[test]
+        fn a_crashed_worker_fails_its_job_and_the_next_job_starts_a_fresh_one() {
+            let s = stub(ECHO_WORKER);
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), Arc::new(ManualClock::default()));
+            work(&engine, &s, json!({ "op": "work" })).unwrap();
+            let first = pid(&engine).unwrap();
+            let crashed = work(&engine, &s, json!({ "op": "crash" }));
+            assert!(matches!(crashed, Err(AppError::Model(m)) if m == crate::i18n::t(crate::talk::SPEC.texts.stopped)));
+            assert!(gone(first) && !crate::procs::tracked(first), "the crashed worker is reaped");
+            let next = work(&engine, &s, json!({ "op": "work" })).unwrap();
+            assert_ne!(next["pid"].as_u64(), Some(first as u64));
+            engine.shutdown();
+        }
+
+        #[test]
+        fn a_job_that_outlives_its_timeout_is_killed() {
+            let s = stub(ECHO_WORKER);
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_millis(300)), Arc::new(ManualClock::default()));
+            work(&engine, &s, json!({ "op": "work" })).unwrap();
+            let first = pid(&engine).unwrap();
+            let hung = work(&engine, &s, json!({ "op": "hang" }));
+            assert!(matches!(&hung, Err(AppError::Model(_))), "{hung:?}");
+            assert!(gone(first) && !crate::procs::tracked(first));
+        }
+
+        #[test]
+        fn cancelling_kills_a_running_job_and_stays_cancelled_until_armed_again() {
+            let s = Arc::new(stub(ECHO_WORKER));
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(60)), Arc::new(ManualClock::default()));
+            work(&engine, &s, json!({ "op": "work" })).unwrap();
+            let first = pid(&engine).unwrap();
+            let job = {
+                let (engine, s) = (engine.clone(), Arc::clone(&s));
+                std::thread::spawn(move || engine.run_queued(&s.layout, &s.src, &s.log, json!({ "op": "hang" }), |_, _| {}))
+            };
+            while !engine.busy() {
+                std::thread::yield_now();
+            }
+            engine.cancel();
+            let cancelled = job.join().unwrap();
+            assert!(matches!(cancelled, Err(AppError::Validation(m)) if m == crate::i18n::t(crate::talk::SPEC.texts.cancelled)));
+            assert!(gone(first) && !crate::procs::tracked(first));
+            assert!(engine.run_queued(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {}).is_err(), "a cancelled engine refuses until it is armed");
+            assert!(work(&engine, &s, json!({ "op": "work" })).is_ok(), "a step job arms itself when it is served");
+            engine.cancel();
+            engine.arm();
+            assert!(engine.run_queued(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {}).is_ok());
+            engine.shutdown();
+        }
+
+        #[test]
+        fn a_worker_that_reports_fatal_or_never_starts_is_a_start_failure() {
+            let fatal = stub("import json\nprint(json.dumps({'event': 'fatal'}), flush=True)\nimport time\ntime.sleep(60)\n");
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), Arc::new(ManualClock::default()));
+            let failed = work(&engine, &fatal, json!({ "op": "work" }));
+            assert!(matches!(failed, Err(AppError::Model(m)) if m == crate::i18n::t(crate::talk::SPEC.texts.start_failed)));
+            assert!(!engine.alive(), "a worker that failed to start is not left running");
+            let quits = stub("import sys\nsys.exit(1)\n");
+            assert!(matches!(work(&engine, &quits, json!({ "op": "work" })), Err(AppError::Model(_))));
+            let missing = stub(ECHO_WORKER);
+            fs::remove_file(missing.layout.python()).unwrap();
+            let refused = work(&engine, &missing, json!({ "op": "work" }));
+            assert!(matches!(&refused, Err(AppError::Model(_))), "{refused:?}");
+        }
+
+        #[test]
+        fn dropping_the_last_engine_handle_ends_its_worker() {
+            let s = stub(ECHO_WORKER);
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), Arc::new(ManualClock::default()));
+            work(&engine, &s, json!({ "op": "work" })).unwrap();
+            let first = pid(&engine).unwrap();
+            drop(engine);
+            assert!(gone(first) && !crate::procs::tracked(first), "an idle timer does not keep a dropped engine alive");
+        }
+
+        #[test]
+        fn the_worker_gets_its_root_thread_count_and_offline_environment() {
+            let s = stub("import json, os, sys\nprint(json.dumps({'event': 'ready'}), flush=True)\nfor line in sys.stdin:\n    r = json.loads(line)\n    print(json.dumps({'event': 'done', 'id': r['id'], 'env': {k: os.environ.get(k) for k in ['BS_TEST_ROOT', 'BS_TEST_THREADS', 'HF_HUB_OFFLINE', 'TORCH_HOME']}, 'cwd': os.getcwd()}), flush=True)\n");
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(20)), Arc::new(ManualClock::default()));
+            let reply = work(&engine, &s, json!({ "op": "env" })).unwrap();
+            let root = s.layout.root.canonicalize().unwrap();
+            assert_eq!(reply["env"]["BS_TEST_ROOT"].as_str().map(PathBuf::from).unwrap().canonicalize().unwrap(), root);
+            assert_eq!(reply["env"]["BS_TEST_THREADS"], "1");
+            assert_eq!(reply["env"]["HF_HUB_OFFLINE"], "1", "engines never reach the network on their own");
+            assert!(reply["env"]["TORCH_HOME"].as_str().is_some_and(|t| t.ends_with("torch")));
+            assert_eq!(PathBuf::from(reply["cwd"].as_str().unwrap()).canonicalize().unwrap(), root);
+            engine.shutdown();
+        }
+
+        #[test]
+        fn installer_runs_report_their_last_lines_on_failure_and_stop_when_asked() {
+            let dir = TempDir::new("uv");
+            let l = Layout::new(dir.path(), "engine");
+            let transfer = crate::fetch::Transfer::default();
+            let texts = &crate::voice::SPEC.texts;
+            let script = |name: &str, body: &str| {
+                use std::os::unix::fs::PermissionsExt;
+                let path = dir.join(name);
+                fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+                path
+            };
+            let ok = script("ok", "test \"$UV_NO_CONFIG\" = 1 && test -n \"$UV_CACHE_DIR\" && test -z \"$VIRTUAL_ENV\"");
+            run_uv(&ok, &l, &[], &transfer, texts).unwrap();
+            let failing = script("fail", "for i in 1 2 3 4 5 6 7 8; do echo line$i >&2; done; exit 4");
+            let Err(AppError::Model(message)) = run_uv(&failing, &l, &[], &transfer, texts) else { panic!("a failing installer is an error") };
+            assert!(message.contains("line8") && message.contains("line3") && !message.contains("line2"), "{message}");
+            let missing = run_uv(&dir.join("nope"), &l, &[], &transfer, texts);
+            assert!(matches!(missing, Err(AppError::Model(_))));
+            let slow = script("slow", "exec sleep 60");
+            let stopper = std::sync::Arc::new(crate::fetch::Transfer::default());
+            let stopping = std::sync::Arc::clone(&stopper);
+            let run = std::thread::spawn(move || run_uv(&slow, &Layout::new(Path::new("/nonexistent"), "x"), &[], &stopping, &crate::voice::SPEC.texts));
+            stopper.request(false);
+            assert!(matches!(run.join().unwrap(), Err(AppError::Cancelled(_))), "a stopped install ends at once");
+            assert!(matches!(run_uv(&ok, &l, &[], &stopper, texts), Err(AppError::Cancelled(_))), "a stopped transfer does not start the installer");
+            let requirements = dir.join("requirements.txt");
+            let pip = script("pip", &format!("echo \"$@\" > '{}'", dir.join("args").display()));
+            pip_install(&pip, &l, &requirements, &transfer, texts).unwrap();
+            let args = fs::read_to_string(dir.join("args")).unwrap();
+            assert!(args.contains("--require-hashes") && args.contains(&locked(&requirements).to_string_lossy().into_owned()), "{args}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod pure_tests {
+    use super::*;
+    use crate::media_harness::TempDir;
+
+    #[test]
+    fn a_layout_keeps_every_part_of_an_engine_under_its_own_folder() {
+        let l = Layout::new(Path::new("/models"), "voice");
+        for part in [&l.downloads, &l.root, &l.env, &l.python_store, &l.cache] {
+            assert!(part.starts_with("/models/voice"));
+        }
+        assert!(l.python().starts_with(&l.env));
+        assert_eq!(locked(Path::new("/e/requirements.txt")), Path::new("/e/requirements.lock"));
+    }
+
+    #[test]
+    fn thread_counts_stay_in_a_sane_range() {
+        assert!((2..=12).contains(&worker_threads()));
+        let background = background_threads();
+        assert!(background >= 1 && background <= std::thread::available_parallelism().unwrap().get());
+    }
+
+    #[test]
+    fn installer_lookup_uses_the_folder_next_to_the_app() {
+        let dir = TempDir::new("exe");
+        let seams = crate::seams::test::install(crate::seams::test::Seams { exe_dir: Some(dir.path().to_path_buf()), ..Default::default() });
+        assert!(matches!(uv_path(&crate::voice::SPEC.texts), Err(AppError::Model(_))), "no installer shipped next to the app");
+        fs::write(dir.join(if cfg!(windows) { "uv.exe" } else { "uv" }), b"").unwrap();
+        assert_eq!(uv_path(&crate::voice::SPEC.texts).unwrap(), dir.join(if cfg!(windows) { "uv.exe" } else { "uv" }));
+        drop(seams);
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn archives_unpack_inside_their_folder_and_copies_keep_the_tree() {
+            let dir = TempDir::new("tar");
+            let mut builder = tar::Builder::new(Vec::new());
+            for (name, body) in [("a/b.txt", b"b".as_slice()), ("__MACOSX/a/x", b"x".as_slice()), ("a/.DS_Store", b"d".as_slice())] {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(body.len() as u64);
+                header.set_mode(0o644);
+                header.set_cksum();
+                builder.append_data(&mut header, name, body).unwrap();
+            }
+            let mut header = tar::Header::new_gnu();
+            header.set_size(4);
+            header.set_mode(0o644);
+            header.as_gnu_mut().unwrap().name[..12].copy_from_slice(b"../escape.tx");
+            header.set_cksum();
+            builder.append(&header, b"evil".as_slice()).unwrap();
+            let archive = dir.join("a.tar");
+            fs::write(&archive, builder.into_inner().unwrap()).unwrap();
+            let into = dir.join("out");
+            let _ = extract_tar(&archive, &into);
+            assert_eq!(fs::read(into.join("a/b.txt")).unwrap(), b"b");
+            assert!(!into.join("__MACOSX").exists() && !into.join("a/.DS_Store").exists());
+            assert!(!dir.join("escape.tx").exists(), "an entry cannot climb out of the folder");
+            let copy = dir.join("copy");
+            copy_tree(&into, &copy).unwrap();
+            assert_eq!(fs::read(copy.join("a/b.txt")).unwrap(), b"b");
         }
     }
 }

@@ -154,7 +154,7 @@ pub(super) fn synthesize<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Inner, t
     Ok(duration_ms(result.samples, result.sample_rate))
 }
 
-pub(super) fn warm(app: &AppHandle, inner: &Inner, tenant: &UserData) -> AppResult<()> {
+pub(super) fn warm<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Inner, tenant: &UserData) -> AppResult<()> {
     if !voice::ready(app, &inner.models_dir) {
         return Ok(());
     }
@@ -170,12 +170,12 @@ pub(super) fn wav_duration_ms(path: &Path) -> AppResult<i64> {
 }
 
 #[crate::command]
-pub async fn voice_model_status(app: AppHandle, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
+pub async fn voice_model_status<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
     Ok(voice::status(&app, &state.models_dir, state.voice_installing.load(Ordering::SeqCst)))
 }
 
 #[crate::command]
-pub async fn install_voice_model(app: AppHandle, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
+pub async fn install_voice_model<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<voice::VoiceModelStatus> {
     let inner = state.clone_inner();
     let _busy = Busy::acquire(&inner.voice_installing, already_downloading)?;
     inner.voice_transfer.begin();
@@ -305,7 +305,7 @@ pub async fn list_voice_samples(state: State<'_, AppState>) -> AppResult<Vec<Voi
 }
 
 #[crate::command]
-pub async fn synthesize_voice(app: AppHandle, state: State<'_, AppState>, text: String) -> AppResult<VoiceSampleDto> {
+pub async fn synthesize_voice<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, text: String) -> AppResult<VoiceSampleDto> {
     let tenant = state.active_data()?;
     let text = text.trim().to_string();
     if text.is_empty() {
@@ -377,4 +377,159 @@ pub async fn voice_audio_peaks(state: State<'_, AppState>, target: String, bins:
         Ok(audio::peaks(&samples, bins))
     })
     .await
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::media_harness::{engine_files, fake_uv, place, ready_runtime, tone, uv_calls, wav_bytes, Desk, FileServer, Served, TempDir, VOICE_WORKER};
+    use serde_json::json;
+
+    fn seams(resources: &Path, uv: Option<&Path>, mirror: Option<String>) -> crate::seams::test::Installed {
+        crate::seams::test::install(crate::seams::test::Seams {
+            resources: Some(resources.to_path_buf()),
+            exe_dir: uv.map(Path::to_path_buf),
+            mirror,
+            free_space: Some(Some(u64::MAX / 4)),
+            java: None,
+        })
+    }
+
+    fn voice_engine(resources: &Path) -> PathBuf {
+        engine_files(resources, "voice-engine", VOICE_WORKER, &["voxcpm/model/voxcpm2.py"])
+    }
+
+    fn installed(desk: &Desk, resources: &Path) {
+        let engine = voice_engine(resources);
+        let l = voice::layout(&desk.models());
+        for asset in voice_assets() {
+            place(&l.root.join("models").join(asset.0), asset.1);
+        }
+        ready_runtime(&l, ".runtime.done", &engine.join("requirements.txt"));
+    }
+
+    fn voice_assets() -> Vec<(&'static str, u64)> {
+        voice::test_assets()
+    }
+
+    fn record(desk: &Desk, text: &str, samples: &[f32]) -> Result<serde_json::Value, String> {
+        desk.upload("save_voice_clone_recording", wav_bytes(samples), &[("x-reference-text", text)])
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_recorded_reference_becomes_the_voice_and_replacing_it_clears_old_samples() {
+            let desk = Desk::open("voice-record");
+            assert!(desk.call::<Option<serde_json::Value>>("get_voice_clone", json!({})).unwrap().is_none());
+            let clone = record(&desk, "Merhaba%20d%C3%BCnya%2C%20bu%20benim%20sesim", &tone(4_000, 0.3)).unwrap();
+            assert_eq!(clone["referenceText"], "Merhaba dünya, bu benim sesim");
+            assert_eq!((clone["durationMs"].as_i64(), clone["sourceKind"].as_str()), (Some(4_000), Some("recording")));
+            assert!(Path::new(clone["path"].as_str().unwrap()).is_file());
+            let tenant = desk.data();
+            let samples = samples_dir(&tenant);
+            fs::create_dir_all(&samples).unwrap();
+            fs::write(samples.join("old.wav"), b"x").unwrap();
+            voice::insert_sample(&tenant.conn().unwrap(), &voice::SampleRow { id: "0123456789abcdef0123456789abcdef".into(), text: "old".into(), file_name: "old.wav".into(), duration_ms: 1, created_at: 1 }).unwrap();
+            record(&desk, "Yeni ses", &tone(5_000, 0.3)).unwrap();
+            assert!(!samples.join("old.wav").exists(), "samples made with the old voice are removed");
+            assert!(desk.call::<Vec<serde_json::Value>>("list_voice_samples", json!({})).unwrap().is_empty());
+            let peaks: Vec<f32> = desk.call("voice_audio_peaks", json!({ "target": "reference", "bins": 64 })).unwrap();
+            assert_eq!(peaks.len(), 64);
+            assert!(peaks.iter().all(|p| (0.0..=1.0).contains(p)) && peaks.iter().any(|p| *p > 0.9));
+            desk.call::<()>("delete_voice_clone", json!({})).unwrap();
+            assert!(desk.call::<Option<serde_json::Value>>("get_voice_clone", json!({})).unwrap().is_none());
+            assert!(own_voice(&tenant).is_none());
+        }
+
+        #[test]
+        fn a_reference_recording_is_checked_before_it_replaces_anything() {
+            let desk = Desk::open("voice-checks");
+            record(&desk, "Good voice", &tone(4_000, 0.3)).unwrap();
+            let before = fs::read(reference_path(&desk.data())).unwrap();
+            assert_eq!(record(&desk, "Short", &tone(1_000, 0.3)).unwrap_err(), crate::t!("core.voice.sample_too_short"));
+            assert_eq!(record(&desk, "Long", &tone(voice::MAX_REFERENCE_MS as usize + 1_000, 0.3)).unwrap_err(), crate::t!("core.voice.sample_too_long"));
+            assert_eq!(record(&desk, "Quiet", &vec![0.0; 16_000 * 4]).unwrap_err(), crate::t!("core.commands.recording.no_speech_retry"));
+            assert_eq!(record(&desk, "%20%20", &tone(4_000, 0.3)).unwrap_err(), crate::t!("core.voice.field_empty", label = crate::t!("core.commands.voice.reference_text_label")));
+            let missing: Result<serde_json::Value, String> = desk.upload("save_voice_clone_recording", wav_bytes(&tone(4_000, 0.3)), &[]);
+            assert_eq!(missing.unwrap_err(), crate::t!("core.commands.voice.missing_reference_text"));
+            let misaligned: Result<serde_json::Value, String> = desk.upload("save_voice_clone_recording", vec![0u8; 7], &[("x-reference-text", "x")]);
+            assert_eq!(misaligned.unwrap_err(), crate::t!("core.audio.misaligned"));
+            let json: Result<serde_json::Value, String> = desk.call("save_voice_clone_recording", json!({}));
+            assert!(json.is_err(), "audio must arrive as a raw body");
+            assert_eq!(fs::read(reference_path(&desk.data())).unwrap(), before, "a refused recording keeps the current voice");
+            assert!(!desk.data().voice_dir.join("reference.wav.tmp").exists());
+        }
+
+        #[test]
+        fn samples_and_peaks_reject_ids_that_are_not_ours() {
+            let desk = Desk::open("voice-ids");
+            assert_eq!(desk.call::<()>("delete_voice_sample", json!({ "id": "../../etc" })).unwrap_err(), crate::t!("core.commands.voice.invalid_sample_id"));
+            assert_eq!(desk.call::<Vec<f32>>("voice_audio_peaks", json!({ "target": "../reference", "bins": 10 })).unwrap_err(), crate::t!("core.commands.voice.invalid_sample_id"));
+            assert_eq!(desk.call::<Vec<f32>>("voice_audio_peaks", json!({ "target": "0123456789abcdef0123456789abcdef", "bins": 10 })).unwrap_err(), crate::t!("core.commands.voice.sample_not_found"));
+            assert_eq!(desk.call::<serde_json::Value>("create_voice_clone_from_entry", json!({ "kind": "photo", "key": "x" })).unwrap_err(), crate::t!("core.commands.voice.invalid_source"));
+            assert_eq!(desk.call::<serde_json::Value>("create_voice_clone_from_entry", json!({ "kind": "answer", "key": "../x" })).unwrap_err(), crate::t!("core.commands.common.invalid_question_id", id = "../x"));
+            assert_eq!(desk.call::<serde_json::Value>("create_voice_clone_from_entry", json!({ "kind": "memory", "key": "0123456789abcdef0123456789abcdef" })).unwrap_err(), crate::t!("core.commands.voice.needs_speech_model"));
+        }
+
+        #[test]
+        fn synthesis_needs_the_model_and_a_voice_and_then_keeps_a_sample() {
+            let desk = Desk::open("voice-synth");
+            let resources = TempDir::new("voice-res");
+            let _seams = seams(resources.path(), None, None);
+            assert_eq!(desk.call::<serde_json::Value>("synthesize_voice", json!({ "text": "Hello" })).unwrap_err(), crate::t!("core.commands.voice.download_model_first"));
+            installed(&desk, resources.path());
+            let status: serde_json::Value = desk.call("voice_model_status", json!({})).unwrap();
+            assert_eq!((status["ready"].as_bool(), status["requiredBytes"].as_u64()), (Some(true), Some(0)));
+            assert_eq!(desk.call::<serde_json::Value>("synthesize_voice", json!({ "text": "Hello" })).unwrap_err(), crate::t!("core.commands.voice.create_sample_first"));
+            record(&desk, "My own voice", &tone(4_000, 0.3)).unwrap();
+            assert_eq!(desk.call::<serde_json::Value>("synthesize_voice", json!({ "text": "   " })).unwrap_err(), crate::t!("core.commands.text.empty"));
+            assert_eq!(desk.call::<serde_json::Value>("synthesize_voice", json!({ "text": "a".repeat(voice::MAX_TEXT_CHARS + 1) })).unwrap_err(), crate::t!("core.commands.voice.text_too_long", max = voice::MAX_TEXT_CHARS));
+            let sample: serde_json::Value = desk.call("synthesize_voice", json!({ "text": "  Hello from the other side of the screen.  " })).unwrap();
+            assert_eq!(sample["text"], "Hello from the other side of the screen.");
+            assert!(sample["durationMs"].as_i64().unwrap() > 1_000 && Path::new(sample["path"].as_str().unwrap()).is_file());
+            let listed: Vec<serde_json::Value> = desk.call("list_voice_samples", json!({})).unwrap();
+            assert_eq!(listed.len(), 1);
+            let peaks: Vec<f32> = desk.call("voice_audio_peaks", json!({ "target": sample["id"], "bins": 2 })).unwrap();
+            assert_eq!(peaks.len(), crate::commands::common::peak_bins(2));
+            warm(&desk.handle(), &desk.state().clone_inner(), &desk.data()).unwrap();
+            desk.call::<()>("cancel_voice", json!({})).unwrap();
+            desk.call::<()>("delete_voice_sample", json!({ "id": sample["id"] })).unwrap();
+            assert!(!Path::new(sample["path"].as_str().unwrap()).exists());
+            desk.state().voice_engine.shutdown();
+        }
+
+        #[test]
+        fn installing_downloads_from_the_mirror_rejects_tampering_and_builds_the_runtime() {
+            let desk = Desk::open("voice-install");
+            let resources = TempDir::new("voice-res");
+            let tools = TempDir::new("voice-uv");
+            let server = FileServer::start();
+            let _seams = seams(resources.path(), Some(tools.path()), Some(server.base()));
+            let engine = voice_engine(resources.path());
+            fake_uv(tools.path(), false);
+            let l = voice::layout(&desk.models());
+            let (license, license_bytes) = voice_assets()[0];
+            for (path, bytes) in voice_assets().into_iter().skip(1) {
+                place(&l.root.join("models").join(path), bytes);
+            }
+            server.put(&voice::test_url(0), Served::file(vec![b'x'; license_bytes as usize]));
+            let failed: Result<serde_json::Value, String> = desk.call("install_voice_model", json!({}));
+            assert_eq!(failed.unwrap_err(), crate::t!("core.voice.download_unverified"));
+            assert!(!l.root.join("models").join(license).exists(), "a tampered file never lands");
+            assert!(!desk.state().voice_installing.load(Ordering::SeqCst), "a failed install releases the lock");
+            place(&l.root.join("models").join(license), license_bytes);
+            let status: serde_json::Value = desk.call("install_voice_model", json!({})).unwrap();
+            assert_eq!(status["ready"], true, "{status}");
+            let calls = uv_calls(tools.path());
+            assert!(calls[0].starts_with("venv --python 3.12") && calls[1].contains("--require-hashes"), "{calls:?}");
+            assert_eq!(fs::read_to_string(l.base.join(".runtime.kind")).unwrap(), "cpu");
+            assert!(!l.downloads.exists() && !l.cache.exists(), "install leftovers are removed");
+            desk.state().voice_installing.store(true, Ordering::SeqCst);
+            assert_eq!(desk.call::<serde_json::Value>("install_voice_model", json!({})).unwrap_err(), crate::t!("core.commands.model.already_downloading"));
+            desk.state().voice_installing.store(false, Ordering::SeqCst);
+            let _ = engine;
+        }
+    }
 }
