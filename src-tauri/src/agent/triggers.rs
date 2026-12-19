@@ -772,7 +772,7 @@ fn session_for(conn: &Connection, trigger: &Trigger, now: i64) -> AppResult<Stri
     Ok(session.id)
 }
 
-pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &str, event: Option<String>, reason: &str, due_at: Option<i64>) {
+pub async fn fire<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, id: &str, event: Option<String>, reason: &str, due_at: Option<i64>) {
     let now = crate::commands::now_ms();
     let prepared = data.conn().and_then(|conn| {
         let trigger = get(&conn, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.triggers.not_found")))?;
@@ -835,7 +835,7 @@ pub async fn fire(app: &AppHandle, state: &AppState, data: &Arc<UserData>, id: &
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn for_caller(app: &AppHandle, data: &Arc<UserData>, trigger: &Trigger, session: &str, thread: crate::collective::threads::Thread, event: Option<String>, reason: &str, due_at: Option<i64>) {
+async fn for_caller<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, trigger: &Trigger, session: &str, thread: crate::collective::threads::Thread, event: Option<String>, reason: &str, due_at: Option<i64>) {
     use collective_protocol::conversations::Origin;
     use collective_protocol::ErrorCode;
     let now = crate::commands::now_ms();
@@ -850,7 +850,8 @@ async fn for_caller(app: &AppHandle, data: &Arc<UserData>, trigger: &Trigger, se
     });
     let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": shown, "specters": specters });
     let payload = json!({ "text": trigger.prompt, "origin": origin });
-    let started = crate::collective::incoming::start_owner_turn(app, data, session, specters, Origin::Trigger { price_micro: trigger.price_micro.unwrap_or(0) }, payload).await;
+    let Some(wry) = crate::alerts::wry(app) else { return };
+    let started = crate::collective::incoming::start_owner_turn(wry, data, session, specters, Origin::Trigger { price_micro: trigger.price_micro.unwrap_or(0) }, payload).await;
     let Ok(conn) = data.conn() else { return };
     match started {
         Ok(()) => {
@@ -871,7 +872,7 @@ async fn for_caller(app: &AppHandle, data: &Arc<UserData>, trigger: &Trigger, se
     crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
-pub async fn fire_when_free(app: &AppHandle, data: &Arc<UserData>, id: &str, event: String, reason: &str) {
+pub async fn fire_when_free<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, id: &str, event: String, reason: &str) {
     let started = std::time::Instant::now();
     loop {
         let Some(state) = app.try_state::<AppState>() else { return };
@@ -886,7 +887,7 @@ pub async fn fire_when_free(app: &AppHandle, data: &Arc<UserData>, id: &str, eve
     fire(app, &state, data, id, Some(event), reason, None).await;
 }
 
-pub async fn fire_webhook(app: &AppHandle, profile: &str, token: &str, body: String) -> AppResult<bool> {
+pub async fn fire_webhook<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str, token: &str, body: String) -> AppResult<bool> {
     let Some(state) = app.try_state::<AppState>() else { return Ok(false) };
     let Some(runtime) = state.runtime(profile) else { return Ok(false) };
     let Some(trigger) = by_token(&*runtime.data.conn()?, token)? else { return Ok(false) };
@@ -908,11 +909,11 @@ pub async fn fire_webhook(app: &AppHandle, profile: &str, token: &str, body: Str
     Ok(true)
 }
 
-fn notify(app: &AppHandle, data: &UserData, title: &str, body: &str) {
+fn notify<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, title: &str, body: &str) {
     crate::alerts::send(app, &data.profile_id, crate::alerts::Kind::Triggers, title, body);
 }
 
-pub fn after_turn(app: &AppHandle, data: &UserData, session: &str, status: &str, reply: &str) {
+pub fn after_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, session: &str, status: &str, reply: &str) {
     let Ok(conn) = data.conn() else { return };
     let Ok(Some(trigger)) = conn
         .query_row(
@@ -984,6 +985,26 @@ mod tests {
 
         fn new<'a>(name: &'a str, kind: &'a str, spec: Value, speaker: Option<&'a str>) -> NewTrigger<'a> {
             NewTrigger { name, kind, spec, prompt: "Bir şey yap", speaker }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_fired_trigger_runs_a_turn_in_its_own_conversation_and_records_the_run() {
+            let t = crate::testing::TestApp::new("triggers-fire");
+            let _model = crate::testing::MockModel::start(vec![crate::testing::MockModel::text(&["Günaydın!"])], "Sabah").await;
+            let data = t.data();
+            let trigger = create(&data.conn().unwrap(), &new("Sabah", "cron", json!({ "cron": "0 9 * * *" }), None), crate::commands::now_ms()).unwrap();
+            fire(t.handle(), &t.state(), &data, &trigger.id, Some("saat dokuz".into()), "manual", None).await;
+            let fired = get(&data.conn().unwrap(), &trigger.id).unwrap().unwrap();
+            let session = fired.session_id.clone().expect("the trigger has its own conversation");
+            assert_eq!(fired.runs, 1);
+            let ran = || runs(&data.conn().unwrap(), &trigger.id, 5).unwrap().first().is_some_and(|r| r.status == "done");
+            crate::testing::wait_until(&t.app, CHANGED_EVENT, ran).await;
+            let messages = crate::chat::store::messages(&data.conn().unwrap(), &session).unwrap();
+            assert_eq!(messages[0].content["origin"]["kind"], "trigger");
+            assert!(messages[0].content["origin"]["event"].as_str().is_some_and(|e| e.contains("saat dokuz")));
+            assert_eq!(messages.last().unwrap().content["blocks"][0]["text"], "Günaydın!");
+            assert_eq!(get(&data.conn().unwrap(), &trigger.id).unwrap().unwrap().last_status.as_deref(), Some("done"));
+            fire(t.handle(), &t.state(), &data, "yok", None, "manual", None).await;
         }
 
         #[test]

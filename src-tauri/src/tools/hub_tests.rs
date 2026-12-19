@@ -368,11 +368,12 @@ mod integration {
     }
 
     #[cfg(unix)]
-    const FAKE_MCP: &str = "import json, os, sys\nsys.stderr.write('fake server up\\n')\nfor line in sys.stdin:\n    msg = json.loads(line)\n    mid, method = msg.get('id'), msg.get('method')\n    if mid is None:\n        continue\n    if method == 'initialize':\n        res = {'protocolVersion': msg['params']['protocolVersion'], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'fake', 'version': '1'}}\n    elif method == 'tools/list':\n        res = {'tools': [{'name': 'echo', 'description': 'Echoes', 'inputSchema': {'type': 'object', 'properties': {'text': {'type': 'string'}}}}]}\n    elif method == 'tools/call':\n        args = msg['params'].get('arguments') or {}\n        res = {'content': [{'type': 'text', 'text': args.get('text', '') + '|' + os.environ.get('FAKE_TOKEN', '') + '|' + os.getcwd()}]}\n    else:\n        res = {}\n    sys.stdout.write(json.dumps({'jsonrpc': '2.0', 'id': mid, 'result': res}) + '\\n')\n    sys.stdout.flush()\n";
+    const FAKE_MCP: &str = "import json, os, sys\nsys.stderr.write('fake server up\\n')\nfor line in sys.stdin:\n    msg = json.loads(line)\n    mid, method = msg.get('id'), msg.get('method')\n    if mid is None:\n        continue\n    if method == 'initialize':\n        res = {'protocolVersion': msg['params']['protocolVersion'], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'fake', 'version': '1'}}\n    elif method == 'tools/list':\n        res = {'tools': [{'name': 'echo', 'description': 'Echoes', 'inputSchema': {'type': 'object', 'properties': {'text': {'type': 'string'}}}}]}\n    elif method == 'tools/call':\n        args = msg['params'].get('arguments') or {}\n        res = {'content': [{'type': 'text', 'text': args.get('text', '') + '|' + os.environ.get('FAKE_TOKEN', '') + '|' + os.getcwd() + '|' + ','.join(sorted(os.environ))}]}\n    else:\n        res = {}\n    sys.stdout.write(json.dumps({'jsonrpc': '2.0', 'id': mid, 'result': res}) + '\\n')\n    sys.stdout.flush()\n";
 
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread")]
     async fn a_command_server_gets_its_secrets_as_environment_and_its_failures_are_explained() {
+        std::env::set_var("OPENAI_API_KEY", "sk-ortamdaki-anahtar");
         let bed = bed("stdio-remote", Mode::Workspace);
         let dir = TempDir::new("stdio-server");
         let script = dir.join("server.py");
@@ -395,6 +396,8 @@ mod integration {
         let echo = bed.hub.catalog_for(&bed.data, &bed.caller).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__echo")).expect("the command server's tool is offered");
         let (ok, said) = bed.call(&echo, json!({ "text": "merhaba" })).await;
         assert!(ok && said.contains("merhaba|gizli-jeton|"), "{said}");
+        let names: Vec<&str> = said.rsplit('|').next().unwrap_or_default().trim().split(',').collect();
+        assert!(names.contains(&"PATH") && names.contains(&"FAKE_TOKEN") && !names.contains(&"OPENAI_API_KEY"), "only the basic environment and the server's own secrets: {names:?}");
         assert!(said.contains(&std::fs::canonicalize(dir.path()).unwrap().display().to_string()) || said.contains(&dir.display().to_string()), "it runs in the folder it was given: {said}");
         bed.hub.reconnect(&bed.data, &saved.id).unwrap();
         bed.hub.prepare(&bed.data).await;

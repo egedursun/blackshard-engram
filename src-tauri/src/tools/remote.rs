@@ -167,6 +167,21 @@ fn resolve_command(command: &str, path: Option<&std::ffi::OsStr>) -> Option<Path
     None
 }
 
+const KEPT_ENV: &[&str] = &[
+    "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP",
+    "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT",
+    "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS",
+];
+
+fn kept_env(key: &str) -> bool {
+    let upper = key.to_ascii_uppercase();
+    KEPT_ENV.contains(&upper.as_str()) || upper.starts_with("LC_")
+}
+
+fn base_env() -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+    std::env::vars_os().filter(|(k, _)| k.to_str().is_some_and(kept_env)).collect()
+}
+
 fn tail(log: &Path) -> String {
     let text = std::fs::read_to_string(log).unwrap_or_default();
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
@@ -177,7 +192,7 @@ async fn connect_stdio(command: &str, args: &[String], cwd: Option<&str>, secret
     let path = search_path().await;
     let exe = resolve_command(command, path.as_deref()).ok_or_else(|| Failure::Failed(crate::t!("core.remote.command_missing", command = command)))?;
     let mut cmd = tokio::process::Command::new(&exe);
-    cmd.args(args).stdin(Stdio::piped()).stdout(Stdio::piped());
+    cmd.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).env_clear().envs(base_env());
     if let Some(p) = &path {
         cmd.env("PATH", p);
     }
@@ -404,4 +419,17 @@ pub async fn login(url: &str, data: Arc<UserData>, id: &str, cancel: Cancellatio
         Ok(())
     });
     Ok(LoginStart { url: auth_url, done })
+}
+
+#[cfg(test)]
+mod env_tests {
+    #[test]
+    fn a_command_server_gets_only_the_basic_environment() {
+        for key in ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SystemRoot", "Path", "USERPROFILE", "TEMP"] {
+            assert!(super::kept_env(key), "{key}");
+        }
+        for key in ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN", "BLACKSHARD_COLLECTIVE_URL", "SSH_AUTH_SOCK"] {
+            assert!(!super::kept_env(key), "{key}");
+        }
+    }
 }
