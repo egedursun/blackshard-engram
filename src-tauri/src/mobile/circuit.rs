@@ -11,9 +11,22 @@ use tokio::time::Instant;
 
 use super::combined::{Behaviour, BehaviourEvent};
 
-const FIRST_RETRY_MS: u64 = 1000;
-const LAST_RETRY_SECS: u64 = 30;
 pub const UNREACHABLE_AFTER: u32 = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Backoff {
+    pub first: Duration,
+    pub last: Duration,
+}
+
+impl Backoff {
+    pub const STANDARD: Self = Self { first: Duration::from_secs(1), last: Duration::from_secs(30) };
+
+    pub fn after(&self, failures: u32) -> Duration {
+        let factor = 1u32 << failures.saturating_sub(1).min(16);
+        self.first.saturating_mul(factor).min(self.last)
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Link {
@@ -32,22 +45,30 @@ pub struct Circuit {
     up: bool,
     failures: u32,
     due: Option<Instant>,
+    backoff: Backoff,
     link: Arc<Mutex<Link>>,
     lost: Arc<Notify>,
+    published: Arc<Notify>,
 }
 
 fn peer_of(addr: &Multiaddr) -> Option<PeerId> {
     addr.iter().filter_map(|p| match p { Protocol::P2p(peer) => Some(peer), _ => None }).last()
 }
 
-fn backoff(failures: u32) -> Duration {
-    let ms = FIRST_RETRY_MS.saturating_mul(1u64 << failures.saturating_sub(1).min(16));
-    Duration::from_millis(ms.min(LAST_RETRY_SECS * 1000))
-}
-
 impl Circuit {
     pub fn new(link: Arc<Mutex<Link>>, lost: Arc<Notify>) -> Self {
-        Self { addrs: Vec::new(), next: 0, relay: None, listener: None, stale: Vec::new(), up: false, failures: 0, due: None, link, lost }
+        Self { addrs: Vec::new(), next: 0, relay: None, listener: None, stale: Vec::new(), up: false, failures: 0, due: None, backoff: Backoff::STANDARD, link, lost, published: Arc::new(Notify::new()) }
+    }
+
+    #[cfg(test)]
+    pub fn paced(mut self, backoff: Backoff) -> Self {
+        self.backoff = backoff;
+        self
+    }
+
+    #[cfg(test)]
+    pub fn published(&self) -> Arc<Notify> {
+        Arc::clone(&self.published)
     }
 
     pub fn due(&self) -> Option<Instant> {
@@ -115,7 +136,7 @@ impl Circuit {
 
     fn failed(&mut self) {
         self.failures = self.failures.saturating_add(1);
-        self.due = Some(Instant::now() + backoff(self.failures));
+        self.due = Some(Instant::now() + self.backoff.after(self.failures));
         self.publish();
         if self.failures.is_multiple_of(UNREACHABLE_AFTER) {
             self.lost.notify_one();
@@ -137,6 +158,7 @@ impl Circuit {
             changed
         };
         if changed {
+            self.published.notify_one();
             super::changed();
         }
     }
@@ -213,7 +235,9 @@ mod tests {
         })
     }
 
-    async fn reserved(rx: &mut mpsc::UnboundedReceiver<PeerId>, peer: PeerId, link: &Arc<Mutex<Link>>) {
+    const QUICK: Backoff = Backoff { first: Duration::from_millis(5), last: Duration::from_millis(40) };
+
+    async fn reserved(rx: &mut mpsc::UnboundedReceiver<PeerId>, peer: PeerId, link: &Arc<Mutex<Link>>, published: &Notify) {
         let seen = tokio::time::timeout(BOUND, async {
             while let Some(p) = rx.recv().await {
                 if p == peer {
@@ -227,7 +251,7 @@ mod tests {
         assert!(seen, "no reservation within {BOUND:?}");
         let up = tokio::time::timeout(BOUND, async {
             while *link.lock() != Link::Up {
-                tokio::time::sleep(Duration::from_millis(20)).await;
+                published.notified().await;
             }
         })
         .await;
@@ -240,9 +264,16 @@ mod tests {
 
     #[test]
     fn retries_back_off_from_a_second_to_half_a_minute() {
-        assert_eq!(backoff(1), Duration::from_secs(1));
-        assert_eq!(backoff(3), Duration::from_secs(4));
-        assert_eq!(backoff(40), Duration::from_secs(LAST_RETRY_SECS));
+        let standard = Backoff::STANDARD;
+        assert_eq!(standard.after(0), Duration::from_secs(1));
+        assert_eq!(standard.after(1), Duration::from_secs(1));
+        assert_eq!(standard.after(2), Duration::from_secs(2));
+        assert_eq!(standard.after(3), Duration::from_secs(4));
+        assert_eq!(standard.after(5), Duration::from_secs(16));
+        assert_eq!(standard.after(6), Duration::from_secs(30));
+        assert_eq!(standard.after(40), Duration::from_secs(30));
+        assert_eq!(standard.after(u32::MAX), Duration::from_secs(30));
+        assert_eq!(QUICK.after(4), Duration::from_millis(40));
     }
 
     mod integration {
@@ -262,7 +293,9 @@ mod tests {
             let lost = Arc::new(Notify::new());
             let (_orders, orders_rx) = mpsc::unbounded_channel();
             let (relay, relay_rx) = mpsc::unbounded_channel();
-            tokio::spawn(drive(swarm, orders_rx, relay_rx, Circuit::new(Arc::clone(&link), Arc::clone(&lost)), |_| {}));
+            let circuit = Circuit::new(Arc::clone(&link), Arc::clone(&lost)).paced(QUICK);
+            let published = circuit.published();
+            tokio::spawn(drive(swarm, orders_rx, relay_rx, circuit, |_| {}));
             let (tx, mut rx) = mpsc::unbounded_channel();
 
             let first = free_port();
@@ -271,20 +304,20 @@ mod tests {
             assert!(matches!(*link.lock(), Link::Trying(n) if n >= UNREACHABLE_AFTER), "{:?}", *link.lock());
 
             let server = relay_server(relay_key.clone(), first, tx.clone());
-            reserved(&mut rx, me, &link).await;
+            reserved(&mut rx, me, &link, &published).await;
 
             server.abort();
             let _ = server.await;
             woken(&lost).await;
             let server = relay_server(relay_key.clone(), first, tx.clone());
-            reserved(&mut rx, me, &link).await;
+            reserved(&mut rx, me, &link, &published).await;
 
             server.abort();
             let _ = server.await;
             let second = free_port();
             let _server = relay_server(relay_key, second, tx);
             relay.send(Relay::Listen(at(second))).unwrap();
-            reserved(&mut rx, me, &link).await;
+            reserved(&mut rx, me, &link, &published).await;
         }
     }
 }

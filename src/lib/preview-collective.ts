@@ -478,7 +478,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       const renewed = "BSC-W4NE-W7KE-Y2RE-NEW3-D9XA-5TQM";
       status.creditKey = renewed;
       ledger.unshift({ at: Date.now(), kind: "transfer", amountMicro: balanceMicro, copy: null });
-      return { key: renewed, adopted: true, balance: balance() };
+      return { key: renewed, adopted: true, adoptError: null, balance: balance() };
     }
     default:
       return NOT_COLLECTIVE;

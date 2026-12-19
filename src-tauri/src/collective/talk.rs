@@ -178,9 +178,6 @@ pub async fn cancel_conversation(me: &Me, conversation: &str) -> Result<(), Fail
     Client::new()?.signed_raw(&me.signer(), Method::DELETE, &paths::conversation(conversation), Vec::new(), false).await.map(|_| ())
 }
 
-pub async fn drop_incoming(me: &Me, sender: &str, conversation: &str) -> Result<(), Fail> {
-    Client::new()?.signed_raw(&me.signer(), Method::DELETE, &paths::inbox_conversation(sender, conversation), Vec::new(), false).await.map(|_| ())
-}
 
 pub async fn set_limits(me: &Me, limits: &InboxLimits) -> Result<(), Fail> {
     let _: () = Client::new()?.signed(&me.signer(), Method::PUT, &paths::inbox_limits(&me.id), Some(limits)).await?;
@@ -206,4 +203,120 @@ pub async fn standing(me: &Me) -> Result<Standing, Fail> {
 
 pub async fn callers(me: &Me, ids: Vec<String>) -> Result<CallerStandings, Fail> {
     Client::new()?.signed(&me.signer(), Method::POST, &rating_paths::callers(&me.id), Some(&Callers { ids })).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collective_refusals_read_as_their_own_message() {
+        crate::i18n::within(crate::i18n::Lang::En, || {
+            for (code, key) in [(ErrorCode::Unreachable, "core.collective.talk.unreachable"), (ErrorCode::CopyRemoved, "core.collective.talk.unreachable"), (ErrorCode::PriceChanged, "core.collective.talk.price_changed"), (ErrorCode::QueueFull, "core.collective.talk.queue_full"), (ErrorCode::CreditKeyRotated, "core.collective.search.balance_out"), (ErrorCode::TooLarge, "core.collective.talk.too_large"), (ErrorCode::AlreadyStarted, "core.collective.talk.already_started"), (ErrorCode::RateLimited, "core.collective.talk.rate_limited"), (ErrorCode::SameCreditKey, "core.collective.rating.same_key"), (ErrorCode::RatingClosed, "core.collective.rating.closed")] {
+                let fail = Fail::Api(collective_protocol::ErrorBody::new(code));
+                assert_eq!(code_of(&fail), Some(code));
+                assert_eq!(failure(fail).to_string(), crate::i18n::t(key));
+            }
+            let other = Fail::App(AppError::Validation("x".into()));
+            assert_eq!(code_of(&other), None);
+            assert_eq!(failure(other).to_string(), "x");
+        });
+    }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit::{self, Fake};
+        use std::collections::HashMap;
+        use std::sync::{Arc, Mutex};
+
+        fn started(state: &AppState, profile: &str) {
+            crate::collective::save(state, profile, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_letter_goes_sealed_to_one_engram_and_its_reply_comes_back_only_to_the_sender() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("talk-roundtrip");
+            let (other, other_data) = p.another("Ayşe Kaya");
+            for id in [&p.id, &other] {
+                started(&p.state, id);
+            }
+            assert!(Me::of(&p.state, &p.data).is_ok() && Me::for_settings(&p.state, &p.data).is_ok());
+            let me = Me::of(&p.state, &p.data).unwrap();
+            let them = Me::of(&p.state, &other_data).unwrap();
+            let parts: Arc<Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
+            let store = Arc::clone(&parts);
+            fake.on("PUT", "/v1/messages/*", move |seen| {
+                store.lock().unwrap().insert(seen.path.clone(), seen.body.clone());
+                testkit::ok(serde_json::Value::Null)
+            });
+            let kept = Arc::clone(&parts);
+            fake.on("GET", "/v1/messages/*", move |seen| match kept.lock().unwrap().get(&seen.path) {
+                Some(bytes) => (200, bytes.clone()),
+                None => testkit::error(404, ErrorCode::UnknownId),
+            });
+            fake.json("POST", "/v1/messages/*", serde_json::Value::Null);
+            fake.on("POST", paths::MESSAGES, |seen| testkit::ok(serde_json::json!({ "id": seen.json()["id"], "held_micro": 1_500_000, "parts": 1 })));
+            let letter = Letter::text("Merhaba Ayşe, kitabı bitirdin mi?");
+            let id = new_id();
+            let to_key = hex::encode(them.key.verifying_key().to_bytes());
+            let sent = send(&me, Outgoing { id: &id, to: &other, to_key: &to_key, conversation: "ab12".repeat(8).as_str(), specters: &["bond".to_string()], price_micro: 2_000_000, letter: &letter, sent_by: SentBy::Agent }).await.unwrap();
+            assert_eq!(sent.held_micro, 1_500_000);
+            let asked = fake.seen("POST", paths::MESSAGES)[0].json();
+            assert_eq!((asked["to"].as_str(), asked["price_micro"].as_i64()), (Some(other.as_str()), Some(2_000_000)));
+            let stored = parts.lock().unwrap().values().next().unwrap().clone();
+            assert!(!String::from_utf8_lossy(&stored).contains("Merhaba"), "Collective only ever sees the sealed letter");
+
+            let incoming = Incoming { id: id.clone(), conversation: "ab12".repeat(8).as_str().into(), from: p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz".into(), photo: None, specters: vec!["bond".into()], price_micro: 2_000_000, bytes: stored.len() as u64, parts: 1, queued_at: 1, started: false };
+            fake.json("GET", paths::INBOX, serde_json::json!({ "messages": [incoming] }));
+            let waiting = inbox(&them).await.unwrap();
+            assert_eq!(waiting.len(), 1);
+            let opened = read(&them, &waiting[0]).await.unwrap();
+            assert_eq!(opened.head.text, "Merhaba Ayşe, kitabı bitirdin mi?");
+            assert!(opened.signed_by(&id, &me.key.verifying_key()), "the letter carries the sender's signature");
+            let stranger = Incoming { from_key: hex::encode(them.key.verifying_key().to_bytes()), ..waiting[0].clone() };
+            assert!(read(&them, &stranger).await.is_err(), "a letter that claims another sender doesn't open");
+
+            fake.on("POST", "/v1/messages/{id}/replies", |seen| testkit::ok(serde_json::json!({ "parts": 1, "held_micro": 0, "echo": seen.json()["id"] })));
+            reply(&them, &id, &hex::encode(me.key.verifying_key().to_bytes()), &Letter::text("Bitirdim, çok sevdim.")).await.unwrap();
+            let reply_id = fake.seen("POST", "/v1/messages/{id}/replies")[0].json()["id"].as_str().unwrap().to_string();
+            let back = read_reply(&me, &id, &reply_id, 1, &hex::encode(them.key.verifying_key().to_bytes())).await.unwrap();
+            assert_eq!(back.head.text, "Bitirdim, çok sevdim.");
+            assert!(read_reply(&them, &id, &reply_id, 1, &hex::encode(them.key.verifying_key().to_bytes())).await.is_err(), "only the sender can open the reply");
+
+            fake.json("POST", paths::TURNS, serde_json::json!({ "price_micro": 2_000_000, "held_micro": 300_000 }));
+            fake.json("GET", paths::OUTBOX, serde_json::json!({ "events": [] }));
+            fake.json("POST", "/v1/outbox/*", serde_json::Value::Null);
+            fake.json("PUT", "/v1/inbox/*", serde_json::Value::Null);
+            fake.json("PUT", "/v1/ratings/*", serde_json::json!({ "score": 8, "state": "pending" }));
+            fake.json("DELETE", "/v1/messages/{id}", serde_json::Value::Null);
+            fake.json("DELETE", "/v1/conversations/{id}", serde_json::Value::Null);
+            claim(&them, &id).await.unwrap();
+            requeue(&them, &id).await.unwrap();
+            finish(&them, &id, true).await.unwrap();
+            ack(&me, 7).await.unwrap();
+            assert!(outbox(&me).await.unwrap().events.is_empty());
+            cancel(&me, &id).await.unwrap();
+            cancel_conversation(&me, "ab12".repeat(8).as_str()).await.unwrap();
+            assert!(fake.seen("POST", &paths::claim(&id)).len() == 1 && fake.seen("POST", &paths::finish(&id)).len() == 1);
+            assert_eq!(fake.seen("POST", &paths::finish(&id))[0].json(), serde_json::json!({ "sent": true }));
+            assert!(fake.all().iter().all(|s| s.header(collective_protocol::headers::SIGNATURE).is_some() || s.method == "GET" && s.path == "/v1/version"), "every call is signed by the engram");
+        }
+
+        #[tokio::test]
+        async fn talking_needs_cloud_sync_and_a_server() {
+            let p = testkit::profile("talk-needs-sync");
+            std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
+            assert_eq!(Me::of(&p.state, &p.data).err().unwrap().to_string(), crate::i18n::t("core.collective.search.needs_sync"));
+            assert!(Me::for_settings(&p.state, &p.data).is_err());
+            started(&p.state, &p.id);
+            let me = Me::of(&p.state, &p.data).unwrap();
+            assert!(matches!(inbox(&me).await, Err(Fail::App(_))), "an unreachable server is an app error, not a refusal");
+            let mut local = crate::collective::load(&p.state, &p.id);
+            local.note = Some(crate::collective::Note::BalanceOut);
+            crate::collective::save(&p.state, &p.id, &local).unwrap();
+            assert!(Me::of(&p.state, &p.data).is_err(), "an engram out of balance can't talk");
+            assert!(Me::for_settings(&p.state, &p.data).is_ok(), "but can still change its settings");
+        }
+    }
 }

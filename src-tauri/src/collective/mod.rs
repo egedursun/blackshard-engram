@@ -20,6 +20,8 @@ pub mod outgoing;
 pub mod work;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub mod testkit;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

@@ -187,7 +187,7 @@ export function KeyRecovery({ onDone, onRenewed }: { onDone: (outcome: Collectiv
             <Check className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
             <div className="min-w-0 space-y-1">
               <p className="text-[14px] font-semibold text-foreground">{R.renewed}</p>
-              <p className="text-[13px] leading-6 text-muted-foreground">{stage.renewed.adopted ? R.renewedHere : R.renewedElsewhere}</p>
+              <p className="text-[13px] leading-6 text-muted-foreground">{stage.renewed.adoptError ? R.renewedNotEntered(stage.renewed.adoptError) : stage.renewed.adopted ? R.renewedHere : R.renewedElsewhere}</p>
             </div>
           </div>
           <CopyableKey value={stage.renewed.key} />

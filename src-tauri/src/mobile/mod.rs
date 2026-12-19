@@ -51,7 +51,7 @@ mod combined {
 use combined::Behaviour;
 const STAGING: &str = "mobile-staging";
 
-enum Order {
+pub(crate) enum Order {
     Disconnect(PeerId),
     Stop,
 }
@@ -251,6 +251,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         secrets::save(state, profile, &secrets)?;
     }
     let peer = key.public().to_peer_id();
+    let identity = key.clone();
     let (arrivals, mut incoming) = tokio::sync::mpsc::unbounded_channel();
     let mut swarm = build(key, cert, arrivals)?;
     for listen in [format!("/ip4/0.0.0.0/udp/{port}/webrtc-direct"), format!("/ip6/::/udp/{port}/webrtc-direct")] {
@@ -260,7 +261,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
     }
     #[cfg(debug_assertions)]
     if let Ok(addr) = format!("/ip4/127.0.0.1/tcp/{port}/ws").parse::<Multiaddr>() {
-        if swarm.listen_on(addr).is_ok() {
+        if swarm.listen_on(addr).is_ok() && !cfg!(test) {
             devtunnel::remember(profile, port);
             devtunnel::ensure(port);
         }
@@ -299,7 +300,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         }
     });
     let circuit = circuit::Circuit::new(Arc::clone(&shared_managed.link), Arc::clone(&shared_managed.lost));
-    tauri::async_runtime::spawn(managed::run(state.clone(), owner.clone(), peer, shared_managed, relay_orders));
+    tauri::async_runtime::spawn(managed::run(state.clone(), owner.clone(), identity, shared_managed, relay_orders));
     let state = state.clone();
     tauri::async_runtime::spawn(drive(swarm, orders_rx, relay_rx, circuit, move |event| match event {
         SwarmEvent::NewListenAddr { address, .. } => {
@@ -731,6 +732,37 @@ pub fn forget_profile(registry: &rusqlite::Connection, profile: &str) {
 }
 
 #[cfg(test)]
+pub(crate) mod testing {
+    use super::*;
+
+    pub fn node(profile: &str, devices: Vec<Device>) -> (PeerId, tokio::sync::mpsc::UnboundedReceiver<Order>) {
+        let key = identity::Keypair::generate_ed25519();
+        let peer = key.public().to_peer_id();
+        let (orders, rx) = tokio::sync::mpsc::unbounded_channel();
+        let secrets = Secrets { key: key.to_protobuf_encoding().unwrap(), cert: String::new(), port: 41_000, mode: Mode::Local, vapid: push::new_key(), devices };
+        let node = Node { peer, certhash: Arc::new(Mutex::new(Some("uEiCert".into()))), port: 41_000, secrets: Arc::new(Mutex::new(secrets)), store: Store::Sealed, connected: Arc::new(Mutex::new(HashSet::new())), orders, managed: managed::Shared::default() };
+        inner().lock().nodes.insert(profile.to_string(), node);
+        (peer, rx)
+    }
+
+    pub fn device(peer: &PeerId, trusted: bool) -> Device {
+        Device { id: peer.to_string(), name: "Mutfak iPhone".into(), paired_at: 5, last_seen: None, push: None, trusted }
+    }
+
+    pub fn invite(profile: &str, token: &str) {
+        inner().lock().pairing.insert(profile.to_string(), Pairing { token: token.to_string() });
+    }
+
+    pub fn is_stopped(order: Option<Order>) -> bool {
+        matches!(order, Some(Order::Stop))
+    }
+
+    pub fn is_disconnect(order: Option<Order>, peer: &PeerId) -> bool {
+        matches!(order, Some(Order::Disconnect(p)) if p == *peer)
+    }
+}
+
+#[cfg(test)]
 mod tests {
     #[test]
     fn phone_management_stays_on_the_desktop() {
@@ -738,5 +770,93 @@ mod tests {
             assert!(super::dispatch::refused(cmd), "{cmd}");
         }
         assert!(!super::dispatch::refused("mobile_overview"));
+    }
+
+    mod integration {
+        use super::super::testing;
+        use super::super::*;
+        use crate::collective::testkit;
+
+        #[tokio::test]
+        async fn unpairing_disconnects_the_phone_and_the_last_one_stops_the_node() {
+            let p = testkit::profile("mobile-unpair");
+            let (a, b) = (testing_peer(), testing_peer());
+            let (_, mut orders) = testing::node(&p.id, vec![testing::device(&a, true), testing::device(&b, false)]);
+            assert!(paired_any());
+            let shown = overview(&p.state, &p.id).unwrap();
+            assert_eq!(shown.devices.len(), 2);
+            assert!(shown.devices.iter().all(|d| !d.connected));
+            assert_eq!((shown.mode, shown.keychain, shown.managed), (Mode::Local, false, managed::Managed::Off));
+            set_mode(&p.state, &p.id, Mode::Managed).unwrap();
+            assert_eq!(mode_of(&p.id), Mode::Managed);
+            set_mode(&p.state, &p.id, Mode::Managed).unwrap();
+            assert_eq!(secrets::load(&p.state, &p.id).unwrap().unwrap().0.mode, Mode::Managed, "the mode is saved");
+            std::fs::create_dir_all(staging_dir(&p.state, &p.id).join(a.to_string())).unwrap();
+            unpair(&p.state, &p.id, &a.to_string()).unwrap();
+            assert!(testing::is_disconnect(orders.recv().await, &a));
+            assert!(!staging_dir(&p.state, &p.id).join(a.to_string()).exists(), "its staged files go with it");
+            assert!(crate::profiles::revoked_mobile(&p.state.registry_conn().unwrap(), &p.id).unwrap().contains(&a.to_string()));
+            assert_eq!(overview(&p.state, &p.id).unwrap().devices.len(), 1);
+            unpair(&p.state, &p.id, &b.to_string()).unwrap();
+            assert!(testing::is_disconnect(orders.recv().await, &b));
+            assert!(testing::is_stopped(orders.recv().await), "with no phone left the node stops");
+            assert!(port_of(&p.id).is_none());
+            let after = overview(&p.state, &p.id).unwrap();
+            assert!(after.devices.is_empty() && after.mode == Mode::Managed, "a stopped node still reads from what was saved");
+            assert!(unpair(&p.state, &p.id, &b.to_string()).is_err(), "no node, nothing to unpair");
+        }
+
+        #[tokio::test]
+        async fn an_invite_is_kept_until_used_or_cancelled_and_cancelling_an_idle_node_stops_it() {
+            let p = testkit::profile("mobile-invite");
+            let (_, mut orders) = testing::node(&p.id, Vec::new());
+            testing::invite(&p.id, "t0ken");
+            assert!(inviting(&p.id));
+            assert!(!take_pairing(&p.id, "t0kem") && !take_pairing(&p.id, "") && inviting(&p.id));
+            assert!(take_pairing(&p.id, "t0ken") && !inviting(&p.id));
+            testing::invite(&p.id, "again");
+            cancel_invite(&p.id);
+            assert!(!inviting(&p.id));
+            assert!(testing::is_stopped(orders.recv().await));
+            assert!(!constant_eq(b"ab", b"abc") && constant_eq(b"abc", b"abc"));
+        }
+
+        #[tokio::test]
+        async fn device_changes_are_saved_and_a_missing_node_is_reported() {
+            let p = testkit::profile("mobile-devices");
+            let phone = testing_peer();
+            assert!(add_device(&p.state, &p.id, testing::device(&phone, true)).is_err());
+            update_device(&p.state, &p.id, &phone.to_string(), |d| d.name = "x".into()).unwrap();
+            let (_, _orders) = testing::node(&p.id, Vec::new());
+            add_device(&p.state, &p.id, testing::device(&phone, true)).unwrap();
+            add_device(&p.state, &p.id, Device { name: "Salon iPad".into(), ..testing::device(&phone, true) }).unwrap();
+            assert_eq!(device_of(&p.id, &phone).unwrap().name, "Salon iPad", "pairing again replaces the device");
+            update_device(&p.state, &p.id, "unknown", |d| d.name = "never".into()).unwrap();
+            seen_now(&p.state, &p.id, &phone);
+            assert!(device_of(&p.id, &phone).unwrap().last_seen.is_some());
+            let stored = secrets::load(&p.state, &p.id).unwrap().unwrap().0;
+            assert_eq!(stored.devices.len(), 1);
+            assert!(identity_of(&p.id).is_some_and(|(_, hash)| hash == "uEiCert"));
+            assert!(vapid_of(&p.id).is_some_and(|v| !v.is_empty()));
+            assert_eq!(store_of(&p.id), Some(Store::Sealed));
+            assert!(route_of(&p.id).is_none());
+            notify(&p.id, "Deniz", "yeni mesaj", "chat");
+            forget_profile(&p.state.registry_conn().unwrap(), &p.id);
+            assert!(port_of(&p.id).is_none() && secrets::load(&p.state, &p.id).unwrap().is_none(), "forgetting a profile drops its phones");
+        }
+
+        #[test]
+        fn a_file_for_the_phone_gets_a_safe_name_in_its_own_folder() {
+            let p = testkit::profile("mobile-outgoing");
+            let path = outgoing(&p.state, &p.id, "../a/b\\c:d\u{7}.txt").unwrap();
+            assert!(path.starts_with(staging_dir(&p.state, &p.id).join("out")));
+            assert_eq!(path.file_name().unwrap(), ".. a b c d .txt");
+            assert_eq!(outgoing(&p.state, &p.id, " / ").unwrap().file_name().unwrap(), "file");
+            assert!(free_port(Some(0)) > 0);
+        }
+
+        fn testing_peer() -> PeerId {
+            identity::Keypair::generate_ed25519().public().to_peer_id()
+        }
     }
 }

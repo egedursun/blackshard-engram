@@ -150,9 +150,7 @@ pub async fn purchase(state: &AppState, vault: &Vault, package: &str, waive_with
 }
 
 pub async fn purchase_status(id: &str) -> AppResult<api::Purchase> {
-    if !id.chars().all(|c| c.is_ascii_hexdigit()) || id.len() != 32 {
-        return Err(AppError::Validation(crate::t!("core.collective.errors.unexpected")));
-    }
+    super::client::record_id(id)?;
     Ok(Client::new()?.json::<(), _>(Method::GET, &paths::purchase(id), &[], None).await?)
 }
 
@@ -257,6 +255,142 @@ mod tests {
             let older = Client::at(&serve(info(None, None)).await);
             assert_eq!(prices_with(&older).await.unwrap().storage_month_micro_per_gb, 1_000_000, "a server without prices in its version answer is read the old way");
             assert_eq!(packages_with(&older).await.unwrap().packages[0].price_cents, 4490);
+        }
+    
+        use crate::collective::testkit::{self, Fake, Sim};
+        use serde_json::json;
+
+        fn ledger() -> serde_json::Value {
+            json!({ "items": [{ "at": 5, "kind": "top_up", "amount_micro": 20_000_000, "copy": null }], "next_offset": 50, "total": 51, "page_size": 50 })
+        }
+
+        #[tokio::test]
+        async fn a_new_key_is_asked_for_by_email_and_kept_once_the_code_is_right() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("setup-new-key");
+            assert_eq!(verify_credit_key(&p.state, &p.data.vault, "123456").await.unwrap_err().to_string(), crate::t!("core.collective.start_again"), "no key was asked for yet");
+            fake.json("POST", paths::CREDIT_KEYS, json!({}));
+            new_credit_key(&p.id, "  deniz@example.test ").await.unwrap();
+            let asked = fake.seen("POST", paths::CREDIT_KEYS)[0].json();
+            assert_eq!(asked["email"], "deniz@example.test");
+            let key = asked["credit_key"].as_str().unwrap().to_string();
+            assert!(api::normalize_credit_key(&key).is_some());
+            fake.fail("POST", paths::CREDIT_KEYS_VERIFY, 400, ErrorCode::WrongCode);
+            assert_eq!(verify_credit_key(&p.state, &p.data.vault, "000000").await.unwrap_err().to_string(), crate::t!("core.collective.errors.wrong_code"));
+            assert!(keys::load(&p.state, &p.data.vault).unwrap().is_none(), "a wrong code keeps nothing");
+            fake.json("POST", paths::CREDIT_KEYS_VERIFY, json!({}));
+            let outcome = verify_credit_key(&p.state, &p.data.vault, " 123456 ").await.unwrap();
+            assert_eq!((outcome.key.as_str(), outcome.waiting), (key.as_str(), false));
+            assert_eq!(fake.seen("POST", paths::CREDIT_KEYS_VERIFY).last().unwrap().json()["code"], "123456");
+            assert_eq!(keys::load(&p.state, &p.data.vault).unwrap(), Some(key));
+            assert!(verify_credit_key(&p.state, &p.data.vault, "123456").await.is_err(), "a used request is gone");
+        }
+
+        #[tokio::test]
+        async fn an_existing_key_is_checked_normalised_and_its_balance_read_page_by_page() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("setup-use-key");
+            assert!(balance(&p.state, &p.data.vault, 0).await.unwrap().is_none(), "no key, no balance");
+            assert_eq!(use_credit_key(&p.state, &p.data.vault, "not a key").await.unwrap_err().to_string(), crate::t!("core.collective.invalid_credit_key"));
+            fake.fail("GET", paths::BALANCE, 404, ErrorCode::CreditKeyUnknown);
+            assert!(use_credit_key(&p.state, &p.data.vault, testkit::CREDIT_KEY).await.is_err());
+            fake.json("GET", paths::BALANCE, serde_json::to_value(testkit::balance(20_000_000)).unwrap());
+            let typed = testkit::CREDIT_KEY.to_lowercase().replace('-', " ");
+            let outcome = use_credit_key(&p.state, &p.data.vault, &typed).await.unwrap();
+            assert_eq!(outcome.key, testkit::CREDIT_KEY, "a key typed with spaces and small letters is the same key");
+            fake.json("GET", paths::LEDGER, ledger());
+            let (shown, page) = balance(&p.state, &p.data.vault, 50).await.unwrap().unwrap();
+            assert_eq!((shown.available_micro, page.total, page.next_offset), (20_000_000, 51, Some(50)));
+            assert_eq!(fake.seen("GET", paths::LEDGER)[0].query, "offset=50");
+
+            let mut local = crate::collective::load(&p.state, &p.id);
+            local.note = Some(crate::collective::Note::KeyRotated);
+            crate::collective::save(&p.state, &p.id, &local).unwrap();
+            use_credit_key(&p.state, &p.data.vault, testkit::CREDIT_KEY).await.unwrap();
+            assert_eq!(crate::collective::load(&p.state, &p.id).note, None, "entering a key clears the renewed-key note");
+            fake.fail("GET", paths::BALANCE, 402, ErrorCode::CreditKeyRotated);
+            assert!(balance(&p.state, &p.data.vault, 0).await.unwrap().is_none());
+            assert_eq!(crate::collective::load(&p.state, &p.id).note, Some(crate::collective::Note::KeyRotated), "a renewed key is told, not shown as an error");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_syncing_copy_moves_to_a_new_key_only_when_the_new_key_can_carry_it() {
+            let sim = Sim::start().await;
+            let p = testkit::profile("setup-move");
+            testkit::started(&p);
+            register(&p.state, &p.data.vault, testkit::PASSWORD).await.unwrap();
+            let local = crate::collective::load(&p.state, &p.id);
+            assert!(local.started && local.specters_pending && local.profile_pending);
+            let other = api::credit_key_from_bytes([9u8; 15]);
+            sim.fake.json("GET", paths::BALANCE, serde_json::to_value(testkit::balance(0)).unwrap());
+            sim.fake.fail("PUT", "/v1/copies/{id}/credit-key", 402, ErrorCode::InsufficientBalance);
+            let waiting = use_credit_key(&p.state, &p.data.vault, &other).await.unwrap();
+            assert!(waiting.waiting);
+            assert_eq!(waiting_key(&p.id).as_deref(), Some(other.as_str()));
+            assert_eq!(keys::load(&p.state, &p.data.vault).unwrap().as_deref(), Some(testkit::CREDIT_KEY), "the copy stays on the old key until the new one can carry it");
+            assert!(top_up(&p.state, &p.data.vault, 20, Some("BSC-SOMETHING-ELSE")).await.is_err(), "only the waiting key can be topped up by name");
+            sim.fake.json("POST", paths::DEV_TOP_UP, serde_json::to_value(testkit::balance(20_000_000)).unwrap());
+            top_up(&p.state, &p.data.vault, 20, Some(&other)).await.unwrap();
+            assert_eq!(sim.fake.seen("POST", paths::DEV_TOP_UP)[0].json()["credit_key"], other.as_str());
+            sim.fake.json("PUT", "/v1/copies/{id}/credit-key", serde_json::to_value(Sim::view(&sim.copy(&p.id))).unwrap());
+            let moved = finish_waiting_key(&p.state, &p.data.vault).await.unwrap();
+            assert!(!moved.waiting);
+            assert_eq!(keys::load(&p.state, &p.data.vault).unwrap(), Some(other.clone()));
+            assert!(waiting_key(&p.id).is_none());
+            assert!(finish_waiting_key(&p.state, &p.data.vault).await.is_err());
+            let change: api::CreditKeyChange = serde_json::from_slice(&sim.fake.seen("PUT", "/v1/copies/{id}/credit-key").last().unwrap().body).unwrap();
+            assert_eq!(change.credit_key, other);
+            drop_waiting_key(&p.id);
+            sim.fake.fail("PUT", "/v1/copies/{id}/credit-key", 503, ErrorCode::Unreachable);
+            assert!(use_credit_key(&p.state, &p.data.vault, testkit::CREDIT_KEY).await.is_err(), "a failed move keeps nothing");
+            assert_eq!(keys::load(&p.state, &p.data.vault).unwrap(), Some(other));
+        }
+
+        #[tokio::test]
+        async fn purchases_name_a_package_and_only_well_formed_ids_are_followed() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("setup-purchase");
+            assert!(purchase(&p.state, &p.data.vault, "credits-500", true, None).await.is_err(), "no key, no purchase");
+            testkit::started(&p);
+            let id = "cd".repeat(16);
+            let bought = json!({ "id": id, "status": "pending", "package": { "id": "credits-500", "credits": 500, "price_cents": 4490, "currency": "USD" }, "checkout_url": "https://pay.example/c" });
+            fake.json("POST", paths::PURCHASES, bought.clone());
+            assert_eq!(purchase(&p.state, &p.data.vault, "credits-500", true, None).await.unwrap().id, id);
+            assert_eq!(fake.seen("POST", paths::PURCHASES)[0].json(), json!({ "package": "credits-500", "waive_withdrawal": true }));
+            fake.json("GET", "/v1/purchases/{id}", bought.clone());
+            fake.json("POST", "/v1/dev/purchases/{id}/simulate", bought);
+            fake.json("POST", "/v1/purchases/{id}/simulate", json!({ "id": id, "status": "paid", "package": { "id": "credits-500", "credits": 500, "price_cents": 4490, "currency": "USD" } }));
+            assert_eq!(purchase_status(&id).await.unwrap().status, api::PurchaseStatus::Pending);
+            assert!(purchase_status("../credit-keys/balance").await.is_err());
+            assert!(simulate_payment("zz", true, true).await.is_err());
+            assert_eq!(fake.seen("GET", "/v1/purchases/{id}").len(), 1);
+            let path = paths::simulate_payment(&id);
+            fake.json("POST", &path, json!({ "id": id, "status": "paid", "package": { "id": "credits-500", "credits": 500, "price_cents": 4490, "currency": "USD" } }));
+            assert_eq!(simulate_payment(&id, true, false).await.unwrap().status, api::PurchaseStatus::Paid);
+            assert_eq!(fake.seen("POST", &path)[0].json(), json!({ "approve": true, "authenticated": false }));
+        }
+
+        #[tokio::test]
+        async fn notices_skip_announcements_during_maintenance_and_keep_only_a_real_support_address() {
+            let fake = Fake::current().await;
+            let info = |maintenance: Option<collective_protocol::Maintenance>, support: Option<&str>| json!({ "protocol": { "min": 1, "max": 9 }, "support_address": support, "maintenance": maintenance });
+            let announcement = json!({ "announcements": [{ "id": 1, "title": { "tr": "Yeni", "en": "New" }, "body": { "tr": "b", "en": "b" }, "starts_at": 1 }] });
+            fake.json("GET", collective_protocol::VERSION_PATH, info(None, Some("  destek@kurum.example ")));
+            fake.json("GET", paths::ANNOUNCEMENTS, announcement);
+            let shown = notices().await.unwrap();
+            assert_eq!((shown.announcements.len(), shown.support_address.as_deref(), shown.maintenance), (1, Some("destek@kurum.example"), None));
+            fake.fail("GET", paths::ANNOUNCEMENTS, 500, ErrorCode::Unknown);
+            fake.json("GET", collective_protocol::VERSION_PATH, info(None, Some("not an address")));
+            let shown = notices().await.unwrap();
+            assert!(shown.announcements.is_empty() && shown.support_address.is_none(), "an older server without announcements is fine");
+            let maintenance = collective_protocol::Maintenance { message: collective_protocol::Localized { tr: "bakım".into(), en: "maintenance".into() }, until: Some(10) };
+            fake.json("GET", collective_protocol::VERSION_PATH, info(Some(maintenance.clone()), None));
+            let before = fake.seen("GET", paths::ANNOUNCEMENTS).len();
+            assert_eq!(notices().await.unwrap().maintenance, Some(maintenance));
+            assert_eq!(fake.seen("GET", paths::ANNOUNCEMENTS).len(), before, "announcements are not asked for during maintenance");
+            std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
+            assert!(notices().await.is_err());
+            assert!(crate::collective::setup::prices().await.is_err() && packages().await.is_err());
         }
     }
 }

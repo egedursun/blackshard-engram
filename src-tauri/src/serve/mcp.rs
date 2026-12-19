@@ -25,7 +25,10 @@ const RESULT_CHARS: u32 = 500_000;
 pub const PROMPT: &str = "persona";
 pub const PERSONA_URI: &str = "blackshard://persona";
 pub const PROFILE_URI: &str = "blackshard://profile";
+#[cfg(not(test))]
 const MEMORY_WAIT: Duration = Duration::from_secs(20);
+#[cfg(test)]
+const MEMORY_WAIT: Duration = Duration::from_millis(50);
 const LIST_CHECK: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
@@ -39,9 +42,8 @@ pub const ARTIFACT_URI: &str = "blackshard://artifact/";
 pub const DRAWING_URI: &str = "blackshard://drawing/";
 pub const SONG_URI: &str = "blackshard://song/";
 
-#[derive(Clone)]
-pub struct PersonaServer {
-    app: AppHandle,
+pub struct PersonaServer<R: tauri::Runtime = tauri::Wry> {
+    app: AppHandle<R>,
     owner: String,
     stats: Arc<Stats>,
     unclaimed: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<String>>>>,
@@ -61,8 +63,14 @@ fn internal(e: impl std::fmt::Display) -> ErrorData {
     ErrorData::internal_error(e.to_string(), None)
 }
 
-impl PersonaServer {
-    pub(super) fn new(app: AppHandle, owner: String, stats: Arc<Stats>, cancel: tokio_util::sync::CancellationToken) -> Self {
+impl<R: tauri::Runtime> Clone for PersonaServer<R> {
+    fn clone(&self) -> Self {
+        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), unclaimed: Arc::clone(&self.unclaimed), peers: Arc::clone(&self.peers), listed: Arc::clone(&self.listed), sinks: Arc::clone(&self.sinks) }
+    }
+}
+
+impl<R: tauri::Runtime> PersonaServer<R> {
+    pub(super) fn new(app: AppHandle<R>, owner: String, stats: Arc<Stats>, cancel: tokio_util::sync::CancellationToken) -> Self {
         let server = Self { app, owner, stats, unclaimed: Arc::default(), peers: Arc::default(), listed: Arc::default(), sinks: Arc::default() };
         let watcher = server.clone();
         tauri::async_runtime::spawn(async move { watcher.announce_changes(cancel).await });
@@ -366,7 +374,7 @@ impl PersonaServer {
     }
 }
 
-impl ServerHandler for PersonaServer {
+impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
     fn get_info(&self) -> ServerConfig {
         let capabilities = ServerCapabilities::builder().enable_tools().enable_tool_list_changed().enable_prompts().enable_resources().build();
         let mut info = ServerConfig::new(capabilities).with_server_info(Implementation::new("blackshard", crate::VERSION));
@@ -551,13 +559,13 @@ mod tests {
 
     #[test]
     fn every_tool_that_can_return_a_large_result_asks_clients_for_room_for_all_of_it() {
-        for tool in [PersonaServer::become_tool("Deniz"), PersonaServer::instructions_tool("Deniz")] {
+        for tool in [PersonaServer::<tauri::Wry>::become_tool("Deniz"), PersonaServer::<tauri::Wry>::instructions_tool("Deniz")] {
             let wire = serde_json::to_value(&tool).unwrap();
             assert_eq!(wire["_meta"]["anthropic/maxResultSizeChars"], json!(RESULT_CHARS), "{}", tool.name);
             assert_eq!(wire["annotations"]["readOnlyHint"], json!(true), "{}", tool.name);
         }
         let Value::Object(meta) = json!({ "kept": 1 }) else { unreachable!() };
-        let search = PersonaServer::roomy(Tool::new("SearchIndexTool", "search", Arc::new(serde_json::Map::new())).with_meta(MetaObject(meta)));
+        let search = PersonaServer::<tauri::Wry>::roomy(Tool::new("SearchIndexTool", "search", Arc::new(serde_json::Map::new())).with_meta(MetaObject(meta)));
         let wire = serde_json::to_value(&search).unwrap();
         assert_eq!((wire["_meta"]["anthropic/maxResultSizeChars"].clone(), wire["_meta"]["kept"].clone()), (json!(RESULT_CHARS), json!(1)), "memory tools get room too and keep their own metadata");
     }

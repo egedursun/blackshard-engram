@@ -351,3 +351,105 @@ pub fn pending_ratings(conn: &Connection) -> AppResult<Vec<(String, i64)>> {
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::collective::testkit;
+
+        const C1: &str = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1";
+        const C2: &str = "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2";
+        const M1: &str = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
+        const O1: &str = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1";
+        const O2: &str = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
+        const NONE: &str = "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0";
+        const OTHER: &str = "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0";
+
+        fn message<'a>(id: &'a str, direction: &'a str, peer: &'a str, session: &'a str, specters: &'a [String], price: i64) -> NewTracked<'a> {
+            NewTracked { id, direction, peer, conversation: C1, session_id: session, chat_message: None, specters, price_micro: price, state: "queued" }
+        }
+
+        #[test]
+        fn threads_people_messages_and_tokens_are_kept_per_profile() {
+            let p = testkit::profile("threads");
+            let conn = p.data.conn().unwrap();
+            let caller = "c".repeat(32);
+            let human = crate::chat::store::create_session(&conn, "gelen", 1).unwrap().id;
+            let agent = crate::chat::store::create_session(&conn, "ajan", 2).unwrap().id;
+            let specters = vec!["bond".to_string()];
+            add_thread(&conn, &Thread { direction: "in".into(), peer: caller.clone(), conversation: C1.into(), kind: "h2a".into(), session_id: human.clone(), specters: specters.clone(), created_at: 3 }).unwrap();
+            add_thread(&conn, &Thread { direction: "out".into(), peer: caller.clone(), conversation: C2.into(), kind: "a2a".into(), session_id: agent.clone(), specters: vec![], created_at: 4 }).unwrap();
+            assert_eq!(thread(&conn, "in", &caller, C1).unwrap().unwrap().specters, specters);
+            assert!(thread(&conn, "out", &caller, C1).unwrap().is_none());
+            assert_eq!(thread_of_session(&conn, &human).unwrap().unwrap().kind, "h2a");
+            assert!(thread_of_session(&conn, &agent).unwrap().is_none(), "an agent's own thread isn't an incoming one");
+            assert_eq!(agent_threads(&conn, &agent).unwrap().len(), 1);
+            set_specters(&conn, &human, &["expert".to_string(), "probe".to_string()]).unwrap();
+            assert_eq!(thread_of_session(&conn, &human).unwrap().unwrap().specters, ["expert", "probe"]);
+
+            remember(&conn, &caller, "Ayşe", Some("cGhvdG8="), 5).unwrap();
+            remember(&conn, &caller, "Ayşe Kaya", None, 6).unwrap();
+            let known = person(&conn, &caller).unwrap().unwrap();
+            assert_eq!((known.name.as_str(), known.photo.as_deref(), known.saved, known.blocked), ("Ayşe Kaya", Some("cGhvdG8="), false, false), "a missing photo keeps the old one");
+            assert!(set_saved(&conn, &caller, true, 7).unwrap());
+            assert!(!set_saved(&conn, "nobody", true, 7).unwrap());
+            assert!(set_blocked(&conn, &caller, true, 8).unwrap());
+            assert_eq!(blocked(&conn).unwrap(), [caller.clone()]);
+            assert!(set_blocked(&conn, &caller, false, 9).unwrap());
+            assert!(blocked(&conn).unwrap().is_empty());
+            assert_eq!(name_of(&conn, &caller).as_deref(), Some("Ayşe Kaya"));
+            assert_eq!(people(&conn).unwrap().len(), 1);
+
+            track(&conn, message(M1, "in", &caller, &human, &specters, 2_000_000), 10).unwrap();
+            track(&conn, message(M1, "in", &caller, &human, &specters, 9), 11).unwrap();
+            assert_eq!(tracked(&conn, M1).unwrap().unwrap().price_micro, 2_000_000, "a message is tracked once");
+            set_owner_turn(&conn, M1, "trigger", &serde_json::json!({ "why": "saat" })).unwrap();
+            let waiting = waiting_owner_turns(&conn).unwrap();
+            assert_eq!((waiting.len(), waiting[0].payload["why"].as_str()), (1, Some("saat")));
+            set_chain(&conn, M1, M1).unwrap();
+            assert_eq!(chain_of_session(&conn, &human).unwrap().as_deref(), Some(M1));
+            add_chain_tokens(&conn, &human, 120).unwrap();
+            assert_eq!(chain_tokens(&conn, M1).unwrap(), 120);
+            for (id, state) in [(O1, "answered"), (O2, "dropped")] {
+                track(&conn, message(id, "out", &caller, &agent, &[], 0), 12).unwrap();
+                set_chain(&conn, id, M1).unwrap();
+                set_money(&conn, id, Some(300_000), None, 13).unwrap();
+                set_state(&conn, id, state, None, 14).unwrap();
+            }
+            set_money(&conn, O1, None, Some(250_000), 15).unwrap();
+            let (budget, spent) = chain_budget(&conn, M1).unwrap();
+            assert_eq!(budget, collective_protocol::conversations::owner_share(2_000_000));
+            assert_eq!(spent, 250_000, "what was charged counts, a dropped message doesn't");
+            assert_eq!(chain_budget(&conn, NONE).unwrap().0, 0);
+            set_state(&conn, O1, "answered", Some("done"), 16).unwrap();
+            set_state(&conn, O1, "answered", None, 17).unwrap();
+            assert_eq!(tracked(&conn, O1).unwrap().unwrap().reason.as_deref(), Some("done"), "a later state keeps the reason");
+            set_chat_message(&conn, O1, "chat-1", 18).unwrap();
+            assert_eq!(tracked_by_chat(&conn, "chat-1").unwrap().unwrap().id, O1);
+            assert_eq!(tracked_in(&conn, &agent).unwrap().len(), 2);
+            assert_eq!(tracked_conversation(&conn, &caller, C1).unwrap().len(), 3);
+
+            set_asked(&conn, M1, "Nasılsın?").unwrap();
+            add_answered(&conn, M1, "İyiyim.").unwrap();
+            add_answered(&conn, M1, "Sen?").unwrap();
+            assert_eq!(exchange(&conn, M1).unwrap(), ("Nasılsın?".to_string(), "İyiyim.\n\nSen?".to_string()));
+            assert_eq!(exchange(&conn, NONE).unwrap(), (String::new(), String::new()));
+            set_rating(&conn, O1, 4, "agent").unwrap();
+            assert_eq!(pending_ratings(&conn).unwrap(), [(O1.to_string(), 4)]);
+            rating_settled(&conn, O1, "sent", Some(99)).unwrap();
+            let rated = tracked(&conn, O1).unwrap().unwrap();
+            assert_eq!((rated.rating, rated.rating_state.as_deref(), rated.rating_by.as_deref(), rated.rating_until), (Some(4), Some("sent"), Some("agent"), Some(99)));
+            assert!(pending_ratings(&conn).unwrap().is_empty());
+
+            let hour = 3_600_000;
+            add_tokens(&conn, &caller, 100, 5 * hour).unwrap();
+            add_tokens(&conn, &caller, 50, 5 * hour + 10).unwrap();
+            add_tokens(&conn, OTHER, 7, 5 * hour).unwrap();
+            assert_eq!((tokens_this_hour(&conn, Some(&caller), 5 * hour).unwrap(), tokens_this_hour(&conn, None, 5 * hour).unwrap()), (150, 157));
+            add_tokens(&conn, &caller, 1, 9 * hour).unwrap();
+            assert_eq!(tokens_this_hour(&conn, Some(&caller), 5 * hour).unwrap(), 0, "hours older than two are dropped");
+            assert_eq!(hour_of(2 * hour - 1), 1);
+        }
+    }
+}

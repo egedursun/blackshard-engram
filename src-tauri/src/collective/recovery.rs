@@ -67,6 +67,7 @@ pub struct CopyView {
 pub struct Renewed {
     pub key: String,
     pub adopted: bool,
+    pub adopt_error: Option<String>,
     pub balance: BalanceView,
 }
 
@@ -115,10 +116,8 @@ pub async fn rotate(state: &AppState, vault: &Vault, key_id: &str) -> AppResult<
     let balance: api::Balance = client.with_token_json(Method::POST, paths::RECOVERY_ROTATE, &token()?, &Rotate { key_id: key_id.to_string(), new_credit_key: new.clone() }).await.map_err(expired)?;
     let mine = keys::load(state, vault)?.and_then(|k| api::normalize_credit_key(&k)).map(|k| hex::encode(api::credit_key_digest(&k)));
     let adopt = mine.is_none() || mine.as_deref() == Some(key_id);
-    if adopt {
-        setup::use_credit_key(state, vault, &new).await?;
-    }
-    Ok(Renewed { key: new, adopted: adopt, balance: balance.into() })
+    let adopt_error = if adopt { setup::use_credit_key(state, vault, &new).await.err().map(|e| e.to_string()) } else { None };
+    Ok(Renewed { key: new, adopted: adopt && adopt_error.is_none(), adopt_error, balance: balance.into() })
 }
 
 pub async fn copies() -> AppResult<Vec<CopyView>> {
@@ -174,3 +173,127 @@ pub async fn reveal(password: &str) -> AppResult<Vec<Revealed>> {
     Ok(out)
 }
 
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::collective::testkit::{self, Fake, Sim};
+        use serde_json::json;
+
+        fn key_entry(key: &str, available: i64) -> serde_json::Value {
+            let normalized = api::normalize_credit_key(key).unwrap();
+            json!({ "key_id": hex::encode(api::credit_key_digest(&normalized)), "credit_key": key, "balance": testkit::balance(available) })
+        }
+
+        #[tokio::test]
+        async fn the_recovery_email_lists_the_keys_and_marks_the_one_in_this_profile() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("recovery-keys");
+            testkit::started(&p);
+            assert_eq!(keys(&p.state, &p.data.vault).await.unwrap_err().to_string(), crate::t!("core.collective.recovery_expired"), "no session yet");
+            fake.json("POST", paths::RECOVERY, json!({}));
+            start(" deniz@example.test ").await.unwrap();
+            assert_eq!(fake.seen("POST", paths::RECOVERY)[0].json()["email"], "deniz@example.test");
+            fake.json("POST", paths::RECOVERY_VERIFY, json!({ "token": "rec-token", "expires_at": 9 }));
+            verify("deniz@example.test", " 111222 ").await.unwrap();
+            assert_eq!(recovery_token().as_deref(), Some("rec-token"));
+            let other = api::credit_key_from_bytes([3u8; 15]);
+            fake.json("GET", paths::RECOVERY_KEYS, json!({ "keys": [key_entry(testkit::CREDIT_KEY, 5), key_entry(&other, 7), { "key_id": "ff", "credit_key": null, "balance": testkit::balance(0) }] }));
+            let found = keys(&p.state, &p.data.vault).await.unwrap();
+            assert_eq!(found.iter().map(|k| k.in_this_profile).collect::<Vec<_>>(), [true, false, false]);
+            assert_eq!(fake.seen("GET", paths::RECOVERY_KEYS)[0].header("authorization").as_deref(), Some("Bearer rec-token"));
+            assert_eq!(use_key(&p.state, &p.data.vault, "ff").await.unwrap_err().to_string(), crate::t!("core.collective.recovery_key_unavailable"));
+            assert!(use_key(&p.state, &p.data.vault, "unknown").await.is_err());
+            fake.json("GET", paths::BALANCE, serde_json::to_value(testkit::balance(7)).unwrap());
+            let id = found[1].key_id.clone();
+            assert_eq!(use_key(&p.state, &p.data.vault, &id).await.unwrap().key, other);
+            fake.json("GET", paths::RECOVERY_COPIES, json!({ "copies": [{ "id": p.id, "bytes": 10, "last_sync_at": 4 }] }));
+            assert_eq!(copies().await.unwrap()[0].bytes, 10);
+
+            fake.fail("GET", paths::RECOVERY_COPIES, 401, ErrorCode::TokenExpired);
+            assert_eq!(copies().await.unwrap_err().to_string(), crate::t!("core.collective.recovery_expired"));
+            assert!(recovery_token().is_none(), "an expired token ends the session");
+            fake.json("GET", paths::RECOVERY_KEYS, json!("not keys"));
+            verify("deniz@example.test", "1").await.unwrap();
+            assert!(keys(&p.state, &p.data.vault).await.is_err());
+            finish();
+            assert!(recovery_token().is_none());
+        }
+
+        #[tokio::test]
+        async fn a_renewed_key_is_never_lost_even_when_entering_it_here_fails() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("recovery-rotate");
+            fake.json("POST", paths::RECOVERY_VERIFY, json!({ "token": "t", "expires_at": 9 }));
+            verify("a@example.test", "1").await.unwrap();
+            fake.json("GET", paths::RECOVERY_KEYS, json!({ "keys": [key_entry(testkit::CREDIT_KEY, 5)] }));
+            let id = keys(&p.state, &p.data.vault).await.unwrap()[0].key_id.clone();
+            assert!(rotate(&p.state, &p.data.vault, "not-listed").await.is_err());
+            fake.json("POST", paths::RECOVERY_ROTATE, serde_json::to_value(testkit::balance(5)).unwrap());
+            fake.fail("GET", paths::BALANCE, 503, ErrorCode::Unreachable);
+            let renewed = rotate(&p.state, &p.data.vault, &id).await.unwrap();
+            assert!(api::normalize_credit_key(&renewed.key).is_some(), "the new key comes back to be saved");
+            assert!(!renewed.adopted && renewed.adopt_error.is_some(), "and the profile is told it wasn't entered");
+            let asked: api::Rotate = serde_json::from_slice(&fake.seen("POST", paths::RECOVERY_ROTATE)[0].body).unwrap();
+            assert_eq!((asked.key_id, asked.new_credit_key), (id.clone(), renewed.key.clone()));
+
+            fake.json("GET", paths::BALANCE, serde_json::to_value(testkit::balance(5)).unwrap());
+            let renewed = rotate(&p.state, &p.data.vault, &id).await.unwrap();
+            assert!(renewed.adopted && renewed.adopt_error.is_none());
+            assert_eq!(keys::load(&p.state, &p.data.vault).unwrap(), Some(renewed.key.clone()));
+
+            let other = api::credit_key_from_bytes([4u8; 15]);
+            fake.json("GET", paths::RECOVERY_KEYS, json!({ "keys": [key_entry(&other, 5)] }));
+            let id = keys(&p.state, &p.data.vault).await.unwrap()[0].key_id.clone();
+            let elsewhere = rotate(&p.state, &p.data.vault, &id).await.unwrap();
+            assert!(!elsewhere.adopted && elsewhere.adopt_error.is_none(), "a key this profile doesn't use is renewed but not entered");
+            assert_eq!(keys::load(&p.state, &p.data.vault).unwrap(), Some(renewed.key));
+            fake.fail("POST", paths::RECOVERY_ROTATE, 403, ErrorCode::NotPermitted);
+            assert_eq!(rotate(&p.state, &p.data.vault, &id).await.unwrap_err().to_string(), crate::t!("core.collective.recovery_expired"));
+        }
+
+        #[tokio::test]
+        async fn the_recovery_email_changes_with_a_code_to_the_old_and_the_new_address() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("recovery-email");
+            assert!(recovery_email(&p.state, &p.data.vault).await.unwrap().is_none());
+            assert!(email_change_start(&p.state, &p.data.vault).await.is_err());
+            assert!(email_change(&p.state, &p.data.vault, "1", "b@example.test").await.is_err());
+            assert!(email_change_confirm(&p.state, &p.data.vault, "1").await.is_err());
+            testkit::started(&p);
+            fake.json("GET", paths::EMAIL_CHANGE, json!({ "masked": "d•••@example.test" }));
+            assert_eq!(recovery_email(&p.state, &p.data.vault).await.unwrap().as_deref(), Some("d•••@example.test"));
+            fake.json("POST", paths::EMAIL_CHANGE_START, json!({}));
+            fake.json("POST", paths::EMAIL_CHANGE, json!({}));
+            fake.json("POST", paths::EMAIL_CHANGE_CONFIRM, json!({ "masked": "b•••@example.test" }));
+            email_change_start(&p.state, &p.data.vault).await.unwrap();
+            email_change(&p.state, &p.data.vault, " 12 ", " b@example.test ").await.unwrap();
+            assert_eq!(email_change_confirm(&p.state, &p.data.vault, " 34 ").await.unwrap(), "b•••@example.test");
+            let changed = fake.seen("POST", paths::EMAIL_CHANGE)[0].json();
+            assert_eq!((changed["code"].as_str(), changed["email"].as_str()), (Some("12"), Some("b@example.test")));
+            assert_eq!(fake.seen("POST", paths::EMAIL_CHANGE_CONFIRM)[0].json()["code"], "34");
+            for seen in [&fake.seen("POST", paths::EMAIL_CHANGE_START)[0], &fake.seen("POST", paths::EMAIL_CHANGE)[0]] {
+                assert_eq!(seen.header(CREDIT_KEY_HEADER).as_deref(), Some(testkit::CREDIT_KEY));
+            }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_password_names_the_copies_it_opens_and_a_wrong_one_just_opens_nothing() {
+            let sim = Sim::start().await;
+            let p = testkit::profile("recovery-reveal");
+            testkit::started(&p);
+            crate::collective::setup::register(&p.state, &p.data.vault, testkit::PASSWORD).await.unwrap();
+            crate::collective::sync::run(&p.state, std::sync::Arc::clone(&p.data), std::sync::Arc::new(|_, _, _| {})).await.unwrap();
+            sim.fake.json("POST", paths::RECOVERY_VERIFY, json!({ "token": "t", "expires_at": 9 }));
+            verify("a@example.test", "1").await.unwrap();
+            let gone = "e".repeat(32);
+            sim.fake.json("GET", paths::RECOVERY_COPIES, json!({ "copies": [{ "id": p.id, "bytes": 10, "last_sync_at": 4 }, { "id": gone, "bytes": 0, "last_sync_at": null }] }));
+            let found = reveal(testkit::PASSWORD).await.unwrap();
+            assert_eq!(found[0].card.as_ref().and_then(|c| c.name.as_deref()), Some("Deniz Aksu"));
+            assert!(found[1].card.is_none() && found[1].error.is_some(), "a copy that can't be reached says why");
+            let wrong = reveal("başka-şifre-0").await.unwrap();
+            assert!(wrong[0].card.is_none() && wrong[0].error.is_none());
+        }
+    }
+}

@@ -145,11 +145,18 @@ fn routes(grant: &Grant, hosts: &[String], ips: &[IpAddr], collective: String) -
     (route, tcp)
 }
 
-async fn grant(state: &AppState, profile: &str, peer: PeerId) -> Result<(Grant, Vec<String>, Vec<IpAddr>, String), Managed> {
+pub fn grant_request(profile: &str, identity: &libp2p::identity::Keypair, unix_seconds: i64) -> GrantRequest {
+    let peer = identity.public().to_peer_id().to_string();
+    let minute = unix_seconds.div_euclid(60);
+    let proof = identity.sign(proto::grant_message(profile, &peer, minute).as_bytes()).ok().map(|signature| proto::GrantProof { minute, signature: hex::encode(signature) });
+    GrantRequest { peer, proof }
+}
+
+async fn grant(state: &AppState, profile: &str, identity: &libp2p::identity::Keypair) -> Result<(Grant, Vec<String>, Vec<IpAddr>, String), Managed> {
     let key = credit_key(state, profile).ok_or(Managed::Sync)?;
     let base = server_url().map_err(|_| Managed::Offline)?;
     let client = Client::new().map_err(|_| Managed::Offline)?;
-    let body = GrantRequest { peer: peer.to_string() };
+    let body = grant_request(profile, identity, chrono::Utc::now().timestamp());
     let granted = client.json::<_, Grant>(reqwest::Method::PUT, &proto::paths::grant(profile), &[(CREDIT_KEY_HEADER, &key)], Some(&body)).await;
     match granted {
         Ok(grant) => {
@@ -175,7 +182,7 @@ pub enum Relay {
     Stop,
 }
 
-pub async fn run(state: AppState, profile: String, peer: PeerId, shared: Shared, relay: mpsc::UnboundedSender<Relay>) {
+pub async fn run(state: AppState, profile: String, identity: libp2p::identity::Keypair, shared: Shared, relay: mpsc::UnboundedSender<Relay>) {
     let mut listening = false;
     let mut pause = Duration::from_secs(REGRANT_SECS);
     loop {
@@ -195,7 +202,7 @@ pub async fn run(state: AppState, profile: String, peer: PeerId, shared: Shared,
             set(&shared, Managed::Connecting);
         }
         let asked = tokio::time::Instant::now();
-        let wait = match grant(&state, &profile, peer).await {
+        let wait = match grant(&state, &profile, &identity).await {
             Ok((grant, hosts, ips, collective)) => {
                 let (route, tcp) = routes(&grant, &hosts, &ips, collective);
                 *shared.route.lock() = Some(route);
@@ -485,6 +492,23 @@ mod tests {
         assert_eq!(tcp[2].to_string(), format!("/ip6/2001:db8::7/tcp/4001/p2p/{}", g.relay_peer));
         assert_eq!(hosts_of(&grant(&[]), "https://collective.example.com:8443"), ["collective.example.com"]);
         assert_eq!(hosts_of(&grant(&[]), "http://127.0.0.1:7900"), ["127.0.0.1"]);
+    }
+
+    #[test]
+    fn the_grant_request_proves_the_desktop_holds_its_peer_key() {
+        let identity = libp2p::identity::Keypair::ed25519_from_bytes([7u8; 32]).unwrap();
+        let copy = "0123456789abcdef0123456789abcdef";
+        let request = grant_request(copy, &identity, 1_766_000_000);
+        assert_eq!(request.peer, identity.public().to_peer_id().to_string());
+        assert_eq!(request.peer, "12D3KooWRawPbxPtP1eZaJpumGnyWX2DcUyd3RQnydr3eAto4Az7", "the protocol crate reads libp2p peer ids the same way");
+        assert_eq!(request.proof.as_ref().unwrap().signature, "99fa6481e100985e06e880a0a56370e5742b79169aa0715be356ed99669ac2ec8e8ff79c10819f21696eb085b7422db3b25602e44fb646a592cba9dcb564220d", "the published vector");
+        assert_eq!(proto::verify_grant(copy, &request, 1_766_000_030), Ok(()));
+        assert_eq!(proto::peer_key(&request.peer).map(|k| k.to_bytes().to_vec()), identity.public().try_into_ed25519().ok().map(|k| k.to_bytes().to_vec()));
+        let fresh = libp2p::identity::Keypair::generate_ed25519();
+        let now = chrono::Utc::now().timestamp();
+        assert_eq!(proto::verify_grant(copy, &grant_request(copy, &fresh, now), now), Ok(()));
+        let json = serde_json::to_value(grant_request(copy, &fresh, now)).unwrap();
+        assert!(json["proof"]["signature"].as_str().unwrap().len() == 128 && json["proof"]["minute"].as_i64() == Some(now.div_euclid(60)));
     }
 
     #[test]

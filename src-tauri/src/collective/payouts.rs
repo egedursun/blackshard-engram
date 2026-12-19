@@ -145,6 +145,7 @@ pub async fn withdraw(state: &AppState, vault: &Vault, credits_micro: i64, net_c
 }
 
 pub async fn status(state: &AppState, vault: &Vault, id: &str) -> AppResult<PayoutView> {
+    super::client::record_id(id)?;
     let key = key(state, vault)?;
     let got: Payout = Client::new()?.json::<(), _>(Method::GET, &paths::payout(id), &[(CREDIT_KEY_HEADER, &key)], None).await.map_err(failure)?;
     Ok(got.into())
@@ -157,6 +158,81 @@ pub async fn simulate_mature(state: &AppState, vault: &Vault) -> AppResult<()> {
 }
 
 pub async fn simulate(id: &str, paid: bool) -> AppResult<()> {
+    super::client::record_id(id)?;
     let _: () = Client::new()?.json(Method::POST, &paths::simulate_payout(id), &[], Some(&SimulatePayout { paid })).await.map_err(failure)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_payout_state_has_a_name_the_interface_knows() {
+        assert_eq!([AccountStatus::Missing, AccountStatus::Pending, AccountStatus::Ready, AccountStatus::Declined, AccountStatus::Unknown].map(account_name), ["missing", "pending", "ready", "declined", "missing"]);
+        assert_eq!([Checkout::Simulated, Checkout::Hosted, Checkout::Unavailable, Checkout::Internal, Checkout::Unknown].map(provider_name), ["simulated", "hosted", "unavailable", "internal", "unknown"]);
+        assert_eq!([PayoutStatus::Requested, PayoutStatus::Rejected, PayoutStatus::Pending, PayoutStatus::Paid, PayoutStatus::Failed, PayoutStatus::Unknown].map(status_name), ["requested", "rejected", "pending", "paid", "failed", "unknown"]);
+    }
+
+    #[test]
+    fn payout_refusals_read_as_their_own_message() {
+        crate::i18n::within(crate::i18n::Lang::En, || {
+            for (code, key) in [(ErrorCode::PaymentsUnavailable, "core.collective.payouts.unavailable"), (ErrorCode::InsufficientEarnings, "core.collective.payouts.insufficient"), (ErrorCode::PayoutAccountMissing, "core.collective.payouts.account_missing"), (ErrorCode::PayoutBelowFee, "core.collective.payouts.below_fee"), (ErrorCode::PriceChanged, "core.collective.payouts.quote_changed"), (ErrorCode::NotPermitted, "core.collective.payouts.not_permitted")] {
+                assert_eq!(failure(Fail::Api(collective_protocol::ErrorBody::new(code))).to_string(), crate::i18n::t(key));
+                assert!(!crate::i18n::t(key).starts_with("core."), "{key} is translated");
+            }
+            assert_eq!(failure(Fail::Api(collective_protocol::ErrorBody::new(ErrorCode::WrongCode))).to_string(), crate::t!("core.collective.errors.wrong_code"));
+        });
+    }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit::{self, Fake};
+        use serde_json::json;
+
+        fn payout(id: &str, status: &str) -> serde_json::Value {
+            json!({ "id": id, "credits_micro": 5_000_000, "gross_cents": 450, "fee_cents": 30, "net_cents": 420, "status": status, "created_at": 10, "completed_at": null })
+        }
+
+        #[tokio::test]
+        async fn earnings_go_out_through_the_credit_key_and_ids_never_leave_the_path() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("payouts");
+            assert!(list(&p.state, &p.data.vault, 0).await.is_err(), "no credit key, nothing to list");
+            testkit::started(&p);
+            let id = "ab".repeat(16);
+            fake.json("GET", paths::PAYOUTS, json!({ "provider": "hosted", "account": { "status": "ready", "onboarding_url": null }, "rate_micro_usd": 900_000, "items": [payout(&id, "paid")], "total": 1, "next_offset": null }));
+            let listed = list(&p.state, &p.data.vault, 50).await.unwrap();
+            assert_eq!((listed.provider, listed.account, listed.items[0].status, listed.total), ("hosted", "ready", "paid", 1));
+            let asked = fake.seen("GET", paths::PAYOUTS);
+            assert_eq!(asked[0].query, "offset=50");
+            assert_eq!(asked[0].header(CREDIT_KEY_HEADER).as_deref(), Some(testkit::CREDIT_KEY));
+
+            fake.json("POST", paths::ACCOUNT, json!({ "status": "pending", "onboarding_url": "https://pay.example/onboard" }));
+            assert_eq!(open_account(&p.state, &p.data.vault).await.unwrap(), ("pending", Some("https://pay.example/onboard".into())));
+            fake.json("POST", paths::SIMULATE_ACCOUNT, json!({ "status": "declined" }));
+            assert_eq!(simulate_account(&p.state, &p.data.vault, false).await.unwrap(), "declined");
+            assert_eq!(fake.seen("POST", paths::SIMULATE_ACCOUNT)[0].json(), json!({ "approve": false }));
+
+            fake.json("POST", paths::QUOTE, json!({ "credits_micro": 5_000_000, "rate_micro_usd": 900_000, "gross_cents": 450, "fee_cents": 30, "net_cents": 420, "expires_at": 99 }));
+            assert_eq!(quote(&p.state, &p.data.vault, 5_000_000).await.unwrap().net_cents, 420);
+            fake.fail("POST", paths::PAYOUTS, 409, ErrorCode::PriceChanged);
+            assert_eq!(withdraw(&p.state, &p.data.vault, 5_000_000, 421).await.unwrap_err().to_string(), crate::t!("core.collective.payouts.quote_changed"));
+            fake.json("POST", paths::PAYOUTS, payout(&id, "requested"));
+            assert_eq!(withdraw(&p.state, &p.data.vault, 5_000_000, 420).await.unwrap().status, "requested");
+            assert_eq!(fake.seen("POST", paths::PAYOUTS).last().unwrap().json(), json!({ "credits_micro": 5_000_000, "net_cents": 420 }));
+
+            fake.json("GET", "/v1/payouts/{id}", payout(&id, "pending"));
+            assert_eq!(status(&p.state, &p.data.vault, &id).await.unwrap().status, "pending");
+            for bad in ["../credit-keys/balance", "", &"g".repeat(32)] {
+                assert!(status(&p.state, &p.data.vault, bad).await.is_err(), "{bad}");
+                assert!(simulate(bad, true).await.is_err(), "{bad}");
+            }
+            assert_eq!(fake.seen("GET", "/v1/payouts/{id}").len(), 1, "a malformed id never reaches the server");
+            fake.json("POST", "/v1/dev/payouts/{id}/simulate", serde_json::Value::Null);
+            simulate(&id, true).await.unwrap();
+            fake.on("POST", collective_protocol::earnings::paths::SIMULATE_MATURE, |_| (200, Vec::new()));
+            simulate_mature(&p.state, &p.data.vault).await.unwrap();
+        }
+    }
 }

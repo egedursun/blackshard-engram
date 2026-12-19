@@ -452,27 +452,61 @@ mod tests {
         "MAX_FILES", "STREAM_AFTER_CHARS", "RESEND_SECONDS", "KEY_PAGE", "PPM", "FIRST", "SHOWN", "PAGE", "EXPERT", "PROBE",
     ];
 
+    fn is_test_file(name: &str) -> bool {
+        let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+        file == "tests.rs" || file.ends_with("_tests.rs") || file.contains(".test.") || name.split(['/', '\\']).any(|part| part == "test" || part == "tests")
+    }
+
+    fn production_part(text: &str) -> String {
+        let lines: Vec<&str> = text.lines().collect();
+        let cut = lines.windows(2).position(|w| w[0].trim() == "#[cfg(test)]" && w[1].trim_start().starts_with("mod ")).unwrap_or(lines.len());
+        lines[..cut].join("\n")
+    }
+
+    fn literal_numbers(name: &str, text: &str, rust: bool) -> Vec<String> {
+        if is_test_file(name) {
+            return Vec::new();
+        }
+        let text = if rust { production_part(text) } else { text.to_string() };
+        let mut found = Vec::new();
+        for (n, line) in text.lines().enumerate() {
+            let declared = if rust { line.trim().strip_prefix("pub(crate) const ").or_else(|| line.trim().strip_prefix("pub const ")).or_else(|| line.trim().strip_prefix("const ")) } else { line.strip_prefix("export const ").or_else(|| line.strip_prefix("const ")) };
+            let Some(rest) = declared else { continue };
+            let constant: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if constant.is_empty() || constant.chars().any(|c| c.is_ascii_lowercase()) || TECHNICAL.contains(&constant.as_str()) {
+                continue;
+            }
+            let value = rest.split_once('=').map(|(_, v)| v).unwrap_or("");
+            let literal = value.char_indices().any(|(i, c)| c.is_ascii_digit() && !value[..i].chars().last().is_some_and(|p| p.is_ascii_alphanumeric() || p == '_' || p == '.'));
+            let derived = value.contains("RULES") || value.contains("LOCAL");
+            if literal && !derived && !value.contains('"') && !value.contains('`') {
+                found.push(format!("{name}:{}: {}", n + 1, line.trim()));
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_rules_scan_reads_production_code_and_leaves_tests_their_fixtures() {
+        let rust = "pub const STORAGE_CREDITS: i64 = 2;\nconst FROM_RULES: i64 = RULES.max_custom;\nconst PAGE: usize = 50;\nconst NAME: &str = \"v2\";\n#[cfg(test)]\npub fn at() {}\nconst AFTER_HELPER: i64 = 3;\n#[cfg(test)]\nmod tests {\n    const FIXTURE: i64 = 1_000_000;\n}\n";
+        let found = literal_numbers("src-tauri/src/collective/x.rs", rust, true);
+        assert_eq!(found, ["src-tauri/src/collective/x.rs:1: pub const STORAGE_CREDITS: i64 = 2;", "src-tauri/src/collective/x.rs:7: const AFTER_HELPER: i64 = 3;"]);
+        assert!(literal_numbers("src-tauri/src/collective/tests.rs", rust, true).is_empty());
+        assert!(literal_numbers("src-tauri/src/collective/server_setting/tests.rs", rust, true).is_empty());
+        let ts = "export const MAX_SPECTERS = 5;\nconst SHOWN = 8;\nconst LIMIT = RULES.maxSpecters;\n";
+        assert_eq!(literal_numbers("src/pages/collective/limits.ts", ts, false), ["src/pages/collective/limits.ts:1: export const MAX_SPECTERS = 5;"]);
+        for name in ["src/pages/collective/limits.test.tsx", "src/pages/collective/limits.integration.test.ts", "src/lib/api/test/fixtures.ts"] {
+            assert!(literal_numbers(name, ts, false).is_empty(), "{name}");
+        }
+    }
+
     #[test]
     fn collective_code_takes_its_numbers_from_the_rules() {
         let mut found = Vec::new();
         for dir in COLLECTIVE_CODE {
             for extension in ["rs", "ts", "tsx"] {
                 for (name, text) in files(dir, extension) {
-                    for (n, line) in text.lines().enumerate() {
-                        let rust = extension == "rs";
-                        let declared = if rust { line.trim().strip_prefix("pub(crate) const ").or_else(|| line.trim().strip_prefix("pub const ")).or_else(|| line.trim().strip_prefix("const ")) } else { line.strip_prefix("export const ").or_else(|| line.strip_prefix("const ")) };
-                        let Some(rest) = declared else { continue };
-                        let constant: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
-                        if constant.is_empty() || constant.chars().any(|c| c.is_ascii_lowercase()) || TECHNICAL.contains(&constant.as_str()) {
-                            continue;
-                        }
-                        let value = rest.split_once('=').map(|(_, v)| v).unwrap_or("");
-                        let literal = value.char_indices().any(|(i, c)| c.is_ascii_digit() && !value[..i].chars().last().is_some_and(|p| p.is_ascii_alphanumeric() || p == '_' || p == '.'));
-                        let derived = value.contains("RULES") || value.contains("LOCAL");
-                        if literal && !derived && !value.contains('"') && !value.contains('`') {
-                            found.push(format!("{name}:{}: {}", n + 1, line.trim()));
-                        }
-                    }
+                    found.extend(literal_numbers(&name, &text, extension == "rs"));
                 }
             }
         }

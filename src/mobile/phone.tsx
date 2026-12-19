@@ -13,7 +13,7 @@ import App, { expectProfile } from "@/App";
 
 import { fileUrlFor, listenForPages, registerWorker, reloadWhenIdle, serveFiles } from "./bridge";
 import { PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
-import { Link, RemoteError, savePairing, storedPairing, storedPairings, ticketFrom, type Account, type Hello, type Joined, type Pairing, type Ticket } from "./link";
+import { forgetPairing, Link, RemoteError, savePairing, storedPairing, storedPairings, ticketFrom, type Account, type Hello, type Joined, type Pairing, type Ticket } from "./link";
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
 
@@ -191,7 +191,11 @@ export function Phone() {
 
   const fail = useCallback(
     (err: unknown) => {
-      if (err instanceof RemoteError && err.code === "unpaired") setScreen({ kind: "unpaired" });
+      if (err instanceof RemoteError && err.code === "unpaired") {
+        const here = storedPairing();
+        if (here) forgetPairing(here.profile);
+        setScreen({ kind: "unpaired" });
+      }
       else if (err instanceof RemoteError && err.code === "locked") setScreen((current) => ({ kind: "locked", name: current.kind === "locked" ? current.name : (storedPairing()?.name ?? ""), error: null, busy: false }));
       else unreachableNow();
     },
@@ -501,7 +505,7 @@ export function Phone() {
     case "unreachable":
       return (
         <Stage icon={<WifiOff className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.unreachableTitle} body={unreachableBody}>
-          <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => pairing && void open(pairing)}>
+          <Button size="lg" className="h-12 rounded-xl text-[15px]" onClick={() => (pairing ? void open(pairing) : pending && void pair(pending))}>
             <RefreshCw /> {P.retry}
           </Button>
           <Button size="lg" variant="outline" className="h-12 rounded-xl text-[15px]" onClick={() => setScreen({ kind: "scan", message: P.rescanHint })}>

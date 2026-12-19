@@ -360,3 +360,79 @@ pub async fn collective_callers_standing(state: State<'_, AppState>, peers: Vec<
     let found = crate::collective::ratings::callers(&state, &data, ids).await?;
     Ok(found.into_iter().map(|(peer, standing)| CallerStanding { peer, standing }).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_peer_must_be_a_lowercase_copy_id() {
+        assert_eq!(valid_peer(&"AB".repeat(16)).unwrap(), "ab".repeat(16));
+        for bad in ["", "../x", &"g".repeat(32), &"a".repeat(31)] {
+            assert!(valid_peer(bad).is_err(), "{bad}");
+        }
+    }
+
+    mod integration {
+        use super::*;
+        use crate::caller::Caller;
+        use crate::collective::testkit::{self, Fake};
+        use tauri::Manager;
+
+        #[tokio::test]
+        async fn talking_in_person_keeps_one_thread_per_person_and_unsaving_drops_only_an_empty_one() {
+            let p = testkit::profile("commands-talk");
+            let peer = "ab".repeat(16);
+            let conn = p.data.conn().unwrap();
+            let first = ensure_thread(&conn, &peer, "Ayşe Kaya", Some("cGhvdG8="), 1).unwrap();
+            assert_eq!(first.title, "Ayşe Kaya");
+            assert_eq!(ensure_thread(&conn, &peer, "Ayşe", None, 2).unwrap().id, first.id, "talking again opens the same thread");
+            let nameless = ensure_thread(&conn, &"cd".repeat(16), "  ", None, 3).unwrap();
+            assert_eq!(nameless.title, "cd".repeat(16));
+            threads::set_saved(&conn, &peer, true, 4).unwrap();
+            drop(conn);
+
+            let app = p.app();
+            let state = app.state::<AppState>();
+            let view = collective_thread(Caller::current(), state.clone(), first.id.clone()).await.unwrap().unwrap();
+            assert_eq!((view.thread.peer.as_str(), view.person.map(|p| p.name)), (peer.as_str(), Some("Ayşe".to_string())));
+            assert!(view.messages.is_empty());
+            assert!(collective_thread(Caller::current(), state.clone(), "0".repeat(32)).await.unwrap().is_none());
+            collective_thread_specters(Caller::current(), state.clone(), first.id.clone(), vec!["bond".into()]).await.unwrap();
+            let people = collective_people(Caller::current(), state.clone()).await.unwrap();
+            assert_eq!(people.iter().find(|x| x.peer == peer).map(|x| (x.name.as_str(), x.saved)), Some(("Ayşe", true)));
+            assert!(collective_agent_conversations(Caller::current(), state.clone(), first.id.clone()).await.unwrap().is_empty());
+            assert!(!collective_paid_rule(Caller::current(), state.clone()).await.unwrap());
+            assert!(collective_set_paid_rule(Caller::current(), state.clone(), true).await.unwrap());
+            assert!(collective_paid_rule(Caller::current(), state.clone()).await.unwrap());
+            assert!(collective_letters(Caller::current(), state.clone(), peer.clone()).await.unwrap().is_empty());
+            assert!(collective_letters(Caller::current(), state.clone(), "../x".into()).await.is_err());
+            assert!(collective_file_peaks(Caller::current(), state.clone(), "nope".into(), 10).await.is_err());
+
+            unsave(&p.data.conn().unwrap(), &peer, 5).unwrap();
+            assert!(store::get_session(&p.data.conn().unwrap(), &first.id).unwrap().is_none(), "a thread with nothing said is dropped when the person is unsaved");
+            assert!(!threads::person(&p.data.conn().unwrap(), &peer).unwrap().unwrap().saved);
+        }
+
+        #[tokio::test]
+        async fn activity_and_standing_read_from_collective_and_callers_are_checked_first() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("commands-activity");
+            let app = p.app();
+            let state = app.state::<AppState>();
+            let idle = collective_activity(Caller::current(), state.clone()).await.unwrap();
+            assert_eq!((idle.queued, idle.working, idle.concurrent, idle.tokens), (None, 0, incoming::CONCURRENT, 0), "without Cloud Sync nothing is asked of Collective");
+            crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            fake.json("GET", collective_protocol::conversations::paths::INBOX, serde_json::json!({ "messages": [] }));
+            assert_eq!(collective_activity(Caller::current(), state.clone()).await.unwrap().queued, Some(0));
+            assert!(collective_callers_standing(Caller::current(), state.clone(), vec!["bad".into()]).await.is_err());
+            fake.json("POST", "/v1/copies/{id}/callers", serde_json::json!({ "callers": [{ "peer": "ab".repeat(16), "standing": { "score": 7.5, "raters": 3 } }] }));
+            let found = collective_callers_standing(Caller::current(), state.clone(), vec!["AB".repeat(16), "ab".repeat(16)]).await;
+            if let Ok(found) = found {
+                assert!(found.len() <= 1, "a caller asked twice is asked once");
+            }
+            let asked: Vec<_> = fake.seen("POST", "/v1/copies/{id}/callers");
+            assert!(asked.iter().all(|s| s.json()["ids"].as_array().is_some_and(|ids| ids.len() == 1)));
+        }
+    }
+}
