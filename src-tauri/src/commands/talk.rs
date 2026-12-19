@@ -394,8 +394,10 @@ mod tests {
 
             let app = p.app();
             let state = app.state::<AppState>();
-            let view = collective_thread(Caller::current(), state.clone(), first.id.clone()).await.unwrap();
-            assert!(view.is_none(), "an outgoing thread is not an incoming one");
+            let view = collective_thread(Caller::current(), state.clone(), first.id.clone()).await.unwrap().unwrap();
+            assert_eq!((view.thread.peer.as_str(), view.person.map(|p| p.name)), (peer.as_str(), Some("Ayşe".to_string())));
+            assert!(view.messages.is_empty());
+            assert!(collective_thread(Caller::current(), state.clone(), "0".repeat(32)).await.unwrap().is_none());
             collective_thread_specters(Caller::current(), state.clone(), first.id.clone(), vec!["bond".into()]).await.unwrap();
             let people = collective_people(Caller::current(), state.clone()).await.unwrap();
             assert_eq!(people.iter().find(|x| x.peer == peer).map(|x| (x.name.as_str(), x.saved)), Some(("Ayşe", true)));

@@ -25,7 +25,10 @@ const RESULT_CHARS: u32 = 500_000;
 pub const PROMPT: &str = "persona";
 pub const PERSONA_URI: &str = "blackshard://persona";
 pub const PROFILE_URI: &str = "blackshard://profile";
+#[cfg(not(test))]
 const MEMORY_WAIT: Duration = Duration::from_secs(20);
+#[cfg(test)]
+const MEMORY_WAIT: Duration = Duration::from_millis(50);
 const LIST_CHECK: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
