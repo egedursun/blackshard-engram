@@ -368,3 +368,40 @@ impl Models {
         Ok(models)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn speech_regions_drop_blips_bridge_short_pauses_and_pad_the_edges() {
+        let frames = |ms: usize| ms * RATE / 1000 / VAD_FRAME;
+        let mut probs = vec![0.0f32; frames(500)];
+        probs.extend(vec![0.9; frames(1000)]);
+        probs.extend(vec![0.1; frames(300)]);
+        probs.extend(vec![0.9; frames(1000)]);
+        probs.extend(vec![0.0; frames(2000)]);
+        probs.extend(vec![0.9; frames(100)]);
+        probs.extend(vec![0.0; frames(2000)]);
+        let total = probs.len() * VAD_FRAME;
+        let regions = speech_regions(&probs, total);
+        assert_eq!(regions.len(), 1, "a short pause is bridged and a blip is dropped: {regions:?}");
+        let (start, end) = regions[0];
+        assert!(start < frames(500) * VAD_FRAME && end > frames(2800) * VAD_FRAME && end <= total);
+        let trailing = vec![0.9f32; frames(1000)];
+        assert_eq!(speech_regions(&trailing, trailing.len() * VAD_FRAME), vec![(0, trailing.len() * VAD_FRAME)], "speech running to the end is kept");
+        assert!(speech_regions(&[], 0).is_empty());
+    }
+
+    #[test]
+    fn voices_cluster_by_similarity_and_blobs_round_trip() {
+        let a = normalize(vec![1.0, 0.0]);
+        let b = normalize(vec![0.0, 1.0]);
+        let labels = cluster(&[a.clone(), b.clone(), normalize(vec![0.99, 0.05]), b.clone(), b.clone()], 0.55);
+        assert_eq!(labels, vec![1, 0, 1, 0, 0], "the bigger group gets the first label");
+        assert!(cluster(&[], 0.55).is_empty());
+        assert_eq!(normalize(vec![0.0, 0.0]), vec![0.0, 0.0], "a zero vector stays zero");
+        assert!((cosine(&a, &a) - 1.0).abs() < 1e-6 && cosine(&a, &b).abs() < 1e-6);
+        assert_eq!(from_blob(&to_blob(&[1.5, -2.25])), vec![1.5, -2.25]);
+    }
+}

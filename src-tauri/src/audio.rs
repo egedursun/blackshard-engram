@@ -206,3 +206,114 @@ pub fn peaks(samples: &[f32], bins: usize) -> Vec<f32> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn le(samples: &[f32]) -> Vec<u8> {
+        samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+    }
+
+    fn chunk(id: &[u8], body: &[u8]) -> Vec<u8> {
+        let mut out = id.to_vec();
+        out.extend((body.len() as u32).to_le_bytes());
+        out.extend(body);
+        if body.len() % 2 == 1 {
+            out.push(0);
+        }
+        out
+    }
+
+    fn fmt(tag: u16, channels: u16, rate: u32, bits: u16) -> Vec<u8> {
+        let mut b = Vec::new();
+        b.extend(tag.to_le_bytes());
+        b.extend(channels.to_le_bytes());
+        b.extend(rate.to_le_bytes());
+        b.extend((rate * channels as u32 * bits as u32 / 8).to_le_bytes());
+        b.extend((channels * bits / 8).to_le_bytes());
+        b.extend(bits.to_le_bytes());
+        b
+    }
+
+    fn riff(chunks: &[Vec<u8>]) -> Vec<u8> {
+        let body: Vec<u8> = chunks.concat();
+        let mut out = b"RIFF".to_vec();
+        out.extend((4 + body.len() as u32).to_le_bytes());
+        out.extend(b"WAVE");
+        out.extend(body);
+        out
+    }
+
+    #[test]
+    fn raw_audio_is_clamped_and_its_size_checked() {
+        assert_eq!(decode_f32_le(&le(&[0.5, 2.0, -3.0, f32::NAN, f32::INFINITY])).unwrap(), vec![0.5, 1.0, -1.0, 0.0, 0.0]);
+        assert!(matches!(decode_f32_le(&[]), Err(AppError::Validation(m)) if m == crate::t!("core.audio.empty")));
+        assert!(matches!(decode_f32_le(&[0u8; 6]), Err(AppError::Validation(m)) if m == crate::t!("core.audio.misaligned")));
+        let too_long = vec![0u8; ((MAX_DURATION_MS + DURATION_TOLERANCE_MS) as usize * 16 + 1) * 4];
+        assert!(matches!(decode_f32_le(&too_long), Err(AppError::Validation(m)) if m == crate::t!("core.audio.too_long")));
+        assert_eq!(duration_ms(16_000), 1_000);
+    }
+
+    #[test]
+    fn silence_and_peaks_are_measured_on_the_loudest_moments() {
+        assert!(is_effectively_silent(&[]));
+        assert!(is_effectively_silent(&vec![0.005; 1000]));
+        assert!(!is_effectively_silent(&vec![0.2; 1000]));
+        let mut mostly_quiet = vec![0.0f32; 100_000];
+        mostly_quiet[0] = 0.5;
+        assert!(is_effectively_silent(&mostly_quiet), "one click is not speech");
+        assert_eq!(peaks(&[], 4), vec![0.0; 4]);
+        assert!(peaks(&[0.1], 0).is_empty());
+        assert_eq!(peaks(&[0.1, -0.4, 0.2, 0.0], 2), vec![1.0, 0.5]);
+        assert_eq!(peaks(&[0.2, 0.2], 4), vec![1.0, 1.0, 0.0, 0.0], "short audio pads the remaining bins");
+        assert_eq!(peaks(&[0.0; 4], 2), vec![0.0, 0.0]);
+    }
+
+    #[test]
+    fn wav_files_of_every_supported_shape_are_read_as_mono() {
+        let stereo16: Vec<u8> = [16_384i16, -16_384, 32_767, 32_767].iter().flat_map(|s| s.to_le_bytes()).collect();
+        let file = riff(&[chunk(b"LIST", b"odd"), chunk(b"fmt ", &fmt(1, 2, 22_050, 16)), chunk(b"data", &stereo16)]);
+        let dir = crate::media_harness::TempDir::new("wav");
+        let path = dir.join("a.wav");
+        std::fs::write(&path, &file).unwrap();
+        let (mono, rate) = read_wav_any(&path).unwrap();
+        assert_eq!(rate, 22_050);
+        assert_eq!(mono.len(), 2);
+        assert!(mono[0].abs() < 1e-3 && (mono[1] - 1.0).abs() < 1e-3);
+        std::fs::write(&path, riff(&[chunk(b"fmt ", &fmt(3, 1, 48_000, 32)), chunk(b"data", &le(&[0.25, -0.5]))])).unwrap();
+        assert_eq!(read_wav_any(&path).unwrap(), (vec![0.25, -0.5], 48_000));
+        for (bytes, key) in [
+            (b"nope".to_vec(), "core.audio.file_unrecognized"),
+            (riff(&[chunk(b"data", &[0, 0])]), "core.audio.format_unreadable"),
+            (riff(&[chunk(b"fmt ", &fmt(1, 1, 8_000, 16))]), "core.audio.no_data"),
+            (riff(&[chunk(b"fmt ", &fmt(1, 1, 8_000, 8)), chunk(b"data", &[0, 0])]), "core.audio.unsupported_format"),
+        ] {
+            std::fs::write(&path, bytes).unwrap();
+            assert!(matches!(read_wav_any(&path), Err(AppError::Internal(m)) if m == crate::i18n::t(key)), "{key}");
+        }
+    }
+
+    #[test]
+    fn written_recordings_read_back_and_a_lying_header_is_refused() {
+        let dir = crate::media_harness::TempDir::new("wav-rw");
+        let path = dir.join("r.wav");
+        let samples = vec![0.5f32, -0.25, 1.5, 0.0];
+        write_wav(&path, &samples).unwrap();
+        let back = read_wav(&path).unwrap();
+        assert_eq!(back.len(), 4);
+        assert!((back[0] - 0.5).abs() < 1e-3 && (back[2] - 1.0).abs() < 1e-3, "values beyond full scale are clipped");
+        assert_eq!(read_wav_any(&path).unwrap().1, SAMPLE_RATE);
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes[40..44].copy_from_slice(&1_000u32.to_le_bytes());
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(matches!(read_wav(&path), Err(AppError::Internal(_))), "a data size larger than the file is refused");
+        let streamed = dir.join("s.wav");
+        let mut writer = WavWriter::create(&streamed, 24_000).unwrap();
+        writer.write(&[0.1, 0.2]).unwrap();
+        writer.write(&[0.3]).unwrap();
+        assert_eq!(writer.finish().unwrap(), 3);
+        let (read, rate) = read_wav_any(&streamed).unwrap();
+        assert_eq!((read.len(), rate), (3, 24_000));
+    }
+}

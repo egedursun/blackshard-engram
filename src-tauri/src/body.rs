@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Runtime};
 
 use crate::error::{AppError, AppResult};
 pub use crate::pyengine::Layout;
@@ -161,8 +161,8 @@ fn expected_bytes() -> u64 {
     ASSETS.iter().map(|a| a.bytes).sum()
 }
 
-pub fn engine_dir(app: &AppHandle) -> Option<PathBuf> {
-    let dir = app.path().resource_dir().ok()?.join("body-engine");
+pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    let dir = crate::seams::resource_dir(app)?.join("body-engine");
     dir.join("engine").join("worker.py").is_file().then_some(dir)
 }
 
@@ -200,7 +200,7 @@ pub fn supported() -> bool {
     !cfg!(all(target_os = "macos", target_arch = "x86_64"))
 }
 
-pub fn status(app: &AppHandle, models_dir: &Path, installing: bool) -> BodyStatus {
+pub fn status<R: Runtime>(app: &AppHandle<R>, models_dir: &Path, installing: bool) -> BodyStatus {
     let l = layout(models_dir);
     let engine = engine_dir(app);
     let models_ready = ASSETS.iter().all(|a| asset_done(&l, a));
@@ -223,11 +223,11 @@ pub fn uv_path() -> AppResult<PathBuf> {
     crate::pyengine::uv_path(&SPEC.texts)
 }
 
-fn emit_install(app: &AppHandle, stage: &str, done: u64, total: u64) {
+fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64) {
     crate::alerts::emit_all(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
 }
 
-pub async fn install(app: AppHandle, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {
+pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {
     if !supported() {
         return Err(AppError::Model(crate::t!("core.body.unsupported")));
     }
@@ -357,6 +357,12 @@ pub fn set_clone(conn: &Connection, row: &CloneRow) -> AppResult<()> {
 pub fn clear_clone(conn: &Connection) -> AppResult<()> {
     conn.execute("DELETE FROM body_clone", [])?;
     Ok(())
+}
+
+#[cfg(test)]
+pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: model_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(a.url) }).collect()
 }
 
 #[cfg(test)]

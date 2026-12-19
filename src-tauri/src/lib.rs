@@ -31,6 +31,9 @@ mod imagegen;
 mod musicgen;
 mod perception;
 mod pyengine;
+mod seams;
+#[cfg(test)]
+mod media_harness;
 mod search;
 mod fetch;
 mod procs;
@@ -52,6 +55,8 @@ mod alerts;
 mod lenient;
 #[cfg(test)]
 mod persona_seed;
+#[cfg(test)]
+mod testdir;
 #[cfg(test)]
 mod testing;
 mod tray;

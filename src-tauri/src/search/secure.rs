@@ -33,7 +33,13 @@ fn restrict(path: &Path) {
 }
 
 fn write_private(path: &Path, contents: &[u8]) -> AppResult<()> {
-    fs::write(path, contents)?;
+    use std::io::Write;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    restrict(path);
+    options.open(path)?.write_all(contents)?;
     restrict(path);
     Ok(())
 }
@@ -166,4 +172,79 @@ pub fn prepare(paths: &Paths, home: &Path, conf: &Path) -> AppResult<Credentials
         security_files(home, conf, &creds)?;
     }
     Ok(creds)
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::testdir::TempDir;
+
+        fn layout(dir: &TempDir) -> (Paths, std::path::PathBuf, std::path::PathBuf) {
+            let paths = Paths::new(&dir.join("models"), dir.join("resources"), dir.path());
+            let home = dir.join("engine");
+            let source = home.join("plugins").join("opensearch-security").join("config");
+            fs::create_dir_all(&source).unwrap();
+            fs::write(source.join("roles.yml"), "_meta: {}\n").unwrap();
+            fs::write(source.join("internal_users.yml"), "admin:\n  hash: \"known-default\"\n").unwrap();
+            fs::write(source.join("README.txt"), "not config").unwrap();
+            let conf = dir.join("conf");
+            fs::create_dir_all(&conf).unwrap();
+            (paths, home, conf)
+        }
+
+        #[cfg(unix)]
+        fn mode(path: &Path) -> u32 {
+            use std::os::unix::fs::PermissionsExt;
+            fs::metadata(path).unwrap().permissions().mode() & 0o777
+        }
+
+        #[test]
+        fn the_node_gets_private_credentials_and_certificates_once_and_never_the_default_users() {
+            let dir = TempDir::new("secure");
+            let (paths, home, conf) = layout(&dir);
+            let first = prepare(&paths, &home, &conf).unwrap();
+            assert_eq!(first.user, USER);
+            assert!(first.password.len() >= 32);
+            let users = fs::read_to_string(conf.join("opensearch-security").join("internal_users.yml")).unwrap();
+            assert!(!users.contains("known-default") && !users.contains("admin:") && users.contains(USER), "only our own user is configured");
+            assert!(!users.contains(&first.password), "the password is stored as a hash");
+            assert!(conf.join("opensearch-security").join("roles.yml").is_file() && !conf.join("opensearch-security").join("README.txt").exists());
+            for name in ["root-ca.pem", "node.pem", "node-key.pem"] {
+                assert!(fs::read_to_string(conf.join(name)).unwrap().starts_with("-----BEGIN"), "{name}");
+            }
+            #[cfg(unix)]
+            {
+                assert_eq!(mode(&paths.state.join("credentials.json")), 0o600);
+                assert_eq!(mode(&conf.join("node-key.pem")), 0o600);
+                assert_eq!(mode(&conf.join("opensearch-security").join("internal_users.yml")), 0o600);
+            }
+            let key = fs::read(conf.join("node-key.pem")).unwrap();
+            let again = prepare(&paths, &home, &conf).unwrap();
+            assert_eq!(again.password, first.password, "the same node keeps its password");
+            assert_eq!(fs::read(conf.join("node-key.pem")).unwrap(), key, "certificates are made once");
+            assert!(rebuilt_at(&paths).is_none());
+            assert!(opensearch_yml().contains(NODE_DN) && opensearch_yml().contains("network.host: 127.0.0.1"));
+        }
+
+        #[test]
+        fn broken_credentials_wipe_the_old_index_data_and_mark_the_rebuild() {
+            let dir = TempDir::new("secure-broken");
+            let (paths, home, conf) = layout(&dir);
+            let first = prepare(&paths, &home, &conf).unwrap();
+            fs::write(paths.data.join("old-segment"), b"x").unwrap();
+            fs::write(paths.state.join("credentials.json"), b"{not json").unwrap();
+            let second = prepare(&paths, &home, &conf).unwrap();
+            assert_ne!(second.password, first.password);
+            assert!(!paths.data.join("old-segment").exists(), "data sealed with lost credentials is dropped");
+            assert!(rebuilt_at(&paths).is_some(), "the rebuild is remembered to tell the person");
+            rebuilt_done(&paths);
+            assert!(rebuilt_at(&paths).is_none());
+            let users = fs::read_to_string(conf.join("opensearch-security").join("internal_users.yml")).unwrap();
+            let hash = users.lines().find_map(|l| l.trim().strip_prefix("hash: ")).unwrap().trim_matches('"').to_string();
+            assert!(bcrypt::verify(&second.password, &hash).unwrap(), "the users file follows the new password");
+            fs::write(paths.state.join("credentials.json"), serde_json::to_vec(&Credentials { user: "admin".into(), password: "x".repeat(40) }).unwrap()).unwrap();
+            assert_eq!(prepare(&paths, &home, &conf).unwrap().user, USER, "a stored foreign user is never trusted");
+        }
+    }
 }

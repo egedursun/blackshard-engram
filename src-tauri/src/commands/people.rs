@@ -170,7 +170,7 @@ pub async fn vcard_read(state: State<'_, AppState>, request: Request<'_>) -> App
             })
             .collect();
         let token = new_id();
-        *crate::state::lock(&inner.vcard_import) = Some((token.clone(), cards));
+        *crate::state::lock(&inner.vcard_import) = Some((token.clone(), tenant.profile_id.clone(), cards));
         Ok(VcardPreview { token, candidates })
     })
     .await
@@ -242,7 +242,7 @@ pub async fn vcard_import(state: State<'_, AppState>, token: String, picks: Vec<
         let cards = {
             let mut slot = crate::state::lock(&state.vcard_import);
             match slot.take() {
-                Some((t, cards)) if t == token => cards,
+                Some((t, profile, cards)) if t == token && profile == tenant.profile_id => cards,
                 other => {
                     *slot = other;
                     return Err(AppError::Validation(crate::t!("core.people.vcard_expired")));
@@ -257,8 +257,9 @@ pub async fn vcard_import(state: State<'_, AppState>, token: String, picks: Vec<
 
 #[crate::command]
 pub async fn vcard_discard(state: State<'_, AppState>, token: String) -> AppResult<()> {
-    let mut slot = state.vcard_import.lock().map_err(|_| AppError::Internal("vcard".into()))?;
-    if slot.as_ref().is_some_and(|(t, _)| *t == token) {
+    let profile = state.active_profile_id()?;
+    let mut slot = crate::state::lock(&state.vcard_import);
+    if slot.as_ref().is_some_and(|(t, owner, _)| *t == token && Some(owner) == profile.as_ref()) {
         *slot = None;
     }
     Ok(())
@@ -327,6 +328,46 @@ mod tests {
             assert!(!data.recordings_dir.join("orphan.wav").exists());
             drop(data);
             let _ = std::fs::remove_dir_all(&root);
+        }
+
+        #[test]
+        fn people_are_kept_and_imported_only_inside_their_own_profile() {
+            use crate::testdir::{png, Ipc, Signed};
+            use serde_json::json;
+            let signed = Signed::new("people-ipc");
+            let other = signed.another("Mert", "mertin-sifresi-1");
+            let ipc = Ipc::new(&signed.state, tauri::generate_handler![people_all, person_create, person_update, person_delete, person_set_photo, vcard_read, vcard_import, vcard_discard]);
+            assert!(ipc.call("person_create", json!({ "person": { "name": "   " } })).is_err());
+            let made = ipc.call("person_create", json!({ "person": { "name": "  Ayşe   Yılmaz ", "relation": "kardeş", "contacts": [{ "kind": "phone", "value": "+90 532 111 22 33" }] } })).unwrap();
+            let ayse = made["id"].as_str().unwrap().to_string();
+            assert_eq!((made["name"].as_str(), made["source"].as_str()), (Some("Ayşe Yılmaz"), Some("manual")));
+            let updated = ipc.call("person_update", json!({ "id": ayse, "person": { "name": "Ayşe", "description": "ablam", "contacts": [{ "kind": "phone", "value": "+90 532 111 22 33" }] } })).unwrap();
+            assert_eq!((updated["name"].as_str(), updated["description"].as_str()), (Some("Ayşe"), Some("ablam")));
+            assert!(ipc.call("person_update", json!({ "id": "f".repeat(32), "person": { "name": "Yok" } })).is_err());
+            let first = ipc.raw("person_set_photo", png(64, 64), &[("x-person-id", &ayse)]).unwrap();
+            let second = ipc.raw("person_set_photo", png(32, 32), &[("x-person-id", &ayse)]).unwrap();
+            assert!(!std::path::Path::new(first["path"].as_str().unwrap()).exists() && std::path::Path::new(second["path"].as_str().unwrap()).exists(), "a new photo replaces the old one");
+            assert!(ipc.raw("person_set_photo", png(8, 8), &[("x-person-id", &"f".repeat(32))]).is_err());
+            assert!(ipc.raw("person_set_photo", b"nope".to_vec(), &[("x-person-id", &ayse)]).is_err());
+            assert!(ipc.raw("vcard_read", b"BEGIN:VCARD\r\nEND:VCARD\r\n".to_vec(), &[]).is_err(), "a file without contacts");
+            let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ayşe K\r\nTEL:0532 111 22 33\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Cem\r\nEND:VCARD\r\n";
+            let preview = ipc.raw("vcard_read", card.as_bytes().to_vec(), &[]).unwrap();
+            assert_eq!(preview["candidates"][0]["existing"]["id"].as_str(), Some(ayse.as_str()), "a known phone number points at the person already there");
+            let token = preview["token"].as_str().unwrap().to_string();
+            signed.state.open_in_background(&other, "mertin-sifresi-1", 10).unwrap();
+            assert!(ipc.call_as(&other, "vcard_import", json!({ "token": token, "picks": [{ "index": 1 }] })).is_err(), "another profile cannot use this profile's pending import");
+            ipc.call_as(&other, "vcard_discard", json!({ "token": token })).unwrap();
+            let done = ipc.call("vcard_import", json!({ "token": token, "picks": [{ "index": 0, "mergeInto": ayse }, { "index": 1 }, { "index": 7 }] })).unwrap();
+            assert_eq!((done["merged"].as_u64(), done["created"].as_u64()), (Some(1), Some(1)));
+            assert!(ipc.call("vcard_import", json!({ "token": token, "picks": [] })).is_err(), "a token is used once");
+            assert_eq!(ipc.call("people_all", json!({})).unwrap().as_array().unwrap().len(), 2);
+            assert!(ipc.call_as(&other, "people_all", json!({})).unwrap().as_array().unwrap().is_empty(), "Mert sees none of Elif's people");
+            let again = ipc.raw("vcard_read", card.as_bytes().to_vec(), &[]).unwrap();
+            ipc.call("vcard_discard", json!({ "token": again["token"] })).unwrap();
+            assert!(ipc.call("vcard_import", json!({ "token": again["token"], "picks": [] })).is_err(), "a discarded import is gone");
+            ipc.call("person_delete", json!({ "id": ayse })).unwrap();
+            assert!(!std::path::Path::new(second["path"].as_str().unwrap()).exists());
+            assert!(ipc.call("person_delete", json!({ "id": "x" })).is_err());
         }
     }
 }

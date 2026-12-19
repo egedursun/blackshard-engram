@@ -152,3 +152,28 @@ fn collect(state: &whisper_rs::WhisperState) -> AppResult<Vec<Segment>> {
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn subtitle_credits_and_repeats_are_dropped_from_a_transcript() {
+        let pieces = ["  Merhaba, ben Deniz. ", "merhaba ben deniz", "Altyazı M.K.", "", "Thanks for watching!", "Bugün denize gittik."].map(String::from);
+        assert_eq!(assemble(pieces), "Merhaba, ben Deniz. Bugün denize gittik.");
+        assert_eq!(normalize("  İzlediğiniz   için, TEŞEKKÜRLER! "), normalize("izlediğiniz için teşekkürler"));
+        assert!((1..=8).contains(&thread_count()));
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn a_missing_or_corrupt_model_file_is_a_model_error() {
+            let dir = crate::media_harness::TempDir::new("whisper");
+            assert!(matches!(load(&dir.join("missing.bin")), Err(AppError::Model(_))));
+            std::fs::write(dir.join("broken.bin"), b"not a whisper model").unwrap();
+            assert!(matches!(load(&dir.join("broken.bin")), Err(AppError::Model(_))));
+        }
+    }
+}

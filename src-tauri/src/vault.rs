@@ -263,4 +263,82 @@ mod tests {
         assert!(again.decrypt("other", &nonce, &ct).is_err());
     }
 
+    #[test]
+    fn passwords_are_checked_by_characters_not_bytes() {
+        assert!(validate_password("şşşşşşşş").is_ok(), "eight Turkish letters are eight characters");
+        assert!(validate_password("şşşşşşş").is_err());
+        assert!(validate_password(&"a".repeat(MAX_PASSWORD_CHARS)).is_ok());
+        assert!(validate_password(&"a".repeat(MAX_PASSWORD_CHARS + 1)).is_err());
+        assert!(validate_password("          ").is_err(), "blank");
+        assert!(validate_password("abcd\nefgh").is_err(), "control characters");
+        assert!(validate_password("abcd\u{0}efgh").is_err());
+    }
+
+    #[test]
+    fn a_broken_or_foreign_key_record_is_refused_without_a_panic() {
+        let id = "0123456789abcdef0123456789abcdef";
+        let sealed = seal_new(id, "doğru-şifre-1").unwrap();
+        assert!(open(id, "doğru-şifre-1", "argon2id-v19-m16-t1-p1", &sealed).is_err(), "an unknown cost label is refused before any work");
+        assert!(open(id, "doğru-şifre-1", "pbkdf2", &sealed).is_err());
+        let short = Sealed { salt: sealed.salt.clone(), nonce: sealed.nonce[..23].to_vec(), wrapped: sealed.wrapped.clone() };
+        assert!(open(id, "doğru-şifre-1", KDF, &short).is_err());
+        let mut flipped = Sealed { salt: sealed.salt.clone(), nonce: sealed.nonce.clone(), wrapped: sealed.wrapped.clone() };
+        flipped.wrapped[0] ^= 1;
+        assert!(open(id, "doğru-şifre-1", KDF, &flipped).unwrap().is_none(), "a tampered key reads as a wrong password");
+        let wire = sealed.to_wire();
+        assert_eq!(wire.kdf, KDF);
+        let back = Sealed::from_wire(&wire).unwrap();
+        assert!(open(id, "doğru-şifre-1", KDF, &back).unwrap().is_some());
+        assert!(Sealed::from_wire(&collective_protocol::api::Sealed { kdf: KDF.into(), salt: "zz".into(), nonce: wire.nonce.clone(), wrapped: wire.wrapped.clone() }).is_none());
+        let vault = Vault::for_tests(id);
+        assert!(vault.decrypt("x", &[0u8; 12], b"ciphertext").is_err());
+        assert!(vault.decrypt("x", &[0u8; 24], b"").is_err());
+    }
+
+    mod secrets_table {
+        use super::*;
+
+        fn secrets() -> Connection {
+            let conn = Connection::open_in_memory().unwrap();
+            conn.execute_batch("CREATE TABLE secrets (name TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext BLOB NOT NULL)").unwrap();
+            conn
+        }
+
+        #[test]
+        fn secrets_are_sealed_per_name_and_move_to_a_new_key_intact() {
+            let conn = secrets();
+            let id = "0123456789abcdef0123456789abcdef";
+            let old = Vault::for_tests(id);
+            old.put(&conn, "openrouter", "sk-ilk").unwrap();
+            old.put(&conn, "openrouter", "sk-ikinci").unwrap();
+            old.put(&conn, "anthropic", "sk-ant").unwrap();
+            assert_eq!(old.get(&conn, "openrouter").unwrap().unwrap().as_str(), "sk-ikinci");
+            assert!(old.get(&conn, "missing").unwrap().is_none());
+            let raw: Vec<u8> = conn.query_row("SELECT ciphertext FROM secrets WHERE name = 'anthropic'", [], |r| r.get(0)).unwrap();
+            assert!(!raw.windows(6).any(|w| w == b"sk-ant"), "the stored value is not readable");
+            conn.execute("UPDATE secrets SET name = 'swapped' WHERE name = 'anthropic'", []).unwrap();
+            assert!(old.get(&conn, "swapped").is_err(), "a sealed value cannot be moved to another name");
+            conn.execute("UPDATE secrets SET name = 'anthropic' WHERE name = 'swapped'", []).unwrap();
+            let other = Vault::for_tests("fedcba9876543210fedcba9876543210");
+            assert!(other.get(&conn, "anthropic").is_err(), "another profile's key reads nothing");
+            let new = Vault::generate(id);
+            assert!(!new.shares_key_with(&old));
+            old.move_secrets(&conn, &new).unwrap();
+            assert_eq!(new.get(&conn, "anthropic").unwrap().unwrap().as_str(), "sk-ant");
+            assert_eq!(new.get(&conn, "openrouter").unwrap().unwrap().as_str(), "sk-ikinci");
+            assert!(old.get(&conn, "anthropic").is_err(), "the old key no longer opens moved secrets");
+            Vault::remove(&conn, "anthropic").unwrap();
+            assert!(new.get(&conn, "anthropic").unwrap().is_none());
+            assert_eq!(new.profile_id(), id);
+        }
+
+        #[test]
+        fn a_secret_that_is_not_text_is_reported_as_corrupt() {
+            let conn = secrets();
+            let vault = Vault::for_tests("0123456789abcdef0123456789abcdef");
+            let (nonce, ct) = vault.encrypt("binary", &[0xff, 0xfe, 0x00]).unwrap();
+            conn.execute("INSERT INTO secrets VALUES ('binary', ?1, ?2)", params![nonce, ct]).unwrap();
+            assert!(vault.get(&conn, "binary").is_err());
+        }
+    }
 }

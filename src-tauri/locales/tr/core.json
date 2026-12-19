@@ -288,6 +288,7 @@
     "name_empty": "Kullanıcı adı boş olamaz.",
     "name_too_long": "Kullanıcı adı en fazla {max} karakter olabilir.",
     "name_control_chars": "Kullanıcı adı kontrol karakteri içeremez.",
+    "save_failed": "Profil kaydedilemedi: {detail}",
     "name_taken": "Bu isimde bir kullanıcı zaten var."
   },
   "voice": {

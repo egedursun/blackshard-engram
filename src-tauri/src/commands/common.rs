@@ -125,7 +125,7 @@ pub fn percent_decode(value: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' {
-            if let Some(byte) = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            if let Some(byte) = bytes.get(i + 1..i + 3).filter(|h| h.iter().all(u8::is_ascii_hexdigit)).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) {
                 out.push(byte);
                 i += 3;
                 continue;
@@ -294,5 +294,64 @@ mod tests {
         assert!(validate_question_id("C01-001").is_ok());
         assert!(validate_question_id("C01-0011").is_err());
         assert_eq!(percent_decode("Fo%C4%9Fraf%2"), "Foğraf%2");
+        assert_eq!(percent_decode("a%+1b%-2c"), "a%+1b%-2c", "a sign is not a hex digit");
+        assert_eq!(percent_decode("%zz%"), "%zz%");
+        assert_eq!(percent_decode("%2F..%2Fetc"), "/../etc", "decoding never judges a name; file_in does");
+        assert!(file_in(dir, &percent_decode("..%2F..%2Fetc")).is_err());
+        assert!(clean_text("   ").is_err() && clean_text(&"x".repeat(MAX_EDIT_CHARS + 1)).is_err());
+        assert_eq!(clean_text("  merhaba  ").unwrap(), "merhaba");
+        assert_eq!((word_count("bir  iki\nüç"), peak_bins(0), peak_bins(10_000)), (3, 16, 400));
+        assert!(validate_id(&"a".repeat(32), String::new).is_ok() && validate_id("A", String::new).is_err());
+    }
+
+    mod integration {
+        use super::*;
+        use crate::testdir::{Signed, TempDir};
+
+        #[test]
+        fn a_recording_is_written_whole_and_its_old_file_goes_only_after_the_row_is_saved() {
+            let dir = TempDir::new("store-recording");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let tenant = UserData::open(dir.path(), profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            std::fs::write(tenant.recordings_dir.join("old.wav"), b"RIFF").unwrap();
+            let samples = vec![0.2f32; 8_000];
+            store_recording(&tenant, "new.wav", &samples, |_, duration| {
+                assert_eq!(duration, 500);
+                Ok(Some("old.wav".into()))
+            })
+            .unwrap();
+            assert!(tenant.recordings_dir.join("new.wav").is_file() && !tenant.recordings_dir.join("old.wav").exists());
+            let failed = store_recording(&tenant, "other.wav", &samples, |_, _| Err(AppError::Validation("no".into())));
+            assert!(failed.is_err() && !tenant.recordings_dir.join("other.wav").exists(), "a refused save leaves no file");
+            assert!(!tenant.recordings_dir.join("other.wav.tmp").exists());
+            store_recording(&tenant, "new.wav", &samples, |_, _| Ok(Some("new.wav".into()))).unwrap();
+            assert!(tenant.recordings_dir.join("new.wav").is_file(), "a file is never removed as its own predecessor");
+            assert!(store_recording(&tenant, "../escape.wav", &samples, |_, _| Ok(None)).is_err());
+            assert!(recording_of(&tenant, None).is_err() && recording_of(&tenant, Some("../x")).is_err());
+            std::fs::create_dir_all(tenant.recordings_dir.join("talk.talk")).unwrap();
+            std::fs::write(tenant.recordings_dir.join("talk.wav"), b"x").unwrap();
+            remove_files_in(&tenant.recordings_dir, ["talk.wav".to_string(), "../../x".to_string()]);
+            assert!(!tenant.recordings_dir.join("talk.wav").exists() && !tenant.recordings_dir.join("talk.talk").exists(), "a recording's talking-face video goes with it");
+        }
+
+        #[test]
+        fn transcription_needs_the_model_and_the_persona_comes_from_the_registry() {
+            let signed = Signed::new("common-persona");
+            let wav = signed.dir.join("a.wav");
+            crate::audio::write_wav(&wav, &vec![0.3f32; 16_000]).unwrap();
+            assert!(transcribe_recording(&signed.state.clone_inner(), &wav, |_| {}).is_err(), "no speech model is installed");
+            let me = persona(&signed.state).unwrap();
+            assert_eq!((me.name.as_str(), me.birth_date.as_deref()), ("Elif", Some("1980-01-01")));
+            assert!(persona_of(&signed.state, &"f".repeat(32)).is_err());
+            signed.state.sign_out().unwrap();
+            assert!(persona(&signed.state).is_err());
+            let flag = AtomicBool::new(false);
+            let held = Busy::acquire(&flag, already_downloading).unwrap();
+            assert!(Busy::acquire(&flag, already_downloading).is_err());
+            drop(held);
+            assert!(Busy::acquire(&flag, already_downloading).is_ok());
+            let id = new_id();
+            assert!(crate::profiles::is_valid_id(&id) && unique_stamp() > 0 && now_ms() > 0);
+        }
     }
 }

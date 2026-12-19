@@ -9,7 +9,25 @@ import { isTopic, TopicNav, type TopicKey } from "@/pages/dna/nav";
 import { AncestryTopic, LineagesTopic, SummaryTopic } from "@/pages/dna/topics-identity";
 import { FindingsTopic, RisksTopic, VariantsTopic } from "@/pages/dna/topics-health";
 import { DrugsTopic, TraitsTopic } from "@/pages/dna/topics-more";
-import { useResults } from "@/pages/dna/use-results";
+import { useResults, type Results } from "@/pages/dna/use-results";
+import { Alert } from "@/components/ui/alert";
+
+const TOPIC_SECTIONS: Record<Exclude<TopicKey, "files">, (keyof Results)[]> = {
+  summary: ["continental", "regional", "mtdna", "y", "neanderthal", "homozygosity", "clinvar", "notable", "scores", "markers", "drugs"],
+  ancestry: ["continental", "regional", "neanderthal"],
+  lineages: ["mtdna", "y", "homozygosity"],
+  findings: ["clinvar"],
+  risks: ["scores"],
+  variants: ["notable"],
+  traits: ["markers", "scores"],
+  drugs: ["drugs"],
+};
+
+function loadErrors(topic: TopicKey, results: Results): string | null {
+  if (topic === "files") return null;
+  const errors = [...new Set(TOPIC_SECTIONS[topic].map((key) => results[key].error).filter((e): e is string => !!e))];
+  return errors.length > 0 ? errors.join("\n") : null;
+}
 
 
 export function DnaPage({ profileId, dna }: { profileId: string; dna: DnaState }) {
@@ -17,6 +35,7 @@ export function DnaPage({ profileId, dna }: { profileId: string; dna: DnaState }
   const { status, install, files, progress, best, revision } = dna;
   const results = useResults(revision);
   const ready = status?.ready ?? false;
+  const failed = best === null ? null : loadErrors(topic, results);
   const filesSection = <FilesSection files={files} best={best} progress={progress} started={dna.started} ready={ready} onChanged={dna.refresh} />;
   const installCard = status && <DnaInstallCard status={status} install={install} />;
 
@@ -45,6 +64,11 @@ export function DnaPage({ profileId, dna }: { profileId: string; dna: DnaState }
       banner={status && !(status.dataReady && status.runtimeReady && status.javaReady) ? installCard : undefined}
       aside={<TopicNav topic={topic} onChange={setTopic} results={results} dna={dna} />}
     >
+      {failed && (
+        <Alert tone="destructive" className="mb-6">
+          <span className="whitespace-pre-line">{t.dna.topic.loadFailed(failed)}</span>
+        </Alert>
+      )}
       {topic === "summary" && <SummaryTopic results={results} onOpen={setTopic} />}
       {topic === "ancestry" && <AncestryTopic results={results} />}
       {topic === "lineages" && <LineagesTopic results={results} />}

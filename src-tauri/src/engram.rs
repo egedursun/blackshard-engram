@@ -1239,6 +1239,42 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_damaged_header_and_every_stream_failure_get_their_own_message() {
+        let _serial = crate::state::lock(&SERIAL);
+        let mut header = Vec::new();
+        let sealer = Sealer::create(&mut header, "doğru-şifre-1").unwrap();
+        drop(sealer);
+        assert!(matches!(Opener::open(&b"short"[..], "x"), Err(AppError::Validation(_))), "too short for a header");
+        let mut not_ours = header.clone();
+        not_ours[0] = b'X';
+        assert!(Opener::open(not_ours.as_slice(), "doğru-şifre-1").is_err(), "another file type");
+        let mut newer = header.clone();
+        newer[8..10].copy_from_slice(&(FORMAT + 1).to_le_bytes());
+        assert!(Opener::open(newer.as_slice(), "doğru-şifre-1").is_err(), "a newer format is refused");
+        let mut costly = header.clone();
+        costly[10..14].copy_from_slice(&(MAX_COST_MEMORY + 1).to_le_bytes());
+        assert!(Opener::open(costly.as_slice(), "doğru-şifre-1").is_err(), "a file never makes the app derive an absurdly costly key");
+        crate::i18n::within(crate::i18n::Lang::En, || {
+            for (error, key) in [(cancelled(), "core.engram.cancelled"), (io::Error::new(io::ErrorKind::InvalidData, "engram-password"), "core.engram.wrong_password"), (io::Error::new(io::ErrorKind::InvalidData, "engram-corrupt"), "core.engram.corrupt_or_incomplete")] {
+                assert_eq!(map_io(error).to_string(), crate::i18n::t(key));
+            }
+            assert!(matches!(map_io(io::Error::other("disk")), AppError::Io(_)));
+        });
+        let busy = Busy::take().unwrap();
+        assert!(Busy::take().is_err(), "one export or import at a time");
+        cancel();
+        assert!(CANCEL.load(Ordering::SeqCst), "a cancel reaches the running job");
+        drop(busy);
+        assert!(!CANCEL.load(Ordering::SeqCst) && !BUSY.load(Ordering::SeqCst));
+        cancel();
+        assert!(!CANCEL.load(Ordering::SeqCst), "a cancel with nothing running is ignored");
+        assert!(validate_file_password("kisa").is_err() && validate_file_password(crate::vault::LEGACY_PASSWORD).is_err() && validate_file_password("uzun-sifre-1").is_ok());
+        assert_eq!(safe_rel(Path::new("a/b")), Some(PathBuf::from("a/b")));
+        assert_eq!(safe_rel(Path::new("")), None);
+        assert_eq!(safe_rel(Path::new("a/../b")), None);
+    }
+
     mod integration {
         use super::*;
 

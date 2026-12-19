@@ -225,3 +225,195 @@ pub async fn download<R: tauri::Runtime>(app: AppHandle<R>, models_dir: PathBuf,
     download_tagging(&client, &models_dir, &tagging, Some(transfer)).await.map_err(unverified)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media_harness::{block_on, place, sha256, FileServer, Hit, Served, TempDir};
+
+    fn mirror_path(url: &str) -> String {
+        crate::media_harness::mirror_path(url)
+    }
+
+    fn body(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i * 31 % 251) as u8).collect()
+    }
+
+    fn client() -> reqwest::Client {
+        reqwest::Client::builder().no_proxy().build().unwrap()
+    }
+
+    fn place_all(models: &Path) {
+        place(&model_path(models), MODEL_SIZE_BYTES);
+        for asset in &SPEECH_ASSETS {
+            place(&speech_dir(models).join(asset.file), asset.bytes);
+        }
+        for asset in &TAGGING_ASSETS {
+            place(&crate::tagging::dir(models).join(asset.file), asset.bytes);
+        }
+    }
+
+    #[test]
+    fn every_model_comes_from_the_pinned_mirror() {
+        for url in std::iter::once(MODEL_URL).chain(SPEECH_ASSETS.iter().map(|a| a.url)).chain(TAGGING_ASSETS.iter().map(|a| a.url)) {
+            assert!(url.starts_with("https://huggingface.co/egedursun/blackshard-models/resolve/"), "{url}");
+            let commit = url.split("/resolve/").nth(1).unwrap().split('/').next().unwrap();
+            assert_eq!(commit.len(), 40, "{url} is pinned to a commit");
+        }
+        for sha in std::iter::once(MODEL_SHA256).chain(SPEECH_ASSETS.iter().map(|a| a.sha256)).chain(TAGGING_ASSETS.iter().map(|a| a.sha256)) {
+            assert!(sha.len() == 64 && sha.chars().all(|c| c.is_ascii_hexdigit()));
+        }
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn status_counts_finished_files_and_partial_downloads() {
+            let dir = TempDir::new("model-status");
+            let models = dir.path();
+            let empty = status(models);
+            assert!(!empty.ready && !empty.complete && !empty.tagging_ready);
+            assert_eq!(empty.downloaded_bytes, 0);
+            assert_eq!(empty.required_bytes, empty.expected_bytes);
+            fs::write(models.join(format!("{PARTIAL_NAME}.part")), [0u8; 100]).unwrap();
+            fs::create_dir_all(speech_downloads(models)).unwrap();
+            fs::write(speech_downloads(models).join("silero-vad.onnx.part"), [0u8; 50]).unwrap();
+            let partial = status(models);
+            assert_eq!(partial.downloaded_bytes, 150);
+            assert_eq!(partial.required_bytes, partial.expected_bytes - 150);
+            place_all(models);
+            let full = status(models);
+            assert!(full.ready && full.complete && full.tagging_ready && speech_ready(models) && tagging_ready(models));
+            assert_eq!(full.required_bytes, 0);
+            place(&model_path(models), MODEL_SIZE_BYTES - 1);
+            assert!(!status(models).ready, "a truncated model is not ready");
+            discard_partial(models);
+            assert!(!models.join(format!("{PARTIAL_NAME}.part")).exists() && !speech_downloads(models).exists());
+        }
+
+        #[test]
+        fn a_verified_file_arrives_whole_and_a_tampered_one_is_rejected_and_removed() {
+            let server = FileServer::start();
+            let dir = TempDir::new("fetch-verify");
+            let good = body(700_000);
+            server.put("good.bin", Served::file(good.clone()));
+            let mut tampered = good.clone();
+            tampered[12345] ^= 1;
+            server.put("tampered.bin", Served::file(tampered));
+            let seen = std::sync::Mutex::new(Vec::new());
+            let report = |n: u64| seen.lock().unwrap().push(n);
+            let path = block_on(crate::fetch::download(&client(), &format!("{}/good.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "good", &report)).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), good);
+            let seen = seen.into_inner().unwrap();
+            assert_eq!(seen.last(), Some(&(good.len() as u64)));
+            assert!(seen.windows(2).all(|w| w[0] <= w[1]), "progress only moves forward");
+            let again = block_on(crate::fetch::download(&client(), &format!("{}/missing.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "good", &|_| {})).unwrap();
+            assert_eq!(again, path, "a finished file is not fetched again");
+            let rejected = block_on(crate::fetch::download(&client(), &format!("{}/tampered.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "tampered", &|_| {}));
+            assert!(matches!(rejected, Err(AppError::Validation(m)) if m == crate::t!("core.fetch.verify_failed")));
+            assert!(!dir.join("tampered.bin").exists() && crate::fetch::partial_len(dir.path(), "tampered") == 0, "nothing unverified stays on disk");
+            let short = block_on(crate::fetch::download(&client(), &format!("{}/good.bin", server.base()), good.len() as u64 + 1, &sha256(&good), dir.path(), "short", &|_| {}));
+            assert!(matches!(short, Err(AppError::Validation(_))), "a file shorter than promised is rejected");
+            let long = block_on(crate::fetch::download(&client(), &format!("{}/good.bin", server.base()), 1000, &sha256(&good[..1000]), dir.path(), "long", &|_| {}));
+            assert!(matches!(long, Err(AppError::Validation(m)) if m == crate::t!("core.fetch.too_large")));
+            assert_eq!(crate::fetch::partial_len(dir.path(), "long"), 0);
+            let missing = block_on(crate::fetch::download(&client(), &format!("{}/nope.bin", server.base()), 10, &sha256(b"0123456789"), dir.path(), "nope", &|_| {}));
+            assert!(matches!(missing, Err(AppError::Network(_))), "a missing file is a network error, not a corrupt one");
+        }
+
+        #[test]
+        fn a_broken_download_resumes_from_where_it_stopped() {
+            let server = FileServer::start();
+            let dir = TempDir::new("fetch-resume");
+            let good = body(300_000);
+            let url = format!("{}/m.bin", server.base());
+            server.put("m.bin", Served { cut_after: Some(120_000), ..Served::file(good.clone()) });
+            let broken = block_on(crate::fetch::download(&client(), &url, good.len() as u64, &sha256(&good), dir.path(), "m", &|_| {}));
+            assert!(matches!(&broken, Err(AppError::Network(_))), "{broken:?}");
+            assert_eq!(crate::fetch::partial_len(dir.path(), "m"), 120_000, "what arrived is kept");
+            server.put("m.bin", Served::file(good.clone()));
+            let path = block_on(crate::fetch::download(&client(), &url, good.len() as u64, &sha256(&good), dir.path(), "m", &|_| {})).unwrap();
+            assert_eq!(fs::read(path).unwrap(), good);
+            assert_eq!(server.hits().last(), Some(&Hit { path: "m.bin".into(), from: Some(120_000) }), "only the rest was requested");
+        }
+
+        #[test]
+        fn a_server_that_ignores_ranges_restarts_the_file_from_the_beginning() {
+            let server = FileServer::start();
+            let dir = TempDir::new("fetch-norange");
+            let good = body(50_000);
+            fs::write(dir.join("m.part"), vec![9u8; 1000]).unwrap();
+            server.put("m.bin", Served { ranges: false, ..Served::file(good.clone()) });
+            let path = block_on(crate::fetch::download(&client(), &format!("{}/m.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "m", &|_| {})).unwrap();
+            assert_eq!(fs::read(path).unwrap(), good, "stale bytes are not glued in front of a full answer");
+            assert_eq!(server.hits()[0].from, Some(1000));
+        }
+
+        #[test]
+        fn a_stopped_transfer_never_starts_and_a_paused_one_keeps_what_arrived() {
+            let server = FileServer::start();
+            let dir = TempDir::new("fetch-stop");
+            let good = body(1_000_000);
+            server.put("m.bin", Served { stall_after: Some(600_000), ..Served::file(good.clone()) });
+            let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
+            transfer.request(false);
+            let never = block_on(crate::fetch::download_controlled(&client(), &format!("{}/m.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "m", &|_| {}, Some(&transfer)));
+            assert!(matches!(never, Err(AppError::Cancelled(_))));
+            assert!(server.hits().is_empty(), "a stopped transfer does not even connect");
+            transfer.begin();
+            let seen = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let url = format!("{}/m.bin", server.base());
+            let run = std::thread::spawn({
+                let dir = dir.path().to_path_buf();
+                let good = good.clone();
+                let transfer = std::sync::Arc::clone(&transfer);
+                let seen = std::sync::Arc::clone(&seen);
+                move || block_on(crate::fetch::download_controlled(&client(), &url, good.len() as u64, &sha256(&good), &dir, "m", &|n| seen.store(n, std::sync::atomic::Ordering::SeqCst), Some(&transfer)))
+            });
+            while seen.load(std::sync::atomic::Ordering::SeqCst) < 512 * 1024 {
+                std::thread::yield_now();
+            }
+            transfer.request(false);
+            assert!(matches!(run.join().unwrap(), Err(AppError::Cancelled(_))));
+            assert!(!transfer.discarding(), "a pause is not a discard");
+            let kept = crate::fetch::partial_len(dir.path(), "m");
+            assert!((512 * 1024..=600_000).contains(&kept), "the bytes that arrived are flushed for a later resume: {kept}");
+            server.put("m.bin", Served::file(good.clone()));
+            transfer.begin();
+            let path = block_on(crate::fetch::download_controlled(&client(), &format!("{}/m.bin", server.base()), good.len() as u64, &sha256(&good), dir.path(), "m", &|_| {}, Some(&transfer))).unwrap();
+            assert_eq!(fs::read(path).unwrap(), good, "the paused download resumes to the whole file");
+            assert_eq!(server.hits().last().unwrap().from, Some(kept));
+        }
+
+        #[test]
+        fn the_speech_download_rejects_a_tampered_mirror_and_resumes_a_partial_file() {
+            let server = FileServer::start();
+            let dir = TempDir::new("model-download");
+            let models = dir.path().to_path_buf();
+            let seams = crate::seams::test::install(crate::seams::test::Seams { mirror: Some(server.base()), free_space: Some(Some(u64::MAX / 4)), ..Default::default() });
+            fs::write(models.join(format!("{PARTIAL_NAME}.part")), vec![1u8; 4096]).unwrap();
+            server.put(&mirror_path(MODEL_URL), Served::file(vec![0u8; 8192]));
+            let app = tauri::test::mock_app();
+            let transfer = crate::fetch::Transfer::default();
+            let result = block_on(download(app.handle().clone(), models.clone(), &transfer));
+            assert!(matches!(&result, Err(AppError::Model(m)) if *m == crate::t!("core.model.download_unverified")), "{result:?}");
+            assert_eq!(server.hits()[0].from, Some(4096), "the partial model was resumed, not restarted");
+            assert_eq!(crate::fetch::partial_len(&models, PARTIAL_NAME), 0, "a file that fails verification is thrown away");
+            place(&model_path(&models), MODEL_SIZE_BYTES);
+            let vad = &SPEECH_ASSETS[0];
+            server.put(&mirror_path(vad.url), Served::file(vec![7u8; vad.bytes as usize]));
+            let result = block_on(download(app.handle().clone(), models.clone(), &transfer));
+            assert!(matches!(result, Err(AppError::Model(m)) if m == crate::t!("core.model.download_unverified")));
+            assert!(!speech_dir(&models).join(vad.file).exists(), "a tampered speech model never lands");
+            seams.update(|s| s.free_space = Some(Some(1024)));
+            fs::remove_file(model_path(&models)).unwrap();
+            let full = block_on(download(app.handle().clone(), models.clone(), &transfer));
+            assert!(matches!(&full, Err(AppError::Validation(m)) if m.contains(&crate::fetch::human_bytes(1024))), "{full:?}");
+            place_all(&models);
+            let hits = server.hits().len();
+            block_on(download(app.handle().clone(), models.clone(), &transfer)).unwrap();
+            assert_eq!(server.hits().len(), hits, "a complete install downloads nothing");
+        }
+    }
+}

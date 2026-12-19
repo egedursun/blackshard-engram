@@ -85,8 +85,10 @@ fn install_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
 }
 
 pub fn relabel<R: Runtime>(app: &AppHandle<R>) {
-    if let (Some(tray), Ok(menu)) = (app.tray_by_id(ID), menu(app)) {
-        let _ = tray.set_menu(Some(menu));
+    if let Some(tray) = app.tray_by_id(ID) {
+        if let Ok(menu) = menu(app) {
+            let _ = tray.set_menu(Some(menu));
+        }
     }
     #[cfg(target_os = "macos")]
     if let Some(tauri::menu::MenuItemKind::Submenu(first)) = app.menu().and_then(|m| m.items().ok()).and_then(|items| items.into_iter().next()) {

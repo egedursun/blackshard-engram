@@ -16,27 +16,42 @@ const START_TIMEOUT: Duration = Duration::from_secs(120);
 const STOP_GRACE: Duration = Duration::from_secs(10);
 
 pub struct Node {
-    opensearch: Managed,
+    opensearch: Option<Managed>,
+    #[cfg(test)]
+    lives: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub http_port: u16,
     pub credentials: super::secure::Credentials,
 }
 
 impl Node {
+    #[cfg(test)]
+    pub fn fake(http_port: u16, lives: std::sync::Arc<std::sync::atomic::AtomicUsize>) -> Node {
+        Node { opensearch: None, lives, http_port, credentials: super::secure::Credentials { user: super::secure::USER.into(), password: "fake".into() } }
+    }
+
     pub fn base_url(&self) -> String {
         format!("http://127.0.0.1:{}", self.http_port)
     }
 
     pub fn alive(&mut self) -> bool {
-        self.opensearch.alive()
+        match self.opensearch.as_mut() {
+            Some(process) => process.alive(),
+            #[cfg(test)]
+            None => self.lives.try_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |n| n.checked_sub(1)).is_ok(),
+            #[cfg(not(test))]
+            None => false,
+        }
     }
 
     #[cfg(test)]
     pub fn opensearch_pid(&self) -> u32 {
-        self.opensearch.id()
+        self.opensearch.as_ref().map(Managed::id).unwrap_or(0)
     }
 
     pub fn stop(self) {
-        self.opensearch.stop(STOP_GRACE);
+        if let Some(process) = self.opensearch {
+            process.stop(STOP_GRACE);
+        }
     }
 }
 
@@ -233,7 +248,13 @@ pub async fn start(paths: &Paths) -> AppResult<Node> {
     for pid_file in bridge_pid_files(paths) {
         reap_blocking(pid_file, paths.engine.clone()).await;
     }
-    Ok(Node { opensearch, http_port, credentials })
+    Ok(Node {
+        opensearch: Some(opensearch),
+        #[cfg(test)]
+        lives: Default::default(),
+        http_port,
+        credentials,
+    })
 }
 
 fn bridge_pid_files(paths: &Paths) -> Vec<PathBuf> {
@@ -252,4 +273,47 @@ pub async fn start_bridge(paths: &Paths, http_port: u16, profile_id: &str, crede
     let pid_file = paths.state.join(format!("mcp-{profile_id}.pid"));
     reap_blocking(pid_file.clone(), paths.engine.clone()).await;
     super::bridge::Bridge::start(&mcp_executable(paths), &paths.state, http_port, credentials, &paths.logs.join(format!("mcp-{profile_id}.log")), pid_file).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jvm_option_lines_apply_only_to_their_java_versions() {
+        assert!(version_applies("25") && version_applies("17-") && version_applies("21-25"));
+        assert!(!version_applies("8") && !version_applies("9-24") && !version_applies("26-") && !version_applies("x-y"));
+    }
+
+    mod integration {
+        use super::*;
+        use crate::testdir::TempDir;
+
+        #[test]
+        fn the_jvm_gets_our_heap_and_folders_and_none_of_the_stock_memory_or_dump_settings() {
+            let dir = TempDir::new("node-config");
+            let home = dir.join("engine").join("opensearch");
+            fs::create_dir_all(home.join("config")).unwrap();
+            fs::write(
+                home.join("config").join("jvm.options"),
+                "# comment\n\n-Xms1g\n-Xmx1g\n8-10:-XX:+UseConcMarkSweepGC\n21-:-XX:+UseG1GC\n-XX:+HeapDumpOnOutOfMemoryError\n-XX:HeapDumpPath=data\n-Djava.io.tmpdir=${OPENSEARCH_TMPDIR}\n-javaagent:agent/agent.jar\n-Xlog:gc*:file=logs/gc.log\n",
+            )
+            .unwrap();
+            fs::write(home.join("config").join("log4j2.properties"), "status = error\n").unwrap();
+            let paths = Paths::new(&dir.join("models"), dir.join("resources"), dir.path());
+            let options = jvm_options(&home, &paths, dir.path()).unwrap();
+            assert!(options.contains(&"-XX:+UseG1GC".to_string()) && !options.iter().any(|o| o.contains("ConcMarkSweep")));
+            assert!(!options.iter().any(|o| o == "-Xms1g" || o == "-Xmx1g" || o.contains("HeapDump") || o.contains("OPENSEARCH_TMPDIR") || o.starts_with("-Xlog:gc")));
+            assert!(options.contains(&format!("-Xmx{HEAP}")) && options.iter().any(|o| o.starts_with("-javaagent:") && o.ends_with("/agent/agent.jar")));
+            assert!(options.iter().any(|o| o.starts_with("-Djava.io.tmpdir=") && !o.contains('\\')));
+            let conf = write_config(&paths, &home).unwrap();
+            assert_eq!(fs::read_to_string(conf.join("opensearch.yml")).unwrap(), super::super::super::secure::opensearch_yml());
+            assert!(conf.join("jvm.options").is_file() && conf.join("log4j2.properties").is_file());
+            let log = dir.join("node.log");
+            fs::write(&log, (1..=50).map(|i| format!("line {i}\n\n")).collect::<String>()).unwrap();
+            assert_eq!(tail(&log, 2), "line 49\nline 50");
+            assert_eq!(tail(&dir.join("missing.log"), 3), "");
+            assert!(free_port().unwrap() > 0);
+        }
+    }
 }

@@ -335,10 +335,11 @@ pub fn insert(conn: &Connection, p: &NewProfile<'_>) -> AppResult<Profile> {
             language: p.language.code().to_string(),
             gender: p.gender,
         }),
-        Err(rusqlite::Error::SqliteFailure(err, _))
-            if err.code == rusqlite::ErrorCode::ConstraintViolation =>
-        {
+        Err(rusqlite::Error::SqliteFailure(err, Some(detail))) if err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE && detail.contains("profiles_name_unique") => {
             Err(AppError::Validation(crate::t!("core.profiles.name_taken")))
+        }
+        Err(rusqlite::Error::SqliteFailure(err, detail)) if err.code == rusqlite::ErrorCode::ConstraintViolation => {
+            Err(AppError::Internal(crate::t!("core.profiles.save_failed", detail = detail.unwrap_or_else(|| err.to_string()))))
         }
         Err(e) => Err(AppError::Db(e)),
     }
@@ -462,9 +463,137 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
 mod tests {
     #[test]
     fn a_profile_migration_that_already_ran_is_never_edited() {
-        const APPLIED: &[(i64, u64)] = &[(1, 0xdc44e598bdebbb9a), (2, 0x917dfdf79770f490), (3, 0xa386d7913ae34d1e), (4, 0xb0399422c1e433ef), (5, 0xf83d26dfbd25e1e7), (6, 0xf950744dabc8fc5b), (7, 0xadd945c1ac892531), (8, 0x2df1e33f1740c690)];
+        const APPLIED: &[(i64, u64)] = &[(1, 0xdc44e598bdebbb9a), (2, 0x917dfdf79770f490), (3, 0xa386d7913ae34d1e), (4, 0xb0399422c1e433ef), (5, 0xf83d26dfbd25e1e7), (6, 0xf950744dabc8fc5b), (7, 0xadd945c1ac892531), (8, 0x2df1e33f1740c690), (9, 0x20952e88204bb62e), (10, 0xfe3261692519469e)];
         let now = crate::db::fingerprints(super::MIGRATIONS);
         assert!(now.len() >= APPLIED.len() && now.windows(2).all(|w| w[1].0 == w[0].0 + 1), "versions only grow, one at a time");
         assert_eq!(&now[..APPLIED.len()], APPLIED, "a profile that already ran this version never sees the edit; add a new migration and record it here");
+    }
+
+    use super::*;
+
+    const ID: &str = "0123456789abcdef0123456789abcdef";
+
+    fn registry() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn, MIGRATIONS).unwrap();
+        conn
+    }
+
+    fn add(conn: &Connection, id: &str, name: &str) -> AppResult<Profile> {
+        let sealed = crate::vault::seal_new(id, "gizli-sifre-1").unwrap();
+        let vault = crate::vault::open(id, "gizli-sifre-1", crate::vault::KDF, &sealed).unwrap().unwrap();
+        let identity = crate::identity::create(&vault).unwrap();
+        insert(conn, &NewProfile { id, display_name: name, birth_date: Some("1980-01-01"), created_at: 5, kdf: crate::vault::KDF, sealed: &sealed, language: crate::i18n::Lang::En, gender: Gender::Female, ancestors: &[], identity: &identity })
+    }
+
+    #[test]
+    fn wrong_passwords_lock_the_profile_for_longer_each_time_up_to_the_cap() {
+        let conn = registry();
+        add(&conn, ID, "Elif").unwrap();
+        crate::i18n::within(crate::i18n::Lang::En, || {
+            for left in (1..LOCK_FREE_ATTEMPTS).rev() {
+                assert!(record_failure(&conn, ID, 0).unwrap().contains(&left.to_string()));
+                assert_eq!(credentials(&conn, ID).unwrap().unwrap().locked_until, None, "no lock while free attempts remain");
+            }
+            let mut expected = LOCK_BASE_MS;
+            for _ in 0..8 {
+                let message = record_failure(&conn, ID, 1_000).unwrap();
+                assert_eq!(credentials(&conn, ID).unwrap().unwrap().locked_until, Some(1_000 + expected), "{message}");
+                expected = (expected * 2).min(LOCK_MAX_MS);
+            }
+            assert_eq!(expected, LOCK_MAX_MS, "the lock stops growing at its cap");
+            clear_failures(&conn, ID).unwrap();
+            assert_eq!(credentials(&conn, ID).unwrap().unwrap().locked_until, None);
+            assert!(record_failure(&conn, ID, 0).unwrap().contains(&(LOCK_FREE_ATTEMPTS - 1).to_string()), "a success gives the free attempts back");
+        });
+    }
+
+    #[test]
+    fn the_lock_message_rounds_up_and_never_goes_negative() {
+        crate::i18n::within(crate::i18n::Lang::En, || {
+            assert_eq!(lock_message(30_000, 0), crate::t!("core.profiles.locked_seconds", seconds = 30));
+            assert_eq!(lock_message(1, 0), crate::t!("core.profiles.locked_seconds", seconds = 1));
+            assert_eq!(lock_message(0, 5_000), crate::t!("core.profiles.locked_seconds", seconds = 0));
+            assert_eq!(lock_message(60_000, 0), crate::t!("core.profiles.locked_minutes", minutes = 1));
+            assert_eq!(lock_message(61_000, 0), crate::t!("core.profiles.locked_minutes", minutes = 2));
+        });
+    }
+
+    #[test]
+    fn names_are_trimmed_bounded_and_unique_without_regard_to_case() {
+        assert_eq!(normalize_name("  Elif  ").unwrap(), "Elif");
+        assert!(normalize_name("   ").is_err());
+        assert!(normalize_name("a\u{7}b").is_err());
+        assert!(normalize_name(&"ş".repeat(MAX_NAME_CHARS)).is_ok());
+        assert!(normalize_name(&"ş".repeat(MAX_NAME_CHARS + 1)).is_err());
+        let conn = registry();
+        add(&conn, ID, "Elif").unwrap();
+        assert!(name_taken(&conn, "ELIF").unwrap() && !name_taken(&conn, "Ayşe").unwrap());
+        let taken = crate::i18n::within(crate::i18n::Lang::En, || add(&conn, "fedcba9876543210fedcba9876543210", "elif"));
+        assert!(matches!(&taken, Err(AppError::Validation(m)) if *m == crate::i18n::t_in(crate::i18n::Lang::En, "core.profiles.name_taken")), "{taken:?}");
+        for lang in crate::i18n::Lang::ALL {
+            let broken = crate::i18n::within(lang, || add(&conn, "not-a-valid-profile-id", "Başka"));
+            let Err(AppError::Internal(message)) = &broken else { panic!("a broken record is a real error, not a taken name: {broken:?}") };
+            assert!(message.contains("CHECK") && *message != crate::i18n::t_in(lang, "core.profiles.name_taken"), "{lang:?}: {message}");
+            let again = crate::i18n::within(lang, || add(&conn, ID, "Yepyeni"));
+            assert!(matches!(&again, Err(AppError::Internal(m)) if m.contains("UNIQUE") && m.contains("profiles.id")), "the same id twice is not a name clash: {again:?}");
+        }
+        let long_name = "ş".repeat(300);
+        assert!(matches!(add(&conn, "abcdefabcdefabcdefabcdefabcdefab", &long_name), Err(AppError::Internal(_))), "a name the table refuses is reported as such");
+        assert!(!is_valid_id("0123456789ABCDEF0123456789ABCDEF") && !is_valid_id("../../etc") && is_valid_id(ID));
+        assert_eq!(Gender::parse(" male "), Some(Gender::Male));
+        assert_eq!(Gender::parse("x"), None);
+    }
+
+    #[test]
+    fn a_profile_from_before_passwords_gets_the_public_temporary_password_and_must_change_it() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn, &MIGRATIONS[..3]).unwrap();
+        conn.execute("INSERT INTO profiles (id, display_name, created_at) VALUES (?1, 'Eski', 1)", [ID]).unwrap();
+        crate::db::migrate(&conn, MIGRATIONS).unwrap();
+        secure_legacy(&conn).unwrap();
+        let creds = credentials(&conn, ID).unwrap().expect("credentials are created");
+        assert!(crate::vault::open(ID, crate::vault::LEGACY_PASSWORD, &creds.kdf, &creds.sealed).unwrap().is_some());
+        let profile = get(&conn, ID).unwrap().unwrap();
+        assert!(profile.password_change_required);
+        assert_eq!((profile.language.as_str(), profile.gender), ("tr", Gender::Other), "older rows get the defaults");
+        let before = creds.sealed.wrapped.clone();
+        secure_legacy(&conn).unwrap();
+        assert_eq!(credentials(&conn, ID).unwrap().unwrap().sealed.wrapped, before, "a secured profile is never resealed");
+    }
+
+    #[test]
+    fn per_profile_secrets_and_revocations_stay_with_their_profile() {
+        let conn = registry();
+        let other = "fedcba9876543210fedcba9876543210";
+        add(&conn, ID, "Elif").unwrap();
+        add(&conn, other, "Mert").unwrap();
+        assert!(has_identity(&conn, ID).unwrap() && !has_identity(&conn, "ffffffffffffffffffffffffffffffff").unwrap());
+        let first = identity(&conn, ID).unwrap().unwrap();
+        store_identity(&conn, ID, &crate::identity::Sealed { public: vec![1; 32], nonce: vec![2], secret: vec![3] }).unwrap();
+        assert_eq!(identity(&conn, ID).unwrap().unwrap().public, first.public, "an existing identity is never replaced");
+        store_sealed_credit_key(&conn, ID, Some((b"n".as_slice(), b"s".as_slice()))).unwrap();
+        store_sealed_mobile(&conn, other, Some((b"m".as_slice(), b"k".as_slice()))).unwrap();
+        assert_eq!(sealed_credit_key(&conn, ID).unwrap(), Some((b"n".to_vec(), b"s".to_vec())));
+        assert_eq!((sealed_credit_key(&conn, other).unwrap(), sealed_mobile(&conn, ID).unwrap()), (None, None));
+        store_sealed_credit_key(&conn, ID, None).unwrap();
+        assert_eq!(sealed_credit_key(&conn, ID).unwrap(), None);
+        revoke_mobile(&conn, ID, "phone-1").unwrap();
+        revoke_mobile(&conn, ID, "phone-1").unwrap();
+        revoke_mobile(&conn, other, "phone-2").unwrap();
+        assert_eq!(revoked_mobile(&conn, ID).unwrap().into_iter().collect::<Vec<_>>(), ["phone-1"]);
+        restore_mobile(&conn, ID, "phone-1").unwrap();
+        assert!(revoked_mobile(&conn, ID).unwrap().is_empty());
+        forget_mobile_revocations(&conn, other).unwrap();
+        assert!(revoked_mobile(&conn, other).unwrap().is_empty());
+        set_birth_date(&conn, ID, "1979-12-31").unwrap();
+        set_language(&conn, ID, crate::i18n::Lang::Tr).unwrap();
+        touch_sign_in(&conn, other, 99).unwrap();
+        let listed = list(&conn).unwrap();
+        assert_eq!(listed.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), [other, ID], "the last signed-in profile comes first");
+        assert_eq!((listed[1].birth_date.as_deref(), listed[1].language.as_str()), (Some("1979-12-31"), "tr"));
+        assert!(ancestors(&conn, ID).unwrap().is_empty());
+        delete(&conn, ID).unwrap();
+        assert!(get(&conn, ID).unwrap().is_none() && credentials(&conn, ID).unwrap().is_none());
     }
 }
