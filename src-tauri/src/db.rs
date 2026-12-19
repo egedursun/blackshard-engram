@@ -2157,6 +2157,7 @@ mod tests {
             (25, 0xbf6916b1a94f083f), (26, 0xeacc7a0cabf1764a), (27, 0x8831ac0708f2499e), (28, 0xa0e85f0bf0da6637), (29, 0xac604fa044be29a0), (30, 0x5a04fd846a001934), (31, 0x4cc4e5b743f4a65b), (32, 0xb49b299370438319),
             (33, 0xfe90a23567ab1b39), (34, 0x48321dc0447656f5), (35, 0x7e5a63deb499965e), (36, 0x698589634a3c3bd4), (37, 0xb9a3653a26e6b030), (38, 0x6089ba7303e327a2), (39, 0x53a1e2e8a7fbc206), (40, 0x2e91bf772209a43c),
             (41, 0xdaaf7f90dcea9550), (42, 0xfbdedd67a64210eb), (43, 0x61e3feb674525f9d), (44, 0x596bc9b93c452b58),
+            (45, 0xa1d69b273ffbbbb2), (46, 0x052dc5056f23d106), (47, 0xc3181c3f91cdaa50), (48, 0xaae153d359d3532c), (49, 0x337447d7eda77757), (50, 0xf327254803bcf0c5),
         ];
         let now = fingerprints(MIGRATIONS);
         assert!(now.len() >= APPLIED.len() && now.windows(2).all(|w| w[1].0 == w[0].0 + 1), "versions only grow, one at a time");

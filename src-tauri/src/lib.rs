@@ -51,6 +51,8 @@ mod alerts;
 mod lenient;
 #[cfg(test)]
 mod persona_seed;
+#[cfg(test)]
+mod testdir;
 mod tray;
 mod desktop;
 mod mobile;

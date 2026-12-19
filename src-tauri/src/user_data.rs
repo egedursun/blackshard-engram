@@ -145,27 +145,86 @@ mod tests {
 
     mod integration {
         use super::*;
+        use crate::testdir::TempDir;
+
+        const PROFILE: &str = "0123456789abcdef0123456789abcdef";
 
         #[test]
         fn the_connection_can_be_taken_again_on_one_thread_while_other_threads_wait() {
-            let root = std::env::temp_dir().join(format!("bs-conn-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&root);
-            let profile = "0123456789abcdef0123456789abcdef";
-            let data = std::sync::Arc::new(UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            let root = TempDir::new("conn");
+            let data = std::sync::Arc::new(UserData::open(root.path(), PROFILE, crate::vault::Vault::for_tests(PROFILE)).unwrap());
             let outer = data.conn().unwrap();
             let inner = data.conn().unwrap();
             inner.execute_batch("CREATE TABLE twice (x INTEGER)").unwrap();
             outer.execute("INSERT INTO twice VALUES (1)", []).unwrap();
+            let probe = std::sync::Arc::clone(&data);
+            let blocked = std::thread::spawn(move || probe.db.try_lock().is_none()).join().unwrap();
+            assert!(blocked, "another thread cannot take the connection while this one holds it");
+            let (started_tx, started_rx) = std::sync::mpsc::channel();
             let other = {
                 let data = std::sync::Arc::clone(&data);
-                std::thread::spawn(move || data.conn().unwrap().query_row("SELECT count(*) FROM twice", [], |r| r.get::<_, i64>(0)).unwrap())
+                std::thread::spawn(move || {
+                    started_tx.send(()).unwrap();
+                    data.conn().unwrap().query_row("SELECT count(*) FROM twice", [], |r| r.get::<_, i64>(0)).unwrap()
+                })
             };
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            assert!(!other.is_finished(), "another thread waits while this one holds the connection");
+            started_rx.recv().unwrap();
             drop(inner);
+            let probe = std::sync::Arc::clone(&data);
+            assert!(std::thread::spawn(move || probe.db.try_lock().is_none()).join().unwrap(), "one release of a twice-taken connection keeps it held");
             drop(outer);
             assert_eq!(other.join().unwrap(), 1);
-            let _ = fs::remove_dir_all(&root);
+        }
+
+        #[test]
+        fn a_profile_folder_is_made_only_for_a_real_id_and_removed_whole() {
+            let root = TempDir::new("user-data");
+            for bad in ["", "../x", "0123456789ABCDEF0123456789ABCDEF", "0123456789abcdef0123456789abcde", "0123456789abcdef0123456789abcdeg"] {
+                assert!(UserData::open(root.path(), bad, crate::vault::Vault::for_tests(PROFILE)).is_err(), "{bad}");
+                assert!(UserData::remove_all(root.path(), bad).is_err(), "{bad}");
+            }
+            assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0, "a refused id leaves nothing behind");
+            let data = UserData::open(root.path(), PROFILE, crate::vault::Vault::for_tests(PROFILE)).unwrap();
+            for dir in [&data.recordings_dir, &data.photos_dir, &data.media_dir, &data.voice_dir.join("samples"), &data.face_dir.join("expressions"), &data.body_dir, &data.dna_dir.join("files"), &data.profile_dir] {
+                assert!(dir.is_dir(), "{}", dir.display());
+            }
+            assert_eq!(data.engines_dir(), root.join(PROFILE).join("engines"));
+            drop(data);
+            UserData::remove_all(root.path(), PROFILE).unwrap();
+            assert!(!root.join(PROFILE).exists());
+            UserData::remove_all(root.path(), PROFILE).unwrap();
+        }
+
+        #[test]
+        fn sweeps_drop_only_files_the_database_does_not_know() {
+            let root = TempDir::new("sweep");
+            let data = UserData::open(root.path(), PROFILE, crate::vault::Vault::for_tests(PROFILE)).unwrap();
+            {
+                let conn = data.conn().unwrap();
+                crate::db::upsert_recording(&conn, "C01-001", "kept.wav", 1000, 1).unwrap();
+                let id = "a".repeat(32);
+                crate::db::insert_standalone_photo(&conn, &crate::db::PhotoFile { id: &id, file_name: "kept.jpg", mime: "image/jpeg", byte_size: 1 }, None, None, 1).unwrap();
+            }
+            for (dir, name) in [(&data.recordings_dir, "kept.wav"), (&data.recordings_dir, "stray.wav"), (&data.photos_dir, "kept.jpg"), (&data.photos_dir, "stray.jpg"), (&data.media_dir, "stray.mp4")] {
+                std::fs::write(dir.join(name), b"x").unwrap();
+            }
+            std::fs::create_dir_all(data.media_dir.join("folder")).unwrap();
+            std::fs::create_dir_all(data.voice_dir.join("jobs").join("old")).unwrap();
+            data.sweep_orphan_recordings().unwrap();
+            data.sweep_orphan_photos().unwrap();
+            data.sweep_orphan_media().unwrap();
+            assert!(data.recordings_dir.join("kept.wav").exists() && !data.recordings_dir.join("stray.wav").exists());
+            assert!(data.photos_dir.join("kept.jpg").exists() && !data.photos_dir.join("stray.jpg").exists());
+            assert!(!data.media_dir.join("stray.mp4").exists() && data.media_dir.join("folder").is_dir(), "media folders are left alone");
+            assert!(!data.voice_dir.join("jobs").exists(), "unfinished voice jobs are cleared");
+        }
+
+        #[test]
+        fn a_corrupt_database_file_is_an_error_and_not_a_panic() {
+            let root = TempDir::new("corrupt");
+            std::fs::create_dir_all(root.join(PROFILE)).unwrap();
+            std::fs::write(root.join(PROFILE).join("blackshard.db"), vec![0x5au8; 8192]).unwrap();
+            assert!(UserData::open(root.path(), PROFILE, crate::vault::Vault::for_tests(PROFILE)).is_err());
         }
     }
 }
