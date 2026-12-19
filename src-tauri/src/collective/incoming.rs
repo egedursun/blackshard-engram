@@ -125,11 +125,12 @@ fn wake_next_hour<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.wake_at, next) != next) {
         return;
     }
-    let (app, data) = (app.clone(), Arc::clone(data));
+    let (app, profile, data) = (app.clone(), data.profile_id.clone(), Arc::downgrade(data));
     tauri::async_runtime::spawn(async move {
         let wait = (next - crate::commands::now_ms()).max(0) as u64 + 1_000;
         tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
-        if with_desk(&data.profile_id, |d| d.wake_at == next) {
+        let Some(data) = data.upgrade() else { return };
+        if with_desk(&profile, |d| d.wake_at == next) {
             kick(&app, data);
         }
     });
