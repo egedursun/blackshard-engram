@@ -158,6 +158,7 @@ export function ChatSettingsDialog({
               <DialogTitle>{L.title}</DialogTitle>
               <DialogDescription className="mt-1 text-[12px]">{L.description}</DialogDescription>
             </div>
+            <div role="tablist" aria-label={L.title} aria-orientation="vertical" className="contents">
             {TABS.map((item, index) => {
               const Icon = item.icon;
               const active = tab === item.key;
@@ -189,6 +190,7 @@ export function ChatSettingsDialog({
                 </Fragment>
               );
             })}
+            </div>
           </nav>
 
           <div className="flex min-h-0 flex-col">

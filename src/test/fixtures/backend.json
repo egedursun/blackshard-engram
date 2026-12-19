@@ -4888,5 +4888,90 @@
    1797919200000
   ],
   "error": null
+ },
+ "collective_paid_rule": false,
+ "computer_status": {
+  "settings": {
+   "workspace": "/Users/elif/Documents/BlackShard",
+   "mode": "workspace",
+   "network": false
+  },
+  "sandbox": true,
+  "access": {
+   "screen": true,
+   "input": false,
+   "macos": true
+  }
+ },
+ "permissions_get": {
+  "rules": [
+   {
+    "id": "r1r1r1r1r1r1r1r1r1r1r1r1r1r1r1r1",
+    "kind": "shell",
+    "pattern": "git status *",
+    "createdAt": 1797586520205
+   }
+  ],
+  "apps": {
+   "blocked": [
+    "1Password",
+    "Bitwarden",
+    "Keychain Access",
+    "Coinbase",
+    "Binance",
+    "Revolut"
+   ]
+  },
+  "blockedDefault": [
+   "1Password",
+   "Bitwarden",
+   "Keychain Access",
+   "Coinbase",
+   "Binance",
+   "Revolut",
+   "PayPal"
+  ]
+ },
+ "specters_limits": {
+  "limits": {
+   "workDiskGb": 20
+  },
+  "usedBytes": 1284000000
+ },
+ "collective_activity": {
+  "limits": {
+   "engramTokens": 1000000,
+   "totalTokens": 3000000,
+   "perEngram": 10,
+   "total": 100,
+   "ttlHours": 24
+  },
+  "working": 1,
+  "concurrent": 4,
+  "queued": 3,
+  "tokens": 412000
+ },
+ "notifications_get": {
+  "waiting": true,
+  "triggers": true,
+  "proactive": true,
+  "helpers": true
+ },
+ "data_stats": {
+  "summaries": 1,
+  "notes": 2,
+  "documents": 1,
+  "images": 0,
+  "audio": 0,
+  "videos": 0,
+  "packages": 0,
+  "files": 0,
+  "sessions": 12,
+  "messages": 31,
+  "artifacts": 4,
+  "drawings": 0,
+  "songs": 0,
+  "tasks": 3,
+  "triggers": 5
  }
 }
