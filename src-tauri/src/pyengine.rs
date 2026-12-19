@@ -629,10 +629,7 @@ impl Engine {
 
     pub fn cancel(&self) {
         self.shared.cancelled.store(true, Ordering::SeqCst);
-        if let Some(child) = self.lock_child().as_mut() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+        self.kill();
     }
 
     pub fn shutdown(&self) {
@@ -868,6 +865,32 @@ mod tests {
             engine.cancel();
             engine.arm();
             assert!(engine.run_queued(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {}).is_ok());
+            engine.shutdown();
+        }
+
+        #[test]
+        fn a_cancel_before_the_queued_job_is_served_ends_the_idle_worker_and_forgets_it() {
+            let s = Arc::new(stub(ECHO_WORKER));
+            let engine = Engine::with_clock(spec(Duration::from_secs(600), Duration::from_secs(60)), Arc::new(ManualClock::default()));
+            work(&engine, &s, json!({ "op": "work" })).unwrap();
+            let first = pid(&engine).unwrap();
+            let held = engine.shared.io.lock().unwrap();
+            let job = {
+                let (engine, s) = (engine.clone(), Arc::clone(&s));
+                std::thread::spawn(move || engine.run_queued(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {}))
+            };
+            while !engine.waiting() {
+                std::thread::yield_now();
+            }
+            engine.cancel();
+            drop(held);
+            let cancelled = job.join().unwrap();
+            assert!(matches!(cancelled, Err(AppError::Validation(m)) if m == crate::i18n::t(crate::talk::SPEC.texts.cancelled)));
+            assert!(gone(first), "the idle worker is ended");
+            assert!(!crate::procs::tracked(first), "an ended worker is no longer tracked, so its pid is never signalled again");
+            assert!(pid(&engine).is_none());
+            engine.arm();
+            assert!(engine.run_queued(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {}).is_ok(), "an armed engine starts a fresh worker");
             engine.shutdown();
         }
 
