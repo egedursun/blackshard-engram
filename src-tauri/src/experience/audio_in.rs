@@ -206,6 +206,10 @@ pub fn read_all(path: &Path, limit_samples: usize) -> AppResult<Vec<f32>> {
 }
 
 pub fn decode_upload(bytes: &[u8], file_name: &str, max_ms: i64) -> AppResult<Vec<f32>> {
+    decode_upload_in(&std::env::temp_dir(), bytes, file_name, max_ms)
+}
+
+fn decode_upload_in(scratch: &Path, bytes: &[u8], file_name: &str, max_ms: i64) -> AppResult<Vec<f32>> {
     let ext = Path::new(file_name).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
     if !AUDIO_EXTENSIONS.contains(&ext.as_str()) && ext != "opus" {
         return Err(AppError::Validation(crate::t!("core.experience.format_unknown")));
@@ -216,7 +220,7 @@ pub fn decode_upload(bytes: &[u8], file_name: &str, max_ms: i64) -> AppResult<Ve
             let _ = std::fs::remove_file(&self.0);
         }
     }
-    let upload = Upload(std::env::temp_dir().join(format!("bs-audio-{}.{ext}", crate::chat::store::new_id())));
+    let upload = Upload(scratch.join(format!("bs-audio-{}.{ext}", crate::chat::store::new_id())));
     {
         use std::io::Write;
         let mut options = std::fs::OpenOptions::new();
@@ -296,15 +300,15 @@ mod tests {
             let file = dir.join("u.wav");
             crate::audio::write_wav(&file, &tone(1.0, 16_000)).unwrap();
             let bytes = std::fs::read(&file).unwrap();
-            let before = std::fs::read_dir(std::env::temp_dir()).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("bs-audio-")).count();
-            assert_eq!(decode_upload(&bytes, "Kayıt.WAV", 60_000).unwrap().len(), RATE);
-            assert!(decode_upload(&bytes, "kayit.wav", 500).is_err(), "longer than allowed");
-            assert!(decode_upload(&bytes, "kayit.exe", 60_000).is_err());
+            let scratch = TempDir::new("audio-scratch");
+            assert_eq!(decode_upload_in(scratch.path(), &bytes, "Kayıt.WAV", 60_000).unwrap().len(), RATE);
+            assert!(decode_upload_in(scratch.path(), &bytes, "kayit.wav", 500).is_err(), "longer than allowed");
+            assert!(decode_upload_in(scratch.path(), &bytes, "kayit.exe", 60_000).is_err());
             crate::audio::write_wav(&file, &vec![0.0; 16_000]).unwrap();
-            assert!(decode_upload(&std::fs::read(&file).unwrap(), "sessiz.wav", 60_000).is_err(), "silence is refused");
-            assert!(decode_upload(b"garbage", "bozuk.mp3", 60_000).is_err());
-            let after = std::fs::read_dir(std::env::temp_dir()).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("bs-audio-")).count();
-            assert_eq!(before, after, "no upload copy is left behind, even after a failure");
+            assert!(decode_upload_in(scratch.path(), &std::fs::read(&file).unwrap(), "sessiz.wav", 60_000).is_err(), "silence is refused");
+            assert!(decode_upload_in(scratch.path(), b"garbage", "bozuk.mp3", 60_000).is_err());
+            assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0, "no upload copy is left behind, even after a failure");
+            assert_eq!(decode_upload(&bytes, "kayit.wav", 60_000).unwrap().len(), RATE);
         }
     }
 }

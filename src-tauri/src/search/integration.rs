@@ -343,3 +343,96 @@ fn each_profile_user_reads_only_its_own_indices_and_strangers_are_revoked() {
     assert!(!security.values().any(|m| m.keys().any(|k| k.contains(A))));
     rt(Box::pin(super::scopes::revoke(&client, A)));
 }
+
+#[test]
+fn the_service_syncs_an_open_profile_and_shows_its_numbers_only_on_its_own_screen() {
+    let Some(client) = server() else { return };
+    let elif = Profile::new(&client, "search-service");
+    db::set_manual_text(&elif.conn(), "C01-001", "Adım Elif.", 2, 1).unwrap();
+    crate::people::create(&elif.conn(), &crate::people::PersonInput { name: "Ayşe".into(), ..Default::default() }, "manual", 1).unwrap();
+    let service = super::Service::default();
+    service.open_profile(Arc::clone(&elif.data), crate::i18n::Lang::Tr);
+    assert!(service.is_open(elif.id()));
+    service.set_active(Some(Arc::clone(&elif.data)));
+    let scope = service.scope(elif.id()).unwrap();
+    tauri::async_runtime::block_on(service.sync_scope(&client, &scope));
+    let shown = service.status();
+    assert_eq!(shown.stats.as_ref().map(|s| s.answers), Some(1));
+    assert!(shown.last_sync_at.is_some() && !shown.syncing && shown.failed_records == 0);
+    assert!(scope.mcp_url().is_none(), "no memory server is started without a running node");
+    assert!(service.mcp_url_for(elif.id()).is_none() && service.memory_tools_for(elif.id()).is_none(), "nothing is offered before the node is ready");
+    let stranger = "f".repeat(32);
+    assert!(service.status_for(Some(&stranger)).stats.is_none(), "another profile sees none of these numbers");
+    service.set_active(None);
+    assert!(service.status().stats.is_none(), "leaving the screen clears what it showed");
+    assert_eq!(service.status_for(Some(elif.id())).stats.map(|s| s.answers), Some(1), "a profile in the background keeps its last numbers");
+    service.set_profile_lang(elif.id(), crate::i18n::Lang::En);
+    assert_eq!(scope.lang(), crate::i18n::Lang::En);
+    service.close_profile(elif.id());
+    assert!(!service.is_open(elif.id()) && service.scope(elif.id()).is_none() && scope.closed());
+    service.retry();
+    service.poke();
+    service.agent_changed();
+    service.media_changed();
+    assert_eq!(service.status().phase, super::Phase::Idle);
+    assert!(service.base_url().is_none() && service.client().is_none() && service.java().is_none());
+    assert!(tauri::async_runtime::block_on(service.sync_agent_for(&elif.data)).is_err(), "the clone's memory cannot be synced before the node is ready");
+}
+
+#[test]
+fn chunk_tags_follow_the_nearest_examples_and_records_pass_theirs_to_attached_items() {
+    let Some(client) = server() else { return };
+    let elif = Profile::new(&client, "search-tags");
+    let order = crate::tagging::question_order();
+    let first = order[0].id.clone();
+    db::set_manual_text(&elif.conn(), &first, "İlk cevabım.", 2, 1).unwrap();
+    crate::memory::set_manual_text(&elif.conn(), crate::memory::Book::Memories, &"c".repeat(32), &when("2015"), "Bir anı.", 2, 1).unwrap();
+    elif.sync();
+    let index = schema::text_alias(elif.id());
+    let vector = |step: usize| {
+        let angle = step as f32 * std::f32::consts::PI / 8000.0;
+        let mut v = vec![0f32; crate::tagging::DIM];
+        v[0] = angle.cos();
+        v[1] = angle.sin();
+        v
+    };
+    let mut lines = String::new();
+    super::tags::scan(&client, &index, json!({ "match_all": {} }), json!(true), json!([{ "record_key": "asc" }, { "chunk_index": "asc" }]), |hit| {
+        let mut doc = hit.source;
+        super::tags::put(&mut doc, &[], Some(&vector(0)));
+        lines.push_str(&json!({ "index": { "_index": hit.index, "_id": hit.id } }).to_string());
+        lines.push('\n');
+        lines.push_str(&Value::Object(doc).to_string());
+        lines.push('\n');
+    })
+    .let_it();
+    assert!(tauri::async_runtime::block_on(client.bulk_checked(&lines)).unwrap().is_empty());
+    tauri::async_runtime::block_on(client.refresh(&index)).unwrap();
+    let answers = tauri::async_runtime::block_on(super::tags::answer_vectors(&client, &index)).unwrap();
+    assert_eq!(answers.keys().collect::<Vec<_>>(), [&first], "only answers stand as examples");
+    let questions: Vec<Vec<f32>> = (0..order.len()).map(vector).collect();
+    let examples = crate::tagging::Examples::build(&questions, &answers);
+    let job = || super::tags::Retag { index: index.clone(), query: json!({ "bool": { "must_not": [{ "term": { "kind": "answer" } }] } }), sort: json!([{ "record_key": "asc" }, { "chunk_index": "asc" }]), records: None };
+    assert_eq!(tauri::async_runtime::block_on(super::tags::retag(&client, job(), &examples)).unwrap(), 1, "the memory gets tags from its nearest examples");
+    assert_eq!(tauri::async_runtime::block_on(super::tags::retag(&client, job(), &examples)).unwrap(), 0, "tags already right are not written again");
+    let records = tauri::async_runtime::block_on(super::tags::record_tags(&client, &super::tags::record_indices(elif.id()))).unwrap();
+    let memory_tags = records.get(&format!("memory:{}", "c".repeat(32))).cloned().unwrap_or_default();
+    assert!(!memory_tags.is_empty() && memory_tags.windows(2).all(|w| w[0] < w[1]));
+    assert_eq!(super::tags::inherited(Some(&format!("memory:{}", "c".repeat(32))), &records), memory_tags);
+    assert!(super::tags::inherited(None, &records).is_empty());
+    let generation = super::tags::generation(&elif.conn()).unwrap();
+    super::tags::bump(&elif.conn()).unwrap();
+    assert_ne!(super::tags::generation(&elif.conn()).unwrap(), generation);
+    assert_ne!(super::tags::digest(&records, "a"), super::tags::digest(&records, "b"), "a new tagging generation invalidates the stored digest");
+    assert_eq!(super::tags::digest(&records, "a"), super::tags::digest(&records.clone(), "a"));
+}
+
+trait LetIt {
+    fn let_it(self);
+}
+
+impl<F: std::future::Future<Output = crate::error::AppResult<()>>> LetIt for F {
+    fn let_it(self) {
+        tauri::async_runtime::block_on(self).unwrap();
+    }
+}
