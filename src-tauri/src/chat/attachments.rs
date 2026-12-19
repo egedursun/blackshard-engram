@@ -605,6 +605,38 @@ mod tests {
         }
 
         #[test]
+        fn attachments_from_the_old_session_folders_become_agent_memory_and_unreadable_ones_are_counted() {
+            let data = crate::testing::temp_data("attachments-legacy");
+            let session = store::create_session(&data.conn().unwrap(), "Eski", 1).unwrap().id;
+            let root = chat_dir(&data).join("sessions").join(&session);
+            std::fs::create_dir_all(&root).unwrap();
+            let (doc, picture, broken, gone) = (store::new_id(), store::new_id(), store::new_id(), store::new_id());
+            std::fs::write(root.join(format!("{doc}.txt")), "Toplantı notları: salı 10:00").unwrap();
+            std::fs::write(root.join(format!("{picture}.jpg")), b"jpeg").unwrap();
+            let meta = |id: &str, kind: &str, name: &str, mime: &str, file: &str| json!({ "id": id, "kind": kind, "name": name, "mime": mime, "bytes": 4, "chars": 28, "truncated": false, "path": format!("/eski/yer/{file}") });
+            std::fs::write(root.join(format!("{doc}.json")), meta(&doc, "document", "notlar.txt", "text/plain", &format!("{doc}.txt")).to_string()).unwrap();
+            std::fs::write(root.join(format!("{picture}.json")), meta(&picture, "image", "foto.jpg", "image/jpeg", &format!("{picture}.jpg")).to_string()).unwrap();
+            std::fs::write(root.join(format!("{broken}.json")), "bozuk").unwrap();
+            let content = json!({ "text": "bak", "attachments": [{ "id": doc, "path": "/eski/yer" }, { "id": picture }, { "id": broken }, { "id": gone }, { "name": "kimliksiz" }] });
+            let message = store::insert_message(&data.conn().unwrap(), store::NewMessage { session_id: &session, role: "user", content: &content, status: "done", parent_session: None, model: None, provider: None, now: 5 }).unwrap();
+            adopt_legacy(&data).unwrap();
+            let conn = data.conn().unwrap();
+            let kept = agent::get_any(&conn, &doc).unwrap().expect("the document is now agent memory");
+            assert_eq!((kept.kind, kept.title.as_deref(), kept.session_id.as_deref()), (Kind::Document, Some("notlar.txt"), Some(session.as_str())));
+            assert_eq!(agent::get_any(&conn, &picture).unwrap().map(|r| r.kind), Some(Kind::Image));
+            assert!(agent::get_any(&conn, &broken).unwrap().is_none() && agent::get_any(&conn, &gone).unwrap().is_none());
+            let updated = store::get_message(&conn, &message.id).unwrap().unwrap();
+            let path = updated.content["attachments"][0]["path"].as_str().unwrap().to_string();
+            assert!(path != "/eski/yer" && std::path::Path::new(&path).is_file(), "the message points at the file's new place: {path}");
+            let left = unmoved(&data).unwrap();
+            assert_eq!(left.count, 1, "the unreadable one is counted for the person");
+            assert!(chat_dir(&data).join("sessions").is_dir(), "a folder with something left in it is kept");
+            drop(conn);
+            adopt_legacy(&data).unwrap();
+            assert_eq!(unmoved(&data).unwrap().count, 1, "adopting runs once");
+        }
+
+        #[test]
         fn old_chat_media_is_adopted_from_this_profiles_own_folder_only() {
             let root = std::env::temp_dir().join(format!("bs-chat-adopt-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);

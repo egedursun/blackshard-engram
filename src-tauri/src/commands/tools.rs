@@ -193,7 +193,7 @@ pub async fn helper_stop(run_id: String, index: Option<usize>) -> usize {
 }
 
 #[crate::command]
-pub async fn helper_message(app: tauri::AppHandle, state: State<'_, AppState>, run_id: String, index: usize, text: String) -> AppResult<bool> {
+pub async fn helper_message<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: State<'_, AppState>, run_id: String, index: usize, text: String) -> AppResult<bool> {
     let data = state.active_data()?;
     crate::agent::subagents::message(&app, &data, &run_id, index, &text, false, true)?;
     Ok(true)

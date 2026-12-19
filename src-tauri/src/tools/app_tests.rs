@@ -59,6 +59,29 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_finished_helper_picks_up_again_when_messaged_and_reports_anew() {
+        let d = desk("app-helper-message");
+        let _model = MockModel::start(Vec::new(), "Rapor: dağlar yüksek.").await;
+        let (ok, text) = d.call("agent_run", json!({ "tasks": [{ "title": "Dağ", "prompt": "Dağları anlat" }], "background": false })).await;
+        assert!(ok, "{text}");
+        let run_id = crate::agent::subagents::of_session(&d.data.conn().unwrap(), &d.session).unwrap()[0].run_id.clone();
+        assert!(d.call("agent_message", json!({ "run_id": "yok", "index": 0, "message": "x" })).await.1.contains("No helpers"));
+        assert!(d.call("agent_message", json!({ "run_id": run_id, "index": 3, "message": "x" })).await.1.contains("index must be"));
+        let (ok, said) = d.call("agent_message", json!({ "run_id": run_id, "index": 0, "message": "   " })).await;
+        assert!(!ok && said == crate::t!("core.subagents.empty_message"), "{said}");
+        let (ok, said) = d.call("agent_message", json!({ "run_id": run_id, "index": 0, "message": "En yükseğini de söyle" })).await;
+        assert!(ok && said.contains("resumed"), "{said}");
+        let (ok, waited) = d.call("agent_wait", json!({ "run_id": run_id, "timeout": 60 })).await;
+        assert!(ok && waited.contains("dağlar yüksek"), "{waited}");
+        let transcript = crate::agent::subagents::transcript(&d.data.conn().unwrap(), &run_id, 0).unwrap().unwrap();
+        assert!(serde_json::to_string(&transcript).unwrap().contains("En yükseğini de söyle"), "the follow-up is part of the helper's transcript");
+        assert!(crate::commands::tools::helper_message(crate::testing::caller(), d.t.handle().clone(), d.t.state(), run_id.clone(), 0, "Bir de nehirler".into()).await.unwrap());
+        let (ok, waited) = d.call("agent_wait", json!({ "run_id": run_id, "timeout": 60 })).await;
+        assert!(ok && waited.contains("dağlar yüksek"), "{waited}");
+        assert!(crate::commands::tools::helper_message(crate::testing::caller(), d.t.handle().clone(), d.t.state(), "yok".into(), 0, "x".into()).await.is_err());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn questions_reach_the_window_and_the_answer_comes_back_to_the_model() {
         use tauri::Listener;
         let d = desk("app-ask");
