@@ -130,3 +130,34 @@ pub fn thumbnail_data_url(bytes: &[u8], edge: u32) -> Option<String> {
     JpegEncoder::new_with_quality(&mut out, 78).encode_image(&rgb).ok()?;
     Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(out)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn png(width: u32, height: u32, alpha: u8) -> Vec<u8> {
+        let image = RgbaImage::from_pixel(width, height, Rgba([200, 30, 30, alpha]));
+        let mut out = Cursor::new(Vec::new());
+        image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    #[test]
+    fn images_are_recognised_flattened_on_white_and_shrunk_to_a_square_thumbnail() {
+        assert!(is_supported(&png(2, 2, 255)) && is_supported(&[0xFF, 0xD8, 0xFF, 0]) && is_supported(b"RIFF0000WEBPVP8 "));
+        assert!(!is_supported(b"GIF89a") && !is_supported(&[]));
+        let clear = DynamicImage::ImageRgba8(RgbaImage::from_pixel(1, 1, Rgba([0, 0, 0, 0])));
+        assert_eq!(flatten_on_white(&clear).get_pixel(0, 0).0, [255, 255, 255], "a transparent pixel turns white, not black");
+        let thumb = thumbnail_data_url(&png(300, 100, 255), 48).unwrap();
+        let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, thumb.strip_prefix("data:image/jpeg;base64,").unwrap()).unwrap();
+        let shown = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((shown.width(), shown.height()), (48, 48), "the centre square is kept");
+        assert!(thumbnail_data_url(b"not an image", 48).is_none());
+        let small = normalize_with_metadata(&png(10, 10, 128)).unwrap();
+        assert!(small.taken_on.is_none() && image::load_from_memory(&small.jpeg).unwrap().width() == 10, "small images keep their size");
+        assert_eq!((max_photos("experience"), max_photos("person"), max_photos("answer")), (MAX_PHOTOS_PER_EXPERIENCE, MAX_PHOTOS_PER_PERSON, MAX_PHOTOS_PER_ANSWER));
+        assert!(normalize_caption(Some("x".repeat(MAX_CAPTION_CHARS + 1))).is_err());
+        assert_eq!(validate_taken_on(Some("  ".into())).unwrap(), None);
+        assert!(validate_taken_on(Some("2999-01-01".into())).is_err());
+    }
+}

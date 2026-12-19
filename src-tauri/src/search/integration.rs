@@ -634,3 +634,51 @@ fn photo_analysis_can_be_paused_resumed_and_discarded_without_downloading_anythi
     service.stop_vision(false);
     assert!(service.embedder().is_none() && service.tagger().is_none());
 }
+
+#[test]
+fn anecdotes_and_a_persons_card_details_are_indexed_and_leave_with_their_person() {
+    let Some(client) = server() else { return };
+    let elif = Profile::new(&client, "people-anecdotes");
+    let (ayse, story) = {
+        let conn = elif.conn();
+        let ayse = crate::people::create(
+            &conn,
+            &crate::people::PersonInput {
+                name: "Ayşe Yılmaz".into(),
+                nickname: Some("Ayşoş".into()),
+                relation: Some("ablam".into()),
+                title: Some("Öğretmen".into()),
+                organization: Some("Kadıköy Lisesi".into()),
+                description: Some("Bana bisiklet sürmeyi öğretti.".into()),
+                dates: vec![crate::people::PersonDate { label: "Doğum günü".into(), year: Some(1978), month: 3, day: 14 }, crate::people::PersonDate { label: "Tanıştık".into(), year: None, month: 9, day: 1 }],
+                contacts: vec![crate::people::Contact { kind: "email".into(), label: Some("work".into()), value: "ayse@ornek.com".into() }, crate::people::Contact { kind: "address".into(), label: None, value: "Moda, İstanbul".into() }],
+            },
+            "manual",
+            1,
+        )
+        .unwrap();
+        let story = "d".repeat(32);
+        crate::memory::set_manual_text(&conn, crate::memory::Book::Anecdotes, &story, &when("1990"), "Elif küçükken balkondan düştü ama hiçbir şey olmadı.", 9, 2).unwrap();
+        crate::people::set_teller(&conn, &story, &ayse).unwrap();
+        crate::memory::set_manual_text(&conn, crate::memory::Book::Anecdotes, &"e".repeat(32), &when("1991"), "   ", 0, 2).unwrap();
+        (ayse, story)
+    };
+    assert_eq!(tauri::async_runtime::block_on(people_index::sync(&client, &elif.data, None)).unwrap(), 0);
+    let alias = people_index::alias(elif.id());
+    let docs = elif.search(&alias, json!({ "size": 20, "query": { "match_all": {} } }));
+    let kinds: Vec<&str> = docs.iter().filter_map(|d| d.pointer("/_source/kind").and_then(Value::as_str)).collect();
+    assert!(kinds.contains(&"person") && kinds.contains(&"anecdote"), "{kinds:?}");
+    assert_eq!(kinds.iter().filter(|k| **k == "anecdote").count(), 1, "an empty anecdote is not indexed");
+    let told = docs.iter().find(|d| d.pointer("/_source/kind").and_then(Value::as_str) == Some("anecdote")).unwrap();
+    assert_eq!((told.pointer("/_source/teller_id").and_then(Value::as_str), told.pointer("/_source/origin").and_then(Value::as_str)), (Some(ayse.as_str()), Some("typed")));
+    let found = |q: &str| tauri::async_runtime::block_on(people_index::find(&client, elif.id(), q, 5)).unwrap().into_iter().map(|m| m.id).collect::<Vec<_>>();
+    assert_eq!(found("Kadıköy").first(), Some(&ayse), "a workplace finds the person");
+    assert_eq!(found("ayse@ornek.com").first(), Some(&ayse), "an e-mail finds the person");
+    let text = |q: &str| elif.search(&alias, json!({ "query": { "multi_match": { "query": q, "fields": ["content", "dates", "addresses"] } } })).len();
+    assert!(text("balkondan") >= 1, "the anecdote's words are searchable");
+    crate::memory::delete(&elif.conn(), crate::memory::Book::Anecdotes, &story).unwrap();
+    crate::people::delete(&elif.conn(), &ayse).unwrap();
+    tauri::async_runtime::block_on(people_index::sync(&client, &elif.data, None)).unwrap();
+    assert!(elif.search(&alias, json!({ "query": { "match_all": {} } })).is_empty(), "a deleted person and their anecdote leave the index");
+    assert!(!people_index::date_text(&crate::people::PersonDate { label: "Doğum günü".into(), year: None, month: 2, day: 29 }).is_empty());
+}
