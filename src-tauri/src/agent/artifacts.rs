@@ -206,7 +206,7 @@ pub fn files_dir(data: &crate::user_data::UserData) -> std::path::PathBuf {
 }
 
 pub fn file_of(data: &crate::user_data::UserData, artifact: &Artifact) -> std::path::PathBuf {
-    files_dir(data).join(format!("{}.{}", artifact.id, extension(artifact)))
+    super::stored_file(&files_dir(data), &format!("{}.{}", artifact.id, extension(artifact)))
 }
 
 fn owned_by(name: &str, id: &str) -> bool {

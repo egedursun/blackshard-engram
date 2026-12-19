@@ -243,3 +243,81 @@ pub fn short(path: &Path) -> PathBuf {
 pub fn relative(base: &Path, path: &Path) -> PathBuf {
     path.strip_prefix(base).map(Path::to_path_buf).unwrap_or_else(|_| short(path))
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relative_paths_are_taken_from_the_base_or_left_whole() {
+        assert_eq!(relative(Path::new("/a/b"), Path::new("/a/b/c/d")), PathBuf::from("c/d"));
+        assert_eq!(relative(Path::new("/a/b"), Path::new("/x/y")), PathBuf::from("/x/y"));
+        assert_eq!(short(Path::new("/ç/ş")), PathBuf::from("/ç/ş"));
+    }
+
+    mod integration {
+        use super::*;
+
+        fn sleeper() -> Command {
+            let mut command = Command::new("/bin/sleep");
+            command.arg("30");
+            command
+        }
+
+        fn running(pid: u32) -> bool {
+            let mut system = System::new().unwrap();
+            system.refresh_processes(ProcessesToUpdate::Some(&[Pid::from_u32(pid)]), true);
+            system.process(Pid::from_u32(pid)).is_some_and(|p| !matches!(p.status(), sysinfo::ProcessStatus::Zombie))
+        }
+
+        #[test]
+        fn a_managed_process_writes_its_pid_stops_on_request_and_cleans_up() {
+            let dir = crate::testing::TempDir::new("procs-managed");
+            let pid_file = dir.join("engine.pid");
+            let mut managed = Managed::spawn(&mut sleeper(), Some(pid_file.clone())).unwrap();
+            let pid = managed.id();
+            assert_eq!(fs::read_to_string(&pid_file).unwrap(), pid.to_string());
+            assert!(managed.alive() && managed.exited().is_none());
+            assert!(LIVE.lock().unwrap().contains(&pid), "it is known so it can be stopped when the app quits");
+            managed.stop(Duration::from_secs(5));
+            assert!(!running(pid));
+            assert!(!pid_file.exists() && !LIVE.lock().unwrap().contains(&pid));
+            let killed = Managed::spawn(&mut sleeper(), None).unwrap();
+            let pid = killed.id();
+            drop(killed);
+            assert!(!running(pid), "dropping a process stops it");
+        }
+
+        #[test]
+        fn a_leftover_engine_is_reaped_only_when_it_is_ours() {
+            let dir = crate::testing::TempDir::new("procs-reap");
+            let mut child = sleeper().spawn().unwrap();
+            let pid_file = dir.join("old.pid");
+            fs::write(&pid_file, child.id().to_string()).unwrap();
+            reap_pid_file(&pid_file, &dir);
+            assert!(matches!(child.try_wait(), Ok(None)), "a process outside the app's folder is never killed, even with a stale pid file");
+            assert!(!pid_file.exists());
+            reap(child.id(), Path::new("/bin"));
+            let _ = child.wait();
+            assert!(!running(child.id()));
+            fs::write(&pid_file, "not a pid").unwrap();
+            reap_pid_file(&pid_file, &dir);
+            assert!(pid_file.exists(), "an unreadable pid file is left alone");
+        }
+
+        #[test]
+        fn everything_registered_is_stopped_together() {
+            let mut a = sleeper().spawn().unwrap();
+            let mut b = sleeper().spawn().unwrap();
+            register(a.id());
+            register(b.id());
+            kill_all();
+            let (_, _) = (a.wait().unwrap(), b.wait().unwrap());
+            unregister(a.id());
+            unregister(b.id());
+            let mut c = sleeper().spawn().unwrap();
+            kill_pid(c.id());
+            assert!(!c.wait().unwrap().success());
+        }
+    }
+}

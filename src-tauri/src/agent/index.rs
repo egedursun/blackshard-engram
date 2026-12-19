@@ -457,7 +457,7 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Quer
         body["aggs"] = json!({ "records": { "cardinality": { "field": "record_id" } } });
     }
     let media = crate::perception::index::alias(crate::perception::store::Scope::Agent, profile_id);
-    let value = client.search(&format!("{},{media}", alias(profile_id)), body).await?;
+    let value = client.search_lenient(&format!("{},{media}", alias(profile_id)), body).await?;
     let total = if q.per_record {
         value.pointer("/aggregations/records/value").and_then(Value::as_u64).unwrap_or(0) as usize
     } else {
@@ -498,4 +498,89 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Quer
         })
         .unwrap_or_default();
     Ok((hits, total))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn index_names_carry_the_profile_language_and_version_and_viewers_filter_by_speaker() {
+        assert_eq!(index("p", Lang::Tr), format!("bs-agentmem-p-v{VERSION}-tr"));
+        assert!(index("p", Lang::En).starts_with(&prefix("p")) && !alias("p").contains("-v"));
+        let owner = Viewer::default();
+        let ayse = Viewer { speaker: Some("Ayşe".into()), ..Viewer::default() };
+        let specter = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
+        let stranger = Viewer { specters: Some(vec!["s".into()]), ..Viewer::default() };
+        let q = Query { text: "x", kinds: &[Kind::Note], from: Some(1), to: Some(2), record: Some("r"), limit: 5, skip: 0, per_record: false };
+        assert_eq!(filters(&owner, &q).len(), 4);
+        assert_eq!(filters(&specter, &q)[1], json!({ "term": { "speaker": speaker_key_of("Ayşe") } }));
+        assert_eq!(filters(&stranger, &q)[1], json!({ "match_none": {} }), "a Specter caller without a name sees nothing");
+        assert!(filters(&ayse, &q)[1]["bool"]["should"].is_array());
+        let only_from = Query { from: Some(1), to: None, record: None, ..q };
+        assert_eq!(filters(&owner, &only_from)[2], json!({ "range": { "when": { "gte": 1 } } }));
+    }
+
+    fn speaker_key_of(name: &str) -> String {
+        super::super::speaker_key(name)
+    }
+
+    mod integration {
+        use super::*;
+        use crate::agent::{store_note, update_note, delete_note, Author, Source};
+
+        fn author(speaker: Option<&str>) -> Author {
+            Author { source: Source::Chat, session: None, speaker: speaker.map(str::to_string) }
+        }
+
+        fn ids(hits: &[Hit]) -> Vec<String> {
+            let mut out: Vec<String> = hits.iter().map(|h| h.id.clone()).collect();
+            out.sort();
+            out.dedup();
+            out
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_agent_index_follows_the_records_and_keeps_each_speaker_to_themselves() {
+            let data = crate::testing::TempData::unique("agent-index");
+            let _indices = crate::testing::Indices::of_profile(&data.profile_id);
+            let client = crate::testing::search_client();
+            let (mine, hers, his) = {
+                let conn = data.conn().unwrap();
+                (
+                    store_note(&conn, &author(None), "Denizde yüzmeyi çok severim, özellikle Bodrum'da.", 1_000).unwrap(),
+                    store_note(&conn, &author(Some("Ayşe")), "Ayşe deniz kıyısında bir ev istiyor.", 2_000).unwrap(),
+                    store_note(&conn, &author(Some("Cem")), "Cem denizden korkuyor.", 3_000).unwrap(),
+                )
+            };
+            assert_eq!(sync(&client, &data).await.unwrap(), 0);
+            let search_as = |viewer: Viewer, text: &'static str| {
+                let client = crate::testing::search_client();
+                let profile = data.profile_id.clone();
+                async move { search(&client, &profile, &viewer, &Query { text, kinds: &[Kind::Note], from: None, to: None, record: None, limit: 10, skip: 0, per_record: true }).await.unwrap() }
+            };
+            let (owner_hits, owner_total) = search_as(Viewer::default(), "deniz").await;
+            assert_eq!((ids(&owner_hits), owner_total), (vec![mine.id.clone()], 1), "the owner's own chat sees only what the owner said");
+            let ayse = Viewer { speaker: Some("ayşe".into()), ..Viewer::default() };
+            assert_eq!(ids(&search_as(ayse, "deniz").await.0), { let mut v = vec![mine.id.clone(), hers.id.clone()]; v.sort(); v });
+            let specter = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
+            assert_eq!(ids(&search_as(specter, "deniz").await.0), vec![hers.id.clone()], "inside a Specter only the caller's own words are found");
+            assert!(search_as(Viewer { specters: Some(vec!["s".into()]), ..Viewer::default() }, "deniz").await.0.is_empty());
+            let hit = &search_as(Viewer::default(), "Bodrum").await.0[0];
+            assert!(hit.passages.iter().any(|p| p.contains("Bodrum")) && hit.kind == "note" && hit.when == Some(1_000));
+            assert_eq!(sync(&client, &data).await.unwrap(), 0, "an unchanged memory is not sent again");
+            {
+                let conn = data.conn().unwrap();
+                update_note(&conn, &Viewer::default(), &mine.id, "Dağlarda yürümeyi severim.", 4_000).unwrap();
+                delete_note(&conn, &Viewer { speaker: Some("Cem".into()), ..Viewer::default() }, &his.id).unwrap();
+            }
+            sync(&client, &data).await.unwrap();
+            assert!(search_as(Viewer::default(), "Bodrum").await.0.is_empty(), "an edited memory replaces the old text");
+            assert_eq!(search_as(Viewer::default(), "dağlarda").await.0.len(), 1);
+            assert!(search_as(Viewer { speaker: Some("Cem".into()), ..Viewer::default() }, "korkuyor").await.0.is_empty(), "a forgotten memory leaves the index");
+            let names: Vec<String> = client.indices(&format!("{}*", prefix(&data.profile_id))).await.unwrap().into_iter().map(|(n, _)| n).collect();
+            assert_eq!(names, vec![index(&data.profile_id, crate::i18n::current())]);
+            assert_eq!(client.alias_targets(&alias(&data.profile_id)).await.unwrap(), names, "the alias points at the live index");
+        }
+    }
 }

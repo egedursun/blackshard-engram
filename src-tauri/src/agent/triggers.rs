@@ -958,6 +958,85 @@ mod tests {
         assert_eq!(next_run("at", &json!({ "at": "2026-12-07 08:00" }), now).unwrap(), None);
         assert!(next_run("at", &json!({ "at": "2026-12-07 21:15" }), now).unwrap().is_some());
         assert!(next_run("cron", &json!({ "cron": "her sabah" }), now).is_err());
+        assert!(next_run("at", &json!({ "at": "yarın" }), now).is_err());
+        assert_eq!(next_run("webhook", &json!({}), now).unwrap(), None);
+        assert!(parse_moment("2026-12-07T21:15").is_some() && parse_moment("2026-12-07 21:15:30").is_some() && parse_moment("07.12.2026").is_none());
+    }
+
+    #[test]
+    fn missed_cron_runs_are_counted_back_a_week_at_most() {
+        let now = Local.with_ymd_and_hms(2026, 12, 20, 12, 0, 0).single().unwrap().timestamp_millis();
+        let trigger = |kind: &str, spec: Value, next: Option<i64>| Trigger { id: "t".into(), name: "x".into(), kind: kind.into(), spec, prompt: "p".into(), enabled: true, token: String::new(), session_id: None, speaker: None, next_run_at: next, last_run_at: None, last_status: None, last_error: None, runs: 0, created_at: 0, updated_at: 0, specters: None, price_micro: None };
+        let three_days = now - 3 * 86_400_000;
+        let daily = missed_slots(&trigger("cron", json!({ "cron": "0 9 * * *" }), Some(three_days)), now);
+        assert_eq!(daily.len(), 3, "three missed mornings, the latest left for the normal run: {daily:?}");
+        let hourly = missed_slots(&trigger("cron", json!({ "cron": "0 * * * *" }), Some(now - 30 * 86_400_000)), now);
+        assert_eq!(hourly.len(), MISSED_MAX, "only the most recent missed runs are kept");
+        assert!(hourly.iter().all(|t| *t >= now - MISSED_DAYS * 86_400_000));
+        assert!(missed_slots(&trigger("at", json!({ "at": "2026-12-01 09:00" }), Some(three_days)), now).is_empty());
+        assert!(missed_slots(&trigger("cron", json!({ "cron": "0 9 * * *" }), None), now).is_empty());
+        let shown = summary(&trigger("cron", json!({ "cron": "0 9 * * *" }), Some(now)));
+        assert_eq!(shown["next_run"], "2026-12-20 12:00");
+    }
+
+    mod integration {
+        use super::*;
+
+        fn new<'a>(name: &'a str, kind: &'a str, spec: Value, speaker: Option<&'a str>) -> NewTrigger<'a> {
+            NewTrigger { name, kind, spec, prompt: "Bir şey yap", speaker }
+        }
+
+        #[test]
+        fn triggers_keep_their_runs_their_tokens_and_their_owners() {
+            let data = crate::testing::temp_data("triggers-db");
+            let conn = data.conn().unwrap();
+            let now = Local::now().timestamp_millis();
+            let cron = create(&conn, &new("Sabah", "cron", json!({ "cron": "0 9 * * *" }), None), now).unwrap();
+            let hook = create(&conn, &new("Kanca", "webhook", json!({}), Some("Ayşe")), now).unwrap();
+            let watch = create(&conn, &new("İzle", "watch", json!({ "command": "tail -f log" }), None), now).unwrap();
+            let folder = create(&conn, &new("Klasör", "folder", json!({ "folder": "/tmp" }), None), now).unwrap();
+            assert!(create(&conn, &NewTrigger { prompt: " ", ..new("Boş", "cron", json!({ "cron": "0 9 * * *" }), None) }, now).is_err());
+            assert_eq!(by_token(&conn, &hook.token).unwrap().map(|t| t.id), Some(hook.id.clone()));
+            assert!(by_token(&conn, &cron.token).unwrap().is_none(), "only a webhook answers to its token");
+            assert_eq!(get(&conn, &cron.id.to_uppercase()).unwrap().map(|t| t.id), Some(cron.id.clone()), "ids are matched without case");
+            let (active, next) = count(&conn).unwrap();
+            assert_eq!(active, 4);
+            assert_eq!(next, cron.next_run_at);
+            assert_eq!(due(&conn, cron.next_run_at.unwrap()).unwrap().len(), 1);
+            assert_eq!(watches(&conn).unwrap().len(), 1);
+            assert_eq!(folders(&conn).unwrap().len(), 1);
+            let owner = Viewer::default();
+            let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
+            assert_eq!(list(&conn, Some(&ayse)).unwrap().iter().map(|t| t.id.clone()).collect::<Vec<_>>(), vec![hook.id.clone()], "a caller sees only their own triggers");
+            assert!(!list(&conn, Some(&owner)).unwrap().iter().any(|t| t.id == hook.id));
+            let shown = digest(&conn, &owner).unwrap();
+            assert!(shown.contains("cron 0 9 * * *") && shown.contains("watch tail -f log") && shown.contains("folder /tmp"));
+            for i in 0..3 {
+                record_run(&conn, NewRun { trigger: &cron.id, event: Some("olay"), reason: "schedule", status: "running", error: None, session: None, due_at: Some(i) }, now + i).unwrap();
+            }
+            finish_run(&conn, &cron.id, "done", None, now + 10).unwrap();
+            let (page, more) = runs_page(&conn, &cron.id, 0, 2).unwrap();
+            assert_eq!((page.len(), more), (2, Some(2)));
+            let all = runs(&conn, &cron.id, 10).unwrap();
+            assert_eq!(all.iter().filter(|r| r.status == "done").count(), 1, "the oldest running run is the one finished");
+            mark(&conn, &cron.id, "error", Some("olmadı")).unwrap();
+            assert_eq!(get(&conn, &cron.id).unwrap().unwrap().last_error.as_deref(), Some("olmadı"));
+            end_watch(&conn, &watch.id).unwrap();
+            let ended = get(&conn, &watch.id).unwrap().unwrap();
+            assert!(!ended.enabled && ended.last_status.as_deref() == Some("ended"));
+            let paused = set_enabled(&conn, &folder.id, false, now).unwrap();
+            assert!(!paused.enabled && paused.next_run_at.is_none());
+            assert!(set_enabled(&conn, "yok", true, now).is_err());
+            let session = session_for(&conn, &hook, now).unwrap();
+            assert_eq!(crate::agent::session_speaker(&conn, &session).unwrap().map(|s| s.0).as_deref(), Some("Ayşe"), "a trigger's conversation keeps its owner");
+            assert_eq!(session_for(&conn, &get(&conn, &hook.id).unwrap().unwrap(), now).unwrap(), session, "the same conversation is used again");
+            conn.execute("UPDATE agent_triggers SET specters = ?2 WHERE id = ?1", params![hook.id, "[\"uzman\"]"]).unwrap();
+            assert!(workspace_open(&conn, &cron) && !workspace_open(&conn, &get(&conn, &hook.id).unwrap().unwrap()));
+            assert_eq!(forget_specter(&conn, "uzman").unwrap(), 1);
+            conn.execute("UPDATE agent_triggers SET spec = 'bozuk' WHERE id = ?1", params![cron.id]).unwrap();
+            assert_eq!(get(&conn, &cron.id).unwrap().unwrap().last_status.as_deref(), Some("error"), "an unreadable trigger shows as failed instead of vanishing");
+            assert!(delete(&conn, &cron.id).unwrap() && !delete(&conn, &cron.id).unwrap());
+        }
     }
 }
 
