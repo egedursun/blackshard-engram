@@ -131,4 +131,37 @@ mod tests {
         }
         assert!(raw.is_empty(), "emit through crate::alerts (emit_all, emit_for, emit_shown or emit_desktop): {raw:?}");
     }
+
+    mod integration {
+        use super::super::*;
+        use tauri::Listener;
+
+        #[test]
+        fn events_reach_the_window_only_for_the_profile_on_screen_and_settings_switch_notifications() {
+            let t = crate::testing::TestApp::new("alerts");
+            let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+            {
+                let heard = std::sync::Arc::clone(&heard);
+                t.app.listen_any("test://alert", move |event| heard.lock().unwrap().push(event.payload().to_string()));
+            }
+            assert!(shown(t.handle(), &t.profile) && !shown(t.handle(), "baskasi"));
+            emit_shown(t.handle(), &t.profile, "test://alert", "bana");
+            emit_shown(t.handle(), "baskasi", "test://alert", "ona");
+            emit_for(t.handle(), "baskasi", "test://alert", "herkese");
+            emit_desktop(t.handle(), "test://alert", "masaustu");
+            emit_all(t.handle(), "test://alert", "hepsi");
+            assert_eq!(*heard.lock().unwrap(), ["\"bana\"", "\"herkese\"", "\"masaustu\"", "\"hepsi\""]);
+            assert!(unfocused(t.handle()), "without a focused window the person is away");
+            let data = t.data();
+            assert_eq!(load(&data).unwrap(), Settings::default());
+            let quiet = Settings { waiting: false, triggers: true, proactive: false, helpers: false };
+            save(&data, &quiet).unwrap();
+            assert_eq!(load(&data).unwrap(), quiet);
+            assert!(!quiet.allows(Kind::Waiting) && quiet.allows(Kind::Triggers) && !quiet.allows(Kind::Proactive) && !quiet.allows(Kind::Helpers));
+            send(t.handle(), &t.profile, Kind::Triggers, "BlackShard", "Tetikleyici çalıştı");
+            send(t.handle(), &t.profile, Kind::Waiting, "BlackShard", "kapalı");
+            send(t.handle(), &t.profile, Kind::Triggers, "BlackShard", "   ");
+            send(t.handle(), "baskasi", Kind::Triggers, "BlackShard", "yok");
+        }
+    }
 }

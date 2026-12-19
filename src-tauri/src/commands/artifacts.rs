@@ -30,7 +30,7 @@ fn view(conn: &rusqlite::Connection, id: &str, version: Option<i64>) -> AppResul
     Ok(ArtifactView { versions: artifacts::versions(conn, &artifact.id)?, version: shown, content, artifact })
 }
 
-fn changed(app: &AppHandle, state: &AppState, change: Change) {
+fn changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, change: Change) {
     if let Ok(data) = state.active_data() {
         let _ = artifacts::mirror_id(&data, &change.id);
     }
@@ -53,7 +53,7 @@ pub async fn artifact_get(state: State<'_, AppState>, id: String, version: Optio
 }
 
 #[crate::command]
-pub async fn artifact_save(app: AppHandle, state: State<'_, AppState>, id: String, content: String) -> AppResult<ArtifactView> {
+pub async fn artifact_save<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, content: String) -> AppResult<ArtifactView> {
     valid(&id)?;
     let tenant = state.active_data()?;
     let (saved, change) = blocking(move || {
@@ -67,7 +67,7 @@ pub async fn artifact_save(app: AppHandle, state: State<'_, AppState>, id: Strin
 }
 
 #[crate::command]
-pub async fn artifact_restore(app: AppHandle, state: State<'_, AppState>, id: String, version: i64) -> AppResult<ArtifactView> {
+pub async fn artifact_restore<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, version: i64) -> AppResult<ArtifactView> {
     valid(&id)?;
     let tenant = state.active_data()?;
     let (restored, change) = blocking(move || {
@@ -81,7 +81,7 @@ pub async fn artifact_restore(app: AppHandle, state: State<'_, AppState>, id: St
 }
 
 #[crate::command]
-pub async fn artifact_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<()> {
+pub async fn artifact_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<()> {
     valid(&id)?;
     let tenant = state.active_data()?;
     let removed = blocking(move || artifacts::delete(&*tenant.conn()?, &id)).await?;
@@ -148,5 +148,47 @@ mod tests {
         let sheet = artifact("sheet", None, "Bütçe");
         assert_eq!(artifacts::export_bytes(&sheet, "A,B\n1,=A2*2", "csv").unwrap(), b"A,B\n1,2");
         assert!(artifacts::export_bytes(&sheet, "x", "pptx").is_err(), "a sheet can't become a presentation");
+    }
+
+    mod integration {
+        use super::*;
+        use crate::testing::{caller, TestApp};
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_artifact_is_listed_edited_restored_and_deleted_through_the_commands() {
+            let t = TestApp::new("cmd-artifacts");
+            let app = t.handle().clone();
+            let made = {
+                let data = t.data();
+                let author = crate::agent::Author { source: crate::agent::Source::Chat, session: None, speaker: None };
+                let made = artifacts::create(&data.conn().unwrap(), &author, &artifacts::NewArtifact { kind: "sheet", language: None, title: "Bütçe", content: "Gider,Tutar\nKira,100\nToplam,=B2*2" }, None, 1).unwrap();
+                made
+            };
+            assert_eq!(artifacts_list(caller(), t.state(), None).await.unwrap().len(), 1);
+            assert!(artifacts_list(caller(), t.state(), Some("olmayan".into())).await.unwrap().is_empty());
+            let first = artifact_get(caller(), t.state(), made.id.clone(), None).await.unwrap();
+            assert_eq!((first.version, first.versions.len()), (1, 1));
+            let saved = artifact_save(caller(), app.clone(), t.state(), made.id.clone(), "Gider,Tutar\nKira,250".into()).await.unwrap();
+            assert_eq!((saved.version, saved.content.as_str()), (2, "Gider,Tutar\nKira,250"));
+            assert_eq!(artifact_get(caller(), t.state(), made.id.clone(), Some(1)).await.unwrap().content, first.content, "older versions stay readable");
+            assert!(artifact_get(caller(), t.state(), made.id.clone(), Some(9)).await.is_err());
+            let restored = artifact_restore(caller(), app.clone(), t.state(), made.id.clone(), 1).await.unwrap();
+            assert_eq!((restored.version, restored.content), (3, first.content));
+            assert_eq!(artifact_formats(caller(), t.state(), made.id.clone()).await.unwrap(), vec!["xlsx", "csv"]);
+            assert!(artifact_get(caller(), t.state(), "../../x".into(), None).await.is_err(), "an id that isn't an id is refused before the database");
+            artifact_delete(caller(), app.clone(), t.state(), made.id.clone()).await.unwrap();
+            assert!(artifact_get(caller(), t.state(), made.id.clone(), None).await.is_err());
+            artifact_delete(caller(), app, t.state(), made.id).await.unwrap();
+        }
+
+        #[tokio::test]
+        async fn sheets_and_decks_are_computed_for_the_viewer() {
+            let values = sheet_evaluate(caller(), "A,B\n2,=A2*3".into()).await;
+            assert_eq!(values.len(), 2);
+            assert_eq!(format!("{:?}", values[1][1]), format!("{:?}", crate::agent::sheet::evaluate_text("A,B\n2,=A2*3").1[1][1]));
+            assert_eq!(sheet_set_cell(caller(), "A,B\n1,2".into(), 1, 1, "5".into()).await, crate::agent::sheet::set_cell("A,B\n1,2", 1, 1, "5"));
+            let slides = deck_parse(caller(), "# Bir\n\n---\n\n# İki".into()).await;
+            assert_eq!(slides.len(), 2);
+        }
     }
 }

@@ -1366,6 +1366,7 @@ mod tests {
             let _ = fs::remove_dir_all(&dir);
             let landing = crate::tools::computer::Settings::default().workspace();
             let _ = fs::remove_dir_all(&landing);
+            let _landing = crate::testing::TempDir::claim(landing.clone());
             let state = AppState::open(dir.join("app")).unwrap();
             let password = "engram-şifre-2";
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();

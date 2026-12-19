@@ -392,7 +392,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
     let mut command = Command::new(exe);
     home.apply(&mut command);
     base_args(&mut command, model, "low", Some(prompt_file), &[]);
-    command.args(["--ephemeral", "-"]).current_dir(cwd).env_remove("OPENAI_API_KEY").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    command.args(["--ephemeral", "-"]).current_dir(cwd).env_remove("OPENAI_API_KEY").env_remove("CODEX_API_KEY").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     hide(&mut command);
     let mut child = command.spawn().ok()?;
     if let Some(mut stdin) = child.stdin.take() {
@@ -422,4 +422,135 @@ pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, mod
     let excerpt: String = first_message.chars().take(2000).collect();
     let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
     super::claude::clean_title(&message.text)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_results_and_arguments_are_read_in_every_shape() {
+        assert_eq!(result_text(&json!({ "content": [{ "type": "text", "text": "a" }, { "type": "image" }, { "type": "audio" }] })), "a\n[image]");
+        assert_eq!(result_text(&json!({ "content": "düz" })), "düz");
+        assert_eq!(result_text(&json!("yalın")), "yalın");
+        assert_eq!(result_text(&json!({ "content": 5 })), "5");
+        assert_eq!(parse_arguments(&json!("{\"q\":1}")), json!({ "q": 1 }));
+        assert_eq!(parse_arguments(&json!("bozuk")), json!({ "raw": "bozuk" }));
+        assert_eq!(parse_arguments(&json!({ "q": 2 })), json!({ "q": 2 }));
+        assert_eq!(toml_string("a\"b"), "\"a\\\"b\"", "a model name can't break out of its config value");
+        assert_eq!(friendly("401 Unauthorized").1, Some(Issue::Connection));
+        assert!(friendly("You've hit your usage limit").0.contains("usage limit"));
+        assert_eq!(friendly("model does not exist").1, Some(Issue::Model));
+        assert_eq!(friendly(" başka ").0, "başka");
+    }
+
+    mod integration {
+        use super::*;
+        use crate::testing::{lines, FakeCli, TempDir};
+
+        fn spec(cli: &FakeCli, dir: &Path, parent: Option<&str>, max_turns: u32) -> TurnSpec {
+            TurnSpec {
+                exe: cli.exe.clone(),
+                cwd: dir.to_path_buf(),
+                home: crate::chat::engine::Home::at(dir.join("engines")),
+                system_prompt: dir.join("system.md"),
+                mcp_url: "http://127.0.0.1:1/memory".into(),
+                tools_url: Some("http://127.0.0.1:1/s/x/mcp".into()),
+                model: "gpt-test".into(),
+                effort: "low".into(),
+                max_turns,
+                parent: parent.map(str::to_string),
+                input: TurnInput { text: "Merhaba".into(), images: vec![dir.join("foto.jpg")], history: None },
+                reminder: "hatırlatma".into(),
+            }
+        }
+
+        async fn turn(cli: &FakeCli, dir: &Path, parent: Option<&str>, max_turns: u32) -> (TurnOutcome, Vec<TurnEvent>) {
+            let mut events = Vec::new();
+            let outcome = run_turn(spec(cli, dir, parent, max_turns), CancellationToken::new(), |e| events.push(e)).await;
+            (outcome, events)
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_codex_turn_reports_tools_text_and_usage_and_never_sees_an_api_key() {
+            std::env::set_var("OPENAI_API_KEY", "sk-openai-gizli");
+            std::env::set_var("CODEX_API_KEY", "sk-codex-gizli");
+            let dir = TempDir::new("codex-turn");
+            let events = [
+                json!({ "type": "thread.started", "thread_id": "iplik-1" }),
+                json!({ "type": "item.completed", "item": { "type": "error", "message": "unrecognized configuration key x" } }),
+                json!({ "type": "item.started", "item": { "type": "mcp_tool_call", "id": "c1", "server": "memory", "tool": "memory_search", "arguments": "{\"q\":\"deniz\"}" } }),
+                json!({ "type": "item.completed", "item": { "type": "mcp_tool_call", "id": "c1", "result": { "content": [{ "type": "text", "text": "bulundu" }] } } }),
+                json!({ "type": "item.started", "item": { "type": "mcp_tool_call", "id": "c2", "server": "", "tool": "yerel", "arguments": {} } }),
+                json!({ "type": "item.completed", "item": { "type": "mcp_tool_call", "id": "c2", "error": { "message": "olmadı" } } }),
+                json!({ "type": "item.completed", "item": { "type": "agent_message", "text": "Merhaba!" } }),
+                json!({ "type": "turn.completed", "usage": { "input_tokens": 20, "cached_input_tokens": 4, "output_tokens": 6 } }),
+            ];
+            let cli = FakeCli::new(&dir, "codex", "codex-cli 1.0.0", &lines(&events), "", 0, false);
+            let (outcome, seen) = turn(&cli, &dir, Some("ana"), 10).await;
+            assert!(outcome.ok, "{:?}", outcome.error);
+            assert_eq!(outcome.session.as_deref(), Some("iplik-1"));
+            assert_eq!((outcome.usage.as_ref().unwrap()["inputTokens"].as_u64(), outcome.usage.as_ref().unwrap()["turns"].as_u64()), (Some(20), Some(2)));
+            assert!(seen.iter().any(|e| matches!(e, TurnEvent::ToolUse { name, input, .. } if name == "mcp__memory__memory_search" && input["q"] == "deniz")));
+            assert!(seen.iter().any(|e| matches!(e, TurnEvent::ToolUse { name, .. } if name == "yerel")));
+            assert!(seen.iter().any(|e| matches!(e, TurnEvent::ToolResult { text, is_error: true, .. } if text == "olmadı")));
+            assert!(seen.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Merhaba!")));
+            let args = cli.args();
+            assert!(args.windows(3).any(|w| w == ["fork", "ana", "-"]), "a branch forks its parent thread");
+            assert!(args.iter().any(|a| a == "sandbox_mode=\"read-only\"") && args.iter().any(|a| a == "approval_policy=\"never\""));
+            assert!(args.iter().any(|a| a == "mcp_servers.tools.url=\"http://127.0.0.1:1/s/x/mcp\""));
+            assert!(args.iter().any(|a| a.starts_with("--image=") && a.ends_with("foto.jpg")));
+            for feature in DISABLED_FEATURES {
+                assert!(args.windows(2).any(|w| w[0] == "--disable" && w[1] == *feature), "{feature} stays off");
+            }
+            let env = cli.env();
+            assert!(!env.contains("sk-openai-gizli") && !env.contains("sk-codex-gizli"), "keys in the environment never reach the CLI");
+            assert!(cli.stdin().starts_with("Merhaba") && cli.stdin().ends_with("hatırlatma"));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_codex_turn_stops_at_the_step_limit_and_explains_failures() {
+            let dir = TempDir::new("codex-fail");
+            let call = |id: &str| json!({ "type": "item.started", "item": { "type": "mcp_tool_call", "id": id, "tool": "t", "arguments": {} } });
+            let busy = FakeCli::new(&dir, "busy", "1", &lines(&[call("a"), call("b"), call("c")]), "", 0, true);
+            let (outcome, _) = turn(&busy, &dir, None, 2).await;
+            assert!(!outcome.ok && outcome.error.unwrap().contains('2'), "the step limit ends the turn");
+            let failed = FakeCli::new(&dir, "failed", "1", &lines(&[json!({ "type": "error", "message": "stream disconnected" }), json!({ "type": "turn.failed", "error": { "message": "401 Unauthorized" } })]), "", 1, false);
+            assert!(turn(&failed, &dir, None, 5).await.0.needs_login());
+            let earlier = FakeCli::new(&dir, "earlier", "1", &lines(&[json!({ "type": "error", "message": "quota exceeded" }), json!({ "type": "turn.failed" })]), "", 1, false);
+            assert!(turn(&earlier, &dir, None, 5).await.0.error.unwrap().contains("quota exceeded"), "the last error explains a failed turn");
+            let crashed = FakeCli::new(&dir, "crashed", "1", "", "Reading additional input from stdin...\nmodel is not supported\n", 1, false);
+            assert_eq!(turn(&crashed, &dir, None, 5).await.0.issue, Some(Issue::Model));
+            let mut missing = spec(&crashed, &dir, None, 5);
+            missing.exe = dir.join("yok");
+            assert!(run_turn(missing, CancellationToken::new(), |_| {}).await.error.unwrap().contains("Codex"));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn models_titles_and_sign_out_go_through_the_cli() {
+            std::env::set_var("CODEX_API_KEY", "sk-codex-gizli");
+            let dir = TempDir::new("codex-quick");
+            let home = crate::chat::engine::Home::at(dir.join("engines"));
+            let listing = json!({ "models": [
+                { "slug": "gpt-a", "display_name": "GPT A", "visibility": "list", "default_reasoning_level": "medium", "supported_reasoning_levels": [{ "effort": "low" }, { "effort": "medium" }, { "effort": "ultra" }], "context_window": 400000 },
+                { "slug": "gizli", "visibility": "hide" },
+                { "display_name": "adsız" }
+            ] });
+            let models_cli = FakeCli::new(&dir, "models", "1", &listing.to_string(), "", 0, false);
+            let listed = models(&models_cli.exe, &home).await.unwrap();
+            assert_eq!(listed.len(), 1);
+            assert_eq!((listed[0].id.as_str(), listed[0].name.as_str(), listed[0].efforts.clone(), listed[0].context_window), ("gpt-a", "GPT A", vec!["low".to_string(), "medium".to_string()], Some(400000)));
+            assert!(home.codex().join("config.toml").is_file(), "the profile's own Codex home is prepared");
+            let broken = FakeCli::new(&dir, "broken", "1", "not json", "", 0, false);
+            assert!(models(&broken.exe, &home).await.is_err());
+            let refused = FakeCli::new(&dir, "refused", "1", "", "no", 1, false);
+            assert!(models(&refused.exe, &home).await.is_err());
+            assert!(logout(&refused.exe, &home).await.is_err());
+            assert!(logout(&models_cli.exe, &home).await.is_ok());
+            let title = FakeCli::new(&dir, "title", "1", &lines(&[json!({ "type": "item.completed", "item": { "type": "agent_message", "text": "Taslak" } }), json!({ "type": "item.completed", "item": { "type": "agent_message", "text": "“Kapadokya gezisi”" } }), json!({ "type": "turn.completed", "usage": { "input_tokens": 3, "output_tokens": 2 } })]), "", 0, false);
+            assert_eq!(quick_title(&title.exe, &dir, &home, "gpt-a", &dir.join("p.md"), "Kapadokya'ya gittik").await.as_deref(), Some("Kapadokya gezisi"));
+            assert!(title.args().contains(&"--ephemeral".to_string()));
+            assert!(!title.env().contains("sk-codex-gizli"), "a title request never uses a key from the environment");
+        }
+    }
 }

@@ -493,8 +493,8 @@ mod tests {
     use std::fs::File;
     use std::io::Write;
 
-    fn temp_layout(tag: &str) -> (crate::media_harness::TempDir, Layout) {
-        let dir = crate::media_harness::TempDir::new(&format!("face-{tag}"));
+    fn temp_layout(tag: &str) -> (crate::testing::TempDir, Layout) {
+        let dir = crate::testing::TempDir::new(&format!("face-{tag}"));
         let l = layout(dir.path());
         (dir, l)
     }

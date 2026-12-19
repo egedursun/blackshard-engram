@@ -244,3 +244,45 @@ pub async fn search(client: &Client, profile_id: &str, viewer: &Viewer, q: &Imag
     hits.truncate(size);
     Ok((hits, if more { json!(q.skip + size) } else { Value::Null }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod integration {
+        use super::*;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn images_people_showed_are_found_by_their_caption_and_only_by_who_showed_them() {
+            let data = crate::testing::TempData::unique("agent-images");
+            let _indices = crate::testing::Indices::of_profile(&data.profile_id);
+            let client = crate::testing::search_client();
+            let (mine, hers) = ("c".repeat(32), "d".repeat(32));
+            {
+                let conn = data.conn().unwrap();
+                for (id, speaker, name, caption) in [(&mine, None, "fener.jpg", "a lighthouse on a cliff"), (&hers, Some("Ayşe"), "kedi.jpg", "a ginger cat on a sofa")] {
+                    conn.execute(
+                        "INSERT INTO agent_memory (id, kind, speaker, speaker_key, source, title, content, file_name, created_at, updated_at) VALUES (?1, 'image', ?2, ?3, 'chat', ?4, '', ?5, 5, 5)",
+                        rusqlite::params![id, speaker, speaker.map(crate::agent::speaker_key), name, format!("{id}.jpg")],
+                    )
+                    .unwrap();
+                    db::save_photo_caption(&conn, AiTable::Agent, id, vision::CAPTION_MODEL, caption, 6).unwrap();
+                }
+            }
+            sync(&client, &data).await.unwrap();
+            let query = |text| ImageQuery { vector: None, text, limit: 5, skip: 0, from: None, to: None };
+            let (found, more) = search(&client, &data.profile_id, &Viewer::default(), &query("lighthouse")).await.unwrap();
+            assert_eq!(found.iter().map(|h| h.image_id.clone()).collect::<Vec<_>>(), vec![mine.clone()]);
+            assert!(more.is_null() && found[0].ai_caption.as_deref() == Some("a lighthouse on a cliff"));
+            let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
+            let (theirs, _) = search(&client, &data.profile_id, &ayse, &query("cat")).await.unwrap();
+            assert_eq!((theirs.len(), theirs[0].shown_by.as_deref()), (1, Some("Ayşe")));
+            assert!(search(&client, &data.profile_id, &ayse, &query("lighthouse")).await.unwrap().0.is_empty());
+            let dated = ImageQuery { from: Some(100), to: Some(200), ..query("lighthouse") };
+            assert!(search(&client, &data.profile_id, &Viewer::default(), &dated).await.unwrap().0.is_empty(), "a date range outside the showing finds nothing");
+            data.conn().unwrap().execute("DELETE FROM agent_memory WHERE id = ?1", rusqlite::params![mine]).unwrap();
+            sync(&client, &data).await.unwrap();
+            assert!(search(&client, &data.profile_id, &Viewer::default(), &query("lighthouse")).await.unwrap().0.is_empty(), "a removed image leaves the index");
+        }
+    }
+}

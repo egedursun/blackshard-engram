@@ -36,6 +36,7 @@ fn hash_existing(path: &Path, hasher: &mut Sha256) -> AppResult<u64> {
 pub struct Transfer {
     stop: AtomicBool,
     discard: AtomicBool,
+    wake: tokio::sync::Notify,
 }
 
 impl Transfer {
@@ -49,6 +50,7 @@ impl Transfer {
             self.discard.store(true, Ordering::SeqCst);
         }
         self.stop.store(true, Ordering::SeqCst);
+        self.wake.notify_waiters();
     }
 
     pub fn stopped(&self) -> bool {
@@ -70,11 +72,15 @@ impl Transfer {
 
 async fn stop_requested(transfer: Option<&Transfer>) {
     match transfer {
-        Some(t) => {
-            while !t.stopped() {
-                tokio::time::sleep(Duration::from_millis(200)).await;
+        Some(t) => loop {
+            let woken = t.wake.notified();
+            tokio::pin!(woken);
+            woken.as_mut().enable();
+            if t.stopped() {
+                return;
             }
-        }
+            woken.await;
+        },
         None => std::future::pending::<()>().await,
     }
 }
@@ -307,35 +313,57 @@ mod tests {
 
         #[test]
         fn pausing_a_stalled_download_returns_at_once_and_keeps_what_arrived() {
+            const SENT: usize = 512 * 1024;
             let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
             rt.block_on(async {
                 let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
                 let port = listener.local_addr().unwrap().port();
-                std::thread::spawn(move || {
+                let (hold, held) = std::sync::mpsc::channel::<()>();
+                let server = std::thread::spawn(move || {
                     let (mut socket, _) = listener.accept().unwrap();
                     let mut request = [0u8; 1024];
                     let _ = socket.read(&mut request);
-                    socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n").unwrap();
-                    socket.write_all(&[7u8; 10]).unwrap();
+                    socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", SENT * 2).as_bytes()).unwrap();
+                    socket.write_all(&vec![7u8; SENT]).unwrap();
                     socket.flush().unwrap();
-                    std::thread::sleep(Duration::from_secs(20));
+                    let _ = held.recv();
                 });
-                let dir = std::env::temp_dir().join(format!("bs-fetch-stall-{}", std::process::id()));
-                let _ = fs::remove_dir_all(&dir);
+                let dir = crate::testing::TempDir::new("fetch-stall");
+                let dir = dir.join("model");
                 let transfer = std::sync::Arc::new(Transfer::default());
                 let pause = std::sync::Arc::clone(&transfer);
-                tokio::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(500)).await;
-                    pause.request(false);
-                });
                 let client = reqwest::Client::builder().no_proxy().build().unwrap();
-                let started = std::time::Instant::now();
                 let url = format!("http://127.0.0.1:{port}/model.bin");
-                let result = download_controlled(&client, &url, 1000, &"0".repeat(64), &dir, "model", &|_| {}, Some(&transfer)).await;
+                let progress = move |received: u64| {
+                    if received as usize >= SENT {
+                        pause.request(false);
+                    }
+                };
+                let result = download_controlled(&client, &url, (SENT * 2) as u64, &"0".repeat(64), &dir, "model", &progress, Some(&transfer)).await;
                 assert!(matches!(result, Err(AppError::Cancelled(_))), "a pause ends the download as stopped");
-                assert!(started.elapsed() < Duration::from_secs(5), "a pause does not wait for the next chunk");
-                assert_eq!(partial_len(&dir, "model"), 10, "the part that arrived is kept for resuming");
-                let _ = fs::remove_dir_all(&dir);
+                assert_eq!(partial_len(&dir, "model"), SENT as u64, "the part that arrived is kept for resuming");
+                drop(hold);
+                server.join().unwrap();
+            });
+        }
+
+        #[test]
+        fn a_pause_wakes_a_waiter_that_is_already_waiting_and_one_that_comes_later() {
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            rt.block_on(async {
+                let transfer = std::sync::Arc::new(Transfer::default());
+                let waiting = {
+                    let transfer = std::sync::Arc::clone(&transfer);
+                    tokio::spawn(async move { stop_requested(Some(&transfer)).await })
+                };
+                tokio::task::yield_now().await;
+                transfer.request(true);
+                waiting.await.unwrap();
+                stop_requested(Some(&transfer)).await;
+                assert!(transfer.stopped() && transfer.discarding());
+                assert!(matches!(transfer.check(), Err(AppError::Cancelled(_))));
+                transfer.begin();
+                assert!(!transfer.stopped() && !transfer.discarding() && transfer.check().is_ok());
             });
         }
     }
