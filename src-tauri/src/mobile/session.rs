@@ -490,4 +490,171 @@ mod tests {
         let first = super::scanned(None, &phone, "iPhone Safari", 99);
         assert_eq!((first.name.as_str(), first.paired_at, first.push, first.trusted), ("iPhone Safari", 99, None, true));
     }
+
+    mod integration {
+        use super::super::*;
+        use crate::collective::testkit;
+        use crate::mobile::testing;
+        use tokio_util::compat::TokioAsyncReadCompatExt;
+
+        struct Phone {
+            stream: tokio_util::compat::Compat<tokio::io::DuplexStream>,
+            served: tokio::task::JoinHandle<()>,
+        }
+
+        fn connect(p: &testkit::Profile, phone: PeerId) -> Phone {
+            let (desk, ours) = tokio::io::duplex(1 << 20);
+            let served = tokio::spawn(serve(p.state.clone(), p.id.clone(), phone, Box::new(desk.compat())));
+            Phone { stream: ours.compat(), served }
+        }
+
+        async fn ask(p: &testkit::Profile, phone: PeerId, request: serde_json::Value) -> serde_json::Value {
+            let mut link = connect(p, phone);
+            wire::write_json(&mut link.stream, &request).await.unwrap();
+            let answer = wire::read_json(&mut link.stream, wire::MAX_HEADER).await.unwrap();
+            let _ = link.served.await;
+            answer
+        }
+
+        fn code(answer: &serde_json::Value) -> &str {
+            answer["err"]["code"].as_str().unwrap_or("")
+        }
+
+        fn phone_id() -> PeerId {
+            libp2p::identity::Keypair::generate_ed25519().public().to_peer_id()
+        }
+
+        #[tokio::test]
+        async fn a_stranger_pairs_only_with_the_live_token_and_then_opens_the_profile() {
+            let p = testkit::profile("session-pair");
+            let (_, _orders) = testing::node(&p.id, Vec::new());
+            let phone = phone_id();
+            assert_eq!(code(&ask(&p, phone, serde_json::json!({ "t": "hello" })).await), "unpaired", "an unknown phone learns nothing");
+            assert_eq!(code(&ask(&p, phone, serde_json::json!({ "t": "pair", "token": "guess", "name": "x" })).await), "pairing");
+            testing::invite(&p.id, "the-live-token");
+            assert_eq!(code(&ask(&p, phone, serde_json::json!({ "t": "pair", "token": "the-live-tokem", "name": "x" })).await), "pairing");
+            let paired = ask(&p, phone, serde_json::json!({ "t": "pair", "token": "the-live-token", "name": " Mutfak\u{7} iPhone " })).await;
+            assert_eq!(paired["ok"]["profile"], p.id.as_str());
+            assert_eq!(paired["ok"]["locked"], false, "the profile is open and the phone is trusted");
+            assert_eq!(paired["ok"]["name"], "Deniz Aksu");
+            assert_eq!(paired["ok"]["port"], 41_000);
+            assert!(paired["ok"]["vapid"].as_str().is_some_and(|v| !v.is_empty()));
+            let device = crate::mobile::device_of(&p.id, &phone).unwrap();
+            assert_eq!((device.name.as_str(), device.trusted), ("Mutfak iPhone", true));
+            assert_eq!(code(&ask(&p, phone, serde_json::json!({ "t": "pair", "token": "the-live-token", "name": "x" })).await), "pairing", "a token works once");
+            let stored = crate::mobile::secrets::load(&p.state, &p.id).unwrap().unwrap().0;
+            assert_eq!(stored.devices.len(), 1, "the pairing is saved");
+            let other = phone_id();
+            assert_eq!(code(&ask(&p, other, serde_json::json!({ "t": "accounts" })).await), "unpaired");
+        }
+
+        #[tokio::test]
+        async fn leaving_locks_the_phone_until_the_password_is_given_again() {
+            let p = testkit::profile("session-leave");
+            let phone = phone_id();
+            let (_, _orders) = testing::node(&p.id, vec![testing::device(&phone, true)]);
+            let hello = ask(&p, phone, serde_json::json!({ "t": "hello" })).await;
+            assert_eq!(hello["ok"]["locked"], false);
+            let accounts = ask(&p, phone, serde_json::json!({ "t": "accounts" })).await;
+            assert_eq!(accounts["ok"][0]["current"], true);
+            assert_eq!(accounts["ok"][0]["paired"], true);
+            assert!(accounts["ok"][0]["photo"].is_null());
+            assert!(ask(&p, phone, serde_json::json!({ "t": "leave" })).await["ok"].is_null());
+            assert!(!crate::mobile::is_trusted(&p.id, &phone));
+            assert!(crate::profiles::revoked_mobile(&p.state.registry_conn().unwrap(), &p.id).unwrap().contains(&phone.to_string()), "the revocation outlives a restart");
+            assert_eq!(ask(&p, phone, serde_json::json!({ "t": "hello" })).await["ok"]["locked"], true);
+            assert_eq!(code(&ask(&p, phone, serde_json::json!({ "t": "push", "endpoint": "https://push.example/1", "p256dh": "k", "auth": "a" })).await), "locked");
+            assert_eq!(code(&ask(&p, phone, serde_json::json!({ "t": "file", "path": "/etc/hosts" })).await), "locked");
+            let wrong = ask(&p, phone, serde_json::json!({ "t": "unlock", "password": "yanlış-şifre-1" })).await;
+            assert_eq!(code(&wrong), "validation");
+            assert!(!crate::mobile::is_trusted(&p.id, &phone));
+            let opened = ask(&p, phone, serde_json::json!({ "t": "unlock", "password": testkit::PASSWORD })).await;
+            assert_eq!(opened["ok"]["locked"], false);
+            assert!(crate::mobile::is_trusted(&p.id, &phone));
+            assert!(!crate::profiles::revoked_mobile(&p.state.registry_conn().unwrap(), &p.id).unwrap().contains(&phone.to_string()));
+            assert!(ask(&p, phone, serde_json::json!({ "t": "push", "endpoint": "https://push.example/1", "p256dh": "k", "auth": "a" })).await["ok"].is_null());
+            assert_eq!(crate::mobile::device_of(&p.id, &phone).unwrap().push.unwrap().endpoint, "https://push.example/1");
+        }
+
+        #[tokio::test]
+        async fn a_phone_trusted_on_one_profile_is_untrusted_on_the_others() {
+            let p = testkit::profile("session-claim");
+            let (other, _data) = p.another("Ayşe Kaya");
+            let phone = phone_id();
+            let (_, _a) = testing::node(&p.id, vec![testing::device(&phone, true)]);
+            let (_, _b) = testing::node(&other, vec![testing::device(&phone, true)]);
+            ask(&p, phone, serde_json::json!({ "t": "hello" })).await;
+            assert!(crate::mobile::is_trusted(&p.id, &phone));
+            assert!(!crate::mobile::is_trusted(&other, &phone), "one phone answers for one profile at a time");
+            let accounts = ask(&p, phone, serde_json::json!({ "t": "accounts" })).await;
+            assert_eq!(accounts["ok"].as_array().unwrap().len(), 2);
+            let missing = ask(&p, phone, serde_json::json!({ "t": "join", "profile": "f".repeat(32), "password": "x" })).await;
+            assert_eq!(code(&missing), "not_found");
+            let refused = ask(&p, phone, serde_json::json!({ "t": "join", "profile": other, "password": "yanlış" })).await;
+            assert_eq!(code(&refused), "validation");
+        }
+
+        #[tokio::test]
+        async fn desktop_paths_only_reach_commands_from_the_phones_staging_folder() {
+            let p = testkit::profile("session-staging");
+            let phone = phone_id();
+            let (_, _orders) = testing::node(&p.id, vec![testing::device(&phone, true)]);
+            let mut link = connect(&p, phone);
+            wire::write_json(&mut link.stream, &serde_json::json!({ "t": "stage", "name": "../../evil\u{0}.dna" })).await.unwrap();
+            wire::write_frame(&mut link.stream, b"ACGT").await.unwrap();
+            wire::write_frame(&mut link.stream, b"TTAA").await.unwrap();
+            wire::write_frame(&mut link.stream, b"").await.unwrap();
+            let staged: serde_json::Value = wire::read_json(&mut link.stream, wire::MAX_HEADER).await.unwrap();
+            let path = std::path::PathBuf::from(staged["ok"]["path"].as_str().unwrap());
+            assert!(path.starts_with(crate::mobile::staging_dir(&p.state, &p.id).join(phone.to_string())), "{path:?}");
+            assert_eq!(path.file_name().unwrap(), "evil.dna", "the name keeps no folders and no control characters");
+            assert_eq!(std::fs::read(&path).unwrap(), b"ACGTTTAA");
+            let root = crate::mobile::staging_dir(&p.state, &p.id);
+            let ok = serde_json::json!({ "paths": [path.to_string_lossy()] });
+            assert!(staged_only(&p.state, &p.id, "dna_add", &ok).is_ok());
+            for bad in [serde_json::json!({ "paths": ["/etc/passwd"] }), serde_json::json!({ "path": root.join("../escape").to_string_lossy() }), serde_json::json!({ "path": "relative/file" })] {
+                let cmd = if bad.get("paths").is_some() { "dna_add" } else { "engram_import" };
+                assert!(staged_only(&p.state, &p.id, cmd, &bad).is_err(), "{bad}");
+            }
+            assert!(staged_only(&p.state, &p.id, "chat_send", &serde_json::json!({ "path": "/etc/passwd" })).is_ok(), "other commands take no desktop path");
+            let refused = ask(&p, phone, serde_json::json!({ "t": "call", "cmd": "engram_export", "args": { "path": "/Users/someone/out.blackshard" } })).await;
+            assert_eq!(code(&refused), "validation");
+            let forbidden = ask(&p, phone, serde_json::json!({ "t": "file", "path": p.data.voice_dir.join("x.wav").to_string_lossy() })).await;
+            assert_eq!(code(&forbidden), "forbidden", "without the app's asset scope nothing is read");
+        }
+
+        #[tokio::test]
+        async fn events_reach_a_trusted_phone_only_for_the_names_it_asked_for() {
+            let p = testkit::profile("session-events");
+            let phone = phone_id();
+            let (_, _orders) = testing::node(&p.id, vec![testing::device(&phone, true)]);
+            let mut link = connect(&p, phone);
+            wire::write_json(&mut link.stream, &serde_json::json!({ "t": "events" })).await.unwrap();
+            wire::write_json(&mut link.stream, &serde_json::json!({ "on": "chat://turn" })).await.unwrap();
+            wire::write_json(&mut link.stream, &serde_json::json!({ "on": "gone" })).await.unwrap();
+            wire::write_json(&mut link.stream, &serde_json::json!({ "off": "gone" })).await.unwrap();
+            wire::write_frame(&mut link.stream, b"not json").await.unwrap();
+            let mut seen = None;
+            for _ in 0..200 {
+                crate::mobile::forward(Some("someone-else"), "chat://turn", &serde_json::json!({ "n": 0 }));
+                crate::mobile::forward(None, "gone", &serde_json::json!({ "n": 1 }));
+                crate::mobile::forward(Some(&p.id), "chat://turn", &serde_json::json!({ "n": 2 }));
+                if let Ok(Ok(frame)) = tokio::time::timeout(std::time::Duration::from_millis(20), wire::read_frame(&mut link.stream, wire::CHUNK)).await {
+                    seen = Some(serde_json::from_slice::<serde_json::Value>(&frame).unwrap());
+                    break;
+                }
+            }
+            assert_eq!(seen, Some(serde_json::json!({ "e": "chat://turn", "p": { "n": 2 } })));
+            drop(link.stream);
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(5), link.served).await;
+        }
+
+        #[test]
+        fn names_and_gzip_answers_are_bounded() {
+            assert_eq!(clean_name("\u{7}\u{1b}  "), crate::t!("core.mobile.unnamed_device"));
+            assert_eq!(clean_name(&"ç".repeat(80)).chars().count(), 60);
+            let packed = gzip(&"a".repeat(100_000)).unwrap();
+            assert!(packed.len() < 1_000);
+        }
+    }
 }
