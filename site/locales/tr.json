@@ -442,9 +442,10 @@
         },
         "choice": {
           "title": "Neyin paylaşılacağına sen karar verirsin",
-          "body": "Yalnızca Specter'larınla açtıkların bulunabilir, o da yalnızca izin verdiğin insanlarca; tek bir düğme onu yeniden kapatır. Bunun dışında Collective yalnızca çalışmak için gerekeni görür: kimin kiminle, ne zaman ve ne kadar konuştuğunu, bakiyeni ve cihazlarının nereden bağlandığını. Söyleneni ve engramının içindekini asla."
+          "body": "Yalnızca Specter'larınla açtıkların bulunabilir, o da yalnızca izin verdiğin insanlarca; tek bir düğme onu yeniden kapatır."
         }
-      }
+      },
+      "footnote": "Bunun dışında Collective yalnızca çalışmak için gerekeni görür: kimin kiminle, ne zaman ve ne kadar konuştuğunu, bakiyeni ve cihazlarının nereden bağlandığını. Söyleneni ve engramının içindekini asla."
     },
     "cost": {
       "title": "Dürüst bir not",

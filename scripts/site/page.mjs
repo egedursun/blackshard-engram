@@ -506,6 +506,7 @@ function collective(d) {
             </li>`,
           ).join("")}
         </ul>
+        <p class="cx-trust-foot">${icon("eye")}<span>${esc(s.trust.footnote)}</span></p>
       </div>
       <aside class="free-note cx-note reveal">
         <h3 class="h4">${icon("info")}<span>${esc(s.cost.title)}</span></h3>

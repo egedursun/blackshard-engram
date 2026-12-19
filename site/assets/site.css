@@ -1934,8 +1934,12 @@ button {
   margin-top: clamp(96px, 12vw, 150px);
 }
 
-.cx-grid .h4 {
-  min-height: calc(2em * 1.32);
+.cx-grid > .facet {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-content: start;
+  row-gap: 12px;
 }
 
 .cx-trust {
@@ -1984,6 +1988,26 @@ button {
   color: var(--muted);
   font-size: 14.5px;
   line-height: 1.7;
+}
+
+.cx-trust-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 860px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.cx-trust-foot .i {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+  color: rgba(125, 238, 255, 0.7);
 }
 
 .cx-note {
@@ -2526,8 +2550,9 @@ button {
     gap: 12px;
   }
 
-  .cx-grid .facet {
-    display: grid;
+  .cx-grid > .facet {
+    grid-row: auto;
+    grid-template-rows: none;
     grid-template-columns: auto 1fr;
     align-items: center;
     gap: 12px 14px;
@@ -2544,10 +2569,6 @@ button {
   .cx-grid .facet .badge-icon .i {
     width: 17px;
     height: 17px;
-  }
-
-  .cx-grid .h4 {
-    min-height: 0;
   }
 
   .cx-grid .facet p {

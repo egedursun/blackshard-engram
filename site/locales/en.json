@@ -442,9 +442,10 @@
         },
         "choice": {
           "title": "You decide what is shared",
-          "body": "Only what you open through your Specters can be found, and only by the people you allow; a single switch closes it again. Beyond that, Collective sees only what it needs to run: who talked with whom, when and how much, your balance and where your devices connect from. Never what is said, never what your engram holds."
+          "body": "Only what you open through your Specters can be found, and only by the people you allow; a single switch closes it again."
         }
-      }
+      },
+      "footnote": "Beyond that, Collective sees only what it needs to run: who talked with whom, when and how much, your balance and where your devices connect from. Never what is said, never what your engram holds."
     },
     "cost": {
       "title": "An honest note",
