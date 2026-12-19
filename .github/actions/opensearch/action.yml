@@ -1,5 +1,5 @@
 name: OpenSearch for tests
-description: Starts the OpenSearch distribution and k-NN plugin the app installs, on 127.0.0.1:9200, for runners without service containers; opensearch-ready waits for it.
+description: Unpacks the OpenSearch distribution and k-NN plugin the app installs, configured for 127.0.0.1:9200, and starts it on macOS (opensearch-ready waits for it). Windows ends a step's background processes, so the Windows job starts it in its test step.
 
 runs:
   using: composite
@@ -36,11 +36,11 @@ runs:
         mv "$RUNNER_TEMP/opensearch-3.10.1" "$home"
         mkdir -p "$home/plugins/opensearch-knn"
         unpack "$dl/knn.zip" "$home/plugins/opensearch-knn"
-        printf '\ndiscovery.type: single-node\nnetwork.host: 127.0.0.1\nhttp.port: 9200\n' >> "$home/config/opensearch.yml"
+        printf '\ndiscovery.type: single-node\nnetwork.host: 127.0.0.1\nhttp.port: 9200\ncluster.routing.allocation.disk.threshold_enabled: false\n' >> "$home/config/opensearch.yml"
         if [ "$RUNNER_OS" = "Windows" ]; then home="$(cygpath -w "$home")"; fi
         echo "OPENSEARCH_TEST_HOME=$home" >> "$GITHUB_ENV"
 
-    - name: Start OpenSearch (macOS, Linux)
+    - name: Start OpenSearch (macOS)
       if: runner.os != 'Windows'
       shell: bash
       env:
@@ -48,15 +48,3 @@ runs:
       run: |
         export OPENSEARCH_JAVA_HOME="$JAVA_HOME"
         nohup "$OPENSEARCH_TEST_HOME/bin/opensearch" > "$RUNNER_TEMP/opensearch.log" 2> "$RUNNER_TEMP/opensearch.err.log" &
-
-    - name: Start OpenSearch (Windows)
-      if: runner.os == 'Windows'
-      shell: pwsh
-      env:
-        OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
-      run: |
-        $env:OPENSEARCH_JAVA_HOME = $env:JAVA_HOME
-        $bat = Join-Path $env:OPENSEARCH_TEST_HOME "bin\opensearch.bat"
-        $log = Join-Path $env:RUNNER_TEMP "opensearch.log"
-        $err = Join-Path $env:RUNNER_TEMP "opensearch.err.log"
-        Start-Process -FilePath $bat -RedirectStandardOutput $log -RedirectStandardError $err -NoNewWindow
