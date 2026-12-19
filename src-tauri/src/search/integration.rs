@@ -257,6 +257,11 @@ mod fake {
         reply(if removed { StatusCode::OK } else { StatusCode::NOT_FOUND }, json!({ "message": "gone" }))
     }
 
+    async fn anything(State(c): State<Shared>, uri: axum::http::Uri) -> impl IntoResponse {
+        c.lock().unwrap().calls.push(format!("other {}", uri.path()));
+        reply(StatusCode::OK, json!({ "acknowledged": true, "errors": false, "items": [], "count": 0, "hits": { "hits": [] } }))
+    }
+
     pub fn start(cluster: Cluster) -> (String, Shared) {
         let shared: Shared = Arc::new(Mutex::new(cluster));
         let app = Router::new()
@@ -266,6 +271,7 @@ mod fake {
             .route("/{index}", axum::routing::delete(drop_index))
             .route("/_plugins/_security/api/{kind}", get(names))
             .route("/_plugins/_security/api/{kind}/{name}", put(put_entity).delete(delete_entity))
+            .fallback(anything)
             .with_state(Arc::clone(&shared));
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -429,4 +435,137 @@ impl<F: std::future::Future<Output = crate::error::AppResult<()>>> LetIt for F {
     fn let_it(self) {
         tauri::async_runtime::block_on(self).unwrap();
     }
+}
+
+#[test]
+fn photos_are_found_by_the_meaning_of_their_image_within_owner_and_date_filters_page_by_page() {
+    let Some(client) = server() else { return };
+    let elif = Profile::new(&client, "search-semantic");
+    let ids: Vec<String> = (1..=4).map(|i| format!("{i:032x}")).collect();
+    let unit = |axis: usize| {
+        let mut v = vec![0.01f32; 768];
+        v[axis] = 1.0;
+        v
+    };
+    {
+        let conn = elif.conn();
+        for (i, (axis, day)) in [(0, "2019-08-14"), (0, "2021-01-02"), (5, "2019-12-31"), (0, "2018-01-01")].into_iter().enumerate() {
+            let name = format!("{}.jpg", ids[i]);
+            db::insert_standalone_photo(&conn, &db::PhotoFile { id: &ids[i], file_name: &name, mime: "image/jpeg", byte_size: 1 }, Some("deniz"), Some(day), i as i64).unwrap();
+            let blob: Vec<u8> = unit(axis).iter().flat_map(|x| x.to_le_bytes()).collect();
+            db::save_photo_embedding(&conn, db::AiTable::Photos, &ids[i], crate::vision::EMBED_MODEL, &blob, 1).unwrap();
+            db::save_photo_caption(&conn, db::AiTable::Photos, &ids[i], crate::vision::CAPTION_MODEL, "A beach with blue sea.", 1).unwrap();
+        }
+    }
+    let stats = tauri::async_runtime::block_on(photos::sync(&client, &elif.data, None)).unwrap();
+    assert_eq!((stats.total, stats.embedded, stats.captioned), (4, 4, 4));
+    let ask = |k: usize, skip: usize, from: Option<&str>, to: Option<&str>, kinds: &[String]| tauri::async_runtime::block_on(photos::semantic(&client, elif.id(), photos::SemanticQuery { vector: unit(0), k, skip, owner_kinds: kinds, taken_from: from, taken_to: to })).unwrap();
+    let (best, next) = ask(2, 0, None, None, &[]);
+    assert_eq!(best.len(), 2);
+    assert!(best.iter().all(|h| h.photo_id != ids[2]), "the most similar images come first");
+    assert_eq!(best[0].ai_caption.as_deref(), Some("A beach with blue sea."));
+    let (rest, last) = ask(2, next.as_u64().unwrap() as usize, None, None, &[]);
+    assert_eq!(rest.len(), 2);
+    assert!(last.is_null(), "the last page says there is nothing more");
+    let (dated, _) = ask(5, 0, Some("2019-01-01"), Some("2019-12-31"), &[]);
+    let mut found: Vec<&str> = dated.iter().map(|h| h.photo_id.as_str()).collect();
+    found.sort();
+    assert_eq!(found, [ids[0].as_str(), ids[2].as_str()]);
+    assert!(ask(5, 0, None, None, &["memory".to_string()]).0.is_empty(), "no memory owns these photos");
+    let again = tauri::async_runtime::block_on(photos::sync(&client, &elif.data, None)).unwrap();
+    assert_eq!(again.embedded, 4);
+}
+
+#[test]
+fn a_node_that_keeps_dying_is_restarted_a_few_times_and_then_reported_as_a_crash_loop() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let (base, shared) = fake::start(fake::Cluster::default());
+    let port: u16 = base.rsplit(':').next().unwrap().parse().unwrap();
+    let dir = TempDir::new("supervise");
+    let service = super::Service::default();
+    let _ = service.0.paths.set(super::Paths::new(&dir.join("models"), dir.join("resources"), dir.path()));
+    let elif = Profile::new(&crate::testing::search_client(), "supervise-profile");
+    db::set_manual_text(&elif.conn(), "C01-001", "Adım Elif.", 2, 1).unwrap();
+    service.open_profile(Arc::clone(&elif.data), crate::i18n::Lang::Tr);
+    service.set_active(Some(Arc::clone(&elif.data)));
+    let launches = Arc::new(AtomicUsize::new(0));
+    {
+        let launches = Arc::clone(&launches);
+        let stopper = service.clone();
+        let _ = service.0.launcher.set(Arc::new(move || {
+            let n = launches.fetch_add(1, Ordering::SeqCst) + 1;
+            if n > super::MAX_RESTARTS + 1 {
+                stopper.0.shutting_down.store(true, Ordering::SeqCst);
+                return Err(crate::error::AppError::Model("stop".into()));
+            }
+            Ok(super::node::Node::fake(port, Arc::new(AtomicUsize::new(2))))
+        }));
+    }
+    let clock = crate::clock::Fake::new();
+    tauri::async_runtime::block_on(clock.run(service.supervise()));
+    assert_eq!(launches.load(Ordering::SeqCst), super::MAX_RESTARTS + 2, "a dying node is started again, then the loop stops");
+    let status = service.status();
+    assert_eq!(status.phase, super::Phase::Failed);
+    assert_eq!(status.error.as_deref(), Some(crate::t!("core.search.crash_loop").as_str()));
+    assert!(clock.asked().contains(&super::backoff(1)), "a crash loop waits before the next try");
+    let calls = shared.lock().unwrap().calls.clone();
+    assert!(calls.iter().any(|c| c.contains(&format!("bs-text-{}", elif.id()))), "each start syncs the open profile: {calls:?}");
+    assert!(service.client().is_none(), "a stopped node leaves no client");
+}
+
+#[test]
+fn a_node_that_cannot_start_is_reported_and_retried_after_a_back_off() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let dir = TempDir::new("supervise-fail");
+    let service = super::Service::default();
+    let _ = service.0.paths.set(super::Paths::new(&dir.join("models"), dir.join("resources"), dir.path()));
+    let tries = Arc::new(AtomicUsize::new(0));
+    {
+        let tries = Arc::clone(&tries);
+        let stopper = service.clone();
+        let _ = service.0.launcher.set(Arc::new(move || {
+            if tries.fetch_add(1, Ordering::SeqCst) >= 2 {
+                stopper.0.shutting_down.store(true, Ordering::SeqCst);
+            }
+            Err(crate::error::AppError::Model("java missing".into()))
+        }));
+    }
+    let clock = crate::clock::Fake::new();
+    tauri::async_runtime::block_on(clock.run(service.supervise()));
+    assert_eq!(tries.load(Ordering::SeqCst), 3);
+    assert_eq!((service.status().phase, service.status().error.as_deref()), (super::Phase::Failed, Some("java missing")));
+    assert_eq!(clock.asked()[..2], [super::backoff(1), super::backoff(2)], "each failure waits longer");
+    service.retry();
+    assert_eq!(service.status().phase, super::Phase::Starting, "a retry clears the failure");
+}
+
+#[test]
+fn the_photo_round_indexes_ready_photos_and_waits_while_photo_analysis_is_paused() {
+    use std::sync::atomic::AtomicUsize;
+    let client = crate::testing::search_client();
+    let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
+    let elif = Profile::new(&client, "photo-round");
+    let dir = TempDir::new("photo-round");
+    let service = super::Service::default();
+    let _ = service.0.vision.set(crate::vision::Layout::new(&dir.join("models")));
+    service.open_profile(Arc::clone(&elif.data), crate::i18n::Lang::Tr);
+    service.set_active(Some(Arc::clone(&elif.data)));
+    *service.0.node.lock().unwrap() = Some(super::node::Node::fake(port, Arc::new(AtomicUsize::new(1_000))));
+    let ready = "a".repeat(32);
+    {
+        let conn = elif.conn();
+        db::insert_standalone_photo(&conn, &db::PhotoFile { id: &ready, file_name: "a.jpg", mime: "image/jpeg", byte_size: 1 }, Some("deniz"), None, 1).unwrap();
+        db::save_photo_embedding(&conn, db::AiTable::Photos, &ready, crate::vision::EMBED_MODEL, &1.0f32.to_le_bytes().repeat(768), 1).unwrap();
+        db::save_photo_caption(&conn, db::AiTable::Photos, &ready, crate::vision::CAPTION_MODEL, "Sea.", 1).unwrap();
+    }
+    tauri::async_runtime::block_on(service.photo_round(&client, &elif.data));
+    let photos = service.status().photos;
+    assert_eq!((photos.phase, photos.stats.map(|s| s.total)), (super::PhotoPhase::Ready, Some(1)), "{:?}", photos.error);
+    db::insert_standalone_photo(&elif.conn(), &db::PhotoFile { id: &"b".repeat(32), file_name: "b.jpg", mime: "image/jpeg", byte_size: 1 }, None, None, 2).unwrap();
+    service.0.vision_paused.store(true, std::sync::atomic::Ordering::SeqCst);
+    tauri::async_runtime::block_on(service.photo_round(&client, &elif.data));
+    let photos = service.status().photos;
+    assert!(matches!(photos.phase, super::PhotoPhase::Idle | super::PhotoPhase::Unsupported), "a new photo waits for the paused models: {:?}", photos.phase);
+    assert_eq!(photos.stats.map(|s| s.total), Some(2));
+    assert!(!service.photo_blocked());
 }

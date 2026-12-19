@@ -45,7 +45,7 @@ pub async fn update_gender(state: State<'_, AppState>, gender: String) -> AppRes
 }
 
 #[crate::command]
-pub async fn set_ui_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<()> {
+pub async fn set_ui_language<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, language: String) -> AppResult<()> {
     if state.active_profile_id()?.is_none() {
         i18n::set(i18n::parse_or_default(&language));
         crate::tray::relabel(&app);
@@ -54,7 +54,7 @@ pub async fn set_ui_language(app: AppHandle, state: State<'_, AppState>, languag
 }
 
 #[crate::command]
-pub async fn set_profile_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<Profile> {
+pub async fn set_profile_language<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, language: String) -> AppResult<Profile> {
     let language = i18n::Lang::parse(&language).ok_or_else(|| AppError::Validation(crate::t!("core.profile.unknown_language")))?;
     let state = state.inner().clone();
     let profile = blocking(move || state.set_profile_language(language)).await?;
@@ -63,7 +63,7 @@ pub async fn set_profile_language(app: AppHandle, state: State<'_, AppState>, la
 }
 
 #[crate::command]
-pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<Profile> {
+pub async fn sign_in<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;
     let state = state.inner().clone();
@@ -73,7 +73,7 @@ pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: Str
     Ok(profile)
 }
 
-pub(crate) async fn after_sign_in(app: &AppHandle, shared: &AppState) {
+pub(crate) async fn after_sign_in<R: tauri::Runtime>(app: &AppHandle<R>, shared: &AppState) {
     crate::tray::relabel(app);
     let _ = shared.serve.sync(shared).await;
     if let Ok(data) = shared.active_data() {
@@ -203,7 +203,7 @@ async fn dev_sign_in_also(app: &AppHandle, state: &AppState, also: &serde_json::
 }
 
 #[crate::command]
-pub async fn change_password(app: AppHandle, state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
+pub async fn change_password<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
     let (current, next) = (Zeroizing::new(current), Zeroizing::new(next));
     let state = state.inner().clone();
     let shared = state.clone();
@@ -314,6 +314,10 @@ mod tests {
                     lock_profile,
                     profile_runtimes,
                     active_profile,
+                    set_ui_language,
+                    set_profile_language,
+                    sign_in,
+                    change_password,
                     update_birth_date,
                     crate::commands::memories::memory_save_text,
                     crate::commands::memories::list_memories
@@ -351,6 +355,35 @@ mod tests {
             ipc.call("lock_profile", json!({})).unwrap();
             assert!(signed.state.runtime(&signed.id).is_none(), "locking closes it");
             ipc.call("lock_profile", json!({})).unwrap();
+        }
+
+        #[test]
+        fn signing_in_switching_and_changing_the_password_go_through_the_real_commands() {
+            std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
+            let signed = Signed::new("account-sign-in");
+            let ipc = ipc(&signed);
+            let mert = signed.another("Mert", "mertin-sifresi-1");
+            assert!(ipc.call("sign_in", json!({ "profileId": "../x", "password": "x" })).is_err());
+            assert!(ipc.call("sign_in", json!({ "profileId": mert, "password": PASSWORD })).is_err(), "another profile's password never opens it");
+            let shown = ipc.call("sign_in", json!({ "profileId": mert, "password": "mertin-sifresi-1" })).unwrap();
+            assert_eq!(shown["displayName"].as_str(), Some("Mert"));
+            assert_eq!(ipc.call("active_profile", json!({})).unwrap()["id"].as_str(), Some(mert.as_str()));
+            assert!(signed.state.runtime(&signed.id).is_some(), "the previous profile keeps running");
+            assert!(ipc.call("change_password", json!({ "current": "yanlis-sifre-1", "next": "yepyeni-sifre-2" })).is_err());
+            let changed = ipc.call("change_password", json!({ "current": "mertin-sifresi-1", "next": "yepyeni-sifre-2" })).unwrap();
+            assert_eq!(changed["passwordChangeRequired"].as_bool(), Some(false));
+            ipc.call("sign_out", json!({})).unwrap();
+            assert!(ipc.call("sign_in", json!({ "profileId": mert, "password": "mertin-sifresi-1" })).is_err(), "the old password is gone");
+            ipc.call("sign_in", json!({ "profileId": mert, "password": "yepyeni-sifre-2" })).unwrap();
+            ipc.call("set_ui_language", json!({ "language": "en" })).unwrap();
+            assert_eq!(crate::i18n::interface(), crate::i18n::Lang::Tr, "a signed-in profile keeps its own language");
+            assert!(ipc.call("set_profile_language", json!({ "language": "xx" })).is_err());
+            assert_eq!(ipc.call("set_profile_language", json!({ "language": "en" })).unwrap()["language"].as_str(), Some("en"));
+            assert_eq!(crate::i18n::interface(), crate::i18n::Lang::En);
+            ipc.call("sign_out", json!({})).unwrap();
+            ipc.call("set_ui_language", json!({ "language": "tr" })).unwrap();
+            assert_eq!(crate::i18n::interface(), crate::i18n::Lang::Tr, "the lock screen follows the chosen language");
+            assert!(ipc.call("set_profile_language", json!({ "language": "en" })).is_err());
         }
 
         #[test]

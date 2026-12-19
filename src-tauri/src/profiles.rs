@@ -335,10 +335,11 @@ pub fn insert(conn: &Connection, p: &NewProfile<'_>) -> AppResult<Profile> {
             language: p.language.code().to_string(),
             gender: p.gender,
         }),
-        Err(rusqlite::Error::SqliteFailure(err, _))
-            if err.code == rusqlite::ErrorCode::ConstraintViolation =>
-        {
+        Err(rusqlite::Error::SqliteFailure(err, Some(detail))) if err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE && detail.contains("profiles_name_unique") => {
             Err(AppError::Validation(crate::t!("core.profiles.name_taken")))
+        }
+        Err(rusqlite::Error::SqliteFailure(err, detail)) if err.code == rusqlite::ErrorCode::ConstraintViolation => {
+            Err(AppError::Internal(crate::t!("core.profiles.save_failed", detail = detail.unwrap_or_else(|| err.to_string()))))
         }
         Err(e) => Err(AppError::Db(e)),
     }
@@ -528,7 +529,17 @@ mod tests {
         let conn = registry();
         add(&conn, ID, "Elif").unwrap();
         assert!(name_taken(&conn, "ELIF").unwrap() && !name_taken(&conn, "Ayşe").unwrap());
-        assert!(matches!(add(&conn, "fedcba9876543210fedcba9876543210", "elif"), Err(AppError::Validation(_))));
+        let taken = crate::i18n::within(crate::i18n::Lang::En, || add(&conn, "fedcba9876543210fedcba9876543210", "elif"));
+        assert!(matches!(&taken, Err(AppError::Validation(m)) if *m == crate::i18n::t_in(crate::i18n::Lang::En, "core.profiles.name_taken")), "{taken:?}");
+        for lang in crate::i18n::Lang::ALL {
+            let broken = crate::i18n::within(lang, || add(&conn, "not-a-valid-profile-id", "Başka"));
+            let Err(AppError::Internal(message)) = &broken else { panic!("a broken record is a real error, not a taken name: {broken:?}") };
+            assert!(message.contains("CHECK") && *message != crate::i18n::t_in(lang, "core.profiles.name_taken"), "{lang:?}: {message}");
+            let again = crate::i18n::within(lang, || add(&conn, ID, "Yepyeni"));
+            assert!(matches!(&again, Err(AppError::Internal(m)) if m.contains("UNIQUE") && m.contains("profiles.id")), "the same id twice is not a name clash: {again:?}");
+        }
+        let long_name = "ş".repeat(300);
+        assert!(matches!(add(&conn, "abcdefabcdefabcdefabcdefabcdefab", &long_name), Err(AppError::Internal(_))), "a name the table refuses is reported as such");
         assert!(!is_valid_id("0123456789ABCDEF0123456789ABCDEF") && !is_valid_id("../../etc") && is_valid_id(ID));
         assert_eq!(Gender::parse(" male "), Some(Gender::Male));
         assert_eq!(Gender::parse("x"), None);

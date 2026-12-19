@@ -16,27 +16,42 @@ const START_TIMEOUT: Duration = Duration::from_secs(120);
 const STOP_GRACE: Duration = Duration::from_secs(10);
 
 pub struct Node {
-    opensearch: Managed,
+    opensearch: Option<Managed>,
+    #[cfg(test)]
+    lives: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub http_port: u16,
     pub credentials: super::secure::Credentials,
 }
 
 impl Node {
+    #[cfg(test)]
+    pub fn fake(http_port: u16, lives: std::sync::Arc<std::sync::atomic::AtomicUsize>) -> Node {
+        Node { opensearch: None, lives, http_port, credentials: super::secure::Credentials { user: super::secure::USER.into(), password: "fake".into() } }
+    }
+
     pub fn base_url(&self) -> String {
         format!("http://127.0.0.1:{}", self.http_port)
     }
 
     pub fn alive(&mut self) -> bool {
-        self.opensearch.alive()
+        match self.opensearch.as_mut() {
+            Some(process) => process.alive(),
+            #[cfg(test)]
+            None => self.lives.fetch_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |n| n.checked_sub(1)).is_ok(),
+            #[cfg(not(test))]
+            None => false,
+        }
     }
 
     #[cfg(test)]
     pub fn opensearch_pid(&self) -> u32 {
-        self.opensearch.id()
+        self.opensearch.as_ref().map(Managed::id).unwrap_or(0)
     }
 
     pub fn stop(self) {
-        self.opensearch.stop(STOP_GRACE);
+        if let Some(process) = self.opensearch {
+            process.stop(STOP_GRACE);
+        }
     }
 }
 
@@ -233,7 +248,13 @@ pub async fn start(paths: &Paths) -> AppResult<Node> {
     for pid_file in bridge_pid_files(paths) {
         reap_blocking(pid_file, paths.engine.clone()).await;
     }
-    Ok(Node { opensearch, http_port, credentials })
+    Ok(Node {
+        opensearch: Some(opensearch),
+        #[cfg(test)]
+        lives: Default::default(),
+        http_port,
+        credentials,
+    })
 }
 
 fn bridge_pid_files(paths: &Paths) -> Vec<PathBuf> {

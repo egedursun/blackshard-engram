@@ -174,6 +174,8 @@ struct Shared {
     vision_transfer: crate::fetch::Transfer,
     vision_installing: AtomicBool,
     vision_paused: AtomicBool,
+    #[cfg(test)]
+    launcher: OnceLock<Arc<dyn Fn() -> AppResult<node::Node> + Send + Sync>>,
 }
 
 #[derive(Clone, Default)]
@@ -501,6 +503,25 @@ impl Service {
 
     async fn bring_up(&self) -> AppResult<()> {
         let paths = self.paths().ok_or_else(|| AppError::Internal(crate::t!("core.search.paths_missing")))?;
+        let node = match self.fake_node() {
+            Some(made) => made?,
+            None => self.install_and_start(&paths).await?,
+        };
+        self.adopt_node(node).await
+    }
+
+    #[cfg(test)]
+    fn fake_node(&self) -> Option<AppResult<node::Node>> {
+        self.0.launcher.get().map(|launch| launch())
+    }
+
+    #[cfg(not(test))]
+    fn fake_node(&self) -> Option<AppResult<node::Node>> {
+        None
+    }
+
+    async fn install_and_start(&self, paths: &Paths) -> AppResult<node::Node> {
+        let paths = paths.clone();
         if !install::installed(&paths) {
             self.update(|s| {
                 s.phase = Phase::Installing;
@@ -517,7 +538,10 @@ impl Service {
             s.stage = None;
             s.error = None;
         });
-        let node = node::start(&paths).await?;
+        node::start(&paths).await
+    }
+
+    async fn adopt_node(&self, node: node::Node) -> AppResult<()> {
         if let Ok(mut slot) = self.0.node.lock() {
             if let Some(old) = slot.replace(node) {
                 drop(old);
@@ -593,7 +617,7 @@ impl Service {
             }
             tokio::select! {
                 _ = self.0.retry_now.notified() => {}
-                _ = tokio::time::sleep(backoff(failures)) => {}
+                _ = crate::clock::sleep(backoff(failures)) => {}
             }
             crashes.clear();
         }
@@ -613,9 +637,9 @@ impl Service {
             if !first {
                 tokio::select! {
                     _ = self.0.notify.notified() => {}
-                    _ = tokio::time::sleep(SYNC_INTERVAL) => {}
+                    _ = crate::clock::sleep(SYNC_INTERVAL) => {}
                 }
-                tokio::time::sleep(DEBOUNCE).await;
+                crate::clock::sleep(DEBOUNCE).await;
             }
             first = false;
             if self.stopping() || !self.alive() {

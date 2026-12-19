@@ -9,7 +9,7 @@ const PHOTO_INTERVAL: Duration = Duration::from_secs(120);
 const CAPTION_BATCH: usize = 8;
 
 impl Service {
-    fn photo_blocked(&self) -> bool {
+    pub(super) fn photo_blocked(&self) -> bool {
         self.0.photo_backoff.lock().ok().and_then(|b| *b).map(|(until, _)| Instant::now() < until).unwrap_or(false)
     }
 
@@ -40,7 +40,7 @@ impl Service {
         }
     }
 
-    async fn photo_round(&self, client: &indexer::Client, data: &Arc<UserData>) {
+    pub(super) async fn photo_round(&self, client: &indexer::Client, data: &Arc<UserData>) {
         if !self.photo_blocked() {
             match self.photo_stage(client, data).await {
                 Ok(()) => {

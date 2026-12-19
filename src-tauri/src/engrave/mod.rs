@@ -122,6 +122,8 @@ pub fn emit<R: Runtime>(app: &AppHandle<R>, data: &UserData) {
 
 #[derive(Default)]
 pub struct Engraver {
+    #[cfg(test)]
+    pub(crate) gateway: Mutex<Option<String>>,
     generation: AtomicU64,
     latest: Mutex<HashMap<String, u64>>,
     runs: Mutex<HashMap<String, (u64, CancellationToken)>>,
@@ -295,6 +297,10 @@ async fn sleep_or_cancel(token: &CancellationToken, duration: Duration) -> bool 
 }
 
 async fn ready_backend<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings, token: &CancellationToken) -> Result<Backend, Option<String>> {
+    #[cfg(test)]
+    if let Some(base) = crate::state::lock(&launch.state.engrave.gateway).clone() {
+        return Ok(test_backend(base));
+    }
     let started = Instant::now();
     loop {
         match crate::commands::chat::memory_backend(&launch.state, &launch.data, settings).await {
@@ -307,6 +313,27 @@ async fn ready_backend<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings, 
             }
         }
     }
+}
+
+#[cfg(test)]
+fn test_backend(base: String) -> Backend {
+    struct NoMemory;
+    impl crate::search::photo_mcp::PhotoBackend for NoMemory {
+        fn active_data(&self) -> Option<Arc<UserData>> {
+            None
+        }
+        fn client(&self) -> Option<crate::search::indexer::Client> {
+            None
+        }
+        fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+            Box::pin(async { Err("none".to_string()) })
+        }
+        fn bridge(&self) -> Option<Arc<crate::search::bridge::Bridge>> {
+            None
+        }
+    }
+    let tools = Arc::new(crate::tools::Toolbox::memory_only(crate::search::photo_mcp::PhotoTools::new(Arc::new(NoMemory))));
+    Backend::Api { endpoint: crate::chat::api::Endpoint { base, vk: zeroize::Zeroizing::new("vk".into()) }, model: "test/model".into(), info: None, tools, _keep: None }
 }
 
 #[derive(Clone)]
@@ -891,23 +918,6 @@ mod tests {
             assert_eq!((later.pending, later.stale), (2, false));
         }
 
-        struct NoMemory;
-
-        impl crate::search::photo_mcp::PhotoBackend for NoMemory {
-            fn active_data(&self) -> Option<Arc<UserData>> {
-                None
-            }
-            fn client(&self) -> Option<crate::search::indexer::Client> {
-                None
-            }
-            fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>> {
-                Box::pin(async { Err("none".to_string()) })
-            }
-            fn bridge(&self) -> Option<Arc<crate::search::bridge::Bridge>> {
-                None
-            }
-        }
-
         fn gateway(reply: String) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
             use axum::http::header;
             let served = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -936,8 +946,7 @@ mod tests {
         }
 
         fn api(base: String) -> Backend {
-            let tools = Arc::new(crate::tools::Toolbox::memory_only(crate::search::photo_mcp::PhotoTools::new(Arc::new(NoMemory))));
-            Backend::Api { endpoint: crate::chat::api::Endpoint { base, vk: zeroize::Zeroizing::new("vk".into()) }, model: "test/model".into(), info: None, tools, _keep: None }
+            test_backend(base)
         }
 
         fn every_field_answered() -> String {
@@ -987,6 +996,85 @@ mod tests {
             assert!(matches!(signed.state.engrave.publish(8, &data, "api", "test/model"), Ok(Published::Missing | Published::Done)));
             signed.state.engrave.cancel(&data).unwrap();
             assert!(store::job(&data.conn().unwrap()).unwrap().is_none());
+        }
+
+        fn launched(signed: &crate::testdir::Signed, ipc: &crate::testdir::Ipc, base: Option<String>) -> Launch<crate::testdir::Mock> {
+            *crate::state::lock(&signed.state.engrave.gateway) = base;
+            Launch { app: ipc.app.handle().clone(), state: signed.state.clone(), data: signed.data(), persona: persona() }
+        }
+
+        fn job_with(data: &UserData, change: impl FnOnce(&mut store::Job)) {
+            let conn = data.conn().unwrap();
+            let mut job = store::job(&conn).unwrap().unwrap();
+            change(&mut job);
+            store::set_job(&conn, &job).unwrap();
+        }
+
+        fn run_now(launch: &Launch<crate::testdir::Mock>, generation: u64) {
+            crate::state::lock(&launch.state.engrave.latest).insert(launch.data.profile_id.clone(), generation);
+            tauri::async_runtime::block_on(run(launch, generation, CancellationToken::new()));
+        }
+
+        #[test]
+        fn a_whole_engrave_asks_every_section_publishes_the_card_and_stops_at_what_it_cannot_do_yet() {
+            let signed = crate::testdir::Signed::new("engrave-whole");
+            let data = signed.data();
+            crate::db::set_manual_text(&data.conn().unwrap(), "C01-001", "Adım Deniz.", 2, 1).unwrap();
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let (base, served) = gateway(every_field_answered());
+            let launch = launched(&signed, &ipc, Some(base));
+            begin(&data, 1).unwrap();
+            run_now(&launch, 1);
+            let job = store::job(&data.conn().unwrap()).unwrap().unwrap();
+            assert_eq!(job.state, store::JobState::Paused, "without a tagging model the run stops after the sections");
+            assert_eq!(job.error.as_deref(), Some(crate::i18n::t_in(Lang::Tr, "core.engrave.tagging_missing").as_str()));
+            assert_eq!(served.load(Ordering::SeqCst), schema::total());
+            assert_eq!(store::staged(&data.conn().unwrap()).unwrap().len(), schema::total());
+            let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Okul".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 5).unwrap();
+            job_with(&data, |j| {
+                j.state = store::JobState::Running;
+                j.retagged = true;
+                j.specters = vec![custom.id.clone(), "s-missing".into()];
+            });
+            run_now(&launch, 2);
+            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "staged sections are never asked again");
+            let paused = store::job(&data.conn().unwrap()).unwrap().unwrap();
+            assert_eq!((paused.state, paused.error.as_deref()), (store::JobState::Paused, Some(crate::i18n::t_in(Lang::Tr, "core.engrave.search_unavailable").as_str())), "a Specter card waits for the search node");
+            job_with(&data, |j| {
+                j.state = store::JobState::Running;
+                j.specters.clear();
+            });
+            run_now(&launch, 3);
+            assert!(store::job(&data.conn().unwrap()).unwrap().is_none(), "a finished run leaves no job behind");
+            let shown = status(&data).unwrap();
+            assert!(shown.card.is_some(), "the card is published");
+            assert!(crate::chat::render_engrave_prompt(&data, &persona(), &ChatSettings::default(), Lang::Tr).is_ok());
+            run_now(&launch, 4);
+            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "without a running job nothing is asked");
+        }
+
+        #[test]
+        fn an_engrave_that_cannot_reach_its_model_pauses_with_the_reason() {
+            let signed = crate::testdir::Signed::new("engrave-unreachable");
+            let data = signed.data();
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let (garbage, tried) = gateway("kart değil".into());
+            let launch = launched(&signed, &ipc, Some(garbage));
+            begin(&data, 1).unwrap();
+            run_now(&launch, 1);
+            let job = store::job(&data.conn().unwrap()).unwrap().unwrap();
+            assert_eq!(job.state, store::JobState::Paused);
+            assert!(job.error.is_some_and(|e| !e.is_empty()));
+            assert!(tried.load(Ordering::SeqCst) >= ATTEMPTS);
+            assert!(begin(&data, 2).is_err(), "a second engrave never starts over a paused one");
+            reopen(&data).unwrap();
+            crate::state::lock(&signed.state.engrave.latest).insert(data.profile_id.clone(), 5);
+            signed.state.engrave.stop(&data.profile_id);
+            signed.state.engrave.stop_all();
+            assert!(!signed.state.engrave.running(&data.profile_id));
+            resume_pending(ipc.app.handle(), &signed.state, Arc::clone(&data));
+            signed.state.engrave.cancel(&data).unwrap();
+            assert!(reopen(&data).is_err(), "nothing to resume after a cancel");
         }
     }
 }
