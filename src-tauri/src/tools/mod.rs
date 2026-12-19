@@ -799,7 +799,7 @@ impl Hub {
         let work = caller.work_session();
         let _busy = work.as_deref().map(approval::busy);
         let search = self.search();
-        let ctx = crate::agent::tools::Ctx { data, caller, search: search.as_ref(), app: app };
+        let ctx = crate::agent::tools::Ctx { data, caller, search: search.as_ref(), app };
         match exposed.owner {
             Owner::Memory => crate::agent::tools::call(&ctx, &exposed.original, &arguments).await,
             Owner::Documents => documents::call(&ctx, &exposed.original, &arguments).await,
@@ -817,7 +817,7 @@ impl Hub {
                     let settings = computer::load(data).unwrap_or_default();
                     let shell = computer::shell::background(&settings);
                     if settings.mode != computer::Mode::Full && !shell.sandboxed {
-                        let machine = computer::Ctx { data, caller, app: app, approvals: &self.0.approvals, machine: &self.0.machine };
+                        let machine = computer::Ctx { data, caller, app, approvals: &self.0.approvals, machine: &self.0.machine };
                         if let Err(e) = computer::shell::permit_command(&machine, &settings, &exposed.original, command, &shell.workspace).await {
                             return CallToolResult::error(vec![Content::text(e)]);
                         }
@@ -828,7 +828,7 @@ impl Hub {
             Owner::Agents => crate::agent::subagents::call(&ctx, &exposed.original, &arguments).await,
             Owner::Conversation => crate::agent::conversation::call(&ctx, &exposed.original, &arguments).await,
             Owner::System | Owner::Screen => {
-                let machine = computer::Ctx { data, caller, app: app, approvals: &self.0.approvals, machine: &self.0.machine };
+                let machine = computer::Ctx { data, caller, app, approvals: &self.0.approvals, machine: &self.0.machine };
                 computer::call(&machine, &exposed.original, &arguments).await
             }
             Owner::Web => self.0.web.call(&exposed.original, &arguments).await,
