@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Loader2, ScanSearch, UserX } from "lucide-react";
 
 import { t } from "@/i18n";
+import { initialOf } from "@/lib/people";
 import { api, type ChatToolBlock, type SearchPrestige, type SpecterKind } from "@/lib/api";
 import { formatCredits } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -156,7 +157,7 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
           {photo ? (
             <img src={photo} alt="" className="size-8 rounded-lg object-cover ring-1 ring-inset ring-white/10" />
           ) : named ? (
-            <ShardAvatar seed={person.id} initial={named.charAt(0).toLocaleUpperCase()} className="size-8 rounded-lg text-[11.5px]" />
+            <ShardAvatar seed={person.id} initial={initialOf(named)} className="size-8 rounded-lg text-[11.5px]" />
           ) : (
             <span className="grid size-8 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-inset ring-border/60">
               <UserX className="size-4" />

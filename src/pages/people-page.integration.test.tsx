@@ -164,3 +164,23 @@ describe("people page edges", () => {
     expect(aside().getByRole("button", { name: t.people.page.addAnecdote })).toBeDisabled();
   });
 });
+
+describe("new person photo", () => {
+  test.each(["tr", "en"] as const)("a failed photo upload after creating the person is shown (%s)", async (lang) => {
+    setDeviceLanguage(lang);
+    URL.createObjectURL = vi.fn(() => "blob:preview");
+    URL.revokeObjectURL = vi.fn();
+    onCommands({
+      person_create: (args: unknown) => person("4".repeat(32), { ...(args as { person: PersonInput }).person }),
+      person_set_photo: () => Promise.reject({ message: "unsupported image" }),
+    });
+    const user = userEvent.setup();
+    const { container } = render(<Harness />);
+    await user.click(aside().getByRole("button", { name: t.people.page.newPerson }));
+    await user.type(screen.getByPlaceholderText(t.people.form.namePlaceholder), "Deniz");
+    await user.upload(container.querySelector<HTMLInputElement>("input[type=file][accept^=image]")!, new File(["x"], "deniz.png", { type: "image/png" }));
+    await user.click(screen.getByRole("button", { name: t.people.form.create }));
+    expect(await screen.findByText(t.people.form.photoFailed("Deniz", "unsupported image"))).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Deniz")).toBeInTheDocument();
+  });
+});

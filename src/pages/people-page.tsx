@@ -595,6 +595,7 @@ export function PeoplePage({
           }}
           onAddAnecdote={(id) => startAnecdote(id)}
           onDirtyChange={setFormDirty}
+          onPhotoError={setActionError}
         />
       ) : (
         anecdoteMain

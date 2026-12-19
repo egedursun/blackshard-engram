@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { ArrowLeft, ArrowLeftRight, BellRing, ChevronRight, KeyRound, Loader2, LockKeyhole, Monitor, RefreshCw, ScanLine, Share, Smartphone, SmartphoneNfc, Users, WifiOff } from "lucide-react";
 
 import { setLanguage, t, useLanguage } from "@/i18n";
+import { initialOf } from "@/lib/people";
 import { connectRemote, type UnlistenFn } from "@/lib/api/core";
 import { Aurora } from "@/components/ambient";
 import { ShardMark } from "@/components/icons";
@@ -132,7 +133,7 @@ function AccountAvatar({ account }: { account: Pick<Account, "name" | "photo" | 
   if (account.photo) return <img src={account.photo} alt="" className="size-12 shrink-0 rounded-2xl object-cover ring-1 ring-white/15" />;
   return (
     <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-[18px] font-semibold text-white ring-1 ring-white/15" style={{ background: `linear-gradient(140deg, oklch(0.6 0.15 ${hue}), oklch(0.4 0.12 ${(hue + 50) % 360}))` }}>
-      {account.name.trim()[0]?.toUpperCase() ?? "?"}
+      {initialOf(account.name)}
     </span>
   );
 }

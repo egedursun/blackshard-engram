@@ -56,6 +56,7 @@ export const people = {
     addFirstDateHint: "Doğum günü, yıl dönümü… İkizin bu günleri hatırlar.",
     addFirstContact: "İletişim bilgisi ekle",
     allSaved: "Tüm değişiklikler kaydedildi",
+    photoFailed: (name: string, reason: string) => `${name} kaydedildi ama fotoğrafı eklenemedi: ${reason}`,
     shortcut: (keys: string) => `${keys} ile kaydet`,
     added: (date: string) => `${date} tarihinde eklendi`,
     newTitle: "Yeni kişi",
