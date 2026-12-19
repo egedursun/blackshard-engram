@@ -19,6 +19,8 @@ function connect(): Worker | null {
       waiting.delete(event.data.id);
     };
     worker.onerror = () => {
+      worker?.terminate();
+      worker = null;
       for (const done of waiting.values()) done(null);
       waiting.clear();
     };

@@ -8,7 +8,8 @@ export function toInput(p: PersonRecord | PersonInput): PersonInput {
 }
 
 export function initialOf(name: string): string {
-  return name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+  const first = Array.from(name.trim())[0];
+  return first ? first.toLocaleUpperCase(locale()) : "?";
 }
 
 export function fold(text: string): string {

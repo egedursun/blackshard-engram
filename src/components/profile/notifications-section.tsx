@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlarmClock, Hand, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -19,6 +19,7 @@ export function NotificationsSection() {
   const L = t.account.notifications;
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const saves = useRef(0);
 
   useEffect(() => {
     api
@@ -29,18 +30,19 @@ export function NotificationsSection() {
 
   const set = (key: keyof NotificationSettings, on: boolean) => {
     if (!settings) return;
-    const previous = settings;
+    const before = settings[key];
     const next = { ...settings, [key]: on };
+    const id = ++saves.current;
     setSettings(next);
     api
       .notificationsSave(next)
       .then((saved) => {
-        setSettings(saved);
+        if (id === saves.current) setSettings(saved);
         setError(null);
       })
       .catch((err) => {
         setError(toBackendError(err).message);
-        setSettings(previous);
+        setSettings((current) => (current && current[key] === on ? { ...current, [key]: before } : current));
       });
   };
 

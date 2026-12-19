@@ -439,7 +439,7 @@ mod tests {
             assert_eq!(count(&client), 2);
             crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
             assert_eq!(count(&client), 2, "a second pass changes nothing");
-            db::delete_media(&*data.conn().unwrap(), &media).unwrap();
+            db::delete_media(&data.conn().unwrap(), &media).unwrap();
             crate::media_harness::block_on(sync(&client, &data, Scope::Engram)).unwrap();
             assert_eq!(count(&client), 0, "captions of a deleted file leave the index");
             crate::media_harness::block_on(sync(&client, &data, Scope::Agent)).unwrap();

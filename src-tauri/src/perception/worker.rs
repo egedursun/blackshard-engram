@@ -234,7 +234,7 @@ for line in sys.stdin:
         let path = data.media_dir.join(name);
         std::fs::write(&path, b"media bytes").unwrap();
         let id = crate::commands::common::new_id();
-        crate::db::insert_media(&*data.conn().unwrap(), &crate::db::MediaFile { id: &id, kind: "video", file_name: name, original_name: name, mime: "video/mp4", byte_size: 11, caption: None, taken_on: None }, "standalone", "", 100, 1).unwrap();
+        crate::db::insert_media(&data.conn().unwrap(), &crate::db::MediaFile { id: &id, kind: "video", file_name: name, original_name: name, mime: "video/mp4", byte_size: 11, caption: None, taken_on: None }, "standalone", "", 100, 1).unwrap();
         Item { scope: Scope::Engram, id, video: true, path, speaker: None, title: name.into(), event_ms: 1 }
     }
 

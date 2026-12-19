@@ -52,6 +52,10 @@ pub fn save(data: &UserData, settings: &Settings) -> AppResult<Settings> {
     Ok(settings.clone())
 }
 
+pub fn wry<R: Runtime>(app: &AppHandle<R>) -> Option<&AppHandle<tauri::Wry>> {
+    (app as &dyn std::any::Any).downcast_ref::<AppHandle<tauri::Wry>>()
+}
+
 pub fn shown<R: Runtime>(app: &AppHandle<R>, profile: &str) -> bool {
     app.try_state::<AppState>().and_then(|s| s.screen_profile_id()).as_deref() == Some(profile)
 }

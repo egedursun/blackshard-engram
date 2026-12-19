@@ -249,7 +249,7 @@ pub enum Sent {
     Resumed,
 }
 
-pub fn message(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, report_back: bool) -> AppResult<Sent> {
+pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, report_back: bool) -> AppResult<Sent> {
     let text = text.trim().to_string();
     if text.is_empty() {
         return Err(crate::error::AppError::Validation(crate::t!("core.subagents.empty_message")));
@@ -275,7 +275,7 @@ pub fn message(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize
     Ok(Sent::Resumed)
 }
 
-fn resume(app: &AppHandle, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool) -> AppResult<String> {
+fn resume<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool) -> AppResult<String> {
     let not_found = || crate::error::AppError::Validation(crate::t!("core.subagents.not_found"));
     let (view, blocks, engine) = {
         let conn = data.conn()?;
@@ -359,7 +359,7 @@ fn save(data: &UserData, helper: &Live, status: &str, steps: &Steps, report: Opt
     }
 }
 
-fn emit(app: &AppHandle, data: &UserData, helper: &Live) {
+fn emit<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, helper: &Live) {
     let view = data.conn().ok().and_then(|c| c.query_row(&format!("SELECT {COLUMNS} FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2"), params![helper.run_id, helper.index as i64], map).ok());
     if let Some(view) = view {
         crate::alerts::emit_shown(app, &data.profile_id, PROGRESS_EVENT, view);
@@ -387,7 +387,7 @@ fn steering_text(items: &[(String, bool)]) -> String {
     items.iter().map(|(text, from_clone)| crate::i18n::tf(if *from_clone { "ai.agent.steer_clone" } else { "ai.agent.steer" }, &[("text", text as &dyn std::fmt::Display)])).collect::<Vec<_>>().join("\n\n")
 }
 
-async fn run_one(app: AppHandle, data: Arc<UserData>, helper: Arc<Live>, start: Start) -> Outcome {
+async fn run_one<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, helper: Arc<Live>, start: Start) -> Outcome {
     let state = app.state::<AppState>();
     let lane = lane_of(&helper.run_id, helper.index);
     let Start { input: first, parent: resumed_from, history: earlier, mut steps } = start;
@@ -488,7 +488,7 @@ fn reports_json(views: &[HelperView]) -> Value {
     json!(views.iter().map(|h| json!({ "index": h.index, "title": h.title, "status": h.status, "ok": h.status == "done", "report": h.report, "steps": h.steps })).collect::<Vec<_>>())
 }
 
-async fn deliver(app: AppHandle, data: Arc<UserData>, session: String, run_id: String) {
+async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, session: String, run_id: String) {
     let started = Instant::now();
     loop {
         let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(&session)).unwrap_or(false);
@@ -519,8 +519,10 @@ async fn deliver(app: AppHandle, data: Arc<UserData>, session: String, run_id: S
         let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
         crate::alerts::send(&app, &data.profile_id, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
-    if crate::collective::incoming::wake(&app, &data, &session, text.clone(), Vec::new(), origin.clone()).await.is_some() {
-        return;
+    if let Some(wry) = crate::alerts::wry(&app) {
+        if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone()).await.is_some() {
+            return;
+        }
     }
     for _ in 0..20 {
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
@@ -534,7 +536,7 @@ fn fail(m: impl Into<String>) -> CallToolResult {
     CallToolResult::error(vec![Content::text(m.into())])
 }
 
-fn start(app: &AppHandle, data: &Arc<UserData>, session: &str, tasks: Vec<(String, String)>) -> AppResult<(String, Vec<tokio::task::JoinHandle<Outcome>>)> {
+fn start<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, tasks: Vec<(String, String)>) -> AppResult<(String, Vec<tokio::task::JoinHandle<Outcome>>)> {
     let run_id = crate::chat::store::new_id();
     let now = crate::commands::now_ms();
     {
@@ -740,6 +742,32 @@ pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> Call
             } else {
                 CallToolResult::success(vec![Content::text(body)])
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod run_tests {
+    mod integration {
+        use super::super::*;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn helpers_run_their_own_turns_and_keep_a_transcript() {
+            let t = crate::testing::TestApp::new("helpers-run");
+            let _model = crate::testing::MockModel::start(vec![], "Deniz mavidir.").await;
+            let data = t.data();
+            let session = crate::chat::store::create_session(&data.conn().unwrap(), "Ana", 1).unwrap().id;
+            let (run_id, handles) = start(t.handle(), &data, &session, vec![("Deniz".into(), "Denizi anlat".into()), ("Dağ".into(), "Dağı anlat".into())]).unwrap();
+            for handle in handles {
+                assert!(handle.await.unwrap().ok);
+            }
+            let views = of_run(&data.conn().unwrap(), &run_id).unwrap();
+            assert_eq!(views.len(), 2);
+            assert!(views.iter().all(|v| v.status == "done"), "{:?}", views.iter().map(|v| v.status.clone()).collect::<Vec<_>>());
+            assert!(views.iter().all(|v| v.report.as_deref().is_some_and(|r| r.contains("Deniz mavidir"))));
+            assert_eq!(of_session(&data.conn().unwrap(), &session).unwrap().len(), 2);
+            assert!(transcript(&data.conn().unwrap(), &run_id, 0).unwrap().is_some());
+            assert_eq!(stop(&run_id, None), 0, "finished helpers have nothing to stop");
         }
     }
 }

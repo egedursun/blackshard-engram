@@ -536,6 +536,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           disabled={locked}
           title={locked ? t.shell.lockedWhileRecording : hint ? `${label} · ${hint}` : label}
           aria-current={active ? "page" : undefined}
+          aria-label={hint ? `${label} · ${hint}` : label}
           className={cn(
             "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-[7px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5 [@media(max-height:720px)]:!py-1",
             progress !== undefined && "gap-2 pt-2.5 pb-1.5 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:pt-1.5 [@media(max-height:820px)]:pb-1 [@media(max-height:720px)]:!pt-1 [@media(max-height:720px)]:!pb-0.5",
@@ -559,7 +560,6 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
               </span>
             )}
           </span>
-          {hint && <span className="sr-only">{hint}</span>}
           <span className="px-1 text-[11px] leading-none font-medium whitespace-nowrap">{label}</span>
         </button>
       </li>

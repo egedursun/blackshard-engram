@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Loader2, MessageCircle, Star } from "lucide-react";
 
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { api, type SearchPrestige } from "@/lib/api";
 import { useAction } from "@/lib/use-action";
 import { formatInteger } from "@/lib/format";
@@ -41,6 +41,16 @@ export function CopyId({ id, className }: { id: string; className?: string }) {
   );
 }
 
+export function foldInPlace(text: string): string {
+  const tag = locale();
+  let out = "";
+  for (const ch of text) {
+    const lowered = ch.toLocaleLowerCase(tag);
+    out += lowered.length === ch.length ? lowered : lowered.slice(0, ch.length);
+  }
+  return out;
+}
+
 export function termsOf(criteria: string[]): string[] {
   const out = new Set<string>();
   for (const criterion of criteria) {
@@ -48,7 +58,7 @@ export function termsOf(criteria: string[]): string[] {
       const raw = (match[1] ?? match[2] ?? "").trim();
       const word = raw.replace(/^-/, "");
       if (!word || OPERATORS.has(word) || word === "*" || /\.\.|^[<>]/.test(word) || /^\d+$/.test(word)) continue;
-      if (word.length >= 2) out.add(word.toLocaleLowerCase());
+      if (word.length >= 2) out.add(foldInPlace(word));
     }
   }
   return [...out].sort((a, b) => b.length - a.length);
@@ -56,7 +66,7 @@ export function termsOf(criteria: string[]): string[] {
 
 export function Highlighted({ text, terms }: { text: string; terms: string[] }) {
   if (terms.length === 0) return <>{text}</>;
-  const lower = text.toLocaleLowerCase();
+  const lower = foldInPlace(text);
   const marks: [number, number][] = [];
   for (const term of terms) {
     let from = 0;

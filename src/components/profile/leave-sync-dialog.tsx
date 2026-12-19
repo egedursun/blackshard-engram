@@ -13,14 +13,14 @@ export function LeaveSyncDialog() {
   const request = useLeaveRequest();
   const [progress, setProgress] = useState<CollectiveSyncProgress | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const leaveNow = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     let stop: (() => void) | undefined;
     let cancelled = false;
     api
-      .onCollectiveLeave(() => void leaveAfterSync("quit", () => api.collectiveLeaveSync(true), () => api.quitNow()))
+      .onCollectiveLeave(() => void leaveAfterSync("quit", () => api.collectiveLeaveSync(true), () => api.quitNow()).catch(() => undefined))
       .then((fn) => {
         if (cancelled) fn();
         else stop = fn;
@@ -46,7 +46,8 @@ export function LeaveSyncDialog() {
         await request.proceed();
         finishLeave();
       } catch (err) {
-        setError(errorText(err));
+        window.clearInterval(timer);
+        setError({ text: errorText(err), cause: err });
         setLeaving(false);
         finished = false;
       }
@@ -104,10 +105,15 @@ export function LeaveSyncDialog() {
           </div>
           {error && (
             <p role="alert" className="mt-3 text-[12.5px] leading-5 text-destructive">
-              {error}
+              {error.text}
             </p>
           )}
-          <div className="mt-5 flex justify-end">
+          <div className="mt-5 flex justify-end gap-2">
+            {error && (
+              <Button variant="ghost" disabled={leaving} onClick={() => request.cancel(error.cause)}>
+                {t.common.cancel}
+              </Button>
+            )}
             <Button variant="outline" disabled={leaving} onClick={() => leaveNow.current()} className="text-warning ring-warning/40 hover:bg-warning/10 hover:text-warning">
               {leaving ? <Loader2 className="animate-spin" /> : request.kind === "lock" ? <Lock /> : <Power />} {L.skip}
             </Button>

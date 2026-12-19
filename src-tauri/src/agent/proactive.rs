@@ -218,7 +218,7 @@ pub fn save(data: &UserData, settings: Settings, now: i64) -> AppResult<Stored> 
     Ok(stored)
 }
 
-pub fn tick(app: &AppHandle, data: &Arc<UserData>, now: i64, memory: bool) {
+pub fn tick<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, now: i64, memory: bool) {
     let Ok(mut stored) = load(data) else { return };
     if !stored.settings.enabled {
         return;
@@ -269,7 +269,7 @@ fn session_for(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<
     Ok(session.id)
 }
 
-pub async fn reach(app: &AppHandle, data: &Arc<UserData>, person: Option<&str>, text: &str) -> AppResult<String> {
+pub async fn reach<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, person: Option<&str>, text: &str) -> AppResult<String> {
     let now = crate::commands::now_ms();
     let (session, title) = {
         let mut stored = load(data)?;
@@ -418,7 +418,7 @@ impl Drop for Released {
     }
 }
 
-pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
+pub async fn run<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     if !crate::state::lock(running()).insert(data.profile_id.clone()) {
         return;
     }
@@ -458,7 +458,7 @@ pub async fn run(app: &AppHandle, data: &Arc<UserData>) {
     crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
-async fn memory(app: &AppHandle, profile: &str) {
+async fn memory<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
     let state = app.state::<AppState>();
     let started = std::time::Instant::now();
     while state.search.mcp_url_for(profile).is_none() && started.elapsed() < MEMORY_WAIT {
@@ -466,7 +466,7 @@ async fn memory(app: &AppHandle, profile: &str) {
     }
 }
 
-async fn check(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner::Inner], since: i64, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
+async fn check<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], since: i64, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
     let mut targets: Vec<Option<String>> = vec![None];
     targets.extend(people(&*data.conn()?, since, now)?.into_iter().map(Some));
     let mut spoke = None;
@@ -489,7 +489,7 @@ async fn check(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner::Inn
     }
 }
 
-fn drop_if_empty(app: &AppHandle, data: &Arc<UserData>, session: &str) {
+fn drop_if_empty<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str) {
     let empty = data.conn().ok().and_then(|conn| conn.query_row("SELECT NOT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1)", [session], |r| r.get::<_, bool>(0)).ok()).unwrap_or(false);
     if !empty || crate::commands::chat::remove_session(data, session).is_err() {
         return;
@@ -512,7 +512,7 @@ fn written_call(text: &str) -> Option<&str> {
     (!name.is_empty() && !body.contains("<invoke") && !body.contains("</invoke>")).then_some(name)
 }
 
-async fn check_one(app: &AppHandle, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
+async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
     let target = person.map(str::to_string);
     let state = app.state::<AppState>();
     let session = {
@@ -695,6 +695,20 @@ mod tests {
 
             fn say(conn: &rusqlite::Connection, session: &str, role: &str, content: Value, at: i64) {
                 store::insert_message(conn, store::NewMessage { session_id: session, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+            }
+
+            #[tokio::test(flavor = "multi_thread")]
+            async fn reaching_out_writes_into_that_persons_conversation() {
+                let t = crate::testing::TestApp::new("proactive-send");
+                let data = t.data();
+                let title = reach(t.handle(), &data, Some("Ayşe"), "Seni düşündüm, nasılsın?").await.unwrap();
+                assert!(title.contains("Ayşe"), "{title}");
+                let stored = load(&data).unwrap();
+                let session = stored.people.get(&crate::agent::speaker_key("Ayşe")).unwrap();
+                let messages = store::messages(&data.conn().unwrap(), session).unwrap();
+                assert_eq!((messages.len(), messages[0].content["origin"]["kind"].as_str()), (1, Some("proactive")));
+                reach(t.handle(), &data, Some("ayşe"), "Bir de bu").await.unwrap();
+                assert_eq!(store::messages(&data.conn().unwrap(), session).unwrap().len(), 2, "the same person gets the same conversation");
             }
 
             #[test]

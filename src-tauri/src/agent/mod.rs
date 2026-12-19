@@ -708,6 +708,11 @@ pub fn pending_hearing(conn: &Connection) -> AppResult<Option<Record>> {
     Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM agent_memory WHERE heard = 'pending' ORDER BY created_at LIMIT 1"), [], map).optional()?)
 }
 
+pub fn hearing_changed() -> &'static tokio::sync::Notify {
+    static CHANGED: std::sync::OnceLock<tokio::sync::Notify> = std::sync::OnceLock::new();
+    CHANGED.get_or_init(tokio::sync::Notify::new)
+}
+
 pub fn save_hearing(conn: &Connection, id: &str, heard: Option<(&str, i64)>, now: i64) -> AppResult<()> {
     match heard {
         Some((text, duration_ms)) => conn.execute(
@@ -716,6 +721,7 @@ pub fn save_hearing(conn: &Connection, id: &str, heard: Option<(&str, i64)>, now
         )?,
         None => conn.execute("UPDATE agent_memory SET heard = 'failed', content = '', updated_at = ?2 WHERE id = ?1 AND heard IS NOT NULL", params![id, now])?,
     };
+    hearing_changed().notify_waiters();
     Ok(())
 }
 
@@ -723,6 +729,7 @@ pub const UNHEARD_MODELS: &str = "models";
 
 pub fn hearing_waits_for_models(conn: &Connection, id: &str, now: i64) -> AppResult<()> {
     conn.execute("UPDATE agent_memory SET heard = 'failed', content = ?2, updated_at = ?3 WHERE id = ?1 AND heard IS NOT NULL", params![id, UNHEARD_MODELS, now])?;
+    hearing_changed().notify_waiters();
     Ok(())
 }
 

@@ -78,7 +78,6 @@ pub struct FileServer {
     port: u16,
     state: Arc<Mutex<ServerState>>,
     stop: Arc<AtomicBool>,
-    stalled: Arc<(Mutex<usize>, Condvar)>,
 }
 
 impl FileServer {
@@ -87,19 +86,18 @@ impl FileServer {
         let port = listener.local_addr().unwrap().port();
         let state: Arc<Mutex<ServerState>> = Arc::default();
         let stop = Arc::new(AtomicBool::new(false));
-        let stalled: Arc<(Mutex<usize>, Condvar)> = Arc::default();
-        let (s, halt, st) = (Arc::clone(&state), Arc::clone(&stop), Arc::clone(&stalled));
+        let (s, halt) = (Arc::clone(&state), Arc::clone(&stop));
         std::thread::spawn(move || {
             for socket in listener.incoming() {
                 if halt.load(Ordering::SeqCst) {
                     return;
                 }
                 let Ok(socket) = socket else { continue };
-                let (s, st) = (Arc::clone(&s), Arc::clone(&st));
-                std::thread::spawn(move || serve(socket, &s, &st));
+                let s = Arc::clone(&s);
+                std::thread::spawn(move || serve(socket, &s));
             }
         });
-        Self { port, state, stop, stalled }
+        Self { port, state, stop }
     }
 
     pub fn base(&self) -> String {
@@ -114,11 +112,6 @@ impl FileServer {
         self.state.lock().unwrap().hits.clone()
     }
 
-    pub fn wait_for_stalls(&self, count: usize) {
-        let (lock, cv) = &*self.stalled;
-        let guard = lock.lock().unwrap();
-        let _unused = cv.wait_timeout_while(guard, Duration::from_secs(30), |n| *n < count).unwrap();
-    }
 }
 
 impl Drop for FileServer {
@@ -129,7 +122,7 @@ impl Drop for FileServer {
     }
 }
 
-fn serve(mut socket: TcpStream, state: &Mutex<ServerState>, stalled: &(Mutex<usize>, Condvar)) {
+fn serve(mut socket: TcpStream, state: &Mutex<ServerState>) {
     let mut head = Vec::new();
     let mut byte = [0u8; 1];
     while !head.ends_with(b"\r\n\r\n") {
@@ -168,9 +161,6 @@ fn serve(mut socket: TcpStream, state: &Mutex<ServerState>, stalled: &(Mutex<usi
         let _ = socket.write_all(&body[..n.min(body.len())]);
         let _ = socket.flush();
         state.lock().unwrap().held.push(socket);
-        let (lock, cv) = stalled;
-        *lock.lock().unwrap() += 1;
-        cv.notify_all();
         return;
     }
     let end = served.cut_after.map(|n| n.min(body.len())).unwrap_or(body.len());

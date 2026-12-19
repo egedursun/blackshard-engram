@@ -54,13 +54,17 @@ function age(s: string): number | null {
 export function parseWhen(raw: string): WhenParts | null {
   const s = raw.trim();
   if (s.startsWith("age:")) {
-    const [a, b = a] = s.slice(4).split("-");
+    const bounds = s.slice(4).split("-");
+    if (bounds.length > 2) return null;
+    const [a, b = a] = bounds;
     const from = age(a);
     const to = age(b);
     return from !== null && to !== null && from <= to && to <= MAX_AGE ? { precision: "age", from, to } : null;
   }
   if (s.includes("..")) {
-    const [a, b] = s.split("..");
+    const bounds = s.split("..");
+    if (bounds.length !== 2) return null;
+    const [a, b] = bounds;
     const from = year(a);
     const to = year(b ?? "");
     return from !== null && to !== null && from < to ? { precision: "range", from, to } : null;
