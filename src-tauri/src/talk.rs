@@ -476,7 +476,14 @@ where
         }
         let _ = fs::remove_file(&target);
         fs::rename(&downloaded, &target).or_else(|_| fs::copy(&downloaded, &target).map(|_| ()).and_then(|_| fs::remove_file(&downloaded)))?;
+        crate::verify::record(&l.base, asset.name, &target, asset.sha256)?;
         done += asset.bytes;
+    }
+    for asset in assets() {
+        crate::verify::ensure(&l.base, asset.name, &model_path(&l, asset), asset.sha256).map_err(|e| match e {
+            AppError::Validation(_) => AppError::Model(crate::t!("core.talk.download_unverified")),
+            other => other,
+        })?;
     }
     let _ = fs::remove_dir_all(&l.downloads);
     Ok(())
@@ -588,7 +595,7 @@ fn engine_error(kind: &str, reply: &Value) -> AppError {
 #[cfg(test)]
 pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
     let l = layout(models_dir);
-    assets().map(|a| crate::media_harness::TestAsset { path: model_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(a.url) }).collect()
+    assets().map(|a| crate::media_harness::TestAsset { path: model_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(a.url), seal: Some((l.base.clone(), a.name.to_string(), a.sha256.to_string())) }).collect()
 }
 
 #[cfg(test)]
@@ -616,7 +623,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod engine_tests {
     use super::*;
     use crate::media_harness::{block_on, engine_files, fake_uv, place_assets, ready_runtime, uv_calls, ManualClock, TempDir};
@@ -691,6 +698,7 @@ for line in sys.stdin:
             let r = rig(false);
             let models = r.dir.join("models");
             let tools = r.dir.join("tools");
+            let _seams = crate::seams::test::install(crate::seams::test::Seams::default());
             let uv = fake_uv(&tools, false);
             let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
             block_on(runtime_at(r.root.clone(), uv.clone(), models.clone(), std::sync::Arc::clone(&transfer))).unwrap();

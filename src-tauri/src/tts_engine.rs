@@ -357,7 +357,6 @@ mod tests {
         assert!(!left.is_empty() && !right.is_empty());
     }
 
-    #[cfg(unix)]
     mod integration {
         use super::*;
         use crate::media_harness::{link_python, write_worker, TempDir, VOICE_WORKER};

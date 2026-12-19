@@ -113,7 +113,7 @@ pub fn uv_path(texts: &Texts) -> AppResult<PathBuf> {
 
 pub fn run_uv(uv: &Path, l: &Layout, args: &[&str], transfer: &crate::fetch::Transfer, texts: &Texts) -> AppResult<()> {
     transfer.check()?;
-    let mut command = Command::new(uv);
+    let mut command = crate::seams::command(uv);
     command
         .args(args)
         .env("UV_PYTHON_INSTALL_DIR", &l.python_store)
@@ -602,10 +602,10 @@ impl Engine {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media_harness::{link_python, write_worker, ManualClock, TempDir, ECHO_WORKER};
+    use crate::media_harness::{fake_program, link_python, write_worker, ManualClock, TempDir, ECHO_WORKER};
 
     fn spec(idle: Duration, job_timeout: Duration) -> &'static Spec {
         Box::leak(Box::new(Spec {
@@ -655,7 +655,10 @@ mod tests {
     }
 
     fn gone(pid: u32) -> bool {
-        !std::process::Command::new("kill").args(["-0", &pid.to_string()]).stderr(Stdio::null()).status().unwrap().success()
+        let target = sysinfo::Pid::from_u32(pid);
+        let Ok(mut system) = sysinfo::System::new() else { return false };
+        system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[target]), true);
+        system.process(target).is_none_or(|p| p.status() == sysinfo::ProcessStatus::Zombie)
     }
 
     mod integration {
@@ -846,21 +849,16 @@ mod tests {
             let l = Layout::new(dir.path(), "engine");
             let transfer = crate::fetch::Transfer::default();
             let texts = &crate::voice::SPEC.texts;
-            let script = |name: &str, body: &str| {
-                use std::os::unix::fs::PermissionsExt;
-                let path = dir.join(name);
-                fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-                fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-                path
-            };
-            let ok = script("ok", "test \"$UV_NO_CONFIG\" = 1 && test -n \"$UV_CACHE_DIR\" && test -z \"$VIRTUAL_ENV\"");
+            let _seams = crate::seams::test::install(crate::seams::test::Seams::default());
+            let script = |name: &str, body: &str| fake_program(&dir.join(name), &format!("import os, sys, time\n{body}\n"));
+            let ok = script("ok", "sys.exit(0 if os.environ.get('UV_NO_CONFIG') == '1' and os.environ.get('UV_CACHE_DIR') and not os.environ.get('VIRTUAL_ENV') else 9)");
             run_uv(&ok, &l, &[], &transfer, texts).unwrap();
-            let failing = script("fail", "for i in 1 2 3 4 5 6 7 8; do echo line$i >&2; done; exit 4");
+            let failing = script("fail", "for i in range(1, 9):\n    sys.stderr.write('line%d\\n' % i)\nsys.exit(4)");
             let Err(AppError::Model(message)) = run_uv(&failing, &l, &[], &transfer, texts) else { panic!("a failing installer is an error") };
             assert!(message.contains("line8") && message.contains("line3") && !message.contains("line2"), "{message}");
             let missing = run_uv(&dir.join("nope"), &l, &[], &transfer, texts);
             assert!(matches!(missing, Err(AppError::Model(_))));
-            let slow = script("slow", "exec sleep 60");
+            let slow = script("slow", "time.sleep(60)");
             let stopper = std::sync::Arc::new(crate::fetch::Transfer::default());
             let stopping = std::sync::Arc::clone(&stopper);
             let run = std::thread::spawn(move || run_uv(&slow, &Layout::new(Path::new("/nonexistent"), "x"), &[], &stopping, &crate::voice::SPEC.texts));
@@ -868,7 +866,7 @@ mod tests {
             assert!(matches!(run.join().unwrap(), Err(AppError::Cancelled(_))), "a stopped install ends at once");
             assert!(matches!(run_uv(&ok, &l, &[], &stopper, texts), Err(AppError::Cancelled(_))), "a stopped transfer does not start the installer");
             let requirements = dir.join("requirements.txt");
-            let pip = script("pip", &format!("echo \"$@\" > '{}'", dir.join("args").display()));
+            let pip = script("pip", &format!("open({:?}, 'w').write(' '.join(sys.argv[1:]))", dir.join("args").to_string_lossy()));
             pip_install(&pip, &l, &requirements, &transfer, texts).unwrap();
             let args = fs::read_to_string(dir.join("args")).unwrap();
             assert!(args.contains("--require-hashes") && args.contains(&locked(&requirements).to_string_lossy().into_owned()), "{args}");

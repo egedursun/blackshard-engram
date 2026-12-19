@@ -256,7 +256,14 @@ pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfe
         }
         let _ = fs::remove_file(&target);
         fs::rename(&downloaded, &target).or_else(|_| fs::copy(&downloaded, &target).map(|_| ()).and_then(|_| fs::remove_file(&downloaded)))?;
+        crate::verify::record(&l.base, &download_name(asset), &target, asset.sha256)?;
         done += asset.bytes;
+    }
+    for asset in ASSETS.iter() {
+        crate::verify::ensure(&l.base, &download_name(asset), &asset_path(&l, asset), asset.sha256).map_err(|e| match e {
+            AppError::Validation(_) => AppError::Model(crate::t!("core.dna.download_unverified")),
+            other => other,
+        })?;
     }
     if !unpacked(&l) {
         emit_install(&app, "unpack", total, total);
@@ -373,7 +380,7 @@ fn engine_error(kind: &str, reply: &Value) -> AppError {
 #[cfg(test)]
 pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
     let l = layout(models_dir);
-    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: asset_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(&url(a)) }).collect()
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: asset_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(&url(a)), seal: Some((l.base.clone(), download_name(a), a.sha256.to_string())) }).collect()
 }
 
 #[cfg(test)]

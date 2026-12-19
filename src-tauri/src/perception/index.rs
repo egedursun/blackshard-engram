@@ -410,8 +410,8 @@ mod tests {
         use super::*;
 
         fn server() -> Option<Client> {
-            let Ok(url) = std::env::var("BLACKSHARD_TEST_OPENSEARCH_URL") else {
-                eprintln!("BLACKSHARD_TEST_OPENSEARCH_URL is not set; this OpenSearch test has nothing to talk to");
+            let Some(url) = ["BLACKSHARD_TEST_OPENSEARCH_URL", "TEST_OPENSEARCH_URL"].iter().find_map(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty())) else {
+                eprintln!("skipped: no OpenSearch (set TEST_OPENSEARCH_URL to run this test)");
                 return None;
             };
             Some(Client::new(url.trim_end_matches('/').to_string(), None).unwrap())
