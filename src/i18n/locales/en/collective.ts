@@ -333,6 +333,7 @@ export const collective: Messages["collective"] = {
     renewed: "Key renewed",
     renewedHere: "The new key was entered in this profile.",
     renewedElsewhere: "This profile uses another key, so the new key wasn't entered here.",
+    renewedNotEntered: (error: string) => `The new key couldn't be entered in this profile (${error}). Save it, then enter it from the credit key form.`,
     renewedOthers: "Save it somewhere. Enter this new key in the other profiles that used the old one.",
     done: "Done",
     close: "Close",

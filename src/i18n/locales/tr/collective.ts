@@ -332,6 +332,7 @@ export const collective = {
     renewed: "Anahtar yenilendi",
     renewedHere: "Yeni anahtar bu profile girildi.",
     renewedElsewhere: "Bu profil başka bir anahtar kullandığı için yeni anahtar buraya girilmedi.",
+    renewedNotEntered: (error: string) => `Yeni anahtar bu profile girilemedi (${error}). Anahtarı kaydet, sonra kredi anahtarı formundan gir.`,
     renewedOthers: "Bir yere kaydet. Eski anahtarı kullanan diğer profillere bu yeni anahtarı gir.",
     done: "Tamam",
     close: "Kapat",

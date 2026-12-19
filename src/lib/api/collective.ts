@@ -211,6 +211,7 @@ export interface CollectiveRevealed {
 export interface CollectiveRenewed {
   key: string;
   adopted: boolean;
+  adoptError: string | null;
   balance: CollectiveBalance;
 }
 

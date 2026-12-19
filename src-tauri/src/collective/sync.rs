@@ -400,6 +400,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
         let answer: Chunks = client.signed(&signer, Method::POST, &paths::missing(&profile), Some(&Chunks { chunks: batch.to_vec() })).await?;
         missing.extend(answer.chunks);
     }
+    missing.retain(|id| sources.contains_key(id));
     let total = missing.len() as u64;
     let done = std::sync::atomic::AtomicU64::new(0);
     report("upload", 0, total);
@@ -496,5 +497,154 @@ mod tests {
         assert!(!reservation_fits(0, 0, 0), "an empty balance never syncs");
         assert_eq!(index_disk(1_000_000, 1_500_000), 1_500_000, "the index reserves for its share of the disk, not just its record bytes");
         assert_eq!(index_disk(10, 0), 10);
+    }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit::{self, Sim};
+        use std::sync::Mutex;
+
+        fn quiet() -> Report {
+            Arc::new(|_, _, _| {})
+        }
+
+        async fn registered(sim: &Sim, p: &testkit::Profile) {
+            testkit::started(p);
+            crate::collective::setup::register(&p.state, &p.data.vault, testkit::PASSWORD).await.unwrap();
+            assert!(sim.copy(&p.id).register.public_key.len() == 64);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_profile_goes_up_once_comes_back_whole_and_a_stranger_cannot_open_it() {
+            let sim = Sim::start().await;
+            let p = testkit::profile("sync-roundtrip");
+            fs::write(p.data.voice_dir.join("reference.wav"), vec![7u8; 300_000]).unwrap();
+            p.data.vault.put(&p.data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
+            assert_eq!(run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap().uploaded, 0, "a profile without Cloud Sync uploads nothing");
+            registered(&sim, &p).await;
+
+            let phases = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+            let seen = Arc::clone(&phases);
+            let first = run(&p.state, Arc::clone(&p.data), Arc::new(move |phase, _, _| seen.lock().unwrap().push(phase))).await.unwrap();
+            assert!(first.uploaded >= 2, "the database and the voice sample go up ({})", first.uploaded);
+            for phase in ["scan", "upload", "commit"] {
+                assert!(phases.lock().unwrap().contains(&phase), "{phase} is reported");
+            }
+            let local = crate::collective::load(&p.state, &p.id);
+            assert_eq!((local.started, local.generation, local.note, local.interrupted), (true, 1, None, false));
+            assert!(local.bytes > 300_000 && local.last_sync_at.is_some());
+            assert!(!local.specters_pending && !local.profile_pending && local.profile_sent, "the Specters and the card went with the first sync");
+            assert!(!sim.fake.seen("PUT", "/v1/copies/{id}/profile").is_empty());
+
+            let again = run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+            assert!(again.uploaded <= 1, "only the database snapshot can change ({})", again.uploaded);
+            assert_eq!(crate::collective::load(&p.state, &p.id).generation, 2);
+
+            let card = crate::collective::open::open(&p.id.to_uppercase(), testkit::PASSWORD, false).await.unwrap();
+            assert_eq!((card.name.as_deref(), card.deleted), (Some("Deniz Aksu"), false));
+            assert!(crate::collective::open::open(&p.id, "yanlış-şifre-9", false).await.is_err());
+            assert!(crate::collective::open::open("not-an-id", testkit::PASSWORD, false).await.is_err());
+            sim.with(|s| s.expire_next_chunk_read = true);
+            let done = Arc::new(Mutex::new((0u64, 0u64)));
+            let shown = Arc::clone(&done);
+            let copy = crate::collective::open::download(&p.state, &p.id, move |d, t| *shown.lock().unwrap() = (d, t)).await.unwrap();
+            let (d, t) = *done.lock().unwrap();
+            assert!(d == t && t > 300_000, "the progress ends at the whole size ({d}/{t})");
+            assert_ne!(copy.id, p.id, "a download is a new birth");
+            assert_eq!(crate::profiles::ancestors(&p.state.registry_conn().unwrap(), &copy.id).unwrap(), vec![p.id.clone()]);
+            assert!(!crate::collective::load(&p.state, &copy.id).started);
+            p.state.sign_in(&copy.id, testkit::PASSWORD, 9).unwrap();
+            let born = p.state.active_data().unwrap();
+            assert_eq!(fs::read(born.voice_dir.join("reference.wav")).unwrap(), vec![7u8; 300_000]);
+            assert_eq!(born.vault.get(&born.conn().unwrap(), "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
+            assert!(!p.state.users_root.join(format!(".collective-download-{}", p.id)).exists(), "the download leaves no work folder behind");
+
+            crate::collective::open::open(&p.id, testkit::PASSWORD, false).await.unwrap();
+            assert_eq!(crate::collective::open::descendants(&p.id).await.unwrap(), 0);
+            assert_eq!(crate::collective::open::delete(&p.state, &p.id).await.unwrap(), 1);
+            assert!(crate::collective::open::descendants(&p.id).await.is_err(), "deleting closes the open session");
+            let after = crate::collective::load(&p.state, &p.id);
+            assert!(after.specters_off && !after.started, "the local profile stops syncing after its copy is deleted");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_server_that_asks_for_pieces_it_was_never_offered_does_not_crash_the_sync() {
+            let sim = Sim::start().await;
+            let p = testkit::profile("sync-unknown");
+            registered(&sim, &p).await;
+            sim.with(|s| s.unknown_missing = vec!["f".repeat(64)]);
+            let done = run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+            assert!(done.uploaded >= 1);
+            assert_eq!(crate::collective::load(&p.state, &p.id).generation, 1);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_remote_state_decides_whether_a_sync_runs_and_what_the_profile_is_told() {
+            let sim = Sim::start().await;
+            let p = testkit::profile("sync-states");
+            registered(&sim, &p).await;
+            let note = |p: &testkit::Profile| crate::collective::load(&p.state, &p.id).note;
+
+            sim.edit(&p.id, |c| c.balance = Some(testkit::balance(0)));
+            assert_eq!(run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap().uploaded, 0);
+            assert_eq!(note(&p), Some(Note::BalanceOut));
+
+            sim.edit(&p.id, |c| c.balance = Some(testkit::balance(1)));
+            assert_eq!(run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap().uploaded, 0);
+            assert_eq!(note(&p), Some(Note::ReservationShort), "a balance too small to reserve for the new size stops before uploading");
+            assert!(sim.fake.seen("PUT", "/v1/copies/{id}/chunks/{chunk}").is_empty());
+
+            sim.edit(&p.id, |c| c.balance = Some(testkit::balance(50_000_000)));
+            sim.with(|s| s.refuse_commit = Some(collective_protocol::ErrorCode::InsufficientBalance));
+            assert!(run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap().uploaded >= 1);
+            let local = crate::collective::load(&p.state, &p.id);
+            assert_eq!((local.note, local.interrupted, local.generation), (Some(Note::ReservationShort), false, 0), "a commit refused for balance keeps the old generation");
+            sim.with(|s| s.refuse_commit = None);
+            run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+            assert_eq!(note(&p), None, "a good sync clears the note");
+
+            sim.fake.fail("GET", "/v1/copies/{id}/state", 402, collective_protocol::ErrorCode::CreditKeyRotated);
+            run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+            assert_eq!(note(&p), Some(Note::KeyRotated));
+
+            for (status, deletion, expected) in [(CopyStatus::Removed, None, Note::Removed), (CopyStatus::Expired, Some(DeletionReason::KeyNotEntered), Note::KeyNotEntered), (CopyStatus::Expired, None, Note::Expired), (CopyStatus::Deleted, None, Note::RemoteDeleted)] {
+                let mut local = crate::collective::load(&p.state, &p.id);
+                local.started = true;
+                crate::collective::save(&p.state, &p.id, &local).unwrap();
+                let view = CopyState { status, generation: 1, bytes: 0, last_sync_at: None, balance: None, reservation_micro: 0, deleted_by_ancestor: false, deletion, locks: Vec::new(), suspension: None };
+                sim.fake.json("GET", "/v1/copies/{id}/state", serde_json::to_value(view).unwrap());
+                run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+                let local = crate::collective::load(&p.state, &p.id);
+                assert_eq!((local.note, local.started), (Some(expected), false), "{status:?}");
+            }
+            let mut local = crate::collective::load(&p.state, &p.id);
+            local.started = true;
+            crate::collective::save(&p.state, &p.id, &local).unwrap();
+            sim.fake.fail("GET", "/v1/copies/{id}/state", 404, collective_protocol::ErrorCode::UnknownId);
+            run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+            assert_eq!(note(&p), Some(Note::RemoteDeleted));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_new_password_waits_on_disk_until_collective_takes_it() {
+            let sim = Sim::start().await;
+            let p = testkit::profile("sync-password");
+            push_password(&p.state, &p.data.vault, "yeni-şifre-456").await.unwrap();
+            assert!(!password_waiting(&p.state, &p.id), "a profile without Cloud Sync has nothing to send");
+            registered(&sim, &p).await;
+            sim.fake.fail("PUT", "/v1/copies/{id}/password", 503, collective_protocol::ErrorCode::Unreachable);
+            push_password(&p.state, &p.data.vault, "yeni-şifre-456").await.unwrap();
+            assert!(password_waiting(&p.state, &p.id), "a refused change is held for the next sync");
+            assert!(run(&p.state, Arc::clone(&p.data), quiet()).await.is_err(), "the sync does not go on with the old password on Collective");
+            sim.fake.json("PUT", "/v1/copies/{id}/password", serde_json::Value::Null);
+            run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+            assert!(!password_waiting(&p.state, &p.id));
+            let sent = sim.fake.seen("PUT", "/v1/copies/{id}/password");
+            let change: PasswordChange = serde_json::from_slice(&sent.last().unwrap().body).unwrap();
+            assert_eq!(change.proof.len(), 64);
+            fs::write(crate::collective::local_dir(&p.state, &p.id).join(PENDING_PASSWORD), b"short").unwrap();
+            run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap();
+            assert!(!password_waiting(&p.state, &p.id), "a damaged held change is dropped");
+        }
     }
 }

@@ -67,6 +67,7 @@ pub struct CopyView {
 pub struct Renewed {
     pub key: String,
     pub adopted: bool,
+    pub adopt_error: Option<String>,
     pub balance: BalanceView,
 }
 
@@ -115,10 +116,8 @@ pub async fn rotate(state: &AppState, vault: &Vault, key_id: &str) -> AppResult<
     let balance: api::Balance = client.with_token_json(Method::POST, paths::RECOVERY_ROTATE, &token()?, &Rotate { key_id: key_id.to_string(), new_credit_key: new.clone() }).await.map_err(expired)?;
     let mine = keys::load(state, vault)?.and_then(|k| api::normalize_credit_key(&k)).map(|k| hex::encode(api::credit_key_digest(&k)));
     let adopt = mine.is_none() || mine.as_deref() == Some(key_id);
-    if adopt {
-        setup::use_credit_key(state, vault, &new).await?;
-    }
-    Ok(Renewed { key: new, adopted: adopt, balance: balance.into() })
+    let adopt_error = if adopt { setup::use_credit_key(state, vault, &new).await.err().map(|e| e.to_string()) } else { None };
+    Ok(Renewed { key: new, adopted: adopt && adopt_error.is_none(), adopt_error, balance: balance.into() })
 }
 
 pub async fn copies() -> AppResult<Vec<CopyView>> {
