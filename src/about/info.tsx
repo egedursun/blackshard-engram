@@ -6,7 +6,7 @@ import { ShardMark } from "@/components/icons";
 import { APP_VERSION } from "@/lib/version";
 
 import { CollectiveArt } from "./gem-art";
-import { BRAND_LINE, Kicker, POSITIONING, SLOGAN, Soon } from "./shared";
+import { BRAND_LINE, Kicker, POSITIONING, SLOGAN, OptionalBadge } from "./shared";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 
 const REPOSITORY = "https://github.com/egedursun/blackshard-engram";
@@ -232,7 +232,7 @@ export function AboutInfo() {
           <div className="relative mt-auto space-y-2.5 p-5 pt-32 sm:p-6 sm:pt-40">
             <div className="flex items-center gap-2.5">
               <Kicker className="text-brand-cyan">{m.visionKicker}</Kicker>
-              <Soon />
+              <OptionalBadge />
             </div>
             <p className="text-[20px] font-semibold tracking-[-0.02em] text-white">Obsidian Collective</p>
             <p className="text-[13.5px] leading-6 text-white/75">{m.visionBody}</p>

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { ShardMark } from "@/components/icons";
 
 import { CollectiveArt, EngramArt, GenerationsArt, HeroArt, LostArt, MirrorArt, PrismArt } from "./gem-art";
-import { BRAND_LINE, Kicker, POSITIONING, SLOGAN, SectionTitle, Soon } from "./shared";
+import { BRAND_LINE, Kicker, POSITIONING, SLOGAN, SectionTitle, OptionalBadge } from "./shared";
 
 const FACTS = ["people", "years", "questions", "file"] as const;
 
@@ -15,7 +15,7 @@ const CHAPTERS = [
   { key: "prism", art: PrismArt },
   { key: "engram", art: EngramArt },
   { key: "generations", art: GenerationsArt },
-  { key: "collective", art: CollectiveArt, soon: true },
+  { key: "collective", art: CollectiveArt },
 ] as const;
 
 const FACETS = [
@@ -83,7 +83,7 @@ export function Intro() {
               <div className="space-y-4">
                 <Kicker>{m.chapters[c.key].kicker}</Kicker>
                 <h3 className="flex flex-wrap items-center gap-3 text-[30px] leading-tight font-semibold tracking-[-0.03em] text-foreground">
-                  {m.chapters[c.key].title} {"soon" in c && <Soon />}
+                  {m.chapters[c.key].title}
                 </h3>
                 <p className="text-pretty text-[15.5px] leading-8 text-foreground/80">{m.chapters[c.key].body}</p>
                 <p className="border-l-2 border-brand-violet/50 pl-4 text-[14px] leading-6 text-brand-lavender/90 italic">{m.chapters[c.key].note}</p>
@@ -151,7 +151,7 @@ export function Intro() {
         <div className="relative space-y-4 px-10 py-12">
           <div className="flex items-center gap-3">
             <Kicker className="text-brand-cyan">{m.vision.kicker}</Kicker>
-            <Soon />
+            <OptionalBadge />
           </div>
           <h3 className="text-[30px] leading-tight font-semibold tracking-[-0.03em] text-white">Obsidian Collective</h3>
           <p className="text-[15px] leading-7 text-white/80">{m.vision.body}</p>

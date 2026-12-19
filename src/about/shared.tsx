@@ -61,8 +61,8 @@ export function AboutTabs({ tab, onChange }: { tab: AboutTab; onChange: (tab: Ab
   );
 }
 
-export function Soon({ className }: { className?: string }) {
-  return <span className={cn("inline-flex items-center rounded-full bg-brand-cyan/12 px-2 py-0.5 text-[11px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25", className)}>{t.about.soon}</span>;
+export function OptionalBadge({ className }: { className?: string }) {
+  return <span className={cn("inline-flex items-center rounded-full bg-brand-cyan/12 px-2 py-0.5 text-[11px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25", className)}>{t.about.optional}</span>;
 }
 
 export function Kicker({ children, className }: { children: ReactNode; className?: string }) {
