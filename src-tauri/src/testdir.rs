@@ -117,3 +117,10 @@ pub fn pcm(seconds: f32, amplitude: f32) -> Vec<u8> {
     let samples = (seconds * crate::audio::SAMPLE_RATE as f32) as usize;
     (0..samples).flat_map(|i| (amplitude * (i as f32 * 0.05).sin()).to_le_bytes()).collect()
 }
+
+pub fn png(width: u32, height: u32) -> Vec<u8> {
+    let image = image::RgbaImage::from_fn(width, height, |x, y| image::Rgba([(x % 256) as u8, (y % 256) as u8, 128, if x < 2 { 0 } else { 255 }]));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut out, image::ImageFormat::Png).expect("a test image encodes");
+    out.into_inner()
+}

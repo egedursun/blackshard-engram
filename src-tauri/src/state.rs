@@ -72,7 +72,7 @@ pub struct Inner {
     pub perception_engine: crate::perception::Engine,
     pub perception_installing: AtomicBool,
     pub perception_transfer: Arc<crate::fetch::Transfer>,
-    pub vcard_import: std::sync::Mutex<Option<(String, Vec<crate::vcard::Card>)>>,
+    pub vcard_import: std::sync::Mutex<Option<(String, String, Vec<crate::vcard::Card>)>>,
     pub media_pick: std::sync::Mutex<Option<(String, Vec<std::path::PathBuf>)>>,
     pub speech_transfer: Arc<crate::fetch::Transfer>,
     pub voice_transfer: Arc<crate::fetch::Transfer>,

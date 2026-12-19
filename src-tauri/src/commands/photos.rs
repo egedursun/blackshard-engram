@@ -205,3 +205,66 @@ pub async fn delete_photo(state: State<'_, AppState>, photo_id: String) -> AppRe
     })
     .await
 }
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{png, Ipc, Signed};
+        use serde_json::json;
+
+        fn ipc(signed: &Signed) -> Ipc {
+            use super::super::*;
+            Ipc::new(&signed.state, tauri::generate_handler![list_photos, save_photo, update_photo_date, update_photo_caption, delete_photo, crate::commands::answers::save_answer_text])
+        }
+
+        #[test]
+        fn a_standalone_photo_is_shrunk_to_jpeg_and_its_caption_and_date_can_change() {
+            let signed = Signed::new("photos");
+            let ipc = ipc(&signed);
+            let saved = ipc.raw("save_photo", png(2400, 600), &[("x-owner-kind", "standalone"), ("x-caption", "Bodrum%27da%20annemle"), ("x-taken-on", "2019-08-14")]).unwrap();
+            assert_eq!((saved["mime"].as_str(), saved["caption"].as_str(), saved["takenOn"].as_str(), saved["ownerKind"].as_str()), (Some("image/jpeg"), Some("Bodrum'da annemle"), Some("2019-08-14"), Some("standalone")));
+            let path = std::path::PathBuf::from(saved["path"].as_str().unwrap());
+            let stored = image::open(&path).unwrap();
+            assert_eq!((stored.width(), stored.height()), (1024, 256), "the long edge is capped");
+            let id = saved["id"].as_str().unwrap();
+            let dated = ipc.call("update_photo_date", json!({ "photoId": id, "takenOn": "2020-01-02" })).unwrap();
+            assert_eq!(dated["takenOn"].as_str(), Some("2020-01-02"));
+            assert!(ipc.call("update_photo_date", json!({ "photoId": id, "takenOn": "2020-02-30" })).is_err());
+            let captioned = ipc.call("update_photo_caption", json!({ "photoId": id, "caption": "   " })).unwrap();
+            assert!(captioned["caption"].is_null(), "a blank caption clears it");
+            ipc.call("update_photo_caption", json!({ "photoId": id, "caption": "deniz" })).unwrap();
+            assert_eq!(ipc.call("list_photos", json!({})).unwrap()[0]["caption"].as_str(), Some("deniz"));
+            ipc.call("delete_photo", json!({ "photoId": id })).unwrap();
+            assert!(!path.exists() && ipc.call("list_photos", json!({})).unwrap().as_array().unwrap().is_empty());
+            assert!(ipc.call("update_photo_caption", json!({ "photoId": id, "caption": "x" })).is_err(), "a deleted photo cannot be changed");
+        }
+
+        #[test]
+        fn a_photo_belongs_to_an_existing_entry_and_each_entry_has_a_limit() {
+            let signed = Signed::new("photos-owner");
+            let ipc = ipc(&signed);
+            let photo = png(8, 8);
+            assert!(ipc.raw("save_photo", photo.clone(), &[("x-question-id", "C01-001")]).is_err(), "the answer must exist");
+            ipc.call("save_answer_text", json!({ "questionId": "C01-001", "text": "cevap" })).unwrap();
+            for _ in 0..crate::photo::MAX_PHOTOS_PER_ANSWER {
+                let saved = ipc.raw("save_photo", photo.clone(), &[("x-question-id", "C01-001")]).unwrap();
+                assert_eq!(saved["questionId"].as_str(), Some("C01-001"));
+            }
+            assert!(ipc.raw("save_photo", photo.clone(), &[("x-question-id", "C01-001")]).is_err(), "one more than the limit is refused");
+            for (kind, key) in [("memory", "a".repeat(32)), ("writing", "b".repeat(32)), ("experience", "c".repeat(32)), ("anecdote", "d".repeat(32))] {
+                assert!(ipc.raw("save_photo", photo.clone(), &[("x-owner-kind", kind), ("x-owner-key", &key)]).is_err(), "{kind} must exist");
+            }
+            for (kind, key) in [("person", "a".repeat(32)), ("memory", "../x".to_string()), ("answer", "C1".to_string())] {
+                assert!(ipc.raw("save_photo", photo.clone(), &[("x-owner-kind", kind), ("x-owner-key", &key)]).is_err(), "{kind} {key}");
+            }
+            assert!(ipc.raw("save_photo", photo.clone(), &[("x-owner-kind", "memory")]).is_err(), "an owner is required");
+            assert!(ipc.raw("save_photo", b"GIF89a-not-supported".to_vec(), &[("x-owner-kind", "standalone")]).is_err());
+            let mut broken = photo.clone();
+            broken.truncate(20);
+            assert!(ipc.raw("save_photo", broken, &[("x-owner-kind", "standalone")]).is_err(), "a cut-off image is unreadable");
+            assert!(ipc.raw("save_photo", photo, &[("x-owner-kind", "standalone"), ("x-taken-on", "1850-01-01")]).is_err());
+            assert!(ipc.call("delete_photo", json!({ "photoId": "../../etc" })).is_err());
+            assert_eq!(std::fs::read_dir(&signed.data().photos_dir).unwrap().count(), crate::photo::MAX_PHOTOS_PER_ANSWER as usize, "refused photos leave no file");
+        }
+    }
+}
