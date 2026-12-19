@@ -95,6 +95,29 @@ describe("archive page", () => {
     expect(await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") })).toBeInTheDocument();
   });
 
+  test("person, source, sort and page size filters are sent to the backend and remembered", async () => {
+    serve(sentItems);
+    renderPage();
+    await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") });
+    await userEvent.click(screen.getByRole("button", { name: t.archive.filters }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: t.archive.person.label }), base.speakers[0]);
+    await waitFor(() => expect(commandCalls("archive_list").at(-1)?.args).toMatchObject({ query: { speaker: base.speakers[0], unnamed: false } }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: t.archive.source.label }), "api");
+    await waitFor(() => expect(commandCalls("archive_list").at(-1)?.args).toMatchObject({ query: { source: "api" } }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: t.archive.sortLabel }), "largest");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: t.archive.perPage }), "48");
+    await waitFor(() => expect(commandCalls("archive_list").at(-1)?.args).toMatchObject({ query: { sort: "largest", limit: 48, offset: 0 } }));
+    expect(JSON.parse(localStorage.getItem(archiveViewKey(PROFILE_ID))!)).toMatchObject({ person: base.speakers[0], source: "api", sort: "largest", pageSize: 48 });
+  });
+
+  test("a remembered view that is broken falls back to the defaults", async () => {
+    serve(sentItems);
+    localStorage.setItem(archiveViewKey(PROFILE_ID), "{bozuk");
+    renderPage();
+    await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") });
+    expect(commandCalls("archive_list")[0]?.args).toMatchObject({ query: { side: "sent", category: "all", sort: "newest", limit: 24, offset: 0 } });
+  });
+
   test("a failed first load explains itself and retries", async () => {
     let fail = true;
     onCommand("archive_list", () => {
