@@ -38,15 +38,6 @@ export function InfoTip({ text, className }: { text: string; className?: string 
   );
 }
 
-export function Term({ label, explain }: { label: ReactNode; explain: string }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      {label}
-      <InfoTip text={explain} />
-    </span>
-  );
-}
-
 export function HowToRead({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (

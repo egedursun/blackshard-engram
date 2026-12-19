@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { RotateCcw, type LucideIcon } from "lucide-react";
+import { Loader2, RotateCcw, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useIsPhone } from "@/lib/use-phone";
+import { InlineError } from "@/components/ui/inline-error";
 
 export const LIST_PAGE = 10;
 
@@ -35,6 +36,15 @@ export function MasterDetail({ toolbar, list, footer, detail }: { toolbar: React
         </Dialog>
       )}
     </OpenSheet.Provider>
+  );
+}
+
+export function ListPending({ failed, onRetry }: { failed: string | null; onRetry: () => void }) {
+  if (failed) return <InlineError message={failed} onRetry={onRetry} className="px-3 py-6" />;
+  return (
+    <div role="status" aria-label={t.common.loading} className="flex justify-center py-10">
+      <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
+    </div>
   );
 }
 

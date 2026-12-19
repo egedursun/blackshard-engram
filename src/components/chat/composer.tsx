@@ -198,9 +198,15 @@ export function Composer({
     gate.current.sending = true;
     setSending(true);
     setError(null);
-    const ok = await onSend(body, attached.map((p) => p.attachment!.id));
-    gate.current.sending = false;
-    if (mounted.current) setSending(false);
+    let ok = false;
+    try {
+      ok = await onSend(body, attached.map((p) => p.attachment!.id));
+    } catch (err) {
+      if (mounted.current) setError(toBackendError(err).message);
+    } finally {
+      gate.current.sending = false;
+      if (mounted.current) setSending(false);
+    }
     if (!ok) return;
     const sent = new Set(attached.map((p) => p.key));
     revoke(attached);

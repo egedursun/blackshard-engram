@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { locale, t } from "@/i18n";
 
 const MIN_YEAR = 1900;
+const FUTURE_YEARS = 10;
 const PANEL_WIDTH = 312;
 const GAP = 8;
 
@@ -173,12 +174,13 @@ export function DateField({
   }, [open, focusDay, cursor, position]);
 
   const years = useMemo(() => {
-    const top = maxDate ? maxDate.getFullYear() : today.getFullYear();
-    const bottom = minDate ? Math.max(MIN_YEAR, minDate.getFullYear()) : MIN_YEAR;
+    const reach = Math.max(today.getFullYear(), cursor.getFullYear(), selected?.getFullYear() ?? 0, minDate?.getFullYear() ?? 0);
+    const top = maxDate ? maxDate.getFullYear() : reach + (minDate ? FUTURE_YEARS : 0);
+    const bottom = minDate ? Math.max(MIN_YEAR, minDate.getFullYear()) : Math.min(MIN_YEAR, cursor.getFullYear());
     const list: number[] = [];
     for (let y = top; y >= bottom; y--) list.push(y);
     return list;
-  }, [minDate?.getFullYear(), maxDate?.getFullYear(), today.getFullYear()]);
+  }, [minDate?.getFullYear(), maxDate?.getFullYear(), today.getFullYear(), cursor.getFullYear(), selected?.getFullYear()]);
 
   const cells = useMemo(() => {
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);

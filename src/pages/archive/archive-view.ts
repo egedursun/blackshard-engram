@@ -74,7 +74,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export function useArchive(view: ArchiveView) {
-  const [result, setResult] = useState<{ side: ArchiveSide; page: ArchivePage } | null>(null);
+  const [result, setResult] = useState<{ side: ArchiveSide; page: ArchivePage; asked: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const query = useDebounced(view.query, 220);
@@ -100,7 +100,7 @@ export function useArchive(view: ArchiveView) {
           limit: pageSize,
         });
         if (mine !== ticket.current) return;
-        setResult({ side, page: next });
+        setResult({ side, page: next, asked: offset });
         setError(null);
       } catch (err) {
         if (mine === ticket.current) setError(toBackendError(err).message);
@@ -130,5 +130,5 @@ export function useArchive(view: ArchiveView) {
   }, [load]);
 
   const page = result && result.side === view.side ? result.page : null;
-  return { page, last: result?.page ?? null, loading: loading || settling || (result !== null && result.side !== view.side), error, reload: () => load(false) };
+  return { page, asked: result?.asked ?? null, last: result?.page ?? null, loading: loading || settling || (result !== null && result.side !== view.side), error, reload: () => load(false) };
 }
