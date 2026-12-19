@@ -183,6 +183,9 @@ mod tests {
             let base = format!("http://{}", listener.local_addr().unwrap());
             std::env::set_var(crate::collective::client::ENV, &base);
             let p = testkit::profile("online");
+            let mut settings = crate::chat::load_settings(&p.data).unwrap();
+            settings.provider = crate::chat::engine::Provider::Api;
+            crate::chat::save_settings(&p.data, settings).unwrap();
             let app = p.app();
             ensure(app.handle(), &p.id);
             crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
@@ -192,7 +195,17 @@ mod tests {
                 let (handle, state, data, token) = (app.handle().clone(), p.state.clone(), Arc::clone(&p.data), token.clone());
                 tokio::spawn(async move { session(&handle, &state, &data, &token).await })
             };
-            let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), listener.accept()).await.unwrap().unwrap();
+            let mut running = running;
+            let (tcp, _) = tokio::select! {
+                accepted = listener.accept() => accepted.unwrap(),
+                ended = &mut running => panic!("the session ended before connecting: {ended:?}"),
+                _ = tokio::time::sleep(Duration::from_secs(10)) => panic!("no connection"),
+            };
+            tokio::spawn(async move {
+                while let Ok((other, _)) = listener.accept().await {
+                    drop(other);
+                }
+            });
             let headers = std::sync::Arc::new(std::sync::Mutex::new(Vec::<(String, String)>::new()));
             let kept = std::sync::Arc::clone(&headers);
             let mut socket = tokio_tungstenite::accept_hdr_async(tcp, move |request: &tokio_tungstenite::tungstenite::handshake::server::Request, response| {

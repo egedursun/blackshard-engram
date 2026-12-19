@@ -291,3 +291,55 @@ mod tests {
         assert_eq!(origin(&headers, 7731), "https://twin.example.com", "behind a proxy the link uses the address the client called");
     }
 }
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+
+    #[test]
+    fn file_names_and_origins_are_parsed_strictly() {
+        let id = "ab".repeat(16);
+        assert!(matches!(served(&format!("{id}.PNG")), Some(Served::Drawing(found)) if found == id));
+        assert!(matches!(served(&format!("{}.mp3", id.to_uppercase())), Some(Served::Song(found)) if found == id));
+        assert!(matches!(served(&format!("{id}.csv")), Some(Served::Piece(_, ext)) if ext == "csv"));
+        for bad in ["noext", "../etc.png", "short.png", ".png"] {
+            assert!(served(bad).is_none(), "{bad}");
+        }
+        let mut headers = HeaderMap::new();
+        assert_eq!(origin(&headers, 7911), "http://127.0.0.1:7911");
+        headers.insert(header::HOST, HeaderValue::from_static("laptop.local:7911"));
+        assert_eq!(origin(&headers, 7911), "http://laptop.local:7911");
+        headers.insert("x-forwarded-host", HeaderValue::from_static("api.example.com, proxy"));
+        headers.insert("x-forwarded-proto", HeaderValue::from_static("HTTPS"));
+        assert_eq!(origin(&headers, 7911), "https://api.example.com");
+        headers.insert("x-forwarded-host", HeaderValue::from_static("evil\"><script>"));
+        assert_eq!(origin(&headers, 7911), "https://laptop.local:7911", "a host with markup is ignored");
+        assert_eq!(content_type("png"), "image/png");
+        assert_eq!(content_type("xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        assert_eq!(content_type("other"), "text/plain; charset=utf-8");
+        assert!(same("abc", "abc") && !same("abc", "abd") && !same("abc", "ab"));
+        assert_ne!(signature(b"k", &id), song_signature(b"k", &id), "a drawing link doesn't open a song");
+        assert_eq!(hmac(&[7u8; 100], b"m"), hmac(&Sha256::digest([7u8; 100]), b"m"), "long keys are hashed first, as HMAC says");
+    }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit;
+
+        #[test]
+        fn a_written_piece_gets_signed_links_for_each_of_its_formats() {
+            let p = testkit::profile("serve-files");
+            let conn = p.data.conn().unwrap();
+            let author = crate::agent::Author { source: crate::agent::Source::Api, session: None, speaker: None };
+            let piece = crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "sheet", language: None, title: "Bütçe [özet]", content: "a,b\n1,2\n" }, None, 1).unwrap();
+            drop(conn);
+            assert_eq!(appended(&p.data, &HeaderMap::new(), 7911, &[], &[]), "");
+            let text = appended(&p.data, &HeaderMap::new(), 7911, &["cd".repeat(16)], &[piece.id.clone()]);
+            assert!(text.contains("**Bütçe  özet**"), "{text}");
+            assert!(text.contains(&format!("http://127.0.0.1:7911/v1/files/{}.xlsx?sig=", piece.id)) && text.contains(".csv?sig="), "{text}");
+            let key = secret(&p.data).unwrap();
+            assert_eq!(secret(&p.data).unwrap(), key, "the signing secret is kept");
+            assert!(text.contains(&piece_signature(&key, &piece.id)));
+        }
+    }
+}
