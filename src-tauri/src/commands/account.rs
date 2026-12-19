@@ -45,7 +45,7 @@ pub async fn update_gender(state: State<'_, AppState>, gender: String) -> AppRes
 }
 
 #[crate::command]
-pub async fn set_ui_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<()> {
+pub async fn set_ui_language<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, language: String) -> AppResult<()> {
     if state.active_profile_id()?.is_none() {
         i18n::set(i18n::parse_or_default(&language));
         crate::tray::relabel(&app);
@@ -54,7 +54,7 @@ pub async fn set_ui_language(app: AppHandle, state: State<'_, AppState>, languag
 }
 
 #[crate::command]
-pub async fn set_profile_language(app: AppHandle, state: State<'_, AppState>, language: String) -> AppResult<Profile> {
+pub async fn set_profile_language<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, language: String) -> AppResult<Profile> {
     let language = i18n::Lang::parse(&language).ok_or_else(|| AppError::Validation(crate::t!("core.profile.unknown_language")))?;
     let state = state.inner().clone();
     let profile = blocking(move || state.set_profile_language(language)).await?;
@@ -63,7 +63,7 @@ pub async fn set_profile_language(app: AppHandle, state: State<'_, AppState>, la
 }
 
 #[crate::command]
-pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<Profile> {
+pub async fn sign_in<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, profile_id: String, password: String) -> AppResult<Profile> {
     let password = Zeroizing::new(password);
     validate_profile_id(&profile_id)?;
     let state = state.inner().clone();
@@ -73,7 +73,7 @@ pub async fn sign_in(app: AppHandle, state: State<'_, AppState>, profile_id: Str
     Ok(profile)
 }
 
-pub(crate) async fn after_sign_in(app: &AppHandle, shared: &AppState) {
+pub(crate) async fn after_sign_in<R: tauri::Runtime>(app: &AppHandle<R>, shared: &AppState) {
     crate::tray::relabel(app);
     let _ = shared.serve.sync(shared).await;
     if let Ok(data) = shared.active_data() {
@@ -203,7 +203,7 @@ async fn dev_sign_in_also(app: &AppHandle, state: &AppState, also: &serde_json::
 }
 
 #[crate::command]
-pub async fn change_password(app: AppHandle, state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
+pub async fn change_password<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, current: String, next: String) -> AppResult<Profile> {
     let (current, next) = (Zeroizing::new(current), Zeroizing::new(next));
     let state = state.inner().clone();
     let shared = state.clone();
@@ -291,4 +291,116 @@ pub async fn update_birth_date(state: State<'_, AppState>, date: String) -> AppR
     .await;
     search.poke();
     profile
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use crate::testdir::{Ipc, Signed, PASSWORD};
+        use serde_json::json;
+
+        fn ipc(signed: &Signed) -> Ipc {
+            use super::super::*;
+            use tauri::Manager;
+            let ipc = Ipc::new(
+                &signed.state,
+                tauri::generate_handler![
+                    startup_status,
+                    list_profiles,
+                    create_profile,
+                    update_gender,
+                    delete_profile,
+                    sign_out,
+                    lock_profile,
+                    profile_runtimes,
+                    active_profile,
+                    set_ui_language,
+                    set_profile_language,
+                    sign_in,
+                    change_password,
+                    update_birth_date,
+                    crate::commands::memories::memory_save_text,
+                    crate::commands::memories::list_memories
+                ],
+            );
+            ipc.app.manage(crate::state::Startup { newer_data: false });
+            ipc
+        }
+
+        #[test]
+        fn profiles_are_created_listed_and_deleted_only_with_their_own_password() {
+            let signed = Signed::new("account");
+            let ipc = ipc(&signed);
+            assert_eq!(ipc.call("startup_status", json!({})).unwrap()["newerData"].as_bool(), Some(false));
+            assert!(ipc.call("create_profile", json!({ "name": "Mert", "birthDate": "1990-01-01", "gender": "", "password": "mertin-sifresi-1", "language": "en" })).is_err(), "a gender is required");
+            assert!(ipc.call("create_profile", json!({ "name": "Mert", "birthDate": "1990-01-01", "gender": "male", "password": "kisa", "language": "en" })).is_err());
+            let mert = ipc.call("create_profile", json!({ "name": "Mert", "birthDate": "1990-01-01", "gender": "male", "password": "mertin-sifresi-1", "language": "xx" })).unwrap();
+            assert_eq!((mert["language"].as_str(), mert["gender"].as_str()), (Some("tr"), Some("male")), "an unknown language falls back to the default");
+            let mert_id = mert["id"].as_str().unwrap().to_string();
+            let runtimes = ipc.call("profile_runtimes", json!({})).unwrap();
+            let open: Vec<(String, bool)> = runtimes.as_array().unwrap().iter().map(|r| (r["id"].as_str().unwrap().to_string(), r["open"].as_bool().unwrap())).collect();
+            assert!(open.contains(&(signed.id.clone(), true)) && open.contains(&(mert_id.clone(), false)));
+            assert_eq!(ipc.call("active_profile", json!({})).unwrap()["id"].as_str(), Some(signed.id.as_str()));
+            assert_eq!(ipc.call("update_gender", json!({ "gender": "other" })).unwrap()["gender"].as_str(), Some("other"));
+            assert!(ipc.call("update_gender", json!({ "gender": "robot" })).is_err());
+            assert!(ipc.call("delete_profile", json!({ "profileId": mert_id, "password": PASSWORD })).is_err(), "another profile's password deletes nothing");
+            assert!(ipc.call("delete_profile", json!({ "profileId": "../../x", "password": "mertin-sifresi-1" })).is_err());
+            ipc.call("delete_profile", json!({ "profileId": mert_id, "password": "mertin-sifresi-1" })).unwrap();
+            assert_eq!(ipc.call("list_profiles", json!({})).unwrap().as_array().unwrap().len(), 1);
+            ipc.call("sign_out", json!({})).unwrap();
+            assert!(ipc.call("active_profile", json!({})).unwrap().is_null());
+            assert!(ipc.call("update_gender", json!({ "gender": "male" })).is_err(), "nothing changes without a profile on screen");
+            assert!(signed.state.runtime(&signed.id).is_some(), "signing out leaves the profile running");
+            signed.state.sign_in(&signed.id, PASSWORD, 9).unwrap();
+            ipc.call("lock_profile", json!({})).unwrap();
+            assert!(signed.state.runtime(&signed.id).is_none(), "locking closes it");
+            ipc.call("lock_profile", json!({})).unwrap();
+        }
+
+        #[test]
+        fn signing_in_switching_and_changing_the_password_go_through_the_real_commands() {
+            std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
+            let signed = Signed::new("account-sign-in");
+            let ipc = ipc(&signed);
+            let mert = signed.another("Mert", "mertin-sifresi-1");
+            assert!(ipc.call("sign_in", json!({ "profileId": "../x", "password": "x" })).is_err());
+            assert!(ipc.call("sign_in", json!({ "profileId": mert, "password": PASSWORD })).is_err(), "another profile's password never opens it");
+            let shown = ipc.call("sign_in", json!({ "profileId": mert, "password": "mertin-sifresi-1" })).unwrap();
+            assert_eq!(shown["displayName"].as_str(), Some("Mert"));
+            assert_eq!(ipc.call("active_profile", json!({})).unwrap()["id"].as_str(), Some(mert.as_str()));
+            assert!(signed.state.runtime(&signed.id).is_some(), "the previous profile keeps running");
+            assert!(ipc.call("change_password", json!({ "current": "yanlis-sifre-1", "next": "yepyeni-sifre-2" })).is_err());
+            let changed = ipc.call("change_password", json!({ "current": "mertin-sifresi-1", "next": "yepyeni-sifre-2" })).unwrap();
+            assert_eq!(changed["passwordChangeRequired"].as_bool(), Some(false));
+            ipc.call("sign_out", json!({})).unwrap();
+            assert!(ipc.call("sign_in", json!({ "profileId": mert, "password": "mertin-sifresi-1" })).is_err(), "the old password is gone");
+            ipc.call("sign_in", json!({ "profileId": mert, "password": "yepyeni-sifre-2" })).unwrap();
+            ipc.call("set_ui_language", json!({ "language": "en" })).unwrap();
+            assert_eq!(crate::i18n::interface(), crate::i18n::Lang::Tr, "a signed-in profile keeps its own language");
+            assert!(ipc.call("set_profile_language", json!({ "language": "xx" })).is_err());
+            assert_eq!(ipc.call("set_profile_language", json!({ "language": "en" })).unwrap()["language"].as_str(), Some("en"));
+            assert_eq!(crate::i18n::interface(), crate::i18n::Lang::En);
+            ipc.call("sign_out", json!({})).unwrap();
+            ipc.call("set_ui_language", json!({ "language": "tr" })).unwrap();
+            assert_eq!(crate::i18n::interface(), crate::i18n::Lang::Tr, "the lock screen follows the chosen language");
+            assert!(ipc.call("set_profile_language", json!({ "language": "en" })).is_err());
+        }
+
+        #[test]
+        fn a_new_birth_date_moves_age_dated_memories_and_cannot_pass_a_memory() {
+            let signed = Signed::new("account-birth");
+            let ipc = ipc(&signed);
+            ipc.call("memory_save_text", json!({ "memoryId": "a".repeat(32), "when": "age:10", "text": "on yaşımda" })).unwrap();
+            ipc.call("memory_save_text", json!({ "memoryId": "b".repeat(32), "when": "1985", "text": "beş yaşımda" })).unwrap();
+            assert!(ipc.call("update_birth_date", json!({ "date": "1986-01-01" })).is_err(), "a memory would fall before the birth");
+            assert!(ipc.call("update_birth_date", json!({ "date": "1899-12-31" })).is_err());
+            assert!(ipc.call("update_birth_date", json!({ "date": "2999-01-01" })).is_err());
+            assert!(ipc.call("update_birth_date", json!({ "date": "1980-02-30" })).is_err());
+            let profile = ipc.call("update_birth_date", json!({ "date": "1975-06-15" })).unwrap();
+            assert_eq!(profile["birthDate"].as_str(), Some("1975-06-15"));
+            let memories = ipc.call("list_memories", json!({})).unwrap();
+            let aged = memories.as_array().unwrap().iter().find(|m| m["when"] == "age:10").unwrap();
+            assert_eq!((aged["dateFrom"].as_str(), aged["dateTo"].as_str()), (Some("1985-06-15"), Some("1986-06-14")), "an age moves with the birth date");
+        }
+    }
 }

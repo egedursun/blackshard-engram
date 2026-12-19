@@ -1265,6 +1265,51 @@ mod own_face_tests {
         }
 
         #[tokio::test(flavor = "multi_thread")]
+        async fn photos_are_listed_newest_first_filtered_paged_and_shown_only_when_they_exist() {
+            let root = crate::testdir::TempDir::new("photo-list");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = Arc::new(UserData::open(root.path(), profile, crate::vault::Vault::for_tests(profile)).unwrap());
+            let ids: Vec<String> = (1..=4).map(|i| format!("{i:032x}")).collect();
+            {
+                let conn = data.conn().unwrap();
+                for (i, (day, caption)) in [(Some("2019-08-14"), "Bodrum"), (Some("2021-01-02"), "Kar"), (None, "Tarihsiz"), (Some("2019-12-31"), "Yılbaşı")].into_iter().enumerate() {
+                    let name = format!("{}.jpg", ids[i]);
+                    std::fs::write(data.photos_dir.join(&name), png(30 + i as u8 * 40)).unwrap();
+                    crate::db::insert_standalone_photo(&conn, &crate::db::PhotoFile { id: &ids[i], file_name: &name, mime: "image/jpeg", byte_size: 1 }, Some(caption), day, i as i64).unwrap();
+                }
+            }
+            let tools = PhotoTools::new(Arc::new(Signed(Arc::clone(&data))));
+            let order = |args: serde_json::Value| {
+                let tools = tools.clone();
+                async move {
+                    let body = meta(&tools.invoke("list_photos", args).await);
+                    (body["photos"].as_array().unwrap().iter().map(|p| p["user_caption"].as_str().unwrap().to_string()).collect::<Vec<_>>(), body["total"].as_u64(), body["next_offset"].clone())
+                }
+            };
+            assert_eq!(order(serde_json::json!({})).await.0, ["Kar", "Yılbaşı", "Bodrum", "Tarihsiz"], "newest first, undated last");
+            assert_eq!(order(serde_json::json!({ "taken_from": "2019-01-01", "taken_to": "2019-12-31" })).await.0, ["Yılbaşı", "Bodrum"]);
+            let (first, total, next) = order(serde_json::json!({ "limit": 2 })).await;
+            assert_eq!((first.len(), total), (2, Some(4)));
+            let (second, _, last) = order(serde_json::json!({ "limit": 2, "offset": next })).await;
+            assert_eq!(second, ["Bodrum", "Tarihsiz"]);
+            assert!(last.is_null(), "the last page says there is nothing more");
+            assert_eq!(order(serde_json::json!({ "owner_kinds": ["memory"] })).await.0.len(), 0);
+            assert_eq!(tools.invoke("list_photos", serde_json::json!({ "taken_from": "2019" })).await.is_error, Some(true));
+            let shown_now = tools.invoke("view_photos", serde_json::json!({ "photo_ids": [ids[0].to_uppercase(), ids[0], "f".repeat(32), "bad"] })).await;
+            assert_eq!(shown(&shown_now), (vec![], 1), "a photo asked twice is shown once");
+            assert!(text(&shown_now).contains(&format!("Not found: {}", "f".repeat(32))));
+            assert_eq!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": ["nope"] })).await.is_error, Some(true));
+            std::fs::remove_file(data.photos_dir.join(format!("{}.jpg", ids[1]))).unwrap();
+            assert_eq!(tools.invoke("view_photos", serde_json::json!({ "photo_ids": [ids[1]] })).await.is_error, Some(true), "a photo whose file is gone cannot be shown");
+            assert_eq!(tools.invoke("search_photos", serde_json::json!({ "query": "  " })).await.is_error, Some(true));
+            assert_eq!(tools.invoke("search_photos", serde_json::json!({ "query": "deniz", "taken_to": "2019-13" })).await.is_error, Some(true));
+            assert_eq!(tools.invoke("search_photos", serde_json::json!({ "query": "deniz" })).await.is_error, Some(true), "no index in this test");
+            assert_eq!(tools.invoke("read_person", serde_json::json!({ "person_id": "x" })).await.is_error, Some(true));
+            assert_eq!(tools.invoke("read_person", serde_json::json!({ "person_id": "f".repeat(32) })).await.is_error, Some(true));
+            assert_eq!(tools.invoke("find_people", serde_json::json!({ "query": " " })).await.is_error, Some(true));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
         async fn people_tools_answer_on_every_route_and_go_silent_with_their_group() {
             use crate::commands::people::{import_cards, Pick};
             use crate::tools::registry::{set_enabled, set_tool, PEOPLE};

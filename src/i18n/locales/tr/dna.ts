@@ -148,6 +148,7 @@ export const dna = {
     openClinvar: "ClinVar'da aç",
     more: (n: number) => `${n} tane daha göster`,
     details: "Ayrıntılar",
+    loadFailed: (detail: string) => `Bu konunun bazı sonuçları okunamadı; gösterilenler eksik olabilir. ${detail}`,
   },
   nav: {
     label: "DNA konuları",

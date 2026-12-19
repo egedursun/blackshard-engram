@@ -531,4 +531,93 @@ mod tests {
         assert!(ips.windows(2).all(|w| w[0].is_ipv4() || !w[1].is_ipv4()));
         assert!(ips.iter().any(IpAddr::is_loopback));
     }
+
+    #[tokio::test]
+    async fn signalling_messages_round_trip_and_bad_frames_are_refused() {
+        let (mut a, mut b) = tokio::io::duplex(1 << 20);
+        let mut a = tokio_util::compat::TokioAsyncReadCompatExt::compat(&mut a);
+        let mut b = tokio_util::compat::TokioAsyncReadCompatExt::compat(&mut b);
+        let sdp = "v=0\r\n".repeat(200);
+        futures_util::AsyncWriteExt::write_all(&mut a, &encode(OFFER, &sdp)).await.unwrap();
+        futures_util::AsyncWriteExt::write_all(&mut a, &encode(CANDIDATE, "{}")).await.unwrap();
+        assert_eq!(read_message(&mut b).await.unwrap(), (OFFER, sdp));
+        assert_eq!(read_message(&mut b).await.unwrap(), (CANDIDATE, "{}".to_string()));
+        let mut big = Vec::new();
+        varint(MAX_SIGNAL + 1, &mut big);
+        for bad in [vec![3u8, 0x1a, 0, 0], vec![2u8, 0x08], vec![4u8, 0x12, 9, b'a', b'b'], vec![3u8, 0x12, 1, 0xff], big, vec![0xff; 10]] {
+            let (mut w, mut r) = tokio::io::duplex(1 << 16);
+            tokio::io::AsyncWriteExt::write_all(&mut w, &bad).await.unwrap();
+            drop(w);
+            let mut r = tokio_util::compat::TokioAsyncReadCompatExt::compat(&mut r);
+            assert!(read_message(&mut r).await.is_err(), "{bad:?}");
+        }
+    }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit::{self, Fake};
+        use crate::mobile::testing;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn managed_mode_asks_for_a_grant_listens_on_the_relay_and_tells_why_it_cant() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("managed-run");
+            let identity = libp2p::identity::Keypair::generate_ed25519();
+            let (_, _orders) = testing::node(&p.id, Vec::new());
+            crate::mobile::set_mode(&p.state, &p.id, crate::mobile::Mode::Managed).unwrap();
+            let shared = Shared::default();
+            let (relay, mut listened) = mpsc::unbounded_channel();
+            assert_eq!(super::super::grant(&p.state, &p.id, &identity).await.unwrap_err(), Managed::Sync, "no credit key, no grant");
+            testkit::started(&p);
+            let peer = identity.public().to_peer_id().to_string();
+            fake.json("PUT", "/v1/copies/{id}/mobile", serde_json::to_value(Grant { relay_peer: peer.clone(), relay_certhash: "uEiAkH5a4DPGKUuOBjYw0CgwjvcJCJMD2K_1aluKR_tpevQ".into(), turn_username: "1:c".into(), turn_credential: "x".into(), expires_at: crate::commands::now_ms() + 3_600_000, relay_hosts: vec!["127.0.0.1".into()] }).unwrap());
+            let task = tokio::spawn(run(p.state.clone(), p.id.clone(), identity.clone(), shared.clone(), relay));
+            match tokio::time::timeout(Duration::from_secs(10), listened.recv()).await.unwrap() {
+                Some(Relay::Listen(addrs)) => assert_eq!(addrs[0].to_string(), format!("/ip4/127.0.0.1/tcp/{}/p2p/{peer}", proto::RELAY_TCP_PORT)),
+                _ => panic!("the desktop listens on the relay"),
+            }
+            assert_eq!(*shared.status.lock(), Managed::Ready);
+            let route = shared.route.lock().clone().unwrap();
+            assert_eq!((route.username.as_str(), route.stun[0].as_str()), ("1:c", "stun:127.0.0.1:3478"));
+            let asked: GrantRequest = serde_json::from_slice(&fake.seen("PUT", "/v1/copies/{id}/mobile")[0].body).unwrap();
+            assert_eq!(proto::verify_grant(&p.id, &asked, chrono::Utc::now().timestamp()), Ok(()), "the grant asks with a proof of the peer key");
+            assert_eq!(fake.seen("PUT", "/v1/copies/{id}/mobile")[0].header(CREDIT_KEY_HEADER).as_deref(), Some(testkit::CREDIT_KEY));
+
+            fake.fail("PUT", "/v1/copies/{id}/mobile", 402, ErrorCode::InsufficientBalance);
+            shared.wake.notify_one();
+            assert!(matches!(tokio::time::timeout(Duration::from_secs(10), listened.recv()).await.unwrap(), Some(Relay::Stop)), "a refused grant stops listening");
+            assert_eq!(*shared.status.lock(), Managed::Balance);
+            assert!(shared.route.lock().is_none());
+            drop(listened);
+            shared.wake.notify_one();
+            let _ = tokio::time::timeout(Duration::from_secs(10), task).await;
+            for (code, shown) in [(ErrorCode::CreditKeyRotated, Managed::Rotated), (ErrorCode::RateLimited, Managed::Offline), (ErrorCode::NotPermitted, Managed::Sync)] {
+                fake.fail("PUT", "/v1/copies/{id}/mobile", 409, code);
+                assert_eq!(super::super::grant(&p.state, &p.id, &identity).await.unwrap_err(), shown, "{code:?}");
+            }
+            std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
+            assert_eq!(super::super::grant(&p.state, &p.id, &identity).await.unwrap_err(), Managed::Offline);
+        }
+
+        #[tokio::test]
+        async fn local_mode_keeps_the_managed_loop_off_until_woken() {
+            let p = testkit::profile("managed-off");
+            let (_, _orders) = testing::node(&p.id, Vec::new());
+            let shared = Shared::default();
+            *shared.status.lock() = Managed::Ready;
+            let (relay, listened) = mpsc::unbounded_channel();
+            let task = tokio::spawn(run(p.state.clone(), p.id.clone(), libp2p::identity::Keypair::generate_ed25519(), shared.clone(), relay));
+            tokio::time::timeout(Duration::from_secs(10), async {
+                while *shared.status.lock() != Managed::Off {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .unwrap();
+            assert!(!accepts(&p.id, &libp2p::identity::Keypair::generate_ed25519().public().to_peer_id()));
+            drop(listened);
+            shared.wake.notify_one();
+            tokio::time::timeout(Duration::from_secs(10), task).await.unwrap().unwrap();
+        }
+    }
 }

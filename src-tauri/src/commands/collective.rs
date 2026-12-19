@@ -68,14 +68,14 @@ pub async fn collective_credit_key_new(state: State<'_, AppState>, email: String
     setup::new_credit_key(&data.profile_id, &email).await
 }
 
-fn resume(app: &AppHandle, state: &AppState) {
+fn resume<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
     for runtime in state.open_runtimes() {
         collective::resume_after_credits(state, app, &runtime.data.profile_id);
     }
 }
 
 #[crate::command]
-pub async fn collective_credit_key_verify(app: AppHandle, state: State<'_, AppState>, code: String) -> AppResult<setup::KeyOutcome> {
+pub async fn collective_credit_key_verify<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, code: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = setup::verify_credit_key(&state, &data.vault, &code).await?;
     resume(&app, &state);
@@ -83,7 +83,7 @@ pub async fn collective_credit_key_verify(app: AppHandle, state: State<'_, AppSt
 }
 
 #[crate::command]
-pub async fn collective_credit_key_use(app: AppHandle, state: State<'_, AppState>, key: String) -> AppResult<setup::KeyOutcome> {
+pub async fn collective_credit_key_use<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, key: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = setup::use_credit_key(&state, &data.vault, &key).await?;
     resume(&app, &state);
@@ -97,7 +97,7 @@ pub async fn collective_credits(state: State<'_, AppState>, offset: Option<u64>)
 }
 
 #[crate::command]
-pub async fn collective_top_up(app: AppHandle, state: State<'_, AppState>, credits: i64, key: Option<String>) -> AppResult<BalanceView> {
+pub async fn collective_top_up<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, credits: i64, key: Option<String>) -> AppResult<BalanceView> {
     let data = state.active_data()?;
     let balance = setup::top_up(&state, &data.vault, credits, key.as_deref()).await?;
     resume(&app, &state);
@@ -105,7 +105,7 @@ pub async fn collective_top_up(app: AppHandle, state: State<'_, AppState>, credi
 }
 
 #[crate::command]
-pub async fn collective_start(app: AppHandle, state: State<'_, AppState>, password: String) -> AppResult<Status> {
+pub async fn collective_start<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, password: String) -> AppResult<Status> {
     let password = Zeroizing::new(password);
     let data = state.active_data()?;
     {
@@ -121,7 +121,7 @@ pub async fn collective_start(app: AppHandle, state: State<'_, AppState>, passwo
 }
 
 #[crate::command]
-pub async fn collective_sync_now(app: AppHandle, state: State<'_, AppState>) -> AppResult<Status> {
+pub async fn collective_sync_now<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<Status> {
     let data = state.active_data()?;
     collective::request(&app, &data.profile_id);
     status_of(&state)
@@ -173,7 +173,7 @@ pub async fn collective_recovery_keys(state: State<'_, AppState>) -> AppResult<V
 }
 
 #[crate::command]
-pub async fn collective_recovery_use(app: AppHandle, state: State<'_, AppState>, key_id: String) -> AppResult<setup::KeyOutcome> {
+pub async fn collective_recovery_use<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, key_id: String) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = recovery::use_key(&state, &data.vault, &key_id).await?;
     resume(&app, &state);
@@ -181,7 +181,7 @@ pub async fn collective_recovery_use(app: AppHandle, state: State<'_, AppState>,
 }
 
 #[crate::command]
-pub async fn collective_recovery_rotate(app: AppHandle, state: State<'_, AppState>, key_id: String) -> AppResult<recovery::Renewed> {
+pub async fn collective_recovery_rotate<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, key_id: String) -> AppResult<recovery::Renewed> {
     let data = state.active_data()?;
     let renewed = recovery::rotate(&state, &data.vault, &key_id).await?;
     resume(&app, &state);
@@ -228,7 +228,7 @@ pub async fn collective_open_delete(state: State<'_, AppState>, id: String) -> A
 }
 
 #[crate::command]
-pub async fn collective_leave_sync(app: AppHandle, state: State<'_, AppState>, all: bool) -> AppResult<Vec<String>> {
+pub async fn collective_leave_sync<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, all: bool) -> AppResult<Vec<String>> {
     let profiles: Vec<String> = if all { state.open_runtimes().iter().map(|r| r.data.profile_id.clone()).collect() } else { vec![state.active_data()?.profile_id.clone()] };
     let syncing = collective::syncing_on_leave(&state, profiles);
     for profile in &syncing {
@@ -269,7 +269,7 @@ pub async fn collective_purchase(state: State<'_, AppState>, package: String, wa
 }
 
 #[crate::command]
-pub async fn collective_credit_key_finish(app: AppHandle, state: State<'_, AppState>) -> AppResult<setup::KeyOutcome> {
+pub async fn collective_credit_key_finish<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<setup::KeyOutcome> {
     let data = state.active_data()?;
     let outcome = setup::finish_waiting_key(&state, &data.vault).await?;
     resume(&app, &state);
@@ -289,7 +289,7 @@ pub async fn collective_open_purchase(id: String, package: String, waive_withdra
 }
 
 #[crate::command]
-pub async fn collective_purchase_status(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<PurchaseView> {
+pub async fn collective_purchase_status<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<PurchaseView> {
     let purchase = setup::purchase_status(&id).await?;
     if purchase.status == collective_protocol::api::PurchaseStatus::Paid {
         resume(&app, &state);
@@ -298,7 +298,7 @@ pub async fn collective_purchase_status(app: AppHandle, state: State<'_, AppStat
 }
 
 #[crate::command]
-pub async fn collective_simulate_payment(app: AppHandle, state: State<'_, AppState>, id: String, approve: bool, authenticated: bool) -> AppResult<PurchaseView> {
+pub async fn collective_simulate_payment<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, approve: bool, authenticated: bool) -> AppResult<PurchaseView> {
     let purchase = setup::simulate_payment(&id, approve, authenticated).await?;
     if purchase.status == collective_protocol::api::PurchaseStatus::Paid {
         resume(&app, &state);
@@ -322,7 +322,7 @@ pub async fn collective_open_top_up(id: String, credits: i64) -> AppResult<Balan
 }
 
 #[crate::command]
-pub async fn collective_open_download(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<Profile> {
+pub async fn collective_open_download<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<Profile> {
     let source = id.clone();
     let emitter = app.clone();
     open::download(&state, &id, move |done, total| {
@@ -407,4 +407,63 @@ pub async fn collective_simulate_mature(state: State<'_, AppState>) -> AppResult
 #[crate::command]
 pub async fn collective_simulate_payout(id: String, paid: bool) -> AppResult<()> {
     collective::payouts::simulate(&id, paid).await
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::caller::Caller;
+        use crate::collective::testkit::{self, Sim};
+        use tauri::Manager;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_collective_commands_take_a_profile_from_no_key_to_a_synced_copy() {
+            let sim = Sim::start().await;
+            let p = testkit::profile("commands-collective");
+            let app = p.app();
+            let handle = app.handle().clone();
+            let state = || app.state::<AppState>();
+            let status = collective_status(Caller::current(), state()).await.unwrap();
+            assert!(status.configured && !status.started && status.credit_key.is_none());
+            assert!(collective_credits(Caller::current(), state(), None).await.unwrap().is_none());
+            sim.fake.json("GET", collective_protocol::api::paths::BALANCE, serde_json::to_value(testkit::balance(20_000_000)).unwrap());
+            sim.fake.json("GET", collective_protocol::api::paths::LEDGER, serde_json::json!({ "items": [], "next_offset": null, "total": 0, "page_size": 50 }));
+            let used = collective_credit_key_use(Caller::current(), handle.clone(), state(), testkit::CREDIT_KEY.to_lowercase()).await.unwrap();
+            assert_eq!(used.key, testkit::CREDIT_KEY);
+            let credits = collective_credits(Caller::current(), state(), Some(0)).await.unwrap().unwrap();
+            assert_eq!(credits.balance.available_micro, 20_000_000);
+            assert!(collective_start(Caller::current(), handle.clone(), state(), "yanlış-şifre-1".into()).await.is_err(), "Cloud Sync starts only with the profile's password");
+            let started = collective_start(Caller::current(), handle.clone(), state(), testkit::PASSWORD.into()).await.unwrap();
+            assert!(started.started);
+            let running = collective_sync_now(Caller::current(), handle.clone(), state()).await.unwrap();
+            assert!(running.started);
+            let started_at = std::time::Instant::now();
+            while sim.copy(&p.id).generation == 0 || collective::running(&p.id) {
+                assert!(started_at.elapsed() < std::time::Duration::from_secs(30), "the background sync never committed");
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            collective_cancel_sync(Caller::current(), state()).await.unwrap();
+            assert_eq!(collective_running(Caller::current(), vec![p.id.clone(), "x".into()]).await, Vec::<String>::new());
+            let view = collective_server_get(Caller::current(), state()).await.unwrap();
+            assert_eq!(view.locked_by_sync, ["Deniz Aksu"], "a syncing profile pins the server");
+            assert!(collective_server_set(Caller::current(), state(), Some("https://other.example".into())).await.is_err());
+            assert_eq!(collective_prices(Caller::current()).await.unwrap().reservation_micro_per_gb, testkit::prices().reservation_micro_per_gb);
+            assert!(collective_server_test(Caller::current(), sim.fake.url.clone(), Some(true)).await.unwrap().ok);
+            let card = collective_open(Caller::current(), p.id.clone(), testkit::PASSWORD.into(), None).await.unwrap();
+            assert_eq!(card.name.as_deref(), Some("Deniz Aksu"));
+            assert_eq!(collective_open_descendants(Caller::current(), p.id.clone()).await.unwrap(), 0);
+            collective_open_close(Caller::current(), p.id.clone()).await;
+            assert!(collective_open_descendants(Caller::current(), p.id.clone()).await.is_err());
+            let left = collective_leave_sync(Caller::current(), handle.clone(), state(), false).await.unwrap();
+            assert!(left.is_empty() || left.contains(&p.id));
+            collective_recovery_finish(Caller::current()).await;
+            collective_credit_key_drop(Caller::current(), state()).await.unwrap();
+            assert!(collective_credit_key_finish(Caller::current(), handle.clone(), state()).await.is_err(), "no waiting key to finish");
+            assert!(collective_purchase_status(Caller::current(), handle.clone(), state(), "bad".into()).await.is_err());
+            assert!(collective_payout_status(Caller::current(), state(), "../x".into()).await.is_err());
+            assert!(collective_simulate_payout(Caller::current(), "../x".into(), true).await.is_err());
+            assert!(collective_inspect(Caller::current(), state(), vec!["bad".into()]).await.is_err());
+        }
+    }
 }

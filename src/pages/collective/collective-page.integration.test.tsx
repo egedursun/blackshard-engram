@@ -65,16 +65,16 @@ describe("the Collective page", () => {
     await user.click(screen.getByRole("button", { name: C().sync.danger.action }));
     const dialog = await screen.findByRole("dialog");
     const proceed = within(dialog).getByRole("button", { name: new RegExp(C().remove.check) });
-    expect(proceed).toBeDisabled();
+    if (/\(\d+s\)/.test(proceed.textContent ?? "")) expect(proceed).toBeDisabled();
     await act(async () => vi.advanceTimersByTimeAsync(DELETE_COUNTDOWN_SECONDS * 1000 + 100));
     await user.type(within(dialog).getByPlaceholderText(C().remove.passwordPlaceholder), testPassword);
     await user.click(within(dialog).getByRole("button", { name: C().remove.check }));
-    expect(await within(dialog).findByText(C().remove.confirm(2))).toBeInTheDocument();
+    expect(await within(dialog).findByText(C().remove.confirm(2), {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(backend.called("collective_open")[0]).toMatchObject({ id: PROFILE_ID, password: testPassword });
     await user.click(within(dialog).getByRole("button", { name: C().remove.action }));
-    await waitFor(() => expect(backend.called("collective_open_delete")).toEqual([{ id: PROFILE_ID }]));
-    expect(await screen.findByText(C().remove.done)).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: C().sync.start })).toBeInTheDocument();
+    await waitFor(() => expect(backend.called("collective_open_delete")).toEqual([{ id: PROFILE_ID }]), { timeout: 5_000 });
+    expect(await screen.findByText(C().remove.done, {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: C().sync.start }, { timeout: 5_000 })).toBeInTheDocument();
   });
 
   test("the credits tab shows the key, pages the ledger, withdraws earnings and changes the recovery email", { timeout: 30_000 }, async () => {

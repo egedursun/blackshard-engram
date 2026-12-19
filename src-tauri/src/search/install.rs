@@ -329,3 +329,62 @@ pub async fn install(paths: Paths, progress: &dyn Progress) -> AppResult<()> {
     progress.report("done", total, total);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::testdir::TempDir;
+        use std::io::Write;
+
+        fn zip_of(path: &Path, files: &[(&str, &str)]) {
+            let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
+            for (name, body) in files {
+                zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+                zip.write_all(body.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+        }
+
+        #[test]
+        fn a_new_distribution_keeps_the_plugins_and_each_step_is_marked_done() {
+            let dir = TempDir::new("install");
+            let paths = Paths::new(&dir.join("models"), dir.join("resources"), dir.path());
+            fs::create_dir_all(&paths.engine).unwrap();
+            assert!(!installed(&paths) && downloaded_bytes(&paths) == 0 && !mcp_ready(&paths));
+            assert!(download_bytes() >= DISTRIBUTION.bytes + KNN.bytes + SECURITY.bytes);
+            let dist = dir.join("dist.zip");
+            zip_of(&dist, &[("opensearch-3.10.1/lib/core.jar", "jar"), ("opensearch-3.10.1/config/jvm.options", "-Xmx1g")]);
+            place(&paths, &DISTRIBUTION, &dist).unwrap();
+            let home = opensearch_home(&paths);
+            assert!(home.join("lib").join("core.jar").is_file() && !paths.engine.join(format!("staging-{}", DISTRIBUTION.id)).exists());
+            let knn = dir.join("knn.zip");
+            zip_of(&knn, &[("plugin-descriptor.properties", "name=knn")]);
+            place(&paths, &KNN, &knn).unwrap();
+            assert!(home.join("plugins").join("opensearch-knn").join("plugin-descriptor.properties").is_file());
+            zip_of(&dist, &[("opensearch-3.10.1/lib/core.jar", "jar2")]);
+            place(&paths, &DISTRIBUTION, &dist).unwrap();
+            assert_eq!(fs::read_to_string(home.join("lib").join("core.jar")).unwrap(), "jar2");
+            assert!(home.join("plugins").join("opensearch-knn").is_dir(), "an upgraded distribution keeps the installed plugins");
+            let broken = dir.join("broken.zip");
+            zip_of(&broken, &[("a/x", "1"), ("b/y", "2")]);
+            assert!(place(&paths, &DISTRIBUTION, &broken).is_err(), "an archive without one root folder is refused");
+            fs::write(marker(&paths, DISTRIBUTION.id), "ok").unwrap();
+            assert!(done(&paths, DISTRIBUTION.id) && downloaded_bytes(&paths) == DISTRIBUTION.bytes);
+            assert!(java_executable(&paths).is_none());
+            let java = paths.engine.join("jre").join("bin").join(if cfg!(windows) { "java.exe" } else { "java" });
+            fs::create_dir_all(java.parent().unwrap()).unwrap();
+            fs::write(&java, "").unwrap();
+            assert_eq!(java_executable(&paths), Some(java));
+            fs::create_dir_all(&paths.resources).unwrap();
+            fs::write(paths.resources.join("mcp-requirements.txt"), "opensearch-mcp==1 --hash=sha256:00").unwrap();
+            let exe = mcp_executable(&paths);
+            fs::create_dir_all(exe.parent().unwrap()).unwrap();
+            fs::write(&exe, "").unwrap();
+            fs::write(paths.engine.join(".mcp.done"), requirements_stamp(&paths)).unwrap();
+            assert!(mcp_ready(&paths));
+            fs::write(paths.resources.join("mcp-requirements.txt"), "opensearch-mcp==2 --hash=sha256:11").unwrap();
+            assert!(!mcp_ready(&paths), "new pinned requirements reinstall the bridge");
+        }
+    }
+}

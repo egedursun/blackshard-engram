@@ -28,7 +28,7 @@ struct Bridge {
     url: String,
     key: String,
     session: Mutex<Session>,
-    out: Mutex<std::io::Stdout>,
+    out: Mutex<Box<dyn Write + Send>>,
 }
 
 fn rpc_error(id: Value, code: i64, message: String) -> Value {
@@ -232,7 +232,7 @@ pub fn run() -> i32 {
     }
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return 1 };
     let Ok(client) = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(5)).build() else { return 1 };
-    let bridge = Arc::new(Bridge { client, url, key, session: Mutex::new(Session::default()), out: Mutex::new(std::io::stdout()) });
+    let bridge = Arc::new(Bridge { client, url, key, session: Mutex::new(Session::default()), out: Mutex::new(Box::new(std::io::stdout())) });
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
     std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {
@@ -291,6 +291,118 @@ mod tests {
             assert_eq!(messages[1]["id"], 2);
             assert_eq!(http_error_message(reqwest::StatusCode::UNAUTHORIZED, r#"{"error":{"message":"bad key"}}"#), "bad key");
             assert_eq!(http_error_message(reqwest::StatusCode::BAD_GATEWAY, "oops"), "HTTP 502 Bad Gateway");
+        }
+
+        #[derive(Clone, Default)]
+        struct Out(Arc<Mutex<Vec<u8>>>);
+
+        impl Write for Out {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        impl Out {
+            fn lines(&self) -> Vec<Value> {
+                String::from_utf8_lossy(&self.0.lock().unwrap()).lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+            }
+        }
+
+        type Call = (String, Option<String>, Option<String>);
+
+        #[derive(Default)]
+        struct Upstream {
+            sessions: Mutex<u32>,
+            live: Mutex<Option<String>>,
+            seen: Mutex<Vec<Call>>,
+        }
+
+        async fn upstream() -> (String, Arc<Upstream>) {
+            use axum::http::{HeaderMap, StatusCode};
+            use axum::response::IntoResponse;
+            let state = Arc::new(Upstream::default());
+            let post = {
+                let state = Arc::clone(&state);
+                move |headers: HeaderMap, body: String| {
+                    let state = Arc::clone(&state);
+                    async move {
+                        let message: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                        let sid = headers.get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string);
+                        let method = message["method"].as_str().unwrap_or("").to_string();
+                        state.seen.lock().unwrap().push((method.clone(), sid.clone(), headers.get("authorization").and_then(|v| v.to_str().ok()).map(str::to_string)));
+                        if headers.get("authorization").and_then(|v| v.to_str().ok()) != Some("Bearer bsk_test") {
+                            return (StatusCode::UNAUTHORIZED, [("content-type", "application/json")], r#"{"error":{"message":"bad key"}}"#.to_string()).into_response();
+                        }
+                        if method == "initialize" {
+                            let id = { let mut n = state.sessions.lock().unwrap(); *n += 1; format!("s{n}") };
+                            *state.live.lock().unwrap() = Some(id.clone());
+                            let reply = json!({ "jsonrpc": "2.0", "id": message["id"], "result": { "protocolVersion": "2025-06-18" } });
+                            return (StatusCode::OK, [("content-type", "text/event-stream"), ("mcp-session-id", id.as_str())], format!("data: {reply}\n\n")).into_response();
+                        }
+                        if sid != *state.live.lock().unwrap() {
+                            return (StatusCode::NOT_FOUND, [("content-type", "application/json")], "{}".to_string()).into_response();
+                        }
+                        if message.get("id").is_none() {
+                            return (StatusCode::ACCEPTED, [("content-type", "application/json")], String::new()).into_response();
+                        }
+                        let reply = json!([{ "jsonrpc": "2.0", "id": message["id"], "result": { "method": method } }]);
+                        (StatusCode::OK, [("content-type", "application/json")], reply.to_string()).into_response()
+                    }
+                }
+            };
+            let get = |headers: HeaderMap| async move {
+                let _ = headers;
+                (StatusCode::METHOD_NOT_ALLOWED, "").into_response()
+            };
+            let app = axum::Router::new().route("/mcp", axum::routing::post(post).get(get));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let _ = axum::serve(listener, app).await;
+            });
+            (url, state)
+        }
+
+        fn bridge(url: &str, key: &str, out: &Out) -> Arc<Bridge> {
+            Arc::new(Bridge { client: reqwest::Client::new(), url: url.to_string(), key: key.to_string(), session: Mutex::new(Session::default()), out: Mutex::new(Box::new(out.clone())) })
+        }
+
+        #[tokio::test]
+        async fn the_bridge_relays_json_rpc_keeps_the_session_and_reconnects_once_it_is_lost() {
+            let (url, upstream) = upstream().await;
+            let out = Out::default();
+            let b = bridge(&url, "bsk_test", &out);
+            b.forward(json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} })).await;
+            b.forward(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+            b.forward(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+            assert_eq!(out.lines().iter().map(|m| m["id"].clone()).collect::<Vec<_>>(), [json!(1), json!(2)]);
+            assert_eq!(b.session().protocol.as_deref(), Some("2025-06-18"));
+            *upstream.live.lock().unwrap() = Some("restarted".into());
+            b.forward(json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call" })).await;
+            assert_eq!(out.lines().last().unwrap()["result"]["method"], "tools/call", "a lost session is opened again and the call retried");
+            assert_eq!(*upstream.sessions.lock().unwrap(), 2);
+            assert!(upstream.seen.lock().unwrap().iter().all(|(_, _, key)| key.as_deref() == Some("Bearer bsk_test")));
+        }
+
+        #[tokio::test]
+        async fn a_wrong_key_or_a_missing_server_answers_the_client_with_an_error() {
+            let (url, _) = upstream().await;
+            let out = Out::default();
+            bridge(&url, "bsk_wrong", &out).forward(json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/list" })).await;
+            let refused = &out.lines()[0];
+            assert_eq!((refused["id"].clone(), refused["error"]["message"].as_str()), (json!(7), Some("bad key")));
+            let gone = Out::default();
+            let missing = bridge("http://127.0.0.1:9/mcp", "bsk_test", &gone);
+            missing.forward(json!({ "jsonrpc": "2.0", "id": 8, "method": "tools/list" })).await;
+            missing.forward(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+            let lines = gone.lines();
+            assert_eq!(lines.len(), 1, "a notification gets no error back");
+            assert_eq!(lines[0]["error"]["code"], UNREACHABLE);
+            assert!(!missing.clone().reinitialize().await, "nothing to reinitialize without an initialize");
         }
     }
 }

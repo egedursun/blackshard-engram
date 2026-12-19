@@ -21,7 +21,7 @@ fn valid_peer(peer: &str) -> AppResult<String> {
     Ok(peer)
 }
 
-fn changed(app: &AppHandle) {
+fn changed<R: tauri::Runtime>(app: &AppHandle<R>) {
     crate::alerts::emit_all(app, incoming::CHANGED_EVENT, ());
 }
 
@@ -34,7 +34,7 @@ pub struct ThreadView {
 }
 
 #[crate::command]
-pub async fn collective_open_thread(app: AppHandle, state: State<'_, AppState>, peer: String) -> AppResult<store::Session> {
+pub async fn collective_open_thread<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, peer: String) -> AppResult<store::Session> {
     let peer = valid_peer(&peer)?;
     let data = state.active_data()?;
     if peer == data.profile_id {
@@ -99,7 +99,7 @@ pub async fn collective_thread_specters(state: State<'_, AppState>, session_id: 
 
 #[crate::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, price_micro: i64, voice: bool, face: bool) -> AppResult<Tracked> {
+pub async fn collective_send<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, session_id: String, text: String, attachments: Vec<String>, price_micro: i64, voice: bool, face: bool) -> AppResult<Tracked> {
     let data = state.active_data()?;
     let text = text.trim().to_string();
     if text.is_empty() && attachments.is_empty() {
@@ -139,7 +139,7 @@ pub async fn collective_send(app: AppHandle, state: State<'_, AppState>, session
 }
 
 #[crate::command]
-pub async fn collective_cancel(app: AppHandle, state: State<'_, AppState>, message_id: String) -> AppResult<()> {
+pub async fn collective_cancel<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String) -> AppResult<()> {
     let data = state.active_data()?;
     outgoing::cancel(&state, &data, &message_id).await?;
     changed(&app);
@@ -175,7 +175,7 @@ pub async fn block(state: &AppState, data: &crate::user_data::UserData, peer: &s
 }
 
 #[crate::command]
-pub async fn collective_block(app: AppHandle, state: State<'_, AppState>, peer: String, blocked: bool) -> AppResult<()> {
+pub async fn collective_block<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, peer: String, blocked: bool) -> AppResult<()> {
     let data = state.active_data()?;
     block(&state, &data, &peer, blocked).await?;
     changed(&app);
@@ -218,7 +218,7 @@ pub async fn collective_report(state: State<'_, AppState>, report: Report) -> Ap
 }
 
 #[crate::command]
-pub async fn collective_save_person(app: AppHandle, state: State<'_, AppState>, peer: String, saved: bool) -> AppResult<()> {
+pub async fn collective_save_person<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, peer: String, saved: bool) -> AppResult<()> {
     let data = state.active_data()?;
     let peer = valid_peer(&peer)?;
     blocking(move || {
@@ -260,7 +260,7 @@ pub async fn collective_activity(state: State<'_, AppState>) -> AppResult<Activi
 }
 
 #[crate::command]
-pub async fn collective_set_limits(app: tauri::AppHandle, state: State<'_, AppState>, limits: Limits) -> AppResult<Limits> {
+pub async fn collective_set_limits<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: State<'_, AppState>, limits: Limits) -> AppResult<Limits> {
     if !limits.is_sound() {
         return Err(AppError::Validation(crate::t!("core.collective.talk.bad_limits")));
     }
@@ -327,7 +327,7 @@ pub async fn collective_file_peaks(state: State<'_, AppState>, id: String, bins:
 }
 
 #[crate::command]
-pub async fn collective_rate(app: AppHandle, state: State<'_, AppState>, message_id: String, score: i64) -> AppResult<Tracked> {
+pub async fn collective_rate<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, message_id: String, score: i64) -> AppResult<Tracked> {
     let data = state.active_data()?;
     let rated = crate::collective::ratings::give(&state, &data, &message_id, score, crate::collective::ratings::BY_OWNER).await?;
     changed(&app);

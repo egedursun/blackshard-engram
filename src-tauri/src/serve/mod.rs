@@ -195,6 +195,11 @@ impl Server {
     }
 
     pub async fn sync_profile(&self, state: &AppState, data: &Arc<crate::user_data::UserData>) -> AppResult<()> {
+        let app = self.app.get().cloned();
+        self.sync_with(app, state, data).await
+    }
+
+    pub(crate) async fn sync_with<R: tauri::Runtime>(&self, app: Option<AppHandle<R>>, state: &AppState, data: &Arc<crate::user_data::UserData>) -> AppResult<()> {
         let _gate = self.gate.lock().await;
         let owner = data.profile_id.clone();
         let config = self.config_for(state, data)?;
@@ -222,7 +227,7 @@ impl Server {
                 return Err(AppError::Validation(message));
             }
         };
-        let app = self.app.get().cloned().ok_or_else(|| AppError::Internal(crate::t!("core.serve.not_ready")))?;
+        let app = app.ok_or_else(|| AppError::Internal(crate::t!("core.serve.not_ready")))?;
         let cancel = CancellationToken::new();
         let stats = Arc::new(Stats::default());
         let limiter = Arc::new(Limiter::default());
@@ -235,7 +240,7 @@ impl Server {
             limiter: Arc::clone(&limiter),
             port: config.port,
         };
-        let hooks: Router<Ctx> = Router::new().route("/hooks/{token}", post(hook));
+        let hooks: Router<Ctx<R>> = Router::new().route("/hooks/{token}", post(hook::<R>));
         let router = routes(hooks, config, ctx);
         let (tx, rx) = oneshot::channel::<()>();
         tauri::async_runtime::spawn(async move {
@@ -590,7 +595,7 @@ fn failure(error: Option<String>) -> RequestError {
     RequestError::new(502, "server_error", "model_error", error.unwrap_or_else(|| crate::t!("core.serve.model_failed")))
 }
 
-async fn hook(State(ctx): State<Ctx>, axum::extract::Path(token): axum::extract::Path<String>, body: Bytes) -> Response {
+async fn hook<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, axum::extract::Path(token): axum::extract::Path<String>, body: Bytes) -> Response {
     if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
         return not_found().await;
     }
@@ -829,7 +834,7 @@ mod tests {
             let status = response.status();
             let session = response.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string);
             let text = response.text().await.unwrap();
-            let value = serde_json::from_str(&text).or_else(|_| serde_json::from_str(text.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("null"))).unwrap_or_else(|_| serde_json::Value::String(text.clone()));
+            let value = serde_json::from_str(&text).or_else(|_| serde_json::from_str(text.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("null"))).unwrap_or_else(|_| serde_json::Value::String(text.clone()));
             (status, session, value)
         }
 
@@ -863,6 +868,63 @@ mod tests {
             assert!(unknown.get("error").is_some() || unknown["result"]["isError"] == true, "{unknown}");
             let (_, _, missing) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 9, "method": "resources/read", "params": { "uri": "blackshard://archive/../../etc" } })).await;
             assert!(missing.get("error").is_some(), "{missing}");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_server_starts_with_its_config_moves_ports_and_reports_its_status() {
+            let p = testkit::profile("serve-sync");
+            let app = p.app();
+            let server = Server::default();
+            let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            assert!(server.config_for(&p.state, &p.data).unwrap().port >= 1024);
+            store::save_config(&p.data.conn().unwrap(), Config { enabled: true, port, ..Config::default() }).unwrap();
+            assert!(server.sync_with::<tauri::test::MockRuntime>(None, &p.state, &p.data).await.is_err(), "no app, no server");
+            server.sync_with(Some(app.handle().clone()), &p.state, &p.data).await.unwrap();
+            server.sync_with(Some(app.handle().clone()), &p.state, &p.data).await.unwrap();
+            assert_eq!(server.port_owner(port, "someone-else").as_deref(), Some(p.id.as_str()));
+            assert_eq!(server.webhook_base(&p.id), Some(format!("http://127.0.0.1:{port}")));
+            let status = server.status(&p.state).unwrap();
+            assert!(status.running);
+            assert_eq!(status.address, Some(format!("http://127.0.0.1:{port}/v1")));
+            assert_eq!(status.mcp_address, Some(format!("http://127.0.0.1:{port}/mcp")));
+            assert_eq!(status.blocker, Some(Blocker::Subscription), "the API needs an API-key model");
+            let hook = reqwest::Client::new().post(format!("http://127.0.0.1:{port}/hooks/{}", "a".repeat(64))).body("olay").send().await.unwrap();
+            assert_eq!(hook.status(), 404, "an unknown webhook is not found");
+            let short = reqwest::Client::new().post(format!("http://127.0.0.1:{port}/hooks/abc")).send().await.unwrap();
+            assert_eq!(short.status(), 404);
+
+            let (other, other_data) = p.another("Ayşe Kaya");
+            store::save_config(&other_data.conn().unwrap(), Config { enabled: true, port, ..Config::default() }).unwrap();
+            let taken = server.sync_with(Some(app.handle().clone()), &p.state, &other_data).await.unwrap_err();
+            assert!(taken.to_string().contains(&port.to_string()), "{taken}");
+            assert!(server.status(&p.state).unwrap().error.is_some(), "the active profile is told its port is taken");
+            server.stop_profile(&other);
+            let blocker = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            store::save_config(&other_data.conn().unwrap(), Config { enabled: true, port: blocker.local_addr().unwrap().port(), ..Config::default() }).unwrap();
+            assert!(server.sync_with(Some(app.handle().clone()), &p.state, &other_data).await.is_err(), "a port another program holds is refused");
+
+            store::save_config(&p.data.conn().unwrap(), Config { enabled: false, port, ..Config::default() }).unwrap();
+            server.sync_with(Some(app.handle().clone()), &p.state, &p.data).await.unwrap();
+            assert!(server.port_owner(port, "x").is_none());
+            server.stop();
+            assert!(server.webhook_base(&p.id).is_none());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_completion_with_an_api_model_but_no_gateway_answers_unavailable() {
+            let p = testkit::profile("serve-completion");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            {
+                let mut settings = crate::chat::load_settings(&p.data).unwrap();
+                settings.provider = Provider::Api;
+                settings.api_model = "test/model".into();
+                crate::chat::save_settings(&p.data, settings).unwrap();
+            }
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            let answer = server.http.post(format!("{}/v1/chat/completions", server.base)).bearer_auth(&secret).json(&json!({ "model": openai::MODEL_ID, "messages": [{ "role": "user", "content": "Merhaba" }], "user": "Ayşe" })).send().await.unwrap();
+            assert!(answer.status() == 503 || answer.status() == 502, "{}", answer.status());
+            let body: serde_json::Value = answer.json().await.unwrap();
+            assert!(body["error"]["message"].is_string());
         }
     }
 }

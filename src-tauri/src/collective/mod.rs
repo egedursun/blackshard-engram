@@ -15,6 +15,7 @@ pub mod setup;
 pub mod sync;
 pub mod talk;
 pub mod threads;
+pub mod turns;
 pub mod incoming;
 pub mod outgoing;
 pub mod work;
@@ -302,14 +303,14 @@ pub fn cancel(profile: &str) {
     }
 }
 
-pub fn resume_after_credits(state: &AppState, app: &tauri::AppHandle, profile: &str) {
+pub fn resume_after_credits<R: tauri::Runtime>(state: &AppState, app: &tauri::AppHandle<R>, profile: &str) {
     let local = load(state, profile);
     if local.started && matches!(local.note, Some(Note::BalanceOut | Note::ReservationShort | Note::KeyRotated)) {
         request(app, profile);
     }
 }
 
-pub fn request(app: &tauri::AppHandle, profile: &str) {
+pub fn request<R: tauri::Runtime>(app: &tauri::AppHandle<R>, profile: &str) {
     {
         let mut runs = runs();
         if let Some(again) = runs.active.get_mut(profile) {
@@ -346,7 +347,7 @@ pub fn syncing_on_leave(state: &AppState, profiles: impl IntoIterator<Item = Str
     profiles.into_iter().filter(|p| load(state, p).started).collect()
 }
 
-pub fn spawn_scheduler(app: tauri::AppHandle) {
+pub fn spawn_scheduler<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     use tauri::Manager;
     tauri::async_runtime::spawn(async move {
         loop {

@@ -147,6 +147,7 @@ export const dna: Messages["dna"] = {
     openClinvar: "Open in ClinVar",
     more: (n: number) => `Show ${n} more`,
     details: "Details",
+    loadFailed: (detail: string) => `Some results for this topic could not be read, so what is shown may be incomplete. ${detail}`,
   },
   nav: {
     label: "DNA topics",

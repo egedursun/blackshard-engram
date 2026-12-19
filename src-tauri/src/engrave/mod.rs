@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{Backend, ChatSettings, Persona, Provider, RunContext, TurnInput};
@@ -25,6 +25,7 @@ const ATTEMPTS: usize = 3;
 const MAX_TURNS: u32 = 40;
 const READY_WAIT: Duration = Duration::from_secs(600);
 const READY_POLL: Duration = Duration::from_secs(3);
+const RETRY_STEP: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 5 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -112,7 +113,7 @@ pub fn status(data: &UserData) -> AppResult<Status> {
     Ok(status)
 }
 
-pub fn emit(app: &AppHandle, data: &UserData) {
+pub fn emit<R: Runtime>(app: &AppHandle<R>, data: &UserData) {
     if let Ok(mut status) = status(data) {
         status.tagging_ready = tauri::Manager::try_state::<AppState>(app).map(|s| crate::tagging::ready(&s.models_dir)).unwrap_or(false);
         crate::alerts::emit_shown(app, &data.profile_id, STATUS_EVENT, status);
@@ -121,14 +122,16 @@ pub fn emit(app: &AppHandle, data: &UserData) {
 
 #[derive(Default)]
 pub struct Engraver {
+    #[cfg(test)]
+    pub(crate) gateway: Mutex<Option<String>>,
     generation: AtomicU64,
     latest: Mutex<HashMap<String, u64>>,
     runs: Mutex<HashMap<String, (u64, CancellationToken)>>,
     commit: Mutex<()>,
 }
 
-pub struct Launch {
-    pub app: AppHandle,
+pub struct Launch<R: Runtime = tauri::Wry> {
+    pub app: AppHandle<R>,
     pub state: AppState,
     pub data: Arc<UserData>,
     pub persona: Persona,
@@ -170,7 +173,7 @@ impl Engraver {
         store::discard(&*data.conn()?)
     }
 
-    pub fn spawn(&self, launch: Launch) {
+    pub fn spawn<R: Runtime>(&self, launch: Launch<R>) {
         let profile = launch.data.profile_id.clone();
         let mut runs = crate::state::lock(&self.runs);
         if runs.contains_key(&profile) {
@@ -293,7 +296,11 @@ async fn sleep_or_cancel(token: &CancellationToken, duration: Duration) -> bool 
     }
 }
 
-async fn ready_backend(launch: &Launch, settings: &ChatSettings, token: &CancellationToken) -> Result<Backend, Option<String>> {
+async fn ready_backend<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings, token: &CancellationToken) -> Result<Backend, Option<String>> {
+    #[cfg(test)]
+    if let Some(base) = crate::state::lock(&launch.state.engrave.gateway).clone() {
+        return Ok(test_backend(base));
+    }
     let started = Instant::now();
     loop {
         match crate::commands::chat::memory_backend(&launch.state, &launch.data, settings).await {
@@ -306,6 +313,27 @@ async fn ready_backend(launch: &Launch, settings: &ChatSettings, token: &Cancell
             }
         }
     }
+}
+
+#[cfg(test)]
+fn test_backend(base: String) -> Backend {
+    struct NoMemory;
+    impl crate::search::photo_mcp::PhotoBackend for NoMemory {
+        fn active_data(&self) -> Option<Arc<UserData>> {
+            None
+        }
+        fn client(&self) -> Option<crate::search::indexer::Client> {
+            None
+        }
+        fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+            Box::pin(async { Err("none".to_string()) })
+        }
+        fn bridge(&self) -> Option<Arc<crate::search::bridge::Bridge>> {
+            None
+        }
+    }
+    let tools = Arc::new(crate::tools::Toolbox::memory_only(crate::search::photo_mcp::PhotoTools::new(Arc::new(NoMemory))));
+    Backend::Api { endpoint: crate::chat::api::Endpoint { base, vk: zeroize::Zeroizing::new("vk".into()) }, model: "test/model".into(), info: None, tools, _keep: None }
 }
 
 #[derive(Clone)]
@@ -330,8 +358,8 @@ impl Target {
     }
 }
 
-struct Shared<'a> {
-    launch: &'a Launch,
+struct Shared<'a, R: Runtime> {
+    launch: &'a Launch<R>,
     target: Target,
     generation: u64,
     token: &'a CancellationToken,
@@ -344,7 +372,7 @@ struct Shared<'a> {
     failure: Mutex<Option<String>>,
 }
 
-impl Shared<'_> {
+impl<R: Runtime> Shared<'_, R> {
     fn stopped(&self) -> bool {
         self.token.is_cancelled() || self.halt.load(Ordering::SeqCst) || !self.launch.state.engrave.current(&self.launch.data.profile_id, self.generation)
     }
@@ -358,7 +386,7 @@ impl Shared<'_> {
     }
 }
 
-async fn run_once(shared: &Shared<'_>, workdir: &std::path::Path, tag: &str, text: String) -> (crate::chat::TurnOutcome, String) {
+async fn run_once<R: Runtime>(shared: &Shared<'_, R>, workdir: &std::path::Path, tag: &str, text: String) -> (crate::chat::TurnOutcome, String) {
     let prompt_path = workdir.join(format!("engrave-{}-{tag}.md", shared.generation));
     let rc = RunContext {
         settings: shared.settings,
@@ -378,7 +406,7 @@ async fn run_once(shared: &Shared<'_>, workdir: &std::path::Path, tag: &str, tex
     (outcome, answer.text())
 }
 
-async fn shorten(shared: &Shared<'_>, section: &schema::Section, workdir: &std::path::Path, values: card::Values) -> card::Values {
+async fn shorten<R: Runtime>(shared: &Shared<'_, R>, section: &schema::Section, workdir: &std::path::Path, values: card::Values) -> card::Values {
     let long = card::overflow(section, &values);
     if long.is_empty() || shared.stopped() {
         return values;
@@ -397,7 +425,7 @@ async fn shorten(shared: &Shared<'_>, section: &schema::Section, workdir: &std::
     }
 }
 
-async fn run_section(shared: &Shared<'_>, section: &schema::Section) {
+async fn run_section<R: Runtime>(shared: &Shared<'_, R>, section: &schema::Section) {
     let workdir = crate::chat::chat_dir(&shared.launch.data).join("workspace");
     let _ = std::fs::create_dir_all(&workdir);
     let mut problem: Option<card::ParseError> = None;
@@ -406,7 +434,7 @@ async fn run_section(shared: &Shared<'_>, section: &schema::Section) {
         if shared.stopped() {
             return;
         }
-        if attempt > 0 && !sleep_or_cancel(shared.token, Duration::from_secs(5 * attempt as u64)).await {
+        if attempt > 0 && !sleep_or_cancel(shared.token, RETRY_STEP * attempt as u32).await {
             return;
         }
         let mut text = agent::task_for(section, shared.answers, shared.lang, shared.target.mask());
@@ -468,8 +496,8 @@ fn sweep_prompts(workdir: &std::path::Path) {
     }
 }
 
-struct Context<'a> {
-    launch: &'a Launch,
+struct Context<'a, R: Runtime> {
+    launch: &'a Launch<R>,
     generation: u64,
     token: &'a CancellationToken,
     settings: &'a ChatSettings,
@@ -477,7 +505,7 @@ struct Context<'a> {
     answers: &'a HashMap<String, String>,
 }
 
-async fn run_target(ctx: &Context<'_>, backend: &Backend, system: &str, target: Target, pending: Vec<&'static schema::Section>) -> Option<String> {
+async fn run_target<R: Runtime>(ctx: &Context<'_, R>, backend: &Backend, system: &str, target: Target, pending: Vec<&'static schema::Section>) -> Option<String> {
     let shared = Shared { launch: ctx.launch, target, generation: ctx.generation, token: ctx.token, backend, settings: ctx.settings, system, lang: ctx.lang, answers: ctx.answers, halt: AtomicBool::new(false), failure: Mutex::new(None) };
     futures_util::stream::iter(pending).for_each_concurrent(concurrency(backend.provider()), |section| run_section(&shared, section)).await;
     let failure = crate::state::lock(&shared.failure).take();
@@ -491,7 +519,7 @@ fn specter_label(specter: &crate::specters::Specter) -> String {
     }
 }
 
-async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
+async fn run<R: Runtime>(launch: &Launch<R>, generation: u64, token: CancellationToken) {
     let engraver = &launch.state.engrave;
     let data = &launch.data;
     emit(&launch.app, data);
@@ -621,7 +649,7 @@ async fn run(launch: &Launch, generation: u64, token: CancellationToken) {
     }
 }
 
-async fn retag(launch: &Launch, lang: Lang) -> AppResult<()> {
+async fn retag<R: Runtime>(launch: &Launch<R>, lang: Lang) -> AppResult<()> {
     let tagger = crate::tagging::shared(&launch.state.models_dir)?.ok_or_else(|| AppError::Validation(crate::t!("core.engrave.tagging_missing")))?;
     let client = launch.state.search.client().ok_or_else(|| AppError::Model(crate::t!("core.engrave.search_unavailable")))?;
     crate::i18n::scope(lang, crate::search::tags::retag_records(&client, &launch.data, &tagger)).await?;
@@ -670,7 +698,7 @@ pub fn reopen(data: &UserData) -> AppResult<()> {
     store::set_job(&conn, &job)
 }
 
-pub fn resume_pending(app: &AppHandle, state: &AppState, data: Arc<UserData>) {
+pub fn resume_pending<R: Runtime>(app: &AppHandle<R>, state: &AppState, data: Arc<UserData>) {
     let running = data.conn().ok().and_then(|c| store::job(&c).ok().flatten()).map(|j| j.state == store::JobState::Running).unwrap_or(false);
     if !running || state.engrave.running(&data.profile_id) {
         return;
@@ -888,6 +916,165 @@ mod tests {
             }
             let later = status(&data).unwrap();
             assert_eq!((later.pending, later.stale), (2, false));
+        }
+
+        fn gateway(reply: String) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+            use axum::http::header;
+            let served = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let count = Arc::clone(&served);
+            let body = format!(
+                "data: {}\n\ndata: {}\n\ndata: [DONE]\n\n",
+                json!({ "choices": [{ "delta": { "content": reply } }] }),
+                json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })
+            );
+            let app = axum::Router::new().route(
+                "/v1/chat/completions",
+                axum::routing::post(move || {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    let body = body.clone();
+                    async move { ([(header::CONTENT_TYPE, "text/event-stream")], body) }
+                }),
+            );
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let base = format!("http://{}", listener.local_addr().unwrap());
+            tauri::async_runtime::spawn(async move {
+                let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+                let _ = axum::serve(listener, app).await;
+            });
+            (base, served)
+        }
+
+        fn api(base: String) -> Backend {
+            test_backend(base)
+        }
+
+        fn every_field_answered() -> String {
+            let mut all = serde_json::Map::new();
+            for section in schema::sections() {
+                for field in &section.fields {
+                    all.insert(card::key(field), Value::Null);
+                }
+            }
+            all.insert(card::key(&schema::sections()[0].fields[0]), json!("Deniz"));
+            Value::Object(all).to_string()
+        }
+
+        #[test]
+        fn every_section_is_asked_once_and_staged_and_a_model_that_never_answers_in_form_pauses_the_work() {
+            let signed = crate::testdir::Signed::new("engrave-run");
+            let data = signed.data();
+            crate::db::set_manual_text(&data.conn().unwrap(), "C01-001", "Adım Deniz.", 2, 1).unwrap();
+            begin(&data, 1).unwrap();
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let launch = Launch { app: ipc.app.handle().clone(), state: signed.state.clone(), data: Arc::clone(&data), persona: persona() };
+            crate::state::lock(&signed.state.engrave.latest).insert(data.profile_id.clone(), 7);
+            let token = CancellationToken::new();
+            let answers = agent::answers(&data.conn().unwrap()).unwrap();
+            let settings = ChatSettings::default();
+            let ctx = Context { launch: &launch, generation: 7, token: &token, settings: &settings, lang: Lang::Tr, answers: &answers };
+            let (base, served) = gateway(every_field_answered());
+            let all: Vec<&'static schema::Section> = schema::sections().iter().collect();
+            let failure = tauri::async_runtime::block_on(run_target(&ctx, &api(base), "system", Target::Main, all.clone()));
+            assert_eq!(failure, None);
+            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "one request per section");
+            assert_eq!(store::staged(&data.conn().unwrap()).unwrap().len(), schema::total(), "every section is staged");
+            assert!(!crate::chat::chat_dir(&data).join("workspace").read_dir().unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with("engrave-")), "no prompt file is left behind");
+            let (garbage, tried) = gateway("bu bir kart değil".into());
+            let failure = tauri::async_runtime::block_on(run_target(&ctx, &api(garbage), "system", Target::Main, all[..1].to_vec()));
+            assert!(failure.is_some_and(|m| !m.is_empty()), "the work stops with a reason");
+            assert_eq!(tried.load(Ordering::SeqCst), ATTEMPTS, "an unreadable answer is retried a few times, then given up");
+            crate::state::lock(&signed.state.engrave.latest).insert(data.profile_id.clone(), 8);
+            let (late, asked) = gateway(every_field_answered());
+            assert_eq!(tauri::async_runtime::block_on(run_target(&ctx, &api(late), "system", Target::Main, all[..3].to_vec())), None);
+            assert_eq!(asked.load(Ordering::SeqCst), 0, "a run that was replaced asks nothing more");
+            signed.state.engrave.pause(8, &data, "durdu".into());
+            assert_eq!(store::job(&data.conn().unwrap()).unwrap().unwrap().state, store::JobState::Paused);
+            reopen(&data).unwrap();
+            assert_eq!(store::job(&data.conn().unwrap()).unwrap().unwrap().state, store::JobState::Running);
+            assert!(matches!(signed.state.engrave.publish(7, &data, "api", "test/model"), Ok(Published::Stopped)), "an old run cannot publish");
+            assert!(matches!(signed.state.engrave.publish(8, &data, "api", "test/model"), Ok(Published::Missing | Published::Done)));
+            signed.state.engrave.cancel(&data).unwrap();
+            assert!(store::job(&data.conn().unwrap()).unwrap().is_none());
+        }
+
+        fn launched(signed: &crate::testdir::Signed, ipc: &crate::testdir::Ipc, base: Option<String>) -> Launch<crate::testdir::Mock> {
+            *crate::state::lock(&signed.state.engrave.gateway) = base;
+            Launch { app: ipc.app.handle().clone(), state: signed.state.clone(), data: signed.data(), persona: persona() }
+        }
+
+        fn job_with(data: &UserData, change: impl FnOnce(&mut store::Job)) {
+            let conn = data.conn().unwrap();
+            let mut job = store::job(&conn).unwrap().unwrap();
+            change(&mut job);
+            store::set_job(&conn, &job).unwrap();
+        }
+
+        fn run_now(launch: &Launch<crate::testdir::Mock>, generation: u64) {
+            crate::state::lock(&launch.state.engrave.latest).insert(launch.data.profile_id.clone(), generation);
+            tauri::async_runtime::block_on(run(launch, generation, CancellationToken::new()));
+        }
+
+        #[test]
+        fn a_whole_engrave_asks_every_section_publishes_the_card_and_stops_at_what_it_cannot_do_yet() {
+            let signed = crate::testdir::Signed::new("engrave-whole");
+            let data = signed.data();
+            crate::db::set_manual_text(&data.conn().unwrap(), "C01-001", "Adım Deniz.", 2, 1).unwrap();
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let (base, served) = gateway(every_field_answered());
+            let launch = launched(&signed, &ipc, Some(base));
+            begin(&data, 1).unwrap();
+            run_now(&launch, 1);
+            let job = store::job(&data.conn().unwrap()).unwrap().unwrap();
+            assert_eq!(job.state, store::JobState::Paused, "without a tagging model the run stops after the sections");
+            assert_eq!(job.error.as_deref(), Some(crate::i18n::t_in(Lang::Tr, "core.engrave.tagging_missing").as_str()));
+            assert_eq!(served.load(Ordering::SeqCst), schema::total());
+            assert_eq!(store::staged(&data.conn().unwrap()).unwrap().len(), schema::total());
+            let custom = crate::specters::create(&data.conn().unwrap(), crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Okul".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 5).unwrap();
+            job_with(&data, |j| {
+                j.state = store::JobState::Running;
+                j.retagged = true;
+                j.specters = vec![custom.id.clone(), "s-missing".into()];
+            });
+            run_now(&launch, 2);
+            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "staged sections are never asked again");
+            let paused = store::job(&data.conn().unwrap()).unwrap().unwrap();
+            assert_eq!((paused.state, paused.error.as_deref()), (store::JobState::Paused, Some(crate::i18n::t_in(Lang::Tr, "core.engrave.search_unavailable").as_str())), "a Specter card waits for the search node");
+            job_with(&data, |j| {
+                j.state = store::JobState::Running;
+                j.specters.clear();
+            });
+            run_now(&launch, 3);
+            assert!(store::job(&data.conn().unwrap()).unwrap().is_none(), "a finished run leaves no job behind");
+            let shown = status(&data).unwrap();
+            assert!(shown.card.is_some(), "the card is published");
+            assert!(crate::chat::render_engrave_prompt(&data, &persona(), &ChatSettings::default(), Lang::Tr).is_ok());
+            run_now(&launch, 4);
+            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "without a running job nothing is asked");
+        }
+
+        #[test]
+        fn an_engrave_that_cannot_reach_its_model_pauses_with_the_reason() {
+            let signed = crate::testdir::Signed::new("engrave-unreachable");
+            let data = signed.data();
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let (garbage, tried) = gateway("kart değil".into());
+            let launch = launched(&signed, &ipc, Some(garbage));
+            begin(&data, 1).unwrap();
+            run_now(&launch, 1);
+            let job = store::job(&data.conn().unwrap()).unwrap().unwrap();
+            assert_eq!(job.state, store::JobState::Paused);
+            assert!(job.error.is_some_and(|e| !e.is_empty()));
+            assert!(tried.load(Ordering::SeqCst) >= ATTEMPTS);
+            assert!(begin(&data, 2).is_err(), "a second engrave never starts over a paused one");
+            reopen(&data).unwrap();
+            crate::state::lock(&signed.state.engrave.latest).insert(data.profile_id.clone(), 5);
+            signed.state.engrave.stop(&data.profile_id);
+            signed.state.engrave.stop_all();
+            assert!(!signed.state.engrave.running(&data.profile_id));
+            resume_pending(ipc.app.handle(), &signed.state, Arc::clone(&data));
+            signed.state.engrave.cancel(&data).unwrap();
+            assert!(reopen(&data).is_err(), "nothing to resume after a cancel");
         }
     }
 }

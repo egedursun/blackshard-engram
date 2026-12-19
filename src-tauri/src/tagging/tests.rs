@@ -49,3 +49,24 @@ fn a_vector_survives_the_index_round_trip_and_a_wrong_length_is_rejected() {
     assert_eq!(from_text("not base64!"), None);
     assert_eq!(stamp(None), "");
 }
+
+mod integration {
+    use super::*;
+
+    #[test]
+    fn the_question_vector_cache_is_used_only_when_its_digest_and_size_match() {
+        let dir = crate::testdir::TempDir::new("tag-cache");
+        let path = dir.join("questions-tr.bin");
+        let vectors = vec![at(1), at(2), at(3)];
+        write_cache(&path, b"digest-1", &vectors).unwrap();
+        assert!(!path.with_extension("tmp").exists(), "the cache is written whole or not at all");
+        assert_eq!(read_cache(&path, b"digest-1", 3), Some(vectors));
+        assert_eq!(read_cache(&path, b"digest-2", 3), None, "another model or question set never reads a stale cache");
+        assert_eq!(read_cache(&path, b"digest-1", 4), None, "a cache of the wrong size is ignored");
+        assert_eq!(read_cache(&dir.join("missing.bin"), b"digest-1", 3), None);
+        assert!(!ready(dir.path()), "no tagging model is installed in an empty folder");
+        assert!(shared(dir.path()).unwrap().is_none());
+        assert_eq!(normalize(vec![3.0, 4.0]), vec![0.6, 0.8]);
+        assert_eq!(union([5, 1, 5, 3]), vec![1, 3, 5]);
+    }
+}

@@ -127,7 +127,7 @@ async fn judge(
     parse(&done.text)
 }
 
-pub fn spawn_judged(app: &AppHandle, data: &Arc<UserData>, id: &str, side: Side, by: &'static str) {
+pub fn spawn_judged<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, id: &str, side: Side, by: &'static str) {
     let app = app.clone();
     let data = Arc::clone(data);
     let id = id.to_string();
@@ -157,7 +157,7 @@ pub fn spawn_judged(app: &AppHandle, data: &Arc<UserData>, id: &str, side: Side,
     }));
 }
 
-pub fn emit(app: &AppHandle) {
+pub fn emit<R: tauri::Runtime>(app: &AppHandle<R>) {
     crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
 }
 

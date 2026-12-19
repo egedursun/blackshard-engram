@@ -445,7 +445,7 @@ fn expected_bytes() -> u64 {
 }
 
 pub fn engine_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    let dir = app.path().resource_dir().ok()?.join("perception-engine");
+    let dir = crate::seams::resource_dir(app)?.join("perception-engine");
     (dir.join("engine").join("worker.py").is_file() && dir.join("vendor").join("lighthouse").is_dir()).then_some(dir)
 }
 
@@ -817,6 +817,12 @@ fn engine_error(kind: &str, reply: &Value) -> AppError {
             AppError::Model(crate::t!("core.perception.engine_error", detail = message.lines().next().filter(|l| !l.is_empty()).unwrap_or(&unknown)))
         }
     }
+}
+
+#[cfg(test)]
+pub fn test_assets(models_dir: &Path) -> Vec<crate::media_harness::TestAsset> {
+    let l = layout(models_dir);
+    ASSETS.iter().map(|a| crate::media_harness::TestAsset { path: model_path(&l, a), bytes: a.bytes, url: crate::media_harness::mirror_path(a.url) }).collect()
 }
 
 #[cfg(test)]
