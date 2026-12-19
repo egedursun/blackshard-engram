@@ -210,6 +210,142 @@ mod collective_integration {
     }
 }
 
+mod contact_integration {
+    mod integration {
+        use super::super::*;
+        use crate::collective::testkit::{self, Fake};
+        use base64::Engine as _;
+
+        fn text_of(r: &CallToolResult) -> String {
+            r.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n")
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn engram_contact_sends_letters_keeps_conversations_asks_before_paying_and_cleans_up_after_a_refusal() {
+            use tauri::Listener;
+            let fake = Fake::current().await;
+            let p = testkit::profile("app-contact");
+            let (peer, peer_data) = p.another("Ayşe Kaya");
+            p.state.sign_in(&p.id, testkit::PASSWORD, 9).unwrap();
+            for id in [&p.id, &peer] {
+                crate::collective::save(&p.state, id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            }
+            testkit::started(&p);
+            let them = crate::collective::talk::Me::of(&p.state, &peer_data).unwrap();
+            let their_key = hex::encode(them.key.verifying_key().to_bytes());
+            fake.json("PUT", "/v1/messages/*", Value::Null);
+            fake.json("POST", "/v1/messages/*", Value::Null);
+            fake.on("POST", collective_protocol::conversations::paths::MESSAGES, |seen| testkit::ok(json!({ "id": seen.json()["id"], "held_micro": 1_500_000, "parts": 1 })));
+            fake.json("GET", "/v1/profiles/{id}", json!({ "id": peer, "name": "Ayşe Kaya", "photo": null, "public_key": their_key }));
+            fake.json("DELETE", "/v1/messages/{id}", Value::Null);
+            let card = "## Kimlik\n- **Ad:** Ayşe\n\n## Değerler\n- Dürüstlük";
+            fake.json("POST", collective_protocol::discovery::paths::INSPECT, json!({ "people": [{ "id": peer, "found": true, "name": "Ayşe Kaya", "photo": null, "specters": [{ "id": "bond", "kind": "bond", "name": null, "card": card, "price_micro": 1_500_000, "model": null, "workspace": false, "prestige": null, "online": true }] }] }));
+            let app = p.app();
+            p.state.tools.attach_test(app.handle().clone());
+            let hub = p.state.active_tools().unwrap();
+            hub.attach_test(app.handle().clone());
+            hub.approvals().set_owner("");
+            let session = crate::chat::store::create_session(&p.data.conn().unwrap(), "Masa", 1).unwrap().id;
+            let chat = Caller::Chat(session.clone());
+            let call = |caller: Caller, name: &'static str, args: Value| {
+                let (hub, data) = (hub.clone(), Arc::clone(&p.data));
+                async move {
+                    let r = hub.call(&data, &caller, name, args).await;
+                    (r.is_error != Some(true), text_of(&r))
+                }
+            };
+            let sent = || fake.seen("POST", collective_protocol::conversations::paths::MESSAGES).len();
+            let letter = |extra: Value| {
+                let mut args = json!({ "to": peer.to_uppercase(), "specters": ["bond", "bond"], "price": 0, "message": "Kitabı bitirdin mi?" });
+                for (k, v) in extra.as_object().unwrap() {
+                    args[k] = v.clone();
+                }
+                args
+            };
+            let (ok, said) = call(chat.clone(), "engram_contact", json!({ "to": peer, "message": "Merhaba" })).await;
+            assert!(!ok && said == crate::t!("core.collective.tools.contact_incomplete"), "{said}");
+            let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({}))).await;
+            assert!(ok, "{said}");
+            let first = json_in(&said);
+            assert_eq!((first["status"].as_str(), first["held_credits"].as_f64()), (Some("sent"), Some(1.5)));
+            let conversation = first["conversation"].as_str().unwrap().to_string();
+            assert!(fake.seen("POST", collective_protocol::conversations::paths::MESSAGES)[0].json().to_string().contains(&peer), "the letter goes to the person asked for, whatever case the id came in");
+            let (_, again) = call(chat.clone(), "engram_contact", letter(json!({ "message": "Bir de şu" }))).await;
+            assert_eq!(json_in(&again)["conversation"].as_str(), Some(conversation.as_str()), "the same chat keeps writing in the same conversation");
+            let (_, fresh) = call(chat.clone(), "engram_contact", letter(json!({ "new": true }))).await;
+            assert_ne!(json_in(&fresh)["conversation"].as_str(), Some(conversation.as_str()), "new starts another conversation");
+            let (_, named) = call(chat.clone(), "engram_contact", letter(json!({ "conversation": conversation }))).await;
+            assert_eq!(json_in(&named)["conversation"].as_str(), Some(conversation.as_str()));
+            let attached = base64::engine::general_purpose::STANDARD.encode("liste: elma, armut");
+            let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({ "files": [{ "name": "liste.txt", "data": format!("data:text/plain;base64,{attached}") }] }))).await;
+            assert!(ok, "a file the clone hands over travels with the letter: {said}");
+            assert_eq!(sent(), 5);
+            for (files, expected) in [
+                (json!([{ "data": attached }]), crate::t!("core.collective.tools.contact_file_name")),
+                (json!([{ "name": "bos.txt", "data": "" }]), crate::t!("core.collective.tools.contact_file_data", name = "bos.txt")),
+                (json!([{ "name": "bozuk.txt", "data": "%%%" }]), crate::t!("core.collective.tools.contact_file_data", name = "bozuk.txt")),
+                (json!([5]), crate::t!("core.collective.tools.contact_missing_files")),
+                (json!(["0123456789abcdef0123456789abcdef"]), crate::t!("core.collective.tools.contact_missing_files")),
+                (json!(vec!["x"; crate::collective::cards::MAX_FILES + 1]), crate::t!("core.commands.chat.too_many_attachments")),
+            ] {
+                let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({ "files": files }))).await;
+                assert!(!ok && said == expected, "{files}: {said}");
+            }
+            assert_eq!(sent(), 5, "nothing leaves while the files are wrong");
+
+            let approvals = hub.clone();
+            app.listen_any(crate::tools::approval::EVENT, move |event| {
+                let asked: Value = serde_json::from_str(event.payload()).unwrap_or_default();
+                if let Some(id) = asked["id"].as_str() {
+                    approvals.approvals().decide(id, crate::tools::approval::Choice::Deny);
+                }
+            });
+            let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({ "price": 1.5 }))).await;
+            assert!(!ok && said == crate::t!("core.collective.tools.contact_denied"), "a paid letter waits for the person, who said no: {said}");
+            crate::collective::outgoing::set_paid_without_asking(&p.data, true).unwrap();
+            let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({ "price": 1.5 }))).await;
+            assert!(ok, "with paying allowed the letter goes at once: {said}");
+            assert_eq!(fake.seen("POST", collective_protocol::conversations::paths::MESSAGES).last().unwrap().json()["price_micro"], 1_500_000);
+
+            let api = Caller::Api(std::sync::Arc::new(crate::agent::SpeakerCell::default()));
+            let sessions = || crate::chat::store::list_sessions(&p.data.conn().unwrap()).unwrap().len();
+            let before = sessions();
+            let (ok, said) = call(api.clone(), "engram_contact", letter(json!({}))).await;
+            assert!(ok, "{said}");
+            assert!(json_in(&said)["note"].as_str().is_some_and(|n| !n.contains("Don't wait")), "an API caller is told where the reply arrives: {said}");
+            assert_eq!(sessions(), before + 1, "a contact from outside gets its own chat");
+            let remote = crate::chat::store::list_sessions(&p.data.conn().unwrap()).unwrap().into_iter().find(|s| s.title.contains("Ayşe Kaya") && s.title.contains("API")).expect("the chat is named after the person and the way in");
+            let recorded = crate::chat::store::messages(&p.data.conn().unwrap(), &remote.id).unwrap();
+            assert_eq!((recorded.len(), recorded[0].content["origin"]["kind"].as_str()), (1, Some("remote_contact")));
+            call(api.clone(), "engram_contact", letter(json!({ "message": "Ek not" }))).await;
+            assert_eq!(sessions(), before + 1, "the next contact from outside continues that chat");
+            fake.fail("POST", collective_protocol::conversations::paths::MESSAGES, 409, collective_protocol::ErrorCode::InsufficientBalance);
+            let (ok, _) = call(api.clone(), "engram_contact", letter(json!({ "new": true }))).await;
+            assert!(!ok);
+            assert_eq!(sessions(), before + 1, "a contact the server refused leaves no empty chat behind");
+            let orphans: i64 = p.data.conn().unwrap().query_row("SELECT (SELECT COUNT(*) FROM collective_threads t WHERE NOT EXISTS (SELECT 1 FROM chat_sessions s WHERE s.id = t.session_id)) + (SELECT COUNT(*) FROM collective_messages m WHERE NOT EXISTS (SELECT 1 FROM chat_sessions s WHERE s.id = m.session_id))", [], |r| r.get(0)).unwrap();
+            assert_eq!(orphans, 0, "nothing of the removed chat is left pointing at it");
+
+            let (ok, said) = call(chat.clone(), "engram_card", json!({ "id": peer, "specter": "bond" })).await;
+            assert!(ok && said.contains("Kimlik") && said.contains("Değerler"), "{said}");
+            let (ok, said) = call(chat.clone(), "engram_card", json!({ "id": peer, "specter": "bond", "section": "Sağlık" })).await;
+            assert!(!ok && said.contains("Kimlik"), "{said}");
+            let (ok, said) = call(chat.clone(), "engram_save", json!({ "id": peer })).await;
+            assert!(ok && said.contains("Ayşe Kaya"), "{said}");
+            let (ok, said) = call(chat.clone(), "engram_list", json!({ "page": 1 })).await;
+            assert!(ok, "{said}");
+            let listed = json_in(&said[said.find("{\"page").unwrap()..]);
+            let person = listed["people"].as_array().unwrap().iter().find(|x| x["id"] == peer.as_str()).cloned().expect("the saved person is listed");
+            assert_eq!((person["saved"].as_bool(), person["reachable"].as_bool(), person["online"].as_bool(), person["specters"][0]["price_per_reply_credits"].as_f64()), (Some(true), Some(true), Some(true), Some(1.5)));
+            assert!(call(chat.clone(), "engram_delete", json!({ "id": peer })).await.0);
+            assert!(!crate::collective::threads::person(&p.data.conn().unwrap(), &peer).unwrap().unwrap().saved);
+            call(chat.clone(), "engram_block", json!({ "id": peer, "blocked": true })).await;
+            assert!(crate::collective::threads::person(&p.data.conn().unwrap(), &peer).unwrap().unwrap().blocked);
+            assert!(fake.all().iter().all(|s| !s.path.contains("7900")));
+        }
+    }
+}
+
 #[cfg(unix)]
 mod media_integration {
     mod integration {

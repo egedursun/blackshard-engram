@@ -422,8 +422,16 @@ async fn contact<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &V
     let result = contact_once(ctx, state, args, &mut made).await;
     if let (Some(session), Some(true)) = (made, result.is_error) {
         if let Ok(conn) = ctx.data.conn() {
-            let empty = conn.query_row("SELECT NOT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1) AND NOT EXISTS (SELECT 1 FROM collective_threads WHERE session_id = ?1)", rusqlite::params![session], |r| r.get::<_, bool>(0)).unwrap_or(false);
+            let empty = conn
+                .query_row(
+                    "SELECT NOT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1) AND NOT EXISTS (SELECT 1 FROM collective_messages WHERE session_id = ?1 AND state NOT IN ('dropped', 'cancelled'))",
+                    rusqlite::params![session],
+                    |r| r.get::<_, bool>(0),
+                )
+                .unwrap_or(false);
             if empty {
+                let _ = conn.execute("DELETE FROM collective_messages WHERE session_id = ?1", rusqlite::params![session]);
+                let _ = conn.execute("DELETE FROM collective_threads WHERE session_id = ?1", rusqlite::params![session]);
                 let _ = crate::chat::store::delete_session(&conn, &session);
             }
         }
