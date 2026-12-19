@@ -56,7 +56,7 @@ fn live(state: &AppState, profile: &str) -> Option<std::sync::Arc<UserData>> {
     super::load(state, profile).started.then(|| std::sync::Arc::clone(&runtime.data))
 }
 
-async fn session(app: &tauri::AppHandle, state: &AppState, data: &std::sync::Arc<UserData>, stop: &tokio_util::sync::CancellationToken) -> Result<(), String> {
+async fn session<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &AppState, data: &std::sync::Arc<UserData>, stop: &tokio_util::sync::CancellationToken) -> Result<(), String> {
     let key = super::sync::signing_key(state, &data.vault).map_err(|e| e.to_string())?;
     let base = super::client::server_url().map_err(|e| e.to_string())?;
     let request = Request {
@@ -121,7 +121,7 @@ async fn session(app: &tauri::AppHandle, state: &AppState, data: &std::sync::Arc
     }
 }
 
-pub fn ensure(app: &tauri::AppHandle, profile: &str) {
+pub fn ensure<R: tauri::Runtime>(app: &tauri::AppHandle<R>, profile: &str) {
     if super::client::server_url().is_err() {
         return;
     }

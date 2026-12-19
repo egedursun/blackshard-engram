@@ -138,7 +138,7 @@ fn read_piece(path: &Path, offset: u64, size: u64) -> crate::error::AppResult<Ve
 
 pub type Report = Arc<dyn Fn(&'static str, u64, u64) + Send + Sync>;
 
-fn reporter(app: &AppHandle, profile: &str) -> Report {
+fn reporter<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) -> Report {
     let app = app.clone();
     let profile = profile.to_string();
     Arc::new(move |phase, done, total| crate::alerts::emit_shown(&app, &profile, super::SYNC_EVENT, Progress { profile_id: profile.clone(), phase, done, total }))
@@ -463,7 +463,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     Ok(Outcome { uploaded: total })
 }
 
-pub async fn run_logged(app: &AppHandle, profile: &str) {
+pub async fn run_logged<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let state = state.inner().clone();
     let Some(runtime) = state.runtime(profile) else { return };

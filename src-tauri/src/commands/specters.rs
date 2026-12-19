@@ -72,7 +72,7 @@ pub(crate) fn view(conn: &rusqlite::Connection, book: Book) -> AppResult<Specter
     })
 }
 
-async fn change(app: &AppHandle, state: &AppState, tenant: Arc<UserData>, reindex: bool, edit: impl FnOnce(&rusqlite::Connection, &str) -> AppResult<Book> + Send + 'static) -> AppResult<SpectersView> {
+async fn change<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, reindex: bool, edit: impl FnOnce(&rusqlite::Connection, &str) -> AppResult<Book> + Send + 'static) -> AppResult<SpectersView> {
     let inner = state.clone();
     let data = Arc::clone(&tenant);
     let result = blocking(move || {
@@ -137,7 +137,7 @@ pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView>
 }
 
 #[crate::command]
-pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: String, description: String, fields: Vec<u16>, mode: Mode) -> AppResult<SpectersView> {
+pub async fn specters_create<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, name: String, description: String, fields: Vec<u16>, mode: Mode) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     super::engrave::ensure_tagging(&state)?;
     super::engrave::ensure_model(&state, &tenant).await?;
@@ -154,8 +154,10 @@ pub async fn specters_create(app: AppHandle, state: State<'_, AppState>, name: S
         let data = Arc::clone(&tenant);
         let inner = state.inner().clone();
         blocking(move || inner.engrave.add_custom(&data, &id, now_ms())).await?;
-        crate::engrave::resume_pending(&app, &state, Arc::clone(&tenant));
-        crate::engrave::emit(&app, &tenant);
+        if let Some(desktop) = (&app as &dyn std::any::Any).downcast_ref::<AppHandle<tauri::Wry>>() {
+            crate::engrave::resume_pending(desktop, &state, Arc::clone(&tenant));
+            crate::engrave::emit(desktop, &tenant);
+        }
     }
     Ok(view)
 }
@@ -173,7 +175,7 @@ pub async fn specters_card(state: State<'_, AppState>, id: String) -> AppResult<
 }
 
 #[crate::command]
-pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> AppResult<SpectersView> {
+pub async fn specters_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     let profile = tenant.profile_id.clone();
     let gone = id.clone();
@@ -184,7 +186,7 @@ pub async fn specters_delete(app: AppHandle, state: State<'_, AppState>, id: Str
 }
 
 #[crate::command]
-pub async fn specters_update(app: AppHandle, state: State<'_, AppState>, id: String, patch: Patch) -> AppResult<SpectersView> {
+pub async fn specters_update<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, patch: Patch) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     let reindex = patch.mode.is_some();
     if patch.workspace == Some(true) && specters::workspace_supported() && !crate::tools::computer::room::available() {
@@ -194,13 +196,13 @@ pub async fn specters_update(app: AppHandle, state: State<'_, AppState>, id: Str
 }
 
 #[crate::command]
-pub async fn specters_set_paused(app: AppHandle, state: State<'_, AppState>, paused: bool) -> AppResult<SpectersView> {
+pub async fn specters_set_paused<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, paused: bool) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     change(&app, &state, tenant, false, move |conn, _| specters::set_paused(conn, paused)).await
 }
 
 #[crate::command]
-pub async fn specters_set_on(app: AppHandle, state: State<'_, AppState>, id: String, on: bool) -> AppResult<SpectersView> {
+pub async fn specters_set_on<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String, on: bool) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;
     if on {
         if !collective::load(&state, &tenant.profile_id).started {
@@ -419,4 +421,61 @@ fn prepare_workspace() -> AppResult<()> {
         return crate::tools::computer::room::linux::allow_userns().map_err(AppError::Validation);
     }
     Err(AppError::Validation(crate::t!("core.specters.workspace_unavailable")))
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::caller::Caller;
+        use crate::collective::testkit::{self, Fake};
+        use tauri::Manager;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn specters_are_listed_changed_created_and_deleted_through_their_commands() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("commands-specters");
+            let app = p.app();
+            let handle = app.handle().clone();
+            let state = || app.state::<AppState>();
+            let book = specters_get(Caller::current(), state()).await.unwrap();
+            assert_eq!(book.specters.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["legacy", "bond", "expert", "probe"]);
+            assert!(book.specters.iter().all(|s| !s.on && !s.card));
+            let schema = specters_schema(Caller::current());
+            assert!(!schema.sections.is_empty() && schema.presets.contains_key("bond"));
+            let paused = specters_set_paused(Caller::current(), handle.clone(), state(), true).await.unwrap();
+            assert!(paused.paused);
+            specters_set_paused(Caller::current(), handle.clone(), state(), false).await.unwrap();
+            let changed = specters_update(Caller::current(), handle.clone(), state(), "bond".into(), Patch { everyone: Some(true), price_micro: Some(1_500_000), ..Default::default() }).await.unwrap();
+            let bond = changed.specters.iter().find(|s| s.id == "bond").unwrap();
+            assert!(bond.everyone && bond.price_micro == 1_500_000);
+            assert!(specters_update(Caller::current(), handle.clone(), state(), "bond".into(), Patch { price_micro: Some(-1), ..Default::default() }).await.is_err());
+            let on = specters_set_on(Caller::current(), handle.clone(), state(), "bond".into(), true).await;
+            assert!(on.is_err() || on.unwrap().specters.iter().any(|s| s.id == "bond"), "turning on needs a written card or says why");
+            let description = "Okuduğum kitaplar, sevdiğim yazarlar ve kitaplar üzerine düşüncelerim. Kitap kulübündeki arkadaşlar için; iş ve sağlık kapalı.";
+            assert!(specters_create(Caller::current(), handle.clone(), state(), " ".into(), description.into(), vec![1, 2], Mode::Soft).await.is_err(), "a Custom needs a name");
+            assert!(specters_create(Caller::current(), handle.clone(), state(), "Kitaplar".into(), "kısa".into(), vec![1, 2], Mode::Soft).await.is_err(), "and a real description");
+            let refused = specters_create(Caller::current(), handle.clone(), state(), "Kitaplar".into(), description.into(), vec![1, 2, 3], Mode::Hard).await;
+            assert!(refused.is_err(), "a Custom needs the tagging model to write its card");
+            let made_id = crate::specters::create(&p.data.conn().unwrap(), crate::specters::Draft { name: "Kitaplar".into(), description: description.into(), fields: vec![1, 2, 3], mode: Mode::Hard }, now_ms()).unwrap().id;
+            let made = specters_get(Caller::current(), state()).await.unwrap();
+            let custom = made.specters.iter().find(|s| s.id == made_id).unwrap();
+            assert_eq!((custom.name.as_deref(), custom.fields.len(), custom.on), (Some("Kitaplar"), 3, false));
+            assert!(specters_card(Caller::current(), state(), custom.id.clone()).await.unwrap().is_none());
+            let readiness = specters_readiness(Caller::current(), state(), custom.id.clone()).await.unwrap();
+            assert!(serde_json::to_value(&readiness).unwrap().is_object());
+            assert!(specters_hidden(Caller::current(), state()).await.unwrap().is_empty());
+            let hidden = specters_set_hidden(Caller::current(), state(), "answer:1".into(), true).await;
+            assert!(hidden.is_err() || hidden.unwrap().contains(&"answer:1".to_string()));
+            let limits = specters_limits(Caller::current(), state()).await.unwrap();
+            assert!(specters_set_limits(Caller::current(), state(), limits.limits).await.is_ok());
+            fake.json("GET", "/v1/profiles/{id}", serde_json::json!({ "id": "ab".repeat(16), "name": "Ayşe", "photo": null, "public_key": "" }));
+            assert!(specters_lookup(Caller::current(), state(), "bad".into()).await.is_err());
+            let sanctions = specters_sanctions(Caller::current(), state()).await.unwrap();
+            assert!(serde_json::to_value(&sanctions).unwrap().is_object());
+            let gone = specters_delete(Caller::current(), handle.clone(), state(), custom.id.clone()).await.unwrap();
+            assert!(gone.specters.iter().all(|s| s.kind != Kind::Custom));
+            assert!(specters_delete(Caller::current(), handle.clone(), state(), "bond".into()).await.is_err(), "a ready-made Specter can't be deleted");
+        }
+    }
 }

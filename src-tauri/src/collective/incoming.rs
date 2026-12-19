@@ -85,7 +85,7 @@ pub fn forget(profile: &str) {
     }
 }
 
-pub fn kick(app: &AppHandle, data: Arc<UserData>) {
+pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
     let start = with_desk(&data.profile_id, |d| {
         if d.pulling {
             d.again = true;
@@ -120,7 +120,7 @@ pub fn kick(app: &AppHandle, data: Arc<UserData>) {
     });
 }
 
-fn wake_next_hour(app: &AppHandle, data: &Arc<UserData>) {
+fn wake_next_hour<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     let next = (threads::hour_of(crate::commands::now_ms()) + 1) * 3_600_000;
     if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.wake_at, next) != next) {
         return;
@@ -135,7 +135,7 @@ fn wake_next_hour(app: &AppHandle, data: &Arc<UserData>) {
     });
 }
 
-fn emit(app: &AppHandle) {
+fn emit<R: tauri::Runtime>(app: &AppHandle<R>) {
     crate::alerts::emit_all(app, CHANGED_EVENT, ());
 }
 
@@ -157,7 +157,7 @@ async fn recover(me: &Me, data: &UserData) {
     }
 }
 
-async fn pull(app: &AppHandle, data: &Arc<UserData>) -> bool {
+async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bool {
     let Some(state) = app.try_state::<AppState>() else { return false };
     let Ok(me) = Me::of(&state, data) else { return false };
     if !with_desk(&data.profile_id, |d| std::mem::replace(&mut d.recovered, true)) {
@@ -266,7 +266,7 @@ pub(crate) fn serves(data: &UserData, from: &str, selection: &[String]) -> bool 
     !selection.is_empty() && selection.iter().all(|id| book.get(id).is_some_and(|s| s.on && (s.everyone || s.people.iter().any(|p| p.id == from))))
 }
 
-async fn run_owner(app: &AppHandle, data: &Arc<UserData>, turn: &threads::OwnerTurn) -> AppResult<()> {
+async fn run_owner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, turn: &threads::OwnerTurn) -> AppResult<()> {
     let state = app.state::<AppState>();
     threads::set_state(&*data.conn()?, &turn.id, "processing", None, crate::commands::now_ms())?;
     emit(app);
@@ -274,11 +274,11 @@ async fn run_owner(app: &AppHandle, data: &Arc<UserData>, turn: &threads::OwnerT
     let files: Vec<String> = turn.payload.get("files").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     let origin = turn.payload.get("origin").cloned();
     threads::set_asked(&*data.conn()?, &turn.id, &text)?;
-    let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), turn.session_id.clone(), text, files, None, origin).await?;
-    threads::set_chat_message(&*data.conn()?, &turn.id, &sent.assistant.id, crate::commands::now_ms())
+    let sent = super::turns::send(app, &state, Arc::clone(data), turn.session_id.clone(), text, files, origin).await?;
+    threads::set_chat_message(&*data.conn()?, &turn.id, &sent, crate::commands::now_ms())
 }
 
-pub async fn start_owner_turn(app: &AppHandle, data: &Arc<UserData>, session: &str, specters: Vec<String>, origin: Origin, payload: Value) -> Result<(), super::client::Fail> {
+pub async fn start_owner_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, specters: Vec<String>, origin: Origin, payload: Value) -> Result<(), super::client::Fail> {
     let state = app.state::<AppState>();
     let me = Me::of(&state, data)?;
     let thread = threads::thread_of_session(&*data.conn()?, session)?.filter(|t| t.direction == "in").ok_or_else(|| super::client::Fail::App(crate::error::AppError::Validation(crate::t!("core.collective.talk.unreachable"))))?;
@@ -304,7 +304,7 @@ pub async fn start_owner_turn(app: &AppHandle, data: &Arc<UserData>, session: &s
     Ok(())
 }
 
-pub async fn extra(app: &AppHandle, data: &Arc<UserData>, session: &str, text: &str) -> Option<AppResult<()>> {
+pub async fn extra<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, text: &str) -> Option<AppResult<()>> {
     let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in")?;
     let current = data.conn().ok().and_then(|c| threads::tracked_in(&c, session).ok()).and_then(|all| all.into_iter().rev().find(|t| t.direction == "in" && t.state == "processing"));
     let Some(current) = current else { return Some(Err(crate::error::AppError::Validation(crate::t!("core.collective.talk.extra_outside")))) };
@@ -324,7 +324,7 @@ pub async fn extra(app: &AppHandle, data: &Arc<UserData>, session: &str, text: &
     Some(sent)
 }
 
-pub async fn wake(app: &AppHandle, data: &Arc<UserData>, session: &str, text: String, files: Vec<String>, origin: Value) -> Option<AppResult<()>> {
+pub async fn wake<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, text: String, files: Vec<String>, origin: Value) -> Option<AppResult<()>> {
     let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in")?;
     let state = app.state::<AppState>();
     let spent = data.conn().ok().and_then(|c| threads::chain_of_session(&c, session).ok().flatten().map(|chain| threads::chain_tokens(&c, &chain).unwrap_or(0))).unwrap_or(0);
@@ -335,7 +335,7 @@ pub async fn wake(app: &AppHandle, data: &Arc<UserData>, session: &str, text: St
     Some(start_owner_turn(app, data, session, thread.specters.clone(), Origin::Work, payload).await.map_err(talk::failure))
 }
 
-async fn keep_for_later(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread: &Thread, text: &str, files: &[String], origin: &Value) -> AppResult<()> {
+async fn keep_for_later<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, text: &str, files: &[String], origin: &Value) -> AppResult<()> {
     {
         let (mut stored, _) = crate::chat::prepare_turn(data, &thread.session_id, text, files, None)?;
         stored["origin"] = origin.clone();
@@ -369,7 +369,7 @@ fn session_for(data: &UserData, incoming: &Incoming, now: i64) -> AppResult<Thre
     Ok(thread)
 }
 
-async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> AppResult<()> {
+async fn begin<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, incoming: &Incoming) -> AppResult<()> {
     let state = app.state::<AppState>();
     let me = Me::of(&state, data)?;
     let letter = match talk::read(&me, incoming).await {
@@ -414,8 +414,8 @@ async fn begin(app: &AppHandle, data: &Arc<UserData>, incoming: &Incoming) -> Ap
     }
     let standing = super::ratings::caller(&state, data, &incoming.from).await.flatten();
     let origin = json!({ "kind": "collective", "from": incoming.from, "name": incoming.name, "message": incoming.id, "specters": incoming.specters, "price_micro": incoming.price_micro, "standing": standing });
-    let sent = crate::commands::chat::send_as(app, &state, Arc::clone(data), thread.session_id.clone(), text, files, None, Some(origin)).await?;
-    threads::set_chat_message(&*data.conn()?, &incoming.id, &sent.assistant.id, crate::commands::now_ms())?;
+    let sent = super::turns::send(app, &state, Arc::clone(data), thread.session_id.clone(), text, files, Some(origin)).await?;
+    threads::set_chat_message(&*data.conn()?, &incoming.id, &sent, crate::commands::now_ms())?;
     Ok(())
 }
 
@@ -451,7 +451,7 @@ pub fn count_usage(data: &UserData, session: &str, usage: Option<&Value>) {
     count(data, session, tokens_of(usage));
 }
 
-pub fn after_turn(app: &AppHandle, data: &Arc<UserData>, message: &crate::chat::store::Message) {
+pub fn after_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, message: &crate::chat::store::Message) {
     let Ok(conn) = data.conn() else { return };
     let Ok(Some(tracked)) = threads::tracked_by_chat(&conn, &message.id) else { return };
     if tracked.direction != "in" || tracked.state != "processing" {
@@ -469,7 +469,7 @@ pub fn after_turn(app: &AppHandle, data: &Arc<UserData>, message: &crate::chat::
     });
 }
 
-async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Tracked, message: &crate::chat::store::Message) {
+async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tracked: &threads::Tracked, message: &crate::chat::store::Message) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let Ok(me) = Me::of(&state, data) else { return };
     let now = crate::commands::now_ms();
@@ -518,3 +518,184 @@ async fn deliver(app: &AppHandle, data: &Arc<UserData>, tracked: &threads::Track
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reply_letter_keeps_only_the_text_blocks_and_tokens_count_cached_input_less() {
+        let letter = reply_letter(&json!({ "blocks": [{ "type": "text", "text": " Merhaba " }, { "type": "tool", "name": "x" }, { "type": "text", "text": "" }, { "type": "text", "text": "Görüşürüz" }] }));
+        assert_eq!(letter.head.text, "Merhaba\n\nGörüşürüz");
+        assert_eq!(reply_letter(&json!({})).head.text, "");
+        assert_eq!(tokens_of(None), 0);
+        assert!(tokens_of(Some(&json!({ "inputTokens": 1000, "outputTokens": 10 }))) >= tokens_of(Some(&json!({ "inputTokens": 1000, "cachedTokens": 900, "outputTokens": 10 }))));
+        let limits = Limits::default();
+        assert!(limits.is_sound());
+        assert!(!Limits { total_tokens: 1, ..limits }.is_sound());
+    }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit::{self, Fake};
+        use crate::collective::turns::testing as turns;
+        use std::collections::HashMap;
+
+        struct World {
+            fake: Fake,
+            owner: testkit::Profile,
+            caller: Me,
+            caller_id: String,
+            app: tauri::App<tauri::test::MockRuntime>,
+            parts: Arc<std::sync::Mutex<HashMap<String, Vec<u8>>>>,
+        }
+
+        async fn world(tag: &str) -> World {
+            let fake = Fake::current().await;
+            let owner = testkit::profile(tag);
+            let (caller_id, caller_data) = owner.another("Ayşe Kaya");
+            owner.state.sign_in(&owner.id, testkit::PASSWORD, 9).unwrap();
+            for id in [&owner.id, &caller_id] {
+                crate::collective::save(&owner.state, id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            }
+            let caller = Me::of(&owner.state, &caller_data).unwrap();
+            {
+                let conn = owner.data.conn().unwrap();
+                crate::specters::update(&conn, &owner.id, "bond", crate::specters::Patch { everyone: Some(true), ..Default::default() }).unwrap();
+                crate::specters::set_on(&conn, "bond", true).unwrap();
+            }
+            let parts: Arc<std::sync::Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
+            let store = Arc::clone(&parts);
+            fake.on("PUT", "/v1/messages/*", move |seen| {
+                store.lock().unwrap().insert(seen.path.clone(), seen.body.clone());
+                testkit::ok(Value::Null)
+            });
+            let kept = Arc::clone(&parts);
+            fake.on("GET", "/v1/messages/*", move |seen| match kept.lock().unwrap().get(&seen.path) {
+                Some(bytes) => (200, bytes.clone()),
+                None => testkit::error(404, ErrorCode::UnknownId),
+            });
+            fake.json("POST", "/v1/messages/*", Value::Null);
+            fake.on("POST", "/v1/messages/{id}/replies", |seen| testkit::ok(json!({ "parts": 1, "held_micro": 0, "echo": seen.json()["id"] })));
+            fake.json("POST", "/v1/copies/{id}/callers", json!({ "callers": [] }));
+            fake.json("PUT", "/v1/copies/{id}/inbox-limits", Value::Null);
+            fake.json("PUT", "/v1/copies/{id}/blocks", Value::Null);
+            let key = hex::encode(caller.key.verifying_key().to_bytes());
+            let caller_profile = caller_id.clone();
+            fake.on("GET", "/v1/profiles/{id}", move |_| testkit::ok(json!({ "id": caller_profile, "name": "Ayşe Kaya", "photo": null, "public_key": key })));
+            let app = owner.app();
+            World { fake, owner, caller, caller_id, app, parts }
+        }
+
+        async fn queue(w: &World, text: &str) -> Incoming {
+            let id = talk::new_id();
+            let owner_me = Me::of(&w.owner.state, &w.owner.data).unwrap();
+            let to_key = hex::encode(owner_me.key.verifying_key().to_bytes());
+            w.fake.on("POST", collective_protocol::conversations::paths::MESSAGES, |seen| testkit::ok(json!({ "id": seen.json()["id"], "held_micro": 0, "parts": 1 })));
+            let conversation = "ab12".repeat(8);
+            talk::send(&w.caller, talk::Outgoing { id: &id, to: &w.owner.id, to_key: &to_key, conversation: &conversation, specters: &["bond".to_string()], price_micro: 0, letter: &Letter::text(text), sent_by: collective_protocol::conversations::SentBy::Human }).await.unwrap();
+            let bytes = w.parts.lock().unwrap().iter().find(|(k, _)| k.contains(&id)).map(|(_, v)| v.len()).unwrap_or(0) as u64;
+            Incoming { id, conversation, from: w.caller_id.clone(), from_key: hex::encode(w.caller.key.verifying_key().to_bytes()), name: "Ayşe Kaya".into(), photo: None, specters: vec!["bond".into()], price_micro: 0, bytes, parts: 1, queued_at: 1, started: false }
+        }
+
+        async fn until(what: &str, mut done: impl FnMut() -> bool) {
+            let started = std::time::Instant::now();
+            while !done() {
+                assert!(started.elapsed() < std::time::Duration::from_secs(10), "timed out waiting for {what}");
+                tokio::task::yield_now().await;
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_queued_message_is_claimed_answered_and_the_reply_goes_back_sealed() {
+            let w = world("incoming-answer").await;
+            let incoming = queue(&w, "Merhaba Deniz, nasılsın?").await;
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            until("the turn", || !turns::sent().is_empty()).await;
+            let sent = turns::sent()[0].clone();
+            assert_eq!(sent.text, "Merhaba Deniz, nasılsın?");
+            assert_eq!(sent.origin.as_ref().unwrap()["from"], w.caller_id.as_str());
+            assert!(!w.fake.seen("POST", &collective_protocol::conversations::paths::claim(&incoming.id)).is_empty(), "the message is claimed before it is read");
+            let conn = w.owner.data.conn().unwrap();
+            let tracked = threads::tracked(&conn, &incoming.id).unwrap().unwrap();
+            assert_eq!((tracked.state.as_str(), tracked.chat_message.as_deref()), ("processing", Some(sent.reply.as_str())));
+            let thread = threads::thread_of_session(&conn, &sent.session).unwrap().unwrap();
+            assert_eq!((thread.peer.as_str(), thread.direction.as_str()), (w.caller_id.as_str(), "in"));
+            assert_eq!(threads::person(&conn, &w.caller_id).unwrap().unwrap().name, "Ayşe Kaya");
+            assert_eq!(busy(&w.owner.id), 1);
+            let message = crate::chat::store::get_message(&conn, &sent.reply).unwrap().unwrap();
+            drop(conn);
+            after_turn(w.app.handle(), &w.owner.data, &message);
+            until("the reply", || !w.fake.seen("POST", &collective_protocol::conversations::paths::finish(&incoming.id)).is_empty()).await;
+            until("the answered state", || threads::tracked(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().unwrap().state == "answered").await;
+            assert_eq!(w.fake.seen("POST", &collective_protocol::conversations::paths::finish(&incoming.id))[0].json(), json!({ "sent": true }));
+            let reply_id = w.fake.seen("POST", "/v1/messages/{id}/replies")[0].json()["id"].as_str().unwrap().to_string();
+            let owner_key = hex::encode(Me::of(&w.owner.state, &w.owner.data).unwrap().key.verifying_key().to_bytes());
+            let back = talk::read_reply(&w.caller, &incoming.id, &reply_id, 1, &owner_key).await.unwrap();
+            assert_eq!(back.head.text, "Cevap: Merhaba Deniz, nasılsın?");
+            assert_eq!(threads::exchange(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().1, "Cevap: Merhaba Deniz, nasılsın?");
+            until("the desk to empty", || busy(&w.owner.id) == 0).await;
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn nobody_is_served_by_a_paused_or_closed_specter_or_once_blocked() {
+            let w = world("incoming-refused").await;
+            let incoming = queue(&w, "Selam").await;
+            assert!(serves(&w.owner.data, &w.caller_id, &["bond".to_string()]));
+            assert!(!serves(&w.owner.data, &w.caller_id, &[]), "a message must name a Specter");
+            assert!(!serves(&w.owner.data, &w.caller_id, &["expert".to_string()]), "a Specter that is off serves nobody");
+            let conn = w.owner.data.conn().unwrap();
+            crate::specters::set_paused(&conn, true).unwrap();
+            assert!(!serves(&w.owner.data, &w.caller_id, &["bond".to_string()]));
+            crate::specters::set_paused(&conn, false).unwrap();
+            threads::remember(&conn, &w.caller_id, "Ayşe", None, 1).unwrap();
+            threads::set_blocked(&conn, &w.caller_id, true, 2).unwrap();
+            assert!(!serves(&w.owner.data, &w.caller_id, &["bond".to_string()]));
+            drop(conn);
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            until("the inbox read", || !w.fake.seen("GET", collective_protocol::conversations::paths::INBOX).is_empty()).await;
+            until("the pull to end", || with_desk(&w.owner.id, |d| !d.pulling)).await;
+            assert!(turns::sent().is_empty() && w.fake.seen("POST", &collective_protocol::conversations::paths::claim(&incoming.id)).is_empty(), "a blocked caller's message is left in the queue");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_hourly_token_limit_holds_messages_and_a_model_failure_requeues_them() {
+            let w = world("incoming-limits").await;
+            let incoming = queue(&w, "Uzun bir soru").await;
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
+            let tight = Limits { engram_tokens: 10, total_tokens: 20, ..Limits::default() };
+            save_limits(&w.owner.data, &tight).unwrap();
+            assert_eq!(limits(&w.owner.data), tight);
+            threads::add_tokens(&w.owner.data.conn().unwrap(), &w.caller_id, 15, crate::commands::now_ms()).unwrap();
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            until("the pull", || !w.fake.seen("GET", collective_protocol::conversations::paths::INBOX).is_empty()).await;
+            until("the pull to end", || with_desk(&w.owner.id, |d| !d.pulling)).await;
+            assert!(turns::sent().is_empty(), "a caller over its hourly tokens waits");
+            assert!(with_desk(&w.owner.id, |d| d.wake_at > 0), "the desk wakes again next hour");
+            save_limits(&w.owner.data, &Limits::default()).unwrap();
+            turns::refuse(true);
+            w.fake.json("POST", "/v1/messages/{id}/requeue", Value::Null);
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            until("the requeue", || !w.fake.seen("POST", &collective_protocol::conversations::paths::requeue(&incoming.id)).is_empty()).await;
+            until("the desk to empty", || busy(&w.owner.id) == 0).await;
+            turns::refuse(false);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_letter_that_doesnt_open_is_finished_unsent_and_a_bad_seal_is_noted_in_the_chat() {
+            let w = world("incoming-bad").await;
+            let mut incoming = queue(&w, "x").await;
+            incoming.from_key = hex::encode(Me::of(&w.owner.state, &w.owner.data).unwrap().key.verifying_key().to_bytes());
+            w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
+            kick(w.app.handle(), Arc::clone(&w.owner.data));
+            until("the finish", || !w.fake.seen("POST", &collective_protocol::conversations::paths::finish(&incoming.id)).is_empty()).await;
+            assert_eq!(w.fake.seen("POST", &collective_protocol::conversations::paths::finish(&incoming.id))[0].json(), json!({ "sent": false }));
+            assert!(turns::sent().is_empty());
+            forget(&w.owner.id);
+            assert_eq!(busy(&w.owner.id), 0);
+        }
+    }
+}

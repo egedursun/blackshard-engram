@@ -29,7 +29,7 @@ fn with_pull<R>(profile: &str, f: impl FnOnce(&mut Pull) -> R) -> R {
     f(pulls.entry(profile.to_string()).or_default())
 }
 
-pub fn kick(app: &AppHandle, data: Arc<UserData>) {
+pub fn kick<R: tauri::Runtime>(app: &AppHandle<R>, data: Arc<UserData>) {
     let start = with_pull(&data.profile_id, |p| {
         if p.pulling {
             p.again = true;
@@ -75,11 +75,11 @@ pub fn reason_name(reason: DropReason) -> &'static str {
     }
 }
 
-fn emit(app: &AppHandle) {
+fn emit<R: tauri::Runtime>(app: &AppHandle<R>) {
     crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
 }
 
-async fn pull(app: &AppHandle, data: &Arc<UserData>) {
+async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let Ok(me) = Me::of(&state, data) else { return };
     let Ok(outbox) = talk::outbox(&me).await else { return };
@@ -92,7 +92,7 @@ async fn pull(app: &AppHandle, data: &Arc<UserData>) {
     emit(app);
 }
 
-async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me, event: &Event) -> AppResult<()> {
+async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, me: &Me, event: &Event) -> AppResult<()> {
     let now = crate::commands::now_ms();
     if event.happened == Happened::Closed {
         let conn = data.conn()?;
@@ -154,7 +154,7 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
                     _ => crate::t!("ai.chat.collective_dropped", name = name),
                 };
                 if super::incoming::wake(app, data, &thread.session_id, text.clone(), Vec::new(), origin.clone()).await.is_none() {
-                    let _ = crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), None, Some(origin)).await;
+                    let _ = super::turns::send(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), Some(origin)).await;
                 }
             }
             let refused = match reason {
@@ -170,7 +170,7 @@ async fn handle(app: &AppHandle, state: &AppState, data: &Arc<UserData>, me: &Me
     Ok(())
 }
 
-async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter) -> AppResult<()> {
+async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter) -> AppResult<()> {
     let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
     let text = letter.head.text.clone();
     let files = super::cards::stage(data, &thread.session_id, letter).await;
@@ -180,7 +180,7 @@ async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread:
         if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone()).await {
             return done;
         }
-        crate::commands::chat::send_as(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() && files.is_empty() { "…".into() } else { text }, files, None, Some(origin)).await?;
+        super::turns::send(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() && files.is_empty() { "…".into() } else { text }, files, Some(origin)).await?;
         return Ok(());
     }
     let attachments = if files.is_empty() { json!([]) } else { crate::chat::prepare_turn(data, &thread.session_id, "", &files, None)?.0["attachments"].take() };
@@ -199,11 +199,11 @@ async fn arrive(app: &AppHandle, state: &AppState, data: &Arc<UserData>, thread:
     Ok(())
 }
 
-fn notice(app: &AppHandle, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, text: &str) -> AppResult<()> {
+fn notice<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, text: &str) -> AppResult<()> {
     notice_in(app, data, &thread.session_id, &tracked.peer, &tracked.id, text)
 }
 
-pub(super) fn notice_in(app: &AppHandle, data: &Arc<UserData>, session: &str, peer: &str, message: &str, text: &str) -> AppResult<()> {
+pub(super) fn notice_in<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, peer: &str, message: &str, text: &str) -> AppResult<()> {
     let conn = data.conn()?;
     let content = json!({ "blocks": [{ "type": "text", "text": text }], "origin": { "kind": "collective_notice", "peer": peer, "message": message } });
     let now = crate::commands::now_ms();
@@ -339,6 +339,107 @@ mod tests {
             let sent: Vec<String> = fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect();
             assert_eq!(sent, [format!("DELETE /v1/conversations/{conversation}")]);
             assert!(fake.all().iter().all(|s| !s.path.starts_with(collective_protocol::conversations::paths::INBOX)));
+        }
+    
+        fn event(id: i64, message: &str, conversation: &str, with: &str, happened: Happened) -> serde_json::Value {
+            serde_json::to_value(Event { id, message: message.into(), conversation: conversation.into(), with: with.into(), at: id, happened }).unwrap()
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_sent_message_follows_its_events_and_the_reply_lands_in_the_chat() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("outgoing-events");
+            let (peer, peer_data) = p.another("Ayşe Kaya");
+            p.state.sign_in(&p.id, testkit::PASSWORD, 9).unwrap();
+            for id in [&p.id, &peer] {
+                crate::collective::save(&p.state, id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            }
+            let me = Me::of(&p.state, &p.data).unwrap();
+            let them = Me::of(&p.state, &peer_data).unwrap();
+            let their_key = hex::encode(them.key.verifying_key().to_bytes());
+            let parts: Arc<Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
+            let store = Arc::clone(&parts);
+            fake.on("PUT", "/v1/messages/*", move |seen| {
+                store.lock().unwrap().insert(seen.path.clone(), seen.body.clone());
+                testkit::ok(serde_json::Value::Null)
+            });
+            let kept = Arc::clone(&parts);
+            fake.on("GET", "/v1/messages/*", move |seen| match kept.lock().unwrap().get(&seen.path) {
+                Some(bytes) => (200, bytes.clone()),
+                None => testkit::error(404, ErrorCode::UnknownId),
+            });
+            fake.json("POST", "/v1/messages/*", serde_json::Value::Null);
+            fake.on("POST", collective_protocol::conversations::paths::MESSAGES, |seen| testkit::ok(json!({ "id": seen.json()["id"], "held_micro": 2_000_000, "parts": 1 })));
+            fake.on("POST", "/v1/messages/{id}/replies", |seen| testkit::ok(json!({ "parts": 1, "held_micro": 0, "echo": seen.json()["id"] })));
+            fake.json("GET", "/v1/profiles/{id}", json!({ "id": peer, "name": "Ayşe Kaya", "photo": null, "public_key": their_key }));
+            fake.json("POST", "/v1/outbox/*", serde_json::Value::Null);
+            fake.json("DELETE", "/v1/messages/{id}", serde_json::Value::Null);
+            let session = crate::chat::store::create_session(&p.data.conn().unwrap(), "Ayşe", 1).unwrap().id;
+            let conversation = "cd34".repeat(8);
+            let letter = Letter::text("Kitabı bitirdin mi?");
+            let delivered = send(&p.state, &p.data, Message { peer: &peer, conversation: &conversation, session: &session, kind: "h2a", specters: &["bond".to_string()], price_micro: 2_000_000, letter: &letter, chat_message: None }).await.unwrap();
+            assert_eq!(delivered.held_micro, 2_000_000);
+            let tracked = threads::tracked(&p.data.conn().unwrap(), &delivered.id).unwrap().unwrap();
+            assert_eq!((tracked.state.as_str(), tracked.held_micro), ("queued", 2_000_000));
+
+            talk::reply(&them, &delivered.id, &hex::encode(me.key.verifying_key().to_bytes()), &Letter::text("Bitirdim, çok sevdim.")).await.unwrap();
+            let reply = fake.seen("POST", "/v1/messages/{id}/replies")[0].json()["id"].as_str().unwrap().to_string();
+            let events = vec![
+                event(1, &delivered.id, &conversation, &peer, Happened::Started),
+                event(2, &delivered.id, &conversation, &peer, Happened::Reply { reply, bytes: 0, parts: 1, from_key: their_key.clone() }),
+                event(3, &delivered.id, &conversation, &peer, Happened::Finished { charged_micro: 1_800_000, refunded_micro: 200_000 }),
+                event(4, &talk::new_id(), &conversation, &peer, Happened::Started),
+            ];
+            fake.json("GET", collective_protocol::conversations::paths::OUTBOX, json!({ "events": events }));
+            let app = p.app();
+            kick(app.handle(), Arc::clone(&p.data));
+            let started = std::time::Instant::now();
+            while fake.seen("POST", "/v1/outbox/*").len() < 4 {
+                assert!(started.elapsed() < std::time::Duration::from_secs(10), "events were not acknowledged: {:?}", fake.seen("POST", "/v1/outbox/*").len());
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            let conn = p.data.conn().unwrap();
+            let done = threads::tracked(&conn, &delivered.id).unwrap().unwrap();
+            assert_eq!((done.state.as_str(), done.charged_micro, done.reason.as_deref()), ("answered", Some(1_800_000), None));
+            assert_eq!(threads::exchange(&conn, &delivered.id).unwrap(), ("Kitabı bitirdin mi?".to_string(), "Bitirdim, çok sevdim.".to_string()));
+            let messages = crate::chat::store::messages(&conn, &session).unwrap();
+            assert!(messages.iter().any(|m| m.role == "assistant" && m.content.to_string().contains("Bitirdim, çok sevdim.")), "the reply is in the chat");
+            assert_eq!(threads::letters_from(&conn, &peer).unwrap().len(), 1, "the signed reply is kept as evidence");
+            drop(conn);
+
+            let second = send(&p.state, &p.data, Message { peer: &peer, conversation: &conversation, session: &session, kind: "h2a", specters: &["bond".to_string()], price_micro: 2_000_000, letter: &letter, chat_message: None }).await.unwrap();
+            fake.json("GET", collective_protocol::conversations::paths::OUTBOX, json!({ "events": [event(5, &second.id, &conversation, &peer, Happened::Dropped { reason: DropReason::PriceChanged, refunded_micro: 2_000_000, price_micro: Some(3_000_000) })] }));
+            kick(app.handle(), Arc::clone(&p.data));
+            while threads::tracked(&p.data.conn().unwrap(), &second.id).unwrap().unwrap().state != "dropped" {
+                assert!(started.elapsed() < std::time::Duration::from_secs(20));
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            assert_eq!(threads::tracked(&p.data.conn().unwrap(), &second.id).unwrap().unwrap().reason.as_deref(), Some("price_changed"));
+            cancel(&p.state, &p.data, &second.id).await.unwrap();
+            assert_eq!(threads::tracked(&p.data.conn().unwrap(), &second.id).unwrap().unwrap().state, "cancelled");
+            assert!(!paid_without_asking(&p.data));
+            set_paid_without_asking(&p.data, true).unwrap();
+            assert!(paid_without_asking(&p.data));
+        }
+
+        #[tokio::test]
+        async fn a_message_the_server_refuses_is_dropped_with_its_reason() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("outgoing-refused");
+            crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            let peer = "ef".repeat(16);
+            let key = hex::encode(collective_protocol::SigningKey::from_bytes(&[5u8; 32]).verifying_key().to_bytes());
+            fake.json("GET", "/v1/profiles/{id}", json!({ "id": peer, "name": "Can", "photo": null, "public_key": key }));
+            fake.json("DELETE", "/v1/messages/{id}", serde_json::Value::Null);
+            let session = crate::chat::store::create_session(&p.data.conn().unwrap(), "Can", 1).unwrap().id;
+            let letter = Letter::text("Merhaba");
+            for (code, reason) in [(ErrorCode::QueueFull, "queue_full"), (ErrorCode::PriceChanged, "price_changed"), (ErrorCode::InsufficientBalance, "balance"), (ErrorCode::Unreachable, "unreachable")] {
+                fake.fail("POST", collective_protocol::conversations::paths::MESSAGES, 409, code);
+                let conversation = talk::new_id();
+                assert!(send(&p.state, &p.data, Message { peer: &peer, conversation: &conversation, session: &session, kind: "a2a", specters: &["expert".to_string()], price_micro: 0, letter: &letter, chat_message: None }).await.is_err());
+                let all = threads::tracked_conversation(&p.data.conn().unwrap(), &peer, &conversation).unwrap();
+                assert_eq!((all[0].state.as_str(), all[0].reason.as_deref()), ("dropped", Some(reason)));
+            }
         }
     }
 }

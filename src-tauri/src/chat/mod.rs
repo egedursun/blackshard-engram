@@ -601,7 +601,7 @@ fn now_ms() -> i64 {
     crate::commands::now_ms()
 }
 
-pub(crate) fn emit(app: &AppHandle, profile: &str, message: &store::Message) {
+pub(crate) fn emit<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str, message: &store::Message) {
     crate::alerts::emit_shown(app, profile, MESSAGE_EVENT, message);
 }
 
