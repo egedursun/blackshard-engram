@@ -278,18 +278,6 @@ pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()
 }
 
 pub async fn forget_session(state: &AppState, data: &UserData, session: &str) -> AppResult<()> {
-    let incoming: Vec<(String, String)> = {
-        let conn = data.conn()?;
-        let mut stmt = conn.prepare("SELECT peer, conversation FROM collective_threads WHERE session_id = ?1 AND kind = 'in'")?;
-        let rows = stmt.query_map([session], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        rows.collect::<Result<_, _>>()?
-    };
-    if !incoming.is_empty() {
-        let me = Me::of(state, data)?;
-        for (peer, conversation) in incoming {
-            talk::drop_incoming(&me, &peer, &conversation).await.map_err(talk::failure)?;
-        }
-    }
     let conversations: Vec<(String, String)> = {
         let conn = data.conn()?;
         let mut stmt = conn.prepare("SELECT DISTINCT peer, conversation FROM collective_threads WHERE session_id = ?1 AND direction = 'out'")?;
@@ -318,4 +306,39 @@ pub fn paid_without_asking(data: &UserData) -> bool {
 
 pub fn set_paid_without_asking(data: &UserData, on: bool) -> AppResult<()> {
     crate::db::set_setting(&*data.conn()?, PAID_WITHOUT_ASKING, if on { "1" } else { "0" })
+}
+
+#[cfg(test)]
+mod tests {
+    mod integration {
+        use super::super::*;
+        use crate::collective::testkit::{self, Fake};
+
+        fn thread(direction: &str, kind: &str, peer: &str, conversation: &str, session: &str) -> Thread {
+            Thread { direction: direction.into(), peer: peer.into(), conversation: conversation.into(), kind: kind.into(), session_id: session.into(), specters: vec!["legacy".into()], created_at: 1 }
+        }
+
+        #[tokio::test]
+        async fn deleting_a_conversation_never_touches_the_callers_queue_and_cancels_only_what_this_profile_sent() {
+            let fake = Fake::current().await;
+            let p = testkit::profile("forget-session");
+            crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            let caller = "c".repeat(32);
+            for (kind, conversation) in [("a2a", "11"), ("in", "12"), ("h2a", "13")] {
+                let session = crate::chat::store::create_session(&p.data.conn().unwrap(), "gelen", 1).unwrap().id;
+                threads::add_thread(&*p.data.conn().unwrap(), &thread("in", kind, &caller, &conversation.repeat(16), &session)).unwrap();
+                forget_session(&p.state, &p.data, &session).await.unwrap();
+            }
+            assert!(fake.all().is_empty(), "an incoming conversation is deleted only here: {:?}", fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect::<Vec<_>>());
+
+            let out = crate::chat::store::create_session(&p.data.conn().unwrap(), "giden", 2).unwrap().id;
+            let conversation = "ab".repeat(16);
+            threads::add_thread(&*p.data.conn().unwrap(), &thread("out", "a2a", &caller, &conversation, &out)).unwrap();
+            fake.json("DELETE", "/v1/conversations/{id}", serde_json::Value::Null);
+            forget_session(&p.state, &p.data, &out).await.unwrap();
+            let sent: Vec<String> = fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect();
+            assert_eq!(sent, [format!("DELETE /v1/conversations/{conversation}")]);
+            assert!(fake.all().iter().all(|s| !s.path.starts_with(collective_protocol::conversations::paths::INBOX)));
+        }
+    }
 }

@@ -251,6 +251,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         secrets::save(state, profile, &secrets)?;
     }
     let peer = key.public().to_peer_id();
+    let identity = key.clone();
     let (arrivals, mut incoming) = tokio::sync::mpsc::unbounded_channel();
     let mut swarm = build(key, cert, arrivals)?;
     for listen in [format!("/ip4/0.0.0.0/udp/{port}/webrtc-direct"), format!("/ip6/::/udp/{port}/webrtc-direct")] {
@@ -299,7 +300,7 @@ fn launch(state: &AppState, profile: &str, mut secrets: Secrets, store: Store) -
         }
     });
     let circuit = circuit::Circuit::new(Arc::clone(&shared_managed.link), Arc::clone(&shared_managed.lost));
-    tauri::async_runtime::spawn(managed::run(state.clone(), owner.clone(), peer, shared_managed, relay_orders));
+    tauri::async_runtime::spawn(managed::run(state.clone(), owner.clone(), identity, shared_managed, relay_orders));
     let state = state.clone();
     tauri::async_runtime::spawn(drive(swarm, orders_rx, relay_rx, circuit, move |event| match event {
         SwarmEvent::NewListenAddr { address, .. } => {
