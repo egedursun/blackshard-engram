@@ -1066,7 +1066,7 @@ mod tests {
             assert!(said.contains("Merhaba, kahve içelim mi?") && asked["messages"][0]["role"] == "system", "the turn carries the persona prompt and the question");
             assert!(asked["tools"].as_array().is_some_and(|t| !t.is_empty()), "the tools go with the turn");
             chat_send(caller(), app.clone(), t.state(), session.id.clone(), "İkinci".into(), Vec::new(), None).await.unwrap();
-            let latest = store::messages(&t.data().conn().unwrap(), &session.id).unwrap().into_iter().filter(|m| m.role == "assistant").last().unwrap();
+            let latest = store::messages(&t.data().conn().unwrap(), &session.id).unwrap().into_iter().rev().find(|m| m.role == "assistant").unwrap();
             crate::testing::reply_done(&t.app, &session.id, &latest.id).await;
             let retried = chat_retry(caller(), app.clone(), t.state(), latest.id.clone(), None).await.unwrap();
             let again = crate::testing::reply_done(&t.app, &session.id, &retried.id).await;
