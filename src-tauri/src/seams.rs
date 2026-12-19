@@ -19,6 +19,16 @@ pub fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
 }
 
+pub fn command(program: &Path) -> std::process::Command {
+    #[cfg(test)]
+    if let Some((exe, args)) = test::get(|s| s.programs.get(program).cloned()) {
+        let mut command = std::process::Command::new(exe);
+        command.args(args);
+        return command;
+    }
+    std::process::Command::new(program)
+}
+
 pub fn download_url(url: &str) -> Cow<'_, str> {
     #[cfg(test)]
     if let Some(base) = test::get(|s| s.mirror.clone()) {
@@ -57,6 +67,7 @@ pub mod test {
         pub mirror: Option<String>,
         pub free_space: Option<Option<u64>>,
         pub java: Option<PathBuf>,
+        pub programs: std::collections::HashMap<PathBuf, (PathBuf, Vec<String>)>,
     }
 
     static CURRENT: Mutex<Option<Seams>> = Mutex::new(None);
@@ -83,6 +94,12 @@ pub mod test {
         }
     }
 
+    pub fn run_instead(program: &std::path::Path, exe: &std::path::Path, args: &[String]) {
+        let mut current = CURRENT.lock().unwrap_or_else(PoisonError::into_inner);
+        let seams = current.as_mut().expect("seams are installed before a fake program is registered");
+        seams.programs.insert(program.to_path_buf(), (exe.to_path_buf(), args.to_vec()));
+    }
+
     pub fn install(seams: Seams) -> Installed {
         let owner = OWNER.lock().unwrap_or_else(PoisonError::into_inner);
         *CURRENT.lock().unwrap_or_else(PoisonError::into_inner) = Some(seams);
@@ -106,5 +123,38 @@ mod tests {
         assert_eq!(free_space(|| Some(1)), Some(1));
         drop(seams);
         assert_eq!(download_url(url), url);
+    }
+
+    #[test]
+    fn every_model_and_runtime_download_comes_from_the_pinned_mirror() {
+        let sources = [
+            include_str!("model.rs"),
+            include_str!("voice.rs"),
+            include_str!("talk.rs"),
+            include_str!("face.rs"),
+            include_str!("body.rs"),
+            include_str!("imagegen.rs"),
+            include_str!("musicgen.rs"),
+            include_str!("perception/mod.rs"),
+            include_str!("vision/mod.rs"),
+            include_str!("dna/mod.rs"),
+        ];
+        let flame_academic_licence_forbids_redistribution = ["https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/LAM_human_model.tar", "https://huggingface.co/3DAIGC/LAM-assets/resolve/284d3198e8a89cefba386ef83cb5f19034ff3910/thirdparty_models.tar"];
+        for source in sources {
+            let mut seen = 0;
+            for (at, _) in source.match_indices("\"https://") {
+                let url = source[at + 1..].split('"').next().unwrap();
+                if url.contains("{") || url.ends_with("/resolve/") || !url.contains("/resolve/") && !url.contains("/releases/") {
+                    continue;
+                }
+                seen += 1;
+                if flame_academic_licence_forbids_redistribution.contains(&url) {
+                    continue;
+                }
+                let commit = url.strip_prefix("https://huggingface.co/egedursun/blackshard-models/resolve/").and_then(|rest| rest.split('/').next());
+                assert!(commit.is_some_and(|c| c.len() == 40 && c.chars().all(|ch| ch.is_ascii_hexdigit())), "{url} is not on the mirror at a pinned commit");
+            }
+            assert!(seen > 0 || source.contains("{COMMIT}"), "every installer names where its files come from");
+        }
     }
 }

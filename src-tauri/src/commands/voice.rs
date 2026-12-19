@@ -379,10 +379,10 @@ pub async fn voice_audio_peaks(state: State<'_, AppState>, target: String, bins:
     .await
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media_harness::{engine_files, fake_uv, place, ready_runtime, tone, uv_calls, wav_bytes, Desk, FileServer, Served, TempDir, VOICE_WORKER};
+    use crate::media_harness::{engine_files, fake_uv, place, ready_runtime, tone, uv_calls, wav_bytes, Desk, FileServer, TempDir, VOICE_WORKER};
     use serde_json::json;
 
     fn seams(resources: &Path, uv: Option<&Path>, mirror: Option<String>) -> crate::seams::test::Installed {
@@ -392,6 +392,7 @@ mod tests {
             mirror,
             free_space: Some(Some(u64::MAX / 4)),
             java: None,
+            programs: Default::default(),
         })
     }
 
@@ -510,17 +511,8 @@ mod tests {
             let engine = voice_engine(resources.path());
             fake_uv(tools.path(), false);
             let l = voice::layout(&desk.models());
-            let (license, license_bytes) = voice_assets()[0];
-            for (path, bytes) in voice_assets().into_iter().skip(1) {
-                place(&l.root.join("models").join(path), bytes);
-            }
-            server.put(&voice::test_url(0), Served::file(vec![b'x'; license_bytes as usize]));
-            let failed: Result<serde_json::Value, String> = desk.call("install_voice_model", json!({}));
-            assert_eq!(failed.unwrap_err(), crate::t!("core.voice.download_unverified"));
-            assert!(!l.root.join("models").join(license).exists(), "a tampered file never lands");
+            let status = crate::media_harness::install_rejects_tampering_then_succeeds(&desk, &server, "install_voice_model", &voice::sealed_test_assets(&desk.models()), &crate::t!("core.voice.download_unverified"));
             assert!(!desk.state().voice_installing.load(Ordering::SeqCst), "a failed install releases the lock");
-            place(&l.root.join("models").join(license), license_bytes);
-            let status: serde_json::Value = desk.call("install_voice_model", json!({})).unwrap();
             assert_eq!(status["ready"], true, "{status}");
             let calls = uv_calls(tools.path());
             assert!(calls[0].starts_with("venv --python 3.12") && calls[1].contains("--require-hashes"), "{calls:?}");

@@ -255,7 +255,7 @@ pub async fn talk_sample<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
     .await
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::path::Path;

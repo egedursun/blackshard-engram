@@ -68,7 +68,7 @@ static MODELS: [Asset; 5] = [
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 static RUNTIMES: &[Asset] = &[Asset {
     id: "llama-b12971-macos-arm64",
-    url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-macos-arm64.tar.gz",
+    url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-macos-arm64.tar.gz",
     bytes: 17_065_965,
     sha256: "e9d5007b262ca8d363d7832d4e821a5be2bca89e28a675f4c5f02b55c6e7e3f2",
     place: Place::Runtime { zip: false, variant: "metal" },
@@ -77,7 +77,7 @@ static RUNTIMES: &[Asset] = &[Asset {
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 static RUNTIMES: &[Asset] = &[Asset {
     id: "llama-b12971-macos-x64",
-    url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-macos-x64.tar.gz",
+    url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-macos-x64.tar.gz",
     bytes: 12_778_074,
     sha256: "5c168cf6cbdfa6f313794d63116f5d3d983da3ed5d43855a6cef3c3e9370c232",
     place: Place::Runtime { zip: false, variant: "cpu" },
@@ -87,14 +87,14 @@ static RUNTIMES: &[Asset] = &[Asset {
 static RUNTIMES: &[Asset] = &[
     Asset {
         id: "llama-b12971-linux-vulkan-x64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-vulkan-x64.tar.gz",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-ubuntu-vulkan-x64.tar.gz",
         bytes: 36_504_629,
         sha256: "d9de39230b12ccd7b698302b7ff9846c2f0f5f8b72527463b07e067cf1dc44fc",
         place: Place::Runtime { zip: false, variant: "vulkan" },
     },
     Asset {
         id: "llama-b12971-linux-cpu-x64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-x64.tar.gz",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-ubuntu-x64.tar.gz",
         bytes: 23_770_820,
         sha256: "2a0c28bcf11fcd21335c6eac7d079e9072e40ca47e05bd67d7908cec28bdc1ab",
         place: Place::Runtime { zip: false, variant: "cpu" },
@@ -105,14 +105,14 @@ static RUNTIMES: &[Asset] = &[
 static RUNTIMES: &[Asset] = &[
     Asset {
         id: "llama-b12971-linux-vulkan-arm64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-vulkan-arm64.tar.gz",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-ubuntu-vulkan-arm64.tar.gz",
         bytes: 29_297_857,
         sha256: "7cf37263ee21cbb3e0fc2a938a815b1c9bc76ac3679a487c97856069d17ff69f",
         place: Place::Runtime { zip: false, variant: "vulkan" },
     },
     Asset {
         id: "llama-b12971-linux-cpu-arm64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-ubuntu-arm64.tar.gz",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-ubuntu-arm64.tar.gz",
         bytes: 19_311_465,
         sha256: "143c6b6a6522af430474cd10cb3cf3cdf173f7c3fd1cc052190e187cfed6feaf",
         place: Place::Runtime { zip: false, variant: "cpu" },
@@ -123,14 +123,14 @@ static RUNTIMES: &[Asset] = &[
 static RUNTIMES: &[Asset] = &[
     Asset {
         id: "llama-b12971-win-vulkan-x64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-win-vulkan-x64.zip",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-win-vulkan-x64.zip",
         bytes: 38_595_282,
         sha256: "de77a84be64432f8c1f8108b8c42bcaedebaad2ad194b1f07ea29669e1823e58",
         place: Place::Runtime { zip: true, variant: "vulkan" },
     },
     Asset {
         id: "llama-b12971-win-cpu-x64",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b12971/llama-b12971-bin-win-cpu-x64.zip",
+        url: "https://huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/llama-b12971-bin-win-cpu-x64.zip",
         bytes: 25_598_807,
         sha256: "d9daaf3bbfdcc69f6dfe10ec47f7eb25b5f525d72e12e365f0dcc82dd71ec832",
         place: Place::Runtime { zip: true, variant: "cpu" },
@@ -278,6 +278,7 @@ pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)
         let root = layout.root.clone();
         let place = asset.place;
         let id = asset.id;
+        let sha256 = asset.sha256;
         tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
             match place {
                 Place::File(rel) => {
@@ -287,6 +288,7 @@ pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)
                     }
                     let _ = fs::remove_file(&target);
                     fs::rename(&archive, &target)?;
+                    crate::verify::record(&root, id, &target, sha256)?;
                 }
                 Place::Runtime { zip, variant } => {
                     let staging = root.join(format!("staging-{variant}"));
@@ -305,6 +307,14 @@ pub async fn install(layout: &Layout, progress: &(dyn Fn(&str, u64, u64) + Sync)
         })
         .await
         .map_err(|e| AppError::Internal(e.to_string()))??;
+    }
+    for asset in assets() {
+        if let Place::File(rel) = asset.place {
+            crate::verify::ensure(&layout.root, asset.id, &layout.file(rel), asset.sha256).map_err(|e| match e {
+                AppError::Validation(_) => AppError::Model(crate::t!("core.vision.verify_failed")),
+                other => other,
+            })?;
+        }
     }
     let _ = fs::remove_dir_all(&downloads);
     progress("done", total, total);
@@ -396,7 +406,7 @@ mod install_tests {
             let failed = block_on(install(&layout, &report, None));
             if supported() {
                 assert!(matches!(&failed, Err(AppError::Model(m)) if *m == crate::t!("core.vision.verify_failed")), "{failed:?}");
-                assert!(server.hits().iter().any(|h| h.path.starts_with("github.com/ggml-org/llama.cpp/")), "the runtime comes from its pinned release");
+                assert!(server.hits().iter().any(|h| h.path.starts_with("huggingface.co/egedursun/blackshard-models/resolve/d88361d7a886a0072a6f720b834b2d6331c1303a/llama.cpp/b12971/")), "the runtime comes from the pinned mirror");
             }
             seams.update(|s| s.free_space = Some(Some(1)));
             let full = block_on(install(&layout, &report, None));
