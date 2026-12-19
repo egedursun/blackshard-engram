@@ -192,3 +192,30 @@ describe("data cleanup", () => {
     await waitFor(() => expect(within(row).getByText(t.account.cleanup.count("chats", 0))).toBeInTheDocument());
   });
 });
+
+describe("notification rollback", () => {
+  test("a failed save undoes only its own switch, not a later one", async () => {
+    setDeviceLanguage("en");
+    let rejectFirst!: (e: unknown) => void;
+    let call = 0;
+    backend({
+      notifications_save: (args: unknown) => {
+        call += 1;
+        if (call === 1) return new Promise((_, reject) => (rejectFirst = reject));
+        return (args as { settings: unknown }).settings;
+      },
+    });
+    const user = userEvent.setup();
+    render(<Harness />);
+    const section = (await screen.findByText(t.account.notifications.title)).closest("section")!;
+    const switches = await within(section).findAllByRole("switch");
+    expect(switches.map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "true", "false", "false"]);
+    await user.click(switches[0]);
+    await user.click(switches[2]);
+    await waitFor(() => expect(commandCalls("notifications_save")).toHaveLength(2));
+    await act(async () => rejectFirst({ message: "read-only" }));
+    expect(await within(section).findByText("read-only")).toBeInTheDocument();
+    expect(switches[0]).toBeChecked();
+    expect(switches[2]).toBeChecked();
+  });
+});

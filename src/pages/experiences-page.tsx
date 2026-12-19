@@ -114,7 +114,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
   const background = importing.session && !importing.session.shown ? importing.session : null;
   const [view, setView] = usePersistentState<ViewState>(`blackshard.experiences.view.${profile.id}`, DEFAULT_VIEW, isView);
   const query = view.query;
-  const patchView = (patch: Partial<ViewState>) => setView({ ...view, ...patch });
+  const patchView = (patch: Partial<ViewState>) => setView((prev) => ({ ...prev, ...patch }));
   const loaded = state.items !== null;
   const [picking, setPicking] = useState(false);
   const [textHits, setTextHits] = useState<{ query: string; ids: Set<string> } | null>(null);
