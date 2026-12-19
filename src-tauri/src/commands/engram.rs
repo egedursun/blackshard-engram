@@ -202,7 +202,7 @@ mod tests {
             assert_eq!(answers[0]["rawText"].as_str(), Some("Adım Elif."), "the copy carries the data");
             {
                 let data = signed.state.runtime(&copy_id).unwrap().data.clone();
-                crate::db::set_setting(&*data.conn().unwrap(), crate::engram::SWITCHED_OFF, r#"{"triggers":2}"#).unwrap();
+                crate::db::set_setting(&data.conn().unwrap(), crate::engram::SWITCHED_OFF, r#"{"triggers":2}"#).unwrap();
             }
             assert_eq!(ipc.call_as(&copy_id, "engram_switched_off", json!({})).unwrap()["triggers"].as_u64(), Some(2));
             assert!(ipc.call("engram_switched_off", json!({})).unwrap().is_null(), "the original profile has nothing switched off");

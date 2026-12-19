@@ -859,6 +859,7 @@ mod tests {
     mod integration {
         use super::*;
 
+        #[allow(clippy::too_many_arguments)]
         fn sent(data: &UserData, conn: &Connection, kind: Kind, name: &str, body: &[u8], session: Option<&str>, speaker: Option<&str>, now: i64) -> agent::Record {
             let id = crate::chat::store::new_id();
             let staged = data.recordings_dir.parent().unwrap().join(format!("{id}-staged"));

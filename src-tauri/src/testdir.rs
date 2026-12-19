@@ -29,10 +29,6 @@ impl Signed {
     pub fn another(&self, name: &str, password: &str) -> String {
         self.state.create_profile(name, "1985-05-05", crate::profiles::Gender::Male, password, crate::i18n::Lang::Tr, 3).expect("a second profile is created").id
     }
-
-    pub fn block_on<F: std::future::Future>(&self, work: F) -> F::Output {
-        tauri::async_runtime::block_on(work)
-    }
 }
 
 impl Drop for Signed {
