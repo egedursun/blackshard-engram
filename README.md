@@ -551,6 +551,8 @@ Add `-- --backend` or `-- --frontend` to any command for one side. Inside a Rust
 - Unit tests live in the module's `tests` module; tests that touch the file system, SQLite on disk, sockets or child processes go in a nested `mod integration`. Frontend unit tests are `*.test.ts(x)` next to the code, integration tests `*.integration.test.ts(x)`; Tauri commands are mocked with `src/test/ipc.ts`.
 - Every test build goes to `<target>/llvm-cov-target` (`CARGO_TARGET_DIR`, default `src-tauri/target`), so plain and coverage runs share one cache. Test temp files go to `<target>/test-tmp` and are removed after each run; leftovers are listed.
 - Backend e2e needs `BLACKSHARD_COLLECTIVE_URL` and `BLACKSHARD_E2E_MAILPIT_URL`; without them it is skipped, and it refuses the development server on port 7900.
+- Tests that index into OpenSearch run when `TEST_OPENSEARCH_URL` (or `BLACKSHARD_TEST_OPENSEARCH_URL`) points at an OpenSearch they may create indices in; without it the runner prints `skipped: no OpenSearch` and those tests return without checking.
+- Media engine tests drive small Python stand-ins instead of the real models, on every platform. They need a Python 3 on `PATH` (`python3`, or `python` on Windows); `BLACKSHARD_TEST_PYTHON` picks another one. On Windows each stand-in gets a throwaway virtual environment instead of a symlink, and the fake `uv` is a Python script launched through the test seam, so CI needs nothing beyond Python.
 
 ### Releases
 

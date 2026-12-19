@@ -168,13 +168,37 @@ fn serve(mut socket: TcpStream, state: &Mutex<ServerState>) {
     let _ = socket.flush();
 }
 
-#[cfg(unix)]
+pub fn test_python() -> PathBuf {
+    static FOUND: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            let launcher = std::env::var("BLACKSHARD_TEST_PYTHON").unwrap_or_else(|_| if cfg!(windows) { "python".into() } else { "python3".into() });
+            let real = std::process::Command::new(&launcher).args(["-c", "import os, sys; print(os.path.realpath(sys.executable))"]).output().unwrap_or_else(|e| panic!("{launcher}: {e}"));
+            PathBuf::from(String::from_utf8_lossy(&real.stdout).trim())
+        })
+        .clone()
+}
+
 pub fn link_python(target: &Path) {
-    let real = std::process::Command::new("python3").args(["-c", "import os, sys; print(os.path.realpath(sys.executable))"]).output().expect("python3");
-    let python = String::from_utf8_lossy(&real.stdout).trim().to_string();
-    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    let env = target.parent().and_then(Path::parent).unwrap();
     let _ = std::fs::remove_file(target);
-    std::os::unix::fs::symlink(python, target).unwrap();
+    if cfg!(windows) {
+        let made = std::process::Command::new(test_python()).args(["-m", "venv", "--without-pip"]).arg(env).status().unwrap();
+        assert!(made.success() && target.is_file(), "a test virtual environment is created at {}", env.display());
+        return;
+    }
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(test_python(), target).unwrap();
+}
+
+pub fn fake_program(path: &Path, script: &str) -> PathBuf {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, b"").unwrap();
+    let source = path.with_extension("py");
+    std::fs::write(&source, script).unwrap();
+    crate::seams::test::run_instead(path, &test_python(), &[source.to_string_lossy().into_owned()]);
+    path.to_path_buf()
 }
 
 pub const ECHO_WORKER: &str = r#"import json, os, sys, time
@@ -208,23 +232,33 @@ pub fn write_worker(engine_dir: &Path, script: &str) {
     std::fs::write(engine_dir.join("engine").join("worker.py"), script).unwrap();
 }
 
-#[cfg(unix)]
 pub fn fake_uv(dir: &Path, fail_pip: bool) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-    let real = std::process::Command::new("python3").args(["-c", "import os, sys; print(os.path.realpath(sys.executable))"]).output().expect("python3");
-    let python = String::from_utf8_lossy(&real.stdout).trim().to_string();
     let log = dir.join("uv.log");
     let script = format!(
-        "#!/bin/sh\necho \"$@\" >> '{log}'\nif [ \"$1\" = venv ]; then\n  for last; do :; done\n  mkdir -p \"$last/bin\" && ln -sf '{python}' \"$last/bin/python\"\n  exit 0\nfi\nif [ \"$1\" = pip ]; then\n  {pip}\nfi\nexit 0\n",
-        log = log.display(),
-        python = python,
-        pip = if fail_pip { "echo 'resolver: no matching distribution' >&2; exit 1" } else { "exit 0" },
+        r#"import os, subprocess, sys
+args = sys.argv[1:]
+with open({log:?}, "a") as out:
+    out.write(" ".join(args) + "\n")
+if args and args[0] == "venv":
+    env = args[-1]
+    if os.name == "nt":
+        subprocess.check_call([sys.executable, "-m", "venv", "--without-pip", env])
+    else:
+        os.makedirs(os.path.join(env, "bin"), exist_ok=True)
+        target = os.path.join(env, "bin", "python")
+        if os.path.lexists(target):
+            os.remove(target)
+        os.symlink(os.path.realpath(sys.executable), target)
+    sys.exit(0)
+if args and args[0] == "pip" and {fail}:
+    sys.stderr.write("resolver: no matching distribution\n")
+    sys.exit(1)
+sys.exit(0)
+"#,
+        log = log.to_string_lossy(),
+        fail = if fail_pip { "True" } else { "False" },
     );
-    std::fs::create_dir_all(dir).unwrap();
-    let uv = dir.join("uv");
-    std::fs::write(&uv, script).unwrap();
-    std::fs::set_permissions(&uv, std::fs::Permissions::from_mode(0o755)).unwrap();
-    uv
+    fake_program(&dir.join(if cfg!(windows) { "uv.exe" } else { "uv" }), &script)
 }
 
 pub fn uv_calls(dir: &Path) -> Vec<String> {
@@ -429,7 +463,6 @@ pub fn engine_files(resources: &Path, name: &str, worker: &str, extra: &[&str]) 
     dir
 }
 
-#[cfg(unix)]
 pub fn ready_runtime(layout: &crate::pyengine::Layout, marker: &str, requirements: &Path) {
     link_python(&layout.python());
     std::fs::create_dir_all(&layout.base).unwrap();
@@ -440,6 +473,16 @@ pub struct TestAsset {
     pub path: PathBuf,
     pub bytes: u64,
     pub url: String,
+    pub seal: Option<(PathBuf, String, String)>,
+}
+
+impl TestAsset {
+    pub fn place_verified(&self) {
+        place(&self.path, self.bytes);
+        if let Some((dir, name, sha256)) = &self.seal {
+            crate::verify::record(dir, name, &self.path, sha256).unwrap();
+        }
+    }
 }
 
 pub fn mirror_path(url: &str) -> String {
@@ -453,12 +496,13 @@ pub fn seams_for(resources: &Path, tools: Option<&Path>, server: Option<&FileSer
         mirror: server.map(FileServer::base),
         free_space: Some(Some(u64::MAX / 4)),
         java: None,
+        programs: Default::default(),
     })
 }
 
 pub fn place_assets(assets: &[TestAsset]) {
     for asset in assets {
-        place(&asset.path, asset.bytes);
+        asset.place_verified();
     }
 }
 
@@ -466,7 +510,7 @@ pub fn install_rejects_tampering_then_succeeds(desk: &Desk, server: &FileServer,
     let smallest = assets.iter().enumerate().min_by_key(|(_, a)| a.bytes).map(|(i, _)| i).unwrap();
     for (i, asset) in assets.iter().enumerate() {
         if i != smallest {
-            place(&asset.path, asset.bytes);
+            asset.place_verified();
         }
     }
     let target = &assets[smallest];
@@ -475,6 +519,9 @@ pub fn install_rejects_tampering_then_succeeds(desk: &Desk, server: &FileServer,
     assert_eq!(failed.unwrap_err(), unverified, "{command}: a tampered file is refused");
     assert!(!target.path.exists(), "{command}: a tampered file never lands");
     place(&target.path, target.bytes);
+    assert_eq!(desk.call::<serde_json::Value>(command, serde_json::json!({})).unwrap_err(), unverified, "{command}: a placed file that was never verified is hashed and refused");
+    assert!(!target.path.exists(), "{command}: the unverified file is removed so it downloads again");
+    target.place_verified();
     desk.call::<serde_json::Value>(command, serde_json::json!({})).unwrap()
 }
 
@@ -500,7 +547,7 @@ where
     let smallest = assets.iter().enumerate().min_by_key(|(_, a)| a.bytes).map(|(i, _)| i).unwrap();
     for (i, asset) in assets.iter().enumerate() {
         if i != smallest {
-            place(&asset.path, asset.bytes);
+            asset.place_verified();
         }
     }
     let target = &assets[smallest];
@@ -509,5 +556,8 @@ where
     assert!(matches!(&failed, Err(crate::error::AppError::Model(m)) if m == unverified), "{failed:?}");
     assert!(!target.path.exists());
     place(&target.path, target.bytes);
+    let unsealed = block_on(install());
+    assert!(matches!(&unsealed, Err(crate::error::AppError::Model(m)) if m == unverified), "a placed file that was never verified is refused: {unsealed:?}");
+    target.place_verified();
     block_on(install()).unwrap();
 }
