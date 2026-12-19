@@ -304,6 +304,7 @@ struct Shared {
     cancelled: AtomicBool,
     activity: AtomicU64,
     waiting: AtomicUsize,
+    active: AtomicUsize,
     clock: Arc<dyn Clock>,
     reaper: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
@@ -316,6 +317,7 @@ impl Shared {
             cancelled: AtomicBool::new(false),
             activity: AtomicU64::new(0),
             waiting: AtomicUsize::new(0),
+            active: AtomicUsize::new(0),
             clock,
             reaper: Mutex::new(None),
         }
@@ -326,6 +328,40 @@ impl Drop for Shared {
     fn drop(&mut self) {
         if let Ok(mut slot) = self.child.lock() {
             crate::tts_engine::reap(slot.take());
+        }
+    }
+}
+
+struct Active<'a>(&'a AtomicUsize);
+
+impl<'a> Active<'a> {
+    fn enter(count: &'a AtomicUsize) -> Self {
+        count.fetch_add(1, Ordering::SeqCst);
+        Active(count)
+    }
+}
+
+impl Drop for Active<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+struct Retired {
+    handle: Io,
+    child: Option<Child>,
+}
+
+impl Retired {
+    fn finish(mut self) {
+        let _ = self.handle.stdin.write_all(b"{\"op\":\"shutdown\"}\n");
+        let _ = self.handle.stdin.flush();
+        if let Some(mut child) = self.child.take() {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < deadline && matches!(child.try_wait(), Ok(None)) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            crate::tts_engine::reap(Some(child));
         }
     }
 }
@@ -441,7 +477,10 @@ impl Engine {
     where
         F: FnMut(&str, f64),
     {
-        let slot = self.shared.io.try_lock().map_err(|_| AppError::Validation(self.text(self.spec.texts.busy)))?;
+        if self.busy() {
+            return Err(AppError::Validation(self.text(self.spec.texts.busy)));
+        }
+        let slot = self.shared.io.lock().unwrap_or_else(|e| e.into_inner());
         self.run_in(slot, l, engine, log, request, |p| on_progress(p.stage, p.value))
     }
 
@@ -477,13 +516,14 @@ impl Engine {
     }
 
     pub fn busy(&self) -> bool {
-        self.shared.io.try_lock().is_err()
+        self.shared.active.load(Ordering::SeqCst) > 0 || self.waiting()
     }
 
     fn run_in<F>(&self, mut slot: MutexGuard<'_, Option<Io>>, l: &Layout, engine: &Path, log: &Path, mut request: Value, mut on_progress: F) -> AppResult<Value>
     where
         F: FnMut(&Progress<'_>),
     {
+        let _active = Active::enter(&self.shared.active);
         let texts = &self.spec.texts;
         if self.shared.cancelled.load(Ordering::SeqCst) {
             return Err(AppError::Validation(self.text(texts.cancelled)));
@@ -557,8 +597,10 @@ impl Engine {
                     return;
                 }
                 if let Ok(mut io) = engine.shared.io.try_lock() {
-                    if engine.shared.activity.load(Ordering::SeqCst) == stamp {
-                        engine.stop(&mut io);
+                    let retired = (engine.shared.activity.load(Ordering::SeqCst) == stamp).then(|| engine.retire(&mut io)).flatten();
+                    drop(io);
+                    if let Some(retired) = retired {
+                        retired.finish();
                     }
                     return;
                 }
@@ -569,16 +611,16 @@ impl Engine {
         *self.shared.reaper.lock().unwrap_or_else(|e| e.into_inner()) = Some(reaper);
     }
 
+    fn retire(&self, io: &mut Option<Io>) -> Option<Retired> {
+        let handle = io.take()?;
+        Some(Retired { handle, child: self.lock_child().take() })
+    }
+
     fn stop(&self, io: &mut Option<Io>) {
-        if let Some(mut handle) = io.take() {
-            let _ = handle.stdin.write_all(b"{\"op\":\"shutdown\"}\n");
-            let _ = handle.stdin.flush();
-            let deadline = Instant::now() + Duration::from_secs(3);
-            while Instant::now() < deadline && self.alive() {
-                std::thread::sleep(Duration::from_millis(50));
-            }
+        match self.retire(io) {
+            Some(retired) => retired.finish(),
+            None => self.kill(),
         }
-        self.kill();
     }
 
     pub fn arm(&self) {
@@ -721,12 +763,37 @@ mod tests {
             assert_eq!(pids.len(), 1, "every request was served by the same loaded model");
             let ids: std::collections::HashSet<_> = replies.iter().map(|r| r["id"].as_str().unwrap().to_string()).collect();
             assert_eq!(ids.len(), 4, "each caller got its own reply");
-            let held = engine.shared.io.lock().unwrap();
+            let running = Active::enter(&engine.shared.active);
             let busy = engine.run(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {});
-            assert!(matches!(busy, Err(AppError::Validation(m)) if m == crate::i18n::t(crate::talk::SPEC.texts.busy)));
+            assert!(matches!(busy, Err(AppError::Validation(m)) if m == crate::i18n::t(crate::talk::SPEC.texts.busy)), "a job that cannot wait is told the engine is busy");
             assert!(engine.busy());
-            drop(held);
+            drop(running);
+            assert!(!engine.busy());
             engine.shutdown();
+        }
+
+        #[test]
+        fn a_job_that_arrives_while_an_idle_worker_shuts_down_starts_a_fresh_one_instead_of_being_refused() {
+            let s = stub("import json, sys, time\nprint(json.dumps({'event': 'ready'}), flush=True)\nfor line in sys.stdin:\n    r = json.loads(line)\n    if r.get('op') == 'shutdown':\n        time.sleep(0.5)\n        break\n    print(json.dumps({'event': 'done', 'id': r['id']}), flush=True)\n");
+            let clock = Arc::new(ManualClock::default());
+            let engine = Engine::with_clock(spec(AFTER_JOB, Duration::from_secs(20)), clock.clone());
+            engine.run(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {}).unwrap();
+            let first = pid(&engine).unwrap();
+            clock.wait_for_sleepers(1);
+            let old_reaper = engine.shared.reaper.lock().unwrap().take().unwrap();
+            clock.advance(AFTER_JOB_GRACE);
+            while engine.lock_child().is_some() {
+                std::thread::yield_now();
+            }
+            assert!(!gone(first), "the old worker is still shutting down");
+            engine.run(&s.layout, &s.src, &s.log, json!({ "op": "work" }), |_, _| {}).expect("the next job does not wait for the old worker to exit");
+            let second = pid(&engine).unwrap();
+            assert_ne!(second, first);
+            old_reaper.join().unwrap();
+            assert!(gone(first) && !crate::procs::tracked(first), "the retired worker is reaped");
+            assert!(engine.alive(), "the new worker is left running");
+            engine.shutdown();
+            assert!(gone(second));
         }
 
         #[test]
