@@ -296,7 +296,7 @@ fn text<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args.get(key).and_then(Value::as_str)
 }
 
-pub async fn call(ctx: &super::tools::Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let conn = match ctx.data.conn() {
         Ok(c) => c,
         Err(e) => return fail(e.to_string()),

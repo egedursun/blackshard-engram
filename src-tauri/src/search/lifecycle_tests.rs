@@ -497,7 +497,7 @@ fn live_agent_memory_end_to_end() {
         let as_ayse = crate::agent::Caller::Chat(ayse.clone());
         let as_open = crate::agent::Caller::Chat(open.clone());
         let mcp = crate::agent::Caller::Mcp(crate::agent::SpeakerCell::new(None, false));
-        let ctx = |caller| crate::agent::tools::Ctx { data: &data, caller, search: Some(&svc), app: None };
+        let ctx = |caller| crate::agent::tools::Ctx::<tauri::Wry> { data: &data, caller, search: Some(&svc), app: None };
         let memory = |caller, name: &'static str, args: Value| {
             let c = ctx(caller);
             async move { tool_text(&crate::agent::tools::call(&c, name, &args).await) }

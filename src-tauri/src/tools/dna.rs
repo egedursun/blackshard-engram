@@ -438,7 +438,7 @@ fn lookup(data: &UserData, args: &Value) -> Result<Value, String> {
     Ok(json!({ "variant": raw, "rsid": rsid, "result": null, "files_searched": searched, "note": "None of the files measured this site. A chip holds only its own sites." }))
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let data = Arc::clone(ctx.data);
     let name = name.to_string();
     let args = args.clone();

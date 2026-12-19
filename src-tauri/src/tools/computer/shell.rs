@@ -343,7 +343,7 @@ async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio
     }
 }
 
-pub async fn permit_command(ctx: &Ctx<'_>, settings: &Settings, tool: &str, command: &str, here: &Path) -> Result<(), String> {
+pub async fn permit_command<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, tool: &str, command: &str, here: &Path) -> Result<(), String> {
     for target in super::rules::redirects(command) {
         let unknown = target.contains(['$', '`', '*', '?', '[', '%']) || (target.starts_with('~') && target != "~" && !target.starts_with("~/"));
         let path = super::expand(&target, here);
@@ -367,7 +367,7 @@ pub fn background(settings: &Settings) -> Background {
     Background { command: command_for(&shape), workspace: shape.workspace.clone(), sandboxed: shape.sandbox }
 }
 
-pub async fn call(ctx: &Ctx<'_>, settings: &Settings, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args: &Value) -> CallToolResult {
     let command = args.get("command").and_then(Value::as_str).unwrap_or("").to_string();
     let restart = args.get("restart").and_then(Value::as_bool).unwrap_or(false);
     if command.trim().is_empty() && !restart {

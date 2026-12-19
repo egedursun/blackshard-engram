@@ -121,12 +121,12 @@ fn summary(a: &Artifact) -> Value {
     json!({ "id": a.id, "title": a.title, "kind": a.kind, "language": a.language, "version": a.version, "lines": a.lines, "with": a.speaker, "day": crate::chat::iso_day(a.updated_at) })
 }
 
-fn message_of(ctx: &Ctx<'_>) -> Option<String> {
+fn message_of<R: tauri::Runtime>(ctx: &Ctx<'_, R>) -> Option<String> {
     let session = ctx.caller.session()?;
     artifacts::streaming_message(&*ctx.data.conn().ok()?, session).ok().flatten()
 }
 
-fn announce(ctx: &Ctx<'_>, artifact: &Artifact, created: bool) {
+fn announce<R: tauri::Runtime>(ctx: &Ctx<'_, R>, artifact: &Artifact, created: bool) {
     let _ = artifacts::mirror_id(ctx.data, &artifact.id);
     if let super::Caller::Api(cell) = ctx.caller {
         cell.note_written(&artifact.id);
@@ -142,12 +142,12 @@ fn announce(ctx: &Ctx<'_>, artifact: &Artifact, created: bool) {
     }
 }
 
-fn viewer(ctx: &Ctx<'_>) -> Result<Viewer, String> {
+fn viewer<R: tauri::Runtime>(ctx: &Ctx<'_, R>) -> Result<Viewer, String> {
     let conn = ctx.data.conn().map_err(|e| e.to_string())?;
     ctx.caller.viewer(&conn).map_err(|e| e.to_string())
 }
 
-pub async fn call(ctx: &Ctx<'_>, name: &str, args: &Value) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     let viewer = match viewer(ctx) {
         Ok(v) => v,
         Err(e) => return fail(e),

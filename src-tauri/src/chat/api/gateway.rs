@@ -407,4 +407,61 @@ mod tests {
         let ollama = provider_block(spec("ollama").unwrap(), &record("ollama"), false);
         assert_eq!(ollama["keys"][0]["value"], "");
     }
+
+    #[cfg(unix)]
+    mod integration {
+        use super::*;
+
+        const FAKE: &str = "#!/usr/bin/env python3\nimport json, os, sys\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nargs = sys.argv[1:]\nport = int(args[args.index('-port') + 1])\nif os.environ.get('FAKE_DIE'):\n    print(json.dumps({'level': 'error', 'message': 'kotu yapilandirma'}, separators=(',', ':')), flush=True)\n    sys.exit(1)\nclass H(BaseHTTPRequestHandler):\n    def log_message(self, *a):\n        pass\n    def send(self, code, body):\n        data = json.dumps(body).encode()\n        self.send_response(code)\n        self.send_header('Content-Type', 'application/json')\n        self.send_header('Content-Length', str(len(data)))\n        self.end_headers()\n        self.wfile.write(data)\n    def do_GET(self):\n        if self.path == '/health':\n            return self.send(200, {'status': 'ok'})\n        if self.headers.get('x-bf-vk') != os.environ.get('BS_GATEWAY_KEY'):\n            return self.send(401, {'error': {'message': 'virtual key required'}})\n        has = 'yes' if os.environ.get('BS_KEY_OPENROUTER') else 'no'\n        models = [{'id': 'openrouter/x-ai/grok', 'name': 'Grok ' + has, 'context_length': 256000, 'architecture': {'input_modalities': ['text', 'image'], 'output_modalities': ['text']}, 'supported_parameters': ['tools'], 'reasoning': {'supported_efforts': ['low', 'high'], 'default_effort': 'low'}}, {'id': 'openrouter/img/only', 'architecture': {'output_modalities': ['image']}}, {'id': 'openrouter/x:batch'}]\n        self.send(200, {'data': models})\nHTTPServer(('127.0.0.1', port), H).serve_forever()\n";
+
+        fn install_fake(root: &Path) {
+            use std::os::unix::fs::PermissionsExt;
+            let exe = binary_path(root);
+            std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+            std::fs::write(&exe, FAKE).unwrap();
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn the_gateway_starts_with_keys_only_in_its_environment_and_lists_usable_models() {
+            let data = crate::testing::temp_data("gateway");
+            let models = crate::testing::TempDir::new("gateway-models");
+            let gateway = Gateway::default();
+            assert!(gateway.ensure(&data, &models).await.is_err(), "without a connection there is nothing to start");
+            install_fake(&models);
+            let key = "sk-or-v1-gizli-anahtar-0123456789";
+            crate::chat::api::save_connection(&data, "openrouter", Some(key), None, 1).unwrap();
+            let endpoint = gateway.ensure(&data, &models).await.unwrap();
+            assert!(endpoint.base.starts_with("http://127.0.0.1:"));
+            let config = std::fs::read_to_string(data.recordings_dir.parent().unwrap().join("bifrost/config.json")).unwrap();
+            assert!(!config.contains(key) && config.contains("openrouter"), "the key goes to the gateway's environment, never into its config file");
+            let listed = gateway.models(&data, &models, false).await.unwrap();
+            assert_eq!(listed.len(), 1, "image-only and batch models are left out");
+            let grok = &listed[0];
+            assert!(grok.vision && grok.tools && grok.name == "Grok yes" && grok.efforts == vec!["low".to_string(), "high".to_string()] && grok.context_length == Some(256000));
+            let again = gateway.ensure(&data, &models).await.unwrap();
+            assert_eq!(again.base, endpoint.base, "an unchanged connection reuses the running gateway");
+            assert_eq!(gateway.models(&data, &models, false).await.unwrap().len(), 1);
+            assert!(gateway.status(&models).running);
+            crate::chat::api::save_connection(&data, "openrouter", Some("sk-or-v1-yeni-anahtar-0123456789"), None, 2).unwrap();
+            let changed = gateway.ensure(&data, &models).await.unwrap();
+            assert_ne!(changed.base, endpoint.base, "a new key restarts the gateway");
+            gateway.stop_profile(&data.profile_id).await;
+            gateway.stop().await;
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_gateway_that_dies_at_start_reports_its_last_error() {
+            std::env::set_var("FAKE_DIE", "1");
+            let data = crate::testing::temp_data("gateway-dies");
+            let models = crate::testing::TempDir::new("gateway-dies-models");
+            install_fake(&models);
+            crate::chat::api::save_connection(&data, "openrouter", Some("sk-or-v1-gizli-anahtar-0123456789"), None, 1).unwrap();
+            let error = match Gateway::default().ensure(&data, &models).await {
+                Err(e) => e.to_string(),
+                Ok(_) => panic!("a dying gateway is not ready"),
+            };
+            assert!(error.contains("kotu yapilandirma"), "{error}");
+        }
+    }
 }
