@@ -281,6 +281,14 @@ pub fn server_url() -> std::result::Result<String, AppError> {
     }
 }
 
+pub fn record_id(id: &str) -> std::result::Result<&str, AppError> {
+    if id.len() == 32 && id.chars().all(|c| c.is_ascii_hexdigit()) {
+        Ok(id)
+    } else {
+        Err(AppError::Validation(crate::t!("core.collective.errors.unexpected")))
+    }
+}
+
 pub fn http_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder().https_only(TLS_ONLY).connect_timeout(std::time::Duration::from_secs(15))
 }
