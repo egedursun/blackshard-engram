@@ -158,9 +158,10 @@ impl Drop for TestApp {
     fn drop(&mut self) {
         let state = self.state();
         if let Ok(hub) = state.active_tools() {
-            hub.shutdown();
+            hub.reset();
             hub.detach_test();
         }
+        state.tools.reset();
         state.tools.detach_test();
         let _ = state.sign_out();
         state.release_files();

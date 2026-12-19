@@ -359,9 +359,8 @@ pub fn analyzing(data: &UserData) -> Option<String> {
 mod tests {
     use super::*;
 
-    fn user(tag: &str) -> (PathBuf, Arc<UserData>) {
-        let root = std::env::temp_dir().join(format!("bs-dna-{tag}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+    fn user(tag: &str) -> (crate::testing::TempDir, Arc<UserData>) {
+        let root = crate::testing::TempDir::new(&format!("dna-{tag}"));
         let profile = "0123456789abcdef0123456789abcdef";
         let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
         (root, Arc::new(data))
@@ -381,7 +380,7 @@ mod tests {
 
         #[test]
         fn files_are_unique_ranked_by_quality_and_deleted_with_their_results() {
-            let (root, data) = user("store");
+            let (_root, data) = user("store");
             let chip = analysed(&data, "chip.txt", "rs1\t1\t100\tAA\n", "chip", 600_000);
             let _small = analysed(&data, "small.txt", "rs2\t1\t200\tCC\n", "chip", 100_000);
             let source = data.dna_dir.join("again.txt");
@@ -398,7 +397,6 @@ mod tests {
             let left: i64 = data.conn().unwrap().query_row("SELECT COUNT(*) FROM dna_results WHERE file_id = ?1", [&wgs.id], |r| r.get(0)).unwrap();
             assert_eq!(left, 0);
             assert_eq!(best(&data.conn().unwrap(), "mtdna").unwrap().unwrap().0.id, chip.id);
-            let _ = fs::remove_dir_all(&root);
         }
     }
 }

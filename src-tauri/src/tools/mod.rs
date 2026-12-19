@@ -1376,7 +1376,7 @@ mod tests {
             let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
             assert!(input.text.contains("mode=\"tools\"") && !input.text.contains("Annemle"));
             drop(client);
-            hub.shutdown();
+            hub.reset();
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -1588,7 +1588,7 @@ mod tests {
             assert!(task.contains("Hediye bul"), "{task}");
             let watched = call("trigger_create", serde_json::json!({ "name": "Klasör", "kind": "folder", "folder": "notlar", "prompt": "Bak" })).await;
             assert!(watched.contains("bs-ws-hub") && watched.contains("notlar"), "a relative folder resolves inside the workspace: {watched}");
-            hub.shutdown();
+            hub.reset();
         }
     }
 }

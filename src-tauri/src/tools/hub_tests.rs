@@ -13,7 +13,7 @@ pub(super) struct Bed {
 
 impl Drop for Bed {
     fn drop(&mut self) {
-        self.hub.shutdown();
+        self.hub.reset();
     }
 }
 
