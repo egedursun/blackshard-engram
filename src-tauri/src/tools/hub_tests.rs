@@ -4,10 +4,10 @@ use super::*;
 use crate::testing::{TempData, TempDir};
 
 pub(super) struct Bed {
-    pub data: TempData,
     pub hub: Hub,
     pub session: String,
     pub caller: Caller,
+    pub data: TempData,
     pub ws: TempDir,
 }
 

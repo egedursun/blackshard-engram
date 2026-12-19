@@ -207,7 +207,7 @@ mod tests {
         async fn what_the_clone_remembers_comes_to_mind_only_for_who_may_see_it() {
             let data = crate::testing::TempData::unique("association");
             let _indices = crate::testing::Indices::of_profile(&data.profile_id);
-            let client = crate::testing::search_client();
+            let Some(client) = crate::testing::search_client() else { return };
             {
                 let conn = data.conn().unwrap();
                 let author = |speaker: Option<&str>| crate::agent::Author { source: crate::agent::Source::Chat, session: None, speaker: speaker.map(str::to_string) };
@@ -221,7 +221,7 @@ mod tests {
             let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
             let theirs = agent(&client, &data, &ayse, "Bodrum", 5).await;
             assert!(theirs.iter().all(|f| f.line.contains("ev istiyor")) && theirs.len() == 1);
-            assert!(engram(Some(crate::testing::search_client()), &data.profile_id, "Bodrum", 5).await.is_empty(), "no written memory index yet means nothing comes from it");
+            assert!(engram(Some(client.clone()), &data.profile_id, "Bodrum", 5).await.is_empty(), "no written memory index yet means nothing comes from it");
             assert!(engram(None, &data.profile_id, "Bodrum", 5).await.is_empty());
             let shown = block(owner, 5);
             assert!(shown.contains("denize"));

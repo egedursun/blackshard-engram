@@ -4,11 +4,11 @@ use super::*;
 use crate::testing::{MockModel, TestApp};
 
 struct Desk {
-    t: TestApp,
     hub: Hub,
     data: Arc<UserData>,
     caller: Caller,
     session: String,
+    t: TestApp,
 }
 
 fn desk(tag: &str) -> Desk {
@@ -219,7 +219,7 @@ mod integration {
     async fn notes_documents_drawings_and_songs_are_found_through_the_search_engine() {
         let d = desk("app-search");
         let _indices = crate::testing::Indices::of_profile(&d.t.profile);
-        let port: u16 = crate::testing::search_base().trim_end_matches('/').rsplit(':').next().unwrap().parse().unwrap();
+        let Some(port) = crate::testing::search_port() else { return };
         let search = d.t.state().search.clone();
         search.attach_test_node(port);
         d.hub.attach_test_search(search);
@@ -333,7 +333,8 @@ mod collective_integration {
             assert!(ok, "{said}");
             let (ok, said) = call("engram_contact", json!({ "to": "x", "message": "Merhaba" })).await;
             assert!(!ok, "{said}");
-            assert!(fake.all().iter().all(|s| !s.path.contains("7900")));
+            let forwarded: Vec<String> = fake.all().into_iter().map(|s| s.path).filter(|p| p.contains(":7900")).collect();
+            assert!(forwarded.is_empty(), "nothing is forwarded to the development server: {forwarded:?}");
         }
     }
 }
@@ -469,7 +470,8 @@ mod contact_integration {
             assert!(!crate::collective::threads::person(&p.data.conn().unwrap(), &peer).unwrap().unwrap().saved);
             call(chat.clone(), "engram_block", json!({ "id": peer, "blocked": true })).await;
             assert!(crate::collective::threads::person(&p.data.conn().unwrap(), &peer).unwrap().unwrap().blocked);
-            assert!(fake.all().iter().all(|s| !s.path.contains("7900")));
+            let forwarded: Vec<String> = fake.all().into_iter().map(|s| s.path).filter(|p| p.contains(":7900")).collect();
+            assert!(forwarded.is_empty(), "nothing is forwarded to the development server: {forwarded:?}");
         }
     }
 }

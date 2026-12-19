@@ -708,9 +708,10 @@ for line in sys.stdin:
             assert_eq!(uv_calls(&tools).len(), calls, "a ready runtime is not rebuilt");
             assert_eq!(fs::read_to_string(kind_marker(&layout(&models))).unwrap(), "cpu");
             assert!(ffmpeg(&models).is_none());
-            let binaries = layout(&models).env.join("lib/python3.11/site-packages/imageio_ffmpeg/binaries");
+            let site = if cfg!(windows) { layout(&models).env.join("Lib") } else { layout(&models).env.join("lib").join("python3.11") };
+            let binaries = site.join("site-packages").join("imageio_ffmpeg").join("binaries");
             fs::create_dir_all(&binaries).unwrap();
-            fs::write(binaries.join("ffmpeg-macos-aarch64-v7.1"), b"").unwrap();
+            fs::write(binaries.join(if cfg!(windows) { "ffmpeg-win-x86_64-v7.1.exe" } else { "ffmpeg-macos-aarch64-v7.1" }), b"").unwrap();
             assert!(ffmpeg(&models).is_some_and(|p| p.starts_with(&binaries)));
             discard_partial(&models);
         }

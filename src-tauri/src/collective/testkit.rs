@@ -157,6 +157,12 @@ pub fn profile_named(tag: &str, name: &str) -> Profile {
     Profile { state, id: made.id, data, dir }
 }
 
+impl Drop for Profile {
+    fn drop(&mut self) {
+        self.state.release_files();
+    }
+}
+
 impl Profile {
     pub fn another(&self, name: &str) -> (String, Arc<UserData>) {
         let made = self.state.create_profile(name, "1990-01-01", crate::profiles::Gender::Female, PASSWORD, crate::i18n::Lang::En, 3).unwrap();

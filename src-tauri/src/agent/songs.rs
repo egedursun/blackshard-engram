@@ -488,7 +488,7 @@ mod tests {
         async fn songs_are_found_by_what_they_are_about_and_only_by_who_may_hear_them() {
             let data = crate::testing::TempData::unique("songs-index");
             let _indices = crate::testing::Indices::of_profile(&data.profile_id);
-            let client = crate::testing::search_client();
+            let Some(client) = crate::testing::search_client() else { return };
             let (mine, hers) = ("c".repeat(32), "d".repeat(32));
             {
                 let conn = data.conn().unwrap();

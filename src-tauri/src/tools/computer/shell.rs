@@ -650,9 +650,12 @@ mod tests {
             assert_eq!((own.exit, own.output.as_str()), (Some(0), "merhaba\nx"), "its own folders work");
             let sibling = run(&mut shell, &format!("cat '{}'", super::super::super::real_path(&other.join("secret.txt")).display()), wait, &cancel).await.unwrap();
             assert_ne!(sibling.exit, Some(0), "another conversation's folder is invisible: {}", sibling.output);
-            let home = dirs::home_dir().unwrap();
-            let listing = run(&mut shell, &format!("ls '{}'", home.display()), wait, &cancel).await.unwrap();
-            assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output);
+            let home = super::super::super::real_path(&dirs::home_dir().unwrap());
+            let listing = run(&mut shell, &format!("ls -A '{}'", home.display()), wait, &cancel).await.unwrap();
+            match room.work.strip_prefix(&home).ok().and_then(|rest| rest.components().next()) {
+                Some(way) => assert_eq!((listing.exit, listing.output.trim()), (Some(0), way.as_os_str().to_string_lossy().as_ref()), "the owner's home shows only the folder on the way to the room"),
+                None => assert_ne!(listing.exit, Some(0), "the owner's home is invisible: {}", listing.output),
+            }
             let outside = run(&mut shell, &format!("echo x > '{}'", super::super::super::real_path(&other).join("new.txt").display()), wait, &cancel).await.unwrap();
             assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
             let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();

@@ -222,7 +222,7 @@ struct Inner {
     machine: computer::Machine,
     live_changed: tokio::sync::Notify,
     #[cfg(test)]
-    test_app: OnceLock<AppHandle<tauri::test::MockRuntime>>,
+    test_app: std::sync::Mutex<Option<AppHandle<tauri::test::MockRuntime>>>,
 }
 
 #[derive(Clone, Default)]
@@ -278,8 +278,8 @@ impl Hub {
             let _ = hub.0.search.set(search.clone());
         }
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            let _ = hub.0.test_app.set(app.clone());
+        if let Some(app) = self.test_app() {
+            hub.attach_test(app);
         }
         if let Some(engine) = self.0.web.engine() {
             hub.0.web.set_engine(engine);
@@ -663,16 +663,16 @@ impl Hub {
 
     fn drawing_on(&self, data: &Arc<UserData>) -> bool {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return crate::commands::generation::image_on(app, &tauri::Manager::state::<crate::state::AppState>(app), data);
+        if let Some(app) = self.test_app() {
+            return crate::commands::generation::image_on(&app, &tauri::Manager::state::<crate::state::AppState>(&app), data);
         }
         crate::commands::generation::drawing_available(data)
     }
 
     fn composing_on(&self, data: &Arc<UserData>) -> bool {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return crate::commands::generation::music_on(app, &tauri::Manager::state::<crate::state::AppState>(app), data);
+        if let Some(app) = self.test_app() {
+            return crate::commands::generation::music_on(&app, &tauri::Manager::state::<crate::state::AppState>(&app), data);
         }
         crate::commands::generation::composing_available(data)
     }
@@ -777,23 +777,33 @@ impl Hub {
 
     fn perception_on(&self, data: &UserData) -> bool {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return crate::perception::on(app, data);
+        if let Some(app) = self.test_app() {
+            return crate::perception::on(&app, data);
         }
         self.0.app.get().is_some_and(|app| crate::perception::on(app, data))
     }
 
     fn collective_unavailable(&self, profile: &str) -> Option<String> {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return collective::unavailable(Some(app), profile);
+        if let Some(app) = self.test_app() {
+            return collective::unavailable(Some(&app), profile);
         }
         collective::unavailable(self.0.app.get(), profile)
     }
 
     #[cfg(test)]
     pub fn attach_test(&self, app: AppHandle<tauri::test::MockRuntime>) {
-        let _ = self.0.test_app.set(app);
+        *self.0.test_app.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(app);
+    }
+
+    #[cfg(test)]
+    pub fn detach_test(&self) {
+        self.0.test_app.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+    }
+
+    #[cfg(test)]
+    fn test_app(&self) -> Option<AppHandle<tauri::test::MockRuntime>> {
+        self.0.test_app.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
 
     #[cfg(test)]
@@ -803,8 +813,8 @@ impl Hub {
 
     async fn dispatch(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
         #[cfg(test)]
-        if let Some(app) = self.0.test_app.get() {
-            return self.dispatch_in(Some(app), data, caller, name, arguments).await;
+        if let Some(app) = self.test_app() {
+            return self.dispatch_in(Some(&app), data, caller, name, arguments).await;
         }
         self.dispatch_in(self.0.app.get(), data, caller, name, arguments).await
     }
