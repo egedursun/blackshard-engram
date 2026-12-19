@@ -23,6 +23,19 @@ if (typeof window !== "undefined") {
   scope.IntersectionObserver ??= NoopObserver;
   window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
   window.scrollTo = () => undefined;
+  const read = <T,>(blob: Blob, how: "readAsArrayBuffer" | "readAsText") =>
+    new Promise<T>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as T);
+      reader.onerror = () => reject(reader.error);
+      reader[how](blob);
+    });
+  Blob.prototype.arrayBuffer ??= function arrayBuffer(this: Blob) {
+    return read<ArrayBuffer>(this, "readAsArrayBuffer");
+  };
+  Blob.prototype.text ??= function text(this: Blob) {
+    return read<string>(this, "readAsText");
+  };
   installIpc();
 }
 

@@ -80,6 +80,7 @@ export function formatDateTime(ms: number): string {
 }
 
 export function formatMonthYear(ms: number): string {
+  if (!Number.isFinite(ms)) return "—";
   return dateFormat("monthYear", { month: "long", year: "numeric" }).format(new Date(ms));
 }
 
@@ -90,15 +91,16 @@ export function formatMemoryDate(iso: string): string {
 }
 
 export function formatPercent(value: number): string {
-  return numberFormat("percent", { style: "percent", maximumFractionDigits: 0 }).format(Math.max(0, Math.min(100, value)) / 100);
+  return numberFormat("percent", { style: "percent", maximumFractionDigits: 0 }).format(Number.isFinite(value) ? Math.max(0, Math.min(100, value)) / 100 : 0);
 }
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return `${integer().format(0)} KB`;
-  if (bytes < 1024 * 1024) return `${integer().format(Math.max(1, Math.round(bytes / 1024)))} KB`;
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1024) return `${numberFormat("gb", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(mb / 1024)} GB`;
-  return `${integer().format(Math.round(mb))} MB`;
+  const kb = Math.max(1, Math.round(bytes / 1024));
+  if (kb < 1024) return `${integer().format(kb)} KB`;
+  const mb = Math.round(bytes / (1024 * 1024));
+  if (mb < 1024) return `${integer().format(mb)} MB`;
+  return `${numberFormat("gb", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bytes / (1024 * 1024 * 1024))} GB`;
 }
 
 export function formatRelative(ms: number, now = Date.now()): string {
