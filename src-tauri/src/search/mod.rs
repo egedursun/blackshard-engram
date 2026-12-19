@@ -511,6 +511,13 @@ impl Service {
     }
 
     #[cfg(test)]
+    pub(crate) fn ready_for_tests(&self, data: Arc<crate::user_data::UserData>, port: u16) {
+        *self.0.node.lock().unwrap() = Some(node::Node::fake(port, Arc::new(std::sync::atomic::AtomicUsize::new(1_000))));
+        self.open_profile(data, crate::i18n::Lang::Tr);
+        self.update(|s| s.phase = Phase::Ready);
+    }
+
+    #[cfg(test)]
     fn fake_node(&self) -> Option<AppResult<node::Node>> {
         self.0.launcher.get().map(|launch| launch())
     }

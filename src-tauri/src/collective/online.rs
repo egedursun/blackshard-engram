@@ -171,4 +171,61 @@ mod tests {
         assert_eq!(socket_url("https://collective.example"), "wss://collective.example/v1/presence");
         assert_eq!(socket_url("http://127.0.0.1:7900/"), "ws://127.0.0.1:7900/v1/presence");
     }
+
+    mod integration {
+        use super::*;
+        use crate::collective::testkit;
+        use std::sync::Arc;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_live_profile_holds_a_signed_presence_socket_reports_its_model_and_lets_go_on_stop() {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://{}", listener.local_addr().unwrap());
+            std::env::set_var(crate::collective::client::ENV, &base);
+            let p = testkit::profile("online");
+            let app = p.app();
+            ensure(app.handle(), &p.id);
+            crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
+            stop(&p.id);
+            let token = tokio_util::sync::CancellationToken::new();
+            let running = {
+                let (handle, state, data, token) = (app.handle().clone(), p.state.clone(), Arc::clone(&p.data), token.clone());
+                tokio::spawn(async move { session(&handle, &state, &data, &token).await })
+            };
+            let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), listener.accept()).await.unwrap().unwrap();
+            let headers = std::sync::Arc::new(std::sync::Mutex::new(Vec::<(String, String)>::new()));
+            let kept = std::sync::Arc::clone(&headers);
+            let mut socket = tokio_tungstenite::accept_hdr_async(tcp, move |request: &tokio_tungstenite::tungstenite::handshake::server::Request, response| {
+                for (name, value) in request.headers() {
+                    kept.lock().unwrap().push((name.to_string(), value.to_str().unwrap_or("").to_string()));
+                }
+                assert_eq!(request.uri().path(), paths::PRESENCE);
+                Ok(response)
+            })
+            .await
+            .unwrap();
+            let names: Vec<String> = headers.lock().unwrap().iter().map(|(n, _)| n.clone()).collect();
+            assert!(names.iter().any(|n| n == collective_protocol::headers::SIGNATURE) && names.iter().any(|n| n == collective_protocol::headers::ID), "{names:?}");
+            assert!(headers.lock().unwrap().iter().any(|(n, v)| n == collective_protocol::headers::ID && *v == p.id));
+            let report = tokio::time::timeout(Duration::from_secs(10), socket.next()).await.unwrap().unwrap().unwrap();
+            let report: PresenceReport = serde_json::from_str(report.to_text().unwrap()).unwrap();
+            assert!(!report.model_ok, "a profile with no model connected is not ready to answer");
+            socket.send(Message::text(serde_json::to_string(&collective_protocol::conversations::Waiting { inbox: 0, outbox: 0 }).unwrap())).await.unwrap();
+            socket.send(Message::text("not json")).await.unwrap();
+            token.cancel();
+            let closed = tokio::time::timeout(Duration::from_secs(10), async {
+                loop {
+                    match socket.next().await {
+                        Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return true,
+                        Some(Ok(_)) => {}
+                    }
+                }
+            })
+            .await
+            .unwrap();
+            assert!(closed, "stopping closes the socket");
+            assert_eq!(running.await.unwrap(), Ok(()));
+            assert!(!model_ok(&p.data).await);
+        }
+    }
 }

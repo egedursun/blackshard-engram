@@ -36,7 +36,7 @@ fn platform() -> Option<Platform> {
     }
 }
 
-fn binary_path(root: &Path) -> PathBuf {
+pub(crate) fn binary_path(root: &Path) -> PathBuf {
     root.join("bifrost").join(BIFROST_VERSION).join(if cfg!(windows) { "bifrost-http.exe" } else { "bifrost-http" })
 }
 

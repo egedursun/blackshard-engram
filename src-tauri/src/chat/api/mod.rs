@@ -1,4 +1,4 @@
-mod gateway;
+pub(crate) mod gateway;
 mod turn;
 
 use serde::{Deserialize, Serialize};

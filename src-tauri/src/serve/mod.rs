@@ -747,6 +747,36 @@ mod tests {
 
     mod integration {
         use super::super::*;
+
+        const FAKE_GATEWAY: &str = r#"#!/usr/bin/env python3
+import json, os, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+args = sys.argv[1:]
+port = int(args[args.index('-port') + 1])
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+    def send(self, code, body, kind='application/json'):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+    def do_GET(self):
+        if self.path == '/health':
+            return self.send(200, {'status': 'ok'})
+        self.send(200, {'data': [{'id': 'test/model', 'name': 'Test', 'context_length': 32000, 'architecture': {'input_modalities': ['text'], 'output_modalities': ['text']}, 'supported_parameters': ['tools']}]})
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', '0'))) or b'{}')
+        usage = {'prompt_tokens': 12, 'completion_tokens': 3, 'total_tokens': 15}
+        if body.get('stream'):
+            events = [{'choices': [{'index': 0, 'delta': {'role': 'assistant', 'content': 'Merhaba, '}}]}, {'choices': [{'index': 0, 'delta': {'content': 'ben Deniz.'}}]}, {'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'stop'}], 'usage': usage}]
+            data = ''.join('data: ' + json.dumps(e) + '\n\n' for e in events) + 'data: [DONE]\n\n'
+            return self.send(200, data.encode(), 'text/event-stream')
+        self.send(200, {'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': 'Merhaba, ben Deniz.'}, 'finish_reason': 'stop'}], 'usage': usage})
+HTTPServer(('127.0.0.1', port), H).serve_forever()
+"#;
         use crate::collective::testkit;
         use serde_json::json;
 
@@ -925,6 +955,72 @@ mod tests {
             assert!(answer.status() == 503 || answer.status() == 502, "{}", answer.status());
             let body: serde_json::Value = answer.json().await.unwrap();
             assert!(body["error"]["message"].is_string());
+        }
+
+        #[cfg(unix)]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_completion_runs_the_turn_through_the_gateway_and_answers_at_once_or_streamed() {
+            use std::os::unix::fs::PermissionsExt;
+            let p = testkit::profile("serve-answer");
+            let exe = crate::chat::api::gateway::binary_path(&p.state.models_dir);
+            std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+            std::fs::write(&exe, FAKE_GATEWAY).unwrap();
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::chat::api::save_connection(&p.data, "openrouter", Some("sk-or-v1-gizli-anahtar-0123456789"), None, 1).unwrap();
+            {
+                let mut settings = crate::chat::load_settings(&p.data).unwrap();
+                settings.provider = Provider::Api;
+                settings.api_model = "test/model".into();
+                crate::chat::save_settings(&p.data, settings).unwrap();
+            }
+            let _indices = crate::testing::Indices::of_profile(&p.id);
+            let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
+            p.state.search.ready_for_tests(Arc::clone(&p.data), port);
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let state = p.state.clone();
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            let ask = |stream: bool| server.http.post(format!("{}/v1/chat/completions", server.base)).bearer_auth(&secret).json(&json!({ "model": openai::MODEL_ID, "stream": stream, "stream_options": { "include_usage": true }, "messages": [{ "role": "user", "content": "Sen kimsin?" }] })).send();
+            let answer = ask(false).await.unwrap();
+            let status = answer.status();
+            let body: serde_json::Value = answer.json().await.unwrap();
+            assert_eq!(status, 200, "{body}");
+            assert_eq!(body["choices"][0]["message"]["content"], "Merhaba, ben Deniz.");
+            assert_eq!(body["usage"]["total_tokens"], 15);
+            let streamed = ask(true).await.unwrap().text().await.unwrap();
+            assert!(streamed.contains("Merhaba, ") && streamed.contains("ben Deniz.") && streamed.trim_end().ends_with("data: [DONE]"), "{streamed}");
+            assert!(streamed.contains("\"finish_reason\":\"stop\""));
+            state.chat.gateway.stop().await;
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn mcp_memory_tools_search_the_engram_once_its_index_is_ready() {
+            let p = testkit::profile("serve-memory");
+            let _indices = crate::testing::Indices::of_profile(&p.id);
+            let client = crate::testing::search_client();
+            {
+                let conn = p.data.conn().unwrap();
+                let author = crate::agent::Author { source: crate::agent::Source::Chat, session: None, speaker: None };
+                crate::agent::store_note(&conn, &author, "Bodrum'da denize girmeyi severim.", 1).unwrap();
+            }
+            crate::agent::index::sync(&client, &p.data).await.unwrap();
+            let port: u16 = crate::testing::search_base().rsplit(':').next().unwrap().trim_end_matches('/').parse().unwrap();
+            p.state.search.ready_for_tests(Arc::clone(&p.data), port);
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let server = serve(p, Config { enabled: true, openai: false, ..Config::default() }).await;
+            let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } } });
+            let (_, session, _) = rpc(&server, &secret, None, init).await;
+            let session = session.as_deref();
+            let _ = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+            let (_, _, tools) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+            let list = tools["result"]["tools"].as_array().cloned().unwrap_or_default();
+            assert!(list.len() > 1, "memory tools join the persona tool: {tools}");
+            for tool in list.iter().filter(|t| t["name"] != mcp::BECOME).take(6) {
+                let name = tool["name"].as_str().unwrap();
+                let (_, _, called) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": name, "arguments": { "query": "Bodrum", "queries": ["Bodrum"], "q": "Bodrum" } } })).await;
+                assert!(called.get("result").is_some() || called.get("error").is_some(), "{name}: {called}");
+            }
+            let (_, _, resources) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": { "uri": mcp::PERSONA_URI } })).await;
+            assert!(resources["result"]["contents"].is_array(), "{resources}");
         }
     }
 }

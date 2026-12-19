@@ -858,5 +858,29 @@ mod tests {
         fn testing_peer() -> PeerId {
             identity::Keypair::generate_ed25519().public().to_peer_id()
         }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_real_node_starts_on_loopback_hands_out_a_ticket_and_stops_when_the_invite_is_cancelled() {
+            let p = testkit::profile("mobile-launch");
+            ensure(&p.state, &p.id).unwrap();
+            ensure(&p.state, &p.id).unwrap();
+            let invitation = tokio::time::timeout(std::time::Duration::from_secs(20), invite(&p.state, &p.id, "Deniz Aksu", Mode::Local)).await.unwrap().unwrap();
+            assert!(invitation.url.starts_with(PWA_URL) && invitation.url.contains("#p="));
+            assert!(invitation.svg.starts_with("<?xml") || invitation.svg.contains("<svg"));
+            let ticket = invitation.url.split("#p=").nth(1).unwrap();
+            let json: serde_json::Value = serde_json::from_slice(&base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, ticket).unwrap()).unwrap();
+            let (peer, certhash) = identity_of(&p.id).unwrap();
+            assert_eq!((json["k"].as_str(), json["c"].as_str(), json["m"].as_str()), (Some(peer.as_str()), Some(certhash.as_str()), Some("local")));
+            assert!(json["i"].as_array().unwrap().iter().any(|ip| ip == "127.0.0.1"));
+            assert!(inviting(&p.id));
+            let saved = secrets::load(&p.state, &p.id).unwrap().unwrap().0;
+            assert_eq!(saved.port, port_of(&p.id).unwrap(), "the node's port is saved for next time");
+            assert!(!paired_any());
+            profile_opened(&p.id);
+            profile_closed(&p.id);
+            cancel_invite(&p.id);
+            assert!(port_of(&p.id).is_none(), "an idle node with no phone stops");
+            stop(&p.id);
+        }
     }
 }
