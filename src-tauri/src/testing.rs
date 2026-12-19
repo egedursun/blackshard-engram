@@ -59,8 +59,16 @@ pub struct TempData {
 
 impl TempData {
     pub fn new(tag: &str) -> TempData {
+        TempData::with_profile(tag, PROFILE)
+    }
+
+    pub fn unique(tag: &str) -> TempData {
+        TempData::with_profile(tag, &uuid::Uuid::new_v4().simple().to_string())
+    }
+
+    fn with_profile(tag: &str, profile: &str) -> TempData {
         let dir = TempDir::new(tag);
-        let data = Arc::new(UserData::open(dir.path(), PROFILE, crate::vault::Vault::for_tests(PROFILE)).expect("test user data opens"));
+        let data = Arc::new(UserData::open(dir.path(), profile, crate::vault::Vault::for_tests(profile)).expect("test user data opens"));
         TempData { data, dir }
     }
 
@@ -174,6 +182,40 @@ impl FakeCli {
 
 pub fn lines(events: &[serde_json::Value]) -> String {
     events.iter().map(|e| format!("{e}\n")).collect()
+}
+
+pub fn search_base() -> String {
+    std::env::var("BLACKSHARD_TEST_OPENSEARCH").unwrap_or_else(|_| "http://127.0.0.1:59220".into())
+}
+
+pub fn search_client() -> crate::search::indexer::Client {
+    crate::search::indexer::Client::new(search_base(), None).expect("a search client")
+}
+
+pub struct Indices(Vec<String>);
+
+impl Indices {
+    pub fn of_profile(profile: &str) -> Indices {
+        Indices(vec![format!("bs-*{profile}*")])
+    }
+}
+
+impl Drop for Indices {
+    fn drop(&mut self) {
+        let patterns = std::mem::take(&mut self.0);
+        let _ = std::thread::spawn(move || {
+            let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return };
+            rt.block_on(async {
+                let client = search_client();
+                for pattern in patterns {
+                    for (name, _) in client.indices(&pattern).await.unwrap_or_default() {
+                        let _ = client.delete_index(&name).await;
+                    }
+                }
+            });
+        })
+        .join();
+    }
 }
 
 #[cfg(test)]

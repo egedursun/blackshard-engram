@@ -374,18 +374,29 @@ pub fn dir(data: &UserData) -> PathBuf {
     crate::chat::chat_dir(data).join("memory")
 }
 
+pub fn stored_file(root: &Path, name: &str) -> PathBuf {
+    let plain = Path::new(name).components().next_back().and_then(|c| match c {
+        std::path::Component::Normal(part) => Some(part),
+        _ => None,
+    });
+    match plain {
+        Some(part) if Path::new(name).components().count() == 1 => root.join(part),
+        _ => root.join(".refused"),
+    }
+}
+
 pub fn file_path(data: &UserData, record: &Record) -> Option<PathBuf> {
-    record.file_name.as_deref().map(|f| dir(data).join(f))
+    record.file_name.as_deref().map(|f| stored_file(&dir(data), f))
 }
 
 pub fn original_path(data: &UserData, record: &Record) -> Option<PathBuf> {
-    record.original_name.as_deref().map(|f| dir(data).join(f)).or_else(|| file_path(data, record))
+    record.original_name.as_deref().map(|f| stored_file(&dir(data), f)).or_else(|| file_path(data, record))
 }
 
 fn remove_files(data: &UserData, names: impl IntoIterator<Item = String>) {
     let root = dir(data);
     for name in names {
-        let _ = std::fs::remove_file(root.join(name));
+        let _ = std::fs::remove_file(stored_file(&root, &name));
     }
 }
 

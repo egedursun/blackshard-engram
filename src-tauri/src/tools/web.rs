@@ -142,12 +142,30 @@ pub fn public_ip(ip: IpAddr) -> bool {
                 return public_v4(mapped);
             }
             let s = v.segments();
+            if s[..6].iter().all(|x| *x == 0) && !v.is_loopback() && !v.is_unspecified() {
+                return public_v4(Ipv4Addr::new((s[6] >> 8) as u8, s[6] as u8, (s[7] >> 8) as u8, s[7] as u8));
+            }
             if s[0] == 0x2002 {
                 return public_v4(Ipv4Addr::new((s[1] >> 8) as u8, s[1] as u8, (s[2] >> 8) as u8, s[2] as u8));
             }
-            !(v.is_loopback() || v.is_unspecified() || v.is_multicast() || (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80 || (s[0] == 0x2001 && s[1] == 0x0db8) || (s[0] == 0x0064 && s[1] == 0xff9b))
+            !(v.is_loopback() || v.is_unspecified() || v.is_multicast() || (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80 || (s[0] & 0xffc0) == 0xfec0 || (s[0] == 0x2001 && s[1] == 0x0db8) || (s[0] == 0x0064 && s[1] == 0xff9b))
         }
     }
+}
+
+#[cfg(test)]
+tokio::task_local! {
+    static LOOPBACK: bool;
+}
+
+#[cfg(test)]
+fn test_loopback(ip: IpAddr) -> bool {
+    ip.is_loopback() && LOOPBACK.try_with(|on| *on).unwrap_or(false)
+}
+
+#[cfg(not(test))]
+fn test_loopback(_: IpAddr) -> bool {
+    false
 }
 
 async fn resolve(url: &url::Url) -> Result<(String, SocketAddr), String> {
@@ -165,7 +183,7 @@ async fn resolve(url: &url::Url) -> Result<(String, SocketAddr), String> {
     if addrs.is_empty() {
         return Err("The address could not be resolved.".into());
     }
-    if addrs.iter().any(|a| !public_ip(a.ip())) {
+    if addrs.iter().any(|a| !public_ip(a.ip()) && !test_loopback(a.ip())) {
         return Err("Only public internet addresses can be opened; local and private network addresses are blocked.".into());
     }
     Ok((bare.to_string(), addrs[0]))
@@ -666,10 +684,10 @@ mod tests {
 
     #[test]
     fn private_addresses_are_blocked() {
-        for ip in ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "2002:7f00:1::"] {
+        for ip in ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "2002:7f00:1::", "::127.0.0.1", "::192.168.1.1", "fec0::1", "198.18.0.1", "240.0.0.1", "224.0.0.1", "192.0.0.8", "64:ff9b::7f00:1", "2001:db8::1", "::"] {
             assert!(!public_ip(ip.parse().unwrap()), "{ip}");
         }
-        for ip in ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"] {
+        for ip in ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111", "::8.8.8.8"] {
             assert!(public_ip(ip.parse().unwrap()), "{ip}");
         }
     }
@@ -697,4 +715,114 @@ mod tests {
         assert!(rt.block_on(download("file:///etc/passwd")).is_err());
     }
 
+    #[test]
+    fn markdown_links_are_lifted_out_and_text_is_tidied() {
+        let (text, links) = tidy_markdown("# Başlık\n\n\n\nBir  [güzel   bağlantı](https://a.example/x \"t\") ve ![resim](https://a.example/r.png) [iç [içe]](https://a.example/y)\n-\n|\n[yerel](/rel) &amp; son");
+        assert!(text.starts_with("# Başlık\n\nBir güzel bağlantı ve iç [içe]"), "{text}");
+        assert!(!text.contains("\n\n\n") && !text.contains("resim") && text.ends_with("yerel & son"), "{text}");
+        assert_eq!(links, vec![("güzel   bağlantı".to_string(), "https://a.example/x".to_string()), ("iç [içe]".to_string(), "https://a.example/y".to_string())]);
+        assert_eq!(html_title("<html><head><TITLE> Ada &amp;  Deniz </TITLE></head>"), Some("Ada & Deniz".into()));
+        assert_eq!(html_title("<title></title>"), None);
+        assert_eq!(decode("text/plain; charset=windows-1254", &[0xFE, 0x65, 0x6B, 0x65, 0x72]), "şeker");
+        assert_eq!(decode("text/html", b"<meta charset=\"iso-8859-9\"><p>\xFD\xFE\xFDk</p>"), "<meta charset=\"iso-8859-9\"><p>ışık</p>");
+        assert_eq!(decode("", &[0xE7, 0x61]), "ça", "without a charset Turkish Windows text is assumed");
+        assert!(readable("https://x/a.bin", "image/png", vec![1, 2, 3]).unwrap_err().contains("image/png"));
+        assert_eq!(readable("https://x/a.json", "application/json", b"{\"a\":1}".to_vec()).unwrap().1, "{\"a\":1}");
+        let (title, body) = readable("https://x/", "", b"<!doctype html><html><head><title>Kisa</title></head><body><p>Merhaba d\xc3\xbcnya</p></body></html>".to_vec()).unwrap();
+        assert_eq!(title.as_deref(), Some("Kisa"));
+        assert!(body.contains("Merhaba dünya"));
+        assert_eq!(number(&json!({ "n": "12" }), "n"), Some(12));
+        assert_eq!(number(&json!({ "n": 3.7 }), "n"), Some(3));
+        assert_eq!(number(&json!({ "n": -1 }), "n"), None);
+    }
+
+    mod integration {
+        use super::*;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        async fn site() -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+            let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let count = Arc::clone(&hits);
+            let article = format!("<html><head><title>Kapadokya Rehberi</title></head><body><article><h1>Kapadokya</h1>{}<p><a href=\"https://example.org/balon\">Balon turu</a> ve <a href=\"/thin#x\">kendisi</a></p></article></body></html>", "<p>Peribacaları ve balonlar sabahın erken saatlerinde gökyüzünü doldurur, vadiler yürüyüşçülerle dolar.</p>".repeat(30));
+            tokio::spawn(async move {
+                loop {
+                    let Ok((mut socket, _)) = listener.accept().await else { return };
+                    count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let article = article.clone();
+                    tokio::spawn(async move {
+                        let mut buf = vec![0u8; 4096];
+                        let n = socket.read(&mut buf).await.unwrap_or(0);
+                        let request = String::from_utf8_lossy(&buf[..n]).to_string();
+                        let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
+                        let (status, kind, body): (&str, &str, Vec<u8>) = match path.as_str() {
+                            "/article" => ("200 OK", "text/html; charset=utf-8", article.into_bytes()),
+                            "/moved" => ("302 Found\r\nLocation: /article", "text/plain", Vec::new()),
+                            "/thin" => ("200 OK", "text/html", b"<html><head><meta http-equiv=\"refresh\" content=\"0; url=/article\"></head><body>.</body></html>".to_vec()),
+                            "/private" => ("302 Found\r\nLocation: http://10.0.0.1/", "text/plain", Vec::new()),
+                            "/loop" => ("302 Found\r\nLocation: /loop", "text/plain", Vec::new()),
+                            "/nowhere" => ("302 Found", "text/plain", Vec::new()),
+                            "/picture" => ("200 OK", "image/png", vec![0x89, b'P', b'N', b'G', 0, 0, 0, 0]),
+                            "/empty" => ("200 OK", "text/plain", Vec::new()),
+                            _ => ("404 Not Found", "text/plain", b"yok".to_vec()),
+                        };
+                        let head = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                        let _ = socket.write_all(head.as_bytes()).await;
+                        let _ = socket.write_all(&body).await;
+                        let _ = socket.shutdown().await;
+                    });
+                }
+            });
+            (base, hits)
+        }
+
+        fn text_of(result: &CallToolResult) -> (bool, Value) {
+            let texts: Vec<String> = result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+            let body = texts.last().cloned().unwrap_or_default();
+            (result.is_error != Some(true), serde_json::from_str(&body).unwrap_or(Value::String(body)))
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_page_is_fetched_in_parts_with_its_links_and_served_from_the_cache() {
+            let _downloads = crate::testing::TempDir::claim(download_dir());
+            let (base, hits) = site().await;
+            let web = Web::default();
+            LOOPBACK
+                .scope(true, async {
+                    let first = web.call("web_fetch", &json!({ "url": format!("{base}/moved"), "max_chars": 200, "links": true })).await;
+                    assert_eq!(first.content[0].as_text().unwrap().text, UNTRUSTED, "fetched text is marked untrusted before anything else");
+                    let (ok, page) = text_of(&first);
+                    assert!(ok, "{page}");
+                    assert_eq!(page["url"], format!("{base}/article"), "the redirect is followed");
+                    assert_eq!(page["title"], "Kapadokya Rehberi");
+                    assert!(page["text"].as_str().unwrap().contains("Peribacaları"), "{page}");
+                    let next = page["next_offset"].as_u64().expect("a long page comes in parts");
+                    let links = page["links"].as_array().unwrap();
+                    assert!(links.iter().any(|l| l["url"] == "https://example.org/balon"));
+                    let served = hits.load(std::sync::atomic::Ordering::SeqCst);
+                    let (_, second) = text_of(&web.call("web_fetch", &json!({ "url": format!("{base}/moved"), "offset": next })).await);
+                    assert_eq!(second["offset"].as_u64(), Some(next));
+                    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), served, "the next part comes from the cache");
+                    let total = second["total_chars"].as_u64().unwrap();
+                    let (ok, past) = text_of(&web.call("web_fetch", &json!({ "url": format!("{base}/moved"), "offset": total })).await);
+                    assert!(!ok && past.as_str().unwrap().contains("past the end"));
+                    let (ok, thin) = text_of(&web.call("web_fetch", &json!({ "url": format!("{base}/thin") })).await);
+                    assert!(ok && thin["url"] == format!("{base}/article"), "a page that only points elsewhere leads on: {thin}");
+                    for (path, why) in [("/private", "private network"), ("/loop", "too many times"), ("/nowhere", "without a target"), ("/picture", "image/png"), ("/missing", "HTTP 404"), ("/empty", "no readable text")] {
+                        let (ok, said) = text_of(&web.call("web_fetch", &json!({ "url": format!("{base}{path}") })).await);
+                        assert!(!ok && said.as_str().unwrap_or_default().contains(why), "{path}: {said}");
+                    }
+                    let (ok, said) = text_of(&web.call("web_fetch", &json!({ "url": format!("http://u:p@127.0.0.1:{}/article", base.rsplit(':').next().unwrap()) })).await);
+                    assert!(!ok && said.as_str().unwrap().contains("credentials"));
+                    assert!(!text_of(&web.call("web_fetch", &json!({ "url": "ftp://example.org/x" })).await).0);
+                    assert!(!text_of(&web.call("web_fetch", &json!({})).await).0);
+                    assert!(!text_of(&web.call("web_search", &json!({ "query": "x" })).await).0, "search waits for its engine");
+                    assert!(!text_of(&web.call("web_search", &json!({})).await).0);
+                    assert!(!text_of(&web.call("nothing", &json!({})).await).0);
+                })
+                .await;
+            assert!(!text_of(&web.call("web_fetch", &json!({ "url": format!("{base}/other") })).await).0, "outside a test scope loopback stays blocked");
+        }
+    }
 }

@@ -339,3 +339,13 @@ mod integration {
         assert_eq!(history.last().map(|(_, t)| t.as_str()), Some(crate::t!("ai.chat.silent").as_str()));
     }
 }
+
+#[test]
+fn stored_files_never_leave_their_folder_whatever_name_a_record_carries() {
+    let root = std::path::Path::new("/veri/memory");
+    assert_eq!(stored_file(root, "abc.file.pdf"), root.join("abc.file.pdf"));
+    for evil in ["../../.ssh/id_rsa", "/etc/passwd", "..", ".", "a/b.txt", "", "a\\..\\..\\b"] {
+        let path = stored_file(root, evil);
+        assert!(path.starts_with(root) && path.components().count() == root.components().count() + 1, "{evil} -> {}", path.display());
+    }
+}

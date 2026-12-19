@@ -469,3 +469,91 @@ pub fn slug(name: &str, taken: &[String]) -> String {
     }
     candidate
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stdio(command: &str, args: &[&str], cwd: Option<&str>) -> Transport {
+        Transport::Stdio { command: command.into(), args: args.iter().map(|a| a.to_string()).collect(), cwd: cwd.map(str::to_string) }
+    }
+
+    #[test]
+    fn transports_are_checked_before_anything_is_started() {
+        assert!(validate_transport(&Transport::Builtin).is_err());
+        assert!(validate_transport(&stdio("  ", &[], None)).is_err());
+        assert!(validate_transport(&stdio("npx\nrm -rf ~", &[], None)).is_err(), "a command can't smuggle a second line");
+        assert!(validate_transport(&stdio("npx", &["a\0b"], None)).is_err());
+        assert!(validate_transport(&stdio("npx", &vec!["x"; 65], None)).is_err());
+        assert!(validate_transport(&stdio("npx", &[], Some("/yok/böyle/klasör"))).is_err());
+        assert_eq!(validate_transport(&stdio("  npx ", &["-y", "server"], Some("  "))).unwrap(), stdio("npx", &["-y", "server"], None));
+        let http = |url: &str| validate_transport(&Transport::Http { url: url.into() });
+        assert!(http("https://mcp.example.com/mcp").is_ok());
+        assert!(http("http://127.0.0.1:3000/mcp").is_ok() && http("http://[::1]:3000/mcp").is_ok() && http("http://tools.localhost/mcp").is_ok());
+        assert!(http("http://mcp.example.com/mcp").is_err(), "plain http only on this computer");
+        assert!(http("ws://mcp.example.com").is_err() && http("not a url").is_err());
+        assert!(http("https://a:b@mcp.example.com/").is_err());
+    }
+
+    #[test]
+    fn secret_names_are_checked_and_kept_values_reused() {
+        assert!(valid_env_key("API_KEY") && valid_env_key("_x1") && !valid_env_key("1X") && !valid_env_key("A-B") && !valid_env_key(&"A".repeat(129)));
+        assert!(valid_header("Authorization") && valid_header("X-Api-Key"));
+        for reserved in ["Host", "content-length", "Mcp-Session-Id", "bad header", ""] {
+            assert!(!valid_header(reserved), "{reserved}");
+        }
+        let existing: BTreeMap<String, String> = [("TOKEN".to_string(), "eski".to_string())].into();
+        let fields = vec![SecretField { key: " TOKEN ".into(), value: None }, SecretField { key: "".into(), value: Some("x".into()) }, SecretField { key: "NEW".into(), value: Some("yeni".into()) }];
+        let merged = merge(&fields, &existing, valid_env_key, false).unwrap();
+        assert_eq!(merged.get("TOKEN").map(String::as_str), Some("eski"), "an unchanged secret keeps its stored value");
+        assert_eq!(merged.len(), 2);
+        assert!(merge(&[SecretField { key: "BAD-KEY".into(), value: Some("x".into()) }], &existing, valid_env_key, false).is_err());
+        assert!(merge(&[SecretField { key: "K".into(), value: Some("a\0b".into()) }], &existing, valid_env_key, false).is_err());
+        let many: Vec<SecretField> = (0..=MAX_PAIRS).map(|i| SecretField { key: format!("K{i}"), value: Some("v".into()) }).collect();
+        assert!(merge(&many, &existing, valid_env_key, false).is_err());
+    }
+
+    #[test]
+    fn slugs_are_short_ascii_and_unique() {
+        assert_eq!(slug("Gmail Çalışma", &[]), "gmail_calisma");
+        assert_eq!(slug("Gmail Çalışma", &["gmail_calisma".into()]), "gmail_calisma2");
+        assert_eq!(slug("123 araç", &[]), "mcp123_arac");
+        assert_eq!(slug("!!!", &[]), "mcp");
+        assert!(slug("çok uzun bir sunucu adı burada", &[]).len() <= 18);
+    }
+
+    mod integration {
+        use super::*;
+
+        #[test]
+        fn entries_keep_built_ins_in_order_and_secrets_in_the_vault() {
+            let data = crate::testing::temp_data("registry");
+            let entries = load(&data).unwrap();
+            assert_eq!(entries.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), BUILTINS.to_vec());
+            assert!(!enabled(&data, SYSTEM) && enabled(&data, MEMORY) && agent_memory_enabled(&data));
+            let input = ServerInput { id: None, name: "Takvim".into(), transport: stdio("npx", &["-y", "takvim"], None), env: vec![SecretField { key: "TOKEN".into(), value: Some("gizli-deger".into()) }], headers: vec![SecretField { key: "X-Ignored".into(), value: Some("x".into()) }] };
+            let (entry, changed) = upsert(&data, &input, 5).unwrap();
+            assert!(changed && entry.env_keys == vec!["TOKEN".to_string()] && entry.header_keys.is_empty(), "a command server takes no headers");
+            assert_eq!(secrets(&data, &entry.id).unwrap().env.get("TOKEN").map(String::as_str), Some("gizli-deger"));
+            let raw = crate::db::get_setting(&*data.conn().unwrap(), SETTING).unwrap().unwrap();
+            assert!(!raw.contains("gizli-deger"), "secrets are not stored with the list");
+            let same = ServerInput { id: Some(entry.id.clone()), env: vec![SecretField { key: "TOKEN".into(), value: None }], ..input.clone() };
+            assert!(!upsert(&data, &same, 6).unwrap().1, "saving without changes doesn't restart the server");
+            assert!(upsert(&data, &ServerInput { id: Some(MEMORY.into()), ..input.clone() }, 7).is_err(), "built-ins can't be edited");
+            assert!(upsert(&data, &ServerInput { name: " ".into(), ..input.clone() }, 7).is_err());
+            assert!(upsert(&data, &ServerInput { id: Some(crate::chat::store::new_id()), ..input.clone() }, 7).is_err());
+            set_tool(&data, &entry.id, "sil", false).unwrap();
+            set_tool(&data, &entry.id, "sil", false).unwrap();
+            assert_eq!(find(&data, &entry.id).unwrap().disabled_tools, vec!["sil".to_string()]);
+            set_tool(&data, MEMORY, "memory_store", false).unwrap();
+            assert!(!builtin_tool_on(&data, MEMORY, "memory_store") && builtin_tool_on(&data, MEMORY, "memory_list"));
+            set_enabled(&data, PEOPLE, false).unwrap();
+            assert!(!people_enabled_in(&data.conn().unwrap()) && people_entry(&data).is_some_and(|e| !e.enabled));
+            assert!(set_enabled(&data, "yok", true).is_err() && set_in_specters(&data, MEMORY, true).is_err());
+            assert!(remove(&data, MEMORY).is_err());
+            remove(&data, &entry.id).unwrap();
+            assert!(secrets(&data, &entry.id).unwrap().env.is_empty());
+            assert!(remove(&data, &entry.id).is_err());
+        }
+    }
+}

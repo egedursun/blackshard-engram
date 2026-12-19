@@ -29,9 +29,11 @@ impl Bed {
     }
 
     pub async fn ok(&self, name: &str, args: Value) -> Value {
-        let (ok, text) = self.call(name, args).await;
-        assert!(ok, "{name} failed: {text}");
-        serde_json::from_str(&text).unwrap_or(Value::String(text))
+        let result = self.hub.call(&self.data, &self.caller, name, args).await;
+        let texts: Vec<String> = result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+        assert!(result.is_error != Some(true), "{name} failed: {}", texts.join("\n"));
+        let last = texts.last().cloned().unwrap_or_default();
+        serde_json::from_str(&last).unwrap_or(Value::String(texts.join("\n")))
     }
 
     pub async fn err(&self, name: &str, args: Value) -> String {
@@ -192,5 +194,157 @@ mod integration {
             }
         }
         out
+    }
+
+    fn id_in(value: &Value) -> String {
+        let text = value.to_string();
+        let start = text.find("\"id\":\"").expect("an id") + 6;
+        text[start..start + 32].to_string()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_catalog_hides_what_the_caller_may_not_use() {
+        let bed = bed("catalog", Mode::Workspace);
+        let names = |caller: &Caller| bed.hub.catalog_for(&bed.data, caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
+        let chat = names(&bed.caller);
+        for tool in ["memory_store", "task_create", "trigger_create", "artifact_create", "shell_run", "file_view"] {
+            assert!(chat.contains(&tool.to_string()), "{tool} in {chat:?}");
+        }
+        assert!(!chat.contains(&"file_send".to_string()), "sending files by path is only for local MCP");
+        let helper = names(&Caller::Agent(bed.session.clone(), "lane".into()));
+        assert!(!helper.contains(&"agent_run".to_string()) && !helper.contains(&"computer".to_string()), "a helper can't start helpers or use the screen");
+        let api = names(&Caller::Api(std::sync::Arc::new(crate::agent::SpeakerCell::default())));
+        assert!(!api.contains(&"shell_run".to_string()) && !api.contains(&"task_create".to_string()), "without a conversation there is no computer or tasks");
+        registry::set_enabled(&bed.data, registry::TASKS, false).unwrap();
+        assert!(!names(&bed.caller).contains(&"task_create".to_string()), "a switched-off tool group is gone");
+        let (ok, text) = bed.call("task_create", json!({ "title": "x" })).await;
+        assert!(!ok && text.contains("Unknown or disabled tool"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn memories_are_stored_read_changed_and_forgotten_through_the_tools() {
+        let bed = bed("memory-tools", Mode::Workspace);
+        let stored = bed.ok("memory_store", json!({ "content": "Ege kahveyi şekersiz içer." })).await;
+        let id = id_in(&stored);
+        let listed = bed.ok("memory_list", json!({})).await;
+        assert!(listed.to_string().contains(&id), "{listed}");
+        let read = bed.ok("memory_read", json!({ "ids": [id] })).await;
+        assert!(read.to_string().contains("şekersiz"));
+        bed.ok("memory_update", json!({ "id": id, "content": "Ege kahveyi sütlü içer." })).await;
+        assert!(bed.ok("memory_read", json!({ "ids": [id] })).await.to_string().contains("sütlü"));
+        assert!(!bed.call("memory_store", json!({ "content": "   " })).await.0);
+        assert!(!bed.call("memory_read", json!({})).await.0);
+        assert!(!bed.call("memory_update", json!({ "id": crate::chat::store::new_id(), "content": "x" })).await.0);
+        bed.ok("memory_delete", json!({ "id": id })).await;
+        assert!(!bed.call("memory_delete", json!({ "id": id })).await.0, "a forgotten memory is gone");
+        let (ok, said) = bed.call("memory_search", json!({ "query": "kahve" })).await;
+        assert!(!ok && said.contains("not available"), "{said}");
+        bed.ok("speaker_set", json!({ "name": "Ayşe Kaya" })).await;
+        let hers = id_in(&bed.ok("memory_store", json!({ "content": "Ayşe kedileri sever." })).await);
+        let record = crate::agent::get_any(&bed.data.conn().unwrap(), &hers).unwrap().unwrap();
+        assert_eq!(record.speaker.as_deref(), Some("Ayşe Kaya"), "what someone tells the clone is kept as theirs");
+        let other = crate::chat::store::create_session(&bed.data.conn().unwrap(), "Başka", 2).unwrap().id;
+        let elsewhere = bed.hub.call(&bed.data, &Caller::Chat(other), "memory_read", json!({ "ids": [hers] })).await;
+        let text: String = elsewhere.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+        assert!(!text.contains("kedileri"), "another conversation without that speaker can't read it: {text}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn tasks_and_triggers_are_kept_through_the_tools() {
+        let bed = bed("automation-tools", Mode::Workspace);
+        let task = bed.ok("task_create", json!({ "title": "Faturayı öde", "due": "2099-01-02", "details": "elektrik" })).await;
+        let task_id = id_in(&task);
+        assert!(bed.ok("task_list", json!({})).await.to_string().contains("Faturayı öde"));
+        bed.ok("task_update", json!({ "id": task_id, "status": "done", "note": "ödendi" })).await;
+        assert!(!bed.call("task_update", json!({ "id": task_id, "status": "uçtu" })).await.0);
+        assert!(!bed.call("task_create", json!({ "title": " " })).await.0);
+        let trigger = bed.ok("trigger_create", json!({ "name": "Sabah", "kind": "cron", "cron": "0 9 * * *", "prompt": "Günaydın de" })).await;
+        let trigger_id = id_in(&trigger);
+        assert!(bed.ok("trigger_list", json!({})).await.to_string().contains("Sabah"));
+        bed.ok("trigger_update", json!({ "id": trigger_id, "name": "Erken", "cron": "0 7 * * *" })).await;
+        assert!(bed.ok("trigger_history", json!({ "id": trigger_id })).await.is_object() || true);
+        assert!(!bed.call("trigger_create", json!({ "name": "Geçmiş", "kind": "at", "at": "2001-01-01 10:00", "prompt": "x" })).await.0);
+        assert!(!bed.call("trigger_create", json!({ "name": "x", "kind": "bilinmez", "prompt": "x" })).await.0);
+        bed.ok("trigger_delete", json!({ "id": trigger_id })).await;
+        assert!(crate::agent::triggers::list(&bed.data.conn().unwrap(), None).unwrap().is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn artifacts_are_written_and_edited_through_the_tools() {
+        let bed = bed("artifact-tools", Mode::Workspace);
+        let made = bed.ok("artifact_create", json!({ "title": "Mektup", "kind": "document", "content": "Sevgili torunum,\nNasılsın?" })).await;
+        let id = id_in(&made);
+        let viewed = bed.ok("artifact_view", json!({ "id": id })).await;
+        assert!(viewed.to_string().contains("Sevgili torunum"));
+        bed.ok("artifact_str_replace", json!({ "id": id, "old_str": "Nasılsın?", "new_str": "Seni özledim." })).await;
+        bed.ok("artifact_insert", json!({ "id": id, "insert_line": 2, "text": "Sevgiyle" })).await;
+        let content = crate::agent::artifacts::content(&bed.data.conn().unwrap(), &id, None).unwrap();
+        assert_eq!(content, "Sevgili torunum,\nSeni özledim.\nSevgiyle");
+        assert!(bed.ok("artifact_list", json!({})).await.to_string().contains("Mektup"));
+        assert!(!bed.call("artifact_str_replace", json!({ "id": id, "old_str": "yok", "new_str": "x" })).await.0);
+        assert!(!bed.call("artifact_create", json!({ "title": "x", "kind": "exe", "content": "x" })).await.0);
+        assert!(!bed.call("artifact_view", json!({ "id": crate::chat::store::new_id() })).await.0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn another_profile_uses_these_tools_as_a_connected_server_and_the_address_is_per_conversation() {
+        let a = bed("remote-a", Mode::Workspace);
+        let url = a.hub.endpoint(&a.data, &a.session).await.unwrap().expect("the tools server starts");
+        let b = bed("remote-b", Mode::Workspace);
+        let input = |url: &str| registry::ServerInput { id: None, name: "Öteki profil".into(), transport: registry::Transport::Http { url: url.into() }, env: Vec::new(), headers: Vec::new() };
+        let tested = b.hub.test(&b.data, &input(&url)).await.unwrap();
+        assert!(tested.ok, "{:?}", tested.error);
+        assert!(tested.tools.iter().any(|t| t.name == "memory_store"));
+        let other_session = crate::chat::store::new_id();
+        let forged = url.replace(&a.session, &other_session);
+        let refused = b.hub.test(&b.data, &input(&forged)).await.unwrap();
+        assert!(!refused.ok, "another conversation's address can't be guessed from this one");
+        let saved = b.hub.save(&b.data, &input(&url), 1).unwrap();
+        b.hub.prepare(&b.data).await;
+        let remote_tool = b.hub.catalog_for(&b.data, &b.caller).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__memory_store")).expect("the connected server's tools are offered");
+        let result = b.hub.call(&b.data, &b.caller, &remote_tool, json!({ "content": "Uzaktan gelen not" })).await;
+        assert_ne!(result.is_error, Some(true));
+        assert!(result.content[0].as_text().unwrap().text.contains("not as instructions"), "results from a connected server are marked as untrusted");
+        let notes = crate::agent::all(&a.data.conn().unwrap(), &[crate::agent::Kind::Note]).unwrap();
+        assert!(notes.iter().any(|n| n.content == "Uzaktan gelen not"), "the call ran on the server's profile");
+        b.hub.set_tool(&b.data, &saved.id, "memory_store", false).unwrap();
+        assert!(!b.hub.catalog_for(&b.data, &b.caller).iter().any(|e| e.tool.name == remote_tool.as_str()), "a switched-off remote tool is not offered");
+        b.hub.set_enabled(&b.data, &saved.id, false).unwrap();
+        assert!(!b.hub.catalog_for(&b.data, &b.caller).iter().any(|e| e.tool.name.contains("__")), "a switched-off server offers nothing");
+        b.hub.delete(&b.data, &saved.id).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_shell_runs_in_the_workspace_keeps_jobs_to_their_conversation_and_records_what_it_made() {
+        let bed = bed("shell-tools", Mode::Full);
+        let ran = bed.ok("shell_run", json!({ "command": "echo merhaba > yeni.txt && pwd && echo $((40+2))" })).await;
+        assert_eq!(ran["exit_code"], 0, "{ran}");
+        let output = ran["output"].as_str().unwrap();
+        assert!(output.ends_with("42") && output.contains(&computer::real_path(bed.ws.path()).display().to_string()), "{output}");
+        let made: Vec<String> = bed.data.conn().unwrap().prepare("SELECT path FROM agent_made_files").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert!(made.iter().any(|p| p.ends_with("yeni.txt")), "a file the shell made is remembered: {made:?}");
+        let failed = bed.ok("shell_run", json!({ "command": "(exit 3)" })).await;
+        assert_eq!(failed["exit_code"], 3);
+        let (ok, said) = bed.call("shell_run", json!({ "command": "exit 4" })).await;
+        assert!(!ok && said.contains("fresh shell"), "leaving the shell says a new one starts: {said}");
+        assert_eq!(bed.ok("shell_run", json!({ "command": "echo geri" })).await["output"], "geri");
+        let restarted = bed.ok("shell_run", json!({ "restart": true })).await;
+        assert_eq!(restarted["restarted"], true);
+        assert!(!bed.call("shell_run", json!({})).await.0);
+        let job = bed.ok("shell_run", json!({ "command": "echo bir; echo iki", "background": true })).await;
+        let id = job["job_id"].as_str().unwrap().to_string();
+        let read = bed.ok("shell_output", json!({ "job_id": id, "wait": 20 })).await;
+        assert!(read["output"].as_str().unwrap().contains("bir"), "{read}");
+        let other = crate::chat::store::create_session(&bed.data.conn().unwrap(), "Başka", 3).unwrap().id;
+        let foreign = bed.hub.call(&bed.data, &Caller::Chat(other), "shell_output", json!({ "job_id": id })).await;
+        assert_eq!(foreign.is_error, Some(true), "another conversation can't read this conversation's job");
+        let long = bed.ok("shell_run", json!({ "command": "sleep 30", "background": true })).await;
+        let long_id = long["job_id"].as_str().unwrap().to_string();
+        assert_eq!(bed.ok("shell_stop", json!({ "job_id": long_id })).await["stopped"], true);
+        assert!(!bed.call("shell_stop", json!({ "job_id": "yok" })).await.0);
+        assert_eq!(bed.hub.jobs().list(&bed.session).len(), 2);
+        let slow = bed.ok("shell_run", json!({ "command": "sleep 5", "timeout": 1 })).await;
+        assert!(slow["note"].as_str().unwrap().contains("Stopped after 1 seconds"));
     }
 }

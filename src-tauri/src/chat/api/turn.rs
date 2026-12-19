@@ -736,6 +736,29 @@ mod tests {
         }
 
         #[tokio::test(flavor = "multi_thread")]
+        async fn a_tool_call_streams_in_pieces_runs_and_its_result_goes_back_to_the_model() {
+            let call = [
+                json!({ "choices": [{ "delta": { "content": "Bakıyorum" } }] }),
+                json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": "c1", "function": { "name": "search_photos", "arguments": "{\"query\":" } }] } }] }),
+                json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "function": { "arguments": "\"deniz\"}" } }] } }] }),
+                json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 1, "id": "c2", "function": { "name": "search_photos", "arguments": "{bozuk" } }] } }] }),
+                json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }], "usage": { "prompt_tokens": 100, "completion_tokens": 10, "prompt_tokens_details": { "cached_tokens": 40 } } }),
+            ];
+            let answer = [json!({ "choices": [{ "delta": { "content": "Bulamadım." } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }], "usage": { "prompt_tokens": 150, "completion_tokens": 5 } })];
+            let (base, served) = gateway(vec![stream(&call, true), stream(&answer, true)]).await;
+            let (outcome, events) = run(base).await;
+            assert!(outcome.ok, "{:?}", outcome.error);
+            assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolStart { id, name } if id == "c1" && name == "search_photos")));
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolInput { id, delta } if id == "c1" && delta.contains("deniz"))));
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolUse { id, input, .. } if id == "c1" && input["query"] == "deniz")));
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::ToolResult { id, is_error: true, text } if id == "c2" && text.contains("not valid JSON"))), "broken arguments are told back to the model");
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Bulamadım.")));
+            let usage = outcome.usage.unwrap();
+            assert_eq!((usage["inputTokens"].as_u64(), usage["cachedTokens"].as_u64(), usage["outputTokens"].as_u64(), usage["turns"].as_u64()), (Some(250), Some(40), Some(15), Some(2)));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
         async fn a_passing_gateway_failure_is_retried_but_a_real_error_or_a_half_written_answer_is_not() {
             let answer = [json!({ "choices": [{ "delta": { "content": "Merhaba" } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })];
             let retries = |events: &[TurnEvent]| events.iter().filter_map(|e| if let TurnEvent::Retry { attempt, of, seconds } = e { Some((*attempt, *of, *seconds)) } else { None }).collect::<Vec<_>>();
@@ -759,6 +782,13 @@ mod tests {
             let (outcome, events) = run(base).await;
             assert!(!outcome.ok && retries(&events).is_empty() && served.load(std::sync::atomic::Ordering::SeqCst) == 1, "text already shown is never sent twice");
 
+            let (base, served) = gateway(vec![status(502, "a"), status(503, "b"), status(529, "c"), status(502, "son hata")]).await;
+            let clock = crate::clock::Fake::new();
+            let (outcome, events) = clock.run(run(base)).await;
+            assert!(!outcome.ok && served.load(std::sync::atomic::Ordering::SeqCst) == 4, "every retry is used before giving up");
+            assert_eq!(retries(&events).len(), 3);
+            assert_eq!(clock.asked(), RETRY_WAITS.iter().map(|s| Duration::from_secs(*s)).collect::<Vec<_>>());
+            assert!(outcome.error.unwrap_or_default().contains("son hata"));
             assert_eq!(RETRY_WAITS.iter().scan(0, |total, w| { *total += w; Some(*total) }).collect::<Vec<_>>(), vec![2, 6, 18]);
             assert!(transient(502) && transient(529) && transient(429) && !transient(400) && !transient(401) && !transient(404));
         }
