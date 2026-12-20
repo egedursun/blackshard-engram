@@ -146,9 +146,10 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
     }
     let keep: chat::Keep = match (&caller, specter) {
         (Some(caller), None) => {
-            let selection = caller.viewer(&*tenant.conn()?)?.specters;
-            match selection {
-                Some(selection) => Some(state.search.specter_scope(&tenant.profile_id, &selection).await?),
+            let viewer = caller.viewer(&*tenant.conn()?)?;
+            let own = viewer.key().filter(|_| crate::tools::registry::agent_memory_enabled(tenant));
+            match viewer.specters {
+                Some(selection) => Some(state.search.specter_scope_as(&tenant.profile_id, &selection, own.as_deref()).await?),
                 None => None,
             }
         }

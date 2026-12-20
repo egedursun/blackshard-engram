@@ -52,6 +52,9 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
             ("both", json!({ "kind": "memory", "record_id": "both", "content": "ikisi", "tags": [1, 38] })),
             ("untagged", json!({ "kind": "memory", "record_id": "untagged", "content": "etiketsiz" })),
             ("hidden", json!({ "kind": "memory", "record_id": "hidden", "content": "gizli", "tags": [1], "hidden": true })),
+            ("after_a", json!({ "kind": "memory", "record_id": "after_a", "content": "sonra a", "tags": [1], "kesit": "sonra", "speaker": "a1".repeat(16) })),
+            ("after_b", json!({ "kind": "memory", "record_id": "after_b", "content": "sonra b", "tags": [1], "kesit": "sonra", "speaker": "b2".repeat(16) })),
+            ("after_owner", json!({ "kind": "memory", "record_id": "after_owner", "content": "sonra sahip", "tags": [1], "kesit": "sonra" })),
         ];
         let mut lines = String::new();
         for (id, doc) in &docs {
@@ -106,6 +109,21 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
         assert_eq!(search(soft_health.clone()).await, ["both", "health"]);
         assert_eq!(search(both.clone()).await, ["both", "health", "name"], "several Specters together see the union");
 
+        let as_caller = |list: Vec<String>, caller: String| {
+            let svc = svc.clone();
+            async move { svc.specter_credentials_as(profile, &list, Some(&caller)).await.unwrap().unwrap() }
+        };
+        let caller_a = as_caller(vec!["expert".into()], "a1".repeat(16)).await;
+        let caller_b = as_caller(vec!["expert".into()], "b2".repeat(16)).await;
+        assert_eq!(search(caller_a.clone()).await, ["after_a", "both", "name"], "a caller sees the Specter's engram and what they lived with the clone");
+        assert_eq!(search(caller_b.clone()).await, ["after_b", "both", "name"], "and never another caller's or the owner's");
+        let legacy_a = as_caller(vec!["legacy".into()], "a1".repeat(16)).await;
+        assert_eq!(search(legacy_a).await, ["after_a", "both", "health", "hidden", "name", "untagged"]);
+        let lookup = post(&http, &base, &caller_a, &format!("/{text}/_search"), json!({ "query": { "terms": { "content": { "index": text, "id": "after_b", "path": "content" } } } }).to_string(), false).await;
+        assert!(!ids(&lookup).contains(&"after_b".to_string()), "a terms lookup can't reach a document the role hides: {lookup}");
+        let global = post(&http, &base, &caller_a, &format!("/{text}/_search"), json!({ "size": 0, "aggs": { "all": { "global": {}, "aggs": { "ids": { "terms": { "field": "record_id", "size": 20 } } } } } }).to_string(), false).await;
+        let seen_ids: Vec<String> = global.pointer("/aggregations/all/ids/buckets").and_then(Value::as_array).into_iter().flatten().filter_map(|b| b["key"].as_str().map(str::to_string)).collect();
+        assert!(!seen_ids.contains(&"after_b".to_string()) && !seen_ids.contains(&"after_owner".to_string()), "a global aggregation stays inside the role (the security plugin refuses it under DLS): {global}");
         let ms = post(&http, &base, &expert, "/_msearch", format!("{}\n{}\n", json!({ "index": text }), json!({ "query": { "match_all": {} } })), true).await;
         assert_eq!(ids(&ms["responses"][0]), ["both", "name"], "msearch is filtered too");
         let first = post(&http, &base, &expert, &format!("/{text}/_search?scroll=1m"), json!({ "size": 1, "query": { "match_all": {} } }).to_string(), false).await;

@@ -162,8 +162,30 @@ pub fn specter_role(profile_id: &str, specter: &crate::specters::Specter) -> Val
     })
 }
 
+pub fn after_role_name(profile_id: &str) -> String {
+    format!("bs-{profile_id}-sonra")
+}
+
+pub fn after_role(profile_id: &str) -> Value {
+    let own = json!({ "bool": { "filter": [super::schema::after_snapshot(), { "term": { "speaker": "${attr.internal.speaker}" } }] } });
+    json!({
+        "description": "BlackShard: what one caller lived with the clone after its snapshot, read-only",
+        "cluster_permissions": ["cluster:monitor/health", "cluster:monitor/state", "cluster:monitor/main", "indices:data/read/msearch", "indices:data/read/scroll", "indices:data/read/scroll/clear"],
+        "index_permissions": [{
+            "index_patterns": [format!("bs-text-{profile_id}*"), format!("bs-people-{profile_id}*")],
+            "allowed_actions": ["read", "indices:admin/mappings/get", "indices:admin/get", "indices:admin/aliases/get", "indices:monitor/settings/get", "indices:monitor/stats"],
+            "fls": HIDDEN_FIELDS,
+            "dls": own.to_string()
+        }]
+    })
+}
+
 pub async fn grant_specters(client: &indexer::Client, profile_id: &str, book: &crate::specters::Book) -> AppResult<()> {
-    let wanted: Vec<String> = book.specters.iter().map(|s| specter_role_name(profile_id, &s.id)).collect();
+    let mut wanted: Vec<String> = book.specters.iter().map(|s| specter_role_name(profile_id, &s.id)).collect();
+    let after = after_role_name(profile_id);
+    client.security_put(&format!("roles/{after}"), after_role(profile_id)).await?;
+    client.security_put(&format!("rolesmapping/{after}"), json!({ "backend_roles": [after.clone()] })).await?;
+    wanted.push(after);
     for specter in &book.specters {
         let name = specter_role_name(profile_id, &specter.id);
         client.security_put(&format!("roles/{name}"), specter_role(profile_id, specter)).await?;
@@ -192,15 +214,33 @@ fn specter_selection(specter_ids: &[String]) -> Vec<&str> {
 }
 
 pub(crate) fn specter_user_name(profile_id: &str, specter_ids: &[String]) -> String {
-    format!("bs-{profile_id}-as-{}", &hex::encode(<sha2::Sha256 as sha2::Digest>::digest(specter_selection(specter_ids).join(",").as_bytes()))[..16])
+    specter_user_name_as(profile_id, specter_ids, None)
 }
 
-pub async fn specter_user(client: &indexer::Client, profile_id: &str, specter_ids: &[String]) -> AppResult<Credentials> {
-    let ids = specter_selection(specter_ids);
-    let name = specter_user_name(profile_id, specter_ids);
+pub(crate) fn specter_user_name_as(profile_id: &str, specter_ids: &[String], caller: Option<&str>) -> String {
+    let mut seed = specter_selection(specter_ids).join(",");
+    if let Some(caller) = caller {
+        seed.push('|');
+        seed.push_str(caller);
+    }
+    format!("bs-{profile_id}-as-{}", &hex::encode(<sha2::Sha256 as sha2::Digest>::digest(seed.as_bytes()))[..16])
+}
+
+pub fn specter_user_body(profile_id: &str, specter_ids: &[String], caller: Option<&str>, password: &str) -> Value {
+    let mut roles: Vec<String> = specter_selection(specter_ids).iter().map(|id| specter_role_name(profile_id, id)).collect();
+    let mut body = json!({ "password": password, "description": "BlackShard Specter" });
+    if let Some(caller) = caller {
+        roles.push(after_role_name(profile_id));
+        body["attributes"] = json!({ "speaker": caller });
+    }
+    body["backend_roles"] = json!(roles);
+    body
+}
+
+pub async fn specter_user(client: &indexer::Client, profile_id: &str, specter_ids: &[String], caller: Option<&str>) -> AppResult<Credentials> {
+    let name = specter_user_name_as(profile_id, specter_ids, caller);
     let credentials = Credentials { user: name.clone(), password: super::secure::generate_password() };
-    let roles: Vec<String> = ids.iter().map(|id| specter_role_name(profile_id, id)).collect();
-    client.security_put(&format!("internalusers/{name}"), json!({ "password": credentials.password, "backend_roles": roles, "description": "BlackShard Specter" })).await?;
+    client.security_put(&format!("internalusers/{name}"), specter_user_body(profile_id, specter_ids, caller, &credentials.password)).await?;
     Ok(credentials)
 }
 
@@ -313,18 +353,27 @@ impl Service {
     }
 
     pub(crate) async fn specter_client(&self, profile_id: &str, specters: &[String]) -> AppResult<Option<indexer::Client>> {
-        let (Some(credentials), Some(base)) = (self.specter_credentials(profile_id, specters).await?, self.base_url()) else { return Ok(None) };
+        self.specter_client_as(profile_id, specters, None).await
+    }
+
+    pub(crate) async fn specter_client_as(&self, profile_id: &str, specters: &[String], caller: Option<&str>) -> AppResult<Option<indexer::Client>> {
+        let (Some(credentials), Some(base)) = (self.specter_credentials_as(profile_id, specters, caller).await?, self.base_url()) else { return Ok(None) };
         indexer::Client::new(base, Some(credentials)).map(Some)
     }
 
+    #[cfg(test)]
     pub(super) async fn specter_credentials(&self, profile_id: &str, specters: &[String]) -> AppResult<Option<Credentials>> {
+        self.specter_credentials_as(profile_id, specters, None).await
+    }
+
+    pub(super) async fn specter_credentials_as(&self, profile_id: &str, specters: &[String], caller: Option<&str>) -> AppResult<Option<Credentials>> {
         let Some(admin) = self.client() else { return Ok(None) };
-        let name = specter_user_name(profile_id, specters);
+        let name = specter_user_name_as(profile_id, specters, caller);
         let cached = self.0.specter_users.lock().ok().and_then(|users| users.get(&name).cloned());
         let credentials = match cached {
             Some(c) => c,
             None => {
-                let made = specter_user(&admin, profile_id, specters).await?;
+                let made = specter_user(&admin, profile_id, specters, caller).await?;
                 if let Ok(mut users) = self.0.specter_users.lock() {
                     users.insert(name, made.clone());
                 }
@@ -445,6 +494,26 @@ mod tests {
         }
         let legacy: Value = serde_json::from_str(specter_role(id, &crate::specters::Specter::preset(crate::specters::Kind::Legacy))["index_permissions"][0]["dls"].as_str().unwrap()).unwrap();
         assert!(legacy.pointer("/bool/filter").is_none(), "Legacy still has no field filter: {legacy}");
+    }
+
+    #[test]
+    fn a_caller_gets_their_own_user_whose_extra_role_opens_only_what_they_lived_with_the_clone() {
+        let id = "0123456789abcdef0123456789abcdef";
+        let selection = vec!["expert".to_string()];
+        let caller = "a1".repeat(16);
+        assert_ne!(specter_user_name_as(id, &selection, Some(&caller)), specter_user_name(id, &selection), "each caller is their own user");
+        assert_ne!(specter_user_name_as(id, &selection, Some(&caller)), specter_user_name_as(id, &selection, Some(&"b2".repeat(16))));
+        assert_eq!(specter_user_name_as(id, &selection, None), specter_user_name(id, &selection));
+        let body = specter_user_body(id, &selection, Some(&caller), "pw");
+        assert_eq!(body["backend_roles"], json!([specter_role_name(id, "expert"), after_role_name(id)]));
+        assert_eq!(body["attributes"]["speaker"], json!(caller));
+        let plain = specter_user_body(id, &selection, None, "pw");
+        assert!(plain.get("attributes").is_none() && plain["backend_roles"] == json!([specter_role_name(id, "expert")]), "a Specter without a caller never reads the life after the snapshot");
+        let role = after_role(id);
+        let dls: Value = serde_json::from_str(role["index_permissions"][0]["dls"].as_str().unwrap()).unwrap();
+        assert_eq!(dls, json!({ "bool": { "filter": [{ "term": { "kesit": "sonra" } }, { "term": { "speaker": "${attr.internal.speaker}" } }] } }));
+        assert_eq!(role["index_permissions"][0]["fls"], json!(HIDDEN_FIELDS));
+        assert_eq!(profile_of_specter_role(&after_role_name(id)), Some(id), "it leaves with the profile's other roles");
     }
 
     #[test]

@@ -22,7 +22,7 @@ pub async fn recall(search: &crate::search::Service, data: &Arc<UserData>, setti
     let size = settings.association_size.clamp(1, 10) as usize;
     let Some(admin) = search.client() else { return String::new() };
     let engram_client = match viewer.specters.as_deref() {
-        Some(selection) => search.specter_client(&data.profile_id, selection).await.ok().flatten(),
+        Some(selection) => search.specter_client_as(&data.profile_id, selection, viewer.key().filter(|_| crate::tools::registry::agent_memory_enabled(data)).as_deref()).await.ok().flatten(),
         None => Some(admin.clone()),
     };
     let sight = if crate::tools::registry::agent_memory_enabled(data) { crate::search::sight::of(viewer) } else { crate::search::sight::engram() };
