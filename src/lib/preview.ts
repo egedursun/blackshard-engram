@@ -1108,6 +1108,7 @@ interface PreviewControls {
   __previewFail?: { includes: (cmd: string) => boolean };
   __previewHang?: true | string[];
   __previewDelay?: number;
+  __previewOverride?: Record<string, unknown>;
 }
 
 export async function previewInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
@@ -1116,6 +1117,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
   const hang = controls.__previewHang;
   if (hang === true || (Array.isArray(hang) && hang.includes(cmd))) await new Promise(() => undefined);
   if (controls.__previewFail?.includes(cmd)) throw { code: "io", message: cmd };
+  if (controls.__previewOverride && cmd in controls.__previewOverride) return structuredClone(controls.__previewOverride[cmd]);
   const people = peoplePreview(cmd, args, (id, when, at) => memoryShell(id, when, at, active?.birthDate ?? undefined), { get: () => previewPhotos, set: (next) => (previewPhotos = next) });
   if (people !== NOT_HANDLED) return people;
   attachToFirst(Object.keys(memories)[0]);

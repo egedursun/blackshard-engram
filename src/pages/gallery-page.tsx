@@ -25,6 +25,7 @@ import { useIsPhone } from "@/lib/use-phone";
 import { GalleryToolbar } from "@/pages/gallery/gallery-toolbar";
 import { PhotoCard, photoDetail } from "@/pages/gallery/photo-card";
 import { TABS, filterPhotos, filtersActive as hasActiveFilters, galleryViewKey, itemsFor, loadView, ownerLabel, yearsOf, type GalleryView, type MediaTab, type TabKey } from "@/pages/gallery/gallery-view";
+import { NoResults } from "@/components/ui/no-results";
 
 interface Props {
   photos: Photo[];
@@ -114,6 +115,7 @@ export function GalleryPage({
   const pageStart = (current - 1) * view.pageSize;
   const visible = filtered.slice(pageStart, pageStart + view.pageSize);
   const active = hasActiveFilters(view);
+  const filtersNarrow = view.captionFilter !== "any" || view.partFilter !== "" || view.year !== "";
 
   const lightboxPhotos = useMemo(() => (lightbox ? lightbox.ids.flatMap((id) => byId.get(id) ?? []) : []), [lightbox, byId]);
   const lightboxIndex = lightbox && lightboxPhotos.length > 0 ? Math.min(lightbox.index, lightboxPhotos.length - 1) : null;
@@ -188,20 +190,16 @@ export function GalleryPage({
       <div ref={scrollRef} id="gallery-panel" role="tabpanel" aria-labelledby={`gallery-media-${view.media}`} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
         {phone && toolbar}
         <div className={cn(PAGE_CONTAINER, "pt-4 pb-16 md:pt-6")}>
-          {visible.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-24 text-center">
+          {visible.length === 0 && active ? (
+            <NoResults noun={t.common.nouns[view.media === "videos" ? "video" : view.media === "audio" ? "audio" : "photo"]} total={counts[view.tab]} filtered={filtersNarrow} onClear={resetFilters} />
+          ) : visible.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-20 text-center">
               {view.media === "videos" ? <Film className="size-8 text-muted-foreground" aria-hidden="true" /> : view.media === "audio" ? <AudioLines className="size-8 text-muted-foreground" aria-hidden="true" /> : <ImageOff className="size-8 text-muted-foreground" aria-hidden="true" />}
-              <Text variant="h3">{active ? t.gallery.noMatchesTitle : view.tab === "standalone" ? t.gallery.emptyStandaloneTitle[view.media] : t.gallery.emptyTitle[view.media]}</Text>
-              <Text variant="small" className="max-w-xl">{active ? t.gallery.noMatchesOf[view.media](counts[view.tab]) : view.tab === "standalone" ? t.gallery.emptyStandaloneBody[view.media] : t.gallery.emptyBody[view.media]}</Text>
-              {active ? (
-                <Button variant="secondary" size="sm" onClick={resetFilters} className="mt-2">
-                  <RotateCcw /> {t.gallery.clearFilters}
-                </Button>
-              ) : (
-                <Button size="sm" onClick={() => setAdding(true)} className="mt-2">
-                  {view.media === "videos" ? <Film /> : view.media === "audio" ? <AudioLines /> : <ImagePlus />} {t.gallery.addMemory[view.media]}
-                </Button>
-              )}
+              <Text variant="h3">{view.tab === "standalone" ? t.gallery.emptyStandaloneTitle[view.media] : t.gallery.emptyTitle[view.media]}</Text>
+              <Text variant="small" className="max-w-xl">{view.tab === "standalone" ? t.gallery.emptyStandaloneBody[view.media] : t.gallery.emptyBody[view.media]}</Text>
+              <Button size="sm" onClick={() => setAdding(true)} className="mt-2">
+                {view.media === "videos" ? <Film /> : view.media === "audio" ? <AudioLines /> : <ImagePlus />} {t.gallery.addMemory[view.media]}
+              </Button>
             </div>
           ) : view.media === "photos" ? (
             <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-5 md:gap-y-8 lg:grid-cols-3">

@@ -27,6 +27,7 @@ import { DateField } from "@/components/ui/date-field";
 import { experienceMonth, todayIso } from "@/lib/experiences";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
+import { NoResults } from "@/components/ui/no-results";
 
 const NEW_ID = "new";
 
@@ -314,12 +315,12 @@ export function WritingsPage({
           />
 
           <div ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-            {filtered.length === 0 ? (
+            {filtered.length === 0 && filtersActive ? (
+              <NoResults compact noun={t.common.nouns.writing} total={writings.length} filtered={filterCount > 0} onClear={() => setView({ ...DEFAULT_VIEW, sort: view.sort })} />
+            ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-10 text-center">
                 <PenLine className="size-6 text-muted-foreground" aria-hidden="true" />
-                <Text variant="small">
-                  {filtersActive ? t.writings.page.noMatches : t.writings.page.empty}
-                </Text>
+                <Text variant="small">{t.writings.page.empty}</Text>
               </div>
             ) : (
               <div className="space-y-4">

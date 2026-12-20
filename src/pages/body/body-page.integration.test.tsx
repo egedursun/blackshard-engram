@@ -130,7 +130,8 @@ describe.each(["en", "tr"] as const)("body page (%s)", (lang) => {
     });
     view.fail = true;
     render(<Harness profileId={nextProfile()} clone={CLONE} status={{ ...READY, ready: false, engineAvailable: false }} />);
-    expect(await screen.findByText("Disk read failed")).toBeInTheDocument();
+    expect(await screen.findByText(t.body.photos.loadFailed)).toBeInTheDocument();
+    expect(screen.getByText("Disk read failed")).toBeInTheDocument();
     expect(await screen.findByText(t.body.section.loadFailed)).toBeInTheDocument();
     expect(screen.getByText(t.body.install.engineMissing)).toBeInTheDocument();
   });

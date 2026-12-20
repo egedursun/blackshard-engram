@@ -14,6 +14,8 @@ import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/typography";
 import { PhotoSlot } from "./photo-slot";
+import { ErrorValue, LoadError } from "@/components/ui/load-error";
+import { Bar, Delayed, ValueSkeleton } from "@/components/ui/skeleton";
 
 export interface Measures {
   height: string;
@@ -122,7 +124,13 @@ export function CreatePanel({
   onMeasures,
   onPhoto,
   onRemovePhoto,
+  photosState = "ready",
+  photosError = null,
+  onRetryPhotos,
 }: {
+  photosState?: "loading" | "error" | "ready";
+  photosError?: string | null;
+  onRetryPhotos?: () => void;
   ready: boolean;
   photos: (string | null)[];
   saving: Set<number>;
@@ -169,8 +177,19 @@ export function CreatePanel({
             </Text>
             <Text variant="small">{t.body.photos.description}</Text>
           </div>
-          <span className="shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">{t.body.photos.count(filled)}</span>
+          <span className="shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">{photosState === "ready" ? t.body.photos.count(filled) : photosState === "error" ? <ErrorValue /> : <ValueSkeleton className="w-16" />}</span>
         </div>
+        {photosState === "error" ? (
+          <LoadError title={t.body.photos.loadFailed} detail={photosError} onRetry={onRetryPhotos} className="rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70" />
+        ) : photosState === "loading" ? (
+          <Delayed>
+            <div role="status" aria-label={t.common.loading} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {photos.map((_, slot) => (
+                <Bar key={slot} className="aspect-[3/4] w-full rounded-2xl" />
+              ))}
+            </div>
+          </Delayed>
+        ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {photos.map((url, slot) => (
             <PhotoSlot
@@ -184,6 +203,7 @@ export function CreatePanel({
             />
           ))}
         </div>
+        )}
       </div>
 
       <div className="space-y-3">

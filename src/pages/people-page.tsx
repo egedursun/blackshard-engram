@@ -33,6 +33,7 @@ import { useToday } from "./memories/dates";
 import { WhenDialog } from "./memories/when-dialog";
 import { AnecdoteList, PersonList } from "./people/lists";
 import { useMedia } from "@/lib/media-context";
+import { NoResults } from "@/components/ui/no-results";
 
 export type PeopleTab = "people" | "anecdotes";
 type PersonFilter = "all" | "anecdotes" | "talked" | "photo" | "noRelation";
@@ -390,9 +391,11 @@ export function PeoplePage({
         onClear={peopleFiltersActive ? () => setPeopleView((v) => ({ ...v, query: "", filter: "all" })) : null}
       />
       <div ref={peopleScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-        {filteredPeople.length === 0 ? (
+        {filteredPeople.length === 0 && peopleFiltersActive ? (
+          <NoResults compact noun={t.common.nouns.person} total={people.length} filtered={peopleView.filter !== "all"} onClear={() => setPeopleView((v) => ({ ...v, query: "", filter: "all" }))} />
+        ) : filteredPeople.length === 0 ? (
           <Text variant="small" className="py-8 text-center">
-            {peopleFiltersActive ? P.list.noMatches : P.list.emptyPeople}
+            {P.list.emptyPeople}
           </Text>
         ) : (
           <PersonList people={pagedPeople.visible} photos={personPhotos} selectedId={personId} busy={busy} onSelect={setPersonId} onAddAnecdote={(id) => startAnecdote(id)} onDelete={setDeletingPerson} />
@@ -443,9 +446,11 @@ export function PeoplePage({
         onClear={anecdoteFiltersActive ? () => setAnecdoteView((v) => ({ ...v, query: "", teller: "" })) : null}
       />
       <div ref={anecdoteScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-        {filteredAnecdotes.length === 0 ? (
+        {filteredAnecdotes.length === 0 && anecdoteFiltersActive ? (
+          <NoResults compact noun={t.common.nouns.anecdote} total={anecdotes.length} filtered={anecdoteView.teller !== ""} onClear={() => setAnecdoteView((v) => ({ ...v, query: "", teller: "" }))} />
+        ) : filteredAnecdotes.length === 0 ? (
           <Text variant="small" className="py-8 text-center">
-            {anecdoteFiltersActive ? P.list.noMatches : P.list.emptyAnecdotes}
+            {P.list.emptyAnecdotes}
           </Text>
         ) : (
           <AnecdoteList anecdotes={pagedAnecdotes.visible} photos={personPhotos} selectedId={editorId} busy={busy} drafts={drafts} onSelect={setAnecdoteId} onDelete={setDeletingAnecdote} />

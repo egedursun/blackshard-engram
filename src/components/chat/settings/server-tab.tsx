@@ -22,6 +22,7 @@ import { useAction } from "@/lib/use-action";
 import { IncomingActivity, IncomingSection, useTalkActivity } from "./incoming-section";
 import { InlineError } from "@/components/ui/inline-error";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
+import { LoadNotice } from "@/components/ui/load-error";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -406,7 +407,7 @@ function SpecterWork() {
       alive = false;
     };
   }, []);
-  if (!limits) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  if (!limits) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
   return (
     <Field title={W.title} description={W.hint}>
       <Stepper
@@ -515,7 +516,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
 
   if (!status) {
     return serve.error ? (
-      <ErrorNote>{serve.error}</ErrorNote>
+      <LoadNotice title={t.ui.loadError.section} detail={serve.error} />
     ) : (
       <Delayed>
         <PanelSkeleton lines={4} />

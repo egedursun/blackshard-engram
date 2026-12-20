@@ -63,6 +63,33 @@ afterEach(() => {
 describe.each(["tr", "en"] as const)("experiences page (%s)", (lang) => {
   beforeEach(() => setDeviceLanguage(lang));
 
+  test("a list that fails to load names what failed, never keeps loading beside it, and retries", async () => {
+    let fail = true;
+    backend([E1], {
+      experiences_list: () => {
+        if (fail) throw { code: "io", message: "experiences_list" };
+        return { items: [E1], progress: [], modelsReady: true, transcriberReady: true };
+      },
+    });
+    renderPage();
+    expect(await aside().findByText(t.experiences.page.loadFailed)).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: t.common.loading })).not.toBeInTheDocument();
+    expect(aside().getByText(t.ui.loadError.valueUnknown)).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(aside().getByRole("button", { name: t.common.retry }));
+    await waitFor(() => expect(aside().queryByText(t.experiences.page.loadFailed)).not.toBeInTheDocument());
+  });
+
+  test("unfinished transcripts that cannot resume say so above the list", async () => {
+    backend([E1], {
+      experience_resume: () => {
+        throw { code: "io", message: "experience_resume" };
+      },
+    });
+    renderPage();
+    expect(await aside().findByText(t.experiences.page.resumeFailedTitle)).toBeInTheDocument();
+  });
+
   test("lists experiences by month, opens the newest and shows its dialogue", async () => {
     backend([E2, E1]);
     const user = userEvent.setup();

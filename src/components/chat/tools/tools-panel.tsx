@@ -8,8 +8,9 @@ import { draftFrom, EMPTY_DRAFT, type Draft } from "@/components/chat/tools/mcp-
 import { ServerCard } from "@/components/chat/tools/server-card";
 import { ServerEditor } from "@/components/chat/tools/server-editor";
 import { Field } from "@/components/chat/settings/fields";
-import { EmptyHint, ErrorNote, SuccessNote } from "@/components/chat/shared";
+import { EmptyHint, SuccessNote } from "@/components/chat/shared";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { LoadNotice } from "@/components/ui/load-error";
 
 export function ToolsPanel({ tools, specterName = null }: { tools: ToolsState; specterName?: string | null }) {
   const L = t.chat.tools;
@@ -20,7 +21,7 @@ export function ToolsPanel({ tools, specterName = null }: { tools: ToolsState; s
 
   if (tools.servers === null) {
     return tools.error ? (
-      <ErrorNote>{tools.error}</ErrorNote>
+      <LoadNotice title={t.ui.loadError.section} detail={tools.error} />
     ) : (
       <Delayed>
         <ListSkeleton rows={5} lines={2} lead className="-mx-3.5" />

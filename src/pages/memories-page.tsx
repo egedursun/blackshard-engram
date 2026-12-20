@@ -25,6 +25,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { isIsoDate, lifeYear, parseDay, useToday } from "./memories/dates";
 import { MemoryList } from "./memories/memory-list";
 import { WhenDialog } from "./memories/when-dialog";
+import { NoResults } from "@/components/ui/no-results";
 
 type SortKey = "newest" | "oldest";
 const SORT_KEYS: SortKey[] = ["newest", "oldest"];
@@ -256,9 +257,11 @@ export function MemoriesPage({
           />
 
           <div ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-            {filtered.length === 0 ? (
+            {filtered.length === 0 && filtersActive ? (
+              <NoResults compact noun={t.common.nouns.memory} total={memories.length} filtered={view.from !== "" || view.to !== ""} onClear={() => setView((prev) => ({ ...prev, query: "", from: "", to: "" }))} />
+            ) : filtered.length === 0 ? (
               <Text variant="small" className="py-8 text-center">
-                {filtersActive ? t.memories.page.noMatches : t.memories.page.empty}
+                {t.memories.page.empty}
               </Text>
             ) : (
               <MemoryList memories={paged.visible} selectedId={editorId} birthDate={birthDate} busy={busy} drafts={drafts} onSelect={setSelected} />

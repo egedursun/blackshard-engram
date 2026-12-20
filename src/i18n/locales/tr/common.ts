@@ -25,6 +25,9 @@ export const common = {
   copied: "Kopyalandı",
   copyFailed: "Kopyalanamadı",
   nouns: {
+    photo: { one: "fotoğraf", other: "fotoğraf" },
+    video: { one: "video", other: "video" },
+    audio: { one: "ses kaydı", other: "ses kaydı" },
     task: { one: "görev", other: "görev" },
     trigger: { one: "tetikleyici", other: "tetikleyici" },
     chat: { one: "sohbet", other: "sohbet" },

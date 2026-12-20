@@ -209,4 +209,29 @@ describe("the Collective page", () => {
     expect(dialog.textContent).toContain("BSC-W4NE-W7KE-Y2RE-NEW3-D9XA-5TQM");
     expect(backend.called("collective_recovery_start")[0]).toMatchObject({ email: "deniz@example.test" });
   });
+
+  test("while the status loads the tiles never say not started or no key", async () => {
+    await collectiveBackend({ collective_status: () => new Promise(() => undefined), specters_get: () => new Promise(() => undefined), engrave_status: null, model_status: { ready: true } });
+    render(<CollectivePage profileId={PROFILE_ID} onNavigate={() => undefined} />);
+    await screen.findAllByRole("tab");
+    expect(screen.queryByText(C().tiles.sync.off)).not.toBeInTheDocument();
+    expect(screen.queryByText(C().tiles.credits.noKey)).not.toBeInTheDocument();
+    expect(screen.queryByText(C().tiles.specters.off)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("status", { name: t.common.loading }).length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("when the server cannot be reached the tiles show a dash and the panel does not keep loading", async () => {
+    await collectiveBackend({
+      collective_status: () => {
+        throw { code: "io", message: "connection refused" };
+      },
+      engrave_status: null,
+      model_status: { ready: true },
+    });
+    render(<CollectivePage profileId={PROFILE_ID} onNavigate={() => undefined} />);
+    expect(await screen.findByText(C().states.unreachable.title)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(t.ui.loadError.valueUnknown).length).toBeGreaterThanOrEqual(2));
+    expect(screen.queryByText(C().tiles.sync.off)).not.toBeInTheDocument();
+    expect(within(screen.getByRole("tabpanel")).queryByRole("status", { name: t.common.loading })).not.toBeInTheDocument();
+  });
 });

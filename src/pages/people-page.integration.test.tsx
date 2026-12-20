@@ -75,7 +75,8 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     expect(screen.getByDisplayValue("Ayşe Yılmaz")).toBeInTheDocument();
     await user.clear(aside().getByRole("searchbox"));
     await user.type(aside().getByRole("searchbox"), "kimse yok");
-    expect(await aside().findByText(t.people.list.noMatches)).toBeInTheDocument();
+    expect(await aside().findByText(t.ui.noResults.searched(t.common.nouns.person))).toBeInTheDocument();
+    expect(aside().getByText(t.ui.noResults.total(2, t.common.nouns.person))).toBeInTheDocument();
   });
 
   test("creates a person with a day and a contact, then edits and deletes them", async () => {

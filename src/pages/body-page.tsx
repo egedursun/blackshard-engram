@@ -21,6 +21,7 @@ import { CreatePanel, type Measures } from "./body/create-panel";
 import { poseFigure } from "./body/photo-slot";
 import { BodyInstallCard } from "./body/install-card";
 import { errorText } from "@/lib/use-action";
+import { LoadNotice } from "@/components/ui/load-error";
 
 interface Props {
   profileId: string;
@@ -66,6 +67,8 @@ export function BodyPage({ profileId, status, install, clone, onCloneChange }: P
     setEditing(false);
   }
   const [error, setError] = useState<string | null>(null);
+  const [photosState, setPhotosState] = useState<"loading" | "error" | "ready">("loading");
+  const [photosError, setPhotosError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const jobs = useCloneJobs();
@@ -80,11 +83,21 @@ export function BodyPage({ profileId, status, install, clone, onCloneChange }: P
       .then((next) => {
         setPaths(next.length === 8 ? next : EMPTY);
         setVersion(Date.now());
+        setPhotosState("ready");
+        setPhotosError(null);
       })
-      .catch((err) => setError(toBackendError(err).message));
+      .catch((err) => {
+        setPhotosError(toBackendError(err).message);
+        setPhotosState((now) => (now === "ready" ? now : "error"));
+      });
   }, []);
 
   useEffect(refreshPhotos, [refreshPhotos]);
+
+  const retryPhotos = () => {
+    setPhotosState("loading");
+    refreshPhotos();
+  };
 
   useEffect(() => {
     prefs.set(measuresKey, JSON.stringify(measures));
@@ -244,6 +257,9 @@ export function BodyPage({ profileId, status, install, clone, onCloneChange }: P
                 </dl>
                 <div className="space-y-2">
                   <Text variant="label">{t.body.section.usedPhotos}</Text>
+                  {photosState === "error" ? (
+                    <LoadNotice title={t.body.photos.loadFailed} detail={photosError} onRetry={retryPhotos} />
+                  ) : (
                   <div className="grid grid-cols-4 gap-1.5">
                     {urls.map((url, slot) => (
                       <div key={slot} className="relative aspect-[3/4] overflow-hidden rounded-md bg-black/40 ring-1 ring-inset ring-border/60" title={t.body.directions[slot]}>
@@ -251,6 +267,7 @@ export function BodyPage({ profileId, status, install, clone, onCloneChange }: P
                       </div>
                     ))}
                   </div>
+                  )}
                 </div>
                 <Text variant="caption" className="tabular-nums">
                   {[formatDateTime(clone.createdAt), t.body.section.createdIn(Math.round(clone.generationMs / 1000)), t.body.section.coverage(formatPercent(Math.round(clone.coverage * 100)))].join(" · ")}
@@ -259,7 +276,7 @@ export function BodyPage({ profileId, status, install, clone, onCloneChange }: P
               </div>
             </div>
           ) : (
-            <CreatePanel ready={ready} photos={urls} saving={saving} measures={measures} onMeasures={setMeasures} onPhoto={(slot, file) => void savePhoto(slot, file)} onRemovePhoto={(slot) => void removePhoto(slot)} />
+            <CreatePanel photosState={photosState} photosError={photosError} onRetryPhotos={retryPhotos} ready={ready} photos={urls} saving={saving} measures={measures} onMeasures={setMeasures} onPhoto={(slot, file) => void savePhoto(slot, file)} onRemovePhoto={(slot) => void removePhoto(slot)} />
           )}
         </Section>
       </Page>

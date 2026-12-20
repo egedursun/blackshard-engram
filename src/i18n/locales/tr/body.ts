@@ -47,6 +47,7 @@ export const body = {
     others: "Kadrajda başka biri olmasın.",
   },
   photos: {
+    loadFailed: "Fotoğraflar yüklenemedi",
     title: "Fotoğraflar",
     description: "Her yönün yerine o yönden çekilmiş fotoğrafı ekle. Siluet, o fotoğrafta nasıl durman gerektiğini gösterir.",
     count: (n: number) => `${n}/8 fotoğraf`,

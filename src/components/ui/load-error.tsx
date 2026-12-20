@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -43,17 +42,11 @@ export function ErrorValue({ className }: { className?: string }) {
 
 export function LoadNotice({ title, detail, onRetry, className }: { title: string; detail?: string | null; onRetry?: () => void; className?: string }) {
   const U = t.ui.loadError;
-  const [open, setOpen] = useState(false);
   return (
     <div role="alert" className={cn("rounded-lg bg-destructive/[0.06] px-3 py-2 ring-1 ring-inset ring-destructive/25", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-5">
         <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
         <span className="min-w-0 flex-1 font-medium text-foreground/90">{title}</span>
-        {detail && (
-          <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="cursor-pointer rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
-            {open ? U.hideDetail : U.showDetail}
-          </button>
-        )}
         {onRetry && (
           <button type="button" onClick={onRetry} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
             <RotateCcw className="size-3" aria-hidden="true" />
@@ -61,7 +54,15 @@ export function LoadNotice({ title, detail, onRetry, className }: { title: strin
           </button>
         )}
       </div>
-      {open && detail && <p className="mt-1.5 pl-[22px] font-mono text-[11.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{detail}</p>}
+      {detail && (
+        <details className="group pl-[22px] text-[12px] text-muted-foreground">
+          <summary className="w-fit cursor-pointer list-none rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3 [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">{U.showDetail}</span>
+            <span className="hidden group-open:inline">{U.hideDetail}</span>
+          </summary>
+          <p className="mt-1 font-mono text-[11.5px] leading-5 [overflow-wrap:anywhere]">{detail}</p>
+        </details>
+      )}
     </div>
   );
 }

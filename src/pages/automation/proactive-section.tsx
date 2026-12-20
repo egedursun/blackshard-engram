@@ -27,14 +27,15 @@ function hour(h: number): string {
 export function useProactive() {
   const [view, setView] = useState<ProactiveView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(() => {
     api
       .proactive()
       .then((next) => {
         setView(next);
-        setError(null);
+        setLoadError(null);
       })
-      .catch((err) => setError(toBackendError(err).message));
+      .catch((err) => setLoadError(toBackendError(err).message));
   }, []);
   useEffect(() => {
     load();
@@ -51,7 +52,7 @@ export function useProactive() {
       window.clearInterval(timer);
     };
   }, [load]);
-  return { view, setView, error, setError, load };
+  return { view, setView, error, setError, loadError, load };
 }
 
 function Row({ label, hint, children, error, extra }: { label: string; hint?: string; children: React.ReactNode; error?: string | null; extra?: React.ReactNode }) {
@@ -98,7 +99,7 @@ function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
 
 export function ProactivePanel({ name, state, onOpenChat }: { name: string; state: ReturnType<typeof useProactive>; onOpenChat: (sessionId: string) => void }) {
   const L = t.automation.proactive;
-  const { view, setView, error, setError, load } = state;
+  const { view, setView, error, setError, loadError, load } = state;
   const [count, setCount] = useState("");
   const [countError, setCountError] = useState<string | null>(null);
   const settings = view?.settings;
@@ -145,8 +146,8 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
   };
 
   if (!view || !settings) {
-    return error ? (
-      <PanelError title={t.automation.loadFailed.proactive} detail={error} onRetry={load} />
+    return loadError ? (
+      <PanelError title={t.automation.loadFailed.proactive} detail={loadError} onRetry={load} />
     ) : (
       <Delayed>
         <div role="status" aria-label={t.common.loading} className="grid overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 lg:grid-cols-[minmax(0,1fr)_360px]">

@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GatewayProgress } from "@/components/chat/connections/connections-panel";
-import { ErrorNote } from "@/components/chat/shared";
 import { ApiModelPicker, formatContext } from "./api-model-picker";
 import { Choice, Field, Radio } from "./fields";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { LoadNotice } from "@/components/ui/load-error";
 
 export const CLAUDE_MODELS = [
   { id: "claude-haiku-5-5", name: "Haiku 5.5", note: "haiku" },
@@ -147,7 +147,7 @@ export function ModelTab({
           {!codex.connected ? (
             <p className="text-[12.5px] text-muted-foreground">{L.codexConnectFirst}</p>
           ) : codexError ? (
-            <ErrorNote>{codexError}</ErrorNote>
+            <LoadNotice title={t.ui.loadError.section} detail={codexError} />
           ) : !codexModels ? (
             <Delayed>
               <ListSkeleton rows={3} lines={2} className="-mx-3.5" />

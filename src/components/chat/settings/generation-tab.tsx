@@ -4,9 +4,9 @@ import { Brush, Music } from "lucide-react";
 import { t } from "@/i18n";
 import { api, toBackendError, type GenerationStatus } from "@/lib/api";
 import { subscribe } from "@/lib/use-transfer";
-import { ErrorNote } from "@/components/chat/shared";
 import { EngineSection, type Engine } from "@/components/engine-section";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
+import { LoadNotice } from "@/components/ui/load-error";
 
 const ENGINES: Record<"image" | "music", Engine<GenerationStatus>> = {
   image: {
@@ -53,7 +53,7 @@ export function GenerationTab() {
     return subscribe(api.onGenerationChanged(setStatus));
   }, [load]);
 
-  if (loadError) return <ErrorNote>{loadError}</ErrorNote>;
+  if (loadError) return <LoadNotice title={t.ui.loadError.section} detail={loadError} />;
   if (!status) {
     return (
       <Delayed>

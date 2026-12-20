@@ -65,8 +65,9 @@ describe("tasks", () => {
     renderPage();
     await screen.findAllByRole("checkbox");
     await userEvent.type(screen.getByRole("searchbox", { name: t.automation.tasks.search }), "uzay gemisi");
-    expect(await screen.findByText(t.automation.tasks.noMatch)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(t.common.clear) }));
+    expect(await screen.findByText(t.ui.noResults.searched(t.common.nouns.task))).toBeInTheDocument();
+    expect(screen.getByText(t.ui.noResults.total(3, t.common.nouns.task))).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
     expect(await screen.findAllByRole("checkbox")).toHaveLength(3);
   });
 
@@ -111,8 +112,10 @@ describe("tasks", () => {
     let release: (list: AgentTask[]) => void = () => undefined;
     onCommand("tasks_list", () => new Promise<AgentTask[]>((resolve) => (release = resolve)));
     renderPage();
-    expect(await screen.findByRole("status", { name: t.common.loading })).toBeInTheDocument();
+    expect((await screen.findAllByRole("status", { name: t.common.loading })).length).toBeGreaterThan(0);
     expect(screen.queryByText(t.automation.tasks.empty)).not.toBeInTheDocument();
+    expect(screen.queryByText(t.automation.tiles.tasks.value(0))).not.toBeInTheDocument();
+    expect(screen.queryByText(t.automation.tasks.count(0))).not.toBeInTheDocument();
     release(tasks);
     expect(await screen.findAllByRole("checkbox")).toHaveLength(3);
   });
@@ -125,7 +128,10 @@ describe("tasks", () => {
     });
     renderPage();
     expect(await screen.findByText("Görevler okunamadı.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(t.automation.loadFailed.tasks);
     expect(screen.queryByText(t.automation.tasks.empty)).not.toBeInTheDocument();
+    expect(screen.queryByText(t.automation.tiles.tasks.value(0))).not.toBeInTheDocument();
+    expect(screen.getAllByText(t.ui.loadError.valueUnknown).length).toBeGreaterThan(0);
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: t.common.retry }));
     expect(await screen.findAllByRole("checkbox")).toHaveLength(3);

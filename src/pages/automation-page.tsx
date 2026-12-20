@@ -74,7 +74,7 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
           label={L.tiles.proactive.label}
           value={reaching ? L.tiles.proactive.on : L.tiles.proactive.off}
           tone={reaching ? undefined : "muted"}
-          state={tileState(pv, proactive.error)}
+          state={tileState(pv, proactive.loadError)}
           sub={L.tiles.proactive.sub(reaching && pv ? L.proactive.everyText(pv.settings.every, pv.settings.unit) : null, reaching && pv?.nextAt ? keepTogether(formatDateTime(pv.nextAt)) : null)}
           onSelect={() => select("proactive")}
           onKeyDown={onKeyDown}

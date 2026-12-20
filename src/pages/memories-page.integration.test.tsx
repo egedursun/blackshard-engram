@@ -74,7 +74,10 @@ describe.each(["tr", "en"] as const)("memories page (%s)", (lang) => {
     expect(screen.getByDisplayValue("Denize ilk kez o yaz girdim.")).toBeInTheDocument();
     await user.clear(list().getByRole("searchbox"));
     await user.type(list().getByRole("searchbox"), "yokböyle");
-    expect(await screen.findByText(t.memories.page.noMatches)).toBeInTheDocument();
+    expect(await screen.findByText(t.ui.noResults.searched(t.common.nouns.memory))).toBeInTheDocument();
+    expect(screen.getByText(t.ui.noResults.total(3, t.common.nouns.memory))).toBeInTheDocument();
+    await user.click(list().getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
+    await waitFor(() => expect(screen.getByText(t.memories.page.count(3))).toBeInTheDocument());
   });
 
   test("moves between earlier and later memories in time order", async () => {

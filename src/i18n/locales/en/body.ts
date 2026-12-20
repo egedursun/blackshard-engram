@@ -49,6 +49,7 @@ export const body: Messages["body"] = {
     others: "Keep anyone else out of the frame.",
   },
   photos: {
+    loadFailed: "Couldn't load the photos",
     title: "Photos",
     description: "Put the photo taken from each side in its place. The figure shows how to stand for that photo.",
     count: (n: number) => `${n}/8 photos`,
