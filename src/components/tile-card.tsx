@@ -61,7 +61,7 @@ export function TileText({ top, title, titleMuted, detail, detailMuted, foot }: 
         </span>
         <span className="shrink-0 tabular-nums">{top[1]}</span>
       </span>
-      <span className={cn("line-clamp-2 text-[14px] leading-6 break-words", titleMuted ? "text-muted-foreground" : "font-medium text-foreground")} title={titleMuted ? undefined : title}>
+      <span className={cn("line-clamp-2 text-[14px] leading-6 break-words", titleMuted ? "text-muted-foreground italic" : "font-medium text-foreground")} title={titleMuted ? undefined : title}>
         {title}
       </span>
       {detail && (

@@ -8,6 +8,8 @@ import { prefs } from "@/lib/utils";
 import type { PageKey } from "@/shell/app-shell";
 import { Page } from "@/components/layout/page";
 import { TabTile, useTabKeys } from "@/components/ui/tab-tile";
+import { Segmented } from "@/components/ui/segmented";
+import { useIsPhone } from "@/lib/use-phone";
 import { BuyCreditsDialog } from "./collective/buy-credits-dialog";
 import { CollectiveStates } from "./collective/collective-states";
 import { CreditsPanel } from "./collective/credits-panel";
@@ -39,6 +41,7 @@ export function CollectiveView({ profileId, onNavigate, state, specters, notices
     return TABS.includes(saved as Tab) ? (saved as Tab) : "sync";
   });
   const [buying, setBuying] = useState(false);
+  const phone = useIsPhone();
   const buy = state.internal ? undefined : () => setBuying(true);
 
   const select = (next: Tab) => {
@@ -76,15 +79,19 @@ export function CollectiveView({ profileId, onNavigate, state, specters, notices
       <div className="mb-5 space-y-3 empty:hidden">
         <ServerNotices notices={notices} />
       </div>
+      {phone ? (
+        <Segmented<Tab> fill label={L.title} value={tab} onChange={select} options={TABS.map((value) => ({ value, label: L.tiles[value].label }))} />
+      ) : (
       <div role="tablist" aria-label={L.title} className="grid gap-3 sm:grid-cols-3">
         <TabTile group="collective" id="sync" active={tab === "sync"} icon={CloudUpload} label={L.tiles.sync.label} value={started ? L.tiles.sync.on : L.tiles.sync.off} tone={started ? undefined : "muted"} sub={syncSub} state={statusState} onSelect={() => select("sync")} onKeyDown={onKeyDown} />
         <TabTile group="collective" id="credits" active={tab === "credits"} icon={Coins} label={L.tiles.credits.label} value={creditValue} tone={status?.creditKey ? undefined : "muted"} sub={creditSub} state={statusState} onSelect={() => select("credits")} onKeyDown={onKeyDown} />
         <TabTile group="collective" id="specters" active={tab === "specters"} icon={Ghost} label={L.tiles.specters.label} value={specterValue} tone={onCount > 0 && !book?.paused ? undefined : "muted"} sub={specterSub} state={specterState} onSelect={() => select("specters")} onKeyDown={onKeyDown} />
       </div>
+      )}
       <div className="mt-5 space-y-3 empty:hidden">
         <CollectiveStates state={state} onBuy={buy} />
       </div>
-      <div role="tabpanel" id={`collective-panel-${tab}`} aria-labelledby={`collective-tab-${tab}`} className="mt-5">
+      <div role={phone ? undefined : "tabpanel"} id={`collective-panel-${tab}`} aria-labelledby={phone ? undefined : `collective-tab-${tab}`} className="mt-5">
         {tab !== "specters" && <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{L.hints[tab]}</p>}
         {tab === "sync" && <SyncPanel profileId={profileId} state={state} onBuy={buy} onPause={goPause} />}
         {tab === "credits" && <CreditsPanel profileId={profileId} state={state} onBuy={buy} />}

@@ -14,7 +14,7 @@ export const automation = {
   tiles: {
     tasks: { label: "Görevler", value: (n: number) => `${n} açık`, sub: (done: number, cancelled: number, total: number) => (total ? [`${done} bitti`, cancelled ? `${cancelled} iptal` : null, `${total} görevden`].filter(Boolean).join(" · ") : "Henüz görev yok") },
     triggers: { label: "Tetikleyiciler", value: (n: number) => `${n} etkin`, sub: (next: string | null) => (next ? `Sonraki çalışma ${next}` : "Planlanmış çalışma yok") },
-    proactive: { label: "Kendiliğinden ulaşma", on: "Açık", off: "Kapalı", sub: (every: string | null, next: string | null) => (every ? `${every} düşünüyor${next ? ` · sonraki ${next}` : ""}` : "Yalnızca biri yazınca cevap verir") },
+    proactive: { short: "Kendiliğinden", label: "Kendiliğinden ulaşma", on: "Açık", off: "Kapalı", sub: (every: string | null, next: string | null) => (every ? `${every} düşünüyor${next ? ` · sonraki ${next}` : ""}` : "Yalnızca biri yazınca cevap verir") },
   },
   tasks: {
     title: "Görevler",

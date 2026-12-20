@@ -16,7 +16,7 @@ export const automation: Messages["automation"] = {
   tiles: {
     tasks: { label: "Tasks", value: (n: number) => `${n} open`, sub: (done: number, cancelled: number, total: number) => (total ? [`${done} done`, cancelled ? `${cancelled} cancelled` : null, `of ${total}`].filter(Boolean).join(" · ") : "No tasks yet") },
     triggers: { label: "Triggers", value: (n: number) => `${n} active`, sub: (next: string | null) => (next ? `Next run ${next}` : "No runs planned") },
-    proactive: { label: "Reaching out", on: "On", off: "Off", sub: (every: string | null, next: string | null) => (every ? `Thinks it over ${every.toLowerCase()}${next ? ` · next ${next}` : ""}` : "Only answers when someone writes") },
+    proactive: { short: "Reaching out", label: "Reaching out", on: "On", off: "Off", sub: (every: string | null, next: string | null) => (every ? `Thinks it over ${every.toLowerCase()}${next ? ` · next ${next}` : ""}` : "Only answers when someone writes") },
   },
   tasks: {
     title: "Tasks",

@@ -75,6 +75,7 @@ export const collective = {
       appOld: "Bu BlackShard sürümü sunucu için eski. Uygulamayı güncelle.",
     },
     status: {
+      checking: "Denetleniyor…",
       connected: "Bağlı",
       unreachable: "Ulaşılamıyor",
       certificate: "Sertifika güvenilmiyor",

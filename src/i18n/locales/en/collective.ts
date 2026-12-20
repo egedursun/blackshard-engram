@@ -76,6 +76,7 @@ export const collective: Messages["collective"] = {
       appOld: "This version of BlackShard is too old for the server. Update the app.",
     },
     status: {
+      checking: "Checking…",
       connected: "Connected",
       unreachable: "Unreachable",
       certificate: "Certificate not trusted",

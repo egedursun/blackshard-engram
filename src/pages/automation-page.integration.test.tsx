@@ -341,3 +341,18 @@ describe("reaching out", () => {
     expect(await screen.findByRole("switch", { name: t.automation.proactive.enable })).toBeInTheDocument();
   });
 });
+
+describe("on a phone", () => {
+  test("the three summary tiles become one segmented switch", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) => ({ matches: query.includes("max-width: 767px"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
+    );
+    renderPage();
+    const group = await screen.findByRole("radiogroup", { name: t.automation.title });
+    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    await userEvent.click(within(group).getByRole("radio", { name: new RegExp(t.automation.tiles.triggers.label) }));
+    expect(within(group).getByRole("radio", { name: new RegExp(t.automation.tiles.triggers.label) })).toHaveAttribute("aria-checked", "true");
+    expect(localStorage.getItem("blackshard.automation.tab")).toBe("triggers");
+  });
+});

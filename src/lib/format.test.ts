@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { setDeviceLanguage } from "@/i18n";
 import {
   formatBytes,
+  formatCalendarDate,
   formatClock,
   formatCredits,
   formatDateTime,
@@ -107,6 +108,11 @@ describe.each(["tr", "en"] as const)("in %s", (lang) => {
     expect(formatMemoryDate("2003-03-14T10:00:00Z")).toBe(lang === "tr" ? "14/03/2003" : "03/14/2003");
     expect(formatMemoryDate("2003")).toBe("2003");
     expect(formatMemoryDate("")).toBe("—");
+  });
+
+  test("a timestamp shown as a calendar date uses the same order as memory dates", () => {
+    expect(formatCalendarDate(new Date(2026, 5, 2, 20, 15).getTime())).toBe(lang === "tr" ? "02/06/2026" : "06/02/2026");
+    expect(formatCalendarDate(Number.NaN)).toBe("—");
   });
 
   test("relative time counts up to a day and then shows the date", () => {

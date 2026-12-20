@@ -3,7 +3,7 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 export const experiences = {
   me: "Ben",
   speakerN: (n: number) => `Konuşmacı ${n}`,
-  timeSeparator: ".",
+  timeSeparator: ":",
   percent: (n: number) => `%${n}`,
   duration: {
     hoursMinutes: (h: number, m: number) => `${h} sa ${m} dk`,

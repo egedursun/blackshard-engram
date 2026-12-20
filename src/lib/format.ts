@@ -90,6 +90,12 @@ export function formatMemoryDate(iso: string): string {
   return t.format.date(match[1], match[2], match[3]);
 }
 
+export function formatCalendarDate(ms: number): string {
+  if (!Number.isFinite(ms)) return "—";
+  const d = new Date(ms);
+  return t.format.date(String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0"));
+}
+
 export function formatPercent(value: number): string {
   return numberFormat("percent", { style: "percent", maximumFractionDigits: 0 }).format(Number.isFinite(value) ? Math.max(0, Math.min(100, value)) / 100 : 0);
 }

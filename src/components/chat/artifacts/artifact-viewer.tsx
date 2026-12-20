@@ -22,6 +22,7 @@ import { ArtifactBody } from "./artifact-body";
 import { KindIcon, kindLabel } from "./artifact-meta";
 import { SelectionAsk } from "./selection-ask";
 import type { ArtifactPanel } from "./use-artifact-panel";
+import { shortcutLabel } from "@/lib/platform";
 
 const FORMATS: Partial<Record<ArtifactKind, string[]>> = { slides: ["pptx", "md"], sheet: ["xlsx", "csv"] };
 
@@ -278,7 +279,7 @@ export function ArtifactViewer({
             <Button size="sm" variant="ghost" onClick={() => guard(stopEditing)} disabled={saving}>
               {L.cancel}
             </Button>
-            <Button size="sm" onClick={() => void save()} disabled={saving} title={L.saveShortcut}>
+            <Button size="sm" onClick={() => void save()} disabled={saving} title={L.saveShortcut(shortcutLabel("S"))}>
               {saving && <Loader2 className="animate-spin" />} {L.save}
             </Button>
           </div>

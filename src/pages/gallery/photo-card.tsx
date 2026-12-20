@@ -1,7 +1,7 @@
 import { memo } from "react";
 
 import type { Photo } from "@/lib/api";
-import { formatBytes, formatMemoryDate, formatRelative } from "@/lib/format";
+import { formatBytes, formatCalendarDate, formatMemoryDate } from "@/lib/format";
 import { QUESTION_BY_ID } from "@/lib/questions";
 import { t } from "@/i18n";
 import { PhotoImage } from "@/components/photo-image";
@@ -9,7 +9,7 @@ import { TileCard, TileFrame, TileText } from "@/components/tile-card";
 import { ownerLabel, type OwnerTitles } from "@/pages/gallery/gallery-view";
 
 export function whenOf(takenOn: string | null, createdAt: number): string {
-  return takenOn ? formatMemoryDate(takenOn) : formatRelative(createdAt);
+  return takenOn ? formatMemoryDate(takenOn) : formatCalendarDate(createdAt);
 }
 
 export function photoDetail(photo: Photo, titles: OwnerTitles): string | null {

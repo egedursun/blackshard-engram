@@ -626,7 +626,7 @@ export const chat: Messages["chat"] = {
     source: "Source",
     goToChat: "Go to the chat it was written in",
     back: "Back to artifacts",
-    saveShortcut: "Save (⌘S)",
+    saveShortcut: (keys: string) => `Save (${keys})`,
     fromApi: "From a connected app",
   },
   approvals: {

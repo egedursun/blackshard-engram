@@ -624,7 +624,7 @@ export const chat = {
     source: "Kaynak",
     goToChat: "Yazıldığı sohbete git",
     back: "Yapıtlara dön",
-    saveShortcut: "Kaydet (⌘S)",
+    saveShortcut: (keys: string) => `Kaydet (${keys})`,
     fromApi: "Bağlı bir uygulamadan",
   },
   approvals: {
