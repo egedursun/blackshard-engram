@@ -80,8 +80,9 @@ export const post = {
     edited: "Sen düzenledin",
     sessionGone: "Sohbet silindi",
     openChat: "Sohbeti aç",
-    visibleToAll: "Kişiye bağlı olmayan kayıtları ikizinle konuşan herkes görebilir; bir Specter üzerinden gelenler göremez.",
-    visibleToPerson: (name: string) => `Yalnızca ikizin ${name} ile konuşurken bilinir; senin sohbetlerinde ve başkalarıyla açılmaz.`,
+    visibleToAll: "Bunu ikizinle konuşan herkes bilir; Specter üzerinden gelenler bilmez.",
+    visibleToPerson: (name: string) => `Yalnızca ${name} ile konuşurken hatırlar.`,
+    visibleToCaller: "Yalnızca bu kişiyle konuşurken hatırlar.",
     newVisibility: "Bunu ikizinle konuşan herkes bilir; bir Specter üzerinden gelenler bilmez.",
   },
   fields: {

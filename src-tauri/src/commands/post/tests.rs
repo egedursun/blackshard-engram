@@ -12,7 +12,7 @@ mod integration {
             crate::testing::chat_turn(&conn, &session, "Merhaba", "Selam", 2);
             crate::agent::set_session_speaker(&conn, &session, Some("Ayşe"), true, 3).unwrap();
             crate::post::capture::capture(&conn, &session, 4).unwrap();
-            let origin = crate::post::Origin { session: Some(session.clone()), message_seq: Some(1), speaker: Some("Ayşe".into()), source: "chat", actor: "clone".into() };
+            let origin = crate::post::Origin::raw(&conn, Some(session.clone()), Some(1), Some("Ayşe".into()), "chat", "clone");
             crate::post::save_memory(&conn, &origin, "Ayşe Bodrum'a taşındı.", &crate::post::when(Some("2026-10"), None, "2026-12-20").unwrap(), 5).unwrap();
             session
         };
@@ -70,7 +70,7 @@ mod integration {
         assert_eq!((&forgot["total"], &forgot["items"][0]["actor"]), (&json!(1), &json!("owner")));
         let kept = {
             let conn = data.conn().unwrap();
-            let kept = crate::post::save_memory(&conn, &crate::post::Origin { session: Some(session.clone()), message_seq: None, speaker: Some("Ayşe".into()), source: "chat", actor: "clone".into() }, "Kahveyi sade içer.", &crate::post::when(None, None, "2026-12-20").unwrap(), 6).unwrap();
+            let kept = crate::post::save_memory(&conn, &crate::post::Origin::raw(&conn, Some(session.clone()), None, Some("Ayşe".into()), "chat", "clone"), "Kahveyi sade içer.", &crate::post::when(None, None, "2026-12-20").unwrap(), 6).unwrap();
             crate::agent::delete_for_session(&conn, &session).unwrap();
             crate::chat::store::delete_session(&conn, &session).unwrap();
             kept

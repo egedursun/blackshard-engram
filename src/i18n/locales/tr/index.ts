@@ -27,6 +27,7 @@ import { attachments } from "./attachments";
 import { about } from "./about";
 import { legal } from "./legal";
 import { mobile } from "./mobile";
+import { human } from "./human";
 
 export const tr = {
   common,
@@ -58,6 +59,7 @@ export const tr = {
   about,
   legal,
   mobile,
+  human,
 };
 
 export type Messages = typeof tr;

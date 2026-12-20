@@ -84,17 +84,17 @@ pub struct Sorted {
     pub people: usize,
 }
 
-fn origin_of(note: &Record) -> Origin {
+fn origin_of(conn: &Connection, note: &Record) -> Origin {
     let source = match note.source.as_str() {
         "api" => "api",
         "mcp" => "mcp",
         _ => "chat",
     };
-    Origin { session: note.session_id.clone(), message_seq: None, speaker: note.speaker.clone(), source, actor: "engrave".into() }
+    Origin::raw(conn, note.session_id.clone(), None, note.speaker.clone(), source, "engrave")
 }
 
 fn move_note(conn: &Connection, note: &Record, item: &Value, birth: Option<&str>, now: i64) -> AppResult<bool> {
-    let origin = origin_of(note);
+    let origin = origin_of(conn, note);
     let tx = conn.unchecked_transaction()?;
     let made = match field(item, "kind") {
         Some("memory") => {

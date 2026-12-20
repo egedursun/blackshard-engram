@@ -28,6 +28,7 @@ import { attachments } from "./attachments";
 import { about } from "./about";
 import { legal } from "./legal";
 import { mobile } from "./mobile";
+import { human } from "./human";
 
 export const en: Messages = {
   common,
@@ -59,4 +60,5 @@ export const en: Messages = {
   about,
   legal,
   mobile,
+  human,
 };

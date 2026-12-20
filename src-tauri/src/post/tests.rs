@@ -11,7 +11,7 @@ fn specter(speaker: Option<&str>) -> Viewer {
 }
 
 fn origin(speaker: Option<&str>, session: Option<&str>) -> Origin {
-    Origin { session: session.map(str::to_string), message_seq: None, speaker: speaker.map(str::to_string), source: "chat", actor: "clone".into() }
+    Origin { session: session.map(str::to_string), message_seq: None, speaker: speaker.map(str::to_string), speaker_key: speaker.map(crate::agent::speaker_key), source: "chat", actor: "clone".into() }
 }
 
 fn day(spec: &str) -> crate::memory::When {
@@ -308,4 +308,62 @@ fn what_the_clone_kept_in_a_turn_that_is_taken_back_goes_with_it() {
     store::delete_from(&conn, &session, first + 1).unwrap();
     crate::agent::invalidate_summary(&conn, &session, first + 1).unwrap();
     assert!(get(&conn, &early.key).unwrap().is_none(), "retrying a reply takes back what that reply kept");
+}
+
+#[test]
+fn a_collective_caller_is_kept_under_their_name_and_seen_by_their_engram_id() {
+    let data = crate::testing::temp_data("post-caller-name");
+    let conn = data.conn().unwrap();
+    let caller = "4d48d8627cc947af98846163ca2eb276";
+    let session = store::create_session(&conn, "Ege Dogan Dursun", 1_700_000_000_000).unwrap().id;
+    let user = store::insert_message(&conn, store::NewMessage { session_id: &session, role: "user", content: &serde_json::json!({ "text": "Merhaba Deniz Hanım", "origin": { "kind": "collective", "from": caller, "name": "Ege Dogan Dursun" } }), status: "done", parent_session: None, model: None, provider: None, now: 1_700_000_000_000 }).unwrap();
+    assert_eq!(user.seq, 1);
+    let reply = store::insert_message(&conn, store::NewMessage { session_id: &session, role: "assistant", content: &serde_json::json!({ "blocks": [] }), status: "streaming", parent_session: None, model: None, provider: None, now: 1_700_000_000_001 }).unwrap();
+    store::finish_message(&conn, &reply.id, store::Finish { content: &serde_json::json!({ "blocks": [{ "type": "text", "text": "Selam Ege" }] }), status: "done", error: None, engine_session: None, usage: None, now: 1_700_000_000_002 }).unwrap();
+    crate::agent::set_session_speaker(&conn, &session, Some(caller), true, 2).unwrap();
+    assert_eq!(crate::agent::speaker_name(&conn, caller), "Ege Dogan Dursun");
+    assert_eq!(crate::agent::speaker_name(&conn, "Ayşe"), "Ayşe", "a name stays a name");
+    assert_eq!(crate::agent::speaker_name(&conn, &"b".repeat(32)), "b".repeat(32), "an id nobody named stays as it is for the interface to label");
+    let id = capture::capture(&conn, &session, 3).unwrap().unwrap();
+    let lived = get(&conn, &format!("experience:{id}")).unwrap().unwrap();
+    assert_eq!((lived.speaker.as_deref(), lived.speaker_key.as_deref()), (Some("Ege Dogan Dursun"), Some(caller)));
+    assert!(capture::transcript(&conn, &id).unwrap().contains("Ege Dogan Dursun: Merhaba"), "the caller's lines carry their name");
+    assert!(!capture::transcript(&conn, &id).unwrap().contains(caller));
+    assert!(lived.visible_to(&specter(Some(caller))), "the caller still reaches it by their engram id");
+    assert!(!lived.visible_to(&viewer(Some("Ege Dogan Dursun"))), "typing their name is not being them");
+    assert!(!lived.visible_to(&viewer(None)), "the owner's own chat does not see it");
+    let viewer = Viewer { speaker: Some(caller.into()), specters: Some(vec!["legacy".into()]), ..Viewer::default() };
+    let kept = save_memory(&conn, &Origin::raw(&conn, Some(session.clone()), None, viewer.speaker.clone(), "collective", "clone"), "Ege bir teklif hazırlıyor.", &day("2026-12-17"), 4).unwrap();
+    assert_eq!((kept.speaker.as_deref(), kept.speaker_key.as_deref()), (Some("Ege Dogan Dursun"), Some(caller)));
+    assert!(kept.visible_to(&viewer));
+}
+
+#[test]
+fn an_older_profile_gets_its_callers_names_back() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+    let before: Vec<(i64, &str)> = crate::db::migrations().iter().copied().filter(|m| m.0 < 52).collect();
+    crate::db::migrate(&conn, &before).unwrap();
+    let caller = "4d48d8627cc947af98846163ca2eb276";
+    let session = store::create_session(&conn, "Ege Dogan Dursun", 1).unwrap().id;
+    store::insert_message(&conn, store::NewMessage { session_id: &session, role: "user", content: &serde_json::json!({ "text": "Merhaba", "origin": { "kind": "collective", "from": caller, "name": "Ege Dogan Dursun" } }), status: "done", parent_session: None, model: None, provider: None, now: 2 }).unwrap();
+    conn.execute(
+        "INSERT INTO post_experiences (id, occurred_on, start_time, title, summary, session_id, speaker, speaker_key, source, actor, created_at, updated_at) VALUES (?1, '2026-12-17', '00:40', 'Ege Dogan Dursun', ?2, ?3, ?4, ?4, 'collective', 'auto', 3, 3)",
+        rusqlite::params!["e".repeat(32), format!("Konuştuğum kişi:\n- Ege (ID: {caller}). Bana Deniz Hanım diyor."), session, caller],
+    )
+    .unwrap();
+    conn.execute("INSERT INTO post_experience_segments (experience_id, seq, at_ms, is_self, label, text) VALUES (?1, 1, 2, 0, ?2, 'Merhaba')", rusqlite::params!["e".repeat(32), caller]).unwrap();
+    conn.execute(
+        "INSERT INTO post_memories (id, date_spec, date_from, date_to, body, word_count, speaker, speaker_key, source, actor, created_at, updated_at) VALUES (?1, '2026', '2026-01-01', '2026-12-31', 'Bilinmeyen biri', 2, ?2, ?2, 'collective', 'clone', 1, 1)",
+        rusqlite::params!["f".repeat(32), "c".repeat(32)],
+    )
+    .unwrap();
+    crate::db::migrate(&conn, crate::db::migrations()).unwrap();
+    let (speaker, key, summary): (String, String, String) = conn.query_row("SELECT speaker, speaker_key, summary FROM post_experiences", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    assert_eq!((speaker.as_str(), key.as_str()), ("Ege Dogan Dursun", caller));
+    assert!(summary.contains("Ege Dogan Dursun") && !summary.contains(caller), "{summary}");
+    let label: String = conn.query_row("SELECT label FROM post_experience_segments", [], |r| r.get(0)).unwrap();
+    assert_eq!(label, "Ege Dogan Dursun");
+    let unknown: String = conn.query_row("SELECT speaker FROM post_memories", [], |r| r.get(0)).unwrap();
+    assert_eq!(unknown, "c".repeat(32), "an id nobody named is left for the interface to label");
 }

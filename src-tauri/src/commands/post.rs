@@ -14,6 +14,18 @@ pub struct PostItem {
     pub session_gone: bool,
     pub transcript: Option<String>,
     pub segments: Option<Vec<post::capture::Segment>>,
+    pub piece: Option<Piece>,
+    pub caller: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Piece {
+    pub kind: String,
+    pub language: Option<String>,
+    pub title: String,
+    pub lines: i64,
+    pub chars: i64,
 }
 
 #[derive(Serialize)]
@@ -45,7 +57,12 @@ fn item(conn: &rusqlite::Connection, mut entry: Entry, full: bool) -> AppResult<
         (true, Kind::Experience) => (Some(post::capture::transcript(conn, &entry.id)?).filter(|t| !t.is_empty()), Some(post::capture::segments(conn, &entry.id)?)),
         _ => (None, None),
     };
-    Ok(PostItem { session_gone: post::session_gone(conn, &entry)?, transcript, segments, entry })
+    let piece = match entry.artifact_id.as_deref() {
+        Some(id) => crate::agent::artifacts::get_any(conn, id)?.map(|a| Piece { kind: a.kind, language: a.language, title: a.title, lines: a.lines, chars: a.chars }),
+        None => None,
+    };
+    let caller = entry.speaker_key.clone().filter(|k| crate::agent::is_engram_id(k));
+    Ok(PostItem { session_gone: post::session_gone(conn, &entry)?, transcript, segments, piece, caller, entry })
 }
 
 fn changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {

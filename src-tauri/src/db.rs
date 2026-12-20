@@ -1547,7 +1547,32 @@ const MIGRATIONS: &[(i64, &str)] = &[
     UPDATE settings SET value = replace(replace(replace(replace(replace(replace(value, '\"memory_search\"', '\"received_search\"'), '\"memory_list\"', '\"received_list\"'), '\"memory_read\"', '\"received_read\"'), '\"memory_store\"', '\"life_save\"'), '\"memory_update\"', '\"life_update\"'), '\"memory_delete\"', '\"life_forget\"') WHERE key = 'chat.tools';
     ",
 ),
+(
+    52,
+    "
+    CREATE TEMP TABLE caller_names (peer TEXT PRIMARY KEY, name TEXT NOT NULL);
+    INSERT OR REPLACE INTO caller_names SELECT peer, trim(name) FROM collective_people WHERE trim(name) <> '';
+    INSERT OR REPLACE INTO caller_names SELECT f, n FROM (SELECT CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.from') END AS f, CASE WHEN json_valid(content) AND json_extract(content, '$.origin.kind') = 'collective' THEN trim(json_extract(content, '$.origin.name')) END AS n, created_at FROM chat_messages) WHERE f IS NOT NULL AND n IS NOT NULL AND n <> '' ORDER BY created_at;
+    UPDATE post_memories SET speaker = (SELECT name FROM caller_names c WHERE c.peer = post_memories.speaker) WHERE length(speaker) = 32 AND speaker NOT GLOB '*[^0-9a-f]*' AND speaker IN (SELECT peer FROM caller_names);
+    UPDATE post_writings SET speaker = (SELECT name FROM caller_names c WHERE c.peer = post_writings.speaker) WHERE length(speaker) = 32 AND speaker NOT GLOB '*[^0-9a-f]*' AND speaker IN (SELECT peer FROM caller_names);
+    UPDATE post_anecdotes SET speaker = (SELECT name FROM caller_names c WHERE c.peer = post_anecdotes.speaker) WHERE length(speaker) = 32 AND speaker NOT GLOB '*[^0-9a-f]*' AND speaker IN (SELECT peer FROM caller_names);
+    UPDATE post_people SET speaker = (SELECT name FROM caller_names c WHERE c.peer = post_people.speaker) WHERE length(speaker) = 32 AND speaker NOT GLOB '*[^0-9a-f]*' AND speaker IN (SELECT peer FROM caller_names);
+    UPDATE post_experiences SET speaker = (SELECT name FROM caller_names c WHERE c.peer = post_experiences.speaker) WHERE length(speaker) = 32 AND speaker NOT GLOB '*[^0-9a-f]*' AND speaker IN (SELECT peer FROM caller_names);
+    UPDATE post_forgotten SET speaker = (SELECT name FROM caller_names c WHERE c.peer = post_forgotten.speaker) WHERE length(speaker) = 32 AND speaker NOT GLOB '*[^0-9a-f]*' AND speaker IN (SELECT peer FROM caller_names);
+    UPDATE post_anecdotes SET teller_name = (SELECT name FROM caller_names c WHERE c.peer = post_anecdotes.teller_name) WHERE length(teller_name) = 32 AND teller_name NOT GLOB '*[^0-9a-f]*' AND teller_name IN (SELECT peer FROM caller_names);
+    UPDATE post_experience_segments SET label = (SELECT name FROM caller_names c WHERE c.peer = post_experience_segments.label) WHERE is_self = 0 AND length(label) = 32 AND label NOT GLOB '*[^0-9a-f]*' AND label IN (SELECT peer FROM caller_names);
+    UPDATE post_experiences SET summary = replace(summary, speaker_key, (SELECT name FROM caller_names c WHERE c.peer = post_experiences.speaker_key)) WHERE summary IS NOT NULL AND owner_edited_at IS NULL AND length(speaker_key) = 32 AND speaker_key NOT GLOB '*[^0-9a-f]*' AND speaker_key IN (SELECT peer FROM caller_names);
+    DROP TABLE caller_names;
+    DELETE FROM post_text_index_state;
+    DELETE FROM post_people_index_state;
+    ",
+),
 ];
+#[cfg(test)]
+pub fn migrations() -> &'static [(i64, &'static str)] {
+    MIGRATIONS
+}
+
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
 }

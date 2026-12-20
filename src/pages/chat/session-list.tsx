@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Cable, Ellipsis, Hand, Loader2, Pencil, Sparkles, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { displayName } from "@/lib/human-text";
 
 import { t } from "@/i18n";
 import type { ChatSession, Prestige, TalkPerson } from "@/lib/api";
@@ -158,7 +159,7 @@ const SessionItem = memo(function SessionItem({
                   <span className="flex min-w-0 items-center gap-1" title={speakerNote ?? undefined}>
                     <span aria-hidden="true">·</span>
                     <UserRound className={cn("size-3 shrink-0", session.speakerSource === "agent" ? "text-muted-foreground/70" : "text-brand-lavender")} />
-                    <span className="truncate">{session.speaker}</span>
+                    <span className="truncate">{displayName(session.speaker)}</span>
                   </span>
                 )}
               </span>

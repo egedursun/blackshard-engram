@@ -34,7 +34,7 @@ describe.each(["tr", "en"] as const)("after the clone (%s)", (lang) => {
     await user.click(list.getByRole("option", { name: /tıp kazandı/ }));
     const heading = await screen.findByRole("heading", { level: 2 });
     expect(heading).not.toHaveTextContent("tıp kazandı");
-    expect(screen.getByText(`${t.post.kesit.after} · ${t.post.kinds.memory.one}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(t.post.meta.label)).toHaveTextContent(t.human.with("Ayşe"));
     await user.click(screen.getByRole("button", { name: new RegExp(t.post.fields.changeWhen) }));
     const when = await screen.findByRole("dialog");
     expect(within(when).getAllByRole("radio").length).toBeGreaterThan(2);
@@ -88,12 +88,13 @@ describe("after the clone, other kinds", () => {
     ]);
     const user = userEvent.setup();
     const { unmount } = render(<AfterPage kinds={["experience"]} people={[]} />);
-    await user.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: /Coffee with Ayşe/ }));
+    await user.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: /We talked about Elif/ }));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.human.with("Ayşe"));
     const section = await screen.findByRole("region", { name: t.post.fields.transcript });
     expect(within(section).getByText(/line 0 of a long talk/)).toBeInTheDocument();
     expect(within(section).getAllByText("Ayşe").length).toBeGreaterThan(0);
     expect(within(section).queryByText(/\[10:00\]/)).not.toBeInTheDocument();
-    expect(screen.getByText(t.post.meta.sources.auto)).toBeInTheDocument();
+    expect(screen.getByLabelText(t.post.meta.label)).toHaveTextContent(t.human.sources.auto);
     const more = within(section).getByRole("button", { name: new RegExp(t.post.fields.transcriptMore) });
     await user.click(more);
     expect(within(section).getByRole("button", { name: new RegExp(t.post.fields.transcriptLess) })).toHaveAttribute("aria-expanded", "true");
