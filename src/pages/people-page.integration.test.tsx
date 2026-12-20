@@ -69,6 +69,7 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     const user = userEvent.setup();
     render(<Harness />);
     expect(aside().getByText(t.people.list.count(2))).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Ayşe Yılmaz" })).toBeInTheDocument();
     await user.type(aside().getByRole("searchbox"), "5321112233");
     await waitFor(() => expect(aside().getByText(t.people.list.countFiltered(1, 2))).toBeInTheDocument());
     await user.click(aside().getByText("Ayşe Yılmaz"));
