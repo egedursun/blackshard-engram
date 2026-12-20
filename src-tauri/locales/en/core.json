@@ -1366,6 +1366,7 @@
     "not_yours": "You lived this with someone else; you can only change what you lived with the person you're talking with.",
     "experience_fixed": "Experiences are written from your conversations by themselves and can't be changed.",
     "piece_by_artifact": "Change this piece with the artifact tools.",
-    "anonymous_specter": "You can't keep anything before you know who you're talking with."
+    "anonymous_specter": "You can't keep anything before you know who you're talking with.",
+    "teller_required": "Choose who told it."
   }
 }

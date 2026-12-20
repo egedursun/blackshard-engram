@@ -506,6 +506,7 @@ impl Author {
     }
 }
 
+#[cfg(test)]
 fn note_text(raw: &str) -> AppResult<String> {
     let text = raw.trim();
     if text.is_empty() {
@@ -517,6 +518,7 @@ fn note_text(raw: &str) -> AppResult<String> {
     Ok(text.to_string())
 }
 
+#[cfg(test)]
 pub fn store_note(conn: &Connection, author: &Author, content: &str, now: i64) -> AppResult<Record> {
     let text = note_text(content)?;
     let id = crate::chat::store::new_id();
@@ -534,6 +536,7 @@ pub fn store_note(conn: &Connection, author: &Author, content: &str, now: i64) -
     get_any(conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
+#[cfg(test)]
 fn editable_note(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Record> {
     let record = get(conn, viewer, id)?.ok_or_else(|| AppError::Validation(format!("No memory with id {} exists for you.", id.trim())))?;
     if record.kind != Kind::Note {
@@ -542,6 +545,7 @@ fn editable_note(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Reco
     Ok(record)
 }
 
+#[cfg(test)]
 pub fn update_note(conn: &Connection, viewer: &Viewer, id: &str, content: &str, now: i64) -> AppResult<Record> {
     let record = editable_note(conn, viewer, id)?;
     let text = note_text(content)?;
@@ -549,6 +553,7 @@ pub fn update_note(conn: &Connection, viewer: &Viewer, id: &str, content: &str, 
     get_any(conn, &record.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
+#[cfg(test)]
 pub fn delete_note(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Record> {
     let record = editable_note(conn, viewer, id)?;
     conn.execute("DELETE FROM agent_memory WHERE id = ?1", params![record.id])?;

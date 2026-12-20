@@ -1366,6 +1366,7 @@
     "not_yours": "Bunu başka biriyle yaşadın; yalnızca karşındakiyle yaşadıklarını değiştirebilirsin.",
     "experience_fixed": "Yaşantılar konuşmalarından kendiliğinden yazılır ve değiştirilemez.",
     "piece_by_artifact": "Bu yazıyı artifact araçlarıyla değiştir.",
-    "anonymous_specter": "Kiminle konuştuğunu bilmeden bir şey tutamazsın."
+    "anonymous_specter": "Kiminle konuştuğunu bilmeden bir şey tutamazsın.",
+    "teller_required": "Kimin anlattığını seç."
   }
 }

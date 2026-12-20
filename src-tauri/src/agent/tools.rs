@@ -55,6 +55,7 @@ pub fn tools() -> Vec<Tool> {
                 json!({ "type": "object", "properties": {
                     "query": { "type": "string", "description": "Two to four keywords." },
                     "kinds": { "type": "array", "items": { "type": "string", "enum": ["note", "audio", "video", "package", "file", "contact"] }, "description": "Limit to these kinds. Default all." },
+                    "with": { "type": "string", "description": WITH },
                     "limit": { "type": "integer", "description": "How many records to return, 1 to 30. Default 10." },
                     "offset": { "type": "integer", "description": crate::tools::pages::OFFSET }
                 }, "required": ["query"] }),
@@ -69,6 +70,7 @@ pub fn tools() -> Vec<Tool> {
             schema(with(
                 json!({ "type": "object", "properties": {
                     "kinds": { "type": "array", "items": { "type": "string", "enum": ["note", "document", "image", "audio", "video", "package", "file"] }, "description": "Limit to these kinds. Default all." },
+                    "with": { "type": "string", "description": WITH },
                     "limit": { "type": "integer", "description": "How many records, 1 to 50. Default 20." },
                     "offset": { "type": "integer", "description": "Skip this many records to see older ones. Default 0." }
                 } }),

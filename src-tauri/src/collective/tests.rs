@@ -814,10 +814,10 @@ mod integration {
         threads::remember(&conn, &stranger, "Yabancı", None, 3).unwrap();
         let asked = crate::chat::store::create_session(&conn, "Derleyici sorusu", 3).unwrap().id;
         threads::add_thread(&conn, &Thread { direction: "out".into(), peer: deniz.clone(), conversation: "d4".repeat(16), kind: "a2a".into(), session_id: asked.clone(), specters: vec!["expert".into()], created_at: 4 }).unwrap();
-        conn.execute("INSERT INTO agent_memory (id, kind, session_id, source, content, created_at, updated_at) VALUES (?1, 'summary', ?2, 'auto', 'Döngü vektörleştirme için LLVM kaynakları konuşuldu.', 5, 5)", rusqlite::params![crate::chat::store::new_id(), asked]).unwrap();
+        conn.execute("INSERT INTO post_experiences (id, occurred_on, summary, session_id, source, actor, created_at, updated_at) VALUES (?1, '2026-12-01', 'Döngü vektörleştirme için LLVM kaynakları konuşuldu.', ?2, 'chat', 'auto', 5, 5)", rusqlite::params![crate::chat::store::new_id(), asked]).unwrap();
         let theirs = crate::chat::store::create_session(&conn, "Ayşe Demir", 3).unwrap().id;
         threads::add_thread(&conn, &Thread { direction: "in".into(), peer: ayse.clone(), conversation: "e5".repeat(16), kind: "in".into(), session_id: theirs.clone(), specters: vec!["bond".into()], created_at: 6 }).unwrap();
-        conn.execute("INSERT INTO agent_memory (id, kind, session_id, speaker, speaker_key, source, content, created_at, updated_at) VALUES (?1, 'summary', ?2, ?3, ?4, 'auto', 'Ayşe seramik sırrını anlattı.', 7, 7)", rusqlite::params![crate::chat::store::new_id(), theirs, ayse, crate::agent::speaker_key(&ayse)]).unwrap();
+        conn.execute("INSERT INTO post_experiences (id, occurred_on, summary, session_id, speaker, speaker_key, source, actor, created_at, updated_at) VALUES (?1, '2026-12-01', 'Ayşe seramik sırrını anlattı.', ?2, ?3, ?4, 'collective', 'auto', 7, 7)", rusqlite::params![crate::chat::store::new_id(), theirs, ayse, crate::agent::speaker_key(&ayse)]).unwrap();
         threads::set_blocked(&conn, &ayse, true, 8).unwrap();
         let contacts = super::super::work::contacts(&conn).unwrap();
         assert_eq!(contacts.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), vec!["Deniz Kaya", "Ayşe Demir"], "someone you never saved or talked with is no contact");

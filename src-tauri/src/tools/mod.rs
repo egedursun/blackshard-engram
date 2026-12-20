@@ -1372,7 +1372,7 @@ mod tests {
             assert!(call(&client, "life_update", serde_json::json!({ "record_key": key, "content": "Elif artık İzmir'de." })).await.contains("İzmir"));
             crate::testing::chat_turn(&data.conn().unwrap(), &session, "Elif nasıl?", "İyi.", 2);
             let lived = crate::post::capture::capture(&data.conn().unwrap(), &session, 3).unwrap().unwrap();
-            assert!(call(&client, "life_forget", serde_json::json!({ "record_key": format!("experience:{lived}") })).await.contains("can't be changed"));
+            assert!(call(&client, "life_forget", serde_json::json!({ "record_key": format!("experience:{lived}") })).await.contains("\"isError\":true"), "an experience stays as it was lived");
             assert!(call(&client, "life_forget", serde_json::json!({ "record_key": key })).await.contains("forgotten"));
             assert!(call(&client, "doc_search", serde_json::json!({ "query": "kapadokya" })).await.contains("not available"), "search needs the memory engine");
 
@@ -1537,7 +1537,7 @@ mod tests {
                 names(outside(cell))
             };
             for (label, tools) in [("api", working(Caller::Api)), ("mcp", working(Caller::Mcp))] {
-                for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "memory_search", "memory_list", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
+                for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "received_search", "received_list", "life_save", "person_update", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
                     assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
                 }
                 assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");

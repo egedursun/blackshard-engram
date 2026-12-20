@@ -120,6 +120,7 @@ pub fn forget_session(conn: &Connection, session: &str) -> AppResult<usize> {
     Ok(conn.execute("DELETE FROM post_experiences WHERE session_id = ?1", params![session])?)
 }
 
+#[cfg(test)]
 pub fn summary_of(conn: &Connection, session: &str) -> AppResult<Option<String>> {
     Ok(conn.query_row("SELECT summary FROM post_experiences WHERE session_id = ?1", params![session], |r| r.get::<_, Option<String>>(0)).optional()?.flatten())
 }
@@ -141,6 +142,9 @@ pub fn transcript(conn: &Connection, experience_id: &str) -> AppResult<String> {
         .join("\n"))
 }
 
+type LegacySummary = (String, Option<String>, Option<String>, Option<String>, String, i64, Option<i64>, i64, i64);
+type LegacyPiece = (String, Option<String>, Option<String>, String, i64);
+
 pub fn carry_over(conn: &Connection, conversations: bool, now: i64) -> AppResult<usize> {
     let mut moved = 0;
     let sessions: Vec<String> = if !conversations {
@@ -155,7 +159,7 @@ pub fn carry_over(conn: &Connection, conversations: bool, now: i64) -> AppResult
             moved += 1;
         }
     }
-    let summaries: Vec<(String, Option<String>, Option<String>, Option<String>, String, i64, Option<i64>, i64, i64)> = {
+    let summaries: Vec<LegacySummary> = {
         let mut stmt = conn.prepare("SELECT id, session_id, speaker, speaker_key, content, covered_seq, started_at, created_at, updated_at FROM agent_memory WHERE kind = 'summary'")?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?;
         rows.collect::<Result<_, _>>()?
@@ -183,7 +187,7 @@ pub fn carry_over(conn: &Connection, conversations: bool, now: i64) -> AppResult
         tx.commit()?;
         moved += 1;
     }
-    let pieces: Vec<(String, Option<String>, Option<String>, String, i64)> = {
+    let pieces: Vec<LegacyPiece> = {
         let mut stmt = conn.prepare("SELECT a.id, a.session_id, a.speaker, a.source, a.created_at FROM artifacts a WHERE NOT EXISTS (SELECT 1 FROM post_writings w WHERE w.artifact_id = a.id)")?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
         rows.collect::<Result<_, _>>()?

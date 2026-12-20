@@ -163,7 +163,7 @@ async fn similar<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &crate::agent::Vie
 }
 
 enum Done {
-    Saved(Entry),
+    Saved(Box<Entry>),
     Plain(Value),
 }
 
@@ -185,7 +185,7 @@ fn run<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &crate::agent::Viewer, name:
                 "anecdote" => at(text(args, "when")).and_then(|w| super::save_anecdote(&conn, &origin, content, &w, now)),
                 _ => return Err("kind must be memory, note or anecdote.".into()),
             };
-            return saved.map(Done::Saved).map_err(|e| e.to_string());
+            return saved.map(|e| Done::Saved(Box::new(e))).map_err(|e| e.to_string());
         }
         UPDATE => {
             let key = text(args, "record_key").ok_or("record_key is required.")?;

@@ -1,5 +1,5 @@
 use rusqlite::{params, Connection};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::agent::{Kind as AgentKind, Record};
 use crate::error::AppResult;
@@ -165,14 +165,6 @@ pub fn apply(conn: &Connection, batch: &Batch, answer: &str, birth: Option<&str>
         }
     }
     Ok(sorted)
-}
-
-pub fn shape() -> Value {
-    json!({
-        "notes": [{ "ref": "n1", "kind": "memory | person | note", "when": "YYYY-MM-DD", "name": "", "relation": "", "rol": "", "yakinlik": "", "title": "" }],
-        "pieces": [{ "ref": "w1", "category": post::PIECE_CATEGORIES.join(" | ") }],
-        "people": [{ "ref": "p1", "rol": post::ROLES.join(" | "), "yakinlik": post::CLOSENESS.join(" | ") }]
-    })
 }
 
 #[cfg(test)]

@@ -160,6 +160,11 @@
       "photos_search": "Görünüş, mekânlar ve kimlerle olduğu için `search_photos` ile ara.",
       "photos_view": "Açıklamalarda bulduğun fotoğraflara gerekirse `view_photos` ile bak.",
       "people": "- **İnsanlar** · `{alias}` dizini. Kişinin hayatındaki insanlar (person) ve onların kişi hakkında anlattığı anekdotlar (anecdote). Anekdotlar başkalarının gözünden kişidir; ilişkiler ve kişinin başkalarınca nasıl görüldüğü için kaynak olarak kullan, kişinin kendi sözü gibi aktarma."
+    },
+    "sort": {
+      "system": "Bir dijital klonun hafızasını doğru yerlere ayırırsın. Yalnızca tek bir JSON nesnesiyle cevap verirsin; öncesinde ya da sonrasında hiçbir şey yazmazsın.",
+      "nobody": "belirli biri değil",
+      "task": "Aşağıdaki öğeleri ayır. Anlamak için yazılı hafızada arama yapabilirsin.\n\nn ile başlayanlar, klonun kimlik anından sonraki konuşmalarda tuttuğu notlardır (gün, kiminle konuştuğu, not). Her biri için kind seç: olan ya da klona olduğu anlatılan bir şeyi söylüyorsa memory (ne zaman olduğunu söyleyebiliyorsan when ver, gün ya da ay olarak YYYY-AA-GG veya YYYY-AA); çoğunlukla birinin şimdi kim olduğuyla ilgiliyse person (name ver; not söylüyorsa relation, rol ve yakinlik da ver); bir kural, tercih, söz, plan ya da listeyse note (kısa bir title verebilirsin).\n\nw ile başlayanlar klonun yazdığı yazılardır. Her biri için category seç: eser (öykü, şiir gibi yaratıcı bir iş), mesaj, mektup (mektup ya da e-posta), sosyal (sosyal medya paylaşımı), belge (belge, rapor, plan, liste ya da kod), gorus (görüş yazısı) ya da diger.\n\np ile başlayanlar kişinin hayatındaki insanlardır. Her biri için rol seç, kişiye göre nerede durduğunu: partner (eşi ya da sevgilisi), ust (üstünde: ebeveyn, patron, öğretmen gibi), esit (eşiti: kardeş, arkadaş, iş arkadaşı gibi) ya da alt (altında: çocuğu, öğrencisi, baktığı biri gibi); ve yakinlik, ne kadar yakın olduklarını: yakin, uzak ya da hasim (hasım). Anlayamadığını boş bırak.\n\nYalnızca ayırdığın öğeleri listeleyerek şu JSON ile cevap ver: {\"notes\": [{\"ref\": \"n1\", \"kind\": \"memory\", \"when\": \"2026-11\"}], \"pieces\": [{\"ref\": \"w1\", \"category\": \"mektup\"}], \"people\": [{\"ref\": \"p1\", \"rol\": \"esit\", \"yakinlik\": \"yakin\"}]}\n\n{items}"
     }
   },
   "agent": {

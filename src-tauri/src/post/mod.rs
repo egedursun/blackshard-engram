@@ -288,7 +288,9 @@ pub fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
-fn insert_provenance(origin: &Origin) -> (Option<String>, Option<i64>, Option<String>, Option<String>, &'static str, String) {
+type Provenance = (Option<String>, Option<i64>, Option<String>, Option<String>, &'static str, String);
+
+fn insert_provenance(origin: &Origin) -> Provenance {
     (origin.session.clone(), origin.message_seq, origin.speaker.clone(), origin.key(), origin.source, origin.actor.clone())
 }
 
@@ -363,7 +365,10 @@ pub fn save_person(conn: &Connection, origin: &Origin, input: &PersonInput, now:
         }
         None => None,
     };
-    let name = optional(input.name.as_deref(), 120);
+    let name = match &person_id {
+        Some(id) => crate::people::name_of(conn, id)?,
+        None => optional(input.name.as_deref(), 120),
+    };
     if person_id.is_none() && name.is_none() {
         return Err(AppError::Validation(crate::t!("core.post.person_needs_name")));
     }
@@ -597,7 +602,7 @@ fn apply(conn: &Connection, entry: &Entry, change: &Change, owner: Option<i64>, 
             let yakinlik = choice(p.yakinlik.as_deref(), &CLOSENESS, "yakinlik")?;
             let replace = owner.is_some();
             let pick = |new: Option<String>, old: &Option<String>| if replace { new } else { new.or_else(|| old.clone()) };
-            let name = if entry.person_id.is_some() { None } else { pick(optional(p.name.as_deref(), 120), &entry.name).or_else(|| entry.name.clone()) };
+            let name = if entry.person_id.is_some() { entry.name.clone() } else { pick(optional(p.name.as_deref(), 120), &entry.name).or_else(|| entry.name.clone()) };
             conn.execute(
                 "UPDATE post_people SET name = ?2, relation = ?3, rol = ?4, yakinlik = ?5, title = ?6, organization = ?7, note = ?8 WHERE id = ?1",
                 params![

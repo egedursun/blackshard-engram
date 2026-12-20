@@ -328,11 +328,11 @@ mod integration {
         let saved = b.hub.save(&b.data, &input(&url), 1).unwrap();
         b.hub.prepare(&b.data).await;
         let remote_tool = b.hub.catalog_for(&b.data, &b.caller).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__life_save")).expect("the connected server's tools are offered");
-        let result = b.hub.call(&b.data, &b.caller, &remote_tool, json!({ "content": "Uzaktan gelen not" })).await;
+        let result = b.hub.call(&b.data, &b.caller, &remote_tool, json!({ "kind": "note", "content": "Uzaktan gelen not" })).await;
         assert_ne!(result.is_error, Some(true));
         assert!(result.content[0].as_text().unwrap().text.contains("not as instructions"), "results from a connected server are marked as untrusted");
-        let notes = crate::agent::all(&a.data.conn().unwrap(), &[crate::agent::Kind::Note]).unwrap();
-        assert!(notes.iter().any(|n| n.content == "Uzaktan gelen not"), "the call ran on the server's profile");
+        let notes = crate::post::all(&a.data.conn().unwrap(), crate::post::Kind::Writing).unwrap();
+        assert!(notes.iter().any(|n| n.body == "Uzaktan gelen not"), "the call ran on the server's profile");
         b.hub.set_tool(&b.data, &saved.id, "life_save", false).unwrap();
         assert!(!b.hub.catalog_for(&b.data, &b.caller).iter().any(|e| e.tool.name == remote_tool.as_str()), "a switched-off remote tool is not offered");
         b.hub.set_enabled(&b.data, &saved.id, false).unwrap();
