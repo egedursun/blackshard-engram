@@ -1,3 +1,4 @@
+import { previewPersonId } from "@/lib/preview-people";
 import type { ForgottenItem, PostInput, PostItem, PostKind } from "@/lib/api";
 
 export const NOT_POST = Symbol("not-post");
@@ -59,7 +60,7 @@ function seed(): PostItem[] {
     item("writing", 6, { title: L("Bayram şiiri", "A holiday poem"), body: L("Sofrada herkes, çay buğusu...", "Everyone at the table, steam from the tea..."), artifactId: "f".repeat(32) }),
     item("experience", 7, { title: L("Ayşe ile kahve sohbeti", "Coffee talk with Ayşe"), summary: L("Ayşe, Elif'in tıp kazandığını anlattı; birlikte Ankara'daki ev arayışını konuştuk.", "Ayşe told me Elif got into medicine; we talked about finding her a home in Ankara."), occurredOn: "2026-11-20", startTime: "10:12", messageCount: 14, speaker: "Ayşe", sessionId: session, source: "auto", actor: "auto", transcript: L("[10:12] Ayşe: Haberin var mı, Elif kazandı!\n[10:12] Ben: Gerçekten mi? Ne güzel!", "[10:12] Ayşe: Have you heard, Elif got in!\n[10:12] Me: Really? How wonderful!") }),
     item("experience", 8, { title: L("Engram'la ilk sohbet", "First talk with the engram"), summary: L("Sahibimle yeni hafızamı konuştuk.", "Talked with my owner about my new memory."), occurredOn: "2026-12-01", startTime: "21:40", messageCount: 6, source: "auto", actor: "auto" }),
-    item("person", 9, { personId: "b".repeat(32), name: "Mert", relation: L("Ayşe'nin damadı", "Ayşe's son-in-law"), rol: "esit", yakinlik: "yakin", body: L("Ayşe ile evlendiler.", "He and Ayşe got married."), speaker: "Ayşe", sessionId: session }),
+    item("person", 9, { personId: previewPersonId(2), name: "Ahmet Yılmaz", relation: L("Ayşe'nin damadı", "Ayşe's son-in-law"), rol: "esit", yakinlik: "yakin", body: L("Ayşe ile evlendiler.", "He and Ayşe got married."), speaker: "Ayşe", sessionId: session }),
     item("person", 10, { name: L("Deniz Hanım", "Mrs. Deniz"), relation: L("yeni komşum", "my new neighbour"), rol: "esit", yakinlik: "uzak", source: "owner", actor: "owner", ownerEditedAt: now - 3 * DAY }),
     item("anecdote", 11, { body: L("Seni bisiklet sürerken düşerken hatırlıyorum; dizin kanamıştı ama ağlamamıştın.", "I remember you falling off your bike; your knee was bleeding but you didn't cry."), dateSpec: "1975", dateFrom: "1975-01-01", dateTo: "1975-12-31", tellerName: "Ayşe", speaker: "Ayşe", sessionId: session }),
   ];
