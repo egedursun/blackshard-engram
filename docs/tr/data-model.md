@@ -116,9 +116,26 @@ Kullanıcının kendi konuşmacısı bir kelimeyle değil, `is_self = 1` ile sak
 | `chat_sessions` | `id`, `title`, zaman damgaları ve `speaker` ile `speaker_source`: klonun kiminle konuştuğu; kişinin kendisi girdiyse `user`, klon konuşmadan çıkardıysa `agent`; bilinmiyorsa boş. `read_at`, kişinin sohbete en son baktığı an; ondan sonra klonun yazdığı bir mesaj varsa sohbet okunmamış görünür. |
 | `chat_messages` | `session_id`, `seq`, `role` (`user` ya da `assistant`), `content` (JSON: kullanıcının metni ve ekleri ya da asistanın metin, not ve araç blokları), `status` (`streaming`, `done`, `error`, `stopped`), `error`, `model`, `provider`, `usage`, `audio_file`, `specter` (cevabı veren Specter; Varsayılan'da boş) ve bir konuşmayı sürdürmek için kullanılan sağlayıcı oturum kimlikleri. |
 
+### Kesitten sonraki hayat
+
+Klonun kimlik anından sonra yaşadıkları; engram türlerinin aynası olan tablolarda tutulur ve engram tablolarına asla yazılmaz. Her satır nereden geldiğini saklar: `session_id` (sohbet silinse de kalır, yabancı anahtar yok), `message_seq`, `speaker` ve sadeleştirilmiş `speaker_key` (belirli birine ait değilse boş), `source` (`chat`, `api`, `mcp`, `collective`, `auto`, `migration` ya da `owner`), `actor` (`clone`, `subagent:<hat>`, `proactive`, `engrave`, `auto` ya da `owner`) ve `owner_edited_at` (kişi düzenlediğinde ya da eklediğinde dolar; klon böyle bir satırı asla ezmez).
+
+| Tablo | İçerik |
+|---|---|
+| `post_memories` | Klonun tuttuğu bir anı: `date_spec`, `date_from`, `date_to` (engram anılarıyla aynı biçimler), `body`, `word_count`. |
+| `post_writings` | Bir yazı: bir not (`category` `not`, `title`, `body`) ya da klonun yazdığı bir parça (`artifact_id`; metni yapıttan okunur; `category` `not` dışındaki Yazıtlar kategorilerinden biri, klon ya da Engrave seçene kadar boş). |
+| `post_anecdotes` | Birinin klona kişiyle ilgili anlattığı: tarihler, `body`, `teller_person_id` (bir engram kişisi), `teller_post_id`, `teller_name`. |
+| `post_people` | Birinde değişen: `person_id` engram kişisini salt okunur gösterir (adın bir kopyasıyla) ya da kesitten sonra tanışılan biri için boştur; `relation`, `rol`, `yakinlik`, `title`, `organization`, `note`. Kişi ve konuşmacı başına bir satır; anlatan için engram değerlerinin yerine bu satır, sonra konuşmacısız satırlar kullanılır. |
+| `post_experiences` | Konuşma başına bir: `occurred_on`, `start_time`, `title`, `summary` (parça parça yazılır), `summary_covered_seq`, `captured_seq`, `message_count`, `word_count`, `last_message_at`. Sohbeti silmek yaşantısını da siler. |
+| `post_experience_segments` | Konuşma satır satır: `seq`, `at_ms`, `is_self` (klonun kendi sözleri), `label`, `text`. Sohbeti geri sarmak geri alınan satırları kaldırır. |
+| `post_forgotten` | Klonun ya da kişinin unuttuğu: `record_key`, kısa bir `summary`, `session_id`, `speaker`, `actor`, `forgotten_at`. |
+| `post_text_index_state`, `post_people_index_state` | Metin ve kişiler dizinlerindeki her kaydın içerik özeti ve parça sayısı. |
+
+Engram kişilerinde ayrıca `rol` (`partner`, `ust`, `esit`, `alt`) ve `yakinlik` (`yakin`, `uzak`, `hasim`) vardır: saklanır, boşsa Engrave doldurur, uygulamada görünür ve düzenlenir; prompt'a konmaz.
+
 ### Ajan hafızası
 
-Klonun kimlik anlık görüntüsünden sonra yaşadıkları; yukarıdaki engram kayıtlarından ayrı tutulur ve onları asla değiştirmez.
+İnsanların klona gönderdikleri ve klonun kendi üretimleri; yukarıdaki engram kayıtlarından ayrı tutulur ve onları asla değiştirmez.
 
 | Tablo | İçerik |
 |---|---|
@@ -204,13 +221,15 @@ Her kullanıcının beş OpenSearch dizini vardır; kesinti olmadan yeniden kuru
 | Çizimler | `bs-drawings-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-drawings-<kullanıcı-kimliği>` | Klonun yaptığı her çizim için başlığını, neyi gösterdiğini, promptunu ve SigLIP 2 görüntü vektörünü içeren bir belge. Engramdan ve insanların gönderdiği görsellerden ayrı tutulur. |
 | Şarkılar | `bs-songs-<kullanıcı-kimliği>-v<şema>-<dil>`, takma adı `bs-songs-<kullanıcı-kimliği>` | Klonun bestelediği her şarkı için başlığını, ne hakkında olduğunu, sözlerini, tarzını ve kimin sesi olduğunu içeren bir belge. Engramdan ve insanların gönderdiği kayıtlardan ayrı tutulur. |
 | Medya | `bs-media-<kullanıcı-kimliği>-v<şema>`, takma adı `bs-media-<kullanıcı-kimliği>` | Kişinin kendi videolarının ve kayıtlarının her açıklaması için bir belge. Engramın parçasıdır. |
-| Ajan medyası | `bs-agentmedia-<kullanıcı-kimliği>-v<şema>`, takma adı `bs-agentmedia-<kullanıcı-kimliği>` | İnsanların klona gönderdiği kayıtların her açıklaması için bir belge. `memory_search` ile aranır. |
+| Ajan medyası | `bs-agentmedia-<kullanıcı-kimliği>-v<şema>`, takma adı `bs-agentmedia-<kullanıcı-kimliği>` | İnsanların klona gönderdiği kayıtların her açıklaması için bir belge. `received_search` ile aranır. |
 
 **Metin alanları:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (`content.exact` ve `content.prefix` alt alanlarıyla), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`, `tags`, `tag_vector`.
 
 **Fotoğraf alanları:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`), `tags`, `tag_vector`.
 
 **Kişi alanları:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`, `tags`, `tag_vector`.
+
+**Kesitten sonra:** metin ve kişiler belgelerinde ayrıca `kesit` (engram için `önce`, klonun kesitten sonra yaşadıkları için `sonra`), `speaker`, `speaker_name`, `session_id` ve `source` vardır; metin belgelerinde `summary` (bir yaşantının özeti, ilk parçasında); kişiler belgelerinde `person_ref` (sonraki bir kaydın güncellediği engram kişisi), `rol` ve `yakinlik`. Alan eklenmeden önce dizinlenen belgeler, saklanan etiket vektörleri korunarak bir kez `önce` olarak işaretlenir. Hafıza araçlarından geçen her arama soran kişinin süzgecine sarılır; her Specter rolü `kesit: sonra`yı dışarıda bırakır, Collective'den gelen biri kendi kayıtlarını belge süzgeci engram ID'sini bir kullanıcı özniteliğinden alan bir rolle okur.
 
 **Ajan hafızası alanları:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (parçanın belgesindeki karakter konumu), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
 
@@ -222,7 +241,7 @@ Her kullanıcının beş OpenSearch dizini vardır; kesinti olmadan yeniden kuru
 
 Engram dizinlerinde `tags`, bir belgenin ait olduğu Engrav alanlarının id'lerini, `tag_vector` da bunların bulunduğu vektörü tutar: saklanan ama `_source` dışında bırakılan ikili bir alan (base64'te 384 little-endian float); bu yüzden arama sonuçlarına hiç girmez (bkz. [Yapay zekâ hattı](ai-pipeline.md#alan-etiketleme)). Her metin, kişi, fotoğraf ve medya belgesinde ayrıca bir `hidden` mantıksal alanı vardır; kaydı (fotoğraf ve dosyalarda bağlı oldukları kayıt) Specter'lardan çıkarılmışsa doğrudur ve Specter rolleri buna göre süzer (bkz. [Güvenlik](security.md#specterlar)).
 
-Engram'ın arama araçları yalnızca kendi dizinlerinde, kişiler dizininde de yalnızca Kişiler izni açıkken çalışır; ajan hafızasına kendi araçlarıyla ulaşılır.
+Engram'ın arama araçları yalnızca kendi dizinlerinde, kişiler dizininde de yalnızca Kişiler izni açıkken çalışır; insanların klona gönderdiklerine `received_search`, `received_list` ve `received_read` ile ulaşılır.
 
 Metin alanları dile özgü bir çözümleyici kullanır: Türkçe ya da İngilizce kök bulma ve durak kelimeleri ile aksan katlama. Dil dizin adının bir parçasıdır; bu yüzden kullanıcının dili değişince yeni bir dizin kurulur ve eskisi silinir. Her dizin, eşleme `_meta` alanında her alanı sohbet modeline açıklayan bir kılavuz taşır.
 

@@ -134,7 +134,11 @@ fn guide(lang: Lang) -> Value {
             "event_year": "Every year from event_date to event_end, for quick year filters and aggregations.",
             "origin": "typed = typed by the person; transcript = transcribed from their voice recording; edited_transcript = transcript corrected by the person; written = imported or written text; recording = experience transcribed from an imported audio recording; imported_transcript = experience imported as text.",
             "updated_at": "Last time the person changed the record (epoch milliseconds).",
-            "tags": TAGS_GUIDE
+            "tags": TAGS_GUIDE,
+            "kesit": format!("Which side of the identity snapshot the record is on. önce = the person's life before the snapshot (everything above describes it). sonra = what the clone lived after it: memories it kept (kind memory, in its own words), notes and pieces it wrote (kind writing; notes have writing_category not) and its conversations (kind experience; content is the conversation, '{self_label}' lines are the clone's own words, and summary holds what it was about). Both sides come back from the same search; filter on kesit to keep one.", self_label = t_in(lang, "core.experience.self_label")),
+            "speaker / speaker_name": "Only for kesit sonra: who the record belongs to (the person the clone was talking with). Search results already contain only what belongs to the person you are talking with, or to nobody in particular.",
+            "session_id / source": "Only for kesit sonra: the conversation the record came from and how it arrived (chat, api, mcp, collective, owner).",
+            "summary": "Only for kind experience with kesit sonra: what the conversation was about, on its first chunk."
         },
         "language_search": t_in(lang, "ai.search.language_search"),
         "recipes": {
@@ -155,7 +159,9 @@ fn guide(lang: Lang) -> Value {
             "conversations_with": { "query": { "bool": { "filter": [{ "term": { "kind": "experience" } }, { "match": { "participants": "<name>" } }] } }, "_source": { "excludes": ["content"] }, "sort": [{ "event_date": "desc" }], "size": 20 },
             "experiences_of_a_period": { "query": { "bool": { "filter": [{ "term": { "kind": "experience" } }, { "range": { "event_date": { "gte": "2026-03-01", "lte": "2026-03-31" } } }] } }, "sort": [{ "event_date": "asc" }, { "event_time": "asc" }] },
             "phrase": { "query": { "match_phrase": { "content.exact": { "query": "<exact words>", "slop": 2 } } } },
-            "what_exists": { "size": 0, "aggs": { "kinds": { "terms": { "field": "kind" } }, "years": { "terms": { "field": "event_year", "size": 100 } }, "categories": { "terms": { "field": "writing_category" } }, "people": { "terms": { "field": "participants.keyword", "size": 50 } } } }
+            "after_snapshot_newest": { "query": { "bool": { "filter": [{ "term": { "kesit": "sonra" } }] } }, "_source": { "excludes": ["content"] }, "sort": [{ "updated_at": "desc" }], "size": 20 },
+            "conversations_after_snapshot": { "query": { "bool": { "filter": [{ "term": { "kesit": "sonra" } }, { "term": { "kind": "experience" } }, { "range": { "chunk_index": { "lte": 0 } } }] } }, "_source": ["record_key", "title", "summary", "event_date", "participants"], "sort": [{ "event_date": "desc" }], "size": 20 },
+            "what_exists": { "size": 0, "aggs": { "kesit": { "terms": { "field": "kesit" } }, "kinds": { "terms": { "field": "kind" } }, "years": { "terms": { "field": "event_year", "size": 100 } }, "categories": { "terms": { "field": "writing_category" } }, "people": { "terms": { "field": "participants.keyword", "size": 50 } } } }
         }
     })
 }
