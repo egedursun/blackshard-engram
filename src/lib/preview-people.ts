@@ -104,6 +104,8 @@ function tally() {
 
 const NOT_HANDLED = Symbol("not handled");
 
+export const previewPersonId = (n: number): string => hex(n, "person");
+
 export function peoplePreviewStats(): { people: number; anecdotes: number } {
   return { people: people.filter((p) => p.relation || p.description || p.anecdotes || p.experiences).length, anecdotes: Object.keys(anecdotes).length };
 }

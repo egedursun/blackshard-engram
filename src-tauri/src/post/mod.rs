@@ -662,6 +662,9 @@ pub fn owner_delete(conn: &Connection, key: &str, now: i64) -> AppResult<Entry> 
 
 fn remove(conn: &Connection, entry: &Entry, actor: &str, now: i64) -> AppResult<()> {
     tombstone(conn, entry, actor, now)?;
+    if let Some(artifact) = &entry.artifact_id {
+        crate::agent::artifacts::delete(conn, artifact)?;
+    }
     conn.execute(&format!("DELETE FROM {} WHERE id = ?1", entry.kind().table()), params![entry.id])?;
     Ok(())
 }

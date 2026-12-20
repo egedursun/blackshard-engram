@@ -94,6 +94,8 @@ export function Provenance({ item, onOpenChat }: { item: PostItem; onOpenChat?: 
   );
 }
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 type Draft = PostInput & { mode: "engram" | "new" };
 
 function draftOf(kind: PostKind, item: PostItem | null): Draft {
@@ -103,7 +105,7 @@ function draftOf(kind: PostKind, item: PostItem | null): Draft {
     mode: item.personId ? "engram" : "new",
     body: item.kind === "experience" ? null : item.body,
     title: item.title,
-    when: item.dateFrom ?? item.occurredOn,
+    when: item.dateSpec ?? item.occurredOn,
     category: item.category,
     personId: item.personId,
     name: item.name,
@@ -180,7 +182,8 @@ function PostForm({ kind, item, people, onSaved, onRemove }: { kind: PostKind; i
       {(kind === "memory" || kind === "anecdote" || (kind === "experience" && !item)) && (
         <div className="max-w-xs space-y-1.5">
           <span className="block text-[12.5px] font-medium text-muted-foreground">{F.when}</span>
-          <DateField label={F.when} value={draft.when ?? ""} onChange={(v) => patch({ when: v || null })} clearable disabled={busy} />
+          <DateField label={F.when} value={draft.when && DAY_RE.test(draft.when) ? draft.when : ""} onChange={(v) => patch({ when: v || null })} clearable disabled={busy} />
+          {draft.when && !DAY_RE.test(draft.when) && <p className="text-[12px] text-muted-foreground">{F.whenCurrent(whenLabel(draft.when))}</p>}
         </div>
       )}
       {kind === "person" && (

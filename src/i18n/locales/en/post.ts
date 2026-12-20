@@ -36,6 +36,7 @@ export const post: Messages["post"] = {
     body: "Text",
     bodyPlaceholder: "Write it in your own words…",
     when: "When",
+    whenCurrent: (when: string) => `For now ${when}; pick the day if you know it.`,
     title: "Title",
     category: "Category",
     uncategorized: "No category",

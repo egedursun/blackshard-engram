@@ -121,7 +121,18 @@ pub async fn post_update<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
 #[crate::command]
 pub async fn post_remove<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, key: String) -> AppResult<()> {
     let tenant = state.active_data()?;
-    blocking(move || post::owner_delete(&*tenant.conn()?, &key, now_ms()).map(|_| ())).await?;
+    let piece = blocking(move || {
+        let conn = tenant.conn()?;
+        let gone = post::owner_delete(&conn, &key, now_ms())?;
+        if gone.artifact_id.is_some() {
+            crate::agent::artifacts::mirror_all(&tenant, &conn)?;
+        }
+        Ok(gone.artifact_id)
+    })
+    .await?;
+    if piece.is_some() {
+        crate::alerts::emit_all(&app, crate::agent::artifacts::CHANGED_EVENT, ());
+    }
     changed(&app, &state);
     Ok(())
 }

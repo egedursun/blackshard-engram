@@ -34,6 +34,7 @@ export const post = {
     body: "Metin",
     bodyPlaceholder: "Kendi sözlerinle yaz…",
     when: "Ne zaman",
+    whenCurrent: (when: string) => `Şimdilik ${when}; günü biliyorsan seç.`,
     title: "Başlık",
     category: "Kategori",
     uncategorized: "Kategorisiz",

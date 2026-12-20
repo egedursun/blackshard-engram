@@ -490,6 +490,7 @@ impl Inner {
     #[cfg(test)]
     pub fn release_files(&self) {
         self.shut_down();
+        crate::collective::wait_stopped(None, std::time::Duration::from_secs(10));
         if let Ok(memory) = Connection::open_in_memory() {
             *lock(&self.registry) = memory;
         }
@@ -549,6 +550,8 @@ impl Inner {
             self.close_runtime(profile_id);
         }
         drop(slot);
+        crate::collective::cancel(profile_id);
+        crate::collective::wait_stopped(Some(profile_id), std::time::Duration::from_secs(10));
         let mut removed = UserData::remove_all(&self.users_root, profile_id);
         for _ in 0..20 {
             if removed.is_ok() {
