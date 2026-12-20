@@ -261,6 +261,7 @@ Intel Macs and ARM builds of Windows and Linux are not published yet; you can [b
 | | Minimum | Recommended |
 |---|---|---|
 | Operating system | macOS 13.4 (Ventura), Windows 10 (x64), 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40 or later) and WebKitGTK 4.1 | macOS 14 or later on Apple Silicon |
+| Processor | 64-bit Intel or AMD with AVX2 (Intel Core 4th generation, AMD Ryzen or newer), or Apple Silicon | |
 | Memory | 8 GB (questions, memories, writings, chat) | 16 GB (voice, face and body clones) |
 | Disk space | 2 GB | 20 GB for every feature |
 | Internet | Needed once per model download, and for cloud chat providers | |
