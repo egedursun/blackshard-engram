@@ -85,6 +85,13 @@ export function formatDate(input: string | number | Date): string {
   return dateFormat("date", { day: "numeric", month: "short", year: "numeric" }).format(date);
 }
 
+export function formatShortDate(input: string | number | Date): string {
+  const date = dayOf(input);
+  if (!date) return typeof input === "string" && input ? input : "—";
+  if (date.getFullYear() !== new Date().getFullYear()) return formatDate(date);
+  return dateFormat("shortDate", { day: "numeric", month: "short" }).format(date);
+}
+
 export function formatTime(input: string | number | Date): string {
   if (typeof input === "string") {
     const match = /^(\d{1,2}):(\d{2})/.exec(input);

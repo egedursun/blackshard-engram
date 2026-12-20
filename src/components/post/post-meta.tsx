@@ -4,19 +4,19 @@ import { ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
 import type { PostItem, PostKind } from "@/lib/api";
 import { parseWhen, whenLabel } from "@/lib/memory-when";
 import { informativeTitle, isRawId, memoPreview, scrubIds, sourceTag, stripMarkdown, whoLabel, withLabel } from "@/lib/human-text";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
+import { formatDate, formatDateTimeFull, formatShortDate, formatTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
 import { PersonAvatar } from "@/components/people/person-avatar";
+import { pieceLabel } from "@/components/ui/artifact-preview";
 
 function oneLine(text: string | null | undefined): string {
   return scrubIds(stripMarkdown(text ?? "")).replace(/\s+/g, " ").trim();
 }
 
 export function pieceKind(item: PostItem): string | null {
-  if (!item.piece) return null;
-  const kind = t.human.pieceKinds[item.piece.kind] ?? item.piece.kind;
-  return item.piece.kind === "code" && item.piece.language ? `${kind} · ${item.piece.language.charAt(0).toLocaleUpperCase(locale())}${item.piece.language.slice(1)}` : kind;
+  return item.piece ? pieceLabel(item.piece.kind, item.piece.language) : null;
 }
 
 export function headline(item: PostItem): string {
@@ -41,14 +41,14 @@ function dayOf(iso: string): Date | null {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 }
 
-function dateText(d: Date, withYear: boolean, time?: string | null): string {
-  const day = new Intl.DateTimeFormat(locale(), withYear ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }).format(d);
-  return time ? `${day}, ${time}` : day;
+function dateText(d: Date, time?: string | null): string {
+  const day = formatDate(d);
+  return time ? `${day}, ${formatTime(time)}` : day;
 }
 
 export function humanDay(iso: string): string {
   const d = dayOf(iso);
-  return d ? dateText(d, true) : iso;
+  return d ? dateText(d) : iso;
 }
 
 export function humanWhen(spec: string): string {
@@ -70,15 +70,14 @@ function recordDay(item: PostItem): Date {
 export function shortDate(item: PostItem): string {
   if (dated(item.kind) && item.dateSpec && parseWhen(item.dateSpec)?.precision !== "day") return whenLabel(item.dateSpec);
   const d = recordDay(item);
-  return dateText(d, d.getFullYear() !== new Date().getFullYear());
+  return formatShortDate(d);
 }
 
 export function fullDate(item: PostItem): string {
   if (dated(item.kind) && item.dateSpec && parseWhen(item.dateSpec)?.precision !== "day") return whenLabel(item.dateSpec);
-  if (item.kind === "experience") return dateText(recordDay(item), true, item.startTime);
-  const d = new Date(item.createdAt);
-  const time = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
-  return dateText(dated(item.kind) ? recordDay(item) : d, true, dated(item.kind) ? null : time);
+  if (item.kind === "experience") return dateText(recordDay(item), item.startTime);
+  if (dated(item.kind)) return dateText(recordDay(item));
+  return formatDateTimeFull(item.createdAt);
 }
 
 export function itemTitle(item: PostItem): string {

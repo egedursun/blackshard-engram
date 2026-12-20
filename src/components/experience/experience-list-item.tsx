@@ -1,27 +1,46 @@
-import { memo } from "react";
-import { AudioLines, FileText, Loader2 } from "lucide-react";
+import { memo, useState } from "react";
+import { AudioLines, FileText, Loader2, RotateCcw } from "lucide-react";
 
 import type { Experience, ExperienceProgress } from "@/lib/api";
 import { durationLabel, experienceShortDate, experienceTime, progressPercent, speakerName, speakerTone, wordsLabel } from "@/lib/experiences";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export const ExperienceListItem = memo(function ExperienceListItem({
   experience: e,
   progress,
   active,
   onSelect,
+  onRetry,
 }: {
   experience: Experience;
   progress: ExperienceProgress | undefined;
   active: boolean;
   onSelect: (id: string) => void;
+  onRetry?: (id: string) => Promise<void>;
 }) {
+  const [retrying, setRetrying] = useState(false);
+  const [retryFailed, setRetryFailed] = useState(false);
   const percent = progressPercent(progress, e);
   const processing = e.status === "queued" || e.status === "processing";
   const time = experienceTime(e.startTime);
   const people = e.speakers.filter((s) => s.segments > 0);
+  const failed = e.status === "failed";
+  async function retry() {
+    if (!onRetry) return;
+    setRetrying(true);
+    setRetryFailed(false);
+    try {
+      await onRetry(e.id);
+    } catch {
+      setRetryFailed(true);
+    } finally {
+      setRetrying(false);
+    }
+  }
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={() => onSelect(e.id)}
@@ -49,8 +68,8 @@ export const ExperienceListItem = memo(function ExperienceListItem({
             <span className="block h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-500" style={{ width: `${Math.max(3, percent ?? 3)}%` }} />
           </span>
         </span>
-      ) : e.status === "failed" ? (
-        <span className="text-[12px] text-destructive">{t.experiences.list.failed}</span>
+      ) : failed ? (
+        <span className={cn("text-[12px] text-destructive", onRetry && "pr-28")}>{retryFailed ? t.experiences.list.retryFailed : t.experiences.list.failed}</span>
       ) : (
         <>
           {people.length > 0 && (
@@ -68,5 +87,11 @@ export const ExperienceListItem = memo(function ExperienceListItem({
         </>
       )}
     </button>
+    {failed && onRetry && (
+      <Button variant="outline" size="sm" onClick={() => void retry()} disabled={retrying} className="absolute right-3 bottom-2.5 h-7 gap-1 px-2 text-[12px]">
+        {retrying ? <Loader2 className="animate-spin" /> : <RotateCcw />} {t.common.retry}
+      </Button>
+    )}
+    </div>
   );
 });

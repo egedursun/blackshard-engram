@@ -10,10 +10,10 @@ describe("preview data for the life after the clone", () => {
 
   test("seeds every kind, pages, filters and searches, newest first", () => {
     const counts = run<PostCounts>("post_counts");
-    expect(counts).toMatchObject({ memories: 3, writings: 3, experiences: 6, people: 2, anecdotes: 1 });
+    expect(counts).toMatchObject({ memories: 3, writings: 8, experiences: 6, people: 2, anecdotes: 1 });
     expect(counts.lastAt).toBeGreaterThan(0);
     const all = run<PostPage>("post_page", { kind: null, query: "", offset: 0, limit: 5 });
-    expect(all.total).toBe(15);
+    expect(all.total).toBe(20);
     expect(all.items).toHaveLength(5);
     const day = (i: PostItem) => i.dateFrom ?? i.occurredOn ?? new Date(i.createdAt).toISOString().slice(0, 10);
     expect(all.items.map(day)).toEqual([...all.items.map(day)].sort().reverse());

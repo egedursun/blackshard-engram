@@ -87,17 +87,19 @@ export function BodyField({ body, source, category, importing, disabled, onBodyC
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-0.5">
           <span className="block text-[12.5px] font-medium text-muted-foreground">{t.writings.editor.text}</span>
-          <Text variant="caption">{t.writings.editor.textHint}</Text>
+          <Text variant="caption">
+            {t.writings.editor.textHint}{" "}
+            <button
+              type="button"
+              onClick={() => setShowFormats((v) => !v)}
+              aria-expanded={showFormats}
+              className="cursor-pointer rounded text-brand-cyan underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t.writings.editor.supportedFormats}
+            </button>
+          </Text>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowFormats((v) => !v)}
-            aria-expanded={showFormats}
-            className="cursor-pointer rounded-md px-2 py-1 text-[12.5px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {t.writings.editor.supportedFormats}
-          </button>
           <input
             ref={fileRef}
             type="file"

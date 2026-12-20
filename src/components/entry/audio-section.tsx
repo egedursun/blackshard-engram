@@ -137,6 +137,7 @@ interface Props<T extends EntryRecord> {
   onRerecord: () => void;
   onTranscribe: () => void;
   onImport: () => void;
+  compact?: boolean;
 }
 
 export function AudioSection<T extends EntryRecord>({
@@ -163,6 +164,7 @@ export function AudioSection<T extends EntryRecord>({
   onRerecord,
   onTranscribe,
   onImport,
+  compact = false,
 }: Props<T>) {
   const hasAudio = entry?.hasAudio ?? false;
   const hasText = entry?.rawText != null;
@@ -175,7 +177,7 @@ export function AudioSection<T extends EntryRecord>({
       title={title}
       description={description}
     >
-      {phase === "idle" && !hasAudio && !hasText && (
+      {phase === "idle" && !hasAudio && !hasText && !compact && (
         <div className="flex flex-col items-center gap-5 py-6 text-center">
           <button
             type="button"
@@ -196,22 +198,22 @@ export function AudioSection<T extends EntryRecord>({
         </div>
       )}
 
-      {phase === "idle" && !hasAudio && hasText && (
+      {phase === "idle" && !hasAudio && (hasText || compact) && (
         <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/70 bg-background/40 px-4 py-3.5">
           <button
             type="button"
             onClick={onStart}
             disabled={busy}
-            aria-label={t.questions.entry.record.add}
+            aria-label={hasText ? t.questions.entry.record.add : t.questions.entry.record.start}
             className={`${MIC_BUTTON} size-11 shadow-[0_10px_24px_-10px_var(--brand-violet)] focus-visible:ring-offset-2`}
           >
             <Mic className="size-5" />
           </button>
           <div className="min-w-[12rem] flex-1 space-y-0.5">
             <Text variant="body" className="font-medium text-foreground">
-              {t.questions.entry.record.add}
+              {hasText ? t.questions.entry.record.add : t.questions.entry.record.start}
             </Text>
-            <Text variant="small">{t.questions.entry.record.addHint}</Text>
+            <Text variant="small">{hasText ? t.questions.entry.record.addHint : t.questions.entry.record.startHint}</Text>
           </div>
           <Button variant="outline" size="sm" onClick={onImport} disabled={busy} title={t.questions.entry.importing.audioHint} className="shrink-0 max-md:basis-full">
             <FileAudio /> {t.questions.entry.importing.audio}

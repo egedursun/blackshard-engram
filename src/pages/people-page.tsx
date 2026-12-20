@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Contact, Plus, X } from "lucide-react";
+import { CalendarDays, Contact, Plus, UserPlus, X } from "lucide-react";
 
 import { api, type AnecdoteDto, type Photo, type PersonRecord, type Profile, type VcardResult } from "@/lib/api";
 import { anecdoteAdapter } from "@/lib/entries";
@@ -14,14 +14,14 @@ import { EntryEditor } from "@/components/entry/entry-editor";
 import { entryDraftPrefix, useEntryDrafts } from "@/components/entry/drafts";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Tip } from "@/components/ui/tip";
+import { AddMenu } from "@/components/ui/add-menu";
 import { Pagination } from "@/components/ui/pagination";
 import { ListToolbar } from "@/components/list-toolbar";
 import { Section } from "@/components/ui/section";
 import { SubTabs } from "@/components/ui/sub-tabs";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { OpensDetail, SplitPage, FadeScroll } from "@/components/layout/page";
+import { SplitPage, FadeScroll } from "@/components/layout/page";
 import { PersonAvatar } from "@/components/people/person-avatar";
 import { PersonForm } from "@/components/people/person-form";
 import { PersonSearch } from "@/components/people/person-search";
@@ -187,6 +187,7 @@ export function PeoplePage({
     if (loaded && personId !== NEW && !peopleById.has(personId)) setPersonId(NEW);
   }, [loaded, personId, peopleById, setPersonId]);
 
+
   useEffect(() => {
     if (!loaded) return;
     if (anecdoteId === NEW && anecdotesById.has(pending.id)) setAnecdoteId(pending.id);
@@ -220,6 +221,12 @@ export function PeoplePage({
         return found.sort(byName);
     }
   }, [peopleIndex, peopleView, personPhotos]);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!loaded || opened.current) return;
+    opened.current = true;
+    if (personId === NEW && !focus && filteredPeople.length > 0) setPersonId(filteredPeople[0].id);
+  }, [loaded, personId, focus, filteredPeople, setPersonId]);
 
   const tellers = useMemo(() => {
     const map = new Map<string, string>();
@@ -361,16 +368,14 @@ export function PeoplePage({
       {tabs}
       <ListToolbar
         action={
-          <>
-            <OpensDetail><Button variant="outline" onClick={startPerson} disabled={busy} aria-pressed={personId === NEW} aria-label={`${t.common.add} · ${P.page.newPerson}`} title={P.page.newPerson} className={cn("shrink-0", personId === NEW && "bg-accent ring-brand-violet/40")}>
-              <Plus /> {t.common.add}
-            </Button></OpensDetail>
-            <Tip content={P.page.importContacts}>
-              <Button variant="outline" size="icon" onClick={() => setImporting(true)} disabled={busy} aria-label={P.page.importContacts} className="shrink-0">
-                <Contact />
-              </Button>
-            </Tip>
-          </>
+          <AddMenu
+            disabled={busy}
+            active={personId === NEW}
+            items={[
+              { key: "person", icon: <UserPlus />, label: P.page.newPerson, onSelect: startPerson, opensDetail: true },
+              { key: "contacts", icon: <Contact />, label: P.page.importContacts, note: P.page.importContactsNote, onSelect: () => setImporting(true) },
+            ]}
+          />
         }
         query={peopleView.query}
         onQueryChange={(query) => setPeopleView((v) => ({ ...v, query }))}

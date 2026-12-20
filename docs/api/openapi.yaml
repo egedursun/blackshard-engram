@@ -3744,6 +3744,53 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/people_search":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: people_search
+      summary: People search
+      x-client-method: api.peopleSearch
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - query
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PersonRecord"
+                  total:
+                    type: number
+                required:
+                  - items
+                  - total
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/person_create":
     post:
       tags:

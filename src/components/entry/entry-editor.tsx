@@ -42,6 +42,7 @@ interface Props<T extends EntryRecord> {
   onPhotoUpdated: (photo: Photo) => void;
   onPhotoRemoved: (photoId: string) => void;
   labels: EntryLabels;
+  compactRecorder?: boolean;
 }
 
 const DRAFT_DEBOUNCE_MS = 300;
@@ -80,6 +81,7 @@ export function EntryEditor<T extends EntryRecord>({
   onPhotoUpdated,
   onPhotoRemoved,
   labels,
+  compactRecorder = false,
 }: Props<T>) {
   const savedText = textOf(entry);
   const mediaStore = useMedia();
@@ -444,6 +446,7 @@ export function EntryEditor<T extends EntryRecord>({
         onRerecord={requestRecord}
         onTranscribe={requestTranscribe}
         onImport={() => audioInput.current?.click()}
+        compact={compactRecorder}
       />
 
       <TextSection

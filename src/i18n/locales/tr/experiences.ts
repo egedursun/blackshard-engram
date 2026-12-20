@@ -3,7 +3,6 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 export const experiences = {
   me: "Ben",
   speakerN: (n: number) => `Konuşmacı ${n}`,
-  timeSeparator: ":",
   percent: (n: number) => `%${n}`,
   duration: {
     hoursMinutes: (h: number, m: number) => `${h} sa ${m} dk`,
@@ -41,6 +40,9 @@ export const experiences = {
     download: "Modelleri indir",
   },
   page: {
+    addFiles: "Dosyadan içe aktar",
+    addFilesNote: "Ses kaydı veya konuşma dökümü",
+    addPasteNote: "Bir konuşmanın metnini yapıştır",
     searchFailed: "Dökümlerin içinde aranamadı",
     loadFailed: "Yaşantılar yüklenemedi",
     refreshFailed: "Liste yenilenemedi",
@@ -48,9 +50,7 @@ export const experiences = {
     resumeFailed: (detail: string) => `Yarım kalan dökümler sürdürülemedi: ${detail}`,
     title: "Yaşantılar",
     description: "Gündelik hayatından konuşmalar, olduğu gibi. Kaydettiğin sesleri ve dökümleri içe aktar.",
-    import: "İçe aktar",
     pasteAria: "Konuşma metni yapıştır",
-    pasteTitle: "Metni yapıştır",
     importRunning: (done: number, total: number) => `İçe aktarılıyor · ${done.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")}`,
     importFailed: (n: number) => `${n.toLocaleString("tr-TR")} dosya içe aktarılamadı`,
     importWaiting: "İçe aktarma tamamlanmadı",
@@ -80,7 +80,8 @@ export const experiences = {
     queued: "Sırada",
     processing: "İşleniyor",
     processingPercent: (p: string) => `İşleniyor · ${p}`,
-    failed: "İşlenemedi · yeniden denenebilir",
+    failed: "İşlenemedi",
+    retryFailed: "Yeniden denenemedi",
   },
   emptyState: {
     title: "Gündelik hayatın, olduğu gibi",

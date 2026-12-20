@@ -69,6 +69,7 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     const user = userEvent.setup();
     render(<Harness />);
     expect(aside().getByText(t.people.list.count(2))).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Ayşe Yılmaz" })).toBeInTheDocument();
     await user.type(aside().getByRole("searchbox"), "5321112233");
     await waitFor(() => expect(aside().getByText(t.people.list.countFiltered(1, 2))).toBeInTheDocument());
     await user.click(aside().getByText("Ayşe Yılmaz"));
@@ -88,7 +89,8 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     });
     const user = userEvent.setup();
     render(<Harness />);
-    await user.click(aside().getByRole("button", { name: `${t.common.add} · ${t.people.page.newPerson}` }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: t.people.page.newPerson }));
     const create = screen.getByRole("button", { name: t.people.form.create });
     expect(create).toBeDisabled();
     expect(screen.getByText(t.people.form.newEyebrow)).toBeInTheDocument();
@@ -210,7 +212,8 @@ describe("new person photo", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<Harness />);
-    await user.click(aside().getByRole("button", { name: `${t.common.add} · ${t.people.page.newPerson}` }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: t.people.page.newPerson }));
     await user.type(screen.getByPlaceholderText(t.people.form.namePlaceholder), "Deniz");
     await user.upload(container.querySelector<HTMLInputElement>("input[type=file][accept^=image]")!, new File(["x"], "deniz.png", { type: "image/png" }));
     await user.click(screen.getByRole("button", { name: t.people.form.create }));

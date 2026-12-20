@@ -5,7 +5,6 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 export const experiences: Messages["experiences"] = {
   me: "Me",
   speakerN: (n: number) => `Speaker ${n}`,
-  timeSeparator: ":",
   percent: (n: number) => `${n}%`,
   duration: {
     hoursMinutes: (h: number, m: number) => `${h} h ${m} min`,
@@ -43,6 +42,9 @@ export const experiences: Messages["experiences"] = {
     download: "Download models",
   },
   page: {
+    addFiles: "Import from files",
+    addFilesNote: "A recording or a conversation transcript",
+    addPasteNote: "Paste the text of a conversation",
     searchFailed: "Couldn't search inside transcripts",
     loadFailed: "Couldn't load experiences",
     refreshFailed: "Couldn't refresh the list",
@@ -50,9 +52,7 @@ export const experiences: Messages["experiences"] = {
     resumeFailed: (detail: string) => `Couldn't resume unfinished transcripts: ${detail}`,
     title: "Experiences",
     description: "Conversations from your everyday life, just as they happened. Import your recordings and transcripts.",
-    import: "Import",
     pasteAria: "Paste a conversation transcript",
-    pasteTitle: "Paste text",
     importRunning: (done: number, total: number) => `Importing · ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`,
     importFailed: (n: number) => (n === 1 ? "1 file couldn't be imported" : `${n.toLocaleString("en-US")} files couldn't be imported`),
     importWaiting: "The import isn't finished",
@@ -83,7 +83,8 @@ export const experiences: Messages["experiences"] = {
     queued: "Queued",
     processing: "Processing",
     processingPercent: (p: string) => `Processing · ${p}`,
-    failed: "Couldn't process · you can retry",
+    failed: "Couldn't process",
+    retryFailed: "Couldn't retry",
   },
   emptyState: {
     title: "Your everyday life, as it happens",

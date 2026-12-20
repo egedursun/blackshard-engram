@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, CalendarDays, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
 import { parseMemo } from "@/lib/human-text";
 import { MemoView } from "./memo-view";
+import { ArtifactPreview } from "@/components/ui/artifact-preview";
+import { PersonCombobox } from "@/components/people/person-combobox";
 
 import { WRITING_CATEGORIES, api, toBackendError, type PersonRecord, type PostInput, type PostItem, type PostKind, type WritingCategory } from "@/lib/api";
 import { t } from "@/i18n";
@@ -142,12 +144,6 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
     onCancel();
   }
 
-  const peopleOptions = people.map((p) => (
-    <option key={p.id} value={p.id}>
-      {p.name}
-      {p.relation ? ` · ${p.relation}` : ""}
-    </option>
-  ));
 
   const body = (label: string, placeholder: string, optional = false) => (
     <Field label={label} optional={optional}>
@@ -198,10 +194,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
             ) : (
               <>
                 <Field label={F.teller}>
-                  <Select value={draft.tellerPersonId ?? ""} onChange={(e) => patch({ tellerPersonId: e.target.value || null })} disabled={busy} className={NARROW}>
-                    <option value="">{F.tellerOutside}</option>
-                    {peopleOptions}
-                  </Select>
+                  <PersonCombobox value={people.find((p) => p.id === draft.tellerPersonId) ?? null} onChange={(p) => patch({ tellerPersonId: p?.id ?? null })} label={F.teller} placeholder={F.tellerOutside} noneLabel={F.tellerOutside} disabled={busy} />
                 </Field>
                 {!draft.tellerPersonId && (
                   <Field label={F.tellerName}>
@@ -246,7 +239,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
       {kind === "writing" && (
         <>
           <Field label={F.title} optional={!piece}>
-            <Input value={draft.title ?? ""} onChange={(e) => patch({ title: e.target.value || null })} maxLength={300} disabled={busy} />
+            <Input value={draft.title ?? ""} onChange={(e) => patch({ title: e.target.value || null })} placeholder={item?.piece?.title} maxLength={300} disabled={busy} />
           </Field>
           <Field label={F.category} hint={piece && !item?.category ? F.uncategorizedHint : undefined}>
             <Select value={draft.category ?? ""} onChange={(e) => patch({ category: (e.target.value || null) as WritingCategory | null })} disabled={busy} className={NARROW}>
@@ -259,19 +252,9 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
             </Select>
           </Field>
           {piece ? (
-            <section className="space-y-2" aria-label={F.piece}>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[12.5px] font-medium text-muted-foreground">{F.piece}</span>
-                {onOpenArchive && item?.artifactId && (
-                  <button type="button" onClick={() => onOpenArchive(item.artifactId as string)} className="inline-flex cursor-pointer items-center gap-0.5 rounded text-[12.5px] font-medium text-brand-cyan outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                    {F.openInArchive}
-                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-              <blockquote className="max-h-96 overflow-y-auto border-l-2 border-brand-violet py-1 pl-4 text-[14px] leading-6 whitespace-pre-wrap text-foreground/85 scrollbar-thin">{item?.body || item?.transcript || ""}</blockquote>
-              <p className="text-[12px] leading-5 text-muted-foreground">{F.pieceHint}</p>
-            </section>
+            item?.piece ? (
+              <ArtifactPreview kind={item.piece.kind} language={item.piece.language} title={item.piece.title} text={item.body || item.transcript || ""} onOpenArchive={onOpenArchive && item.artifactId ? () => onOpenArchive(item.artifactId as string) : undefined} />
+            ) : null
           ) : (
             body(F.body, F.bodyPlaceholder)
           )}
@@ -300,10 +283,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
             )
           ) : (
             <Field label={F.linked} optional hint={F.linkedHint}>
-              <Select value={draft.personId ?? ""} onChange={(e) => patch({ personId: e.target.value || null })} disabled={busy} className={NARROW}>
-                <option value="">{F.notLinked}</option>
-                {peopleOptions}
-              </Select>
+              <PersonCombobox value={linked} onChange={(p) => patch({ personId: p?.id ?? null })} label={F.linked} placeholder={F.notLinked} noneLabel={F.notLinked} disabled={busy} />
             </Field>
           )}
           {!draft.personId && (

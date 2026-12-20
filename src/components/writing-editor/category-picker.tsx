@@ -7,6 +7,7 @@ import { OWN_WORDS_CATEGORIES, WRITING_CATEGORIES } from "@/lib/writings";
 import { Text } from "@/components/ui/typography";
 
 export function CategoryPicker({ value, onChange }: { value: WritingCategory | null; onChange: (category: WritingCategory) => void }) {
+  const selected = WRITING_CATEGORIES.find((c) => c.key === value);
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -17,7 +18,7 @@ export function CategoryPicker({ value, onChange }: { value: WritingCategory | n
           {t.writings.editor.categoryHint}
         </Text>
       </div>
-      <div role="radiogroup" aria-label={t.writings.editor.category} className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+      <div role="radiogroup" aria-label={t.writings.editor.category} className="flex flex-wrap gap-1.5">
         {WRITING_CATEGORIES.map((c) => {
           const active = value === c.key;
           return (
@@ -26,18 +27,19 @@ export function CategoryPicker({ value, onChange }: { value: WritingCategory | n
               type="button"
               role="radio"
               aria-checked={active}
+              title={c.hint}
               onClick={() => onChange(c.key)}
               className={cn(
-                "flex min-h-[72px] cursor-pointer flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                active ? "bg-brand-violet/12 ring-brand-violet/60" : "bg-card/40 ring-border/70 hover:bg-accent/60 hover:ring-border",
+                "h-8 cursor-pointer rounded-full px-3.5 text-[13px] ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/60" : "bg-card/40 text-foreground/85 ring-border/70 hover:bg-accent/60 hover:ring-border",
               )}
             >
-              <span className={cn("text-[14px] font-medium", active ? "text-foreground" : "text-foreground/90")}>{c.label}</span>
-              <span className="line-clamp-2 text-[12px] leading-4 text-muted-foreground">{c.hint}</span>
+              {c.label}
             </button>
           );
         })}
       </div>
+      {selected && <Text variant="caption">{selected.hint}</Text>}
       {value && OWN_WORDS_CATEGORIES.includes(value) && (
         <p className="flex items-start gap-2 text-[12.5px] leading-5 text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0 text-brand-cyan" aria-hidden="true" />

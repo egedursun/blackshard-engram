@@ -31,6 +31,7 @@ import { engravePercent } from "@/lib/use-engrave";
 import { mediaOf } from "@/lib/media-context";
 import { microphoneDeniedMessage, shortcutLabel } from "@/lib/platform";
 import { cn, prefs } from "@/lib/utils";
+import { formatTime } from "@/lib/format";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -142,8 +143,11 @@ describe("experience labels", () => {
 
   test("clock runs from the start time and wraps past midnight", () => {
     setDeviceLanguage("en");
-    expect(clockAt("23:30", 2 * 3_600_000 + 59_999)).toBe("01:30");
-    expect(clockAt("09:05", 0)).toBe("09:05");
+    expect(clockAt("23:30", 2 * 3_600_000 + 59_999)).toBe(formatTime("01:30"));
+    expect(clockAt("09:05", 0)).toBe(formatTime("09:05"));
+    setDeviceLanguage("tr");
+    expect(clockAt("18:40", 0)).toBe("18:40");
+    setDeviceLanguage("en");
     expect(clockAt(null, 65_000)).toBe("01:05");
     expect(clockAt(null, 3_725_000)).toBe("1:02:05");
     expect(clockAt(null, -10)).toBe("00:00");

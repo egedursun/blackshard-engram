@@ -148,14 +148,22 @@ function ContactRow({ value, onChange, onRemove, disabled }: { value: Contact; o
   );
 }
 
-function PhotoSlot({ id, name, photo, preview, busy, onPick, onRemove }: { id: string; name: string; photo: Photo | undefined; preview: string | null; busy: boolean; onPick: () => void; onRemove: () => void }) {
+function PhotoSlot({ id, name, photo, preview, busy, fresh, onPick, onRemove }: { id: string; name: string; photo: Photo | undefined; preview: string | null; busy: boolean; fresh: boolean; onPick: () => void; onRemove: () => void }) {
   const F = t.people.form;
   const has = Boolean(photo || preview);
   return (
     <div className="group relative shrink-0">
       <button type="button" onClick={onPick} disabled={busy} aria-label={has ? F.changePhotoLabel : F.addPhoto} title={has ? F.changePhotoLabel : F.addPhoto} className="relative block cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait">
-        {preview ? <img src={preview} alt="" className="size-24 rounded-2xl object-cover ring-1 ring-inset ring-white/10" /> : <PersonAvatar id={id} name={name} photo={photo} className="size-24 rounded-2xl text-[30px]" />}
-        <span className={cn("pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-white transition-opacity", busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
+        {preview ? (
+          <img src={preview} alt="" className="size-24 rounded-2xl object-cover ring-1 ring-inset ring-white/10" />
+        ) : fresh ? (
+          <span className="grid size-16 place-items-center rounded-2xl border border-dashed border-border text-muted-foreground transition-colors group-hover:border-brand-lavender/60 group-hover:text-brand-lavender">
+            <Camera className="size-5" aria-hidden="true" />
+          </span>
+        ) : (
+          <PersonAvatar id={id} name={name} photo={photo} className="size-24 rounded-2xl text-[30px]" />
+        )}
+        <span className={cn("pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-white transition-opacity", busy ? "opacity-100" : fresh && !has ? "hidden" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
           {busy ? (
             <Loader2 className="size-5 animate-spin" />
           ) : (
@@ -351,7 +359,7 @@ export function PersonForm({
     <div className="space-y-8" onKeyDown={onKeyDown}>
       <header className="flex flex-wrap items-start gap-5 pt-2">
         <input ref={fileRef} type="file" accept={IMAGE_TYPES} className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
-        <PhotoSlot id={person?.id ?? "new"} name={cleaned.name || person?.name || ""} photo={photo} preview={preview} busy={photoBusy} onPick={() => fileRef.current?.click()} onRemove={() => void removePhoto()} />
+        <PhotoSlot id={person?.id ?? "new"} name={cleaned.name || person?.name || ""} photo={photo} preview={preview} busy={photoBusy} fresh={!person} onPick={() => fileRef.current?.click()} onRemove={() => void removePhoto()} />
         <div className="min-w-[12rem] flex-1 space-y-2 pt-1">
           <Text variant="caption">{person ? `${D.sources[person.source]} · ${F.added(formatDateTime(person.createdAt))}` : F.newEyebrow}</Text>
           <Text as="h2" variant="question" className="truncate">

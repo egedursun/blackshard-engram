@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { setDeviceLanguage } from "@/i18n";
 import {
+  formatShortDate,
   formatBytes,
   formatCalendarDate,
   formatClock,
@@ -25,6 +26,15 @@ const GB = 1024 * MB;
 afterEach(() => {
   vi.useRealTimers();
   setDeviceLanguage("tr");
+});
+
+describe("formatShortDate", () => {
+  test("drops the year only within the current year", () => {
+    const now = new Date();
+    expect(formatShortDate(new Date(now.getFullYear(), 0, 5))).not.toMatch(String(now.getFullYear()));
+    expect(formatShortDate("2019-03-04")).toMatch("2019");
+    expect(formatShortDate("")).toBe("—");
+  });
 });
 
 describe("formatClock", () => {
