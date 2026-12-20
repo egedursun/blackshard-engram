@@ -14,6 +14,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ModePicker } from "./specter-mode";
 import { localized, useSpecterSchema } from "./use-specters";
 import { RULES } from "@/lib/rules.generated";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 type Template = "none" | "legacy" | "bond" | "expert" | "probe";
 const TEMPLATES: Template[] = ["none", "legacy", "bond", "expert", "probe"];
@@ -221,9 +222,9 @@ export function SpecterCreateDialog({ open, maxName, onClose, onCreate }: { open
                   {schema ? (
                     <Sections schema={schema} chosen={chosen} setChosen={setChosen} query={query} />
                   ) : (
-                    <p className="flex items-center gap-2 px-4 py-8 text-[12.5px] text-muted-foreground">
-                      <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-                    </p>
+                    <Delayed>
+                      <ListSkeleton rows={4} lines={2} lead className="p-2" />
+                    </Delayed>
                   )}
                 </div>
               </div>

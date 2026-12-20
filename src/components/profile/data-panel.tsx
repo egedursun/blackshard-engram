@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useLatched } from "@/lib/use-latched";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 type KindFilter = "all" | AgentMemoryKind;
 
@@ -279,9 +280,9 @@ export function MemorySection({ stats, onChanged, onOpenAfter }: { stats: DataSt
       <div className="mt-3 overflow-hidden rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
         <div className="flex max-h-[456px] min-h-[180px] flex-col overflow-y-auto scrollbar-thin">
           {items === null ? (
-            <p className="flex flex-1 items-center justify-center gap-2 text-[12.5px] text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-            </p>
+            <Delayed>
+              <ListSkeleton rows={4} lines={2} className="p-1" />
+            </Delayed>
           ) : items.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-8 text-center">
               <BookHeart className="size-6 text-muted-foreground/60" />

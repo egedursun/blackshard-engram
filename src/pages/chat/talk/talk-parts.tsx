@@ -20,6 +20,7 @@ import { formatScore } from "@/components/chat/collective/rating";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
+import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -175,9 +176,12 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
   const container = useFloatingContainer();
   if (specters === null) {
     return (
-      <p className="flex h-8 items-center gap-2 text-[12px] text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" /> {T.loadingSpecters}
-      </p>
+      <Delayed>
+        <span className="flex h-8 items-center gap-2">
+          <Bar className="h-6 w-24 rounded-full" />
+          <Bar className="h-6 w-20 rounded-full" />
+        </span>
+      </Delayed>
     );
   }
   if (specters.length === 0) {
@@ -383,7 +387,9 @@ export function ThreadEmpty({ kind, person, peer, specters, me, chosen = [], onC
       ) : (
         <>
           {specters === null ? (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} />
+            <Delayed>
+              <ListSkeleton rows={2} lines={2} lead className="-mx-3.5" />
+            </Delayed>
           ) : (
             <section className="space-y-2" aria-label={T.specters}>
               <h3 className="text-[12px] font-medium text-muted-foreground">{T.specters}</h3>

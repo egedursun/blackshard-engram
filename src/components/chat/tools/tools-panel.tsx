@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Ghost, Loader2, Plug, Plus } from "lucide-react";
+import { Ghost, Plug, Plus } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { ToolsState } from "@/lib/use-tools";
@@ -9,6 +9,7 @@ import { ServerCard } from "@/components/chat/tools/server-card";
 import { ServerEditor } from "@/components/chat/tools/server-editor";
 import { Field } from "@/components/chat/settings/fields";
 import { EmptyHint, ErrorNote, SuccessNote } from "@/components/chat/shared";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export function ToolsPanel({ tools, specterName = null }: { tools: ToolsState; specterName?: string | null }) {
   const L = t.chat.tools;
@@ -21,9 +22,9 @@ export function ToolsPanel({ tools, specterName = null }: { tools: ToolsState; s
     return tools.error ? (
       <ErrorNote>{tools.error}</ErrorNote>
     ) : (
-      <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
-        <Loader2 className="size-3.5 animate-spin" /> {L.loading}
-      </div>
+      <Delayed>
+        <ListSkeleton rows={5} lines={2} lead className="-mx-3.5" />
+      </Delayed>
     );
   }
 

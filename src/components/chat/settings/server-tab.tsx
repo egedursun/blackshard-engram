@@ -21,6 +21,7 @@ import { Choice, Field, Stepper } from "./fields";
 import { useAction } from "@/lib/use-action";
 import { IncomingActivity, IncomingSection, useTalkActivity } from "./incoming-section";
 import { InlineError } from "@/components/ui/inline-error";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -516,9 +517,9 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
     return serve.error ? (
       <ErrorNote>{serve.error}</ErrorNote>
     ) : (
-      <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" /> {t.chat.connections.loading}
-      </p>
+      <Delayed>
+        <PanelSkeleton lines={4} />
+      </Delayed>
     );
   }
 

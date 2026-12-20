@@ -6,6 +6,7 @@ import { clockAt, speakerName, speakerTone } from "@/lib/experiences";
 import { shortcutLabel } from "@/lib/platform";
 import { locale, t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 const PAGE = 250;
 
@@ -390,9 +391,9 @@ export function Dialogue({
         </p>
       )}
       {loading ? (
-        <div className="flex items-center gap-2 py-6 text-[12.5px] text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
-        </div>
+        <Delayed>
+          <ListSkeleton rows={5} lines={2} lead className="py-2" />
+        </Delayed>
       ) : segments.length === 0 ? (
         <p className="py-6 text-[13px] text-muted-foreground">{processing ? t.experiences.dialogue.firstLinesSoon : t.experiences.dialogue.noSpeech}</p>
       ) : (

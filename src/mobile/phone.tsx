@@ -16,6 +16,7 @@ import { PHONE_SIGNED_OUT_EVENT, PHONE_SWITCH_EVENT } from "@/lib/open-page";
 import { forgetPairing, Link, RemoteError, savePairing, storedPairing, storedPairings, ticketFrom, type Account, type Hello, type Joined, type Pairing, type Ticket } from "./link";
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export const MIN_CONNECTING_MS = 1400;
 export const REDIAL_MS = 600;
@@ -583,9 +584,9 @@ export function Phone() {
         <Stage icon={<Users className="size-8 text-white drop-shadow-[0_0_10px_rgba(167,139,250,.8)]" aria-hidden="true" />} title={P.accountsTitle} body={<p>{P.accountsBody}</p>}>
           {screen.error && <p role="alert" className="rounded-xl bg-warning/10 px-4 py-3 text-left text-[13px] leading-5 text-warning ring-1 ring-inset ring-warning/30">{screen.error}</p>}
           {screen.list === null ? (
-            <div role="status" className="flex items-center justify-center gap-2 py-6 text-[13.5px] text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> {P.accountsLoading}
-            </div>
+            <Delayed>
+              <ListSkeleton rows={3} lines={2} lead className="text-left" />
+            </Delayed>
           ) : (
             <ul className="max-h-[46vh] space-y-2 overflow-y-auto rounded-2xl bg-card/60 p-2 text-left ring-1 ring-inset ring-border/70 backdrop-blur-xl">
               {screen.list.map((account) => (

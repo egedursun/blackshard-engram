@@ -10,6 +10,7 @@ import { ArtifactBody } from "@/components/chat/artifacts/artifact-body";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Text } from "@/components/ui/typography";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -115,7 +116,7 @@ function Transcript({ item, time, onSeek }: { item: ArchiveItem; time: number; o
   if (item.heard === "pending") return <Notice icon={<Loader2 className="size-4 animate-spin text-brand-cyan motion-reduce:animate-none" />}>{D.pendingBody}</Notice>;
   if (item.heard === "failed") return <Notice>{D.failedBody}</Notice>;
   if (failed) return <Notice>{D.loadFailed}</Notice>;
-  if (!heard) return <Notice icon={<Loader2 className="size-4 animate-spin" />}>{D.loading}</Notice>;
+  if (!heard) return <Delayed><PanelSkeleton lines={4} /></Delayed>;
   if (heard.lines.length === 0) return <Notice>{D.noSpeechBody}</Notice>;
   const many = heard.speakers > 1;
   let index = -1;
@@ -260,7 +261,7 @@ export function SentBody({ item }: { item: ArchiveItem }) {
   }
   if (needsText) {
     if (textFailed) return <Notice>{D.loadFailed}</Notice>;
-    if (text === null) return <Notice icon={<Loader2 className="size-4 animate-spin" />}>{D.loading}</Notice>;
+    if (text === null) return <Delayed><PanelSkeleton lines={8} /></Delayed>;
     if (!text.trim()) return <Notice>{D.noText}</Notice>;
     return (
       <div className="space-y-3">
@@ -373,7 +374,7 @@ function MadeBody({ item }: { item: ArchiveItem }) {
     };
   }, [item.id, item.version]);
   if (failed) return <Notice>{D.loadFailed}</Notice>;
-  if (content === null) return <Notice icon={<Loader2 className="size-4 animate-spin" />}>{D.loading}</Notice>;
+  if (content === null) return <Delayed><PanelSkeleton lines={8} /></Delayed>;
   const switchable = item.kind === "html" || item.kind === "svg" || item.kind === "slides" || item.kind === "sheet";
   return (
     <div className="space-y-3">

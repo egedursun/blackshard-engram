@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export function ExperienceOverviewCard({ onOpen, onOpenExperience }: { onOpen: () => void; onOpenExperience: (id: string) => void }) {
   const state = useExperiences();
@@ -41,9 +42,9 @@ export function ExperienceOverviewCard({ onOpen, onOpenExperience }: { onOpen: (
       }
     >
       {state.items === null ? (
-        <div className="flex items-center gap-2 py-2 text-[12.5px] text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
-        </div>
+        <Delayed>
+          <ListSkeleton rows={2} lines={2} lead className="-mx-3.5" />
+        </Delayed>
       ) : items.length === 0 ? (
         <div className="flex items-center gap-3 py-2">
           <Waves className="size-5 shrink-0 text-muted-foreground" />

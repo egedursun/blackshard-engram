@@ -12,6 +12,7 @@ import { WEB_ONLY } from "@/components/chat/links";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { InlineError } from "@/components/ui/inline-error";
 import { EmptyHint, ErrorNote, Monogram, SuccessNote, WarningNote } from "@/components/chat/shared";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export function SubscriptionCard({
   conn,
@@ -159,9 +160,9 @@ export function ApiConnectionsSection({ apis }: { apis: ApiConnections }) {
       {apis.connections === null && apis.loadError ? (
         <InlineError message={apis.loadError} onRetry={apis.reload} />
       ) : apis.connections === null ? (
-        <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
-          <Loader2 className="size-3.5 animate-spin" /> {L.loading}
-        </div>
+        <Delayed>
+          <ListSkeleton rows={2} lines={2} lead className="-mx-3.5" />
+        </Delayed>
       ) : list.length === 0 ? (
         <EmptyHint icon={KeyRound} title={L.emptyTitle} body={L.emptyBody} />
       ) : (

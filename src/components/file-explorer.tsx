@@ -10,7 +10,6 @@ import {
   FileVideo,
   Folder,
   FolderOpen,
-  Loader2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -24,6 +23,7 @@ import { CodeBlock } from "@/components/code";
 import { AudioPlayer } from "@/components/media-player";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
+import { Delayed, ListSkeleton, PanelSkeleton } from "@/components/ui/skeleton";
 
 const STEP = 400;
 const collator = new Intl.Collator(undefined, {
@@ -372,12 +372,9 @@ function Preview({
     body = <p className="text-[12.5px] text-muted-foreground">{failed}</p>;
   else if (text === null)
     body = (
-      <div
-        className="flex items-center gap-2 text-[12.5px] text-muted-foreground"
-        role="status"
-      >
-        <Loader2 className="size-4 animate-spin" /> {D.loading}
-      </div>
+      <Delayed>
+        <PanelSkeleton lines={2} />
+      </Delayed>
     );
   else
     body = (
@@ -467,12 +464,9 @@ export function FileExplorer({
     );
   if (!tree)
     return (
-      <div
-        className="flex items-center gap-2 rounded-xl bg-background/40 px-4 py-3 text-[13px] text-muted-foreground ring-1 ring-inset ring-border/60"
-        role="status"
-      >
-        <Loader2 className="size-4 animate-spin" /> {D.loading}
-      </div>
+      <Delayed>
+        <ListSkeleton rows={3} lines={1} lead className="rounded-xl bg-background/40 ring-1 ring-inset ring-border/60" />
+      </Delayed>
     );
   if (tree.files === 0)
     return (
