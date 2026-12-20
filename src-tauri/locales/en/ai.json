@@ -288,7 +288,13 @@
   "proactive": {
     "unreadable": "(this message's content couldn't be read)",
     "nothing_yet": "(nothing yet)",
-    "prompt": "It is {now}. Nobody has written to you; you are on your own.{person}\n\n{last}\n\nWould you write to them now? Decide as yourself. You can look at your memory and your tasks; if you want to think of them again at a certain time, you can set a task with a due date.{send}{quiet}\n\nWhat you already sent them on your own:\n{earlier}",
+    "prompt": "It is {now}. Nobody has written to you; you are on your own.{person}\n\n{last}{talks}\n\nWould you write to them now? Decide as yourself. You can look at your memory and your tasks; if you want to think of them again at a certain time, you can set a task with a due date.{send}{quiet}\n\nWhat you already sent them on your own:\n{earlier}",
+    "talks": {
+      "latest": "Your latest conversation with them (last message {when}):",
+      "memory": "\nWhat you kept from it:\n{memory}",
+      "tail": "\nThe part that is not a memory yet, as it was said:\n{tail}",
+      "more": "\nYou have {count} more conversations with them. You can go through the memories of all of them, newest first and page by page, with memory_list and with: \"{name}\"."
+    },
     "person": " The person this conversation is with: {name}.",
     "person_anonymous": " The person this conversation is with is the one who writes to you without giving a name.",
     "last_theirs": "You last talked {when}; they wrote last.",

@@ -288,7 +288,13 @@
   "proactive": {
     "unreadable": "(bu mesajın içeriği okunamadı)",
     "nothing_yet": "(henüz yok)",
-    "prompt": "Şu an {now}. Sana kimse yazmadı; kendi başınasın.{person}\n\n{last}\n\nOna şimdi yazar mıydın? Kendin olarak karar ver. Hafızana ve görevlerine bakabilirsin; onu belli bir zamanda yeniden düşünmek istersen vadeli bir görev kurabilirsin.{send}{quiet}\n\nDaha önce ona kendiliğinden gönderdiklerin:\n{earlier}",
+    "prompt": "Şu an {now}. Sana kimse yazmadı; kendi başınasın.{person}\n\n{last}{talks}\n\nOna şimdi yazar mıydın? Kendin olarak karar ver. Hafızana ve görevlerine bakabilirsin; onu belli bir zamanda yeniden düşünmek istersen vadeli bir görev kurabilirsin.{send}{quiet}\n\nDaha önce ona kendiliğinden gönderdiklerin:\n{earlier}",
+    "talks": {
+      "latest": "Onunla en son konuşman (son mesaj {when}):",
+      "memory": "\nBu konuşmadan aklında kalanlar:\n{memory}",
+      "tail": "\nKonuşmanın henüz anı olmamış kısmı, olduğu gibi:\n{tail}",
+      "more": "\nOnunla {count} konuşman daha var. Hepsinin anısına memory_list'e with: \"{name}\" vererek en yeniden eskiye sayfa sayfa bakabilirsin."
+    },
     "person": " Bu konuşmada düşündüğün kişi: {name}.",
     "person_anonymous": " Bu konuşmada düşündüğün kişi, sana adını söylemeden yazan.",
     "last_theirs": "En son {when} konuştunuz; son yazan oydu.",

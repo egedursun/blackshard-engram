@@ -553,6 +553,33 @@ fn written_call(text: &str) -> Option<&str> {
     (!name.is_empty() && !body.contains("<invoke") && !body.contains("</invoke>")).then_some(name)
 }
 
+fn talks(conn: &rusqlite::Connection, person: Option<&str>, own: &str, persona: &str, memory: bool) -> AppResult<String> {
+    let Some(name) = person else { return Ok(String::new()) };
+    let key = super::speaker_key(name);
+    let mut stmt = conn.prepare(
+        "SELECT s.id, s.speaker, MAX(m.created_at) AS at FROM chat_sessions s JOIN chat_messages m ON m.session_id = s.id
+         WHERE s.speaker IS NOT NULL AND s.id <> ?1 AND NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id)
+         GROUP BY s.id ORDER BY at DESC",
+    )?;
+    let rows: Vec<(String, String, i64)> = stmt.query_map([own], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    let theirs: Vec<&(String, String, i64)> = rows.iter().filter(|(_, speaker, _)| super::speaker_key(speaker) == key).collect();
+    let Some((latest, _, at)) = theirs.first() else { return Ok(String::new()) };
+    let kept = super::summary::memory_text(&super::summary::parts(conn, latest)?);
+    let tail = super::summary::transcript(conn, latest, persona, super::summary::covered(conn, latest)?, i64::MAX)?;
+    let when = Local.timestamp_millis_opt(*at).single().map(|d| d.format("%A %Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+    let mut out = crate::t!("ai.proactive.talks.latest", when = when);
+    if !kept.trim().is_empty() {
+        out.push_str(&crate::t!("ai.proactive.talks.memory", memory = kept.trim()));
+    }
+    if !tail.trim().is_empty() {
+        out.push_str(&crate::t!("ai.proactive.talks.tail", tail = tail.trim()));
+    }
+    if memory && theirs.len() > 1 {
+        out.push_str(&crate::t!("ai.proactive.talks.more", count = theirs.len() - 1, name = name));
+    }
+    Ok(format!("\n\n{out}"))
+}
+
 async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
     let target = person.map(str::to_string);
     let state = app.state::<AppState>();
@@ -569,6 +596,10 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     let last = last_line(last_talk(&*data.conn()?, person, now)?);
     let settings = crate::chat::load_settings(data)?;
     let persona = crate::commands::common::persona_of(&state, &data.profile_id)?;
+    let (history, talks) = {
+        let conn = data.conn()?;
+        (crate::chat::history(&conn, &session, i64::MAX)?, talks(&conn, person, &session, &persona.name, crate::tools::registry::agent_memory_enabled(data))?)
+    };
     let caller = Caller::Agent(session.clone(), LANE.into());
     let backend = crate::commands::chat::backend_for(&state, data, &settings, caller.clone()).await?;
     let viewer = caller.viewer(&*data.conn()?)?;
@@ -582,7 +613,10 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     let send = if tool_on(crate::agent::conversation::REACH) { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
     let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };
     let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_else(|| crate::t!("ai.proactive.person_anonymous"));
-    let input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, last = last, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
+    let mut input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, last = last, talks = talks, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
+    if !matches!(backend, crate::chat::Backend::Api { .. }) {
+        input.history = crate::chat::engine::render_history(&history);
+    }
     let started = crate::commands::now_ms();
     let mut words: Vec<String> = Vec::new();
     let mut sent: Option<String> = None;
@@ -602,7 +636,7 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
         TurnEvent::TextBlock(text) if !text.trim().is_empty() => words.push(text),
         _ => {}
     };
-    let outcome = crate::chat::run_backend(&backend, &rc, None, input, Vec::new(), &mut on_event).await;
+    let outcome = crate::chat::run_backend(&backend, &rc, None, input, history, &mut on_event).await;
     *felt |= outcome.ok;
     let _ = std::fs::remove_file(&prompt_path);
     if let Ok(hub) = state.tools_for(&data.profile_id) {
@@ -710,8 +744,8 @@ mod tests {
                 let person = tf_in(lang, "ai.proactive.person", &[("name", &"Deniz")]);
                 let (send, quiet) = (t_in(lang, &format!("ai.proactive.{send}")), t_in(lang, &format!("ai.proactive.{quiet}")));
                 for last in [tf_in(lang, "ai.proactive.last_theirs", &[("when", &"w")]), tf_in(lang, "ai.proactive.last_yours", &[("when", &"w")]), t_in(lang, "ai.proactive.last_never"), t_in(lang, "ai.proactive.person_anonymous")] {
-                    let text = tf_in(lang, "ai.proactive.prompt", &[("now", &"now"), ("person", &person), ("last", &last), ("send", &send), ("quiet", &quiet), ("earlier", &"-")]);
-                    assert!(!text.contains('{') && !last.contains('{') && text.contains("Deniz") && text.contains(&last) && text.contains(&send) && text.contains(&quiet), "{lang:?}: {text}");
+                    let text = tf_in(lang, "ai.proactive.prompt", &[("now", &"now"), ("person", &person), ("last", &last), ("talks", &"TALKS"), ("send", &send), ("quiet", &quiet), ("earlier", &"-")]);
+                    assert!(!text.contains('{') && !last.contains('{') && text.contains("Deniz") && text.contains(&last) && text.contains("TALKS") && text.contains(&send) && text.contains(&quiet), "{lang:?}: {text}");
                 }
             }
         }
@@ -1012,6 +1046,33 @@ mod tests {
             let rest = conversations(&data, 3, 3).unwrap();
             assert_eq!((first.items.len(), first.total, first.next_offset, rest.items.len(), rest.next_offset), (3, 4, Some(3), 1, None), "every conversation is reachable page by page");
             assert!(first.items.windows(2).all(|w| w[0].updated_at >= w[1].updated_at) && first.items[2].updated_at >= rest.items[0].updated_at, "newest first across pages");
+        }
+
+        #[test]
+        fn a_check_in_knows_its_latest_talk_with_that_person_and_how_to_reach_the_rest() {
+            let data = crate::testing::temp_data("proactive-talks");
+            let conn = data.conn().unwrap();
+            let talk = |speaker: &str, lines: &[(&str, &str)], at: i64| {
+                let id = store::create_session(&conn, "x", at).unwrap().id;
+                crate::agent::set_session_speaker(&conn, &id, Some(speaker), true, at).unwrap();
+                for (i, (role, text)) in lines.iter().enumerate() {
+                    let content = if *role == "user" { json!({ "text": text }) } else { json!({ "blocks": [{ "type": "text", "text": text }] }) };
+                    store::insert_message(&conn, store::NewMessage { session_id: &id, role, content: &content, status: "done", parent_session: None, model: None, provider: None, now: at + i as i64 }).unwrap();
+                }
+                id
+            };
+            talk("Deniz", &[("user", "eski konuşma"), ("assistant", "eski cevap")], 10);
+            let latest = talk("Deniz", &[("user", "sınavım var"), ("assistant", "başarılar"), ("user", "geçtim!"), ("assistant", "tebrikler")], 100);
+            let covered = store::messages(&conn, &latest).unwrap()[1].seq;
+            crate::agent::summary::add_part(&conn, &latest, 0, covered, "Deniz sınava hazırlanıyordu.", 102).unwrap();
+            talk("Ali", &[("user", "Ali'nin sırrı"), ("assistant", "tamam")], 200);
+            let own = talk("deniz", &[("assistant", "kendiliğinden yazdığım")], 300);
+            assert_eq!(talks(&conn, None, &own, "Ben", true).unwrap(), "");
+            let text = talks(&conn, Some("DENİZ"), &own, "Ben", true).unwrap();
+            assert!(text.contains("Deniz sınava hazırlanıyordu.") && text.contains("geçtim!") && text.contains("tebrikler"), "{text}");
+            assert!(!text.contains("sınavım var") && !text.contains("eski konuşma") && !text.contains("Ali'nin") && !text.contains("kendiliğinden"), "{text}");
+            assert!(text.contains("memory_list") && text.contains("DENİZ"), "{text}");
+            assert!(!talks(&conn, Some("Deniz"), &own, "Ben", false).unwrap().contains("memory_list"));
         }
 
         #[test]

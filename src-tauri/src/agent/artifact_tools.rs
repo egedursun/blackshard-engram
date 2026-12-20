@@ -261,7 +261,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
                         return fail(e.to_string());
                     }
                     let Some(client) = search.client() else { return fail("Search is starting; try again in a few seconds.") };
-                    let q = index::Query { text: query, kinds: &[Kind::Artifact], from, to, record: None, limit, skip, per_record: false };
+                    let q = index::Query { text: query, kinds: &[Kind::Artifact], from, to, record: None, person: None, limit, skip, per_record: false };
                     let (hits, total) = match index::search(&client, &ctx.data.profile_id, &viewer, &q).await {
                         Ok(found) => found,
                         Err(e) => return fail(e.to_string()),

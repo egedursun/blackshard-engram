@@ -389,6 +389,7 @@ pub struct Query<'a> {
     pub from: Option<i64>,
     pub to: Option<i64>,
     pub record: Option<&'a str>,
+    pub person: Option<&'a str>,
     pub limit: usize,
     pub skip: usize,
     pub per_record: bool,
@@ -398,6 +399,9 @@ fn filters(viewer: &Viewer, q: &Query<'_>) -> Vec<Value> {
     let mut out = vec![json!({ "terms": { "kind": q.kinds.iter().map(|k| k.as_str()).collect::<Vec<_>>() } })];
     let visible = viewer.index_filter();
     out.push(visible);
+    if let Some(person) = q.person {
+        out.push(json!({ "term": { "speaker": super::speaker_key(person) } }));
+    }
     if q.from.is_some() || q.to.is_some() {
         let mut range = serde_json::Map::new();
         if let Some(f) = q.from {
@@ -512,7 +516,7 @@ mod tests {
         let ayse = Viewer { speaker: Some("Ayşe".into()), ..Viewer::default() };
         let specter = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
         let stranger = Viewer { specters: Some(vec!["s".into()]), ..Viewer::default() };
-        let q = Query { text: "x", kinds: &[Kind::Note], from: Some(1), to: Some(2), record: Some("r"), limit: 5, skip: 0, per_record: false };
+        let q = Query { text: "x", kinds: &[Kind::Note], from: Some(1), to: Some(2), record: Some("r"), limit: 5, skip: 0, per_record: false, person: None };
         assert_eq!(filters(&owner, &q).len(), 4);
         assert_eq!(filters(&specter, &q)[1], json!({ "term": { "speaker": speaker_key_of("Ayşe") } }));
         assert_eq!(filters(&stranger, &q)[1], json!({ "match_none": {} }), "a Specter caller without a name sees nothing");
@@ -557,7 +561,7 @@ mod tests {
             let search_as = |viewer: Viewer, text: &'static str| {
                 let client = client.clone();
                 let profile = data.profile_id.clone();
-                async move { search(&client, &profile, &viewer, &Query { text, kinds: &[Kind::Note], from: None, to: None, record: None, limit: 10, skip: 0, per_record: true }).await.unwrap() }
+                async move { search(&client, &profile, &viewer, &Query { text, kinds: &[Kind::Note], from: None, to: None, record: None, limit: 10, skip: 0, per_record: true, person: None }).await.unwrap() }
             };
             let (owner_hits, owner_total) = search_as(Viewer::default(), "deniz").await;
             assert_eq!((ids(&owner_hits), owner_total), (vec![mine.id.clone()], 1), "the owner's own chat sees only what the owner said");

@@ -60,6 +60,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- When your digital twin thinks of writing to someone on its own, it now sees that conversation's history with their replies, the memory of its latest conversation with them and what was said after it, and how many other conversations they had; before, it only knew when they last talked and who wrote last
+- The clone's memory search and list can now be narrowed to one person with `with`, so it can go through everything it remembers of someone page by page
 - An imported engram or a copy downloaded from Collective no longer brings anything that can run on your computer or open it to others in a working state: the API and MCP server and its local network access, its API keys, the computer tools, the MCP servers you added and your triggers arrive switched off like Specters, files your clone made land in Documents/BlackShard instead of the folder the file names, and records of made files that didn't come along are dropped. After the first sign-in a window lists what was switched off and opens the place to turn each back on.
 - Data saved by a newer BlackShard is no longer opened by an older one: such a user doesn't open at sign-in and says to update, and if the users list itself is newer the app shows only a screen asking you to update.
 - A check-in that falls due while the app is still starting no longer fails with "Memory is not ready yet" and leaves that error on Tasks until the next check-in; it now waits until memory is up and then runs. "Think it over now" does the same: while memory starts it shows that the clone is thinking and goes on once memory is ready.

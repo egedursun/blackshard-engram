@@ -465,7 +465,7 @@ async fn search_documents<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, 
     }
     let Some(client) = search.client() else { return fail("Document search is starting; try again in a few seconds.") };
     let skip = crate::tools::pages::offset(args);
-    let q = index::Query { text: query, kinds: &[Kind::Document], from: None, to: None, record: only.as_deref(), limit, skip, per_record: false };
+    let q = index::Query { text: query, kinds: &[Kind::Document], from: None, to: None, record: only.as_deref(), person: None, limit, skip, per_record: false };
     match index::search(&client, &ctx.data.profile_id, viewer, &q).await {
         Ok((hits, total)) => {
             if hits.is_empty() && only.is_none() && ctx.data.conn().ok().and_then(|c| agent::list(&c, viewer, &agent::Filter { kinds: vec![Kind::Document], limit: 1, ..Default::default() }).ok()).map(|(l, _)| l.is_empty()).unwrap_or(false) {
@@ -528,7 +528,7 @@ fn list_images<R: tauri::Runtime>(ctx: &Ctx<'_, R>, viewer: &Viewer, args: &Valu
         Ok(c) => c,
         Err(e) => return fail(e.to_string()),
     };
-    match agent::list(&conn, viewer, &agent::Filter { kinds: vec![Kind::Image], from, to, session: None, limit, offset: skip }) {
+    match agent::list(&conn, viewer, &agent::Filter { kinds: vec![Kind::Image], from, to, session: None, person: None, limit, offset: skip }) {
         Ok((records, 0)) if records.is_empty() => fail("No one has sent you an image in this period."),
         Ok((records, total)) => {
             let items: Vec<Value> = records

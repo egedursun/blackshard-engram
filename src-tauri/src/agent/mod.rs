@@ -418,6 +418,7 @@ pub struct Filter {
     pub from: Option<i64>,
     pub to: Option<i64>,
     pub session: Option<String>,
+    pub person: Option<String>,
     pub limit: usize,
     pub offset: usize,
 }
@@ -447,6 +448,10 @@ pub fn list(conn: &Connection, viewer: &Viewer, filter: &Filter) -> AppResult<(V
     if let Some(session) = &filter.session {
         args.push(Sql::Text(session.clone()));
         conditions.push(format!("session_id = ?{}", args.len()));
+    }
+    if let Some(person) = &filter.person {
+        args.push(Sql::Text(speaker_key(person)));
+        conditions.push(format!("speaker_key = ?{}", args.len()));
     }
     let clause = conditions.join(" AND ");
     let total: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM agent_memory WHERE {clause}"), params_from_iter(args.iter()), |r| r.get(0))?;

@@ -204,6 +204,9 @@ mod integration {
         assert_eq!(march[0].id, newer.id);
         let (none, total) = list(&conn, &viewer(None), &Filter { kinds: vec![Kind::Summary], limit: 10, ..Default::default() }).unwrap();
         assert!(none.is_empty() && total == 0);
+        let alis = store_note(&conn, &author(None, Some("Ali")), "Ali'nin notu.", day("2026-03-03").0).unwrap();
+        let (only, total) = list(&conn, &viewer(Some("Ali")), &Filter { kinds: vec![Kind::Note], person: Some("ALİ".into()), limit: 10, ..Default::default() }).unwrap();
+        assert_eq!((only.iter().map(|r| r.id.clone()).collect::<Vec<_>>(), total), (vec![alis.id], 1), "only what belongs to that person, whatever the case");
     }
 
     #[test]
