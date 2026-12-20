@@ -10,7 +10,7 @@ export const memories: Messages["memories"] = {
   recordedOnly: "Has a recording that hasn't been transcribed.",
   page: {
     title: "Memories",
-    description: "Add spoken or written memories from the day you were born until today. If you don't remember the day, a month, season, year, age or span of years is enough.",
+    description: "Spoken or written memories from the day you were born to today; a month, season, year, age or span of years is enough.",
     birthDate: "Date of birth",
     notSet: "Not set",
     change: "Change",

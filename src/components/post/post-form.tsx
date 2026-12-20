@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, CalendarDays, Plus, Save, ShieldCheck } from "lucide-react";
 
 import { WRITING_CATEGORIES, api, toBackendError, type PersonRecord, type PostInput, type PostItem, type PostKind, type WritingCategory } from "@/lib/api";
-import { whenLabel } from "@/lib/memory-when";
 import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WhenDialog } from "@/pages/memories/when-dialog";
 
 import { Field, PersonFields, type PersonDraft } from "./post-fields";
-import { visibility } from "./post-meta";
+import { humanWhen, visibility } from "./post-meta";
 
 export const FORM_WIDTH = "max-w-[680px]";
 const NARROW = "w-full max-w-[280px]";
@@ -45,8 +44,8 @@ function draftOf(kind: PostKind, item: PostItem | null): Draft {
   };
 }
 
-function missing(kind: PostKind, draft: Draft, piece: boolean): string | null {
-  const N = t.post.fields.need;
+function missing(kind: PostKind, draft: Draft, piece: boolean, short = false): string | null {
+  const N = short ? t.post.fields.needShort : t.post.fields.need;
   const has = (v: string | null | undefined) => Boolean(v?.trim());
   switch (kind) {
     case "person":
@@ -74,6 +73,7 @@ export interface FormProps {
   onRemove?: () => void;
   onOpenArchive?: (artifactId: string) => void;
   onOpenSnapshot?: (personId: string) => void;
+  dock?: HTMLElement | null;
 }
 
 export function WhenControl({ value, birthDate, today, busy, onChange, label }: { value: string | null; birthDate: string | null; today: string; busy: boolean; onChange: (spec: string) => void; label?: boolean }) {
@@ -83,7 +83,7 @@ export function WhenControl({ value, birthDate, today, busy, onChange, label }: 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2.5">
-        {label && <span className="text-[15px] font-medium text-foreground tabular-nums">{whenLabel(shown)}</span>}
+        {label && <span className="text-[15px] font-medium text-foreground tabular-nums">{humanWhen(shown)}</span>}
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} disabled={busy || !birthDate} className="gap-2">
           <CalendarDays className="text-brand-cyan" /> {F.changeWhen}
         </Button>
@@ -93,7 +93,7 @@ export function WhenControl({ value, birthDate, today, busy, onChange, label }: 
   );
 }
 
-export function PostForm({ kind, item, people, birthDate, today, onSaved, onCancel, onRemove, onOpenArchive, onOpenSnapshot }: FormProps) {
+export function PostForm({ kind, item, people, birthDate, today, onSaved, onCancel, onRemove, onOpenArchive, onOpenSnapshot, dock = null }: FormProps) {
   const F = t.post.fields;
   const A = t.post.actions;
   const [draft, setDraft] = useState<Draft>(() => draftOf(kind, item));
@@ -112,6 +112,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
   const piece = item?.artifactId != null;
   const linked = people.find((p) => p.id === draft.personId) ?? null;
   const why = missing(kind, draft, piece);
+  const whyShort = missing(kind, draft, piece, true);
 
   async function save() {
     setBusy(true);
@@ -162,7 +163,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
 
   return (
     <div
-      className={`${FORM_WIDTH} space-y-6 [&_input]:scroll-mb-28 [&_select]:scroll-mb-28 [&_textarea]:scroll-mb-28`}
+      className={`${FORM_WIDTH} space-y-6`}
       onKeyDown={(e) => {
         if (!isSaveShortcut(e)) return;
         e.preventDefault();
@@ -311,6 +312,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
       <SaveBar
         state={item ? (dirty ? "dirty" : "saved") : why ? "waiting" : "dirty"}
         message={why && (dirty || !item) ? why : item && !dirty ? A.allSaved : A.unsaved}
+        short={whyShort && (dirty || !item) ? whyShort : item && !dirty ? A.savedShort : A.unsavedShort}
         shortcut={A.shortcut}
         saveLabel={A.save}
         saveIcon={item ? <Save /> : <Plus />}
@@ -321,6 +323,8 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
         onDiscard={item ? (dirty ? cancel : undefined) : cancel}
         removeLabel={onRemove ? A.remove : undefined}
         onRemove={onRemove}
+        dock={dock}
+        className={FORM_WIDTH}
       />
     </div>
   );
