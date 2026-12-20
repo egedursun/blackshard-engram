@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode, type Ref } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -41,7 +41,40 @@ export function OpensDetail({ children }: { children: ReactNode }) {
 }
 
 const SCROLL_FADE = "[mask-image:linear-gradient(to_bottom,transparent,black_16px)]";
-const DETAIL_FADE = "[mask-image:linear-gradient(to_bottom,transparent,black_24px)]";
+const EDGE = 24;
+
+export function edgeMask(top: boolean, bottom: boolean): string {
+  return `linear-gradient(to bottom, ${top ? `transparent 0, black ${EDGE}px` : "black 0"}, ${bottom ? `black calc(100% - ${EDGE}px), transparent 100%` : "black 100%"})`;
+}
+
+function useEdgeFade(enabled: boolean, outer?: Ref<HTMLDivElement>): [(node: HTMLDivElement | null) => void, CSSProperties | undefined] {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+  useEffect(() => {
+    if (!enabled || !el) return;
+    const update = () => setEdges({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(el);
+    if (el.firstElementChild) observer?.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, [enabled, el]);
+  const ref = useCallback(
+    (node: HTMLDivElement | null) => {
+      setEl(node);
+      if (typeof outer === "function") outer(node);
+      else if (outer) (outer as MutableRefObject<HTMLDivElement | null>).current = node;
+    },
+    [outer],
+  );
+  if (!enabled) return [ref, undefined];
+  const mask = edgeMask(edges.top, edges.bottom);
+  return [ref, { maskImage: mask, WebkitMaskImage: mask }];
+}
 
 export function Page({
   title,
@@ -103,6 +136,7 @@ export function SplitPage({
   const container = expanded ? "mx-auto w-full max-w-[1760px] px-4 md:px-10" : PAGE_CONTAINER;
   const phone = useIsPhone();
   const kesit = useKesitSlot();
+  const [scrollRef, fadeStyle] = useEdgeFade(Boolean(fade), mainRef);
   const [detail, setDetail] = useState(false);
   const shownKey = useRef(mainKey);
   const pickedAt = useRef(0);
@@ -117,7 +151,7 @@ export function SplitPage({
       children
     ) : (
       <>
-        <div key={mainKey} ref={mainRef} className={cn("min-h-0 flex-1 overflow-y-auto scrollbar-thin", fade && DETAIL_FADE)}>
+        <div key={mainKey} ref={scrollRef} style={fadeStyle} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
           <div className={footer ? "pb-6" : "pb-10"}>{children}</div>
         </div>
         {footer && <div className="shrink-0">{footer}</div>}
@@ -177,7 +211,7 @@ export function SplitPage({
             children
           ) : (
             <>
-          <div key={mainKey} ref={mainRef} className={cn("min-h-0 flex-1 overflow-y-auto pr-3 scrollbar-thin", fade && DETAIL_FADE)}>
+          <div key={mainKey} ref={scrollRef} style={fadeStyle} className="min-h-0 flex-1 overflow-y-auto pr-3 scrollbar-thin">
             <div className={footer ? "pb-6" : "pb-12"}>{children}</div>
           </div>
           {footer && <div className="shrink-0 pr-3">{footer}</div>}
