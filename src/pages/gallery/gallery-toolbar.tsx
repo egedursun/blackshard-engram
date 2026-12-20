@@ -9,12 +9,9 @@ import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import {
-  MEMORY_FILTER,
   NO_DATE,
   SORT_KEYS,
-  STANDALONE_FILTER,
   TABS,
-  WRITING_FILTER,
   effectivePart,
   hasPartFilter,
   isYearTab,
@@ -118,6 +115,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
           const active = x.key === tab;
           const Icon = x.key === "standalone" ? MEDIA_ICONS[view.media] : SOURCE_ICONS[x.key];
           const empty = counts[x.key] === 0 && !active;
+          if (empty && i > 0) return null;
           return (
             <button
               key={x.key}
@@ -180,9 +178,6 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
                 {p.title}
               </option>
             ))}
-            {tab === "all" && <option value={STANDALONE_FILTER}>{t.gallery.standaloneTab[view.media]}</option>}
-            {tab === "all" && <option value={MEMORY_FILTER}>{t.gallery.tabs.memories}</option>}
-            {tab === "all" && <option value={WRITING_FILTER}>{t.gallery.tabs.writings}</option>}
           </Select>
         )}
         <Select aria-label={t.gallery.filterByCaption} value={view.captionFilter} onChange={(e) => onChange({ captionFilter: e.target.value as CaptionFilter })}>
