@@ -41,6 +41,7 @@ export function OpensDetail({ children }: { children: ReactNode }) {
 }
 
 const SCROLL_FADE = "[mask-image:linear-gradient(to_bottom,transparent,black_16px)]";
+const DETAIL_FADE = "[mask-image:linear-gradient(to_bottom,transparent,black_24px)]";
 
 export function Page({
   title,
@@ -116,7 +117,7 @@ export function SplitPage({
       children
     ) : (
       <>
-        <div key={mainKey} ref={mainRef} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+        <div key={mainKey} ref={mainRef} className={cn("min-h-0 flex-1 overflow-y-auto scrollbar-thin", fade && DETAIL_FADE)}>
           <div className={footer ? "pb-6" : "pb-10"}>{children}</div>
         </div>
         {footer && <div className="shrink-0">{footer}</div>}
@@ -176,7 +177,7 @@ export function SplitPage({
             children
           ) : (
             <>
-          <div key={mainKey} ref={mainRef} className={cn("min-h-0 flex-1 overflow-y-auto pr-3 scrollbar-thin", fade && SCROLL_FADE)}>
+          <div key={mainKey} ref={mainRef} className={cn("min-h-0 flex-1 overflow-y-auto pr-3 scrollbar-thin", fade && DETAIL_FADE)}>
             <div className={footer ? "pb-6" : "pb-12"}>{children}</div>
           </div>
           {footer && <div className="shrink-0 pr-3">{footer}</div>}

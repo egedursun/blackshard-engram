@@ -13,7 +13,7 @@ import { headline } from "@/components/post/post-meta";
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/60">
+    <div className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/60 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:rounded-none max-sm:bg-transparent max-sm:px-3.5 max-sm:py-2.5 max-sm:ring-0">
       <dt className="truncate text-[11.5px] text-muted-foreground">{label}</dt>
       <dd className="text-[17px] leading-6 font-semibold tabular-nums text-foreground">{formatInteger(value)}</dd>
     </div>
@@ -57,7 +57,7 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
       <InlineError message={load.error} onRetry={refresh} className={counts ? "mb-3" : undefined} />
       {counts && (
         <div className="space-y-4">
-          <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <dl className="grid gap-2 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/50 max-sm:rounded-xl max-sm:bg-background/40 max-sm:ring-1 max-sm:ring-inset max-sm:ring-border/60 sm:grid-cols-5">
             <Stat label={K.memory.title} value={counts.memories} />
             <Stat label={K.experience.title} value={counts.experiences} />
             <Stat label={K.writing.title} value={counts.writings} />
