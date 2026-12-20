@@ -44,7 +44,7 @@ describe.each(["tr", "en"] as const)("after the snapshot (%s)", (lang) => {
     await user.clear(text);
     await user.type(text, "Ayşe'nin kızı Ankara'da tıp kazandı.");
     await user.click(screen.getByRole("button", { name: new RegExp(t.post.actions.save) }));
-    expect(await screen.findByText(t.post.actions.saved)).toBeInTheDocument();
+    expect(await screen.findByText(t.post.actions.allSaved)).toBeInTheDocument();
     expect(commandCalls("post_update")[0]?.args).toMatchObject({ key: `memory:${"1".padStart(32, "0")}`, input: { kind: "memory", body: "Ayşe'nin kızı Ankara'da tıp kazandı." } });
 
     postBackend([post("memory", 2, { body: "Komşunun kedisi kayboldu.", dateSpec: "2026-12-02", dateFrom: "2026-12-02" })]);
@@ -53,7 +53,7 @@ describe.each(["tr", "en"] as const)("after the snapshot (%s)", (lang) => {
     expect(within(confirm).getByText(t.post.actions.removeBody)).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: t.post.actions.remove }));
     await waitFor(() => expect(screen.getByText(t.post.kinds.memory.count(1))).toBeInTheDocument());
-    expect(screen.getByText(t.post.list.pick)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle);
 
     await user.click(screen.getAllByRole("button", { name: t.post.kinds.memory.newTitle })[0]);
     expect(screen.getByText(t.post.fields.whenHint)).toBeInTheDocument();
@@ -69,7 +69,8 @@ describe.each(["tr", "en"] as const)("after the snapshot (%s)", (lang) => {
     render(<AfterPage kinds={["person", "anecdote"]} people={[]} />);
     expect(await within(await screen.findByRole("listbox")).findByRole("option", { name: /Mert/ })).toBeInTheDocument();
     expect(screen.getByText(t.post.kinds.person.count(1))).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: t.post.kinds.anecdote.title }));
+    expect(await screen.findByRole("tab", { name: new RegExp(`${t.post.kinds.person.title}\\s*0`) })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: new RegExp(t.post.kinds.anecdote.title) }));
     expect(await within(screen.getByRole("listbox")).findByRole("option", { name: /bisiklette/ })).toBeInTheDocument();
     await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: /bisiklette/ }));
     expect(await screen.findByText("Ayşe", { selector: "p" })).toBeInTheDocument();
@@ -90,6 +91,8 @@ describe("after the snapshot, other kinds", () => {
     await user.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: /Coffee with Ayşe/ }));
     const section = await screen.findByRole("region", { name: t.post.fields.transcript });
     expect(within(section).getByText(/line 0 of a long talk/)).toBeInTheDocument();
+    expect(within(section).getAllByText("Ayşe").length).toBeGreaterThan(0);
+    expect(within(section).queryByText(/\[10:00\]/)).not.toBeInTheDocument();
     expect(screen.getByText(t.post.meta.sources.auto)).toBeInTheDocument();
     const more = within(section).getByRole("button", { name: new RegExp(t.post.fields.transcriptMore) });
     await user.click(more);

@@ -48,6 +48,19 @@ function item(kind: PostKind, n: number, fields: Partial<PostItem>): PostItem {
   };
 }
 
+function talk(L: (a: string, b: string) => string): PostItem["segments"] {
+  const at = (h: number, m: number) => new Date(2026, 10, 20, h, m).getTime();
+  const lines: [number, boolean, string, string][] = [
+    [at(10, 12), false, "Haberin var mı, Elif kazandı!", "Have you heard, Elif got in!"],
+    [at(10, 12), true, "Gerçekten mi? Ne güzel! Hangi üniversite?", "Really? How wonderful! Which university?"],
+    [at(10, 13), false, "Ankara'da, tıp. Şimdi bir ev bakıyoruz.", "Ankara, medicine. Now we are looking for a flat."],
+    [at(10, 14), true, "Kızılay'a yakın olsun derim; okula yürüyerek gider.", "I'd look near Kızılay; she can walk to school."],
+    [at(10, 15), false, "Aynen öyle düşündük. Sen olsan bütçeyi nasıl ayarlardın?", "That's what we thought. How would you plan the budget?"],
+    [at(10, 16), true, "Önce bursları bir araştıralım, sonra kirayı konuşuruz.", "Let's look at scholarships first, then talk about rent."],
+  ];
+  return lines.map(([atMs, isSelf, tr, en], seq) => ({ seq, atMs, label: isSelf ? L("Ben", "Me") : "Ayşe", isSelf, text: L(tr, en) }));
+}
+
 function seed(): PostItem[] {
   const tr = !/[?&]lang=en/.test(window.location.search);
   const L = (a: string, b: string) => (tr ? a : b);
@@ -58,7 +71,7 @@ function seed(): PostItem[] {
     item("writing", 4, { title: L("Kahve", "Coffee"), body: L("Sabah kahvesi her zaman şekersiz ve sade.", "Morning coffee is always plain, no sugar."), category: "not", speaker: "Ayşe", sessionId: session }),
     item("writing", 5, { title: L("Torunuma mektup", "A letter to my grandson"), body: L("Sevgili Deniz, bugün ilk adımını attın...", "Dear Deniz, today you took your first step..."), category: "mektup", artifactId: "e".repeat(32), sessionId: session }),
     item("writing", 6, { title: L("Bayram şiiri", "A holiday poem"), body: L("Sofrada herkes, çay buğusu...", "Everyone at the table, steam from the tea..."), artifactId: "f".repeat(32) }),
-    item("experience", 7, { title: L("Ayşe ile kahve sohbeti", "Coffee talk with Ayşe"), summary: L("Ayşe, Elif'in tıp kazandığını anlattı; birlikte Ankara'daki ev arayışını konuştuk.", "Ayşe told me Elif got into medicine; we talked about finding her a home in Ankara."), occurredOn: "2026-11-20", startTime: "10:12", messageCount: 14, speaker: "Ayşe", sessionId: session, source: "auto", actor: "auto", transcript: L("[10:12] Ayşe: Haberin var mı, Elif kazandı!\n[10:12] Ben: Gerçekten mi? Ne güzel!", "[10:12] Ayşe: Have you heard, Elif got in!\n[10:12] Me: Really? How wonderful!") }),
+    item("experience", 7, { title: L("Ayşe ile kahve sohbeti", "Coffee talk with Ayşe"), summary: L("Ayşe, Elif'in tıp kazandığını anlattı; birlikte Ankara'daki ev arayışını konuştuk.", "Ayşe told me Elif got into medicine; we talked about finding her a home in Ankara."), occurredOn: "2026-11-20", startTime: "10:12", messageCount: 14, speaker: "Ayşe", sessionId: session, source: "auto", actor: "auto", transcript: L("[10:12] Ayşe: Haberin var mı, Elif kazandı!\n[10:12] Ben: Gerçekten mi? Ne güzel!", "[10:12] Ayşe: Have you heard, Elif got in!\n[10:12] Me: Really? How wonderful!"), segments: talk(L) }),
     item("experience", 8, { title: L("Engram'la ilk sohbet", "First talk with the engram"), summary: L("Sahibimle yeni hafızamı konuştuk.", "Talked with my owner about my new memory."), occurredOn: "2026-12-01", startTime: "21:40", messageCount: 6, source: "auto", actor: "auto" }),
     item("person", 9, { personId: previewPersonId(2), name: "Ahmet Yılmaz", relation: L("Ayşe'nin damadı", "Ayşe's son-in-law"), rol: "esit", yakinlik: "yakin", body: L("Ayşe ile evlendiler.", "He and Ayşe got married."), speaker: "Ayşe", sessionId: session }),
     item("person", 10, { name: L("Deniz Hanım", "Mrs. Deniz"), relation: L("yeni komşum", "my new neighbour"), rol: "esit", yakinlik: "uzak", source: "owner", actor: "owner", ownerEditedAt: now - 3 * DAY }),
@@ -131,7 +144,7 @@ export function postPreview(cmd: string, args: Record<string, unknown> | undefin
         .filter((r) => !q || [r.body, r.title, r.name, r.summary, r.speaker].join(" ").toLocaleLowerCase().includes(q))
         .filter((r) => !args?.speaker || r.speaker === args.speaker)
         .filter((r) => !args?.source || (args.source === "owner" ? r.source === "owner" : args.source === "gone" ? gone(r) : r.source !== "owner" && !gone(r)))
-        .sort((a, b) => (oldest ? day(a).localeCompare(day(b)) : day(b).localeCompare(day(a))) || b.updatedAt - a.updatedAt);
+        .sort((a, b) => (args?.sort === "recent" ? b.updatedAt - a.updatedAt : (oldest ? day(a).localeCompare(day(b)) : day(b).localeCompare(day(a))) || b.updatedAt - a.updatedAt));
       const offset = Number(args?.offset ?? 0);
       return { items: list.slice(offset, offset + Number(args?.limit ?? 20)), total: list.length };
     }

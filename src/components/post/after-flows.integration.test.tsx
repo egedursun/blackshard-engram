@@ -54,7 +54,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(await screen.findByText(t.post.kinds.memory.count(1000))).toBeInTheDocument();
     expect(list().getAllByRole("option")).toHaveLength(PAGE_SIZE);
     expect(args("post_page")[0]).toMatchObject({ kind: "memory", query: "", offset: 0, limit: PAGE_SIZE, sort: "newest", speaker: null, source: null });
-    expect(screen.getByText(t.post.list.pick)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle);
 
     await user.click(screen.getByRole("button", { name: t.ui.pagination.next }));
     expect(await list().findByRole("option", { name: /Kayıt 0021/ })).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(save()).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Torunum doğdu.");
     expect(screen.queryByText(t.post.fields.need.body)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: t.post.actions.cancel }));
+    await user.click(screen.getByRole("button", { name: new RegExp(t.post.actions.cancel) }));
     expect(screen.getByRole("textbox", { name: t.post.fields.body })).toHaveValue("");
   });
 
@@ -226,7 +226,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     await user.click(save());
     await waitFor(() => expect(commandCalls("post_update")).toHaveLength(1));
     expect(commandCalls("post_update")[0]?.args).toMatchObject({ key: `person:${"7".padStart(32, "0")}`, input: { kind: "person", personId: ENGRAM_PERSON, name: null, rol: "ust", yakinlik: "hasim" } });
-    expect(await screen.findByText(t.post.actions.saved)).toBeInTheDocument();
+    expect(await screen.findByText(t.post.actions.allSaved)).toBeInTheDocument();
     expect(await meta().findByText(t.post.meta.edited)).toBeInTheDocument();
     expect(meta().getByText(formatDateTime(EDITED_AT))).toBeInTheDocument();
   });
@@ -273,8 +273,9 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     await user.click(save());
     expect(await screen.findByRole("alert")).toHaveTextContent("Bu kaydı sahibi düzeltti.");
     expect(body).toHaveValue("Eski metin ve yenisi");
-    expect(screen.queryByText(t.post.actions.saved)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: t.post.actions.cancel }));
+    expect(screen.queryByText(t.post.actions.allSaved)).not.toBeInTheDocument();
+    expect(screen.getByText(t.post.actions.unsaved)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(t.post.actions.discard) }));
     expect(body).toHaveValue("Eski metin");
     await user.click(screen.getByRole("button", { name: new RegExp(t.post.actions.remove) }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.post.actions.remove }));
@@ -308,7 +309,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(await screen.findByText(t.post.kinds.memory.count(1))).toBeInTheDocument();
     onCommand("post_get", () => Promise.reject({ code: "validation", message: "not found" }));
     await user.click(list().getByRole("option", { name: /Başka yerde silinecek/ }));
-    expect(await screen.findByText(t.post.list.pick)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle));
     store.rows().push(post("memory", 10, { body: "Klonun yeni tuttuğu" }));
     onCommand("post_page", () => ({ items: store.rows(), total: store.rows().length }));
     await fire("post://changed", null);
@@ -327,5 +328,46 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(screen.getByText("Sevgili Deniz").tagName).toBe("BLOCKQUOTE");
     await user.click(screen.getByRole("button", { name: new RegExp(t.post.fields.openInArchive) }));
     expect(onOpenArchive).toHaveBeenCalledWith("e".repeat(32));
+  });
+});
+
+describe("after the snapshot, conversations", () => {
+  test("an experience's lines become the Before view's dialogue, the clone's own on its side", async () => {
+    setDeviceLanguage("en");
+    const segments = [
+      { seq: 0, atMs: new Date(2026, 10, 20, 10, 12).getTime(), label: "Ayşe", isSelf: false, text: "Elif got in!" },
+      { seq: 1, atMs: new Date(2026, 10, 20, 10, 13).getTime(), label: "Me", isSelf: true, text: "How wonderful!" },
+    ];
+    postBackend([post("experience", 12, { title: "Coffee", summary: "Elif.", source: "auto", actor: "auto", speaker: "Ayşe", segments })]);
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["experience"]} people={[]} />);
+    await user.click(await (await opened()).findByRole("option", { name: /Coffee/ }));
+    const section = await screen.findByRole("region", { name: t.post.fields.transcript });
+    expect(within(section).getByText("Elif got in!")).toBeInTheDocument();
+    expect(within(section).getByText("How wonderful!")).toBeInTheDocument();
+    expect(within(section).getByText(t.experiences.me)).toBeInTheDocument();
+    expect(within(section).getByText("10:12")).toBeInTheDocument();
+  });
+
+  test("a person linked to the snapshot opens it there", async () => {
+    setDeviceLanguage("tr");
+    postBackend([post("person", 13, { personId: ENGRAM_PERSON, name: "Mert", relation: "damadım" })]);
+    const onOpenSnapshot = vi.fn();
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["person", "anecdote"]} people={[person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]} onOpenSnapshot={onOpenSnapshot} />);
+    await user.click(await (await opened()).findByRole("option", { name: /Mert/ }));
+    await user.click(await screen.findByRole("button", { name: new RegExp(t.post.fields.openInSnapshot) }));
+    expect(onOpenSnapshot).toHaveBeenCalledWith(ENGRAM_PERSON);
+  });
+
+  test("saving with the keyboard shortcut works from inside the form", async () => {
+    setDeviceLanguage("tr");
+    postBackend([]);
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["memory"]} people={[]} />);
+    const body = await screen.findByRole("textbox", { name: t.post.fields.body });
+    await user.type(body, "Kısayolla kaydedildi.");
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(commandCalls("post_add")).toHaveLength(1));
   });
 });

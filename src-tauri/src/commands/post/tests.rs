@@ -28,6 +28,9 @@ mod integration {
         let key = lived["items"][0]["key"].as_str().unwrap().to_string();
         let full = ipc.call("post_get", json!({ "key": key })).unwrap();
         assert!(full["transcript"].as_str().unwrap().contains("Ayşe: Merhaba"), "{full}");
+        assert_eq!((&full["segments"][0]["label"], &full["segments"][0]["isSelf"], &full["segments"][0]["text"], &full["segments"][1]["isSelf"]), (&json!("Ayşe"), &json!(false), &json!("Merhaba"), &json!(true)), "an experience comes with its lines, the clone's own marked: {full}");
+        assert!(full["segments"][0]["atMs"].is_number() && full["segments"][0]["seq"].is_number());
+        assert!(page["items"][0]["segments"].is_null(), "list items carry no lines");
         assert!(ipc.call("post_page", json!({ "kind": "summary" })).is_err());
         assert!(ipc.call("post_get", json!({ "key": "memory:yok" })).is_err());
         let added = ipc.call("post_add", json!({ "input": { "kind": "memory", "body": "Torunum doğdu.", "when": "2026-12-01" } })).unwrap();
@@ -40,6 +43,9 @@ mod integration {
         assert_eq!(newest["items"][0]["body"], "Torunum doğdu.", "newest by the record's own day: {newest}");
         let oldest = ipc.call("post_page", json!({ "kind": "memory", "sort": "oldest" })).unwrap();
         assert_eq!(oldest["items"][0]["body"], "Ayşe İzmir'e taşındı.");
+        let recent = ipc.call("post_page", json!({ "kind": "memory", "sort": "recent" })).unwrap();
+        let changed: Vec<i64> = recent["items"].as_array().unwrap().iter().map(|i| i["updatedAt"].as_i64().unwrap()).collect();
+        assert!(changed.len() == 2 && changed[0] >= changed[1], "recent puts the last changed first: {recent}");
         assert!(ipc.call("post_page", json!({ "sort": "random" })).is_err());
         assert!(ipc.call("post_page", json!({ "source": "phone" })).is_err());
         assert_eq!(ipc.call("post_page", json!({ "speaker": "Ayşe" })).unwrap()["total"], 2);

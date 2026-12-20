@@ -38,7 +38,7 @@ describe.each(["tr", "en"] as const)("after-the-snapshot card on the overview (%
     }
     expect(card().getByText(K.memory.one)).toBeInTheDocument();
     expect(card().getByText(t.post.meta.with("Ayşe"))).toBeInTheDocument();
-    expect(commandCalls("post_page")[0]?.args).toMatchObject({ kind: null, query: "", offset: 0, limit: 3 });
+    expect(commandCalls("post_page")[0]?.args).toMatchObject({ kind: null, query: "", offset: 0, limit: 3, sort: "recent" });
     await user.click(card().getByRole("button", { name: new RegExp(t.common.open) }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
