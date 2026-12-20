@@ -5,7 +5,7 @@ export const people: Messages["people"] = {
   closeness: { yakin: "Close", uzak: "Distant", hasim: "Adversary" },
   page: {
     title: "People",
-    description: "The people in your life and what they tell about you. Your twin knows their anecdotes not as its own memories but as you, seen through someone else's eyes.",
+    description: "The people in your life and what they tell about you; your clone knows their anecdotes as you, seen through their eyes.",
     tabs: { people: "People", anecdotes: "Anecdotes" },
     tabsLabel: "People and anecdotes",
     newPerson: "New person",

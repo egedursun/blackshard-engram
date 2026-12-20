@@ -45,8 +45,8 @@ function draftOf(kind: PostKind, item: PostItem | null): Draft {
   };
 }
 
-function missing(kind: PostKind, draft: Draft, piece: boolean): string | null {
-  const N = t.post.fields.need;
+function missing(kind: PostKind, draft: Draft, piece: boolean, short = false): string | null {
+  const N = short ? t.post.fields.needShort : t.post.fields.need;
   const has = (v: string | null | undefined) => Boolean(v?.trim());
   switch (kind) {
     case "person":
@@ -112,6 +112,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
   const piece = item?.artifactId != null;
   const linked = people.find((p) => p.id === draft.personId) ?? null;
   const why = missing(kind, draft, piece);
+  const whyShort = missing(kind, draft, piece, true);
 
   async function save() {
     setBusy(true);
@@ -311,6 +312,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
       <SaveBar
         state={item ? (dirty ? "dirty" : "saved") : why ? "waiting" : "dirty"}
         message={why && (dirty || !item) ? why : item && !dirty ? A.allSaved : A.unsaved}
+        short={whyShort && (dirty || !item) ? whyShort : item && !dirty ? A.savedShort : A.unsavedShort}
         shortcut={A.shortcut}
         saveLabel={A.save}
         saveIcon={item ? <Save /> : <Plus />}

@@ -109,10 +109,10 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle);
     expect(screen.getByText(t.post.kinds.memory.purpose)).toBeInTheDocument();
     expect(screen.getByText(t.post.meta.newVisibility)).toBeInTheDocument();
-    expect(screen.getByText(t.post.fields.need.body)).toBeInTheDocument();
+    expect(screen.getAllByText(t.post.fields.need.body).length).toBeGreaterThan(0);
     expect(save()).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Torunum doğdu.");
-    expect(screen.queryByText(t.post.fields.need.body)).not.toBeInTheDocument();
+    expect(screen.queryAllByText(t.post.fields.need.body)).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: new RegExp(t.post.actions.cancel) }));
     expect(screen.getByRole("textbox", { name: t.post.fields.body })).toHaveValue("");
   });
@@ -182,7 +182,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     await screen.findByText(t.post.kinds.anecdote.emptyTitle);
     await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Seni bisiklette hatırlıyorum.");
     expect(save()).toBeDisabled();
-    expect(screen.getByText(t.post.fields.need.teller)).toBeInTheDocument();
+    expect(screen.getAllByText(t.post.fields.need.teller).length).toBeGreaterThan(0);
     await user.selectOptions(screen.getByRole("combobox", { name: t.post.fields.teller }), ENGRAM_PERSON);
     expect(screen.queryByRole("textbox", { name: t.post.fields.tellerName })).not.toBeInTheDocument();
     await user.click(save());
@@ -193,7 +193,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     render(<AfterPage kinds={["experience"]} people={people} />);
     await screen.findByText(t.post.kinds.experience.emptyTitle);
     expect(save()).toBeDisabled();
-    expect(screen.getByText(t.post.fields.need.summary)).toBeInTheDocument();
+    expect(screen.getAllByText(t.post.fields.need.summary).length).toBeGreaterThan(0);
     await user.type(screen.getByRole("textbox", { name: new RegExp(t.post.fields.title) }), "Bayram");
     await user.type(screen.getByRole("textbox", { name: t.post.fields.summary }), "Ailece bayramlaştık.");
     await user.click(save());
@@ -345,7 +345,8 @@ describe("after the snapshot, conversations", () => {
     const section = await screen.findByRole("region", { name: t.post.fields.transcript });
     expect(within(section).getByText("Elif got in!")).toBeInTheDocument();
     expect(within(section).getByText("How wonderful!")).toBeInTheDocument();
-    expect(within(section).getByText(t.experiences.me)).toBeInTheDocument();
+    expect(within(section).getByText(t.post.fields.clone)).toBeInTheDocument();
+    expect(within(section).queryByText(t.experiences.me)).not.toBeInTheDocument();
     expect(within(section).getByText("10:12")).toBeInTheDocument();
   });
 

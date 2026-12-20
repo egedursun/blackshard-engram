@@ -218,6 +218,7 @@ const Bubble = memo(function Bubble({
 
 const TurnBlock = memo(function TurnBlock({
   turn,
+  selfName,
   experience,
   editable,
   activeSeq,
@@ -226,6 +227,7 @@ const TurnBlock = memo(function TurnBlock({
   onReload,
 }: {
   turn: Turn;
+  selfName?: string;
   experience: Experience;
   editable: boolean;
   activeSeq: number | null;
@@ -236,7 +238,7 @@ const TurnBlock = memo(function TurnBlock({
   const speaker = experience.speakers.find((s) => s.key === turn.speaker);
   const mine = Boolean(speaker?.isSelf);
   const tone = speakerTone(experience.speakers, turn.speaker);
-  const name = speaker ? speakerName(speaker) : null;
+  const name = speaker ? (speaker.isSelf && selfName ? selfName : speakerName(speaker)) : null;
   return (
     <li className={cn("flex gap-2.5 pb-2 [content-visibility:auto] [contain-intrinsic-size:auto_120px]", mine ? "flex-row-reverse" : "flex-row")}>
       {!mine && (
@@ -270,10 +272,12 @@ export function Dialogue({
   onChanged,
   onReload,
   readOnly = false,
+  selfName,
 }: {
   experience: Experience;
   segments: ExperienceSegment[];
   readOnly?: boolean;
+  selfName?: string;
   loading: boolean;
   processing: boolean;
   activeSeq: number | null;
@@ -408,7 +412,7 @@ export function Dialogue({
                   <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
                 </li>
               )}
-              <TurnBlock turn={turn} experience={experience} editable={editable} activeSeq={activeSeq !== null && turn.segments.some((s) => s.seq === activeSeq) ? activeSeq : null} onSeek={jump} onChanged={onChanged} onReload={onReload} />
+              <TurnBlock turn={turn} selfName={selfName} experience={experience} editable={editable} activeSeq={activeSeq !== null && turn.segments.some((s) => s.seq === activeSeq) ? activeSeq : null} onSeek={jump} onChanged={onChanged} onReload={onReload} />
             </Fragment>
           ))}
           {shown < segments.length && (

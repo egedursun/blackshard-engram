@@ -177,7 +177,7 @@ function Transcript({ item }: { item: PostItem }) {
       </div>
       {segments.length > 0 ? (
         <div className={cn(long && !open && "max-h-80 overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]")}>
-          <Dialogue readOnly experience={experience} segments={segments} loading={false} processing={false} activeSeq={null} playing={false} onSeek={null} onChanged={() => undefined} onReload={() => undefined} />
+          <Dialogue readOnly selfName={F.clone} experience={experience} segments={segments} loading={false} processing={false} activeSeq={null} playing={false} onSeek={null} onChanged={() => undefined} onReload={() => undefined} />
         </div>
       ) : (
         <Text variant="small">{F.noTranscript}</Text>
@@ -377,9 +377,12 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
         {failed ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
             <Text variant="small">{L.error}</Text>
-            <details className="text-[12px] text-muted-foreground">
-              <summary className="cursor-pointer select-none">{L.details}</summary>
-              <p className="mt-1 text-muted-foreground/80 [overflow-wrap:anywhere]">{failed}</p>
+            <details className="group w-full max-w-xs text-[12px] text-muted-foreground">
+              <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                {L.details}
+                <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <p className="mt-1.5 rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] text-muted-foreground/90 [overflow-wrap:anywhere]">{failed}</p>
             </details>
             <Button variant="outline" size="sm" onClick={() => void load()}>
               <RotateCcw /> {L.retry}
@@ -454,7 +457,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   );
 
   return (
-    <SplitPage title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={selected ? `${kind}:${selected}` : "none"} aside={aside}>
+    <SplitPage fade title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={selected ? `${kind}:${selected}` : "none"} aside={aside}>
       {actionError && (
         <Alert tone="destructive" onDismiss={() => setActionError(null)} className={cn(FORM_WIDTH, "mb-5")}>
           {actionError}

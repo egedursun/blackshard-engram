@@ -3,7 +3,7 @@ import { ArrowRight, Sparkles, UserRound } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type PostCounts, type PostItem } from "@/lib/api";
-import { formatInteger, formatRelative } from "@/lib/format";
+import { formatDateTime, formatInteger } from "@/lib/format";
 import { useTools } from "@/lib/use-tools";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
@@ -73,7 +73,7 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
                       <Sparkles className="size-3.5 text-success" aria-hidden="true" />
                       <span className="rounded bg-success/12 px-1.5 py-px font-medium text-success">{K[item.kind].one}</span>
-                      <span className="tabular-nums">{L.last(formatRelative(item.updatedAt))}</span>
+                      <span className="tabular-nums">{item.ownerEditedAt ? L.changed(formatDateTime(item.updatedAt)) : formatDateTime(item.updatedAt)}</span>
                       {item.speaker && (
                         <span className="flex min-w-0 items-center gap-1">
                           <UserRound className="size-3 shrink-0" aria-hidden="true" />
