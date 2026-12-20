@@ -4,6 +4,8 @@ use crate::agent::{speaker_key, summary};
 use crate::chat::store;
 use crate::error::AppResult;
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Segment {
     pub seq: i64,
     pub at_ms: i64,

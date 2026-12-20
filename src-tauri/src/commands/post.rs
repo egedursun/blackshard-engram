@@ -13,6 +13,7 @@ pub struct PostItem {
     pub entry: Entry,
     pub session_gone: bool,
     pub transcript: Option<String>,
+    pub segments: Option<Vec<post::capture::Segment>>,
 }
 
 #[derive(Serialize)]
@@ -40,11 +41,11 @@ fn item(conn: &rusqlite::Connection, mut entry: Entry, full: bool) -> AppResult<
     if let (true, Some(artifact)) = (full, entry.artifact_id.clone()) {
         entry.body = crate::agent::artifacts::content(conn, &artifact, None).unwrap_or_default();
     }
-    let transcript = match (full, entry.kind()) {
-        (true, Kind::Experience) => Some(post::capture::transcript(conn, &entry.id)?).filter(|t| !t.is_empty()),
-        _ => None,
+    let (transcript, segments) = match (full, entry.kind()) {
+        (true, Kind::Experience) => (Some(post::capture::transcript(conn, &entry.id)?).filter(|t| !t.is_empty()), Some(post::capture::segments(conn, &entry.id)?)),
+        _ => (None, None),
     };
-    Ok(PostItem { session_gone: post::session_gone(conn, &entry)?, transcript, entry })
+    Ok(PostItem { session_gone: post::session_gone(conn, &entry)?, transcript, segments, entry })
 }
 
 fn changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
