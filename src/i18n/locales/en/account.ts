@@ -130,6 +130,8 @@ export const account: Messages["account"] = {
     },
   },
   memory: {
+    loadFailed: "Couldn't load the records",
+    refreshFailed: "Couldn't refresh the list",
     title: "Memory after the snapshot",
     description: "The documents, images, recordings, videos and other files sent to your digital clone, and its older notes not sorted yet. What it lived after the snapshot (memories, experiences, writings, people) is in the After the snapshot view of the Engram pages. Click a record to read it in full, correct it or make it forget.",
     afterLinks: "What it lived after the snapshot is on the Engram pages:",

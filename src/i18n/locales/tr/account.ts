@@ -128,6 +128,8 @@ export const account = {
     },
   },
   memory: {
+    loadFailed: "Kayıtlar yüklenemedi",
+    refreshFailed: "Liste yenilenemedi",
     title: "Kesitten sonraki hafıza",
     description: "Dijital ikizine gönderilen belgeler, görseller, ses kayıtları, videolar ve diğer dosyalar ile henüz ayrılmamış eski notları. Kesitten sonra yaşadıkları (anılar, yaşantılar, yazılar, kişiler) Engram sayfalarının Kesitten sonra görünümündedir. Bir kayda tıklayıp tamamını okuyabilir, düzeltebilir ya da unutturabilirsin.",
     afterLinks: "Kesitten sonra yaşadıkları Engram sayfalarında:",

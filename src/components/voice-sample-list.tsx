@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AudioLines, RotateCcw, SearchX } from "lucide-react";
+import { AudioLines } from "lucide-react";
 
 import type { VoiceSample } from "@/lib/api";
 import { formatClock, formatDateTime, formatInteger } from "@/lib/format";
@@ -9,6 +9,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
+import { NoResults } from "@/components/ui/no-results";
 
 type Sort = "newest" | "oldest" | "longest" | "shortest";
 
@@ -84,17 +85,7 @@ export function VoiceSampleList({
       </div>
       <div ref={listRef} className={cn("overflow-y-auto scrollbar-thin", height)}>
         {visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <SearchX className="size-6 text-muted-foreground" aria-hidden="true" />
-            <Text variant="small">{t.voice.list.noMatch}</Text>
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-cyan outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <RotateCcw className="size-3.5" /> {t.voice.list.clearSearch}
-            </button>
-          </div>
+          <NoResults compact noun={t.common.nouns.sample} total={samples.length} filtered={false} onClear={() => setQuery("")} className="h-full justify-center" />
         ) : (
           <ul className="divide-y divide-border/50">
             {visible.map((s) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
-import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff, X } from "lucide-react";
+import { ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import { locale, t } from "@/i18n";
@@ -94,7 +94,7 @@ export function ChatPage({
   const chat = useChat({ profileId, query, tab, onTurnDone: (m) => autoSpeak.current(m), onReveal: () => pin.current() });
   const scroll = useStickToBottom(chat.running || chat.sending);
   pin.current = scroll.pin;
-  const { settings, setSettings, settingsRef, codexNames, update } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
+  const { settings, setSettings, settingsRef, codexNames, update, loadError: settingsError, reload: reloadSettings } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
   const engrave = useEngrave({ onError: chat.fail });
   const chatSpecters = useChatSpecters(engrave.status);
   const talk = useTalkStatus(faceStatus?.ready === true);
@@ -289,7 +289,10 @@ export function ChatPage({
   }, [thread?.view, threadKind, messages]);
   const isRunning = useCallback((id: string) => streaming.has(id) || (id === activeId && running), [streaming, activeId, running]);
 
-  const disabledReason = !connections.ready || !settings
+  const checkFailed = (!connections.ready && Boolean(connections.claude.error || connections.codex.error)) || (!settings && settingsError !== null);
+  const disabledReason = checkFailed
+    ? P.disabled.checkFailed
+    : !connections.ready || !settings
     ? P.disabled.checking
     : !connections.anyConnected
       ? P.disabled.connectFirst
@@ -305,8 +308,7 @@ export function ChatPage({
 
   const initial = name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
   const preparing = speech !== null && speech.phase !== "play";
-  const connectionsFailed = !connections.ready && Boolean(connections.claude.error || connections.codex.error);
-  const twinState: { label: string; tone: TwinTone } = connectionsFailed
+  const twinState: { label: string; tone: TwinTone } = checkFailed
     ? { label: P.twin.checkFailed, tone: "muted" }
     : !connections.ready || !settings
     ? { label: P.twin.checking, tone: "busy" }
@@ -342,6 +344,7 @@ export function ChatPage({
         state={twinState}
         progress={preparing ? voice.progress : null}
         sessionCount={chat.sessionTotal}
+        countFailed={chat.sessionTotal === null && chat.listError !== null}
         hasVoice={Boolean(voiceClone)}
       />
       <div className="flex items-center gap-2">
@@ -613,10 +616,11 @@ export function ChatPage({
                   onOpenTasks={onOpenTasks}
                   yielding={questions.pending.length > 0 || approvals.pending.length > 0}
                 />
-                {(approvals.error ?? questions.error ?? connections.apis.loadError ?? engrave.loadError) && <LoadNotice
+                {(settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? engrave.loadError) && <LoadNotice
                   title={P.partsFailed}
-                  detail={approvals.error ?? questions.error ?? connections.apis.loadError ?? engrave.loadError}
+                  detail={settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? engrave.loadError}
                   onRetry={() => {
+                    reloadSettings();
                     approvals.reload();
                     questions.reload();
                     connections.apis.reload();
@@ -633,23 +637,15 @@ export function ChatPage({
                 </div>
               )}
               {notice && (
-                  <div className="flex items-start gap-2 rounded-xl bg-destructive/[0.07] px-3 py-2 text-[12.5px] text-destructive ring-1 ring-inset ring-destructive/25" role="alert">
-                    <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 whitespace-pre-line [overflow-wrap:anywhere]">{notice}</span>
-                    <button
-                      type="button"
-                      aria-label={t.common.close}
-                      title={t.common.close}
-                      className="-my-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-md outline-none transition-colors hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => {
-                        chat.setError(null);
-                        voice.clearError();
-                      }}
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                )}
+                <LoadNotice
+                  title={P.actionFailed}
+                  detail={notice}
+                  onDismiss={() => {
+                    chat.setError(null);
+                    voice.clearError();
+                  }}
+                />
+              )}
                 {threadKind === "in" ? (
                   <ReadOnlyNote />
                 ) : threadKind === "h2a" && thread && thread.specters?.length === 0 ? null : threadKind === "h2a" && thread ? (

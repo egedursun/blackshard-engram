@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, RotateCcw } from "lucide-react";
+import { AlertTriangle, ChevronDown, RotateCcw, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,7 @@ export function ErrorValue({ className }: { className?: string }) {
   );
 }
 
-export function LoadNotice({ title, detail, onRetry, className }: { title: string; detail?: string | null; onRetry?: () => void; className?: string }) {
+export function LoadNotice({ title, detail, onRetry, onDismiss, className }: { title: string; detail?: string | null; onRetry?: () => void; onDismiss?: () => void; className?: string }) {
   return (
     <div role="alert" className={cn("rounded-lg bg-destructive/[0.06] px-3 py-2 ring-1 ring-inset ring-destructive/25", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-5">
@@ -42,6 +42,11 @@ export function LoadNotice({ title, detail, onRetry, className }: { title: strin
           <button type="button" onClick={onRetry} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
             <RotateCcw className="size-3" aria-hidden="true" />
             {t.common.retry}
+          </button>
+        )}
+        {onDismiss && (
+          <button type="button" onClick={onDismiss} aria-label={t.common.close} title={t.common.close} className="hit-44 -my-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <X className="size-3.5" aria-hidden="true" />
           </button>
         )}
       </div>

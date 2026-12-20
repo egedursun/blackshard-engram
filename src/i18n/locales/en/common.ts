@@ -27,6 +27,9 @@ export const common: Messages["common"] = {
   copied: "Copied",
   copyFailed: "Couldn't copy",
   nouns: {
+    question: { one: "question", other: "questions" },
+    recording: { one: "recording", other: "recordings" },
+    record: { one: "record", other: "records" },
     photo: { one: "photo", other: "photos" },
     video: { one: "video", other: "videos" },
     audio: { one: "recording", other: "recordings" },

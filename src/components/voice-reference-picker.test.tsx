@@ -61,8 +61,8 @@ describe.each(["en", "tr"] as const)("voice reference picker (%s)", (lang) => {
     await user.click(radios()[0]);
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ key: "C01-001" }));
     await user.type(screen.getByRole("searchbox", { name: t.voice.picker.searchLabel }), "zzz");
-    expect(screen.getByText(t.voice.picker.noMatch)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: new RegExp(t.voice.picker.clearFilters) }));
+    expect(screen.getByText(t.ui.noResults.searched(t.common.nouns.recording))).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
     expect(radios()).toHaveLength(4);
   });
 

@@ -41,6 +41,7 @@ export const chat = {
     withOwnVoice: "kendi sesiyle",
     emptyList: "İlk mesajını yazdığında sohbetlerin burada listelenir.",
     loadingChats: "Sohbetler yükleniyor",
+    actionFailed: "Son işlem tamamlanamadı",
     partsFailed: "Sohbetin bazı bölümleri yüklenemedi",
     listFailed: "Sohbetler yüklenemedi",
     refreshFailed: "Liste yenilenemedi.",
@@ -74,6 +75,7 @@ export const chat = {
     connect: "Bağla",
     disabled: {
       checking: "Bağlantılar denetleniyor…",
+      checkFailed: "Bağlantı denetlenemedi; yukarıdan yeniden dene",
       connectFirst: "Önce bir model bağla",
       pickApiModel: "Önce sohbet ayarlarından bir API modeli seç",
       memoryPreparing: "Hafıza hazırlanıyor; birazdan yazabilirsin",

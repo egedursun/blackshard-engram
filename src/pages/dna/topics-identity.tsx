@@ -8,8 +8,9 @@ import { Text } from "@/components/ui/typography";
 import { capitalize, Empty, markerText, percent, ShareBars, traitName } from "./shared";
 import { Group, HowToRead, InfoTip, Lines, Notice, TopicHeader } from "./topic";
 import { alteredGenes, clinvarGroups, drugsFor, guidanceFor, maternalMeaning, paternalMeaning, scoreGroups } from "./insights";
-import { diseaseScores, readMarkers, traitScores, type Results } from "./use-results";
+import { diseaseScores, readMarkers, stateOf, traitScores, type Results, type SectionState } from "./use-results";
 import type { TopicKey } from "./nav";
+import { PanelSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
 
 type Glow = "pink" | "violet" | "cyan";
 
@@ -24,8 +25,8 @@ interface Stat {
   label: string;
 }
 
-function SummaryCard({ icon: Icon, glow, title, stats, children, onOpen }: { icon: LucideIcon; glow: Glow; title: string; stats: Stat[]; children?: ReactNode; onOpen: () => void }) {
-  const g = GLOW[glow];
+function SummaryCard({ icon: Icon, glow, title, stats, children, onOpen, state = "ready" }: { icon: LucideIcon; glow: Glow; title: string; stats: Stat[]; children?: ReactNode; onOpen: () => void; state?: SectionState }) {
+  const g = GLOW[state === "ready" ? glow : "violet"];
   return (
     <li>
       <button
@@ -44,12 +45,22 @@ function SummaryCard({ icon: Icon, glow, title, stats, children, onOpen }: { ico
         <span className="relative flex flex-wrap items-end gap-x-7 gap-y-3">
           {stats.map((s, i) => (
             <span key={s.label} className="min-w-0">
-              <span className={cn("block text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums", i === 0 ? g.value : "text-foreground/85")}>{s.value}</span>
+              <span className={cn("block text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums", state === "error" ? "text-destructive/80" : i === 0 ? g.value : "text-foreground/85")}>
+                {state === "loading" ? <ValueSkeleton className="h-6 w-12" /> : state === "error" ? "—" : s.value}
+              </span>
               <span className="mt-1 block text-[12px] leading-4 text-muted-foreground">{s.label}</span>
             </span>
           ))}
         </span>
-        {children && <span className="relative block">{children}</span>}
+        {state === "error" ? (
+          <span className="relative block text-[12.5px] text-destructive/80">{t.ui.loadError.valueUnknown}</span>
+        ) : state === "loading" ? (
+          <span className="relative block">
+            <PanelSkeleton lines={2} />
+          </span>
+        ) : (
+          children && <span className="relative block">{children}</span>
+        )}
       </button>
     </li>
   );
@@ -131,6 +142,7 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
           icon={ShieldAlert}
           glow={groups.doctor.length > 0 ? "pink" : "cyan"}
           title={N.findings}
+          state={stateOf(results, ["clinvar"])}
           stats={[
             { value: formatInteger(groups.doctor.length), label: S.statDoctor },
             { value: formatInteger(groups.carrier.length), label: S.statCarrier },
@@ -150,6 +162,7 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
           icon={HeartPulse}
           glow={risks.alarming.length > 0 ? "pink" : "violet"}
           title={N.risks}
+          state={stateOf(results, ["scores"])}
           stats={[
             { value: formatInteger(risks.alarming.length), label: S.statAlarming },
             { value: formatInteger(risks.raised.length), label: S.statRaised },
@@ -169,6 +182,7 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
           icon={Pill}
           glow={altered.length > 0 ? "pink" : "cyan"}
           title={N.drugs}
+          state={stateOf(results, ["drugs"])}
           stats={[
             { value: `${formatInteger(altered.length)}/${formatInteger(genes.length)}`, label: S.statAltered },
             { value: formatInteger(medicines.length), label: S.statMedicines },
@@ -188,6 +202,7 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
           icon={Network}
           glow="violet"
           title={N.lineages}
+          state={stateOf(results, ["mtdna", "y"])}
           stats={[{ value: mt ?? "—", label: S.statMaternal }, ...(y ? [{ value: y, label: S.statPaternal }] : [])]}
           onOpen={() => onOpen("lineages")}
         >
@@ -196,8 +211,8 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
             {yLine && <Line>{yLine}</Line>}
           </span>
         </SummaryCard>
-        {shares.length > 0 && (
-          <SummaryCard icon={Globe2} glow="violet" title={N.ancestry} stats={[{ value: t.dna.percent(percent(shares[0][1], 0)), label: t.dna.regional.names[shares[0][0]] ?? shares[0][0] }]} onOpen={() => onOpen("ancestry")}>
+        {(shares.length > 0 || stateOf(results, ["regional"]) !== "ready") && (
+          <SummaryCard icon={Globe2} glow="violet" title={N.ancestry} state={stateOf(results, ["regional"])} stats={shares.length > 0 ? [{ value: t.dna.percent(percent(shares[0][1], 0)), label: t.dna.regional.names[shares[0][0]] ?? shares[0][0] }] : [{ value: "—", label: N.ancestry }]} onOpen={() => onOpen("ancestry")}>
             <MiniShares shares={shares} names={t.dna.regional.names} />
           </SummaryCard>
         )}
@@ -205,6 +220,7 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
           icon={Sparkles}
           glow="cyan"
           title={N.traits}
+          state={stateOf(results, ["markers", "scores"])}
           stats={[
             { value: formatInteger(traitMarkers.length), label: S.statMarkers },
             { value: formatInteger(measured), label: S.statMeasured },

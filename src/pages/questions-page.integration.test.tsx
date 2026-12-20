@@ -287,7 +287,9 @@ describe("question navigation", () => {
     expect(view().getByRole("heading", { level: 1, name: Q()[1].text })).toBeInTheDocument();
     await user.clear(screen.getByRole("searchbox", { name: t.questions.sidebar.searchLabel }));
     await user.type(screen.getByRole("searchbox", { name: t.questions.sidebar.searchLabel }), "zzzzzz-nothing");
-    expect(await screen.findByText(t.questions.sidebar.noMatches)).toBeInTheDocument();
+    expect(await screen.findByText(t.ui.noResults.searched(t.common.nouns.question))).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
+    expect(screen.getByRole("searchbox", { name: t.questions.sidebar.searchLabel })).toHaveValue("");
   });
 
   test("without the speech model the editor says so", () => {

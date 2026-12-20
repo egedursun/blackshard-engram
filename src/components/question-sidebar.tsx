@@ -13,6 +13,7 @@ import { CoverageMosaic, type MosaicStatus } from "@/components/icons";
 import { Select } from "@/components/ui/select";
 import { ListToolbar } from "@/components/list-toolbar";
 import { DraftBadge } from "@/components/draft-badge";
+import { NoResults } from "@/components/ui/no-results";
 
 const RESULT_PAGE = 120;
 
@@ -156,16 +157,10 @@ function rowProps(q: Question, ctx: RowContext): QuestionRowProps {
 export type StatusFilter = "" | "unanswered" | "recorded" | "saved" | "draft";
 export const STATUS_FILTERS: StatusFilter[] = ["", "unanswered", "recorded", "saved", "draft"];
 
-function Results({ matches, ctx }: { matches: Question[]; ctx: RowContext }) {
+function Results({ matches, ctx, filtered, onClear }: { matches: Question[]; ctx: RowContext; filtered: boolean; onClear: () => void }) {
   const [limit, setLimit] = useState(RESULT_PAGE);
   const rest = matches.length - limit;
-  if (matches.length === 0) {
-    return (
-      <Text variant="small" className="py-8 text-center">
-        {t.questions.sidebar.noMatches}
-      </Text>
-    );
-  }
+  if (matches.length === 0) return <NoResults compact noun={t.common.nouns.question} total={TOTAL_QUESTIONS} filtered={filtered} onClear={onClear} />;
   return (
     <div className="space-y-0.5">
       {matches.slice(0, limit).map((q) => (
@@ -322,9 +317,8 @@ export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, q
           }}
           status={active ? t.questions.sidebar.countFiltered(matches.length, TOTAL_QUESTIONS) : t.questions.sidebar.count(TOTAL_QUESTIONS)}
           onClear={
-            active
+            filterCount > 0
               ? () => {
-                  onQueryChange("");
                   onStatusChange("");
                   onPartChange("");
                 }
@@ -335,7 +329,17 @@ export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, q
 
       <div ref={listViewportRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         <SidebarMap answers={answers} selectedId={selectedId} onSelect={onSelect} />
-        <div className="py-3">{active ? <Results key={`${normalizedQuery}|${status}|${part}`} matches={matches} ctx={ctx} /> : <PartTree tree={tree} openPart={openPart} onOpenPartChange={onOpenPartChange} ctx={ctx} />}</div>
+        <div className="py-3">{active ? <Results
+              key={`${normalizedQuery}|${status}|${part}`}
+              matches={matches}
+              ctx={ctx}
+              filtered={filterCount > 0}
+              onClear={() => {
+                onQueryChange("");
+                onStatusChange("");
+                onPartChange("");
+              }}
+            /> : <PartTree tree={tree} openPart={openPart} onOpenPartChange={onOpenPartChange} ctx={ctx} />}</div>
       </div>
     </div>
   );

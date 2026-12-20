@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, RotateCcw, SearchX, Info } from "lucide-react";
+import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, Info } from "lucide-react";
 
 import { api, fileUrl, type AnswerDto, type MemoryDto } from "@/lib/api";
 import { formatClock, formatInteger } from "@/lib/format";
@@ -14,6 +14,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { createDetachedAudio } from "@/components/clone/exclusive-audio";
+import { NoResults } from "@/components/ui/no-results";
 
 export const REFERENCE_MIN_MS = 3_000;
 const REFERENCE_CLIP_MS = 25_000;
@@ -256,21 +257,18 @@ export function VoiceReferencePicker({
       </p>
       <div ref={listRef} role="radiogroup" aria-label={t.voice.picker.listLabel} className="h-[26rem] overflow-y-auto scrollbar-thin">
         {visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <SearchX className="size-6 text-muted-foreground" aria-hidden="true" />
-            <Text variant="small">{t.voice.picker.noMatch}</Text>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setSource("all");
-                setSort("suggested");
-              }}
-              className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-cyan outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <RotateCcw className="size-3.5" /> {t.voice.picker.clearFilters}
-            </button>
-          </div>
+          <NoResults
+            compact
+            noun={t.common.nouns.recording}
+            total={counts.all}
+            filtered={source !== "all"}
+            onClear={() => {
+              setQuery("");
+              setSource("all");
+              setSort("suggested");
+            }}
+            className="h-full justify-center"
+          />
         ) : (
           <ul className="divide-y divide-border/50">
             {visible.map((c) => {

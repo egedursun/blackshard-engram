@@ -43,6 +43,7 @@ export const chat: Messages["chat"] = {
     withOwnVoice: "in their own voice",
     emptyList: "Your chats will appear here once you send your first message.",
     loadingChats: "Loading chats",
+    actionFailed: "The last action didn't finish",
     partsFailed: "Some parts of the chat couldn't load",
     listFailed: "Couldn't load chats",
     refreshFailed: "Couldn't refresh the list.",
@@ -76,6 +77,7 @@ export const chat: Messages["chat"] = {
     connect: "Connect",
     disabled: {
       checking: "Checking connections…",
+      checkFailed: "Couldn't check the connection; try again above",
       connectFirst: "Connect a model first",
       pickApiModel: "Choose an API model in chat settings first",
       memoryPreparing: "Memory is getting ready; you can type in a moment",

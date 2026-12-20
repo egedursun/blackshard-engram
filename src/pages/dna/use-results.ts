@@ -17,7 +17,7 @@ export interface Results {
   drugs: Loaded<DrugResponse>;
 }
 
-export function useResults(revision: number): Results {
+export function useResults(revision: number | string): Results {
   return {
     continental: useSection<ContinentalAncestry>("continental_ancestry", revision),
     regional: useSection<RegionalAncestry>("regional_ancestry", revision),
@@ -43,4 +43,23 @@ export function traitScores(r: Results): PolygenicScore[] {
 
 export function readMarkers(r: Results): Marker[] {
   return (r.markers.value ?? []).filter((m) => m.genotype !== null);
+}
+
+export type SectionState = "loading" | "error" | "ready";
+
+export const TOPIC_SECTIONS: Record<"summary" | "ancestry" | "lineages" | "findings" | "risks" | "variants" | "traits" | "drugs", (keyof Results)[]> = {
+  summary: ["continental", "regional", "mtdna", "y", "neanderthal", "homozygosity", "clinvar", "notable", "scores", "markers", "drugs"],
+  ancestry: ["continental", "regional", "neanderthal"],
+  lineages: ["mtdna", "y", "homozygosity"],
+  findings: ["clinvar"],
+  risks: ["scores"],
+  variants: ["notable"],
+  traits: ["markers", "scores"],
+  drugs: ["drugs"],
+};
+
+export function stateOf(r: Results, keys: (keyof Results)[]): SectionState {
+  if (keys.some((k) => r[k].error)) return "error";
+  if (keys.some((k) => r[k].loading && r[k].value === null)) return "loading";
+  return "ready";
 }
