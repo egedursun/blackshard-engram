@@ -7,6 +7,8 @@ import { profilePhotoUrl, useProfilePhoto } from "@/lib/profile-photo";
 import { CroppedPhoto } from "@/components/profile-avatar";
 import { ShardAvatar } from "@/components/icons";
 import { LightboxShell } from "@/components/lightbox-shell";
+import { ValueSkeleton } from "@/components/ui/skeleton";
+import { ErrorValue } from "@/components/ui/load-error";
 
 export type TwinTone = "muted" | "busy" | "live" | "ready";
 
@@ -29,6 +31,7 @@ export function TwinCard({
   state,
   progress,
   sessionCount,
+  countFailed = false,
   hasVoice,
 }: {
   profileId: string;
@@ -41,7 +44,8 @@ export function TwinCard({
   speaking: boolean;
   state: { label: string; tone: TwinTone };
   progress: number | null;
-  sessionCount: number;
+  sessionCount: number | null;
+  countFailed?: boolean;
   hasVoice: boolean;
 }) {
   const { photo } = useProfilePhoto(profileId);
@@ -49,12 +53,13 @@ export function TwinCard({
   const P = t.chat.page;
   const Frame = photo ? "button" : "div";
   return (
-    <div className="flex gap-4 rounded-2xl bg-card/40 p-3 ring-1 ring-inset ring-border/70">
+    <div className="flex items-center gap-3.5 rounded-2xl bg-card/40 p-2.5 ring-1 ring-inset ring-border/70 max-md:gap-3">
       <Frame
         {...(photo ? { type: "button" as const, onClick: () => setViewing(true), "aria-label": P.twin.enlarge, title: P.twin.enlarge } : {})}
         className={cn(
-          "group relative aspect-square w-[112px] shrink-0 self-start overflow-hidden rounded-xl bg-background/60 ring-1 transition-shadow duration-500",
-          speaking ? "neon-speaking ring-brand-pink/80" : "ring-inset ring-white/10",
+          "group relative aspect-square w-[72px] shrink-0 self-center overflow-hidden rounded-xl transition-shadow duration-500 max-md:w-12",
+          photo ? "bg-background/60 ring-1" : "ring-0",
+          photo && (speaking ? "neon-speaking ring-brand-pink/80" : "ring-inset ring-white/10"),
           photo && "cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
@@ -62,7 +67,7 @@ export function TwinCard({
           <CroppedPhoto src={profilePhotoUrl(photo)} crop={photo.crop} className="absolute inset-0 size-full rounded-none shadow-none ring-0" />
         ) : (
           <div className="absolute inset-0 grid place-items-center">
-            <ShardAvatar seed={profileId} initial={initial} className="size-16" />
+            <ShardAvatar seed={profileId} initial={initial} className={cn("size-full rounded-xl text-[24px] max-md:text-[18px]", speaking && "neon-speaking")} />
           </div>
         )}
         {photo &&
@@ -90,10 +95,9 @@ export function TwinCard({
           </div>
         </LightboxShell>
       )}
-      <div className="flex min-w-0 flex-1 flex-col py-1">
-        <p className="text-[11.5px] font-medium text-muted-foreground">{P.twin.label}</p>
-        <p className="mt-0.5 line-clamp-2 text-[16px] leading-tight font-semibold text-foreground [overflow-wrap:anywhere]">{name}</p>
-        <span className={cn("mt-2 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ring-1 ring-inset", TONE_CLASS[state.tone])} role="status">
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <p className="line-clamp-1 text-[16px] leading-tight font-semibold text-foreground [overflow-wrap:anywhere]" title={`${P.twin.label} · ${name}`}>{name}</p>
+        <span className={cn("mt-2 inline-flex w-fit max-w-full max-md:mt-1 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ring-1 ring-inset", TONE_CLASS[state.tone])} role="status">
           <span className={cn("size-1.5 shrink-0 rounded-full bg-current", (state.tone === "busy" || state.tone === "live") && "animate-pulse")} />
           <span className="truncate">{state.label}</span>
         </span>
@@ -102,9 +106,9 @@ export function TwinCard({
             <div className="h-full rounded-full bg-gradient-to-r from-brand-violet via-brand-cyan to-brand-pink transition-[width] duration-300 ease-out" style={{ width: `${Math.max(4, progress)}%` }} />
           </div>
         )}
-        <p className="mt-auto pt-2 text-[11.5px] text-muted-foreground tabular-nums">
-          {sessionCount > 0 ? P.chatCount(sessionCount) : P.noChatsYet}
-          {hasVoice ? ` · ${P.withOwnVoice}` : ""}
+        <p className="mt-1.5 text-[11.5px] text-muted-foreground tabular-nums max-md:hidden">
+          {sessionCount === null ? (countFailed ? <ErrorValue /> : <ValueSkeleton className="w-24" />) : sessionCount > 0 ? P.chatCount(sessionCount) : P.noChatsYet}
+          {sessionCount !== null && hasVoice ? ` · ${P.withOwnVoice}` : ""}
         </p>
       </div>
     </div>

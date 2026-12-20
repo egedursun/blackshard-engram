@@ -21,6 +21,8 @@ import { Choice, Field, Stepper } from "./fields";
 import { useAction } from "@/lib/use-action";
 import { IncomingActivity, IncomingSection, useTalkActivity } from "./incoming-section";
 import { InlineError } from "@/components/ui/inline-error";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
+import { LoadNotice } from "@/components/ui/load-error";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -405,7 +407,7 @@ function SpecterWork() {
       alive = false;
     };
   }, []);
-  if (!limits) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  if (!limits) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
   return (
     <Field title={W.title} description={W.hint}>
       <Stepper
@@ -514,11 +516,11 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
 
   if (!status) {
     return serve.error ? (
-      <ErrorNote>{serve.error}</ErrorNote>
+      <LoadNotice title={t.ui.loadError.section} detail={serve.error} />
     ) : (
-      <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" /> {t.chat.connections.loading}
-      </p>
+      <Delayed>
+        <PanelSkeleton lines={4} />
+      </Delayed>
     );
   }
 
@@ -605,7 +607,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
               {L.port}
             </label>
             <div className="flex items-center gap-2">
-              <Input id="serve-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} disabled={busy} aria-invalid={port.trim() !== "" && !portValid} className="h-9 w-[140px] font-mono tabular-nums" aria-describedby="serve-port-hint" />
+              <Input id="serve-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} disabled={busy} aria-invalid={port.trim() !== "" && !portValid} className="h-9 w-[140px] tabular-nums" aria-describedby="serve-port-hint" />
               <Button type="submit" variant="outline" size="sm" className="h-9" disabled={busy || !portChanged}>
                 {L.applyPort}
               </Button>

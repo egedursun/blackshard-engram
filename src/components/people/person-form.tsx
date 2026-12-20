@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AtSign, CalendarHeart, Camera, Check, ChevronRight, Loader2, MapPin, MessageSquarePlus, Phone, Plus, Save, Trash2, Undo2, X } from "lucide-react";
+import { AtSign, CalendarHeart, Camera, Check, ChevronRight, Loader2, MapPin, MessageSquarePlus, Phone, Plus, Save, Trash2, X } from "lucide-react";
 
 import { CLOSENESS, ROLES, api, toBackendError, type Rol, type Yakinlik, type AnecdoteDto, type Contact, type ContactKind, type Photo, type PersonDate, type PersonInput, type PersonRecord } from "@/lib/api";
 import { EMPTY_PERSON, anecdoteText, cleanInput, monthNames, sameInput, toInput, validDate } from "@/lib/people";
 import { whenLabel } from "@/lib/memory-when";
 import { formatDateTime, formatMemoryDate } from "@/lib/format";
-import { shortcutLabel } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
@@ -20,6 +19,7 @@ import { ConfirmDialog } from "@/components/writing-editor/editor-dialogs";
 
 import { PersonAvatar } from "./person-avatar";
 import { SpecterVisibility } from "@/components/specter-visibility";
+import { SaveBar, isSaveShortcut } from "@/components/ui/save-bar";
 
 const CONTACT_ICON: Record<ContactKind, typeof Phone> = { phone: Phone, email: AtSign, address: MapPin };
 const IMAGE_TYPES = "image/jpeg,image/png,image/webp";
@@ -148,14 +148,22 @@ function ContactRow({ value, onChange, onRemove, disabled }: { value: Contact; o
   );
 }
 
-function PhotoSlot({ id, name, photo, preview, busy, onPick, onRemove }: { id: string; name: string; photo: Photo | undefined; preview: string | null; busy: boolean; onPick: () => void; onRemove: () => void }) {
+function PhotoSlot({ id, name, photo, preview, busy, fresh, onPick, onRemove }: { id: string; name: string; photo: Photo | undefined; preview: string | null; busy: boolean; fresh: boolean; onPick: () => void; onRemove: () => void }) {
   const F = t.people.form;
   const has = Boolean(photo || preview);
   return (
     <div className="group relative shrink-0">
       <button type="button" onClick={onPick} disabled={busy} aria-label={has ? F.changePhotoLabel : F.addPhoto} title={has ? F.changePhotoLabel : F.addPhoto} className="relative block cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait">
-        {preview ? <img src={preview} alt="" className="size-24 rounded-2xl object-cover ring-1 ring-inset ring-white/10" /> : <PersonAvatar id={id} name={name} photo={photo} className="size-24 rounded-2xl text-[30px]" />}
-        <span className={cn("pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-white transition-opacity", busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
+        {preview ? (
+          <img src={preview} alt="" className="size-24 rounded-2xl object-cover ring-1 ring-inset ring-white/10" />
+        ) : fresh ? (
+          <span className="grid size-16 place-items-center rounded-2xl border border-dashed border-border text-muted-foreground transition-colors group-hover:border-brand-lavender/60 group-hover:text-brand-lavender">
+            <Camera className="size-5" aria-hidden="true" />
+          </span>
+        ) : (
+          <PersonAvatar id={id} name={name} photo={photo} className="size-24 rounded-2xl text-[30px]" />
+        )}
+        <span className={cn("pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-white transition-opacity", busy ? "opacity-100" : fresh && !has ? "hidden" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}>
           {busy ? (
             <Loader2 className="size-5 animate-spin" />
           ) : (
@@ -192,7 +200,9 @@ export function PersonForm({
   onAddAnecdote,
   onDirtyChange,
   onPhotoError,
+  dock = null,
 }: {
+  dock?: HTMLElement | null;
   person: PersonRecord | null;
   photo: Photo | undefined;
   anecdotes: AnecdoteDto[];
@@ -323,7 +333,7 @@ export function PersonForm({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+    if (isSaveShortcut(e)) {
       e.preventDefault();
       void save();
     }
@@ -349,9 +359,9 @@ export function PersonForm({
     <div className="space-y-8" onKeyDown={onKeyDown}>
       <header className="flex flex-wrap items-start gap-5 pt-2">
         <input ref={fileRef} type="file" accept={IMAGE_TYPES} className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
-        <PhotoSlot id={person?.id ?? "new"} name={heading} photo={photo} preview={preview} busy={photoBusy} onPick={() => fileRef.current?.click()} onRemove={() => void removePhoto()} />
+        <PhotoSlot id={person?.id ?? "new"} name={cleaned.name || person?.name || ""} photo={photo} preview={preview} busy={photoBusy} fresh={!person} onPick={() => fileRef.current?.click()} onRemove={() => void removePhoto()} />
         <div className="min-w-[12rem] flex-1 space-y-2 pt-1">
-          <Text variant="caption">{person ? `${D.sources[person.source]} · ${F.added(formatDateTime(person.createdAt))}` : F.newTitle}</Text>
+          <Text variant="caption">{person ? `${D.sources[person.source]} · ${F.added(formatDateTime(person.createdAt))}` : F.newEyebrow}</Text>
           <Text as="h2" variant="question" className="truncate">
             {heading}
           </Text>
@@ -496,47 +506,27 @@ export function PersonForm({
         </Block>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-2 bg-gradient-to-t from-background via-background/90 to-transparent px-2 pt-8 pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-popover/90 px-4 py-2.5 ring-1 ring-inset ring-border/70 shadow-[0_16px_40px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl">
-          <span className="flex min-w-0 items-center gap-2 text-[12.5px]" aria-live="polite">
-            {dirty ? (
-              <>
-                <span className="size-2 shrink-0 rounded-full bg-warning" />
-                <span className="text-warning">{nameMissing ? F.nameRequired : F.unsaved}</span>
-              </>
-            ) : person ? (
-              <>
-                <Check className="size-3.5 shrink-0 text-success" />
-                <span className="text-muted-foreground">{F.allSaved}</span>
-              </>
-            ) : (
-              <>
-                <span className="size-2 shrink-0 rounded-full bg-muted-foreground/50" />
-                <span className="text-muted-foreground">{F.nameRequired}</span>
-              </>
-            )}
-            <span className="hidden text-muted-foreground/70 sm:inline">· {F.shortcut(shortcutLabel("S"))}</span>
-          </span>
-          <div className="flex items-center gap-2">
-            {dirty && person && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setDraft(base);
-                  setPendingPhoto(null);
-                }}
-                disabled={busy}
-              >
-                <Undo2 /> {F.discard}
-              </Button>
-            )}
-            <Button size="sm" onClick={() => void save()} disabled={!canSave}>
-              {saving ? <Loader2 className="animate-spin" /> : person ? <Save /> : <Plus />} {person ? F.save : F.create}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <SaveBar
+        state={dirty ? "dirty" : person ? "saved" : "waiting"}
+        message={dirty ? (nameMissing ? F.nameRequired : F.unsaved) : person ? F.allSaved : F.nameRequired}
+        shortcut={F.shortcut}
+        saveLabel={person ? F.save : F.create}
+        saveIcon={person ? <Save /> : <Plus />}
+        saving={saving}
+        canSave={canSave}
+        onSave={() => void save()}
+        discardLabel={dirty && person ? F.discard : undefined}
+        onDiscard={
+          dirty && person
+            ? () => {
+                setDraft(base);
+                setPendingPhoto(null);
+              }
+            : undefined
+        }
+        disabled={busy && !saving}
+        dock={dock}
+      />
 
       {person && <SpecterVisibility recordKey={`person:${person.id}`} className="border-t border-border pt-5" />}
 

@@ -70,24 +70,65 @@ export function formatLedgerCredits(micro: number): string {
   return formatCredits(Math.abs(micro));
 }
 
+function dayOf(input: string | number | Date): Date | null {
+  if (input instanceof Date) return Number.isFinite(input.getTime()) ? input : null;
+  if (typeof input === "number") return Number.isFinite(input) ? new Date(input) : null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(input);
+  if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const parsed = Date.parse(input);
+  return Number.isFinite(parsed) ? new Date(parsed) : null;
+}
+
+export function formatDate(input: string | number | Date): string {
+  const date = dayOf(input);
+  if (!date) return typeof input === "string" && input ? input : "—";
+  return dateFormat("date", { day: "numeric", month: "short", year: "numeric" }).format(date);
+}
+
+export function formatShortDate(input: string | number | Date): string {
+  const date = dayOf(input);
+  if (!date) return typeof input === "string" && input ? input : "—";
+  if (date.getFullYear() !== new Date().getFullYear()) return formatDate(date);
+  return dateFormat("shortDate", { day: "numeric", month: "short" }).format(date);
+}
+
+export function formatTime(input: string | number | Date): string {
+  if (typeof input === "string") {
+    const match = /^(\d{1,2}):(\d{2})/.exec(input);
+    if (match) return formatTime(new Date(2000, 0, 1, Number(match[1]), Number(match[2])));
+  }
+  const date = dayOf(input);
+  if (!date) return "—";
+  return dateFormat("time", { hour: lead(), minute: "2-digit" }).format(date);
+}
+
 export function formatDateTime(ms: number): string {
   if (!Number.isFinite(ms)) return "—";
   const date = new Date(ms);
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return sameYear
-    ? dateFormat("dateTime", { day: lead(), month: "short", hour: lead(), minute: "2-digit" }).format(date)
-    : dateFormat("dateTimeYear", { day: lead(), month: "short", year: "numeric", hour: lead(), minute: "2-digit" }).format(date);
+    ? dateFormat("dateTime", { day: "numeric", month: "short", hour: lead(), minute: "2-digit" }).format(date)
+    : formatDateTimeFull(ms);
 }
 
-export function formatMonthYear(ms: number): string {
+export function formatDateTimeFull(ms: number): string {
   if (!Number.isFinite(ms)) return "—";
-  return dateFormat("monthYear", { month: "long", year: "numeric" }).format(new Date(ms));
+  return dateFormat("dateTimeYear", { day: "numeric", month: "short", year: "numeric", hour: lead(), minute: "2-digit" }).format(new Date(ms));
+}
+
+export function formatMonthYear(input: string | number | Date): string {
+  const date = dayOf(input);
+  if (!date) return "—";
+  return dateFormat("monthYear", { month: "long", year: "numeric" }).format(date);
 }
 
 export function formatMemoryDate(iso: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!match) return iso || "—";
-  return t.format.date(match[1], match[2], match[3]);
+  if (!/^(\d{4})-(\d{2})-(\d{2})/.test(iso)) return iso || "—";
+  return formatDate(iso);
+}
+
+export function formatCalendarDate(ms: number): string {
+  return formatDate(ms);
 }
 
 export function formatPercent(value: number): string {

@@ -3,11 +3,18 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const automation = {
   title: "Görevler",
-  description: (name: string) => `${name} adına zamanla sürdürülen işler ve kendiliğinden başlayan konuşmalar. Dijital ikizin bunları sohbette kendisi kurar; buradan izler, düzenler ve durdurursun.`,
+  description: (name: string) => `${name} adına zamanla sürdürülen işler ve kendiliğinden başlayan konuşmalar; buradan izler ve durdurursun.`,
+  loadFailed: {
+    tasks: "Görevler yüklenemedi",
+    triggers: "Tetikleyiciler yüklenemedi",
+    proactive: "Kendiliğinden ulaşma ayarları yüklenemedi",
+    runs: "Çalışma geçmişi yüklenemedi",
+    writings: "Yazdıkları yüklenemedi",
+  },
   tiles: {
     tasks: { label: "Görevler", value: (n: number) => `${n} açık`, sub: (done: number, cancelled: number, total: number) => (total ? [`${done} bitti`, cancelled ? `${cancelled} iptal` : null, `${total} görevden`].filter(Boolean).join(" · ") : "Henüz görev yok") },
     triggers: { label: "Tetikleyiciler", value: (n: number) => `${n} etkin`, sub: (next: string | null) => (next ? `Sonraki çalışma ${next}` : "Planlanmış çalışma yok") },
-    proactive: { label: "Kendiliğinden ulaşma", on: "Açık", off: "Kapalı", sub: (every: string | null, next: string | null) => (every ? `${every} düşünüyor${next ? ` · sonraki ${next}` : ""}` : "Yalnızca biri yazınca cevap verir") },
+    proactive: { short: "Kendiliğinden", label: "Kendiliğinden ulaşma", on: "Açık", off: "Kapalı", sub: (every: string | null, next: string | null) => (every ? `${every} düşünüyor${next ? ` · sonraki ${next}` : ""}` : "Yalnızca biri yazınca cevap verir") },
   },
   tasks: {
     title: "Görevler",
@@ -53,7 +60,7 @@ export const automation = {
   },
   triggers: {
     title: "Tetikleyiciler",
-    search: "Tetikleyicilerde ara",
+    search: "Tetikleyici ara",
     noMatch: "Aramana ya da seçtiğin filtreye uyan tetikleyici yok.",
     kindLabel: "Türe göre",
     allKinds: "Tüm türler",
@@ -72,12 +79,13 @@ export const automation = {
     hint: "Belli bir saatte, bir düzende ya da bir olay olduğunda kendiliğinden başlayan konuşmalar. BlackShard çalışırken ve profil kilitli değilken, arka planda da çalışırlar; profil kilitliyken ya da BlackShard kapalıyken kaçan bir çalışma profil açılınca bir kez yapılır.",
     empty: "Henüz tetikleyici yok. Yeni bir tane kur ya da dijital ikizinden “her sabah 9'da…” gibi bir şey iste.",
     add: "Yeni tetikleyici",
+    lastFailed: "Son çalışma hatayla bitti",
     addShort: "Yeni",
     emptyTitle: "Henüz tetikleyici yok",
     kinds: { at: "Bir kez", cron: "Düzenli", webhook: "Web adresi", folder: "Klasör", watch: "İzleme" },
     kindHints: {
       at: "Seçtiğin gün ve saatte bir kez çalışır.",
-      cron: "Cron ifadesiyle belirlenen düzende çalışır; saatler yerel saattir.",
+      cron: "Seçtiğin düzende tekrar tekrar çalışır; saatler yerel saattir.",
       webhook: "Kurulunca bu tetikleyiciye özel, gizli bir web adresi oluşur. Başka bir program o adrese POST isteği gönderdiğinde çalışır; gönderilen içerik olaya eklenir.",
       folder: "Klasöre dosya eklendiğinde, değiştiğinde ya da silindiğinde çalışır.",
       watch: "Arka planda bir komut çalışır ya da bir WebSocket adresi dinlenir; her yeni satır ya da mesaj bir olaydır. Olaylar dijital ikizini en fazla dakikada bir, toplu halde uyandırır. Komut biterse izleme de biter.",
@@ -179,7 +187,7 @@ export const automation = {
     description: "Ne zaman çalışacağını ve dijital ikizinin o zaman ne yapacağını yaz.",
     name: "Ad",
     namePlaceholder: "Örneğin Sabah özeti",
-    kind: "Ne zaman",
+    kind: "Ne olunca",
     at: "Gün ve saat",
     cronPlaceholder: "0 9 * * 1-5",
     schedule: {

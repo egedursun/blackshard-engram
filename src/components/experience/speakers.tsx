@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/chat/toggle";
 import { PersonSearch } from "@/components/people/person-search";
 import { notifyPeopleChanged } from "@/lib/people";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 function SpeakerEditor({ experience, speaker, onSaved, onClose }: { experience: Experience; speaker: ExperienceSpeaker; onSaved: (d: ExperienceDetail) => void; onClose: () => void }) {
   const [people, setPeople] = useState<PersonRecord[] | null>(null);
@@ -62,9 +63,9 @@ function SpeakerEditor({ experience, speaker, onSaved, onClose }: { experience: 
         </button>
       </div>
       {people === null ? (
-        <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
-        </div>
+        <Delayed>
+          <ListSkeleton rows={2} lines={1} lead />
+        </Delayed>
       ) : busy === "save" ? (
         <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> {t.common.save}

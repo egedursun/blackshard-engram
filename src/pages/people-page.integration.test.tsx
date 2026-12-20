@@ -69,13 +69,15 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     const user = userEvent.setup();
     render(<Harness />);
     expect(aside().getByText(t.people.list.count(2))).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Ayşe Yılmaz" })).toBeInTheDocument();
     await user.type(aside().getByRole("searchbox"), "5321112233");
     await waitFor(() => expect(aside().getByText(t.people.list.countFiltered(1, 2))).toBeInTheDocument());
     await user.click(aside().getByText("Ayşe Yılmaz"));
     expect(screen.getByDisplayValue("Ayşe Yılmaz")).toBeInTheDocument();
     await user.clear(aside().getByRole("searchbox"));
     await user.type(aside().getByRole("searchbox"), "kimse yok");
-    expect(await aside().findByText(t.people.list.noMatches)).toBeInTheDocument();
+    expect(await aside().findByText(t.ui.noResults.searched(t.common.nouns.person))).toBeInTheDocument();
+    expect(aside().getByText(t.ui.noResults.total(2, t.common.nouns.person))).toBeInTheDocument();
   });
 
   test("creates a person with a day and a contact, then edits and deletes them", async () => {
@@ -87,9 +89,13 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     });
     const user = userEvent.setup();
     render(<Harness />);
-    await user.click(aside().getByRole("button", { name: t.people.page.newPerson }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: t.people.page.newPerson }));
     const create = screen.getByRole("button", { name: t.people.form.create });
     expect(create).toBeDisabled();
+    expect(screen.getByText(t.people.form.newEyebrow)).toBeInTheDocument();
+    expect(screen.getAllByText(t.people.form.newTitle)).toHaveLength(1);
+    expect(screen.queryByText(t.people.form.newTitle.charAt(0), { exact: true })).not.toBeInTheDocument();
     await user.type(screen.getByPlaceholderText(t.people.form.namePlaceholder), "  Zeynep   Kaya ");
     await user.click(screen.getByRole("button", { name: t.people.form.addDate }));
     await user.selectOptions(screen.getByLabelText(t.people.form.day), "29");
@@ -174,7 +180,12 @@ describe("people page edges", () => {
     render(<Harness />);
     const row = aside().getByText("Mehmet Demir").closest("li")!;
     const buttons = within(row).getAllByRole("button");
-    await user.click(buttons[buttons.length - 1]);
+    expect(buttons).toHaveLength(2);
+    await user.click(within(row).getByRole("button", { name: t.people.list.rowActions("Mehmet Demir") }));
+    const menu = await screen.findByRole("menu");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual([t.people.list.quickAnecdote, t.people.list.quickDelete]);
+    await user.click(within(menu).getByRole("menuitem", { name: t.people.list.quickDelete }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: t.people.form.deleteConfirm }));
     expect(await screen.findByText("in use")).toBeInTheDocument();
@@ -186,7 +197,7 @@ describe("people page edges", () => {
     render(<Harness birthDate={null} />);
     await user.click(screen.getByRole("tab", { name: new RegExp(t.people.page.tabs.anecdotes) }));
     expect(screen.getByText(t.memories.page.noBirthTitle)).toBeInTheDocument();
-    expect(aside().getByRole("button", { name: t.people.page.addAnecdote })).toBeDisabled();
+    expect(aside().getByRole("button", { name: `${t.common.add} · ${t.people.page.addAnecdote}` })).toBeDisabled();
   });
 });
 
@@ -201,7 +212,8 @@ describe("new person photo", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<Harness />);
-    await user.click(aside().getByRole("button", { name: t.people.page.newPerson }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: t.people.page.newPerson }));
     await user.type(screen.getByPlaceholderText(t.people.form.namePlaceholder), "Deniz");
     await user.upload(container.querySelector<HTMLInputElement>("input[type=file][accept^=image]")!, new File(["x"], "deniz.png", { type: "image/png" }));
     await user.click(screen.getByRole("button", { name: t.people.form.create }));

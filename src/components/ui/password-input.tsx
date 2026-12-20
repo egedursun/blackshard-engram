@@ -86,15 +86,15 @@ const SCORE_TONE = ["bg-muted-foreground/40", "bg-destructive", "bg-warning", "b
 function PasswordStrength({ value }: { value: string }) {
   const score = passwordScore(value);
   return (
-    <div className="flex items-center gap-2.5" aria-live="polite">
-      <div className="grid flex-1 grid-cols-3 gap-1">
+    <div className="space-y-1.5" aria-live="polite">
+      <div className="grid grid-cols-3 gap-1">
         {[1, 2, 3].map((step) => (
           <span key={step} className={cn("h-1 rounded-full transition-colors duration-300", value && score >= step ? SCORE_TONE[score] : "bg-foreground/10")} />
         ))}
       </div>
-      <span className={cn("min-w-[72px] shrink-0 text-right text-[11.5px] whitespace-nowrap tabular-nums", score === 0 ? "text-muted-foreground" : score === 1 ? "text-destructive" : score === 2 ? "text-warning" : "text-success")}>
+      <p className={cn("text-[11.5px] tabular-nums", score === 0 ? "text-muted-foreground" : score === 1 ? "text-destructive" : score === 2 ? "text-warning" : "text-success")}>
         {value ? scoreLabel(score) : t.ui.password.minChars(MIN_PASSWORD_CHARS)}
-      </span>
+      </p>
     </div>
   );
 }
@@ -133,7 +133,10 @@ export function NewPasswordFields({
           {t.ui.password.confirm(label)}
         </label>
         <PasswordInput id={`${idPrefix}-confirm`} placeholder={t.ui.password.confirm(label)} value={confirm} onChange={(e) => onConfirmChange(e.target.value)} invalid={mismatch} disabled={disabled} autoComplete="new-password" />
-        <p className={cn("text-[11.5px]", mismatch ? "text-destructive" : "text-muted-foreground")}>{mismatch ? t.ui.password.mismatch : t.ui.password.retype}</p>
+        <div className="space-y-1.5">
+          <span className="block h-1" aria-hidden="true" />
+          <p className={cn("text-[11.5px]", mismatch ? "text-destructive" : "text-muted-foreground")}>{mismatch ? t.ui.password.mismatch : t.ui.password.retype}</p>
+        </div>
       </div>
     </div>
   );

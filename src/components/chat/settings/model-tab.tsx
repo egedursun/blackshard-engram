@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link2, Loader2, Plus } from "lucide-react";
+import { Link2, Plus } from "lucide-react";
 
 import { t } from "@/i18n";
 import type { ChatProvider, ChatSettings, CodexModel } from "@/lib/api";
@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GatewayProgress } from "@/components/chat/connections/connections-panel";
-import { ErrorNote } from "@/components/chat/shared";
 import { ApiModelPicker, formatContext } from "./api-model-picker";
 import { Choice, Field, Radio } from "./fields";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { LoadNotice } from "@/components/ui/load-error";
 
 export const CLAUDE_MODELS = [
   { id: "claude-haiku-5-5", name: "Haiku 5.5", note: "haiku" },
@@ -146,11 +147,11 @@ export function ModelTab({
           {!codex.connected ? (
             <p className="text-[12.5px] text-muted-foreground">{L.codexConnectFirst}</p>
           ) : codexError ? (
-            <ErrorNote>{codexError}</ErrorNote>
+            <LoadNotice title={t.ui.loadError.section} detail={codexError} />
           ) : !codexModels ? (
-            <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
-              <Loader2 className="size-3.5 animate-spin" /> {L.loadingModels}
-            </div>
+            <Delayed>
+              <ListSkeleton rows={3} lines={2} className="-mx-3.5" />
+            </Delayed>
           ) : (
             <div className="grid gap-2" role="listbox" aria-label={L.codexModelsLabel}>
               {codexModels.map((m, i) => (
@@ -160,7 +161,7 @@ export function ModelTab({
                   onSelect={() => patch({ codexModel: m.id })}
                   title={m.name}
                   note={m.description ?? m.id}
-                  meta={formatContext(m.contextWindow) && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextWindow)}</span>}
+                  meta={formatContext(m.contextWindow) && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextWindow)}</span>}
                 />
               ))}
             </div>

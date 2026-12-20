@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Loader2, ScanSearch, UserX } from "lucide-react";
+import { ChevronDown, ScanSearch, UserX } from "lucide-react";
 
 import { t } from "@/i18n";
 import { initialOf } from "@/lib/people";
@@ -13,6 +13,7 @@ import { SpecterArt } from "@/pages/collective/specter-art";
 import { useProfiles } from "@/pages/collective/use-specters";
 import { CopyId, TalkInPerson, PrestigeBadge, describeSpecter, shortId, specterTitle, useLive } from "./shared";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
 export interface Seen {
   id: string;
@@ -122,7 +123,7 @@ export function SpecterPanel({ specter, seed, action, selected = false }: { spec
         <div className="border-t border-border/40 px-3 pt-2 pb-3">
           <p className="mb-2 text-[11.5px] leading-4 text-muted-foreground">{I.cardNote}</p>
           <div className="max-h-[26rem] overflow-y-auto pr-1 scrollbar-thin">
-            {card === null ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} /> : <Markdown text={card} className="text-[12.5px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[13.5px] [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-[13.5px] [&_h3]:text-foreground [&_h4]:mt-2 [&_h4]:mb-1 [&_h4]:text-[12.5px] [&_h4]:text-muted-foreground [&_li]:my-0.5 [&>*:first-child]:mt-0" />}
+            {card === null ? <Delayed><PanelSkeleton lines={6} /></Delayed> : <Markdown text={card} className="text-[12.5px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-[13.5px] [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-[13.5px] [&_h3]:text-foreground [&_h4]:mt-2 [&_h4]:mb-1 [&_h4]:text-[12.5px] [&_h4]:text-muted-foreground [&_li]:my-0.5 [&>*:first-child]:mt-0" />}
           </div>
         </div>
       )}

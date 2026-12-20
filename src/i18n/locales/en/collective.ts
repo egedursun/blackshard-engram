@@ -5,8 +5,11 @@ import { COMMISSION, SYNC_EVERY, PRICE_STEP } from "./rule-words";
 
 export const collective: Messages["collective"] = {
   title: "Collective",
-  description: "An encrypted copy of your profile lives on Obsidian Collective. Whatever happens to your computer, your consciousness isn't lost, and Collective can't read the copy.",
+  description: "An encrypted copy of your profile lives on Collective, so it isn't lost if something happens to your computer.",
   credits: (n: string) => `${n} ${n === "1" ? "credit" : "credits"}`,
+  loadFailed: {
+    specters: "Couldn't load Specters",
+  },
   tiles: {
     specters: {
       label: "Specters",
@@ -22,7 +25,7 @@ export const collective: Messages["collective"] = {
       off: "Not started",
       last: (when: string) => `Last synced ${when}`,
       never: "Not synced yet",
-      offSub: "Keep an encrypted copy on Collective",
+      offSub: "No backup yet",
     },
     credits: {
       label: "Credits",
@@ -73,6 +76,7 @@ export const collective: Messages["collective"] = {
       appOld: "This version of BlackShard is too old for the server. Update the app.",
     },
     status: {
+      checking: "Checking…",
       connected: "Connected",
       unreachable: "Unreachable",
       certificate: "Certificate not trusted",
@@ -292,7 +296,7 @@ export const collective: Messages["collective"] = {
   },
   states: {
     retry: "Try again",
-    unreachable: { title: "Collective can't be reached", body: (detail: string) => `${detail} This page refreshes on its own once the connection is back.` },
+    unreachable: { title: "Collective can't be reached", hint: "This page refreshes on its own once the connection is back.", body: (detail: string) => `${detail} This page refreshes on its own once the connection is back.` },
     balanceOut: { title: "Sync stopped because your balance ran out", body: `Your copy isn't deleted; its storage is paid from the reservation. Once balance is added, sync continues where it stopped. If no balance is added within ${R.balanceGraceDays} days, the copies this key pays for are deleted.` },
     reservationShort: { title: "Sync stopped because your balance isn't enough", body: "The storage reservation for your copy's new size couldn't be held, so nothing was uploaded. Once balance is added, sync continues where it stopped." },
     remoteDeleted: { title: "Your copy on Collective was deleted from somewhere else", body: "The profile on your computer is untouched. If you like, start Cloud Sync again to upload everything from the start." },

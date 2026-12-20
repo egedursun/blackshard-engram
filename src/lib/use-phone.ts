@@ -15,3 +15,15 @@ function snapshot(): boolean {
 export function useIsPhone(): boolean {
   return useSyncExternalStore(subscribe, snapshot, () => false);
 }
+
+const SHORT = "(min-width: 768px) and (max-height: 819px)";
+
+function subscribeShort(onChange: () => void): () => void {
+  const list = window.matchMedia(SHORT);
+  list.addEventListener("change", onChange);
+  return () => list.removeEventListener("change", onChange);
+}
+
+export function useIsShortWindow(): boolean {
+  return useSyncExternalStore(subscribeShort, () => window.matchMedia(SHORT).matches, () => false);
+}

@@ -3,8 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { api, type MemoryDto, type Photo, type Profile } from "@/lib/api";
 import { memoryAdapter } from "@/lib/entries";
-import { formatMemoryDate } from "@/lib/format";
-import { compareMemories, overlaps, parseWhen, resolveWhen, spanContext, whenLabel, type Span } from "@/lib/memory-when";
+import { compareMemories, overlaps, parseWhen, resolveWhen, spanContext, whenLabel, whenTitle, type Span } from "@/lib/memory-when";
 import { cn, prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { usePersistentState } from "@/lib/use-persistent-state";
@@ -12,12 +11,11 @@ import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { EntryEditor } from "@/components/entry/entry-editor";
 import { entryDraftPrefix, useEntryDrafts } from "@/components/entry/drafts";
 import { DraftDot } from "@/components/draft-badge";
-import { STATUS_STYLE } from "@/components/question-sidebar";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
-import { OpensDetail, SplitPage } from "@/components/layout/page";
+import { OpensDetail, SplitPage, FadeScroll } from "@/components/layout/page";
 import { ListToolbar } from "@/components/list-toolbar";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
@@ -25,6 +23,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { isIsoDate, lifeYear, parseDay, useToday } from "./memories/dates";
 import { MemoryList } from "./memories/memory-list";
 import { WhenDialog } from "./memories/when-dialog";
+import { NoResults } from "@/components/ui/no-results";
 
 type SortKey = "newest" | "oldest";
 const SORT_KEYS: SortKey[] = ["newest", "oldest"];
@@ -218,21 +217,9 @@ export function MemoriesPage({
       mainKey={editorId}
       aside={
         <>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/40 px-3.5 py-2.5">
-            <div className="min-w-0">
-              <span className="block text-[11.5px] text-muted-foreground">{t.memories.page.birthDate}</span>
-              <span className="block text-[14px] font-medium text-foreground tabular-nums">
-                {birthDate ? formatMemoryDate(birthDate) : t.memories.page.notSet}
-              </span>
-            </div>
-            <Button variant="ghost" size="sm" onClick={onOpenAccount} disabled={busy}>
-              {t.memories.page.change}
-            </Button>
-          </div>
-
           <ListToolbar
             action={
-              <OpensDetail><Button variant={isNew ? "secondary" : "default"} onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={t.memories.page.newMemory} title={t.memories.page.newMemory} className="relative shrink-0">
+              <OpensDetail><Button variant="outline" onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={`${t.common.add} · ${t.memories.page.newMemory}`} title={t.memories.page.newMemory} className={cn("relative shrink-0", isNew && "bg-accent ring-brand-violet/40")}>
                 <Plus /> {t.common.add}
                 {pendingDraft && <DraftDot label={t.questions.draft} />}
               </Button></OpensDetail>
@@ -252,18 +239,20 @@ export function MemoriesPage({
               ),
             }}
             status={filtersActive ? t.memories.page.countFiltered(filtered.length, memories.length) : t.memories.page.count(memories.length)}
-            onClear={filtersActive ? () => setView((prev) => ({ ...prev, query: "", from: "", to: "" })) : null}
+            onClear={view.from !== "" || view.to !== "" ? () => setView((prev) => ({ ...prev, from: "", to: "" })) : null}
           />
 
-          <div ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-            {filtered.length === 0 ? (
+          <FadeScroll ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+            {filtered.length === 0 && filtersActive ? (
+              <NoResults compact noun={t.common.nouns.memory} total={memories.length} filtered={view.from !== "" || view.to !== ""} onClear={() => setView((prev) => ({ ...prev, query: "", from: "", to: "" }))} />
+            ) : filtered.length === 0 ? (
               <Text variant="small" className="py-8 text-center">
-                {filtersActive ? t.memories.page.noMatches : t.memories.page.empty}
+                {t.memories.page.empty}
               </Text>
             ) : (
               <MemoryList memories={paged.visible} selectedId={editorId} birthDate={birthDate} busy={busy} drafts={drafts} onSelect={setSelected} />
             )}
-          </div>
+          </FadeScroll>
           {paged.pageCount > 1 && (
             <Pagination
               page={paged.page}
@@ -276,16 +265,6 @@ export function MemoriesPage({
             />
           )}
 
-          <div className="flex items-center gap-4 border-t border-border/60 pt-3">
-            <span className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-              <span className={cn("size-2 rounded-full", STATUS_STYLE.recorded.dot)} />
-              {STATUS_STYLE.recorded.label}
-            </span>
-            <span className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-              <span className={cn("size-2 rounded-full", STATUS_STYLE.edited.dot)} />
-              {STATUS_STYLE.edited.label}
-            </span>
-          </div>
         </>
       }
     >
@@ -296,7 +275,7 @@ export function MemoriesPage({
               {caption}
             </Text>
             <Text as="h2" variant="question">
-              {whenLabel(when)}
+              {whenTitle(when)}
             </Text>
           </div>
           <div className="flex items-center gap-1.5">
@@ -354,6 +333,7 @@ export function MemoriesPage({
             onPhotoUpdated={onPhotoUpdated}
             onPhotoRemoved={onPhotoRemoved}
             labels={t.memories.entry}
+            compactRecorder
           />
         )}
       </div>

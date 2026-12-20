@@ -129,7 +129,7 @@ function TalkPanel({
           <Progress value={progress} aria-label={copy.running} />
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <Text variant="caption">{estimateMs ? copy.estimate(formatTotalDuration(estimateMs)) : copy.warming}</Text>
-            <Text variant="caption" className="font-mono tabular-nums">
+            <Text variant="caption" className="tabular-nums">
               {copy.elapsed(formatTotalDuration(elapsed))}
             </Text>
           </div>

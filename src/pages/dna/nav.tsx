@@ -6,8 +6,9 @@ import type { DnaState } from "@/lib/use-dna";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { percent } from "./shared";
+import { Bar } from "@/components/ui/skeleton";
 import { alteredGenes, clinvarGroups, notableHighlights, scoreGroups } from "./insights";
-import { diseaseScores, readMarkers, type Results } from "./use-results";
+import { diseaseScores, readMarkers, stateOf, TOPIC_SECTIONS, type Results, type SectionState } from "./use-results";
 
 export const TOPICS = ["files", "summary", "ancestry", "lineages", "findings", "risks", "variants", "traits", "drugs"] as const;
 export type TopicKey = (typeof TOPICS)[number];
@@ -19,6 +20,7 @@ const ICONS: Record<Exclude<TopicKey, "files">, LucideIcon> = { summary: LayoutG
 interface Line {
   sub: string;
   attention: number;
+  state: SectionState;
 }
 
 function lines(r: Results): Record<Exclude<TopicKey, "files">, Line> {
@@ -31,15 +33,19 @@ function lines(r: Results): Record<Exclude<TopicKey, "files">, Line> {
   const mt = r.mtdna.value?.haplogroup;
   const y = r.y.value?.haplogroup;
   const N = t.dna.navSub;
+  const line = (key: Exclude<TopicKey, "files">, sub: string, attention: number): Line => {
+    const state = key === "summary" ? "ready" : stateOf(r, TOPIC_SECTIONS[key]);
+    return state === "ready" ? { sub, attention, state } : { sub: "", attention: 0, state };
+  };
   return {
-    summary: { sub: N.summary, attention: 0 },
-    ancestry: { sub: top ? `${t.dna.regional.names[top[0]] ?? top[0]} ${t.dna.percent(percent(top[1], 0))}` : "—", attention: 0 },
-    lineages: { sub: [mt, y].filter(Boolean).join(" · ") || "—", attention: 0 },
-    findings: { sub: groups.doctor.length + groups.carrier.length > 0 ? N.findings(groups.doctor.length, groups.carrier.length) : N.findingsNone, attention: groups.doctor.length },
-    risks: { sub: N.risks(risks.raised.length), attention: risks.alarming.length },
-    variants: { sub: N.variants(variants.length), attention: 0 },
-    traits: { sub: N.traits(readMarkers(r).filter((m) => m.category === "trait").length), attention: 0 },
-    drugs: { sub: altered.length > 0 ? N.drugs(altered.length) : N.drugsNone, attention: altered.length },
+    summary: line("summary", N.summary, 0),
+    ancestry: line("ancestry", top ? `${t.dna.regional.names[top[0]] ?? top[0]} ${t.dna.percent(percent(top[1], 0))}` : "—", 0),
+    lineages: line("lineages", [mt, y].filter(Boolean).join(" · ") || "—", 0),
+    findings: line("findings", groups.doctor.length + groups.carrier.length > 0 ? N.findings(groups.doctor.length, groups.carrier.length) : N.findingsNone, groups.doctor.length),
+    risks: line("risks", N.risks(risks.raised.length), risks.alarming.length),
+    variants: line("variants", N.variants(variants.length), 0),
+    traits: line("traits", N.traits(readMarkers(r).filter((m) => m.category === "trait").length), 0),
+    drugs: line("drugs", altered.length > 0 ? N.drugs(altered.length) : N.drugsNone, altered.length),
   };
 }
 
@@ -106,7 +112,13 @@ export function TopicNav({ topic, onChange, results, dna }: { topic: TopicKey; o
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium text-foreground">{t.dna.nav[key]}</span>
-                  <span className="block truncate text-[12px] text-muted-foreground">{line.sub}</span>
+                  {line.state === "loading" ? (
+                    <span className="flex h-[18px] items-center"><Bar className="h-2.5 w-28" /></span>
+                  ) : line.state === "error" ? (
+                    <span className="block truncate text-[12px] text-destructive/80">— {t.ui.loadError.valueUnknown}</span>
+                  ) : (
+                    <span className="block truncate text-[12px] text-muted-foreground">{line.sub}</span>
+                  )}
                 </span>
                 {line.attention > 0 && (
                   <span className="shrink-0 rounded-full bg-brand-pink/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-brand-pink ring-1 ring-inset ring-brand-pink/35" title={t.dna.navSub.attentionHint}>

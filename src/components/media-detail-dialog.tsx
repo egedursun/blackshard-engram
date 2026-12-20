@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, Loader2, Save, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Loader2, Save, Trash2 } from "lucide-react";
 
 import { api, fileUrl, toBackendError, type MediaItem } from "@/lib/api";
 import { formatBytes, todayIso } from "@/lib/format";
@@ -135,7 +135,7 @@ export function MediaDetailDialog({ item: current, sourceLabel, birthDate, onClo
                   <span className="text-foreground">{sourceLabel}</span>
                 </span>
                 <Button variant="ghost" size="sm" onClick={() => onOpenSource(item)}>
-                  <ExternalLink /> {D.openSource}
+                  <ArrowRight /> {D.openSource}
                 </Button>
               </div>
             )

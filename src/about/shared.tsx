@@ -49,7 +49,7 @@ export function AboutTabs({ tab, onChange }: { tab: AboutTab; onChange: (tab: Ab
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(key)}
             className={cn(
-              "-mb-px cursor-pointer border-b-2 pb-3.5 text-[14px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "-mb-px cursor-pointer border-b-2 pb-3.5 text-[14px] outline-none max-md:min-h-11 max-md:min-w-11 max-md:px-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >

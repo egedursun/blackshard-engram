@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, PauseCircle, Radio } from "lucide-react";
+import { PauseCircle, Radio } from "lucide-react";
 
 import { api, type Specter, type SpecterMode, type SpecterReadiness, type SpecterSanctions, type StandingDetail } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -8,6 +8,8 @@ import { CardsConfirm, planCards, type CardsPlan } from "@/components/engrave/ca
 import { t } from "@/i18n";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { PanelError } from "@/components/ui/load-error";
+import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
 import type { PageKey } from "@/shell/app-shell";
 import { PrismArt } from "@/about/gem-art";
 import { Toggle } from "@/components/chat/toggle";
@@ -69,11 +71,11 @@ export function SpectersPanel({ state, specters, onBuy, onNavigate }: { state: C
 
   if (!book) {
     return error ? (
-      <Alert tone="destructive">{error}</Alert>
+      state.error ? null : <PanelError title={t.collective.loadFailed.specters} detail={error} onRetry={() => void refresh()} />
     ) : (
-      <p className="flex items-center gap-2 py-10 text-[12.5px] text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-      </p>
+      <Delayed>
+        <BlockSkeleton blocks={3} />
+      </Delayed>
     );
   }
 

@@ -8,26 +8,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { DraftBadge } from "@/components/draft-badge";
 import { PersonAvatar } from "@/components/people/person-avatar";
-
-function Action({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "grid size-7 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-        danger ? "hover:bg-destructive/12 hover:text-destructive" : "hover:bg-brand-violet/15 hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
+import { RowMenu } from "@/components/ui/row-menu";
 
 function Row({ active, busy, onSelect, actions, top, children }: { active: boolean; busy: boolean; onSelect: () => void; actions: ReactNode; top?: boolean; children: ReactNode }) {
   return (
@@ -38,7 +19,7 @@ function Row({ active, busy, onSelect, actions, top, children }: { active: boole
         disabled={busy && !active}
         aria-current={active || undefined}
         className={cn(
-          "relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [@media(hover:none)]:pr-[5.5rem]",
+          "relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [@media(hover:none)]:pr-14",
           active ? "bg-accent" : "hover:bg-accent/50",
         )}
       >
@@ -46,7 +27,7 @@ function Row({ active, busy, onSelect, actions, top, children }: { active: boole
         {children}
       </button>
       {!busy && (
-        <div className={cn("absolute right-2 flex items-center gap-0.5 rounded-lg p-0.5 opacity-0", top ? "top-1.5" : "top-1/2 -translate-y-1/2", " transition-opacity group-focus-within:opacity-100 group-hover:opacity-100", active ? "bg-accent" : "bg-popover/95 shadow-sm ring-1 ring-border/60")}>
+        <div className={cn("absolute right-2 flex items-center gap-0.5 rounded-lg p-0.5 opacity-0", top ? "top-1.5" : "top-1/2 -translate-y-1/2", " transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100", active ? "bg-accent" : "bg-popover/95 shadow-sm ring-1 ring-border/60")}>
           {actions}
         </div>
       )}
@@ -83,20 +64,19 @@ export const PersonList = memo(function PersonList({
             busy={busy}
             onSelect={() => onSelect(p.id)}
             actions={
-              <>
-                <Action label={L.quickAnecdote} onClick={() => onAddAnecdote(p.id)}>
-                  <MessageSquarePlus className="size-3.5" />
-                </Action>
-                <Action label={L.quickDelete} onClick={() => onDelete(p)} danger>
-                  <Trash2 className="size-3.5" />
-                </Action>
-              </>
+              <RowMenu
+                label={L.rowActions(p.name)}
+                items={[
+                  { icon: MessageSquarePlus, label: L.quickAnecdote, onSelect: () => onAddAnecdote(p.id) },
+                  { icon: Trash2, label: L.quickDelete, danger: true, onSelect: () => onDelete(p) },
+                ]}
+              />
             }
           >
             <PersonAvatar id={p.id} name={p.name} photo={photos.get(p.id)} className="size-10 rounded-xl" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium text-foreground">{p.name}</span>
-              <span className="block truncate text-[12px] text-muted-foreground">{sub || " "}</span>
+              <span className="block truncate text-[14px] font-medium text-foreground" title={p.name}>{p.name}</span>
+              <span className="block truncate text-[12px] text-muted-foreground" title={sub || undefined}>{sub || " "}</span>
             </span>
             {(p.anecdotes > 0 || p.experiences > 0) && (
               <span className="flex shrink-0 items-center gap-2 text-[11.5px] text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 [@media(hover:none)]:hidden">
@@ -147,11 +127,7 @@ export const AnecdoteList = memo(function AnecdoteList({
             busy={busy}
             onSelect={() => onSelect(a.id)}
             top
-            actions={
-              <Action label={t.people.list.quickDelete} onClick={() => onDelete(a)} danger>
-                <Trash2 className="size-3.5" />
-              </Action>
-            }
+            actions={<RowMenu label={t.people.list.rowActions(a.teller.name)} items={[{ icon: Trash2, label: t.people.list.quickDelete, danger: true, onSelect: () => onDelete(a) }]} />}
           >
             <PersonAvatar id={a.teller.personId ?? a.teller.name} name={a.teller.name} photo={a.teller.personId ? photos.get(a.teller.personId) : undefined} className="size-10 self-start rounded-xl" />
             <span className="min-w-0 flex-1">

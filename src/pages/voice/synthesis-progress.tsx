@@ -68,7 +68,7 @@ export function SynthesisProgress({
           {totalChunks > 1 ? t.voice.tryIt.generatingPart(Math.min(doneChunks + 1, totalChunks), totalChunks) : t.voice.tryIt.generating}
         </Text>
         <div className="ml-auto flex items-center gap-3">
-          <span className="font-mono text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
+          <span className="text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
             {t.voice.tryIt.timing(formatEta(elapsedMs / 1000), formatEta(remainingSeconds))}
           </span>
           <Button variant="ghost" size="sm" onClick={onCancel} disabled={cancelling}>

@@ -13,6 +13,7 @@ import { CoverageMosaic, type MosaicStatus } from "@/components/icons";
 import { Select } from "@/components/ui/select";
 import { ListToolbar } from "@/components/list-toolbar";
 import { DraftBadge } from "@/components/draft-badge";
+import { NoResults } from "@/components/ui/no-results";
 
 const RESULT_PAGE = 120;
 
@@ -77,7 +78,7 @@ const QuestionRow = memo(function QuestionRow({ question, status, selected, disa
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] leading-none text-muted-foreground">{question.id}</span>
+          <span className="text-[11.5px] leading-none text-muted-foreground tabular-nums">{t.questions.number(question.index + 1)}</span>
           {draft && <DraftBadge className="-my-1" />}
         </span>
         <span
@@ -103,7 +104,7 @@ const SidebarMap = memo(function SidebarMap({
   onSelect: (id: string) => void;
 }) {
   const cells = useMemo(
-    () => ALL_QUESTIONS.map((q) => ({ id: q.id, label: `${q.id} · ${q.text}`, status: (answers[q.id]?.status ?? "none") as MosaicStatus })),
+    () => ALL_QUESTIONS.map((q) => ({ id: q.id, label: `${t.questions.number(q.index + 1)} · ${q.text}`, status: (answers[q.id]?.status ?? "none") as MosaicStatus })),
     [answers],
   );
   const answered = Object.keys(answers).length;
@@ -115,7 +116,7 @@ const SidebarMap = memo(function SidebarMap({
           {formatInteger(answered)} / {formatInteger(TOTAL_QUESTIONS)}
         </Text>
       </div>
-      <CoverageMosaic cells={cells} selectedId={selectedId} onSelect={onSelect} />
+      <CoverageMosaic cells={cells} selectedId={selectedId} onSelect={onSelect} cell={5} gap={1.5} />
       <div className="flex flex-wrap gap-3 pt-1 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="size-2 rounded-[2px] ring-1 ring-inset ring-foreground/30" />
@@ -156,16 +157,10 @@ function rowProps(q: Question, ctx: RowContext): QuestionRowProps {
 export type StatusFilter = "" | "unanswered" | "recorded" | "saved" | "draft";
 export const STATUS_FILTERS: StatusFilter[] = ["", "unanswered", "recorded", "saved", "draft"];
 
-function Results({ matches, ctx }: { matches: Question[]; ctx: RowContext }) {
+function Results({ matches, ctx, filtered, onClear }: { matches: Question[]; ctx: RowContext; filtered: boolean; onClear: () => void }) {
   const [limit, setLimit] = useState(RESULT_PAGE);
   const rest = matches.length - limit;
-  if (matches.length === 0) {
-    return (
-      <Text variant="small" className="py-8 text-center">
-        {t.questions.sidebar.noMatches}
-      </Text>
-    );
-  }
+  if (matches.length === 0) return <NoResults compact noun={t.common.nouns.question} total={TOTAL_QUESTIONS} filtered={filtered} onClear={onClear} />;
   return (
     <div className="space-y-0.5">
       {matches.slice(0, limit).map((q) => (
@@ -209,7 +204,6 @@ function PartTree({ tree, openPart, onOpenPartChange, ctx }: { tree: QuestionPar
             <AccordionTrigger className="px-3 py-3">
               <span className="flex min-w-0 flex-1 flex-col gap-2.5">
                 <span className="flex items-baseline gap-2">
-                  <span className="rounded bg-accent px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">{part.id}</span>
                   <span className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-foreground">{part.title}</span>
                 </span>
                 <span className="flex items-center gap-3 text-[12px] font-normal text-muted-foreground">
@@ -313,7 +307,7 @@ export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, q
                   <option value="">{t.questions.sidebar.allParts}</option>
                   {tree.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.id} · {p.title}
+                      {p.title}
                     </option>
                   ))}
                 </Select>
@@ -322,9 +316,8 @@ export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, q
           }}
           status={active ? t.questions.sidebar.countFiltered(matches.length, TOTAL_QUESTIONS) : t.questions.sidebar.count(TOTAL_QUESTIONS)}
           onClear={
-            active
+            filterCount > 0
               ? () => {
-                  onQueryChange("");
                   onStatusChange("");
                   onPartChange("");
                 }
@@ -335,7 +328,17 @@ export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, q
 
       <div ref={listViewportRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         <SidebarMap answers={answers} selectedId={selectedId} onSelect={onSelect} />
-        <div className="py-3">{active ? <Results key={`${normalizedQuery}|${status}|${part}`} matches={matches} ctx={ctx} /> : <PartTree tree={tree} openPart={openPart} onOpenPartChange={onOpenPartChange} ctx={ctx} />}</div>
+        <div className="py-3">{active ? <Results
+              key={`${normalizedQuery}|${status}|${part}`}
+              matches={matches}
+              ctx={ctx}
+              filtered={filterCount > 0}
+              onClear={() => {
+                onQueryChange("");
+                onStatusChange("");
+                onPartChange("");
+              }}
+            /> : <PartTree tree={tree} openPart={openPart} onOpenPartChange={onOpenPartChange} ctx={ctx} />}</div>
       </div>
     </div>
   );

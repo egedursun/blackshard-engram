@@ -111,3 +111,52 @@ describe("chat list", () => {
     expect(commandCalls("chat_sessions_page").some((c) => c.args?.offset === 40)).toBe(true);
   });
 });
+
+describe("chat list states", () => {
+  test("while chats load the list and the twin card never say there are none or that nothing is connected", async () => {
+    let release: (value: ReturnType<typeof page>) => void = () => undefined;
+    const list = [session({ title: "Dünkü sohbet" })];
+    renderWith(list, {
+      chat_sessions_page: () => new Promise((resolve) => (release = resolve)),
+      claude_status: () => new Promise(() => undefined),
+    });
+    expect((await screen.findAllByRole("status", { name: t.common.loading })).length).toBeGreaterThan(0);
+    expect(screen.queryByText(P().emptyList)).not.toBeInTheDocument();
+    expect(screen.queryByText(P().noChatsYet)).not.toBeInTheDocument();
+    expect(screen.queryByText(P().twin.notConnected)).not.toBeInTheDocument();
+    expect(screen.getByText(P().twin.checking)).toBeInTheDocument();
+    release(page(list, null, list.length));
+    expect(await screen.findByText("Dünkü sohbet")).toBeInTheDocument();
+    expect(screen.getByText(P().chatCount(1))).toBeInTheDocument();
+  });
+
+  test("a list that fails to load says so with a retry instead of an empty list", async () => {
+    let fail = true;
+    const list = [session({ title: "Kurtarılan sohbet" })];
+    renderWith(list, {
+      chat_sessions_page: () => {
+        if (fail) throw { code: "io", message: "Veritabanı kilitli." };
+        return page(list, null, list.length);
+      },
+    });
+    expect(await screen.findByText(P().listFailed)).toBeInTheDocument();
+    expect(screen.getByText("Veritabanı kilitli.")).toBeInTheDocument();
+    expect(screen.queryByText(P().emptyList)).not.toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: t.common.retry }));
+    expect(await screen.findByText("Kurtarılan sohbet")).toBeInTheDocument();
+    expect(screen.queryByText(P().listFailed)).not.toBeInTheDocument();
+  });
+
+  test("a search with no match offers to clear the search", async () => {
+    const list = [session({ title: "Tatil planı" })];
+    renderWith(list, {
+      chat_sessions_page: (a: { query: string | null }) => (a.query ? page([], null, 0) : page(list, null, list.length)),
+    });
+    await screen.findByText("Tatil planı");
+    await user.type(screen.getByRole("searchbox", { name: P().searchChats }), "yokböyle");
+    expect(await screen.findByText(t.ui.noResults.searched(t.common.nouns.chat))).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
+    expect(await screen.findByText("Tatil planı")).toBeInTheDocument();
+  });
+});

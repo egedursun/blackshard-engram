@@ -12,6 +12,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 const CATEGORIES: ComplaintCategory[] = ["harassment", "fraud", "impersonation", "illegal", "copyright", "other"];
 
@@ -102,7 +103,9 @@ export function ReportButton({ name, peer }: { name: string; peer: string }) {
                   <p className="text-[12.5px] font-medium text-foreground/90">{R.letters}</p>
                   <p className="text-[12px] leading-5 text-muted-foreground">{R.lettersHint}</p>
                   {letters === null ? (
-                    <p className="flex items-center gap-2 py-3 text-[12.5px] text-muted-foreground"><Loader2 className="size-4 animate-spin" />{t.common.loading}</p>
+                    <Delayed>
+                      <ListSkeleton rows={2} lines={2} className="-mx-3.5" />
+                    </Delayed>
                   ) : letters.length === 0 ? (
                     <p className="rounded-xl bg-card/40 px-4 py-3 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/60">{R.noLetters}</p>
                   ) : (

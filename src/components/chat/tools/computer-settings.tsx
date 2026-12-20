@@ -10,6 +10,7 @@ import { ErrorNote } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { Button } from "@/components/ui/button";
 import { Fold } from "@/components/chat/tools/fold";
+import { LoadNotice } from "@/components/ui/load-error";
 
 const MODES: ComputerMode[] = ["ask", "workspace", "full"];
 
@@ -33,7 +34,7 @@ export function SystemSettings() {
   const L = t.chat.tools.computer;
   const { status, setStatus, error, setError } = useComputerStatus();
   const [saving, setSaving] = useState(false);
-  if (!status) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  if (!status) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
   const { settings, sandbox } = status;
 
   const save = async (next: Partial<typeof settings>) => {
@@ -147,7 +148,7 @@ export function ScreenAccess() {
   const L = t.chat.tools.computer;
   const { status, setStatus, error, setError, refresh } = useComputerStatus();
   const [asking, setAsking] = useState<"screen" | "input" | null>(null);
-  if (!status) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  if (!status) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
   if (!status.access.macos) return null;
 
   const ask = async (kind: "screen" | "input") => {

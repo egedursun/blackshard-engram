@@ -17,6 +17,7 @@ import {
   spanText,
   whenLabel,
   type WhenParts,
+  whenTitle,
 } from "@/lib/memory-when";
 
 afterEach(() => setDeviceLanguage("tr"));
@@ -142,8 +143,8 @@ describe("ageAt", () => {
 
 describe("labels", () => {
   test.each([
-    ["tr", { day: "14/03/2003", month: "Mart 2003", year: "2003", range: /1995.*1998/ }],
-    ["en", { day: "03/14/2003", month: "March 2003", year: "2003", range: /1995.*1998/ }],
+    ["tr", { day: "14 Mar 2003", month: "Mart 2003", year: "2003", range: /1995.*1998/ }],
+    ["en", { day: "Mar 14, 2003", month: "March 2003", year: "2003", range: /1995.*1998/ }],
   ] as const)("in %s", (lang, expected) => {
     setDeviceLanguage(lang);
     expect(whenLabel("2003-03-14")).toBe(expected.day);
@@ -164,8 +165,8 @@ describe("labels", () => {
 
   test("span text joins two dates and collapses one", () => {
     setDeviceLanguage("en");
-    expect(spanText({ from: "2003-01-01", to: "2003-01-01" })).toBe("01/01/2003");
-    expect(spanText({ from: "2003-01-01", to: "2003-12-31" })).toBe("01/01/2003 – 12/31/2003");
+    expect(spanText({ from: "2003-01-01", to: "2003-01-01" })).toBe("Jan 1, 2003");
+    expect(spanText({ from: "2003-01-01", to: "2003-12-31" })).toBe("Jan 1, 2003 – Dec 31, 2003");
   });
 
   test("span context shows years for ages and ages for dates", () => {
@@ -246,5 +247,15 @@ describe("ordering and filters", () => {
     expect(overlaps(x, "", "2003-03-01")).toBe(true);
     expect(overlaps(x, "", "2003-02-28")).toBe(false);
     expect(overlaps(x, "2003-04-01", "2003-04-02")).toBe(true);
+  });
+});
+
+describe("whenTitle", () => {
+  test("a single day reads in words, anything vaguer keeps its label", () => {
+    setDeviceLanguage("tr");
+    expect(whenTitle("2026-12-20")).toBe("20 Aralık 2026");
+    expect(whenTitle("2003-07")).toBe(whenLabel("2003-07"));
+    setDeviceLanguage("en");
+    expect(whenTitle("2026-12-20")).toBe("December 20, 2026");
   });
 });

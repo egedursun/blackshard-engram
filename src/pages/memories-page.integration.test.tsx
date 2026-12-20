@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "@/test/heavy-page";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { MemoryDto, Profile } from "@/lib/api";
-import { whenLabel } from "@/lib/memory-when";
+import { whenLabel, whenTitle } from "@/lib/memory-when";
 import { prefs } from "@/lib/utils";
 import { commandCalls, onCommands } from "@/test/ipc";
 import { NOW, memory } from "@/test/engram-fixtures";
@@ -74,7 +74,10 @@ describe.each(["tr", "en"] as const)("memories page (%s)", (lang) => {
     expect(screen.getByDisplayValue("Denize ilk kez o yaz girdim.")).toBeInTheDocument();
     await user.clear(list().getByRole("searchbox"));
     await user.type(list().getByRole("searchbox"), "yokböyle");
-    expect(await screen.findByText(t.memories.page.noMatches)).toBeInTheDocument();
+    expect(await screen.findByText(t.ui.noResults.searched(t.common.nouns.memory))).toBeInTheDocument();
+    expect(screen.getByText(t.ui.noResults.total(3, t.common.nouns.memory))).toBeInTheDocument();
+    await user.click(list().getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
+    await waitFor(() => expect(screen.getByText(t.memories.page.count(3))).toBeInTheDocument());
   });
 
   test("moves between earlier and later memories in time order", async () => {
@@ -85,7 +88,7 @@ describe.each(["tr", "en"] as const)("memories page (%s)", (lang) => {
     await user.click(editor().getByRole("button", { name: t.memories.page.nextMemory }));
     expect(title()).toHaveTextContent(whenLabel("2003-07"));
     await user.click(editor().getByRole("button", { name: t.memories.page.nextMemory }));
-    expect(title()).toHaveTextContent(whenLabel("2010-05-04"));
+    expect(title()).toHaveTextContent(whenTitle("2010-05-04"));
     expect(editor().getByRole("button", { name: t.memories.page.nextMemory })).toBeDisabled();
     await user.click(editor().getByRole("button", { name: t.memories.page.previousMemory }));
     expect(title()).toHaveTextContent(whenLabel("2003-07"));
@@ -113,7 +116,7 @@ describe("new memories and their time", () => {
     const args = commandCalls("memory_save_text")[0]?.args as { memoryId: string; when: string };
     expect(args.when).toBe("2003");
     expect(args.memoryId).toMatch(/^[0-9a-f]{32}$/);
-    await user.click(list().getByRole("button", { name: t.memories.page.newMemory }));
+    await user.click(list().getByRole("button", { name: `${t.common.add} · ${t.memories.page.newMemory}` }));
     expect(screen.getByText(new RegExp(t.memories.page.today))).toBeInTheDocument();
   });
 
@@ -147,7 +150,7 @@ describe("new memories and their time", () => {
     const user = userEvent.setup();
     render(<Harness initial={[]} birthDate={null} onOpenAccount={onOpenAccount} />);
     expect(screen.getByText(t.memories.page.noBirthTitle)).toBeInTheDocument();
-    expect(list().getByRole("button", { name: t.memories.page.newMemory })).toBeDisabled();
+    expect(list().getByRole("button", { name: `${t.common.add} · ${t.memories.page.newMemory}` })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: t.memories.page.goToAccount }));
     expect(onOpenAccount).toHaveBeenCalled();
   });

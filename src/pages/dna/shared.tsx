@@ -13,7 +13,7 @@ export interface Loaded<T> {
   loading: boolean;
 }
 
-export function useSection<T>(section: DnaSectionName, revision: number): Loaded<T> {
+export function useSection<T>(section: DnaSectionName, revision: number | string): Loaded<T> {
   const [state, setState] = useState<Loaded<T>>({ value: null, source: null, error: null, loading: true });
   useEffect(() => {
     let alive = true;

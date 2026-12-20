@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { api, toBackendError, type Experience, type ExperienceProgress, type ExperienceSpeaker } from "@/lib/api";
 import { locale, t } from "@/i18n";
+import { formatTime } from "@/lib/format";
 
 const longDate = () => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" });
 const shortDate = () => new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" });
@@ -61,7 +62,7 @@ export function experienceMonth(iso: string): string {
 }
 
 export function experienceTime(time: string | null): string | null {
-  return time ? time.replace(":", t.experiences.timeSeparator) : null;
+  return time ? formatTime(time) : null;
 }
 
 export function experienceLabel(e: Pick<Experience, "occurredOn" | "startTime">): string {
@@ -75,7 +76,7 @@ export function clockAt(startTime: string | null, offsetMs: number): string {
     const total = h * 3600 + m * 60 + Math.floor(offsetMs / 1000);
     const hh = Math.floor(total / 3600) % 24;
     const mm = Math.floor((total % 3600) / 60);
-    return `${hh.toString().padStart(2, "0")}${t.experiences.timeSeparator}${mm.toString().padStart(2, "0")}`;
+    return formatTime(`${hh}:${mm.toString().padStart(2, "0")}`);
   }
   const s = Math.max(0, Math.floor(offsetMs / 1000));
   const h = Math.floor(s / 3600);

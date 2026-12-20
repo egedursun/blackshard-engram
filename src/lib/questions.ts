@@ -1,6 +1,6 @@
 import trRaw from "@/data/question_set.json";
 import enRaw from "@/data/question_set.en.json";
-import { language, type Language } from "@/i18n";
+import { language, type Language, t } from "@/i18n";
 
 interface RawQuestion {
   id: string;
@@ -119,3 +119,8 @@ export const ALL_QUESTIONS: Question[] = follow(() => questionSet().all, []);
 export const QUESTION_BY_ID: ReadonlyMap<string, Question> = follow(() => questionSet().byId, new Map<string, Question>());
 export const QUESTION_TREE: QuestionPart[] = follow(() => questionSet().tree, []);
 export const TOTAL_QUESTIONS = RAW.tr.questions.length;
+
+export function questionNumber(id: string): string {
+  const q = QUESTION_BY_ID.get(id);
+  return q ? t.questions.number(q.index + 1) : id;
+}

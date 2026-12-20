@@ -19,7 +19,7 @@ export const overview = {
   page: {
     title: "Genel bakış",
     description:
-      "İkizinin beyni, soru cevapların, anıların, yaşantıların, yazıtların, fotoğrafların, hafızan, sohbetlerin ve ikizinin onlardan hatırladıkları, ses, yüz ve beden klonun tek bakışta. Bir öğeye tıklayarak ilgili yere git.",
+      "Engramının ve ikizinin tek bakışta durumu. Bir öğeye tıklayınca ilgili sayfaya gidersin.",
   },
   recorded: "kayıtlı soru",
   stats: {

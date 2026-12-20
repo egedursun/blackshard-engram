@@ -170,12 +170,12 @@ describe.each(["en", "tr"] as const)("face page (%s)", (lang) => {
     await user.click(screen.getByRole("button", { name: new RegExp(t.face.capture.retake) }));
     expect(await screen.findByText(t.face.capture.framingHint)).toBeInTheDocument();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(t.face.capture.timer) }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(t.face.capture.timerShort) }));
     const countdown = () => document.querySelector('[aria-live="assertive"]');
     expect(countdown()).toHaveTextContent("3");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(t.face.capture.cancelTimer) }));
     expect(countdown()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(t.face.capture.timer) }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(t.face.capture.timerShort) }));
     for (let i = 0; i < 3; i++) await act(async () => vi.advanceTimersByTime(1000));
     expect(screen.getByText(t.face.capture.reviewTitle)).toBeInTheDocument();
   });

@@ -12,7 +12,7 @@ export const memories = {
     birthDate: "Doğum tarihi",
     notSet: "Girilmemiş",
     change: "Değiştir",
-    searchPlaceholder: "Metin veya zaman ara",
+    searchPlaceholder: "Anılarda ara",
     searchLabel: "Anılarda ara",
     fromLabel: "Başlangıç tarihi",
     fromPlaceholder: "Başlangıç",

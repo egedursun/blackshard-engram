@@ -4,6 +4,7 @@ import type { Messages } from "../tr";
 import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const questions: Messages["questions"] = {
+  number: (n: number) => `Question ${n.toLocaleString("en-US")}`,
   page: {
     title: "Questions",
     description: "Questions about your life, your values and the way you think. Answer out loud or in writing.",

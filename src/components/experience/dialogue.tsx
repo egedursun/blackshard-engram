@@ -6,6 +6,7 @@ import { clockAt, speakerName, speakerTone } from "@/lib/experiences";
 import { shortcutLabel } from "@/lib/platform";
 import { locale, t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 const PAGE = 250;
 
@@ -181,7 +182,7 @@ const Bubble = memo(function Bubble({
       {!editing && (
         <div className={cn("flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/bubble:opacity-100 focus-within:opacity-100", mine ? "flex-row-reverse" : "flex-row")}>
           {segment.startMs !== null && onSeek && (
-            <button type="button" onClick={() => onSeek(segment.startMs ?? 0)} className="rounded-md px-1.5 py-1 font-mono text-[11px] tabular-nums text-muted-foreground outline-none hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" title={t.experiences.dialogue.listenFromHere}>
+            <button type="button" onClick={() => onSeek(segment.startMs ?? 0)} className="rounded-md px-1.5 py-1 text-[11px] tabular-nums text-muted-foreground outline-none hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" title={t.experiences.dialogue.listenFromHere}>
               {clockAt(experience.startTime, segment.startMs)}
             </button>
           )}
@@ -249,7 +250,7 @@ const TurnBlock = memo(function TurnBlock({
       <div className={cn("flex min-w-0 flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
         <div className={cn("flex items-baseline gap-2 px-1", mine ? "flex-row-reverse" : "flex-row")}>
           {name ? <span className={cn("text-[12.5px] font-semibold", tone.text)}>{name}</span> : <span className="text-[12px] text-muted-foreground">{t.experiences.dialogue.speakerTbd}</span>}
-          {turn.clock && <span className="font-mono text-[11px] tabular-nums text-muted-foreground/80">{turn.clock}</span>}
+          {turn.clock && <span className="text-[11px] tabular-nums text-muted-foreground/80">{turn.clock}</span>}
         </div>
         {turn.segments.map((s, i) => (
           <div key={s.seq} className={cn("flex w-full", mine ? "justify-end" : "justify-start")}>
@@ -394,9 +395,9 @@ export function Dialogue({
         </p>
       )}
       {loading ? (
-        <div className="flex items-center gap-2 py-6 text-[12.5px] text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
-        </div>
+        <Delayed>
+          <ListSkeleton rows={5} lines={2} lead className="py-2" />
+        </Delayed>
       ) : segments.length === 0 ? (
         <p className="py-6 text-[13px] text-muted-foreground">{processing ? t.experiences.dialogue.firstLinesSoon : t.experiences.dialogue.noSpeech}</p>
       ) : (

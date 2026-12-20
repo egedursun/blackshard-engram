@@ -59,6 +59,9 @@ describe.each(["tr", "en"] as const)("writings page (%s)", (lang) => {
     expect(aside().getByText(t.writings.page.count(3))).toBeInTheDocument();
     const items = aside().getAllByRole("button").filter((b) => b.closest("li"));
     expect(items[0]).toHaveTextContent("Şiir");
+    expect(items[0]).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("heading", { level: 2, name: "Şiir" })).toBeInTheDocument();
+    expect(screen.queryByText(t.writings.page.newWriting)).not.toBeInTheDocument();
     expect(items[1]).toHaveTextContent("Alışveriş listesi");
     await user.type(aside().getByRole("searchbox"), "anneme");
     await waitFor(() => expect(aside().getByText(t.writings.page.countFiltered(1, 3))).toBeInTheDocument());

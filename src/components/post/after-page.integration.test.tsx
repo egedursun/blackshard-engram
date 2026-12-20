@@ -84,7 +84,7 @@ describe("after the clone, other kinds", () => {
     postBackend([
       post("experience", 5, { title: "Coffee with Ayşe", summary: "We talked about Elif.", transcript, source: "auto", actor: "auto", speaker: "Ayşe", occurredOn: "2026-11-20" }),
       post("experience", 7, { title: "Short one", summary: "Hi.", source: "auto", actor: "auto" }),
-      post("writing", 6, { title: "A letter", body: "Dear Deniz", artifactId: "e".repeat(32), category: null }),
+      post("writing", 6, { body: "name,age\nAyşe,70\nMert,40", artifactId: "e".repeat(32), category: null, piece: { kind: "sheet", language: null, title: "A letter", lines: 3, chars: 24 } }),
     ]);
     const user = userEvent.setup();
     const { unmount } = render(<AfterPage kinds={["experience"]} people={[]} />);
@@ -104,8 +104,9 @@ describe("after the clone, other kinds", () => {
 
     render(<AfterPage kinds={["writing"]} people={[]} />);
     await user.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: /A letter/ }));
-    expect(await screen.findByText(t.post.fields.pieceHint)).toBeInTheDocument();
-    expect(screen.getByText("Dear Deniz").tagName).toBe("BLOCKQUOTE");
+    const preview = await screen.findByRole("region", { name: "A letter" });
+    expect(preview).toHaveTextContent(`${t.human.pieceKinds.sheet} · ${t.human.piece.columns(2)} · ${t.human.piece.rows(2)}`);
+    expect(preview.querySelector("blockquote")).toBeNull();
     expect(screen.queryByRole("textbox", { name: t.post.fields.body })).not.toBeInTheDocument();
     expect(screen.getByText(t.post.fields.uncategorizedHint)).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: t.writings.categories.not.label })).not.toBeInTheDocument();

@@ -10,7 +10,7 @@ export const gallery = {
     download: "Modelleri indir",
   },
   title: "Galeri",
-  description: "Fotoğrafların, videoların ve ses kayıtların; tek başına eklediklerin ve soru cevaplarına, anılarına, anekdotlara, yaşantılarına, yazıtlarına ve kişilere eklediklerin. Açıklamalarda, metinlerde ya da tarihte ara.",
+  description: "Fotoğrafların, videoların ve ses kayıtların: tek başına eklediklerin ve kayıtlarına iliştirdiklerin.",
   tabs: {
     all: "Hepsi",
     answers: "Soru cevapları",
@@ -45,7 +45,7 @@ export const gallery = {
     anecdote: "anekdot",
   },
   categoriesLabel: "Kategoriler",
-  searchPlaceholder: { photos: "Açıklama, soru, anı veya tarih ara", videos: "Açıklama, dosya adı, kayıt veya tarih ara", audio: "Açıklama, dosya adı, kayıt veya tarih ara" },
+  searchPlaceholder: { photos: "Fotoğraflarda ara", videos: "Videolarda ara", audio: "Ses kayıtlarında ara" },
   searchLabel: "Galeride ara",
   filterByYear: "Yıla göre filtrele",
   allYears: "Tüm yıllar",

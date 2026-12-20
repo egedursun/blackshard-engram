@@ -111,14 +111,14 @@ export const mobile = {
   },
   phone: {
     welcomeTitle: "BlackShard'ı telefonuna bağla",
-    welcomeBody: "Masaüstünde profil menüsünden \"Mobil cihaz bağla\"yı seç ve çıkan kodu bu ekrandan okut.",
+    welcomeBody: "Masaüstünde profil menüsünden “Mobil cihaz bağla”yı seç ve çıkan kodu bu ekrandan okut.",
     scan: "Kodu okut",
     installTitle: "Önce ana ekrana ekle",
     installBody: "iPhone'da eşleşme bilgisinin kalıcı olması ve bildirimlerin gelebilmesi için BlackShard ana ekrandan açılmalı.",
     installSteps: [
       "Adres çubuğunun yanındaki ••• düğmesine, ardından Paylaş'a dokun. Safari'de Paylaş düğmesi doğrudan görünüyorsa ona dokun.",
-      "Listeyi aşağı kaydırıp \"Ana Ekrana Ekle\"ye dokun. Listede yoksa en alttaki \"Eylemleri Düzenle\"den ekle.",
-      "\"Web Uygulaması Olarak Aç\" seçeneği varsa açık olsun, sonra \"Ekle\"ye dokun.",
+      "Listeyi aşağı kaydırıp “Ana Ekrana Ekle”ye dokun. Listede yoksa en alttaki “Eylemleri Düzenle”den ekle.",
+      "“Web Uygulaması Olarak Aç” seçeneği varsa açık olsun, sonra “Ekle”ye dokun.",
       "Ana ekrandaki BlackShard'ı aç ve kodu oradan okut.",
     ],
     scannerTitle: "Masaüstündeki kodu okut",

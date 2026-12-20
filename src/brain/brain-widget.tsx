@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 
+import { Brain } from "lucide-react";
+
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -74,7 +76,7 @@ export function BrainWidget() {
         {state !== "ready" && (
           <span className="absolute inset-0 grid place-items-center">
             {state === "unsupported" ? (
-              <span className="font-mono text-[18px] font-semibold tabular-nums text-foreground">{label}</span>
+              <span className="text-[18px] font-semibold tabular-nums text-foreground">{label}</span>
             ) : (
               <span className="size-12 animate-pulse rounded-full bg-[radial-gradient(circle,rgba(139,92,246,.35),transparent_70%)]" />
             )}
@@ -119,5 +121,21 @@ export function BrainWidget() {
         )}
       </span>
     </div>
+  );
+}
+
+export function BrainChip() {
+  const { fill, loaded, openBrain } = useBrain();
+  const label = percentLabel(loaded ? fill.overall : 0);
+  return (
+    <button
+      type="button"
+      onClick={() => openBrain()}
+      aria-label={t.brain.widget.label(label)}
+      className="hit-44 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-background/60 px-2.5 text-[14px] font-semibold tabular-nums text-foreground ring-1 ring-inset ring-white/10 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Brain className="size-4 text-brand-lavender" aria-hidden="true" />
+      {label}
+    </button>
   );
 }

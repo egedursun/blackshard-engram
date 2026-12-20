@@ -116,7 +116,7 @@ export function RecentCard({ answers, memories, writings, onOpenQuestion, onOpen
                   )}
                 </span>
                 <span className="line-clamp-2 text-[13px] leading-snug break-words text-foreground/85">{item.text}</span>
-                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{item.meta}</span>
+                <span className="text-[11px] text-muted-foreground tabular-nums">{item.meta}</span>
               </button>
             </li>
           ))}

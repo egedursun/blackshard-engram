@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeftRight, Check, CheckCircle2, Copy, Fingerprint, KeyRound, Loader2, Lock, Pencil, Power, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, Check, CheckCircle2, Copy, Fingerprint, KeyRound, Loader2, Lock, Pencil, Power, Trash2, X, ChevronDown } from "lucide-react";
 import { EngramSection } from "@/components/profile/engram";
 import { CleanupSection, MemorySection, useDataStats, type AfterPageKey } from "@/components/profile/data-panel";
 import { NotificationsSection } from "@/components/profile/notifications-section";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
-import { formatDateTime, formatMemoryDate, todayIso } from "@/lib/format";
+import { formatDateTime, formatDateTimeFull, formatMemoryDate, todayIso } from "@/lib/format";
 import { leaveAfterSync } from "@/lib/leave";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -66,15 +66,21 @@ function IdentityCard({ profile, initial }: { profile: Profile; initial: string 
             <Fingerprint className="size-[18px]" aria-hidden="true" />
           </span>
           <div className="min-w-[11rem] flex-1 space-y-1">
-            <p className="text-[12.5px] font-medium text-muted-foreground">{t.account.identity.title}</p>
-            <p className="font-mono text-[15px] leading-6 tracking-wide break-all text-foreground select-all" aria-label={profile.id}>
-              {groups.map((group, i) => (
-                <span key={i} className={i < groups.length - 1 ? "mr-[0.55em] inline-block" : "inline-block"}>
-                  {group}
-                </span>
-              ))}
-            </p>
+            <p className="text-[13px] font-medium text-foreground/90">{t.account.identity.title}</p>
             <p className="text-[12px] leading-5 text-muted-foreground">{t.account.identity.hint}</p>
+            <details className="group text-[12px] text-muted-foreground">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 [&::-webkit-details-marker]:hidden">
+                {t.account.identity.show}
+                <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+              </summary>
+              <p className="mt-1.5 font-mono text-[12.5px] leading-5 break-all text-foreground/90 select-all" aria-label={profile.id}>
+                {groups.map((group, i) => (
+                  <span key={i} className={i < groups.length - 1 ? "mr-[0.55em] inline-block" : "inline-block"}>
+                    {group}
+                  </span>
+                ))}
+              </p>
+            </details>
           </div>
           <Button variant="outline" size="sm" onClick={() => copy(profile.id)} className={cn("shrink-0 max-sm:w-full", failed && "text-destructive")}>
             {failed ? <X /> : copied ? <Check className="text-success" /> : <Copy />}
@@ -248,29 +254,29 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
         <Section title={t.account.info.title}>
           <ProfilePhotoRow profileId={profile.id} faceReady={faceReady} onOpenFace={onOpenFace} />
           {editingBirth ? (
-            <div className="space-y-3 border-b border-border/50 py-4">
-              <Text variant="label">{t.account.info.birthDate}</Text>
-              <DateField
-                label={t.account.info.birthDate}
-                value={birthDraft}
-                onChange={setBirthDraft}
-                min="1900-01-01"
-                max={todayIso()}
-                placeholder={t.account.info.birthPlaceholder}
-                initialMonth={`${new Date().getFullYear() - 30}-01`}
-                todayShortcut={false}
-                className="max-w-xs"
-              />
-              <Text variant="caption">{t.account.info.birthEditHint}</Text>
-              {birthError && (
-                <Alert tone="destructive" onDismiss={() => setBirthError(null)}>
-                  {birthError}
-                </Alert>
-              )}
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => void saveBirth()} disabled={!birthDraft || birthDraft === profile.birthDate || savingBirth}>
-                  {savingBirth && <Loader2 className="animate-spin" />} {t.common.save}
-                </Button>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-border/50 py-4">
+              <div className="min-w-0 flex-1 basis-56 space-y-1">
+                <Text variant="label">{t.account.info.birthDate}</Text>
+                <Text variant="caption">{t.account.info.birthEditHint}</Text>
+                {birthError && (
+                  <Alert tone="destructive" onDismiss={() => setBirthError(null)} className="mt-2">
+                    {birthError}
+                  </Alert>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <DateField
+                  label={t.account.info.birthDate}
+                  value={birthDraft}
+                  onChange={setBirthDraft}
+                  min="1900-01-01"
+                  max={todayIso()}
+                  placeholder={t.account.info.birthPlaceholder}
+                  initialMonth={`${new Date().getFullYear() - 30}-01`}
+                  todayShortcut={false}
+                  align="right"
+                  className="w-52"
+                />
                 <Button
                   variant="ghost"
                   size="sm"
@@ -282,6 +288,9 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
                   }}
                 >
                   {t.common.cancel}
+                </Button>
+                <Button size="sm" onClick={() => void saveBirth()} disabled={!birthDraft || birthDraft === profile.birthDate || savingBirth}>
+                  {savingBirth && <Loader2 className="animate-spin" />} {t.common.save}
                 </Button>
               </div>
             </div>
@@ -325,7 +334,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
               />
             </div>
           </div>
-          <Row label={t.account.info.created} value={formatDateTime(profile.createdAt)} />
+          <Row label={t.account.info.created} value={formatDateTimeFull(profile.createdAt)} />
           <Row label={t.account.info.lastSignIn} value={profile.lastSignedInAt ? formatDateTime(profile.lastSignedInAt) : "—"} />
         </Section>
 

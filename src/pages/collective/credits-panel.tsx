@@ -6,6 +6,7 @@ import { locale, t } from "@/i18n";
 import { formatCredits, formatLedgerCredits, formatInteger } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
@@ -121,9 +122,9 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
     <div className="overflow-hidden rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
       <div ref={listRef} aria-busy={paging} className={cn("flex max-h-[520px] min-h-[160px] flex-col overflow-y-auto transition-opacity scrollbar-thin", paging && "opacity-50")}>
         {!ledger ? (
-          <p className="flex flex-1 items-center justify-center gap-2 text-[12.5px] text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-          </p>
+          <Delayed>
+            <ListSkeleton rows={4} lines={2} lead className="p-2" />
+          </Delayed>
         ) : ledger.items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-8 text-center">
             <ReceiptText className="size-6 text-muted-foreground/60" />

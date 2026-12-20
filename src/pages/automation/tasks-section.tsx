@@ -5,8 +5,11 @@ import { locale, t } from "@/i18n";
 import { api, type AgentTask, type TaskStatus } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PanelError } from "@/components/ui/load-error";
 import { ConfirmStop, type Pending } from "@/components/chat/confirm-stop";
 import { Button } from "@/components/ui/button";
+import { NoResults } from "@/components/ui/no-results";
+import { ValueSkeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
+import { Block, DetailHeader, EmptyState, Facts, ListControls, DetailPending, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 
 const STATUS_FILTERS = ["active", "open", "in_progress", "done", "cancelled", "all"] as const;
 const DUE_FILTERS = ["any", "overdue", "today", "week", "none"] as const;
@@ -103,7 +106,7 @@ function Check2({ task, onToggle }: { task: AgentTask; onToggle: () => void }) {
       aria-label={active ? L.markDone : L.reopen}
       onClick={onToggle}
       className={cn(
-        "grid size-5 shrink-0 cursor-pointer place-items-center rounded-full ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        "hit-44 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
         task.status === "done" ? "bg-success text-background ring-success" : task.status === "cancelled" ? "text-muted-foreground ring-border" : "text-transparent ring-border hover:text-muted-foreground hover:ring-muted-foreground/60",
       )}
     >
@@ -151,12 +154,10 @@ function TaskDetail({ task, onStatus, onCancel, onDelete, onOpenChat }: { task: 
                 <Ban /> {L.cancel}
               </Button>
             )}
+            <Button size="sm" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
+              <Trash2 /> {L.delete}
+            </Button>
           </>
-        }
-        corner={
-          <Button size="icon-sm" variant="ghost" aria-label={L.delete} title={L.delete} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
-            <Trash2 />
-          </Button>
         }
       />
       <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">
@@ -251,6 +252,10 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
   const selected = shown.find((x) => x.id === selectedId) ?? paged.visible[0] ?? null;
   const setStatus = (task: AgentTask, status: TaskStatus) => void act(() => api.taskSetStatus(task.id, status));
   const filtered = view.query.trim() !== "" || view.status !== DEFAULT_VIEW.status || view.due !== "any" || view.person !== "";
+  const narrowed = view.status !== DEFAULT_VIEW.status || view.due !== "any" || view.person !== "";
+  const clear = () => patch({ query: "", status: DEFAULT_VIEW.status, due: "any", person: "" });
+
+  if (tasks === null && failed) return <PanelError title={t.automation.loadFailed.tasks} detail={failed} onRetry={onRetry} />;
 
   return (
     <>
@@ -260,9 +265,10 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
             query={view.query}
             onQuery={(query) => patch({ query })}
             placeholder={L.search}
-            count={L.count(shown.length)}
+            count={tasks === null ? <ValueSkeleton /> : L.count(shown.length)}
             active={filtered}
-            onClear={() => patch({ query: "", status: DEFAULT_VIEW.status, due: "any", person: "" })}
+            narrowed={narrowed}
+            onClear={() => patch({ status: DEFAULT_VIEW.status, due: "any", person: "" })}
             pickers={[
               { label: L.statusLabel, value: view.status, options: STATUS_FILTERS.map((value) => ({ value, label: L.statusFilters[value] })), onChange: (value) => patch({ status: value as StatusFilter }) },
               { label: L.dueLabel, value: view.due, options: DUE_FILTERS.map((value) => ({ value, label: L.dueFilters[value] })), onChange: (value) => patch({ due: value as DueFilter }) },
@@ -272,8 +278,8 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
           />
         }
         list={
-          tasks === null ? <ListPending failed={failed} onRetry={onRetry} /> : shown.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{(tasks ?? []).length === 0 ? L.empty : L.noMatch}</p>
+          tasks === null ? <ListPending lead /> : shown.length === 0 ? (
+            tasks.length === 0 ? <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{L.empty}</p> : <NoResults compact noun={t.common.nouns.task} total={tasks.length} filtered={narrowed} onClear={clear} />
           ) : (
             <ul className="space-y-0.5">
               {paged.visible.map((task) => {
@@ -309,7 +315,7 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
         }
         footer={shown.length > 0 ? <ListFooter range={L.range(paged.first, paged.last, shown.length)} page={paged.current} pageCount={paged.pageCount} onPage={setPage} /> : undefined}
         detail={
-          tasks === null ? null : selected ? (
+          tasks === null ? <DetailPending /> : selected ? (
             <TaskDetail
               task={selected}
               onStatus={(status) => setStatus(selected, status)}

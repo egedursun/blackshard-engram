@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { PenLine, Plus } from "lucide-react";
 
 import type { Photo, Profile, SourceKind, WritingCategory, WritingDto } from "@/lib/api";
@@ -21,12 +21,13 @@ import { DraftBadge, DraftDot } from "@/components/draft-badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { OpensDetail, SplitPage } from "@/components/layout/page";
+import { OpensDetail, SplitPage, FadeScroll } from "@/components/layout/page";
 import { ListToolbar } from "@/components/list-toolbar";
 import { DateField } from "@/components/ui/date-field";
 import { experienceMonth, todayIso } from "@/lib/experiences";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
+import { NoResults } from "@/components/ui/no-results";
 
 const NEW_ID = "new";
 
@@ -252,6 +253,12 @@ export function WritingsPage({
   }
 
   const newHasDraft = draftIds.has(NEW_ID);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || writings.length === 0) return;
+    opened.current = true;
+    if (selectedId === NEW_ID && !initialWritingId && !newHasDraft && filtered.length > 0) setSelectedId(filtered[0].id);
+  }, [selectedId, initialWritingId, newHasDraft, filtered, writings.length, setSelectedId]);
 
   return (
     <SplitPage
@@ -262,7 +269,7 @@ export function WritingsPage({
         <>
           <ListToolbar
             action={
-              <OpensDetail><Button onClick={() => setSelectedId(NEW_ID)} variant={editorId === NEW_ID ? "secondary" : "default"} aria-label={t.writings.page.newWriting} title={t.writings.page.newWriting} className="relative shrink-0">
+              <OpensDetail><Button onClick={() => setSelectedId(NEW_ID)} variant="outline" aria-pressed={editorId === NEW_ID} aria-label={`${t.common.add} · ${t.writings.page.newWriting}`} title={t.writings.page.newWriting} className={cn("relative shrink-0", editorId === NEW_ID && "bg-accent ring-brand-violet/40")}>
                 <Plus /> {t.common.add}
                 {newHasDraft && <DraftDot label={t.writings.page.hasDraft} />}
               </Button></OpensDetail>
@@ -310,16 +317,16 @@ export function WritingsPage({
               ),
             }}
             status={filtersActive ? t.writings.page.countFiltered(filtered.length, writings.length) : t.writings.page.count(writings.length)}
-            onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
+            onClear={filterCount > 0 ? () => setView({ ...DEFAULT_VIEW, sort: view.sort, query: view.query }) : null}
           />
 
-          <div ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-            {filtered.length === 0 ? (
+          <FadeScroll ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+            {filtered.length === 0 && filtersActive ? (
+              <NoResults compact noun={t.common.nouns.writing} total={writings.length} filtered={filterCount > 0} onClear={() => setView({ ...DEFAULT_VIEW, sort: view.sort })} />
+            ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-10 text-center">
                 <PenLine className="size-6 text-muted-foreground" aria-hidden="true" />
-                <Text variant="small">
-                  {filtersActive ? t.writings.page.noMatches : t.writings.page.empty}
-                </Text>
+                <Text variant="small">{t.writings.page.empty}</Text>
               </div>
             ) : (
               <div className="space-y-4">
@@ -374,7 +381,7 @@ export function WritingsPage({
                 ))}
               </div>
             )}
-          </div>
+          </FadeScroll>
           {paged.pageCount > 1 && (
             <Pagination
               page={paged.page}

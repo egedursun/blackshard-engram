@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, RotateCcw, SearchX } from "lucide-react";
+import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, Info } from "lucide-react";
 
 import { api, fileUrl, type AnswerDto, type MemoryDto } from "@/lib/api";
 import { formatClock, formatInteger } from "@/lib/format";
 import { memoryLabel } from "@/lib/memory-when";
 import { isPreview } from "@/lib/preview-flag";
-import { QUESTION_BY_ID } from "@/lib/questions";
+import { QUESTION_BY_ID, questionNumber } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { Pagination } from "@/components/ui/pagination";
@@ -14,6 +14,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { createDetachedAudio } from "@/components/clone/exclusive-audio";
+import { NoResults } from "@/components/ui/no-results";
 
 export const REFERENCE_MIN_MS = 3_000;
 const REFERENCE_CLIP_MS = 25_000;
@@ -67,7 +68,7 @@ export function buildCandidates(answers: Record<string, AnswerDto>, memories: Me
       id: `answer:${a.questionId}`,
       kind: "answer",
       key: a.questionId,
-      label: a.questionId,
+      label: questionNumber(a.questionId),
       context: QUESTION_BY_ID.get(a.questionId)?.text ?? null,
       text: a.editedText ?? a.rawText,
       durationMs: a.durationMs,
@@ -250,23 +251,24 @@ export function VoiceReferencePicker({
         </div>
       </div>
 
+      <p className="flex items-start gap-2 border-b border-border/70 px-3.5 py-2.5 text-[12.5px] leading-5 text-muted-foreground">
+        <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        {t.voice.picker.fitNote}
+      </p>
       <div ref={listRef} role="radiogroup" aria-label={t.voice.picker.listLabel} className="h-[26rem] overflow-y-auto scrollbar-thin">
         {visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <SearchX className="size-6 text-muted-foreground" aria-hidden="true" />
-            <Text variant="small">{t.voice.picker.noMatch}</Text>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setSource("all");
-                setSort("suggested");
-              }}
-              className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-brand-cyan outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <RotateCcw className="size-3.5" /> {t.voice.picker.clearFilters}
-            </button>
-          </div>
+          <NoResults
+            compact
+            noun={t.common.nouns.recording}
+            total={counts.all}
+            filtered={source !== "all"}
+            onClear={() => {
+              setQuery("");
+              setSource("all");
+              setSort("suggested");
+            }}
+            className="h-full justify-center"
+          />
         ) : (
           <ul className="divide-y divide-border/50">
             {visible.map((c) => {
@@ -299,24 +301,6 @@ export function VoiceReferencePicker({
                     onClick={() => onSelect(c)}
                     className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                   >
-                    <span className={cn("min-w-0 flex-1 space-y-1", unusable && "opacity-55")}>
-                      <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5 text-foreground/90">
-                          {c.kind === "answer" ? (
-                            <MessagesSquare className="size-3.5 text-brand-cyan" aria-hidden="true" />
-                          ) : (
-                            <BookHeart className="size-3.5 text-brand-pink" aria-hidden="true" />
-                          )}
-                          <span className={cn(c.kind === "answer" && "font-mono")}>{c.label}</span>
-                        </span>
-                        <span className="font-mono tabular-nums">{formatClock(c.durationMs)}</span>
-                        <FitChip fit={c.fit} />
-                      </span>
-                      {c.context && <span className="line-clamp-1 block text-[12.5px] text-muted-foreground">{c.context}</span>}
-                      <span className={cn("line-clamp-2 block text-[13.5px] leading-5", c.text ? "text-foreground/90" : "text-muted-foreground italic")}>
-                        {c.text ?? t.voice.picker.noText}
-                      </span>
-                    </span>
                     <span
                       aria-hidden="true"
                       className={cn(
@@ -325,6 +309,24 @@ export function VoiceReferencePicker({
                       )}
                     >
                       {selected && <Check className="size-3" strokeWidth={3} />}
+                    </span>
+                    <span className={cn("min-w-0 flex-1 space-y-1", unusable && "opacity-55")}>
+                      <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 text-foreground/90">
+                          {c.kind === "answer" ? (
+                            <MessagesSquare className="size-3.5 text-brand-cyan" aria-hidden="true" />
+                          ) : (
+                            <BookHeart className="size-3.5 text-brand-pink" aria-hidden="true" />
+                          )}
+                          <span>{c.label}</span>
+                        </span>
+                        <span className="tabular-nums">{formatClock(c.durationMs)}</span>
+                        {(c.fit === "short" || c.fit === "tooShort") && <FitChip fit={c.fit} />}
+                      </span>
+                      {c.context && <span className="line-clamp-1 block text-[12.5px] text-muted-foreground">{c.context}</span>}
+                      <span className={cn("line-clamp-2 block text-[13.5px] leading-5", c.text ? "text-foreground/90" : "text-muted-foreground italic")}>
+                        {c.text ?? t.voice.picker.noText}
+                      </span>
                     </span>
                   </button>
                 </li>

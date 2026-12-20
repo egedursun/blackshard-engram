@@ -61,16 +61,16 @@ export function GalleryCard({ total, stats, writingTitles, memoryOwners, experie
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
             {KINDS.map((k) => (
               <span key={k}>
-                {kinds[k]} <span className="font-mono tabular-nums text-foreground">{formatInteger(stats.byKind[k])}</span>
+                {kinds[k]} <span className="tabular-nums text-foreground">{formatInteger(stats.byKind[k])}</span>
               </span>
             ))}
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <Film className="size-3.5" /> {g.videos} <span className="font-mono tabular-nums text-foreground">{formatInteger(videos)}</span>
+              <Film className="size-3.5" /> {g.videos} <span className="tabular-nums text-foreground">{formatInteger(videos)}</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <AudioLines className="size-3.5" /> {g.audio} <span className="font-mono tabular-nums text-foreground">{formatInteger(audio)}</span>
+              <AudioLines className="size-3.5" /> {g.audio} <span className="tabular-nums text-foreground">{formatInteger(audio)}</span>
             </span>
           </div>
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">

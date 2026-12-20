@@ -141,9 +141,35 @@ describe.each(["en", "tr"] as const)("dna page (%s)", (lang) => {
       fireEvent.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav[key]) }));
     }
     await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.findings) }));
-    expect(await screen.findByText(new RegExp(t.dna.topic.loadFailed("Results could not be read").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))).toBeInTheDocument();
+    expect(await screen.findByText(t.dna.topic.failedTitle(t.dna.nav.findings))).toBeInTheDocument();
+    expect(screen.getByText("Results could not be read")).toBeInTheDocument();
+    expect(screen.queryByText(t.dna.summary.findingsNone)).not.toBeInTheDocument();
     await user.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.drugs) }));
     expect(screen.queryByText(/Results could not be read/)).not.toBeInTheDocument();
+  });
+
+  test("a section that fails never shows a reassuring result, on the cards, in the navigation or on its page", async () => {
+    let fail = true;
+    onCommand("dna_section", (args?: Record<string, unknown>) => {
+      if (fail) throw { code: "db", message: "dna_section" };
+      return { section: (args as { section: string }).section, source: null, value: null };
+    });
+    render(<DnaPage profileId={`failing-${lang}`} dna={state()} />);
+    const nav = await screen.findByRole("navigation", { name: t.dna.nav.label });
+    expect(await screen.findByText(t.dna.topic.someFailed)).toBeInTheDocument();
+    const S = t.dna.summary;
+    const N = t.dna.navSub;
+    for (const calm of [S.lineFindingsNone, S.lineRisksNone, S.lineDrugsNone, S.findingsNone, S.drugsNone, S.raisedNone, N.findingsNone, N.drugsNone, N.risks(0)]) {
+      expect(screen.queryByText(calm)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText("0/0")).not.toBeInTheDocument();
+    expect(within(nav).getAllByText(new RegExp(t.ui.loadError.valueUnknown)).length).toBeGreaterThanOrEqual(7);
+    fireEvent.click(within(nav).getByRole("button", { name: new RegExp(t.dna.nav.findings) }));
+    expect(await screen.findByText(t.dna.topic.failedTitle(t.dna.nav.findings))).toBeInTheDocument();
+    expect(screen.queryByText(t.dna.summary.findingsNone)).not.toBeInTheDocument();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: t.common.retry }));
+    await waitFor(() => expect(screen.queryByText(t.dna.topic.failedTitle(t.dna.nav.findings))).not.toBeInTheDocument());
   });
 
   test("before any analysis the page asks for a file and uploads it in chunks after consent", async () => {

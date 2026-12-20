@@ -112,7 +112,7 @@ export function InstallCard({
                     </div>
                   ) : (
                     <RingProgress value={percent} size={52} stroke={5} className="shrink-0">
-                      <span className="font-mono text-[12px] font-semibold tabular-nums">{formatInteger(percent)}</span>
+                      <span className="text-[12px] font-semibold tabular-nums">{formatInteger(percent)}</span>
                     </RingProgress>
                   )}
                   <div className="min-w-0 space-y-0.5">
@@ -120,7 +120,7 @@ export function InstallCard({
                       {active ? (stopping === "pause" ? t.ui.install.pausing : stopping === "cancel" ? t.ui.install.cancelling : stageLabel) : t.ui.install.paused}
                     </Text>
                     {detail && (
-                      <Text variant="caption" className="font-mono tabular-nums">
+                      <Text variant="caption" className="tabular-nums">
                         {detail}
                       </Text>
                     )}

@@ -1,7 +1,6 @@
 import type { Messages } from "../tr";
 
 export const format: Messages["format"] = {
-  date: (y: string, m: string, d: string) => `${m}/${d}/${y}`,
   hoursMinutes: (h: string, m: string) => `${h} hr ${m} min`,
   minutesSeconds: (m: string, s: string) => `${m} min ${s} sec`,
   seconds: (s: string) => `${s} sec`,

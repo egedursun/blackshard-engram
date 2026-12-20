@@ -41,7 +41,7 @@ describe("conversations with other people", () => {
     inLanguages(async () => {
       const view = open("out", outgoing.id);
       expect((await screen.findAllByText(outgoing.title)).length).toBeGreaterThan(0);
-      expect(screen.getByRole("tab", { name: new RegExp(T().tabs.out) })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("radio", { name: new RegExp(T().tabs.out) })).toHaveAttribute("aria-checked", "true");
       expect(await screen.findByRole("button", { name: T().report.button })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: new RegExp(T().block) })).toBeInTheDocument();
       view.unmount();

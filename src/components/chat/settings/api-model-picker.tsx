@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Eye, Loader2, RefreshCw, Search, Wrench } from "lucide-react";
+import { Eye, RefreshCw, Search, Wrench } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ApiModel } from "@/lib/api";
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Choice } from "./fields";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 const MODEL_PAGE = 100;
 
@@ -58,9 +59,9 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
       </div>
       <div ref={box} className="max-h-[252px] space-y-1.5 overflow-y-auto pr-1 scrollbar-thin" role="listbox" aria-label={L.apiModelsLabel}>
         {loading && !models ? (
-          <div className="flex items-center gap-2 px-1 py-4 text-[12.5px] text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" /> {L.loadingModels}
-          </div>
+          <Delayed>
+            <ListSkeleton rows={4} lines={2} />
+          </Delayed>
         ) : error ? (
           <p className="rounded-lg bg-destructive/[0.06] px-3 py-2 text-[12.5px] leading-5 text-destructive ring-1 ring-inset ring-destructive/25">{error}</p>
         ) : filtered.length === 0 ? (
@@ -85,7 +86,7 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
                       <Wrench className="size-3" /> {L.noTools}
                     </span>
                   )}
-                  {formatContext(m.contextLength) && <span className="w-11 text-right font-mono text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextLength)}</span>}
+                  {formatContext(m.contextLength) && <span className="w-11 text-right text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextLength)}</span>}
                 </span>
               }
             />

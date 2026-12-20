@@ -4,7 +4,7 @@ import { dnaMarkerLabels, dnaMarkerTexts } from "./dna-markers";
 
 export const dna = {
   title: "DNA",
-  description: "Ham DNA dosyanı ekle; köken, soy hatları, sağlık riskleri, taşıyıcılık, özellikler ve ilaç yanıtı bilgisayarında bir kez incelenir. Dosya ve sonuçlar hiçbir yere gönderilmez.",
+  description: "Ham DNA dosyanı ekle; köken, sağlık, özellikler ve ilaç yanıtı bilgisayarında incelenir, hiçbir yere gönderilmez.",
   steps: {
     label: "DNA adımları",
     install: "DNA verilerini indir",
@@ -148,7 +148,8 @@ export const dna = {
     openClinvar: "ClinVar'da aç",
     more: (n: number) => `${n} tane daha göster`,
     details: "Ayrıntılar",
-    loadFailed: (detail: string) => `Bu konunun bazı sonuçları okunamadı; gösterilenler eksik olabilir. ${detail}`,
+    someFailed: "Bazı DNA sonuçları yüklenemedi",
+    failedTitle: (topic: string) => `${topic} yüklenemedi`,
   },
   nav: {
     label: "DNA konuları",
@@ -188,7 +189,6 @@ export const dna = {
   summary: {
     title: "Özet",
     lead: "DNA'ndan çıkanların en önemlileri. Bir karta dokunarak ayrıntısına geç.",
-    lineFindings: "Hekimle konuşulacaklar pembe, taşıyıcılıklar camgöbeği.",
     lineFindingsNone: "Hastalık yapıcı sayılan bir varyant taşımıyorsun.",
     lineRisksTop: "En belirgin yatkınlıkların:",
     lineRisksNone: "Güçlü ve orta skorlarda ortalamanın belirgin üstünde değilsin.",

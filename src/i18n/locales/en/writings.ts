@@ -17,9 +17,10 @@ export const writings: Messages["writings"] = {
   page: {
     title: "Writings",
     description: "Your messages, emails, posts, poems, code: everything you've written.",
+    newEyebrow: "Writings · new entry",
     newWriting: "New writing",
     hasDraft: "Draft",
-    searchPlaceholder: "Search text, title or place",
+    searchPlaceholder: "Search writings",
     searchLabel: "Search writings",
     filterByCategory: "Filter by category",
     all: (n: string) => `Every category (${n})`,
@@ -66,7 +67,7 @@ export const writings: Messages["writings"] = {
     titleLabel: "Title (optional)",
     titlePlaceholder: "A short title",
     platformLabel: "Where (optional)",
-    platformPlaceholder: "Where it was published or sent",
+    platformPlaceholder: "Where it appeared",
     writtenOn: "Date written",
     dateInfo: "Date information",
     dateModes: {

@@ -12,6 +12,7 @@ import { Toggle } from "@/components/chat/toggle";
 import { EngineSection, type Engine } from "@/components/engine-section";
 import { MemoryIndexProgress } from "@/components/memory-index-progress";
 import { Button } from "@/components/ui/button";
+import { LoadNotice } from "@/components/ui/load-error";
 
 const ENGINE: Engine<PerceptionStatus> = {
   kind: "perception",
@@ -143,7 +144,7 @@ function Perception() {
     load();
     return subscribe(api.onPerceptionChanged(setStatus));
   }, [load]);
-  if (!status) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  if (!status) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
   return (
     <EngineSection copy={t.chat.settings.media.perception} engine={ENGINE} status={status} onStatus={setStatus}>
       <Indexing status={status} />

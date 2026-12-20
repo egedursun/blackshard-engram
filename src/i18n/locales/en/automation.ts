@@ -5,11 +5,18 @@ import type { Messages } from "../tr";
 
 export const automation: Messages["automation"] = {
   title: "Tasks",
-  description: (name: string) => `Work carried on over time for ${name}, and conversations that start by themselves. Your digital clone sets them up in chat; here you watch, change and stop them.`,
+  description: (name: string) => `Work carried on over time for ${name}, and conversations that start by themselves; watch and stop them here.`,
+  loadFailed: {
+    tasks: "Couldn't load tasks",
+    triggers: "Couldn't load triggers",
+    proactive: "Couldn't load reaching-out settings",
+    runs: "Couldn't load the run history",
+    writings: "Couldn't load what it wrote",
+  },
   tiles: {
     tasks: { label: "Tasks", value: (n: number) => `${n} open`, sub: (done: number, cancelled: number, total: number) => (total ? [`${done} done`, cancelled ? `${cancelled} cancelled` : null, `of ${total}`].filter(Boolean).join(" · ") : "No tasks yet") },
     triggers: { label: "Triggers", value: (n: number) => `${n} active`, sub: (next: string | null) => (next ? `Next run ${next}` : "No runs planned") },
-    proactive: { label: "Reaching out", on: "On", off: "Off", sub: (every: string | null, next: string | null) => (every ? `Thinks it over ${every.toLowerCase()}${next ? ` · next ${next}` : ""}` : "Only answers when someone writes") },
+    proactive: { short: "Reaching out", label: "Reaching out", on: "On", off: "Off", sub: (every: string | null, next: string | null) => (every ? `Thinks it over ${every.toLowerCase()}${next ? ` · next ${next}` : ""}` : "Only answers when someone writes") },
   },
   tasks: {
     title: "Tasks",
@@ -74,12 +81,13 @@ export const automation: Messages["automation"] = {
     hint: "Conversations that start by themselves at a time, on a schedule or when something happens. They run while BlackShard is running and the profile isn't locked, in the background too; a run missed while the profile was locked or BlackShard was closed happens once when the profile opens.",
     empty: "No triggers yet. Set one up, or ask your digital clone for something like “every morning at 9…”.",
     add: "New trigger",
+    lastFailed: "The last run ended with an error",
     addShort: "New",
     emptyTitle: "No triggers yet",
     kinds: { at: "Once", cron: "Schedule", webhook: "Web address", folder: "Folder", watch: "Watch" },
     kindHints: {
       at: "Runs once on the day and time you choose.",
-      cron: "Runs on the schedule of a cron expression, in local time.",
+      cron: "Runs again and again on the schedule you choose, in local time.",
       webhook: "Once it's set up, it gets a secret web address of its own. It runs when another program sends a POST request to that address; what was sent is added to the event.",
       folder: "Runs when files are added, changed or removed in the folder.",
       watch: "A command runs in the background, or a WebSocket address is listened to; every new line or message is an event. Events wake your digital twin at most once a minute, gathered together. When the command ends, so does the watch.",
@@ -181,7 +189,7 @@ export const automation: Messages["automation"] = {
     description: "Say when it runs and what your digital clone should do then.",
     name: "Name",
     namePlaceholder: "For example Morning summary",
-    kind: "When",
+    kind: "Trigger",
     at: "Day and time",
     cronPlaceholder: "0 9 * * 1-5",
     schedule: {

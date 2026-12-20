@@ -1,6 +1,6 @@
 export const face = {
   title: "Yüz klonu",
-  description: "Tek bir fotoğraftan kendi 3B yüzünü oluştur. Sohbette yanıtlar okunurken ise profil fotoğrafın konuşur. Model, fotoğraf ve klon bilgisayarında kalır.",
+  description: "Tek fotoğraftan 3B yüzünü oluştur; sohbette profil fotoğrafın konuşur. Model, fotoğraf ve klon bilgisayarında kalır.",
   stages: {
     start: "Yüz motoru başlatılıyor",
     load: "Modeller yükleniyor",
@@ -133,7 +133,8 @@ export const face = {
     liveCheck: "Anlık kontrol",
     liveCheckIdle: "Kamera açılınca ışık ve netlik burada kontrol edilir.",
     windowTip: "En iyi sonuç için bir pencerenin karşısına geç; ışık yüzüne önden gelsin.",
-    timer: "3 saniye sonra çek",
+    timerShort: "3 sn sonra",
+    shootNeedsCamera: "Çekmek için önce kamerayı aç.",
     cancelTimer: "Zamanlayıcıyı iptal et",
     now: "Şimdi çek",
     dropTitle: "Fotoğrafı buraya sürükle",

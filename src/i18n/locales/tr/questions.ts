@@ -2,6 +2,7 @@ import { plural } from "@/i18n/runtime";
 import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const questions = {
+  number: (n: number) => `Soru ${n.toLocaleString("tr-TR")}`,
   page: {
     title: "Sorular",
     description: "Hayatını, değerlerini ve düşüncelerini anlatan sorular. Sesli ya da yazılı cevap ver.",

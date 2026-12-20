@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Loader2, Pencil, Trash2 } from "lucide-react";
 
 import { api, toBackendError, type Photo } from "@/lib/api";
 import { formatInteger, formatMemoryDate, todayIso } from "@/lib/format";
@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
 import { SpecterVisibility } from "@/components/specter-visibility";
 import { LightboxShell, isInFloatingPanel } from "@/components/lightbox-shell";
+import { questionNumber } from "@/lib/questions";
 
 interface Props {
   photos: Photo[];
@@ -226,7 +227,7 @@ export function PhotoLightbox({
         if (next >= 0 && next < photos.length) onIndexChange(next);
       }}
       leading={
-        <Text variant="caption" className="font-mono tabular-nums">
+        <Text variant="caption" className="tabular-nums">
           {t.photos.lightbox.position(formatInteger(index! + 1), formatInteger(photos.length))}
         </Text>
       }
@@ -234,32 +235,32 @@ export function PhotoLightbox({
         <>
           {isMemory && onOpenMemory && (
             <Button variant="outline" size="sm" onClick={() => onOpenMemory(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToMemory}
+              <ArrowRight /> {t.photos.lightbox.goToMemory}
             </Button>
           )}
           {isWriting && onOpenWriting && (
             <Button variant="outline" size="sm" onClick={() => onOpenWriting(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToWriting}
+              <ArrowRight /> {t.photos.lightbox.goToWriting}
             </Button>
           )}
           {photo.ownerKind === "experience" && onOpenExperience && (
             <Button variant="outline" size="sm" onClick={() => onOpenExperience(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToExperience}
+              <ArrowRight /> {t.photos.lightbox.goToExperience}
             </Button>
           )}
           {photo.ownerKind === "person" && onOpenPerson && (
             <Button variant="outline" size="sm" onClick={() => onOpenPerson(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToPerson}
+              <ArrowRight /> {t.photos.lightbox.goToPerson}
             </Button>
           )}
           {photo.ownerKind === "anecdote" && onOpenAnecdote && (
             <Button variant="outline" size="sm" onClick={() => onOpenAnecdote(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToAnecdote}
+              <ArrowRight /> {t.photos.lightbox.goToAnecdote}
             </Button>
           )}
           {photo.ownerKind === "answer" && onOpenQuestion && (
             <Button variant="outline" size="sm" onClick={() => onOpenQuestion(photo.questionId)}>
-              <ExternalLink /> {t.photos.lightbox.goToQuestion}
+              <ArrowRight /> {t.photos.lightbox.goToQuestion}
             </Button>
           )}
         </>
@@ -308,7 +309,7 @@ export function PhotoLightbox({
               </Text>
               {question && (
                 <Text variant="caption" className="mt-1 font-mono">
-                  {photo.questionId} · {question.text}
+                  {questionNumber(photo.questionId)} · {question.text}
                 </Text>
               )}
               {isMemory && memoryOwners?.[photo.ownerKey] && (

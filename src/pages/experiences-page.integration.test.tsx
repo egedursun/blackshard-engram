@@ -63,6 +63,37 @@ afterEach(() => {
 describe.each(["tr", "en"] as const)("experiences page (%s)", (lang) => {
   beforeEach(() => setDeviceLanguage(lang));
 
+  test("a list that fails to load names what failed, never keeps loading beside it, and retries", async () => {
+    let fail = true;
+    backend([E1], {
+      experiences_list: () => {
+        if (fail) throw { code: "io", message: "experiences_list" };
+        return { items: [E1], progress: [], modelsReady: true, transcriberReady: true };
+      },
+      experience_resume: () => {
+        if (fail) throw { code: "io", message: "experience_resume" };
+        return null;
+      },
+    });
+    renderPage();
+    expect(await aside().findByText(t.experiences.page.loadFailed)).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: t.common.loading })).not.toBeInTheDocument();
+    expect(aside().getAllByRole("alert")).toHaveLength(1);
+    fail = false;
+    await userEvent.click(aside().getByRole("button", { name: t.common.retry }));
+    await waitFor(() => expect(aside().queryByText(t.experiences.page.loadFailed)).not.toBeInTheDocument());
+  });
+
+  test("unfinished transcripts that cannot resume say so above the list", async () => {
+    backend([E1], {
+      experience_resume: () => {
+        throw { code: "io", message: "experience_resume" };
+      },
+    });
+    renderPage();
+    expect(await aside().findByText(t.experiences.page.resumeFailedTitle)).toBeInTheDocument();
+  });
+
   test("lists experiences by month, opens the newest and shows its dialogue", async () => {
     backend([E2, E1]);
     const user = userEvent.setup();
@@ -126,8 +157,12 @@ describe("experience editing", () => {
     const user = userEvent.setup();
     renderPage();
     expect(await screen.findByText(t.experiences.view.failedTitle)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: t.common.retry }));
+    expect(aside().getByText(t.experiences.list.failed)).toBeInTheDocument();
+    await user.click(aside().getByRole("button", { name: t.common.retry }));
     await waitFor(() => expect(commandCalls("experience_retry")[0]?.args).toEqual({ id: "e3" }));
+    const inDetail = screen.getAllByRole("button", { name: t.common.retry }).find((b) => !aside().queryAllByRole("button").includes(b));
+    await user.click(inDetail as HTMLElement);
+    await waitFor(() => expect(commandCalls("experience_retry")).toHaveLength(2));
     await user.click(aside().getByText(experienceShortDate("2026-01-01"), { exact: false }));
     expect(await screen.findByText(t.experiences.stage.transcribing)).toBeInTheDocument();
     expect(screen.getByText(t.experiences.percent(50))).toBeInTheDocument();
@@ -144,10 +179,14 @@ describe("experience import", () => {
     const user = userEvent.setup();
     renderPage();
     expect(await aside().findByText(t.experiences.page.empty)).toBeInTheDocument();
-    await user.click(aside().getByRole("button", { name: t.experiences.page.pasteAria }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: new RegExp(t.experiences.page.pasteAria) }));
+    expect(screen.getByText(t.experiences.importPanel.pasteNeedText)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: t.common.add }).find((b) => !document.querySelector("aside")?.contains(b))).toBeDisabled();
     await user.type(screen.getByLabelText(t.experiences.importPanel.pasteLabel), "Ben: Merhaba{Enter}Annem: Selam");
+    expect(screen.getByText(t.experiences.importPanel.pasteReady)).toBeInTheDocument();
     expect(screen.getByText(t.experiences.importPanel.speakersFound)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: t.common.add }));
+    await user.click(screen.getAllByRole("button", { name: t.common.add }).find((b) => !document.querySelector("aside")?.contains(b)) as HTMLElement);
     await waitFor(() => expect(commandCalls("experience_import_text")).toHaveLength(1));
     expect(commandCalls("experience_import_text")[0]?.args).toMatchObject({ text: "Ben: Merhaba\nAnnem: Selam", time: null });
   });
@@ -166,7 +205,8 @@ describe("experience import", () => {
     const user = userEvent.setup();
     renderPage();
     await aside().findByText(t.experiences.page.count(1));
-    await user.click(aside().getByRole("button", { name: t.experiences.page.import }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: new RegExp(t.experiences.page.addFiles) }));
     expect(await screen.findByText(t.experiences.importPanel.title)).toBeInTheDocument();
     expect(screen.getByText(t.experiences.importPanel.duplicate)).toBeInTheDocument();
     expect(screen.getByText("Unsupported file")).toBeInTheDocument();

@@ -9,13 +9,9 @@ import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import {
-  MEMORY_FILTER,
   NO_DATE,
-  PAGE_SIZES,
   SORT_KEYS,
-  STANDALONE_FILTER,
   TABS,
-  WRITING_FILTER,
   effectivePart,
   hasPartFilter,
   isYearTab,
@@ -77,7 +73,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
 
   return (
     <div className="flex flex-col gap-4 border-b border-border/60 pt-4">
-      <div className="flex flex-col-reverse gap-3 border-b border-border/60 md:flex-row md:items-end md:justify-between md:gap-6">
+      <div className="flex flex-col gap-3 border-b border-border/60 md:flex-row md:items-end md:justify-between md:gap-6">
         <div role="tablist" aria-label={t.gallery.mediaTabsLabel} className="flex min-w-0 gap-x-7 overflow-x-auto [scrollbar-width:none] max-md:gap-x-1">
           {MEDIA_TABS.map((m, i) => {
             const active = m === view.media;
@@ -97,7 +93,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
                 onClick={() => onChange({ media: m, partFilter: "", year: "" })}
                 onKeyDown={(e) => onMediaKeyDown(e, i)}
                 className={cn(
-                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:flex-1 max-md:justify-center max-md:gap-1.5 max-md:text-[14px]",
+                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:flex-1 max-md:justify-center max-md:gap-1.5 max-md:text-[14px]",
                   active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -110,15 +106,16 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
             );
           })}
         </div>
-        <Button size="sm" onClick={onAdd} className="shrink-0 self-end md:mb-2.5">
+        <Button size="sm" onClick={onAdd} className="shrink-0 max-md:mb-3 max-md:w-full md:mb-2.5 md:self-end">
           <AddIcon /> {t.gallery.addMemory[view.media]}
         </Button>
       </div>
-      <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+      <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none max-md:[mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-32px),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
         {TABS.map((x, i) => {
           const active = x.key === tab;
           const Icon = x.key === "standalone" ? MEDIA_ICONS[view.media] : SOURCE_ICONS[x.key];
           const empty = counts[x.key] === 0 && !active;
+          if (empty && i > 0) return null;
           return (
             <button
               key={x.key}
@@ -132,9 +129,9 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
               onClick={() => onChange({ tab: x.key })}
               onKeyDown={(e) => onSourceKeyDown(e, i)}
               className={cn(
-                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11",
                 active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
-                empty && "opacity-60",
+                empty && "opacity-80",
               )}
             >
               <Icon className={cn("size-3.5", active ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
@@ -147,7 +144,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 pb-4 md:grid-cols-4 md:pb-5 xl:grid-cols-[minmax(0,1fr)_168px_168px_168px_128px] xl:items-center">
+      <div className="grid grid-cols-2 gap-3 pb-4 md:pb-5 md:grid-cols-[minmax(0,1fr)_168px_168px_168px] xl:items-center">
         <div className="col-span-full flex gap-2 xl:col-span-1">
           <SearchField value={view.query} onChange={(v) => onChange({ query: v })} placeholder={t.gallery.searchPlaceholder[view.media]} label={t.gallery.searchLabel} className="min-w-0 flex-1" />
           <button
@@ -178,12 +175,9 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
             <option value="">{t.gallery.allParts}</option>
             {QUESTION_TREE.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.id} · {p.title}
+                {p.title}
               </option>
             ))}
-            {tab === "all" && <option value={STANDALONE_FILTER}>{t.gallery.standaloneTab[view.media]}</option>}
-            {tab === "all" && <option value={MEMORY_FILTER}>{t.gallery.tabs.memories}</option>}
-            {tab === "all" && <option value={WRITING_FILTER}>{t.gallery.tabs.writings}</option>}
           </Select>
         )}
         <Select aria-label={t.gallery.filterByCaption} value={view.captionFilter} onChange={(e) => onChange({ captionFilter: e.target.value as CaptionFilter })}>
@@ -195,13 +189,6 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
           {SORT_KEYS.map((k) => (
             <option key={k} value={k}>
               {t.gallery.sorts[k]}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label={t.gallery.perPage} value={view.pageSize} onChange={(e) => onChange({ pageSize: Number(e.target.value) })}>
-          {PAGE_SIZES.map((n) => (
-            <option key={n} value={n}>
-              {t.gallery.perPageOption(n)}
             </option>
           ))}
         </Select>

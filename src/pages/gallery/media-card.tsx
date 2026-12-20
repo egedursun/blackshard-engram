@@ -3,13 +3,12 @@ import { AudioLines, Film } from "lucide-react";
 
 import { fileUrl, type MediaItem } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
-import { t } from "@/i18n";
 import { AudioPlayer } from "@/components/media-player";
 import { IconFill, TileCard, TileFrame, TileText, VideoFill } from "@/components/tile-card";
 import { whenOf } from "@/pages/gallery/photo-card";
 
 function MediaText({ item, label, category }: { item: MediaItem; label: string | null; category: string }) {
-  return <TileText top={[category, whenOf(item.takenOn, item.createdAt)]} title={item.caption ?? t.gallery.noCaption} titleMuted={!item.caption} detail={label} foot={[item.originalName, formatBytes(item.byteSize)]} />;
+  return <TileText top={[category, whenOf(item.takenOn, item.createdAt)]} title={item.caption ?? label ?? item.originalName} titleMuted={!item.caption} detail={label} foot={[item.caption || label ? item.originalName : "", formatBytes(item.byteSize)]} />;
 }
 
 export const VideoCard = memo(function VideoCard({ item, label, category, onOpen }: { item: MediaItem; label: string | null; category: string; onOpen: (id: string) => void }) {

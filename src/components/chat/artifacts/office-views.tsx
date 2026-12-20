@@ -6,6 +6,7 @@ import { api, type DeckBlock, type DeckSlide, type SheetValue } from "@/lib/api"
 import { cn } from "@/lib/utils";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
 function useParsed<T>(text: string, parse: (text: string) => Promise<T>): { value: T | null; error: string | null; retry: () => void } {
   const [value, setValue] = useState<T | null>(null);
@@ -105,9 +106,9 @@ export function SlidesView({ text }: { text: string }) {
   if (!slides && parsed.error) return <InlineError message={parsed.error} onRetry={parsed.retry} className="p-8" />;
   if (!slides) {
     return (
-      <p className="flex items-center gap-2 p-8 text-[13px] text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-      </p>
+      <Delayed>
+        <PanelSkeleton lines={6} className="p-8" />
+      </Delayed>
     );
   }
   if (count === 0) return <p className="p-8 text-[13px] text-muted-foreground">{L.empty}</p>;
@@ -192,7 +193,7 @@ function delimiterOf(text: string): string {
   return semicolons > commas ? ";" : ",";
 }
 
-function parseRows(text: string): string[][] {
+export function parseRows(text: string): string[][] {
   const split = delimiterOf(text);
   const rows: string[][] = [];
   let row: string[] = [];

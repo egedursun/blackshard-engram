@@ -14,9 +14,10 @@ export const writings = {
   page: {
     title: "Yazıtlar",
     description: "Mesajların, e-postaların, gönderilerin, şiirlerin, kodların; yazdığın her şey.",
+    newEyebrow: "Yazıtlar · yeni kayıt",
     newWriting: "Yeni yazıt",
     hasDraft: "Taslak var",
-    searchPlaceholder: "Metin, başlık veya yer ara",
+    searchPlaceholder: "Yazıtlarda ara",
     searchLabel: "Yazıtlarda ara",
     filterByCategory: "Kategoriye göre filtrele",
     all: (n: string) => `Her kategori (${n})`,
@@ -63,7 +64,7 @@ export const writings = {
     titleLabel: "Başlık (isteğe bağlı)",
     titlePlaceholder: "Kısa bir başlık",
     platformLabel: "Nerede (isteğe bağlı)",
-    platformPlaceholder: "Yazının yayımlandığı ya da gönderildiği yer",
+    platformPlaceholder: "Nerede yayımlandı?",
     writtenOn: "Yazıldığı tarih",
     dateInfo: "Tarih bilgisi",
     dateModes: {

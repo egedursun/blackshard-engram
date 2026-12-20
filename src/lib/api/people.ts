@@ -84,6 +84,7 @@ function anecdoteHeaders(anecdoteId: string, when: string, teller: string | null
 
 export const peopleApi = {
   peopleAll: () => call<PersonRecord[]>("people_all"),
+  peopleSearch: (query: string, offset: number, limit: number) => call<{ items: PersonRecord[]; total: number }>("people_search", { query, offset, limit }),
   personCreate: (person: PersonInput) => call<PersonRecord>("person_create", { person }),
   personUpdate: (id: string, person: PersonInput) => call<PersonRecord>("person_update", { id, person }),
   personDelete: (id: string) => call<void>("person_delete", { id }),

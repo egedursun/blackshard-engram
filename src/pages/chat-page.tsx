@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
-import { AlertCircle, ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff, X } from "lucide-react";
+import { ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import { locale, t } from "@/i18n";
@@ -60,7 +60,7 @@ import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, ClipSwitc
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
 import { useAction } from "@/lib/use-action";
-import { InlineError } from "@/components/ui/inline-error";
+import { LoadNotice } from "@/components/ui/load-error";
 
 export function ChatPage({
   profileId,
@@ -94,7 +94,7 @@ export function ChatPage({
   const chat = useChat({ profileId, query, tab, onTurnDone: (m) => autoSpeak.current(m), onReveal: () => pin.current() });
   const scroll = useStickToBottom(chat.running || chat.sending);
   pin.current = scroll.pin;
-  const { settings, setSettings, settingsRef, codexNames, update } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
+  const { settings, setSettings, settingsRef, codexNames, update, loadError: settingsError, reload: reloadSettings } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
   const engrave = useEngrave({ onError: chat.fail });
   const chatSpecters = useChatSpecters(engrave.status);
   const talk = useTalkStatus(faceStatus?.ready === true);
@@ -289,7 +289,10 @@ export function ChatPage({
   }, [thread?.view, threadKind, messages]);
   const isRunning = useCallback((id: string) => streaming.has(id) || (id === activeId && running), [streaming, activeId, running]);
 
-  const disabledReason = !connections.ready || !settings
+  const checkFailed = (!connections.ready && Boolean(connections.claude.error || connections.codex.error)) || (!settings && settingsError !== null);
+  const disabledReason = checkFailed
+    ? P.disabled.checkFailed
+    : !connections.ready || !settings
     ? P.disabled.checking
     : !connections.anyConnected
       ? P.disabled.connectFirst
@@ -305,8 +308,14 @@ export function ChatPage({
 
   const initial = name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
   const preparing = speech !== null && speech.phase !== "play";
-  const twinState: { label: string; tone: TwinTone } = !connected
+  const twinState: { label: string; tone: TwinTone } = checkFailed
+    ? { label: P.twin.checkFailed, tone: "muted" }
+    : !connections.ready || !settings
+    ? { label: P.twin.checking, tone: "busy" }
+    : !connected
     ? { label: P.twin.notConnected, tone: "muted" }
+    : search.status === null
+    ? { label: P.twin.checking, tone: "busy" }
     : !memoryReady
       ? { label: P.twin.memoryPreparing, tone: "busy" }
       : speech?.phase === "play"
@@ -335,6 +344,7 @@ export function ChatPage({
         state={twinState}
         progress={preparing ? voice.progress : null}
         sessionCount={chat.sessionTotal}
+        countFailed={chat.sessionTotal === null && chat.listError !== null}
         hasVoice={Boolean(voiceClone)}
       />
       <div className="flex items-center gap-2">
@@ -374,7 +384,7 @@ export function ChatPage({
           }}
         />
       )}
-      <SessionList people={talkPeople} standings={tab === "in" ? standings : undefined} emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
+      <SessionList ready={chat.sessionsReady} searching={chat.searching} error={chat.listError} onRetry={() => void chat.reloadSessions()} onClearQuery={() => setQuery("")} people={talkPeople} standings={tab === "in" ? standings : undefined} emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
     </>
   );
 
@@ -424,13 +434,13 @@ export function ChatPage({
                 type="button"
                 onClick={() => (artifacts.view ? artifacts.close() : artifacts.library())}
                 aria-pressed={artifacts.view !== null}
-                aria-label={t.chat.artifacts.open}
                 className={cn(
-                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:hidden",
+                  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:hidden",
                   artifacts.view ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/35" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
                 )}
               >
-                <Library className="size-4" />
+                <Library className="size-4" aria-hidden="true" />
+                {t.chat.artifacts.library}
               </button>
               </Tip>
               )}
@@ -481,12 +491,13 @@ export function ChatPage({
                 type="button"
                 onClick={() => openSettings(connected ? undefined : "connection")}
                 className={cn(
-                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:size-8 max-md:justify-center max-md:px-0",
                   connected || !connections.ready ? "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground" : "bg-warning/[0.07] text-warning ring-warning/30 hover:bg-warning/[0.12]",
                 )}
                 aria-label={`${P.settings} · ${modelChip}`}
               >
-                <Settings2 className="size-4" />
+                <Settings2 className="size-4" aria-hidden="true" />
+                <span className="max-md:sr-only">{P.settings}</span>
               </button>
               </Tip>
               )}
@@ -514,7 +525,7 @@ export function ChatPage({
                     profileId={profileId}
                     name={name}
                     initial={initial}
-                    memoryReady={memoryReady}
+                    memoryReady={memoryReady || search.status === null}
                     disabled={disabledReason !== null || sending}
                     speaker={activeSession?.speaker ?? null}
                     onSpeaker={(speaker) => chat.setSpeaker(activeId, speaker)}
@@ -606,16 +617,17 @@ export function ChatPage({
                   onOpenTasks={onOpenTasks}
                   yielding={questions.pending.length > 0 || approvals.pending.length > 0}
                 />
-                <InlineError
-                  message={approvals.error ?? questions.error ?? connections.apis.loadError ?? engrave.loadError}
+                {(settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? engrave.loadError) && <LoadNotice
+                  title={P.partsFailed}
+                  detail={settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? engrave.loadError}
                   onRetry={() => {
+                    reloadSettings();
                     approvals.reload();
                     questions.reload();
                     connections.apis.reload();
                     void engrave.refresh();
                   }}
-                  className="px-1"
-                />
+                />}
                 {questions.pending[0] && <QuestionBar question={questions.pending[0]} waiting={questions.pending.length} name={name} onAnswer={questions.answer} />}
                 {approvals.pending[0] && <ApprovalBar approval={approvals.pending[0]} waiting={approvals.pending.length} name={name} onDecide={approvals.decide} />}
               {frame && <ComputerLive frame={frame} name={name} onStop={chat.stop} />}
@@ -626,23 +638,15 @@ export function ChatPage({
                 </div>
               )}
               {notice && (
-                  <div className="flex items-start gap-2 rounded-xl bg-destructive/[0.07] px-3 py-2 text-[12.5px] text-destructive ring-1 ring-inset ring-destructive/25" role="alert">
-                    <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 whitespace-pre-line [overflow-wrap:anywhere]">{notice}</span>
-                    <button
-                      type="button"
-                      aria-label={t.common.close}
-                      title={t.common.close}
-                      className="-my-0.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-md outline-none transition-colors hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => {
-                        chat.setError(null);
-                        voice.clearError();
-                      }}
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                )}
+                <LoadNotice
+                  title={P.actionFailed}
+                  detail={notice}
+                  onDismiss={() => {
+                    chat.setError(null);
+                    voice.clearError();
+                  }}
+                />
+              )}
                 {threadKind === "in" ? (
                   <ReadOnlyNote />
                 ) : threadKind === "h2a" && thread && thread.specters?.length === 0 ? null : threadKind === "h2a" && thread ? (
