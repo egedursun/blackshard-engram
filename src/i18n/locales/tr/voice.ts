@@ -145,6 +145,7 @@ export const voice = {
     range: (from: string, to: string, total: string) => `${from}–${to} / ${total} deneme`,
   },
   picker: {
+    fitNote: "25 saniyeden uzun kayıtlarda en net, en fazla 25 saniyelik bölüm kendiliğinden seçilir. Yalnızca kısa kayıtlar işaretlenir.",
     fit: {
       ideal: { label: "Uygun", hint: "Süresi klon için ideal; kaydın tamamı kullanılır." },
       trim: { label: "Kırpılacak", hint: "25 saniyeden uzun. İlk 45 saniyedeki en net, en fazla 25 saniyelik bölüm otomatik seçilip kullanılır." },

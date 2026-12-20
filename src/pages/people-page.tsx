@@ -3,7 +3,7 @@ import { CalendarDays, Contact, Plus, X } from "lucide-react";
 
 import { api, type AnecdoteDto, type Photo, type PersonRecord, type Profile, type VcardResult } from "@/lib/api";
 import { anecdoteAdapter } from "@/lib/entries";
-import { compareMemories, parseWhen, resolveWhen, spanContext, whenLabel } from "@/lib/memory-when";
+import { compareMemories, parseWhen, resolveWhen, spanContext, whenLabel, whenTitle } from "@/lib/memory-when";
 import { anecdoteText, compareNames, digits, fold, matchesQuery, personHaystack, photoOf } from "@/lib/people";
 import { prefs } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -492,11 +492,11 @@ export function PeoplePage({
     <div className="space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-5 pt-2">
         <div className="min-w-0 space-y-2">
-          <Text variant="caption" className="tabular-nums text-brand-lavender/90">
+          <Text variant="caption" className="tabular-nums">
             {caption}
           </Text>
           <Text as="h2" variant="question">
-            {whenLabel(when)}
+            {whenTitle(when)}
           </Text>
         </div>
         <Button variant="outline" size="sm" onClick={() => setEditingWhen(true)} disabled={editorBusy} className="gap-2">

@@ -17,6 +17,7 @@ import {
   spanText,
   whenLabel,
   type WhenParts,
+  whenTitle,
 } from "@/lib/memory-when";
 
 afterEach(() => setDeviceLanguage("tr"));
@@ -246,5 +247,15 @@ describe("ordering and filters", () => {
     expect(overlaps(x, "", "2003-03-01")).toBe(true);
     expect(overlaps(x, "", "2003-02-28")).toBe(false);
     expect(overlaps(x, "2003-04-01", "2003-04-02")).toBe(true);
+  });
+});
+
+describe("whenTitle", () => {
+  test("a single day reads in words, anything vaguer keeps its label", () => {
+    setDeviceLanguage("tr");
+    expect(whenTitle("2026-12-20")).toBe("20 Aralık 2026");
+    expect(whenTitle("2003-07")).toBe(whenLabel("2003-07"));
+    setDeviceLanguage("en");
+    expect(whenTitle("2026-12-20")).toBe("December 20, 2026");
   });
 });

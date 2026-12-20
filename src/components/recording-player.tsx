@@ -151,7 +151,7 @@ export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
           className={cn(
             "h-8 min-w-[46px] shrink-0 cursor-pointer rounded-lg px-2 font-mono text-[12px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 @[26rem]:h-9 @[26rem]:min-w-[56px] @[26rem]:px-2.5 @[26rem]:text-[12.5px]",
             speedIndex === 1
-              ? "bg-accent text-muted-foreground hover:text-foreground"
+              ? "bg-transparent text-foreground/85 ring-1 ring-inset ring-border hover:bg-accent/60 hover:text-foreground"
               : "bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30",
           )}
         >

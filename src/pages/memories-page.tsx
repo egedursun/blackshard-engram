@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api, type MemoryDto, type Photo, type Profile } from "@/lib/api";
 import { memoryAdapter } from "@/lib/entries";
 import { formatMemoryDate } from "@/lib/format";
-import { compareMemories, overlaps, parseWhen, resolveWhen, spanContext, whenLabel, type Span } from "@/lib/memory-when";
+import { compareMemories, overlaps, parseWhen, resolveWhen, spanContext, whenLabel, whenTitle, type Span } from "@/lib/memory-when";
 import { cn, prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { usePersistentState } from "@/lib/use-persistent-state";
@@ -299,7 +299,7 @@ export function MemoriesPage({
               {caption}
             </Text>
             <Text as="h2" variant="question">
-              {whenLabel(when)}
+              {whenTitle(when)}
             </Text>
           </div>
           <div className="flex items-center gap-1.5">

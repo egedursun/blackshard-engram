@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, RotateCcw, SearchX } from "lucide-react";
+import { AlertTriangle, BookHeart, Check, Loader2, MessagesSquare, Pause, Play, RotateCcw, SearchX, Info } from "lucide-react";
 
 import { api, fileUrl, type AnswerDto, type MemoryDto } from "@/lib/api";
 import { formatClock, formatInteger } from "@/lib/format";
@@ -250,6 +250,10 @@ export function VoiceReferencePicker({
         </div>
       </div>
 
+      <p className="flex items-start gap-2 border-b border-border/70 px-3.5 py-2.5 text-[12.5px] leading-5 text-muted-foreground">
+        <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        {t.voice.picker.fitNote}
+      </p>
       <div ref={listRef} role="radiogroup" aria-label={t.voice.picker.listLabel} className="h-[26rem] overflow-y-auto scrollbar-thin">
         {visible.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
@@ -310,7 +314,7 @@ export function VoiceReferencePicker({
                           <span className={cn(c.kind === "answer" && "font-mono")}>{c.label}</span>
                         </span>
                         <span className="font-mono tabular-nums">{formatClock(c.durationMs)}</span>
-                        <FitChip fit={c.fit} />
+                        {(c.fit === "short" || c.fit === "tooShort") && <FitChip fit={c.fit} />}
                       </span>
                       {c.context && <span className="line-clamp-1 block text-[12.5px] text-muted-foreground">{c.context}</span>}
                       <span className={cn("line-clamp-2 block text-[13.5px] leading-5", c.text ? "text-foreground/90" : "text-muted-foreground italic")}>

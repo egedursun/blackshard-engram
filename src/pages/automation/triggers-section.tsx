@@ -352,7 +352,7 @@ export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChan
                       {endedWatch(trigger) ? L.ended : !trigger.enabled ? L.paused : trigger.nextRunAt ? L.next(formatDateTime(trigger.nextRunAt)) : L.kinds[trigger.kind]}
                     </span>
                   </span>
-                  {trigger.lastStatus === "error" && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-destructive" aria-label={L.lastStatus.error} />}
+                  {trigger.lastStatus === "error" && <span role="img" className="mt-1.5 size-2 shrink-0 rounded-full bg-destructive" aria-label={L.lastFailed} title={L.lastFailed} />}
                 </ListRow>
               ))}
             </ul>

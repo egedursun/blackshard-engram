@@ -81,6 +81,7 @@ export const automation: Messages["automation"] = {
     hint: "Conversations that start by themselves at a time, on a schedule or when something happens. They run while BlackShard is running and the profile isn't locked, in the background too; a run missed while the profile was locked or BlackShard was closed happens once when the profile opens.",
     empty: "No triggers yet. Set one up, or ask your digital clone for something like “every morning at 9…”.",
     add: "New trigger",
+    lastFailed: "The last run ended with an error",
     addShort: "New",
     emptyTitle: "No triggers yet",
     kinds: { at: "Once", cron: "Schedule", webhook: "Web address", folder: "Folder", watch: "Watch" },

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "@/test/heavy-page";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { MemoryDto, Profile } from "@/lib/api";
-import { whenLabel } from "@/lib/memory-when";
+import { whenLabel, whenTitle } from "@/lib/memory-when";
 import { prefs } from "@/lib/utils";
 import { commandCalls, onCommands } from "@/test/ipc";
 import { NOW, memory } from "@/test/engram-fixtures";
@@ -88,7 +88,7 @@ describe.each(["tr", "en"] as const)("memories page (%s)", (lang) => {
     await user.click(editor().getByRole("button", { name: t.memories.page.nextMemory }));
     expect(title()).toHaveTextContent(whenLabel("2003-07"));
     await user.click(editor().getByRole("button", { name: t.memories.page.nextMemory }));
-    expect(title()).toHaveTextContent(whenLabel("2010-05-04"));
+    expect(title()).toHaveTextContent(whenTitle("2010-05-04"));
     expect(editor().getByRole("button", { name: t.memories.page.nextMemory })).toBeDisabled();
     await user.click(editor().getByRole("button", { name: t.memories.page.previousMemory }));
     expect(title()).toHaveTextContent(whenLabel("2003-07"));

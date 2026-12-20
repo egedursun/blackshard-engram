@@ -148,6 +148,7 @@ export const voice: Messages["voice"] = {
     range: (from: string, to: string, total: string) => `${from}–${to} of ${total} clips`,
   },
   picker: {
+    fitNote: "For recordings longer than 25 seconds, the clearest part of up to 25 seconds is picked for you. Only short recordings are marked.",
     fit: {
       ideal: { label: "Good fit", hint: "An ideal length for a clone; the whole recording is used." },
       trim: { label: "Will be trimmed", hint: "Longer than 25 seconds. The clearest stretch of up to 25 seconds from the first 45 seconds is picked automatically." },
