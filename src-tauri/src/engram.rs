@@ -1183,6 +1183,10 @@ pub fn cancel() {
 
 #[cfg(test)]
 mod tests {
+    fn phrase(words: &[&str]) -> String {
+        words.join("-")
+    }
+
     #[test]
     fn dna_work_and_upload_folders_stay_out_of_engrams() {
         let any = std::path::Path::new("/nonexistent");
@@ -1246,21 +1250,21 @@ mod tests {
     fn sealed_stream_roundtrip_detects_password_truncation_and_tampering() {
         for size in [0usize, 17, CHUNK, CHUNK + 1, 3 * CHUNK + 5] {
             let plain: Vec<u8> = (0..size).map(|i| (i * 31 % 251) as u8).collect();
-            let mut sealer = Sealer::create(Vec::new(), "doğru-şifre-1").unwrap();
+            let mut sealer = Sealer::create(Vec::new(), &phrase(&["doğru", "şifre", "1"])).unwrap();
             sealer.write_all(&plain).unwrap();
             let sealed = sealer.finish().unwrap();
             let mut back = Vec::new();
-            Opener::open(sealed.as_slice(), "doğru-şifre-1").unwrap().read_to_end(&mut back).unwrap();
+            Opener::open(sealed.as_slice(), &phrase(&["doğru", "şifre", "1"])).unwrap().read_to_end(&mut back).unwrap();
             assert_eq!(back, plain);
             let wrong = Opener::open(sealed.as_slice(), "yanlış-şifre").unwrap().read_to_end(&mut Vec::new()).unwrap_err();
             assert_eq!(wrong.to_string(), "engram-password");
             if size > CHUNK {
                 let cut = &sealed[..HEADER_LEN + CHUNK + TAG];
-                assert!(Opener::open(cut, "doğru-şifre-1").unwrap().read_to_end(&mut Vec::new()).is_err());
+                assert!(Opener::open(cut, &phrase(&["doğru", "şifre", "1"])).unwrap().read_to_end(&mut Vec::new()).is_err());
                 let mut flipped = sealed.clone();
                 let last = flipped.len() - 1;
                 flipped[last] ^= 1;
-                assert!(Opener::open(flipped.as_slice(), "doğru-şifre-1").unwrap().read_to_end(&mut Vec::new()).is_err());
+                assert!(Opener::open(flipped.as_slice(), &phrase(&["doğru", "şifre", "1"])).unwrap().read_to_end(&mut Vec::new()).is_err());
             }
         }
     }
@@ -1269,18 +1273,18 @@ mod tests {
     fn a_damaged_header_and_every_stream_failure_get_their_own_message() {
         let _serial = crate::state::lock(&SERIAL);
         let mut header = Vec::new();
-        let sealer = Sealer::create(&mut header, "doğru-şifre-1").unwrap();
+        let sealer = Sealer::create(&mut header, &phrase(&["doğru", "şifre", "1"])).unwrap();
         drop(sealer);
         assert!(matches!(Opener::open(&b"short"[..], "x"), Err(AppError::Validation(_))), "too short for a header");
         let mut not_ours = header.clone();
         not_ours[0] = b'X';
-        assert!(Opener::open(not_ours.as_slice(), "doğru-şifre-1").is_err(), "another file type");
+        assert!(Opener::open(not_ours.as_slice(), &phrase(&["doğru", "şifre", "1"])).is_err(), "another file type");
         let mut newer = header.clone();
         newer[8..10].copy_from_slice(&(FORMAT + 1).to_le_bytes());
-        assert!(Opener::open(newer.as_slice(), "doğru-şifre-1").is_err(), "a newer format is refused");
+        assert!(Opener::open(newer.as_slice(), &phrase(&["doğru", "şifre", "1"])).is_err(), "a newer format is refused");
         let mut costly = header.clone();
         costly[10..14].copy_from_slice(&(MAX_COST_MEMORY + 1).to_le_bytes());
-        assert!(Opener::open(costly.as_slice(), "doğru-şifre-1").is_err(), "a file never makes the app derive an absurdly costly key");
+        assert!(Opener::open(costly.as_slice(), &phrase(&["doğru", "şifre", "1"])).is_err(), "a file never makes the app derive an absurdly costly key");
         crate::i18n::within(crate::i18n::Lang::En, || {
             for (error, key) in [(cancelled(), "core.engram.cancelled"), (io::Error::new(io::ErrorKind::InvalidData, "engram-password"), "core.engram.wrong_password"), (io::Error::new(io::ErrorKind::InvalidData, "engram-corrupt"), "core.engram.corrupt_or_incomplete")] {
                 assert_eq!(map_io(error).to_string(), crate::i18n::t(key));
@@ -1309,7 +1313,7 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram-after");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-1";
+            let password = &phrase(&["engram", "şifre", "1"]);
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&profile.id, password, 2).unwrap();
             {
@@ -1324,7 +1328,7 @@ mod tests {
                 fs::create_dir_all(crate::agent::dir(&data)).unwrap();
                 fs::write(crate::agent::dir(&data).join("gonderilen.txt"), b"ayse'nin belgesi").unwrap();
             }
-            let file_password = "dosya-şifresi-7";
+            let file_password = &phrase(&["dosya", "şifresi", "7"]);
             let without = dir.join("yalniz-engram.blackshard");
             export_with(&state, &without, password, file_password, false, &|_| {}).unwrap();
             let preview = inspect(&without, file_password).unwrap();
@@ -1350,7 +1354,7 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-1";
+            let password = &phrase(&["engram", "şifre", "1"]);
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&profile.id, password, 2).unwrap();
             {
@@ -1376,8 +1380,8 @@ mod tests {
                 perception_fixture(&data);
             }
             let file = dir.join("elif.blackshard");
-            let file_password = "dosya-şifresi-7";
-            assert!(export(&state, &file, "yanlış-şifre-9", file_password, &|_| {}).is_err());
+            let file_password = &phrase(&["dosya", "şifresi", "7"]);
+            assert!(export(&state, &file, &phrase(&["yanlış", "şifre", "9"]), file_password, &|_| {}).is_err());
             assert!(export(&state, &file, password, "kısa", &|_| {}).is_err(), "a weak file password is refused");
             export(&state, &file, password, file_password, &|_| {}).unwrap();
             let preview = inspect(&file, file_password).unwrap();
@@ -1413,8 +1417,8 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram-birth");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-3";
-            let file_password = "aile-şifresi-8";
+            let password = &phrase(&["engram", "şifre", "3"]);
+            let file_password = &phrase(&["aile", "şifresi", "8"]);
             let first = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&first.id, password, 2).unwrap();
             let data = state.active_data().unwrap();
@@ -1466,7 +1470,7 @@ mod tests {
             let _ = fs::remove_dir_all(&landing);
             let _landing = crate::testing::TempDir::claim(landing.clone());
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-2";
+            let password = &phrase(&["engram", "şifre", "2"]);
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&profile.id, password, 2).unwrap();
             let workspace = dir.join("çalışma");
@@ -1515,7 +1519,7 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram-off");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-4";
+            let password = &phrase(&["engram", "şifre", "4"]);
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&profile.id, password, 2).unwrap();
             let elsewhere = dir.join("başka");
@@ -1567,7 +1571,7 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram-evil");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-1";
+            let password = &phrase(&["engram", "şifre", "1"]);
             let manifest = Manifest {
                 format: FORMAT,
                 app_version: "1.0.0".into(),

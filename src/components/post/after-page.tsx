@@ -126,10 +126,16 @@ function PostForm({ kind, item, people, onSaved, onRemove }: { kind: PostKind; i
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const patch = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
     setSaved(false);
+    setDirty(true);
   };
+  const version = item?.updatedAt;
+  useEffect(() => {
+    if (!dirty) setDraft(draftOf(kind, item));
+  }, [version]);
   const piece = item?.artifactId != null;
   const engramPerson = people.find((p) => p.id === draft.personId) ?? null;
 
@@ -142,6 +148,7 @@ function PostForm({ kind, item, people, onSaved, onRemove }: { kind: PostKind; i
       if (kind === "person" && draft.mode === "engram") input.name = null;
       const next = item ? await api.postUpdate(item.key, input) : await api.postAdd(input);
       setSaved(true);
+      setDirty(false);
       onSaved(next);
     } catch (err) {
       setError(toBackendError(err).message);
@@ -542,7 +549,7 @@ export function AfterPage({ kinds, people, onOpenChat }: AfterProps) {
           <PostForm key={`new-${kind}`} kind={kind} item={null} people={people} onSaved={(item) => void load().then(() => setSelected(item.key))} />
         ) : detail ? (
           <>
-            <PostForm key={detail.key + detail.updatedAt} kind={kind} item={detail} people={people} onSaved={(item) => setDetail(item)} onRemove={() => setRemoving(true)} />
+            <PostForm key={detail.key} kind={kind} item={detail} people={people} onSaved={(item) => setDetail(item)} onRemove={() => setRemoving(true)} />
             {detail.kind === "experience" && <Transcript item={detail} />}
           </>
         ) : (

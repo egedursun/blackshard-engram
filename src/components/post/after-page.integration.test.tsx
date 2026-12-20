@@ -79,7 +79,7 @@ function backend(items: PostItem[]) {
     },
     post_update: (args: Record<string, unknown> | undefined) => {
       const input = args?.input as Record<string, string>;
-      rows = rows.map((r) => (r.key === args?.key ? { ...r, body: input.body ?? r.body, ownerEditedAt: 1_800_000_000_000 } : r));
+      rows = rows.map((r) => (r.key === args?.key ? { ...r, body: input.body ?? r.body, ownerEditedAt: 1_800_000_000_000, updatedAt: r.updatedAt + 1000 } : r));
       return rows.find((r) => r.key === args?.key);
     },
     post_remove: (args: Record<string, unknown> | undefined) => {
