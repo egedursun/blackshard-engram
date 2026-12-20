@@ -110,13 +110,13 @@ export function PhoneTabBar<K extends string>({
           <li className="flex-1">
             <button type="button" onClick={onEngram} aria-current={engramActive ? "page" : undefined} className="group relative flex h-[60px] w-full cursor-pointer flex-col items-center justify-end gap-1 pb-2 outline-none transition-transform duration-150 active:scale-[0.94]">
               <span className="relative -mt-7 grid size-[52px] place-items-center">
-                <span aria-hidden="true" className={cn("absolute -inset-2 rounded-[22px] blur-xl transition-opacity duration-500", engramActive ? "bg-brand-violet/55 opacity-100" : "bg-brand-violet/35 opacity-70")} />
-                <span aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-[18px]">
-                  <span className="absolute -inset-[60%] animate-[spin_7s_linear_infinite] bg-[conic-gradient(from_0deg,var(--brand-violet),var(--brand-cyan),var(--brand-pink),var(--brand-lavender),var(--brand-violet))] motion-reduce:animate-none" />
+                {engramActive && <span aria-hidden="true" className="absolute -inset-2 rounded-[22px] bg-brand-violet/55 blur-xl" />}
+                <span aria-hidden="true" className={cn("absolute inset-0 overflow-hidden rounded-[18px]", engramActive ? "" : "bg-border/80")}>
+                  {engramActive && <span className="absolute -inset-[60%] animate-[spin_7s_linear_infinite] bg-[conic-gradient(from_0deg,var(--brand-violet),var(--brand-cyan),var(--brand-pink),var(--brand-lavender),var(--brand-violet))] motion-reduce:animate-none" />}
                 </span>
                 <span className={cn("relative grid size-[48px] place-items-center rounded-[16px] ring-1 ring-inset ring-white/15 transition-colors", engramActive ? "bg-[linear-gradient(150deg,#2a1f5c,#0f1530_60%,#2a1236)]" : "bg-[linear-gradient(150deg,#1b1640,#0b0e1f_60%,#1d0f26)]")}>
                   <span aria-hidden="true" className="absolute inset-x-2 top-1 h-3 rounded-full bg-white/10 blur-[3px]" />
-                  <ShardGlowIcon icon={Gem} className="size-[22px] text-white" lit />
+                  <ShardGlowIcon icon={Gem} className={cn("size-[22px]", engramActive ? "text-white" : "text-muted-foreground")} lit={engramActive} />
                 </span>
               </span>
               <span className={cn("text-[10.5px] leading-none tracking-[0.01em]", engramActive ? "bg-gradient-to-r from-brand-lavender via-white to-brand-cyan bg-clip-text font-semibold text-transparent" : "font-medium text-brand-lavender")}>{t.shell.engram.label}</span>

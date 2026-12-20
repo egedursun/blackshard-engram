@@ -46,7 +46,7 @@ import { experienceLabel, resumeExperiences } from "@/lib/experiences";
 import { PAGE_CONTAINER } from "@/components/layout/page";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { BrainProvider } from "@/brain/brain-provider";
-import { BrainWidget } from "@/brain/brain-widget";
+import { BrainChip, BrainWidget } from "@/brain/brain-widget";
 import { BrainDialog } from "@/brain/brain-dialog";
 import type { RegionKey } from "@/brain/catalog";
 import { percentLabel } from "@/brain/fill";
@@ -585,13 +585,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           aboutOpen={page === "about"}
           onAbout={() => go("about")}
           disabled={busy && page !== "about"}
-          brain={
-            <div className="relative size-11 shrink-0">
-              <div className="absolute top-0 left-0 origin-top-left scale-[0.393]">
-                <BrainWidget />
-              </div>
-            </div>
-          }
+          brain={<BrainChip />}
           trailing={
             <>
               <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
