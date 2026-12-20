@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, Loader2, MessagesSquare, Paperclip } from "lucide-react";
+import { ChevronRight, MessagesSquare, Paperclip } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type AgentConversation, type ChatAttachmentRef, type ChatMessage, type ChatToolBlock, type TalkMessage } from "@/lib/api";
@@ -12,6 +12,7 @@ import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
@@ -165,7 +166,9 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
           {latest && <RatingStrip key={latest.id} message={latest} className="shrink-0" />}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5 scrollbar-thin">
             {messages === null ? (
-              <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" aria-label={t.common.loading} />
+              <Delayed>
+                <ListSkeleton rows={4} lines={2} lead />
+              </Delayed>
             ) : (
               entries.map((e) =>
                 e.side === "sent" ? (

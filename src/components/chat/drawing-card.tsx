@@ -227,7 +227,7 @@ function Pending({
             <span className="flex flex-col items-center gap-1.5 text-center">
               <span
                 className={cn(
-                  "font-mono font-semibold text-foreground tabular-nums transition-opacity",
+                  "font-semibold text-foreground tabular-nums transition-opacity",
                   ratio < 1 ? "text-[22px]" : "text-[26px]",
                   percent === null && "opacity-0",
                 )}

@@ -10,6 +10,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/ui/search-field";
 import { Fold } from "@/components/chat/tools/fold";
 import { Toggle } from "@/components/chat/toggle";
+import { LoadNotice } from "@/components/ui/load-error";
 
 const PAGE = 8;
 const KIND_ICON: Record<RuleKind, LucideIcon> = { shell: SquareTerminal, read: FileSearch, write: FilePen, app: ShieldCheck };
@@ -235,7 +236,7 @@ export function PaidContactRule() {
   useEffect(() => {
     api.collectivePaidRule().then(setOn, (err) => setError(toBackendError(err).message));
   }, []);
-  if (on === null) return error ? <ErrorNote>{error}</ErrorNote> : null;
+  if (on === null) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
   return (
     <div className="space-y-1.5 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
       <Toggle

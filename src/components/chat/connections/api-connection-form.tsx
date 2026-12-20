@@ -10,6 +10,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { WEB_ONLY } from "@/components/chat/links";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { BackButton, ErrorNote, Monogram } from "@/components/chat/shared";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
 export function useReveal<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -146,9 +147,9 @@ export function ProviderPicker({ providers, taken, onPick, onCancel }: { provide
         </Button>
       </div>
       {providers.length === 0 && (
-        <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> {L.loading}
-        </p>
+        <Delayed>
+          <PanelSkeleton lines={2} />
+        </Delayed>
       )}
       {groups
         .filter((g) => g.items.length > 0)

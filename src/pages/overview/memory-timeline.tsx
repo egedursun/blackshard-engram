@@ -66,7 +66,7 @@ export function MemoryTimeline({ memories, birthDate, onOpenMemory }: { memories
           );
         })}
       </div>
-      <div className="flex justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+      <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
         <span>{data.start}</span>
         {data.end - data.start > 1 && <span>{Math.round((data.start + data.end) / 2)}</span>}
         <span>{data.end}</span>

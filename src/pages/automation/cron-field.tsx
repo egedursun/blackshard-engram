@@ -158,7 +158,7 @@ export function CronField({ value, onChange, onValidity }: { value: string; onCh
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1">
-              <span className="block text-[11.5px] text-muted-foreground">{S.every}</span>
+              <span className="block text-[12.5px] font-medium text-foreground/90">{S.every}</span>
               <Select value={plan.every} onChange={(e) => update({ every: e.target.value as Every })}>
                 {EVERY.map((key) => (
                   <option key={key} value={key}>
@@ -169,7 +169,7 @@ export function CronField({ value, onChange, onValidity }: { value: string; onCh
             </label>
             {plan.every === "hour" ? (
               <label className="space-y-1">
-                <span className="block text-[11.5px] text-muted-foreground">{S.minute}</span>
+                <span className="block text-[12.5px] font-medium text-foreground/90">{S.minute}</span>
                 <Select value={plan.minute} onChange={(e) => update({ minute: Number(e.target.value) })}>
                   {[...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), plan.minute])]
                     .sort((a, b) => a - b)
@@ -182,14 +182,22 @@ export function CronField({ value, onChange, onValidity }: { value: string; onCh
               </label>
             ) : (
               <label className="space-y-1">
-                <span className="block text-[11.5px] text-muted-foreground">{S.time}</span>
-                <Input type="time" value={plan.time} onChange={(e) => e.target.value && update({ time: e.target.value })} className="font-mono tabular-nums" />
+                <span className="block text-[12.5px] font-medium text-foreground/90">{S.time}</span>
+                <Select value={plan.time} onChange={(e) => update({ time: e.target.value })} className="tabular-nums">
+                  {[...new Set([...Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`), plan.time])]
+                    .sort()
+                    .map((time) => (
+                      <option key={time} value={time}>
+                        {time}
+                      </option>
+                    ))}
+                </Select>
               </label>
             )}
           </div>
           {plan.every === "days" && (
             <div className="space-y-1.5">
-              <span className="block text-[11.5px] text-muted-foreground">{S.days}</span>
+              <span className="block text-[12.5px] font-medium text-foreground/90">{S.days}</span>
               <div role="group" aria-label={S.days} className="grid grid-cols-7 gap-1.5">
                 {WEEK.map((day) => {
                   const on = plan.days.includes(day);
@@ -214,7 +222,7 @@ export function CronField({ value, onChange, onValidity }: { value: string; onCh
           )}
           {plan.every === "month" && (
             <label className="block space-y-1">
-              <span className="block text-[11.5px] text-muted-foreground">{S.date}</span>
+              <span className="block text-[12.5px] font-medium text-foreground/90">{S.date}</span>
               <Select value={plan.date} onChange={(e) => update({ date: Number(e.target.value) })}>
                 {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                   <option key={d} value={d}>

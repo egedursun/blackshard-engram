@@ -112,14 +112,14 @@ export const mobile: typeof tr = {
   },
   phone: {
     welcomeTitle: "Connect BlackShard to your phone",
-    welcomeBody: "On the desktop, choose \"Connect a mobile device\" in the profile menu and scan the code from this screen.",
+    welcomeBody: "On the desktop, choose “Connect a mobile device” in the profile menu and scan the code from this screen.",
     scan: "Scan the code",
     installTitle: "Add to the home screen first",
     installBody: "On iPhone, BlackShard has to be opened from the home screen so the pairing is kept and notifications can arrive.",
     installSteps: [
       "Tap the ••• button next to the address bar, then Share. If Safari shows a Share button directly, tap that.",
-      "Scroll down and tap \"Add to Home Screen\". If it isn't in the list, add it with \"Edit Actions\" at the bottom.",
-      "If you see \"Open as Web App\", keep it on, then tap \"Add\".",
+      "Scroll down and tap “Add to Home Screen”. If it isn't in the list, add it with “Edit Actions” at the bottom.",
+      "If you see “Open as Web App”, keep it on, then tap “Add”.",
       "Open BlackShard from the home screen and scan the code there.",
     ],
     scannerTitle: "Scan the code on the desktop",

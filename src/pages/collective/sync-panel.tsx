@@ -6,6 +6,7 @@ import { locale, t } from "@/i18n";
 import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
 import { ShardGlowIcon } from "@/components/shard-glow-icon";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -52,11 +53,11 @@ function Intro({ onStart }: { onStart: () => void }) {
             <h3 className="text-[17px] font-semibold tracking-tight text-foreground">{H.title}</h3>
             <p className="mt-1 max-w-2xl text-[13.5px] leading-6 text-muted-foreground">{H.body}</p>
           </div>
-          <ul className="grid gap-2.5 sm:grid-cols-3">
+          <ul className="max-w-2xl space-y-1.5">
             {points.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex gap-2.5 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
-                <Icon className="mt-0.5 size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
-                <span className="text-[12.5px] leading-5 text-foreground/85">{text}</span>
+              <li key={text} className="flex gap-2.5">
+                <Icon className="mt-[3px] size-3.5 shrink-0 text-brand-lavender" aria-hidden="true" />
+                <span className="text-[12.5px] leading-5 text-foreground/80">{text}</span>
               </li>
             ))}
           </ul>
@@ -158,10 +159,10 @@ export function SyncPanel({ profileId, state, onBuy, onPause }: { profileId: str
   const [done, setDone] = useState<"started" | "removed" | null>(null);
 
   if (!status) {
-    return (
-      <p className="flex items-center gap-2 py-10 text-[12.5px] text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-      </p>
+    return state.error ? null : (
+      <Delayed>
+        <BlockSkeleton blocks={3} />
+      </Delayed>
     );
   }
 

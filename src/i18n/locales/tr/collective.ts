@@ -4,8 +4,11 @@ import { COMMISSION, SYNC_EVERY, PRICE_STEP } from "./rule-words";
 
 export const collective = {
   title: "Collective",
-  description: "Profilinin şifreli bir kopyası Obsidian Collective'de durur. Bilgisayarına bir şey olsa da bilincin kaybolmaz; kopyayı Collective okuyamaz.",
+  description: "Profilinin şifreli kopyası Collective'de durur; bilgisayarına bir şey olsa da kaybolmaz.",
   credits: (n: string) => `${n} kredi`,
+  loadFailed: {
+    specters: "Specter'lar yüklenemedi",
+  },
   tiles: {
     specters: {
       label: "Specter'lar",
@@ -21,7 +24,7 @@ export const collective = {
       off: "Başlatılmadı",
       last: (when: string) => `Son eşitleme ${when}`,
       never: "Henüz eşitlenmedi",
-      offSub: "Şifreli kopyan Collective'de dursun",
+      offSub: "Henüz yedek yok",
     },
     credits: {
       label: "Krediler",
@@ -72,6 +75,7 @@ export const collective = {
       appOld: "Bu BlackShard sürümü sunucu için eski. Uygulamayı güncelle.",
     },
     status: {
+      checking: "Denetleniyor…",
       connected: "Bağlı",
       unreachable: "Ulaşılamıyor",
       certificate: "Sertifika güvenilmiyor",
@@ -291,7 +295,7 @@ export const collective = {
   },
   states: {
     retry: "Yeniden dene",
-    unreachable: { title: "Collective'e ulaşılamıyor", body: (detail: string) => `${detail} Bağlantı gelince bu sayfa kendiliğinden yenilenir.` },
+    unreachable: { title: "Collective'e ulaşılamıyor", hint: "Bağlantı gelince bu sayfa kendiliğinden yenilenir.", body: (detail: string) => `${detail} Bağlantı gelince bu sayfa kendiliğinden yenilenir.` },
     balanceOut: { title: "Bakiyen bittiği için sync durdu", body: `Kopyan silinmez; depolaması rezervasyondan ödenir. Bakiye eklenince sync kaldığı yerden devam eder. ${R.balanceGraceDays} gün içinde bakiye eklenmezse bu anahtarın ödediği kopyalar silinir.` },
     reservationShort: { title: "Bakiyen yetmediği için sync durdu", body: "Kopyanın yeni boyutu için depolama rezervasyonu ayrılamadı, bu yüzden hiçbir şey yüklenmedi. Bakiye eklenince sync kaldığı yerden devam eder." },
     remoteDeleted: { title: "Collective'deki kopyan başka bir yerden silindi", body: "Bilgisayarındaki profil olduğu gibi duruyor. İstersen Cloud Sync'i yeniden başlatıp her şeyi baştan yükleyebilirsin." },

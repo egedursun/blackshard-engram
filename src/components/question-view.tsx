@@ -102,7 +102,7 @@ export function QuestionView({
               {t.questions.view.modelRequired}
             </Badge>
           )}
-          <span className="mr-2 font-mono text-[12px] text-muted-foreground tabular-nums">
+          <span className="mr-2 text-[12px] text-muted-foreground tabular-nums">
             {formatInteger(position)} / {formatInteger(total)}
           </span>
           <Button variant="ghost" size="icon-sm" onClick={() => onNavigate(-1)} disabled={!canPrev || busy} aria-label={t.questions.view.prev} title={t.questions.view.prevHint}>
@@ -117,8 +117,8 @@ export function QuestionView({
       <div className="space-y-6 pt-8">
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="violet" className="font-mono tracking-wide">
-                {question.id}
+              <Badge variant="violet" className="tabular-nums">
+                {t.questions.number(question.index + 1)}
               </Badge>
               {status && (
                 <Badge variant="outline">

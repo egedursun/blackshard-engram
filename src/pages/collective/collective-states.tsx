@@ -7,6 +7,7 @@ import { useAction } from "@/lib/use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineError } from "@/components/ui/inline-error";
+import { DetailFold } from "@/components/ui/load-error";
 import { InternalBalanceNote } from "./internal-balance-note";
 import { KeyRecoveryDialog } from "./key-recovery";
 import { StateCard, type StateTone } from "./state-card";
@@ -75,13 +76,15 @@ export function CollectiveStates({ state, onBuy }: { state: CollectiveState; onB
           tone="danger"
           icon={WifiOff}
           title={S.unreachable.title}
-          body={S.unreachable.body(error)}
+          body={S.unreachable.hint}
           actions={
             <Button variant="outline" size="sm" onClick={() => void retry()} disabled={retrying}>
               {retrying ? <Loader2 className="animate-spin" /> : <RefreshCw />} {S.retry}
             </Button>
           }
-        />
+        >
+          <DetailFold detail={error} />
+        </StateCard>
       )}
       {note && copy && look && (
         <StateCard

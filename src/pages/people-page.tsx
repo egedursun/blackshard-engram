@@ -3,7 +3,7 @@ import { CalendarDays, Contact, Plus, UserPlus, X } from "lucide-react";
 
 import { api, type AnecdoteDto, type Photo, type PersonRecord, type Profile, type VcardResult } from "@/lib/api";
 import { anecdoteAdapter } from "@/lib/entries";
-import { compareMemories, parseWhen, resolveWhen, spanContext, whenLabel } from "@/lib/memory-when";
+import { compareMemories, parseWhen, resolveWhen, spanContext, whenLabel, whenTitle } from "@/lib/memory-when";
 import { anecdoteText, compareNames, digits, fold, matchesQuery, personHaystack, photoOf } from "@/lib/people";
 import { prefs } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -21,7 +21,7 @@ import { Section } from "@/components/ui/section";
 import { SubTabs } from "@/components/ui/sub-tabs";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { SplitPage } from "@/components/layout/page";
+import { SplitPage, FadeScroll } from "@/components/layout/page";
 import { PersonAvatar } from "@/components/people/person-avatar";
 import { PersonForm } from "@/components/people/person-form";
 import { PersonSearch } from "@/components/people/person-search";
@@ -33,6 +33,8 @@ import { useToday } from "./memories/dates";
 import { WhenDialog } from "./memories/when-dialog";
 import { AnecdoteList, PersonList } from "./people/lists";
 import { useMedia } from "@/lib/media-context";
+import { NoResults } from "@/components/ui/no-results";
+import { cn } from "@/lib/utils";
 
 export type PeopleTab = "people" | "anecdotes";
 type PersonFilter = "all" | "anecdotes" | "talked" | "photo" | "noRelation";
@@ -142,6 +144,7 @@ export function PeoplePage({
     })),
   );
   const [editorBusy, setEditorBusy] = useState(false);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [formDirty, setFormDirty] = useState(false);
   const [importing, setImporting] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -367,7 +370,7 @@ export function PeoplePage({
         action={
           <AddMenu
             disabled={busy}
-            variant={personId === NEW ? "secondary" : "default"}
+            active={personId === NEW}
             items={[
               { key: "person", icon: <UserPlus />, label: P.page.newPerson, onSelect: startPerson, opensDetail: true },
               { key: "contacts", icon: <Contact />, label: P.page.importContacts, note: P.page.importContactsNote, onSelect: () => setImporting(true) },
@@ -392,17 +395,19 @@ export function PeoplePage({
           ),
         }}
         status={peopleFiltersActive ? P.list.countFiltered(filteredPeople.length, people.length) : P.list.count(people.length)}
-        onClear={peopleFiltersActive ? () => setPeopleView((v) => ({ ...v, query: "", filter: "all" })) : null}
+        onClear={peopleView.filter !== "all" ? () => setPeopleView((v) => ({ ...v, filter: "all" })) : null}
       />
-      <div ref={peopleScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-        {filteredPeople.length === 0 ? (
+      <FadeScroll ref={peopleScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+        {filteredPeople.length === 0 && peopleFiltersActive ? (
+          <NoResults compact noun={t.common.nouns.person} total={people.length} filtered={peopleView.filter !== "all"} onClear={() => setPeopleView((v) => ({ ...v, query: "", filter: "all" }))} />
+        ) : filteredPeople.length === 0 ? (
           <Text variant="small" className="py-8 text-center">
-            {peopleFiltersActive ? P.list.noMatches : P.list.emptyPeople}
+            {P.list.emptyPeople}
           </Text>
         ) : (
           <PersonList people={pagedPeople.visible} photos={personPhotos} selectedId={personId} busy={busy} onSelect={setPersonId} onAddAnecdote={(id) => startAnecdote(id)} onDelete={setDeletingPerson} />
         )}
-      </div>
+      </FadeScroll>
       {pagedPeople.pageCount > 1 && (
         <Pagination
           page={pagedPeople.page}
@@ -422,7 +427,7 @@ export function PeoplePage({
       {tabs}
       <ListToolbar
         action={
-          <Button variant={anecdoteId === NEW ? "secondary" : "default"} onClick={() => setQuickOpen(true)} disabled={busy || needsBirth} aria-label={P.page.addAnecdote} title={P.page.addAnecdote} className="shrink-0">
+          <Button variant="outline" onClick={() => setQuickOpen(true)} disabled={busy || needsBirth} aria-pressed={anecdoteId === NEW} aria-label={`${t.common.add} · ${P.page.addAnecdote}`} title={P.page.addAnecdote} className={cn("shrink-0", anecdoteId === NEW && "bg-accent ring-brand-violet/40")}>
             <Plus /> {t.common.add}
           </Button>
         }
@@ -445,17 +450,19 @@ export function PeoplePage({
           ),
         }}
         status={anecdoteFiltersActive ? P.list.anecdoteCountFiltered(filteredAnecdotes.length, anecdotes.length) : P.list.anecdoteCount(anecdotes.length)}
-        onClear={anecdoteFiltersActive ? () => setAnecdoteView((v) => ({ ...v, query: "", teller: "" })) : null}
+        onClear={anecdoteView.teller !== "" ? () => setAnecdoteView((v) => ({ ...v, teller: "" })) : null}
       />
-      <div ref={anecdoteScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-        {filteredAnecdotes.length === 0 ? (
+      <FadeScroll ref={anecdoteScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+        {filteredAnecdotes.length === 0 && anecdoteFiltersActive ? (
+          <NoResults compact noun={t.common.nouns.anecdote} total={anecdotes.length} filtered={anecdoteView.teller !== ""} onClear={() => setAnecdoteView((v) => ({ ...v, query: "", teller: "" }))} />
+        ) : filteredAnecdotes.length === 0 ? (
           <Text variant="small" className="py-8 text-center">
-            {anecdoteFiltersActive ? P.list.noMatches : P.list.emptyAnecdotes}
+            {P.list.emptyAnecdotes}
           </Text>
         ) : (
           <AnecdoteList anecdotes={pagedAnecdotes.visible} photos={personPhotos} selectedId={editorId} busy={busy} drafts={drafts} onSelect={setAnecdoteId} onDelete={setDeletingAnecdote} />
         )}
-      </div>
+      </FadeScroll>
       {pagedAnecdotes.pageCount > 1 && (
         <Pagination
           page={pagedAnecdotes.page}
@@ -490,11 +497,11 @@ export function PeoplePage({
     <div className="space-y-7">
       <header className="flex flex-wrap items-end justify-between gap-5 pt-2">
         <div className="min-w-0 space-y-2">
-          <Text variant="caption" className="tabular-nums text-brand-lavender/90">
+          <Text variant="caption" className="tabular-nums">
             {caption}
           </Text>
           <Text as="h2" variant="question">
-            {whenLabel(when)}
+            {whenTitle(when)}
           </Text>
         </div>
         <Button variant="outline" size="sm" onClick={() => setEditingWhen(true)} disabled={editorBusy} className="gap-2">
@@ -575,9 +582,11 @@ export function PeoplePage({
         ) : undefined
       }
       aside={tab === "people" ? peopleAside : anecdoteAside}
+      footer={tab === "people" ? <div ref={setDock} /> : undefined}
     >
       {tab === "people" ? (
         <PersonForm
+          dock={dock}
           key={currentPerson?.id ?? NEW}
           person={currentPerson}
           photo={currentPerson ? personPhotos.get(currentPerson.id) : undefined}

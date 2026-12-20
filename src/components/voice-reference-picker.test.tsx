@@ -7,6 +7,7 @@ import { setDeviceLanguage, t } from "@/i18n";
 import { onCommands } from "@/test/ipc";
 import { PendingPlayer } from "@/pages/voice/pending-player";
 import { buildCandidates, VoiceReferencePicker } from "./voice-reference-picker";
+import { questionNumber } from "@/lib/questions";
 
 const answers = {
   "C01-001": { questionId: "C01-001", hasAudio: true, durationMs: 18_000, updatedAt: 5, rawText: "Sea and sand", editedText: null },
@@ -47,22 +48,22 @@ describe.each(["en", "tr"] as const)("voice reference picker (%s)", (lang) => {
     const onSelect = vi.fn();
     render(<VoiceReferencePicker candidates={buildCandidates(answers, memories)} selectedId={null} onSelect={onSelect} />);
     const radios = () => within(screen.getByRole("radiogroup", { name: t.voice.picker.listLabel })).getAllByRole("radio");
-    expect(radios()[0]).toHaveTextContent("C01-001");
+    expect(radios()[0]).toHaveTextContent(questionNumber("C01-001"));
     await user.click(screen.getByRole("radio", { name: new RegExp(t.voice.picker.memories) }));
     expect(radios()).toHaveLength(1);
     await user.click(screen.getByRole("radio", { name: new RegExp(t.voice.picker.all) }));
     fireEvent.change(screen.getByRole("combobox", { name: t.voice.picker.sortLabel }), { target: { value: "longest" } });
-    expect(radios()[0]).toHaveTextContent("C01-002");
+    expect(radios()[0]).toHaveTextContent(questionNumber("C01-002"));
     fireEvent.change(screen.getByRole("combobox", { name: t.voice.picker.sortLabel }), { target: { value: "oldest" } });
-    expect(radios()[0]).toHaveTextContent("C01-003");
+    expect(radios()[0]).toHaveTextContent(questionNumber("C01-003"));
     for (const sort of ["recent", "shortest", "suggested"]) fireEvent.change(screen.getByRole("combobox", { name: t.voice.picker.sortLabel }), { target: { value: sort } });
     await user.type(screen.getByRole("searchbox", { name: t.voice.picker.searchLabel }), "sand");
     expect(radios()).toHaveLength(1);
     await user.click(radios()[0]);
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ key: "C01-001" }));
     await user.type(screen.getByRole("searchbox", { name: t.voice.picker.searchLabel }), "zzz");
-    expect(screen.getByText(t.voice.picker.noMatch)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: new RegExp(t.voice.picker.clearFilters) }));
+    expect(screen.getByText(t.ui.noResults.searched(t.common.nouns.recording))).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
     expect(radios()).toHaveLength(4);
   });
 

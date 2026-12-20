@@ -12,7 +12,7 @@ export function TopicHeader({ title, lead, source, aside }: { title: string; lea
   return (
     <header className="flex items-start justify-between gap-6">
       <div className="min-w-0 space-y-2">
-        <Text as="h2" variant="h1">
+        <Text as="h2" variant="h1" className="-mt-0.5 leading-none">
           {title}
         </Text>
         <p className="max-w-[64ch] text-[14px] leading-6 text-foreground/75">{lead}</p>

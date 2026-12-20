@@ -5,7 +5,7 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const voice: Messages["voice"] = {
   title: "Voice clone",
-  description: "Create a clone of your own voice and hear anything you write spoken in it. The model, your voice sample and everything you generate stay on your computer.",
+  description: "Create a clone of your voice and hear what you write in it. The model, sample and audio stay on your computer.",
   eta: (m: number, s: number) => (m === 0 ? `${s}s` : s === 0 ? `${m} min` : `${m} min ${s}s`),
   steps: {
     label: "Voice clone steps",
@@ -63,8 +63,7 @@ export const voice: Messages["voice"] = {
     sttTitle: "Speech recognition model required",
     sttBody:
       "To use one of your recordings as a voice sample, the speech is transcribed and aligned with the audio. Download the speech recognition model on the Questions page first, or record yourself reading the passage instead.",
-    pickHint:
-      "Pick one of your spoken answers to questions or memories. Clear recordings of 10–25 seconds work best. For longer ones, the best stretch is trimmed automatically and re-transcribed so the text matches the audio exactly.",
+    pickHint: "Pick one of your spoken answers to questions or memories.",
     selected: "Selected recording:",
     selectedAnswer: (label: string) => `question ${label}`,
     selectedMemory: (label: string) => `memory from ${label}`,
@@ -148,6 +147,7 @@ export const voice: Messages["voice"] = {
     range: (from: string, to: string, total: string) => `${from}–${to} of ${total} clips`,
   },
   picker: {
+    fitNote: "For recordings longer than 25 seconds, the clearest part of up to 25 seconds is picked for you. Only short recordings are marked.",
     fit: {
       ideal: { label: "Good fit", hint: "An ideal length for a clone; the whole recording is used." },
       trim: { label: "Will be trimmed", hint: "Longer than 25 seconds. The clearest stretch of up to 25 seconds from the first 45 seconds is picked automatically." },
@@ -157,7 +157,7 @@ export const voice: Messages["voice"] = {
     sorts: { suggested: "Suggested", recent: "Recently updated", oldest: "Oldest", shortest: "Shortest", longest: "Longest" },
     emptyTitle: "No voice recordings",
     emptyBody: "When you record audio on the Questions or Memories page, your recordings appear here. For now, you can record yourself reading a passage.",
-    searchPlaceholder: "Search questions, text or dates",
+    searchPlaceholder: "Search recordings",
     searchLabel: "Search recordings",
     sourceLabel: "Source",
     all: "All",

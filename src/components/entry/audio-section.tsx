@@ -6,7 +6,6 @@ import { formatClock, formatPercent, formatSpeed } from "@/lib/format";
 import { MAX_DURATION_MS_CLIENT } from "@/lib/constants";
 import { peaksFromSamples } from "@/lib/peaks";
 import type { EntryAdapter, EntryRecord } from "@/lib/entries";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Section } from "@/components/ui/section";
@@ -35,12 +34,12 @@ function TranscriptionProgress({ percent, startedAt }: { percent: number; starte
       <div className="min-w-0 space-y-1.5">
         <Text variant="h3">{t.questions.entry.transcribing.title}</Text>
         <Text variant="small">{t.questions.entry.transcribing.body}</Text>
-        <Text variant="caption" className="font-mono tabular-nums">
+        <Text variant="caption" className="tabular-nums">
           {t.questions.entry.transcribing.elapsed(formatClock(elapsed))}
         </Text>
       </div>
       <RingProgress value={percent} size={72} stroke={5} className="shrink-0">
-        <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">{formatPercent(percent)}</span>
+        <span className="text-[15px] font-semibold tabular-nums text-foreground">{formatPercent(percent)}</span>
       </RingProgress>
     </div>
   );
@@ -63,7 +62,7 @@ function LiveRecording({ elapsedMs, wave, stopping, onStop, onCancel }: { elapse
           </span>
         </RingProgress>
         <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex items-baseline gap-2 font-mono tabular-nums" role="timer" aria-live="off">
+          <div className="flex items-baseline gap-2 tabular-nums" role="timer" aria-live="off">
             <span className="text-[32px] leading-none font-semibold tracking-tight">{formatClock(elapsedMs)}</span>
             <span className="text-[14px] text-muted-foreground">/ {formatClock(MAX_DURATION_MS_CLIENT)}</span>
           </div>
@@ -177,13 +176,6 @@ export function AudioSection<T extends EntryRecord>({
     <Section
       title={title}
       description={description}
-      actions={
-        hasAudio && phase === "idle" ? (
-          <Badge variant="cyan" className="font-mono tabular-nums">
-            {formatClock(recordedMs)}
-          </Badge>
-        ) : undefined
-      }
     >
       {phase === "idle" && !hasAudio && !hasText && !compact && (
         <div className="flex flex-col items-center gap-5 py-6 text-center">
@@ -249,12 +241,11 @@ export function AudioSection<T extends EntryRecord>({
         <div className="space-y-5">
           <RecordingPlayer adapter={adapter} version={audioVersion} />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              <MetricChip label={t.questions.entry.audio.duration} value={formatClock(recordedMs)} />
-              {hasText && transcriptionMs !== null && (
+            {hasText && transcriptionMs !== null && (
+              <div className="flex flex-wrap gap-2">
                 <MetricChip label={t.questions.entry.audio.speed} value={formatSpeed(recordedMs, transcriptionMs)} />
-              )}
-            </div>
+              </div>
+            )}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-md:ml-0 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:[&>button]:min-h-10 max-md:[&>button]:h-auto max-md:[&>button]:w-full max-md:[&>button]:justify-center max-md:[&>button]:py-2 max-md:[&>button]:text-center max-md:[&>button]:leading-tight max-md:[&>button]:whitespace-normal">
               <Button variant="ghost" size="sm" onClick={onRemoveAudio} disabled={busy} className="hover:text-destructive max-md:order-4">
                 <Trash2 /> {t.questions.entry.audio.remove}

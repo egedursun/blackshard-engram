@@ -3,7 +3,7 @@ import type { Messages } from "../tr";
 
 export const dna: Messages["dna"] = {
   title: "DNA",
-  description: "Add your raw DNA file; ancestry, lineages, health risks, carrier status, traits and drug response are analysed once on your computer. The file and its results are never sent anywhere.",
+  description: "Add your raw DNA file; ancestry, health, traits and drug response are analysed on your computer and never sent anywhere.",
   steps: {
     label: "DNA steps",
     install: "Download the DNA data",
@@ -147,7 +147,8 @@ export const dna: Messages["dna"] = {
     openClinvar: "Open in ClinVar",
     more: (n: number) => `Show ${n} more`,
     details: "Details",
-    loadFailed: (detail: string) => `Some results for this topic could not be read, so what is shown may be incomplete. ${detail}`,
+    someFailed: "Some DNA results couldn't load",
+    failedTitle: (topic: string) => `Couldn't load ${topic.toLowerCase()}`,
   },
   nav: {
     label: "DNA topics",
@@ -187,7 +188,6 @@ export const dna: Messages["dna"] = {
   summary: {
     title: "Summary",
     lead: "The most important things in your DNA. Select a card to see the details.",
-    lineFindings: "To discuss with a doctor in pink, carried in cyan.",
     lineFindingsNone: "You carry no variant counted as disease-causing.",
     lineRisksTop: "Your clearest predispositions:",
     lineRisksNone: "No strong or moderate score places you clearly above average.",

@@ -90,7 +90,7 @@ export function Stepper({ label, hint, value, min, max, step = 1, unit, top, onC
             aria-valuemax={max}
             aria-valuenow={value}
             role="spinbutton"
-            className="h-9 w-[92px] bg-transparent text-center font-mono text-[13px] tabular-nums text-foreground outline-none"
+            className="h-9 w-[92px] bg-transparent text-center text-[13px] tabular-nums text-foreground outline-none"
           />
           <button type="button" className={button} onClick={() => onChange(clamp(value + step))} disabled={value >= max} aria-label={t.chat.settings.increase(label)}>
             <Plus className="size-3.5" />

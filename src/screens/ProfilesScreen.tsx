@@ -30,6 +30,7 @@ import { GENDERS, type Gender, type ProfileRuntime } from "@/lib/api/profiles";
 import { usePaged } from "@/lib/use-paged";
 import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
 import { BadgeAnchor, NavBadge } from "@/components/ui/nav-badge";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 function Avatar({ profile, unseen }: { profile: Profile; unseen: number }) {
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -207,9 +208,9 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
 
         <Section title={t.profiles.users.title} description={t.profiles.users.description}>
           {profiles === null ? (
-            <div className="flex items-center gap-3 py-6 text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-            </div>
+            <Delayed>
+              <ListSkeleton rows={4} lines={2} lead />
+            </Delayed>
           ) : profiles.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-8 text-center">
               <UserRound className="size-8 text-muted-foreground" aria-hidden="true" />

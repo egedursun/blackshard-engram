@@ -11,15 +11,14 @@ import { useBrain } from "./brain-provider";
 import { percentLabel, regionTitle, type RegionState } from "./fill";
 
 function Bar({ state, onOpen }: { state: RegionState; onOpen: () => void }) {
-  const { region, name, fraction, detail } = state;
+  const { name, fraction, detail } = state;
   return (
     <li>
-      <button type="button" onClick={onOpen} title={`${name} · ${detail}`} className="group grid w-full cursor-pointer grid-cols-[10px_minmax(0,1fr)_44px] items-center gap-x-2.5 gap-y-1 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
-        <span className={cn("size-2 rounded-full", state.preparing && "animate-pulse")} style={{ background: region.color }} />
+      <button type="button" onClick={onOpen} title={`${name} · ${detail}`} className="group grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_44px] items-center gap-x-2.5 gap-y-1 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
         <span className="truncate text-[12.5px] text-foreground/90">{regionTitle(state)}</span>
-        <span className="text-right font-mono text-[11.5px] tabular-nums text-muted-foreground group-hover:text-foreground">{percentLabel(fraction)}</span>
-        <span className="col-start-2 col-end-4 block h-[3px] overflow-hidden rounded-full bg-foreground/[0.07]">
-          <span className="block h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${Math.max(fraction > 0 ? 2 : 0, fraction * 100)}%`, background: region.color }} />
+        <span className="text-right text-[11.5px] tabular-nums text-muted-foreground group-hover:text-foreground">{percentLabel(fraction)}</span>
+        <span className="col-span-2 block h-[3px] overflow-hidden rounded-full bg-foreground/[0.07]">
+          <span className={cn("block h-full rounded-full transition-[width] duration-700 ease-out", fraction >= 1 ? "bg-success" : "bg-brand-lavender", state.preparing && "animate-pulse")} style={{ width: `${Math.max(fraction > 0 ? 2 : 0, fraction * 100)}%` }} />
         </span>
       </button>
     </li>

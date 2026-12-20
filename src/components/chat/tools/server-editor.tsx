@@ -199,7 +199,7 @@ export function ServerEditor({ initial, tools, onClose, onSaved }: { initial: Dr
             { value: "form", label: L.modeForm },
             { value: "json", label: L.modeJson },
           ]}
-          className="w-full [&>button]:flex-1 [&>button]:justify-center"
+          fill
         />
       )}
 

@@ -3,6 +3,7 @@ export const account = {
   description: "Bu kullanıcının bilgileri, şifresi ve oturum yönetimi.",
   localData: "Kullanıcı verisi bu cihazda, ayrı bir veritabanında tutulur.",
   identity: {
+    show: "Kimliği göster",
     title: "Profil kimliği",
     hint: "Bu profili tanıtan, hiç değişmeyen kimlik. Engramından içe aktarılan her yeni profil kendi kimliğini alır.",
   },
@@ -128,6 +129,8 @@ export const account = {
     },
   },
   memory: {
+    loadFailed: "Kayıtlar yüklenemedi",
+    refreshFailed: "Liste yenilenemedi",
     title: "Klondan sonraki hafıza",
     description: "Dijital ikizine gönderilen belgeler, görseller, ses kayıtları, videolar ve diğer dosyalar ile henüz ayrılmamış eski notları. Klondan sonra yaşadıkları (anılar, yaşantılar, yazılar, kişiler) Engram sayfalarının Klondan sonra görünümündedir. Bir kayda tıklayıp tamamını okuyabilir, düzeltebilir ya da unutturabilirsin.",
     afterLinks: "Klondan sonra yaşadıkları Engram sayfalarında:",

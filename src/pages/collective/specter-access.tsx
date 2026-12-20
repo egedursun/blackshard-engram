@@ -53,6 +53,7 @@ export function SpecterAccess({ specter, step, synced, busy, onChange }: { spect
           { value: "chosen", label: A.chosen },
         ]}
         onChange={(next) => void onChange({ everyone: next === "everyone" })}
+        fill
       />
       <p className="text-[12.5px] leading-5 text-muted-foreground">{choice === "everyone" ? A.everyoneBody : A.chosenBody}</p>
 

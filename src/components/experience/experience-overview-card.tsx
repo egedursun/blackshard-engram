@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export function ExperienceOverviewCard({ onOpen, onOpenExperience }: { onOpen: () => void; onOpenExperience: (id: string) => void }) {
   const state = useExperiences();
@@ -41,9 +42,9 @@ export function ExperienceOverviewCard({ onOpen, onOpenExperience }: { onOpen: (
       }
     >
       {state.items === null ? (
-        <div className="flex items-center gap-2 py-2 text-[12.5px] text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
-        </div>
+        <Delayed>
+          <ListSkeleton rows={2} lines={2} lead className="-mx-3.5" />
+        </Delayed>
       ) : items.length === 0 ? (
         <div className="flex items-center gap-3 py-2">
           <Waves className="size-5 shrink-0 text-muted-foreground" />
@@ -88,7 +89,7 @@ export function ExperienceOverviewCard({ onOpen, onOpenExperience }: { onOpen: (
               {processing.length === 1 ? t.experiences.overview.processingOne : t.experiences.overview.processingN(processing.length)}
               {(() => {
                 const p = progressPercent(state.progress.get(processing[0].id), processing[0]);
-                return p !== null ? <span className="font-mono tabular-nums text-muted-foreground">· {t.experiences.percent(Math.floor(p))}</span> : null;
+                return p !== null ? <span className="tabular-nums text-muted-foreground">· {t.experiences.percent(Math.floor(p))}</span> : null;
               })()}
             </p>
           )}

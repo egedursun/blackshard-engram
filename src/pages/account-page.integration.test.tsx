@@ -231,3 +231,40 @@ describe("notification rollback", () => {
     expect(switches[2]).toBeChecked();
   });
 });
+
+describe("memory after the clone, with real-shaped records", () => {
+  test("a migrated summary from a Collective caller shows a human name and its story, never the raw ID or memo headers", async () => {
+    setDeviceLanguage("tr");
+    const id = "4d48d8627cc947af98846163ca2eb276";
+    backend({
+      agent_memory_page: {
+        items: [
+          {
+            id: "m1",
+            kind: "summary",
+            sessionId: null,
+            speaker: id,
+            source: "collective",
+            title: null,
+            content: `**Konuştuğum kişi:** - Ege (kimliği ${id})\n**Olanlar:** Bana kapadokya gezisini anlattı.\n**Bekleyen:** yok`,
+            mime: null,
+            byteSize: 0,
+            chars: 0,
+            messageCount: 3,
+            startedAt: null,
+            lastMessageAt: NOW,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+        total: 1,
+      },
+    });
+    render(<Harness />);
+    const row = await screen.findByText(/kapadokya gezisini/);
+    const list = row.closest("ul")!;
+    expect(list.textContent).not.toMatch(/[0-9a-f]{32}/);
+    expect(list.textContent).not.toMatch(/Konuştuğum kişi|\*\*/);
+    expect(within(list).getByText(new RegExp(t.human.someoneViaCollective))).toBeInTheDocument();
+  });
+});

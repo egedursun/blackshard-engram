@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant short (@media (min-width: 48rem) and (max-height: 49.9375rem));
+
 :root {
   --background: #07070b;
   --foreground: #f5f4fb;
@@ -523,4 +525,19 @@
 :root[data-platform="phone"] select,
 :root[data-platform="phone"] [contenteditable="true"] {
   font-size: max(16px, 1em);
+}
+
+@utility hit-44 {
+  @media (width < 48rem) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
 }

@@ -77,14 +77,14 @@ function Progress({
           </span>
         ) : (
           <RingProgress value={percent} size={44} stroke={4} className="shrink-0">
-            <span className="font-mono text-[11px] font-semibold tabular-nums">{formatInteger(Math.floor(percent))}</span>
+            <span className="text-[11px] font-semibold tabular-nums">{formatInteger(Math.floor(percent))}</span>
           </RingProgress>
         )}
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className={cn("truncate text-[13px] font-medium", active ? "text-foreground" : "text-muted-foreground")}>
             {active ? (stopping === "pause" ? I.pausing : stopping === "cancel" ? I.cancelling : label) : paused ? I.paused : label}
           </p>
-          {detail && <p className="truncate font-mono text-[11.5px] text-muted-foreground tabular-nums">{detail}</p>}
+          {detail && <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">{detail}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {active ? (

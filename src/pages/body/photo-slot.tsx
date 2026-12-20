@@ -116,7 +116,7 @@ export function PhotoSlot({
             </span>
           </div>
         )}
-        <span className="pointer-events-none absolute top-1.5 left-1.5 grid size-6 place-items-center rounded-full bg-background/80 font-mono text-[11px] font-semibold text-foreground tabular-nums ring-1 ring-inset ring-border/70">
+        <span className="pointer-events-none absolute top-1.5 left-1.5 grid size-6 place-items-center rounded-full bg-background/80 text-[11px] font-semibold text-foreground tabular-nums ring-1 ring-inset ring-border/70">
           {slot + 1}
         </span>
       </div>

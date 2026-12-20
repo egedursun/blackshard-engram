@@ -5,6 +5,7 @@ export const account: Messages["account"] = {
   description: "This user's details, password and session.",
   localData: "This user's data is stored on this device, in its own database.",
   identity: {
+    show: "Show the ID",
     title: "Profile ID",
     hint: "The ID that identifies this profile and never changes. Every new profile imported from your engram gets its own.",
   },
@@ -130,6 +131,8 @@ export const account: Messages["account"] = {
     },
   },
   memory: {
+    loadFailed: "Couldn't load the records",
+    refreshFailed: "Couldn't refresh the list",
     title: "Memory after the clone",
     description: "The documents, images, recordings, videos and other files sent to your digital clone, and its older notes not sorted yet. What it lived after the clone (memories, experiences, writings, people) is in the After the clone view of the Engram pages. Click a record to read it in full, correct it or make it forget.",
     afterLinks: "What it lived after the clone is on the Engram pages:",

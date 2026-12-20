@@ -75,7 +75,7 @@ export function ListToolbar<K extends string>({
             >
               <SlidersHorizontal className="size-4" />
               {t.common.filters}
-              {active > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-brand-violet/25 font-mono text-[10.5px] tabular-nums text-brand-lavender">{active}</span>}
+              {active > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-brand-violet/25 text-[10.5px] tabular-nums text-brand-lavender">{active}</span>}
               <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform duration-200", !sort && "ml-auto", open && "rotate-180")} />
             </Button>
           )}

@@ -12,6 +12,7 @@ import { ActivityGroup, MeterTile } from "./activity";
 import { LIST_PAGE, ListFooter } from "./list-footer";
 import { usePaged } from "@/lib/use-paged";
 import { Field, Stepper } from "./fields";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
 function compact(n: number): string {
   if (n >= 1_000_000) return `${formatInteger(Math.round(n / 100_000) / 10)}M`;
@@ -95,7 +96,9 @@ export function IncomingSection({ activity, onLimits }: { activity: TalkActivity
             <p className="px-1 pt-1 text-[12px] leading-5 text-muted-foreground">{I.fixed}</p>
           </div>
         ) : (
-          <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t.common.loading} />
+          <Delayed>
+            <PanelSkeleton lines={3} />
+          </Delayed>
         )}
       </Field>
       <Field title={I.blockedTitle} description={I.blockedHint}>

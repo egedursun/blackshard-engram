@@ -2,7 +2,7 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const voice = {
   title: "Ses klonu",
-  description: "Kendi sesinin bir klonunu oluştur ve yazdığın metinleri bu sesle dinle. Model, ses örneği ve üretilen sesler bilgisayarında kalır.",
+  description: "Kendi sesinin klonunu oluştur, yazdıklarını bu sesle dinle. Model, ses örneği ve üretilen sesler bilgisayarında kalır.",
   eta: (m: number, s: number) => (m === 0 ? `${s} sn` : s === 0 ? `${m} dk` : `${m} dk ${s} sn`),
   steps: {
     label: "Ses klonu adımları",
@@ -60,8 +60,7 @@ export const voice = {
     sttTitle: "Konuşma tanıma modeli gerekli",
     sttBody:
       "Kayıtlarından ses örneği seçmek için konuşma metne dönüştürülüp sesle hizalanır. Bunun için önce Sorular sayfasından konuşma tanıma modelini indir ya da metni okuyarak kaydet.",
-    pickHint:
-      "Sorulara ve anılara verdiğin sesli cevaplardan birini seç. 10–25 saniyelik net kayıtlar en iyi sonucu verir. Daha uzun kayıtlarda en uygun bölüm otomatik kırpılır ve metni sesle birebir eşleşecek şekilde yeniden çıkarılır.",
+    pickHint: "Sorulara ve anılara verdiğin sesli cevaplardan birini seç.",
     selected: "Seçilen kayıt:",
     selectedAnswer: (label: string) => `${label} sorusu`,
     selectedMemory: (label: string) => `${label} anısı`,
@@ -145,6 +144,7 @@ export const voice = {
     range: (from: string, to: string, total: string) => `${from}–${to} / ${total} deneme`,
   },
   picker: {
+    fitNote: "25 saniyeden uzun kayıtlarda en net, en fazla 25 saniyelik bölüm kendiliğinden seçilir. Yalnızca kısa kayıtlar işaretlenir.",
     fit: {
       ideal: { label: "Uygun", hint: "Süresi klon için ideal; kaydın tamamı kullanılır." },
       trim: { label: "Kırpılacak", hint: "25 saniyeden uzun. İlk 45 saniyedeki en net, en fazla 25 saniyelik bölüm otomatik seçilip kullanılır." },
@@ -154,7 +154,7 @@ export const voice = {
     sorts: { suggested: "Önerilen", recent: "En son güncellenen", oldest: "En eski", shortest: "En kısa", longest: "En uzun" },
     emptyTitle: "Sesli kayıt yok",
     emptyBody: "Sorular ya da Anılar sayfasında ses kaydı yaptığında kayıtların burada listelenir. Şimdilik metni okuyarak kayıt yapabilirsin.",
-    searchPlaceholder: "Soru, metin ya da tarih ara",
+    searchPlaceholder: "Kayıtlarda ara",
     searchLabel: "Kayıtlarda ara",
     sourceLabel: "Kaynak",
     all: "Hepsi",

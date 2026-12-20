@@ -46,11 +46,11 @@ import { experienceLabel, resumeExperiences } from "@/lib/experiences";
 import { PAGE_CONTAINER } from "@/components/layout/page";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { BrainProvider } from "@/brain/brain-provider";
-import { BrainWidget } from "@/brain/brain-widget";
+import { BrainChip, BrainWidget } from "@/brain/brain-widget";
 import { BrainDialog } from "@/brain/brain-dialog";
 import type { RegionKey } from "@/brain/catalog";
 import { percentLabel } from "@/brain/fill";
-import { EngramGroup, ProgressRing, type EngramPage } from "./engram-nav";
+import { EngramEntry, EngramGroup, ProgressRing, type EngramPage } from "./engram-nav";
 import { AboutPage, aboutSeenKey } from "@/about/about-page";
 import type { GuideTarget } from "@/about/content";
 import { Beacon } from "@/about/beacon";
@@ -67,7 +67,7 @@ import { MediaProvider, type MediaStore } from "@/lib/media-context";
 import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
-import { useIsPhone } from "@/lib/use-phone";
+import { useIsPhone, useIsShortWindow } from "@/lib/use-phone";
 import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, OPEN_MOBILE_EVENT, PAGE_SHOWN_EVENT } from "@/lib/open-page";
 import { requestSettings } from "@/lib/settings-request";
 import { SwitchedOffDialog } from "@/components/profile/switched-off-dialog";
@@ -210,6 +210,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
 
   const [busy, setBusy] = useState(false);
   const phone = useIsPhone();
+  const short = useIsShortWindow();
   const [engramOpen, setEngramOpen] = useState(false);
   const jobs = useCloneJobs();
   const chatUnread = useChatUnread(profile.id);
@@ -552,8 +553,8 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           aria-current={active ? "page" : undefined}
           aria-label={hint ? `${label} · ${hint}` : label}
           className={cn(
-            "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-[7px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:py-1.5 [@media(max-height:720px)]:!py-1",
-            progress !== undefined && "gap-2 pt-2.5 pb-1.5 [@media(max-height:820px)]:gap-1 [@media(max-height:820px)]:pt-1.5 [@media(max-height:820px)]:pb-1 [@media(max-height:720px)]:!pt-1 [@media(max-height:720px)]:!pb-0.5",
+            "group relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-xl py-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+            progress !== undefined && "gap-[7px] pt-[7px] pb-1",
             active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
           )}
         >
@@ -574,6 +575,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     <BrainProvider key={profile.id} onGoTo={goToRegion}>
     <div className="relative flex h-full flex-col md:flex-row">
       <Aurora />
+      <a href="#main-content" className="sr-only z-[300] rounded-lg bg-popover px-4 py-2.5 text-[13px] font-medium text-foreground shadow-lg ring-2 ring-ring outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        {t.shell.skipToContent}
+      </a>
 
       {phone && (
         <PhoneTopBar
@@ -581,13 +585,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           aboutOpen={page === "about"}
           onAbout={() => go("about")}
           disabled={busy && page !== "about"}
-          brain={
-            <div className="relative size-11 shrink-0">
-              <div className="absolute top-0 left-0 origin-top-left scale-[0.393]">
-                <BrainWidget />
-              </div>
-            </div>
-          }
+          brain={<BrainChip />}
           trailing={
             <>
               <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
@@ -602,7 +600,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           aria-label={t.shell.navLabel}
           className="relative z-20 hidden w-[94px] shrink-0 md:flex flex-col items-center border-r border-border/60 bg-card/50 pt-[var(--titlebar-inset)] pb-4 backdrop-blur-xl"
         >
-          <div className="mb-6 shrink-0 [@media(max-height:820px)]:mb-3">
+          <div className="mb-4 shrink-0 [@media(max-height:820px)]:mb-3">
             <Beacon
               strength={aboutSeen ? "soft" : "strong"}
               label={t.shell.whatIs}
@@ -616,9 +614,13 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   
           <ul className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden px-2">
             {AGENT_NAV.map((item) => renderNav(item))}
-            <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"} activeKey={page}>
-              {(progress) => ENGRAM_NAV.map((item) => renderNav(item, item.key === "dna" ? (dna.best ? 1 : 0) : progress[item.key as EngramPage]))}
-            </EngramGroup>
+            {short ? (
+              <EngramEntry active={ENGRAM_NAV.some((item) => item.key === page)} open={engramOpen} disabled={busy && !ENGRAM_NAV.some((item) => item.key === page)} onOpen={() => setEngramOpen(true)} />
+            ) : (
+              <EngramGroup onOpen={() => go("overview")} disabled={busy && page !== "overview"} activeKey={page}>
+                {(progress) => ENGRAM_NAV.map((item) => renderNav(item, item.key === "dna" ? (dna.best ? 1 : 0) : progress[item.key as EngramPage]))}
+              </EngramGroup>
+            )}
           </ul>
   
           <MemoryIndexIndicator onOpen={() => go("overview")} disabled={busy && page !== "overview"} />
@@ -627,11 +629,15 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         </nav>
       )}
 
-      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
-        {!phone && (
+      <main id="main-content" tabIndex={-1} className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col outline-none">
+        {!phone && page !== "overview" && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
-            <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12")}>
-              <BrainWidget />
+            <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12 short:pt-4")}>
+              <div className="short:size-14">
+                <div className="origin-top-left short:scale-50">
+                  <BrainWidget />
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -650,7 +656,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </div>
         )}
         <ErrorBoundary resetKey={page}>
-        <Suspense fallback={<PageFallback />}>
+        <Suspense fallback={<PageFallback page={page} name={profile.displayName} />}>
         {page === "chat" && (
           <ChatPage
             profileId={profile.id}
@@ -872,6 +878,20 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         </Suspense>
         </ErrorBoundary>
       </main>
+      {!phone && short && (
+        <EngramSheet<NavKey | "about">
+          panel
+          open={engramOpen}
+          onOpenChange={setEngramOpen}
+          page={page}
+          overview={AGENT_NAV[0]}
+          items={ENGRAM_NAV}
+          dnaDone={Boolean(dna.best)}
+          mark={markOf}
+          disabled={(key) => busy && page !== key}
+          onGo={go}
+        />
+      )}
       {phone && (
         <>
           <PhoneTabBar<NavKey | "about">

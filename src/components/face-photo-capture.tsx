@@ -212,19 +212,22 @@ function CameraCapture({ disabled, autoStart, onCapture }: { disabled?: boolean;
             {t.face.capture.windowTip}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {countdown !== null ? (
-            <Button variant="secondary" onClick={() => setCountdown(null)}>
-              <X /> {t.face.capture.cancelTimer}
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={capture} disabled={!canShoot || countdown !== null} className="w-full">
+              <Camera /> {t.face.capture.now}
             </Button>
-          ) : (
-            <Button onClick={() => setCountdown(COUNTDOWN_SECONDS)} disabled={!canShoot}>
-              <Timer /> {t.face.capture.timer}
-            </Button>
-          )}
-          <Button variant="outline" onClick={capture} disabled={!canShoot || countdown !== null}>
-            <Camera /> {t.face.capture.now}
-          </Button>
+            {countdown !== null ? (
+              <Button variant="secondary" onClick={() => setCountdown(null)} className="w-full">
+                <X /> {t.face.capture.cancelTimer}
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => setCountdown(COUNTDOWN_SECONDS)} disabled={!canShoot} className="w-full">
+                <Timer /> {t.face.capture.timerShort}
+              </Button>
+            )}
+          </div>
+          {!live && !disabled && <Text variant="caption">{t.face.capture.shootNeedsCamera}</Text>}
         </div>
       </div>
     </div>

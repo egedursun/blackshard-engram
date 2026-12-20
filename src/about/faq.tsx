@@ -122,7 +122,7 @@ export function Faq() {
               >
                 {active && <span className="absolute inset-y-2 left-0 hidden w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan lg:block" />}
                 {m.categories[key]}
-                <span className={cn("rounded-md px-1.5 py-0.5 font-mono text-[11px] tabular-nums", active ? "bg-brand-violet/30 text-white" : "bg-foreground/[0.07] text-foreground/70")}>{count}</span>
+                <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] tabular-nums", active ? "bg-brand-violet/30 text-white" : "bg-foreground/[0.07] text-foreground/70")}>{count}</span>
               </button>
             );
           })}

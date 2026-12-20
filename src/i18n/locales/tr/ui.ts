@@ -1,5 +1,18 @@
 export const ui = {
   combobox: { search: "Ara…", noMatch: "Aramana uyan kimse yok", clearSearch: "Aramayı temizle", empty: "Henüz kimse yok", error: "Liste yüklenemedi", retry: "Yeniden dene", clear: "Seçimi kaldır" },
+  pageInfo: (title: string) => `${title} hakkında`,
+  loadError: {
+    section: "Bu bölüm yüklenemedi",
+    hint: "Bu bölüm şu an okunamadı. Yeniden denemek çoğu zaman yeter.",
+    detail: "Teknik ayrıntı",
+    valueUnknown: "Yüklenemedi",
+  },
+  noResults: {
+    searched: (noun: { one: string; other: string }) => `Aramana uyan ${noun.other} yok`,
+    filtered: (noun: { one: string; other: string }) => `Seçili filtrelere uyan ${noun.other} yok`,
+    total: (n: number, noun: { one: string; other: string }) => `Bu sekmede ${n.toLocaleString("tr-TR")} ${n === 1 ? noun.one : noun.other} var.`,
+    clearSearch: "Aramayı temizle",
+  },
   pagination: {
     label: "Sayfalar",
     previous: "Önceki sayfa",

@@ -16,7 +16,7 @@ export interface AddMenuItem {
   opensDetail?: boolean;
 }
 
-export function AddMenu({ items, label = t.common.add, busy = false, disabled = false, variant = "default", className }: { items: AddMenuItem[]; label?: string; busy?: boolean; disabled?: boolean; variant?: "default" | "secondary"; className?: string }) {
+export function AddMenu({ items, label = t.common.add, busy = false, disabled = false, active = false, className }: { items: AddMenuItem[]; label?: string; busy?: boolean; disabled?: boolean; active?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -49,7 +49,7 @@ export function AddMenu({ items, label = t.common.add, busy = false, disabled = 
 
   return (
     <div ref={ref} className={cn("relative shrink-0", className)} onKeyDown={onKeyDown}>
-      <Button ref={trigger} variant={variant} onClick={() => setOpen((v) => !v)} disabled={disabled} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} className="gap-1.5 pr-2.5">
+      <Button ref={trigger} variant="outline" onClick={() => setOpen((v) => !v)} disabled={disabled} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} className={cn("gap-1.5 pr-2.5", active && "bg-accent ring-brand-violet/40")}>
         {busy ? <Loader2 className="animate-spin" /> : <Plus />}
         {label}
         <ChevronDown className={cn("size-3.5 opacity-70 transition-transform", open && "rotate-180")} aria-hidden="true" />

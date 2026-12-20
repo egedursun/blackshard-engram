@@ -50,7 +50,7 @@ export function Intro() {
   return (
     <div className="space-y-24 pb-10">
       <section className="space-y-10">
-        <div className="relative -mx-2 overflow-hidden rounded-[28px] ring-1 ring-inset ring-white/[0.06]">
+        <div className="relative overflow-hidden rounded-[28px] ring-1 ring-inset ring-white/[0.06]">
           <HeroArt className="block h-[360px] w-full" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background/70 to-transparent" />
         </div>

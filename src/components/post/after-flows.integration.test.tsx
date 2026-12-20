@@ -11,6 +11,7 @@ import { person } from "@/test/engram-fixtures";
 import { post, postBackend } from "@/test/post-fixtures";
 
 import { AfterPage, PAGE_SIZE } from "./after-page";
+import { formatTime } from "@/lib/format";
 
 afterEach(() => setDeviceLanguage("tr"));
 
@@ -352,7 +353,7 @@ describe("after the clone, conversations", () => {
     expect(within(section).getByText("How wonderful!")).toBeInTheDocument();
     expect(within(section).getByText(t.post.fields.clone)).toBeInTheDocument();
     expect(within(section).queryByText(t.experiences.me)).not.toBeInTheDocument();
-    expect(within(section).getByText("10:12")).toBeInTheDocument();
+    expect(within(section).getByText(formatTime("10:12"))).toBeInTheDocument();
   });
 
   test("a person linked to before the clone opens it there", async () => {

@@ -322,7 +322,7 @@ export function Composer({
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive/60" />
             <span className="relative inline-flex size-2.5 rounded-full bg-destructive" />
           </span>
-          <span className="font-mono text-[13px] tabular-nums text-foreground/90">{formatClock(recording.elapsed)}</span>
+          <span className="text-[13px] tabular-nums text-foreground/90">{formatClock(recording.elapsed)}</span>
           <div className="flex h-8 min-w-0 flex-1 items-center gap-[2px] overflow-hidden" aria-hidden="true">
             {recording.level.map((v, i) => (
               <span key={i} className="w-[3px] shrink-0 rounded-full bg-brand-cyan/70" style={{ height: `${Math.max(12, Math.min(100, v * 160))}%` }} />

@@ -27,7 +27,7 @@ function ProgressCard({ experience, progress }: { experience: Experience; progre
         <span className="flex items-center gap-2 text-[13.5px] font-medium text-foreground">
           <Loader2 className="size-4 animate-spin text-brand-cyan" /> {stageLabel(progress, experience)}
         </span>
-        {percent !== null && <span className="font-mono text-[13px] tabular-nums text-foreground/90">{t.experiences.percent(Math.floor(percent))}</span>}
+        {percent !== null && <span className="text-[13px] tabular-nums text-foreground/90">{t.experiences.percent(Math.floor(percent))}</span>}
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
         {percent === null ? (

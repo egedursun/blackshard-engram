@@ -35,7 +35,7 @@ function CreationProgress({ job, startedAt, cancelling, cancelError, onCancel }:
           <Loader2 className="size-4 shrink-0 animate-spin text-brand-cyan" /> {job ? stageLabel(job.stage) : t.face.stages.start}
         </Text>
         <div className="ml-auto flex items-center gap-3">
-          <span className="font-mono text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
+          <span className="text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
             {formatPercent(percent)} · {formatClock(Math.max(0, now - startedAt))}
           </span>
           <Button variant="ghost" size="sm" onClick={onCancel} disabled={cancelling}>

@@ -50,13 +50,13 @@ export function PeopleCard({
         <div className="space-y-5">
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
             <span>
-              {O.people} <span className="font-mono tabular-nums text-foreground">{formatInteger(people.length)}</span>
+              {O.people} <span className="tabular-nums text-foreground">{formatInteger(people.length)}</span>
             </span>
             <span>
-              {O.anecdotes} <span className="font-mono tabular-nums text-foreground">{formatInteger(anecdotes.length)}</span>
+              {O.anecdotes} <span className="tabular-nums text-foreground">{formatInteger(anecdotes.length)}</span>
             </span>
             <span>
-              {O.tellers} <span className="font-mono tabular-nums text-foreground">{formatInteger(tellers)}</span>
+              {O.tellers} <span className="tabular-nums text-foreground">{formatInteger(tellers)}</span>
             </span>
           </div>
           <div className="grid gap-6 lg:grid-cols-2">

@@ -56,6 +56,7 @@ describe("tasks", () => {
     const [first] = await screen.findAllByRole("checkbox", { name: t.automation.tasks.markDone });
     await userEvent.click(first);
     expect(commandCalls("task_set_status")[0]?.args).toEqual({ id: tasks[0].id, status: "done" });
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(t.common.filters) }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: t.automation.tasks.statusLabel }), "done");
     expect((await screen.findAllByText("Rendeyi teşekkürle iade et")).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
@@ -65,8 +66,9 @@ describe("tasks", () => {
     renderPage();
     await screen.findAllByRole("checkbox");
     await userEvent.type(screen.getByRole("searchbox", { name: t.automation.tasks.search }), "uzay gemisi");
-    expect(await screen.findByText(t.automation.tasks.noMatch)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(t.common.clear) }));
+    expect(await screen.findByText(t.ui.noResults.searched(t.common.nouns.task))).toBeInTheDocument();
+    expect(screen.getByText(t.ui.noResults.total(3, t.common.nouns.task))).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
     expect(await screen.findAllByRole("checkbox")).toHaveLength(3);
   });
 
@@ -111,8 +113,10 @@ describe("tasks", () => {
     let release: (list: AgentTask[]) => void = () => undefined;
     onCommand("tasks_list", () => new Promise<AgentTask[]>((resolve) => (release = resolve)));
     renderPage();
-    expect(await screen.findByRole("status", { name: t.common.loading })).toBeInTheDocument();
+    expect((await screen.findAllByRole("status", { name: t.common.loading })).length).toBeGreaterThan(0);
     expect(screen.queryByText(t.automation.tasks.empty)).not.toBeInTheDocument();
+    expect(screen.queryByText(t.automation.tiles.tasks.value(0))).not.toBeInTheDocument();
+    expect(screen.queryByText(t.automation.tasks.count(0))).not.toBeInTheDocument();
     release(tasks);
     expect(await screen.findAllByRole("checkbox")).toHaveLength(3);
   });
@@ -125,7 +129,10 @@ describe("tasks", () => {
     });
     renderPage();
     expect(await screen.findByText("Görevler okunamadı.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(t.automation.loadFailed.tasks);
     expect(screen.queryByText(t.automation.tasks.empty)).not.toBeInTheDocument();
+    expect(screen.queryByText(t.automation.tiles.tasks.value(0))).not.toBeInTheDocument();
+    expect(screen.getAllByText(t.ui.loadError.valueUnknown).length).toBeGreaterThan(0);
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: t.common.retry }));
     expect(await screen.findAllByRole("checkbox")).toHaveLength(3);
@@ -333,5 +340,20 @@ describe("reaching out", () => {
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: t.common.retry }));
     expect(await screen.findByRole("switch", { name: t.automation.proactive.enable })).toBeInTheDocument();
+  });
+});
+
+describe("on a phone", () => {
+  test("the three summary tiles become one segmented switch", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) => ({ matches: query.includes("max-width: 767px"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
+    );
+    renderPage();
+    const group = await screen.findByRole("radiogroup", { name: t.automation.title });
+    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    await userEvent.click(within(group).getByRole("radio", { name: new RegExp(t.automation.tiles.triggers.label) }));
+    expect(within(group).getByRole("radio", { name: new RegExp(t.automation.tiles.triggers.label) })).toHaveAttribute("aria-checked", "true");
+    expect(localStorage.getItem("blackshard.automation.tab")).toBe("triggers");
   });
 });

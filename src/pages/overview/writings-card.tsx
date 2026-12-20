@@ -40,7 +40,7 @@ export function WritingsCard({ total, stats, onOpenAll, onOpenWriting }: { total
                   <span className="size-2 shrink-0 rounded-full" style={{ background: CATEGORY_COLOR[c.key] }} />
                   <span className="truncate text-foreground/90">{c.label}</span>
                 </span>
-                <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{formatInteger(c.count)}</span>
+                <span className="text-[12px] tabular-nums text-muted-foreground">{formatInteger(c.count)}</span>
               </li>
             ))}
           </ul>

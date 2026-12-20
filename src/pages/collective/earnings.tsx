@@ -29,6 +29,7 @@ import { locale, t } from "@/i18n";
 import { formatCredits, formatDateTime, formatInteger } from "@/lib/format";
 import { errorText, useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -202,8 +203,10 @@ function History({
         )}
       >
         {!payouts ? (
-          <li className="flex items-center justify-center gap-2 px-4 py-6 text-[12.5px] text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> {t.common.loading}
+          <li>
+            <Delayed>
+              <ListSkeleton rows={3} lines={2} className="p-2" />
+            </Delayed>
           </li>
         ) : (
           payouts.items.map((p) => <PayoutRow key={p.id} payout={p} />)

@@ -27,6 +27,7 @@ import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 
 import { lifeYear, parseDay } from "./dates";
+import { cn } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -263,22 +264,19 @@ export function WhenDialog({ open, onOpenChange, value, birthDate, today, onSubm
                   options={PRECISIONS.map((p) => ({ value: p, label: tw.precisions[p] }))}
                   onChange={switchTo}
                   disabled={saving}
-                  className="flex w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2"
+                  fill
                 />
                 <Text variant="small">{tw.hints[parts.precision]}</Text>
               </div>
 
               <div className={saving ? "pointer-events-none opacity-60" : undefined}>{controls(parts)}</div>
 
-              <div
-                className="flex items-start gap-3 rounded-xl border border-border/70 bg-card/50 px-4 py-3.5"
-                aria-live="polite"
-              >
+              <div className={cn("flex items-start gap-3", parts.precision === "day" && resolved.span ? "-mt-2 px-0.5" : "rounded-xl border border-border/70 bg-card/50 px-4 py-3.5")} aria-live="polite">
                 {resolved.span ? (
                   <>
-                    <CalendarRange className="mt-0.5 size-4 shrink-0 text-brand-cyan" aria-hidden="true" />
+                    {parts.precision !== "day" && <CalendarRange className="mt-0.5 size-4 shrink-0 text-brand-cyan" aria-hidden="true" />}
                     <div className="min-w-0 space-y-1">
-                      <p className="text-[15px] font-medium text-foreground">{whenLabel(spec)}</p>
+                      {parts.precision !== "day" && <p className="text-[15px] font-medium text-foreground">{whenLabel(spec)}</p>}
                       <p className="text-[12.5px] text-muted-foreground tabular-nums">
                         {parts.precision === "day"
                           ? [

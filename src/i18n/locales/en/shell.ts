@@ -19,6 +19,7 @@ export const shell: Messages["shell"] = {
     dna: "DNA",
     account: "Account",
   },
+  skipToContent: "Skip to content",
   engram: {
     label: "Engram",
     hint: "These pages make up your Engram: your digital clone knows you from what's here, and the more you fill them, the more it's like you. Click to see its brain.",

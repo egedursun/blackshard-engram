@@ -166,6 +166,13 @@ function ageLabel(from: number, to: number): string {
   return from === to ? t.memories.when.age(from) : t.memories.when.ages(from, to);
 }
 
+export function whenTitle(spec: string): string {
+  const p = parseWhen(spec);
+  if (p?.precision !== "day") return whenLabel(spec);
+  const [y, m, d] = p.date.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(y, m - 1, d));
+}
+
 export function whenLabel(spec: string): string {
   const p = parseWhen(spec);
   if (!p) return spec || "—";

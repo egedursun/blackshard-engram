@@ -12,7 +12,7 @@ export const gallery: Messages["gallery"] = {
     download: "Download models",
   },
   title: "Gallery",
-  description: "Your photos, videos and recordings: the ones you added on their own and the ones attached to your answers, memories, anecdotes, experiences, writings and people. Search captions, text or dates.",
+  description: "Your photos, videos and recordings, on their own or attached to your records. Search captions, text or dates.",
   tabs: {
     all: "All",
     answers: "Answers",
@@ -47,7 +47,7 @@ export const gallery: Messages["gallery"] = {
     anecdote: "anecdote",
   },
   categoriesLabel: "Categories",
-  searchPlaceholder: { photos: "Search captions, questions, memories or dates", videos: "Search captions, file names, records or dates", audio: "Search captions, file names, records or dates" },
+  searchPlaceholder: { photos: "Search photos", videos: "Search videos", audio: "Search recordings" },
   searchLabel: "Search gallery",
   filterByYear: "Filter by year",
   allYears: "All years",

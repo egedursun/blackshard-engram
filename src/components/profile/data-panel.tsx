@@ -28,6 +28,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useLatched } from "@/lib/use-latched";
+import { Delayed, ListSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
+import { ErrorValue, LoadError, LoadNotice } from "@/components/ui/load-error";
+import { NoResults } from "@/components/ui/no-results";
+import { displayName, informativeTitle, memoPreview } from "@/lib/human-text";
 
 type KindFilter = "all" | AgentMemoryKind;
 
@@ -169,7 +173,7 @@ function RecordDialog({ item: current, onClose, onSaved, onForget }: { item: Age
 function MemoryRow({ item, onOpen }: { item: AgentMemoryRecord; onOpen: () => void }) {
   const L = t.account.memory;
   const Icon = KIND_ICON[item.kind];
-  const headline = item.title?.trim() || item.content.split("\n").find((l) => l.trim())?.trim() || L.untitled;
+  const headline = informativeTitle(item.title, [item.speaker]) ?? memoPreview(item.content) ?? L.untitled;
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40">
@@ -183,7 +187,7 @@ function MemoryRow({ item, onOpen }: { item: AgentMemoryRecord; onOpen: () => vo
             <span>{formatDateTime(item.lastMessageAt ?? item.createdAt)}</span>
             {item.speaker && (
               <span className="flex items-center gap-1">
-                <UserRound className="size-3" /> {L.with(item.speaker)}
+                <UserRound className="size-3" /> {L.with(displayName(item.speaker))}
               </span>
             )}
           </span>
@@ -270,22 +274,26 @@ export function MemorySection({ stats, onChanged, onOpenAfter }: { stats: DataSt
         <Select aria-label={L.filter} value={kind} onChange={(e) => setKind(e.target.value as KindFilter)} className="w-48">
           {(["all", ...KINDS] as KindFilter[]).map((value) => (
             <option key={value} value={value}>
-              {`${L.filters[value]} (${formatInteger(counts[value])})`}
+              {stats ? `${L.filters[value]} (${formatInteger(counts[value])})` : L.filters[value]}
             </option>
           ))}
         </Select>
       </div>
-      {error && <ErrorNote>{error}</ErrorNote>}
+      {error && items !== null && <LoadNotice title={L.refreshFailed} detail={error} onRetry={() => void load()} className="mt-3" />}
       <div className="mt-3 overflow-hidden rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
         <div className="flex max-h-[456px] min-h-[180px] flex-col overflow-y-auto scrollbar-thin">
-          {items === null ? (
-            <p className="flex flex-1 items-center justify-center gap-2 text-[12.5px] text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-            </p>
+          {items === null && error ? (
+            <LoadError compact title={L.loadFailed} detail={error} onRetry={() => void load()} />
+          ) : items === null ? (
+            <Delayed>
+              <ListSkeleton rows={4} lines={2} className="p-1" />
+            </Delayed>
+          ) : items.length === 0 && (query || kind !== "all") ? (
+            <NoResults compact noun={t.common.nouns.record} total={stats ? memoryCount(stats) : undefined} filtered={kind !== "all"} onClear={() => { setQuery(""); setKind("all"); }} />
           ) : items.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-8 text-center">
               <BookHeart className="size-6 text-muted-foreground/60" />
-              <p className="text-[13px] text-foreground/80">{query || kind !== "all" ? L.noMatch : L.empty}</p>
+              <p className="text-[13px] text-foreground/80">{L.empty}</p>
               {!query && kind === "all" && <p className="text-[12px] text-muted-foreground">{L.emptyHint}</p>}
             </div>
           ) : (
@@ -297,7 +305,7 @@ export function MemorySection({ stats, onChanged, onOpenAfter }: { stats: DataSt
           )}
         </div>
         <div className="flex h-12 items-center justify-between gap-3 border-t border-border/50 px-4 max-md:h-auto max-md:flex-col max-md:items-center max-md:gap-2 max-md:py-2.5">
-          <span className="text-[12px] text-muted-foreground tabular-nums">{total > 0 ? L.range(formatInteger(first), formatInteger(last), formatInteger(total)) : ""}</span>
+          <span className="text-[12px] text-muted-foreground tabular-nums">{items === null ? (error ? <ErrorValue /> : <ValueSkeleton className="w-24" />) : total > 0 ? L.range(formatInteger(first), formatInteger(last), formatInteger(total)) : ""}</span>
           <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />
         </div>
       </div>

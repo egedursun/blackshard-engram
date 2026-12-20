@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Server } from "lucide-react";
+import { Server } from "lucide-react";
 
 import { api, type CollectiveServerError } from "@/lib/api";
 import { t } from "@/i18n";
@@ -89,7 +89,14 @@ export function ServerRow({ configured, onChanged }: { configured: boolean; onCh
         </span>
         <span className="flex items-center gap-3 max-md:basis-full max-md:pl-7">
           <span aria-live="polite" className="flex items-center">
-            {health === "checking" ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={t.common.loading} /> : <span className={cn(PILL, PILL_TONE[health])}>{S.status[health]}</span>}
+            {health === "checking" ? (
+              <span role="status" className={cn(PILL, "gap-1.5 bg-muted/40 text-muted-foreground ring-border/70")}>
+                <span className="size-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" aria-hidden="true" />
+                {S.status.checking}
+              </span>
+            ) : (
+              <span className={cn(PILL, PILL_TONE[health])}>{S.status[health]}</span>
+            )}
           </span>
           <Button variant="tinted" size="sm" onClick={() => setOpen(true)} className="max-md:ml-auto">
             {S.change}

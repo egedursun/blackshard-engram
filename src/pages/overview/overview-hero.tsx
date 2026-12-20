@@ -40,7 +40,7 @@ export function OverviewHero({ totals, memoryCount, writingCount, writingCategor
       <div className="space-y-5">
         <div className="flex items-baseline gap-3">
           <span className="text-[96px] leading-none font-semibold tracking-[-0.035em] tabular-nums text-foreground">{formatInteger(shown)}</span>
-          <span className="font-mono text-[15px] text-muted-foreground tabular-nums">/ {formatInteger(TOTAL_QUESTIONS)}</span>
+          <span className="text-[15px] text-muted-foreground tabular-nums">/ {formatInteger(TOTAL_QUESTIONS)}</span>
         </div>
         <div className="space-y-2.5">
           <div

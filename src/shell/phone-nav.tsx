@@ -33,7 +33,7 @@ export function Mark({ mark }: { mark: NavMark }) {
 export function PhoneTopBar({ aboutSeen, aboutOpen, onAbout, disabled, brain, trailing }: { aboutSeen: boolean; aboutOpen: boolean; onAbout: () => void; disabled: boolean; brain: ReactNode; trailing: ReactNode }) {
   return (
     <header className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border/50 bg-background px-4 pt-[max(var(--safe-top),calc(var(--titlebar-inset,0px)+0.25rem),0.625rem)] pb-2.5 md:hidden">
-      <Beacon strength={aboutSeen ? "soft" : "strong"} label={t.shell.whatIs} onClick={onAbout} disabled={disabled} className={cn("size-10 rounded-xl bg-background/60 ring-1 ring-inset", aboutOpen ? "ring-brand-violet/50" : "ring-white/10")}>
+      <Beacon strength={aboutSeen ? "soft" : "strong"} label={t.shell.whatIs} onClick={onAbout} disabled={disabled} className={cn("size-11 rounded-xl bg-background/60 ring-1 ring-inset", aboutOpen ? "ring-brand-violet/50" : "ring-white/10")}>
         <ShardMark className="h-7 w-auto" />
       </Beacon>
       <div className="min-w-0 flex-1" />
@@ -110,13 +110,13 @@ export function PhoneTabBar<K extends string>({
           <li className="flex-1">
             <button type="button" onClick={onEngram} aria-current={engramActive ? "page" : undefined} className="group relative flex h-[60px] w-full cursor-pointer flex-col items-center justify-end gap-1 pb-2 outline-none transition-transform duration-150 active:scale-[0.94]">
               <span className="relative -mt-7 grid size-[52px] place-items-center">
-                <span aria-hidden="true" className={cn("absolute -inset-2 rounded-[22px] blur-xl transition-opacity duration-500", engramActive ? "bg-brand-violet/55 opacity-100" : "bg-brand-violet/35 opacity-70")} />
-                <span aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-[18px]">
-                  <span className="absolute -inset-[60%] animate-[spin_7s_linear_infinite] bg-[conic-gradient(from_0deg,var(--brand-violet),var(--brand-cyan),var(--brand-pink),var(--brand-lavender),var(--brand-violet))] motion-reduce:animate-none" />
+                {engramActive && <span aria-hidden="true" className="absolute -inset-2 rounded-[22px] bg-brand-violet/55 blur-xl" />}
+                <span aria-hidden="true" className={cn("absolute inset-0 overflow-hidden rounded-[18px]", engramActive ? "" : "bg-border/80")}>
+                  {engramActive && <span className="absolute -inset-[60%] animate-[spin_7s_linear_infinite] bg-[conic-gradient(from_0deg,var(--brand-violet),var(--brand-cyan),var(--brand-pink),var(--brand-lavender),var(--brand-violet))] motion-reduce:animate-none" />}
                 </span>
                 <span className={cn("relative grid size-[48px] place-items-center rounded-[16px] ring-1 ring-inset ring-white/15 transition-colors", engramActive ? "bg-[linear-gradient(150deg,#2a1f5c,#0f1530_60%,#2a1236)]" : "bg-[linear-gradient(150deg,#1b1640,#0b0e1f_60%,#1d0f26)]")}>
                   <span aria-hidden="true" className="absolute inset-x-2 top-1 h-3 rounded-full bg-white/10 blur-[3px]" />
-                  <ShardGlowIcon icon={Gem} className="size-[22px] text-white" lit />
+                  <ShardGlowIcon icon={Gem} className={cn("size-[22px]", engramActive ? "text-white" : "text-muted-foreground")} lit={engramActive} />
                 </span>
               </span>
               <span className={cn("text-[10.5px] leading-none tracking-[0.01em]", engramActive ? "bg-gradient-to-r from-brand-lavender via-white to-brand-cyan bg-clip-text font-semibold text-transparent" : "font-medium text-brand-lavender")}>{t.shell.engram.label}</span>
@@ -140,7 +140,9 @@ export function EngramSheet<K extends string>({
   mark,
   disabled,
   onGo,
+  panel = false,
 }: {
+  panel?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   page: K;
@@ -161,9 +163,16 @@ export function EngramSheet<K extends string>({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-overlay-in md:hidden" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-[28px] border-t border-border bg-popover px-5 pt-3 pb-[max(var(--safe-bottom),1.25rem)] shadow-2xl outline-none data-[state=open]:animate-sheet-in md:hidden">
-          <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-10 rounded-full bg-border" />
+        <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 data-[state=open]:animate-overlay-in", panel ? "bg-black/40" : "bg-black/60 backdrop-blur-sm md:hidden")} />
+        <DialogPrimitive.Content
+          className={cn(
+            "fixed z-50 overflow-y-auto bg-popover shadow-2xl outline-none",
+            panel
+              ? "top-1/2 left-[104px] max-h-[calc(100dvh-24px)] w-[400px] -translate-y-1/2 rounded-2xl px-5 pt-4 pb-5 ring-1 ring-border data-[state=open]:animate-panel-in"
+              : "inset-x-0 bottom-0 max-h-[86dvh] rounded-t-[28px] border-t border-border px-5 pt-3 pb-[max(var(--safe-bottom),1.25rem)] data-[state=open]:animate-sheet-in md:hidden",
+          )}
+        >
+          {!panel && <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-10 rounded-full bg-border" />}
           <div className="mb-4 flex items-center justify-between gap-3">
             <DialogPrimitive.Title className="text-[19px] font-semibold tracking-tight text-foreground">{t.shell.engram.label}</DialogPrimitive.Title>
             <DialogPrimitive.Close aria-label={t.common.close} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
@@ -209,7 +218,7 @@ export function EngramSheet<K extends string>({
                       <Mark mark={mark(item.key)} />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground/90">{label[item.key]}</span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{percentLabel(progress)}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{percentLabel(progress)}</span>
                   </button>
                 </li>
               );

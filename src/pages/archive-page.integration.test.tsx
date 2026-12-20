@@ -107,8 +107,9 @@ describe("archive page", () => {
     renderPage();
     await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") });
     await userEvent.type(screen.getByRole("searchbox", { name: t.archive.searchLabel }), "yokböyle");
-    expect(await screen.findByText(t.archive.empty.noMatches)).toBeInTheDocument();
-    await userEvent.click(screen.getAllByRole("button", { name: new RegExp(t.archive.clearFilters) })[0]);
+    expect(await screen.findByText(t.ui.noResults.searched(t.common.nouns.item))).toBeInTheDocument();
+    expect(screen.getByText(t.ui.noResults.total(sentItems.length, t.common.nouns.item))).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: t.ui.noResults.clearSearch }).at(-1)!);
     expect(await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") })).toBeInTheDocument();
   });
 
@@ -135,6 +136,14 @@ describe("archive page", () => {
     expect(commandCalls("archive_list")[0]?.args).toMatchObject({ query: { side: "sent", category: "all", sort: "newest", limit: 24, offset: 0 } });
   });
 
+  test("while the first page loads no count reads zero", async () => {
+    onCommand("archive_list", () => new Promise(() => undefined));
+    renderPage();
+    expect((await screen.findAllByRole("status", { name: t.common.loading })).length).toBeGreaterThan(2);
+    expect(within(screen.getByRole("tablist", { name: t.archive.sidesLabel })).queryByText("0")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("radiogroup", { name: t.archive.categoriesLabel })).queryByText("0")).not.toBeInTheDocument();
+  });
+
   test("a failed first load explains itself and retries", async () => {
     let fail = true;
     onCommand("archive_list", () => {
@@ -144,6 +153,8 @@ describe("archive page", () => {
     renderPage();
     expect(await screen.findByText("Arşiv okunamadı.")).toBeInTheDocument();
     expect(screen.getByText(t.archive.loadFailed)).toBeInTheDocument();
+    expect(screen.getAllByText(t.ui.loadError.valueUnknown).length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("tablist", { name: t.archive.sidesLabel })).queryByText("0")).not.toBeInTheDocument();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: new RegExp(t.archive.retry) }));
     expect(await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") })).toBeInTheDocument();
