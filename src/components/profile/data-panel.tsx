@@ -31,6 +31,7 @@ import { useLatched } from "@/lib/use-latched";
 import { Delayed, ListSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
 import { ErrorValue, LoadError, LoadNotice } from "@/components/ui/load-error";
 import { NoResults } from "@/components/ui/no-results";
+import { displayName, informativeTitle, memoPreview } from "@/lib/human-text";
 
 type KindFilter = "all" | AgentMemoryKind;
 
@@ -172,7 +173,7 @@ function RecordDialog({ item: current, onClose, onSaved, onForget }: { item: Age
 function MemoryRow({ item, onOpen }: { item: AgentMemoryRecord; onOpen: () => void }) {
   const L = t.account.memory;
   const Icon = KIND_ICON[item.kind];
-  const headline = item.title?.trim() || item.content.split("\n").find((l) => l.trim())?.trim() || L.untitled;
+  const headline = informativeTitle(item.title, [item.speaker]) ?? memoPreview(item.content) ?? L.untitled;
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:bg-accent/40">
@@ -186,7 +187,7 @@ function MemoryRow({ item, onOpen }: { item: AgentMemoryRecord; onOpen: () => vo
             <span>{formatDateTime(item.lastMessageAt ?? item.createdAt)}</span>
             {item.speaker && (
               <span className="flex items-center gap-1">
-                <UserRound className="size-3" /> {L.with(item.speaker)}
+                <UserRound className="size-3" /> {L.with(displayName(item.speaker))}
               </span>
             )}
           </span>
