@@ -3,7 +3,6 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { api, type MemoryDto, type Photo, type Profile } from "@/lib/api";
 import { memoryAdapter } from "@/lib/entries";
-import { formatMemoryDate } from "@/lib/format";
 import { compareMemories, overlaps, parseWhen, resolveWhen, spanContext, whenLabel, type Span } from "@/lib/memory-when";
 import { cn, prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
@@ -12,7 +11,6 @@ import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { EntryEditor } from "@/components/entry/entry-editor";
 import { entryDraftPrefix, useEntryDrafts } from "@/components/entry/drafts";
 import { DraftDot } from "@/components/draft-badge";
-import { STATUS_STYLE } from "@/components/question-sidebar";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Section } from "@/components/ui/section";
@@ -218,18 +216,6 @@ export function MemoriesPage({
       mainKey={editorId}
       aside={
         <>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/40 px-3.5 py-2.5">
-            <div className="min-w-0">
-              <span className="block text-[11.5px] text-muted-foreground">{t.memories.page.birthDate}</span>
-              <span className="block text-[14px] font-medium text-foreground tabular-nums">
-                {birthDate ? formatMemoryDate(birthDate) : t.memories.page.notSet}
-              </span>
-            </div>
-            <Button variant="ghost" size="sm" onClick={onOpenAccount} disabled={busy}>
-              {t.memories.page.change}
-            </Button>
-          </div>
-
           <ListToolbar
             action={
               <OpensDetail><Button variant={isNew ? "secondary" : "default"} onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={t.memories.page.newMemory} title={t.memories.page.newMemory} className="relative shrink-0">
@@ -276,16 +262,6 @@ export function MemoriesPage({
             />
           )}
 
-          <div className="flex items-center gap-4 border-t border-border/60 pt-3">
-            <span className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-              <span className={cn("size-2 rounded-full", STATUS_STYLE.recorded.dot)} />
-              {STATUS_STYLE.recorded.label}
-            </span>
-            <span className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-              <span className={cn("size-2 rounded-full", STATUS_STYLE.edited.dot)} />
-              {STATUS_STYLE.edited.label}
-            </span>
-          </div>
         </>
       }
     >
@@ -354,6 +330,7 @@ export function MemoriesPage({
             onPhotoUpdated={onPhotoUpdated}
             onPhotoRemoved={onPhotoRemoved}
             labels={t.memories.entry}
+            compactRecorder
           />
         )}
       </div>

@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { PenLine, Plus } from "lucide-react";
 
 import type { Photo, Profile, SourceKind, WritingCategory, WritingDto } from "@/lib/api";
@@ -252,6 +252,12 @@ export function WritingsPage({
   }
 
   const newHasDraft = draftIds.has(NEW_ID);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || writings.length === 0) return;
+    opened.current = true;
+    if (selectedId === NEW_ID && !initialWritingId && !newHasDraft && filtered.length > 0) setSelectedId(filtered[0].id);
+  }, [selectedId, initialWritingId, newHasDraft, filtered, writings.length, setSelectedId]);
 
   return (
     <SplitPage

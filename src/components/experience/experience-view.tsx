@@ -199,7 +199,7 @@ export function ExperienceView({
     }
   }
 
-  const meta = [durationLabel(experience.durationMs), experience.wordCount > 0 ? wordsLabel(experience.wordCount) : null, experience.sourceName].filter(Boolean) as string[];
+  const meta = [durationLabel(experience.durationMs), experience.wordCount > 0 ? wordsLabel(experience.wordCount) : null].filter(Boolean) as string[];
   const SourceIcon = experience.source === "audio" ? AudioLines : FileText;
 
   return (
@@ -207,10 +207,9 @@ export function ExperienceView({
       <header className="space-y-3">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[13px] text-muted-foreground">{experienceWeekday(experience.occurredOn)}</p>
-            <h2 className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-[26px] leading-tight font-semibold tracking-tight text-foreground">
+            <h2 className="flex flex-wrap items-baseline gap-x-3 text-[26px] leading-tight font-semibold tracking-tight text-foreground">
               {experienceDate(experience.occurredOn)}
-              {experience.startTime && <span className="font-mono text-[20px] font-normal text-muted-foreground tabular-nums">{experienceTime(experience.startTime)}</span>}
+              <span className="text-[15px] font-normal text-muted-foreground tabular-nums">{[experienceWeekday(experience.occurredOn), experienceTime(experience.startTime)].filter(Boolean).join(", ")}</span>
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -224,7 +223,7 @@ export function ExperienceView({
         </div>
         {meta.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-background/50 px-2 py-0.5 text-[12px] text-foreground/80 ring-1 ring-inset ring-border/60">
+            <span title={experience.sourceName ?? undefined} className="inline-flex items-center gap-1.5 rounded-md bg-background/50 px-2 py-0.5 text-[12px] text-foreground/80 ring-1 ring-inset ring-border/60">
               <SourceIcon className="size-3.5 text-muted-foreground" /> {experience.source === "audio" ? t.experiences.view.sourceAudio : t.experiences.view.sourceText}
             </span>
             {meta.map((m) => (

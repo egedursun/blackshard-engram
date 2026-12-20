@@ -87,7 +87,8 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     });
     const user = userEvent.setup();
     render(<Harness />);
-    await user.click(aside().getByRole("button", { name: t.people.page.newPerson }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: t.people.page.newPerson }));
     const create = screen.getByRole("button", { name: t.people.form.create });
     expect(create).toBeDisabled();
     await user.type(screen.getByPlaceholderText(t.people.form.namePlaceholder), "  Zeynep   Kaya ");
@@ -201,7 +202,8 @@ describe("new person photo", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<Harness />);
-    await user.click(aside().getByRole("button", { name: t.people.page.newPerson }));
+    await user.click(aside().getByRole("button", { name: t.common.add }));
+    await user.click(aside().getByRole("menuitem", { name: t.people.page.newPerson }));
     await user.type(screen.getByPlaceholderText(t.people.form.namePlaceholder), "Deniz");
     await user.upload(container.querySelector<HTMLInputElement>("input[type=file][accept^=image]")!, new File(["x"], "deniz.png", { type: "image/png" }));
     await user.click(screen.getByRole("button", { name: t.people.form.create }));

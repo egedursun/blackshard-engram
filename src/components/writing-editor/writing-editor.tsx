@@ -173,11 +173,9 @@ export function WritingEditor({
   return (
     <div className="space-y-7" onKeyDown={onKeyDown}>
       <header className="space-y-2 pt-2">
-        <Text variant="caption">
-          {isNew
-            ? t.writings.page.newWriting
-            : `${t.writings.editor.added(formatDateTime(writing.createdAt))}${writing.updatedAt !== writing.createdAt ? ` · ${t.writings.editor.edited(formatDateTime(writing.updatedAt))}` : ""}`}
-        </Text>
+        {!isNew && (
+          <Text variant="caption">{`${t.writings.editor.added(formatDateTime(writing.createdAt))}${writing.updatedAt !== writing.createdAt ? ` · ${t.writings.editor.edited(formatDateTime(writing.updatedAt))}` : ""}`}</Text>
+        )}
         <Text as="h2" variant="question" className="line-clamp-2 break-words">
           {form.title.trim() || (isNew ? t.writings.page.newWriting : (category?.label ?? t.writings.writing))}
         </Text>

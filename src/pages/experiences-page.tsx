@@ -17,7 +17,7 @@ import { ExperienceView } from "@/components/experience/experience-view";
 import { FileImport, PasteImport } from "@/components/experience/import-panel";
 import { SplitPage } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
-import { Tip } from "@/components/ui/tip";
+import { AddMenu } from "@/components/ui/add-menu";
 import { DateField } from "@/components/ui/date-field";
 import { Pagination } from "@/components/ui/pagination";
 import { ListToolbar } from "@/components/list-toolbar";
@@ -216,6 +216,13 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
 
   const { refresh } = state;
   const refreshList = useCallback(() => void refresh(), [refresh]);
+  const retryListed = useCallback(
+    async (id: string) => {
+      await api.experienceRetry(id);
+      await refresh();
+    },
+    [refresh],
+  );
 
   function handleDeleted(id: string) {
     const index = filtered.findIndex((e) => e.id === id);
@@ -267,18 +274,14 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
         <>
           <ListToolbar
             action={
-              <>
-                <Tip content={t.experiences.page.import}>
-                  <Button size="icon" onClick={() => void pick()} disabled={picking} variant={items.length === 0 ? "secondary" : "default"} aria-label={t.experiences.page.import} className="shrink-0">
-                    {picking ? <Loader2 className="animate-spin" /> : <FolderPlus />}
-                  </Button>
-                </Tip>
-                <Tip content={t.experiences.page.pasteTitle}>
-                  <Button variant="outline" size="icon" onClick={openPaste} aria-label={t.experiences.page.pasteAria} className="shrink-0">
-                    <ClipboardPaste />
-                  </Button>
-                </Tip>
-              </>
+              <AddMenu
+                busy={picking}
+                variant={items.length === 0 ? "secondary" : "default"}
+                items={[
+                  { key: "files", icon: <FolderPlus />, label: t.experiences.page.addFiles, note: t.experiences.page.addFilesNote, onSelect: () => void pick(), disabled: picking },
+                  { key: "paste", icon: <ClipboardPaste />, label: t.experiences.page.pasteAria, note: t.experiences.page.addPasteNote, onSelect: openPaste },
+                ]}
+              />
             }
             query={query}
             onQueryChange={(v) => patchView({ query: v })}
@@ -348,7 +351,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
                     <ul className="flex flex-col gap-0.5">
                       {g.items.map((e) => (
                         <li key={e.id}>
-                          <ExperienceListItem experience={e} progress={state.progress.get(e.id)} active={!session && e.id === selectedId} onSelect={select} />
+                          <ExperienceListItem experience={e} progress={state.progress.get(e.id)} active={!session && e.id === selectedId} onSelect={select} onRetry={retryListed} />
                         </li>
                       ))}
                     </ul>

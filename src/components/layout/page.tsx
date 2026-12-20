@@ -31,6 +31,10 @@ export function DetailBack() {
   );
 }
 
+export function useOpenDetail(): () => void {
+  return useContext(OpenDetail);
+}
+
 export function OpensDetail({ children }: { children: ReactNode }) {
   const open = useContext(OpenDetail);
   return (
