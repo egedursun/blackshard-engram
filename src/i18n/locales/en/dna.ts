@@ -188,7 +188,6 @@ export const dna: Messages["dna"] = {
   summary: {
     title: "Summary",
     lead: "The most important things in your DNA. Select a card to see the details.",
-    lineFindings: "To discuss with a doctor in pink, carried in cyan.",
     lineFindingsNone: "You carry no variant counted as disease-causing.",
     lineRisksTop: "Your clearest predispositions:",
     lineRisksNone: "No strong or moderate score places you clearly above average.",

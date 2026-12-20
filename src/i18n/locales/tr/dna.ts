@@ -189,7 +189,6 @@ export const dna = {
   summary: {
     title: "Özet",
     lead: "DNA'ndan çıkanların en önemlileri. Bir karta dokunarak ayrıntısına geç.",
-    lineFindings: "Hekimle konuşulacaklar pembe, taşıyıcılıklar camgöbeği.",
     lineFindingsNone: "Hastalık yapıcı sayılan bir varyant taşımıyorsun.",
     lineRisksTop: "En belirgin yatkınlıkların:",
     lineRisksNone: "Güçlü ve orta skorlarda ortalamanın belirgin üstünde değilsin.",

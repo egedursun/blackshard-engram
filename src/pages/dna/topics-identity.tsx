@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { ArrowUpRight, Globe2, HeartPulse, Network, Pill, ShieldAlert, Sparkles, type LucideIcon } from "lucide-react";
+import { ChevronRight, Globe2, HeartPulse, Network, Pill, ShieldAlert, Sparkles, type LucideIcon } from "lucide-react";
 
 import { formatDecimal, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,7 @@ function SummaryCard({ icon: Icon, glow, title, stats, children, onOpen, state =
             <Icon className="size-[18px]" />
           </span>
           <span className="flex-1 text-[13px] font-medium text-foreground/85">{title}</span>
-          <ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" aria-hidden="true" />
+          <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
         </span>
         <span className="relative flex flex-wrap items-end gap-x-7 gap-y-3">
           {stats.map((s, i) => (
@@ -150,9 +150,19 @@ export function SummaryTopic({ results, onOpen }: { results: Results; onOpen: (t
           onOpen={() => onOpen("findings")}
         >
           {findingTags.length > 0 ? (
-            <span className="block space-y-2">
-              <Tags items={findingTags} />
-              <Line>{S.lineFindings}</Line>
+            <span className="block space-y-1.5">
+              {groups.doctor.length > 0 && (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11.5px] text-muted-foreground">{S.statDoctor}:</span>
+                  <Tags items={groups.doctor.map((f) => ({ label: f.gene, tone: "pink" as Glow }))} />
+                </span>
+              )}
+              {groups.carrier.length > 0 && (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11.5px] text-muted-foreground">{S.statCarrier}:</span>
+                  <Tags items={groups.carrier.map((f) => ({ label: f.gene, tone: "cyan" as Glow }))} />
+                </span>
+              )}
             </span>
           ) : (
             <Line>{S.lineFindingsNone}</Line>
