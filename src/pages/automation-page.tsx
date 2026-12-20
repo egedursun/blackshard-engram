@@ -80,8 +80,8 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
         />
       ) : (
       <div role="tablist" aria-label={L.title} className="grid gap-3 sm:grid-cols-3">
-        <TabTile group="automation" id="tasks" active={tab === "tasks"} icon={ListChecks} label={L.tiles.tasks.label} value={L.tiles.tasks.value(summary.open)} sub={L.tiles.tasks.sub(summary.done, summary.cancelled, summary.total)} state={tileState(tasks, failed.tasks)} onSelect={() => select("tasks")} onKeyDown={onKeyDown} />
-        <TabTile group="automation" id="triggers" active={tab === "triggers"} icon={AlarmClock} label={L.tiles.triggers.label} value={L.tiles.triggers.value(summary.active)} sub={L.tiles.triggers.sub(summary.next)} state={tileState(triggers, failed.triggers)} onSelect={() => select("triggers")} onKeyDown={onKeyDown} />
+        <TabTile group="automation" id="tasks" active={tab === "tasks"} icon={ListChecks} label={L.tiles.tasks.label} value={L.tiles.tasks.value(summary.open)} sub={L.tiles.tasks.sub(summary.done, summary.cancelled, summary.total)} hint={L.tasks.hint} state={tileState(tasks, failed.tasks)} onSelect={() => select("tasks")} onKeyDown={onKeyDown} />
+        <TabTile group="automation" id="triggers" active={tab === "triggers"} icon={AlarmClock} label={L.tiles.triggers.label} value={L.tiles.triggers.value(summary.active)} sub={L.tiles.triggers.sub(summary.next)} hint={L.triggers.hint} state={tileState(triggers, failed.triggers)} onSelect={() => select("triggers")} onKeyDown={onKeyDown} />
         <TabTile
           group="automation"
           id="proactive"
@@ -98,9 +98,11 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
       </div>
       )}
       <div role={phone ? undefined : "tabpanel"} id={`automation-panel-${tab}`} aria-labelledby={phone ? undefined : `automation-tab-${tab}`} className="mt-5 max-md:-mt-3">
-        <div className="mb-3">
-          <p className="text-[13px] leading-5 text-muted-foreground">{tab === "tasks" ? L.tasks.hint : tab === "triggers" ? L.triggers.hint : L.proactive.panelHint}</p>
-        </div>
+        {tab === "proactive" && (
+          <div className="mb-3">
+            <p className="text-[13px] leading-5 text-muted-foreground">{L.proactive.panelHint}</p>
+          </div>
+        )}
         {tab === "tasks" && <TasksPanel tasks={tasks} failed={failed.tasks} onRetry={loadTasks} act={act} onOpenChat={onOpenChat} />}
         {tab === "triggers" && <TriggersPanel triggers={triggers} failed={failed.triggers} act={act} onOpenChat={onOpenChat} onChanged={loadTriggers} />}
         {tab === "proactive" && <ProactivePanel name={name} state={proactive} onOpenChat={onOpenChat} />}

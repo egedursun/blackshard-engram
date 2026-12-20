@@ -56,6 +56,7 @@ describe("tasks", () => {
     const [first] = await screen.findAllByRole("checkbox", { name: t.automation.tasks.markDone });
     await userEvent.click(first);
     expect(commandCalls("task_set_status")[0]?.args).toEqual({ id: tasks[0].id, status: "done" });
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(t.common.filters) }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: t.automation.tasks.statusLabel }), "done");
     expect((await screen.findAllByText("Rendeyi teşekkürle iade et")).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);

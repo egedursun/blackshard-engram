@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Bar } from "@/components/ui/skeleton";
 
-export function TabTile({ group, id, active, icon: Icon, label, value, sub, tone, state = "ready", onSelect, onKeyDown }: { group: string; id: string; active: boolean; icon: LucideIcon; label: string; value: string; sub: string; tone?: "muted"; state?: "loading" | "error" | "ready"; onSelect: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
+export function TabTile({ group, id, active, icon: Icon, label, value, sub, tone, hint, state = "ready", onSelect, onKeyDown }: { group: string; id: string; active: boolean; icon: LucideIcon; label: string; value: string; sub: string; tone?: "muted"; hint?: string; state?: "loading" | "error" | "ready"; onSelect: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
   return (
     <button
       type="button"
@@ -13,6 +13,7 @@ export function TabTile({ group, id, active, icon: Icon, label, value, sub, tone
       id={`${group}-tab-${id}`}
       aria-selected={active}
       aria-controls={`${group}-panel-${id}`}
+      title={hint}
       tabIndex={active ? 0 : -1}
       onClick={onSelect}
       onKeyDown={onKeyDown}

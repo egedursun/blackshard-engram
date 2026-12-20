@@ -434,13 +434,13 @@ export function ChatPage({
                 type="button"
                 onClick={() => (artifacts.view ? artifacts.close() : artifacts.library())}
                 aria-pressed={artifacts.view !== null}
-                aria-label={t.chat.artifacts.open}
                 className={cn(
-                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:hidden",
+                  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:hidden",
                   artifacts.view ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/35" : "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground",
                 )}
               >
-                <Library className="size-4" />
+                <Library className="size-4" aria-hidden="true" />
+                {t.chat.artifacts.library}
               </button>
               </Tip>
               )}
@@ -491,12 +491,13 @@ export function ChatPage({
                 type="button"
                 onClick={() => openSettings(connected ? undefined : "connection")}
                 className={cn(
-                  "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:size-8 max-md:justify-center max-md:px-0",
                   connected || !connections.ready ? "text-muted-foreground ring-border/80 hover:bg-accent/60 hover:text-foreground" : "bg-warning/[0.07] text-warning ring-warning/30 hover:bg-warning/[0.12]",
                 )}
                 aria-label={`${P.settings} · ${modelChip}`}
               >
-                <Settings2 className="size-4" />
+                <Settings2 className="size-4" aria-hidden="true" />
+                <span className="max-md:sr-only">{P.settings}</span>
               </button>
               </Tip>
               )}

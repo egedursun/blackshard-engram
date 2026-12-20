@@ -154,12 +154,10 @@ function TaskDetail({ task, onStatus, onCancel, onDelete, onOpenChat }: { task: 
                 <Ban /> {L.cancel}
               </Button>
             )}
+            <Button size="sm" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
+              <Trash2 /> {L.delete}
+            </Button>
           </>
-        }
-        corner={
-          <Button size="icon-sm" variant="ghost" aria-label={L.delete} title={L.delete} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
-            <Trash2 />
-          </Button>
         }
       />
       <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5 scrollbar-thin">

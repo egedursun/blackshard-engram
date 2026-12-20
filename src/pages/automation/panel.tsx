@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { RotateCcw, type LucideIcon } from "lucide-react";
+import { ChevronDown, RotateCcw, SlidersHorizontal, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
@@ -153,25 +154,45 @@ export interface Picker<T extends string = string> {
 }
 
 export function ListControls({ query, onQuery, placeholder, pickers, count, active, narrowed = true, onClear, action }: { query: string; onQuery: (q: string) => void; placeholder: string; pickers: Picker[]; count: ReactNode; active: boolean; narrowed?: boolean; onClear: () => void; action?: ReactNode }) {
+  const sort = pickers[pickers.length - 1];
+  const filters = pickers.slice(0, -1);
+  const changed = filters.filter((p) => p.value !== p.options[0]?.value).length;
+  const [open, setOpen] = useState(changed > 0);
+  const select = (p: Picker) => (
+    <Select aria-label={p.label} title={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)}>
+      {p.options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
+  );
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
         <SearchField value={query} onChange={onQuery} placeholder={placeholder} label={placeholder} className="min-w-0 flex-1" />
         {action}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {pickers.map((p, i) => (
-          <div key={p.label} className={cn("min-w-0", pickers.length % 2 === 1 && i === pickers.length - 1 && "col-span-2")}>
-            <Select aria-label={p.label} title={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)}>
-              {p.options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-        ))}
+      <div className="flex items-center gap-2">
+        {sort && <div className="min-w-0 flex-1">{select(sort)}</div>}
+        {filters.length > 0 && (
+          <Button variant="outline" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn("h-9 shrink-0 gap-2 px-3 text-[13px]", changed > 0 && "text-foreground ring-brand-violet/45")}>
+            <SlidersHorizontal className="size-4" />
+            {t.common.filters}
+            {changed > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-brand-violet/25 text-[10.5px] tabular-nums text-brand-lavender">{changed}</span>}
+            <ChevronDown className={cn("size-3.5 text-muted-foreground transition-transform duration-200", open && "rotate-180")} />
+          </Button>
+        )}
       </div>
+      {open && filters.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 rounded-xl bg-card p-2 ring-1 ring-inset ring-border">
+          {filters.map((p, i) => (
+            <div key={p.label} className={cn("min-w-0", filters.length % 2 === 1 && i === filters.length - 1 && "col-span-2")}>
+              {select(p)}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex min-h-5 items-center justify-between gap-2">
         {active && narrowed ? (
           <button type="button" onClick={onClear} className="flex cursor-pointer items-center gap-1.5 rounded text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">

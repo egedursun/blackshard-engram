@@ -204,6 +204,9 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
                 <MessageSquare /> {L.openChat}
               </Button>
             )}
+            <Button size="sm" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
+              <Trash2 /> {L.delete}
+            </Button>
           </>
         }
         corner={
@@ -212,9 +215,6 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
               <span className="text-[12.5px] text-foreground/85">{L.enabled}</span>
               <Toggle checked={trigger.enabled} onChange={(on) => void act(() => api.triggerSetEnabled(trigger.id, on))} label={trigger.enabled ? L.pause : L.resume} hideLabel />
             </div>
-            <Button size="icon-sm" variant="ghost" aria-label={L.delete} title={L.delete} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete}>
-              <Trash2 />
-            </Button>
           </>
         }
       />
