@@ -97,7 +97,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
                 onClick={() => onChange({ media: m, partFilter: "", year: "" })}
                 onKeyDown={(e) => onMediaKeyDown(e, i)}
                 className={cn(
-                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:flex-1 max-md:justify-center max-md:gap-1.5 max-md:text-[14px]",
+                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:flex-1 max-md:justify-center max-md:gap-1.5 max-md:text-[14px]",
                   active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -132,9 +132,9 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
               onClick={() => onChange({ tab: x.key })}
               onKeyDown={(e) => onSourceKeyDown(e, i)}
               className={cn(
-                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11",
                 active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
-                empty && "opacity-60",
+                empty && "opacity-80",
               )}
             >
               <Icon className={cn("size-3.5", active ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />

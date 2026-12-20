@@ -78,7 +78,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
               onClick={() => pickSide(side)}
               onKeyDown={(e) => onSideKey(e, i)}
               className={cn(
-                "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none max-md:min-h-11 transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
@@ -109,7 +109,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
               onClick={() => onChange({ category })}
               onKeyDown={(e) => onCategoryKey(e, i)}
               className={cn(
-                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[13px] max-md:min-h-11 whitespace-nowrap ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-brand-violet/15 font-medium text-foreground ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70 hover:bg-accent/60 hover:text-foreground",
               )}
             >
@@ -131,7 +131,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
             onClick={() => setMore((v) => !v)}
             aria-expanded={more}
             aria-label={A.filters}
-            className={cn("relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring md:hidden", more || refined > 0 ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70")}
+            className={cn("relative grid size-10 max-md:size-11 shrink-0 cursor-pointer place-items-center rounded-xl ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring md:hidden", more || refined > 0 ? "bg-brand-violet/15 text-brand-lavender ring-brand-violet/40" : "bg-card/40 text-muted-foreground ring-border/70")}
           >
             <SlidersHorizontal className="size-4" />
             {refined > 0 && <span className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-brand-violet text-[10px] font-semibold text-white tabular-nums">{refined}</span>}

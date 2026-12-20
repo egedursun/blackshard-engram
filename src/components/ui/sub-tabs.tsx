@@ -37,7 +37,7 @@ export function SubTabs<T extends string>({ value, tabs, onChange, label, disabl
             disabled={disabled}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "relative -mb-px flex h-9 cursor-pointer items-center gap-1.5 border-b-2 px-0.5 text-[13.5px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              "relative -mb-px flex h-9 max-md:h-11 cursor-pointer items-center gap-1.5 border-b-2 px-0.5 text-[13.5px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               on ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >

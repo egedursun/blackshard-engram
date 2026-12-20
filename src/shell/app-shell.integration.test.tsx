@@ -139,6 +139,22 @@ describe("app shell", () => {
     await waitFor(() => expect(document.title).toBe(`${t.shell.nav.memories} · BlackShard`));
   });
 
+  test("in a short desktop window the Engram pages fold into one entry that opens them in a panel", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) => ({ matches: query.includes("max-height: 819px"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
+    );
+    renderShell();
+    const bar = await nav();
+    expect(within(bar).queryByRole("button", { name: new RegExp(t.shell.nav.memories) })).not.toBeInTheDocument();
+    const entry = within(bar).getByRole("button", { name: new RegExp(`^${t.shell.engram.label} · `) });
+    expect(entry).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(entry);
+    const panel = await screen.findByRole("dialog");
+    await userEvent.click(within(panel).getByRole("button", { name: new RegExp(t.shell.nav.memories) }));
+    await waitFor(() => expect(localStorage.getItem(PAGE)).toBe(JSON.stringify("memories")));
+    await waitFor(() => expect(within(bar).getByRole("button", { current: "page" })).toHaveAccessibleName(new RegExp(`^${t.shell.engram.label}`)));
+  });
+
   test("the mark opens the guide and its title is just BlackShard", async () => {
     renderShell();
     const bar = await nav();

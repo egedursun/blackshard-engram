@@ -263,7 +263,7 @@ export function WhenDialog({ open, onOpenChange, value, birthDate, today, onSubm
                   options={PRECISIONS.map((p) => ({ value: p, label: tw.precisions[p] }))}
                   onChange={switchTo}
                   disabled={saving}
-                  className="flex w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2"
+                  fill
                 />
                 <Text variant="small">{tw.hints[parts.precision]}</Text>
               </div>

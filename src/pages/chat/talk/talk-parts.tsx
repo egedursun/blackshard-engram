@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
 
 import { locale, t } from "@/i18n";
@@ -21,6 +21,7 @@ import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { Segmented } from "@/components/ui/segmented";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -34,39 +35,21 @@ const TABS: { value: ChatTab; icon: typeof MessagesSquare }[] = [
 
 export function ChatTabs({ value, onChange, waiting = 0 }: { value: ChatTab; onChange: (tab: ChatTab) => void; waiting?: number }) {
   const T = t.chat.talk;
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const index = (TABS.findIndex((tab) => tab.value === value) + step + TABS.length) % TABS.length;
-    onChange(TABS[index].value);
-    e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[index]?.focus();
-  };
   return (
-    <div role="tablist" aria-label={T.tabsLabel} onKeyDown={keys} className="grid grid-cols-3 gap-0.5 rounded-lg bg-input p-0.5 ring-1 ring-inset ring-border">
-      {TABS.map(({ value: tab, icon: Icon }) => {
-        const on = tab === value;
-        return (
-          <Tip key={tab} content={T.tabHints[tab]}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={on}
-              tabIndex={on ? 0 : -1}
-              onClick={() => onChange(tab)}
-              className={cn(
-                "flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                on ? "bg-background text-foreground shadow-sm ring-1 ring-inset ring-border/80" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className={cn("size-3.5", on && (tab === "out" ? "text-brand-cyan" : tab === "in" ? "text-brand-pink" : "text-brand-lavender"))} />
-              {T.tabs[tab]}
-              {tab === "out" && waiting > 0 && !on && <span role="img" aria-label={T.unreadOut(waiting)} className="size-1.5 rounded-full bg-brand-pink shadow-[0_0_6px_color-mix(in_oklab,var(--color-brand-pink)_70%,transparent)]" />}
-            </button>
-          </Tip>
-        );
-      })}
-    </div>
+    <Segmented<ChatTab>
+      fill
+      label={T.tabsLabel}
+      value={value}
+      onChange={onChange}
+      options={TABS.map(({ value: tab, icon }) => ({
+        value: tab,
+        label: T.tabs[tab],
+        icon,
+        iconClassName: tab === "out" ? "text-brand-cyan" : tab === "in" ? "text-brand-pink" : "text-brand-lavender",
+        hint: T.tabHints[tab],
+        dot: tab === "out" && waiting > 0 ? T.unreadOut(waiting) : undefined,
+      }))}
+    />
   );
 }
 

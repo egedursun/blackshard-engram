@@ -106,7 +106,7 @@ function Check2({ task, onToggle }: { task: AgentTask; onToggle: () => void }) {
       aria-label={active ? L.markDone : L.reopen}
       onClick={onToggle}
       className={cn(
-        "grid size-5 shrink-0 cursor-pointer place-items-center rounded-full ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        "hit-44 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
         task.status === "done" ? "bg-success text-background ring-success" : task.status === "cancelled" ? "text-muted-foreground ring-border" : "text-transparent ring-border hover:text-muted-foreground hover:ring-muted-foreground/60",
       )}
     >

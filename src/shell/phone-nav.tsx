@@ -33,7 +33,7 @@ export function Mark({ mark }: { mark: NavMark }) {
 export function PhoneTopBar({ aboutSeen, aboutOpen, onAbout, disabled, brain, trailing }: { aboutSeen: boolean; aboutOpen: boolean; onAbout: () => void; disabled: boolean; brain: ReactNode; trailing: ReactNode }) {
   return (
     <header className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border/50 bg-background px-4 pt-[max(var(--safe-top),calc(var(--titlebar-inset,0px)+0.25rem),0.625rem)] pb-2.5 md:hidden">
-      <Beacon strength={aboutSeen ? "soft" : "strong"} label={t.shell.whatIs} onClick={onAbout} disabled={disabled} className={cn("size-10 rounded-xl bg-background/60 ring-1 ring-inset", aboutOpen ? "ring-brand-violet/50" : "ring-white/10")}>
+      <Beacon strength={aboutSeen ? "soft" : "strong"} label={t.shell.whatIs} onClick={onAbout} disabled={disabled} className={cn("size-11 rounded-xl bg-background/60 ring-1 ring-inset", aboutOpen ? "ring-brand-violet/50" : "ring-white/10")}>
         <ShardMark className="h-7 w-auto" />
       </Beacon>
       <div className="min-w-0 flex-1" />
@@ -140,7 +140,9 @@ export function EngramSheet<K extends string>({
   mark,
   disabled,
   onGo,
+  panel = false,
 }: {
+  panel?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   page: K;
@@ -161,9 +163,16 @@ export function EngramSheet<K extends string>({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=open]:animate-overlay-in md:hidden" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-[28px] border-t border-border bg-popover px-5 pt-3 pb-[max(var(--safe-bottom),1.25rem)] shadow-2xl outline-none data-[state=open]:animate-sheet-in md:hidden">
-          <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-10 rounded-full bg-border" />
+        <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 data-[state=open]:animate-overlay-in", panel ? "bg-black/40" : "bg-black/60 backdrop-blur-sm md:hidden")} />
+        <DialogPrimitive.Content
+          className={cn(
+            "fixed z-50 overflow-y-auto bg-popover shadow-2xl outline-none",
+            panel
+              ? "top-1/2 left-[104px] max-h-[calc(100dvh-24px)] w-[400px] -translate-y-1/2 rounded-2xl px-5 pt-4 pb-5 ring-1 ring-border data-[state=open]:animate-panel-in"
+              : "inset-x-0 bottom-0 max-h-[86dvh] rounded-t-[28px] border-t border-border px-5 pt-3 pb-[max(var(--safe-bottom),1.25rem)] data-[state=open]:animate-sheet-in md:hidden",
+          )}
+        >
+          {!panel && <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-10 rounded-full bg-border" />}
           <div className="mb-4 flex items-center justify-between gap-3">
             <DialogPrimitive.Title className="text-[19px] font-semibold tracking-tight text-foreground">{t.shell.engram.label}</DialogPrimitive.Title>
             <DialogPrimitive.Close aria-label={t.common.close} className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
