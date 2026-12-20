@@ -47,6 +47,15 @@ export interface PostItem {
   transcript: string | null;
 }
 
+export type PostSort = "newest" | "oldest";
+export type PostSourceFilter = "chat" | "owner" | "gone";
+
+export interface PostFilter {
+  sort?: PostSort;
+  speaker?: string | null;
+  source?: PostSourceFilter | null;
+}
+
 export interface PostPage {
   items: PostItem[];
   total: number;
@@ -94,7 +103,8 @@ export interface ForgottenPage {
 }
 
 export const postApi = {
-  postPage: (kind: PostKind | null, query: string, offset: number, limit: number) => call<PostPage>("post_page", { kind, query, offset, limit }),
+  postPage: (kind: PostKind | null, query: string, offset: number, limit: number, filter: PostFilter = {}) => call<PostPage>("post_page", { kind, query, offset, limit, sort: filter.sort ?? "newest", speaker: filter.speaker ?? null, source: filter.source ?? null }),
+  postSpeakers: (kind: PostKind | null) => call<string[]>("post_speakers", { kind }),
   postGet: (key: string) => call<PostItem>("post_get", { key }),
   postCounts: () => call<PostCounts>("post_counts"),
   postAdd: (input: PostInput) => call<PostItem>("post_add", { input }),
