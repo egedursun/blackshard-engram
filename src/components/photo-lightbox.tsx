@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Loader2, Pencil, Trash2 } from "lucide-react";
 
 import { api, toBackendError, type Photo } from "@/lib/api";
 import { formatInteger, formatMemoryDate, todayIso } from "@/lib/format";
@@ -235,32 +235,32 @@ export function PhotoLightbox({
         <>
           {isMemory && onOpenMemory && (
             <Button variant="outline" size="sm" onClick={() => onOpenMemory(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToMemory}
+              <ArrowRight /> {t.photos.lightbox.goToMemory}
             </Button>
           )}
           {isWriting && onOpenWriting && (
             <Button variant="outline" size="sm" onClick={() => onOpenWriting(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToWriting}
+              <ArrowRight /> {t.photos.lightbox.goToWriting}
             </Button>
           )}
           {photo.ownerKind === "experience" && onOpenExperience && (
             <Button variant="outline" size="sm" onClick={() => onOpenExperience(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToExperience}
+              <ArrowRight /> {t.photos.lightbox.goToExperience}
             </Button>
           )}
           {photo.ownerKind === "person" && onOpenPerson && (
             <Button variant="outline" size="sm" onClick={() => onOpenPerson(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToPerson}
+              <ArrowRight /> {t.photos.lightbox.goToPerson}
             </Button>
           )}
           {photo.ownerKind === "anecdote" && onOpenAnecdote && (
             <Button variant="outline" size="sm" onClick={() => onOpenAnecdote(photo.ownerKey)}>
-              <ExternalLink /> {t.photos.lightbox.goToAnecdote}
+              <ArrowRight /> {t.photos.lightbox.goToAnecdote}
             </Button>
           )}
           {photo.ownerKind === "answer" && onOpenQuestion && (
             <Button variant="outline" size="sm" onClick={() => onOpenQuestion(photo.questionId)}>
-              <ExternalLink /> {t.photos.lightbox.goToQuestion}
+              <ArrowRight /> {t.photos.lightbox.goToQuestion}
             </Button>
           )}
         </>
