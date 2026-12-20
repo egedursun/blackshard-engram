@@ -116,7 +116,7 @@ const SidebarMap = memo(function SidebarMap({
           {formatInteger(answered)} / {formatInteger(TOTAL_QUESTIONS)}
         </Text>
       </div>
-      <CoverageMosaic cells={cells} selectedId={selectedId} onSelect={onSelect} />
+      <CoverageMosaic cells={cells} selectedId={selectedId} onSelect={onSelect} cell={5} gap={1.5} />
       <div className="flex flex-wrap gap-3 pt-1 text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="size-2 rounded-[2px] ring-1 ring-inset ring-foreground/30" />
