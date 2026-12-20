@@ -13,7 +13,7 @@ pub const COMPOSE: &str = "compose";
 pub const SEARCH: &str = "song_search";
 pub const OPEN: &str = "song_open";
 pub const LIST: &str = "song_list";
-const NOTICE: &str = "A song you composed after your snapshot. It shows what you made of something, never a recording of what happened.";
+const NOTICE: &str = "A song you composed after you were cloned. It shows what you made of something, never a recording of what happened.";
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())

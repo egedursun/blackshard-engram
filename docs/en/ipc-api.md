@@ -84,7 +84,7 @@ Messages are translated into the active language on the Rust side. The client tu
 | `brain://changed` | none | Something that affects the brain statistics changed. |
 | `data://external` | none | Another process, such as a development seed, wrote to the signed-in user's database; the interface reloads its data. |
 | `engram://progress` | `EngramProgress` | An engram export or import advanced. |
-| `post://changed` | none | A record from after the snapshot was added, changed or forgotten, by the clone or the owner. |
+| `post://changed` | none | A record from after the clone was added, changed or forgotten, by the clone or the owner. |
 | `engrave://status` | `EngraveStatus` | Engrave started, advanced, paused, finished or was cancelled. |
 
 Subscribe with the client's `on…` methods, which return an unsubscribe function:

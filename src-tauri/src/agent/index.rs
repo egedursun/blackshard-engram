@@ -37,7 +37,7 @@ fn body(lang: Lang, alias_name: Option<&str>) -> Value {
         },
         "mappings": {
             "dynamic": "strict",
-            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Memory the digital clone gathered after its identity snapshot: summaries of its conversations, memories it saved and documents people showed it." },
+            "_meta": { "schema_version": VERSION, "language": lang.code(), "purpose": "Memory the digital clone gathered after the person was cloned: summaries of its conversations, memories it saved and documents people showed it." },
             "properties": {
                 "kind": { "type": "keyword" },
                 "record_id": { "type": "keyword" },

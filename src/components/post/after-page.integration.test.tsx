@@ -17,7 +17,7 @@ afterEach(() => setDeviceLanguage("tr"));
 
 const BIRTH = "1950-03-01";
 
-describe.each(["tr", "en"] as const)("after the snapshot (%s)", (lang) => {
+describe.each(["tr", "en"] as const)("after the clone (%s)", (lang) => {
   beforeEach(() => setDeviceLanguage(lang));
 
   test("a memory: the date as its title, edited and deleted, then added with the time control", async () => {
@@ -77,7 +77,7 @@ describe.each(["tr", "en"] as const)("after the snapshot (%s)", (lang) => {
   });
 });
 
-describe("after the snapshot, other kinds", () => {
+describe("after the clone, other kinds", () => {
   test("experiences keep their conversation in its own section; pieces read as a quote", async () => {
     setDeviceLanguage("en");
     const transcript = Array.from({ length: 60 }, (_, i) => `[10:${String(i).padStart(2, "0")}] Ayşe: line ${i} of a long talk about Elif.`).join("\n");
