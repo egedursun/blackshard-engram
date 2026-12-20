@@ -114,7 +114,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
           <AddIcon /> {t.gallery.addMemory[view.media]}
         </Button>
       </div>
-      <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+      <div role="radiogroup" aria-label={t.gallery.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none max-md:[mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-32px),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
         {TABS.map((x, i) => {
           const active = x.key === tab;
           const Icon = x.key === "standalone" ? MEDIA_ICONS[view.media] : SOURCE_ICONS[x.key];

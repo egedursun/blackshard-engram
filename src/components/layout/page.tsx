@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode, type Ref } from "react";
+import { forwardRef, createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode, type Ref } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ export function edgeMask(top: boolean, bottom: boolean): string {
   return `linear-gradient(to bottom, ${top ? `transparent 0, black ${EDGE}px` : "black 0"}, ${bottom ? `black calc(100% - ${EDGE}px), transparent 100%` : "black 100%"})`;
 }
 
-function useEdgeFade(enabled: boolean, outer?: Ref<HTMLDivElement>): [(node: HTMLDivElement | null) => void, CSSProperties | undefined] {
+export function useEdgeFade(enabled: boolean, outer?: Ref<HTMLDivElement>): [(node: HTMLDivElement | null) => void, CSSProperties | undefined] {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   useEffect(() => {
@@ -88,6 +88,7 @@ export function Page({
   contentClassName?: string;
 }) {
   const phone = useIsPhone();
+  const [fadeRef, fadeStyle] = useEdgeFade(!phone, scrollRef);
   if (phone) {
     return (
       <div ref={scrollRef} className="h-full min-h-0 overflow-y-auto scrollbar-thin">
@@ -103,7 +104,7 @@ export function Page({
       <div className={cn(PAGE_CONTAINER, "shrink-0 pt-5 md:pt-12 short:pt-5")}>
         <PageHeader title={title} description={description} />
       </div>
-      <div ref={scrollRef} className={cn("min-h-0 flex-1 overflow-y-auto scrollbar-thin", SCROLL_FADE)}>
+      <div ref={fadeRef} style={fadeStyle} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
         <div className={cn(PAGE_CONTAINER, "flex flex-col gap-8 pt-4 pb-10 md:gap-10 md:pb-16", contentClassName)}>{children}</div>
       </div>
     </div>
@@ -222,3 +223,12 @@ export function SplitPage({
     </div>
   );
 }
+
+export const FadeScroll = forwardRef<HTMLDivElement, { className?: string; children: ReactNode }>(function FadeScroll({ className, children }, ref) {
+  const [node, style] = useEdgeFade(true, ref);
+  return (
+    <div ref={node} style={style} className={className}>
+      {children}
+    </div>
+  );
+});

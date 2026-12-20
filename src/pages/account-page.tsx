@@ -248,29 +248,29 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
         <Section title={t.account.info.title}>
           <ProfilePhotoRow profileId={profile.id} faceReady={faceReady} onOpenFace={onOpenFace} />
           {editingBirth ? (
-            <div className="space-y-3 border-b border-border/50 py-4">
-              <Text variant="label">{t.account.info.birthDate}</Text>
-              <DateField
-                label={t.account.info.birthDate}
-                value={birthDraft}
-                onChange={setBirthDraft}
-                min="1900-01-01"
-                max={todayIso()}
-                placeholder={t.account.info.birthPlaceholder}
-                initialMonth={`${new Date().getFullYear() - 30}-01`}
-                todayShortcut={false}
-                className="max-w-xs"
-              />
-              <Text variant="caption">{t.account.info.birthEditHint}</Text>
-              {birthError && (
-                <Alert tone="destructive" onDismiss={() => setBirthError(null)}>
-                  {birthError}
-                </Alert>
-              )}
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => void saveBirth()} disabled={!birthDraft || birthDraft === profile.birthDate || savingBirth}>
-                  {savingBirth && <Loader2 className="animate-spin" />} {t.common.save}
-                </Button>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-border/50 py-4">
+              <div className="min-w-0 flex-1 basis-56 space-y-1">
+                <Text variant="label">{t.account.info.birthDate}</Text>
+                <Text variant="caption">{t.account.info.birthEditHint}</Text>
+                {birthError && (
+                  <Alert tone="destructive" onDismiss={() => setBirthError(null)} className="mt-2">
+                    {birthError}
+                  </Alert>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <DateField
+                  label={t.account.info.birthDate}
+                  value={birthDraft}
+                  onChange={setBirthDraft}
+                  min="1900-01-01"
+                  max={todayIso()}
+                  placeholder={t.account.info.birthPlaceholder}
+                  initialMonth={`${new Date().getFullYear() - 30}-01`}
+                  todayShortcut={false}
+                  align="right"
+                  className="w-52"
+                />
                 <Button
                   variant="ghost"
                   size="sm"
@@ -282,6 +282,9 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
                   }}
                 >
                   {t.common.cancel}
+                </Button>
+                <Button size="sm" onClick={() => void saveBirth()} disabled={!birthDraft || birthDraft === profile.birthDate || savingBirth}>
+                  {savingBirth && <Loader2 className="animate-spin" />} {t.common.save}
                 </Button>
               </div>
             </div>

@@ -15,7 +15,7 @@ import { ExperienceEmptyState } from "@/components/experience/experience-empty-s
 import { ExperienceListItem } from "@/components/experience/experience-list-item";
 import { ExperienceView } from "@/components/experience/experience-view";
 import { FileImport, PasteImport } from "@/components/experience/import-panel";
-import { SplitPage } from "@/components/layout/page";
+import { SplitPage, FadeScroll } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { DateField } from "@/components/ui/date-field";
@@ -327,7 +327,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
           {background && <ImportStatus session={background} />}
           {resumeError && <LoadNotice title={t.experiences.page.resumeFailedTitle} detail={resumeError} onRetry={resumeExperiences} className="shrink-0" />}
 
-          <div ref={listRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+          <FadeScroll ref={listRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {!loaded ? (
               state.error ? (
                 <LoadError compact title={t.experiences.page.loadFailed} detail={state.error} onRetry={() => void state.refresh()} />
@@ -359,7 +359,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
                 ))}
               </div>
             )}
-          </div>
+          </FadeScroll>
           {paged.pageCount > 1 && (
             <Pagination
               page={paged.page}

@@ -17,6 +17,7 @@ export const shell = {
     dna: "DNA",
     account: "Hesap",
   },
+  skipToContent: "İçeriğe geç",
   engram: {
     label: "Engram",
     hint: "Bu sayfalar Engram'ını oluşturur: dijital ikizin seni buradaki kayıtlardan tanır, doldurdukça sana daha çok benzer. Tıklayınca beynini gösterir.",

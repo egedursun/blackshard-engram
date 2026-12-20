@@ -54,10 +54,10 @@ const MemoryRow = memo(function MemoryRow({ memory, weekday, birthDate, active, 
         </span>
         <span className={cn("flex items-center gap-1.5 text-[12px]", exact ? "text-muted-foreground" : "text-brand-lavender/90")}>
           {!exact && <span className="size-1.5 shrink-0 rounded-full border border-current" aria-hidden="true" />}
-          <span className="truncate">{detail}</span>
+          <span className="truncate" title={detail || undefined}>{detail}</span>
         </span>
         {preview && (
-          <span className={cn("line-clamp-2 text-[13px] leading-5 break-words", active ? "text-foreground/85" : "text-muted-foreground")}>{preview}</span>
+          <span className={cn("line-clamp-2 text-[13px] leading-5 break-words", active ? "text-foreground/85" : "text-muted-foreground")} title={preview || undefined}>{preview}</span>
         )}
       </button>
     </li>

@@ -575,6 +575,9 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     <BrainProvider key={profile.id} onGoTo={goToRegion}>
     <div className="relative flex h-full flex-col md:flex-row">
       <Aurora />
+      <a href="#main-content" className="sr-only z-[300] rounded-lg bg-popover px-4 py-2.5 text-[13px] font-medium text-foreground shadow-lg ring-2 ring-ring outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        {t.shell.skipToContent}
+      </a>
 
       {phone && (
         <PhoneTopBar
@@ -632,7 +635,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         </nav>
       )}
 
-      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
+      <main id="main-content" tabIndex={-1} className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col outline-none">
         {!phone && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
             <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12 short:pt-4")}>

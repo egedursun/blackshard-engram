@@ -21,7 +21,7 @@ import { DraftBadge, DraftDot } from "@/components/draft-badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { OpensDetail, SplitPage } from "@/components/layout/page";
+import { OpensDetail, SplitPage, FadeScroll } from "@/components/layout/page";
 import { ListToolbar } from "@/components/list-toolbar";
 import { DateField } from "@/components/ui/date-field";
 import { experienceMonth, todayIso } from "@/lib/experiences";
@@ -314,7 +314,7 @@ export function WritingsPage({
             onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
           />
 
-          <div ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+          <FadeScroll ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {filtered.length === 0 && filtersActive ? (
               <NoResults compact noun={t.common.nouns.writing} total={writings.length} filtered={filterCount > 0} onClear={() => setView({ ...DEFAULT_VIEW, sort: view.sort })} />
             ) : filtered.length === 0 ? (
@@ -375,7 +375,7 @@ export function WritingsPage({
                 ))}
               </div>
             )}
-          </div>
+          </FadeScroll>
           {paged.pageCount > 1 && (
             <Pagination
               page={paged.page}

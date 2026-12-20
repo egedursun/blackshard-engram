@@ -115,7 +115,7 @@ export const experiences: Messages["experiences"] = {
   speakers: {
     title: "Speakers",
     hint: "Click a speaker to say who they are.",
-    selfNotRecognized: "Your voice wasn't recognized in this conversation. If you spoke, click your speaker and choose \"This is my voice\". You can also assign a single line to yourself by picking \"Me\" from the speaker list.",
+    selfNotRecognized: "Your voice wasn't recognized in this conversation. If you spoke, click your speaker and choose “This is my voice”. You can also assign a single line to yourself by picking “Me” from the speaker list.",
     you: "you",
     share: (p: number) => `${p}% of talk`,
     lines: (n: number) => plural(n, { one: "# line", other: "# lines" }),
@@ -179,7 +179,7 @@ export const experiences: Messages["experiences"] = {
     pasteNeedDate: "Pick the day of the conversation.",
     pasteReady: "Not added yet",
     shortcut: (keys: string) => `Add with ${keys}`,
-    pasteHint: "Paste a transcript from any app as is. Speakers are recognized automatically on lines written as \"Name: words\".",
+    pasteHint: "Paste a transcript from any app as is. Speakers are recognized automatically on lines written as “Name: words”.",
     timeOptional: "Time is optional.",
     pastePlaceholder: "Me: Can you get away early tonight?\nMom: I'll try, but I can't promise.\nMe: That's fine, I'll wait for you.",
     pasteLabel: "Conversation transcript",

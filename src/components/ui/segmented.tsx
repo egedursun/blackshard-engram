@@ -94,7 +94,7 @@ export function Segmented<T extends string>({
           </button>
         );
         return option.hint ? (
-          <Tip key={option.value} content={option.hint}>
+          <Tip key={option.value} content={option.hint} className="min-w-0 [&>button]:w-full">
             {button}
           </Tip>
         ) : (

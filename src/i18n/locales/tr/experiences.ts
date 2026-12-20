@@ -112,7 +112,7 @@ export const experiences = {
   speakers: {
     title: "Konuşanlar",
     hint: "Bir konuşmacıya tıklayıp kim olduğunu söyleyebilirsin.",
-    selfNotRecognized: "Bu konuşmada senin sesin tanınmadı. Sen de konuştuysan konuşmacına tıklayıp \"Bu ses benim\" de; tek bir satırı da konuşmacı listesinden \"Ben\" seçerek sana atayabilirsin.",
+    selfNotRecognized: "Bu konuşmada senin sesin tanınmadı. Sen de konuştuysan konuşmacına tıklayıp “Bu ses benim” de; tek bir satırı da konuşmacı listesinden “Ben” seçerek sana atayabilirsin.",
     you: "sen",
     share: (p: number) => `%${p} konuşma`,
     lines: (n: number) => `${n.toLocaleString("tr-TR")} satır`,
@@ -175,7 +175,7 @@ export const experiences = {
     pasteNeedDate: "Konuşmanın gününü seç.",
     pasteReady: "Henüz eklenmedi",
     shortcut: (keys: string) => `${keys} ile ekle`,
-    pasteHint: "Bir uygulamanın döküm metnini olduğu gibi yapıştır. \"İsim: söz\" biçimindeki satırlarda konuşanlar kendiliğinden tanınır.",
+    pasteHint: "Bir uygulamanın döküm metnini olduğu gibi yapıştır. “İsim: söz” biçimindeki satırlarda konuşanlar kendiliğinden tanınır.",
     timeOptional: "Saat isteğe bağlı.",
     pastePlaceholder: "Ben: Bu akşam erken çıkabilecek misin?\nAnnem: Denerim ama söz veremem.\nBen: Olsun, seni beklerim.",
     pasteLabel: "Konuşma metni",

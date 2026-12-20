@@ -21,7 +21,7 @@ import { Section } from "@/components/ui/section";
 import { SubTabs } from "@/components/ui/sub-tabs";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { OpensDetail, SplitPage } from "@/components/layout/page";
+import { OpensDetail, SplitPage, FadeScroll } from "@/components/layout/page";
 import { PersonAvatar } from "@/components/people/person-avatar";
 import { PersonForm } from "@/components/people/person-form";
 import { PersonSearch } from "@/components/people/person-search";
@@ -392,7 +392,7 @@ export function PeoplePage({
         status={peopleFiltersActive ? P.list.countFiltered(filteredPeople.length, people.length) : P.list.count(people.length)}
         onClear={peopleFiltersActive ? () => setPeopleView((v) => ({ ...v, query: "", filter: "all" })) : null}
       />
-      <div ref={peopleScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+      <FadeScroll ref={peopleScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         {filteredPeople.length === 0 && peopleFiltersActive ? (
           <NoResults compact noun={t.common.nouns.person} total={people.length} filtered={peopleView.filter !== "all"} onClear={() => setPeopleView((v) => ({ ...v, query: "", filter: "all" }))} />
         ) : filteredPeople.length === 0 ? (
@@ -402,7 +402,7 @@ export function PeoplePage({
         ) : (
           <PersonList people={pagedPeople.visible} photos={personPhotos} selectedId={personId} busy={busy} onSelect={setPersonId} onAddAnecdote={(id) => startAnecdote(id)} onDelete={setDeletingPerson} />
         )}
-      </div>
+      </FadeScroll>
       {pagedPeople.pageCount > 1 && (
         <Pagination
           page={pagedPeople.page}
@@ -447,7 +447,7 @@ export function PeoplePage({
         status={anecdoteFiltersActive ? P.list.anecdoteCountFiltered(filteredAnecdotes.length, anecdotes.length) : P.list.anecdoteCount(anecdotes.length)}
         onClear={anecdoteFiltersActive ? () => setAnecdoteView((v) => ({ ...v, query: "", teller: "" })) : null}
       />
-      <div ref={anecdoteScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
+      <FadeScroll ref={anecdoteScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         {filteredAnecdotes.length === 0 && anecdoteFiltersActive ? (
           <NoResults compact noun={t.common.nouns.anecdote} total={anecdotes.length} filtered={anecdoteView.teller !== ""} onClear={() => setAnecdoteView((v) => ({ ...v, query: "", teller: "" }))} />
         ) : filteredAnecdotes.length === 0 ? (
@@ -457,7 +457,7 @@ export function PeoplePage({
         ) : (
           <AnecdoteList anecdotes={pagedAnecdotes.visible} photos={personPhotos} selectedId={editorId} busy={busy} drafts={drafts} onSelect={setAnecdoteId} onDelete={setDeletingAnecdote} />
         )}
-      </div>
+      </FadeScroll>
       {pagedAnecdotes.pageCount > 1 && (
         <Pagination
           page={pagedAnecdotes.page}

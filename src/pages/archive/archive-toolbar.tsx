@@ -92,7 +92,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
         })}
       </div>
 
-      <div role="radiogroup" aria-label={A.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+      <div role="radiogroup" aria-label={A.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none max-md:[mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-32px),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
         {categories.map((category, i) => {
           const active = category === view.category;
           const Icon = CATEGORY_ICONS[category];

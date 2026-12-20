@@ -75,8 +75,8 @@ export const PersonList = memo(function PersonList({
           >
             <PersonAvatar id={p.id} name={p.name} photo={photos.get(p.id)} className="size-10 rounded-xl" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium text-foreground">{p.name}</span>
-              <span className="block truncate text-[12px] text-muted-foreground">{sub || " "}</span>
+              <span className="block truncate text-[14px] font-medium text-foreground" title={p.name}>{p.name}</span>
+              <span className="block truncate text-[12px] text-muted-foreground" title={sub || undefined}>{sub || " "}</span>
             </span>
             {(p.anecdotes > 0 || p.experiences > 0) && (
               <span className="flex shrink-0 items-center gap-2 text-[11.5px] text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 [@media(hover:none)]:hidden">
