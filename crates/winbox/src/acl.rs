@@ -5,15 +5,19 @@ use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Security::Authorization::{
     GetNamedSecurityInfoW, SetEntriesInAclW, SetNamedSecurityInfoW, EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, REVOKE_ACCESS, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_USER, TRUSTEE_W,
 };
-use windows_sys::Win32::Security::{EqualSid, GetAce, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION, NO_INHERITANCE, PSECURITY_DESCRIPTOR, SUB_CONTAINERS_AND_OBJECTS_INHERIT};
+use windows_sys::Win32::Security::{
+    EqualSid, GetAce, GetSecurityDescriptorControl, InitializeSecurityDescriptor, SetFileSecurityW, SetSecurityDescriptorControl, SetSecurityDescriptorDacl, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, DACL_SECURITY_INFORMATION, NO_INHERITANCE, PSECURITY_DESCRIPTOR, SECURITY_DESCRIPTOR,
+    SE_DACL_AUTO_INHERITED, SE_DACL_PROTECTED, SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+};
 
-use crate::win::{status, wide_os, Sid};
+use crate::win::{last_error, status, wide_os, Sid};
 
 pub const FULL: u32 = 0x001F_01FF;
 pub const READ: u32 = 0x0012_00A9;
 pub const ATTRIBUTES: u32 = 0x0010_0080;
 const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
 const INHERITED_ACE: u8 = 0x10;
+const DESCRIPTOR_REVISION: u32 = 1;
 
 struct Dacl {
     descriptor: PSECURITY_DESCRIPTOR,
@@ -59,7 +63,31 @@ fn explicit_mask(dacl: *mut ACL, sid: &Sid) -> Option<u32> {
     found.then_some(mask)
 }
 
-fn apply(path: &Path, current: &Dacl, sid: &Sid, mask: u32, mode: i32, inherit: bool) -> Result<(), String> {
+fn write_here(path: &Path, current: &Dacl, dacl: *mut ACL) -> Result<(), String> {
+    let mut control = 0u16;
+    let mut revision = 0u32;
+    if unsafe { GetSecurityDescriptorControl(current.descriptor, &mut control, &mut revision) } == 0 {
+        return Err(last_error("GetSecurityDescriptorControl"));
+    }
+    let mut descriptor: SECURITY_DESCRIPTOR = unsafe { std::mem::zeroed() };
+    let handle = &mut descriptor as *mut SECURITY_DESCRIPTOR as PSECURITY_DESCRIPTOR;
+    if unsafe { InitializeSecurityDescriptor(handle, DESCRIPTOR_REVISION) } == 0 {
+        return Err(last_error("InitializeSecurityDescriptor"));
+    }
+    if unsafe { SetSecurityDescriptorDacl(handle, 1, dacl, 0) } == 0 {
+        return Err(last_error("SetSecurityDescriptorDacl"));
+    }
+    let kept = SE_DACL_AUTO_INHERITED | SE_DACL_PROTECTED;
+    if unsafe { SetSecurityDescriptorControl(handle, kept, control & kept) } == 0 {
+        return Err(last_error("SetSecurityDescriptorControl"));
+    }
+    if unsafe { SetFileSecurityW(wide_os(path.as_os_str()).as_ptr(), DACL_SECURITY_INFORMATION, handle) } == 0 {
+        return Err(last_error("SetFileSecurity"));
+    }
+    Ok(())
+}
+
+fn apply(path: &Path, current: &Dacl, sid: &Sid, mask: u32, mode: i32, inherit: bool, propagate: bool) -> Result<(), String> {
     let entry = EXPLICIT_ACCESS_W {
         grfAccessPermissions: mask,
         grfAccessMode: mode,
@@ -68,9 +96,13 @@ fn apply(path: &Path, current: &Dacl, sid: &Sid, mask: u32, mode: i32, inherit: 
     };
     let mut next: *mut ACL = std::ptr::null_mut();
     status("SetEntriesInAcl", unsafe { SetEntriesInAclW(1, &entry, current.dacl, &mut next) })?;
-    let done = unsafe { SetNamedSecurityInfoW(wide_os(path.as_os_str()).as_ptr() as *mut u16, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(), std::ptr::null_mut(), next, std::ptr::null_mut()) };
+    let done = if propagate {
+        status("SetNamedSecurityInfo", unsafe { SetNamedSecurityInfoW(wide_os(path.as_os_str()).as_ptr() as *mut u16, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(), std::ptr::null_mut(), next, std::ptr::null_mut()) })
+    } else {
+        write_here(path, current, next)
+    };
     unsafe { LocalFree(next as *mut c_void) };
-    status("SetNamedSecurityInfo", done)
+    done
 }
 
 pub fn grant(path: &Path, sid: &str, mask: u32, inherit: bool) -> Result<(), String> {
@@ -79,7 +111,7 @@ pub fn grant(path: &Path, sid: &str, mask: u32, inherit: bool) -> Result<(), Str
     if explicit_mask(current.dacl, &sid).is_some_and(|m| m & mask == mask) {
         return Ok(());
     }
-    apply(path, &current, &sid, mask, GRANT_ACCESS, inherit)
+    apply(path, &current, &sid, mask, GRANT_ACCESS, inherit, inherit)
 }
 
 pub fn revoke(path: &Path, sid: &str) -> Result<(), String> {
@@ -88,5 +120,5 @@ pub fn revoke(path: &Path, sid: &str) -> Result<(), String> {
     if explicit_mask(current.dacl, &sid).is_none() {
         return Ok(());
     }
-    apply(path, &current, &sid, 0, REVOKE_ACCESS, false)
+    apply(path, &current, &sid, 0, REVOKE_ACCESS, false, true)
 }
