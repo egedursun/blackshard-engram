@@ -25,7 +25,8 @@ pub async fn recall(search: &crate::search::Service, data: &Arc<UserData>, setti
         Some(selection) => search.specter_client(&data.profile_id, selection).await.ok().flatten(),
         None => Some(admin.clone()),
     };
-    let (mut found, agent) = tokio::join!(engram(engram_client, &data.profile_id, text, size), agent(&admin, data, viewer, text, size));
+    let sight = if crate::tools::registry::agent_memory_enabled(data) { crate::search::sight::of(viewer) } else { crate::search::sight::engram() };
+    let (mut found, agent) = tokio::join!(engram(engram_client, &data.profile_id, &sight, text, size), agent(&admin, data, viewer, text, size));
     found.extend(agent);
     block(found, size)
 }
@@ -69,10 +70,10 @@ fn score(hit: &Value) -> f64 {
     hit.get("_score").and_then(Value::as_f64).unwrap_or(0.0)
 }
 
-fn body(text: &str, size: usize, fields: &[&str], filter: Option<Value>, collapse: &str, highlight: &[&str], source: &[&str]) -> Value {
+fn body(text: &str, size: usize, fields: &[&str], filters: Vec<Value>, collapse: &str, highlight: &[&str], source: &[&str]) -> Value {
     let mut query = json!({ "must": [{ "multi_match": { "query": text, "fields": fields, "type": "most_fields" } }] });
-    if let Some(filter) = filter {
-        query["filter"] = json!([filter]);
+    if !filters.is_empty() {
+        query["filter"] = json!(filters);
     }
     let lights: serde_json::Map<String, Value> = highlight.iter().map(|f| (f.to_string(), json!({}))).collect();
     json!({
@@ -122,13 +123,13 @@ fn window(hit: &Value) -> Option<Found> {
     Some(Found { score: score(hit), line: line(&reference, &[field(src, "modality"), period(src), field(src, "name"), span], &passage) })
 }
 
-async fn engram(client: Option<Client>, profile_id: &str, text: &str, size: usize) -> Vec<Found> {
+async fn engram(client: Option<Client>, profile_id: &str, sight: &Value, text: &str, size: usize) -> Vec<Found> {
     let Some(client) = client else { return Vec::new() };
     let records = body(
         text,
         size,
         &["title^2", "title.exact^1.5", "content^3", "content.exact^2", "content.prefix"],
-        Some(json!({ "terms": { "kind": ENGRAM_KINDS } })),
+        vec![json!({ "terms": { "kind": ENGRAM_KINDS } }), sight.clone()],
         "record_key",
         &["content.exact", "content.prefix", "content"],
         &["kind", "record_key", "title", "event_date", "event_end", "event_precision", "participants"],
@@ -137,7 +138,7 @@ async fn engram(client: Option<Client>, profile_id: &str, text: &str, size: usiz
         text,
         size,
         &["content^3", "content.exact^2", "content.prefix", "name^2", "nickname^2", "relation", "title", "organization", "teller_name"],
-        None,
+        vec![sight.clone()],
         "record_key",
         &["content.exact", "content.prefix", "content"],
         &["kind", "record_key", "name", "teller_name", "event_date", "event_end", "event_precision"],
@@ -146,12 +147,12 @@ async fn engram(client: Option<Client>, profile_id: &str, text: &str, size: usiz
         text,
         size,
         &["user_caption^3", "user_caption.exact^2", "user_caption.prefix", "ai_caption", "ai_caption.exact"],
-        None,
+        vec![sight.clone()],
         "photo_id",
         &["user_caption.exact", "user_caption.prefix", "user_caption", "ai_caption.exact", "ai_caption"],
         &["photo_id", "record_key", "taken_on", "user_caption", "ai_caption"],
     );
-    let media = body(text, size, &["content^2", "content.exact", "name"], None, "media_id", &["content.exact", "content"], &["record_key", "modality", "window_start_ms", "window_end_ms", "event_date", "event_end", "name"]);
+    let media = body(text, size, &["content^2", "content.exact", "name"], vec![sight.clone()], "media_id", &["content.exact", "content"], &["record_key", "modality", "window_start_ms", "window_end_ms", "event_date", "event_end", "name"]);
     let indices = [
         crate::search::schema::text_alias(profile_id),
         crate::search::people_index::alias(profile_id),
@@ -221,8 +222,8 @@ mod tests {
             let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
             let theirs = agent(&client, &data, &ayse, "Bodrum", 5).await;
             assert!(theirs.iter().all(|f| f.line.contains("ev istiyor")) && theirs.len() == 1);
-            assert!(engram(Some(client.clone()), &data.profile_id, "Bodrum", 5).await.is_empty(), "no written memory index yet means nothing comes from it");
-            assert!(engram(None, &data.profile_id, "Bodrum", 5).await.is_empty());
+            assert!(engram(Some(client.clone()), &data.profile_id, &crate::search::sight::engram(), "Bodrum", 5).await.is_empty(), "no written memory index yet means nothing comes from it");
+            assert!(engram(None, &data.profile_id, &crate::search::sight::engram(), "Bodrum", 5).await.is_empty());
             let shown = block(owner, 5);
             assert!(shown.contains("denize"));
         }

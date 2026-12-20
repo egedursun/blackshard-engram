@@ -115,6 +115,9 @@ fn record_meta(source: &Map<String, Value>) -> Meta {
 }
 
 pub fn record_doc(source_kind: Source, lang: &str, source: &Map<String, Value>, seers: &[Seer]) -> Option<Doc> {
+    if source.get(crate::search::schema::KESIT).and_then(Value::as_str) == Some(crate::search::schema::AFTER) {
+        return None;
+    }
     let tags = tag_list(source);
     let hidden = source.get(tags::HIDDEN).and_then(Value::as_bool).unwrap_or(false);
     let specters: Vec<String> = seers.iter().filter(|s| s.sees(&tags, hidden)).map(|s| s.id.clone()).collect();
@@ -165,6 +168,15 @@ async fn scan_into(client: &crate::search::indexer::Client, scan: Scan<'_>, seer
     .await
 }
 
+fn scans(profile: &str) -> [Scan<'static>; 3] {
+    let by_record = json!([{ "record_key": "asc" }, { "chunk_index": "asc" }]);
+    [
+        Scan { index: crate::search::schema::text_alias(profile), query: crate::search::schema::before_only(), sort: by_record.clone(), excludes: &[tags::VECTOR], source: Source::Text },
+        Scan { index: crate::search::photos::alias(profile), query: json!({ "match_all": {} }), sort: json!([{ "photo_id": "asc" }]), excludes: &[tags::VECTOR, "embedding"], source: Source::Photo },
+        Scan { index: crate::search::people_index::alias(profile), query: json!({ "bool": { "filter": [{ "term": { "kind": "anecdote" } }], "must_not": [crate::search::schema::after_snapshot()] } }), sort: by_record, excludes: &[tags::VECTOR], source: Source::Anecdote },
+    ]
+}
+
 struct OpenCard {
     id: String,
     text: String,
@@ -195,13 +207,7 @@ pub async fn build(state: &AppState, data: &UserData) -> AppResult<Option<Built>
     }
     if !seers.is_empty() {
         let Some(client) = state.search.client() else { return Ok(None) };
-        let by_record = json!([{ "record_key": "asc" }, { "chunk_index": "asc" }]);
-        let scans = [
-            Scan { index: crate::search::schema::text_alias(profile), query: json!({ "match_all": {} }), sort: by_record.clone(), excludes: &[tags::VECTOR], source: Source::Text },
-            Scan { index: crate::search::photos::alias(profile), query: json!({ "match_all": {} }), sort: json!([{ "photo_id": "asc" }]), excludes: &[tags::VECTOR, "embedding"], source: Source::Photo },
-            Scan { index: crate::search::people_index::alias(profile), query: json!({ "term": { "kind": "anecdote" } }), sort: by_record, excludes: &[tags::VECTOR], source: Source::Anecdote },
-        ];
-        for scan in scans {
+        for scan in scans(profile) {
             scan_into(&client, scan, &seers, &mut docs).await?;
         }
     }
@@ -325,6 +331,23 @@ mod tests {
             map.insert(tags::HIDDEN.into(), json!(true));
         }
         map
+    }
+
+    #[test]
+    fn nothing_from_after_the_snapshot_reaches_the_discovery_index() {
+        let legacy = [Seer::of(&specter("l", Kind::Legacy, Vec::new(), None))];
+        let mut after = source(&[1], false);
+        after.insert("kesit".into(), json!("sonra"));
+        assert!(record_doc(Source::Text, "tr", &after, &legacy).is_none(), "not even Legacy publishes what the clone lived after its snapshot");
+        assert!(record_doc(Source::Anecdote, "tr", &after, &legacy).is_none());
+        after.insert("kesit".into(), json!("önce"));
+        assert!(record_doc(Source::Text, "tr", &after, &legacy).is_some());
+        assert!(record_doc(Source::Text, "tr", &source(&[1], false), &legacy).is_some(), "records indexed before the field existed are the engram");
+        let [text, photos, anecdotes] = scans("p");
+        let excluded = |q: &Value| q.to_string().contains(r#"{"must_not":[{"term":{"kesit":"sonra"}}]"#) || q.pointer("/bool/must_not").is_some_and(|m| m.to_string().contains(r#"{"term":{"kesit":"sonra"}}"#));
+        assert!(excluded(&text.query) && excluded(&anecdotes.query), "{} {}", text.query, anecdotes.query);
+        assert_eq!(anecdotes.query.pointer("/bool/filter/0/term/kind"), Some(&json!("anecdote")));
+        assert!(photos.index.starts_with("bs-photos-"));
     }
 
     #[test]

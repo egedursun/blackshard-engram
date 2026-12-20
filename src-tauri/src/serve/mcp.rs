@@ -144,9 +144,16 @@ impl<R: tauri::Runtime> PersonaServer<R> {
 
     fn known_speaker(s: &Scope, key: Option<&str>) -> Result<Option<String>, ErrorData> {
         match key {
-            Some(id) => store::key_speaker(&*s.data.conn().map_err(internal)?, id).map_err(internal),
+            Some(id) => store::bound_speaker(&*s.data.conn().map_err(internal)?, id).map_err(internal),
             None => Ok(None),
         }
+    }
+
+    fn speaker_cell(&self, s: &Scope, context: &RequestContext<RoleServer>) -> Result<Arc<crate::agent::SpeakerCell>, ErrorData> {
+        let Some(id) = Self::client_key(context) else { return Ok(crate::agent::SpeakerCell::new(None, false)) };
+        let conn = s.data.conn().map_err(internal)?;
+        let known = store::key_speaker(&conn, &id).map_err(internal)?;
+        Ok(crate::agent::SpeakerCell::bound(known, false, store::key_scope(&conn, &id).map_err(internal)?))
     }
 
     fn viewer(s: &Scope, context: &RequestContext<RoleServer>) -> Result<crate::agent::Viewer, ErrorData> {
@@ -435,10 +442,13 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                 Some(id) => store::key_speaker(&*s.data.conn().map_err(internal)?, id).map_err(internal)?,
                 None => None,
             };
-            let cell = crate::agent::SpeakerCell::new(known.clone(), false);
+            let cell = match &key {
+                Some(id) => crate::agent::SpeakerCell::bound(known.clone(), false, store::key_scope(&*s.data.conn().map_err(internal)?, id).map_err(internal)?),
+                None => crate::agent::SpeakerCell::new(known.clone(), false),
+            };
             cell.set_stop(Some(context.ct.clone()));
             if let Some(id) = &key {
-                let work = store::work_session(&*s.data.conn().map_err(internal)?, id, known.as_deref(), crate::commands::now_ms()).map_err(internal)?;
+                let work = store::work_session(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref(), crate::commands::now_ms()).map_err(internal)?;
                 cell.set_work(Some(work));
                 crate::alerts::emit_all(&self.app, crate::chat::SESSIONS_EVENT, ());
             }
@@ -449,8 +459,8 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                     crate::state::lock(&self.unclaimed).entry(id.clone()).or_default().extend(made);
                 }
             }
-            if let (Some(id), true) = (&key, cell.get() != known) {
-                store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref()).map_err(internal)?;
+            if let (Some(id), true) = (&key, cell.plain() != known) {
+                store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.plain().as_deref()).map_err(internal)?;
                 crate::alerts::emit_all(&self.app, super::STATUS_EVENT, ());
                 let waiting = crate::state::lock(&self.unclaimed).remove(id).unwrap_or_default();
                 if let Some(name) = cell.get() {
@@ -472,6 +482,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         if !memory.tool_list().iter().any(|t| t.name == name) {
             return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_tool", name = name), None));
         }
+        let memory = memory.with_caller(crate::agent::Caller::Mcp(self.speaker_cell(&s, &context)?));
         let arguments = Value::Object(request.arguments.unwrap_or_default());
         Ok(memory.invoke(&name, arguments).await.into())
     }

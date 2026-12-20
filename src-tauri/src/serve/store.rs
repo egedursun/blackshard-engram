@@ -234,6 +234,18 @@ pub fn key_speaker(conn: &Connection, id: &str) -> AppResult<Option<String>> {
     Ok(load_keys(conn)?.into_iter().find(|k| k.id == id).and_then(|k| k.speaker))
 }
 
+pub fn key_scope(conn: &Connection, id: &str) -> AppResult<String> {
+    let name = load_keys(conn)?.into_iter().find(|k| k.id == id).map(|k| k.name).unwrap_or_default();
+    let label: String = name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(24).collect();
+    let tag: String = id.chars().take(6).collect();
+    Ok(if label.is_empty() { format!(" #{tag}") } else { format!(" · {label} #{tag}") })
+}
+
+pub fn bound_speaker(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    let scope = key_scope(conn, id)?;
+    Ok(key_speaker(conn, id)?.map(|name| crate::agent::scoped(&name, Some(&scope))))
+}
+
 pub fn set_key_speaker(conn: &Connection, id: &str, speaker: Option<&str>) -> AppResult<Vec<KeyView>> {
     let mut keys = load_keys(conn)?;
     let key = keys.iter_mut().find(|k| k.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.serve.key_not_found")))?;
@@ -299,6 +311,31 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_name_given_through_a_key_belongs_to_that_key_and_cannot_borrow_anyone_elses_memory() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)").unwrap();
+        let laptop = create_key(&conn, "Laptop", KeyLimits::default(), 1).unwrap().key;
+        let phone = create_key(&conn, "Laptop", KeyLimits::default(), 1).unwrap().key;
+        let (a, b) = (key_scope(&conn, &laptop.id).unwrap(), key_scope(&conn, &phone.id).unwrap());
+        assert_ne!(a, b, "two keys with the same name still keep their speakers apart");
+        assert!(a.starts_with(" · Laptop #") && a.ends_with(&laptop.id[..6]));
+        let claimed = crate::agent::SpeakerCell::bound(Some("Ayşe".into()), true, a.clone());
+        assert_eq!(claimed.plain().as_deref(), Some("Ayşe"));
+        let as_seen = claimed.get().unwrap();
+        assert_ne!(crate::agent::speaker_key(&as_seen), crate::agent::speaker_key("Ayşe"), "claiming a name through a key never reaches what that person said in the app");
+        let other = crate::agent::SpeakerCell::bound(Some("Ayşe".into()), true, b);
+        assert_ne!(crate::agent::speaker_key(&other.get().unwrap()), crate::agent::speaker_key(&as_seen), "nor what was said through another key");
+        let forged = crate::agent::SpeakerCell::bound(Some(as_seen.clone()), false, key_scope(&conn, &phone.id).unwrap());
+        assert_ne!(crate::agent::speaker_key(&forged.get().unwrap()), crate::agent::speaker_key(&as_seen), "typing another key's full name doesn't help either");
+        assert!(crate::agent::scoped(&"x".repeat(200), Some(&a)).chars().count() <= crate::agent::MAX_SPEAKER);
+        assert_eq!(bound_speaker(&conn, &laptop.id).unwrap(), None);
+        set_key_speaker(&conn, &laptop.id, Some("Ayşe")).unwrap();
+        assert_eq!(bound_speaker(&conn, &laptop.id).unwrap(), Some(format!("Ayşe{a}")));
+        assert_eq!(key_speaker(&conn, &laptop.id).unwrap().as_deref(), Some("Ayşe"), "the key list still shows the plain name");
+        assert_eq!(key_scope(&conn, "abcdef0123").unwrap(), " #abcdef", "a key that is gone still keeps its own tag");
+    }
 
     #[test]
     fn keys_are_stored_hashed_and_revocable() {

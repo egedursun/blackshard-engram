@@ -14,8 +14,8 @@ pub struct SpecterScope {
 }
 
 impl SpecterScope {
-    pub fn url(&self) -> String {
-        self.server.url()
+    pub fn url_for(&self, caller: Option<&crate::agent::Caller>) -> String {
+        caller.map(|c| self.server.url_for(c)).unwrap_or_else(|| self.server.url())
     }
 
     pub fn tools(&self) -> photo_mcp::PhotoTools {

@@ -155,9 +155,10 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
         _ => None,
     };
     let specter = specter.or(keep.as_deref());
-    let memory = || match specter {
-        Some(scope) => Ok(scope.url()),
-        None => state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
+    let memory = || match (specter, caller.as_ref()) {
+        (Some(scope), caller) => Ok(scope.url_for(caller)),
+        (None, Some(caller)) => state.search.mcp_url_as(&tenant.profile_id, caller).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
+        (None, None) => state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
     };
     if caller.is_some() {
         state.tools_for(&tenant.profile_id)?.prepare(tenant).await;
@@ -185,7 +186,7 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
                 return Err(AppError::Validation(crate::t!("core.commands.chat.model_no_tools", model = m.name)));
             }
             let tools = Arc::new(match caller {
-                Some(caller) => state.tools_for(&tenant.profile_id)?.toolbox(tools, tenant, caller),
+                Some(caller) => state.tools_for(&tenant.profile_id)?.toolbox(tools.with_caller(caller.clone()), tenant, caller),
                 None => crate::tools::Toolbox::memory_only(tools),
             });
             Ok(Backend::Api { endpoint, model: settings.api_model.clone(), info, tools, _keep: keep })

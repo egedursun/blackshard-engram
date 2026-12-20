@@ -11,7 +11,7 @@ pub mod pages;
 pub mod question;
 pub mod registry;
 pub mod remote;
-mod server;
+pub(crate) mod server;
 pub mod text;
 pub mod web;
 

@@ -12,6 +12,7 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{schemars, tool, tool_router, ErrorData, ServerHandler};
 use serde::Deserialize;
+use axum::response::IntoResponse;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
@@ -133,6 +134,7 @@ struct Switches {
 pub struct PhotoTools {
     service: Arc<dyn PhotoBackend>,
     router: Arc<ToolRouter<PhotoTools>>,
+    caller: Option<crate::agent::Caller>,
 }
 
 fn turned_off(name: &str) -> String {
@@ -172,6 +174,14 @@ fn person_json(p: &crate::people::PersonRow, photos: &[String]) -> serde_json::V
     })
 }
 
+fn hide_contacts(card: &mut serde_json::Value) {
+    if let Some(map) = card.as_object_mut() {
+        for field in ["phones", "emails", "addresses"] {
+            map.remove(field);
+        }
+    }
+}
+
 fn people_photos(conn: &rusqlite::Connection) -> crate::error::AppResult<std::collections::HashMap<String, Vec<String>>> {
     let mut out: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
     for photo in db::list_photos(conn)?.into_iter().filter(|p| photos::is_people_photo(&p.owner_kind)) {
@@ -187,7 +197,21 @@ fn valid_day(day: &str) -> bool {
 #[tool_router]
 impl PhotoTools {
     pub fn new(service: Arc<dyn PhotoBackend>) -> Self {
-        Self { service, router: Arc::new(Self::tool_router()) }
+        Self { service, router: Arc::new(Self::tool_router()), caller: None }
+    }
+
+    pub fn with_caller(mut self, caller: crate::agent::Caller) -> Self {
+        self.caller = Some(caller);
+        self
+    }
+
+    pub fn sight(&self) -> serde_json::Value {
+        let Some(data) = self.service.active_data() else { return super::sight::engram() };
+        if !crate::tools::registry::agent_memory_enabled(&data) {
+            return super::sight::engram();
+        }
+        let Some(caller) = &self.caller else { return super::sight::engram() };
+        data.conn().and_then(|c| caller.viewer(&c)).map(|v| super::sight::of(&v)).unwrap_or_else(|_| super::sight::engram())
     }
 
     #[tool(
@@ -254,10 +278,15 @@ impl PhotoTools {
         let skip = args.offset.unwrap_or(0);
         let kinds = args.owner_kinds.unwrap_or_default();
         let (from, to) = (args.taken_from, args.taken_to);
+        let seen = match self.service.restricted() {
+            true => Some(self.visible_photo_ids(&data.profile_id).await),
+            false => None,
+        };
         let listed = tauri::async_runtime::spawn_blocking(move || -> crate::error::AppResult<(Vec<serde_json::Value>, usize, serde_json::Value)> {
             let conn = data.conn()?;
             let mut rows: Vec<db::PhotoRow> = db::list_photos(&conn)?
                 .into_iter()
+                .filter(|r| seen.as_ref().is_none_or(|ids| ids.contains(&r.id)))
                 .filter(|r| !photos::is_people_photo(&r.owner_kind))
                 .filter(|r| kinds.is_empty() || kinds.iter().any(|k| k == &r.owner_kind))
                 .filter(|r| match (r.taken_on.as_deref(), from.as_deref(), to.as_deref()) {
@@ -377,22 +406,31 @@ impl PhotoTools {
             Ok(Err(e)) => return fail(e.to_string()),
             Err(e) => return fail(e.to_string()),
         };
+        let restricted = self.service.restricted();
         let mut ids: Vec<String> = Vec::new();
         if let Some(client) = self.service.client() {
             if let Ok(found) = super::people_index::find(&client, &data.profile_id, &query, wanted).await {
                 ids.extend(found.into_iter().map(|m| m.id));
             }
         }
-        for m in super::people_index::find_offline(&all, &query, wanted) {
-            if !ids.contains(&m.id) {
-                ids.push(m.id);
+        if !restricted {
+            for m in super::people_index::find_offline(&all, &query, wanted) {
+                if !ids.contains(&m.id) {
+                    ids.push(m.id);
+                }
             }
         }
         let (ids, next) = crate::tools::pages::slice(ids, skip, limit);
         let people: Vec<serde_json::Value> = ids
             .iter()
             .filter_map(|id| all.iter().find(|p| &p.id == id))
-            .map(|p| person_json(p, photos.get(&format!("person:{}", p.id)).map(Vec::as_slice).unwrap_or_default()))
+            .map(|p| {
+                let mut card = person_json(p, photos.get(&format!("person:{}", p.id)).map(Vec::as_slice).unwrap_or_default());
+                if restricted {
+                    hide_contacts(&mut card);
+                }
+                card
+            })
             .collect();
         let body = json!({ "query": query, "count": people.len(), "people": people, "next_offset": next });
         Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())]))
@@ -408,6 +446,8 @@ impl PhotoTools {
             return fail("person_id must be a 32-character id from find_people.");
         }
         let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
+        let profile = data.profile_id.clone();
+        let person_key = format!("person:{id}");
         let loaded = tauri::async_runtime::spawn_blocking(move || -> crate::error::AppResult<Option<serde_json::Value>> {
             let conn = data.conn()?;
             let Some(person) = crate::people::get(&conn, &id)? else { return Ok(None) };
@@ -434,6 +474,10 @@ impl PhotoTools {
             Ok(Some(json!({ "person": card, "anecdotes": anecdotes, "conversations": conversations })))
         })
         .await;
+        let loaded = match (loaded, self.service.restricted()) {
+            (Ok(Ok(Some(body))), true) => Ok(Ok(self.restrict_person(&profile, &person_key, body).await)),
+            (other, _) => other,
+        };
         match loaded {
             Ok(Ok(Some(body))) => Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&body).unwrap_or_default())])),
             Ok(Ok(None)) => fail("No person has this person_id."),
@@ -848,6 +892,53 @@ impl PhotoTools {
         Self::on(&self.switches(), name)
     }
 
+    async fn visible_keys(&self, index: &str, field: &str, values: Vec<String>) -> std::collections::HashSet<String> {
+        let mut out = std::collections::HashSet::new();
+        let Some(client) = self.service.client() else { return out };
+        if values.is_empty() {
+            return out;
+        }
+        let query = json!({ "size": values.len(), "_source": [field], "collapse": { "field": field }, "query": { "terms": { field: values } } });
+        let Ok(found) = client.search_lenient(index, query).await else { return out };
+        for hit in found.pointer("/hits/hits").and_then(serde_json::Value::as_array).into_iter().flatten() {
+            if let Some(value) = hit.pointer(&format!("/_source/{field}")).and_then(serde_json::Value::as_str) {
+                out.insert(value.to_string());
+            }
+        }
+        out
+    }
+
+    async fn visible_photo_ids(&self, profile_id: &str) -> std::collections::HashSet<String> {
+        let mut out = std::collections::HashSet::new();
+        let Some(client) = self.service.client() else { return out };
+        let _ = super::tags::scan(&client, &photos::alias(profile_id), json!({ "match_all": {} }), json!(["photo_id"]), json!([{ "photo_id": "asc" }]), |hit| {
+            if let Some(id) = hit.source.get("photo_id").and_then(serde_json::Value::as_str) {
+                out.insert(id.to_string());
+            }
+        })
+        .await;
+        out
+    }
+
+    async fn restrict_person(&self, profile_id: &str, person_key: &str, mut body: serde_json::Value) -> Option<serde_json::Value> {
+        let folk = super::people_index::alias(profile_id);
+        if !self.visible_keys(&folk, "record_key", vec![person_key.to_string()]).await.contains(person_key) {
+            return None;
+        }
+        let ids = |list: &str, key: &str, kind: &str| -> Vec<String> { body.get(list).and_then(serde_json::Value::as_array).into_iter().flatten().filter_map(|a| a.get(key).and_then(serde_json::Value::as_str)).map(|id| format!("{kind}:{id}")).collect() };
+        let told = self.visible_keys(&folk, "record_key", ids("anecdotes", "anecdote_id", "anecdote")).await;
+        let talked = self.visible_keys(&super::schema::text_alias(profile_id), "record_key", ids("conversations", "experience_id", "experience")).await;
+        for (list, key, kind, seen) in [("anecdotes", "anecdote_id", "anecdote", &told), ("conversations", "experience_id", "experience", &talked)] {
+            if let Some(items) = body.get_mut(list).and_then(serde_json::Value::as_array_mut) {
+                items.retain(|a| a.get(key).and_then(serde_json::Value::as_str).is_some_and(|id| seen.contains(&format!("{kind}:{id}"))));
+            }
+        }
+        if let Some(card) = body.get_mut("person") {
+            hide_contacts(card);
+        }
+        Some(body)
+    }
+
     async fn visible_photo(&self, profile_id: &str, id: &str) -> bool {
         let Some(client) = self.service.client() else { return false };
         let indices = format!("{},{}", photos::alias(profile_id), super::people_index::alias(profile_id));
@@ -941,7 +1032,10 @@ impl PhotoTools {
                 if let Some(message) = self.out_of_scope(name, &arguments) {
                     return CallToolResult::error(vec![Content::text(message)]);
                 }
-                let arguments = self.own_indices(name, arguments);
+                let arguments = match super::sight::enforce(name, self.own_indices(name, arguments), &self.sight()) {
+                    Ok(arguments) => arguments,
+                    Err(message) => return CallToolResult::error(vec![Content::text(message)]),
+                };
                 let params: CallToolRequestParams = match serde_json::from_value(json!({ "name": name, "arguments": arguments })) {
                     Ok(p) => p,
                     Err(e) => return CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
@@ -974,7 +1068,21 @@ impl ServerHandler for PhotoTools {
         Ok(ListToolsResult::with_all_items(tools))
     }
 
-    async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
+    async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
+        let tools = match crate::tools::server::caller_of(&context) {
+            Some(caller) => self.clone().with_caller(caller),
+            None => self.clone(),
+        };
+        tools.call_once(request).await
+    }
+
+    fn get_tool(&self, name: &str) -> Option<Tool> {
+        self.router.get(name).cloned().or_else(|| self.service.bridge().and_then(|b| b.tools().iter().find(|t| t.name == name).cloned()))
+    }
+}
+
+impl PhotoTools {
+    async fn call_once(&self, request: CallToolRequestParams) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
         if name != crate::tools::pages::RESULT_PAGE && !self.router.has_route(&name) && !self.service.bridge().is_some_and(|b| b.has(&name)) {
             if self.service.bridge().is_none() {
@@ -984,21 +1092,27 @@ impl ServerHandler for PhotoTools {
         }
         Ok(self.invoke(&name, serde_json::Value::Object(request.arguments.unwrap_or_default())).await.into())
     }
-
-    fn get_tool(&self, name: &str) -> Option<Tool> {
-        self.router.get(name).cloned().or_else(|| self.service.bridge().and_then(|b| b.tools().iter().find(|t| t.name == name).cloned()))
-    }
 }
 
 pub struct Running {
     pub port: u16,
     secret: String,
+    master: Arc<[u8; 32]>,
     cancel: CancellationToken,
 }
 
 impl Running {
     pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}/{}/mcp", self.port, self.secret)
+    }
+
+    pub fn url_for(&self, caller: &crate::agent::Caller) -> String {
+        let Some(session) = caller.session() else { return self.url() };
+        let base = format!("http://127.0.0.1:{}/{}/s/{session}", self.port, crate::tools::server::token(&self.master, session));
+        match caller.lane() {
+            Some(lane) => format!("{base}/a/{lane}/mcp"),
+            None => format!("{base}/mcp"),
+        }
     }
 
     pub fn stop(&self) {
@@ -1011,20 +1125,38 @@ pub async fn serve(service: Arc<dyn PhotoBackend>) -> std::io::Result<Running> {
     let config = StreamableHttpServerConfig::default().with_cancellation_token(cancel.child_token());
     let tools = PhotoTools::new(service);
     let http = StreamableHttpService::new(move || Ok(tools.clone()), Arc::new(LocalSessionManager::default()), config);
-    let secret = {
+    let (secret, master) = {
         use chacha20poly1305::aead::{rand_core::RngCore, OsRng};
         let mut bytes = [0u8; 24];
         OsRng.fill_bytes(&mut bytes);
-        hex::encode(bytes)
+        let mut master = [0u8; 32];
+        OsRng.fill_bytes(&mut master);
+        (hex::encode(bytes), Arc::new(master))
     };
-    let router = axum::Router::new().nest_service(&format!("/{secret}/mcp"), http);
+    let gate = Arc::clone(&master);
+    let open = format!("/{secret}/mcp");
+    let router = axum::Router::new()
+        .nest_service(&open, http.clone())
+        .route_service("/{token}/s/{session}/mcp", http.clone())
+        .route_service("/{token}/s/{session}/a/{lane}/mcp", http)
+        .layer(axum::middleware::from_fn(move |request: axum::extract::Request, next: axum::middleware::Next| {
+            let path = request.uri().path();
+            let allowed = path == open || path.starts_with(&format!("{open}/")) || crate::tools::server::admitted(&gate, path);
+            async move {
+                if allowed {
+                    next.run(request).await
+                } else {
+                    axum::http::StatusCode::NOT_FOUND.into_response()
+                }
+            }
+        }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();
     let token = cancel.clone();
     tauri::async_runtime::spawn(async move {
         let _ = axum::serve(listener, router).with_graceful_shutdown(async move { token.cancelled().await }).await;
     });
-    Ok(Running { port, secret, cancel })
+    Ok(Running { port, secret, master, cancel })
 }
 
 #[cfg(test)]
@@ -1124,6 +1256,26 @@ mod own_face_tests {
         }
         fn bridge(&self) -> Option<Arc<crate::search::bridge::Bridge>> {
             None
+        }
+    }
+
+    struct Spectral(Arc<UserData>, Option<crate::search::indexer::Client>);
+
+    impl PhotoBackend for Spectral {
+        fn active_data(&self) -> Option<Arc<UserData>> {
+            Some(Arc::clone(&self.0))
+        }
+        fn client(&self) -> Option<crate::search::indexer::Client> {
+            self.1.clone()
+        }
+        fn ready_embedder(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Arc<crate::vision::Embedder>, String>> + Send + '_>> {
+            Box::pin(async { Err("no image model in tests".to_string()) })
+        }
+        fn bridge(&self) -> Option<Arc<crate::search::bridge::Bridge>> {
+            None
+        }
+        fn restricted(&self) -> bool {
+            true
         }
     }
 
@@ -1301,6 +1453,55 @@ mod own_face_tests {
             assert_eq!(tools.invoke("read_person", serde_json::json!({ "person_id": "x" })).await.is_error, Some(true));
             assert_eq!(tools.invoke("read_person", serde_json::json!({ "person_id": "f".repeat(32) })).await.is_error, Some(true));
             assert_eq!(tools.invoke("find_people", serde_json::json!({ "query": " " })).await.is_error, Some(true));
+        }
+
+        #[test]
+        fn the_memory_tools_filter_by_who_is_asking_and_fall_back_to_the_engram_alone() {
+            let data = crate::testing::TempData::unique("sight");
+            let session = crate::chat::store::create_session(&data.conn().unwrap(), "Ayşe", 1).unwrap().id;
+            crate::agent::set_session_speaker(&data.conn().unwrap(), &session, Some("Ayşe"), true, 2).unwrap();
+            let tools = PhotoTools::new(Arc::new(Signed(data.arc())));
+            assert_eq!(tools.sight(), crate::search::sight::engram(), "a caller nobody named (Engrave, a helper) reads only the engram");
+            let hers = tools.clone().with_caller(crate::agent::Caller::Chat(session.clone()));
+            assert!(hers.sight().to_string().contains("\"speaker\":\"ayse\""), "{}", hers.sight());
+            crate::tools::registry::set_enabled(&data, crate::tools::registry::MEMORY, false).unwrap();
+            assert_eq!(hers.sight(), crate::search::sight::engram(), "with memory turned off only the engram is read");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_specter_caller_finds_people_only_through_its_role_and_never_their_contact_details() {
+            use crate::commands::people::{import_cards, Pick};
+            let data = crate::testing::TempData::unique("people-specter");
+            let _indices = crate::testing::Indices::of_profile(&data.profile_id);
+            let card = |name: &str| format!("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{name}\r\nTEL:0555 111 22 33\r\nEMAIL:{}@example.com\r\nADR:;;Moda Cd.;İstanbul;;;\r\nEND:VCARD\r\n", name.to_lowercase());
+            let cards = crate::vcard::parse(format!("{}{}", card("Selin"), card("Tarık")).as_bytes());
+            import_cards(&data, &cards, &[Pick { index: 0, merge_into: None }, Pick { index: 1, merge_into: None }]).unwrap();
+            let people = crate::people::list(&data.conn().unwrap()).unwrap();
+            let selin = people.iter().find(|p| p.name == "Selin").unwrap().id.clone();
+            let tarik = people.iter().find(|p| p.name == "Tarık").unwrap().id.clone();
+
+            let offline = PhotoTools::new(Arc::new(Spectral(data.arc(), None)));
+            let found: serde_json::Value = serde_json::from_str(&text(&offline.invoke("find_people", serde_json::json!({ "query": "Selin" })).await)).unwrap();
+            assert_eq!(found["count"], 0, "without its role a Specter finds no one, not even from the contact list: {found}");
+            assert_eq!(offline.invoke("read_person", serde_json::json!({ "person_id": selin })).await.is_error, Some(true));
+
+            let Some(client) = crate::testing::search_client() else { return };
+            crate::search::people_index::sync(&client, &data, None).await.unwrap();
+            let index = crate::search::people_index::index(&data.profile_id, crate::i18n::current());
+            client.bulk_checked(&format!("{}\n", serde_json::json!({ "delete": { "_index": index, "_id": format!("person:{tarik}#0") } }))).await.unwrap();
+            client.refresh(&index).await.unwrap();
+            let tools = PhotoTools::new(Arc::new(Spectral(data.arc(), Some(client.clone()))));
+            let found: serde_json::Value = serde_json::from_str(&text(&tools.invoke("find_people", serde_json::json!({ "query": "Selin" })).await)).unwrap();
+            assert_eq!(found["count"], 1, "{found}");
+            let person = &found["people"][0];
+            assert!(person.get("phones").is_none() && person.get("emails").is_none() && person.get("addresses").is_none(), "contact details never reach a Specter: {person}");
+            let read: serde_json::Value = serde_json::from_str(&text(&tools.invoke("read_person", serde_json::json!({ "person_id": selin })).await)).unwrap();
+            assert_eq!(read["person"]["name"], "Selin");
+            assert!(read["person"].get("phones").is_none() && read["person"].get("emails").is_none() && read["person"].get("addresses").is_none(), "{read}");
+            assert_eq!(tools.invoke("read_person", serde_json::json!({ "person_id": tarik })).await.is_error, Some(true), "someone the role doesn't show stays unknown even by id");
+            let open = PhotoTools::new(Arc::new(Signed(data.arc())));
+            let mine: serde_json::Value = serde_json::from_str(&text(&open.invoke("read_person", serde_json::json!({ "person_id": selin })).await)).unwrap();
+            assert!(mine["person"]["phones"].as_array().is_some_and(|p| !p.is_empty()), "the person's own clone still knows how to reach them: {mine}");
         }
 
         #[tokio::test(flavor = "multi_thread")]

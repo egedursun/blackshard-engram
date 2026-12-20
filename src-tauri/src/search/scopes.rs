@@ -45,6 +45,10 @@ impl Scope {
         self.server.lock().ok()?.as_ref().map(photo_mcp::Running::url)
     }
 
+    pub fn mcp_url_as(&self, caller: &crate::agent::Caller) -> Option<String> {
+        self.server.lock().ok()?.as_ref().map(|r| r.url_for(caller))
+    }
+
     pub fn close(&self) {
         self.closed.store(true, Ordering::SeqCst);
         if let Some(server) = self.server.lock().ok().and_then(|mut s| s.take()) {
@@ -128,12 +132,12 @@ fn profile_of_specter_role(name: &str) -> Option<&str> {
     (crate::profiles::is_valid_id(profile) && !specter.is_empty()).then_some(profile)
 }
 
-pub fn specter_filter(specter: &crate::specters::Specter) -> Option<Value> {
+pub fn specter_filter(specter: &crate::specters::Specter) -> Value {
     if specter.is_legacy() {
-        return None;
+        return super::schema::before_only();
     }
     let chosen: Vec<u16> = specter.fields();
-    let mut query = json!({ "bool": { "filter": [{ "terms": { "tags": chosen } }], "must_not": [{ "term": { "hidden": true } }] } });
+    let mut query = json!({ "bool": { "filter": [{ "terms": { "tags": chosen } }], "must_not": [{ "term": { "hidden": true } }, super::schema::after_snapshot()] } });
     if specter.mode == Some(crate::specters::Mode::Hard) {
         let all: Vec<u16> = crate::specters::Specter { kind: crate::specters::Kind::Legacy, ..specter.clone() }.fields();
         let others: Vec<u16> = all.into_iter().filter(|id| !chosen.contains(id)).collect();
@@ -141,7 +145,7 @@ pub fn specter_filter(specter: &crate::specters::Specter) -> Option<Value> {
             query["bool"]["must_not"].as_array_mut().expect("must_not").push(json!({ "terms": { "tags": others } }));
         }
     }
-    Some(query)
+    query
 }
 
 pub fn specter_role(profile_id: &str, specter: &crate::specters::Specter) -> Value {
@@ -150,9 +154,7 @@ pub fn specter_role(profile_id: &str, specter: &crate::specters::Specter) -> Val
         "allowed_actions": ["read", "indices:admin/mappings/get", "indices:admin/get", "indices:admin/aliases/get", "indices:monitor/settings/get", "indices:monitor/stats"],
         "fls": HIDDEN_FIELDS
     });
-    if let Some(filter) = specter_filter(specter) {
-        permission["dls"] = json!(filter.to_string());
-    }
+    permission["dls"] = json!(specter_filter(specter).to_string());
     json!({
         "description": "BlackShard: what one Specter may see, read-only",
         "cluster_permissions": ["cluster:monitor/health", "cluster:monitor/state", "cluster:monitor/main", "indices:data/read/msearch", "indices:data/read/scroll", "indices:data/read/scroll/clear"],
@@ -303,6 +305,13 @@ impl Service {
         self.scope(profile_id)?.mcp_url()
     }
 
+    pub fn mcp_url_as(&self, profile_id: &str, caller: &crate::agent::Caller) -> Option<String> {
+        if self.status().phase != super::Phase::Ready {
+            return None;
+        }
+        self.scope(profile_id)?.mcp_url_as(caller)
+    }
+
     pub(crate) async fn specter_client(&self, profile_id: &str, specters: &[String]) -> AppResult<Option<indexer::Client>> {
         let (Some(credentials), Some(base)) = (self.specter_credentials(profile_id, specters).await?, self.base_url()) else { return Ok(None) };
         indexer::Client::new(base, Some(credentials)).map(Some)
@@ -421,6 +430,22 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_specter_role_keeps_the_life_after_the_snapshot_out() {
+        let id = "0123456789abcdef0123456789abcdef";
+        for kind in [crate::specters::Kind::Legacy, crate::specters::Kind::Expert, crate::specters::Kind::Custom] {
+            let mut specter = crate::specters::Specter::preset(kind);
+            specter.fields = vec![1];
+            let role = specter_role(id, &specter);
+            let dls: Value = serde_json::from_str(role["index_permissions"][0]["dls"].as_str().expect("every Specter role has a document filter")).unwrap();
+            let must_not = dls.pointer("/bool/must_not").and_then(Value::as_array).unwrap();
+            assert!(must_not.contains(&json!({ "term": { "kesit": "sonra" } })), "{kind:?}: {dls}");
+            assert_eq!(role["index_permissions"][0]["fls"], json!(HIDDEN_FIELDS));
+        }
+        let legacy: Value = serde_json::from_str(specter_role(id, &crate::specters::Specter::preset(crate::specters::Kind::Legacy))["index_permissions"][0]["dls"].as_str().unwrap()).unwrap();
+        assert!(legacy.pointer("/bool/filter").is_none(), "Legacy still has no field filter: {legacy}");
+    }
 
     #[test]
     fn a_profile_may_read_only_its_own_memory_indices() {
