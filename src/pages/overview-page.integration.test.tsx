@@ -91,6 +91,18 @@ describe.each(["tr", "en"] as const)("overview page (%s)", (lang) => {
     await screen.findByText(t.overview.automation.empty);
   });
 
+  test("the after-the-snapshot card opens Memories on its After view", async () => {
+    window.localStorage.clear();
+    engramBackend({ post_counts: { memories: 2, writings: 0, anecdotes: 0, people: 0, experiences: 1, lastAt: NOW } });
+    const h = setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const section = screen.getByRole("heading", { name: t.post.overview.title }).closest("section")!;
+    await within(section).findByText(t.post.kinds.memory.title);
+    await user.click(within(section).getByRole("button", { name: new RegExp(t.common.open) }));
+    expect(h.onNavigate).toHaveBeenCalledWith("memories");
+    expect(window.localStorage.getItem("blackshard.kesit.memories.p1")).toBe(JSON.stringify("after"));
+  });
+
   test("a card that fails to load offers a retry", async () => {
     engramBackend({
       automation_stats: () => Promise.reject({ message: "veritabanı kilitli" }),

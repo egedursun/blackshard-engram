@@ -114,6 +114,31 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     await waitFor(() => expect(aside().queryByText("Zeynep Kaya")).not.toBeInTheDocument());
   });
 
+  test("role and closeness are chosen apart from the free relationship label, and clearing one hands it back to Engrave", async () => {
+    onCommands({ person_update: (args: unknown) => person(P1, { ...(args as { person: PersonInput }).person }) });
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(aside().getByText("Ayşe Yılmaz"));
+    const F = t.people.form;
+    expect(F.relation).not.toBe(F.yakinlik);
+    expect(screen.getByRole("textbox", { name: F.relation })).toHaveValue("Kuzen");
+    const rol = screen.getByRole("combobox", { name: F.rol });
+    const yakinlik = screen.getByRole("combobox", { name: F.yakinlik });
+    expect(rol).toHaveValue("");
+    expect(within(rol).getAllByRole("option").map((o) => o.textContent)).toEqual([F.axisUnset, t.people.roles.partner, t.people.roles.ust, t.people.roles.esit, t.people.roles.alt]);
+    expect(within(yakinlik).getAllByRole("option").map((o) => o.textContent)).toEqual([F.axisUnset, t.people.closeness.yakin, t.people.closeness.uzak, t.people.closeness.hasim]);
+    expect(screen.getByText(F.axesHint)).toBeInTheDocument();
+    await user.selectOptions(rol, "esit");
+    await user.selectOptions(yakinlik, "hasim");
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(commandCalls("person_update")).toHaveLength(1));
+    expect((commandCalls("person_update")[0]?.args as { person: PersonInput }).person).toMatchObject({ relation: "Kuzen", rol: "esit", yakinlik: "hasim" });
+    await user.selectOptions(screen.getByRole("combobox", { name: F.yakinlik }), "");
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(commandCalls("person_update")).toHaveLength(2));
+    expect((commandCalls("person_update")[1]?.args as { person: PersonInput }).person).toMatchObject({ rol: "esit", yakinlik: null });
+  });
+
   test("anecdotes tab lists stories and starts a new one with a chosen teller", async () => {
     onCommands({ anecdote_save_text: (args: unknown) => anecdote((args as { anecdoteId: string }).anecdoteId, { editedText: (args as { text: string }).text, teller: { personId: P2, name: "Mehmet Demir" } }) });
     const user = userEvent.setup();

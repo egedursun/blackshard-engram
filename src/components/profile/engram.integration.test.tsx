@@ -105,6 +105,7 @@ describe("engram export edges", () => {
     await fillExport(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: new RegExp(t.engram.export.submit) }));
     expect(await within(dialog).findByText("Disk full")).toBeInTheDocument();
+    expect(commandCalls("engram_export")[0]?.args).toMatchObject({ includeAfter: false });
     mode = "hang";
     await user.click(within(dialog).getByRole("button", { name: t.common.retry }));
     await user.click(within(dialog).getByRole("button", { name: new RegExp(t.engram.export.submit) }));
