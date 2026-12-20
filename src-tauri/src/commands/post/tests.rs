@@ -48,6 +48,14 @@ mod integration {
         assert_eq!(ipc.call("post_page", json!({ "source": "gone" })).unwrap()["total"], 0);
         assert_eq!(ipc.call("post_speakers", json!({})).unwrap(), json!(["Ayşe"]));
         assert_eq!(ipc.call("post_speakers", json!({ "kind": "writing" })).unwrap(), json!([]));
+        let piece = {
+            let conn = data.conn().unwrap();
+            let author = crate::agent::Author { source: crate::agent::Source::Chat, session: Some(session.clone()), speaker: Some("Ayşe".into()) };
+            crate::agent::artifacts::create(&conn, &author, &crate::agent::artifacts::NewArtifact { kind: "document", language: None, title: "Ayşe'ye", content: "Sevgili Ayşe, tebrikler." }, None, 7).unwrap()
+        };
+        let from_archive = ipc.call("post_get", json!({ "key": format!("artifact:{}", piece.id) })).unwrap();
+        assert_eq!((&from_archive["kind"], &from_archive["artifactId"], &from_archive["body"]), (&json!("writing"), &json!(piece.id), &json!("Sevgili Ayşe, tebrikler.")), "the Archive opens a piece's writing by the artifact: {from_archive}");
+        assert!(ipc.call("post_get", json!({ "key": "artifact:yok" })).is_err());
         let counted = ipc.call("post_counts", json!({})).unwrap();
         assert_eq!((&counted["memories"], &counted["experiences"]), (&json!(2), &json!(1)));
         ipc.call("post_remove", json!({ "key": memory["key"] })).unwrap();

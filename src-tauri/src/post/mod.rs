@@ -240,6 +240,14 @@ pub fn get(conn: &Connection, key: &str) -> AppResult<Option<Entry>> {
     Ok(conn.query_row(&format!("{} WHERE {} = ?1", select(kind), id_column(kind)), params![id], map(kind)).optional()?)
 }
 
+pub fn of_artifact(conn: &Connection, artifact_id: &str) -> AppResult<Option<Entry>> {
+    let id: Option<String> = conn.query_row("SELECT id FROM post_writings WHERE artifact_id = ?1", params![artifact_id.trim()], |r| r.get(0)).optional()?;
+    match id {
+        Some(id) => get(conn, &format!("{}:{id}", Kind::Writing.as_str())),
+        None => Ok(None),
+    }
+}
+
 pub fn all(conn: &Connection, kind: Kind) -> AppResult<Vec<Entry>> {
     let mut stmt = conn.prepare(&select(kind))?;
     let rows = stmt.query_map([], map(kind))?;
@@ -641,6 +649,31 @@ fn tombstone(conn: &Connection, entry: &Entry, actor: &str, now: i64) -> AppResu
         params![entry.key, summary, entry.session_id, entry.speaker, actor, now],
     )?;
     Ok(())
+}
+
+pub fn taken_back(conn: &Connection, session: &str, from_seq: i64, now: i64) -> AppResult<usize> {
+    let mut gone = 0;
+    for kind in [Kind::Memory, Kind::Writing, Kind::Anecdote, Kind::Person] {
+        let ids: Vec<String> = {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT id FROM {t} WHERE session_id = ?1 AND message_seq IS NOT NULL AND owner_edited_at IS NULL AND actor <> 'owner'
+                   AND (message_seq >= ?2 OR NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = ?1 AND m.seq > {t}.message_seq))",
+                t = kind.table()
+            ))?;
+            let rows = stmt.query_map(params![session, from_seq], |r| r.get::<_, String>(0))?;
+            rows.collect::<Result<_, _>>()?
+        };
+        for id in ids {
+            if let Some(entry) = get(conn, &format!("{}:{id}", kind.as_str()))? {
+                if kind == Kind::Writing && entry.artifact_id.is_some() {
+                    continue;
+                }
+                remove(conn, &entry, "rewind", now)?;
+                gone += 1;
+            }
+        }
+    }
+    Ok(gone)
 }
 
 pub fn clone_forget(conn: &Connection, viewer: &Viewer, key: &str, actor: &str, now: i64) -> AppResult<Entry> {
