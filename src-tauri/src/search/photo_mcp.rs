@@ -422,7 +422,7 @@ impl PhotoTools {
 
     #[tool(
         name = "find_people",
-        description = "Finds people in the life of the person you embody by name, nickname, relationship, workplace, phone number or e-mail. Returns every match with what is known about each: their relationship to you (relationship_to_you, in your own words), nickname, job_title and workplace, description, important dates, contact details, how many recorded conversations you had with them and when the last one was, how many anecdotes they told about you and their photo_ids. Matching ignores case and Turkish letters and tolerates small spelling differences. Where they stand to you is in rol (partner, ust, esit or alt) and how close you are in yakinlik (yakin, uzak or hasim). What changed about someone after your identity snapshot is used instead of the old value and shown under changed_after_snapshot; someone you met after it has a person_id like person:<id>."
+        description = "Finds people in the life of the person you embody by name, nickname, relationship, workplace, phone number or e-mail. Returns every match with what is known about each: their relationship to you (relationship_to_you, in your own words), nickname, job_title and workplace, description, important dates, contact details, how many recorded conversations you had with them and when the last one was, how many anecdotes they told about you and their photo_ids. Matching ignores case and Turkish letters and tolerates small spelling differences. Where they stand to you is in rol (partner, ust, esit or alt) and how close you are in yakinlik (yakin, uzak or hasim). What changed about someone after you were cloned is used instead of the old value and shown under changed_after_snapshot; someone you met after it has a person_id like person:<id>."
     )]
     async fn find_people(&self, Parameters(args): Parameters<FindPeopleArgs>) -> Result<CallToolResult, ErrorData> {
         let query = args.query.trim().to_string();
@@ -494,7 +494,7 @@ impl PhotoTools {
 
     #[tool(
         name = "read_person",
-        description = "Everything known about one person in the life of the person you embody: their card, the anecdotes they told about you (each with anecdote_id, when it happened and how it begins) and your recorded conversations with them (experience_id and day). Read an anecdote in full in the people alias with read_whole_record (record_key anecdote:<anecdote_id>); read a conversation in the text alias (record_key experience:<experience_id>). Anecdotes they told you after your identity snapshot are listed under anecdotes_after_snapshot."
+        description = "Everything known about one person in the life of the person you embody: their card, the anecdotes they told about you (each with anecdote_id, when it happened and how it begins) and your recorded conversations with them (experience_id and day). Read an anecdote in full in the people alias with read_whole_record (record_key anecdote:<anecdote_id>); read a conversation in the text alias (record_key experience:<experience_id>). Anecdotes they told you after you were cloned are listed under anecdotes_after_snapshot."
     )]
     async fn read_person(&self, Parameters(args): Parameters<ReadPersonArgs>) -> Result<CallToolResult, ErrorData> {
         if args.person_id.trim().starts_with("person:") {

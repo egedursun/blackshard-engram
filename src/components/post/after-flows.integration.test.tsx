@@ -24,7 +24,7 @@ function many(n: number): PostItem[] {
   return Array.from({ length: n }, (_, i) => post("memory", i + 1, { body: `Kayıt ${String(i + 1).padStart(4, "0")}`, speaker: i % 2 ? "Ayşe" : null, source: i % 5 === 0 ? "owner" : "chat" }));
 }
 
-describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) => {
+describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
   beforeEach(() => setDeviceLanguage(lang));
 
   test("a thousand records load as skeletons, then page by page with sort, filters and search", async () => {
@@ -155,7 +155,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(screen.queryByRole("button", { name: new RegExp(M.openChat) })).not.toBeInTheDocument();
   });
 
-  test("the owner adds a note, an anecdote told by someone in the snapshot and an experience", async () => {
+  test("the owner adds a note, an anecdote told by someone known before the clone and an experience", async () => {
     postBackend([]);
     const user = userEvent.setup();
     const people = [person(ENGRAM_PERSON, { name: "Ayşe Yılmaz", relation: "kuzenim" })];
@@ -193,7 +193,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(commandCalls("post_add")[2]?.args).toMatchObject({ input: { kind: "experience", title: "Bayram", summary: "Ailece bayramlaştık." } });
   });
 
-  test("a person override shows the snapshot value under each field and marks what changed", async () => {
+  test("a person override shows the value from before the clone under each field and marks what changed", async () => {
     postBackend([post("person", 7, { personId: ENGRAM_PERSON, name: "Mert", relation: "damadım", rol: "esit", yakinlik: null, jobTitle: null, speaker: "Ayşe" })]);
     const user = userEvent.setup();
     const engram = person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim", rol: "alt", yakinlik: "uzak", title: "Mühendis", organization: null });
@@ -222,7 +222,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     await waitFor(() => expect(screen.getByLabelText(t.post.meta.label)).toHaveTextContent(t.post.meta.edited));
   });
 
-  test("adding a person: linked to someone in the snapshot, or met later", async () => {
+  test("adding a person: linked to someone known before the clone, or met later", async () => {
     postBackend([]);
     const user = userEvent.setup();
     render(<AfterPage kinds={["person", "anecdote"]} people={[person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]} />);
@@ -322,7 +322,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
   });
 });
 
-describe("after the snapshot, conversations", () => {
+describe("after the clone, conversations", () => {
   test("an experience's lines become the Before view's dialogue, the clone's own on its side", async () => {
     setDeviceLanguage("en");
     const segments = [
@@ -341,7 +341,7 @@ describe("after the snapshot, conversations", () => {
     expect(within(section).getByText("10:12")).toBeInTheDocument();
   });
 
-  test("a person linked to the snapshot opens it there", async () => {
+  test("a person linked to before the clone opens it there", async () => {
     setDeviceLanguage("tr");
     postBackend([post("person", 13, { personId: ENGRAM_PERSON, name: "Mert", relation: "damadım" })]);
     const onOpenSnapshot = vi.fn();

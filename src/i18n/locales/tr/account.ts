@@ -128,11 +128,11 @@ export const account = {
     },
   },
   memory: {
-    title: "Kesitten sonraki hafıza",
-    description: "Dijital ikizine gönderilen belgeler, görseller, ses kayıtları, videolar ve diğer dosyalar ile henüz ayrılmamış eski notları. Kesitten sonra yaşadıkları (anılar, yaşantılar, yazılar, kişiler) Engram sayfalarının Kesitten sonra görünümündedir. Bir kayda tıklayıp tamamını okuyabilir, düzeltebilir ya da unutturabilirsin.",
-    afterLinks: "Kesitten sonra yaşadıkları Engram sayfalarında:",
+    title: "Klondan sonraki hafıza",
+    description: "Dijital ikizine gönderilen belgeler, görseller, ses kayıtları, videolar ve diğer dosyalar ile henüz ayrılmamış eski notları. Klondan sonra yaşadıkları (anılar, yaşantılar, yazılar, kişiler) Engram sayfalarının Klondan sonra görünümündedir. Bir kayda tıklayıp tamamını okuyabilir, düzeltebilir ya da unutturabilirsin.",
+    afterLinks: "Klondan sonra yaşadıkları Engram sayfalarında:",
     use: "Hafızayı kullan",
-    useOn: "Açık: kesitten sonra yaşadıklarını hatırlar ve yenilerini tutar.",
+    useOn: "Açık: klondan sonra yaşadıklarını hatırlar ve yenilerini tutar.",
     useOff: "Kapalı: kayıtlar silinmez ama ikizin yalnızca engramını okur ve yeni bir şey tutmaz.",
     search: "Hafızada ara",
     filter: "Tür",
@@ -157,7 +157,7 @@ export const account = {
     title: "Verileri sil",
     description: "Dijital ikizinin Engram'dan sonra biriktirdiklerini türüne göre ya da hepsini birden sil. Engram'ın, ayarların ve bağlantıların silinmez.",
     rows: {
-      memory: { title: "Kesitten sonraki hafıza", note: "Kesitten sonra tuttuğu anılar, notlar, anekdotlar, kişilerde değişenler ve yaşantılar ile eski notları. Sohbetler, yapıtlar ve Arşiv'deki dosyalar kalır." },
+      memory: { title: "Klondan sonraki hafıza", note: "Klondan sonra tuttuğu anılar, notlar, anekdotlar, kişilerde değişenler ve yaşantılar ile eski notları. Sohbetler, yapıtlar ve Arşiv'deki dosyalar kalır." },
       sent: { title: "Gönderilenler", note: "Arşiv'deki gönderilen belgeler, görseller, ses kayıtları, videolar, paketler ve diğer dosyalar; dinlenenlerin dökümleriyle." },
       chats: { title: "Sohbetler", note: "Bütün konuşmalar, mesajları ve sesli okuma kayıtları; onlardan çıkan özetler de gider. Arşiv'deki dosyalar kalır." },
       artifacts: { title: "Yapıtlar", note: "Senin için yazdığı mektuplar, belgeler ve kodlar sürüm geçmişleriyle, elle yaptığı çizimler ve bestelediği şarkılar; Arşiv'deki üretilenler." },
@@ -171,7 +171,7 @@ export const account = {
     removes: "Silinecekler",
     keeps: "Kalanlar",
     lists: {
-      memory: { removes: ["Kesitten sonraki anılar, notlar ve yaşantılar", "Kişilerde değişenler ve anekdotlar", "Eski notlar"], keeps: ["Sohbetler ve mesajları", "Arşiv'deki dosyalar", "Yapıtlar, görevler ve tetikleyiciler", "Engram"] },
+      memory: { removes: ["Klondan sonraki anılar, notlar ve yaşantılar", "Kişilerde değişenler ve anekdotlar", "Eski notlar"], keeps: ["Sohbetler ve mesajları", "Arşiv'deki dosyalar", "Yapıtlar, görevler ve tetikleyiciler", "Engram"] },
       sent: { removes: ["Arşiv'de gönderilenlerin hepsi", "Dinlenen kayıtların dökümleri"], keeps: ["Sohbetler; dosyaların adları görünür ama açılamaz", "Sohbet özetleri ve kaydettiği anılar", "Yapıtlar", "Engram"] },
       chats: { removes: ["Bütün sohbetler ve mesajları", "Sesli okuma kayıtları", "Sohbetlerin özetleri"], keeps: ["Kendi kaydettiği anılar", "Arşiv'deki dosyalar", "Yapıtlar, görevler ve tetikleyiciler", "Engram"] },
       artifacts: { removes: ["Bütün yapıtlar ve sürüm geçmişleri", "Bütün çizimler ve görsel hafızası"], keeps: ["Sohbetler ve hafıza", "Engram"] },
@@ -180,7 +180,7 @@ export const account = {
       all: { removes: ["Ajan hafızasının tamamı", "Arşiv'deki bütün dosyalar", "Bütün sohbetler", "Yapıtlar, görevler ve tetikleyiciler", "Kendiliğinden ulaşma geçmişi"], keeps: ["Engram: anıların, yaşantıların, yazıtların, fotoğrafların, sesin ve yüzün", "Ayarlar ve bağlantılar"] },
     },
     confirm: {
-      memory: { title: "Kesitten sonraki hafıza silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${(s.summaries ?? 0) + (s.notes ?? 0)} kayıt kalıcı olarak silinecek. Geri alınamaz.`, action: "Hafızayı sil" },
+      memory: { title: "Klondan sonraki hafıza silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${(s.summaries ?? 0) + (s.notes ?? 0)} kayıt kalıcı olarak silinecek. Geri alınamaz.`, action: "Hafızayı sil" },
       sent: { title: "Gönderilen dosyalar silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${s.documents + s.images + s.audio + s.videos + s.packages + s.files} dosya kalıcı olarak silinecek. Geri alınamaz.`, action: "Dosyaları sil" },
       chats: { title: "Bütün sohbetler silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${s.sessions ?? 0} sohbet ve ${s.messages ?? 0} mesaj kalıcı olarak silinecek. Geri alınamaz.`, action: "Sohbetleri sil" },
       artifacts: { title: "Bütün yapıtlar silinsin mi?", body: (s: import("@/lib/api").DataStats) => `${s.artifacts ?? 0} yapıt sürüm geçmişiyle birlikte, ${s.drawings ?? 0} çizim ve ${s.songs ?? 0} şarkı kalıcı olarak silinecek. Geri alınamaz.`, action: "Yapıtları sil" },

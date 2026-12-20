@@ -14,7 +14,7 @@ pub const DRAW: &str = "draw";
 pub const SEARCH: &str = "drawing_search";
 pub const VIEW: &str = "drawing_view";
 pub const LIST: &str = "drawing_list";
-const NOTICE: &str = "A drawing you made by hand after your snapshot. It shows how you saw something, never a record that it happened.";
+const NOTICE: &str = "A drawing you made by hand after you were cloned. It shows how you saw something, never a record that it happened.";
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())

@@ -40,8 +40,8 @@ tags:
     description: "Local perception models turned on in the Media tab of the chat settings: status, download and install, turning it on or off, removing the models and retrying the files that failed. Indexing progress is part of the memory index status."
   - name: People and anecdotes
     description: "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."
-  - name: After the snapshot
-    description: "What the clone lived after its identity snapshot: memories, writings, anecdotes, people and experiences, with where each came from; the owner lists, adds, edits and deletes them."
+  - name: After the clone
+    description: "What the clone lived after the person was cloned: memories, writings, anecdotes, people and experiences, with where each came from; the owner lists, adds, edits and deletes them."
   - name: Chat
     description: Chat sessions with the digital clone, providers, connections and settings.
   - name: Artifacts
@@ -3964,7 +3964,7 @@ paths:
   "/post_add":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_add
       summary: Post add
       x-client-method: api.postAdd
@@ -3995,7 +3995,7 @@ paths:
   "/post_counts":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_counts
       summary: Post counts
       x-client-method: api.postCounts
@@ -4015,7 +4015,7 @@ paths:
   "/post_forgotten":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_forgotten
       summary: Post forgotten
       x-client-method: api.postForgotten
@@ -4049,7 +4049,7 @@ paths:
   "/post_get":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_get
       summary: Post get
       x-client-method: api.postGet
@@ -4080,7 +4080,7 @@ paths:
   "/post_page":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_page
       summary: Post page
       x-client-method: api.postPage
@@ -4149,7 +4149,7 @@ paths:
   "/post_remove":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_remove
       summary: Post remove
       x-client-method: api.postRemove
@@ -4176,7 +4176,7 @@ paths:
   "/post_speakers":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_speakers
       summary: Post speakers
       x-client-method: api.postSpeakers
@@ -4217,7 +4217,7 @@ paths:
   "/post_update":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: post_update
       summary: Post update
       x-client-method: api.postUpdate
@@ -11663,7 +11663,7 @@ webhooks:
   "post://changed":
     post:
       tags:
-        - After the snapshot
+        - After the clone
       operationId: event_post_changed
       summary: Post changed
       x-client-method: api.onPostChanged

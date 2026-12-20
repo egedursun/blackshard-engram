@@ -13,7 +13,7 @@ afterEach(() => setDeviceLanguage("tr"));
 
 const card = () => within(screen.getByRole("heading", { name: t.post.overview.title }).closest("section") ?? document.body);
 
-describe.each(["tr", "en"] as const)("after-the-snapshot card on the overview (%s)", (lang) => {
+describe.each(["tr", "en"] as const)("after-the-clone card on the overview (%s)", (lang) => {
   beforeEach(() => setDeviceLanguage(lang));
 
   test("counts every kind, shows the latest record and opens the After view", async () => {
@@ -43,7 +43,7 @@ describe.each(["tr", "en"] as const)("after-the-snapshot card on the overview (%
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  test("an empty life after the snapshot says so, and a change reloads the card", async () => {
+  test("an empty life after the clone says so, and a change reloads the card", async () => {
     onCommands({ tools_list: fixture("tools_list"), post_counts: counts(), post_page: { items: [], total: 0 } });
     render(<AgentMemoryCard onOpen={() => undefined} />);
     expect(await screen.findByText(t.post.overview.empty)).toBeInTheDocument();

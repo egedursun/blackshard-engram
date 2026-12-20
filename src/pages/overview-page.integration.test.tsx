@@ -91,7 +91,7 @@ describe.each(["tr", "en"] as const)("overview page (%s)", (lang) => {
     await screen.findByText(t.overview.automation.empty);
   });
 
-  test("the after-the-snapshot card opens Memories on its After view", async () => {
+  test("the after-the-clone card opens Memories on its After view", async () => {
     window.localStorage.clear();
     engramBackend({ post_counts: { memories: 2, writings: 0, anecdotes: 0, people: 0, experiences: 1, lastAt: NOW } });
     const h = setup();
