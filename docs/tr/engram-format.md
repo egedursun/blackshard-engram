@@ -77,7 +77,7 @@ Profilin kimlik anahtar çifti hiçbir zaman engrama yazılmaz.
 ## Dışa aktarma
 
 1. Anlık görüntü al: kullanıcının dosyalarını geçici bir klasöre sabit bağlantıyla (ya da kopyalayarak) yerleştir ve veritabanını `VACUUM INTO` ile yaz; dışa aktarma uygulamayı asla kilitlemez.
-   Kişi kesitten sonrasını dahil etmeyi seçmediyse veritabanı kopyası, klonun kimlik anından sonra yaşadığı her şeyden (sohbetler ve mesajları, kesitten sonraki tablolar, gönderilenler, yapıtlar, çizimler, şarkılar, Collective konuşmaları) boşaltılır ve `chat/` klasörü dışarıda bırakılır.
+   Kişi klondan sonrasını da dahil etmeyi seçmediyse veritabanı kopyası, kişi klonlandıktan sonra klonun yaşadığı her şeyden (sohbetler ve mesajları, klondan sonraki tablolar, gönderilenler, yapıtlar, çizimler, şarkılar, Collective konuşmaları) boşaltılır ve `chat/` klasörü dışarıda bırakılır.
 2. Hesap şifresini doğrula, dosya şifresinin şifre kurallarına uyduğunu denetle ve veri anahtarını dosya şifresiyle yeniden sar.
 3. Hedefte tahmini boyut ve bir pay kadar boş alan olduğunu denetle.
 4. `manifest.json`, `profile.db`, `files/` ve `made/` girdilerini tar, zstd ve dosya şifresiyle anahtarlanan mühürleyiciden geçirerek hedefin yanındaki geçici bir dosyaya yaz.

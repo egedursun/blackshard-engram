@@ -20,7 +20,7 @@ const TAGS = {
   generation: ["Generation", "Local generation models turned on in the chat settings: image generation status, download and install, turning it on or off, and removing the model."],
   perception: ["Video and sound perception", "Local perception models turned on in the Media tab of the chat settings: status, download and install, turning it on or off, removing the models and retrying the files that failed. Indexing progress is part of the memory index status."],
   media: ["Video and audio", "Video and audio attachments of answers, memories, anecdotes, writings and experiences, and standalone video and audio memories. They are kept as they are; while video and sound perception is on, what they show and sound like is captioned and indexed."],
-  post: ["After the snapshot", "What the clone lived after its identity snapshot: memories, writings, anecdotes, people and experiences, with where each came from; the owner lists, adds, edits and deletes them."],
+  post: ["After the clone", "What the clone lived after the person was cloned: memories, writings, anecdotes, people and experiences, with where each came from; the owner lists, adds, edits and deletes them."],
   people: ["People and anecdotes", "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."],
   chat: ["Chat", "Chat sessions with the digital clone, providers, connections and settings."],
   artifacts: ["Artifacts", "Pieces the digital clone writes beside the chat: versions, direct edits, restore, delete and export."],
