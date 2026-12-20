@@ -3,3 +3,6 @@ test-unit = ["llvm-cov", "nextest", "--no-report", "--locked", "--no-tests=pass"
 test-integration = ["llvm-cov", "nextest", "--no-report", "--locked", "--no-tests=pass", "-E", "test(/(^|::)integration::/) | kind(test)"]
 test-unit-integration = ["llvm-cov", "nextest", "--no-report", "--locked", "--no-tests=pass"]
 test-live = ["llvm-cov", "nextest", "--no-report", "--locked", "--no-tests=pass", "--run-ignored", "only", "-E", "test(/(^|::)live_/) | test(/reaches_the_internet/)"]
+
+[env]
+CMAKE_PROJECT_INCLUDE = { value = "src-tauri/whisper-portable.cmake", relative = true }

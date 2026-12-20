@@ -23,6 +23,7 @@ runs:
     - uses: Swatinem/rust-cache@v2
       with:
         workspaces: src-tauri
+        prefix-key: v1-portable-whisper
 
     - name: Install Linux dependencies
       if: runner.os == 'Linux'
