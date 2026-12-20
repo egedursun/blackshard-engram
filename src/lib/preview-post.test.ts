@@ -4,7 +4,7 @@ import type { ForgottenPage, PostCounts, PostItem, PostPage } from "@/lib/api";
 
 import { NOT_POST, postPreview } from "./preview-post";
 
-describe("preview data for the life after the snapshot", () => {
+describe("preview data for the life after the clone", () => {
   const emit = vi.fn();
   const run = <T>(cmd: string, args?: Record<string, unknown>) => postPreview(cmd, args, emit) as T;
 

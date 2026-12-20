@@ -465,7 +465,7 @@
      "name": "life_save",
      "exposed": "life_save",
      "title": "Yaşadığını tut",
-     "description": "Keeps something lived after the snapshot.",
+     "description": "Keeps something lived after the clone.",
      "enabled": true,
      "destructive": false,
      "specterOff": false
