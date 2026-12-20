@@ -121,6 +121,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
   const [picking, setPicking] = useState(false);
   const [textHits, setTextHits] = useState<{ query: string; ids: Set<string> } | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (initialId) {
@@ -264,18 +265,19 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
       description={t.experiences.page.description}
       banner={model && !model.complete ? <DownloadBanner icon={<Captions className="size-5" />} copy={t.experiences.models} status={model} task={modelDownload} /> : undefined}
       mainKey={session ? session.kind : `view-${selectedId}`}
+      footer={session?.kind === "paste" ? <div ref={setDock} /> : undefined}
       aside={
         <>
           <ListToolbar
             action={
               <>
                 <Tip content={t.experiences.page.import}>
-                  <Button size="icon" onClick={() => void pick()} disabled={picking} variant={items.length === 0 ? "secondary" : "default"} aria-label={t.experiences.page.import} className="shrink-0">
+                  <Button size="icon" onClick={() => void pick()} disabled={picking} variant="outline" aria-pressed={session?.kind === "files"} aria-label={t.experiences.page.import} className={cn("shrink-0", session?.kind === "files" && "bg-accent ring-brand-violet/40")}>
                     {picking ? <Loader2 className="animate-spin" /> : <FolderPlus />}
                   </Button>
                 </Tip>
                 <Tip content={t.experiences.page.pasteTitle}>
-                  <Button variant="outline" size="icon" onClick={openPaste} aria-label={t.experiences.page.pasteAria} className="shrink-0">
+                  <Button variant="outline" size="icon" onClick={openPaste} aria-pressed={session?.kind === "paste"} aria-label={t.experiences.page.pasteAria} className={cn("shrink-0", session?.kind === "paste" && "bg-accent ring-brand-violet/40")}>
                     <ClipboardPaste />
                   </Button>
                 </Tip>
@@ -377,7 +379,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
       {session?.kind === "files" ? (
         <FileImport session={session} birthDate={profile.birthDate} onBack={closeImport} onDone={(ids) => void finishImport(ids)} />
       ) : session?.kind === "paste" ? (
-        <PasteImport session={session} birthDate={profile.birthDate} onBack={closeImport} />
+        <PasteImport session={session} birthDate={profile.birthDate} onBack={closeImport} dock={dock} />
       ) : selected ? (
         <ExperienceView
           key={selected.id}

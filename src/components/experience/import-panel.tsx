@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo } from "react";
-import { AlertTriangle, ArrowLeft, AudioLines, Check, ClipboardPaste, FileText, Loader2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, AudioLines, Check, ClipboardPaste, FileText, Loader2 } from "lucide-react";
 
 import { patchPaste, patchRow, runImport, savePaste, stopImport, type FileSession, type PasteSession } from "@/lib/experience-import";
 import { durationLabel, todayIso } from "@/lib/experiences";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SaveBar, isSaveShortcut } from "@/components/ui/save-bar";
 
 function TimeField({ value, onChange, disabled, label }: { value: string; onChange: (v: string) => void; disabled?: boolean; label: string }) {
   return (
@@ -124,7 +125,7 @@ export function FileImport({ session, birthDate, onBack, onDone }: { session: Fi
   );
 }
 
-export function PasteImport({ session, birthDate, onBack }: { session: PasteSession; birthDate: string | null; onBack: () => void }) {
+export function PasteImport({ session, birthDate, onBack, dock = null }: { session: PasteSession; birthDate: string | null; onBack: () => void; dock?: HTMLElement | null }) {
   const { text, date, time, saving: busy, error } = session;
   const deferred = useDeferredValue(text);
   const stats = useMemo(() => {
@@ -133,8 +134,18 @@ export function PasteImport({ session, birthDate, onBack }: { session: PasteSess
     return { words: deferred.split(/\s+/).filter(Boolean).length, dialogue: lines.length >= 2 && tagged / lines.length >= 0.6 };
   }, [deferred]);
 
+  const I = t.experiences.importPanel;
+  const missing = !text.trim() ? I.pasteNeedText : !date ? I.pasteNeedDate : null;
+
   return (
-    <div className="space-y-5">
+    <div
+      className="space-y-5"
+      onKeyDown={(e) => {
+        if (!isSaveShortcut(e)) return;
+        e.preventDefault();
+        if (!missing && !busy) void savePaste();
+      }}
+    >
       <div className="flex items-start gap-3">
         <button type="button" onClick={onBack} disabled={busy} aria-label={t.common.back} className="-mt-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           <ArrowLeft className="size-4" />
@@ -156,14 +167,19 @@ export function PasteImport({ session, birthDate, onBack }: { session: PasteSess
       </div>
       <PrivacyNote />
       {error && <p className="rounded-lg bg-destructive/[0.06] px-3 py-2 text-[12.5px] text-destructive ring-1 ring-inset ring-destructive/25">{error}</p>}
-      <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-4">
-        <Button variant="ghost" onClick={onBack} disabled={busy}>
-          <X /> {t.common.cancel}
-        </Button>
-        <Button onClick={() => void savePaste()} disabled={busy || !text.trim() || !date}>
-          {busy ? <Loader2 className="animate-spin" /> : <Check />} {t.common.add}
-        </Button>
-      </div>
+      <SaveBar
+        state={missing ? "waiting" : "dirty"}
+        message={missing ?? I.pasteReady}
+        shortcut={I.shortcut}
+        saveLabel={t.common.add}
+        saveIcon={<Check />}
+        saving={busy}
+        canSave={!missing}
+        onSave={() => void savePaste()}
+        discardLabel={t.common.cancel}
+        onDiscard={onBack}
+        dock={dock}
+      />
     </div>
   );
 }

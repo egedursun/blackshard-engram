@@ -14,9 +14,10 @@ export const writings = {
   page: {
     title: "Yazıtlar",
     description: "Mesajların, e-postaların, gönderilerin, şiirlerin, kodların; yazdığın her şey.",
+    newEyebrow: "Yazıtlar · yeni kayıt",
     newWriting: "Yeni yazıt",
     hasDraft: "Taslak var",
-    searchPlaceholder: "Metin, başlık veya yer ara",
+    searchPlaceholder: "Yazıtlarda ara",
     searchLabel: "Yazıtlarda ara",
     filterByCategory: "Kategoriye göre filtrele",
     all: (n: string) => `Her kategori (${n})`,

@@ -233,7 +233,7 @@ export function MemoriesPage({
 
           <ListToolbar
             action={
-              <OpensDetail><Button variant={isNew ? "secondary" : "default"} onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={t.memories.page.newMemory} title={t.memories.page.newMemory} className="relative shrink-0">
+              <OpensDetail><Button variant="outline" onClick={startNew} disabled={busy || needsBirth} aria-pressed={isNew} aria-label={`${t.common.add} · ${t.memories.page.newMemory}`} title={t.memories.page.newMemory} className={cn("relative shrink-0", isNew && "bg-accent ring-brand-violet/40")}>
                 <Plus /> {t.common.add}
                 {pendingDraft && <DraftDot label={t.questions.draft} />}
               </Button></OpensDetail>

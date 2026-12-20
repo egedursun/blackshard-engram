@@ -116,7 +116,7 @@ describe("new memories and their time", () => {
     const args = commandCalls("memory_save_text")[0]?.args as { memoryId: string; when: string };
     expect(args.when).toBe("2003");
     expect(args.memoryId).toMatch(/^[0-9a-f]{32}$/);
-    await user.click(list().getByRole("button", { name: t.memories.page.newMemory }));
+    await user.click(list().getByRole("button", { name: `${t.common.add} · ${t.memories.page.newMemory}` }));
     expect(screen.getByText(new RegExp(t.memories.page.today))).toBeInTheDocument();
   });
 
@@ -150,7 +150,7 @@ describe("new memories and their time", () => {
     const user = userEvent.setup();
     render(<Harness initial={[]} birthDate={null} onOpenAccount={onOpenAccount} />);
     expect(screen.getByText(t.memories.page.noBirthTitle)).toBeInTheDocument();
-    expect(list().getByRole("button", { name: t.memories.page.newMemory })).toBeDisabled();
+    expect(list().getByRole("button", { name: `${t.common.add} · ${t.memories.page.newMemory}` })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: t.memories.page.goToAccount }));
     expect(onOpenAccount).toHaveBeenCalled();
   });

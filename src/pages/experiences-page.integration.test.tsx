@@ -172,7 +172,12 @@ describe("experience import", () => {
     renderPage();
     expect(await aside().findByText(t.experiences.page.empty)).toBeInTheDocument();
     await user.click(aside().getByRole("button", { name: t.experiences.page.pasteAria }));
+    expect(aside().getByRole("button", { name: t.experiences.page.pasteAria })).toHaveAttribute("aria-pressed", "true");
+    expect(aside().getByRole("button", { name: t.experiences.page.import })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(t.experiences.importPanel.pasteNeedText)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: t.common.add })).toBeDisabled();
     await user.type(screen.getByLabelText(t.experiences.importPanel.pasteLabel), "Ben: Merhaba{Enter}Annem: Selam");
+    expect(screen.getByText(t.experiences.importPanel.pasteReady)).toBeInTheDocument();
     expect(screen.getByText(t.experiences.importPanel.speakersFound)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.common.add }));
     await waitFor(() => expect(commandCalls("experience_import_text")).toHaveLength(1));

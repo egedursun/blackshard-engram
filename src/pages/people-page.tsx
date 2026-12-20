@@ -34,6 +34,7 @@ import { WhenDialog } from "./memories/when-dialog";
 import { AnecdoteList, PersonList } from "./people/lists";
 import { useMedia } from "@/lib/media-context";
 import { NoResults } from "@/components/ui/no-results";
+import { cn } from "@/lib/utils";
 
 export type PeopleTab = "people" | "anecdotes";
 type PersonFilter = "all" | "anecdotes" | "talked" | "photo" | "noRelation";
@@ -143,6 +144,7 @@ export function PeoplePage({
     })),
   );
   const [editorBusy, setEditorBusy] = useState(false);
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [formDirty, setFormDirty] = useState(false);
   const [importing, setImporting] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -360,7 +362,7 @@ export function PeoplePage({
       <ListToolbar
         action={
           <>
-            <OpensDetail><Button variant={personId === NEW ? "secondary" : "default"} onClick={startPerson} disabled={busy} aria-label={P.page.newPerson} title={P.page.newPerson} className="shrink-0">
+            <OpensDetail><Button variant="outline" onClick={startPerson} disabled={busy} aria-pressed={personId === NEW} aria-label={`${t.common.add} · ${P.page.newPerson}`} title={P.page.newPerson} className={cn("shrink-0", personId === NEW && "bg-accent ring-brand-violet/40")}>
               <Plus /> {t.common.add}
             </Button></OpensDetail>
             <Tip content={P.page.importContacts}>
@@ -420,7 +422,7 @@ export function PeoplePage({
       {tabs}
       <ListToolbar
         action={
-          <Button variant={anecdoteId === NEW ? "secondary" : "default"} onClick={() => setQuickOpen(true)} disabled={busy || needsBirth} aria-label={P.page.addAnecdote} title={P.page.addAnecdote} className="shrink-0">
+          <Button variant="outline" onClick={() => setQuickOpen(true)} disabled={busy || needsBirth} aria-pressed={anecdoteId === NEW} aria-label={`${t.common.add} · ${P.page.addAnecdote}`} title={P.page.addAnecdote} className={cn("shrink-0", anecdoteId === NEW && "bg-accent ring-brand-violet/40")}>
             <Plus /> {t.common.add}
           </Button>
         }
@@ -575,9 +577,11 @@ export function PeoplePage({
         ) : undefined
       }
       aside={tab === "people" ? peopleAside : anecdoteAside}
+      footer={tab === "people" ? <div ref={setDock} /> : undefined}
     >
       {tab === "people" ? (
         <PersonForm
+          dock={dock}
           key={currentPerson?.id ?? NEW}
           person={currentPerson}
           photo={currentPerson ? personPhotos.get(currentPerson.id) : undefined}

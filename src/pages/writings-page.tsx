@@ -263,7 +263,7 @@ export function WritingsPage({
         <>
           <ListToolbar
             action={
-              <OpensDetail><Button onClick={() => setSelectedId(NEW_ID)} variant={editorId === NEW_ID ? "secondary" : "default"} aria-label={t.writings.page.newWriting} title={t.writings.page.newWriting} className="relative shrink-0">
+              <OpensDetail><Button onClick={() => setSelectedId(NEW_ID)} variant="outline" aria-pressed={editorId === NEW_ID} aria-label={`${t.common.add} · ${t.writings.page.newWriting}`} title={t.writings.page.newWriting} className={cn("relative shrink-0", editorId === NEW_ID && "bg-accent ring-brand-violet/40")}>
                 <Plus /> {t.common.add}
                 {newHasDraft && <DraftDot label={t.writings.page.hasDraft} />}
               </Button></OpensDetail>

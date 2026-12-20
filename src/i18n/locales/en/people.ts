@@ -15,8 +15,9 @@ export const people: Messages["people"] = {
   },
   list: {
     quickAnecdote: "Add anecdote",
+    rowActions: (name: string) => `Options for ${name}`,
     quickDelete: "Delete",
-    searchPeople: "Name, nickname, relationship, phone…",
+    searchPeople: "Search people",
     searchPeopleLabel: "Search people",
     searchAnecdotes: "Search anecdotes",
     searchAnecdotesLabel: "Search anecdotes",
@@ -63,6 +64,7 @@ export const people: Messages["people"] = {
     photoFailed: (name: string, reason: string) => `${name} was saved, but the photo couldn't be added: ${reason}`,
     shortcut: (keys: string) => `Save with ${keys}`,
     added: (date: string) => `Added on ${date}`,
+    newEyebrow: "People · new entry",
     newTitle: "New person",
     photo: "Photo",
     addPhoto: "Add photo",

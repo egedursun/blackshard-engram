@@ -13,8 +13,9 @@ export const people = {
   },
   list: {
     quickAnecdote: "Anekdot ekle",
+    rowActions: (name: string) => `${name} için seçenekler`,
     quickDelete: "Sil",
-    searchPeople: "Ad, takma ad, ilişki, telefon…",
+    searchPeople: "Kişilerde ara",
     searchPeopleLabel: "Kişilerde ara",
     searchAnecdotes: "Anekdotlarda ara",
     searchAnecdotesLabel: "Anekdotlarda ara",
@@ -61,6 +62,7 @@ export const people = {
     photoFailed: (name: string, reason: string) => `${name} kaydedildi ama fotoğrafı eklenemedi: ${reason}`,
     shortcut: (keys: string) => `${keys} ile kaydet`,
     added: (date: string) => `${date} tarihinde eklendi`,
+    newEyebrow: "Kişiler · yeni kayıt",
     newTitle: "Yeni kişi",
     photo: "Fotoğraf",
     addPhoto: "Fotoğraf ekle",
