@@ -75,7 +75,14 @@ async fn session<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &AppState,
         let header = tokio_tungstenite::tungstenite::http::HeaderName::from_bytes(name.as_bytes()).map_err(|e| e.to_string())?;
         upgrade.headers_mut().insert(header, HeaderValue::from_str(value.as_str()).map_err(|e| e.to_string())?);
     }
-    let (mut socket, _) = tokio_tungstenite::connect_async(upgrade).await.map_err(|e| e.to_string())?;
+    let (mut socket, _) = tokio::select! {
+        _ = stop.cancelled() => return Ok(()),
+        connected = tokio_tungstenite::connect_async(upgrade) => connected.map_err(|e| e.to_string())?,
+    };
+    if stop.is_cancelled() {
+        let _ = socket.close(None).await;
+        return Ok(());
+    }
     super::discovery::refresh_languages(state, data).await;
     super::ratings::flush(state, data).await;
     let mut check = tokio::time::interval(CHECK_EVERY);
@@ -196,32 +203,48 @@ mod tests {
                 tokio::spawn(async move { session(&handle, &state, &data, &token).await })
             };
             let mut running = running;
-            let (tcp, _) = tokio::select! {
-                accepted = listener.accept() => accepted.unwrap(),
-                ended = &mut running => panic!("the session ended before connecting: {ended:?}"),
-                _ = tokio::time::sleep(Duration::from_secs(10)) => panic!("no connection"),
-            };
+            let (tx, mut incoming) = tokio::sync::mpsc::unbounded_channel::<tokio::net::TcpStream>();
             tokio::spawn(async move {
-                while let Ok((other, _)) = listener.accept().await {
-                    drop(other);
+                while let Ok((tcp, _)) = listener.accept().await {
+                    let mut head = [0u8; 64];
+                    let seen = tcp.peek(&mut head).await.unwrap_or(0);
+                    if !String::from_utf8_lossy(&head[..seen]).starts_with(&format!("GET {}", paths::PRESENCE)) {
+                        continue;
+                    }
+                    if tx.send(tcp).is_err() {
+                        return;
+                    }
                 }
             });
             let headers = std::sync::Arc::new(std::sync::Mutex::new(Vec::<(String, String)>::new()));
-            let kept = std::sync::Arc::clone(&headers);
-            let mut socket = tokio_tungstenite::accept_hdr_async(tcp, move |request: &tokio_tungstenite::tungstenite::handshake::server::Request, response| {
-                for (name, value) in request.headers() {
-                    kept.lock().unwrap().push((name.to_string(), value.to_str().unwrap_or("").to_string()));
+            let (mut socket, report) = loop {
+                let tcp = tokio::select! {
+                    accepted = incoming.recv() => accepted.unwrap(),
+                    ended = &mut running => panic!("the session ended before connecting: {ended:?}"),
+                    _ = tokio::time::sleep(Duration::from_secs(10)) => panic!("no connection"),
+                };
+                headers.lock().unwrap().clear();
+                let kept = std::sync::Arc::clone(&headers);
+                let handshake = tokio_tungstenite::accept_hdr_async(tcp, move |request: &tokio_tungstenite::tungstenite::handshake::server::Request, response| {
+                    for (name, value) in request.headers() {
+                        kept.lock().unwrap().push((name.to_string(), value.to_str().unwrap_or("").to_string()));
+                    }
+                    kept.lock().unwrap().push((":path".into(), request.uri().path().to_string()));
+                    Ok(response)
+                })
+                .await;
+                let Ok(mut socket) = handshake else { continue };
+                assert!(headers.lock().unwrap().iter().any(|(n, v)| n == ":path" && v == paths::PRESENCE), "only the presence socket upgrades");
+                match tokio::time::timeout(Duration::from_secs(10), socket.next()).await.unwrap() {
+                    Some(Ok(Message::Text(text))) => break (socket, text.to_string()),
+                    _ => continue,
                 }
-                assert_eq!(request.uri().path(), paths::PRESENCE);
-                Ok(response)
-            })
-            .await
-            .unwrap();
+            };
+            tokio::spawn(async move { while incoming.recv().await.is_some() {} });
             let names: Vec<String> = headers.lock().unwrap().iter().map(|(n, _)| n.clone()).collect();
             assert!(names.iter().any(|n| n == collective_protocol::headers::SIGNATURE) && names.iter().any(|n| n == collective_protocol::headers::ID), "{names:?}");
             assert!(headers.lock().unwrap().iter().any(|(n, v)| n == collective_protocol::headers::ID && *v == p.id));
-            let report = tokio::time::timeout(Duration::from_secs(10), socket.next()).await.unwrap().unwrap().unwrap();
-            let report: PresenceReport = serde_json::from_str(report.to_text().unwrap()).unwrap();
+            let report: PresenceReport = serde_json::from_str(&report).unwrap();
             assert!(!report.model_ok, "a profile with no model connected is not ready to answer");
             socket.send(Message::text(serde_json::to_string(&collective_protocol::conversations::Waiting { inbox: 0, outbox: 0 }).unwrap())).await.unwrap();
             socket.send(Message::text("not json")).await.unwrap();
