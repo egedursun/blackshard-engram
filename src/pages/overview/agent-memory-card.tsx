@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Sparkles, UserRound } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type PostCounts, type PostItem } from "@/lib/api";
@@ -9,7 +9,8 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
-import { headline } from "@/components/post/post-meta";
+import { headline, rowLead, rowText, rowWho } from "@/components/post/post-meta";
+import { PersonAvatar } from "@/components/people/person-avatar";
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
@@ -69,19 +70,19 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
               <Text variant="overline">{L.latest}</Text>
               <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
                 {latest.map((item) => (
-                  <li key={item.key} className="px-3.5 py-2.5">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-                      <Sparkles className="size-3.5 text-success" aria-hidden="true" />
-                      <span className="rounded bg-success/12 px-1.5 py-px font-medium text-success">{K[item.kind].one}</span>
-                      <span className="tabular-nums">{item.ownerEditedAt ? L.changed(formatDateTime(item.updatedAt)) : formatDateTime(item.updatedAt)}</span>
-                      {item.speaker && (
-                        <span className="flex min-w-0 items-center gap-1">
-                          <UserRound className="size-3 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{t.post.meta.with(item.speaker)}</span>
-                        </span>
-                      )}
+                  <li key={item.key} className="flex items-start gap-3 px-3.5 py-2.5">
+                    <PersonAvatar id={item.caller ?? item.speaker ?? item.personId ?? item.id} name={rowWho(item)} className="mt-0.5 size-7 text-[11px]" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2 text-[12px] text-muted-foreground">
+                        <span className="min-w-0 truncate text-[13px] font-medium text-foreground/90">{rowWho(item)}</span>
+                        <span className="shrink-0">{K[item.kind].one}</span>
+                        <span className="ml-auto shrink-0">{item.ownerEditedAt ? L.changed(formatDateTime(item.updatedAt)) : formatDateTime(item.updatedAt)}</span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-[13px] leading-5 text-foreground/80 [overflow-wrap:anywhere]">
+                        {rowLead(item) && <span className="font-medium">{rowLead(item)} · </span>}
+                        {rowText(item) ?? headline(item)}
+                      </p>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-foreground/80 [overflow-wrap:anywhere]">{headline(item)}</p>
                   </li>
                 ))}
               </ul>

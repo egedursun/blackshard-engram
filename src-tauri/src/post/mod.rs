@@ -68,6 +68,7 @@ pub struct Origin {
     pub session: Option<String>,
     pub message_seq: Option<i64>,
     pub speaker: Option<String>,
+    pub speaker_key: Option<String>,
     pub source: &'static str,
     pub actor: String,
 }
@@ -94,15 +95,23 @@ impl Origin {
             Some(s) => conn.query_row("SELECT MAX(seq) FROM chat_messages WHERE session_id = ?1 AND role = 'user'", params![s], |r| r.get::<_, Option<i64>>(0))?,
             None => None,
         };
-        Ok(Self { session, message_seq, speaker: viewer.speaker.as_deref().and_then(clean_speaker), source, actor })
+        let raw = viewer.speaker.as_deref().and_then(clean_speaker);
+        let speaker = raw.as_deref().map(|r| crate::agent::speaker_name(conn, r));
+        Ok(Self { session, message_seq, speaker, speaker_key: raw.as_deref().map(speaker_key), source, actor })
+    }
+
+    pub fn raw(conn: &Connection, session: Option<String>, message_seq: Option<i64>, speaker: Option<String>, source: &'static str, actor: &str) -> Self {
+        let speaker_key = speaker.as_deref().map(speaker_key);
+        let speaker = speaker.as_deref().map(|s| crate::agent::speaker_name(conn, s));
+        Self { session, message_seq, speaker, speaker_key, source, actor: actor.into() }
     }
 
     pub fn owner() -> Self {
-        Self { session: None, message_seq: None, speaker: None, source: "owner", actor: "owner".into() }
+        Self { session: None, message_seq: None, speaker: None, speaker_key: None, source: "owner", actor: "owner".into() }
     }
 
     fn key(&self) -> Option<String> {
-        self.speaker.as_deref().map(speaker_key)
+        self.speaker_key.clone()
     }
 }
 
@@ -151,7 +160,10 @@ impl Entry {
     }
 
     pub fn visible_to(&self, viewer: &Viewer) -> bool {
-        viewer.sees_speaker(self.speaker.as_deref())
+        match self.speaker_key.as_deref() {
+            None => !viewer.as_specter(),
+            Some(key) => viewer.key().as_deref() == Some(key),
+        }
     }
 
     fn owned_by(&self, viewer: &Viewer) -> bool {
@@ -864,8 +876,10 @@ pub fn clear(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
-pub fn retag(conn: &Connection, session: &str, speaker: Option<&str>, now: i64) -> AppResult<()> {
-    let key = speaker.map(speaker_key);
+pub fn retag(conn: &Connection, session: &str, raw: Option<&str>, now: i64) -> AppResult<()> {
+    let key = raw.map(speaker_key);
+    let name = raw.map(|r| crate::agent::speaker_name(conn, r));
+    let speaker = name.as_deref();
     for kind in Kind::ALL {
         conn.execute(&format!("UPDATE {} SET speaker = ?2, speaker_key = ?3, updated_at = ?4 WHERE session_id = ?1", kind.table()), params![session, speaker, key, now])?;
     }
@@ -885,7 +899,7 @@ pub fn sync_artifact(conn: &Connection, artifact_id: &str, now: i64) -> AppResul
         "mcp" => "mcp",
         _ => "chat",
     };
-    let origin = Origin { session, message_seq: None, speaker, source, actor: "clone".into() };
+    let origin = Origin::raw(conn, session, None, speaker, source, "clone");
     link_artifact(conn, artifact_id, None, &origin, now)?;
     Ok(())
 }

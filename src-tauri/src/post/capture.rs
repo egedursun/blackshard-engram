@@ -40,7 +40,9 @@ pub fn capture(conn: &Connection, session: &str, now: i64) -> AppResult<Option<S
     let existing: Option<(String, i64)> = conn.query_row("SELECT id, captured_seq FROM post_experiences WHERE session_id = ?1", params![session], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
     let after = existing.as_ref().map(|e| e.1).unwrap_or(0);
     let Some(upto) = last_done.filter(|u| *u > after) else { return Ok(existing.map(|e| e.0)) };
-    let speaker = crate::agent::session_speaker(conn, session)?.map(|s| s.0);
+    let raw = crate::agent::session_speaker(conn, session)?.map(|s| s.0);
+    let speaker = raw.as_deref().map(|r| crate::agent::speaker_name(conn, r));
+    let key = raw.as_deref().map(speaker_key);
     let other = speaker.clone().unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_speaker"));
     let me = crate::t!("core.experience.self_label");
     let segments: Vec<Segment> = store::messages(conn, session)?
@@ -64,7 +66,7 @@ pub fn capture(conn: &Connection, session: &str, now: i64) -> AppResult<Option<S
             conn.execute(
                 "INSERT INTO post_experiences (id, occurred_on, start_time, title, session_id, speaker, speaker_key, source, actor, created_at, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'auto', ?9, ?9)",
-                params![id, day, time, title, session, speaker, speaker.as_deref().map(speaker_key), source_of(conn, session)?, now],
+                params![id, day, time, title, session, speaker, key, source_of(conn, session)?, now],
             )?;
             id
         }
@@ -83,7 +85,7 @@ pub fn capture(conn: &Connection, session: &str, now: i64) -> AppResult<Option<S
             speaker = COALESCE(speaker, ?3), speaker_key = COALESCE(speaker_key, ?4),
             updated_at = ?5
          WHERE id = ?1",
-        params![id, upto, speaker, speaker.as_deref().map(speaker_key), now],
+        params![id, upto, speaker, key, now],
     )?;
     Ok(Some(id))
 }
@@ -182,7 +184,7 @@ pub fn carry_over(conn: &Connection, conversations: bool, now: i64) -> AppResult
                 tx.execute(
                     "INSERT INTO post_experiences (id, occurred_on, start_time, summary, summary_covered_seq, session_id, speaker, speaker_key, source, actor, created_at, updated_at)
                      VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7, 'migration', 'migration', ?8, ?9)",
-                    params![crate::chat::store::new_id(), day, time, content, covered, speaker, key, created, updated],
+                    params![crate::chat::store::new_id(), day, time, content, covered, speaker.as_deref().map(|s| crate::agent::speaker_name(conn, s)), key, created, updated],
                 )?;
             }
         }
@@ -196,7 +198,9 @@ pub fn carry_over(conn: &Connection, conversations: bool, now: i64) -> AppResult
         rows.collect::<Result<_, _>>()?
     };
     for (id, session, speaker, source, created) in pieces {
-        let origin = super::Origin { session, message_seq: None, speaker, source: if source == "api" { "api" } else if source == "mcp" { "mcp" } else { "chat" }, actor: "clone".into() };
+        let key = speaker.as_deref().map(speaker_key);
+        let speaker = speaker.as_deref().map(|s| crate::agent::speaker_name(conn, s));
+        let origin = super::Origin { session, message_seq: None, speaker, speaker_key: key, source: if source == "api" { "api" } else if source == "mcp" { "mcp" } else { "chat" }, actor: "clone".into() };
         let linked = super::link_artifact(conn, &id, None, &origin, created)?;
         conn.execute("UPDATE post_writings SET created_at = ?2 WHERE id = ?1", params![linked.id, created])?;
         moved += 1;

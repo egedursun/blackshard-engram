@@ -1,0 +1,31 @@
+import type { Messages } from "../tr";
+
+export const human: Messages["human"] = {
+  someoneViaCollective: "Someone via Collective",
+  you: "You",
+  withYou: "With you",
+  with: (name: string) => `With ${name}`,
+  apiClient: "An API connection",
+  mcpClient: "An MCP connection",
+  apiChat: "API chat",
+  mcpChat: "MCP chat",
+  noSummary: "Conversation without a summary",
+  editSummary: "Edit summary",
+  pieceKinds: { document: "Document", code: "Code", html: "HTML", svg: "SVG", slides: "Slides", sheet: "Spreadsheet" } as Record<string, string>,
+  technical: "Technical detail",
+  callerId: "Caller's engram ID",
+  recordKey: "Record key",
+  sessionId: "Chat ID",
+  sources: { chat: "Chat", collective: "Collective", api: "API", mcp: "MCP", proactive: "On its own", owner: "Added by you", migration: "Older memory", auto: "Chat" },
+  memo: {
+    who: "With whom",
+    pending: "Pending",
+    requests: "Requests and rules",
+    happened: "What happened",
+    details: "Important details",
+    decisions: "Decisions and promises",
+    answered: "Answered questions",
+    unverified: "Unverified",
+    tone: "Tone and feelings",
+  },
+};

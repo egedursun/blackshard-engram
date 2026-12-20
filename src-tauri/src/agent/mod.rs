@@ -318,6 +318,31 @@ pub fn scoped(name: &str, scope: Option<&str>) -> String {
     out
 }
 
+pub fn is_engram_id(raw: &str) -> bool {
+    raw.len() == 32 && raw.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+pub fn speaker_name(conn: &Connection, raw: &str) -> String {
+    if !is_engram_id(raw) {
+        return raw.to_string();
+    }
+    let told: Option<String> = conn
+        .query_row(
+            "SELECT trim(json_extract(content, '$.origin.name')) FROM chat_messages WHERE json_valid(content) AND json_extract(content, '$.origin.kind') = 'collective' AND json_extract(content, '$.origin.from') = ?1 ORDER BY created_at DESC LIMIT 1",
+            params![raw],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .flatten();
+    let known = || crate::collective::threads::person(conn, raw).ok().flatten().map(|p| p.name.trim().to_string());
+    match told.filter(|n| !n.is_empty()).or_else(known).filter(|n| !n.is_empty()) {
+        Some(name) => name.chars().take(MAX_SPEAKER).collect(),
+        None => raw.to_string(),
+    }
+}
+
 pub fn speaker_key(name: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ").chars().map(fold).take(MAX_SPEAKER).collect()
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Archive } from "lucide-react";
+import { displayName, memoPreview } from "@/lib/human-text";
 
 import { api, type ForgottenPage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -44,9 +45,9 @@ export function ForgottenDialog({ open, onOpenChange }: { open: boolean; onOpenC
             <ul className="max-h-[26rem] divide-y divide-border/50 overflow-y-auto pb-4 scrollbar-thin [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]">
               {data.items.map((f) => (
                 <li key={`${f.recordKey}-${f.forgottenAt}`} className="space-y-1 py-2.5">
-                  <p className="line-clamp-2 text-[13.5px] leading-5 text-foreground/85">{f.summary}</p>
+                  <p className="line-clamp-2 text-[13.5px] leading-5 text-foreground/85">{memoPreview(f.summary) ?? t.post.list.untitled}</p>
                   <p className="text-[12px] text-muted-foreground tabular-nums">
-                    {f.actor === "owner" ? F.by.owner : f.actor === "rewind" ? F.by.rewind : F.by.clone} · {f.speaker ? M.with(f.speaker) : M.nobody} · {formatDateTime(f.forgottenAt)}
+                    {f.actor === "owner" ? F.by.owner : f.actor === "rewind" ? F.by.rewind : F.by.clone} · {f.speaker ? M.with(displayName(f.speaker)) : M.nobody} · {formatDateTime(f.forgottenAt)}
                   </p>
                 </li>
               ))}

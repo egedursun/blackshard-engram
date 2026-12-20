@@ -6,7 +6,7 @@ mod integration {
     use crate::post::{self, Origin, PersonInput};
 
     fn origin(speaker: Option<&str>) -> Origin {
-        Origin { session: None, message_seq: None, speaker: speaker.map(str::to_string), source: "chat", actor: "clone".into() }
+        Origin { session: None, message_seq: None, speaker: speaker.map(str::to_string), speaker_key: speaker.map(crate::agent::speaker_key), source: "chat", actor: "clone".into() }
     }
 
     fn keys(found: &Value) -> Vec<String> {

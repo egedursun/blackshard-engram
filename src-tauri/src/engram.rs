@@ -1323,7 +1323,7 @@ mod tests {
                 let session = crate::chat::store::create_session(&conn, "Ayşe", 3).unwrap().id;
                 crate::testing::chat_turn(&conn, &session, "Sırrımı kimseye söyleme", "Söylemem", 4);
                 crate::post::capture::capture(&conn, &session, 5).unwrap();
-                let origin = crate::post::Origin { session: Some(session), message_seq: None, speaker: Some("Ayşe".into()), source: "chat", actor: "clone".into() };
+                let origin = crate::post::Origin { session: Some(session), message_seq: None, speaker: Some("Ayşe".into()), speaker_key: Some("ayse".into()), source: "chat", actor: "clone".into() };
                 crate::post::save_memory(&conn, &origin, "Ayşe bir sır verdi.", &crate::post::when(None, None, "2026-12-20").unwrap(), 6).unwrap();
                 fs::create_dir_all(crate::agent::dir(&data)).unwrap();
                 fs::write(crate::agent::dir(&data).join("gonderilen.txt"), b"ayse'nin belgesi").unwrap();

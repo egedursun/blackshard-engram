@@ -85,8 +85,9 @@ export const post: Messages["post"] = {
     edited: "Edited by you",
     sessionGone: "Chat deleted",
     openChat: "Open the chat",
-    visibleToAll: "Records not tied to a person can be seen by anyone your clone talks with, except people who reach it through a Specter.",
-    visibleToPerson: (name: string) => `Known only while your clone talks with ${name}; never in your own chats or with anyone else.`,
+    visibleToAll: "Everyone who talks with your clone knows this, except people who reach it through a Specter.",
+    visibleToPerson: (name: string) => `Remembered only while talking with ${name}.`,
+    visibleToCaller: "Remembered only while talking with this person.",
     newVisibility: "Everyone who talks with your clone will know this, except people who reach it through a Specter.",
   },
   fields: {

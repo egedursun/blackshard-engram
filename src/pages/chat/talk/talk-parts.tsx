@@ -1,5 +1,6 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
+import { displayName } from "@/lib/human-text";
 
 import { locale, t } from "@/i18n";
 import { api, type ChatAttachmentRef, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
@@ -93,7 +94,7 @@ export function NewThread({ known, onOpen, onClose }: { known: Set<string>; onOp
 }
 
 function PersonAvatar({ person, peer, online }: { person: TalkPerson | null; peer: string; online?: boolean }) {
-  const name = person?.name || peer;
+  const name = displayName(person?.name);
   return (
     <span className="relative shrink-0">
       {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-8 rounded-lg object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(name)} className="size-8 rounded-lg text-[11.5px]" />}
@@ -108,7 +109,7 @@ export function ThreadTitle({ kind, person, peer, online, sub, badge }: { kind: 
       <PersonAvatar person={person} peer={peer} online={kind === "h2a" ? online : undefined} />
       <div className="min-w-0 leading-tight">
         <p className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[14px] font-semibold text-foreground">{person?.name || peer}</span>
+          <span className="truncate text-[14px] font-semibold text-foreground">{displayName(person?.name)}</span>
           {badge && <span className="shrink-0 text-[11.5px] font-normal text-muted-foreground">{badge}</span>}
         </p>
         <p className="truncate text-[11.5px] text-muted-foreground">{sub}</p>
@@ -329,7 +330,7 @@ export function ClipSwitches({ name, voice, face, onChange }: { name: string; vo
 }
 
 export function PeerMessage({ message, peer, name, person, specters }: { message: ChatMessage; peer: string; name: string; person?: TalkPerson; specters: string[] }) {
-  const shown = person?.name || name || peer.slice(0, 12);
+  const shown = displayName(person?.name, name);
   const text = typeof message.content.text === "string" ? message.content.text.trim() : "";
   const files = message.content.attachments ?? [];
   return (
@@ -359,7 +360,7 @@ export function ReadOnlyNote() {
 
 export function ThreadEmpty({ kind, person, peer, specters, me, chosen = [], onChoose }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; specters: InspectedSpecter[] | null; me: { name: string; seed: string }; chosen?: string[]; onChoose?: (ids: string[]) => void }) {
   const T = t.chat.talk.empty;
-  const name = person?.name || peer;
+  const name = displayName(person?.name);
   const unreachable = kind === "h2a" && specters !== null && specters.length === 0;
   const online = (specters ?? []).some((s) => s.online);
   return (
