@@ -7,7 +7,7 @@ import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
-import { Segmented } from "@/components/ui/segmented";
+import { SubTabs } from "@/components/ui/sub-tabs";
 import { Select } from "@/components/ui/select";
 import { DetailSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/typography";
@@ -245,7 +245,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
 
   const aside = (
     <>
-      {kinds.length > 1 && <Segmented value={kind} onChange={changeKind} label={t.post.kesit.after} options={kinds.map((k) => ({ value: k, label: t.post.kinds[k].title }))} className="md:self-start" />}
+      {kinds.length > 1 && <SubTabs value={kind} onChange={changeKind} label={t.post.kesit.after} tabs={kinds.map((k) => ({ value: k, label: t.post.kinds[k].title }))} />}
       <ListToolbar
         action={<AddButton label={newLabel} pressed={showNew} onClick={() => setSelected(NEW)} />}
         query={query}

@@ -84,7 +84,7 @@ export function PersonFields({ draft, snapshot, busy, onChange }: { draft: Perso
   return (
     <div className="space-y-5">
       {text("relation", F.relation, F.relationPlaceholder, 80)}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-[repeat(2,minmax(0,280px))]">
         <Field label={F.rol} optional tag={tag("rol")} hint={hint("rol")}>
           <Select value={draft.rol ?? ""} onChange={(e) => onChange({ rol: (e.target.value || null) as Rol | null })} disabled={busy}>
             <option value="">{first("rol")}</option>

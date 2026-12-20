@@ -17,6 +17,7 @@ export function Segmented<T extends string>({
   onChange,
   label,
   disabled,
+  fill = false,
   className,
 }: {
   value: T;
@@ -24,6 +25,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
   label: string;
   disabled?: boolean;
+  fill?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -52,7 +54,7 @@ export function Segmented<T extends string>({
       onKeyDown={onKeyDown}
       className={cn(
         "max-w-full gap-1 rounded-lg bg-input p-1 ring-1 ring-inset ring-border",
-        even ? "inline-grid auto-cols-fr grid-flow-col max-md:grid max-md:w-full" : "inline-flex max-md:flex max-md:w-full max-md:flex-wrap",
+        even ? cn("auto-cols-fr grid-flow-col max-md:grid max-md:w-full", fill ? "grid w-full" : "inline-grid") : cn("max-md:flex max-md:w-full max-md:flex-wrap", fill ? "flex w-full" : "inline-flex"),
         className,
       )}
     >
@@ -70,7 +72,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               "flex h-7 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-md:h-9 max-md:px-3",
-              !even && "max-md:shrink-0 max-md:grow",
+              !even && (fill ? "flex-1" : "max-md:shrink-0 max-md:grow"),
               active ? "bg-accent font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >

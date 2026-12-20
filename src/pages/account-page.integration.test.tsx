@@ -32,9 +32,9 @@ function backend(over: Record<string, unknown> = {}) {
   });
 }
 
-function Harness({ initial = base, onSignedOut = vi.fn() }: { initial?: Profile; onSignedOut?: () => void }) {
+function Harness({ initial = base, onSignedOut = vi.fn(), onOpenAfter }: { initial?: Profile; onSignedOut?: () => void; onOpenAfter?: (page: "memories" | "experiences" | "people" | "writings") => void }) {
   const [profile, setProfile] = useState(initial);
-  return <AccountPage profile={profile} onProfileChange={setProfile} onSignedOut={onSignedOut} faceReady={false} onOpenFace={() => undefined} />;
+  return <AccountPage profile={profile} onProfileChange={setProfile} onSignedOut={onSignedOut} faceReady={false} onOpenFace={() => undefined} onOpenAfter={onOpenAfter} />;
 }
 
 beforeEach(() => window.localStorage.clear());
@@ -56,6 +56,18 @@ describe.each(["tr", "en"] as const)("account page (%s)", (lang) => {
     await user.click(screen.getByRole("button", { name: t.common.copy }));
     expect(await screen.findByText(t.common.copied)).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toBe(ID);
+  });
+
+  test("the memory section points to each Engram page's After view", async () => {
+    backend();
+    const onOpenAfter = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onOpenAfter={onOpenAfter} />);
+    expect(await screen.findByText(t.account.memory.afterLinks)).toBeInTheDocument();
+    for (const key of ["memories", "experiences", "people", "writings"] as const) {
+      await user.click(screen.getByRole("button", { name: new RegExp(`^${t.shell.nav[key]}`) }));
+      expect(onOpenAfter).toHaveBeenLastCalledWith(key);
+    }
   });
 
   test("birth date and gender are saved through the backend", async () => {

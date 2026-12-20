@@ -161,7 +161,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
   const personDraft: PersonDraft = { relation: draft.relation ?? null, rol: draft.rol ?? null, yakinlik: draft.yakinlik ?? null, jobTitle: draft.jobTitle ?? null, organization: draft.organization ?? null };
 
   return (
-    <div className={`${FORM_WIDTH} space-y-6`}>
+    <div className={`${FORM_WIDTH} space-y-6 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24 [&_textarea]:scroll-mb-24`}>
       {error && (
         <Alert tone="destructive" onDismiss={() => setError(null)}>
           {error}
@@ -267,7 +267,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
             )
           ) : (
             <Field label={F.linked} optional hint={F.linkedHint}>
-              <Select value={draft.personId ?? ""} onChange={(e) => patch({ personId: e.target.value || null })} disabled={busy} className="w-full max-w-[360px]">
+              <Select value={draft.personId ?? ""} onChange={(e) => patch({ personId: e.target.value || null })} disabled={busy} className={NARROW}>
                 <option value="">{F.notLinked}</option>
                 {peopleOptions}
               </Select>
@@ -292,7 +292,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div data-form-footer className="sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center justify-between gap-3 bg-background/85 px-2 py-3 backdrop-blur-md">
         {onRemove ? (
           <Button variant="ghost" onClick={onRemove} disabled={busy} className="-ml-3 text-destructive hover:bg-destructive/10 hover:text-destructive">
             <Trash2 /> {t.post.actions.remove}
