@@ -15,6 +15,7 @@ import { ListToolbar } from "@/components/list-toolbar";
 import { OpensDetail, SplitPage } from "@/components/layout/page";
 import { ConfirmDialog } from "@/components/writing-editor/editor-dialogs";
 import { useToday } from "@/pages/memories/dates";
+import { useIsPhone } from "@/lib/use-phone";
 
 import { ForgottenDialog } from "./forgotten-dialog";
 import { FORM_WIDTH, PostForm, WhenControl } from "./post-form";
@@ -125,6 +126,7 @@ function AddButton({ label, pressed, onClick, className }: { label: string; pres
 
 export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenArchive, initialKey = null }: AfterProps) {
   const today = useToday();
+  const phone = useIsPhone();
   const [kind, setKind] = useState<PostKind>(kinds[0]);
   const K = t.post.kinds[kind];
   const L = t.post.list;
@@ -361,7 +363,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
     <DetailSkeleton fields={kind === "person" ? ["w-full", "w-[280px]", "w-full"] : dated(kind) ? ["w-[240px]", "w-full h-44"] : ["w-full", "w-full h-44"]} />
   ) : data ? (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
-      <Text variant="small">{L.pick}</Text>
+      <Text variant="small">{phone ? L.pickPhone : L.pick}</Text>
       <AddButton label={newLabel} onClick={() => setSelected(NEW)} />
     </div>
   ) : (
@@ -369,7 +371,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   );
 
   return (
-    <SplitPage title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={`${kind}:${selected ?? ""}`} aside={aside}>
+    <SplitPage title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={selected ? `${kind}:${selected}` : "none"} aside={aside}>
       {actionError && (
         <Alert tone="destructive" onDismiss={() => setActionError(null)} className={cn(FORM_WIDTH, "mb-5")}>
           {actionError}
