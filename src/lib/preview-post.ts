@@ -69,9 +69,33 @@ function seed(): PostItem[] {
 let records: PostItem[] | null = null;
 let forgotten: ForgottenItem[] = [];
 
+function mode(): string {
+  return new URLSearchParams(window.location.search).get("post") ?? "";
+}
+
+function many(): PostItem[] {
+  const tr = !/[?&]lang=en/.test(window.location.search);
+  const people = ["Ayşe", "Mert", "Deniz", null];
+  return Array.from({ length: 1000 }, (_, i) => {
+    const day = new Date(now - i * DAY).toISOString().slice(0, 10);
+    return item("memory", 200 + i, { body: tr ? `Kesitten sonraki ${i + 1}. anı: kısa bir not, o günün küçük bir ayrıntısı.` : `Memory ${i + 1} after the snapshot: a short note, a small detail of that day.`, dateSpec: day, dateFrom: day, dateTo: day, speaker: people[i % 4], sessionId: i % 4 === 3 ? null : session, source: i % 4 === 3 ? "owner" : "chat", actor: i % 4 === 3 ? "owner" : "clone" });
+  });
+}
+
 function all(): PostItem[] {
-  if (!records) records = seed();
+  if (!records) {
+    records = mode() === "empty" ? [] : mode() === "many" ? many() : seed();
+    if (mode() === "many") forgotten = records.slice(0, 26).map((r, i) => ({ recordKey: r.key, summary: r.body, sessionId: r.sessionId, speaker: r.speaker, actor: i % 3 === 0 ? "owner" : i % 3 === 1 ? "clone" : "rewind", forgottenAt: now - i * 3_600_000 }));
+  }
   return records;
+}
+
+function day(r: PostItem): string {
+  return r.dateFrom ?? r.occurredOn ?? new Date(r.createdAt).toISOString().slice(0, 10);
+}
+
+function gone(r: PostItem): boolean {
+  return r.sessionGone;
 }
 
 function apply(item: PostItem, input: PostInput): PostItem {
@@ -98,15 +122,27 @@ function apply(item: PostItem, input: PostInput): PostItem {
 export function postPreview(cmd: string, args: Record<string, unknown> | undefined, emit: (event: string, payload: unknown) => void): unknown {
   switch (cmd) {
     case "post_page": {
+      if (mode() === "error") return Promise.reject({ code: "internal", message: "database is locked" });
+      if (mode() === "loading") return new Promise(() => undefined);
       const q = String(args?.query ?? "").toLocaleLowerCase();
+      const oldest = args?.sort === "oldest";
       const list = all()
         .filter((r) => !args?.kind || r.kind === args.kind)
         .filter((r) => !q || [r.body, r.title, r.name, r.summary, r.speaker].join(" ").toLocaleLowerCase().includes(q))
-        .sort((a, b) => b.updatedAt - a.updatedAt);
+        .filter((r) => !args?.speaker || r.speaker === args.speaker)
+        .filter((r) => !args?.source || (args.source === "owner" ? r.source === "owner" : args.source === "gone" ? gone(r) : r.source !== "owner" && !gone(r)))
+        .sort((a, b) => (oldest ? day(a).localeCompare(day(b)) : day(b).localeCompare(day(a))) || b.updatedAt - a.updatedAt);
       const offset = Number(args?.offset ?? 0);
       return { items: list.slice(offset, offset + Number(args?.limit ?? 20)), total: list.length };
     }
+    case "post_speakers":
+      return [...new Set(all().filter((r) => !args?.kind || r.kind === args.kind).map((r) => r.speaker).filter((s): s is string => Boolean(s)))].sort((a, b) => a.localeCompare(b));
     case "post_get":
+      if (mode() === "loading") return new Promise(() => undefined);
+      if (String(args?.key).startsWith("artifact:")) {
+        const wanted = String(args?.key).slice("artifact:".length);
+        return all().find((r) => r.artifactId === wanted) ?? all().find((r) => r.artifactId) ?? Promise.reject({ code: "validation", message: "not found" });
+      }
       return all().find((r) => r.key === args?.key) ?? Promise.reject({ code: "validation", message: "not found" });
     case "post_counts": {
       const n = (k: PostKind) => all().filter((r) => r.kind === k).length;
@@ -134,6 +170,7 @@ export function postPreview(cmd: string, args: Record<string, unknown> | undefin
       return undefined;
     }
     case "post_forgotten": {
+      all();
       const offset = Number(args?.offset ?? 0);
       return { items: forgotten.slice(offset, offset + Number(args?.limit ?? 20)), total: forgotten.length };
     }

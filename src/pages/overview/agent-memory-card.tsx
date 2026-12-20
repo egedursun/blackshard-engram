@@ -9,7 +9,7 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
-import { headline } from "@/components/post/after-page";
+import { headline } from "@/components/post/post-meta";
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
@@ -25,12 +25,12 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
   const K = t.post.kinds;
   const tools = useTools();
   const [counts, setCounts] = useState<PostCounts | null>(null);
-  const [latest, setLatest] = useState<PostItem | null>(null);
+  const [latest, setLatest] = useState<PostItem[]>([]);
 
   const load = useAction();
   const { run } = load;
   const refresh = useCallback(() => {
-    void run(() => Promise.all([api.postCounts().then(setCounts), api.postPage(null, "", 0, 1).then((p) => setLatest(p.items[0] ?? null))]));
+    void run(() => Promise.all([api.postCounts().then(setCounts), api.postPage(null, "", 0, 3).then((p) => setLatest(p.items))]));
   }, [run]);
 
   useEffect(() => {
@@ -64,20 +64,27 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
             <Stat label={K.person.title} value={counts.people} />
             <Stat label={K.anecdote.title} value={counts.anecdotes} />
           </dl>
-          {latest ? (
-            <div className="rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-                <Sparkles className="size-3.5 text-success" aria-hidden="true" />
-                <span className="rounded bg-success/12 px-1.5 py-px font-medium text-success">{K[latest.kind].one}</span>
-                <span className="tabular-nums">{L.last(formatRelative(latest.updatedAt))}</span>
-                {latest.speaker && (
-                  <span className="flex min-w-0 items-center gap-1">
-                    <UserRound className="size-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t.post.provenance.with(latest.speaker)}</span>
-                  </span>
-                )}
-              </div>
-              <p className="mt-1.5 line-clamp-3 text-[13px] leading-5 text-foreground/80 [overflow-wrap:anywhere]">{headline(latest)}</p>
+          {latest.length > 0 ? (
+            <div className="space-y-2">
+              <Text variant="overline">{L.latest}</Text>
+              <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
+                {latest.map((item) => (
+                  <li key={item.key} className="px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
+                      <Sparkles className="size-3.5 text-success" aria-hidden="true" />
+                      <span className="rounded bg-success/12 px-1.5 py-px font-medium text-success">{K[item.kind].one}</span>
+                      <span className="tabular-nums">{L.last(formatRelative(item.updatedAt))}</span>
+                      {item.speaker && (
+                        <span className="flex min-w-0 items-center gap-1">
+                          <UserRound className="size-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t.post.meta.with(item.speaker)}</span>
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-foreground/80 [overflow-wrap:anywhere]">{headline(item)}</p>
+                  </li>
+                ))}
+              </ul>
             </div>
           ) : total === 0 ? (
             <Text variant="caption">{L.empty}</Text>

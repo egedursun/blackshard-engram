@@ -27,6 +27,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const even = options.length <= 4;
   const activeIndex = options.findIndex((o) => o.value === value);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -49,7 +50,11 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex max-w-full rounded-lg bg-input p-1 ring-1 ring-inset ring-border max-md:flex max-md:w-full max-md:flex-wrap max-md:gap-1", className)}
+      className={cn(
+        "max-w-full gap-1 rounded-lg bg-input p-1 ring-1 ring-inset ring-border",
+        even ? "inline-grid auto-cols-fr grid-flow-col max-md:grid max-md:w-full" : "inline-flex max-md:flex max-md:w-full max-md:flex-wrap",
+        className,
+      )}
     >
       {options.map((option, index) => {
         const active = option.value === value;
@@ -64,7 +69,8 @@ export function Segmented<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-md:h-9 max-md:shrink-0 max-md:grow max-md:justify-center max-md:px-3",
+              "flex h-7 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-md:h-9 max-md:px-3",
+              !even && "max-md:shrink-0 max-md:grow",
               active ? "bg-accent font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >

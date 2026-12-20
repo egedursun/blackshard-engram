@@ -132,6 +132,7 @@ export const account: Messages["account"] = {
   memory: {
     title: "Memory after the snapshot",
     description: "The documents, images, recordings, videos and other files sent to your digital clone, and its older notes not sorted yet. What it lived after the snapshot (memories, experiences, writings, people) is in the After the snapshot view of the Engram pages. Click a record to read it in full, correct it or make it forget.",
+    afterLinks: "What it lived after the snapshot is on the Engram pages:",
     use: "Use memory",
     useOn: "On: it remembers what it lived after the snapshot and keeps new things.",
     useOff: "Off: records stay, but your clone reads only its engram and keeps nothing new.",

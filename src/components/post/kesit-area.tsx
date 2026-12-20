@@ -1,11 +1,19 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+
+import { prefs } from "@/lib/utils";
 
 import type { PersonRecord, PostKind } from "@/lib/api";
 
 import { AfterPage } from "./after-page";
-import { KesitSlot, KesitSwitch, useKesit } from "./kesit";
+import { KesitSlot, KesitSwitch, kesitOpenKey, useKesit } from "./kesit";
 
-export function KesitArea({ profileId, page, kinds, people, onOpenChat, children }: { profileId: string; page: string; kinds: PostKind[]; people: PersonRecord[]; onOpenChat?: (sessionId: string) => void; children: ReactNode }) {
+export function KesitArea({ profileId, page, kinds, people, birthDate, onOpenChat, onOpenArchive, children }: { profileId: string; page: string; kinds: PostKind[]; people: PersonRecord[]; birthDate?: string | null; onOpenChat?: (sessionId: string) => void; onOpenArchive?: (artifactId: string) => void; children: ReactNode }) {
   const [side, setSide] = useKesit(profileId, page);
-  return <KesitSlot.Provider value={<KesitSwitch value={side} onChange={setSide} />}>{side === "before" ? children : <AfterPage key={page} kinds={kinds} people={people} onOpenChat={onOpenChat} />}</KesitSlot.Provider>;
+  const [initialKey] = useState(() => {
+    const key = kesitOpenKey(profileId, page);
+    const wanted = prefs.get(key);
+    prefs.remove(key);
+    return wanted;
+  });
+  return <KesitSlot.Provider value={<KesitSwitch value={side} onChange={setSide} />}>{side === "before" ? children : <AfterPage key={page} initialKey={initialKey} kinds={kinds} people={people} birthDate={birthDate} onOpenChat={onOpenChat} onOpenArchive={onOpenArchive} />}</KesitSlot.Provider>;
 }

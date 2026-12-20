@@ -14,6 +14,7 @@ import { isRemote } from "@/lib/preview-flag";
 import { PHONE_SWITCH_EVENT } from "@/lib/open-page";
 import { useIsPhone } from "@/lib/use-phone";
 import { OPEN_MOBILE_EVENT } from "@/lib/open-page";
+import { BadgeAnchor, NavDot } from "@/components/ui/nav-badge";
 
 function initialOf(name: string) {
   return name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
@@ -117,10 +118,10 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
               current ? "ring-2 ring-brand-violet/70" : "hover:ring-1 hover:ring-border data-[state=open]:ring-1 data-[state=open]:ring-border",
             )}
           >
-            <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-10" />
-            {unseen > 0 && (
-              <span aria-label={t.profiles.users.unseen(unseen)} className="absolute top-0 right-0 size-3 rounded-full bg-brand-pink ring-2 ring-card shadow-[0_0_10px_rgba(244,114,182,.9)]" />
-            )}
+            <BadgeAnchor>
+              <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-10" />
+              {unseen > 0 && <NavDot label={t.profiles.users.unseen(unseen)} />}
+            </BadgeAnchor>
           </button>
         </Menu.Trigger>
         <Menu.Portal>

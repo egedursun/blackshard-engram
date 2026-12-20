@@ -395,6 +395,9 @@ export function PersonForm({
         <Field label={F.relation}>
           <Input value={draft.relation ?? ""} onChange={(e) => patch({ relation: e.target.value || null })} placeholder={F.relationPlaceholder} maxLength={80} disabled={busy} />
         </Field>
+        <Field label={F.nickname}>
+          <Input value={draft.nickname ?? ""} onChange={(e) => patch({ nickname: e.target.value || null })} placeholder={F.nicknamePlaceholder} maxLength={80} disabled={busy} />
+        </Field>
         <Field label={F.rol}>
           <Select value={draft.rol ?? ""} onChange={(e) => patch({ rol: (e.target.value || null) as Rol | null })} disabled={busy}>
             <option value="">{F.axisUnset}</option>
@@ -416,9 +419,6 @@ export function PersonForm({
           </Select>
         </Field>
         <p className="-mt-2 text-[12px] leading-5 text-muted-foreground md:col-span-2">{F.axesHint}</p>
-        <Field label={F.nickname}>
-          <Input value={draft.nickname ?? ""} onChange={(e) => patch({ nickname: e.target.value || null })} placeholder={F.nicknamePlaceholder} maxLength={80} disabled={busy} />
-        </Field>
         <Field label={F.title}>
           <Input value={draft.title ?? ""} onChange={(e) => patch({ title: e.target.value || null })} placeholder={F.titlePlaceholder} maxLength={120} disabled={busy} />
         </Field>

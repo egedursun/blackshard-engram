@@ -346,7 +346,7 @@ export function PeoplePage({
       value={tab}
       onChange={(next) => !busy && setTab(next)}
       disabled={busy}
-      className="w-full [&>button]:flex-1 [&>button]:justify-center"
+      className="md:self-start"
       options={[
         { value: "people", label: P.page.tabs.people, count: people.length },
         { value: "anecdotes", label: P.page.tabs.anecdotes, count: anecdotes.length },
