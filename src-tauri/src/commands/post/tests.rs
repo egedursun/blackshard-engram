@@ -43,6 +43,9 @@ mod integration {
         assert_eq!(newest["items"][0]["body"], "Torunum doğdu.", "newest by the record's own day: {newest}");
         let oldest = ipc.call("post_page", json!({ "kind": "memory", "sort": "oldest" })).unwrap();
         assert_eq!(oldest["items"][0]["body"], "Ayşe İzmir'e taşındı.");
+        let recent = ipc.call("post_page", json!({ "kind": "memory", "sort": "recent" })).unwrap();
+        let changed: Vec<i64> = recent["items"].as_array().unwrap().iter().map(|i| i["updatedAt"].as_i64().unwrap()).collect();
+        assert!(changed.len() == 2 && changed[0] >= changed[1], "recent puts the last changed first: {recent}");
         assert!(ipc.call("post_page", json!({ "sort": "random" })).is_err());
         assert!(ipc.call("post_page", json!({ "source": "phone" })).is_err());
         assert_eq!(ipc.call("post_page", json!({ "speaker": "Ayşe" })).unwrap()["total"], 2);

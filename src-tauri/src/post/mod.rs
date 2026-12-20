@@ -707,6 +707,7 @@ pub enum Order {
     #[default]
     Newest,
     Oldest,
+    Recent,
 }
 
 impl Order {
@@ -714,6 +715,7 @@ impl Order {
         match raw {
             "newest" => Some(Order::Newest),
             "oldest" => Some(Order::Oldest),
+            "recent" => Some(Order::Recent),
             _ => None,
         }
     }
@@ -809,6 +811,7 @@ pub fn list(conn: &Connection, filter: &Filter) -> AppResult<(Vec<Entry>, usize)
         let by_day = match filter.order {
             Order::Newest => db.cmp(da),
             Order::Oldest => da.cmp(db),
+            Order::Recent => std::cmp::Ordering::Equal,
         };
         by_day.then_with(|| b.updated_at.cmp(&a.updated_at)).then_with(|| a.id.cmp(&b.id))
     });
