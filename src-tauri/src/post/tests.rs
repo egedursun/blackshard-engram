@@ -282,3 +282,28 @@ fn recent_experiences_reach_the_prompt_only_for_whom_they_belong() {
     let writing = all(&conn, Kind::Writing).unwrap().into_iter().find(|w| w.artifact_id.as_deref() == Some(artifacts.id.as_str())).unwrap();
     assert_eq!(writing.speaker.as_deref(), Some("Ayşe Kaya"), "a piece follows its conversation's person");
 }
+
+#[test]
+fn what_the_clone_kept_in_a_turn_that_is_taken_back_goes_with_it() {
+    let data = crate::testing::temp_data("post-taken-back");
+    let conn = data.conn().unwrap();
+    let session = store::create_session(&conn, "Seramik", 1).unwrap().id;
+    let first = chat_turn(&conn, &session, "Seramiğe başladım", "Ne güzel", 1) - 1;
+    let second = chat_turn(&conn, &session, "Salı akşamları gidiyorum", "Harika", 2) - 1;
+    let at = |seq: i64, speaker: Option<&str>| Origin { message_seq: Some(seq), ..origin(speaker, Some(&session)) };
+    let early = save_memory(&conn, &at(first, None), "Seramiğe başladım.", &day("2026-12"), 3).unwrap();
+    let late = save_note(&conn, &at(second, None), Some("Kurs"), "Salı akşamları seramik.", 4).unwrap();
+    let edited = save_memory(&conn, &at(second, None), "Kursta Ayşe ile tanıştım.", &day("2026-12"), 5).unwrap();
+    owner_update(&conn, &edited.key, &Change { body: Some("Kursta Ayşe ile tanıştım, o da başlamış.".into()), ..Change::default() }, 6).unwrap();
+    let elsewhere = save_memory(&conn, &origin(None, None), "Bir başka gün.", &day("2026-11"), 7).unwrap();
+    store::delete_from(&conn, &session, second).unwrap();
+    crate::agent::invalidate_summary(&conn, &session, second).unwrap();
+    assert!(get(&conn, &late.key).unwrap().is_none(), "a rewind takes back what the clone kept in that turn");
+    assert!(get(&conn, &early.key).unwrap().is_some(), "an earlier turn that still stands keeps its records");
+    assert!(get(&conn, &edited.key).unwrap().is_some(), "an owner's edit is never taken back");
+    assert!(get(&conn, &elsewhere.key).unwrap().is_some());
+    assert!(forgotten(&conn, 0, 10).unwrap().0.iter().any(|f| f.record_key == late.key && f.actor == "rewind"), "the forgotten list says it was taken back");
+    store::delete_from(&conn, &session, first + 1).unwrap();
+    crate::agent::invalidate_summary(&conn, &session, first + 1).unwrap();
+    assert!(get(&conn, &early.key).unwrap().is_none(), "retrying a reply takes back what that reply kept");
+}

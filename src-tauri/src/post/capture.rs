@@ -104,6 +104,7 @@ pub fn clear_summary(conn: &Connection, session: &str, now: i64) -> AppResult<()
 }
 
 pub fn rewind(conn: &Connection, session: &str, from_seq: i64) -> AppResult<()> {
+    super::taken_back(conn, session, from_seq, crate::commands::now_ms())?;
     if let Some(id) = experience_of(conn, session)? {
         conn.execute("DELETE FROM post_experience_segments WHERE experience_id = ?1 AND seq >= ?2", params![id, from_seq])?;
         conn.execute(
