@@ -669,12 +669,74 @@ fn remove(conn: &Connection, entry: &Entry, actor: &str, now: i64) -> AppResult<
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Order {
+    #[default]
+    Newest,
+    Oldest,
+}
+
+impl Order {
+    pub fn parse(raw: &str) -> Option<Order> {
+        match raw {
+            "newest" => Some(Order::Newest),
+            "oldest" => Some(Order::Oldest),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Chat,
+    Owner,
+    Gone,
+}
+
+impl Source {
+    pub fn parse(raw: &str) -> Option<Source> {
+        match raw {
+            "chat" => Some(Source::Chat),
+            "owner" => Some(Source::Owner),
+            "gone" => Some(Source::Gone),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Filter {
     pub kind: Option<Kind>,
     pub query: String,
     pub offset: usize,
     pub limit: usize,
+    pub order: Order,
+    pub speaker: Option<String>,
+    pub source: Option<Source>,
+}
+
+fn own_day(entry: &Entry) -> String {
+    entry
+        .date_from
+        .clone()
+        .or_else(|| entry.occurred_on.clone())
+        .unwrap_or_else(|| chrono::DateTime::from_timestamp_millis(entry.created_at).map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_default())
+}
+
+pub fn speakers(conn: &Connection, kind: Option<Kind>) -> AppResult<Vec<String>> {
+    let kinds: Vec<Kind> = kind.map(|k| vec![k]).unwrap_or_else(|| Kind::ALL.to_vec());
+    let mut out: Vec<String> = Vec::new();
+    for kind in kinds {
+        for entry in all(conn, kind)? {
+            if let Some(name) = entry.speaker.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                if !out.contains(&name) {
+                    out.push(name);
+                }
+            }
+        }
+    }
+    out.sort_by_key(|a| fold(a));
+    Ok(out)
 }
 
 pub fn list(conn: &Connection, filter: &Filter) -> AppResult<(Vec<Entry>, usize)> {
@@ -690,7 +752,34 @@ pub fn list(conn: &Connection, filter: &Filter) -> AppResult<(Vec<Entry>, usize)
             fold(&hay).contains(&needle)
         });
     }
-    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then_with(|| a.id.cmp(&b.id)));
+    if let Some(speaker) = filter.speaker.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        rows.retain(|e| e.speaker.as_deref().map(str::trim) == Some(speaker));
+    }
+    if let Some(source) = filter.source {
+        let mut kept = Vec::with_capacity(rows.len());
+        for e in rows {
+            let gone = session_gone(conn, &e)?;
+            let owner = e.source == "owner";
+            let keep = match source {
+                Source::Owner => owner,
+                Source::Gone => gone,
+                Source::Chat => !owner && !gone,
+            };
+            if keep {
+                kept.push(e);
+            }
+        }
+        rows = kept;
+    }
+    let mut keyed: Vec<(String, Entry)> = rows.into_iter().map(|e| (own_day(&e), e)).collect();
+    keyed.sort_by(|(da, a), (db, b)| {
+        let by_day = match filter.order {
+            Order::Newest => db.cmp(da),
+            Order::Oldest => da.cmp(db),
+        };
+        by_day.then_with(|| b.updated_at.cmp(&a.updated_at)).then_with(|| a.id.cmp(&b.id))
+    });
+    let rows: Vec<Entry> = keyed.into_iter().map(|(_, e)| e).collect();
     let total = rows.len();
     Ok((rows.into_iter().skip(filter.offset).take(filter.limit.max(1)).collect(), total))
 }

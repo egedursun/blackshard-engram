@@ -3,7 +3,7 @@ use tauri::{AppHandle, State};
 
 use super::common::{blocking, now_ms};
 use crate::error::{AppError, AppResult};
-use crate::post::{self, Counts, Entry, Filter, Forgotten, Kind, OwnerInput};
+use crate::post::{self, Counts, Entry, Filter, Forgotten, Kind, Order, OwnerInput, Source};
 use crate::state::AppState;
 
 #[derive(Serialize)]
@@ -57,13 +57,30 @@ fn resolve(state: &AppState, when: Option<&str>) -> AppResult<crate::memory::Whe
     post::when(when, birth.as_deref(), &post::today())
 }
 
+fn order_of(raw: Option<&str>) -> AppResult<Order> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(Order::default()),
+        Some(s) => Order::parse(s).ok_or_else(|| AppError::Validation(crate::t!("core.post.choice", what = "sort", allowed = "newest, oldest"))),
+    }
+}
+
+fn source_of(raw: Option<&str>) -> AppResult<Option<Source>> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(None),
+        Some(s) => Source::parse(s).map(Some).ok_or_else(|| AppError::Validation(crate::t!("core.post.choice", what = "source", allowed = "chat, owner, gone"))),
+    }
+}
+
 #[crate::command]
-pub async fn post_page(state: State<'_, AppState>, kind: Option<String>, query: Option<String>, offset: Option<usize>, limit: Option<usize>) -> AppResult<PostPage> {
+#[allow(clippy::too_many_arguments)]
+pub async fn post_page(state: State<'_, AppState>, kind: Option<String>, query: Option<String>, offset: Option<usize>, limit: Option<usize>, sort: Option<String>, speaker: Option<String>, source: Option<String>) -> AppResult<PostPage> {
     let tenant = state.active_data()?;
     let kind = kind_of(kind.as_deref())?;
+    let order = order_of(sort.as_deref())?;
+    let source = source_of(source.as_deref())?;
     blocking(move || {
         let conn = tenant.conn()?;
-        let (entries, total) = post::list(&conn, &Filter { kind, query: query.unwrap_or_default(), offset: offset.unwrap_or(0), limit: limit.unwrap_or(20).clamp(1, 200) })?;
+        let (entries, total) = post::list(&conn, &Filter { kind, query: query.unwrap_or_default(), offset: offset.unwrap_or(0), limit: limit.unwrap_or(20).clamp(1, 200), order, speaker, source })?;
         let items = entries.into_iter().map(|e| item(&conn, e, false)).collect::<AppResult<Vec<_>>>()?;
         Ok(PostPage { items, total })
     })
@@ -79,6 +96,13 @@ pub async fn post_get(state: State<'_, AppState>, key: String) -> AppResult<Post
         item(&conn, entry, true)
     })
     .await
+}
+
+#[crate::command]
+pub async fn post_speakers(state: State<'_, AppState>, kind: Option<String>) -> AppResult<Vec<String>> {
+    let tenant = state.active_data()?;
+    let kind = kind_of(kind.as_deref())?;
+    blocking(move || post::speakers(&*tenant.conn()?, kind)).await
 }
 
 #[crate::command]

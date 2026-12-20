@@ -405,6 +405,7 @@ pub fn run() {
             commands::post::post_page,
             commands::post::post_get,
             commands::post::post_counts,
+            commands::post::post_speakers,
             commands::post::post_add,
             commands::post::post_update,
             commands::post::post_remove,

@@ -18,7 +18,7 @@ mod integration {
         };
         let ipc = Ipc::new(
             &signed.state,
-            tauri::generate_handler![super::super::post_page, super::super::post_get, super::super::post_counts, super::super::post_add, super::super::post_update, super::super::post_remove, super::super::post_forgotten],
+            tauri::generate_handler![super::super::post_page, super::super::post_get, super::super::post_counts, super::super::post_speakers, super::super::post_add, super::super::post_update, super::super::post_remove, super::super::post_forgotten],
         );
         let page = ipc.call("post_page", json!({})).unwrap();
         assert_eq!(page["total"], 2, "the owner sees what the clone lived with everyone: {page}");
@@ -36,6 +36,18 @@ mod integration {
         let edited = ipc.call("post_update", json!({ "key": memory["key"], "input": { "kind": "memory", "body": "Ayşe İzmir'e taşındı.", "when": "2026-11" } })).unwrap();
         assert_eq!((&edited["body"], &edited["dateSpec"]), (&json!("Ayşe İzmir'e taşındı."), &json!("2026-11")));
         assert!(edited["ownerEditedAt"].is_number());
+        let newest = ipc.call("post_page", json!({ "kind": "memory" })).unwrap();
+        assert_eq!(newest["items"][0]["body"], "Torunum doğdu.", "newest by the record's own day: {newest}");
+        let oldest = ipc.call("post_page", json!({ "kind": "memory", "sort": "oldest" })).unwrap();
+        assert_eq!(oldest["items"][0]["body"], "Ayşe İzmir'e taşındı.");
+        assert!(ipc.call("post_page", json!({ "sort": "random" })).is_err());
+        assert!(ipc.call("post_page", json!({ "source": "phone" })).is_err());
+        assert_eq!(ipc.call("post_page", json!({ "speaker": "Ayşe" })).unwrap()["total"], 2);
+        assert_eq!(ipc.call("post_page", json!({ "source": "owner" })).unwrap()["total"], 1);
+        assert_eq!(ipc.call("post_page", json!({ "source": "chat" })).unwrap()["total"], 2);
+        assert_eq!(ipc.call("post_page", json!({ "source": "gone" })).unwrap()["total"], 0);
+        assert_eq!(ipc.call("post_speakers", json!({})).unwrap(), json!(["Ayşe"]));
+        assert_eq!(ipc.call("post_speakers", json!({ "kind": "writing" })).unwrap(), json!([]));
         let counted = ipc.call("post_counts", json!({})).unwrap();
         assert_eq!((&counted["memories"], &counted["experiences"]), (&json!(2), &json!(1)));
         ipc.call("post_remove", json!({ "key": memory["key"] })).unwrap();
@@ -51,6 +63,7 @@ mod integration {
         };
         let shown = ipc.call("post_get", json!({ "key": kept.key })).unwrap();
         assert_eq!(shown["sessionGone"], true, "a record whose chat was deleted says so");
+        assert_eq!(ipc.call("post_page", json!({ "source": "gone" })).unwrap()["items"][0]["key"], json!(kept.key), "a deleted chat's records are found by their source");
         assert_eq!(ipc.call("post_page", json!({ "kind": "experience" })).unwrap()["total"], 0, "the deleted chat's experience is gone");
     }
 }
