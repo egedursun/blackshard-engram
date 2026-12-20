@@ -91,7 +91,7 @@ function many(): PostItem[] {
   const people = ["Ayşe", "Mert", "Deniz", null];
   return Array.from({ length: 1000 }, (_, i) => {
     const day = new Date(now - i * DAY).toISOString().slice(0, 10);
-    return item("memory", 200 + i, { body: tr ? `Kesitten sonraki ${i + 1}. anı: kısa bir not, o günün küçük bir ayrıntısı.` : `Memory ${i + 1} after the snapshot: a short note, a small detail of that day.`, dateSpec: day, dateFrom: day, dateTo: day, speaker: people[i % 4], sessionId: i % 4 === 3 ? null : session, source: i % 4 === 3 ? "owner" : "chat", actor: i % 4 === 3 ? "owner" : "clone" });
+    return item("memory", 200 + i, { body: tr ? `Klondan sonraki ${i + 1}. anı: kısa bir not, o günün küçük bir ayrıntısı.` : `Memory ${i + 1} after the clone: a short note, a small detail of that day.`, dateSpec: day, dateFrom: day, dateTo: day, speaker: people[i % 4], sessionId: i % 4 === 3 ? null : session, source: i % 4 === 3 ? "owner" : "chat", actor: i % 4 === 3 ? "owner" : "clone" });
   });
 }
 
