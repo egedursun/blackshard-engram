@@ -17,6 +17,7 @@ import { isPreview } from "@/lib/preview-flag";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/ui/pagination";
+import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { AddPhotoMemoriesDialog } from "@/components/add-photo-memories-dialog";
 import { Text } from "@/components/ui/typography";
@@ -24,7 +25,7 @@ import { PAGE_CONTAINER, useEdgeFade } from "@/components/layout/page";
 import { useIsPhone } from "@/lib/use-phone";
 import { GalleryToolbar } from "@/pages/gallery/gallery-toolbar";
 import { PhotoCard, photoDetail } from "@/pages/gallery/photo-card";
-import { TABS, filterPhotos, filtersActive as hasActiveFilters, galleryViewKey, itemsFor, loadView, ownerLabel, yearsOf, type GalleryView, type MediaTab, type TabKey } from "@/pages/gallery/gallery-view";
+import { PAGE_SIZES, TABS, filterPhotos, filtersActive as hasActiveFilters, galleryViewKey, itemsFor, loadView, ownerLabel, yearsOf, type GalleryView, type MediaTab, type TabKey } from "@/pages/gallery/gallery-view";
 import { NoResults } from "@/components/ui/no-results";
 
 interface Props {
@@ -226,7 +227,17 @@ export function GalleryPage({
             </ul>
           )}
 
-          <Pagination page={current} pageCount={pageCount} onPageChange={(page) => patch({ page })} className="mt-10" />
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+            <Select aria-label={t.gallery.perPage} value={view.pageSize} onChange={(e) => patch({ pageSize: Number(e.target.value) })} className="w-36">
+              {PAGE_SIZES.map((n) => (
+                <option key={n} value={n}>
+                  {t.gallery.perPageOption(n)}
+                </option>
+              ))}
+            </Select>
+            <Pagination page={current} pageCount={pageCount} onPageChange={(page) => patch({ page })} />
+            <span className="w-36 max-sm:hidden" aria-hidden="true" />
+          </div>
         </div>
       </div>
       <PhotoLightbox

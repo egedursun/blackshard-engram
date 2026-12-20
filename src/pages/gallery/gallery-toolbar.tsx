@@ -11,7 +11,6 @@ import { Select } from "@/components/ui/select";
 import {
   MEMORY_FILTER,
   NO_DATE,
-  PAGE_SIZES,
   SORT_KEYS,
   STANDALONE_FILTER,
   TABS,
@@ -147,7 +146,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 pb-4 md:grid-cols-4 md:pb-5 xl:grid-cols-[minmax(0,1fr)_168px_168px_168px_128px] xl:items-center">
+      <div className="grid grid-cols-2 gap-3 pb-4 md:pb-5 md:grid-cols-[minmax(0,1fr)_168px_168px_168px] xl:items-center">
         <div className="col-span-full flex gap-2 xl:col-span-1">
           <SearchField value={view.query} onChange={(v) => onChange({ query: v })} placeholder={t.gallery.searchPlaceholder[view.media]} label={t.gallery.searchLabel} className="min-w-0 flex-1" />
           <button
@@ -195,13 +194,6 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
           {SORT_KEYS.map((k) => (
             <option key={k} value={k}>
               {t.gallery.sorts[k]}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label={t.gallery.perPage} value={view.pageSize} onChange={(e) => onChange({ pageSize: Number(e.target.value) })}>
-          {PAGE_SIZES.map((n) => (
-            <option key={n} value={n}>
-              {t.gallery.perPageOption(n)}
             </option>
           ))}
         </Select>

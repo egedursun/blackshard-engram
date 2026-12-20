@@ -25,7 +25,7 @@ export const collective: Messages["collective"] = {
       off: "Not started",
       last: (when: string) => `Last synced ${when}`,
       never: "Not synced yet",
-      offSub: "Keep an encrypted copy on Collective",
+      offSub: "No backup yet",
     },
     credits: {
       label: "Credits",

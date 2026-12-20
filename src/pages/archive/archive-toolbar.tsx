@@ -9,7 +9,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { ErrorValue } from "@/components/ui/load-error";
 import { ValueSkeleton } from "@/components/ui/skeleton";
-import { CATEGORIES, CATEGORY_ICONS, PAGE_SIZES, SIDES, SORTS, UNNAMED, type ArchiveView } from "@/pages/archive/archive-view";
+import { CATEGORIES, CATEGORY_ICONS, SIDES, SORTS, UNNAMED, type ArchiveView } from "@/pages/archive/archive-view";
 
 interface Props {
   view: ArchiveView;
@@ -123,7 +123,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 pb-4 md:grid-cols-4 md:pb-5 xl:grid-cols-[minmax(0,1fr)_176px_150px_150px_128px] xl:items-center">
+      <div className="grid grid-cols-2 gap-3 pb-4 md:pb-5 md:grid-cols-[minmax(0,1fr)_176px_150px_150px] xl:items-center">
         <div className="col-span-full flex gap-2 xl:col-span-1">
           <SearchField value={view.query} onChange={(query) => onChange({ query })} placeholder={A.searchPlaceholder[view.side]} label={A.searchLabel} className="min-w-0 flex-1" />
           <button
@@ -160,13 +160,6 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
           {SORTS.map((s) => (
             <option key={s} value={s}>
               {A.sorts[s]}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label={A.perPage} value={view.pageSize} onChange={(e) => onChange({ pageSize: Number(e.target.value) })}>
-          {PAGE_SIZES.map((n) => (
-            <option key={n} value={n}>
-              {A.perPageOption(n)}
             </option>
           ))}
         </Select>

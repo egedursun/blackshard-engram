@@ -29,6 +29,12 @@ export function personName(item: ArchiveItem): string {
   return item.sentByYou ? t.archive.card.toPerson(name) : name;
 }
 
+function sameAsPerson(item: ArchiveItem): boolean {
+  const chat = chatName(item).toLocaleLowerCase();
+  const person = (item.speakerName ?? item.speaker ?? "").toLocaleLowerCase();
+  return person !== "" && (chat === person || chat.startsWith(`${person} ·`));
+}
+
 export function chatName(item: ArchiveItem): string {
   if (item.sessionTitle) return item.sessionTitle;
   if (item.sessionId === null && item.source !== "chat") return t.archive.card.noChat;
@@ -102,7 +108,7 @@ export const ArchiveCard = memo(function ArchiveCard({ item, onOpen }: { item: A
       label={C.open(item.title)}
       onOpen={() => onOpen(item)}
       tile={<Tile item={item} />}
-      text={<TileText top={[personName(item), kindName(item)]} title={item.title} detail={said} detailMuted={!item.excerpt} foot={[chatName(item), [formatRelative(item.createdAt), size].filter(Boolean).join(" · ")]} />}
+      text={<TileText top={[personName(item), kindName(item)]} title={item.title} detail={said} detailMuted={!item.excerpt} foot={[sameAsPerson(item) ? "" : chatName(item), [formatRelative(item.createdAt), size].filter(Boolean).join(" · ")]} />}
     />
   );
 });

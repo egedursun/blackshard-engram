@@ -24,7 +24,7 @@ export const collective = {
       off: "Başlatılmadı",
       last: (when: string) => `Son eşitleme ${when}`,
       never: "Henüz eşitlenmedi",
-      offSub: "Şifreli kopyan Collective'de dursun",
+      offSub: "Henüz yedek yok",
     },
     credits: {
       label: "Krediler",

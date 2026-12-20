@@ -10,11 +10,12 @@ import { PageHeader } from "@/components/page-header";
 import { PAGE_CONTAINER, useEdgeFade } from "@/components/layout/page";
 import { useIsPhone } from "@/lib/use-phone";
 import { Pagination } from "@/components/ui/pagination";
+import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { ArchiveCard } from "@/pages/archive/archive-card";
 import { ArchiveDetail } from "@/pages/archive/archive-detail";
 import { ArchiveToolbar } from "@/pages/archive/archive-toolbar";
-import { CATEGORY_ICONS, archiveOpenKey, archiveViewKey, filtersActive, loadView, useArchive, type ArchiveView } from "@/pages/archive/archive-view";
+import { CATEGORY_ICONS, PAGE_SIZES, archiveOpenKey, archiveViewKey, filtersActive, loadView, useArchive, type ArchiveView } from "@/pages/archive/archive-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { LoadError } from "@/components/ui/load-error";
@@ -160,7 +161,7 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
             <LoadError title={A.loadFailed} detail={error} onRetry={() => void reload()} />
           ) : waiting ? (
             <Delayed>
-              <GridSkeleton count={8} />
+              <GridSkeleton count={8} className="lg:grid-cols-4" />
             </Delayed>
           ) : items.length === 0 && active ? (
             <NoResults noun={t.common.nouns.item} total={sideCounts?.[view.side]} filtered={Boolean(view.person || view.source)} onClear={resetFilters} className={cn(loading && "opacity-50")} />
@@ -173,7 +174,7 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
               </Text>
             </div>
           ) : (
-            <ul className={cn("grid grid-cols-2 gap-x-3 gap-y-6 transition-opacity md:gap-x-5 md:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4", loading && "opacity-50")}>
+            <ul className={cn("grid grid-cols-2 gap-x-3 gap-y-6 transition-opacity md:gap-x-4 md:gap-y-6 lg:grid-cols-4", loading && "opacity-50")}>
               {items.map((item) => (
                 <li key={`${item.side}:${item.id}`}>
                   <ArchiveCard item={item} onOpen={setOpened} />
@@ -182,7 +183,19 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
             </ul>
           )}
 
-          {page && !waiting && total > 0 && <Pagination page={current} pageCount={pageCount} onPageChange={(p) => patch({ page: p })} className="mt-10" />}
+          {page && !waiting && total > 0 && (
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+              <Select aria-label={A.perPage} value={view.pageSize} onChange={(e) => patch({ pageSize: Number(e.target.value) })} className="w-36">
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {A.perPageOption(n)}
+                  </option>
+                ))}
+              </Select>
+              <Pagination page={current} pageCount={pageCount} onPageChange={(p) => patch({ page: p })} />
+              <span className="w-36 max-sm:hidden" aria-hidden="true" />
+            </div>
+          )}
         </div>
       </div>
       <ArchiveDetail
