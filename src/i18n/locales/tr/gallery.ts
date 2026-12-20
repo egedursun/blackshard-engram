@@ -45,7 +45,7 @@ export const gallery = {
     anecdote: "anekdot",
   },
   categoriesLabel: "Kategoriler",
-  searchPlaceholder: { photos: "Açıklama, soru, anı veya tarih ara", videos: "Açıklama, dosya adı, kayıt veya tarih ara", audio: "Açıklama, dosya adı, kayıt veya tarih ara" },
+  searchPlaceholder: { photos: "Fotoğraflarda ara", videos: "Videolarda ara", audio: "Ses kayıtlarında ara" },
   searchLabel: "Galeride ara",
   filterByYear: "Yıla göre filtrele",
   allYears: "Tüm yıllar",

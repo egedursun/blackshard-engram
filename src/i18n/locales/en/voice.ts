@@ -158,7 +158,7 @@ export const voice: Messages["voice"] = {
     sorts: { suggested: "Suggested", recent: "Recently updated", oldest: "Oldest", shortest: "Shortest", longest: "Longest" },
     emptyTitle: "No voice recordings",
     emptyBody: "When you record audio on the Questions or Memories page, your recordings appear here. For now, you can record yourself reading a passage.",
-    searchPlaceholder: "Search questions, text or dates",
+    searchPlaceholder: "Search recordings",
     searchLabel: "Search recordings",
     sourceLabel: "Source",
     all: "All",

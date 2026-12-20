@@ -60,7 +60,7 @@ export const automation = {
   },
   triggers: {
     title: "Tetikleyiciler",
-    search: "Tetikleyicilerde ara",
+    search: "Tetikleyici ara",
     noMatch: "Aramana ya da seçtiğin filtreye uyan tetikleyici yok.",
     kindLabel: "Türe göre",
     allKinds: "Tüm türler",

@@ -19,7 +19,7 @@ export const archive: Messages["archive"] = {
     code: "Code",
   },
   searchLabel: "Search the archive",
-  searchPlaceholder: { sent: "Search by name, person, chat or something said inside", made: "Search by title, person, chat or something written inside" },
+  searchPlaceholder: { sent: "Search what was sent", made: "Search what was made" },
   person: { label: "Filter by person", all: "Everyone", unnamed: "People not yet known" },
   source: { label: "Filter by source", all: "Every source", chat: "Chat", api: "API", mcp: "MCP" },
   filters: "Filters",

@@ -56,7 +56,7 @@ export const experiences = {
     importWaiting: "İçe aktarma tamamlanmadı",
     pasteDraft: "Yapıştırdığın metin bekliyor",
     importShow: "Göster",
-    searchPlaceholder: "Kişi, söz ya da tarih ara",
+    searchPlaceholder: "Yaşantılarda ara",
     searchLabel: "Yaşantılarda ara",
     fromLabel: "Başlangıç tarihi",
     fromPlaceholder: "Başlangıç",

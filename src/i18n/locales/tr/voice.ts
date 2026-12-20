@@ -155,7 +155,7 @@ export const voice = {
     sorts: { suggested: "Önerilen", recent: "En son güncellenen", oldest: "En eski", shortest: "En kısa", longest: "En uzun" },
     emptyTitle: "Sesli kayıt yok",
     emptyBody: "Sorular ya da Anılar sayfasında ses kaydı yaptığında kayıtların burada listelenir. Şimdilik metni okuyarak kayıt yapabilirsin.",
-    searchPlaceholder: "Soru, metin ya da tarih ara",
+    searchPlaceholder: "Kayıtlarda ara",
     searchLabel: "Kayıtlarda ara",
     sourceLabel: "Kaynak",
     all: "Hepsi",

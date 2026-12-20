@@ -71,8 +71,8 @@ export function VoiceSampleList({
   return (
     <div className="overflow-hidden rounded-xl bg-background/30 ring-1 ring-inset ring-border/70">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/70 p-2.5">
-        <SearchField value={query} onChange={setQuery} placeholder={t.voice.list.searchPlaceholder} label={t.voice.list.searchLabel} className="min-w-[10rem] flex-1" />
-        <div className="w-36">
+        <SearchField value={query} onChange={setQuery} placeholder={t.voice.list.searchPlaceholder} label={t.voice.list.searchLabel} className="min-w-[10rem] flex-1 max-md:basis-full" />
+        <div className="w-36 max-md:w-full">
           <Select aria-label={t.voice.list.sortLabel} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
             {SORTS.map((s) => (
               <option key={s} value={s}>

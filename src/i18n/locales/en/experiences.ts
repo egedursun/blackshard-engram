@@ -58,7 +58,7 @@ export const experiences: Messages["experiences"] = {
     importWaiting: "The import isn't finished",
     pasteDraft: "Your pasted text is waiting",
     importShow: "Show",
-    searchPlaceholder: "Search people, words or dates",
+    searchPlaceholder: "Search experiences",
     searchLabel: "Search experiences",
     fromLabel: "Start date",
     fromPlaceholder: "From",

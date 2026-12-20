@@ -64,7 +64,7 @@ export const writings = {
     titleLabel: "Başlık (isteğe bağlı)",
     titlePlaceholder: "Kısa bir başlık",
     platformLabel: "Nerede (isteğe bağlı)",
-    platformPlaceholder: "Yazının yayımlandığı ya da gönderildiği yer",
+    platformPlaceholder: "Nerede yayımlandı?",
     writtenOn: "Yazıldığı tarih",
     dateInfo: "Tarih bilgisi",
     dateModes: {

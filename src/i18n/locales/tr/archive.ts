@@ -17,7 +17,7 @@ export const archive = {
     code: "Kodlar",
   },
   searchLabel: "Arşivde ara",
-  searchPlaceholder: { sent: "Ad, kişi, sohbet ya da içinde geçen bir sözle ara", made: "Başlık, kişi, sohbet ya da içinde geçen bir sözle ara" },
+  searchPlaceholder: { sent: "Gönderilenlerde ara", made: "Üretilenlerde ara" },
   person: { label: "Kişiye göre süz", all: "Herkes", unnamed: "Kim olduğu bilinmeyenler" },
   source: { label: "Kaynağa göre süz", all: "Her kaynak", chat: "Sohbet", api: "API", mcp: "MCP" } as Record<string, string>,
   filters: "Filtreler",

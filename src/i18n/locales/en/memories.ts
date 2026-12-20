@@ -14,7 +14,7 @@ export const memories: Messages["memories"] = {
     birthDate: "Date of birth",
     notSet: "Not set",
     change: "Change",
-    searchPlaceholder: "Search text or times",
+    searchPlaceholder: "Search memories",
     searchLabel: "Search memories",
     fromLabel: "Start date",
     fromPlaceholder: "From",

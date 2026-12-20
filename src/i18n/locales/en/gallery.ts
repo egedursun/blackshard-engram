@@ -47,7 +47,7 @@ export const gallery: Messages["gallery"] = {
     anecdote: "anecdote",
   },
   categoriesLabel: "Categories",
-  searchPlaceholder: { photos: "Search captions, questions, memories or dates", videos: "Search captions, file names, records or dates", audio: "Search captions, file names, records or dates" },
+  searchPlaceholder: { photos: "Search photos", videos: "Search videos", audio: "Search recordings" },
   searchLabel: "Search gallery",
   filterByYear: "Filter by year",
   allYears: "All years",

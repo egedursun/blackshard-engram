@@ -67,7 +67,7 @@ export const writings: Messages["writings"] = {
     titleLabel: "Title (optional)",
     titlePlaceholder: "A short title",
     platformLabel: "Where (optional)",
-    platformPlaceholder: "Where it was published or sent",
+    platformPlaceholder: "Where it appeared",
     writtenOn: "Date written",
     dateInfo: "Date information",
     dateModes: {

@@ -234,4 +234,10 @@ describe("the Collective page", () => {
     expect(screen.queryByText(C().tiles.sync.off)).not.toBeInTheDocument();
     expect(within(screen.getByRole("tabpanel")).queryByRole("status", { name: t.common.loading })).not.toBeInTheDocument();
   });
+
+  test("while the server is being checked its row says so in the status slot", async () => {
+    await collectiveBackend({ collective_server_test: () => new Promise(() => undefined), engram_estimate: { bytes: 1, files: 1 }, engrave_status: null, model_status: { ready: true } });
+    render(<CollectivePage profileId={PROFILE_ID} onNavigate={() => undefined} />);
+    expect(await screen.findByText(C().server.status.checking)).toBeInTheDocument();
+  });
 });
