@@ -102,8 +102,6 @@ export const post: Messages["post"] = {
     category: "Category",
     uncategorized: "No category",
     uncategorizedHint: "If your clone didn't choose one while writing, Engrave does.",
-    piece: "What your clone wrote",
-    pieceHint: "This is one of your clone's pieces; its text is edited in the Archive, on the piece itself.",
     openInArchive: "Open in Archive",
     openInSnapshot: "Open before the clone",
     linked: "Before the clone",

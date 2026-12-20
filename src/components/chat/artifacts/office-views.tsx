@@ -192,7 +192,7 @@ function delimiterOf(text: string): string {
   return semicolons > commas ? ";" : ",";
 }
 
-function parseRows(text: string): string[][] {
+export function parseRows(text: string): string[][] {
   const split = delimiterOf(text);
   const rows: string[][] = [];
   let row: string[] = [];

@@ -175,7 +175,9 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Seni bisiklette hatırlıyorum.");
     expect(save()).toBeDisabled();
     expect(screen.getAllByText(t.post.fields.need.teller).length).toBeGreaterThan(0);
-    await user.selectOptions(screen.getByRole("combobox", { name: t.post.fields.teller }), ENGRAM_PERSON);
+    onCommand("people_search", () => ({ items: people, total: people.length }));
+    await user.click(screen.getByRole("button", { name: t.post.fields.teller }));
+    await user.click(await within(await screen.findByRole("listbox", { name: t.post.fields.teller })).findByRole("option", { name: /Ayşe Yılmaz/ }));
     expect(screen.queryByRole("textbox", { name: t.post.fields.tellerName })).not.toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(commandCalls("post_add")).toHaveLength(2));
@@ -206,7 +208,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     expect(screen.getByText(F.inSnapshot("Mühendis"))).toBeInTheDocument();
     expect(screen.getByText(F.inSnapshot(F.snapshotEmpty))).toBeInTheDocument();
     expect(screen.getAllByText(F.changed)).toHaveLength(2);
-    expect(screen.queryByRole("combobox", { name: new RegExp(F.linked) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: F.linked })).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: new RegExp(F.jobTitle) })).toHaveAttribute("placeholder", F.inherit);
     const yakinlik = screen.getByRole("combobox", { name: new RegExp(F.yakinlik) });
     expect(within(yakinlik).getAllByRole("option")[0]).toHaveTextContent(F.inheritWith(t.people.closeness.uzak));
@@ -228,9 +230,10 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     render(<AfterPage kinds={["person", "anecdote"]} people={[person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]} />);
     await screen.findByText(t.post.kinds.person.emptyTitle);
     const F = t.post.fields;
-    const linked = screen.getByRole("combobox", { name: new RegExp(F.linked) });
-    expect(linked).toHaveValue("");
-    expect(within(linked).getAllByRole("option")[0]).toHaveTextContent(F.notLinked);
+    const mert = person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" });
+    onCommand("people_search", (a: Record<string, unknown> | undefined) => (String(a?.query ?? "") && !"mert yeğenim".includes(String(a?.query).toLocaleLowerCase("tr")) ? { items: [], total: 0 } : { items: [mert], total: 1 }));
+    const linked = screen.getByRole("button", { name: F.linked });
+    expect(linked).toHaveTextContent(F.notLinked);
     expect(screen.getByText(F.linkedHint)).toBeInTheDocument();
     expect(screen.getByText(F.need.person)).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: F.name }), "Deniz Hanım");
@@ -241,7 +244,15 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     expect(commandCalls("post_add")[0]?.args).toMatchObject({ input: { kind: "person", personId: null, name: "Deniz Hanım", relation: "yeni komşum" } });
 
     await user.click(screen.getAllByRole("button", { name: t.post.kinds.person.newTitle })[0]);
-    await user.selectOptions(screen.getByRole("combobox", { name: new RegExp(F.linked) }), ENGRAM_PERSON);
+    await user.click(screen.getByRole("button", { name: F.linked }));
+    const options = within(await screen.findByRole("listbox", { name: F.linked }));
+    expect((await options.findAllByRole("option"))[0]).toHaveTextContent(F.notLinked);
+    await user.type(screen.getByRole("combobox", { name: t.ui.combobox.search }), "zzz");
+    expect(await screen.findByText(t.ui.combobox.noMatch)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t.ui.combobox.clearSearch }));
+    expect(await options.findByRole("option", { name: /Mert/ })).toBeInTheDocument();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(screen.getByRole("button", { name: F.linked })).toHaveTextContent("Mert");
     expect(screen.queryByRole("textbox", { name: F.name })).not.toBeInTheDocument();
     expect(screen.getByText(F.inSnapshot("yeğenim"))).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: new RegExp(F.relation) }), "damadım");
@@ -308,16 +319,19 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
   });
 
   test("a record opened from elsewhere is selected by its real key", async () => {
-    postBackend([post("writing", 11, { title: "Torunuma mektup", body: "Sevgili Deniz", artifactId: "e".repeat(32), category: "mektup" })], {
-      post_get: (a: Record<string, unknown> | undefined) => (String(a?.key).startsWith("artifact:") || a?.key === `writing:${"11".padStart(32, "0")}` ? post("writing", 11, { title: "Torunuma mektup", body: "Sevgili Deniz", artifactId: "e".repeat(32), category: "mektup" }) : Promise.reject({ message: "no" })),
+    const piece = { kind: "document", language: null, title: "Torunuma mektup", lines: 1, chars: 13 };
+    postBackend([post("writing", 11, { body: "Sevgili Deniz", artifactId: "e".repeat(32), category: "mektup", piece })], {
+      post_get: (a: Record<string, unknown> | undefined) => (String(a?.key).startsWith("artifact:") || a?.key === `writing:${"11".padStart(32, "0")}` ? post("writing", 11, { body: "Sevgili Deniz", artifactId: "e".repeat(32), category: "mektup", piece }) : Promise.reject({ message: "no" })),
     });
     const onOpenArchive = vi.fn();
     const user = userEvent.setup();
     render(<AfterPage kinds={["writing"]} people={[]} initialKey={`artifact:${"e".repeat(32)}`} onOpenArchive={onOpenArchive} />);
     expect(await screen.findByRole("heading", { level: 2, name: "Torunuma mektup" })).toBeInTheDocument();
     await waitFor(() => expect(list().getByRole("option", { name: /Torunuma mektup/ })).toHaveAttribute("aria-selected", "true"));
-    expect(screen.getByText("Sevgili Deniz").tagName).toBe("BLOCKQUOTE");
-    await user.click(screen.getByRole("button", { name: new RegExp(t.post.fields.openInArchive) }));
+    const preview = screen.getByRole("region", { name: "Torunuma mektup" });
+    expect(within(preview).getByText("Sevgili Deniz")).toBeInTheDocument();
+    expect(within(preview).getByText(t.human.pieceKinds.document)).toBeInTheDocument();
+    await user.click(within(preview).getByRole("button", { name: new RegExp(t.post.fields.openInArchive) }));
     expect(onOpenArchive).toHaveBeenCalledWith("e".repeat(32));
   });
 });

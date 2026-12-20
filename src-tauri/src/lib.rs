@@ -226,6 +226,7 @@ pub fn run() {
             commands::memories::anecdote_recording_peaks,
             commands::answers::import_answer_audio,
             commands::people::people_all,
+            commands::people::people_search,
             commands::media::media_list,
             commands::media::attachments_add,
             commands::media::media_pick,

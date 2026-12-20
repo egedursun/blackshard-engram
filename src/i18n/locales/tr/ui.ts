@@ -1,4 +1,5 @@
 export const ui = {
+  combobox: { search: "Ara…", noMatch: "Aramana uyan kimse yok", clearSearch: "Aramayı temizle", empty: "Henüz kimse yok", error: "Liste yüklenemedi", retry: "Yeniden dene", clear: "Seçimi kaldır" },
   pagination: {
     label: "Sayfalar",
     previous: "Önceki sayfa",

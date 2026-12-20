@@ -8,15 +8,14 @@ import { locale, t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
 import { PersonAvatar } from "@/components/people/person-avatar";
+import { pieceLabel } from "@/components/ui/artifact-preview";
 
 function oneLine(text: string | null | undefined): string {
   return scrubIds(stripMarkdown(text ?? "")).replace(/\s+/g, " ").trim();
 }
 
 export function pieceKind(item: PostItem): string | null {
-  if (!item.piece) return null;
-  const kind = t.human.pieceKinds[item.piece.kind] ?? item.piece.kind;
-  return item.piece.kind === "code" && item.piece.language ? `${kind} · ${item.piece.language.charAt(0).toLocaleUpperCase(locale())}${item.piece.language.slice(1)}` : kind;
+  return item.piece ? pieceLabel(item.piece.kind, item.piece.language) : null;
 }
 
 export function headline(item: PostItem): string {

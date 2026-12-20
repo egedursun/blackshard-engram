@@ -80,6 +80,7 @@ export function postBackend(items: PostItem[], overrides: Record<string, Command
       return found;
     },
     post_counts: () => counts(),
+    people_search: () => ({ items: [], total: 0 }),
     post_speakers: () => [...new Set(rows.map((r) => r.speaker).filter(Boolean))],
     post_add: (args: Record<string, unknown> | undefined) => {
       const input = args?.input as PostInput;

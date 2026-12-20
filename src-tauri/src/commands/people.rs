@@ -25,6 +25,34 @@ pub async fn people_all(state: State<'_, AppState>) -> AppResult<Vec<PersonRow>>
     blocking(move || people::list(&*tenant.conn()?)).await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeoplePage {
+    pub items: Vec<PersonRow>,
+    pub total: usize,
+}
+
+pub fn search(rows: Vec<PersonRow>, query: &str, offset: usize, limit: usize) -> PeoplePage {
+    let fold = |s: &str| s.chars().map(crate::agent::fold).collect::<String>().to_lowercase();
+    let words: Vec<String> = query.split_whitespace().map(fold).collect();
+    let mut found: Vec<(String, PersonRow)> = rows
+        .into_iter()
+        .filter_map(|p| {
+            let hay = fold(&[Some(p.name.as_str()), p.nickname.as_deref(), p.relation.as_deref(), p.organization.as_deref(), p.title.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "));
+            words.iter().all(|w| hay.contains(w.as_str())).then(|| (fold(&p.name), p))
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.id.cmp(&b.1.id)));
+    let total = found.len();
+    PeoplePage { items: found.into_iter().skip(offset).take(limit.clamp(1, 200)).map(|(_, p)| p).collect(), total }
+}
+
+#[crate::command]
+pub async fn people_search(state: State<'_, AppState>, query: Option<String>, offset: Option<usize>, limit: Option<usize>) -> AppResult<PeoplePage> {
+    let tenant = state.active_data()?;
+    blocking(move || Ok(search(people::list(&*tenant.conn()?)?, query.as_deref().unwrap_or(""), offset.unwrap_or(0), limit.unwrap_or(50)))).await
+}
+
 #[crate::command]
 pub async fn person_create(state: State<'_, AppState>, person: PersonInput) -> AppResult<PersonRow> {
     poking(&state, async {
@@ -268,6 +296,24 @@ pub async fn vcard_discard(state: State<'_, AppState>, token: String) -> AppResu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn person(i: usize, name: &str, relation: Option<&str>) -> PersonRow {
+        PersonRow { id: format!("{i:032x}"), name: name.into(), nickname: None, relation: relation.map(str::to_string), title: None, organization: None, description: None, rol: None, yakinlik: None, source: "manual".into(), has_voice: false, dates: Vec::new(), contacts: Vec::new(), experiences: 0, last_talked: None, anecdotes: 0, created_at: 0, updated_at: 0 }
+    }
+
+    #[test]
+    fn people_are_found_by_name_or_relationship_regardless_of_turkish_letters_in_pages() {
+        let mut rows: Vec<PersonRow> = (0..10_000).map(|i| person(i, &format!("Kişi {i:05}"), None)).collect();
+        rows.push(person(10_001, "Şükrü Çağlayan", Some("kuzenim")));
+        rows.push(person(10_002, "Ayşe Öztürk", Some("komşum")));
+        let page = search(rows.clone(), "", 9_990, 50);
+        assert_eq!((page.total, page.items.len()), (10_002, 12));
+        assert_eq!(search(rows.clone(), "sukru caglayan", 0, 50).items[0].name, "Şükrü Çağlayan");
+        assert_eq!(search(rows.clone(), "KUZEN", 0, 50).items[0].name, "Şükrü Çağlayan");
+        assert_eq!(search(rows.clone(), "ayse komsum", 0, 50).total, 1);
+        assert_eq!(search(rows.clone(), "kisi 0001", 0, 5).total, 11);
+        assert_eq!(search(rows, "yok böyle biri", 0, 5).total, 0);
+    }
 
     mod integration {
         use super::*;

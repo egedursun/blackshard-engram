@@ -98,8 +98,6 @@ export const post = {
     category: "Kategori",
     uncategorized: "Kategorisiz",
     uncategorizedHint: "Kategorisini ikizin yazarken seçmediyse Engrave seçer.",
-    piece: "İkizinin yazdığı",
-    pieceHint: "Bu yazı ikizinin bir yapıtı; metni Arşiv'de, yapıtın kendisinde düzenlenir.",
     openInArchive: "Arşivde aç",
     openInSnapshot: "Öncesinde aç",
     linked: "Klondan önceki hâli",
