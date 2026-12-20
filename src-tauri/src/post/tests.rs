@@ -203,6 +203,9 @@ fn old_summaries_and_pieces_move_into_the_life_after_the_snapshot_once() {
     assert!(link_artifact(&conn, &piece.id, Some("kral"), &origin(None, None), 11).is_err());
     assert_eq!(set_category(&conn, &writing[0].id, "eser", 12).unwrap().category.as_deref(), Some("eser"));
     assert!(set_category(&conn, &writing[0].id, "not", 12).is_err(), "a piece is never a note");
+    owner_delete(&conn, &writing[0].key, 13).unwrap();
+    assert!(crate::agent::artifacts::get_any(&conn, &piece.id).unwrap().is_none(), "deleting a piece's writing deletes the piece, so it doesn't come back");
+    assert_eq!(capture::carry_over(&conn, true, 14).unwrap(), 0);
 }
 
 #[test]
