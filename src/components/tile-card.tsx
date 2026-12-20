@@ -10,7 +10,7 @@ export function TileFrame({ children, badge, status }: { children: ReactNode; ba
     <span className="relative block aspect-[16/10] w-full overflow-hidden rounded-xl bg-card/60 ring-1 ring-inset ring-border/70">
       {children}
       {status && <span className="absolute top-2.5 left-2.5">{status}</span>}
-      {badge && <span className="absolute right-2 bottom-2 max-w-[70%] truncate rounded-md bg-background/80 px-1.5 py-0.5 font-mono text-[10.5px] md:right-2.5 md:bottom-2.5 md:text-[11px] text-foreground/90 tabular-nums ring-1 ring-inset ring-border/60 backdrop-blur-sm">{badge}</span>}
+      {badge && <span className="absolute right-2 bottom-2 max-w-[70%] truncate rounded-md bg-background/80 px-1.5 py-0.5 text-[10.5px] md:right-2.5 md:bottom-2.5 md:text-[11px] text-foreground/90 tabular-nums ring-1 ring-inset ring-border/60 backdrop-blur-sm">{badge}</span>}
     </span>
   );
 }

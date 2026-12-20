@@ -5,6 +5,7 @@ export const account: Messages["account"] = {
   description: "This user's details, password and session.",
   localData: "This user's data is stored on this device, in its own database.",
   identity: {
+    show: "Show the ID",
     title: "Profile ID",
     hint: "The ID that identifies this profile and never changes. Every new profile imported from your engram gets its own.",
   },

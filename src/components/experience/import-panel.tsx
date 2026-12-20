@@ -20,7 +20,7 @@ function TimeField({ value, onChange, disabled, label }: { value: string; onChan
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
       aria-label={label}
-      className="h-9 w-[104px] font-mono text-[13px] tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-50"
+      className="h-9 w-[104px] text-[13px] tabular-nums [&::-webkit-calendar-picker-indicator]:opacity-50"
     />
   );
 }

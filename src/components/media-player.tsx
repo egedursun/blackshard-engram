@@ -92,7 +92,7 @@ export function AudioPlayer({ item, className, mediaRef, onTime, onFailed }: { i
             aria-valuetext={`${formatClock(current * 1000)} / ${formatClock(duration * 1000)}`}
             className="h-1 min-w-[4.5rem] flex-1 cursor-pointer accent-[var(--brand-violet)]"
           />
-          <span className="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">
+          <span className="ml-auto shrink-0 text-[12px] text-muted-foreground tabular-nums">
             {formatClock(current * 1000)} / {formatClock(duration * 1000)}
           </span>
         </>

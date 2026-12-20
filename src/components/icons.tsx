@@ -160,7 +160,7 @@ export function ArcGauge({
         <circle cx={nx} cy={ny} r={3} fill="white" style={{ filter: "drop-shadow(0 0 4px var(--brand-cyan))" }} />
       </svg>
       <div className="-mt-2 text-center">
-        <div className="font-mono text-[20px] leading-none font-semibold tabular-nums text-foreground">{display}</div>
+        <div className="text-[20px] leading-none font-semibold tabular-nums text-foreground">{display}</div>
         <div className="mt-1.5 text-[11px] tracking-[0.12em] text-muted-foreground uppercase">{label}</div>
       </div>
     </div>

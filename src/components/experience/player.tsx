@@ -266,7 +266,7 @@ export const ExperiencePlayer = forwardRef<PlayerHandle, Props>(function Experie
             {hover !== null && (
               <>
                 <span className="pointer-events-none absolute inset-y-1 w-px bg-foreground/40" style={{ left: `${(hover / total) * 100}%` }} />
-                <span className="pointer-events-none absolute -top-6 -translate-x-1/2 rounded-md bg-popover px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-foreground shadow ring-1 ring-border" style={{ left: `${(hover / total) * 100}%` }}>
+                <span className="pointer-events-none absolute -top-6 -translate-x-1/2 rounded-md bg-popover px-1.5 py-0.5 text-[11px] tabular-nums text-foreground shadow ring-1 ring-border" style={{ left: `${(hover / total) * 100}%` }}>
                   {formatClock(hover)}
                 </span>
               </>
@@ -277,7 +277,7 @@ export const ExperiencePlayer = forwardRef<PlayerHandle, Props>(function Experie
           </div>
         </div>
 
-        <span className="shrink-0 font-mono text-[12px] whitespace-nowrap tabular-nums text-muted-foreground max-md:ml-auto">
+        <span className="shrink-0 text-[12px] whitespace-nowrap tabular-nums text-muted-foreground max-md:ml-auto">
           <span className="text-foreground">{formatClock(current)}</span> / {formatClock(total)}
         </span>
         <button
@@ -285,7 +285,7 @@ export const ExperiencePlayer = forwardRef<PlayerHandle, Props>(function Experie
           onClick={() => setSpeedIndex((i) => (i + 1) % SPEEDS.length)}
           aria-label={t.experiences.player.speedAria(speedText)}
           title={t.experiences.player.speed}
-          className="ml-1 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 font-mono text-[12px] tabular-nums text-muted-foreground ring-1 ring-inset ring-border outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-1 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[12px] tabular-nums text-muted-foreground ring-1 ring-inset ring-border outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Gauge className="size-3.5" /> {speedText}×
         </button>

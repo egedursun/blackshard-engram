@@ -161,7 +161,7 @@ export function ModelTab({
                   onSelect={() => patch({ codexModel: m.id })}
                   title={m.name}
                   note={m.description ?? m.id}
-                  meta={formatContext(m.contextWindow) && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextWindow)}</span>}
+                  meta={formatContext(m.contextWindow) && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextWindow)}</span>}
                 />
               ))}
             </div>

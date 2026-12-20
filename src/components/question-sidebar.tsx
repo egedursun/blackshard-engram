@@ -78,7 +78,7 @@ const QuestionRow = memo(function QuestionRow({ question, status, selected, disa
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] leading-none text-muted-foreground">{question.id}</span>
+          <span className="text-[11.5px] leading-none text-muted-foreground tabular-nums">{t.questions.number(question.index + 1)}</span>
           {draft && <DraftBadge className="-my-1" />}
         </span>
         <span
@@ -104,7 +104,7 @@ const SidebarMap = memo(function SidebarMap({
   onSelect: (id: string) => void;
 }) {
   const cells = useMemo(
-    () => ALL_QUESTIONS.map((q) => ({ id: q.id, label: `${q.id} · ${q.text}`, status: (answers[q.id]?.status ?? "none") as MosaicStatus })),
+    () => ALL_QUESTIONS.map((q) => ({ id: q.id, label: `${t.questions.number(q.index + 1)} · ${q.text}`, status: (answers[q.id]?.status ?? "none") as MosaicStatus })),
     [answers],
   );
   const answered = Object.keys(answers).length;
@@ -204,7 +204,6 @@ function PartTree({ tree, openPart, onOpenPartChange, ctx }: { tree: QuestionPar
             <AccordionTrigger className="px-3 py-3">
               <span className="flex min-w-0 flex-1 flex-col gap-2.5">
                 <span className="flex items-baseline gap-2">
-                  <span className="rounded bg-accent px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">{part.id}</span>
                   <span className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-foreground">{part.title}</span>
                 </span>
                 <span className="flex items-center gap-3 text-[12px] font-normal text-muted-foreground">
@@ -308,7 +307,7 @@ export function QuestionSidebar({ tree, answers, drafts, selectedId, onSelect, q
                   <option value="">{t.questions.sidebar.allParts}</option>
                   {tree.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.id} · {p.title}
+                      {p.title}
                     </option>
                   ))}
                 </Select>

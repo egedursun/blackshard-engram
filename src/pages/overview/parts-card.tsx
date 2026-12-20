@@ -27,9 +27,8 @@ export function PartsCard({ answers, onOpenQuestion }: { answers: Record<string,
               <button
                 type="button"
                 onClick={() => p.firstId && onOpenQuestion(p.firstId)}
-                className="group grid w-full cursor-pointer grid-cols-[44px_minmax(0,1fr)_3.5rem] items-center gap-4 rounded-lg px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
+                className="group grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-4 rounded-lg px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="font-mono text-[12px] text-muted-foreground">{p.id}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-[14.5px] font-medium text-foreground" title={p.title}>
                     {p.title}
@@ -41,7 +40,7 @@ export function PartsCard({ answers, onOpenQuestion }: { answers: Record<string,
                     />
                   </span>
                 </span>
-                <span className="text-right font-mono text-[12px] tabular-nums text-muted-foreground group-hover:text-foreground">
+                <span className="text-right text-[12px] tabular-nums text-muted-foreground group-hover:text-foreground">
                   {formatInteger(p.answered)}/{formatInteger(p.total)}
                 </span>
               </button>

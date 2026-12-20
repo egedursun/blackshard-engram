@@ -218,7 +218,7 @@ export function EngramSheet<K extends string>({
                       <Mark mark={mark(item.key)} />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground/90">{label[item.key]}</span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{percentLabel(progress)}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{percentLabel(progress)}</span>
                   </button>
                 </li>
               );

@@ -86,7 +86,7 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
                       <Wrench className="size-3" /> {L.noTools}
                     </span>
                   )}
-                  {formatContext(m.contextLength) && <span className="w-11 text-right font-mono text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextLength)}</span>}
+                  {formatContext(m.contextLength) && <span className="w-11 text-right text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextLength)}</span>}
                 </span>
               }
             />

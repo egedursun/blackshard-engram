@@ -3,6 +3,7 @@ export const account = {
   description: "Bu kullanıcının bilgileri, şifresi ve oturum yönetimi.",
   localData: "Kullanıcı verisi bu cihazda, ayrı bir veritabanında tutulur.",
   identity: {
+    show: "Kimliği göster",
     title: "Profil kimliği",
     hint: "Bu profili tanıtan, hiç değişmeyen kimlik. Engramından içe aktarılan her yeni profil kendi kimliğini alır.",
   },

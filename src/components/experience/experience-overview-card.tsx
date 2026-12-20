@@ -89,7 +89,7 @@ export function ExperienceOverviewCard({ onOpen, onOpenExperience }: { onOpen: (
               {processing.length === 1 ? t.experiences.overview.processingOne : t.experiences.overview.processingN(processing.length)}
               {(() => {
                 const p = progressPercent(state.progress.get(processing[0].id), processing[0]);
-                return p !== null ? <span className="font-mono tabular-nums text-muted-foreground">· {t.experiences.percent(Math.floor(p))}</span> : null;
+                return p !== null ? <span className="tabular-nums text-muted-foreground">· {t.experiences.percent(Math.floor(p))}</span> : null;
               })()}
             </p>
           )}

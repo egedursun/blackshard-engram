@@ -86,7 +86,7 @@ export function Segmented<T extends string>({
             {Icon && <Icon className={cn("size-3.5 shrink-0", active && option.iconClassName)} aria-hidden="true" />}
             {option.label}
             {option.count !== undefined && (
-              <span className={cn("font-mono text-[11px] tabular-nums", active ? "text-muted-foreground" : "text-muted-foreground/80")}>
+              <span className={cn("text-[11px] tabular-nums", active ? "text-muted-foreground" : "text-muted-foreground/80")}>
                 {formatInteger(option.count)}
               </span>
             )}

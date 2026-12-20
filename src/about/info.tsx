@@ -101,7 +101,7 @@ function ReleaseAndLicense({ version }: { version: string }) {
             <p className="text-[12.5px] font-medium text-brand-lavender">{r.kicker}</p>
           </div>
           <div className="relative flex flex-wrap items-end gap-3">
-            <p className="font-mono text-[34px] leading-none sm:text-[40px] font-semibold tracking-[-0.03em] text-foreground tabular-nums">{version}</p>
+            <p className="text-[34px] leading-none sm:text-[40px] font-semibold tracking-[-0.03em] text-foreground tabular-nums">{version}</p>
             <span className={early ? "mb-1 rounded-full bg-amber-300/12 px-2.5 py-0.5 text-[11.5px] font-medium text-amber-200 ring-1 ring-inset ring-amber-300/30" : "mb-1 rounded-full bg-emerald-400/12 px-2.5 py-0.5 text-[11.5px] font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/30"}>
               {early ? r.early : r.stable}
             </span>
@@ -199,7 +199,7 @@ export function AboutInfo() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <p className="brand-text text-[24px] leading-none font-semibold tracking-[-0.02em] sm:text-[28px]">BlackShard</p>
-              <span className="rounded-full bg-foreground/[0.06] px-2.5 py-0.5 font-mono text-[12px] text-foreground/80 ring-1 ring-inset ring-border/70 tabular-nums">v{version}</span>
+              <span className="rounded-full bg-foreground/[0.06] px-2.5 py-0.5 text-[12px] text-foreground/80 ring-1 ring-inset ring-border/70 tabular-nums">v{version}</span>
             </div>
             <p className="mt-2 text-[14px] leading-5 text-foreground/80">{SLOGAN}</p>
             <p className="mt-1 text-[13px] text-muted-foreground">{BRAND_LINE}</p>

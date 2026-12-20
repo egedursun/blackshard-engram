@@ -178,7 +178,7 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
             <option value="">{t.gallery.allParts}</option>
             {QUESTION_TREE.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.id} · {p.title}
+                {p.title}
               </option>
             ))}
             {tab === "all" && <option value={STANDALONE_FILTER}>{t.gallery.standaloneTab[view.media]}</option>}

@@ -4,6 +4,7 @@ import { memoryYears, type MemoryOwners } from "@/lib/memory-when";
 import { QUESTION_BY_ID } from "@/lib/questions";
 import { prefs } from "@/lib/utils";
 import { locale, t } from "@/i18n";
+import { questionNumber } from "@/lib/questions";
 
 export type TabKey = "all" | "standalone" | "answers" | "memories" | "writings" | "experiences" | "people";
 export type MediaTab = "photos" | "videos" | "audio";
@@ -201,7 +202,7 @@ function searchText(p: Photo, titles: OwnerTitles): string {
 export function ownerLabel(p: Photo, titles: OwnerTitles): string {
   switch (p.ownerKind) {
     case "answer":
-      return p.questionId;
+      return questionNumber(p.questionId);
     case "memory":
       return titles.memories[p.ownerKey]?.label ?? t.gallery.searchTerms.memory;
     case "standalone":

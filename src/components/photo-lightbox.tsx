@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
 import { SpecterVisibility } from "@/components/specter-visibility";
 import { LightboxShell, isInFloatingPanel } from "@/components/lightbox-shell";
+import { questionNumber } from "@/lib/questions";
 
 interface Props {
   photos: Photo[];
@@ -226,7 +227,7 @@ export function PhotoLightbox({
         if (next >= 0 && next < photos.length) onIndexChange(next);
       }}
       leading={
-        <Text variant="caption" className="font-mono tabular-nums">
+        <Text variant="caption" className="tabular-nums">
           {t.photos.lightbox.position(formatInteger(index! + 1), formatInteger(photos.length))}
         </Text>
       }
@@ -308,7 +309,7 @@ export function PhotoLightbox({
               </Text>
               {question && (
                 <Text variant="caption" className="mt-1 font-mono">
-                  {photo.questionId} · {question.text}
+                  {questionNumber(photo.questionId)} · {question.text}
                 </Text>
               )}
               {isMemory && memoryOwners?.[photo.ownerKey] && (

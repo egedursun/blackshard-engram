@@ -607,7 +607,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
               {L.port}
             </label>
             <div className="flex items-center gap-2">
-              <Input id="serve-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} disabled={busy} aria-invalid={port.trim() !== "" && !portValid} className="h-9 w-[140px] font-mono tabular-nums" aria-describedby="serve-port-hint" />
+              <Input id="serve-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} disabled={busy} aria-invalid={port.trim() !== "" && !portValid} className="h-9 w-[140px] tabular-nums" aria-describedby="serve-port-hint" />
               <Button type="submit" variant="outline" size="sm" className="h-9" disabled={busy || !portChanged}>
                 {L.applyPort}
               </Button>

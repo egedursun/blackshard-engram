@@ -32,7 +32,7 @@ export const ExperienceListItem = memo(function ExperienceListItem({
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="truncate text-[14px] font-medium text-foreground">{experienceShortDate(e.occurredOn)}</span>
-          {time && <span className="font-mono text-[12px] text-muted-foreground tabular-nums">{time}</span>}
+          {time && <span className="text-[12px] text-muted-foreground tabular-nums">{time}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted-foreground tabular-nums">
           {e.source === "audio" ? <AudioLines className="size-3" /> : <FileText className="size-3" />}

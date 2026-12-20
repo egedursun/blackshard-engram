@@ -130,7 +130,7 @@ export function OverviewPage({
   const photoStats = usePhotoStats(photos);
   const voiceState = !voiceModel?.ready ? "model" : !voiceClone ? "sample" : "ready";
   const mosaic = useMemo(
-    () => ALL_QUESTIONS.map((q) => ({ id: q.id, label: `${q.id} · ${q.text}`, status: (answers[q.id]?.status ?? "none") as MosaicStatus })),
+    () => ALL_QUESTIONS.map((q) => ({ id: q.id, label: `${t.questions.number(q.index + 1)} · ${q.text}`, status: (answers[q.id]?.status ?? "none") as MosaicStatus })),
     [answers],
   );
 

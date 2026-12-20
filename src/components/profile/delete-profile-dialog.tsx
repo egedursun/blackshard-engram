@@ -87,7 +87,7 @@ export function DeleteProfileDialog({ profile, onClose, onDeleted }: { profile: 
 
             <div className="mt-1 flex items-center gap-3 rounded-xl bg-background/50 px-3.5 py-2.5 ring-1 ring-inset ring-border/70">
               <RingProgress value={((DELETE_COUNTDOWN_SECONDS - remaining) / DELETE_COUNTDOWN_SECONDS) * 100} size={34} stroke={3}>
-                <span className="font-mono text-[11px] tabular-nums text-foreground">{remaining}</span>
+                <span className="text-[11px] tabular-nums text-foreground">{remaining}</span>
               </RingProgress>
               <p className="text-[12.5px] leading-5 text-muted-foreground">
                 {remaining > 0 ? t.profiles.remove.countdown(remaining) : t.profiles.remove.ready}

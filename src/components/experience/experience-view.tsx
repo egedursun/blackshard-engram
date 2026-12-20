@@ -27,7 +27,7 @@ function ProgressCard({ experience, progress }: { experience: Experience; progre
         <span className="flex items-center gap-2 text-[13.5px] font-medium text-foreground">
           <Loader2 className="size-4 animate-spin text-brand-cyan" /> {stageLabel(progress, experience)}
         </span>
-        {percent !== null && <span className="font-mono text-[13px] tabular-nums text-foreground/90">{t.experiences.percent(Math.floor(percent))}</span>}
+        {percent !== null && <span className="text-[13px] tabular-nums text-foreground/90">{t.experiences.percent(Math.floor(percent))}</span>}
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
         {percent === null ? (
@@ -210,7 +210,7 @@ export function ExperienceView({
             <p className="text-[13px] text-muted-foreground">{experienceWeekday(experience.occurredOn)}</p>
             <h2 className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-[26px] leading-tight font-semibold tracking-tight text-foreground">
               {experienceDate(experience.occurredOn)}
-              {experience.startTime && <span className="font-mono text-[20px] font-normal text-muted-foreground tabular-nums">{experienceTime(experience.startTime)}</span>}
+              {experience.startTime && <span className="text-[20px] font-normal text-muted-foreground tabular-nums">{experienceTime(experience.startTime)}</span>}
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-1">

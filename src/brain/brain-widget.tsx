@@ -74,7 +74,7 @@ export function BrainWidget() {
         {state !== "ready" && (
           <span className="absolute inset-0 grid place-items-center">
             {state === "unsupported" ? (
-              <span className="font-mono text-[18px] font-semibold tabular-nums text-foreground">{label}</span>
+              <span className="text-[18px] font-semibold tabular-nums text-foreground">{label}</span>
             ) : (
               <span className="size-12 animate-pulse rounded-full bg-[radial-gradient(circle,rgba(139,92,246,.35),transparent_70%)]" />
             )}

@@ -61,7 +61,7 @@ function SongPending({ block }: { block: ChatToolBlock }) {
             <span className="block truncate text-[13px] font-medium text-foreground/90">{title || label}</span>
             <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
               <span className="truncate">{label}</span>
-              {percent !== null && <span className="font-mono tabular-nums">{percent}%</span>}
+              {percent !== null && <span className="tabular-nums">{percent}%</span>}
             </span>
           </span>
           <span className="flex h-6 shrink-0 items-end gap-[3px]" aria-hidden="true">
@@ -156,7 +156,7 @@ function Player({ item }: { item: ArchiveItem }) {
         </button>
       </div>
       <div className="flex items-center gap-2.5 px-3.5 pb-3">
-        <span className="w-9 shrink-0 text-right font-mono text-[11px] text-muted-foreground tabular-nums">{formatClock(current * 1000)}</span>
+        <span className="w-9 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{formatClock(current * 1000)}</span>
         <span className="relative h-4 flex-1">
           <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-border/60" aria-hidden="true" />
           <span className="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-gradient-to-r from-brand-violet via-brand-cyan to-brand-pink" style={{ width: `${progress}%` }} aria-hidden="true" />
@@ -177,7 +177,7 @@ function Player({ item }: { item: ArchiveItem }) {
             className="absolute inset-0 w-full cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-default [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-ring"
           />
         </span>
-        <span className="w-9 shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">{formatClock(duration * 1000)}</span>
+        <span className="w-9 shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatClock(duration * 1000)}</span>
       </div>
       <SaveNotice save={save} bytes={item.bytes} className="px-3.5 pb-3" />
       {open && <ArchiveDetail item={item} onClose={() => setOpen(false)} />}

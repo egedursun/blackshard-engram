@@ -34,12 +34,12 @@ function TranscriptionProgress({ percent, startedAt }: { percent: number; starte
       <div className="min-w-0 space-y-1.5">
         <Text variant="h3">{t.questions.entry.transcribing.title}</Text>
         <Text variant="small">{t.questions.entry.transcribing.body}</Text>
-        <Text variant="caption" className="font-mono tabular-nums">
+        <Text variant="caption" className="tabular-nums">
           {t.questions.entry.transcribing.elapsed(formatClock(elapsed))}
         </Text>
       </div>
       <RingProgress value={percent} size={72} stroke={5} className="shrink-0">
-        <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">{formatPercent(percent)}</span>
+        <span className="text-[15px] font-semibold tabular-nums text-foreground">{formatPercent(percent)}</span>
       </RingProgress>
     </div>
   );
@@ -62,7 +62,7 @@ function LiveRecording({ elapsedMs, wave, stopping, onStop, onCancel }: { elapse
           </span>
         </RingProgress>
         <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex items-baseline gap-2 font-mono tabular-nums" role="timer" aria-live="off">
+          <div className="flex items-baseline gap-2 tabular-nums" role="timer" aria-live="off">
             <span className="text-[32px] leading-none font-semibold tracking-tight">{formatClock(elapsedMs)}</span>
             <span className="text-[14px] text-muted-foreground">/ {formatClock(MAX_DURATION_MS_CLIENT)}</span>
           </div>

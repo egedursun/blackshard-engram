@@ -241,7 +241,7 @@ export function GatewayProgress({ downloaded, total }: { downloaded: number; tot
         <span className="flex min-w-0 items-center gap-2 text-foreground/90">
           <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" /> <span className="truncate">{t.chat.connections.gateway}</span>
         </span>
-        <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
+        <span className="shrink-0 tabular-nums text-muted-foreground">
           {t.chat.percent(pct)}
           {total > 0 ? ` · ${mb(downloaded)}/${mb(total)} MB` : ""}
         </span>

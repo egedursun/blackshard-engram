@@ -23,7 +23,7 @@ export function EngramTransferProgress({ op, transfer, onCancel, cancelling, can
             <Loader2 className="size-4 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />
             <span className="truncate">{cancelling ? t.engram.phase.cancelling : label}</span>
           </span>
-          {percent !== null && <span className="shrink-0 font-mono text-[13px] tabular-nums text-foreground">{formatPercent(Math.floor(percent))}</span>}
+          {percent !== null && <span className="shrink-0 text-[13px] tabular-nums text-foreground">{formatPercent(Math.floor(percent))}</span>}
         </div>
         <div
           role="progressbar"

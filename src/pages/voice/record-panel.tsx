@@ -84,7 +84,7 @@ export function RecordPanel({
 
       {phase === "recording" ? (
         <div className="space-y-4">
-          <div className="flex items-baseline gap-2 font-mono tabular-nums">
+          <div className="flex items-baseline gap-2 tabular-nums">
             <span className="relative mr-1 flex size-2.5 self-center">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive/70" />
               <span className="relative inline-flex size-2.5 rounded-full bg-destructive" />

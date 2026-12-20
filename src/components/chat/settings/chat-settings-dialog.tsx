@@ -184,7 +184,7 @@ export function ChatSettingsDialog({
                     <span className="min-w-0 flex-1 truncate text-left max-md:flex-none max-md:overflow-visible">{L.tabs[item.key]}</span>
                     {item.key === "connection" && connections.ready && <span className={cn("size-1.5 shrink-0 rounded-full", connections.anyConnected ? "bg-success" : "bg-warning")} aria-hidden="true" />}
                     {item.key === "model" && connections.ready && !providerReady && <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />}
-                    {item.key === "tools" && tools.servers && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{tools.activeCount}</span>}
+                    {item.key === "tools" && tools.servers && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{tools.activeCount}</span>}
                     {item.key === "server" && serveStatus?.config.enabled && <span className={cn("size-1.5 shrink-0 rounded-full", serveStatus.error ? "bg-destructive" : serveStatus.blocker ? "bg-warning" : serveStatus.running ? "bg-success" : "bg-muted-foreground/60")} aria-hidden="true" />}
                   </button>
                 </Fragment>

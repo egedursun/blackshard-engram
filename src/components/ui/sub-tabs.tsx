@@ -42,7 +42,7 @@ export function SubTabs<T extends string>({ value, tabs, onChange, label, disabl
             )}
           >
             {tab.label}
-            {tab.count !== undefined && <span className={cn("rounded-full px-1.5 py-px font-mono text-[11px] tabular-nums", on ? "bg-brand-violet/15 text-brand-lavender" : "bg-muted/60 text-muted-foreground")}>{formatInteger(tab.count)}</span>}
+            {tab.count !== undefined && <span className={cn("rounded-full px-1.5 py-px text-[11px] tabular-nums", on ? "bg-brand-violet/15 text-brand-lavender" : "bg-muted/60 text-muted-foreground")}>{formatInteger(tab.count)}</span>}
           </button>
         );
       })}

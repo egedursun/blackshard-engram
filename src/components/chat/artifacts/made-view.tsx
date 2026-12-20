@@ -141,7 +141,7 @@ export function MadeView({ id, panel }: { id: string; panel: ArtifactPanel }) {
               {facts.map(([label, value]) => (
                 <div key={label} className="contents">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className={cn("whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]", (label === D.seed || label === D.where) && "font-mono tabular-nums")}>{value}</dd>
+                  <dd className={cn("whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]", (label === D.seed || label === D.where) && "tabular-nums")}>{value}</dd>
                 </div>
               ))}
             </dl>

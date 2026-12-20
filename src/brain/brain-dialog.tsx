@@ -26,7 +26,7 @@ function RegionRow({ state, selected, onSelect, onGo }: { state: RegionState; se
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">
             <span className="truncate text-[13.5px] font-medium text-foreground">{regionTitle(state)}</span>
-            <span className={cn("shrink-0 font-mono text-[12px] tabular-nums", full ? "text-foreground" : "text-muted-foreground")}>{percentLabel(fraction)}</span>
+            <span className={cn("shrink-0 text-[12px] tabular-nums", full ? "text-foreground" : "text-muted-foreground")}>{percentLabel(fraction)}</span>
           </span>
           <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/[0.07]">
             <span className="block h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${Math.max(fraction > 0 ? 1.5 : 0, fraction * 100)}%`, background: region.color }} />

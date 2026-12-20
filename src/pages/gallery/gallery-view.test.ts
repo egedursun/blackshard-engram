@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
-import { ALL_QUESTIONS } from "@/lib/questions";
+import { ALL_QUESTIONS, questionNumber } from "@/lib/questions";
 import { formatMemoryDate } from "@/lib/format";
 import { prefs } from "@/lib/utils";
 import { media, photo } from "@/test/engram-fixtures";
@@ -126,9 +126,9 @@ describe("filterPhotos", () => {
   test("owner labels fall back to the kind name", () => {
     setDeviceLanguage("en");
     const list = photos();
-    expect(list.map((p) => ownerLabel(p, titles))).toEqual([formatMemoryDate("2010-08-01"), t.gallery.undated, "2001–2003 yazları", q().id, "Anneme mektup", "Toplantı", "Ayşe", "Köy hikâyesi"]);
+    expect(list.map((p) => ownerLabel(p, titles))).toEqual([formatMemoryDate("2010-08-01"), t.gallery.undated, "2001–2003 yazları", questionNumber(q().id), "Anneme mektup", "Toplantı", "Ayşe", "Köy hikâyesi"]);
     const empty: OwnerTitles = { writings: {}, experiences: {}, memories: {}, people: {}, anecdotes: {} };
-    expect(list.slice(2).map((p) => ownerLabel(p, empty))).toEqual([t.gallery.searchTerms.memory, q().id, t.gallery.writing, t.gallery.experience, t.gallery.person, t.gallery.anecdote]);
+    expect(list.slice(2).map((p) => ownerLabel(p, empty))).toEqual([t.gallery.searchTerms.memory, questionNumber(q().id), t.gallery.writing, t.gallery.experience, t.gallery.person, t.gallery.anecdote]);
   });
 
   test("videos and audio come from media items and are searchable by file name", () => {

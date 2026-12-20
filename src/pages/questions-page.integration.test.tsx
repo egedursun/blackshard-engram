@@ -283,7 +283,7 @@ describe("question navigation", () => {
     expect(view().getByRole("button", { name: t.questions.view.next })).toBeDisabled();
     await user.type(screen.getByRole("searchbox", { name: t.questions.sidebar.searchLabel }), Q()[1].id);
     await waitFor(() => expect(screen.getByText(t.questions.sidebar.countFiltered(1, Q().length))).toBeInTheDocument());
-    await user.click(within(document.querySelector("aside")!).getAllByRole("button", { name: new RegExp(Q()[1].id) }).at(-1)!);
+    await user.click(within(document.querySelector("aside")!).getAllByRole("button", { name: new RegExp(t.questions.number(Q()[1].index + 1)) }).at(-1)!);
     expect(view().getByRole("heading", { level: 1, name: Q()[1].text })).toBeInTheDocument();
     await user.clear(screen.getByRole("searchbox", { name: t.questions.sidebar.searchLabel }));
     await user.type(screen.getByRole("searchbox", { name: t.questions.sidebar.searchLabel }), "zzzzzz-nothing");

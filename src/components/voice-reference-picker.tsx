@@ -311,7 +311,7 @@ export function VoiceReferencePicker({
                           )}
                           <span className={cn(c.kind === "answer" && "font-mono")}>{c.label}</span>
                         </span>
-                        <span className="font-mono tabular-nums">{formatClock(c.durationMs)}</span>
+                        <span className="tabular-nums">{formatClock(c.durationMs)}</span>
                         {(c.fit === "short" || c.fit === "tooShort") && <FitChip fit={c.fit} />}
                       </span>
                       {c.context && <span className="line-clamp-1 block text-[12.5px] text-muted-foreground">{c.context}</span>}

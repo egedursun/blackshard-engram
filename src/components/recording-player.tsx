@@ -136,7 +136,7 @@ export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
           <RotateCw className="size-4" />
         </button>
 
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-1 px-1 font-mono text-[11.5px] whitespace-nowrap tabular-nums text-muted-foreground @[26rem]:justify-between @[26rem]:text-[12px]">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1 px-1 text-[11.5px] whitespace-nowrap tabular-nums text-muted-foreground @[26rem]:justify-between @[26rem]:text-[12px]">
           <span className="text-foreground/90">{formatClock(current * 1000)}</span>
           <span className="@[26rem]:hidden" aria-hidden="true">/</span>
           <span>{formatClock(duration * 1000)}</span>
@@ -149,7 +149,7 @@ export function RecordingPlayer({ adapter, version, autoPlay = false }: Props) {
           aria-label={t.questions.player.speedValue(SPEEDS[speedIndex].toLocaleString(locale()))}
           title={t.questions.player.speed}
           className={cn(
-            "h-8 min-w-[46px] shrink-0 cursor-pointer rounded-lg px-2 font-mono text-[12px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 @[26rem]:h-9 @[26rem]:min-w-[56px] @[26rem]:px-2.5 @[26rem]:text-[12.5px]",
+            "h-8 min-w-[46px] shrink-0 cursor-pointer rounded-lg px-2 text-[12px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 @[26rem]:h-9 @[26rem]:min-w-[56px] @[26rem]:px-2.5 @[26rem]:text-[12.5px]",
             speedIndex === 1
               ? "bg-transparent text-foreground/85 ring-1 ring-inset ring-border hover:bg-accent/60 hover:text-foreground"
               : "bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30",

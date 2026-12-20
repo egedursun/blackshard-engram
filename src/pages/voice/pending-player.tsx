@@ -46,7 +46,7 @@ export function PendingPlayer({ samples }: { samples: Float32Array }) {
         >
           {playing ? <Pause className="size-4 fill-current" /> : <Play className="ml-0.5 size-4 fill-current" />}
         </button>
-        <span className="font-mono text-[12px] text-muted-foreground tabular-nums">{formatClock(durationMs)}</span>
+        <span className="text-[12px] text-muted-foreground tabular-nums">{formatClock(durationMs)}</span>
       </div>
       <audio
         ref={audioRef}
