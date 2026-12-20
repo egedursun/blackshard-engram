@@ -240,6 +240,14 @@ pub fn get(conn: &Connection, key: &str) -> AppResult<Option<Entry>> {
     Ok(conn.query_row(&format!("{} WHERE {} = ?1", select(kind), id_column(kind)), params![id], map(kind)).optional()?)
 }
 
+pub fn of_artifact(conn: &Connection, artifact_id: &str) -> AppResult<Option<Entry>> {
+    let id: Option<String> = conn.query_row("SELECT id FROM post_writings WHERE artifact_id = ?1", params![artifact_id.trim()], |r| r.get(0)).optional()?;
+    match id {
+        Some(id) => get(conn, &format!("{}:{id}", Kind::Writing.as_str())),
+        None => Ok(None),
+    }
+}
+
 pub fn all(conn: &Connection, kind: Kind) -> AppResult<Vec<Entry>> {
     let mut stmt = conn.prepare(&select(kind))?;
     let rows = stmt.query_map([], map(kind))?;

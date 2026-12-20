@@ -92,7 +92,11 @@ pub async fn post_get(state: State<'_, AppState>, key: String) -> AppResult<Post
     let tenant = state.active_data()?;
     blocking(move || {
         let conn = tenant.conn()?;
-        let entry = post::get(&conn, &key)?.ok_or_else(|| AppError::Validation(crate::t!("core.post.not_found", key = key)))?;
+        let found = match key.trim().strip_prefix("artifact:") {
+            Some(artifact) => post::of_artifact(&conn, artifact)?,
+            None => post::get(&conn, &key)?,
+        };
+        let entry = found.ok_or_else(|| AppError::Validation(crate::t!("core.post.not_found", key = key)))?;
         item(&conn, entry, true)
     })
     .await
