@@ -69,7 +69,7 @@ pub fn guide(scope: Scope) -> Value {
                 "files_of_a_record": { "query": { "term": { "record_key": "<kind:record_id>" } }, "collapse": { "field": "media_id" } }
             }
         }),
-        Scope::Agent => json!({ "purpose": "What can be seen and heard in videos and recordings people sent the digital clone after its identity snapshot, written by local perception models. Searched through received_search." }),
+        Scope::Agent => json!({ "purpose": "What can be seen and heard in videos and recordings people sent the digital clone after the person was cloned, written by local perception models. Searched through received_search." }),
     }
 }
 

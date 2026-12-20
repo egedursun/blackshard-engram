@@ -53,7 +53,7 @@ fn guide() -> Value {
             "updated_at": "Last change (epoch milliseconds).",
             "tags": schema::TAGS_GUIDE,
             "rol / yakinlik": "person: where they stand to the person you embody (partner, ust = above, esit = equal, alt = below) and how close they are (yakin = close, uzak = distant, hasim = an adversary), if known.",
-            "kesit": "önce = from the person's life before the identity snapshot; sonra = learned after it: a person record with person_ref is what changed about that person and is used instead of the old values; one without person_ref is someone met after the snapshot; an anecdote is something someone told the clone about the person.",
+            "kesit": "önce = from the person's life before they were cloned; sonra = learned after that: a person record with person_ref is what changed about that person and is used instead of the old values; one without person_ref is someone met after the cloning; an anecdote is something someone told the clone about the person.",
             "person_ref": "Only for kind person with kesit sonra: the record_id of the person it updates.",
             "speaker / speaker_name / session_id / source": "Only for kesit sonra: who it belongs to, the conversation it came from and how it arrived. Results already contain only what you may see."
         },
