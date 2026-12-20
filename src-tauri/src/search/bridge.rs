@@ -14,7 +14,7 @@ use crate::procs;
 
 const START_TIMEOUT: Duration = Duration::from_secs(90);
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
-const READ_ONLY_DISABLED: &str = "GenericOpenSearchApiTool,GetShardsTool,ClusterHealthTool";
+const READ_ONLY_DISABLED: &str = "GenericOpenSearchApiTool,GetShardsTool,ClusterHealthTool,ExplainTool";
 
 pub struct Bridge {
     client: RunningService<RoleClient, ()>,

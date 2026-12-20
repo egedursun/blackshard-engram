@@ -101,13 +101,26 @@ pub struct SpeakerCell {
     written: Mutex<Vec<String>>,
     work: Mutex<Option<String>>,
     stop: Mutex<Option<tokio_util::sync::CancellationToken>>,
+    scope: Option<String>,
 }
 
 impl SpeakerCell {
     pub fn new(speaker: Option<String>, locked: bool) -> Arc<Self> {
+        Self::make(speaker, locked, None)
+    }
+
+    pub fn bound(speaker: Option<String>, locked: bool, scope: String) -> Arc<Self> {
+        Self::make(speaker, locked, Some(scope))
+    }
+
+    fn make(speaker: Option<String>, locked: bool, scope: Option<String>) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None) })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), scope })
+    }
+
+    pub fn plain(&self) -> Option<String> {
+        crate::state::lock(&self.value).0.clone()
     }
 
     pub fn set_work(&self, session: Option<String>) {
@@ -142,7 +155,7 @@ impl SpeakerCell {
     }
 
     pub fn get(&self) -> Option<String> {
-        crate::state::lock(&self.value).0.clone()
+        self.plain().map(|name| scoped(&name, self.scope.as_deref()))
     }
 
     fn set(&self, speaker: Option<String>) -> Result<bool, String> {
@@ -295,6 +308,14 @@ pub fn clean_speaker(raw: &str) -> Option<String> {
     let flat: String = raw.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(MAX_SPEAKER).collect();
     let flat = flat.trim().to_string();
     (!flat.is_empty()).then_some(flat)
+}
+
+pub fn scoped(name: &str, scope: Option<&str>) -> String {
+    let Some(suffix) = scope.filter(|s| !s.is_empty()) else { return name.to_string() };
+    let room = MAX_SPEAKER.saturating_sub(suffix.chars().count());
+    let mut out: String = name.chars().take(room).collect::<String>().trim_end().to_string();
+    out.push_str(suffix);
+    out
 }
 
 pub fn speaker_key(name: &str) -> String {

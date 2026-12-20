@@ -457,7 +457,7 @@ struct KeySpeaker<R: tauri::Runtime = tauri::Wry> {
 
 impl<R: tauri::Runtime> KeySpeaker<R> {
     fn persist(&self) {
-        let now = self.cell.get();
+        let now = self.cell.plain();
         if now == self.known {
             return;
         }
@@ -465,7 +465,7 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
             if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
                 crate::alerts::emit_all(&self.app, STATUS_EVENT, ());
             }
-            if let Some(name) = now.as_deref() {
+            if let Some(name) = self.cell.get().as_deref() {
                 let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0) | crate::agent::songs::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
                 if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) || drawn {
                     self.app.state::<AppState>().search.agent_changed();
@@ -506,11 +506,12 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
     }
     let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(|e| unavailable(e.to_string()))?;
+    let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(|e| unavailable(e.to_string()))?;
     let (speaker, mut keep) = match parsed.user.clone() {
-        Some(user) => (crate::agent::SpeakerCell::new(Some(user), true), None),
+        Some(user) => (crate::agent::SpeakerCell::bound(Some(user), true, scope), None),
         None => {
             let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(|e| unavailable(e.to_string()))?;
-            let cell = crate::agent::SpeakerCell::new(known.clone(), false);
+            let cell = crate::agent::SpeakerCell::bound(known.clone(), false, scope);
             let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
             (cell, Some(keep))
         }
@@ -525,7 +526,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let options = parsed.options;
     let tools = if options.tools_off {
-        let memory = state.search.memory_tools_for(&data.profile_id).ok_or_else(|| unavailable(crate::t!("core.commands.chat.memory_not_ready")))?;
+        let memory = state.search.memory_tools_for(&data.profile_id).ok_or_else(|| unavailable(crate::t!("core.commands.chat.memory_not_ready")))?.with_caller(caller.clone());
         Arc::new(crate::tools::Toolbox::memory_only(memory))
     } else {
         tools

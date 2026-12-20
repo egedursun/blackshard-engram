@@ -4,6 +4,17 @@ use crate::i18n::{t_in, Lang};
 
 pub const SCHEMA_VERSION: u32 = 4;
 
+pub const KESIT: &str = "kesit";
+pub const AFTER: &str = "sonra";
+
+pub fn after_snapshot() -> Value {
+    json!({ "term": { KESIT: AFTER } })
+}
+
+pub fn before_only() -> Value {
+    json!({ "bool": { "must_not": [after_snapshot()] } })
+}
+
 pub const TAGS_GUIDE: &str = "Ids of the life-story fields (from the person's interview schema) this chunk is about, chosen by a local model; empty when the content has none of the person's own words. Used to decide what each Specter may see.";
 
 pub fn text_alias(profile_id: &str) -> String {

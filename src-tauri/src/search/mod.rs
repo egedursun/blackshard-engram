@@ -14,6 +14,7 @@ pub mod scopes;
 pub mod specter_scope;
 pub mod tags;
 pub mod secure;
+pub mod sight;
 #[cfg(test)]
 mod integration;
 

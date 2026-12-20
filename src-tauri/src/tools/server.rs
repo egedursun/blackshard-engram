@@ -23,14 +23,14 @@ impl Running {
     }
 }
 
-fn token(master: &[u8; 32], session: &str) -> String {
+pub(crate) fn token(master: &[u8; 32], session: &str) -> String {
     use hmac::Mac;
     let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(master).expect("any key length works");
     mac.update(session.as_bytes());
     hex::encode(mac.finalize().into_bytes())
 }
 
-fn admitted(master: &[u8; 32], path: &str) -> bool {
+pub(crate) fn admitted(master: &[u8; 32], path: &str) -> bool {
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
     match (segments.first(), segments.get(1), segments.get(2)) {
         (Some(given), Some(&"s"), Some(session)) => {
@@ -46,7 +46,7 @@ struct Handler {
     hub: Hub,
 }
 
-fn caller_of(context: &RequestContext<RoleServer>) -> Option<crate::agent::Caller> {
+pub(crate) fn caller_of(context: &RequestContext<RoleServer>) -> Option<crate::agent::Caller> {
     let parts = context.extensions.get::<http::request::Parts>()?;
     let segments: Vec<&str> = parts.uri.path().split('/').filter(|s| !s.is_empty()).collect();
     let pos = segments.iter().position(|s| *s == "s")?;
