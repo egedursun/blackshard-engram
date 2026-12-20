@@ -74,7 +74,6 @@ describe.each(["tr", "en"] as const)("experiences page (%s)", (lang) => {
     renderPage();
     expect(await aside().findByText(t.experiences.page.loadFailed)).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: t.common.loading })).not.toBeInTheDocument();
-    expect(aside().getByText(t.ui.loadError.valueUnknown)).toBeInTheDocument();
     fail = false;
     await userEvent.click(aside().getByRole("button", { name: t.common.retry }));
     await waitFor(() => expect(aside().queryByText(t.experiences.page.loadFailed)).not.toBeInTheDocument());

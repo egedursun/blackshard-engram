@@ -25,7 +25,7 @@ import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/media-context";
-import { ErrorValue, LoadError, LoadNotice } from "@/components/ui/load-error";
+import { LoadError, LoadNotice } from "@/components/ui/load-error";
 import { NoResults } from "@/components/ui/no-results";
 import { Delayed, DetailSkeleton, ListSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
 
@@ -317,7 +317,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
             }}
             status={
               <>
-                {!loaded ? (state.error ? <ErrorValue /> : <ValueSkeleton className="w-20" />) : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
+                {!loaded ? (state.error ? null : <ValueSkeleton className="w-20" />) : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
                 {searchFailed && <span className="text-destructive"> · {t.experiences.page.searchFailed}</span>}
               </>
             }

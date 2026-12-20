@@ -294,7 +294,7 @@ export const collective = {
   },
   states: {
     retry: "Yeniden dene",
-    unreachable: { title: "Collective'e ulaşılamıyor", body: (detail: string) => `${detail} Bağlantı gelince bu sayfa kendiliğinden yenilenir.` },
+    unreachable: { title: "Collective'e ulaşılamıyor", hint: "Bağlantı gelince bu sayfa kendiliğinden yenilenir.", body: (detail: string) => `${detail} Bağlantı gelince bu sayfa kendiliğinden yenilenir.` },
     balanceOut: { title: "Bakiyen bittiği için sync durdu", body: `Kopyan silinmez; depolaması rezervasyondan ödenir. Bakiye eklenince sync kaldığı yerden devam eder. ${R.balanceGraceDays} gün içinde bakiye eklenmezse bu anahtarın ödediği kopyalar silinir.` },
     reservationShort: { title: "Bakiyen yetmediği için sync durdu", body: "Kopyanın yeni boyutu için depolama rezervasyonu ayrılamadı, bu yüzden hiçbir şey yüklenmedi. Bakiye eklenince sync kaldığı yerden devam eder." },
     remoteDeleted: { title: "Collective'deki kopyan başka bir yerden silindi", body: "Bilgisayarındaki profil olduğu gibi duruyor. İstersen Cloud Sync'i yeniden başlatıp her şeyi baştan yükleyebilirsin." },

@@ -19,15 +19,7 @@ export function LoadError({ title, detail, onRetry, compact = false, className }
           <RotateCcw /> {t.common.retry}
         </Button>
       )}
-      {detail && (
-        <details className="group mt-1 max-w-md text-[12px] text-muted-foreground">
-          <summary className="cursor-pointer list-none rounded-md px-2 py-1 outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3 [&::-webkit-details-marker]:hidden">
-            <span className="group-open:hidden">{U.showDetail}</span>
-            <span className="hidden group-open:inline">{U.hideDetail}</span>
-          </summary>
-          <p className="mt-1 rounded-lg bg-muted/40 px-3 py-2 text-left font-mono text-[11.5px] leading-5 [overflow-wrap:anywhere]">{detail}</p>
-        </details>
-      )}
+      {detail && <DetailFold detail={detail} className="mt-1 max-w-md [&_p]:rounded-lg [&_p]:bg-muted/40 [&_p]:px-3 [&_p]:py-2 [&_p]:text-left [&_summary]:mx-auto [&_summary]:px-2 [&_summary]:py-1" />}
     </div>
   );
 }
@@ -41,7 +33,6 @@ export function ErrorValue({ className }: { className?: string }) {
 }
 
 export function LoadNotice({ title, detail, onRetry, className }: { title: string; detail?: string | null; onRetry?: () => void; className?: string }) {
-  const U = t.ui.loadError;
   return (
     <div role="alert" className={cn("rounded-lg bg-destructive/[0.06] px-3 py-2 ring-1 ring-inset ring-destructive/25", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-5">
@@ -54,15 +45,7 @@ export function LoadNotice({ title, detail, onRetry, className }: { title: strin
           </button>
         )}
       </div>
-      {detail && (
-        <details className="group pl-[22px] text-[12px] text-muted-foreground">
-          <summary className="w-fit cursor-pointer list-none rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3 [&::-webkit-details-marker]:hidden">
-            <span className="group-open:hidden">{U.showDetail}</span>
-            <span className="hidden group-open:inline">{U.hideDetail}</span>
-          </summary>
-          <p className="mt-1 font-mono text-[11.5px] leading-5 [overflow-wrap:anywhere]">{detail}</p>
-        </details>
-      )}
+      {detail && <DetailFold detail={detail} className="pl-[22px]" />}
     </div>
   );
 }
@@ -72,5 +55,18 @@ export function PanelError({ title, detail, onRetry }: { title: string; detail: 
     <div className="grid min-h-[420px] place-items-center rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70">
       <LoadError title={title} detail={detail} onRetry={onRetry} />
     </div>
+  );
+}
+
+export function DetailFold({ detail, className }: { detail: string; className?: string }) {
+  const U = t.ui.loadError;
+  return (
+    <details className={cn("group text-[12px] text-muted-foreground", className)}>
+      <summary className="w-fit cursor-pointer list-none rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3 [&::-webkit-details-marker]:hidden">
+        <span className="group-open:hidden">{U.showDetail}</span>
+        <span className="hidden group-open:inline">{U.hideDetail}</span>
+      </summary>
+      <p className="mt-1 font-mono text-[11.5px] leading-5 [overflow-wrap:anywhere]">{detail}</p>
+    </details>
   );
 }

@@ -295,7 +295,7 @@ export const collective: Messages["collective"] = {
   },
   states: {
     retry: "Try again",
-    unreachable: { title: "Collective can't be reached", body: (detail: string) => `${detail} This page refreshes on its own once the connection is back.` },
+    unreachable: { title: "Collective can't be reached", hint: "This page refreshes on its own once the connection is back.", body: (detail: string) => `${detail} This page refreshes on its own once the connection is back.` },
     balanceOut: { title: "Sync stopped because your balance ran out", body: `Your copy isn't deleted; its storage is paid from the reservation. Once balance is added, sync continues where it stopped. If no balance is added within ${R.balanceGraceDays} days, the copies this key pays for are deleted.` },
     reservationShort: { title: "Sync stopped because your balance isn't enough", body: "The storage reservation for your copy's new size couldn't be held, so nothing was uploaded. Once balance is added, sync continues where it stopped." },
     remoteDeleted: { title: "Your copy on Collective was deleted from somewhere else", body: "The profile on your computer is untouched. If you like, start Cloud Sync again to upload everything from the start." },
