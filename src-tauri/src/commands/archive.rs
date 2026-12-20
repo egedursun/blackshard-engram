@@ -39,6 +39,7 @@ pub struct ArchiveItem {
     pub lines: Option<i64>,
     pub files: Option<i64>,
     pub excerpt: Option<String>,
+    pub head: Option<String>,
     pub svg: Option<String>,
     pub thumb: Option<String>,
     pub text_only: bool,
@@ -103,6 +104,47 @@ fn excerpt(text: &str) -> Option<String> {
     let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let cut: String = flat.chars().take(220).collect();
     (!cut.is_empty()).then(|| if flat.chars().count() > 220 { format!("{cut}…") } else { cut })
+}
+
+const HEAD_LINES: usize = 10;
+const HEAD_LINE_CHARS: usize = 120;
+const HEAD_BYTES: u64 = 4096;
+
+fn head_of(text: &str) -> Option<String> {
+    let lines: Vec<String> = text.trim_end_matches('\u{FFFD}').lines().map(str::trim_end).skip_while(|l| l.trim().is_empty()).take(HEAD_LINES).map(|l| l.chars().take(HEAD_LINE_CHARS).collect::<String>()).collect();
+    let joined = lines.join("\n");
+    let kept = joined.trim_end();
+    (!kept.is_empty()).then(|| kept.to_string())
+}
+
+fn file_head(path: &std::path::Path) -> Option<String> {
+    use std::io::Read;
+    let mut buf = Vec::new();
+    std::fs::File::open(path).ok()?.take(HEAD_BYTES).read_to_end(&mut buf).ok()?;
+    if buf.contains(&0) {
+        return None;
+    }
+    head_of(&String::from_utf8_lossy(&buf))
+}
+
+fn plain_text_name(name: &str) -> bool {
+    !matches!(crate::extract::kind_of(name), Some(crate::extract::SourceKind::Document))
+}
+
+fn fill_head(data: &UserData, conn: Option<&Connection>, item: &mut ArchiveItem) {
+    if item.head.is_some() || item.missing || !matches!(item.category.as_str(), "documents" | "code") || matches!(item.kind.as_str(), "folder" | "package" | "slides") {
+        return;
+    }
+    let readable = plain_text_name(&item.title);
+    let original = || if readable { item.path.as_deref().and_then(|p| file_head(std::path::Path::new(p))) } else { None };
+    let head = if item.side == "sent" {
+        file_head(&agent::dir(data).join(format!("{}.txt", item.id))).or_else(original)
+    } else if item.version.is_some() {
+        conn.and_then(|c| artifacts::content(c, &item.id, None).ok()).and_then(|text| head_of(&text.chars().take(HEAD_BYTES as usize).collect::<String>()))
+    } else {
+        original()
+    };
+    item.head = head;
 }
 
 fn sent_category(kind: Kind, name: &str) -> &'static str {
@@ -183,6 +225,7 @@ fn sent_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
                 lines: None,
                 files: (r.kind == Kind::Package).then_some(inside.len() as i64),
                 excerpt: excerpt(&said),
+                head: None,
                 svg: None,
                 thumb: (r.kind == Kind::Image).then(|| agent::file_path(data, &r)).flatten().map(|p| p.to_string_lossy().into_owned()),
                 text_only: r.kind == Kind::Document && r.original_name.is_none(),
@@ -232,6 +275,7 @@ fn drawing_items(data: &UserData, conn: &Connection, titles: &HashMap<String, St
                 lines: None,
                 files: None,
                 excerpt: d.depicts.clone(),
+                head: None,
                 svg: None,
                 thumb: Some(path),
                 text_only: false,
@@ -282,6 +326,7 @@ fn song_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
                 lines: None,
                 files: None,
                 excerpt: s.about.clone().or_else(|| s.lyrics.as_deref().and_then(|l| excerpt(&l.lines().filter(|line| !line.trim_start().starts_with('[')).collect::<Vec<_>>().join(" ")))),
+                head: None,
                 svg: None,
                 thumb: None,
                 text_only: false,
@@ -332,6 +377,7 @@ fn made_items(data: &UserData, conn: &Connection, titles: &HashMap<String, Strin
                 lines: Some(a.lines),
                 files: None,
                 excerpt: None,
+                head: None,
                 svg: (a.kind == "svg").then(|| body.clone()),
                 thumb: None,
                 text_only: false,
@@ -495,6 +541,7 @@ fn file_items(conn: &Connection, titles: &HashMap<String, String>, deep: bool) -
                 lines: None,
                 files: None,
                 excerpt: None,
+                head: None,
                 svg: None,
                 text_only: false,
                 prompt: None,
@@ -588,8 +635,10 @@ pub fn page(data: &UserData, q: &ArchiveQuery) -> AppResult<ArchivePage> {
     let total = pool.len();
     let limit = q.limit.clamp(1, 200);
     let offset = if total > 0 && q.offset >= total { (total - 1) / limit * limit } else { q.offset };
+    let conn = data.conn().ok();
     let items = pool.into_iter().skip(offset).take(limit).map(|mut i: ArchiveItem| {
         i.speaker_name = i.speaker.as_ref().and_then(|s| names.get(s).cloned());
+        fill_head(data, conn.as_deref(), &mut i);
         i
     }).collect();
     Ok(ArchivePage { items, total, offset, counts, speakers, names, sources, listening })
@@ -856,6 +905,12 @@ mod tests {
         let text = "Length: 0:20 · loudness: average -20 dBFS, peak -3 dBFS · language: tr · speakers: 2.\n\nSpeech:\n[0:00–0:04] Speaker 1: Merhaba.\n[0:05–0:09] Speaker 2: Kapadokya'ya gidiyoruz.\n\nNo speech: 0:09–0:20.";
         assert_eq!(transcript_text(text), "Merhaba. Kapadokya'ya gidiyoruz.");
         assert_eq!(excerpt(&"a ".repeat(200)).map(|e| e.ends_with('…')), Some(true));
+        let long = format!("\n\n{}\n{}", "x".repeat(300), (1..=20).map(|n| n.to_string()).collect::<Vec<_>>().join("\n"));
+        let head = head_of(&long).unwrap();
+        assert_eq!(head.lines().count(), HEAD_LINES, "a preview keeps only the first lines");
+        assert_eq!(head.lines().next().map(|l| l.chars().count()), Some(HEAD_LINE_CHARS), "leading blank lines are skipped and long lines are cut");
+        assert_eq!(head_of("  \n \n"), None);
+        assert_eq!(head_of("a\u{FFFD}"), Some("a".into()), "a character cut at the byte limit is dropped");
         assert_eq!((sent_category(Kind::Package, "a.zip"), sent_category(Kind::File, "plan.psd"), made_category("svg"), made_category("html")), ("packages", "other", "images", "code"));
         assert_eq!((sent_category(Kind::Document, "hesap.py"), sent_category(Kind::Document, "Kira.pdf"), made_category("code"), made_category("document"), made_category("drawing"), made_category("song")), ("code", "documents", "code", "documents", "images", "audio"), "both sides share one set of categories");
         assert_eq!(tally(&[]).len(), CATEGORIES.len() + 1, "every category is counted on both sides");
@@ -924,6 +979,9 @@ mod tests {
             assert_eq!(page_of(&data, ArchiveQuery { limit: 0, ..query("sent") }).items.len(), 1, "a zero limit still shows one item");
             let made_side = page_of(&data, query("made"));
             assert_eq!(made_side.items.iter().filter(|i| i.path.as_deref() == Some(made_file.to_str().unwrap())).count(), 1);
+            assert_eq!(page.items[1].head.as_deref(), Some("Kira bedeli on bin lira"), "a sent document's tile previews its first lines");
+            assert_eq!(page.items[2].head, None, "an image has no text preview");
+            assert_eq!(made_side.items.iter().find(|i| i.path.as_deref() == Some(made_file.to_str().unwrap())).and_then(|i| i.head.as_deref()), Some("# Rapor\nKapadokya gezisi"), "a written text file previews its first lines");
             let ipc = Ipc::new(&signed.state, tauri::generate_handler![archive_list, archive_item, archive_text, archive_entries, archive_entry_text, archive_file_forget, archive_unmoved]);
             assert_eq!(ipc.call("archive_list", json!({ "query": query_json("sent") })).unwrap()["total"].as_u64(), Some(3));
             assert_eq!(ipc.call("archive_item", json!({ "id": image.id })).unwrap()["title"].as_str(), Some("deniz.jpg"));

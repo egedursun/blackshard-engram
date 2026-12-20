@@ -131,6 +131,15 @@ describe("archive page", () => {
     expect(JSON.parse(localStorage.getItem(archiveViewKey(PROFILE_ID))!)).toMatchObject({ person: base.speakers[0], source: "api", sort: "largest", pageSize: 48 });
   });
 
+  test("text tiles preview their first lines, code keeps its indentation", async () => {
+    serve([{ ...sentItems[0], id: "c".repeat(32), kind: "document", category: "code", title: "hesap.py", head: "def topla(a, b):\n    return a + b", heard: null, excerpt: null } as ArchiveItem]);
+    renderPage();
+    const button = await screen.findByRole("button", { name: t.archive.card.open("hesap.py") });
+    const preview = within(button).getByText(/def topla/);
+    expect(preview.textContent).toBe("def topla(a, b):\n    return a + b");
+    expect(preview.className).toMatch(/whitespace-pre(?!-)/);
+  });
+
   test("a remembered view that is broken falls back to the defaults", async () => {
     serve(sentItems);
     localStorage.setItem(archiveViewKey(PROFILE_ID), "{bozuk");

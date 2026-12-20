@@ -74,6 +74,7 @@ function Tile({ item }: { item: ArchiveItem }) {
         <img src={svgUrl(item.svg)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
       </span>
     );
+  else if (item.head) fill = <TextFill text={item.head} mono={item.category === "code"} />;
   else if (item.excerpt && !item.heard && (item.kind === "document" || item.kind === "code" || item.kind === "file")) fill = <TextFill text={item.excerpt} mono={item.kind === "code"} />;
   else fill = <IconFill icon={Icon} tone={item.kind === "audio" || item.kind === "song" ? "audio" : item.side === "made" ? "made" : "sent"} caption={extensionOf(item.title)} />;
 
