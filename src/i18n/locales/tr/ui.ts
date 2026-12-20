@@ -1,4 +1,16 @@
 export const ui = {
+  loadError: {
+    hint: "Bu bölüm şu an okunamadı. Yeniden denemek çoğu zaman yeter.",
+    showDetail: "Teknik ayrıntıyı göster",
+    hideDetail: "Teknik ayrıntıyı gizle",
+    valueUnknown: "Yüklenemedi",
+  },
+  noResults: {
+    searched: (noun: { one: string; other: string }) => `Aramana uyan ${noun.other} yok`,
+    filtered: (noun: { one: string; other: string }) => `Seçili filtrelere uyan ${noun.other} yok`,
+    total: (n: number, noun: { one: string; other: string }) => `Bu sekmede ${n.toLocaleString("tr-TR")} ${n === 1 ? noun.one : noun.other} var.`,
+    clearSearch: "Aramayı temizle",
+  },
   pagination: {
     label: "Sayfalar",
     previous: "Önceki sayfa",

@@ -44,6 +44,9 @@ export const experiences: Messages["experiences"] = {
   },
   page: {
     searchFailed: "Couldn't search inside transcripts",
+    loadFailed: "Couldn't load experiences",
+    refreshFailed: "Couldn't refresh the list",
+    resumeFailedTitle: "Couldn't resume unfinished transcripts",
     resumeFailed: (detail: string) => `Couldn't resume unfinished transcripts: ${detail}`,
     title: "Experiences",
     description: "Conversations from your everyday life, just as they happened. Import your recordings and transcripts.",

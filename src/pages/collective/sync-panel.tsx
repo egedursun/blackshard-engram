@@ -6,6 +6,7 @@ import { locale, t } from "@/i18n";
 import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
 import { ShardGlowIcon } from "@/components/shard-glow-icon";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -158,10 +159,10 @@ export function SyncPanel({ profileId, state, onBuy, onPause }: { profileId: str
   const [done, setDone] = useState<"started" | "removed" | null>(null);
 
   if (!status) {
-    return (
-      <p className="flex items-center gap-2 py-10 text-[12.5px] text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> {t.common.loading}
-      </p>
+    return state.error ? null : (
+      <Delayed>
+        <BlockSkeleton blocks={3} />
+      </Delayed>
     );
   }
 

@@ -4,6 +4,13 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 export const automation = {
   title: "Görevler",
   description: (name: string) => `${name} adına zamanla sürdürülen işler ve kendiliğinden başlayan konuşmalar. Dijital ikizin bunları sohbette kendisi kurar; buradan izler, düzenler ve durdurursun.`,
+  loadFailed: {
+    tasks: "Görevler yüklenemedi",
+    triggers: "Tetikleyiciler yüklenemedi",
+    proactive: "Kendiliğinden ulaşma ayarları yüklenemedi",
+    runs: "Çalışma geçmişi yüklenemedi",
+    writings: "Yazdıkları yüklenemedi",
+  },
   tiles: {
     tasks: { label: "Görevler", value: (n: number) => `${n} açık`, sub: (done: number, cancelled: number, total: number) => (total ? [`${done} bitti`, cancelled ? `${cancelled} iptal` : null, `${total} görevden`].filter(Boolean).join(" · ") : "Henüz görev yok") },
     triggers: { label: "Tetikleyiciler", value: (n: number) => `${n} etkin`, sub: (next: string | null) => (next ? `Sonraki çalışma ${next}` : "Planlanmış çalışma yok") },

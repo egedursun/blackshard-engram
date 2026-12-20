@@ -57,14 +57,15 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
   }, [tasks, triggers]);
 
   const pv = proactive.view;
+  const tileState = (data: unknown, fail: string | null) => (data !== null ? "ready" : fail ? "error" : "loading") as "ready" | "error" | "loading";
   const reaching = pv?.settings.enabled ?? false;
 
   return (
     <Page title={L.title} description={L.description(name)}>
       {error && <ErrorNote>{error}</ErrorNote>}
       <div role="tablist" aria-label={L.title} className="grid gap-3 sm:grid-cols-3">
-        <TabTile group="automation" id="tasks" active={tab === "tasks"} icon={ListChecks} label={L.tiles.tasks.label} value={L.tiles.tasks.value(summary.open)} sub={L.tiles.tasks.sub(summary.done, summary.cancelled, summary.total)} onSelect={() => select("tasks")} onKeyDown={onKeyDown} />
-        <TabTile group="automation" id="triggers" active={tab === "triggers"} icon={AlarmClock} label={L.tiles.triggers.label} value={L.tiles.triggers.value(summary.active)} sub={L.tiles.triggers.sub(summary.next)} onSelect={() => select("triggers")} onKeyDown={onKeyDown} />
+        <TabTile group="automation" id="tasks" active={tab === "tasks"} icon={ListChecks} label={L.tiles.tasks.label} value={L.tiles.tasks.value(summary.open)} sub={L.tiles.tasks.sub(summary.done, summary.cancelled, summary.total)} state={tileState(tasks, failed.tasks)} onSelect={() => select("tasks")} onKeyDown={onKeyDown} />
+        <TabTile group="automation" id="triggers" active={tab === "triggers"} icon={AlarmClock} label={L.tiles.triggers.label} value={L.tiles.triggers.value(summary.active)} sub={L.tiles.triggers.sub(summary.next)} state={tileState(triggers, failed.triggers)} onSelect={() => select("triggers")} onKeyDown={onKeyDown} />
         <TabTile
           group="automation"
           id="proactive"
@@ -73,6 +74,7 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
           label={L.tiles.proactive.label}
           value={reaching ? L.tiles.proactive.on : L.tiles.proactive.off}
           tone={reaching ? undefined : "muted"}
+          state={tileState(pv, proactive.error)}
           sub={L.tiles.proactive.sub(reaching && pv ? L.proactive.everyText(pv.settings.every, pv.settings.unit) : null, reaching && pv?.nextAt ? keepTogether(formatDateTime(pv.nextAt)) : null)}
           onSelect={() => select("proactive")}
           onKeyDown={onKeyDown}

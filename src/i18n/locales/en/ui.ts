@@ -1,6 +1,18 @@
 import type { Messages } from "../tr";
 
 export const ui: Messages["ui"] = {
+  loadError: {
+    hint: "This part couldn't be read just now. Trying again usually fixes it.",
+    showDetail: "Show technical detail",
+    hideDetail: "Hide technical detail",
+    valueUnknown: "Couldn't load",
+  },
+  noResults: {
+    searched: (noun: { one: string; other: string }) => `No ${noun.other} match your search`,
+    filtered: (noun: { one: string; other: string }) => `No ${noun.other} match the selected filters`,
+    total: (n: number, noun: { one: string; other: string }) => (n === 1 ? `There is 1 ${noun.one} here.` : `There are ${n.toLocaleString("en-US")} ${noun.other} here.`),
+    clearSearch: "Clear search",
+  },
   pagination: {
     label: "Pages",
     previous: "Previous page",

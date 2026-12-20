@@ -9,7 +9,6 @@ import { t } from "@/i18n";
 import { PageHeader } from "@/components/page-header";
 import { PAGE_CONTAINER } from "@/components/layout/page";
 import { useIsPhone } from "@/lib/use-phone";
-import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/typography";
 import { ArchiveCard } from "@/pages/archive/archive-card";
@@ -18,6 +17,9 @@ import { ArchiveToolbar } from "@/pages/archive/archive-toolbar";
 import { CATEGORY_ICONS, archiveOpenKey, archiveViewKey, filtersActive, loadView, useArchive, type ArchiveView } from "@/pages/archive/archive-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
+import { LoadError } from "@/components/ui/load-error";
+import { NoResults } from "@/components/ui/no-results";
+import { Delayed, GridSkeleton } from "@/components/ui/skeleton";
 
 export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileId: string; onOpenChat: (sessionId: string) => void; onOpenWriting?: (artifactId: string) => void }) {
   const A = t.archive;
@@ -96,16 +98,16 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
   const active = filtersActive(view);
   const items = page?.items ?? [];
   const resetFilters = () => patch({ query: "", person: "", source: "" });
-  const sideCounts = { sent: last?.counts.sent.all ?? 0, made: last?.counts.made.all ?? 0 };
-  const chips = page?.counts.shown ?? last?.counts[view.side] ?? {};
-  const sideEmpty = last !== null && sideCounts[view.side] === 0;
+  const sideCounts = last ? { sent: last.counts.sent.all, made: last.counts.made.all } : null;
+  const chips = page?.counts.shown ?? last?.counts[view.side] ?? null;
+  const sideEmpty = sideCounts !== null && sideCounts[view.side] === 0;
   const EmptyIcon = active ? SearchX : sideEmpty ? (view.side === "sent" ? Inbox : Sparkles) : CATEGORY_ICONS[view.category];
   const phone = useIsPhone();
   const waiting = !page || (loading && items.length === 0);
   const toolbar = (
       <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-5 md:pt-12")}>
         <PageHeader title={A.title} description={A.description} />
-        <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} speakers={page?.speakers ?? []} names={page?.names ?? {}} sources={page?.sources ?? []} onChange={patch} />
+        <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} failed={Boolean(error) && !last} speakers={page?.speakers ?? []} names={page?.names ?? {}} sources={page?.sources ?? []} onChange={patch} />
         <InlineError message={openError} className="mb-2" />
         {unmoved && view.side === "sent" && (
           <p role="status" className="mb-2 flex items-start gap-2 rounded-lg bg-warning/[0.07] px-3 py-2 text-[12.5px] leading-5 text-warning ring-1 ring-inset ring-warning/25">
@@ -154,34 +156,23 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
         {phone && toolbar}
         <div className={cn(PAGE_CONTAINER, "pt-4 pb-16 md:pt-6")}>
           {error && !page ? (
-            <div className="flex flex-col items-center gap-3 py-24 text-center">
-              <Text variant="h3">{A.loadFailed}</Text>
-              <Text variant="small" className="max-w-xl">
-                {error}
-              </Text>
-              <Button variant="secondary" size="sm" onClick={() => void reload()} className="mt-2">
-                <RotateCcw /> {A.retry}
-              </Button>
-            </div>
+            <LoadError title={A.loadFailed} detail={error} onRetry={() => void reload()} />
           ) : waiting ? (
-            <div className="flex justify-center py-24" role="status" aria-label={A.detail.loading}>
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
+            <Delayed>
+              <GridSkeleton count={8} />
+            </Delayed>
+          ) : items.length === 0 && active ? (
+            <NoResults noun={t.common.nouns.item} total={sideCounts?.[view.side]} filtered={Boolean(view.person || view.source)} onClear={resetFilters} className={cn(loading && "opacity-50")} />
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-24 text-center">
+            <div className="flex flex-col items-center gap-3 py-20 text-center">
               <EmptyIcon className="size-8 text-muted-foreground" aria-hidden="true" />
-              <Text variant="h3">{active ? A.empty.noMatches : sideEmpty ? A.empty[view.side].title : A.categories[view.category]}</Text>
+              <Text variant="h3">{sideEmpty ? A.empty[view.side].title : A.categories[view.category]}</Text>
               <Text variant="small" className="max-w-xl">
-                {active ? A.empty.noMatchesBody : sideEmpty ? A.empty[view.side].body : A.empty.category(A.categories[view.category])}
+                {sideEmpty ? A.empty[view.side].body : A.empty.category(A.categories[view.category])}
               </Text>
-              {active && (
-                <Button variant="secondary" size="sm" onClick={resetFilters} className="mt-2">
-                  <RotateCcw /> {A.clearFilters}
-                </Button>
-              )}
             </div>
           ) : (
-            <ul className={cn("grid grid-cols-2 gap-x-3 gap-y-6 transition-opacity md:gap-x-5 md:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4", loading && "opacity-70")}>
+            <ul className={cn("grid grid-cols-2 gap-x-3 gap-y-6 transition-opacity md:gap-x-5 md:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4", loading && "opacity-50")}>
               {items.map((item) => (
                 <li key={`${item.side}:${item.id}`}>
                   <ArchiveCard item={item} onOpen={setOpened} />

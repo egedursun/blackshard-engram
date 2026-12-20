@@ -59,6 +59,9 @@ export function CollectiveView({ profileId, onNavigate, state, specters, notices
   const specterValue = !book ? "—" : book.paused ? L.tiles.specters.paused : onCount > 0 ? L.tiles.specters.on(onCount) : L.tiles.specters.off;
   const specterSub = book?.paused ? L.tiles.specters.pausedSub : L.tiles.specters.sub;
 
+  const statusState = status ? "ready" : state.error ? "error" : "loading";
+  const specterState = book ? "ready" : specters.error || state.error ? "error" : "loading";
+
   const goPause = () => {
     select("specters");
     window.setTimeout(() => {
@@ -74,9 +77,9 @@ export function CollectiveView({ profileId, onNavigate, state, specters, notices
         <ServerNotices notices={notices} />
       </div>
       <div role="tablist" aria-label={L.title} className="grid gap-3 sm:grid-cols-3">
-        <TabTile group="collective" id="sync" active={tab === "sync"} icon={CloudUpload} label={L.tiles.sync.label} value={started ? L.tiles.sync.on : L.tiles.sync.off} tone={started ? undefined : "muted"} sub={syncSub} onSelect={() => select("sync")} onKeyDown={onKeyDown} />
-        <TabTile group="collective" id="credits" active={tab === "credits"} icon={Coins} label={L.tiles.credits.label} value={creditValue} tone={status?.creditKey ? undefined : "muted"} sub={creditSub} onSelect={() => select("credits")} onKeyDown={onKeyDown} />
-        <TabTile group="collective" id="specters" active={tab === "specters"} icon={Ghost} label={L.tiles.specters.label} value={specterValue} tone={onCount > 0 && !book?.paused ? undefined : "muted"} sub={specterSub} onSelect={() => select("specters")} onKeyDown={onKeyDown} />
+        <TabTile group="collective" id="sync" active={tab === "sync"} icon={CloudUpload} label={L.tiles.sync.label} value={started ? L.tiles.sync.on : L.tiles.sync.off} tone={started ? undefined : "muted"} sub={syncSub} state={statusState} onSelect={() => select("sync")} onKeyDown={onKeyDown} />
+        <TabTile group="collective" id="credits" active={tab === "credits"} icon={Coins} label={L.tiles.credits.label} value={creditValue} tone={status?.creditKey ? undefined : "muted"} sub={creditSub} state={statusState} onSelect={() => select("credits")} onKeyDown={onKeyDown} />
+        <TabTile group="collective" id="specters" active={tab === "specters"} icon={Ghost} label={L.tiles.specters.label} value={specterValue} tone={onCount > 0 && !book?.paused ? undefined : "muted"} sub={specterSub} state={specterState} onSelect={() => select("specters")} onKeyDown={onKeyDown} />
       </div>
       <div className="mt-5 space-y-3 empty:hidden">
         <CollectiveStates state={state} onBuy={buy} />

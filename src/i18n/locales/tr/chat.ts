@@ -25,6 +25,8 @@ export const chat = {
     twin: {
       label: "Dijital ikiz",
       enlarge: "Fotoğrafı büyüt",
+      checking: "Denetleniyor…",
+      checkFailed: "Bağlantı denetlenemedi",
       notConnected: "Bağlı değil",
       memoryPreparing: "Hafıza hazırlanıyor",
       speaking: "Konuşuyor",
@@ -39,6 +41,9 @@ export const chat = {
     withOwnVoice: "kendi sesiyle",
     emptyList: "İlk mesajını yazdığında sohbetlerin burada listelenir.",
     loadingChats: "Sohbetler yükleniyor",
+    partsFailed: "Sohbetin bazı bölümleri yüklenemedi",
+    listFailed: "Sohbetler yüklenemedi",
+    refreshFailed: "Liste yenilenemedi.",
     noMatch: "Aramayla eşleşen sohbet yok.",
     messageCount: (n: number) => plural(n, { one: "# mesaj", other: "# mesaj" }),
     autoSpeak: "Otomatik seslendir",

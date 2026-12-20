@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Captions, ClipboardPaste, FolderPlus, Loader2, RotateCcw, Waves } from "lucide-react";
+import { AlertTriangle, Captions, ClipboardPaste, FolderPlus, Loader2, Waves } from "lucide-react";
 
 import { api, toBackendError, type Experience, type ModelStatus, type Photo, type Profile } from "@/lib/api";
 import type { ModelDownload } from "@/lib/use-model-download";
@@ -25,8 +25,9 @@ import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/media-context";
-import { InlineError } from "@/components/ui/inline-error";
-import { DetailSkeleton, ListSkeleton } from "@/components/ui/skeleton";
+import { ErrorValue, LoadError, LoadNotice } from "@/components/ui/load-error";
+import { NoResults } from "@/components/ui/no-results";
+import { Delayed, DetailSkeleton, ListSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
 
 
 type SortKey = "newest" | "oldest" | "added" | "longest";
@@ -314,7 +315,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
             }}
             status={
               <>
-                {!loaded ? "\u00a0" : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
+                {!loaded ? (state.error ? <ErrorValue /> : <ValueSkeleton className="w-20" />) : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
                 {searchFailed && <span className="text-destructive"> · {t.experiences.page.searchFailed}</span>}
               </>
             }
@@ -322,23 +323,23 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
           />
           {pickError && items.length > 0 && <p className="text-[12px] text-destructive">{pickError}</p>}
           {background && <ImportStatus session={background} />}
+          {resumeError && <LoadNotice title={t.experiences.page.resumeFailedTitle} detail={resumeError} onRetry={resumeExperiences} className="shrink-0" />}
 
           <div ref={listRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {!loaded ? (
               state.error ? (
-                <div className="flex flex-col items-start gap-2 py-6">
-                  <p className="text-[12.5px] leading-5 text-destructive">{state.error}</p>
-                  <Button variant="outline" size="sm" onClick={() => void state.refresh()}>
-                    <RotateCcw /> {t.common.retry}
-                  </Button>
-                </div>
+                <LoadError compact title={t.experiences.page.loadFailed} detail={state.error} onRetry={() => void state.refresh()} />
               ) : (
-                <ListSkeleton />
+                <Delayed>
+                  <ListSkeleton />
+                </Delayed>
               )
+            ) : filtered.length === 0 && items.length > 0 ? (
+              <NoResults compact noun={t.common.nouns.experience} total={items.length} filtered={filterCount > 0} onClear={() => setView({ ...DEFAULT_VIEW, sort: view.sort })} />
             ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-10 text-center">
                 <Waves className="size-6 text-muted-foreground" aria-hidden="true" />
-                <Text variant="small">{items.length === 0 ? t.experiences.page.empty : t.experiences.page.noMatches}</Text>
+                <Text variant="small">{t.experiences.page.empty}</Text>
               </div>
             ) : (
               <div className="space-y-4">
@@ -368,8 +369,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
               className="shrink-0 border-t border-border/60 pt-2"
             />
           )}
-          {loaded && state.error && <p className="shrink-0 text-[12px] leading-4 text-destructive">{state.error}</p>}
-          <InlineError message={resumeError && t.experiences.page.resumeFailed(resumeError)} onRetry={resumeExperiences} className="shrink-0" />
+          {loaded && state.error && <LoadNotice title={t.experiences.page.refreshFailed} detail={state.error} onRetry={() => void state.refresh()} className="shrink-0" />}
           {loaded && summary && <p className="shrink-0 border-t border-border/60 pt-3 text-[11.5px] text-muted-foreground tabular-nums [@media(max-height:760px)]:hidden">{summary}</p>}
         </>
       }
@@ -393,8 +393,10 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
         />
       ) : loaded ? (
         <ExperienceEmptyState onFiles={() => void pick()} onPaste={openPaste} busy={picking} error={pickError} />
-      ) : (
-        <DetailSkeleton fields={["w-full h-24", "w-full h-64"]} />
+      ) : state.error ? null : (
+        <Delayed>
+          <DetailSkeleton fields={["w-full h-24", "w-full h-64"]} />
+        </Delayed>
       )}
     </SplitPage>
   );

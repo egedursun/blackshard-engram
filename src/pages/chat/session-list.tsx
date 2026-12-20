@@ -12,6 +12,10 @@ import { sessionTitle } from "@/lib/use-connections";
 import { cn } from "@/lib/utils";
 import { Text } from "@/components/ui/typography";
 import { Tip } from "@/components/ui/tip";
+import { InlineError } from "@/components/ui/inline-error";
+import { LoadError } from "@/components/ui/load-error";
+import { NoResults } from "@/components/ui/no-results";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { groupSessions } from "./helpers";
 
@@ -213,7 +217,17 @@ export function SessionList({
   emptyText,
   people,
   standings,
+  ready = true,
+  searching = false,
+  error = null,
+  onRetry,
+  onClearQuery,
 }: {
+  ready?: boolean;
+  searching?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  onClearQuery?: () => void;
   emptyText?: string;
   people?: Map<string, TalkPerson>;
   standings?: Map<string, Prestige | null>;
@@ -246,12 +260,25 @@ export function SessionList({
 
   return (
     <div ref={box} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scrollbar-thin">
-      {grouped.length === 0 ? (
-        <Text variant="caption" className="px-2 py-6 text-center">
-          {query.trim() ? P.noMatch : (emptyText ?? P.emptyList)}
-        </Text>
+      {!ready ? (
+        error ? (
+          <LoadError compact title={P.listFailed} detail={error} onRetry={onRetry} />
+        ) : (
+          <Delayed>
+            <ListSkeleton rows={6} lines={2} className="pt-1" />
+          </Delayed>
+        )
+      ) : grouped.length === 0 ? (
+        query.trim() ? (
+          <NoResults compact noun={t.common.nouns.chat} filtered={false} onClear={onClearQuery ?? (() => undefined)} className={cn(searching && "opacity-50")} />
+        ) : (
+          <Text variant="caption" className="px-2 py-6 text-center">
+            {emptyText ?? P.emptyList}
+          </Text>
+        )
       ) : (
-        <div className="space-y-4 pb-2">
+        <div className={cn("space-y-4 pb-2 transition-opacity", searching && "opacity-50")} aria-busy={searching || undefined}>
+          {error && <InlineError message={P.refreshFailed} onRetry={onRetry} className="px-2" />}
           {grouped.map(([label, items]) => (
             <section key={label} aria-label={label}>
               <p className="px-2 pb-1 text-[11px] font-medium text-muted-foreground/80">{label}</p>

@@ -11,6 +11,9 @@ import { CronFields, describeCron } from "@/pages/automation/cron-field";
 import { Toggle } from "@/components/chat/toggle";
 import { IconButton } from "@/pages/chat/controls";
 import { Button } from "@/components/ui/button";
+import { NoResults } from "@/components/ui/no-results";
+import { Delayed, ListSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
+import { LoadError, PanelError } from "@/components/ui/load-error";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,10 +24,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
+import { Block, DetailHeader, EmptyState, Facts, ListControls, DetailPending, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 import { TriggerDialog } from "./trigger-dialog";
 import { useAction } from "@/lib/use-action";
-import { InlineError } from "@/components/ui/inline-error";
 
 const KINDS = ["all", "at", "cron", "webhook", "folder", "watch"] as const;
 const STATES = ["all", "enabled", "paused", "failed"] as const;
@@ -126,12 +128,12 @@ function Runs({ trigger, onOpenChat }: { trigger: AgentTrigger; onOpenChat: (id:
     observer.observe(el);
     return () => observer.disconnect();
   }, [more, next, runs]);
-  if (loading.error) return <InlineError message={loading.error} onRetry={load} className="py-2" />;
+  if (loading.error) return <LoadError compact title={t.automation.loadFailed.runs} detail={loading.error} onRetry={load} className="rounded-xl ring-1 ring-inset ring-border/50" />;
   if (runs === null)
     return (
-      <p className="flex items-center gap-2 py-2 text-[12.5px] text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
-      </p>
+      <Delayed>
+        <ListSkeleton rows={3} lines={1} lead className="rounded-xl bg-background/40 ring-1 ring-inset ring-border/50" />
+      </Delayed>
     );
   if (runs.length === 0) return <p className="text-[12.5px] text-muted-foreground">{L.noRuns}</p>;
   return (
@@ -307,6 +309,9 @@ export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChan
   const filtered = view.query.trim() !== "" || view.kind !== "all" || view.state !== "all";
   const paged = pageOf(shown, page);
   const selected = shown.find((x) => x.id === selectedId) ?? paged.visible[0] ?? null;
+  const clear = () => patch({ query: "", kind: "all", state: "all" });
+
+  if (triggers === null && failed) return <PanelError title={t.automation.loadFailed.triggers} detail={failed} onRetry={onChanged} />;
 
   return (
     <>
@@ -316,9 +321,9 @@ export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChan
             query={view.query}
             onQuery={(query) => patch({ query })}
             placeholder={L.search}
-            count={L.count(shown.length)}
+            count={triggers === null ? <ValueSkeleton /> : L.count(shown.length)}
             active={filtered}
-            onClear={() => patch({ query: "", kind: "all", state: "all" })}
+            onClear={clear}
             action={
               <Button size="sm" className="h-9 shrink-0" onClick={() => setCreating(true)}>
                 <Plus /> {L.addShort}
@@ -332,8 +337,8 @@ export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChan
           />
         }
         list={
-          triggers === null ? <ListPending failed={failed} onRetry={onChanged} /> : shown.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{triggers.length === 0 ? L.empty : L.noMatch}</p>
+          triggers === null ? <ListPending lead /> : shown.length === 0 ? (
+            triggers.length === 0 ? <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{L.empty}</p> : <NoResults compact noun={t.common.nouns.trigger} total={triggers.length} filtered={view.kind !== "all" || view.state !== "all"} onClear={clear} />
           ) : (
             <ul className="space-y-0.5">
               {paged.visible.map((trigger) => (
@@ -354,7 +359,7 @@ export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChan
         }
         footer={shown.length > 0 ? <ListFooter range={L.range(paged.first, paged.last, shown.length)} page={paged.current} pageCount={paged.pageCount} onPage={setPage} /> : undefined}
         detail={
-          triggers === null ? null : selected ? (
+          triggers === null ? <DetailPending /> : selected ? (
             <TriggerDetail trigger={selected} act={act} onOpenChat={onOpenChat} onEdit={() => setEditing(selected)} onDelete={() => setDeleting(selected)} />
           ) : (
             <EmptyState

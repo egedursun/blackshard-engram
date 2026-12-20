@@ -7,6 +7,7 @@ import { profilePhotoUrl, useProfilePhoto } from "@/lib/profile-photo";
 import { CroppedPhoto } from "@/components/profile-avatar";
 import { ShardAvatar } from "@/components/icons";
 import { LightboxShell } from "@/components/lightbox-shell";
+import { ValueSkeleton } from "@/components/ui/skeleton";
 
 export type TwinTone = "muted" | "busy" | "live" | "ready";
 
@@ -41,7 +42,7 @@ export function TwinCard({
   speaking: boolean;
   state: { label: string; tone: TwinTone };
   progress: number | null;
-  sessionCount: number;
+  sessionCount: number | null;
   hasVoice: boolean;
 }) {
   const { photo } = useProfilePhoto(profileId);
@@ -103,8 +104,8 @@ export function TwinCard({
           </div>
         )}
         <p className="mt-auto pt-2 text-[11.5px] text-muted-foreground tabular-nums">
-          {sessionCount > 0 ? P.chatCount(sessionCount) : P.noChatsYet}
-          {hasVoice ? ` · ${P.withOwnVoice}` : ""}
+          {sessionCount === null ? <ValueSkeleton className="w-24" /> : sessionCount > 0 ? P.chatCount(sessionCount) : P.noChatsYet}
+          {sessionCount !== null && hasVoice ? ` · ${P.withOwnVoice}` : ""}
         </p>
       </div>
     </div>

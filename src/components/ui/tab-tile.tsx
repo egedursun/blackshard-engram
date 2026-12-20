@@ -1,9 +1,11 @@
 import type { KeyboardEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { Bar } from "@/components/ui/skeleton";
 
-export function TabTile({ group, id, active, icon: Icon, label, value, sub, tone, onSelect, onKeyDown }: { group: string; id: string; active: boolean; icon: LucideIcon; label: string; value: string; sub: string; tone?: "muted"; onSelect: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
+export function TabTile({ group, id, active, icon: Icon, label, value, sub, tone, state = "ready", onSelect, onKeyDown }: { group: string; id: string; active: boolean; icon: LucideIcon; label: string; value: string; sub: string; tone?: "muted"; state?: "loading" | "error" | "ready"; onSelect: () => void; onKeyDown: (e: KeyboardEvent) => void }) {
   return (
     <button
       type="button"
@@ -24,8 +26,22 @@ export function TabTile({ group, id, active, icon: Icon, label, value, sub, tone
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[12.5px] text-muted-foreground">{label}</span>
-        <span className={cn("block text-[19px] leading-7 font-semibold tabular-nums", tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{value}</span>
-        <span className="line-clamp-2 block text-[11.5px] leading-4 text-muted-foreground tabular-nums">{sub}</span>
+        {state === "loading" ? (
+          <span role="status" aria-label={t.common.loading} className="block">
+            <span className="flex h-7 items-center"><Bar className="h-4 w-20" /></span>
+            <span className="flex h-4 items-center"><Bar className="h-2.5 w-32 max-w-full" /></span>
+          </span>
+        ) : state === "error" ? (
+          <>
+            <span className="block text-[19px] leading-7 font-semibold text-destructive/80">—</span>
+            <span className="line-clamp-2 block text-[11.5px] leading-4 text-destructive/80">{t.ui.loadError.valueUnknown}</span>
+          </>
+        ) : (
+          <>
+            <span className={cn("block text-[19px] leading-7 font-semibold tabular-nums", tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{value}</span>
+            <span className="line-clamp-2 block text-[11.5px] leading-4 text-muted-foreground tabular-nums">{sub}</span>
+          </>
+        )}
       </span>
     </button>
   );

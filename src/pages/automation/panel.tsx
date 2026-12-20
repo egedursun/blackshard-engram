@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Loader2, RotateCcw, type LucideIcon } from "lucide-react";
+import { RotateCcw, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useIsPhone } from "@/lib/use-phone";
-import { InlineError } from "@/components/ui/inline-error";
+import { Delayed, DetailSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 
 export const LIST_PAGE = 10;
 
@@ -39,12 +39,19 @@ export function MasterDetail({ toolbar, list, footer, detail }: { toolbar: React
   );
 }
 
-export function ListPending({ failed, onRetry }: { failed: string | null; onRetry: () => void }) {
-  if (failed) return <InlineError message={failed} onRetry={onRetry} className="px-3 py-6" />;
+export function ListPending({ lines = 2, lead = false }: { lines?: 1 | 2 | 3; lead?: boolean }) {
   return (
-    <div role="status" aria-label={t.common.loading} className="flex justify-center py-10">
-      <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
-    </div>
+    <Delayed>
+      <ListSkeleton rows={6} lines={lines} lead={lead} />
+    </Delayed>
+  );
+}
+
+export function DetailPending() {
+  return (
+    <Delayed>
+      <DetailSkeleton className="px-6 py-5" fields={["w-full h-16", "w-2/3", "w-full h-24"]} />
+    </Delayed>
   );
 }
 
@@ -144,7 +151,7 @@ export interface Picker<T extends string = string> {
   onChange: (value: T) => void;
 }
 
-export function ListControls({ query, onQuery, placeholder, pickers, count, active, onClear, action }: { query: string; onQuery: (q: string) => void; placeholder: string; pickers: Picker[]; count: string; active: boolean; onClear: () => void; action?: ReactNode }) {
+export function ListControls({ query, onQuery, placeholder, pickers, count, active, onClear, action }: { query: string; onQuery: (q: string) => void; placeholder: string; pickers: Picker[]; count: ReactNode; active: boolean; onClear: () => void; action?: ReactNode }) {
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
@@ -167,7 +174,7 @@ export function ListControls({ query, onQuery, placeholder, pickers, count, acti
       <div className="flex min-h-5 items-center justify-between gap-2">
         {active ? (
           <button type="button" onClick={onClear} className="flex cursor-pointer items-center gap-1.5 rounded text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-            <RotateCcw className="size-3.5" /> {t.common.clear}
+            <RotateCcw className="size-3.5" /> {t.common.clearFilters}
           </button>
         ) : (
           <span />

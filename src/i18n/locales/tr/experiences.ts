@@ -42,6 +42,9 @@ export const experiences = {
   },
   page: {
     searchFailed: "Dökümlerin içinde aranamadı",
+    loadFailed: "Yaşantılar yüklenemedi",
+    refreshFailed: "Liste yenilenemedi",
+    resumeFailedTitle: "Yarım kalan dökümler sürdürülemedi",
     resumeFailed: (detail: string) => `Yarım kalan dökümler sürdürülemedi: ${detail}`,
     title: "Yaşantılar",
     description: "Gündelik hayatından konuşmalar, olduğu gibi. Kaydettiğin sesleri ve dökümleri içe aktar.",

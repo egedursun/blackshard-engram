@@ -6,6 +6,13 @@ import type { Messages } from "../tr";
 export const automation: Messages["automation"] = {
   title: "Tasks",
   description: (name: string) => `Work carried on over time for ${name}, and conversations that start by themselves. Your digital clone sets them up in chat; here you watch, change and stop them.`,
+  loadFailed: {
+    tasks: "Couldn't load tasks",
+    triggers: "Couldn't load triggers",
+    proactive: "Couldn't load reaching-out settings",
+    runs: "Couldn't load the run history",
+    writings: "Couldn't load what it wrote",
+  },
   tiles: {
     tasks: { label: "Tasks", value: (n: number) => `${n} open`, sub: (done: number, cancelled: number, total: number) => (total ? [`${done} done`, cancelled ? `${cancelled} cancelled` : null, `of ${total}`].filter(Boolean).join(" · ") : "No tasks yet") },
     triggers: { label: "Triggers", value: (n: number) => `${n} active`, sub: (next: string | null) => (next ? `Next run ${next}` : "No runs planned") },

@@ -11,7 +11,9 @@ const SESSION_PAGE = 40;
 export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profileId: string; query: string; tab: ChatTab; onTurnDone: (message: ChatMessage) => void; onReveal: () => void }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [nextSessions, setNextSessions] = useState<number | null>(null);
-  const [sessionTotal, setSessionTotal] = useState(0);
+  const [sessionTotal, setSessionTotal] = useState<number | null>(null);
+  const [listedFor, setListedFor] = useState<{ tab: ChatTab; query: string } | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<ChatSession | null>(null);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const loadedSessions = useRef(0);
@@ -60,10 +62,12 @@ export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profi
       setNextSessions(page.nextOffset);
       if (!asked.trim()) setSessionTotal(page.total);
       setSessionsLoaded(true);
+      setListedFor({ tab: shown, query: asked });
+      setListError(null);
     } catch (err) {
-      fail(err);
+      setListError(toBackendError(err).message);
     }
-  }, [fail]);
+  }, []);
 
   const moreSessions = useCallback(async () => {
     if (loadingMore.current || nextSessions === null) return;
@@ -229,7 +233,7 @@ export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profi
     try {
       const created = await api.createChatSession();
       setSessions((list) => [created, ...list.filter((s) => s.id !== created.id)]);
-      setSessionTotal((n) => n + 1);
+      setSessionTotal((n) => (n === null ? n : n + 1));
       activeRef.current = created.id;
       setActiveId(created.id);
       return created.id;
@@ -372,7 +376,7 @@ export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profi
         await api.deleteChatSession(target.id);
         forgetDraft(target.id);
         setSessions((list) => list.filter((s) => s.id !== target.id));
-        setSessionTotal((n) => Math.max(0, n - 1));
+        setSessionTotal((n) => (n === null ? n : Math.max(0, n - 1)));
         if (activeRef.current === target.id) setActiveId(null);
       } catch (err) {
         fail(err);
@@ -390,6 +394,10 @@ export function useChat({ profileId, query, tab, onTurnDone, onReveal }: { profi
     moreSessions,
     hasMoreSessions: nextSessions !== null,
     sessionTotal,
+    sessionsReady: listedFor !== null && listedFor.tab === tab,
+    searching: listedFor !== null && listedFor.tab === tab && listedFor.query !== query,
+    listError,
+    reloadSessions: refreshSessions,
     activeSession,
     activeId,
     setActiveId,

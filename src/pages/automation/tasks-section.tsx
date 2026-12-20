@@ -5,8 +5,11 @@ import { locale, t } from "@/i18n";
 import { api, type AgentTask, type TaskStatus } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PanelError } from "@/components/ui/load-error";
 import { ConfirmStop, type Pending } from "@/components/chat/confirm-stop";
 import { Button } from "@/components/ui/button";
+import { NoResults } from "@/components/ui/no-results";
+import { ValueSkeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Block, DetailHeader, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
+import { Block, DetailHeader, EmptyState, Facts, ListControls, DetailPending, ListFooter, ListPending, ListRow, MasterDetail, pageOf, pick, useStoredView } from "./panel";
 
 const STATUS_FILTERS = ["active", "open", "in_progress", "done", "cancelled", "all"] as const;
 const DUE_FILTERS = ["any", "overdue", "today", "week", "none"] as const;
@@ -251,6 +254,10 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
   const selected = shown.find((x) => x.id === selectedId) ?? paged.visible[0] ?? null;
   const setStatus = (task: AgentTask, status: TaskStatus) => void act(() => api.taskSetStatus(task.id, status));
   const filtered = view.query.trim() !== "" || view.status !== DEFAULT_VIEW.status || view.due !== "any" || view.person !== "";
+  const narrowed = view.status !== DEFAULT_VIEW.status || view.due !== "any" || view.person !== "";
+  const clear = () => patch({ query: "", status: DEFAULT_VIEW.status, due: "any", person: "" });
+
+  if (tasks === null && failed) return <PanelError title={t.automation.loadFailed.tasks} detail={failed} onRetry={onRetry} />;
 
   return (
     <>
@@ -260,9 +267,9 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
             query={view.query}
             onQuery={(query) => patch({ query })}
             placeholder={L.search}
-            count={L.count(shown.length)}
+            count={tasks === null ? <ValueSkeleton /> : L.count(shown.length)}
             active={filtered}
-            onClear={() => patch({ query: "", status: DEFAULT_VIEW.status, due: "any", person: "" })}
+            onClear={clear}
             pickers={[
               { label: L.statusLabel, value: view.status, options: STATUS_FILTERS.map((value) => ({ value, label: L.statusFilters[value] })), onChange: (value) => patch({ status: value as StatusFilter }) },
               { label: L.dueLabel, value: view.due, options: DUE_FILTERS.map((value) => ({ value, label: L.dueFilters[value] })), onChange: (value) => patch({ due: value as DueFilter }) },
@@ -272,8 +279,8 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
           />
         }
         list={
-          tasks === null ? <ListPending failed={failed} onRetry={onRetry} /> : shown.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{(tasks ?? []).length === 0 ? L.empty : L.noMatch}</p>
+          tasks === null ? <ListPending lead /> : shown.length === 0 ? (
+            tasks.length === 0 ? <p className="px-4 py-10 text-center text-[12.5px] text-muted-foreground">{L.empty}</p> : <NoResults compact noun={t.common.nouns.task} total={tasks.length} filtered={narrowed} onClear={clear} />
           ) : (
             <ul className="space-y-0.5">
               {paged.visible.map((task) => {
@@ -309,7 +316,7 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
         }
         footer={shown.length > 0 ? <ListFooter range={L.range(paged.first, paged.last, shown.length)} page={paged.current} pageCount={paged.pageCount} onPage={setPage} /> : undefined}
         detail={
-          tasks === null ? null : selected ? (
+          tasks === null ? <DetailPending /> : selected ? (
             <TaskDetail
               task={selected}
               onStatus={(status) => setStatus(selected, status)}

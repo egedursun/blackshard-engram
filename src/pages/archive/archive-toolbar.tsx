@@ -7,12 +7,15 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
+import { ErrorValue } from "@/components/ui/load-error";
+import { ValueSkeleton } from "@/components/ui/skeleton";
 import { CATEGORIES, CATEGORY_ICONS, PAGE_SIZES, SIDES, SORTS, UNNAMED, type ArchiveView } from "@/pages/archive/archive-view";
 
 interface Props {
   view: ArchiveView;
-  sideCounts: Record<ArchiveSide, number>;
-  counts: Record<string, number>;
+  sideCounts: Record<ArchiveSide, number> | null;
+  counts: Record<string, number> | null;
+  failed?: boolean;
   speakers: string[];
   names: Record<string, string>;
   sources: string[];
@@ -29,7 +32,7 @@ function step(e: KeyboardEvent<HTMLButtonElement>, index: number, length: number
   return null;
 }
 
-export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sources, onChange }: Props) {
+export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speakers, names, sources, onChange }: Props) {
   const A = t.archive;
   const sideRefs = useRef<Partial<Record<ArchiveSide, HTMLButtonElement | null>>>({});
   const categoryRefs = useRef<Partial<Record<ArchiveCategory, HTMLButtonElement | null>>>({});
@@ -82,7 +85,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sour
               <Icon className={cn("size-4", active ? "text-brand-lavender" : "text-muted-foreground")} />
               {A.sides[side]}
               <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] tabular-nums", active ? "bg-brand-violet/15 text-brand-lavender" : "bg-accent text-muted-foreground")}>
-                {formatInteger(sideCounts[side])}
+                {sideCounts ? formatInteger(sideCounts[side]) : failed ? <ErrorValue className={cn(active ? "" : "text-destructive/70")} /> : <ValueSkeleton className="h-2.5 w-4" />}
               </span>
             </button>
           );
@@ -113,7 +116,7 @@ export function ArchiveToolbar({ view, sideCounts, counts, speakers, names, sour
               <Icon className={cn("size-3.5", active ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
               {A.categories[category]}
               <span className={cn("min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] tabular-nums", active ? "bg-brand-violet/25 text-brand-lavender" : "bg-accent text-muted-foreground")}>
-                {formatInteger(counts[category] ?? 0)}
+                {counts ? formatInteger(counts[category] ?? 0) : failed ? <ErrorValue /> : <ValueSkeleton className="h-2.5 w-3" />}
               </span>
             </button>
           );

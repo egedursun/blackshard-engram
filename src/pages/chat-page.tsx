@@ -60,7 +60,7 @@ import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, ClipSwitc
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
 import { useAction } from "@/lib/use-action";
-import { InlineError } from "@/components/ui/inline-error";
+import { LoadNotice } from "@/components/ui/load-error";
 
 export function ChatPage({
   profileId,
@@ -305,8 +305,15 @@ export function ChatPage({
 
   const initial = name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
   const preparing = speech !== null && speech.phase !== "play";
-  const twinState: { label: string; tone: TwinTone } = !connected
+  const connectionsFailed = !connections.ready && Boolean(connections.claude.error || connections.codex.error);
+  const twinState: { label: string; tone: TwinTone } = connectionsFailed
+    ? { label: P.twin.checkFailed, tone: "muted" }
+    : !connections.ready || !settings
+    ? { label: P.twin.checking, tone: "busy" }
+    : !connected
     ? { label: P.twin.notConnected, tone: "muted" }
+    : search.status === null
+    ? { label: P.twin.checking, tone: "busy" }
     : !memoryReady
       ? { label: P.twin.memoryPreparing, tone: "busy" }
       : speech?.phase === "play"
@@ -374,7 +381,7 @@ export function ChatPage({
           }}
         />
       )}
-      <SessionList people={talkPeople} standings={tab === "in" ? standings : undefined} emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
+      <SessionList ready={chat.sessionsReady} searching={chat.searching} error={chat.listError} onRetry={() => void chat.reloadSessions()} onClearQuery={() => setQuery("")} people={talkPeople} standings={tab === "in" ? standings : undefined} emptyText={tab === "out" ? t.chat.talk.emptyOut : tab === "in" ? t.chat.talk.emptyIn : undefined} sessions={chat.sessions} hasMore={chat.hasMoreSessions} onMore={() => void chat.moreSessions()} query={query} activeId={activeId} isRunning={isRunning} isWaiting={isWaiting} onSelect={chat.setActiveId} onRename={chat.rename} onSpeaker={(id, speaker) => void chat.setSpeaker(id, speaker)} onDelete={setDeleting} />
     </>
   );
 
@@ -514,7 +521,7 @@ export function ChatPage({
                     profileId={profileId}
                     name={name}
                     initial={initial}
-                    memoryReady={memoryReady}
+                    memoryReady={memoryReady || search.status === null}
                     disabled={disabledReason !== null || sending}
                     speaker={activeSession?.speaker ?? null}
                     onSpeaker={(speaker) => chat.setSpeaker(activeId, speaker)}
@@ -606,16 +613,16 @@ export function ChatPage({
                   onOpenTasks={onOpenTasks}
                   yielding={questions.pending.length > 0 || approvals.pending.length > 0}
                 />
-                <InlineError
-                  message={approvals.error ?? questions.error ?? connections.apis.loadError ?? engrave.loadError}
+                {(approvals.error ?? questions.error ?? connections.apis.loadError ?? engrave.loadError) && <LoadNotice
+                  title={P.partsFailed}
+                  detail={approvals.error ?? questions.error ?? connections.apis.loadError ?? engrave.loadError}
                   onRetry={() => {
                     approvals.reload();
                     questions.reload();
                     connections.apis.reload();
                     void engrave.refresh();
                   }}
-                  className="px-1"
-                />
+                />}
                 {questions.pending[0] && <QuestionBar question={questions.pending[0]} waiting={questions.pending.length} name={name} onAnswer={questions.answer} />}
                 {approvals.pending[0] && <ApprovalBar approval={approvals.pending[0]} waiting={approvals.pending.length} name={name} onDecide={approvals.decide} />}
               {frame && <ComputerLive frame={frame} name={name} onStop={chat.stop} />}

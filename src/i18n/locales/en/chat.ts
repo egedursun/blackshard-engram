@@ -27,6 +27,8 @@ export const chat: Messages["chat"] = {
     twin: {
       label: "Digital clone",
       enlarge: "Enlarge photo",
+      checking: "Checking…",
+      checkFailed: "Couldn't check the connection",
       notConnected: "Not connected",
       memoryPreparing: "Preparing memory",
       speaking: "Speaking",
@@ -41,6 +43,9 @@ export const chat: Messages["chat"] = {
     withOwnVoice: "in their own voice",
     emptyList: "Your chats will appear here once you send your first message.",
     loadingChats: "Loading chats",
+    partsFailed: "Some parts of the chat couldn't load",
+    listFailed: "Couldn't load chats",
+    refreshFailed: "Couldn't refresh the list.",
     noMatch: "No chats match your search.",
     messageCount: (n: number) => plural(n, { one: "# message", other: "# messages" }),
     autoSpeak: "Read replies aloud",

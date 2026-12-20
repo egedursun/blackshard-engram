@@ -13,7 +13,8 @@ import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { Advanced } from "./inner-states";
 import { EmptyState } from "./panel";
-import { InlineError } from "@/components/ui/inline-error";
+import { LoadError, PanelError } from "@/components/ui/load-error";
+import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 const UNITS: ProactiveUnit[] = ["minute", "hour", "day", "week", "month"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -29,7 +30,10 @@ export function useProactive() {
   const load = useCallback(() => {
     api
       .proactive()
-      .then(setView)
+      .then((next) => {
+        setView(next);
+        setError(null);
+      })
       .catch((err) => setError(toBackendError(err).message));
   }, []);
   useEffect(() => {
@@ -142,11 +146,26 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
 
   if (!view || !settings) {
     return error ? (
-      <InlineError message={error} onRetry={load} className="rounded-2xl bg-card/30 px-5 py-6 ring-1 ring-inset ring-border/70" />
+      <PanelError title={t.automation.loadFailed.proactive} detail={error} onRetry={load} />
     ) : (
-      <div role="status" aria-label={t.common.loading} className="flex justify-center rounded-2xl bg-card/30 py-16 ring-1 ring-inset ring-border/70">
-        <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
-      </div>
+      <Delayed>
+        <div role="status" aria-label={t.common.loading} className="grid overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="divide-y divide-border/50 px-6 py-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center justify-between gap-6 py-4">
+                <span className="flex flex-1 flex-col gap-2">
+                  <Bar className="h-3.5 w-40" />
+                  <Bar className="h-3 w-72 max-w-full" />
+                </span>
+                <Bar className={cn("h-9 shrink-0", i === 0 ? "w-11 rounded-full" : "w-40")} />
+              </div>
+            ))}
+          </div>
+          <div className="border-t border-border/60 p-3 lg:border-t-0 lg:border-l">
+            <ListSkeleton rows={3} lines={2} lead />
+          </div>
+        </div>
+      </Delayed>
     );
   }
   const reasons = view.lastReasons ?? [];
@@ -306,13 +325,11 @@ function Conversations({ onOpenChat }: { onOpenChat: (sessionId: string) => void
 
   if (items === null) {
     return error ? (
-      <div className="p-4">
-        <ErrorNote>{error}</ErrorNote>
-      </div>
+      <LoadError compact title={t.automation.loadFailed.writings} detail={error} onRetry={refresh} />
     ) : (
-      <div className="grid flex-1 place-items-center" role="status" aria-label={L.loadingConversations}>
-        <Loader2 className="size-5 animate-spin text-muted-foreground" />
-      </div>
+      <Delayed>
+        <ListSkeleton rows={3} lines={2} lead className="p-2" />
+      </Delayed>
     );
   }
   if (items.length === 0) return <EmptyState icon={MessageCircleHeart} title={L.noConversations} />;

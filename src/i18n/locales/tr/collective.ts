@@ -6,6 +6,9 @@ export const collective = {
   title: "Collective",
   description: "Profilinin şifreli bir kopyası Obsidian Collective'de durur. Bilgisayarına bir şey olsa da bilincin kaybolmaz; kopyayı Collective okuyamaz.",
   credits: (n: string) => `${n} kredi`,
+  loadFailed: {
+    specters: "Specter'lar yüklenemedi",
+  },
   tiles: {
     specters: {
       label: "Specter'lar",

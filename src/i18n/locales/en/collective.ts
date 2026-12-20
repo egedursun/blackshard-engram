@@ -7,6 +7,9 @@ export const collective: Messages["collective"] = {
   title: "Collective",
   description: "An encrypted copy of your profile lives on Obsidian Collective. Whatever happens to your computer, your consciousness isn't lost, and Collective can't read the copy.",
   credits: (n: string) => `${n} ${n === "1" ? "credit" : "credits"}`,
+  loadFailed: {
+    specters: "Couldn't load Specters",
+  },
   tiles: {
     specters: {
       label: "Specters",
