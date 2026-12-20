@@ -60,6 +60,8 @@ fn each_kind_is_kept_with_where_it_came_from_and_listed_newest_first() {
     assert_eq!((total, page.iter().map(|e| e.key.clone()).collect::<Vec<_>>()), (3, vec![memory.key.clone(), told.key.clone()]), "newest first by the record's own day");
     let (old_first, _) = list(&conn, &Filter { limit: 3, order: Order::Oldest, ..Filter::default() }).unwrap();
     assert_eq!(old_first.iter().map(|e| e.key.clone()).collect::<Vec<_>>(), vec![note.key.clone(), told.key.clone(), memory.key.clone()], "a record without a day sorts by when it was made");
+    let (recent, _) = list(&conn, &Filter { limit: 3, order: Order::Recent, ..Filter::default() }).unwrap();
+    assert_eq!(recent.iter().map(|e| e.key.clone()).collect::<Vec<_>>(), vec![told.key.clone(), note.key.clone(), memory.key.clone()], "recent orders by the last change");
     assert_eq!(speakers(&conn, None).unwrap(), vec!["Ayşe".to_string()]);
     let (found, _) = list(&conn, &Filter { query: "TIP".into(), limit: 10, ..Filter::default() }).unwrap();
     assert_eq!(found.len(), 1, "search ignores case and Turkish letters");

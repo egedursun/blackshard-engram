@@ -61,7 +61,7 @@ fn resolve(state: &AppState, when: Option<&str>) -> AppResult<crate::memory::Whe
 fn order_of(raw: Option<&str>) -> AppResult<Order> {
     match raw.map(str::trim).filter(|s| !s.is_empty()) {
         None => Ok(Order::default()),
-        Some(s) => Order::parse(s).ok_or_else(|| AppError::Validation(crate::t!("core.post.choice", what = "sort", allowed = "newest, oldest"))),
+        Some(s) => Order::parse(s).ok_or_else(|| AppError::Validation(crate::t!("core.post.choice", what = "sort", allowed = "newest, oldest, recent"))),
     }
 }
 
