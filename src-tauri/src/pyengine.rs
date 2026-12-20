@@ -693,6 +693,24 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    fn gone(pid: u32) -> bool {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        const STILL_ACTIVE: u32 = 259;
+        unsafe {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return true;
+            }
+            let mut code = STILL_ACTIVE;
+            let read = GetExitCodeProcess(process, &mut code);
+            CloseHandle(process);
+            read == 0 || code != STILL_ACTIVE
+        }
+    }
+
+    #[cfg(not(windows))]
     fn gone(pid: u32) -> bool {
         let target = sysinfo::Pid::from_u32(pid);
         let Ok(mut system) = sysinfo::System::new() else { return false };
