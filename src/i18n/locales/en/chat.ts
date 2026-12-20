@@ -9,7 +9,7 @@ export const chat: Messages["chat"] = {
   percent: (n: number) => `${n}%`,
   page: {
     title: "Chat",
-    description: (name: string) => `Talk with your digital clone. Before answering, it searches its memory, looks through your photos and speaks the way ${name} would.`,
+    description: (name: string) => `Talk with your digital clone; it searches its memory and answers the way ${name} would.`,
     newChat: "New chat",
     searchChats: "Search chats",
     noMessagesYet: "No messages yet",

@@ -21,7 +21,7 @@ export const overview: Messages["overview"] = {
   page: {
     title: "Overview",
     description:
-      "Your clone's brain, your answers, memories, experiences, writings, photos, memory index, chats and what your clone remembers from them, and voice, face and body clones at a glance. Click anything to go straight to it.",
+      "Your engram and your clone at a glance. Click anything to go to its page.",
   },
   recorded: "questions recorded",
   stats: {

@@ -5,7 +5,7 @@ import type { Messages } from "../tr";
 
 export const automation: Messages["automation"] = {
   title: "Tasks",
-  description: (name: string) => `Work carried on over time for ${name}, and conversations that start by themselves. Your digital clone sets them up in chat; here you watch, change and stop them.`,
+  description: (name: string) => `Work carried on over time for ${name}, and conversations that start by themselves; watch and stop them here.`,
   loadFailed: {
     tasks: "Couldn't load tasks",
     triggers: "Couldn't load triggers",

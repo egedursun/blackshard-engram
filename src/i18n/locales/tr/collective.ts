@@ -4,7 +4,7 @@ import { COMMISSION, SYNC_EVERY, PRICE_STEP } from "./rule-words";
 
 export const collective = {
   title: "Collective",
-  description: "Profilinin şifreli bir kopyası Obsidian Collective'de durur. Bilgisayarına bir şey olsa da bilincin kaybolmaz; kopyayı Collective okuyamaz.",
+  description: "Profilinin şifreli kopyası Collective'de durur; bilgisayarına bir şey olsa da kaybolmaz.",
   credits: (n: string) => `${n} kredi`,
   loadFailed: {
     specters: "Specter'lar yüklenemedi",

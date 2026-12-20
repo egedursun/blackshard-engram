@@ -7,7 +7,7 @@ export const chat = {
   percent: (n: number) => `%${n}`,
   page: {
     title: "Sohbet",
-    description: (name: string) => `Dijital ikizinle konuş. Cevap vermeden önce hafızasında arar, fotoğraflarına bakar ve ${name} gibi konuşur.`,
+    description: (name: string) => `Dijital ikizinle konuş; hafızasında arayıp ${name} gibi cevap verir.`,
     newChat: "Yeni sohbet",
     searchChats: "Sohbetlerde ara",
     noMessagesYet: "Henüz mesaj yok",

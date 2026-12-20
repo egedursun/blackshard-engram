@@ -5,7 +5,7 @@ import { COMMISSION, SYNC_EVERY, PRICE_STEP } from "./rule-words";
 
 export const collective: Messages["collective"] = {
   title: "Collective",
-  description: "An encrypted copy of your profile lives on Obsidian Collective. Whatever happens to your computer, your consciousness isn't lost, and Collective can't read the copy.",
+  description: "An encrypted copy of your profile lives on Collective, so it isn't lost if something happens to your computer.",
   credits: (n: string) => `${n} ${n === "1" ? "credit" : "credits"}`,
   loadFailed: {
     specters: "Couldn't load Specters",

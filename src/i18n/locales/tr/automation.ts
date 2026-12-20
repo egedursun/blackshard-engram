@@ -3,7 +3,7 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const automation = {
   title: "Görevler",
-  description: (name: string) => `${name} adına zamanla sürdürülen işler ve kendiliğinden başlayan konuşmalar. Dijital ikizin bunları sohbette kendisi kurar; buradan izler, düzenler ve durdurursun.`,
+  description: (name: string) => `${name} adına zamanla sürdürülen işler ve kendiliğinden başlayan konuşmalar; buradan izler ve durdurursun.`,
   loadFailed: {
     tasks: "Görevler yüklenemedi",
     triggers: "Tetikleyiciler yüklenemedi",
