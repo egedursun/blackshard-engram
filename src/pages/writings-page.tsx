@@ -28,6 +28,7 @@ import { experienceMonth, todayIso } from "@/lib/experiences";
 import { usePaged } from "@/lib/use-paged";
 import { Pagination } from "@/components/ui/pagination";
 import { NoResults } from "@/components/ui/no-results";
+import { ChoiceCombobox } from "@/components/ui/choice-combobox";
 
 const NEW_ID = "new";
 
@@ -296,15 +297,7 @@ export function WritingsPage({
                     ))}
                   </Select>
                   <div className="grid grid-cols-2 gap-2">
-                    <Select aria-label={t.writings.page.filterByPlatform} value={view.platform} onChange={(e) => patchView({ platform: e.target.value })} className="h-9 text-[13px]" disabled={platforms.length === 0 && view.platform === ""}>
-                      <option value="">{t.writings.page.allPlatforms}</option>
-                      {view.platform && !platforms.some(([name]) => name === view.platform) && <option value={view.platform}>{view.platform}</option>}
-                      {platforms.map(([name, count]) => (
-                        <option key={name} value={name}>
-                          {name} ({formatInteger(count)})
-                        </option>
-                      ))}
-                    </Select>
+                    <ChoiceCombobox label={t.writings.page.filterByPlatform} value={view.platform} onChange={(platform) => patchView({ platform })} choices={platforms.map(([name, count]) => ({ key: name, label: name, count }))} allLabel={t.writings.page.allPlatforms} noun={t.common.nouns.platform} disabled={platforms.length === 0 && view.platform === ""} />
                     <Select aria-label={t.writings.page.filterByOrigin} value={view.origin} onChange={(e) => patchView({ origin: e.target.value as OriginKey })} className="h-9 text-[13px]">
                       {ORIGINS.map((o) => (
                         <option key={o || "all"} value={o}>

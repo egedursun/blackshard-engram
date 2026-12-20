@@ -35,6 +35,7 @@ import { AnecdoteList, PersonList } from "./people/lists";
 import { useMedia } from "@/lib/media-context";
 import { NoResults } from "@/components/ui/no-results";
 import { cn } from "@/lib/utils";
+import { ChoiceCombobox } from "@/components/ui/choice-combobox";
 
 export type PeopleTab = "people" | "anecdotes";
 type PersonFilter = "all" | "anecdotes" | "talked" | "photo" | "noRelation";
@@ -439,14 +440,7 @@ export function PeoplePage({
         filters={{
           active: anecdoteView.teller ? 1 : 0,
           children: (
-            <Select aria-label={P.list.filterLabel} value={anecdoteView.teller} onChange={(e) => setAnecdoteView((v) => ({ ...v, teller: e.target.value }))} className="h-9 text-[13px]">
-              <option value="">{P.list.anecdoteFilterAll}</option>
-              {tellers.map(([key, name]) => (
-                <option key={key} value={key}>
-                  {name}
-                </option>
-              ))}
-            </Select>
+            <ChoiceCombobox label={P.list.filterLabel} value={anecdoteView.teller} onChange={(teller) => setAnecdoteView((v) => ({ ...v, teller }))} choices={tellers.map(([key, name]) => ({ key, label: name }))} allLabel={P.list.anecdoteFilterAll} noun={t.common.nouns.person} />
           ),
         }}
         status={anecdoteFiltersActive ? P.list.anecdoteCountFiltered(filteredAnecdotes.length, anecdotes.length) : P.list.anecdoteCount(anecdotes.length)}

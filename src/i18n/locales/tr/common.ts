@@ -41,6 +41,7 @@ export const common = {
     experience: { one: "yaşantı", other: "yaşantı" },
     item: { one: "öğe", other: "öğe" },
     sample: { one: "örnek", other: "örnek" },
+    platform: { one: "platform", other: "platform" },
   },
   genders: { male: "Erkek", female: "Kadın", other: "Diğer" },
   unknownError: "Beklenmeyen bir hata oluştu.",

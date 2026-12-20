@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { ArchiveItem, ArchiveQuery } from "@/lib/api";
 import { ArchivePage } from "@/pages/archive-page";
+import { displayName } from "@/lib/human-text";
 import { archiveOpenKey, archiveViewKey } from "@/pages/archive/archive-view";
 import { PROFILE_ID, fire, fixture, inLanguages, installBackend } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
@@ -118,7 +119,9 @@ describe("archive page", () => {
     renderPage();
     await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") });
     await userEvent.click(screen.getByRole("button", { name: t.archive.filters }));
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: t.archive.person.label }), base.speakers[0]);
+    await userEvent.click(screen.getByRole("button", { name: t.archive.person.label }));
+    const speakerLabel = displayName(((base as { names?: Record<string, string> }).names ?? {})[base.speakers[0]], base.speakers[0]);
+    await userEvent.click(await screen.findByRole("option", { name: new RegExp(`^${speakerLabel}`) }));
     await waitFor(() => expect(commandCalls("archive_list").at(-1)?.args).toMatchObject({ query: { speaker: base.speakers[0], unnamed: false } }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: t.archive.source.label }), "api");
     await waitFor(() => expect(commandCalls("archive_list").at(-1)?.args).toMatchObject({ query: { source: "api" } }));

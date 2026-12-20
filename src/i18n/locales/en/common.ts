@@ -43,6 +43,7 @@ export const common: Messages["common"] = {
     experience: { one: "experience", other: "experiences" },
     item: { one: "item", other: "items" },
     sample: { one: "sample", other: "samples" },
+    platform: { one: "platform", other: "platforms" },
   },
   genders: { male: "Male", female: "Female", other: "Other" },
   unknownError: "Something went wrong.",

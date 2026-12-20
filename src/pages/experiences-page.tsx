@@ -6,7 +6,6 @@ import type { ModelDownload } from "@/lib/use-model-download";
 import { DownloadBanner } from "@/components/download-banner";
 import { closeImport, leaveImport, openFiles, openPaste, showImport, takeImported, useExperienceImport, type ImportSession } from "@/lib/experience-import";
 import { durationLabel, experienceMonth, experienceShortDate, experienceWeekday, resumeExperiences, speakerName, todayIso, useExperiences, useResumeError } from "@/lib/experiences";
-import { formatInteger } from "@/lib/format";
 import { locale, t } from "@/i18n";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
@@ -27,6 +26,7 @@ import { useMedia } from "@/lib/media-context";
 import { LoadError, LoadNotice } from "@/components/ui/load-error";
 import { NoResults } from "@/components/ui/no-results";
 import { Delayed, DetailSkeleton, ListSkeleton, ValueSkeleton } from "@/components/ui/skeleton";
+import { ChoiceCombobox } from "@/components/ui/choice-combobox";
 
 
 type SortKey = "newest" | "oldest" | "added" | "longest";
@@ -299,15 +299,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
                     <DateField label={t.experiences.page.toLabel} placeholder={t.experiences.page.toPlaceholder} value={view.to} onChange={(v) => patchView({ to: v })} min={view.from || profile.birthDate || undefined} max={today} clearable align="right" />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <Select aria-label={t.experiences.page.filterByPerson} value={view.person} onChange={(e) => patchView({ person: e.target.value })} className="h-9 text-[13px]" disabled={people.length === 0 && view.person === ""}>
-                      <option value="">{t.experiences.page.everyone}</option>
-                      {view.person && !people.some(([name]) => name === view.person) && <option value={view.person}>{view.person}</option>}
-                      {people.map(([name, count]) => (
-                        <option key={name} value={name}>
-                          {name} ({formatInteger(count)})
-                        </option>
-                      ))}
-                    </Select>
+                    <ChoiceCombobox label={t.experiences.page.filterByPerson} value={view.person} onChange={(person) => patchView({ person })} choices={people.map(([name, count]) => ({ key: name, label: name, count }))} allLabel={t.experiences.page.everyone} noun={t.common.nouns.person} disabled={people.length === 0 && view.person === ""} />
                     <Select aria-label={t.experiences.page.filterByKind} value={view.kind} onChange={(e) => patchView({ kind: e.target.value as KindKey })} className="h-9 text-[13px]">
                       <option value="">{t.experiences.page.allKinds}</option>
                       <option value="audio">{t.experiences.page.kindAudio}</option>

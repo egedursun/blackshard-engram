@@ -10,6 +10,8 @@ import { Select } from "@/components/ui/select";
 import { ErrorValue } from "@/components/ui/load-error";
 import { ValueSkeleton } from "@/components/ui/skeleton";
 import { CATEGORIES, CATEGORY_ICONS, SIDES, SORTS, UNNAMED, type ArchiveView } from "@/pages/archive/archive-view";
+import { ChoiceCombobox } from "@/components/ui/choice-combobox";
+import { displayName } from "@/lib/human-text";
 
 interface Props {
   view: ArchiveView;
@@ -138,16 +140,16 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
           </button>
         </div>
         <div className={cn("col-span-full grid grid-cols-2 gap-3 md:contents", !more && "max-md:hidden")}>
-        <Select aria-label={A.person.label} value={view.person} onChange={(e) => onChange({ person: e.target.value })}>
-          <option value="">{A.person.all}</option>
-          <option value={UNNAMED}>{A.person.unnamed}</option>
-          {view.person && view.person !== UNNAMED && !speakers.includes(view.person) && <option value={view.person}>{names[view.person] ?? view.person}</option>}
-          {speakers.map((s) => (
-            <option key={s} value={s}>
-              {names[s] ?? s}
-            </option>
-          ))}
-        </Select>
+        <ChoiceCombobox
+          label={A.person.label}
+          value={view.person}
+          onChange={(person) => onChange({ person })}
+          choices={[...speakers, ...(view.person && view.person !== UNNAMED && !speakers.includes(view.person) ? [view.person] : [])].map((s) => ({ key: s, label: displayName(names[s], s) }))}
+          pinned={[{ key: UNNAMED, label: A.person.unnamed }]}
+          allLabel={A.person.all}
+          noun={t.common.nouns.person}
+          className="max-w-none"
+        />
         <Select aria-label={A.source.label} value={view.source} onChange={(e) => onChange({ source: e.target.value })}>
           <option value="">{A.source.all}</option>
           {[...new Set([...sources, ...(view.source ? [view.source] : [])])].map((s) => (

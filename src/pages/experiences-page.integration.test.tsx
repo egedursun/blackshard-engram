@@ -265,7 +265,8 @@ describe("experience list filters", () => {
     renderPage();
     await aside().findByText(t.experiences.page.count(2));
     fireEvent.click(aside().getByRole("button", { name: new RegExp(t.common.filters) }));
-    const person = aside().getByLabelText(t.experiences.page.filterByPerson);
+    fireEvent.click(aside().getByRole("button", { name: t.experiences.page.filterByPerson }));
+    const person = await within(await screen.findByRole("listbox", { name: t.experiences.page.filterByPerson })).findByRole("option", { name: /^Ayşe\s*\d+$/ });
     const kind = aside().getByLabelText(t.experiences.page.filterByKind);
     const onChange = (el: HTMLElement) => {
       const key = Object.keys(el).find((k) => k.startsWith("__reactProps$"))!;
@@ -274,7 +275,7 @@ describe("experience list filters", () => {
     await act(async () => {
       await new Promise<void>((done) =>
         setTimeout(() => {
-          onChange(person)({ target: { value: "Ayşe" } });
+          fireEvent.click(person);
           onChange(kind)({ target: { value: "text" } });
           done();
         }, 0),
