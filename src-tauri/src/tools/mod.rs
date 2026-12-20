@@ -1135,9 +1135,9 @@ mod tests {
         serde_json::to_string(&client.peer().call_tool(params).await.unwrap()).unwrap()
     }
 
-    fn saved_id(text: &str) -> String {
-        let start = text.find("\\\"id\\\":\\\"").expect("an id is returned") + 9;
-        text[start..start + 32].to_string()
+    fn kept_key(text: &str) -> String {
+        let start = text.find("memory:").unwrap_or_else(|| panic!("a record_key is returned: {text}"));
+        text[start..start + 39].to_string()
     }
 
     #[cfg(windows)]
@@ -1349,7 +1349,7 @@ mod tests {
             let url = hub.endpoint(&data, &session).await.unwrap().expect("araçlar açık olmalı");
             let client = ().serve(rmcp::transport::StreamableHttpClientTransport::from_uri(url.clone())).await.unwrap();
             let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
-            for tool in ["doc_read", "image_view", "web_fetch", "memory_store", "memory_search", "memory_list", "memory_read", "memory_update", "memory_delete", "speaker_set"] {
+            for tool in ["doc_read", "image_view", "web_fetch", "life_save", "life_update", "life_forget", "person_update", "received_search", "received_list", "received_read", "speaker_set"] {
                 assert!(names.contains(&tool.to_string()), "{tool} missing from {names:?}");
             }
             assert!(!names.contains(&"web_search".to_string()), "arama kurulu değilken listelenmemeli");
@@ -1360,21 +1360,20 @@ mod tests {
             assert!(call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "anonymous documents follow the clone into other conversations");
 
             assert!(call(&client, "speaker_set", serde_json::json!({ "name": "Ayşe" })).await.contains("Ayşe"));
-            let saved = call(&client, "memory_store", serde_json::json!({ "content": "Ayşe'nin kızı Elif Ankara'da tıp okuyor." })).await;
-            let note = saved_id(&saved);
-            assert!(call(&client, "memory_read", serde_json::json!({ "ids": [note] })).await.contains("tıp okuyor"));
-            let hidden = call(&stranger, "memory_read", serde_json::json!({ "ids": [note] })).await;
-            assert!(!hidden.contains("tıp okuyor"), "{hidden}");
+            let saved = call(&client, "life_save", serde_json::json!({ "kind": "memory", "content": "Ayşe'nin kızı Elif Ankara'da tıp okuyor." })).await;
+            let key = kept_key(&saved);
+            let entry = crate::post::get(&data.conn().unwrap(), &key).unwrap().unwrap();
+            assert_eq!((entry.speaker.as_deref(), entry.session_id.as_deref(), entry.source.as_str(), entry.actor.as_str()), (Some("Ayşe"), Some(session.as_str()), "chat", "clone"), "every record says where it came from");
+            assert!(call(&stranger, "life_update", serde_json::json!({ "record_key": key, "content": "x" })).await.contains(&key), "someone else's conversation can't change it");
+            assert!(!call(&client, "received_read", serde_json::json!({ "ids": [entry.id] })).await.contains("tıp okuyor"), "what the clone lived is not among what it was sent");
             assert!(!call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "Ayşe's document stays hers once she is known");
-            let listed = call(&client, "memory_list", serde_json::json!({ "kinds": ["document", "note"] })).await;
-            assert!(listed.contains(&id) && listed.contains(&note), "{listed}");
-            assert!(call(&client, "memory_update", serde_json::json!({ "id": note, "content": "Elif artık İzmir'de." })).await.contains("İzmir"));
-            let summary = {
-                let conn = data.conn().unwrap();
-                crate::agent::save_summary(&conn, &crate::agent::SummaryInput { session: &session, content: "Ayşe ile konuştuk.", message_count: 2, covered_seq: 2, started_at: 1, last_message_at: 2 }, 3).unwrap().id
-            };
-            assert!(call(&client, "memory_delete", serde_json::json!({ "id": summary })).await.contains("read-only"));
-            assert!(call(&client, "memory_delete", serde_json::json!({ "id": note })).await.contains("forgotten"));
+            let listed = call(&client, "received_list", serde_json::json!({ "kinds": ["document"] })).await;
+            assert!(listed.contains(&id), "{listed}");
+            assert!(call(&client, "life_update", serde_json::json!({ "record_key": key, "content": "Elif artık İzmir'de." })).await.contains("İzmir"));
+            crate::testing::chat_turn(&data.conn().unwrap(), &session, "Elif nasıl?", "İyi.", 2);
+            let lived = crate::post::capture::capture(&data.conn().unwrap(), &session, 3).unwrap().unwrap();
+            assert!(call(&client, "life_forget", serde_json::json!({ "record_key": format!("experience:{lived}") })).await.contains("\"isError\":true"), "an experience stays as it was lived");
+            assert!(call(&client, "life_forget", serde_json::json!({ "record_key": key })).await.contains("forgotten"));
             assert!(call(&client, "doc_search", serde_json::json!({ "query": "kapadokya" })).await.contains("not available"), "search needs the memory engine");
 
             let bad = url.replace("/s/", "/x/");
@@ -1382,7 +1381,7 @@ mod tests {
             registry::set_enabled(&data, DOCUMENTS, false).unwrap();
             registry::set_enabled(&data, MEMORY, false).unwrap();
             let names: Vec<String> = client.list_all_tools().await.unwrap().iter().map(|t| t.name.to_string()).collect();
-            assert!(!names.iter().any(|n| n.starts_with("doc_") || n.starts_with("memory_") || n.starts_with("image_")), "{names:?}");
+            assert!(!names.iter().any(|n| n.starts_with("doc_") || n.starts_with("received_") || n.starts_with("life_") || n.starts_with("image_")), "{names:?}");
             let input = crate::chat::input_for(&data, &session, &serde_json::json!({ "text": "oku", "attachments": [{ "id": id }] })).unwrap();
             assert!(!input.text.contains("mode=\"tools\"") && input.text.contains("Annemle"));
             registry::set_enabled(&data, DOCUMENTS, true).unwrap();
@@ -1538,7 +1537,7 @@ mod tests {
                 names(outside(cell))
             };
             for (label, tools) in [("api", working(Caller::Api)), ("mcp", working(Caller::Mcp))] {
-                for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "memory_search", "memory_list", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
+                for tool in ["shell_run", "file_view", "file_move", "file_delete", "file_open", "computer", "task_create", "trigger_create", "trigger_history", "agent_run", "agent_message", "agent_status", "listen_audio", "artifact_create", "artifact_export", "reach_out", "reach_out_list", "proactive_update", "draw", "drawing_search", "drawing_list", "song_search", "song_list", "song_open", "image_list", "image_search", "received_search", "received_list", "life_save", "person_update", "artifact_list", "doc_search", "reach_out_list", "agent_list", "trigger_history"].iter().filter(|t| **t != "draw") {
                     assert!(tools.contains(&tool.to_string()), "{label} lacks {tool}: everything the app's chat can do, a connection with its conversation can do");
                 }
                 assert!(!tools.contains(&"ask_user".to_string()), "questions with choices need the app's screen");

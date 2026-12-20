@@ -212,7 +212,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
                 (None, None) => String::new(),
             };
             let recent = if digest.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.recent", entries = digest) };
-            let remember = if memory && tools_on && viewer.session.is_some() { crate::t!("ai.agent.prompt.remember") } else { String::new() };
+            let remember = if memory && tools_on && (viewer.session.is_some() || viewer.works) { crate::t!("ai.agent.prompt.remember") } else { String::new() };
             let open = if tasks { crate::agent::tasks::digest(&*data.conn()?, viewer)? } else { String::new() };
             let open = if open.is_empty() { String::new() } else { crate::t!("ai.agent.prompt.tasks_open", entries = open) };
             let scheduled = if triggers { crate::agent::triggers::digest(&*data.conn()?, viewer)? } else { String::new() };

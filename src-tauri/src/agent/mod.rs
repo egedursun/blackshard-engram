@@ -506,6 +506,7 @@ impl Author {
     }
 }
 
+#[cfg(test)]
 fn note_text(raw: &str) -> AppResult<String> {
     let text = raw.trim();
     if text.is_empty() {
@@ -517,6 +518,7 @@ fn note_text(raw: &str) -> AppResult<String> {
     Ok(text.to_string())
 }
 
+#[cfg(test)]
 pub fn store_note(conn: &Connection, author: &Author, content: &str, now: i64) -> AppResult<Record> {
     let text = note_text(content)?;
     let id = crate::chat::store::new_id();
@@ -534,6 +536,7 @@ pub fn store_note(conn: &Connection, author: &Author, content: &str, now: i64) -
     get_any(conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
+#[cfg(test)]
 fn editable_note(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Record> {
     let record = get(conn, viewer, id)?.ok_or_else(|| AppError::Validation(format!("No memory with id {} exists for you.", id.trim())))?;
     if record.kind != Kind::Note {
@@ -542,6 +545,7 @@ fn editable_note(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Reco
     Ok(record)
 }
 
+#[cfg(test)]
 pub fn update_note(conn: &Connection, viewer: &Viewer, id: &str, content: &str, now: i64) -> AppResult<Record> {
     let record = editable_note(conn, viewer, id)?;
     let text = note_text(content)?;
@@ -549,46 +553,16 @@ pub fn update_note(conn: &Connection, viewer: &Viewer, id: &str, content: &str, 
     get_any(conn, &record.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
+#[cfg(test)]
 pub fn delete_note(conn: &Connection, viewer: &Viewer, id: &str) -> AppResult<Record> {
     let record = editable_note(conn, viewer, id)?;
     conn.execute("DELETE FROM agent_memory WHERE id = ?1", params![record.id])?;
     Ok(record)
 }
 
-pub struct SummaryInput<'a> {
-    pub session: &'a str,
-    pub content: &'a str,
-    pub message_count: i64,
-    pub covered_seq: i64,
-    pub started_at: i64,
-    pub last_message_at: i64,
-}
-
-pub fn summary_of(conn: &Connection, session: &str) -> AppResult<Option<Record>> {
-    Ok(conn.query_row(&format!("SELECT {COLUMNS} FROM agent_memory WHERE kind = 'summary' AND session_id = ?1"), params![session], map).optional()?)
-}
-
-pub fn save_summary(conn: &Connection, input: &SummaryInput<'_>, now: i64) -> AppResult<Record> {
-    let text = input.content.trim();
-    if text.is_empty() {
-        return Err(AppError::Validation(crate::t!("core.agent.summary_empty")));
-    }
-    let speaker = session_speaker(conn, input.session)?.map(|s| s.0);
-    let key = speaker.as_deref().map(speaker_key);
-    let id = summary_of(conn, input.session)?.map(|r| r.id).unwrap_or_else(crate::chat::store::new_id);
-    conn.execute(
-        "INSERT INTO agent_memory (id, kind, session_id, speaker, speaker_key, source, content, chars, message_count, covered_seq, started_at, last_message_at, created_at, updated_at)
-         VALUES (?1, 'summary', ?2, ?3, ?4, 'auto', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
-         ON CONFLICT(id) DO UPDATE SET speaker = excluded.speaker, speaker_key = excluded.speaker_key, content = excluded.content, chars = excluded.chars,
-           message_count = excluded.message_count, covered_seq = excluded.covered_seq, started_at = excluded.started_at,
-           last_message_at = excluded.last_message_at, updated_at = excluded.updated_at",
-        params![id, input.session, speaker, key, text, text.chars().count() as i64, input.message_count, input.covered_seq, input.started_at, input.last_message_at, now],
-    )?;
-    get_any(conn, &id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
-}
-
 pub fn invalidate_summary(conn: &Connection, session: &str, from_seq: i64) -> AppResult<()> {
     summary::drop_from(conn, session, from_seq)?;
+    crate::post::capture::rewind(conn, session, from_seq)?;
     summary::sync_memory(conn, session, false, crate::commands::now_ms())?;
     Ok(())
 }
@@ -627,6 +601,7 @@ pub fn set_session_speaker(conn: &Connection, session: &str, raw: Option<&str>, 
         drawings::retag(conn, session, wanted.as_deref())?;
         songs::retag(conn, session, wanted.as_deref())?;
         tasks::retag(conn, session, wanted.as_deref())?;
+        crate::post::retag(conn, session, wanted.as_deref(), now)?;
     }
     Ok(SpeakerChange::Changed)
 }
@@ -727,7 +702,8 @@ pub fn promote(data: &UserData, conn: &Connection, owner: &Owner, staged: &Stage
 }
 
 pub fn delete_for_session(conn: &Connection, session: &str) -> AppResult<usize> {
-    Ok(conn.execute("DELETE FROM agent_memory WHERE session_id = ?1 AND kind = 'summary'", params![session])?)
+    let legacy = conn.execute("DELETE FROM agent_memory WHERE session_id = ?1 AND kind = 'summary'", params![session])?;
+    Ok(legacy + crate::post::capture::forget_session(conn, session)?)
 }
 
 pub fn pending_hearing(conn: &Connection) -> AppResult<Option<Record>> {
@@ -806,32 +782,18 @@ pub fn document_text(data: &UserData, record: &Record) -> AppResult<String> {
     std::fs::read_to_string(&path).map_err(|_| AppError::Validation("The document file could not be read.".into()))
 }
 
-pub fn recent_summaries(conn: &Connection, viewer: &Viewer, limit: usize) -> AppResult<Vec<Record>> {
-    let mut args: Vec<Sql> = Vec::new();
-    let mut clause = format!("kind = 'summary' AND {}", visible_clause(viewer, &mut args));
-    if let Some(session) = &viewer.session {
-        args.push(Sql::Text(session.clone()));
-        clause.push_str(&format!(" AND (session_id IS NULL OR session_id <> ?{})", args.len()));
-    }
-    args.push(Sql::Integer(limit as i64));
-    let sql = format!("SELECT {COLUMNS} FROM agent_memory WHERE {clause} ORDER BY {WHEN} DESC LIMIT ?{}", args.len());
-    let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(params_from_iter(args.iter()), map)?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
 pub fn digest(conn: &Connection, viewer: &Viewer) -> AppResult<String> {
-    let summaries = recent_summaries(conn, viewer, DIGEST_LIMIT)?;
-    if summaries.is_empty() {
+    let lived = crate::post::recent_experiences(conn, viewer, DIGEST_LIMIT)?;
+    if lived.is_empty() {
         return Ok(String::new());
     }
-    let entries: Vec<String> = summaries
+    let entries: Vec<String> = lived
         .iter()
-        .map(|s| {
-            let when = crate::chat::day_label(s.when());
-            let with = s.speaker.clone().unwrap_or_else(|| crate::t!("ai.agent.digest.unknown_person"));
-            let text = s.content.trim();
-            crate::t!("ai.agent.digest.entry", when = when, with = with, id = s.id, text = text)
+        .map(|e| {
+            let when = crate::chat::day_label(e.updated_at);
+            let with = e.speaker.clone().unwrap_or_else(|| crate::t!("ai.agent.digest.unknown_person"));
+            let text = e.summary.as_deref().unwrap_or("").trim();
+            crate::t!("ai.agent.digest.entry", when = when, with = with, id = e.key, text = text)
         })
         .collect();
     Ok(entries.join("\n"))

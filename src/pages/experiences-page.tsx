@@ -26,6 +26,7 @@ import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/media-context";
 import { InlineError } from "@/components/ui/inline-error";
+import { DetailSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 
 
 type SortKey = "newest" | "oldest" | "added" | "longest";
@@ -313,7 +314,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
             }}
             status={
               <>
-                {!loaded ? t.common.loading : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
+                {!loaded ? "\u00a0" : filtersActive ? t.experiences.page.countFiltered(filtered.length, items.length) : t.experiences.page.count(items.length)}
                 {searchFailed && <span className="text-destructive"> · {t.experiences.page.searchFailed}</span>}
               </>
             }
@@ -332,9 +333,7 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
                   </Button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 py-8 text-[12.5px] text-muted-foreground">
-                  <Loader2 className="size-3.5 animate-spin" /> {t.common.loading}
-                </div>
+                <ListSkeleton />
               )
             ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-10 text-center">
@@ -394,7 +393,9 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
         />
       ) : loaded ? (
         <ExperienceEmptyState onFiles={() => void pick()} onPaste={openPaste} busy={picking} error={pickError} />
-      ) : null}
+      ) : (
+        <DetailSkeleton fields={["w-full h-24", "w-full h-64"]} />
+      )}
     </SplitPage>
   );
 }

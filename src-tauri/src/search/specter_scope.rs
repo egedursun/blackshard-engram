@@ -64,14 +64,18 @@ fn unavailable() -> AppError {
 
 impl Service {
     pub async fn specter_scope(&self, profile_id: &str, specters: &[String]) -> AppResult<Arc<SpecterScope>> {
-        let name = super::scopes::specter_user_name(profile_id, specters);
+        self.specter_scope_as(profile_id, specters, None).await
+    }
+
+    pub async fn specter_scope_as(&self, profile_id: &str, specters: &[String], caller: Option<&str>) -> AppResult<Arc<SpecterScope>> {
+        let name = super::scopes::specter_user_name_as(profile_id, specters, caller);
         let mut open = self.0.specter_scopes.lock().await;
         if let Some(found) = open.get(&name).filter(|s| s.alive()) {
             return Ok(Arc::clone(found));
         }
         let scope = self.scope(profile_id).filter(|s| !s.closed()).ok_or_else(unavailable)?;
         let (Some(paths), Some(port), Some(base)) = (self.paths(), self.http_port(), self.base_url()) else { return Err(unavailable()) };
-        let credentials = self.specter_credentials(profile_id, specters).await?.ok_or_else(unavailable)?;
+        let credentials = self.specter_credentials_as(profile_id, specters, caller).await?.ok_or_else(unavailable)?;
         let client = indexer::Client::new(base, Some(credentials.clone()))?;
         let bridge = Arc::new(super::node::start_bridge(&paths, port, &name, &credentials).await?);
         let backend = Arc::new(SpecterBackend { service: self.clone(), scope, client, bridge });

@@ -121,7 +121,7 @@ mod integration {
             assert!(!gate.server_open(closed, true, false), "{closed} is closed without a workspace");
         }
         assert!(gate.server_open(WEB, true, false) && !gate.server_open("gmail", false, true), "outside servers stay closed without a workspace");
-        assert!(!gate.tool_open(MEMORY, crate::agent::tools::SPEAKER) && gate.tool_open(MEMORY, "memory_search"));
+        assert!(!gate.tool_open(MEMORY, crate::agent::tools::SPEAKER) && gate.tool_open(MEMORY, "received_search") && gate.tool_open(MEMORY, "life_save"));
         assert!(!gate.tool_open(CONVERSATION, crate::agent::conversation::REACH) && gate.tool_open(CONVERSATION, crate::agent::conversation::ASK));
         let legacy = crate::tools::SpecterGate::of(&conn, &["legacy".to_string()]).unwrap();
         assert!(legacy.server_open(DNA, true, false), "DNA opens only in Legacy");

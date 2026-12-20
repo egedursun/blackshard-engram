@@ -107,6 +107,8 @@ export function engramBackend(over: Record<string, unknown> = {}) {
     collective_status: { configured: false, started: false, running: false, lastSyncAt: null, bytes: 0, note: null, lastError: null, creditKey: null, passwordWaiting: false, waitingKey: null },
     specters_get: { specters: [], paused: false },
     agent_memory_stats: { summaries: 0, notes: 0, documents: 0, images: 0, artifacts: 0, people: 0, latest: null },
+    post_counts: { memories: 0, writings: 0, anecdotes: 0, people: 0, experiences: 0, lastAt: null },
+    post_page: { items: [], total: 0 },
     tools_list: [],
     archive_list: { items: [], total: 0, offset: 0, counts: { sent: {}, made: {}, shown: {} }, speakers: [], names: {}, sources: [], listening: 0 },
     media_list: [],

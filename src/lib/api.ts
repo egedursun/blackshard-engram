@@ -17,6 +17,7 @@ import { bodyApi } from "./api/body";
 import { dnaApi } from "./api/dna";
 import { photoApi } from "./api/photos";
 import { peopleApi } from "./api/people";
+import { postApi } from "./api/post";
 import { mediaApi } from "./api/media";
 import { mobileApi } from "./api/mobile";
 import { profileApi } from "./api/profiles";
@@ -49,6 +50,8 @@ export type * from "./api/body";
 export type * from "./api/dna";
 export type * from "./api/photos";
 export type * from "./api/people";
+export type * from "./api/post";
+export { CLOSENESS, ROLES, WRITING_CATEGORIES } from "./api/post";
 export type * from "./api/media";
 export type * from "./api/profiles";
 export type * from "./api/profile-photo";
@@ -66,6 +69,7 @@ export const api = {
   ...entryApi,
   ...photoApi,
   ...peopleApi,
+  ...postApi,
   ...mediaApi,
   ...mobileApi,
   ...writingApi,

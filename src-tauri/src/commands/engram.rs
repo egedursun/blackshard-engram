@@ -70,11 +70,11 @@ pub async fn engram_pick_open(app: AppHandle) -> AppResult<Option<String>> {
 }
 
 #[crate::command]
-pub async fn engram_export<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, path: String, password: String, file_password: String) -> AppResult<()> {
+pub async fn engram_export<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, path: String, password: String, file_password: String, include_after: Option<bool>) -> AppResult<()> {
     let (password, file_password) = (Zeroizing::new(password), Zeroizing::new(file_password));
     let target = export_target(&path)?;
     let state = state.inner().clone();
-    blocking(move || engram::export(&state, &target, &password, &file_password, &emitter(app))).await
+    blocking(move || engram::export_with(&state, &target, &password, &file_password, include_after.unwrap_or(false), &emitter(app))).await
 }
 
 #[crate::command]

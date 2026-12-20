@@ -116,9 +116,26 @@ The user's own speaker is stored with `is_self = 1`, never as a word. Labels suc
 | `chat_sessions` | `id`, `title`, timestamps, and `speaker` with `speaker_source`: who the clone is talking with, set by the person (`user`) or worked out by the clone (`agent`); empty while unknown. `read_at` is when the person last looked at the chat; a message the clone wrote after it makes the chat unread. |
 | `chat_messages` | `session_id`, `seq`, `role` (`user` or `assistant`), `content` (JSON: the user's text and attachments, or the assistant's text, note and tool blocks), `status` (`streaming`, `done`, `error`, `stopped`), `error`, `model`, `provider`, `usage`, `audio_file`, `specter` (the Specter that gave an answer, empty for Default), and the provider session ids used to resume a conversation. |
 
+### Life after the snapshot
+
+What the clone lived after its identity snapshot, in tables that mirror the engram kinds and never write the engram tables. Every row keeps where it came from: `session_id` (kept when the chat is deleted, no foreign key), `message_seq`, `speaker` and its folded `speaker_key` (empty when it belongs to nobody in particular), `source` (`chat`, `api`, `mcp`, `collective`, `auto`, `migration` or `owner`), `actor` (`clone`, `subagent:<lane>`, `proactive`, `engrave`, `auto` or `owner`) and `owner_edited_at` (set when the person edited or added it; the clone never overwrites such a row).
+
+| Table | Contents |
+|---|---|
+| `post_memories` | A memory the clone kept: `date_spec`, `date_from`, `date_to` (the same formats as engram memories), `body`, `word_count`. |
+| `post_writings` | A writing: a note (`category` `not`, `title`, `body`) or a piece the clone wrote (`artifact_id`, its text read from the artifact; `category` one of the Yazıtlar categories other than `not`, empty until the clone or Engrave picks it). |
+| `post_anecdotes` | Something someone told the clone about the person: dates, `body`, `teller_person_id` (an engram person), `teller_post_id`, `teller_name`. |
+| `post_people` | What changed about someone: `person_id` points read-only to the engram person (with a copy of the name), or is empty for someone met after the snapshot; `relation`, `rol`, `yakinlik`, `title`, `organization`, `note`. One row per person and speaker; a row is used instead of the engram values for the one who told it, then rows with no speaker. |
+| `post_experiences` | One per conversation: `occurred_on`, `start_time`, `title`, `summary` (written piece by piece), `summary_covered_seq`, `captured_seq`, `message_count`, `word_count`, `last_message_at`. Deleting the chat deletes its experience. |
+| `post_experience_segments` | The conversation line by line: `seq`, `at_ms`, `is_self` (the clone's own words), `label`, `text`. Rewinding a chat removes the lines it took back. |
+| `post_forgotten` | What was forgotten, by the clone or the person: `record_key`, a short `summary`, `session_id`, `speaker`, `actor`, `forgotten_at`. |
+| `post_text_index_state`, `post_people_index_state` | Content hash and chunk count of each record in the text and people indices. |
+
+Engram people also have `rol` (`partner`, `ust`, `esit`, `alt`) and `yakinlik` (`yakin`, `uzak`, `hasim`): stored, filled by Engrave when empty, shown and editable in the app; they are not put into the prompt.
+
 ### Agent memory
 
-What the clone has lived since its identity snapshot, kept apart from the engram records above and never changing them.
+What people sent the clone and the clone's own creations, kept apart from the engram records above and never changing them.
 
 | Table | Contents |
 |---|---|
@@ -204,13 +221,15 @@ Each user has five OpenSearch indices, reached through aliases so they can be re
 | Drawings | `bs-drawings-<user-id>-v<schema>-<language>`, alias `bs-drawings-<user-id>` | One document per drawing the clone made with its title, what it depicts, its prompt and a SigLIP 2 image vector. Kept apart from the engram and from images people sent. |
 | Songs | `bs-songs-<user-id>-v<schema>-<language>`, alias `bs-songs-<user-id>` | One document per song the clone composed with its title, what it is about, its lyrics, its style and whose voice it was. Kept apart from the engram and from recordings people sent. |
 | Media | `bs-media-<user-id>-v<schema>`, alias `bs-media-<user-id>` | One document per caption of the person's own videos and recordings. Part of the engram. |
-| Agent media | `bs-agentmedia-<user-id>-v<schema>`, alias `bs-agentmedia-<user-id>` | One document per caption of recordings people sent the clone. Searched through `memory_search`. |
+| Agent media | `bs-agentmedia-<user-id>-v<schema>`, alias `bs-agentmedia-<user-id>` | One document per caption of recordings people sent the clone. Searched through `received_search`. |
 
 **Text fields:** `kind` (`answer`, `memory`, `writing`, `experience`), `record_id`, `record_key` (`kind:record_id`), `chunk_index`, `chunk_count`, `title`, `content` (with `content.exact` and `content.prefix` sub-fields), `section_code`, `section_title`, `question_group`, `writing_category`, `writing_platform`, `writing_source`, `event_date`, `event_end`, `event_precision`, `event_time`, `event_year`, `participants`, `origin`, `updated_at`, `tags`, `tag_vector`.
 
 **Photo fields:** `photo_id`, `owner_kind`, `record_key`, `user_caption`, `ai_caption`, `taken_on`, `event_year`, `mime`, `updated_at`, `embedding` (`knn_vector`), `tags`, `tag_vector`.
 
 **People fields:** `kind` (`person`, `anecdote`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `name`, `nickname`, `relation`, `title`, `organization`, `dates`, `phones`, `emails`, `addresses`, `experience_count`, `last_talked`, `anecdote_count`, `photo_ids`, `photo_captions`, `teller_id`, `teller_name`, `event_date`, `event_end`, `event_precision`, `event_year`, `origin`, `content`, `updated_at`, `tags`, `tag_vector`.
+
+**After the snapshot:** text and people documents also have `kesit` (`önce` for the engram, `sonra` for what the clone lived after its snapshot), `speaker`, `speaker_name`, `session_id` and `source`; text documents `summary` (an experience's summary, on its first chunk); people documents `person_ref` (the engram person a later record updates), `rol` and `yakinlik`. Documents indexed before the field existed are marked `önce` once, keeping their stored tag vectors. Every search through the memory tools is wrapped in a filter for who is asking; every Specter role leaves `kesit: sonra` out, and a Collective caller reads their own through a role whose document filter takes their engram ID from a user attribute.
 
 **Agent memory fields:** `kind` (`summary`, `note`, `document`, `artifact`), `record_id`, `record_key`, `chunk_index`, `chunk_count`, `offset` (the chunk's character offset in its document), `title`, `content`, `speaker`, `speaker_name`, `session_id`, `source`, `when`, `updated_at`.
 
@@ -222,7 +241,7 @@ Each user has five OpenSearch indices, reached through aliases so they can be re
 
 In the engram's indices `tags` holds the ids of the Engrave fields a document is about and `tag_vector` the vector they were found with: a stored binary field (384 little-endian floats in base64) that is left out of `_source`, so search results never carry it (see [AI pipeline](ai-pipeline.md#field-tagging)). Every text, people, photo and media document also has a boolean `hidden`, true when its record (or, for photos and files, the record they belong to) is kept out of Specters; Specter roles filter on it (see [Security](security.md#specters)).
 
-The engram's search tools work only on its own indices, and on the people index only while the People permission is on; the agent memory is reached through its own tools.
+The engram's search tools work only on its own indices, and on the people index only while the People permission is on; what people sent the clone is reached through `received_search`, `received_list` and `received_read`.
 
 Text fields use a language-specific analyzer: Turkish or English stemming and stop words, plus accent folding. The language is part of the index name, so changing a user's language builds a fresh index and removes the old one. Each index stores a guide in its mapping `_meta` that explains every field to the chat model.
 

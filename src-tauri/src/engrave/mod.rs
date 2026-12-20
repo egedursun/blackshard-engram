@@ -2,6 +2,7 @@ pub mod agent;
 pub mod card;
 pub mod ledger;
 pub mod schema;
+pub mod sort;
 pub mod store;
 
 use std::collections::{BTreeSet, HashMap};
@@ -512,6 +513,45 @@ async fn run_target<R: Runtime>(ctx: &Context<'_, R>, backend: &Backend, system:
     failure
 }
 
+const SORT_ROUNDS: usize = 40;
+
+async fn sort_life<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings, token: &CancellationToken, lang: Lang, generation: u64) {
+    let data = &launch.data;
+    let people_on = data.conn().map(|c| crate::tools::registry::people_enabled_in(&c)).unwrap_or(false);
+    if data.conn().and_then(|c| sort::pending(&c, people_on)).map(|b| b.is_empty()).unwrap_or(true) {
+        return;
+    }
+    let Ok(backend) = ready_backend(launch, settings, token).await else { return };
+    let workdir = crate::chat::chat_dir(data).join("workspace");
+    let _ = std::fs::create_dir_all(&workdir);
+    let system = crate::i18n::t_in(lang, "ai.engrave.sort.system");
+    for round in 0..SORT_ROUNDS {
+        if token.is_cancelled() || !launch.state.engrave.current(&data.profile_id, generation) {
+            return;
+        }
+        let Ok(batch) = data.conn().and_then(|c| sort::pending(&c, people_on)) else { return };
+        if batch.is_empty() {
+            return;
+        }
+        let prompt_path = workdir.join(format!("engrave-{generation}-sort-{round}.md"));
+        let rc = RunContext { settings, prompt: &system, prompt_path: &prompt_path, workdir: &workdir, token: token.child_token(), max_turns: 6, reminder: String::new() };
+        let mut answer = agent::Answer::default();
+        let outcome = crate::chat::run_backend(&backend, &rc, None, TurnInput { text: sort::task(&batch, lang), images: Vec::new(), history: None }, Vec::new(), &mut |event| answer.apply(event)).await;
+        let _ = std::fs::remove_file(&prompt_path);
+        if let Some(session) = outcome.session.clone() {
+            tauri::async_runtime::spawn(crate::chat::engine::forget(vec![(backend.provider().as_str().to_string(), session)], vec![workdir.clone()], crate::chat::engine::Home::of(data)));
+        }
+        if !outcome.ok {
+            return;
+        }
+        let sorted = data.conn().and_then(|c| sort::apply(&c, &batch, &answer.text(), launch.persona.birth_date.as_deref(), crate::commands::now_ms()));
+        match sorted {
+            Ok(done) if done.notes + done.pieces + done.people > 0 => launch.state.search.agent_changed(),
+            _ => return,
+        }
+    }
+}
+
 fn specter_label(specter: &crate::specters::Specter) -> String {
     match specter.kind {
         crate::specters::Kind::Custom => specter.name.clone().unwrap_or_default(),
@@ -581,6 +621,7 @@ async fn run<R: Runtime>(launch: &Launch<R>, generation: u64, token: Cancellatio
                 return;
             }
         }
+        sort_life(launch, &settings, &token, lang, generation).await;
     }
     'publish: loop {
         loop {

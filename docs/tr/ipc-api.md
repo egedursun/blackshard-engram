@@ -84,6 +84,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 | `brain://changed` | yok | Beyin istatistiklerini etkileyen bir şey değişti. |
 | `data://external` | yok | Başka bir süreç, örneğin bir geliştirme seed'i, giriş yapmış kullanıcının veritabanına yazdı; arayüz verilerini yeniden yükler. |
 | `engram://progress` | `EngramProgress` | Bir engram dışa ya da içe aktarımı ilerledi. |
+| `post://changed` | yok | Kesitten sonraki bir kayıt klon ya da sahip tarafından eklendi, değiştirildi ya da unutuldu. |
 | `engrave://status` | `EngraveStatus` | Engrav başladı, ilerledi, duraklatıldı, bitti ya da iptal edildi. |
 
 İstemcinin `on…` yöntemleriyle abone olunur; bu yöntemler aboneliği bitiren bir işlev döndürür:

@@ -299,6 +299,7 @@ fn push_version(conn: &Connection, id: &str, text: &str, op: &str, message: Opti
         "UPDATE artifacts SET version = ?2, chars = ?3, lines = ?4, updated_at = ?5 WHERE id = ?1",
         params![id, next, text.chars().count() as i64, line_count(text), now],
     )?;
+    crate::post::sync_artifact(conn, id, now)?;
     get_any(conn, id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))
 }
 
@@ -451,6 +452,7 @@ fn rollback_in(conn: &Connection, messages: &[String], now: i64) -> AppResult<Ve
 pub fn retag(conn: &Connection, session: &str, speaker: Option<&str>) -> AppResult<()> {
     let key = speaker.map(speaker_key);
     conn.execute("UPDATE artifacts SET speaker = ?2, speaker_key = ?3 WHERE session_id = ?1", params![session, speaker, key])?;
+    conn.execute("UPDATE post_writings SET speaker = ?2, speaker_key = ?3 WHERE artifact_id IN (SELECT id FROM artifacts WHERE session_id = ?1)", params![session, speaker, key])?;
     Ok(())
 }
 

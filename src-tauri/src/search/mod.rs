@@ -399,6 +399,7 @@ impl Service {
         let data = Arc::clone(data);
         let _guard = self.0.agent_sync.lock().await;
         crate::agent::index::sync(&client, &data).await?;
+        crate::post::index::sync(&client, &data).await?;
         crate::perception::index::sync(&client, &data, crate::perception::store::Scope::Agent).await
     }
 
@@ -722,6 +723,10 @@ impl Service {
             outcome.and_then(|n| media.map(|_| n))
         };
         let people_outcome = people_index::sync(client, &data, tagger.as_ref()).await;
+        let people_outcome = match people_outcome {
+            Ok(n) => crate::post::index::sync(client, &data).await.map(|m| n + m),
+            Err(e) => Err(e),
+        };
         let media_outcome = crate::perception::index::sync_tagged(client, &data, crate::perception::store::Scope::Engram, tagger.as_ref()).await;
         let still_active = shown();
         if let (Err(e), true) = (&media_outcome, still_active) {

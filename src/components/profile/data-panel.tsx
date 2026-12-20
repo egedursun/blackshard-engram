@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlarmClock, AudioLines, BookHeart, ChevronRight, File, FileText, Film, Image as ImageIcon, Inbox, ListChecks, Loader2, MessagesSquare, NotebookPen, Package, PenLine, Pencil, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, ArrowUpRight, AudioLines, BookHeart, ChevronRight, File, FileText, Film, Image as ImageIcon, Inbox, ListChecks, Loader2, MessagesSquare, NotebookPen, Package, PenLine, Pencil, Trash2, UserRound, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type AgentMemoryKind, type AgentMemoryRecord, type DataScope, type DataStats } from "@/lib/api";
@@ -194,7 +194,10 @@ function MemoryRow({ item, onOpen }: { item: AgentMemoryRecord; onOpen: () => vo
   );
 }
 
-export function MemorySection({ stats, onChanged }: { stats: DataStats | null; onChanged: () => void }) {
+export type AfterPageKey = "memories" | "experiences" | "people" | "writings";
+const AFTER_PAGES: AfterPageKey[] = ["memories", "experiences", "people", "writings"];
+
+export function MemorySection({ stats, onChanged, onOpenAfter }: { stats: DataStats | null; onChanged: () => void; onOpenAfter?: (page: AfterPageKey) => void }) {
   const L = t.account.memory;
   const tools = useTools();
   const memory = tools.servers?.find((s) => s.id === "memory") ?? null;
@@ -247,6 +250,19 @@ export function MemorySection({ stats, onChanged }: { stats: DataStats | null; o
             <Text variant="caption">{memory.enabled ? L.useOn : L.useOff}</Text>
           </div>
           <Toggle checked={memory.enabled} onChange={(on) => void tools.setEnabled("memory", on)} label={L.use} hideLabel />
+        </div>
+      )}
+      {onOpenAfter && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border/50 py-4">
+          <Text variant="caption" className="mr-1">
+            {L.afterLinks}
+          </Text>
+          {AFTER_PAGES.map((key) => (
+            <Button key={key} variant="outline" size="sm" onClick={() => onOpenAfter(key)} className="gap-1.5">
+              {t.shell.nav[key]}
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Button>
+          ))}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2 pt-4">

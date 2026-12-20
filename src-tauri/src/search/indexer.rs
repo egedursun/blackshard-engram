@@ -16,7 +16,7 @@ use crate::i18n::Lang;
 use crate::user_data::UserData;
 
 const BULK_BYTES: usize = 4 * 1024 * 1024;
-const INDEX_SETTING: &str = "search.text_index";
+pub(crate) const INDEX_SETTING: &str = "search.text_index";
 
 #[derive(Deserialize)]
 struct RawQuestion {
@@ -197,6 +197,7 @@ fn documents(record: &Record) -> Vec<(String, Value)> {
             doc.insert("token_count".into(), json!(c.tokens));
             doc.insert("word_count".into(), json!(c.text.split_whitespace().count()));
             doc.insert("content".into(), json!(c.text));
+            doc.insert(schema::KESIT.into(), json!(schema::BEFORE));
             (chunk_id(&record.key, i), Value::Object(doc))
         })
         .collect()
@@ -416,6 +417,7 @@ async fn ensure_index(client: &Client, data: &UserData, lang: Lang) -> AppResult
     client.create_index(&target, free.then_some(alias.as_str()), lang).await?;
     let conn = data.conn()?;
     db::clear_index_state(&conn, db::IndexState::Engram, false)?;
+    conn.execute("DELETE FROM post_text_index_state", [])?;
     db::set_setting(&conn, INDEX_SETTING, &target)?;
     Ok(target)
 }
@@ -441,6 +443,8 @@ pub async fn sync(client: &Client, data: &Arc<UserData>, tagger: Option<&Arc<Tag
     let index = ensure_index(client, data, lang).await?;
     client.put_meta(&index, schema::text_meta(lang)).await?;
     tags::ensure_fields(client, &index).await?;
+    client.put_mapping(&index, json!({ "properties": schema::text_extra_fields() })).await?;
+    crate::post::index::backfill(client, data, &index).await?;
     let source = Arc::clone(data);
     let (records, state) = tokio::task::spawn_blocking(move || -> AppResult<_> {
         let records = collect(&source, lang)?;

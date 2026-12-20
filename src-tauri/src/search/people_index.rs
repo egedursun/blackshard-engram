@@ -15,7 +15,7 @@ use crate::people::{self, PersonRow, Teller};
 use crate::user_data::UserData;
 
 pub const VERSION: u32 = 3;
-const INDEX_SETTING: &str = "search.people_index";
+pub(crate) const INDEX_SETTING: &str = "search.people_index";
 const BULK_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn alias(profile_id: &str) -> String {
@@ -51,10 +51,15 @@ fn guide() -> Value {
             "content": "person: the person's name, nickname, relationship, title and description. anecdote: the teller's words.",
             "origin": "anecdote: typed, transcript or edited_transcript.",
             "updated_at": "Last change (epoch milliseconds).",
-            "tags": schema::TAGS_GUIDE
+            "tags": schema::TAGS_GUIDE,
+            "rol / yakinlik": "person: where they stand to the person you embody (partner, ust = above, esit = equal, alt = below) and how close they are (yakin = close, uzak = distant, hasim = an adversary), if known.",
+            "kesit": "önce = from the person's life before the identity snapshot; sonra = learned after it: a person record with person_ref is what changed about that person and is used instead of the old values; one without person_ref is someone met after the snapshot; an anecdote is something someone told the clone about the person.",
+            "person_ref": "Only for kind person with kesit sonra: the record_id of the person it updates.",
+            "speaker / speaker_name / session_id / source": "Only for kesit sonra: who it belongs to, the conversation it came from and how it arrived. Results already contain only what you may see."
         },
         "recipes": {
             "find_person": { "query": { "bool": { "filter": [{ "term": { "kind": "person" } }], "must": [{ "multi_match": { "query": "<name or relationship>", "fields": ["name^3", "name.prefix^2", "nickname^3", "relation^2", "title", "organization", "content"], "type": "most_fields" } }] } } },
+            "person_now": { "query": { "bool": { "should": [{ "term": { "record_id": "<person id>" } }, { "term": { "person_ref": "<person id>" } }], "minimum_should_match": 1 } } },
             "anecdotes_by": { "query": { "bool": { "filter": [{ "term": { "kind": "anecdote" } }, { "term": { "teller_id": "<person id>" } }] } }, "sort": [{ "event_date": "asc" }] },
             "search_anecdotes": { "query": { "bool": { "filter": [{ "term": { "kind": "anecdote" } }], "must": [{ "multi_match": { "query": "<words>", "fields": ["content^3", "content.exact^2", "content.prefix"], "type": "most_fields" } }] } }, "highlight": { "fields": { "content": {} }, "fragment_size": 220, "number_of_fragments": 2 }, "_source": { "excludes": ["content"] } },
             "read_whole_record": { "query": { "bool": { "filter": [{ "term": { "record_key": "<kind:record_id>" } }, { "range": { "chunk_index": { "gte": 0, "lte": 19 } } }] } }, "sort": [{ "chunk_index": "asc" }], "size": 20 }
@@ -104,10 +109,21 @@ fn body(lang: Lang, alias_name: Option<&str>) -> Value {
             }
         }
     }));
+    if let (Some(props), Value::Object(extra)) = (body.pointer_mut("/mappings/properties").and_then(Value::as_object_mut), extra_fields()) {
+        props.extend(extra);
+    }
     if let Some(a) = alias_name {
         body["aliases"] = json!({ a: {} });
     }
     body
+}
+
+pub fn extra_fields() -> Value {
+    let mut fields = schema::kesit_fields();
+    for name in ["person_ref", "rol", "yakinlik"] {
+        fields.insert(name.into(), json!({ "type": "keyword" }));
+    }
+    Value::Object(fields)
 }
 
 pub fn meta(lang: Lang) -> Value {
@@ -144,6 +160,7 @@ impl Item {
                 doc.insert("chunk_index".into(), json!(i));
                 doc.insert("chunk_count".into(), json!(count));
                 doc.insert("content".into(), json!(piece.text));
+                doc.entry(schema::KESIT).or_insert(json!(schema::BEFORE));
                 (format!("{}#{i}", self.key), Value::Object(doc))
             })
             .collect()
@@ -180,7 +197,7 @@ fn person_item(p: &PersonRow, photos: &Photos) -> Item {
     f.insert("kind".into(), json!("person"));
     f.insert("record_id".into(), json!(p.id));
     f.insert("name".into(), json!(p.name));
-    for (key, value) in [("nickname", &p.nickname), ("relation", &p.relation), ("title", &p.title), ("organization", &p.organization)] {
+    for (key, value) in [("nickname", &p.nickname), ("relation", &p.relation), ("title", &p.title), ("organization", &p.organization), ("rol", &p.rol), ("yakinlik", &p.yakinlik)] {
         if let Some(v) = value {
             f.insert(key.into(), json!(v));
         }
@@ -273,6 +290,7 @@ async fn ensure_index(client: &Client, data: &UserData, lang: Lang) -> AppResult
     client.create_raw(&target, body(lang, free.then_some(alias_name.as_str()))).await?;
     let conn = data.conn()?;
     db::clear_index_state(&conn, IndexState::People, false)?;
+    conn.execute("DELETE FROM post_people_index_state", [])?;
     db::set_setting(&conn, INDEX_SETTING, &target)?;
     Ok(target)
 }

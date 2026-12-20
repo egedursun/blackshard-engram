@@ -146,9 +146,10 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
     }
     let keep: chat::Keep = match (&caller, specter) {
         (Some(caller), None) => {
-            let selection = caller.viewer(&*tenant.conn()?)?.specters;
-            match selection {
-                Some(selection) => Some(state.search.specter_scope(&tenant.profile_id, &selection).await?),
+            let viewer = caller.viewer(&*tenant.conn()?)?;
+            let own = viewer.key().filter(|_| crate::tools::registry::agent_memory_enabled(tenant));
+            match viewer.specters {
+                Some(selection) => Some(state.search.specter_scope_as(&tenant.profile_id, &selection, own.as_deref()).await?),
                 None => None,
             }
         }
@@ -1081,16 +1082,16 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_reply_that_uses_a_tool_shows_the_call_and_a_failing_model_shows_the_error() {
             let t = TestApp::new("cmd-chat-tool");
-            let note = json!({ "content": "Ege şekersiz kahve içer." });
-            let _model = crate::testing::MockModel::start(vec![crate::testing::MockModel::tool("c1", "memory_store", note), crate::testing::MockModel::text(&["Not aldım."])], "Başlık").await;
+            let note = json!({ "kind": "note", "content": "Ege şekersiz kahve içer." });
+            let _model = crate::testing::MockModel::start(vec![crate::testing::MockModel::tool("c1", "life_save", note), crate::testing::MockModel::text(&["Not aldım."])], "Başlık").await;
             let app = t.handle().clone();
             let session = chat_create_session(caller(), t.state()).await.unwrap();
             let sent = chat_send(caller(), app.clone(), t.state(), session.id.clone(), "Bunu hatırla".into(), Vec::new(), None).await.unwrap();
             let reply = crate::testing::reply_done(&t.app, &session.id, &sent.assistant.id).await;
             assert_eq!(reply.status, "done", "{:?}", reply.error);
             let blocks = reply.content["blocks"].as_array().unwrap();
-            assert!(blocks.iter().any(|b| b["type"] == "tool" && b["name"] == "memory_store" && b["status"] == "done"), "{blocks:?}");
-            assert!(crate::agent::all(&t.data().conn().unwrap(), &[crate::agent::Kind::Note]).unwrap().iter().any(|n| n.content.contains("şekersiz")), "the tool ran on this profile");
+            assert!(blocks.iter().any(|b| b["type"] == "tool" && b["name"] == "life_save" && b["status"] == "done"), "{blocks:?}");
+            assert!(crate::post::all(&t.data().conn().unwrap(), crate::post::Kind::Writing).unwrap().iter().any(|n| n.body.contains("şekersiz")), "the tool ran on this profile");
         }
 
         #[tokio::test(flavor = "multi_thread")]

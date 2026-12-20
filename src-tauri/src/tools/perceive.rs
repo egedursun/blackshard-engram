@@ -34,7 +34,7 @@ fn read_only() -> ToolAnnotations {
 }
 
 fn path_property() -> Value {
-    json!({ "type": "string", "description": "Full path of the video or recording: a path from the media index or memory_search, or a file on this computer. A relative path starts from your workspace folder." })
+    json!({ "type": "string", "description": "Full path of the video or recording: a path from the media index or received_search, or a file on this computer. A relative path starts from your workspace folder." })
 }
 
 fn range_properties() -> Value {

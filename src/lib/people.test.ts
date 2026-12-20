@@ -166,6 +166,8 @@ describe("input cleaning", () => {
       title: null,
       organization: "İTÜ Vakfı",
       description: "satır 1\n\n  satır 2",
+      rol: null,
+      yakinlik: null,
       dates: [{ label: "Doğum günü", year: null, month: 1, day: 1 }],
       contacts: [
         { kind: "phone", label: null, value: "+90 532" },

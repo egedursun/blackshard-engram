@@ -60,8 +60,8 @@ pub async fn data_stats(state: State<'_, AppState>) -> AppResult<DataStats> {
         let kind = |k: &str| count(&conn, &format!("SELECT COUNT(*) FROM agent_memory WHERE kind = '{k}'"));
         let (sessions, messages) = store::counts(&conn)?;
         Ok(DataStats {
-            summaries: kind("summary")?,
-            notes: kind("note")?,
+            summaries: kind("summary")? + count(&conn, "SELECT COUNT(*) FROM post_experiences")?,
+            notes: kind("note")? + count(&conn, "SELECT (SELECT COUNT(*) FROM post_memories) + (SELECT COUNT(*) FROM post_writings WHERE artifact_id IS NULL) + (SELECT COUNT(*) FROM post_anecdotes) + (SELECT COUNT(*) FROM post_people)")?,
             documents: kind("document")?,
             images: kind("image")?,
             audio: kind("audio")?,
@@ -150,8 +150,10 @@ pub async fn data_clear<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, A
         let conn = tenant.conn()?;
         if all {
             agent::reset(&tenant, &conn)?;
+            crate::post::clear(&conn)?;
         } else if scope == Scope::Memory {
             agent::remove_kinds(&tenant, &conn, &[agent::Kind::Summary, agent::Kind::Note])?;
+            crate::post::clear(&conn)?;
         } else if scope == Scope::Sent {
             agent::remove_kinds(&tenant, &conn, &agent::Kind::FILES)?;
         }

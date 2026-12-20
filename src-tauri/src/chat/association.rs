@@ -22,7 +22,7 @@ pub async fn recall(search: &crate::search::Service, data: &Arc<UserData>, setti
     let size = settings.association_size.clamp(1, 10) as usize;
     let Some(admin) = search.client() else { return String::new() };
     let engram_client = match viewer.specters.as_deref() {
-        Some(selection) => search.specter_client(&data.profile_id, selection).await.ok().flatten(),
+        Some(selection) => search.specter_client_as(&data.profile_id, selection, viewer.key().filter(|_| crate::tools::registry::agent_memory_enabled(data)).as_deref()).await.ok().flatten(),
         None => Some(admin.clone()),
     };
     let sight = if crate::tools::registry::agent_memory_enabled(data) { crate::search::sight::of(viewer) } else { crate::search::sight::engram() };
@@ -167,7 +167,7 @@ async fn agent(client: &Client, data: &UserData, viewer: &Viewer, text: &str, si
     if !crate::tools::registry::agent_memory_enabled(data) {
         return Vec::new();
     }
-    let kinds: Vec<Kind> = crate::agent::tools::SEARCHABLE.into_iter().chain([Kind::Document]).chain(crate::tools::registry::artifacts_enabled(data).then_some(Kind::Artifact)).collect();
+    let kinds: Vec<Kind> = crate::agent::tools::SEARCHABLE.into_iter().chain([Kind::Document]).collect();
     let q = index::Query { text, kinds: &kinds, from: None, to: None, record: None, person: None, limit: size, skip: 0, per_record: true };
     let image_query = crate::agent::images::ImageQuery { vector: None, text, limit: size, skip: 0, from: None, to: None };
     let (records, images) = tokio::join!(index::search(client, &data.profile_id, viewer, &q), crate::agent::images::search(client, &data.profile_id, viewer, &image_query));

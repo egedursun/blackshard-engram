@@ -1,10 +1,10 @@
 import type { AnecdoteDto, Photo, PersonDate, PersonInput, PersonRecord } from "@/lib/api";
 import { locale } from "@/i18n";
 
-export const EMPTY_PERSON: PersonInput = { name: "", nickname: null, relation: null, title: null, organization: null, description: null, dates: [], contacts: [] };
+export const EMPTY_PERSON: PersonInput = { name: "", nickname: null, relation: null, title: null, organization: null, description: null, rol: null, yakinlik: null, dates: [], contacts: [] };
 
 export function toInput(p: PersonRecord | PersonInput): PersonInput {
-  return { name: p.name, nickname: p.nickname, relation: p.relation, title: p.title, organization: p.organization, description: p.description, dates: p.dates, contacts: p.contacts };
+  return { name: p.name, nickname: p.nickname, relation: p.relation, title: p.title, organization: p.organization, description: p.description, rol: p.rol ?? null, yakinlik: p.yakinlik ?? null, dates: p.dates, contacts: p.contacts };
 }
 
 export function initialOf(name: string): string {
@@ -107,6 +107,8 @@ export function cleanInput(p: PersonInput): PersonInput {
     title: text(p.title),
     organization: text(p.organization),
     description: (p.description ?? "").trim() || null,
+    rol: p.rol ?? null,
+    yakinlik: p.yakinlik ?? null,
     dates: p.dates.map((d) => ({ ...d, label: d.label.replace(/\s+/g, " ").trim() })),
     contacts: p.contacts
       .map((c) => ({ ...c, label: text(c.label), value: c.kind === "address" ? c.value.split("\n").map((l) => l.trim()).filter(Boolean).join("\n") : c.value.replace(/\s+/g, " ").trim() }))

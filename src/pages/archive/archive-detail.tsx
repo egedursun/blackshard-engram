@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Download, FolderOpen, Loader2, MessageSquare, Save, Trash2, X } from "lucide-react";
+import { Check, Copy, Download, FolderOpen, Loader2, MessageSquare, Save, Trash2, X, PenLine } from "lucide-react";
 
 import { api, fileUrl, toBackendError, type ArchiveItem, type ArtifactKind } from "@/lib/api";
 import { formatBytes, formatClock, formatDateTime, formatInteger } from "@/lib/format";
@@ -402,7 +402,7 @@ function Fact({ label, wide = false, children }: { label: string; wide?: boolean
   );
 }
 
-export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: ArchiveItem | null; onClose: () => void; onOpenChat?: (sessionId: string) => void }) {
+export function ArchiveDetail({ item: current, onClose, onOpenChat, onOpenWriting }: { item: ArchiveItem | null; onClose: () => void; onOpenChat?: (sessionId: string) => void; onOpenWriting?: (artifactId: string) => void }) {
   const D = t.archive.detail;
   const item = useLatched(current);
   const [confirm, setConfirm] = useState(false);
@@ -520,6 +520,11 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat }: { item: Ar
             {running === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />} {item.written ? D.forget : D.delete}
           </Button>
           <div className="flex flex-wrap items-center gap-2 max-md:flex-col-reverse max-md:items-stretch">
+            {onOpenWriting && item.side === "made" && item.version !== null && !made && (
+              <Button variant="ghost" onClick={() => onOpenWriting(item.id)} disabled={busy}>
+                <PenLine /> {D.openWriting}
+              </Button>
+            )}
             {onOpenChat && item.sessionId && item.sessionTitle && (
               <Button variant="ghost" onClick={() => onOpenChat(item.sessionId as string)} disabled={busy}>
                 <MessageSquare /> {D.openChat}

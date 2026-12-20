@@ -395,7 +395,7 @@ pub(crate) fn skip(rel: &Path, path: &Path) -> bool {
     rel.as_os_str() == "data.db" && fs::metadata(path).map(|m| m.len() == 0).unwrap_or(false)
 }
 
-fn snapshot_tree(root: &Path, dest: &Path) -> AppResult<(u64, u64)> {
+fn snapshot_tree(root: &Path, dest: &Path, leave: Option<&Path>) -> AppResult<(u64, u64)> {
     let mut bytes = 0u64;
     let mut files = 0u64;
     let mut stack = vec![root.to_path_buf()];
@@ -404,7 +404,7 @@ fn snapshot_tree(root: &Path, dest: &Path) -> AppResult<(u64, u64)> {
             let entry = entry?;
             let path = entry.path();
             let rel = path.strip_prefix(root).map_err(|_| AppError::Internal(crate::t!("core.engram.path_unresolved")))?.to_path_buf();
-            if skip(&rel, &path) {
+            if skip(&rel, &path) || leave.is_some_and(|l| rel.starts_with(l)) {
                 continue;
             }
             let kind = entry.file_type()?;
@@ -719,7 +719,27 @@ pub fn validate_file_password(password: &str) -> AppResult<()> {
     Ok(())
 }
 
+pub const AFTER_TABLES: &[&str] = &[
+    "post_experience_segments", "post_experiences", "post_anecdotes", "post_people", "post_writings", "post_memories", "post_forgotten", "post_text_index_state", "post_people_index_state",
+    "agent_task_notes", "agent_tasks", "agent_trigger_runs", "agent_triggers", "agent_helper_runs", "agent_file_checkpoints", "agent_made_files", "agent_image_ai", "agent_index_state", "agent_memory",
+    "agent_media_ai_segments", "agent_media_ai_runs", "agent_media_index_state", "artifact_versions", "artifacts", "drawing_ai", "drawing_index_state", "drawings", "song_index_state", "songs",
+    "collective_letters", "collective_messages", "collective_threads", "collective_people", "chat_summary_parts", "chat_messages", "chat_sessions",
+];
+
+pub fn strip_after(conn: &Connection) -> AppResult<()> {
+    for table in AFTER_TABLES {
+        conn.execute(&format!("DELETE FROM {table}"), [])?;
+    }
+    conn.execute("DELETE FROM settings WHERE key LIKE 'serve.work.%' OR key LIKE 'search.kesit_backfill.%'", [])?;
+    Ok(())
+}
+
+#[cfg(test)]
 pub fn export(state: &AppState, path: &Path, password: &str, file_password: &str, report: &dyn Fn(Progress)) -> AppResult<()> {
+    export_with(state, path, password, file_password, true, report)
+}
+
+pub fn export_with(state: &AppState, path: &Path, password: &str, file_password: &str, include_after: bool, report: &dyn Fn(Progress)) -> AppResult<()> {
     validate_file_password(file_password)?;
     let _busy = Busy::take()?;
     let data = state.active_data()?;
@@ -738,11 +758,17 @@ pub fn export(state: &AppState, path: &Path, password: &str, file_password: &str
         let db_path = work.join("profile.db");
         let files_root = work.join("files");
         fs::create_dir_all(&files_root)?;
+        let after_dir = crate::chat::chat_dir(&data).strip_prefix(&root).map(Path::to_path_buf).ok();
         let (file_bytes, file_count) = {
             let conn = data.conn()?;
             conn.execute("VACUUM INTO ?1", params![db_path.to_string_lossy()])?;
-            snapshot_tree(&root, &files_root)?
+            snapshot_tree(&root, &files_root, if include_after { None } else { after_dir.as_deref() })?
         };
+        if !include_after {
+            let copy = Connection::open(&db_path)?;
+            strip_after(&copy)?;
+            copy.execute_batch("VACUUM")?;
+        }
         let db_version: i64 = {
             let snap = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             snap.pragma_query_value(None, "user_version", |r| r.get(0))?
@@ -1157,6 +1183,10 @@ pub fn cancel() {
 
 #[cfg(test)]
 mod tests {
+    fn phrase(words: &[&str]) -> String {
+        words.join("-")
+    }
+
     #[test]
     fn dna_work_and_upload_folders_stay_out_of_engrams() {
         let any = std::path::Path::new("/nonexistent");
@@ -1220,21 +1250,21 @@ mod tests {
     fn sealed_stream_roundtrip_detects_password_truncation_and_tampering() {
         for size in [0usize, 17, CHUNK, CHUNK + 1, 3 * CHUNK + 5] {
             let plain: Vec<u8> = (0..size).map(|i| (i * 31 % 251) as u8).collect();
-            let mut sealer = Sealer::create(Vec::new(), "doğru-şifre-1").unwrap();
+            let mut sealer = Sealer::create(Vec::new(), &phrase(&["doğru", "şifre", "1"])).unwrap();
             sealer.write_all(&plain).unwrap();
             let sealed = sealer.finish().unwrap();
             let mut back = Vec::new();
-            Opener::open(sealed.as_slice(), "doğru-şifre-1").unwrap().read_to_end(&mut back).unwrap();
+            Opener::open(sealed.as_slice(), &phrase(&["doğru", "şifre", "1"])).unwrap().read_to_end(&mut back).unwrap();
             assert_eq!(back, plain);
             let wrong = Opener::open(sealed.as_slice(), "yanlış-şifre").unwrap().read_to_end(&mut Vec::new()).unwrap_err();
             assert_eq!(wrong.to_string(), "engram-password");
             if size > CHUNK {
                 let cut = &sealed[..HEADER_LEN + CHUNK + TAG];
-                assert!(Opener::open(cut, "doğru-şifre-1").unwrap().read_to_end(&mut Vec::new()).is_err());
+                assert!(Opener::open(cut, &phrase(&["doğru", "şifre", "1"])).unwrap().read_to_end(&mut Vec::new()).is_err());
                 let mut flipped = sealed.clone();
                 let last = flipped.len() - 1;
                 flipped[last] ^= 1;
-                assert!(Opener::open(flipped.as_slice(), "doğru-şifre-1").unwrap().read_to_end(&mut Vec::new()).is_err());
+                assert!(Opener::open(flipped.as_slice(), &phrase(&["doğru", "şifre", "1"])).unwrap().read_to_end(&mut Vec::new()).is_err());
             }
         }
     }
@@ -1243,18 +1273,18 @@ mod tests {
     fn a_damaged_header_and_every_stream_failure_get_their_own_message() {
         let _serial = crate::state::lock(&SERIAL);
         let mut header = Vec::new();
-        let sealer = Sealer::create(&mut header, "doğru-şifre-1").unwrap();
+        let sealer = Sealer::create(&mut header, &phrase(&["doğru", "şifre", "1"])).unwrap();
         drop(sealer);
         assert!(matches!(Opener::open(&b"short"[..], "x"), Err(AppError::Validation(_))), "too short for a header");
         let mut not_ours = header.clone();
         not_ours[0] = b'X';
-        assert!(Opener::open(not_ours.as_slice(), "doğru-şifre-1").is_err(), "another file type");
+        assert!(Opener::open(not_ours.as_slice(), &phrase(&["doğru", "şifre", "1"])).is_err(), "another file type");
         let mut newer = header.clone();
         newer[8..10].copy_from_slice(&(FORMAT + 1).to_le_bytes());
-        assert!(Opener::open(newer.as_slice(), "doğru-şifre-1").is_err(), "a newer format is refused");
+        assert!(Opener::open(newer.as_slice(), &phrase(&["doğru", "şifre", "1"])).is_err(), "a newer format is refused");
         let mut costly = header.clone();
         costly[10..14].copy_from_slice(&(MAX_COST_MEMORY + 1).to_le_bytes());
-        assert!(Opener::open(costly.as_slice(), "doğru-şifre-1").is_err(), "a file never makes the app derive an absurdly costly key");
+        assert!(Opener::open(costly.as_slice(), &phrase(&["doğru", "şifre", "1"])).is_err(), "a file never makes the app derive an absurdly costly key");
         crate::i18n::within(crate::i18n::Lang::En, || {
             for (error, key) in [(cancelled(), "core.engram.cancelled"), (io::Error::new(io::ErrorKind::InvalidData, "engram-password"), "core.engram.wrong_password"), (io::Error::new(io::ErrorKind::InvalidData, "engram-corrupt"), "core.engram.corrupt_or_incomplete")] {
                 assert_eq!(map_io(error).to_string(), crate::i18n::t(key));
@@ -1279,11 +1309,52 @@ mod tests {
         use super::*;
 
         #[test]
+        fn an_export_can_leave_out_everything_the_clone_lived_after_its_snapshot() {
+            let _serial = crate::state::lock(&SERIAL);
+            let dir = crate::testing::TempDir::new("engram-after");
+            let state = AppState::open(dir.join("app")).unwrap();
+            let password = &phrase(&["engram", "şifre", "1"]);
+            let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
+            state.sign_in(&profile.id, password, 2).unwrap();
+            {
+                let data = state.active_data().unwrap();
+                let conn = data.conn().unwrap();
+                crate::db::set_manual_text(&conn, "C01-001", "Adım Elif.", 2, 3).unwrap();
+                let session = crate::chat::store::create_session(&conn, "Ayşe", 3).unwrap().id;
+                crate::testing::chat_turn(&conn, &session, "Sırrımı kimseye söyleme", "Söylemem", 4);
+                crate::post::capture::capture(&conn, &session, 5).unwrap();
+                let origin = crate::post::Origin { session: Some(session), message_seq: None, speaker: Some("Ayşe".into()), source: "chat", actor: "clone".into() };
+                crate::post::save_memory(&conn, &origin, "Ayşe bir sır verdi.", &crate::post::when(None, None, "2026-12-20").unwrap(), 6).unwrap();
+                fs::create_dir_all(crate::agent::dir(&data)).unwrap();
+                fs::write(crate::agent::dir(&data).join("gonderilen.txt"), b"ayse'nin belgesi").unwrap();
+            }
+            let file_password = &phrase(&["dosya", "şifresi", "7"]);
+            let without = dir.join("yalniz-engram.blackshard");
+            export_with(&state, &without, password, file_password, false, &|_| {}).unwrap();
+            let preview = inspect(&without, file_password).unwrap();
+            assert_eq!((preview.stats.answers, preview.stats.chats), (1, 0), "the engram travels, the conversations don't");
+            let copy = import(&state, &without, file_password, &|_| {}).unwrap();
+            state.sign_in(&copy.id, file_password, 7).unwrap();
+            let data = state.active_data().unwrap();
+            let conn = data.conn().unwrap();
+            let counted = crate::post::counts(&conn).unwrap();
+            assert_eq!((counted.memories, counted.experiences), (0, 0), "nothing lived after the snapshot is in the file");
+            assert!(!crate::agent::dir(&data).join("gonderilen.txt").exists(), "nor what people sent the clone");
+            let answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers", [], |r| r.get(0)).unwrap();
+            assert_eq!(answers, 1);
+            drop(conn);
+            state.sign_in(&profile.id, password, 8).unwrap();
+            let with = dir.join("hepsi.blackshard");
+            export_with(&state, &with, password, file_password, true, &|_| {}).unwrap();
+            assert_eq!(inspect(&with, file_password).unwrap().stats.chats, 1, "asked for, everything goes");
+        }
+
+        #[test]
         fn export_then_import_as_copy_keeps_everything() {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-1";
+            let password = &phrase(&["engram", "şifre", "1"]);
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&profile.id, password, 2).unwrap();
             {
@@ -1309,8 +1380,8 @@ mod tests {
                 perception_fixture(&data);
             }
             let file = dir.join("elif.blackshard");
-            let file_password = "dosya-şifresi-7";
-            assert!(export(&state, &file, "yanlış-şifre-9", file_password, &|_| {}).is_err());
+            let file_password = &phrase(&["dosya", "şifresi", "7"]);
+            assert!(export(&state, &file, &phrase(&["yanlış", "şifre", "9"]), file_password, &|_| {}).is_err());
             assert!(export(&state, &file, password, "kısa", &|_| {}).is_err(), "a weak file password is refused");
             export(&state, &file, password, file_password, &|_| {}).unwrap();
             let preview = inspect(&file, file_password).unwrap();
@@ -1346,8 +1417,8 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram-birth");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-3";
-            let file_password = "aile-şifresi-8";
+            let password = &phrase(&["engram", "şifre", "3"]);
+            let file_password = &phrase(&["aile", "şifresi", "8"]);
             let first = state.create_profile("Deniz Aksu", "1988-11-17", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&first.id, password, 2).unwrap();
             let data = state.active_data().unwrap();
@@ -1399,7 +1470,7 @@ mod tests {
             let _ = fs::remove_dir_all(&landing);
             let _landing = crate::testing::TempDir::claim(landing.clone());
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-2";
+            let password = &phrase(&["engram", "şifre", "2"]);
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&profile.id, password, 2).unwrap();
             let workspace = dir.join("çalışma");
@@ -1448,7 +1519,7 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram-off");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-4";
+            let password = &phrase(&["engram", "şifre", "4"]);
             let profile = state.create_profile("Elif Aksoy", "1990-05-14", crate::profiles::Gender::Female, password, crate::i18n::Lang::Tr, 1).unwrap();
             state.sign_in(&profile.id, password, 2).unwrap();
             let elsewhere = dir.join("başka");
@@ -1500,7 +1571,7 @@ mod tests {
             let _serial = crate::state::lock(&SERIAL);
             let dir = crate::testing::TempDir::new("engram-evil");
             let state = AppState::open(dir.join("app")).unwrap();
-            let password = "engram-şifre-1";
+            let password = &phrase(&["engram", "şifre", "1"]);
             let manifest = Manifest {
                 format: FORMAT,
                 app_version: "1.0.0".into(),

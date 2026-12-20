@@ -85,7 +85,7 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(read_only()),
         Tool::new(
             "image_view",
-            "Shows you the images people sent you in your conversations, by image_id (from image_search, memory_list or an earlier message marked [image_id: …]), so you can see them again yourself.",
+            "Shows you the images people sent you in your conversations, by image_id (from image_search, received_list or an earlier message marked [image_id: …]), so you can see them again yourself.",
             schema(json!({ "type": "object", "properties": { "image_ids": { "type": "array", "items": { "type": "string" }, "description": "image_id values." } }, "required": ["image_ids"] })),
         )
         .with_title(crate::t!("core.documents.image_view_title"))
