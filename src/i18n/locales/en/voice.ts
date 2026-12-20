@@ -63,8 +63,7 @@ export const voice: Messages["voice"] = {
     sttTitle: "Speech recognition model required",
     sttBody:
       "To use one of your recordings as a voice sample, the speech is transcribed and aligned with the audio. Download the speech recognition model on the Questions page first, or record yourself reading the passage instead.",
-    pickHint:
-      "Pick one of your spoken answers to questions or memories. Clear recordings of 10–25 seconds work best. For longer ones, the best stretch is trimmed automatically and re-transcribed so the text matches the audio exactly.",
+    pickHint: "Pick one of your spoken answers to questions or memories.",
     selected: "Selected recording:",
     selectedAnswer: (label: string) => `question ${label}`,
     selectedMemory: (label: string) => `memory from ${label}`,

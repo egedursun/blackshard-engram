@@ -60,8 +60,7 @@ export const voice = {
     sttTitle: "Konuşma tanıma modeli gerekli",
     sttBody:
       "Kayıtlarından ses örneği seçmek için konuşma metne dönüştürülüp sesle hizalanır. Bunun için önce Sorular sayfasından konuşma tanıma modelini indir ya da metni okuyarak kaydet.",
-    pickHint:
-      "Sorulara ve anılara verdiğin sesli cevaplardan birini seç. 10–25 saniyelik net kayıtlar en iyi sonucu verir. Daha uzun kayıtlarda en uygun bölüm otomatik kırpılır ve metni sesle birebir eşleşecek şekilde yeniden çıkarılır.",
+    pickHint: "Sorulara ve anılara verdiğin sesli cevaplardan birini seç.",
     selected: "Seçilen kayıt:",
     selectedAnswer: (label: string) => `${label} sorusu`,
     selectedMemory: (label: string) => `${label} anısı`,
