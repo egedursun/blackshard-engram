@@ -1,5 +1,4 @@
 export const format = {
-  date: (y: string, m: string, d: string) => `${d}/${m}/${y}`,
   hoursMinutes: (h: string, m: string) => `${h} sa ${m} dk`,
   minutesSeconds: (m: string, s: string) => `${m} dk ${s} sn`,
   seconds: (s: string) => `${s} sn`,

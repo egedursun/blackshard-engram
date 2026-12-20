@@ -247,7 +247,7 @@ describe("writings", () => {
     setDeviceLanguage("en");
     expect(formatWrittenOn(null)).toBeNull();
     expect(formatWrittenOn("1999")).toBe("1999");
-    expect(formatWrittenOn("1999-02-03")).toBe("02/03/1999");
+    expect(formatWrittenOn("1999-02-03")).toBe("Feb 3, 1999");
     expect(writtenSortKey(null)).toBe("");
     expect(writtenSortKey("1999")).toBe("1999-00-00");
     expect(["1999-02-03", "1999", "1998-12-31"].map(writtenSortKey).sort()).toEqual(["1998-12-31", "1999-00-00", "1999-02-03"]);

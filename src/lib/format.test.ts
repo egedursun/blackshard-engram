@@ -104,14 +104,14 @@ describe.each(["tr", "en"] as const)("in %s", (lang) => {
   });
 
   test("memory dates follow the locale order and pass through what is not a date", () => {
-    expect(formatMemoryDate("2003-03-14")).toBe(lang === "tr" ? "14/03/2003" : "03/14/2003");
-    expect(formatMemoryDate("2003-03-14T10:00:00Z")).toBe(lang === "tr" ? "14/03/2003" : "03/14/2003");
+    expect(formatMemoryDate("2003-03-14")).toBe(lang === "tr" ? "14 Mar 2003" : "Mar 14, 2003");
+    expect(formatMemoryDate("2003-03-14T10:00:00Z")).toBe(lang === "tr" ? "14 Mar 2003" : "Mar 14, 2003");
     expect(formatMemoryDate("2003")).toBe("2003");
     expect(formatMemoryDate("")).toBe("—");
   });
 
   test("a timestamp shown as a calendar date uses the same order as memory dates", () => {
-    expect(formatCalendarDate(new Date(2026, 5, 2, 20, 15).getTime())).toBe(lang === "tr" ? "02/06/2026" : "06/02/2026");
+    expect(formatCalendarDate(new Date(2026, 5, 2, 20, 15).getTime())).toBe(lang === "tr" ? "2 Haz 2026" : "Jun 2, 2026");
     expect(formatCalendarDate(Number.NaN)).toBe("—");
   });
 
@@ -136,7 +136,7 @@ describe.each(["tr", "en"] as const)("in %s", (lang) => {
     expect(thisYear).not.toMatch(/2026/);
     expect(lastYear).toMatch(/2025/);
     expect(thisYear).toMatch(/05/);
-    if (lang === "tr") expect(thisYear).toMatch(/^03 Oca/);
+    if (lang === "tr") expect(thisYear).toMatch(/^3 Oca 09:05$/);
     else expect(thisYear).toMatch(/^Jan 3/);
     expect(formatDateTime(Number.NaN)).toBe("—");
   });
