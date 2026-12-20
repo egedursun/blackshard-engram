@@ -143,12 +143,12 @@ describe.each(["tr", "en"] as const)("people page (%s)", (lang) => {
     onCommands({ anecdote_save_text: (args: unknown) => anecdote((args as { anecdoteId: string }).anecdoteId, { editedText: (args as { text: string }).text, teller: { personId: P2, name: "Mehmet Demir" } }) });
     const user = userEvent.setup();
     render(<Harness />);
-    await user.click(screen.getByRole("radio", { name: new RegExp(t.people.page.tabs.anecdotes) }));
+    await user.click(screen.getByRole("tab", { name: new RegExp(t.people.page.tabs.anecdotes) }));
     expect(aside().getByText(t.people.list.anecdoteCount(1))).toBeInTheDocument();
     await user.click(aside().getByText(/Dedemin köy hikâyesi/));
     expect(screen.getByDisplayValue("Dedemin köy hikâyesi.")).toBeInTheDocument();
     expect(screen.getByText(t.people.anecdote.teller)).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: new RegExp(t.people.page.tabs.people) }));
+    await user.click(screen.getByRole("tab", { name: new RegExp(t.people.page.tabs.people) }));
     await user.click(aside().getByText("Mehmet Demir"));
     await user.click(within(screen.getByDisplayValue("Mehmet Demir").closest(".space-y-8")!).getAllByRole("button", { name: new RegExp(t.people.detail.toldAdd) })[0]);
     await screen.findByText(t.people.anecdote.teller);
@@ -184,7 +184,7 @@ describe("people page edges", () => {
     setDeviceLanguage("en");
     const user = userEvent.setup();
     render(<Harness birthDate={null} />);
-    await user.click(screen.getByRole("radio", { name: new RegExp(t.people.page.tabs.anecdotes) }));
+    await user.click(screen.getByRole("tab", { name: new RegExp(t.people.page.tabs.anecdotes) }));
     expect(screen.getByText(t.memories.page.noBirthTitle)).toBeInTheDocument();
     expect(aside().getByRole("button", { name: t.people.page.addAnecdote })).toBeDisabled();
   });

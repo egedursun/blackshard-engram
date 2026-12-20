@@ -18,7 +18,7 @@ import { Tip } from "@/components/ui/tip";
 import { Pagination } from "@/components/ui/pagination";
 import { ListToolbar } from "@/components/list-toolbar";
 import { Section } from "@/components/ui/section";
-import { Segmented } from "@/components/ui/segmented";
+import { SubTabs } from "@/components/ui/sub-tabs";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { OpensDetail, SplitPage } from "@/components/layout/page";
@@ -341,13 +341,12 @@ export function PeoplePage({
   const tellerPerson = tellerId ? peopleById.get(tellerId) : undefined;
 
   const tabs = (
-    <Segmented
+    <SubTabs
       label={P.page.tabsLabel}
       value={tab}
       onChange={(next) => !busy && setTab(next)}
       disabled={busy}
-      className="md:self-start"
-      options={[
+      tabs={[
         { value: "people", label: P.page.tabs.people, count: people.length },
         { value: "anecdotes", label: P.page.tabs.anecdotes, count: anecdotes.length },
       ]}

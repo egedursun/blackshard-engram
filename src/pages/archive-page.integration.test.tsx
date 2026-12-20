@@ -77,6 +77,23 @@ describe("archive page", () => {
     expect(JSON.parse(localStorage.getItem(archiveViewKey(PROFILE_ID))!)).toMatchObject({ side: "made" });
   });
 
+  test("a piece the clone wrote opens its writing; a file it made does not offer that", async () => {
+    const piece = made({ id: "a1".repeat(16), title: "Deniz'e mektup", written: false, version: 2 });
+    const file = made({ id: "b2".repeat(16), title: "rota.md", written: true, version: null, lines: null });
+    serve(sentItems, [piece, file]);
+    onCommand("archive_text", "Sevgili Deniz");
+    const onOpenWriting = vi.fn();
+    render(<ArchivePage profileId={PROFILE_ID} onOpenChat={() => undefined} onOpenWriting={onOpenWriting} />);
+    await screen.findByRole("button", { name: t.archive.card.open("Proje notları.md") });
+    await userEvent.click(screen.getByRole("tab", { name: new RegExp(t.archive.sides.made) }));
+    const dialog = await openCard("Deniz'e mektup");
+    await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(t.archive.detail.openWriting) }));
+    expect(onOpenWriting).toHaveBeenCalledWith("a1".repeat(16));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const other = await openCard("rota.md");
+    expect(within(other).queryByRole("button", { name: new RegExp(t.archive.detail.openWriting) })).not.toBeInTheDocument();
+  });
+
   test("a category with nothing in it says so", async () => {
     serve(sentItems.filter((i) => i.category !== "videos"));
     renderPage();

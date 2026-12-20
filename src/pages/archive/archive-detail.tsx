@@ -520,7 +520,7 @@ export function ArchiveDetail({ item: current, onClose, onOpenChat, onOpenWritin
             {running === "delete" ? <Loader2 className="animate-spin" /> : <Trash2 />} {item.written ? D.forget : D.delete}
           </Button>
           <div className="flex flex-wrap items-center gap-2 max-md:flex-col-reverse max-md:items-stretch">
-            {onOpenWriting && item.side === "made" && item.written && !made && (
+            {onOpenWriting && item.side === "made" && item.version !== null && !made && (
               <Button variant="ghost" onClick={() => onOpenWriting(item.id)} disabled={busy}>
                 <PenLine /> {D.openWriting}
               </Button>

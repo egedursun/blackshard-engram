@@ -69,7 +69,7 @@ describe.each(["tr", "en"] as const)("after the snapshot (%s)", (lang) => {
     render(<AfterPage kinds={["person", "anecdote"]} people={[]} />);
     expect(await within(await screen.findByRole("listbox")).findByRole("option", { name: /Mert/ })).toBeInTheDocument();
     expect(screen.getByText(t.post.kinds.person.count(1))).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: t.post.kinds.anecdote.title }));
+    await user.click(screen.getByRole("tab", { name: t.post.kinds.anecdote.title }));
     expect(await within(screen.getByRole("listbox")).findByRole("option", { name: /bisiklette/ })).toBeInTheDocument();
     await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: /bisiklette/ }));
     expect(await screen.findByText("Ayşe", { selector: "p" })).toBeInTheDocument();

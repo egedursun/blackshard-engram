@@ -88,7 +88,7 @@ export function MetaStrip({ item, onOpenChat }: { item: PostItem; onOpenChat?: (
 
 export function RecordHeader({ kicker, title, purpose, action, children }: { kicker: string; title: string; purpose?: string; action?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="space-y-2 pt-2">
+    <header className="max-w-[680px] space-y-2 pt-2">
       <Text variant="caption">{kicker}</Text>
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <Text as="h2" variant="question" className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">
