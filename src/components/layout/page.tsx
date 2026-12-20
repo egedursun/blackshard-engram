@@ -100,7 +100,7 @@ export function Page({
   }
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn(PAGE_CONTAINER, "shrink-0 pt-5 md:pt-12")}>
+      <div className={cn(PAGE_CONTAINER, "shrink-0 pt-5 md:pt-12 short:pt-5")}>
         <PageHeader title={title} description={description} />
       </div>
       <div ref={scrollRef} className={cn("min-h-0 flex-1 overflow-y-auto scrollbar-thin", SCROLL_FADE)}>
@@ -200,7 +200,7 @@ export function SplitPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn(container, "shrink-0 pt-5 md:pt-12")}>
+      <div className={cn(container, "shrink-0 pt-5 md:pt-12 short:pt-5")}>
         <PageHeader title={title} description={description} extra={kesit} />
       </div>
       {banner && <div className={cn(container, "shrink-0 pt-4")}>{banner}</div>}

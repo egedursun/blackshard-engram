@@ -3,7 +3,7 @@ import type { Messages } from "../tr";
 
 export const dna: Messages["dna"] = {
   title: "DNA",
-  description: "Add your raw DNA file; ancestry, lineages, health risks, carrier status, traits and drug response are analysed once on your computer. The file and its results are never sent anywhere.",
+  description: "Add your raw DNA file; ancestry, health, traits and drug response are analysed on your computer and never sent anywhere.",
   steps: {
     label: "DNA steps",
     install: "Download the DNA data",

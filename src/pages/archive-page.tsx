@@ -105,7 +105,7 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
   const phone = useIsPhone();
   const waiting = !page || (loading && items.length === 0);
   const toolbar = (
-      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-5 md:pt-12")}>
+      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-5 md:pt-12 short:pt-5")}>
         <PageHeader title={A.title} description={A.description} />
         <ArchiveToolbar view={view} sideCounts={sideCounts} counts={chips} failed={Boolean(error) && !last} speakers={page?.speakers ?? []} names={page?.names ?? {}} sources={page?.sources ?? []} onChange={patch} />
         <InlineError message={openError} className="mb-2" />

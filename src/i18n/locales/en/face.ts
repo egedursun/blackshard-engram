@@ -2,7 +2,7 @@ import type { Messages } from "../tr";
 
 export const face: Messages["face"] = {
   title: "Face clone",
-  description: "Create a 3D version of your face from a single photo. In chat, your profile photo speaks while replies are read aloud. The model, the photo and the clone stay on your computer.",
+  description: "Create a 3D face from one photo; in chat your profile photo speaks. The model, photo and clone stay on your computer.",
   stages: {
     start: "Starting the face engine",
     load: "Loading models",

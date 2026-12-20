@@ -4,7 +4,7 @@ import { dnaMarkerLabels, dnaMarkerTexts } from "./dna-markers";
 
 export const dna = {
   title: "DNA",
-  description: "Ham DNA dosyanı ekle; köken, soy hatları, sağlık riskleri, taşıyıcılık, özellikler ve ilaç yanıtı bilgisayarında bir kez incelenir. Dosya ve sonuçlar hiçbir yere gönderilmez.",
+  description: "Ham DNA dosyanı ekle; köken, sağlık, özellikler ve ilaç yanıtı bilgisayarında incelenir, hiçbir yere gönderilmez.",
   steps: {
     label: "DNA adımları",
     install: "DNA verilerini indir",

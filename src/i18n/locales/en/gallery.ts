@@ -12,7 +12,7 @@ export const gallery: Messages["gallery"] = {
     download: "Download models",
   },
   title: "Gallery",
-  description: "Your photos, videos and recordings: the ones you added on their own and the ones attached to your answers, memories, anecdotes, experiences, writings and people. Search captions, text or dates.",
+  description: "Your photos, videos and recordings, on their own or attached to your records. Search captions, text or dates.",
   tabs: {
     all: "All",
     answers: "Answers",

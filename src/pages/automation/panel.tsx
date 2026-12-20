@@ -151,7 +151,7 @@ export interface Picker<T extends string = string> {
   onChange: (value: T) => void;
 }
 
-export function ListControls({ query, onQuery, placeholder, pickers, count, active, onClear, action }: { query: string; onQuery: (q: string) => void; placeholder: string; pickers: Picker[]; count: ReactNode; active: boolean; onClear: () => void; action?: ReactNode }) {
+export function ListControls({ query, onQuery, placeholder, pickers, count, active, narrowed = true, onClear, action }: { query: string; onQuery: (q: string) => void; placeholder: string; pickers: Picker[]; count: ReactNode; active: boolean; narrowed?: boolean; onClear: () => void; action?: ReactNode }) {
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
@@ -174,7 +174,7 @@ export function ListControls({ query, onQuery, placeholder, pickers, count, acti
       <div className="flex min-h-5 items-center justify-between gap-2">
         {active ? (
           <button type="button" onClick={onClear} className="flex cursor-pointer items-center gap-1.5 rounded text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-            <RotateCcw className="size-3.5" /> {t.common.clearFilters}
+            <RotateCcw className="size-3.5" /> {narrowed ? t.common.clearFilters : t.ui.noResults.clearSearch}
           </button>
         ) : (
           <span />

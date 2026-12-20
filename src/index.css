@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant short (@media (min-width: 48rem) and (max-height: 49.9375rem));
+
 :root {
   --background: #07070b;
   --foreground: #f5f4fb;

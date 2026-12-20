@@ -269,6 +269,7 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
             placeholder={L.search}
             count={tasks === null ? <ValueSkeleton /> : L.count(shown.length)}
             active={filtered}
+            narrowed={narrowed}
             onClear={clear}
             pickers={[
               { label: L.statusLabel, value: view.status, options: STATUS_FILTERS.map((value) => ({ value, label: L.statusFilters[value] })), onChange: (value) => patch({ status: value as StatusFilter }) },

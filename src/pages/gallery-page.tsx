@@ -158,7 +158,7 @@ export function GalleryPage({
     };
 
   const toolbar = (
-      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-5 md:pt-12")}>
+      <div className={cn(PAGE_CONTAINER, "flex shrink-0 flex-col pt-5 md:pt-12 short:pt-5")}>
         <PageHeader title={t.gallery.title} description={t.gallery.description} />
         {vision && vision.supported && !vision.ready && (
           <div className="pt-4 pb-2">

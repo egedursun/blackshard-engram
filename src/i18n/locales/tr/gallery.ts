@@ -10,7 +10,7 @@ export const gallery = {
     download: "Modelleri indir",
   },
   title: "Galeri",
-  description: "Fotoğrafların, videoların ve ses kayıtların; tek başına eklediklerin ve soru cevaplarına, anılarına, anekdotlara, yaşantılarına, yazıtlarına ve kişilere eklediklerin. Açıklamalarda, metinlerde ya da tarihte ara.",
+  description: "Fotoğrafların, videoların ve ses kayıtların: tek başına eklediklerin ve kayıtlarına iliştirdiklerin.",
   tabs: {
     all: "Hepsi",
     answers: "Soru cevapları",

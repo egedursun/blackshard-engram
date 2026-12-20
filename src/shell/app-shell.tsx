@@ -635,8 +635,12 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
       <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
         {!phone && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
-            <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12")}>
-              <BrainWidget />
+            <div className={cn(PAGE_CONTAINER, "flex justify-end pt-12 short:pt-4")}>
+              <div className="short:size-14">
+                <div className="origin-top-left short:scale-50">
+                  <BrainWidget />
+                </div>
+              </div>
             </div>
           </div>
         )}

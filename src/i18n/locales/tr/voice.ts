@@ -2,7 +2,7 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const voice = {
   title: "Ses klonu",
-  description: "Kendi sesinin bir klonunu oluştur ve yazdığın metinleri bu sesle dinle. Model, ses örneği ve üretilen sesler bilgisayarında kalır.",
+  description: "Kendi sesinin klonunu oluştur, yazdıklarını bu sesle dinle. Model, ses örneği ve üretilen sesler bilgisayarında kalır.",
   eta: (m: number, s: number) => (m === 0 ? `${s} sn` : s === 0 ? `${m} dk` : `${m} dk ${s} sn`),
   steps: {
     label: "Ses klonu adımları",

@@ -5,7 +5,7 @@ import { LOCAL_RULES as LR } from "@/lib/rules.generated";
 
 export const voice: Messages["voice"] = {
   title: "Voice clone",
-  description: "Create a clone of your own voice and hear anything you write spoken in it. The model, your voice sample and everything you generate stay on your computer.",
+  description: "Create a clone of your voice and hear what you write in it. The model, sample and audio stay on your computer.",
   eta: (m: number, s: number) => (m === 0 ? `${s}s` : s === 0 ? `${m} min` : `${m} min ${s}s`),
   steps: {
     label: "Voice clone steps",

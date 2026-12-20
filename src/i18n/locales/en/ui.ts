@@ -1,6 +1,7 @@
 import type { Messages } from "../tr";
 
 export const ui: Messages["ui"] = {
+  pageInfo: (title: string) => `About ${title}`,
   loadError: {
     section: "Couldn't load this section",
     hint: "This part couldn't be read just now. Trying again usually fixes it.",

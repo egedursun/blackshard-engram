@@ -1,6 +1,6 @@
 export const face = {
   title: "Yüz klonu",
-  description: "Tek bir fotoğraftan kendi 3B yüzünü oluştur. Sohbette yanıtlar okunurken ise profil fotoğrafın konuşur. Model, fotoğraf ve klon bilgisayarında kalır.",
+  description: "Tek fotoğraftan 3B yüzünü oluştur; sohbette profil fotoğrafın konuşur. Model, fotoğraf ve klon bilgisayarında kalır.",
   stages: {
     start: "Yüz motoru başlatılıyor",
     load: "Modeller yükleniyor",
