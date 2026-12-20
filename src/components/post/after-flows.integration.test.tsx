@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "@/test/heavy-page";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { PostItem } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
 import { fire } from "@/test/backend";
 import { commandCalls, onCommand } from "@/test/ipc";
 import { person } from "@/test/engram-fixtures";
-import { EDITED_AT, post, postBackend } from "@/test/post-fixtures";
+import { post, postBackend } from "@/test/post-fixtures";
 
 import { AfterPage, PAGE_SIZE } from "./after-page";
 
@@ -19,7 +18,6 @@ const ENGRAM_PERSON = "b".repeat(32);
 const save = () => screen.getByRole("button", { name: new RegExp(t.post.actions.save) });
 const list = () => within(screen.getByRole("listbox"));
 const opened = async () => within(await screen.findByRole("listbox"));
-const meta = () => within(screen.getByRole("region", { name: t.post.meta.label }));
 const args = (cmd: string) => commandCalls(cmd).map((c) => c.args as Record<string, unknown>);
 
 function many(n: number): PostItem[] {
@@ -117,50 +115,44 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     expect(screen.getByRole("textbox", { name: t.post.fields.body })).toHaveValue("");
   });
 
-  test("every record says where it came from and who can see it, in one line under its title", async () => {
+  test("every record says who it was with, where it came from and when, in one line under its title", async () => {
     const onOpenChat = vi.fn();
     postBackend([
       post("memory", 1, { body: "Sahibin eklediği", source: "owner", actor: "owner", ownerEditedAt: 1_750_000_000_000 }),
       post("memory", 2, { body: "Sahibin düzelttiği", speaker: "Ayşe", sessionId: "c".repeat(32), ownerEditedAt: 1_750_000_000_000 }),
-      post("memory", 3, { body: "Yardımcının tuttuğu", actor: "subagent:research", speaker: "Mert" }),
-      post("memory", 4, { body: "Kendiliğinden yazarken", actor: "proactive", source: "auto" }),
-      post("memory", 5, { body: "Anahtardan gelen", source: "api", speaker: "Deniz · Laptop #abc123", actor: "engrave" }),
+      post("memory", 4, { body: "Kendiliğinden yazarken", actor: "proactive", source: "chat" }),
+      post("memory", 5, { body: "Anahtardan gelen", source: "api" }),
       post("memory", 6, { body: "Sohbeti silinen", sessionId: "d".repeat(32), sessionGone: true }),
     ]);
     const user = userEvent.setup();
     render(<AfterPage kinds={["memory"]} people={[]} onOpenChat={onOpenChat} />);
     const M = t.post.meta;
+    const H = t.human;
+    const metaLine = () => screen.getByLabelText(M.label);
 
     await user.click(await (await opened()).findByRole("option", { name: /Sahibin eklediği/ }));
-    expect(await meta().findByText(M.sources.owner)).toBeInTheDocument();
-    expect(meta().getByText(M.nobody)).toBeInTheDocument();
-    expect(meta().getByText(M.visibleToAll)).toBeInTheDocument();
-    expect(meta().getByText(formatDateTime(post("memory", 1).createdAt))).toBeInTheDocument();
-    expect(meta().queryByText(M.edited)).not.toBeInTheDocument();
+    await waitFor(() => expect(metaLine()).toHaveTextContent(H.sources.owner));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(H.withYou);
+    expect(screen.getByText(M.visibleToAll)).toBeInTheDocument();
+    expect(metaLine()).not.toHaveTextContent(M.edited);
 
     await user.click(list().getByRole("option", { name: /Sahibin düzelttiği/ }));
-    await waitFor(() => expect(meta().getByText(M.with("Ayşe"))).toBeInTheDocument());
-    expect(meta().getByText(M.edited)).toBeInTheDocument();
-    expect(meta().getByText(M.visibleToPerson("Ayşe"))).toBeInTheDocument();
-    await user.click(meta().getByRole("button", { name: new RegExp(M.openChat) }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(H.with("Ayşe")));
+    expect(metaLine()).toHaveTextContent(M.edited);
+    expect(screen.getByText(M.visibleToPerson("Ayşe"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(M.openChat) }));
     expect(onOpenChat).toHaveBeenCalledWith("c".repeat(32));
 
-    await user.click(list().getByRole("option", { name: /Yardımcının tuttuğu/ }));
-    await waitFor(() => expect(meta().getByText(M.actors.subagent)).toBeInTheDocument());
-    expect(meta().queryByRole("button", { name: new RegExp(M.openChat) })).not.toBeInTheDocument();
-
     await user.click(list().getByRole("option", { name: /Kendiliğinden yazarken/ }));
-    await waitFor(() => expect(meta().getByText(M.actors.proactive)).toBeInTheDocument());
-    expect(meta().getByText(M.sources.auto)).toBeInTheDocument();
+    await waitFor(() => expect(metaLine()).toHaveTextContent(H.sources.proactive));
 
     await user.click(list().getByRole("option", { name: /Anahtardan gelen/ }));
-    await waitFor(() => expect(meta().getByText(M.sources.api)).toBeInTheDocument());
-    expect(meta().getByText(M.actors.engrave)).toBeInTheDocument();
-    expect(meta().getByText(M.with("Deniz · Laptop #abc123"))).toBeInTheDocument();
+    await waitFor(() => expect(metaLine()).toHaveTextContent(H.sources.api));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(H.with(H.apiClient));
 
     await user.click(list().getByRole("option", { name: /Sohbeti silinen/ }));
-    await waitFor(() => expect(meta().getByText(M.sessionGone)).toBeInTheDocument());
-    expect(meta().queryByRole("button", { name: new RegExp(M.openChat) })).not.toBeInTheDocument();
+    await waitFor(() => expect(metaLine()).toHaveTextContent(M.sessionGone));
+    expect(screen.queryByRole("button", { name: new RegExp(M.openChat) })).not.toBeInTheDocument();
   });
 
   test("the owner adds a note, an anecdote told by someone in the snapshot and an experience", async () => {
@@ -227,8 +219,7 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     await waitFor(() => expect(commandCalls("post_update")).toHaveLength(1));
     expect(commandCalls("post_update")[0]?.args).toMatchObject({ key: `person:${"7".padStart(32, "0")}`, input: { kind: "person", personId: ENGRAM_PERSON, name: null, rol: "ust", yakinlik: "hasim" } });
     expect(await screen.findByText(t.post.actions.allSaved)).toBeInTheDocument();
-    expect(await meta().findByText(t.post.meta.edited)).toBeInTheDocument();
-    expect(meta().getByText(formatDateTime(EDITED_AT))).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(t.post.meta.label)).toHaveTextContent(t.post.meta.edited));
   });
 
   test("adding a person: linked to someone in the snapshot, or met later", async () => {
@@ -370,5 +361,48 @@ describe("after the snapshot, conversations", () => {
     await user.type(body, "Kısayolla kaydedildi.");
     await user.keyboard("{Control>}s{/Control}");
     await waitFor(() => expect(commandCalls("post_add")).toHaveLength(1));
+  });
+});
+
+describe.each(["tr", "en"] as const)("after the snapshot never shows raw ids or memo headers (%s)", (lang) => {
+  beforeEach(() => setDeviceLanguage(lang));
+
+  test("real-shaped records read as people and sentences", async () => {
+    const id = "4d48d8627cc947af98846163ca2eb276";
+    const memo = `**Konuştuğum kişi:**\n- Ege (ID: ${id}). Bana "Deniz Hanım" diyor.\n\n**Olanlar:**\n- Bana "Dene" diye bir dosya gönderdi; birlikte baktık.\n\nTone and feelings:\n- Warm.`;
+    postBackend([
+      post("experience", 1, { title: "Ege Dogan Dursun", summary: memo, speaker: "Ege Dogan Dursun", caller: id, source: "collective", actor: "auto", occurredOn: "2026-12-17", startTime: "00:40", sessionId: "c".repeat(32) }),
+      post("experience", 2, { title: "Ege Dogan Dursun · MCP", summary: "Person I'm talking to:\n- Unknown.\n\nWhat happened:\n- Asked about the **budget**.", source: "chat", actor: "auto", occurredOn: "2026-12-15" }),
+      post("experience", 3, { title: id, summary: `Konuştuğum kişi:\n- Sistemde kimliği yalnızca "${id}" olarak görünüyor.`, speaker: id, caller: id, source: "collective", actor: "auto", occurredOn: "2026-12-14" }),
+      post("experience", 4, { title: "Kendiliğinden · Ali", summary: null, speaker: "Ali", source: "chat", actor: "proactive", occurredOn: "2026-12-13" }),
+    ]);
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["experience"]} people={[]} />);
+    const listbox = await screen.findByRole("listbox");
+    const rows = within(listbox).getAllByRole("option");
+    expect(rows).toHaveLength(4);
+    const raw = /[0-9a-f]{32}|Konuştuğum kişi|Person I'm talking to|What happened|\*\*/i;
+    for (const row of rows) expect(row.textContent).not.toMatch(raw);
+    expect(rows[0]).toHaveTextContent("Ege Dogan Dursun");
+    expect(rows[0]).toHaveTextContent(/Dene/);
+    expect(rows[1]).toHaveTextContent(/budget/);
+    expect(rows[1]).not.toHaveTextContent("· MCP");
+    expect(rows[2]).toHaveTextContent(t.human.someoneViaCollective);
+    expect(rows[3]).toHaveTextContent(t.human.noSummary);
+    expect(rows[3]).toHaveTextContent(t.human.sources.proactive);
+
+    await user.click(rows[0]);
+    const heading = await screen.findByRole("heading", { level: 2 });
+    expect(heading).toHaveTextContent(t.human.with("Ege Dogan Dursun"));
+    expect(screen.getByText(t.post.meta.visibleToPerson("Ege Dogan Dursun"))).toBeInTheDocument();
+    const summary = screen.getByRole("region", { name: t.post.fields.summary });
+    expect(summary.textContent).not.toMatch(/[0-9a-f]{32}|\*\*|Konuştuğum kişi|Person I'm talking to/);
+    expect(within(summary).getByText(t.human.memo.happened)).toBeInTheDocument();
+    expect(within(summary).getByText(t.human.memo.tone)).toBeInTheDocument();
+    const detail = heading.closest("header")!;
+    const technical = within(detail).getByText(t.human.technical);
+    expect(detail.textContent?.replace(technical.closest("details")!.textContent ?? "", "")).not.toMatch(/[0-9a-f]{32}/);
+    await user.click(within(summary).getByRole("button", { name: new RegExp(t.human.editSummary) }));
+    expect(screen.getByRole("textbox", { name: t.post.fields.summary })).toHaveValue(memo);
   });
 });

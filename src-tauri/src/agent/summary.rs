@@ -362,7 +362,7 @@ fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Optio
 }
 
 pub fn transcript(conn: &Connection, session: &str, persona: &str, after: i64, upto: i64) -> AppResult<String> {
-    let speaker = super::session_speaker(conn, session)?.map(|s| s.0);
+    let speaker = super::session_speaker(conn, session)?.map(|s| super::speaker_name(conn, &s.0));
     let label = speaker.unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_speaker"));
     let lines: Vec<String> = store::messages(conn, session)?.iter().filter(|m| m.seq > after && m.seq <= upto).filter_map(|m| speaker_line(m, &label, persona)).collect();
     Ok(lines.join("\n\n"))
@@ -407,7 +407,7 @@ async fn helper(state: &AppState, data: &Arc<UserData>, session: &str) -> Option
     let backend = crate::commands::chat::helper_backend(state, data, &settings).await.ok()?;
     let conn = data.conn().ok()?;
     let meta = store::get_session(&conn, session).ok()??;
-    let with = super::session_speaker(&conn, session).ok()?.map(|s| s.0).unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_with"));
+    let with = super::session_speaker(&conn, session).ok()?.map(|s| super::speaker_name(&conn, &s.0)).unwrap_or_else(|| crate::t!("ai.agent.summary.unknown_with"));
     let system = crate::t!("ai.agent.summary.system", name = persona.name, language = crate::i18n::current().native_name());
     Some((Helper { backend, system, name: persona.name.clone(), with, started: crate::chat::day_label(meta.created_at) }, persona.name))
 }

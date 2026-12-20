@@ -4112,6 +4112,7 @@ paths:
                   enum:
                     - newest
                     - oldest
+                    - recent
                 speaker:
                   type:
                     - string
@@ -16574,6 +16575,20 @@ components:
           type:
             - string
             - "null"
+        segments:
+          type:
+            - array
+            - "null"
+          items:
+            $ref: "#/components/schemas/PostSegment"
+        piece:
+          oneOf:
+            - $ref: "#/components/schemas/PostPiece"
+            - type: "null"
+        caller:
+          type:
+            - string
+            - "null"
       required:
         - kind
         - id
@@ -16621,6 +16636,46 @@ components:
       required:
         - items
         - total
+    PostPiece:
+      type: object
+      properties:
+        kind:
+          type: string
+        language:
+          type:
+            - string
+            - "null"
+        title:
+          type: string
+        lines:
+          type: number
+        chars:
+          type: number
+      required:
+        - kind
+        - language
+        - title
+        - lines
+        - chars
+    PostSegment:
+      type: object
+      properties:
+        seq:
+          type: number
+        atMs:
+          type: number
+        label:
+          type: string
+        isSelf:
+          type: boolean
+        text:
+          type: string
+      required:
+        - seq
+        - atMs
+        - label
+        - isSelf
+        - text
     ProactiveConversation:
       type: object
       properties:

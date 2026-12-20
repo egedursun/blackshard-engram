@@ -561,7 +561,7 @@ pub fn page(data: &UserData, q: &ArchiveQuery) -> AppResult<ArchivePage> {
     let side = if q.side == "made" { "made" } else { "sent" };
     let mut pool = if side == "made" { made.clone() } else { sent.clone() };
     let mut speakers: Vec<String> = pool.iter().filter_map(|i| i.speaker.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
-    let names: BTreeMap<String, String> = data.conn().map(|conn| speakers.iter().filter(|s| crate::profiles::is_valid_id(s)).filter_map(|s| crate::collective::threads::name_of(&conn, s).filter(|n| !n.trim().is_empty()).map(|n| (s.clone(), n))).collect()).unwrap_or_default();
+    let names: BTreeMap<String, String> = data.conn().map(|conn| speakers.iter().filter(|s| crate::agent::is_engram_id(s)).map(|s| (s.clone(), crate::agent::speaker_name(&conn, s))).filter(|(s, n)| n != s).collect()).unwrap_or_default();
     speakers.sort_by_key(|s| fold(names.get(s).unwrap_or(s)));
     let sources: Vec<String> = pool.iter().map(|i| i.source.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
     if q.unnamed == Some(true) {
@@ -597,20 +597,32 @@ pub fn page(data: &UserData, q: &ArchiveQuery) -> AppResult<ArchivePage> {
 
 pub fn item(data: &UserData, id: &str) -> AppResult<Option<ArchiveItem>> {
     let conn = data.conn()?;
-    let titles = session_titles(&conn)?;
-    if made::get(&conn, id)?.is_some() {
-        return Ok(file_items(&conn, &titles, false)?.into_iter().find(|i| i.id == id));
+    Ok(found_item(data, &conn, id)?.map(|mut i| {
+        if let Some(raw) = i.speaker.as_deref().filter(|s| crate::agent::is_engram_id(s)) {
+            let name = crate::agent::speaker_name(&conn, raw);
+            if name != raw {
+                i.speaker_name = Some(name);
+            }
+        }
+        i
+    }))
+}
+
+fn found_item(data: &UserData, conn: &rusqlite::Connection, id: &str) -> AppResult<Option<ArchiveItem>> {
+    let titles = session_titles(conn)?;
+    if made::get(conn, id)?.is_some() {
+        return Ok(file_items(conn, &titles, false)?.into_iter().find(|i| i.id == id));
     }
-    if agent::drawings::get_any(&conn, id)?.is_some() {
-        return Ok(drawing_items(data, &conn, &titles)?.into_iter().find(|i| i.id == id));
+    if agent::drawings::get_any(conn, id)?.is_some() {
+        return Ok(drawing_items(data, conn, &titles)?.into_iter().find(|i| i.id == id));
     }
-    if agent::songs::get_any(&conn, id)?.is_some() {
-        return Ok(song_items(data, &conn, &titles)?.into_iter().find(|i| i.id == id));
+    if agent::songs::get_any(conn, id)?.is_some() {
+        return Ok(song_items(data, conn, &titles)?.into_iter().find(|i| i.id == id));
     }
-    if let Some(found) = sent_items(data, &conn, &titles)?.into_iter().find(|i| i.id == id) {
+    if let Some(found) = sent_items(data, conn, &titles)?.into_iter().find(|i| i.id == id) {
         return Ok(Some(found));
     }
-    Ok(made_items(data, &conn, &titles, false)?.into_iter().find(|i| i.id == id))
+    Ok(made_items(data, conn, &titles, false)?.into_iter().find(|i| i.id == id))
 }
 
 fn sent_record(data: &UserData, id: &str) -> AppResult<(agent::Record, PathBuf)> {

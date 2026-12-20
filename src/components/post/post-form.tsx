@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, CalendarDays, Plus, Save, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
+import { parseMemo } from "@/lib/human-text";
+import { MemoView } from "./memo-view";
 
 import { WRITING_CATEGORIES, api, toBackendError, type PersonRecord, type PostInput, type PostItem, type PostKind, type WritingCategory } from "@/lib/api";
 import { t } from "@/i18n";
@@ -110,6 +112,8 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
     setDirty(true);
   };
   const piece = item?.artifactId != null;
+  const [editingSummary, setEditingSummary] = useState(false);
+  const memo = kind === "experience" && item ? parseMemo(draft.summary) : null;
   const linked = people.find((p) => p.id === draft.personId) ?? null;
   const why = missing(kind, draft, piece);
   const whyShort = missing(kind, draft, piece, true);
@@ -221,9 +225,21 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
           <Field label={F.title} optional>
             <Input value={draft.title ?? ""} onChange={(e) => patch({ title: e.target.value || null })} maxLength={200} disabled={busy} />
           </Field>
-          <Field label={F.summary}>
-            <Textarea value={draft.summary ?? ""} onChange={(e) => patch({ summary: e.target.value })} placeholder={F.summaryPlaceholder} disabled={busy} className={TEXTAREA} />
-          </Field>
+          {memo && !editingSummary ? (
+            <section aria-label={F.summary} className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[12.5px] font-medium text-muted-foreground">{F.summary}</span>
+                <Button variant="ghost" size="sm" onClick={() => setEditingSummary(true)} disabled={busy}>
+                  <Pencil /> {t.human.editSummary}
+                </Button>
+              </div>
+              <MemoView sections={memo} />
+            </section>
+          ) : (
+            <Field label={F.summary}>
+              <Textarea value={draft.summary ?? ""} onChange={(e) => patch({ summary: e.target.value })} placeholder={F.summaryPlaceholder} disabled={busy} className={TEXTAREA} />
+            </Field>
+          )}
         </>
       )}
 

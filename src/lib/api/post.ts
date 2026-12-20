@@ -46,6 +46,16 @@ export interface PostItem {
   sessionGone: boolean;
   transcript: string | null;
   segments?: PostSegment[] | null;
+  piece?: PostPiece | null;
+  caller?: string | null;
+}
+
+export interface PostPiece {
+  kind: string;
+  language: string | null;
+  title: string;
+  lines: number;
+  chars: number;
 }
 
 export interface PostSegment {

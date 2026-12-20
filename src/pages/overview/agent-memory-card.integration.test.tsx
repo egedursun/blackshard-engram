@@ -37,7 +37,7 @@ describe.each(["tr", "en"] as const)("after-the-snapshot card on the overview (%
       expect(card().getByText(label).nextElementSibling).toHaveTextContent(value);
     }
     expect(card().getByText(K.memory.one)).toBeInTheDocument();
-    expect(card().getByText(t.post.meta.with("Ayşe"))).toBeInTheDocument();
+    expect(card().getByText("Ayşe")).toBeInTheDocument();
     expect(commandCalls("post_page")[0]?.args).toMatchObject({ kind: null, query: "", offset: 0, limit: 3, sort: "recent" });
     await user.click(card().getByRole("button", { name: new RegExp(t.common.open) }));
     expect(onOpen).toHaveBeenCalledTimes(1);
@@ -49,7 +49,7 @@ describe.each(["tr", "en"] as const)("after-the-snapshot card on the overview (%
     expect(await screen.findByText(t.post.overview.empty)).toBeInTheDocument();
     onCommands({ post_counts: counts({ experiences: 1 }), post_page: { items: [post("experience", 2, { title: "Ayşe ile kahve", source: "auto", actor: "auto" })], total: 1 } });
     await fire("post://changed", null);
-    expect(await screen.findByText("Ayşe ile kahve")).toBeInTheDocument();
+    expect(await screen.findByText(/Ayşe ile kahve/)).toBeInTheDocument();
     expect(screen.queryByText(t.post.overview.empty)).not.toBeInTheDocument();
   });
 

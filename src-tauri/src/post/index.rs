@@ -96,8 +96,10 @@ fn base(entry: &Entry) -> Map<String, Value> {
     f.insert("kind".into(), json!(entry.kind().as_str()));
     f.insert("record_id".into(), json!(entry.id));
     f.insert(schema::KESIT.into(), json!(schema::AFTER));
+    if let Some(key) = &entry.speaker_key {
+        f.insert("speaker".into(), json!(key));
+    }
     if let Some(speaker) = &entry.speaker {
-        f.insert("speaker".into(), json!(crate::agent::speaker_key(speaker)));
         f.insert("speaker_name".into(), json!(speaker));
     }
     if let Some(session) = &entry.session_id {
