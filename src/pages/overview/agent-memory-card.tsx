@@ -30,7 +30,7 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
   const load = useAction();
   const { run } = load;
   const refresh = useCallback(() => {
-    void run(() => Promise.all([api.postCounts().then(setCounts), api.postPage(null, "", 0, 3).then((p) => setLatest(p.items))]));
+    void run(() => Promise.all([api.postCounts().then(setCounts), api.postPage(null, "", 0, 3, { sort: "recent" }).then((p) => setLatest(p.items))]));
   }, [run]);
 
   useEffect(() => {

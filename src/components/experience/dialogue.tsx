@@ -269,9 +269,11 @@ export function Dialogue({
   onSeek,
   onChanged,
   onReload,
+  readOnly = false,
 }: {
   experience: Experience;
   segments: ExperienceSegment[];
+  readOnly?: boolean;
   loading: boolean;
   processing: boolean;
   activeSeq: number | null;
@@ -285,7 +287,7 @@ export function Dialogue({
   const list = useRef<HTMLOListElement | null>(null);
   const sentinel = useRef<HTMLLIElement | null>(null);
   const lastManual = useRef(0);
-  const editable = experience.status === "ready";
+  const editable = !readOnly && experience.status === "ready";
 
   useEffect(() => {
     if (!playing) return;
@@ -374,15 +376,15 @@ export function Dialogue({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-baseline justify-between gap-3">
+      {!readOnly && <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-[13.5px] font-semibold text-foreground">{t.experiences.dialogue.title}</h3>
         {segments.length > 0 && (
           <span className="text-[12px] text-muted-foreground tabular-nums">
             {t.experiences.dialogue.lineCount(segments.length)} · {editable ? t.experiences.dialogue.editableHint : t.experiences.dialogue.editableLater}
           </span>
         )}
-      </div>
-      {processing && segments.length > 0 && (
+      </div>}
+      {processing && !readOnly && segments.length > 0 && (
         <p className="rounded-lg bg-background/40 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60">
           {t.experiences.dialogue.readOnly}
         </p>

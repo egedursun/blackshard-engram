@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, CalendarDays, Loader2, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Plus, Save, ShieldCheck } from "lucide-react";
 
 import { WRITING_CATEGORIES, api, toBackendError, type PersonRecord, type PostInput, type PostItem, type PostKind, type WritingCategory } from "@/lib/api";
 import { whenLabel } from "@/lib/memory-when";
 import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { SaveBar, isSaveShortcut } from "@/components/ui/save-bar";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -72,6 +73,7 @@ export interface FormProps {
   onCancel: () => void;
   onRemove?: () => void;
   onOpenArchive?: (artifactId: string) => void;
+  onOpenSnapshot?: (personId: string) => void;
 }
 
 export function WhenControl({ value, birthDate, today, busy, onChange, label }: { value: string | null; birthDate: string | null; today: string; busy: boolean; onChange: (spec: string) => void; label?: boolean }) {
@@ -91,12 +93,12 @@ export function WhenControl({ value, birthDate, today, busy, onChange, label }: 
   );
 }
 
-export function PostForm({ kind, item, people, birthDate, today, onSaved, onCancel, onRemove, onOpenArchive }: FormProps) {
+export function PostForm({ kind, item, people, birthDate, today, onSaved, onCancel, onRemove, onOpenArchive, onOpenSnapshot }: FormProps) {
   const F = t.post.fields;
+  const A = t.post.actions;
   const [draft, setDraft] = useState<Draft>(() => draftOf(kind, item));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
   const version = item?.updatedAt;
   useEffect(() => {
@@ -105,7 +107,6 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
 
   const patch = (next: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...next }));
-    setSaved(false);
     setDirty(true);
   };
   const piece = item?.artifactId != null;
@@ -120,7 +121,6 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
       if (kind === "person") input.name = draft.personId ? null : draft.name;
       if (kind === "anecdote" && draft.tellerPersonId) input.tellerName = null;
       const next = item ? await api.postUpdate(item.key, input) : await api.postAdd(input);
-      setSaved(true);
       setDirty(false);
       onSaved(next);
     } catch (err) {
@@ -161,7 +161,14 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
   const personDraft: PersonDraft = { relation: draft.relation ?? null, rol: draft.rol ?? null, yakinlik: draft.yakinlik ?? null, jobTitle: draft.jobTitle ?? null, organization: draft.organization ?? null };
 
   return (
-    <div className={`${FORM_WIDTH} space-y-6 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24 [&_textarea]:scroll-mb-24`}>
+    <div
+      className={`${FORM_WIDTH} space-y-6 [&_input]:scroll-mb-28 [&_select]:scroll-mb-28 [&_textarea]:scroll-mb-28`}
+      onKeyDown={(e) => {
+        if (!isSaveShortcut(e)) return;
+        e.preventDefault();
+        if (!busy && why === null && (item === null || dirty)) void save();
+      }}
+    >
       {error && (
         <Alert tone="destructive" onDismiss={() => setError(null)}>
           {error}
@@ -258,12 +265,21 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
         <>
           {item ? (
             linked && (
-              <Field label={F.linked}>
-                <p className="py-1 text-[14px] text-foreground/90">
-                  {linked.name}
-                  {linked.relation ? <span className="text-muted-foreground"> · {linked.relation}</span> : null}
+              <div className="space-y-1.5">
+                <span className="block text-[12.5px] font-medium text-muted-foreground">{F.linked}</span>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-foreground/90">
+                  <span>
+                    {linked.name}
+                    {linked.relation ? <span className="text-muted-foreground"> · {linked.relation}</span> : null}
+                  </span>
+                  {onOpenSnapshot && (
+                    <button type="button" onClick={() => onOpenSnapshot(linked.id)} className="inline-flex cursor-pointer items-center gap-0.5 rounded text-[12.5px] font-medium text-brand-cyan outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                      {F.openInSnapshot}
+                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
                 </p>
-              </Field>
+              </div>
             )
           ) : (
             <Field label={F.linked} optional hint={F.linkedHint}>
@@ -292,35 +308,20 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
         </p>
       )}
 
-      <div data-form-footer className="sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center justify-between gap-3 bg-background/85 px-2 py-3 backdrop-blur-md">
-        {onRemove ? (
-          <Button variant="ghost" onClick={onRemove} disabled={busy} className="-ml-3 text-destructive hover:bg-destructive/10 hover:text-destructive">
-            <Trash2 /> {t.post.actions.remove}
-          </Button>
-        ) : (
-          <span />
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {saved && !dirty && (
-            <span role="status" className="mr-1 text-[12.5px] text-success">
-              {t.post.actions.saved}
-            </span>
-          )}
-          {why && (dirty || !item) && (
-            <span id="post-save-why" className="mr-1 text-[12px] text-muted-foreground">
-              {why}
-            </span>
-          )}
-          {(dirty || !item) && (
-            <Button variant="ghost" onClick={cancel} disabled={busy}>
-              {t.post.actions.cancel}
-            </Button>
-          )}
-          <Button onClick={() => void save()} disabled={busy || why !== null || (item !== null && !dirty)} aria-describedby={why ? "post-save-why" : undefined}>
-            {busy ? <Loader2 className="animate-spin" /> : <Save />} {busy ? t.post.actions.saving : t.post.actions.save}
-          </Button>
-        </div>
-      </div>
+      <SaveBar
+        state={item ? (dirty ? "dirty" : "saved") : why ? "waiting" : "dirty"}
+        message={why && (dirty || !item) ? why : item && !dirty ? A.allSaved : A.unsaved}
+        shortcut={A.shortcut}
+        saveLabel={A.save}
+        saveIcon={item ? <Save /> : <Plus />}
+        saving={busy}
+        canSave={why === null && (item === null || dirty)}
+        onSave={() => void save()}
+        discardLabel={item ? (dirty ? A.discard : undefined) : A.cancel}
+        onDiscard={item ? (dirty ? cancel : undefined) : cancel}
+        removeLabel={onRemove ? A.remove : undefined}
+        onRemove={onRemove}
+      />
     </div>
   );
 }

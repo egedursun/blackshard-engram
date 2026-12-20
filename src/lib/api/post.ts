@@ -45,9 +45,18 @@ export interface PostItem {
   updatedAt: number;
   sessionGone: boolean;
   transcript: string | null;
+  segments?: PostSegment[] | null;
 }
 
-export type PostSort = "newest" | "oldest";
+export interface PostSegment {
+  seq: number;
+  atMs: number;
+  label: string;
+  isSelf: boolean;
+  text: string;
+}
+
+export type PostSort = "newest" | "oldest" | "recent";
 export type PostSourceFilter = "chat" | "owner" | "gone";
 
 export interface PostFilter {

@@ -12,7 +12,7 @@ export function PageHeader({ title, description, extra }: { title: string; descr
       <div className="min-w-0 space-y-2 pt-0.5 md:min-h-[var(--brain-box)] md:space-y-3">
         <h1 className="text-[25px] leading-[1.12] font-semibold tracking-[-0.025em] text-foreground md:text-[30px] md:leading-[1.1]">{title}</h1>
         {extra && <div data-kesit-slot>{extra}</div>}
-        {description && <Text variant="small" className="max-w-2xl text-[13.5px] md:text-[14px]">{description}</Text>}
+        {description && <Text variant="small" className={cn("max-w-2xl text-[13.5px] md:text-[14px]", extra && "md:min-h-[44px]")}>{description}</Text>}
       </div>
     </header>
   );

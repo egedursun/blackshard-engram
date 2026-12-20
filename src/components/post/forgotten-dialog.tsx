@@ -29,7 +29,7 @@ export function ForgottenDialog({ open, onOpenChange }: { open: boolean; onOpenC
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{F.title}</DialogTitle>
+          <DialogTitle>{data && data.total > 0 ? t.post.list.forgotten(data.total) : F.title}</DialogTitle>
           <DialogDescription>{F.description}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-3">
@@ -41,9 +41,9 @@ export function ForgottenDialog({ open, onOpenChange }: { open: boolean; onOpenC
               <Text variant="small">{F.empty}</Text>
             </div>
           ) : (
-            <ul className="max-h-[26rem] space-y-1.5 overflow-y-auto scrollbar-thin">
+            <ul className="max-h-[26rem] divide-y divide-border/50 overflow-y-auto pb-4 scrollbar-thin [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]">
               {data.items.map((f) => (
-                <li key={`${f.recordKey}-${f.forgottenAt}`} className="space-y-1 rounded-lg px-3 py-2.5 ring-1 ring-inset ring-border/60">
+                <li key={`${f.recordKey}-${f.forgottenAt}`} className="space-y-1 py-2.5">
                   <p className="line-clamp-2 text-[13.5px] leading-5 text-foreground/85">{f.summary}</p>
                   <p className="text-[12px] text-muted-foreground tabular-nums">
                     {f.actor === "owner" ? F.by.owner : f.actor === "rewind" ? F.by.rewind : F.by.clone} · {f.speaker ? M.with(f.speaker) : M.nobody} · {formatDateTime(f.forgottenAt)}

@@ -2,7 +2,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export function Bar({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn("block animate-pulse rounded-md bg-muted/60 motion-reduce:animate-none", className)} />;
+  return <span aria-hidden="true" className={cn("block animate-pulse rounded-md bg-white/[0.07] motion-reduce:animate-none", className)} />;
 }
 
 export function ListSkeleton({ rows = 6, className }: { rows?: number; className?: string }) {

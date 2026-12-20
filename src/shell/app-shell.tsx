@@ -767,7 +767,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </KesitArea>
         )}
         {page === "people" && (
-          <KesitArea profileId={profile.id} page="people" kinds={["person", "anecdote"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
+          <KesitArea profileId={profile.id} page="people" kinds={["person", "anecdote"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem} onOpenSnapshot={(id) => openPeople({ tab: "people", id })}>
             <PeoplePage
               profile={profile}
               modelReady={model?.ready ?? false}

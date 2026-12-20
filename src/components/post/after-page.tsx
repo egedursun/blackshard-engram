@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, CalendarDays, ChevronDown, Link2, Plus, RotateCcw } from "lucide-react";
 
-import { api, toBackendError, type PersonRecord, type PostItem, type PostKind, type PostSort, type PostSourceFilter } from "@/lib/api";
+import { api, toBackendError, type Experience, type ExperienceSegment, type ExperienceSpeaker, type PersonRecord, type PostCounts, type PostItem, type PostKind, type PostSort, type PostSourceFilter } from "@/lib/api";
+import { PersonAvatar } from "@/components/people/person-avatar";
+import { Dialogue } from "@/components/experience/dialogue";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
@@ -33,6 +35,7 @@ export interface AfterProps {
   birthDate?: string | null;
   onOpenChat?: (sessionId: string) => void;
   onOpenArchive?: (artifactId: string) => void;
+  onOpenSnapshot?: (personId: string) => void;
   initialKey?: string | null;
 }
 
@@ -47,8 +50,13 @@ function preview(item: PostItem): string | null {
   return clean || null;
 }
 
+function Dot() {
+  return <span aria-hidden="true">·</span>;
+}
+
 function Row({ item, active, person, onSelect }: { item: PostItem; active: boolean; person: PersonRecord | null; onSelect: (key: string) => void }) {
   const M = t.post.meta;
+  const avatar = item.kind === "person";
   const first = dated(item.kind) ? (dayLabel(item) ?? headline(item)) : headline(item);
   const day = !dated(item.kind) ? dayLabel(item) : null;
   const text = dated(item.kind) || item.kind === "experience" || item.kind === "person" ? preview(item) : null;
@@ -59,9 +67,11 @@ function Row({ item, active, person, onSelect }: { item: PostItem; active: boole
         role="option"
         aria-selected={active}
         onClick={() => onSelect(item.key)}
-        className={cn("group relative flex w-full cursor-pointer flex-col gap-1.5 rounded-xl px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-accent" : "hover:bg-accent/50")}
+        className={cn("group relative flex w-full cursor-pointer items-start gap-3 rounded-xl px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-accent" : "hover:bg-accent/50")}
       >
         {active && <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
+        {avatar && <PersonAvatar id={item.personId ?? item.id} name={item.name ?? "?"} className="mt-0.5 size-9" />}
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="flex items-center justify-between gap-2">
           <span className="min-w-0 truncate text-[14px] font-medium text-foreground tabular-nums">{first}</span>
           {day && (
@@ -71,42 +81,104 @@ function Row({ item, active, person, onSelect }: { item: PostItem; active: boole
             </span>
           )}
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px] text-muted-foreground">
           <span>{item.source === "owner" ? M.sources.owner : item.speaker ? M.with(item.speaker) : M.nobody}</span>
-          {item.kind === "writing" && item.category && <span>· {t.writings.categories[item.category].label}</span>}
-          {person && (
-            <span className="inline-flex items-center gap-1">
-              · <Link2 className="size-3" aria-hidden="true" />
-              {person.name}
-            </span>
+          {item.kind === "writing" && item.category && (
+            <>
+              <Dot />
+              <span>{t.writings.categories[item.category].label}</span>
+            </>
           )}
-          {item.sessionGone && <span>· {M.sessionGone}</span>}
+          {person && (
+            <>
+              <Dot />
+              <span className="inline-flex items-center gap-1">
+                <Link2 className="size-3" aria-hidden="true" />
+                {avatar ? t.post.fields.linked : person.name}
+              </span>
+            </>
+          )}
+          {item.sessionGone && (
+            <>
+              <Dot />
+              <span>{M.sessionGone}</span>
+            </>
+          )}
         </span>
         {text && <span className={cn("line-clamp-2 text-[13px] leading-5 break-words", active ? "text-foreground/85" : "text-muted-foreground")}>{text}</span>}
+        </span>
       </button>
     </li>
   );
 }
 
+const LINE = /^\[(\d{1,2}):(\d{2})\]\s([^:]+):\s?(.*)$/;
+
+export function conversation(item: PostItem): { experience: Experience; segments: ExperienceSegment[] } {
+  const rows: { label: string; isSelf: boolean; at: number; text: string }[] = [];
+  if (item.segments?.length) {
+    for (const s of item.segments) {
+      const d = new Date(s.atMs);
+      rows.push({ label: s.label, isSelf: s.isSelf, at: (d.getHours() * 60 + d.getMinutes()) * 60_000, text: s.text });
+    }
+  } else {
+    for (const line of (item.transcript ?? "").split("\n")) {
+      const m = LINE.exec(line);
+      if (m) rows.push({ label: m[3].trim(), isSelf: false, at: (Number(m[1]) * 60 + Number(m[2])) * 60_000, text: m[4] });
+      else if (rows.length && line.trim()) rows[rows.length - 1].text += `\n${line}`;
+    }
+  }
+  const labels = [...new Set(rows.map((r) => r.label))];
+  const speakers: ExperienceSpeaker[] = labels.map((label) => {
+    const self = rows.some((r) => r.label === label && r.isSelf);
+    return { key: label, name: label, label, personId: null, isSelf: self, automatic: false, segments: rows.filter((r) => r.label === label).length, speakMs: 0, hasVoice: false };
+  });
+  const segments: ExperienceSegment[] = rows.map((r, i) => ({ seq: i, startMs: r.at, endMs: r.at, speaker: r.label, text: r.text }));
+  const experience: Experience = {
+    id: item.id,
+    occurredOn: item.occurredOn ?? "",
+    startTime: "00:00",
+    source: "text",
+    sourceName: null,
+    hasAudio: false,
+    durationMs: 0,
+    status: "processing",
+    stage: null,
+    processedMs: 0,
+    error: null,
+    wordCount: item.wordCount,
+    segmentCount: segments.length,
+    preview: null,
+    speakers,
+    photoCount: 0,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+  };
+  return { experience, segments };
+}
+
 function Transcript({ item }: { item: PostItem }) {
   const [open, setOpen] = useState(false);
   const F = t.post.fields;
-  const long = (item.transcript?.length ?? 0) > 1200;
+  const { experience, segments } = useMemo(() => conversation(item), [item]);
+  const long = segments.length > 12;
   return (
     <section className={cn(FORM_WIDTH, "space-y-3 border-t border-border/60 pt-6")} aria-label={F.transcript}>
       <div className="flex items-center justify-between gap-3">
         <Text as="h3" variant="h3">
-          {F.transcript}
+          {F.transcript} <span className="text-[12px] font-normal text-muted-foreground tabular-nums">· {t.experiences.dialogue.lineCount(segments.length)}</span>
         </Text>
-        {item.transcript && long && (
+        {long && (
           <Button variant="ghost" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
             {open ? F.transcriptLess : F.transcriptMore}
             <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
           </Button>
         )}
       </div>
-      {item.transcript ? (
-        <div className={cn("overflow-hidden text-[13.5px] leading-6 whitespace-pre-wrap text-foreground/85", long && !open && "max-h-64 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]")}>{item.transcript}</div>
+      {segments.length > 0 ? (
+        <div className={cn(long && !open && "max-h-80 overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]")}>
+          <Dialogue readOnly experience={experience} segments={segments} loading={false} processing={false} activeSeq={null} playing={false} onSeek={null} onChanged={() => undefined} onReload={() => undefined} />
+        </div>
       ) : (
         <Text variant="small">{F.noTranscript}</Text>
       )}
@@ -124,7 +196,13 @@ function AddButton({ label, pressed, onClick, className }: { label: string; pres
   );
 }
 
-export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenArchive, initialKey = null }: AfterProps) {
+const LIST_FADE = "[mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]";
+
+function countOf(c: PostCounts, kind: PostKind): number {
+  return { memory: c.memories, writing: c.writings, anecdote: c.anecdotes, person: c.people, experience: c.experiences }[kind];
+}
+
+export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenArchive, onOpenSnapshot, initialKey = null }: AfterProps) {
   const today = useToday();
   const phone = useIsPhone();
   const [kind, setKind] = useState<PostKind>(kinds[0]);
@@ -143,6 +221,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   const [removing, setRemoving] = useState(false);
   const [forgotten, setForgotten] = useState(false);
   const [forgottenCount, setForgottenCount] = useState(0);
+  const [counts, setCounts] = useState<PostCounts | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const turn = useRef(0);
 
@@ -162,7 +241,8 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
     }
     void api.postSpeakers(kind).then((list) => mine === turn.current && setSpeakers(list), () => undefined);
     void api.postForgotten(0, 1).then((f) => mine === turn.current && setForgottenCount(f.total), () => undefined);
-  }, [kind, query, page, sort, who, source]);
+    if (kinds.length > 1) void api.postCounts().then((c) => mine === turn.current && setCounts(c), () => undefined);
+  }, [kind, kinds.length, query, page, sort, who, source]);
 
   useEffect(() => {
     void load();
@@ -205,7 +285,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   const items = data?.items ?? [];
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const empty = data !== null && data.total === 0 && !filtersActive;
-  const showNew = selected === NEW || (selected === null && empty);
+  const showNew = selected === NEW || (selected === null && !phone);
 
   function resetPage<T>(set: (v: T) => void) {
     return (v: T) => {
@@ -243,11 +323,11 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   }
 
   const newLabel = K.newTitle;
-  const status = failed ? "" : data ? K.count(data.total) : " ";
+  const status = failed || empty || !data ? "\u00a0" : K.count(data.total);
 
   const aside = (
     <>
-      {kinds.length > 1 && <SubTabs value={kind} onChange={changeKind} label={t.post.kesit.after} tabs={kinds.map((k) => ({ value: k, label: t.post.kinds[k].title }))} />}
+      {kinds.length > 1 && <SubTabs value={kind} onChange={changeKind} label={t.post.kesit.after} tabs={kinds.map((k) => ({ value: k, label: t.post.kinds[k].title, count: counts ? countOf(counts, k) : undefined }))} />}
       <ListToolbar
         action={<AddButton label={newLabel} pressed={showNew} onClick={() => setSelected(NEW)} />}
         query={query}
@@ -258,7 +338,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
         filters={{
           active: (who ? 1 : 0) + (source ? 1 : 0),
           children: (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <label className="space-y-1">
                 <span className="block text-[11.5px] text-muted-foreground">{L.who}</span>
                 <Select aria-label={L.who} value={who} onChange={(e) => resetPage(setWho)(e.target.value)} className="h-9 text-[13px]">
@@ -293,11 +373,14 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
           setPage(1);
         } : null}
       />
-      <div className="-mx-2 min-h-0 overflow-y-auto px-2 scrollbar-thin">
+      <div className={cn("-mx-2 min-h-0 overflow-y-auto px-2 pb-4 scrollbar-thin", LIST_FADE)}>
         {failed ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
             <Text variant="small">{L.error}</Text>
-            <p className="text-[12px] text-muted-foreground/80">{failed}</p>
+            <details className="text-[12px] text-muted-foreground">
+              <summary className="cursor-pointer select-none">{L.details}</summary>
+              <p className="mt-1 text-muted-foreground/80 [overflow-wrap:anywhere]">{failed}</p>
+            </details>
             <Button variant="outline" size="sm" onClick={() => void load()}>
               <RotateCcw /> {L.retry}
             </Button>
@@ -310,7 +393,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
               {K.emptyTitle}
             </Text>
             <Text variant="small">{K.emptyBody}</Text>
-            <AddButton label={newLabel} onClick={() => setSelected(NEW)} />
+            {phone && <AddButton label={newLabel} onClick={() => setSelected(NEW)} />}
           </div>
         ) : items.length === 0 ? (
           <Text variant="small" className="py-8 text-center">
@@ -356,14 +439,14 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
       >
         <MetaStrip item={detail} onOpenChat={onOpenChat} />
       </RecordHeader>
-      <PostForm key={detail.key} kind={kind} item={detail} people={people} birthDate={birthDate} today={today} onSaved={(item) => setDetail(item)} onCancel={() => undefined} onRemove={() => setRemoving(true)} onOpenArchive={onOpenArchive} />
+      <PostForm key={detail.key} kind={kind} item={detail} people={people} birthDate={birthDate} today={today} onSaved={(item) => setDetail(item)} onCancel={() => undefined} onRemove={() => setRemoving(true)} onOpenArchive={onOpenArchive} onOpenSnapshot={onOpenSnapshot} />
       {detail.kind === "experience" && <Transcript item={detail} />}
     </div>
   ) : selected ? (
     <DetailSkeleton fields={kind === "person" ? ["w-full", "w-[280px]", "w-full"] : dated(kind) ? ["w-[240px]", "w-full h-44"] : ["w-full", "w-full h-44"]} />
   ) : data ? (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
-      <Text variant="small">{phone ? L.pickPhone : L.pick}</Text>
+      <Text variant="small">{L.pickPhone}</Text>
       <AddButton label={newLabel} onClick={() => setSelected(NEW)} />
     </div>
   ) : (
