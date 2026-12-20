@@ -4107,11 +4107,31 @@ paths:
                   type: number
                 limit:
                   type: number
+                sort:
+                  type: string
+                  enum:
+                    - newest
+                    - oldest
+                speaker:
+                  type:
+                    - string
+                    - "null"
+                source:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - chat
+                    - owner
+                    - gone
               required:
                 - kind
                 - query
                 - offset
                 - limit
+                - sort
+                - speaker
+                - source
       responses:
         "200":
           description: Success.
@@ -4146,6 +4166,47 @@ paths:
       responses:
         "200":
           description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/post_speakers":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_speakers
+      summary: Post speakers
+      x-client-method: api.postSpeakers
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - memory
+                    - writing
+                    - experience
+                    - person
+                    - anecdote
+              required:
+                - kind
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  type: string
         default:
           description: The command failed.
           content:

@@ -71,8 +71,11 @@ import { useIsPhone } from "@/lib/use-phone";
 import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, OPEN_MOBILE_EVENT, PAGE_SHOWN_EVENT } from "@/lib/open-page";
 import { requestSettings } from "@/lib/settings-request";
 import { SwitchedOffDialog } from "@/components/profile/switched-off-dialog";
-import { EngramSheet, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
+import { EngramSheet, Mark, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
+import { BadgeAnchor } from "@/components/ui/nav-badge";
+import { archiveOpenKey } from "@/pages/archive/archive-view";
 import { KesitArea } from "@/components/post/kesit-area";
+import { kesitOpenKey } from "@/components/post/kesit";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
 
@@ -427,6 +430,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     setPeopleFocus(undefined);
     setPage(next);
   }
+  function openArchiveItem(id: string) {
+    prefs.set(archiveOpenKey(profile.id), id);
+    go("archive");
+  }
+
   function openChatSession(sessionId: string) {
     prefs.set(`blackshard.chat.${profile.id}`, JSON.stringify(sessionId));
     go("chat");
@@ -550,22 +558,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           )}
         >
           {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
-          <span className="relative">
+          <BadgeAnchor className="size-[19px]">
             {progress !== undefined && <ProgressRing value={progress} />}
             {item.key === "collective" ? <ShardGlowIcon icon={Icon} className="size-[19px]" /> : <Icon className="size-[19px]" aria-hidden="true" />}
-            {running && (
-              <span className="absolute -top-1 -right-1.5 flex size-2.5" aria-hidden="true">
-                <span className="absolute inset-0 animate-ping rounded-full bg-brand-cyan/70" />
-                <span className="relative size-2.5 rounded-full bg-brand-cyan ring-2 ring-card" />
-              </span>
-            )}
-            {failed && <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden="true" />}
-            {unread > 0 && (
-              <span className="absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-pink px-1 text-[9.5px] leading-none font-semibold text-white tabular-nums ring-2 ring-card" aria-hidden="true">
-                {unread > 9 ? "9+" : unread}
-              </span>
-            )}
-          </span>
+            <Mark mark={{ running, failed, unread }} />
+          </BadgeAnchor>
           <span className="px-1 text-[11px] leading-none font-medium whitespace-nowrap">{label}</span>
         </button>
       </li>
@@ -665,7 +662,15 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           />
         )}
         {page === "archive" && (
-          <ArchivePage profileId={profile.id} onOpenChat={openChatSession} />
+          <ArchivePage
+            profileId={profile.id}
+            onOpenChat={openChatSession}
+            onOpenWriting={(id) => {
+              prefs.set(`blackshard.kesit.writings.${profile.id}`, JSON.stringify("after"));
+              prefs.set(kesitOpenKey(profile.id, "writings"), `artifact:${id}`);
+              go("writings");
+            }}
+          />
         )}
         {page === "collective" && <CollectivePage profileId={profile.id} onNavigate={go} />}
         {page === "automation" && (
@@ -731,7 +736,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           />
         )}
         {page === "memories" && (
-          <KesitArea profileId={profile.id} page="memories" kinds={["memory"]} people={people} onOpenChat={openChatSession}>
+          <KesitArea profileId={profile.id} page="memories" kinds={["memory"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
             <MemoriesPage
               profile={profile}
               modelReady={model?.ready ?? false}
@@ -748,7 +753,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </KesitArea>
         )}
         {page === "experiences" && (
-          <KesitArea profileId={profile.id} page="experiences" kinds={["experience"]} people={people} onOpenChat={openChatSession}>
+          <KesitArea profileId={profile.id} page="experiences" kinds={["experience"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
             <ExperiencesPage
               profile={profile}
               model={model}
@@ -762,7 +767,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </KesitArea>
         )}
         {page === "people" && (
-          <KesitArea profileId={profile.id} page="people" kinds={["person", "anecdote"]} people={people} onOpenChat={openChatSession}>
+          <KesitArea profileId={profile.id} page="people" kinds={["person", "anecdote"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
             <PeoplePage
               profile={profile}
               modelReady={model?.ready ?? false}
@@ -784,7 +789,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </KesitArea>
         )}
         {page === "writings" && (
-          <KesitArea profileId={profile.id} page="writings" kinds={["writing"]} people={people} onOpenChat={openChatSession}>
+          <KesitArea profileId={profile.id} page="writings" kinds={["writing"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
             <WritingsPage
               profile={profile}
               writings={writings}
@@ -859,7 +864,10 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         {page === "dna" && <DnaPage profileId={profile.id} dna={dna} />}
         {page === "about" && <AboutPage profileId={profile.id} onNavigate={goToGuide} onSeen={markAboutSeen} />}
         {page === "account" && (
-          <AccountPage profile={profile} onProfileChange={onProfileChange} onSignedOut={onSignedOut} faceReady={faceStatus ? faceStatus.ready : null} onOpenFace={() => go("face")} />
+          <AccountPage profile={profile} onProfileChange={onProfileChange} onSignedOut={onSignedOut} faceReady={faceStatus ? faceStatus.ready : null} onOpenFace={() => go("face")} onOpenAfter={(key) => {
+            prefs.set(`blackshard.kesit.${key}.${profile.id}`, JSON.stringify("after"));
+            go(key);
+          }} />
         )}
         </Suspense>
         </ErrorBoundary>

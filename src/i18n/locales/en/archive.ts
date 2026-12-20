@@ -96,6 +96,7 @@ export const archive: Messages["archive"] = {
     extent: "Length",
     type: "Type",
     openChat: "Go to chat",
+    openWriting: "Open in Writings",
     revealFolder: "Show folder",
     reveal: "Show file",
     saveCopy: "Save a copy",

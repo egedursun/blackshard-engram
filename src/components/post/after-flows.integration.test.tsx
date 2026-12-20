@@ -1,11 +1,11 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import "@/test/heavy-page";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { PostItem } from "@/lib/api";
-import { formatDateTime, formatRelative } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { fire } from "@/test/backend";
 import { commandCalls, onCommand } from "@/test/ipc";
 import { person } from "@/test/engram-fixtures";
@@ -18,105 +18,159 @@ afterEach(() => setDeviceLanguage("tr"));
 const ENGRAM_PERSON = "b".repeat(32);
 const save = () => screen.getByRole("button", { name: new RegExp(t.post.actions.save) });
 const list = () => within(screen.getByRole("listbox"));
-const provenance = () => within(screen.getByRole("region", { name: t.post.provenance.title }));
+const opened = async () => within(await screen.findByRole("listbox"));
+const meta = () => within(screen.getByRole("region", { name: t.post.meta.label }));
+const args = (cmd: string) => commandCalls(cmd).map((c) => c.args as Record<string, unknown>);
 
 function many(n: number): PostItem[] {
-  return Array.from({ length: n }, (_, i) => post("memory", i + 1, { body: `Kayıt ${String(i + 1).padStart(4, "0")}` }));
+  return Array.from({ length: n }, (_, i) => post("memory", i + 1, { body: `Kayıt ${String(i + 1).padStart(4, "0")}`, speaker: i % 2 ? "Ayşe" : null, source: i % 5 === 0 ? "owner" : "chat" }));
 }
 
 describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) => {
   beforeEach(() => setDeviceLanguage(lang));
 
-  test("a thousand records load page by page, and search narrows them", async () => {
+  test("a thousand records load as skeletons, then page by page with sort, filters and search", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const store = postBackend(many(1000));
-    const page = commandCallsFor("post_page");
-    onCommand("post_page", async (args: Record<string, unknown> | undefined) => {
+    const real = (a: Record<string, unknown> | undefined) => {
+      const query = String(a?.query ?? "");
+      let rows = store.rows().filter((r) => !query || r.body.includes(query));
+      if (a?.speaker) rows = rows.filter((r) => r.speaker === a.speaker);
+      if (a?.source === "owner") rows = rows.filter((r) => r.source === "owner");
+      if (a?.sort === "oldest") rows = [...rows].reverse();
+      const offset = Number(a?.offset ?? 0);
+      return { items: rows.slice(offset, offset + Number(a?.limit)), total: rows.length };
+    };
+    onCommand("post_page", async (a: Record<string, unknown> | undefined) => {
       await gate;
-      const query = String(args?.query ?? "");
-      const rows = store.rows().filter((r) => !query || r.body.includes(query));
-      const offset = Number(args?.offset ?? 0);
-      return { items: rows.slice(offset, offset + Number(args?.limit)), total: rows.length };
+      return real(a);
     });
     const user = userEvent.setup();
     render(<AfterPage kinds={["memory"]} people={[]} />);
-    expect(screen.getByText(t.post.list.loading, { selector: "p" })).toBeInTheDocument();
+    expect(screen.getAllByRole("status", { name: t.common.loading }).length).toBeGreaterThan(0);
+    expect(screen.queryByText(t.common.loading)).not.toBeInTheDocument();
     release();
-    expect(await screen.findByText(t.post.list.count(1000))).toBeInTheDocument();
+    expect(await screen.findByText(t.post.kinds.memory.count(1000))).toBeInTheDocument();
     expect(list().getAllByRole("option")).toHaveLength(PAGE_SIZE);
-    expect(page()[0]).toMatchObject({ kind: "memory", query: "", offset: 0, limit: PAGE_SIZE });
+    expect(args("post_page")[0]).toMatchObject({ kind: "memory", query: "", offset: 0, limit: PAGE_SIZE, sort: "newest", speaker: null, source: null });
+    expect(screen.getByText(t.post.list.pick)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: t.ui.pagination.next }));
     expect(await list().findByRole("option", { name: /Kayıt 0021/ })).toBeInTheDocument();
-    expect(page().at(-1)).toMatchObject({ offset: PAGE_SIZE });
+    expect(args("post_page").at(-1)).toMatchObject({ offset: PAGE_SIZE });
+    await user.click(screen.getByRole("button", { name: "50" }));
+    expect(await list().findByRole("option", { name: /Kayıt 1000/ })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: t.post.list.sort }), "oldest");
+    await waitFor(() => expect(args("post_page").at(-1)).toMatchObject({ sort: "oldest", offset: 0 }));
+    expect(await list().findByRole("option", { name: /Kayıt 1000/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: new RegExp(t.common.filters) }));
+    await user.selectOptions(screen.getByRole("combobox", { name: t.post.list.who }), "Ayşe");
+    await waitFor(() => expect(args("post_page").at(-1)).toMatchObject({ speaker: "Ayşe", source: null }));
+    expect(await screen.findByText(t.post.kinds.memory.count(500))).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: t.post.list.who }), "\u0001owner");
+    await waitFor(() => expect(args("post_page").at(-1)).toMatchObject({ speaker: null, source: "owner" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: t.post.list.who }), "");
+    await user.selectOptions(screen.getByRole("combobox", { name: t.post.list.source }), "gone");
+    await waitFor(() => expect(args("post_page").at(-1)).toMatchObject({ source: "gone" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: t.post.list.source }), "");
 
     await user.type(screen.getByRole("searchbox", { name: t.post.list.searchLabel }), "Kayıt 0999");
-    expect(await screen.findByText(t.post.list.count(1))).toBeInTheDocument();
-    expect(page().at(-1)).toMatchObject({ query: "Kayıt 0999", offset: 0 });
+    expect(await screen.findByText(t.post.kinds.memory.count(1))).toBeInTheDocument();
     await user.type(screen.getByRole("searchbox", { name: t.post.list.searchLabel }), "x");
     expect(await screen.findByText(t.post.list.noMatches)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t.common.clearFilters }));
-    expect(await screen.findByText(t.post.list.count(1000))).toBeInTheDocument();
+    expect(await screen.findByText(t.post.kinds.memory.count(1000))).toBeInTheDocument();
   });
 
-  test("a list that can't load says why", async () => {
-    postBackend([], { post_page: () => Promise.reject({ code: "internal", message: "veritabanı kilitli" }) });
-    render(<AfterPage kinds={["memory"]} people={[]} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("veritabanı kilitli");
-  });
-
-  test("every record says where it came from and who can see it", async () => {
-    postBackend([
-      post("memory", 1, { body: "Sahibin eklediği", source: "owner", actor: "owner", ownerEditedAt: 1_750_000_000_000 }),
-      post("memory", 2, { body: "Sahibin düzelttiği", speaker: "Ayşe", ownerEditedAt: 1_750_000_000_000 }),
-      post("memory", 3, { body: "Yardımcının tuttuğu", actor: "subagent:research", speaker: "Mert" }),
-      post("memory", 4, { body: "Kendiliğinden yazarken", actor: "proactive", source: "auto" }),
-      post("memory", 5, { body: "Anahtardan gelen", source: "api", speaker: "Deniz · Laptop #abc123" }),
-      post("memory", 6, { body: "Eskiden taşınan", source: "migration", actor: "migration" }),
-    ]);
+  test("a list that can't load says why and tries again", async () => {
+    let fail = true;
+    postBackend([post("memory", 1, { body: "Geri geldi", dateSpec: "2026-12-01", dateFrom: "2026-12-01" })]);
+    const ok = { items: [post("memory", 1, { body: "Geri geldi", dateSpec: "2026-12-01", dateFrom: "2026-12-01" })], total: 1 };
+    onCommand("post_page", () => (fail ? Promise.reject({ code: "internal", message: "veritabanı kilitli" }) : ok));
     const user = userEvent.setup();
     render(<AfterPage kinds={["memory"]} people={[]} />);
-    const P = t.post.provenance;
-
-    await user.click(await list().findByRole("option", { name: /Sahibin eklediği/ }));
-    expect(await provenance().findByText(P.sources.owner)).toBeInTheDocument();
-    expect(provenance().getByText(P.nobody)).toBeInTheDocument();
-    expect(provenance().getByText(P.nobodyHint)).toBeInTheDocument();
-    expect(provenance().getByText(P.added(formatDateTime(post("memory", 1).createdAt)))).toBeInTheDocument();
-    expect(provenance().queryByText(P.actors.owner)).not.toBeInTheDocument();
-
-    await user.click(list().getByRole("option", { name: /Sahibin düzelttiği/ }));
-    await waitFor(() => expect(provenance().getByText(P.with("Ayşe"))).toBeInTheDocument());
-    expect(provenance().getByText(P.actors.clone)).toBeInTheDocument();
-    expect(provenance().getByText(P.edited(formatRelative(1_750_000_000_000)))).toBeInTheDocument();
-
-    await user.click(list().getByRole("option", { name: /Yardımcının tuttuğu/ }));
-    await waitFor(() => expect(provenance().getByText(P.actors.subagent)).toBeInTheDocument());
-    expect(provenance().getByText(P.personHint("Mert"))).toBeInTheDocument();
-    expect(provenance().queryByRole("button", { name: new RegExp(P.openChat) })).not.toBeInTheDocument();
-
-    await user.click(list().getByRole("option", { name: /Kendiliğinden yazarken/ }));
-    await waitFor(() => expect(provenance().getByText(P.actors.proactive)).toBeInTheDocument());
-    expect(provenance().getByText(P.sources.auto)).toBeInTheDocument();
-
-    await user.click(list().getByRole("option", { name: /Anahtardan gelen/ }));
-    await waitFor(() => expect(provenance().getByText(P.sources.api)).toBeInTheDocument());
-    expect(provenance().getByText(P.with("Deniz · Laptop #abc123"))).toBeInTheDocument();
-
-    await user.click(list().getByRole("option", { name: /Eskiden taşınan/ }));
-    await waitFor(() => expect(provenance().getByText(P.sources.migration)).toBeInTheDocument());
-    expect(provenance().getAllByText(P.sources.migration)).toHaveLength(1);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(t.post.list.error);
+    expect(alert).toHaveTextContent("veritabanı kilitli");
+    fail = false;
+    await user.click(within(alert).getByRole("button", { name: new RegExp(t.post.list.retry) }));
+    expect(await list().findByRole("option", { name: /Geri geldi/ })).toBeInTheDocument();
   });
 
-  test("the owner adds a note, an anecdote told by someone in the engram and an experience", async () => {
+  test("an empty view invites the first record and opens the form beside it", async () => {
+    postBackend([]);
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["memory"]} people={[]} birthDate="1950-01-01" />);
+    expect(await screen.findByText(t.post.kinds.memory.emptyTitle)).toBeInTheDocument();
+    expect(screen.getByText(t.post.kinds.memory.emptyBody)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle);
+    expect(screen.getByText(t.post.kinds.memory.purpose)).toBeInTheDocument();
+    expect(screen.getByText(t.post.meta.newVisibility)).toBeInTheDocument();
+    expect(screen.getByText(t.post.fields.need.body)).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Torunum doğdu.");
+    expect(screen.queryByText(t.post.fields.need.body)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t.post.actions.cancel }));
+    expect(screen.getByRole("textbox", { name: t.post.fields.body })).toHaveValue("");
+  });
+
+  test("every record says where it came from and who can see it, in one line under its title", async () => {
+    const onOpenChat = vi.fn();
+    postBackend([
+      post("memory", 1, { body: "Sahibin eklediği", source: "owner", actor: "owner", ownerEditedAt: 1_750_000_000_000 }),
+      post("memory", 2, { body: "Sahibin düzelttiği", speaker: "Ayşe", sessionId: "c".repeat(32), ownerEditedAt: 1_750_000_000_000 }),
+      post("memory", 3, { body: "Yardımcının tuttuğu", actor: "subagent:research", speaker: "Mert" }),
+      post("memory", 4, { body: "Kendiliğinden yazarken", actor: "proactive", source: "auto" }),
+      post("memory", 5, { body: "Anahtardan gelen", source: "api", speaker: "Deniz · Laptop #abc123", actor: "engrave" }),
+      post("memory", 6, { body: "Sohbeti silinen", sessionId: "d".repeat(32), sessionGone: true }),
+    ]);
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["memory"]} people={[]} onOpenChat={onOpenChat} />);
+    const M = t.post.meta;
+
+    await user.click(await (await opened()).findByRole("option", { name: /Sahibin eklediği/ }));
+    expect(await meta().findByText(M.sources.owner)).toBeInTheDocument();
+    expect(meta().getByText(M.nobody)).toBeInTheDocument();
+    expect(meta().getByText(M.visibleToAll)).toBeInTheDocument();
+    expect(meta().getByText(formatDateTime(post("memory", 1).createdAt))).toBeInTheDocument();
+    expect(meta().queryByText(M.edited)).not.toBeInTheDocument();
+
+    await user.click(list().getByRole("option", { name: /Sahibin düzelttiği/ }));
+    await waitFor(() => expect(meta().getByText(M.with("Ayşe"))).toBeInTheDocument());
+    expect(meta().getByText(M.edited)).toBeInTheDocument();
+    expect(meta().getByText(M.visibleToPerson("Ayşe"))).toBeInTheDocument();
+    await user.click(meta().getByRole("button", { name: new RegExp(M.openChat) }));
+    expect(onOpenChat).toHaveBeenCalledWith("c".repeat(32));
+
+    await user.click(list().getByRole("option", { name: /Yardımcının tuttuğu/ }));
+    await waitFor(() => expect(meta().getByText(M.actors.subagent)).toBeInTheDocument());
+    expect(meta().queryByRole("button", { name: new RegExp(M.openChat) })).not.toBeInTheDocument();
+
+    await user.click(list().getByRole("option", { name: /Kendiliğinden yazarken/ }));
+    await waitFor(() => expect(meta().getByText(M.actors.proactive)).toBeInTheDocument());
+    expect(meta().getByText(M.sources.auto)).toBeInTheDocument();
+
+    await user.click(list().getByRole("option", { name: /Anahtardan gelen/ }));
+    await waitFor(() => expect(meta().getByText(M.sources.api)).toBeInTheDocument());
+    expect(meta().getByText(M.actors.engrave)).toBeInTheDocument();
+    expect(meta().getByText(M.with("Deniz · Laptop #abc123"))).toBeInTheDocument();
+
+    await user.click(list().getByRole("option", { name: /Sohbeti silinen/ }));
+    await waitFor(() => expect(meta().getByText(M.sessionGone)).toBeInTheDocument());
+    expect(meta().queryByRole("button", { name: new RegExp(M.openChat) })).not.toBeInTheDocument();
+  });
+
+  test("the owner adds a note, an anecdote told by someone in the snapshot and an experience", async () => {
     postBackend([]);
     const user = userEvent.setup();
     const people = [person(ENGRAM_PERSON, { name: "Ayşe Yılmaz", relation: "kuzenim" })];
     const { unmount } = render(<AfterPage kinds={["writing"]} people={people} />);
-    expect(await screen.findByText(t.post.kinds.writing.empty)).toBeInTheDocument();
+    expect(await screen.findByText(t.post.kinds.writing.emptyTitle)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: t.post.fields.category })).toHaveValue("not");
-    await user.type(screen.getByRole("textbox", { name: t.post.fields.title }), "Kahve");
+    await user.type(screen.getByRole("textbox", { name: new RegExp(t.post.fields.title) }), "Kahve");
     await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Sabah kahvesi şekersiz.");
     await user.click(save());
     await waitFor(() => expect(commandCalls("post_add")).toHaveLength(1));
@@ -125,44 +179,85 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     unmount();
 
     const second = render(<AfterPage kinds={["anecdote"]} people={people} />);
-    await screen.findByText(t.post.list.count(0));
+    await screen.findByText(t.post.kinds.anecdote.emptyTitle);
     await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Seni bisiklette hatırlıyorum.");
     expect(save()).toBeDisabled();
+    expect(screen.getByText(t.post.fields.need.teller)).toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: t.post.fields.teller }), ENGRAM_PERSON);
     expect(screen.queryByRole("textbox", { name: t.post.fields.tellerName })).not.toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(commandCalls("post_add")).toHaveLength(2));
-    expect(commandCalls("post_add")[1]?.args).toMatchObject({ input: { kind: "anecdote", tellerPersonId: ENGRAM_PERSON, body: "Seni bisiklette hatırlıyorum." } });
+    expect(commandCalls("post_add")[1]?.args).toMatchObject({ input: { kind: "anecdote", tellerPersonId: ENGRAM_PERSON, tellerName: null, body: "Seni bisiklette hatırlıyorum." } });
     second.unmount();
 
     render(<AfterPage kinds={["experience"]} people={people} />);
-    await screen.findByText(t.post.kinds.experience.empty);
+    await screen.findByText(t.post.kinds.experience.emptyTitle);
     expect(save()).toBeDisabled();
-    await user.type(screen.getByRole("textbox", { name: t.post.fields.title }), "Bayram");
+    expect(screen.getByText(t.post.fields.need.summary)).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: new RegExp(t.post.fields.title) }), "Bayram");
     await user.type(screen.getByRole("textbox", { name: t.post.fields.summary }), "Ailece bayramlaştık.");
     await user.click(save());
     await waitFor(() => expect(commandCalls("post_add")).toHaveLength(3));
     expect(commandCalls("post_add")[2]?.args).toMatchObject({ input: { kind: "experience", title: "Bayram", summary: "Ailece bayramlaştık." } });
   });
 
-  test("the owner changes the role and closeness someone has after the snapshot", async () => {
-    postBackend([post("person", 7, { personId: ENGRAM_PERSON, name: "Mert", relation: "damadım", rol: "esit", yakinlik: "yakin", speaker: "Ayşe" })]);
+  test("a person override shows the snapshot value under each field and marks what changed", async () => {
+    postBackend([post("person", 7, { personId: ENGRAM_PERSON, name: "Mert", relation: "damadım", rol: "esit", yakinlik: null, jobTitle: null, speaker: "Ayşe" })]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["person", "anecdote"]} people={[person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim", rol: "alt", yakinlik: "uzak" })]} />);
-    await user.click(await list().findByRole("option", { name: /Mert/ }));
-    const overrides = await screen.findByText(new RegExp(t.post.fields.overrides));
-    expect(overrides).toHaveTextContent(`yeğenim · ${t.people.roles.alt} · ${t.people.closeness.uzak}`);
-    expect(screen.getByRole("combobox", { name: t.post.fields.person })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: t.post.fields.rol })).toHaveValue("esit");
-    expect(screen.getByRole("combobox", { name: t.post.fields.yakinlik })).toHaveValue("yakin");
-    await user.selectOptions(screen.getByRole("combobox", { name: t.post.fields.rol }), "ust");
-    await user.selectOptions(screen.getByRole("combobox", { name: t.post.fields.yakinlik }), "");
+    const engram = person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim", rol: "alt", yakinlik: "uzak", title: "Mühendis", organization: null });
+    render(<AfterPage kinds={["person", "anecdote"]} people={[engram]} />);
+    await user.click(await (await opened()).findByRole("option", { name: /Mert/ }));
+    const F = t.post.fields;
+    expect(await screen.findByText(F.inSnapshot("yeğenim"))).toBeInTheDocument();
+    expect(screen.getByText(F.inSnapshot(t.people.roles.alt))).toBeInTheDocument();
+    expect(screen.getByText(F.inSnapshot(t.people.closeness.uzak))).toBeInTheDocument();
+    expect(screen.getByText(F.inSnapshot("Mühendis"))).toBeInTheDocument();
+    expect(screen.getByText(F.inSnapshot(F.snapshotEmpty))).toBeInTheDocument();
+    expect(screen.getAllByText(F.changed)).toHaveLength(2);
+    expect(screen.queryByRole("combobox", { name: new RegExp(F.linked) })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: new RegExp(F.jobTitle) })).toHaveAttribute("placeholder", F.inherit);
+    const yakinlik = screen.getByRole("combobox", { name: new RegExp(F.yakinlik) });
+    expect(within(yakinlik).getAllByRole("option")[0]).toHaveTextContent(F.inheritWith(t.people.closeness.uzak));
+    expect(screen.getByRole("combobox", { name: new RegExp(F.rol) })).toHaveValue("esit");
+    expect(save()).toBeDisabled();
+    await user.selectOptions(screen.getByRole("combobox", { name: new RegExp(F.rol) }), "ust");
+    await user.selectOptions(yakinlik, "hasim");
+    expect(screen.getAllByText(F.changed)).toHaveLength(3);
     await user.click(save());
     await waitFor(() => expect(commandCalls("post_update")).toHaveLength(1));
-    expect(commandCalls("post_update")[0]?.args).toMatchObject({ key: `person:${"7".padStart(32, "0")}`, input: { kind: "person", personId: ENGRAM_PERSON, name: null, rol: "ust", yakinlik: null } });
-    expect(await provenance().findByText(t.post.provenance.edited(formatRelative(EDITED_AT)))).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: t.post.fields.rol })).toHaveValue("ust");
-    expect(screen.getByRole("combobox", { name: t.post.fields.yakinlik })).toHaveValue("");
+    expect(commandCalls("post_update")[0]?.args).toMatchObject({ key: `person:${"7".padStart(32, "0")}`, input: { kind: "person", personId: ENGRAM_PERSON, name: null, rol: "ust", yakinlik: "hasim" } });
+    expect(await screen.findByText(t.post.actions.saved)).toBeInTheDocument();
+    expect(await meta().findByText(t.post.meta.edited)).toBeInTheDocument();
+    expect(meta().getByText(formatDateTime(EDITED_AT))).toBeInTheDocument();
+  });
+
+  test("adding a person: linked to someone in the snapshot, or met later", async () => {
+    postBackend([]);
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["person", "anecdote"]} people={[person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]} />);
+    await screen.findByText(t.post.kinds.person.emptyTitle);
+    const F = t.post.fields;
+    const linked = screen.getByRole("combobox", { name: new RegExp(F.linked) });
+    expect(linked).toHaveValue("");
+    expect(within(linked).getAllByRole("option")[0]).toHaveTextContent(F.notLinked);
+    expect(screen.getByText(F.linkedHint)).toBeInTheDocument();
+    expect(screen.getByText(F.need.person)).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: F.name }), "Deniz Hanım");
+    await user.type(screen.getByRole("textbox", { name: new RegExp(F.relation) }), "yeni komşum");
+    expect(screen.queryByText(F.changed)).not.toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => expect(commandCalls("post_add")).toHaveLength(1));
+    expect(commandCalls("post_add")[0]?.args).toMatchObject({ input: { kind: "person", personId: null, name: "Deniz Hanım", relation: "yeni komşum" } });
+
+    await user.click(screen.getAllByRole("button", { name: t.post.kinds.person.newTitle })[0]);
+    await user.selectOptions(screen.getByRole("combobox", { name: new RegExp(F.linked) }), ENGRAM_PERSON);
+    expect(screen.queryByRole("textbox", { name: F.name })).not.toBeInTheDocument();
+    expect(screen.getByText(F.inSnapshot("yeğenim"))).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: new RegExp(F.relation) }), "damadım");
+    expect(screen.getByText(F.changed)).toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => expect(commandCalls("post_add")).toHaveLength(2));
+    expect(commandCalls("post_add")[1]?.args).toMatchObject({ input: { kind: "person", personId: ENGRAM_PERSON, name: null, relation: "damadım" } });
   });
 
   test("a failed save keeps what was typed; a failed delete says why", async () => {
@@ -172,54 +267,65 @@ describe.each(["tr", "en"] as const)("after the snapshot, flows (%s)", (lang) =>
     });
     const user = userEvent.setup();
     render(<AfterPage kinds={["memory"]} people={[]} />);
-    await user.click(await list().findByRole("option", { name: /Eski metin/ }));
+    await user.click(await (await opened()).findByRole("option", { name: /Eski metin/ }));
     const body = await screen.findByRole("textbox", { name: t.post.fields.body });
     await user.type(body, " ve yenisi");
     await user.click(save());
     expect(await screen.findByRole("alert")).toHaveTextContent("Bu kaydı sahibi düzeltti.");
     expect(body).toHaveValue("Eski metin ve yenisi");
     expect(screen.queryByText(t.post.actions.saved)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t.post.actions.cancel }));
+    expect(body).toHaveValue("Eski metin");
     await user.click(screen.getByRole("button", { name: new RegExp(t.post.actions.remove) }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: t.post.actions.remove }));
     await waitFor(() => expect(screen.getAllByRole("alert").some((a) => a.textContent?.includes("silinemedi"))).toBe(true));
     expect(list().getByRole("option", { name: /Eski metin/ })).toBeInTheDocument();
   });
 
-  test("Forgotten shows an empty state, then pages through what was deleted", async () => {
+  test("Forgotten shows its count, an empty state, then pages through what was deleted", async () => {
     const store = postBackend([]);
     const user = userEvent.setup();
     const { unmount } = render(<AfterPage kinds={["memory"]} people={[]} />);
-    await user.click(await screen.findByRole("button", { name: new RegExp(t.post.list.forgotten) }));
+    await user.click(await screen.findByRole("button", { name: t.post.list.forgotten(0) }));
     expect(await within(await screen.findByRole("dialog")).findByText(t.post.forgotten.empty)).toBeInTheDocument();
     unmount();
 
-    for (let i = 0; i < 25; i++) store.forgotten.push({ recordKey: `memory:${i}`, summary: `Unutulan ${i}`, sessionId: null, speaker: i % 2 ? "Ayşe" : null, actor: i % 2 ? "clone" : "owner", forgottenAt: 1_750_000_000_000 + i });
+    for (let i = 0; i < 25; i++) store.forgotten.push({ recordKey: `memory:${i}`, summary: `Unutulan ${i}`, sessionId: null, speaker: i % 2 ? "Ayşe" : null, actor: i % 3 === 0 ? "owner" : i % 3 === 1 ? "clone" : "rewind", forgottenAt: 1_750_000_000_000 + i });
     render(<AfterPage kinds={["memory"]} people={[]} />);
-    await user.click(await screen.findByRole("button", { name: new RegExp(t.post.list.forgotten) }));
+    await user.click(await screen.findByRole("button", { name: t.post.list.forgotten(25) }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText("Unutulan 0")).toBeInTheDocument();
-    expect(dialog.getAllByText(new RegExp(t.post.forgotten.by.owner)).length).toBeGreaterThan(0);
-    expect(dialog.getAllByText(new RegExp(t.post.forgotten.by.clone)).length).toBeGreaterThan(0);
+    for (const by of Object.values(t.post.forgotten.by)) expect(dialog.getAllByText(new RegExp(by)).length).toBeGreaterThan(0);
     await user.click(dialog.getByRole("button", { name: t.ui.pagination.next }));
     expect(await dialog.findByText("Unutulan 24")).toBeInTheDocument();
-    expect(commandCalls("post_forgotten").at(-1)?.args).toMatchObject({ offset: PAGE_SIZE, limit: PAGE_SIZE });
+    expect(args("post_forgotten").at(-1)).toMatchObject({ offset: PAGE_SIZE, limit: PAGE_SIZE });
   });
 
-  test("a record removed elsewhere falls back to a new one, and changes reload the list", async () => {
+  test("a record removed elsewhere drops the selection, and changes reload the list", async () => {
     const store = postBackend([post("memory", 9, { body: "Başka yerde silinecek" })]);
     const user = userEvent.setup();
     render(<AfterPage kinds={["memory"]} people={[]} />);
-    expect(await screen.findByText(t.post.list.count(1))).toBeInTheDocument();
+    expect(await screen.findByText(t.post.kinds.memory.count(1))).toBeInTheDocument();
     onCommand("post_get", () => Promise.reject({ code: "validation", message: "not found" }));
     await user.click(list().getByRole("option", { name: /Başka yerde silinecek/ }));
-    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.actions.newTitle(t.post.kinds.memory.one)));
+    expect(await screen.findByText(t.post.list.pick)).toBeInTheDocument();
     store.rows().push(post("memory", 10, { body: "Klonun yeni tuttuğu" }));
     onCommand("post_page", () => ({ items: store.rows(), total: store.rows().length }));
     await fire("post://changed", null);
     expect(await list().findByRole("option", { name: /Klonun yeni tuttuğu/ })).toBeInTheDocument();
   });
-});
 
-function commandCallsFor(cmd: string) {
-  return () => commandCalls(cmd).map((c) => c.args as Record<string, unknown>);
-}
+  test("a record opened from elsewhere is selected by its real key", async () => {
+    postBackend([post("writing", 11, { title: "Torunuma mektup", body: "Sevgili Deniz", artifactId: "e".repeat(32), category: "mektup" })], {
+      post_get: (a: Record<string, unknown> | undefined) => (String(a?.key).startsWith("artifact:") || a?.key === `writing:${"11".padStart(32, "0")}` ? post("writing", 11, { title: "Torunuma mektup", body: "Sevgili Deniz", artifactId: "e".repeat(32), category: "mektup" }) : Promise.reject({ message: "no" })),
+    });
+    const onOpenArchive = vi.fn();
+    const user = userEvent.setup();
+    render(<AfterPage kinds={["writing"]} people={[]} initialKey={`artifact:${"e".repeat(32)}`} onOpenArchive={onOpenArchive} />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Torunuma mektup" })).toBeInTheDocument();
+    await waitFor(() => expect(list().getByRole("option", { name: /Torunuma mektup/ })).toHaveAttribute("aria-selected", "true"));
+    expect(screen.getByText("Sevgili Deniz").tagName).toBe("BLOCKQUOTE");
+    await user.click(screen.getByRole("button", { name: new RegExp(t.post.fields.openInArchive) }));
+    expect(onOpenArchive).toHaveBeenCalledWith("e".repeat(32));
+  });
+});

@@ -94,6 +94,7 @@ export const archive = {
     extent: "Uzunluk",
     type: "Tür",
     openChat: "Sohbete git",
+    openWriting: "Yazıtlarda aç",
     revealFolder: "Klasörü göster",
     reveal: "Dosyayı göster",
     saveCopy: "Kopyasını kaydet",

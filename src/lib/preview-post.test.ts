@@ -15,7 +15,16 @@ describe("preview data for the life after the snapshot", () => {
     const all = run<PostPage>("post_page", { kind: null, query: "", offset: 0, limit: 5 });
     expect(all.total).toBe(11);
     expect(all.items).toHaveLength(5);
-    expect(all.items.map((i) => i.updatedAt)).toEqual([...all.items.map((i) => i.updatedAt)].sort((a, b) => b - a));
+    const day = (i: PostItem) => i.dateFrom ?? i.occurredOn ?? new Date(i.createdAt).toISOString().slice(0, 10);
+    expect(all.items.map(day)).toEqual([...all.items.map(day)].sort().reverse());
+    const oldest = run<PostPage>("post_page", { kind: "memory", query: "", offset: 0, limit: 20, sort: "oldest" }).items.map(day);
+    expect(oldest).toEqual([...oldest].sort());
+    expect(run<PostPage>("post_page", { kind: "memory", query: "", offset: 0, limit: 20, speaker: "Ayşe" }).items.every((i) => i.speaker === "Ayşe")).toBe(true);
+    expect(run<PostPage>("post_page", { kind: "memory", query: "", offset: 0, limit: 20, source: "owner" }).items.every((i) => i.source === "owner")).toBe(true);
+    expect(run<PostPage>("post_page", { kind: "memory", query: "", offset: 0, limit: 20, source: "gone" }).items.every((i) => i.sessionGone)).toBe(true);
+    expect(run<PostPage>("post_page", { kind: "memory", query: "", offset: 0, limit: 20, source: "chat" }).items.every((i) => i.source !== "owner" && !i.sessionGone)).toBe(true);
+    expect(run<string[]>("post_speakers", { kind: "memory" })).toEqual(["Ayşe"]);
+    expect(run<PostItem>("post_get", { key: `artifact:${"e".repeat(32)}` }).artifactId).toBe("e".repeat(32));
     const people = run<PostPage>("post_page", { kind: "person", query: "", offset: 0, limit: 20 });
     expect(people.items.every((i) => i.kind === "person" && i.rol && i.yakinlik)).toBe(true);
     expect(run<PostPage>("post_page", { kind: "memory", query: "elif", offset: 0, limit: 20 }).total).toBe(1);

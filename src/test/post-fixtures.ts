@@ -65,7 +65,12 @@ export function postBackend(items: PostItem[], overrides: Record<string, Command
   onCommands({
     post_page: (args: Record<string, unknown> | undefined) => {
       const query = String(args?.query ?? "");
-      const list = rows.filter((r) => !args?.kind || r.kind === args.kind).filter((r) => !query || text(r).includes(query));
+      const list = rows
+        .filter((r) => !args?.kind || r.kind === args.kind)
+        .filter((r) => !query || text(r).includes(query))
+        .filter((r) => !args?.speaker || r.speaker === args.speaker)
+        .filter((r) => !args?.source || (args.source === "owner" ? r.source === "owner" : args.source === "gone" ? r.sessionGone : r.source !== "owner" && !r.sessionGone));
+      if (args?.sort === "oldest") list.reverse();
       const offset = Number(args?.offset ?? 0);
       return { items: list.slice(offset, offset + Number(args?.limit ?? 20)), total: list.length };
     },
@@ -75,6 +80,7 @@ export function postBackend(items: PostItem[], overrides: Record<string, Command
       return found;
     },
     post_counts: () => counts(),
+    post_speakers: () => [...new Set(rows.map((r) => r.speaker).filter(Boolean))],
     post_add: (args: Record<string, unknown> | undefined) => {
       const input = args?.input as PostInput;
       const kind = (input.kind === "note" ? "writing" : input.kind) as PostKind;

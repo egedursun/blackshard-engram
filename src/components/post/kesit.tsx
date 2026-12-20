@@ -14,6 +14,10 @@ export function useKesitSlot(): ReactNode {
 
 const isSide = (v: unknown): v is Side => v === "before" || v === "after";
 
+export function kesitOpenKey(profileId: string, page: string): string {
+  return `blackshard.kesit.open.${page}.${profileId}`;
+}
+
 export function useKesit(profileId: string, page: string): [Side, (side: Side) => void] {
   return usePersistentState<Side>(`blackshard.kesit.${page}.${profileId}`, "before", isSide);
 }

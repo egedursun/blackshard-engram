@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowLeftRight, Check, CheckCircle2, Copy, Fingerprint, KeyRound, Loader2, Lock, Pencil, Power, Trash2, X } from "lucide-react";
 import { EngramSection } from "@/components/profile/engram";
-import { CleanupSection, MemorySection, useDataStats } from "@/components/profile/data-panel";
+import { CleanupSection, MemorySection, useDataStats, type AfterPageKey } from "@/components/profile/data-panel";
 import { NotificationsSection } from "@/components/profile/notifications-section";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
@@ -35,6 +35,7 @@ interface Props {
   onSignedOut: () => void;
   faceReady: boolean | null;
   onOpenFace: () => void;
+  onOpenAfter?: (page: AfterPageKey) => void;
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -182,7 +183,7 @@ function PasswordSection({ onChanged }: { onChanged: (p: Profile) => void }) {
   );
 }
 
-export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, onOpenFace }: Props) {
+export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, onOpenFace, onOpenAfter }: Props) {
   const data = useDataStats();
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profile.id}.account`);
   const [editingBirth, setEditingBirth] = useState(false);
@@ -343,7 +344,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
 
         <EngramSection profile={profile} />
 
-        <MemorySection stats={data.stats} onChanged={data.refresh} />
+        <MemorySection stats={data.stats} onChanged={data.refresh} onOpenAfter={onOpenAfter} />
 
         <CleanupSection stats={data.stats} error={data.error} onDone={data.setStats} />
 

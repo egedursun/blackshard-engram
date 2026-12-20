@@ -1,408 +1,166 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Archive, CalendarDays, Link2, Loader2, MessageSquare, Plus, Save, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Archive, CalendarDays, ChevronDown, Link2, Plus, RotateCcw } from "lucide-react";
 
-import { CLOSENESS, ROLES, WRITING_CATEGORIES, api, toBackendError, type PersonRecord, type PostInput, type PostItem, type PostKind, type Rol, type WritingCategory, type Yakinlik } from "@/lib/api";
-import { formatDateTime, formatMemoryDate, formatRelative } from "@/lib/format";
-import { whenLabel } from "@/lib/memory-when";
+import { api, toBackendError, type PersonRecord, type PostItem, type PostKind, type PostSort, type PostSourceFilter } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { DetailSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/typography";
 import { ListToolbar } from "@/components/list-toolbar";
 import { OpensDetail, SplitPage } from "@/components/layout/page";
 import { ConfirmDialog } from "@/components/writing-editor/editor-dialogs";
+import { useToday } from "@/pages/memories/dates";
+
+import { ForgottenDialog } from "./forgotten-dialog";
+import { FORM_WIDTH, PostForm, WhenControl } from "./post-form";
+import { MetaStrip, RecordHeader, dated, dayLabel, headline, itemTitle } from "./post-meta";
+
+export { headline } from "./post-meta";
 
 export const PAGE_SIZE = 20;
 const NEW = "new";
-const PIECE_CATEGORIES = WRITING_CATEGORIES.filter((c) => c !== "not");
+const OWNER = "\u0001owner";
 
 export interface AfterProps {
   kinds: PostKind[];
   people: PersonRecord[];
+  birthDate?: string | null;
   onOpenChat?: (sessionId: string) => void;
+  onOpenArchive?: (artifactId: string) => void;
+  initialKey?: string | null;
 }
 
-function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+interface ListState {
+  items: PostItem[];
+  total: number;
+}
+
+function preview(item: PostItem): string | null {
+  const text = (item.kind === "experience" ? item.summary : item.kind === "person" ? item.body || item.relation : item.body) ?? "";
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean || null;
+}
+
+function Row({ item, active, person, onSelect }: { item: PostItem; active: boolean; person: PersonRecord | null; onSelect: (key: string) => void }) {
+  const M = t.post.meta;
+  const first = dated(item.kind) ? (dayLabel(item) ?? headline(item)) : headline(item);
+  const day = !dated(item.kind) ? dayLabel(item) : null;
+  const text = dated(item.kind) || item.kind === "experience" || item.kind === "person" ? preview(item) : null;
   return (
-    <label className={cn("block space-y-1.5", className)}>
-      <span className="block text-[12.5px] font-medium text-muted-foreground">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-export function headline(item: PostItem): string {
-  const first = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
-  switch (item.kind) {
-    case "person":
-      return first(item.name) || t.post.list.untitled;
-    case "experience":
-      return first(item.title) || first(item.summary).slice(0, 80) || t.post.list.untitled;
-    case "writing":
-      return first(item.title) || first(item.body).slice(0, 80) || t.post.list.untitled;
-    default:
-      return first(item.body).slice(0, 90) || t.post.list.untitled;
-  }
-}
-
-function dayOf(item: PostItem): string | null {
-  return item.dateFrom ?? item.occurredOn ?? null;
-}
-
-function actorLabel(actor: string): string {
-  const A = t.post.provenance.actors;
-  if (actor.startsWith("subagent:")) return A.subagent;
-  return (A as Record<string, string>)[actor] ?? A.clone;
-}
-
-export function Provenance({ item, onOpenChat }: { item: PostItem; onOpenChat?: (sessionId: string) => void }) {
-  const P = t.post.provenance;
-  const owner = item.source === "owner";
-  return (
-    <section aria-label={P.title} className="space-y-2 rounded-xl bg-muted/30 p-3.5 ring-1 ring-inset ring-border/60">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant={owner ? "violet" : "cyan"}>{P.sources[item.source] ?? item.source}</Badge>
-        {!owner && item.actor !== "auto" && item.actor !== "migration" && <Badge variant="outline">{actorLabel(item.actor)}</Badge>}
-        <Badge variant="outline" className="gap-1">
-          <UserRound className="size-3" aria-hidden="true" />
-          {item.speaker ? P.with(item.speaker) : P.nobody}
-        </Badge>
-        {item.sessionGone && <Badge variant="warning">{P.sessionGone}</Badge>}
-        {item.sessionId && !item.sessionGone && onOpenChat && (
-          <Button variant="ghost" size="sm" onClick={() => onOpenChat(item.sessionId as string)} className="h-6 gap-1 px-2 text-[12px]">
-            <MessageSquare className="size-3.5" /> {P.openChat}
-          </Button>
-        )}
-      </div>
-      <p className="flex items-start gap-1.5 text-[12px] leading-5 text-muted-foreground">
-        <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
-        {item.speaker ? P.personHint(item.speaker) : P.nobodyHint}
-      </p>
-      <p className="text-[12px] leading-5 text-muted-foreground tabular-nums">
-        {item.ownerEditedAt && !owner ? P.edited(formatRelative(item.ownerEditedAt)) : P.added(formatDateTime(item.createdAt))}
-      </p>
-    </section>
-  );
-}
-
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-type Draft = PostInput & { mode: "engram" | "new" };
-
-function draftOf(kind: PostKind, item: PostItem | null): Draft {
-  if (!item) return { kind, mode: "engram", body: "", title: "", when: null, category: kind === "writing" ? "not" : null };
-  return {
-    kind,
-    mode: item.personId ? "engram" : "new",
-    body: item.kind === "experience" ? null : item.body,
-    title: item.title,
-    when: item.dateSpec ?? item.occurredOn,
-    category: item.category,
-    personId: item.personId,
-    name: item.name,
-    relation: item.relation,
-    rol: item.rol,
-    yakinlik: item.yakinlik,
-    jobTitle: item.jobTitle,
-    organization: item.organization,
-    tellerPersonId: item.tellerPersonId,
-    tellerName: item.tellerName,
-    summary: item.summary,
-  };
-}
-
-function PostForm({ kind, item, people, onSaved, onRemove }: { kind: PostKind; item: PostItem | null; people: PersonRecord[]; onSaved: (item: PostItem) => void; onRemove?: () => void }) {
-  const F = t.post.fields;
-  const [draft, setDraft] = useState<Draft>(() => draftOf(kind, item));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const patch = (next: Partial<Draft>) => {
-    setDraft((d) => ({ ...d, ...next }));
-    setSaved(false);
-    setDirty(true);
-  };
-  const version = item?.updatedAt;
-  useEffect(() => {
-    if (!dirty) setDraft(draftOf(kind, item));
-  }, [version]);
-  const piece = item?.artifactId != null;
-  const engramPerson = people.find((p) => p.id === draft.personId) ?? null;
-
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      const input: PostInput = { ...draft, kind: draft.kind };
-      if (kind === "person" && draft.mode === "new") input.personId = null;
-      if (kind === "person" && draft.mode === "engram") input.name = null;
-      const next = item ? await api.postUpdate(item.key, input) : await api.postAdd(input);
-      setSaved(true);
-      setDirty(false);
-      onSaved(next);
-    } catch (err) {
-      setError(toBackendError(err).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const ready = (() => {
-    switch (kind) {
-      case "person":
-        return draft.mode === "engram" ? Boolean(draft.personId) : Boolean(draft.name?.trim());
-      case "experience":
-        return Boolean(draft.summary?.trim());
-      case "anecdote":
-        return Boolean(draft.body?.trim()) && Boolean(draft.tellerPersonId || draft.tellerName?.trim());
-      case "writing":
-        return piece || Boolean(draft.body?.trim());
-      default:
-        return Boolean(draft.body?.trim());
-    }
-  })();
-
-  const peopleOptions = people.map((p) => (
-    <option key={p.id} value={p.id}>
-      {p.name}
-      {p.relation ? ` · ${p.relation}` : ""}
-    </option>
-  ));
-
-  return (
-    <div className="space-y-5">
-      {error && (
-        <Alert tone="destructive" onDismiss={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-      {(kind === "memory" || kind === "anecdote" || (kind === "experience" && !item)) && (
-        <div className="max-w-xs space-y-1.5">
-          <span className="block text-[12.5px] font-medium text-muted-foreground">{F.when}</span>
-          <DateField label={F.when} value={draft.when && DAY_RE.test(draft.when) ? draft.when : ""} onChange={(v) => patch({ when: v || null })} clearable disabled={busy} />
-          {draft.when && !DAY_RE.test(draft.when) && <p className="text-[12px] text-muted-foreground">{F.whenCurrent(whenLabel(draft.when))}</p>}
-        </div>
-      )}
-      {kind === "person" && (
-        <div className="space-y-4">
-          {!item && (
-            <Segmented
-              value={draft.mode}
-              onChange={(mode) => patch({ mode })}
-              label={F.person}
-              options={[
-                { value: "engram", label: F.engramPerson },
-                { value: "new", label: F.newPerson },
-              ]}
-            />
+    <li>
+      <button
+        type="button"
+        role="option"
+        aria-selected={active}
+        onClick={() => onSelect(item.key)}
+        className={cn("group relative flex w-full cursor-pointer flex-col gap-1.5 rounded-xl px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-accent" : "hover:bg-accent/50")}
+      >
+        {active && <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
+        <span className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-[14px] font-medium text-foreground tabular-nums">{first}</span>
+          {day && (
+            <span className="flex shrink-0 items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums">
+              <CalendarDays className="size-3" aria-hidden="true" />
+              {day}
+            </span>
           )}
-          {draft.mode === "engram" ? (
-            <Field label={F.person}>
-              <Select value={draft.personId ?? ""} onChange={(e) => patch({ personId: e.target.value || null })} disabled={busy || Boolean(item)}>
-                <option value="">{F.pickPerson}</option>
-                {peopleOptions}
-              </Select>
-            </Field>
-          ) : (
-            <Field label={F.name}>
-              <Input value={draft.name ?? ""} onChange={(e) => patch({ name: e.target.value })} maxLength={120} disabled={busy} />
-            </Field>
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
+          <span>{item.source === "owner" ? M.sources.owner : item.speaker ? M.with(item.speaker) : M.nobody}</span>
+          {item.kind === "writing" && item.category && <span>· {t.writings.categories[item.category].label}</span>}
+          {person && (
+            <span className="inline-flex items-center gap-1">
+              · <Link2 className="size-3" aria-hidden="true" />
+              {person.name}
+            </span>
           )}
-          {engramPerson && (
-            <p className="text-[12px] leading-5 text-muted-foreground">
-              {F.overrides} {[engramPerson.relation, engramPerson.rol && t.people.roles[engramPerson.rol], engramPerson.yakinlik && t.people.closeness[engramPerson.yakinlik], engramPerson.title, engramPerson.organization].filter(Boolean).join(" · ") || "—"}
-            </p>
-          )}
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label={F.relation}>
-              <Input value={draft.relation ?? ""} onChange={(e) => patch({ relation: e.target.value || null })} placeholder={F.relationPlaceholder} maxLength={80} disabled={busy} />
-            </Field>
-            <Field label={F.rol}>
-              <Select value={draft.rol ?? ""} onChange={(e) => patch({ rol: (e.target.value || null) as Rol | null })} disabled={busy}>
-                <option value="">{F.unset}</option>
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {t.people.roles[r]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={F.yakinlik}>
-              <Select value={draft.yakinlik ?? ""} onChange={(e) => patch({ yakinlik: (e.target.value || null) as Yakinlik | null })} disabled={busy}>
-                <option value="">{F.unset}</option>
-                {CLOSENESS.map((c) => (
-                  <option key={c} value={c}>
-                    {t.people.closeness[c]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={F.jobTitle}>
-              <Input value={draft.jobTitle ?? ""} onChange={(e) => patch({ jobTitle: e.target.value || null })} maxLength={120} disabled={busy} />
-            </Field>
-            <Field label={F.organization} className="md:col-span-2">
-              <Input value={draft.organization ?? ""} onChange={(e) => patch({ organization: e.target.value || null })} maxLength={120} disabled={busy} />
-            </Field>
-          </div>
-        </div>
-      )}
-      {kind === "anecdote" && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Field label={F.teller}>
-            <Select value={draft.tellerPersonId ?? ""} onChange={(e) => patch({ tellerPersonId: e.target.value || null })} disabled={busy || Boolean(item)}>
-              <option value="">{F.someoneElse}</option>
-              {peopleOptions}
-            </Select>
-          </Field>
-          {!draft.tellerPersonId && (
-            <Field label={F.tellerName}>
-              <Input value={draft.tellerName ?? ""} onChange={(e) => patch({ tellerName: e.target.value })} maxLength={120} disabled={busy || Boolean(item)} />
-            </Field>
-          )}
-        </div>
-      )}
-      {(kind === "writing" || kind === "experience") && (
-        <Field label={F.title}>
-          <Input value={draft.title ?? ""} onChange={(e) => patch({ title: e.target.value || null })} maxLength={kind === "writing" ? 300 : 200} disabled={busy} />
-        </Field>
-      )}
-      {kind === "writing" && (
-        <Field label={F.category}>
-          <Select value={draft.category ?? ""} onChange={(e) => patch({ category: (e.target.value || null) as WritingCategory | null })} disabled={busy}>
-            {piece && !draft.category && <option value="">{F.uncategorized}</option>}
-            {(piece ? PIECE_CATEGORIES : WRITING_CATEGORIES).map((c) => (
-              <option key={c} value={c}>
-                {t.writings.categories[c].label}
-              </option>
-            ))}
-          </Select>
-          {piece && !item?.category && <span className="block pt-1 text-[12px] text-muted-foreground">{F.uncategorizedHint}</span>}
-        </Field>
-      )}
-      {kind === "experience" ? (
-        <Field label={F.summary}>
-          <Textarea value={draft.summary ?? ""} onChange={(e) => patch({ summary: e.target.value })} disabled={busy} className="min-h-40 rounded-xl bg-input px-4 py-3 text-[14px] leading-6" />
-        </Field>
-      ) : piece ? (
-        <div className="space-y-2">
-          <p className="flex items-start gap-2 text-[12.5px] leading-5 text-muted-foreground">
-            <Archive className="mt-0.5 size-3.5 shrink-0 text-brand-cyan" aria-hidden="true" /> {F.fromPiece}
-          </p>
-          <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-xl bg-input px-4 py-3 font-sans text-[14px] leading-6 text-foreground/85 scrollbar-thin">{item?.body || item?.transcript || ""}</pre>
-        </div>
-      ) : (
-        <Field label={kind === "person" ? F.note : F.body}>
-          <Textarea value={draft.body ?? ""} onChange={(e) => patch({ body: e.target.value })} placeholder={kind === "person" ? F.notePlaceholder : F.bodyPlaceholder} disabled={busy} className="min-h-40 rounded-xl bg-input px-4 py-3 text-[14px] leading-6" />
-        </Field>
-      )}
-      <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-4 max-md:flex-col-reverse max-md:items-stretch">
-        {onRemove ? (
-          <Button variant="ghost" onClick={onRemove} disabled={busy} className="text-destructive hover:text-destructive">
-            <Trash2 /> {t.post.actions.remove}
-          </Button>
-        ) : (
-          <span />
-        )}
-        <div className="flex items-center gap-3 max-md:justify-end">
-          {saved && <span className="text-[12.5px] text-success">{t.post.actions.saved}</span>}
-          <Button onClick={() => void save()} disabled={busy || !ready}>
-            {busy ? <Loader2 className="animate-spin" /> : <Save />} {busy ? t.post.actions.saving : t.post.actions.save}
-          </Button>
-        </div>
-      </div>
-    </div>
+          {item.sessionGone && <span>· {M.sessionGone}</span>}
+        </span>
+        {text && <span className={cn("line-clamp-2 text-[13px] leading-5 break-words", active ? "text-foreground/85" : "text-muted-foreground")}>{text}</span>}
+      </button>
+    </li>
   );
 }
 
 function Transcript({ item }: { item: PostItem }) {
+  const [open, setOpen] = useState(false);
+  const F = t.post.fields;
+  const long = (item.transcript?.length ?? 0) > 1200;
   return (
-    <section className="space-y-2">
-      <Text variant="label">{t.post.fields.transcript}</Text>
+    <section className={cn(FORM_WIDTH, "space-y-3 border-t border-border/60 pt-6")} aria-label={F.transcript}>
+      <div className="flex items-center justify-between gap-3">
+        <Text as="h3" variant="h3">
+          {F.transcript}
+        </Text>
+        {item.transcript && long && (
+          <Button variant="ghost" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            {open ? F.transcriptLess : F.transcriptMore}
+            <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
+          </Button>
+        )}
+      </div>
       {item.transcript ? (
-        <pre className="max-h-[28rem] overflow-y-auto whitespace-pre-wrap rounded-xl bg-muted/30 px-4 py-3 font-sans text-[13.5px] leading-6 text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin">{item.transcript}</pre>
+        <div className={cn("overflow-hidden text-[13.5px] leading-6 whitespace-pre-wrap text-foreground/85", long && !open && "max-h-64 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]")}>{item.transcript}</div>
       ) : (
-        <Text variant="small">{t.post.fields.noTranscript}</Text>
+        <Text variant="small">{F.noTranscript}</Text>
       )}
     </section>
   );
 }
 
-export function ForgottenDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ items: { recordKey: string; summary: string; speaker: string | null; actor: string; forgottenAt: number }[]; total: number } | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    void api.postForgotten((page - 1) * PAGE_SIZE, PAGE_SIZE).then((next) => live && setData(next)).catch(() => live && setData({ items: [], total: 0 }));
-    return () => {
-      live = false;
-    };
-  }, [open, page]);
-  const F = t.post.forgotten;
-  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
+function AddButton({ label, pressed, onClick, className }: { label: string; pressed?: boolean; onClick: () => void; className?: string }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <Text variant="h2">{F.title}</Text>
-            <Text variant="small">{F.description}</Text>
-          </div>
-          {data && data.items.length === 0 ? (
-            <Text variant="small" className="py-6 text-center">
-              {F.empty}
-            </Text>
-          ) : (
-            <ul className="max-h-96 space-y-2 overflow-y-auto scrollbar-thin">
-              {(data?.items ?? []).map((f) => (
-                <li key={`${f.recordKey}-${f.forgottenAt}`} className="space-y-1 rounded-lg bg-muted/30 px-3 py-2 ring-1 ring-inset ring-border/60">
-                  <p className="line-clamp-2 text-[13px] text-foreground/85">{f.summary}</p>
-                  <p className="text-[11.5px] text-muted-foreground tabular-nums">
-                    {f.actor === "owner" ? F.by.owner : F.by.clone} · {f.speaker ? t.post.provenance.with(f.speaker) : t.post.provenance.nobody} · {formatDateTime(f.forgottenAt)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {pageCount > 1 && <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <OpensDetail>
+      <Button variant="outline" onClick={onClick} aria-pressed={pressed} aria-label={label} title={label} className={cn("shrink-0", pressed && "bg-accent ring-brand-violet/40", className)}>
+        <Plus /> {t.post.list.add}
+      </Button>
+    </OpensDetail>
   );
 }
 
-export function AfterPage({ kinds, people, onOpenChat }: AfterProps) {
+export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenArchive, initialKey = null }: AfterProps) {
+  const today = useToday();
   const [kind, setKind] = useState<PostKind>(kinds[0]);
   const K = t.post.kinds[kind];
+  const L = t.post.list;
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<PostSort>("newest");
+  const [who, setWho] = useState("");
+  const [source, setSource] = useState<PostSourceFilter | "">("");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ items: PostItem[]; total: number } | null>(null);
-  const [selected, setSelected] = useState<string>(NEW);
+  const [data, setData] = useState<ListState | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [speakers, setSpeakers] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string | null>(initialKey);
   const [detail, setDetail] = useState<PostItem | null>(null);
   const [removing, setRemoving] = useState(false);
   const [forgotten, setForgotten] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [forgottenCount, setForgottenCount] = useState(0);
+  const [actionError, setActionError] = useState<string | null>(null);
   const turn = useRef(0);
+
+  const filtersActive = query.trim() !== "" || who !== "" || source !== "";
 
   const load = useCallback(async () => {
     const mine = ++turn.current;
+    const speaker = who && who !== OWNER ? who : null;
+    const from: PostSourceFilter | null = who === OWNER ? "owner" : source || null;
     try {
-      const next = await api.postPage(kind, query, (page - 1) * PAGE_SIZE, PAGE_SIZE);
-      if (mine === turn.current) setData(next);
+      const next = await api.postPage(kind, query, (page - 1) * PAGE_SIZE, PAGE_SIZE, { sort, speaker, source: from });
+      if (mine !== turn.current) return;
+      setData(next);
+      setFailed(null);
     } catch (err) {
-      if (mine === turn.current) setError(toBackendError(err).message);
+      if (mine === turn.current) setFailed(toBackendError(err).message);
     }
-  }, [kind, query, page]);
+    void api.postSpeakers(kind).then((list) => mine === turn.current && setSpeakers(list), () => undefined);
+    void api.postForgotten(0, 1).then((f) => mine === turn.current && setForgottenCount(f.total), () => undefined);
+  }, [kind, query, page, sort, who, source]);
 
   useEffect(() => {
     void load();
@@ -422,12 +180,20 @@ export function AfterPage({ kinds, people, onOpenChat }: AfterProps) {
   }, [load]);
 
   useEffect(() => {
-    if (selected === NEW) {
+    if (!selected || selected === NEW) {
       setDetail(null);
       return;
     }
     let live = true;
-    void api.postGet(selected).then((item) => live && setDetail(item)).catch(() => live && setSelected(NEW));
+    setDetail((now) => (now?.key === selected ? now : null));
+    void api.postGet(selected).then(
+      (item) => {
+        if (!live) return;
+        setDetail(item);
+        if (item.key !== selected) setSelected(item.key);
+      },
+      () => live && setSelected(null),
+    );
     return () => {
       live = false;
     };
@@ -436,126 +202,180 @@ export function AfterPage({ kinds, people, onOpenChat }: AfterProps) {
   const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   const items = data?.items ?? [];
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const empty = data !== null && data.total === 0 && !filtersActive;
+  const showNew = selected === NEW || (selected === null && empty);
+
+  function resetPage<T>(set: (v: T) => void) {
+    return (v: T) => {
+      set(v);
+      setPage(1);
+    };
+  }
 
   function changeKind(next: PostKind) {
     setKind(next);
-    setSelected(NEW);
+    setSelected(null);
     setPage(1);
+    setWho("");
+    setSource("");
   }
 
   async function remove() {
     if (!detail) return;
     try {
       await api.postRemove(detail.key);
-      setSelected(NEW);
+      setSelected(null);
       await load();
     } catch (err) {
-      setError(toBackendError(err).message);
+      setActionError(toBackendError(err).message);
     }
   }
 
+  async function changeWhen(item: PostItem, spec: string) {
+    try {
+      setDetail(await api.postUpdate(item.key, { kind: item.kind, body: item.body, when: spec }));
+      await load();
+    } catch (err) {
+      setActionError(toBackendError(err).message);
+    }
+  }
+
+  const newLabel = K.newTitle;
+  const status = failed ? "" : data ? K.count(data.total) : " ";
+
   const aside = (
     <>
-      {kinds.length > 1 && <Segmented value={kind} onChange={changeKind} label={t.post.kesit.after} options={kinds.map((k) => ({ value: k, label: t.post.kinds[k].title }))} className="w-full" />}
+      {kinds.length > 1 && <Segmented value={kind} onChange={changeKind} label={t.post.kesit.after} options={kinds.map((k) => ({ value: k, label: t.post.kinds[k].title }))} className="md:self-start" />}
       <ListToolbar
-        action={
-          <OpensDetail>
-            <Button variant={selected === NEW ? "secondary" : "default"} onClick={() => setSelected(NEW)} aria-pressed={selected === NEW} aria-label={t.post.actions.newTitle(K.one)} title={t.post.actions.newTitle(K.one)} className="shrink-0">
-              <Plus /> {t.post.list.add}
-            </Button>
-          </OpensDetail>
-        }
+        action={<AddButton label={newLabel} pressed={showNew} onClick={() => setSelected(NEW)} />}
         query={query}
-        onQueryChange={(v) => {
-          setQuery(v);
-          setPage(1);
+        onQueryChange={resetPage(setQuery)}
+        placeholder={L.search}
+        searchLabel={L.searchLabel}
+        sort={{ value: sort, options: (["newest", "oldest"] as const).map((key) => ({ key, label: L.sorts[key] })), onChange: resetPage(setSort), label: L.sort }}
+        filters={{
+          active: (who ? 1 : 0) + (source ? 1 : 0),
+          children: (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">
+                <span className="block text-[11.5px] text-muted-foreground">{L.who}</span>
+                <Select aria-label={L.who} value={who} onChange={(e) => resetPage(setWho)(e.target.value)} className="h-9 text-[13px]">
+                  <option value="">{L.whoAll}</option>
+                  <option value={OWNER}>{L.whoOwner}</option>
+                  {speakers.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="space-y-1">
+                <span className="block text-[11.5px] text-muted-foreground">{L.source}</span>
+                <Select aria-label={L.source} value={source} onChange={(e) => resetPage(setSource)(e.target.value as PostSourceFilter | "")} className="h-9 text-[13px]">
+                  <option value="">{L.sourceAll}</option>
+                  {(["chat", "owner", "gone"] as const).map((s) => (
+                    <option key={s} value={s}>
+                      {L.sources[s]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </div>
+          ),
         }}
-        placeholder={t.post.list.search}
-        searchLabel={t.post.list.searchLabel}
-        status={data ? t.post.list.count(data.total) : t.post.list.loading}
-        onClear={query ? () => setQuery("") : null}
+        status={status}
+        onClear={filtersActive ? () => {
+          setQuery("");
+          setWho("");
+          setSource("");
+          setPage(1);
+        } : null}
       />
-      <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
-        {data && items.length === 0 ? (
+      <div className="-mx-2 min-h-0 overflow-y-auto px-2 scrollbar-thin">
+        {failed ? (
+          <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
+            <Text variant="small">{L.error}</Text>
+            <p className="text-[12px] text-muted-foreground/80">{failed}</p>
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              <RotateCcw /> {L.retry}
+            </Button>
+          </div>
+        ) : !data ? (
+          <ListSkeleton />
+        ) : empty ? (
+          <div className="flex flex-col items-start gap-3 rounded-xl px-3.5 py-5 ring-1 ring-inset ring-border/60">
+            <Text as="h3" variant="h3">
+              {K.emptyTitle}
+            </Text>
+            <Text variant="small">{K.emptyBody}</Text>
+            <AddButton label={newLabel} onClick={() => setSelected(NEW)} />
+          </div>
+        ) : items.length === 0 ? (
           <Text variant="small" className="py-8 text-center">
-            {query ? t.post.list.noMatches : K.empty}
+            {L.noMatches}
           </Text>
         ) : (
-          <ul className="space-y-1" role="listbox" aria-label={K.title}>
-            {items.map((item) => {
-              const day = dayOf(item);
-              const person = item.personId ? peopleById.get(item.personId) : null;
-              return (
-                <li key={item.key}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selected === item.key}
-                    onClick={() => setSelected(item.key)}
-                    className={cn("w-full cursor-pointer space-y-1 rounded-lg px-3 py-2.5 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring", selected === item.key && "bg-accent/70")}
-                  >
-                    <span className="line-clamp-2 block text-[13.5px] leading-5 text-foreground/90">{headline(item)}</span>
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-muted-foreground tabular-nums">
-                      {day && (
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarDays className="size-3" aria-hidden="true" />
-                          {item.dateSpec ? whenLabel(item.dateSpec) : formatMemoryDate(day)}
-                        </span>
-                      )}
-                      <span>{item.source === "owner" ? t.post.provenance.sources.owner : item.speaker ? t.post.provenance.with(item.speaker) : t.post.provenance.nobody}</span>
-                      {item.kind === "writing" && item.category && <span>{t.writings.categories[item.category].label}</span>}
-                      {person && (
-                        <span className="inline-flex items-center gap-1">
-                          <Link2 className="size-3" aria-hidden="true" />
-                          {person.name}
-                        </span>
-                      )}
-                      {item.sessionGone && <span className="text-warning">{t.post.provenance.sessionGone}</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+          <ul className="flex flex-col gap-0.5" role="listbox" aria-label={K.title}>
+            {items.map((item) => (
+              <Row key={item.key} item={item} active={selected === item.key} person={item.personId ? (peopleById.get(item.personId) ?? null) : null} onSelect={setSelected} />
+            ))}
           </ul>
         )}
       </div>
-      {pageCount > 1 && <Pagination page={page} pageCount={pageCount} onPageChange={setPage} className="shrink-0 border-t border-border/60 pt-2" />}
-      <div className="flex items-center justify-end border-t border-border/60 pt-3">
-        <Button variant="ghost" size="sm" onClick={() => setForgotten(true)} className="text-[12.5px]">
-          <Archive /> {t.post.list.forgotten}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+        {pageCount > 1 ? <Pagination page={page} pageCount={pageCount} onPageChange={setPage} /> : <span />}
+        <Button variant="ghost" size="sm" onClick={() => setForgotten(true)} className="ml-auto text-[12.5px]">
+          <Archive /> {L.forgotten(forgottenCount)}
         </Button>
       </div>
     </>
   );
 
-  const titleOf = selected === NEW ? t.post.actions.newTitle(K.one) : detail ? headline(detail) : t.post.list.loading;
+  const main = showNew ? (
+    <div className="space-y-6">
+      <RecordHeader kicker={t.post.kesit.after} title={newLabel} purpose={K.purpose} />
+      <PostForm
+        key={`new-${kind}`}
+        kind={kind}
+        item={null}
+        people={people}
+        birthDate={birthDate}
+        today={today}
+        onSaved={(item) => void load().then(() => setSelected(item.key))}
+        onCancel={() => setSelected(null)}
+      />
+    </div>
+  ) : selected && detail ? (
+    <div className="space-y-6">
+      <RecordHeader
+        kicker={`${t.post.kesit.after} · ${K.one}`}
+        title={itemTitle(detail)}
+        action={dated(detail.kind) ? <WhenControl value={detail.dateSpec} birthDate={birthDate} today={today} busy={false} onChange={(spec) => void changeWhen(detail, spec)} /> : undefined}
+      >
+        <MetaStrip item={detail} onOpenChat={onOpenChat} />
+      </RecordHeader>
+      <PostForm key={detail.key} kind={kind} item={detail} people={people} birthDate={birthDate} today={today} onSaved={(item) => setDetail(item)} onCancel={() => undefined} onRemove={() => setRemoving(true)} onOpenArchive={onOpenArchive} />
+      {detail.kind === "experience" && <Transcript item={detail} />}
+    </div>
+  ) : selected ? (
+    <DetailSkeleton fields={kind === "person" ? ["w-full", "w-[280px]", "w-full"] : dated(kind) ? ["w-[240px]", "w-full h-44"] : ["w-full", "w-full h-44"]} />
+  ) : data ? (
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
+      <Text variant="small">{L.pick}</Text>
+      <AddButton label={newLabel} onClick={() => setSelected(NEW)} />
+    </div>
+  ) : (
+    <DetailSkeleton />
+  );
 
   return (
-    <SplitPage title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={`${kind}:${selected}`} aside={aside}>
-      <div className="space-y-6">
-        {error && (
-          <Alert tone="destructive" onDismiss={() => setError(null)}>
-            {error}
-          </Alert>
-        )}
-        <header className="space-y-2 pt-2">
-          <Text variant="caption">{K.one}</Text>
-          <Text as="h2" variant="question" className="line-clamp-3">
-            {titleOf}
-          </Text>
-        </header>
-        {selected !== NEW && detail && <Provenance item={detail} onOpenChat={onOpenChat} />}
-        {selected === NEW ? (
-          <PostForm key={`new-${kind}`} kind={kind} item={null} people={people} onSaved={(item) => void load().then(() => setSelected(item.key))} />
-        ) : detail ? (
-          <>
-            <PostForm key={detail.key} kind={kind} item={detail} people={people} onSaved={(item) => setDetail(item)} onRemove={() => setRemoving(true)} />
-            {detail.kind === "experience" && <Transcript item={detail} />}
-          </>
-        ) : (
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
-        )}
-      </div>
+    <SplitPage title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={`${kind}:${selected ?? ""}`} aside={aside}>
+      {actionError && (
+        <Alert tone="destructive" onDismiss={() => setActionError(null)} className={cn(FORM_WIDTH, "mb-5")}>
+          {actionError}
+        </Alert>
+      )}
+      {main}
       <ConfirmDialog open={removing} onOpenChange={setRemoving} title={t.post.actions.removeTitle} body={t.post.actions.removeBody} confirmLabel={t.post.actions.remove} onConfirm={() => void remove()} />
       <ForgottenDialog open={forgotten} onOpenChange={setForgotten} />
     </SplitPage>

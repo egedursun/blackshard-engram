@@ -19,7 +19,7 @@ import { CATEGORY_ICONS, archiveOpenKey, archiveViewKey, filtersActive, loadView
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 
-export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOpenChat: (sessionId: string) => void }) {
+export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileId: string; onOpenChat: (sessionId: string) => void; onOpenWriting?: (artifactId: string) => void }) {
   const A = t.archive;
   const storageKey = archiveViewKey(profileId);
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.archive`);
@@ -200,6 +200,13 @@ export function ArchivePage({ profileId, onOpenChat }: { profileId: string; onOp
           close();
           onOpenChat(sessionId);
         }}
+        onOpenWriting={
+          onOpenWriting &&
+          ((id) => {
+            close();
+            onOpenWriting(id);
+          })
+        }
       />
     </div>
   );

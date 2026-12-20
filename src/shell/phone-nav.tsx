@@ -8,6 +8,7 @@ import { ShardMark } from "@/components/icons";
 import { ShardGlowIcon } from "@/components/shard-glow-icon";
 import { Beacon } from "@/about/beacon";
 import { percentLabel } from "@/brain/fill";
+import { BadgeAnchor, NavBadge, NavDot } from "@/components/ui/nav-badge";
 
 import { ProgressRing, useEngramProgress, type EngramPage } from "./engram-nav";
 
@@ -22,23 +23,10 @@ export interface NavMark {
   unread: number;
 }
 
-function Mark({ mark }: { mark: NavMark }) {
-  if (mark.unread > 0) {
-    return (
-      <span className="absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-pink px-1 text-[9.5px] leading-none font-semibold text-white tabular-nums ring-2 ring-card" aria-hidden="true">
-        {mark.unread > 9 ? "9+" : mark.unread}
-      </span>
-    );
-  }
-  if (mark.running) {
-    return (
-      <span className="absolute -top-1 -right-1.5 flex size-2.5" aria-hidden="true">
-        <span className="absolute inset-0 animate-ping rounded-full bg-brand-cyan/70" />
-        <span className="relative size-2.5 rounded-full bg-brand-cyan ring-2 ring-card" />
-      </span>
-    );
-  }
-  if (mark.failed) return <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden="true" />;
+export function Mark({ mark }: { mark: NavMark }) {
+  if (mark.unread > 0) return <NavBadge count={mark.unread} />;
+  if (mark.running) return <NavDot tone="cyan" pulse />;
+  if (mark.failed) return <NavDot />;
   return null;
 }
 
@@ -100,8 +88,10 @@ export function PhoneTabBar<K extends string>({
             )}
           />
           <span className={cn("relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-300", active ? "bg-white/[0.06] ring-1 ring-inset ring-white/[0.08]" : "group-focus-visible:bg-white/[0.06]")}>
-            <ShardGlowIcon icon={Icon} className={cn("size-[21px] transition-colors", active ? "text-foreground" : "text-muted-foreground")} lit={active} />
-            <Mark mark={mark(typed)} />
+            <BadgeAnchor className="size-[21px]">
+              <ShardGlowIcon icon={Icon} className={cn("size-[21px] transition-colors", active ? "text-foreground" : "text-muted-foreground")} lit={active} />
+              <Mark mark={mark(typed)} />
+            </BadgeAnchor>
           </span>
           <span className={cn("text-[10.5px] leading-none tracking-[0.01em] transition-colors", active ? "bg-gradient-to-r from-brand-lavender via-white to-brand-cyan bg-clip-text font-semibold text-transparent" : "font-medium text-muted-foreground")}>{label[key]}</span>
         </button>

@@ -29,22 +29,15 @@ import { Segmented } from "@/components/ui/segmented";
 import { GENDERS, type Gender, type ProfileRuntime } from "@/lib/api/profiles";
 import { usePaged } from "@/lib/use-paged";
 import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
+import { BadgeAnchor, NavBadge } from "@/components/ui/nav-badge";
 
 function Avatar({ profile, unseen }: { profile: Profile; unseen: number }) {
   const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
   return (
-    <span className="relative shrink-0">
+    <BadgeAnchor>
       <ProfileCardAvatar profileId={profile.id} initial={initial} />
-      {unseen > 0 && (
-        <span
-          aria-label={t.profiles.users.unseen(unseen)}
-          title={t.profiles.users.unseen(unseen)}
-          className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-pink px-1 text-[10.5px] leading-none font-semibold text-white tabular-nums ring-2 ring-background shadow-[0_0_14px_-2px_rgba(244,114,182,.9)]"
-        >
-          {unseen > 9 ? "9+" : unseen}
-        </span>
-      )}
-    </span>
+      <NavBadge count={unseen} ring="ring-background" label={t.profiles.users.unseen(unseen)} />
+    </BadgeAnchor>
   );
 }
 

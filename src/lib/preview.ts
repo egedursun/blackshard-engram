@@ -1584,8 +1584,10 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return chatSessions.filter((s) => s.unread).length;
     case "chat_unread_outgoing":
       return chatSessions.filter((x) => x.thread === "h2a" && x.unread).length;
-    case "chat_unread_count":
-      return chatSessions.filter((s) => s.unread).length;
+    case "chat_unread_count": {
+      const forced = Number(new URLSearchParams(window.location.search).get("unread"));
+      return forced > 0 ? forced : chatSessions.filter((s) => s.unread).length;
+    }
     case "chat_empty_session":
       return chatSessions.find((s) => s.messageCount === 0 && !s.speaker) ?? null;
     case "chat_create_session": {

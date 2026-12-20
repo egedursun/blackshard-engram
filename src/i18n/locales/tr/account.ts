@@ -130,6 +130,7 @@ export const account = {
   memory: {
     title: "Kesitten sonraki hafıza",
     description: "Dijital ikizine gönderilen belgeler, görseller, ses kayıtları, videolar ve diğer dosyalar ile henüz ayrılmamış eski notları. Kesitten sonra yaşadıkları (anılar, yaşantılar, yazılar, kişiler) Engram sayfalarının Kesitten sonra görünümündedir. Bir kayda tıklayıp tamamını okuyabilir, düzeltebilir ya da unutturabilirsin.",
+    afterLinks: "Kesitten sonra yaşadıkları Engram sayfalarında:",
     use: "Hafızayı kullan",
     useOn: "Açık: kesitten sonra yaşadıklarını hatırlar ve yenilerini tutar.",
     useOff: "Kapalı: kayıtlar silinmez ama ikizin yalnızca engramını okur ve yeni bir şey tutmaz.",
