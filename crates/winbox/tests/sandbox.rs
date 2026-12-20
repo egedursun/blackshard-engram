@@ -9,6 +9,10 @@ const BIN: &str = env!("CARGO_BIN_EXE_blackshard-winbox");
 
 const LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
 
+const KEEP: [&str; 19] = [
+    "PATH", "PATHEXT", "SystemRoot", "SystemDrive", "windir", "ComSpec", "OS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER", "PROCESSOR_LEVEL", "NUMBER_OF_PROCESSORS", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432", "ALLUSERSPROFILE",
+];
+
 fn step(what: &str) {
     eprintln!("[winbox test] {what}");
 }
@@ -21,16 +25,26 @@ fn winbox(args: &[&str]) -> std::process::Output {
 fn sandboxed(store: &Path, room: &Path, script: &str) -> (i32, String) {
     step(&format!("run in {}: {}", room.file_name().unwrap().to_string_lossy(), script.chars().take(90).collect::<String>()));
     let started = std::time::Instant::now();
-    let mut child = Command::new(BIN)
+    let mut command = Command::new(BIN);
+    command
         .args([store.to_str().unwrap(), room.to_str().unwrap()].iter().fold(vec!["run"], |mut v, a| {
             v.push(a);
             v
         }))
         .args(["--", "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "-"])
         .current_dir(room.join("files"))
+        .env_clear();
+    for key in KEEP {
+        if let Some(value) = std::env::var_os(key) {
+            command.env(key, value);
+        }
+    }
+    let mut child = command
         .env("TEMP", room.join("tmp"))
         .env("TMP", room.join("tmp"))
         .env("USERPROFILE", room.join("files"))
+        .env("APPDATA", room.join("tmp").join("AppData").join("Roaming"))
+        .env("LOCALAPPDATA", room.join("tmp").join("AppData").join("Local"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
