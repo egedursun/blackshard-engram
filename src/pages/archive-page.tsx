@@ -7,7 +7,7 @@ import { cn, prefs } from "@/lib/utils";
 import { useScrollMemory } from "@/lib/use-scroll-memory";
 import { t } from "@/i18n";
 import { PageHeader } from "@/components/page-header";
-import { PAGE_CONTAINER } from "@/components/layout/page";
+import { PAGE_CONTAINER, useEdgeFade } from "@/components/layout/page";
 import { useIsPhone } from "@/lib/use-phone";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/typography";
@@ -25,6 +25,7 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
   const A = t.archive;
   const storageKey = archiveViewKey(profileId);
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.archive`);
+  const [fadeRef, fadeStyle] = useEdgeFade(true, scrollRef);
   const [view, setView] = useState<ArchiveView>(() => loadView(storageKey));
   const [opened, setOpened] = useState<ArchiveItem | null>(null);
   const { page, asked, last, loading, error, reload } = useArchive(view);
@@ -152,7 +153,7 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
   return (
     <div className="flex h-full flex-col">
       {!phone && toolbar}
-      <div ref={scrollRef} id="archive-panel" role="tabpanel" aria-labelledby={`archive-side-${view.side}`} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+      <div ref={fadeRef} style={fadeStyle} id="archive-panel" role="tabpanel" aria-labelledby={`archive-side-${view.side}`} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
         {phone && toolbar}
         <div className={cn(PAGE_CONTAINER, "pt-4 pb-16 md:pt-6")}>
           {error && !page ? (

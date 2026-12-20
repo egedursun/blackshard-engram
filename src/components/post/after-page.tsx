@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, CalendarDays, ChevronDown, Link2, Plus, RotateCcw } from "lucide-react";
+import { Archive, CalendarDays, ChevronDown, Link2, Plus } from "lucide-react";
 
 import { api, toBackendError, type Experience, type ExperienceSegment, type ExperienceSpeaker, type PersonRecord, type PostCounts, type PostItem, type PostKind, type PostSort, type PostSourceFilter } from "@/lib/api";
 import { PersonAvatar } from "@/components/people/person-avatar";
@@ -22,6 +22,7 @@ import { useIsPhone } from "@/lib/use-phone";
 import { ForgottenDialog } from "./forgotten-dialog";
 import { FORM_WIDTH, PostForm, WhenControl } from "./post-form";
 import { MetaStrip, RecordHeader, dated, dayLabel, headline, itemTitle } from "./post-meta";
+import { LoadError } from "@/components/ui/load-error";
 
 export { headline } from "./post-meta";
 
@@ -376,19 +377,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
       />
       <div className={cn("-mx-2 min-h-0 overflow-y-auto px-2 pb-4 scrollbar-thin", LIST_FADE)}>
         {failed ? (
-          <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
-            <Text variant="small">{L.error}</Text>
-            <details className="group w-full max-w-xs text-[12px] text-muted-foreground">
-              <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                {L.details}
-                <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
-              </summary>
-              <p className="mt-1.5 rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] text-muted-foreground/90 [overflow-wrap:anywhere]">{failed}</p>
-            </details>
-            <Button variant="outline" size="sm" onClick={() => void load()}>
-              <RotateCcw /> {L.retry}
-            </Button>
-          </div>
+          <LoadError compact title={L.error} detail={failed} onRetry={() => void load()} />
         ) : !data ? (
           <ListSkeleton />
         ) : empty ? (

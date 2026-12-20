@@ -311,7 +311,7 @@ export function WritingsPage({
               ),
             }}
             status={filtersActive ? t.writings.page.countFiltered(filtered.length, writings.length) : t.writings.page.count(writings.length)}
-            onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
+            onClear={filterCount > 0 ? () => setView({ ...DEFAULT_VIEW, sort: view.sort, query: view.query }) : null}
           />
 
           <FadeScroll ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">

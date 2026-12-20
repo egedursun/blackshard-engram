@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
+import { useIsPhone } from "@/lib/use-phone";
 
 export function ShardMark({ className }: { className?: string }) {
   return (
@@ -192,6 +193,7 @@ export function CoverageMosaic({
   gap?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const phone = useIsPhone();
   const selectedIndex = cells.findIndex((c) => c.id === selectedId);
   const [focusIndex, setFocusIndex] = useState(Math.max(0, selectedIndex));
 
@@ -227,6 +229,16 @@ export function CoverageMosaic({
     const next = Math.min(last, Math.max(0, moves[e.key]));
     setFocusIndex(next);
     (containerRef.current?.children[next] as HTMLElement | undefined)?.focus();
+  }
+
+  if (phone) {
+    return (
+      <div aria-hidden="true" className="pointer-events-none grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${cell}px, 1fr))`, gap: `${gap}px` }}>
+        {cells.map((c) => (
+          <span key={c.id} className={cn("aspect-square rounded-[2px]", MOSAIC_CLASS[c.status], c.id === selectedId && "ring-1 ring-white ring-offset-1 ring-offset-card")} />
+        ))}
+      </div>
+    );
   }
 
   return (

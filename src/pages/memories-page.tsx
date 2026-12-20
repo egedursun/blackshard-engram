@@ -253,7 +253,7 @@ export function MemoriesPage({
               ),
             }}
             status={filtersActive ? t.memories.page.countFiltered(filtered.length, memories.length) : t.memories.page.count(memories.length)}
-            onClear={filtersActive ? () => setView((prev) => ({ ...prev, query: "", from: "", to: "" })) : null}
+            onClear={view.from !== "" || view.to !== "" ? () => setView((prev) => ({ ...prev, from: "", to: "" })) : null}
           />
 
           <FadeScroll ref={listScrollRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">

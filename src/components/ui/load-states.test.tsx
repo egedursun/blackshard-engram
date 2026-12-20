@@ -20,7 +20,7 @@ describe("LoadError", () => {
     expect(alert).toHaveTextContent("Görevler yüklenemedi");
     expect(alert).toHaveTextContent(t.ui.loadError.hint);
     expect(screen.getByText("tasks_list").closest("details")).not.toHaveAttribute("open");
-    await userEvent.click(screen.getByText(t.ui.loadError.showDetail));
+    await userEvent.click(screen.getByText(t.ui.loadError.detail));
     expect(screen.getByText("tasks_list").closest("details")).toHaveAttribute("open");
     await userEvent.click(screen.getByRole("button", { name: t.common.retry }));
     expect(retry).toHaveBeenCalledOnce();
@@ -29,7 +29,7 @@ describe("LoadError", () => {
   test("without a detail or retry it shows only the title and the hint", () => {
     render(<LoadError compact title="X yüklenemedi" />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByText(t.ui.loadError.showDetail)).not.toBeInTheDocument();
+    expect(screen.queryByText(t.ui.loadError.detail)).not.toBeInTheDocument();
   });
 
   test("the panel version frames the same block", () => {

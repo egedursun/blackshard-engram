@@ -3,8 +3,7 @@ export const ui = {
   loadError: {
     section: "Bu bölüm yüklenemedi",
     hint: "Bu bölüm şu an okunamadı. Yeniden denemek çoğu zaman yeter.",
-    showDetail: "Teknik ayrıntıyı göster",
-    hideDetail: "Teknik ayrıntıyı gizle",
+    detail: "Teknik ayrıntı",
     valueUnknown: "Yüklenemedi",
   },
   noResults: {

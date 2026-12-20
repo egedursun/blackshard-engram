@@ -91,7 +91,7 @@ export function CollectiveView({ profileId, onNavigate, state, specters, notices
       <div className="mt-5 space-y-3 empty:hidden">
         <CollectiveStates state={state} onBuy={buy} />
       </div>
-      <div role={phone ? undefined : "tabpanel"} id={`collective-panel-${tab}`} aria-labelledby={phone ? undefined : `collective-tab-${tab}`} className="mt-5">
+      <div role={phone ? undefined : "tabpanel"} id={`collective-panel-${tab}`} aria-labelledby={phone ? undefined : `collective-tab-${tab}`} className="mt-5 max-md:-mt-3">
         {tab !== "specters" && <p className="mb-3 text-[13px] leading-5 text-muted-foreground">{L.hints[tab]}</p>}
         {tab === "sync" && <SyncPanel profileId={profileId} state={state} onBuy={buy} onPause={goPause} />}
         {tab === "credits" && <CreditsPanel profileId={profileId} state={state} onBuy={buy} />}

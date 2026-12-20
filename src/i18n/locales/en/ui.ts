@@ -5,8 +5,7 @@ export const ui: Messages["ui"] = {
   loadError: {
     section: "Couldn't load this section",
     hint: "This part couldn't be read just now. Trying again usually fixes it.",
-    showDetail: "Show technical detail",
-    hideDetail: "Hide technical detail",
+    detail: "Technical detail",
     valueUnknown: "Couldn't load",
   },
   noResults: {

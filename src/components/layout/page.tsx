@@ -95,7 +95,7 @@ export function Page({
         <div className={cn(PAGE_CONTAINER, "pt-5")}>
           <PageHeader title={title} description={description} />
         </div>
-        <div className={cn(PAGE_CONTAINER, "flex flex-col gap-8 pt-4 pb-10", contentClassName)}>{children}</div>
+        <div className={cn(PAGE_CONTAINER, "flex flex-col gap-8 pt-1 pb-10", contentClassName)}>{children}</div>
       </div>
     );
   }

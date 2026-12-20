@@ -5,7 +5,7 @@ import { fileUrl, type ArchiveItem } from "@/lib/api";
 import { formatBytes, formatClock, formatInteger, formatRelative } from "@/lib/format";
 import { t } from "@/i18n";
 import { svgUrl } from "@/components/chat/artifacts/artifact-body";
-import { IconFill, ImageFill, TileCard, TileFrame, TileStatus, TileText, VideoFill } from "@/components/tile-card";
+import { IconFill, ImageFill, TextFill, TileCard, TileFrame, TileStatus, TileText, VideoFill } from "@/components/tile-card";
 
 const SENT_ICONS: Record<string, LucideIcon> = { document: FileText, image: ImageOff, audio: AudioLines, video: Film, package: Package, file: File, folder: FolderClosed };
 const MADE_ICONS: Record<string, LucideIcon> = { document: PenLine, code: Code2, html: LayoutTemplate, svg: Shapes, slides: Presentation, sheet: Sheet, drawing: Brush, song: Music };
@@ -68,7 +68,8 @@ function Tile({ item }: { item: ArchiveItem }) {
         <img src={svgUrl(item.svg)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
       </span>
     );
-  else fill = <IconFill icon={Icon} tone={item.kind === "audio" || item.kind === "song" ? "audio" : item.side === "made" ? "made" : "sent"} />;
+  else if (item.excerpt && !item.heard && (item.kind === "document" || item.kind === "code" || item.kind === "file")) fill = <TextFill text={item.excerpt} mono={item.kind === "code"} />;
+  else fill = <IconFill icon={Icon} tone={item.kind === "audio" || item.kind === "song" ? "audio" : item.side === "made" ? "made" : "sent"} caption={extensionOf(item.title)} />;
 
   const status =
     item.heard === "pending" ? (

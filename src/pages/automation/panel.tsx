@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useIsPhone } from "@/lib/use-phone";
 import { Delayed, DetailSkeleton, ListSkeleton } from "@/components/ui/skeleton";
+import { FadeScroll } from "@/components/layout/page";
 
 export const LIST_PAGE = 10;
 
@@ -22,7 +23,7 @@ export function MasterDetail({ toolbar, list, footer, detail }: { toolbar: React
       <div className="grid overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70 lg:min-h-[600px] lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
         <div className={cn("flex min-h-0 flex-col", !phone && "border-b border-border/60 lg:border-r lg:border-b-0")}>
           <div className="space-y-2.5 border-b border-border/60 p-3">{toolbar}</div>
-          <div className={cn("min-h-[160px] flex-1 p-2", !phone && "max-h-[520px] overflow-y-auto scrollbar-thin")}>{list}</div>
+          {phone ? <div className="min-h-[160px] flex-1 p-2">{list}</div> : <FadeScroll className="max-h-[520px] min-h-[160px] flex-1 overflow-y-auto p-2 scrollbar-thin">{list}</FadeScroll>}
           {footer && <div className="border-t border-border/60 px-3 py-2">{footer}</div>}
         </div>
         {!phone && <div className="flex min-w-0 flex-col">{detail}</div>}
@@ -172,9 +173,9 @@ export function ListControls({ query, onQuery, placeholder, pickers, count, acti
         ))}
       </div>
       <div className="flex min-h-5 items-center justify-between gap-2">
-        {active ? (
+        {active && narrowed ? (
           <button type="button" onClick={onClear} className="flex cursor-pointer items-center gap-1.5 rounded text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-            <RotateCcw className="size-3.5" /> {narrowed ? t.common.clearFilters : t.ui.noResults.clearSearch}
+            <RotateCcw className="size-3.5" /> {t.common.clearFilters}
           </button>
         ) : (
           <span />

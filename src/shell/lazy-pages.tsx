@@ -1,5 +1,9 @@
 import { lazy, useEffect, useState } from "react";
 import { BrandLoader } from "@/components/brand-loader";
+import { PageHeader } from "@/components/page-header";
+import { PAGE_CONTAINER } from "@/components/layout/page";
+import { BlockSkeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 import { t } from "@/i18n";
 
@@ -41,12 +45,62 @@ export function preloadPages() {
   for (const load of Object.values(loaders)) void load().catch(() => undefined);
 }
 
-export function PageFallback() {
+export function pageHeading(page: string, name: string): { title: string; description: string } | null {
+  switch (page) {
+    case "overview":
+      return { title: t.overview.page.title, description: t.overview.page.description };
+    case "chat":
+      return { title: t.chat.page.title, description: t.chat.page.description(name) };
+    case "automation":
+      return { title: t.automation.title, description: t.automation.description(name) };
+    case "archive":
+      return { title: t.archive.title, description: t.archive.description };
+    case "collective":
+      return { title: t.collective.title, description: t.collective.description };
+    case "questions":
+      return { title: t.questions.page.title, description: t.questions.page.description };
+    case "memories":
+      return { title: t.memories.page.title, description: t.memories.page.description };
+    case "experiences":
+      return { title: t.experiences.page.title, description: t.experiences.page.description };
+    case "people":
+      return { title: t.people.page.title, description: t.people.page.description };
+    case "writings":
+      return { title: t.writings.page.title, description: t.writings.page.description };
+    case "gallery":
+      return { title: t.gallery.title, description: t.gallery.description };
+    case "voice":
+      return { title: t.voice.title, description: t.voice.description };
+    case "face":
+      return { title: t.face.title, description: t.face.description };
+    case "body":
+      return { title: t.body.title, description: t.body.description };
+    case "dna":
+      return { title: t.dna.title, description: t.dna.description };
+    case "account":
+      return { title: t.account.title, description: t.account.description };
+    default:
+      return null;
+  }
+}
+
+export function PageFallback({ page, name = "" }: { page?: string; name?: string }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setVisible(true), 200);
     return () => window.clearTimeout(id);
   }, []);
+  const heading = page ? pageHeading(page, name) : null;
+  if (heading) {
+    return (
+      <div role="status" aria-label={t.common.loading} className="flex min-h-0 flex-1 flex-col">
+        <div className={cn(PAGE_CONTAINER, "shrink-0 pt-5 md:pt-12 short:pt-5")}>
+          <PageHeader title={heading.title} description={heading.description} />
+        </div>
+        <div className={cn(PAGE_CONTAINER, "pt-4")}>{visible && <BlockSkeleton blocks={3} />}</div>
+      </div>
+    );
+  }
   return (
     <div role="status" className="grid min-h-0 flex-1 place-items-center">
       {visible && <BrandLoader />}

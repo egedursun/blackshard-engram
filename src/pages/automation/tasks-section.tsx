@@ -270,7 +270,7 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
             count={tasks === null ? <ValueSkeleton /> : L.count(shown.length)}
             active={filtered}
             narrowed={narrowed}
-            onClear={clear}
+            onClear={() => patch({ status: DEFAULT_VIEW.status, due: "any", person: "" })}
             pickers={[
               { label: L.statusLabel, value: view.status, options: STATUS_FILTERS.map((value) => ({ value, label: L.statusFilters[value] })), onChange: (value) => patch({ status: value as StatusFilter }) },
               { label: L.dueLabel, value: view.due, options: DUE_FILTERS.map((value) => ({ value, label: L.dueFilters[value] })), onChange: (value) => patch({ due: value as DueFilter }) },

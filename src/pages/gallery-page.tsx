@@ -20,7 +20,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { AddPhotoMemoriesDialog } from "@/components/add-photo-memories-dialog";
 import { Text } from "@/components/ui/typography";
-import { PAGE_CONTAINER } from "@/components/layout/page";
+import { PAGE_CONTAINER, useEdgeFade } from "@/components/layout/page";
 import { useIsPhone } from "@/lib/use-phone";
 import { GalleryToolbar } from "@/pages/gallery/gallery-toolbar";
 import { PhotoCard, photoDetail } from "@/pages/gallery/photo-card";
@@ -78,6 +78,7 @@ export function GalleryPage({
   const storageKey = galleryViewKey(profileId);
   const phone = useIsPhone();
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.gallery`);
+  const [fadeRef, fadeStyle] = useEdgeFade(true, scrollRef);
   const [view, setView] = useState<GalleryView>(() => loadView(storageKey));
   const [adding, setAdding] = useState(false);
   const store = useMedia();
@@ -187,7 +188,7 @@ export function GalleryPage({
   return (
     <div className="flex h-full flex-col">
       {!phone && toolbar}
-      <div ref={scrollRef} id="gallery-panel" role="tabpanel" aria-labelledby={`gallery-media-${view.media}`} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+      <div ref={fadeRef} style={fadeStyle} id="gallery-panel" role="tabpanel" aria-labelledby={`gallery-media-${view.media}`} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
         {phone && toolbar}
         <div className={cn(PAGE_CONTAINER, "pt-4 pb-16 md:pt-6")}>
           {visible.length === 0 && active ? (

@@ -1486,8 +1486,6 @@ export const chat: Messages["chat"] = {
     charAt: (n: string) => `Character ${n}`,
     noCaption: "No description",
     showAll: (n: number) => `Show all (${n})`,
-    showDetail: "Show technical details",
-    hideDetail: "Hide technical details",
     shellRunning: "Running a command",
     shellStarting: "Starting a command in the background",
     shellStarted: "Started in the background",

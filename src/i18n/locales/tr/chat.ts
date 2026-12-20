@@ -1484,8 +1484,6 @@ export const chat = {
     charAt: (n: string) => `${n}. karakter`,
     noCaption: "Açıklama yok",
     showAll: (n: number) => `Tümünü göster (${n})`,
-    showDetail: "Teknik ayrıntıyı göster",
-    hideDetail: "Teknik ayrıntıyı gizle",
     shellRunning: "Komut çalıştırıyor",
     shellStarting: "Arka planda bir komut başlatıyor",
     shellStarted: "Arka planda başlattı",

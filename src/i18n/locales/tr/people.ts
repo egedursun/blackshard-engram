@@ -79,7 +79,7 @@ export const people = {
     yakinlik: "Yakınlık",
     axisUnset: "Belirtilmemiş",
     axesHint: "Rol, sana göre nerede durduğunu; yakınlık, ne kadar yakın olduğunuzu söyler. Boş bıraktığını Engrave doldurur; senin seçtiğin her zaman kalır.",
-    relationPlaceholder: "Annem, liseden arkadaşım, iş arkadaşım…",
+    relationPlaceholder: "Annem, okul arkadaşım…",
     relationHint: "Senin için kim olduğu, kendi sözlerinle.",
     work: "İş",
     title: "Unvan",

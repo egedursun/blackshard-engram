@@ -234,9 +234,9 @@ export const ToolCard = memo(function ToolCard({ block, photos, label }: Props) 
               <p className="text-[12.5px] leading-5 text-foreground/85">{failure.summary}</p>
               {failure.detail && (
                 <details className="mt-1.5 group">
-                  <summary className="cursor-pointer list-none text-[11.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground">
-                    <span className="group-open:hidden">{L.showDetail}</span>
-                    <span className="hidden group-open:inline">{L.hideDetail}</span>
+                  <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md text-[11.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                    {t.ui.loadError.detail}
+                    <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
                   </summary>
                   <pre className="mt-1.5 max-h-40 overflow-auto rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] leading-4 whitespace-pre-wrap break-words text-muted-foreground scrollbar-thin">{failure.detail}</pre>
                 </details>

@@ -662,7 +662,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </div>
         )}
         <ErrorBoundary resetKey={page}>
-        <Suspense fallback={<PageFallback />}>
+        <Suspense fallback={<PageFallback page={page} name={profile.displayName} />}>
         {page === "chat" && (
           <ChatPage
             profileId={profile.id}

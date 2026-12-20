@@ -240,7 +240,7 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
         <Advanced name={name} items={view.inner ?? []} onView={setView} />
         {(error || (view.lastOutcome === "error" && view.lastError)) && <div className="pb-4">{<ErrorNote>{error ?? view.lastError}</ErrorNote>}</div>}
       </div>
-      <div className="flex h-[420px] flex-col border-t border-border/60 lg:h-auto lg:min-h-[280px] lg:border-t-0 lg:border-l">
+      <div className="flex flex-col border-t border-border/60 lg:m-3 lg:self-start lg:rounded-xl lg:border-t-0 lg:bg-background/30 lg:ring-1 lg:ring-inset lg:ring-border/60">
         <div className="border-b border-border/60 px-5 py-4">
           <h3 className="text-[13.5px] font-semibold text-foreground">{L.conversations}</h3>
           <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{L.conversationsHint}</p>
@@ -335,8 +335,8 @@ function Conversations({ onOpenChat }: { onOpenChat: (sessionId: string) => void
   }
   if (items.length === 0) return <EmptyState icon={MessageCircleHeart} title={L.noConversations} />;
   return (
-    <div className="relative min-h-0 flex-1">
-      <div ref={box} className="absolute inset-0 overflow-y-auto p-2 scrollbar-thin">
+    <div className="min-h-0">
+      <div ref={box} className="max-h-[420px] overflow-y-auto p-2 scrollbar-thin">
         <ul className="space-y-0.5">
           {items.map((c) => (
             <li key={c.sessionId}>

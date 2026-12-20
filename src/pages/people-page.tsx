@@ -390,7 +390,7 @@ export function PeoplePage({
           ),
         }}
         status={peopleFiltersActive ? P.list.countFiltered(filteredPeople.length, people.length) : P.list.count(people.length)}
-        onClear={peopleFiltersActive ? () => setPeopleView((v) => ({ ...v, query: "", filter: "all" })) : null}
+        onClear={peopleView.filter !== "all" ? () => setPeopleView((v) => ({ ...v, filter: "all" })) : null}
       />
       <FadeScroll ref={peopleScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         {filteredPeople.length === 0 && peopleFiltersActive ? (
@@ -445,7 +445,7 @@ export function PeoplePage({
           ),
         }}
         status={anecdoteFiltersActive ? P.list.anecdoteCountFiltered(filteredAnecdotes.length, anecdotes.length) : P.list.anecdoteCount(anecdotes.length)}
-        onClear={anecdoteFiltersActive ? () => setAnecdoteView((v) => ({ ...v, query: "", teller: "" })) : null}
+        onClear={anecdoteView.teller !== "" ? () => setAnecdoteView((v) => ({ ...v, teller: "" })) : null}
       />
       <FadeScroll ref={anecdoteScroll} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
         {filteredAnecdotes.length === 0 && anecdoteFiltersActive ? (

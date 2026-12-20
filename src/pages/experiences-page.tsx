@@ -321,16 +321,24 @@ export function ExperiencesPage({ profile, model, modelDownload, photos, initial
                 {searchFailed && <span className="text-destructive"> · {t.experiences.page.searchFailed}</span>}
               </>
             }
-            onClear={filtersActive ? () => setView({ ...DEFAULT_VIEW, sort: view.sort }) : null}
+            onClear={filterCount > 0 ? () => setView({ ...DEFAULT_VIEW, sort: view.sort, query: view.query }) : null}
           />
           {pickError && items.length > 0 && <p className="text-[12px] text-destructive">{pickError}</p>}
           {background && <ImportStatus session={background} />}
-          {resumeError && <LoadNotice title={t.experiences.page.resumeFailedTitle} detail={resumeError} onRetry={resumeExperiences} className="shrink-0" />}
+          {resumeError && !(state.error && !loaded) && <LoadNotice title={t.experiences.page.resumeFailedTitle} detail={resumeError} onRetry={resumeExperiences} className="shrink-0" />}
 
           <FadeScroll ref={listRef} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 scrollbar-thin">
             {!loaded ? (
               state.error ? (
-                <LoadError compact title={t.experiences.page.loadFailed} detail={state.error} onRetry={() => void state.refresh()} />
+                <LoadError
+                  compact
+                  title={t.experiences.page.loadFailed}
+                  detail={state.error}
+                  onRetry={() => {
+                    void state.refresh();
+                    if (resumeError) resumeExperiences();
+                  }}
+                />
               ) : (
                 <Delayed>
                   <ListSkeleton />

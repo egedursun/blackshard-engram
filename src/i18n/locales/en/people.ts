@@ -81,7 +81,7 @@ export const people: Messages["people"] = {
     yakinlik: "Closeness",
     axisUnset: "Not set",
     axesHint: "Role is where they stand to you; closeness is how close you are. Engrave fills in what you leave empty; what you choose always stays.",
-    relationPlaceholder: "My mother, a school friend, a colleague…",
+    relationPlaceholder: "My mother, a friend…",
     relationHint: "Who they are to you, in your own words.",
     work: "Work",
     title: "Title",

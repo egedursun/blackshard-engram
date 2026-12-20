@@ -1,4 +1,4 @@
-import { AlertTriangle, RotateCcw } from "lucide-react";
+import { AlertTriangle, ChevronDown, RotateCcw } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -59,14 +59,13 @@ export function PanelError({ title, detail, onRetry }: { title: string; detail: 
 }
 
 export function DetailFold({ detail, className }: { detail: string; className?: string }) {
-  const U = t.ui.loadError;
   return (
     <details className={cn("group text-[12px] text-muted-foreground", className)}>
-      <summary className="w-fit cursor-pointer list-none rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3 [&::-webkit-details-marker]:hidden">
-        <span className="group-open:hidden">{U.showDetail}</span>
-        <span className="hidden group-open:inline">{U.hideDetail}</span>
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 [&::-webkit-details-marker]:hidden">
+        {t.ui.loadError.detail}
+        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       </summary>
-      <p className="mt-1 font-mono text-[11.5px] leading-5 [overflow-wrap:anywhere]">{detail}</p>
+      <p className="mt-1.5 font-mono text-[11.5px] leading-5 [overflow-wrap:anywhere]">{detail}</p>
     </details>
   );
 }

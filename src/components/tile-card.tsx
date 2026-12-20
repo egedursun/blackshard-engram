@@ -24,11 +24,22 @@ export function TileStatus({ icon: Icon, tone, spin, children }: { icon: LucideI
   );
 }
 
-export function IconFill({ icon: Icon, tone }: { icon: LucideIcon; tone: FillTone }) {
+export function IconFill({ icon: Icon, tone, caption }: { icon: LucideIcon; tone: FillTone; caption?: string | null }) {
   return (
-    <span className={cn("grid size-full place-items-center bg-gradient-to-br", tone === "audio" ? "from-brand-cyan/20 to-brand-violet/15" : tone === "made" ? "from-brand-violet/25 to-brand-cyan/10" : "from-brand-violet/15 to-brand-cyan/10")}>
+    <span className={cn("flex size-full flex-col items-center justify-center gap-2.5 bg-gradient-to-br", tone === "audio" ? "from-brand-cyan/20 to-brand-violet/15" : tone === "made" ? "from-brand-violet/25 to-brand-cyan/10" : "from-brand-violet/15 to-brand-cyan/10")}>
       <span className={cn("grid size-10 place-items-center rounded-xl bg-background/40 md:size-14 md:rounded-2xl ring-1 ring-inset ring-white/10 backdrop-blur-sm transition-transform duration-300 group-hover:scale-105", tone === "audio" ? "text-brand-cyan" : "text-brand-lavender")}>
         <Icon className="size-5 md:size-6" />
+      </span>
+      {caption && <span className="font-mono text-[11px] font-medium tracking-[0.12em] text-foreground/70">{caption}</span>}
+    </span>
+  );
+}
+
+export function TextFill({ text, mono = false }: { text: string; mono?: boolean }) {
+  return (
+    <span className="block size-full bg-gradient-to-br from-brand-violet/10 to-brand-cyan/5 p-3 md:p-4">
+      <span className="block size-full overflow-hidden rounded-lg bg-background/55 px-3 py-2.5 ring-1 ring-inset ring-white/10 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]">
+        <span className={cn("block text-[11.5px] leading-[1.55] whitespace-pre-line text-foreground/75 [overflow-wrap:anywhere]", mono && "font-mono text-[10.5px]")}>{text}</span>
       </span>
     </span>
   );

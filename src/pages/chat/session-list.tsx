@@ -18,6 +18,7 @@ import { NoResults } from "@/components/ui/no-results";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { groupSessions } from "./helpers";
+import { FadeScroll } from "@/components/layout/page";
 
 function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
   return (
@@ -259,7 +260,7 @@ export function SessionList({
   }, [hasMore, sessions]);
 
   return (
-    <div ref={box} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scrollbar-thin">
+    <FadeScroll ref={box} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scrollbar-thin">
       {!ready ? (
         error ? (
           <LoadError compact title={P.listFailed} detail={error} onRetry={onRetry} />
@@ -296,6 +297,6 @@ export function SessionList({
           )}
         </div>
       )}
-    </div>
+    </FadeScroll>
   );
 }

@@ -324,7 +324,7 @@ export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChan
             count={triggers === null ? <ValueSkeleton /> : L.count(shown.length)}
             active={filtered}
             narrowed={view.kind !== "all" || view.state !== "all"}
-            onClear={clear}
+            onClear={() => patch({ kind: "all", state: "all" })}
             action={
               <Button size="sm" className="h-9 shrink-0" onClick={() => setCreating(true)}>
                 <Plus /> {L.addShort}

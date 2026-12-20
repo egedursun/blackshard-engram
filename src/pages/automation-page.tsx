@@ -97,7 +97,7 @@ export function AutomationPage({ name, onOpenChat }: { name: string; onOpenChat:
         />
       </div>
       )}
-      <div role={phone ? undefined : "tabpanel"} id={`automation-panel-${tab}`} aria-labelledby={phone ? undefined : `automation-tab-${tab}`} className="mt-5">
+      <div role={phone ? undefined : "tabpanel"} id={`automation-panel-${tab}`} aria-labelledby={phone ? undefined : `automation-tab-${tab}`} className="mt-5 max-md:-mt-3">
         <div className="mb-3">
           <p className="text-[13px] leading-5 text-muted-foreground">{tab === "tasks" ? L.tasks.hint : tab === "triggers" ? L.triggers.hint : L.proactive.panelHint}</p>
         </div>
