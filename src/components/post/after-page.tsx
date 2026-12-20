@@ -205,6 +205,7 @@ function countOf(c: PostCounts, kind: PostKind): number {
 export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenArchive, onOpenSnapshot, initialKey = null }: AfterProps) {
   const today = useToday();
   const phone = useIsPhone();
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [kind, setKind] = useState<PostKind>(kinds[0]);
   const K = t.post.kinds[kind];
   const L = t.post.list;
@@ -423,6 +424,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
     <div className="space-y-6">
       <RecordHeader kicker={t.post.kesit.after} title={newLabel} purpose={K.purpose} />
       <PostForm
+        dock={dock}
         key={`new-${kind}`}
         kind={kind}
         item={null}
@@ -442,7 +444,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
       >
         <MetaStrip item={detail} onOpenChat={onOpenChat} />
       </RecordHeader>
-      <PostForm key={detail.key} kind={kind} item={detail} people={people} birthDate={birthDate} today={today} onSaved={(item) => setDetail(item)} onCancel={() => undefined} onRemove={() => setRemoving(true)} onOpenArchive={onOpenArchive} onOpenSnapshot={onOpenSnapshot} />
+      <PostForm dock={dock} key={detail.key} kind={kind} item={detail} people={people} birthDate={birthDate} today={today} onSaved={(item) => setDetail(item)} onCancel={() => undefined} onRemove={() => setRemoving(true)} onOpenArchive={onOpenArchive} onOpenSnapshot={onOpenSnapshot} />
       {detail.kind === "experience" && <Transcript item={detail} />}
     </div>
   ) : selected ? (
@@ -457,7 +459,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   );
 
   return (
-    <SplitPage fade title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={selected ? `${kind}:${selected}` : "none"} aside={aside}>
+    <SplitPage fade footer={<div ref={setDock} />} title={t.post.kinds[kinds[0]].title} description={K.description} mainKey={selected ? `${kind}:${selected}` : "none"} aside={aside}>
       {actionError && (
         <Alert tone="destructive" onDismiss={() => setActionError(null)} className={cn(FORM_WIDTH, "mb-5")}>
           {actionError}

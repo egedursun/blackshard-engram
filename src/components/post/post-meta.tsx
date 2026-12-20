@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
 
 import type { PostItem, PostKind } from "@/lib/api";
-import { formatDateTime, formatMemoryDate } from "@/lib/format";
-import { whenLabel } from "@/lib/memory-when";
-import { t } from "@/i18n";
+import { formatDateTime } from "@/lib/format";
+import { parseWhen, whenLabel } from "@/lib/memory-when";
+import { locale, t } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/typography";
 
@@ -26,10 +26,21 @@ export function dated(kind: PostKind): boolean {
   return kind === "memory" || kind === "anecdote";
 }
 
+export function humanDay(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric" }).format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+
+export function humanWhen(spec: string): string {
+  const parsed = parseWhen(spec);
+  return parsed?.precision === "day" ? humanDay(parsed.date) : whenLabel(spec);
+}
+
 export function dayLabel(item: PostItem): string | null {
-  if (item.dateSpec) return whenLabel(item.dateSpec);
+  if (item.dateSpec) return humanWhen(item.dateSpec);
   const day = item.dateFrom ?? item.occurredOn;
-  return day ? formatMemoryDate(day) : null;
+  return day ? humanDay(day) : null;
 }
 
 export function itemTitle(item: PostItem): string {

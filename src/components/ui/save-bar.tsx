@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, Loader2, Save, Trash2, Undo2 } from "lucide-react";
 
 import { shortcutLabel } from "@/lib/platform";
@@ -22,16 +23,47 @@ export interface SaveBarProps {
   removeLabel?: string;
   onRemove?: () => void;
   disabled?: boolean;
+  dock?: HTMLElement | null;
   className?: string;
+}
+
+function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  for (let node = el?.parentElement ?? null; node; node = node.parentElement) {
+    const y = getComputedStyle(node).overflowY;
+    if (y === "auto" || y === "scroll") return node;
+  }
+  return null;
+}
+
+function useDocked(anchor: HTMLElement | null, dock: HTMLElement | null): boolean {
+  const [docked, setDocked] = useState(false);
+  useLayoutEffect(() => {
+    const scroller = dock ? scrollerOf(anchor) : null;
+    if (!scroller || typeof ResizeObserver === "undefined") {
+      setDocked(false);
+      return;
+    }
+    const check = () => setDocked((now) => (now ? scroller.scrollHeight + 16 >= scroller.clientHeight : scroller.scrollHeight > scroller.clientHeight + 1));
+    const observer = new ResizeObserver(check);
+    observer.observe(scroller);
+    for (const child of Array.from(scroller.children)) observer.observe(child);
+    check();
+    return () => observer.disconnect();
+  }, [anchor, dock]);
+  return docked;
 }
 
 export function isSaveShortcut(e: { key: string; metaKey: boolean; ctrlKey: boolean }): boolean {
   return (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s";
 }
 
-export function SaveBar({ state, message, short, shortcut, saveLabel, saveIcon, saving, canSave, onSave, discardLabel, onDiscard, removeLabel, onRemove, disabled, className }: SaveBarProps) {
-  return (
-    <div data-save-bar className={cn("sticky bottom-0 z-10 pt-6 pb-2", className)}>
+export function SaveBar({ state, message, short, shortcut, saveLabel, saveIcon, saving, canSave, onSave, discardLabel, onDiscard, removeLabel, onRemove, disabled, dock = null, className }: SaveBarProps) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [mounted, setMounted] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setMounted(anchor.current), []);
+  const docked = useDocked(mounted, dock);
+  const bar = (
+    <div data-save-bar data-docked={docked || undefined} className={cn(docked && "py-2", className)}>
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-popover/95 px-4 py-2.5 shadow-[0_16px_40px_-20px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/70 backdrop-blur-xl">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {onRemove && removeLabel && (
@@ -71,5 +103,11 @@ export function SaveBar({ state, message, short, shortcut, saveLabel, saveIcon, 
         </div>
       </div>
     </div>
+  );
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {docked && dock ? createPortal(bar, dock) : bar}
+    </>
   );
 }
