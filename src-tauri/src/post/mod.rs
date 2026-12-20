@@ -728,6 +728,14 @@ pub fn overrides(conn: &Connection, viewer: &Viewer) -> AppResult<HashMap<String
     Ok(out)
 }
 
+pub fn clear(conn: &Connection) -> AppResult<()> {
+    for table in ["post_experience_segments", "post_experiences", "post_anecdotes", "post_people", "post_memories", "post_forgotten"] {
+        conn.execute(&format!("DELETE FROM {table}"), [])?;
+    }
+    conn.execute("DELETE FROM post_writings WHERE artifact_id IS NULL", [])?;
+    Ok(())
+}
+
 pub fn retag(conn: &Connection, session: &str, speaker: Option<&str>, now: i64) -> AppResult<()> {
     let key = speaker.map(speaker_key);
     for kind in Kind::ALL {

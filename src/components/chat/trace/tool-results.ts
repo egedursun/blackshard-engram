@@ -201,16 +201,17 @@ export function passages(block: ChatToolBlock): Passage[] {
 }
 
 export function agentHits(block: ChatToolBlock): AgentHit[] {
-  if (block.name === "memory_store" || block.name === "memory_update") {
-    const parsed = parseJson(block.result) as { saved?: unknown; updated?: unknown } | null;
-    const record = (block.name === "memory_store" ? parsed?.saved : parsed?.updated) as Record<string, unknown> | undefined;
-    const content = str((block.input as { content?: unknown } | null)?.content);
-    if (!record || record.id == null) return [];
-    return [{ id: String(record.id), kind: String(record.kind ?? "note"), day: str(record.day), person: str(record.with), text: str(record.text) ?? content }];
+  if (["memory_store", "memory_update", "life_save", "life_update", "person_update"].includes(block.name)) {
+    const parsed = parseJson(block.result) as { saved?: unknown; updated?: unknown; kept?: unknown } | null;
+    const record = (parsed?.kept ?? parsed?.saved ?? parsed?.updated) as Record<string, unknown> | undefined;
+    const content = str((block.input as { content?: unknown; note?: unknown } | null)?.content) ?? str((block.input as { note?: unknown } | null)?.note);
+    const id = record?.record_key ?? record?.id;
+    if (!record || id == null) return [];
+    return [{ id: String(id), kind: String(record.kind ?? "note"), day: str(record.day) ?? str(record.when), person: str(record.with), text: str(record.text) ?? str(record.name) ?? content }];
   }
-  if (block.name !== "memory_search" && block.name !== "memory_list" && block.name !== "memory_read") return [];
+  if (!["memory_search", "memory_list", "memory_read", "received_search", "received_list", "received_read"].includes(block.name)) return [];
   const parsed = parseJson(block.result) as { results?: unknown; records?: unknown } | null;
-  const list = block.name === "memory_search" ? records(parsed?.results) : records(parsed?.records);
+  const list = block.name === "memory_search" || block.name === "received_search" ? records(parsed?.results) : records(parsed?.records);
   return list
     .filter((r) => r.id != null)
     .map((r) => ({

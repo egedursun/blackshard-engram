@@ -40,6 +40,8 @@ tags:
     description: "Local perception models turned on in the Media tab of the chat settings: status, download and install, turning it on or off, removing the models and retrying the files that failed. Indexing progress is part of the memory index status."
   - name: People and anecdotes
     description: "The people in the user's life, contacts import from vCard files, and the anecdotes they told about the user."
+  - name: After the snapshot
+    description: "What the clone lived after its identity snapshot: memories, writings, anecdotes, people and experiences, with where each came from; the owner lists, adds, edits and deletes them."
   - name: Chat
     description: Chat sessions with the digital clone, providers, connections and settings.
   - name: Artifacts
@@ -3959,6 +3961,231 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/post_add":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_add
+      summary: Post add
+      x-client-method: api.postAdd
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                input:
+                  $ref: "#/components/schemas/PostInput"
+              required:
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PostItem"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/post_counts":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_counts
+      summary: Post counts
+      x-client-method: api.postCounts
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PostCounts"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/post_forgotten":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_forgotten
+      summary: Post forgotten
+      x-client-method: api.postForgotten
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ForgottenPage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/post_get":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_get
+      summary: Post get
+      x-client-method: api.postGet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+              required:
+                - key
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PostItem"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/post_page":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_page
+      summary: Post page
+      x-client-method: api.postPage
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                kind:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - memory
+                    - writing
+                    - experience
+                    - person
+                    - anecdote
+                query:
+                  type: string
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - kind
+                - query
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PostPage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/post_remove":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_remove
+      summary: Post remove
+      x-client-method: api.postRemove
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+              required:
+                - key
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/post_update":
+    post:
+      tags:
+        - After the snapshot
+      operationId: post_update
+      summary: Post update
+      x-client-method: api.postUpdate
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+                input:
+                  $ref: "#/components/schemas/PostInput"
+              required:
+                - key
+                - input
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PostItem"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/agent_memory_stats":
     post:
       tags:
@@ -4566,8 +4793,8 @@ paths:
                 mode:
                   type: string
                   enum:
-                    - both
                     - chat
+                    - both
                     - files
               required:
                 - messageId
@@ -8557,10 +8784,13 @@ paths:
                   type: string
                 filePassword:
                   type: string
+                includeAfter:
+                  type: boolean
               required:
                 - path
                 - password
                 - filePassword
+                - includeAfter
       responses:
         "200":
           description: Done. The command returns no value (null).
@@ -11368,6 +11598,20 @@ webhooks:
       responses:
         "200":
           description: Events need no response.
+  "post://changed":
+    post:
+      tags:
+        - After the snapshot
+      operationId: event_post_changed
+      summary: Post changed
+      x-client-method: api.onPostChanged
+      requestBody:
+        content:
+          "application/json":
+            schema: {}
+      responses:
+        "200":
+          description: Events need no response.
   "proactive://changed":
     post:
       tags:
@@ -11611,8 +11855,8 @@ components:
             - video
             - audio
             - document
-            - summary
             - note
+            - summary
             - package
             - file
         sessionId:
@@ -13136,9 +13380,9 @@ components:
         provider:
           type: string
           enum:
+            - api
             - claude
             - codex
-            - api
         model:
           type: string
         codexModel:
@@ -13796,11 +14040,16 @@ components:
           type: string
         adopted:
           type: boolean
+        adoptError:
+          type:
+            - string
+            - "null"
         balance:
           $ref: "#/components/schemas/CollectiveBalance"
       required:
         - key
         - adopted
+        - adoptError
         - balance
     CollectiveRevealed:
       type: object
@@ -14964,6 +15213,44 @@ components:
         - expectedBytes
         - requiredBytes
         - freeBytes
+    ForgottenItem:
+      type: object
+      properties:
+        recordKey:
+          type: string
+        summary:
+          type: string
+        sessionId:
+          type:
+            - string
+            - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        actor:
+          type: string
+        forgottenAt:
+          type: number
+      required:
+        - recordKey
+        - summary
+        - sessionId
+        - speaker
+        - actor
+        - forgottenAt
+    ForgottenPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForgottenItem"
+        total:
+          type: number
+      required:
+        - items
+        - total
     FormatGroup:
       type: object
       properties:
@@ -15669,6 +15956,23 @@ components:
           type:
             - string
             - "null"
+        rol:
+          type:
+            - string
+            - "null"
+          enum:
+            - partner
+            - ust
+            - esit
+            - alt
+        yakinlik:
+          type:
+            - string
+            - "null"
+          enum:
+            - yakin
+            - uzak
+            - hasim
         dates:
           type: array
           items:
@@ -15733,6 +16037,23 @@ components:
           type:
             - string
             - "null"
+        rol:
+          type:
+            - string
+            - "null"
+          enum:
+            - partner
+            - ust
+            - esit
+            - alt
+        yakinlik:
+          type:
+            - string
+            - "null"
+          enum:
+            - yakin
+            - uzak
+            - hasim
         dates:
           type: array
           items:
@@ -15931,6 +16252,314 @@ components:
         - durationMs
         - conversations
         - error
+    PostCounts:
+      type: object
+      properties:
+        memories:
+          type: number
+        writings:
+          type: number
+        anecdotes:
+          type: number
+        people:
+          type: number
+        experiences:
+          type: number
+        lastAt:
+          type:
+            - number
+            - "null"
+      required:
+        - memories
+        - writings
+        - anecdotes
+        - people
+        - experiences
+        - lastAt
+    PostInput:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - memory
+            - writing
+            - experience
+            - person
+            - anecdote
+            - note
+        body:
+          type:
+            - string
+            - "null"
+        title:
+          type:
+            - string
+            - "null"
+        when:
+          type:
+            - string
+            - "null"
+        category:
+          type:
+            - string
+            - "null"
+          enum:
+            - eser
+            - mesaj
+            - mektup
+            - sosyal
+            - belge
+            - gorus
+            - not
+            - diger
+        personId:
+          type:
+            - string
+            - "null"
+        name:
+          type:
+            - string
+            - "null"
+        relation:
+          type:
+            - string
+            - "null"
+        rol:
+          type:
+            - string
+            - "null"
+          enum:
+            - partner
+            - ust
+            - esit
+            - alt
+        yakinlik:
+          type:
+            - string
+            - "null"
+          enum:
+            - yakin
+            - uzak
+            - hasim
+        jobTitle:
+          type:
+            - string
+            - "null"
+        organization:
+          type:
+            - string
+            - "null"
+        tellerPersonId:
+          type:
+            - string
+            - "null"
+        tellerName:
+          type:
+            - string
+            - "null"
+        summary:
+          type:
+            - string
+            - "null"
+      required:
+        - kind
+    PostItem:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - memory
+            - writing
+            - experience
+            - person
+            - anecdote
+        id:
+          type: string
+        key:
+          type: string
+        title:
+          type:
+            - string
+            - "null"
+        body:
+          type: string
+        dateSpec:
+          type:
+            - string
+            - "null"
+        dateFrom:
+          type:
+            - string
+            - "null"
+        dateTo:
+          type:
+            - string
+            - "null"
+        category:
+          type:
+            - string
+            - "null"
+          enum:
+            - eser
+            - mesaj
+            - mektup
+            - sosyal
+            - belge
+            - gorus
+            - not
+            - diger
+        artifactId:
+          type:
+            - string
+            - "null"
+        personId:
+          type:
+            - string
+            - "null"
+        name:
+          type:
+            - string
+            - "null"
+        relation:
+          type:
+            - string
+            - "null"
+        rol:
+          type:
+            - string
+            - "null"
+          enum:
+            - partner
+            - ust
+            - esit
+            - alt
+        yakinlik:
+          type:
+            - string
+            - "null"
+          enum:
+            - yakin
+            - uzak
+            - hasim
+        jobTitle:
+          type:
+            - string
+            - "null"
+        organization:
+          type:
+            - string
+            - "null"
+        tellerPersonId:
+          type:
+            - string
+            - "null"
+        tellerName:
+          type:
+            - string
+            - "null"
+        summary:
+          type:
+            - string
+            - "null"
+        occurredOn:
+          type:
+            - string
+            - "null"
+        startTime:
+          type:
+            - string
+            - "null"
+        messageCount:
+          type: number
+        wordCount:
+          type: number
+        sessionId:
+          type:
+            - string
+            - "null"
+        messageSeq:
+          type:
+            - number
+            - "null"
+        speaker:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+          enum:
+            - chat
+            - api
+            - mcp
+            - collective
+            - auto
+            - migration
+            - owner
+        actor:
+          type: string
+        ownerEditedAt:
+          type:
+            - number
+            - "null"
+        createdAt:
+          type: number
+        updatedAt:
+          type: number
+        sessionGone:
+          type: boolean
+        transcript:
+          type:
+            - string
+            - "null"
+      required:
+        - kind
+        - id
+        - key
+        - title
+        - body
+        - dateSpec
+        - dateFrom
+        - dateTo
+        - category
+        - artifactId
+        - personId
+        - name
+        - relation
+        - rol
+        - yakinlik
+        - jobTitle
+        - organization
+        - tellerPersonId
+        - tellerName
+        - summary
+        - occurredOn
+        - startTime
+        - messageCount
+        - wordCount
+        - sessionId
+        - messageSeq
+        - speaker
+        - source
+        - actor
+        - ownerEditedAt
+        - createdAt
+        - updatedAt
+        - sessionGone
+        - transcript
+    PostPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostItem"
+        total:
+          type: number
+      required:
+        - items
+        - total
     ProactiveConversation:
       type: object
       properties:
@@ -17211,12 +17840,12 @@ components:
             - "null"
           enum:
             - speaker
+            - owner
             - screen
             - workspace
             - legacy
             - switch
             - trial
-            - owner
       required:
         - name
         - exposed
@@ -17326,12 +17955,12 @@ components:
             - "null"
           enum:
             - speaker
+            - owner
             - screen
             - workspace
             - legacy
             - switch
             - trial
-            - owner
       required:
         - id
         - name

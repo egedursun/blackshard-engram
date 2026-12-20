@@ -19,7 +19,7 @@ export interface ToolDetails {
 }
 
 export function isAgentTool(name: string): boolean {
-  return name.startsWith("memory_") || name === "speaker_set";
+  return name.startsWith("memory_") || name.startsWith("received_") || name.startsWith("life_") || name === "person_update" || name === "speaker_set";
 }
 
 const WORK_PREFIXES = ["shell_", "file_", "task_", "trigger_", "agent_"];
@@ -138,16 +138,23 @@ export function describe(block: ChatToolBlock, details: ToolDetails, label: Tool
       return { icon: <FileText className="size-3.5" />, title: running ? L.docReading : done(L.docRead, from > 0 ? L.fromChar(formatInteger(from)) : null) };
     }
     case "memory_search":
+    case "received_search":
       return { icon: <History className="size-3.5" />, title: running ? L.agentSearching : done(L.agentSearched, L.results(recalled.length)) };
     case "memory_list":
+    case "received_list":
       return { icon: <BookHeart className="size-3.5" />, title: running ? L.agentListing : done(L.agentListed, recalled.length ? L.records(recalled.length) : null) };
     case "memory_read":
+    case "received_read":
       return { icon: <BookOpenText className="size-3.5" />, title: running ? L.agentReading : failed ? L.failed(L.agentReading) : L.agentRead(recalled.length) };
     case "memory_store":
+    case "life_save":
+    case "person_update":
       return { icon: <NotebookPen className="size-3.5" />, title: running ? L.storing : done(L.stored) };
     case "memory_update":
+    case "life_update":
       return { icon: <NotebookPen className="size-3.5" />, title: running ? L.updatingNote : done(L.updatedNote) };
     case "memory_delete":
+    case "life_forget":
       return { icon: <Trash2 className="size-3.5" />, title: running ? L.forgetting : done(L.forgot) };
     case "speaker_set": {
       const name = typeof (block.input as { name?: unknown } | null)?.name === "string" ? String((block.input as { name: string }).name).trim() : "";

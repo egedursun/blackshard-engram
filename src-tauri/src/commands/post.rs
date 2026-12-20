@@ -36,7 +36,10 @@ fn kind_of(raw: Option<&str>) -> AppResult<Option<Kind>> {
     }
 }
 
-fn item(conn: &rusqlite::Connection, entry: Entry, full: bool) -> AppResult<PostItem> {
+fn item(conn: &rusqlite::Connection, mut entry: Entry, full: bool) -> AppResult<PostItem> {
+    if let (true, Some(artifact)) = (full, entry.artifact_id.clone()) {
+        entry.body = crate::agent::artifacts::content(conn, &artifact, None).unwrap_or_default();
+    }
     let transcript = match (full, entry.kind()) {
         (true, Kind::Experience) => Some(post::capture::transcript(conn, &entry.id)?).filter(|t| !t.is_empty()),
         _ => None,

@@ -1,6 +1,8 @@
 import type { Messages } from "../tr";
 
 export const people: Messages["people"] = {
+  roles: { partner: "Partner", ust: "Above", esit: "Equal", alt: "Below" },
+  closeness: { yakin: "Close", uzak: "Distant", hasim: "Adversary" },
   page: {
     title: "People",
     description: "The people in your life and what they tell about you. Your twin knows their anecdotes not as its own memories but as you, seen through someone else's eyes.",
@@ -73,6 +75,10 @@ export const people: Messages["people"] = {
     nickname: "Nickname",
     nicknamePlaceholder: "What you call them",
     relation: "Relationship",
+    rol: "Role",
+    yakinlik: "Closeness",
+    axisUnset: "Not set",
+    axesHint: "Role is where they stand to you; closeness is how close you are. Engrave fills in what you leave empty; what you choose always stays.",
     relationPlaceholder: "My mother, a school friend, a colleague…",
     relationHint: "Who they are to you, in your own words.",
     work: "Work",

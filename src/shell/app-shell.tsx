@@ -72,6 +72,7 @@ import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, OPEN_MOBILE_EVENT, PAGE_SHOWN_EVENT } f
 import { requestSettings } from "@/lib/settings-request";
 import { SwitchedOffDialog } from "@/components/profile/switched-off-dialog";
 import { EngramSheet, PhoneTabBar, PhoneTopBar, type NavMark } from "./phone-nav";
+import { KesitArea } from "@/components/post/kesit-area";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
 
@@ -426,6 +427,11 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     setPeopleFocus(undefined);
     setPage(next);
   }
+  function openChatSession(sessionId: string) {
+    prefs.set(`blackshard.chat.${profile.id}`, JSON.stringify(sessionId));
+    go("chat");
+  }
+
 
   function openPeople(focus: { tab: PeopleTab; id?: string; teller?: string }) {
     if (busy) return;
@@ -659,13 +665,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           />
         )}
         {page === "archive" && (
-          <ArchivePage
-            profileId={profile.id}
-            onOpenChat={(sessionId) => {
-              prefs.set(`blackshard.chat.${profile.id}`, JSON.stringify(sessionId));
-              go("chat");
-            }}
-          />
+          <ArchivePage profileId={profile.id} onOpenChat={openChatSession} />
         )}
         {page === "collective" && <CollectivePage profileId={profile.id} onNavigate={go} />}
         {page === "automation" && (
@@ -731,64 +731,72 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           />
         )}
         {page === "memories" && (
-          <MemoriesPage
-            profile={profile}
-            modelReady={model?.ready ?? false}
-            initialId={memoryFocus}
-            onOpenAccount={() => go("account")}
-            memories={memories}
-            onMemoryChange={handleMemoryChange}
-            photos={photos}
-            onBusyChange={setBusy}
-            onPhotoAdded={handlePhotoAdded}
-            onPhotoUpdated={handlePhotoUpdated}
-            onPhotoRemoved={handlePhotoRemoved}
-          />
+          <KesitArea profileId={profile.id} page="memories" kinds={["memory"]} people={people} onOpenChat={openChatSession}>
+            <MemoriesPage
+              profile={profile}
+              modelReady={model?.ready ?? false}
+              initialId={memoryFocus}
+              onOpenAccount={() => go("account")}
+              memories={memories}
+              onMemoryChange={handleMemoryChange}
+              photos={photos}
+              onBusyChange={setBusy}
+              onPhotoAdded={handlePhotoAdded}
+              onPhotoUpdated={handlePhotoUpdated}
+              onPhotoRemoved={handlePhotoRemoved}
+            />
+          </KesitArea>
         )}
         {page === "experiences" && (
-          <ExperiencesPage
-            profile={profile}
-            model={model}
-            modelDownload={modelDownload}
-            photos={photos}
-            initialId={experienceFocus}
-            onPhotoAdded={handlePhotoAdded}
-            onPhotoUpdated={handlePhotoUpdated}
-            onPhotoRemoved={handlePhotoRemoved}
-          />
+          <KesitArea profileId={profile.id} page="experiences" kinds={["experience"]} people={people} onOpenChat={openChatSession}>
+            <ExperiencesPage
+              profile={profile}
+              model={model}
+              modelDownload={modelDownload}
+              photos={photos}
+              initialId={experienceFocus}
+              onPhotoAdded={handlePhotoAdded}
+              onPhotoUpdated={handlePhotoUpdated}
+              onPhotoRemoved={handlePhotoRemoved}
+            />
+          </KesitArea>
         )}
         {page === "people" && (
-          <PeoplePage
-            profile={profile}
-            modelReady={model?.ready ?? false}
-            people={people}
-            anecdotes={anecdotes}
-            loaded={peopleLoaded}
-            photos={photos}
-            focus={peopleFocus}
-            onPersonSaved={handlePersonSaved}
-            onPersonDeleted={handlePersonDeleted}
-            onPeopleReload={reloadPeople}
-            onAnecdoteChange={handleAnecdoteChange}
-            onBusyChange={setBusy}
-            onOpenAccount={() => go("account")}
-            onPhotoAdded={handlePhotoAdded}
-            onPhotoUpdated={handlePhotoUpdated}
-            onPhotoRemoved={handlePhotoRemoved}
-          />
+          <KesitArea profileId={profile.id} page="people" kinds={["person", "anecdote"]} people={people} onOpenChat={openChatSession}>
+            <PeoplePage
+              profile={profile}
+              modelReady={model?.ready ?? false}
+              people={people}
+              anecdotes={anecdotes}
+              loaded={peopleLoaded}
+              photos={photos}
+              focus={peopleFocus}
+              onPersonSaved={handlePersonSaved}
+              onPersonDeleted={handlePersonDeleted}
+              onPeopleReload={reloadPeople}
+              onAnecdoteChange={handleAnecdoteChange}
+              onBusyChange={setBusy}
+              onOpenAccount={() => go("account")}
+              onPhotoAdded={handlePhotoAdded}
+              onPhotoUpdated={handlePhotoUpdated}
+              onPhotoRemoved={handlePhotoRemoved}
+            />
+          </KesitArea>
         )}
         {page === "writings" && (
-          <WritingsPage
-            profile={profile}
-            writings={writings}
-            initialWritingId={writingFocus}
-            photos={photos}
-            onWritingSaved={handleWritingSaved}
-            onWritingRemoved={handleWritingRemoved}
-            onPhotoAdded={handlePhotoAdded}
-            onPhotoUpdated={handlePhotoUpdated}
-            onPhotoRemoved={handlePhotoRemoved}
-          />
+          <KesitArea profileId={profile.id} page="writings" kinds={["writing"]} people={people} onOpenChat={openChatSession}>
+            <WritingsPage
+              profile={profile}
+              writings={writings}
+              initialWritingId={writingFocus}
+              photos={photos}
+              onWritingSaved={handleWritingSaved}
+              onWritingRemoved={handleWritingRemoved}
+              onPhotoAdded={handlePhotoAdded}
+              onPhotoUpdated={handlePhotoUpdated}
+              onPhotoRemoved={handlePhotoRemoved}
+            />
+          </KesitArea>
         )}
         {page === "gallery" && (
           <GalleryPage

@@ -212,7 +212,12 @@ export function OverviewPage({
 
       <CollectiveCard onOpen={() => onNavigate("collective")} />
 
-      <AgentMemoryCard onOpen={() => onNavigate("account")} />
+      <AgentMemoryCard
+        onOpen={() => {
+          prefs.set(`blackshard.kesit.memories.${profileId}`, JSON.stringify("after"));
+          onNavigate("memories");
+        }}
+      />
 
       <ArchiveCard
         onOpen={() => onNavigate("archive")}

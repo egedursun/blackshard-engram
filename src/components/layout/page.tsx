@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { useIsPhone } from "@/lib/use-phone";
 import { PageHeader } from "@/components/page-header";
+import { useKesitSlot } from "@/components/post/kesit";
 
 export const PAGE_CONTAINER = "mx-auto w-full max-w-6xl px-4 md:px-10";
 const ASIDE_WIDTH = "grid-cols-[320px_minmax(0,1fr)]";
@@ -98,6 +99,7 @@ export function SplitPage({
 }) {
   const container = expanded ? "mx-auto w-full max-w-[1760px] px-4 md:px-10" : PAGE_CONTAINER;
   const phone = useIsPhone();
+  const kesit = useKesitSlot();
   const [detail, setDetail] = useState(false);
   const shownKey = useRef(mainKey);
   const pickedAt = useRef(0);
@@ -140,7 +142,7 @@ export function SplitPage({
       <div className="flex h-full min-h-0 flex-col">
         <div className={cn(container, "min-h-0 flex-1 overflow-y-auto scrollbar-thin", SCROLL_FADE)}>
           <div className="pt-5">
-            <PageHeader title={title} description={description} />
+            <PageHeader title={title} description={description} extra={kesit} />
           </div>
           {banner && <div className="pb-4">{banner}</div>}
           <aside
@@ -162,7 +164,7 @@ export function SplitPage({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn(container, "shrink-0 pt-5 md:pt-12")}>
-        <PageHeader title={title} description={description} />
+        <PageHeader title={title} description={description} extra={kesit} />
       </div>
       {banner && <div className={cn(container, "shrink-0 pt-4")}>{banner}</div>}
       <div className={cn(container, "grid min-h-0 flex-1 gap-10 pt-4 pb-8", expanded ? "grid-cols-1" : ASIDE_WIDTH)}>

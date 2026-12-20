@@ -1,6 +1,7 @@
 import { blobBytes, call, pcmBytes, subscribe, upload } from "./core";
 import type { MemoryDto } from "./entries";
 import type { Photo } from "./photos";
+import type { Rol, Yakinlik } from "./post";
 
 export interface PersonDate {
   label: string;
@@ -24,6 +25,8 @@ export interface PersonInput {
   title: string | null;
   organization: string | null;
   description: string | null;
+  rol?: Rol | null;
+  yakinlik?: Yakinlik | null;
   dates: PersonDate[];
   contacts: Contact[];
 }

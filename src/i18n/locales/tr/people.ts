@@ -1,4 +1,6 @@
 export const people = {
+  roles: { partner: "Partner", ust: "Üst", esit: "Eşit", alt: "Alt" },
+  closeness: { yakin: "Yakın", uzak: "Uzak", hasim: "Hasım" },
   page: {
     title: "Kişiler",
     description: "Hayatındaki insanlar ve onların senin hakkında anlattıkları. İkizin anekdotları kendi anısı gibi değil, başkasının gözünden sen olarak bilir.",
@@ -12,7 +14,7 @@ export const people = {
   list: {
     quickAnecdote: "Anekdot ekle",
     quickDelete: "Sil",
-    searchPeople: "Ad, takma ad, yakınlık, telefon…",
+    searchPeople: "Ad, takma ad, ilişki, telefon…",
     searchPeopleLabel: "Kişilerde ara",
     searchAnecdotes: "Anekdotlarda ara",
     searchAnecdotesLabel: "Anekdotlarda ara",
@@ -30,7 +32,7 @@ export const people = {
       anecdotes: "Anekdot anlatanlar",
       talked: "Konuşma kaydı olanlar",
       photo: "Fotoğrafı olanlar",
-      noRelation: "Yakınlığı girilmemiş",
+      noRelation: "İlişkisi girilmemiş",
     },
     sorts: {
       name: "Ada göre (A–Z)",
@@ -70,7 +72,11 @@ export const people = {
     namePlaceholder: "Ayşe Yılmaz",
     nickname: "Takma ad",
     nicknamePlaceholder: "Ona nasıl seslenirsin",
-    relation: "Yakınlık",
+    relation: "İlişki",
+    rol: "Rol",
+    yakinlik: "Yakınlık",
+    axisUnset: "Belirtilmemiş",
+    axesHint: "Rol, sana göre nerede durduğunu; yakınlık, ne kadar yakın olduğunuzu söyler. Boş bıraktığını Engrave doldurur; senin seçtiğin her zaman kalır.",
     relationPlaceholder: "Annem, liseden arkadaşım, iş arkadaşım…",
     relationHint: "Senin için kim olduğu, kendi sözlerinle.",
     work: "İş",
@@ -155,7 +161,7 @@ export const people = {
     empty: "Eşleşen kişi yok.",
     create: (name: string) => `“${name}” yeni kişi olarak ekle`,
     creating: "Ekleniyor…",
-    relationOptional: "Yakınlık (isteğe bağlı)",
+    relationOptional: "İlişki (isteğe bağlı)",
     add: "Ekle",
     more: (n: number) => `${n} kişi daha · aramayı daralt`,
     labelOnly: (name: string) => `“${name}” adını yalnızca burada kullan`,

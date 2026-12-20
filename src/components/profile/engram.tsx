@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { NewPasswordFields, PasswordInput, newPasswordValid } from "@/components/ui/password-input";
 import { Section } from "@/components/ui/section";
+import { Toggle } from "@/components/chat/toggle";
 
 import { EngramDialogHeader, EngramTransferProgress, FieldMessage, baseName } from "./engram-shared";
 import { useAction } from "@/lib/use-action";
@@ -22,6 +23,7 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
   const [password, setPassword] = useState("");
   const [filePassword, setFilePassword] = useState("");
   const [fileConfirm, setFileConfirm] = useState("");
+  const [includeAfter, setIncludeAfter] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -79,7 +81,7 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
     setCancelling(false);
     setStep({ kind: "running", path });
     try {
-      await api.engramExport(path, password, filePassword);
+      await api.engramExport(path, password, filePassword, includeAfter);
       forget();
       setStep({ kind: "done", path });
     } catch (err) {
@@ -157,6 +159,7 @@ export function EngramExportDialog({ open, profile, estimate, onClose }: { open:
                   </li>
                 ))}
               </ul>
+              <Toggle checked={includeAfter} onChange={setIncludeAfter} label={t.engram.export.afterLabel} description={t.engram.export.afterHint} disabled={checking} className="rounded-xl bg-muted/30 p-3 ring-1 ring-inset ring-border/60" />
               <div className="space-y-2">
                 <label htmlFor="engram-export-password" className="block text-[12.5px] font-medium text-muted-foreground">
                   {t.engram.export.passwordLabel}

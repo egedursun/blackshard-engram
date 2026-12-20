@@ -43,6 +43,10 @@ describe.each(["tr", "en"] as const)("engram export (%s)", (lang) => {
     const submit = within(dialog).getByRole("button", { name: new RegExp(t.engram.export.submit) });
     expect(submit).toBeDisabled();
     await fillExport(user, dialog);
+    const after = within(dialog).getByRole("switch", { name: t.engram.export.afterLabel });
+    expect(after).toHaveAttribute("aria-checked", "false");
+    await user.click(after);
+    expect(after).toHaveAttribute("aria-checked", "true");
     await user.click(submit);
     expect(await within(dialog).findByText(t.engram.export.runningTitle)).toBeInTheDocument();
     expect(within(dialog).getByText("Ege – yedek.blackshard")).toBeInTheDocument();
@@ -51,7 +55,7 @@ describe.each(["tr", "en"] as const)("engram export (%s)", (lang) => {
     });
     await act(async () => finish());
     expect(await within(dialog).findByText(t.engram.export.doneTitle)).toBeInTheDocument();
-    expect(commandCalls("engram_export")[0]?.args).toEqual({ path: "/Users/ege/Ege – yedek.blackshard", password: "hesap-parolasi", filePassword: "dosya-parolasi-1" });
+    expect(commandCalls("engram_export")[0]?.args).toEqual({ path: "/Users/ege/Ege – yedek.blackshard", password: "hesap-parolasi", filePassword: "dosya-parolasi-1", includeAfter: true });
     expect(commandCalls("engram_pick_save")[0]?.args).toMatchObject({ suggested: expect.stringContaining("Ege") });
     await user.click(within(dialog).getByRole("button", { name: new RegExp(t.engram.export.reveal) }));
     expect(commandCalls("engram_reveal")[0]?.args).toEqual({ path: "/Users/ege/Ege – yedek.blackshard" });

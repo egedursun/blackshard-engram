@@ -22,6 +22,7 @@ import { face } from "./face";
 import { body } from "./body";
 import { dna } from "./dna";
 import { people } from "./people";
+import { post } from "./post";
 import { attachments } from "./attachments";
 import { about } from "./about";
 import { legal } from "./legal";
@@ -52,6 +53,7 @@ export const tr = {
   body,
   dna,
   people,
+  post,
   attachments,
   about,
   legal,

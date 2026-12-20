@@ -93,8 +93,8 @@ export const engramApi = {
   engramVerify: (password: string, filePassword: string) => call<void>("engram_verify", { password, filePassword }),
   engramPickSave: (suggested: string) => call<string | null>("engram_pick_save", { suggested }),
   engramPickOpen: async () => (onPhone() ? ((await pickAndStage({ accept: ".blackshard" }))[0] ?? null) : call<string | null>("engram_pick_open")),
-  engramExport: async (path: string, password: string, filePassword: string) => {
-    await call<void>("engram_export", { path, password, filePassword });
+  engramExport: async (path: string, password: string, filePassword: string, includeAfter = false) => {
+    await call<void>("engram_export", { path, password, filePassword, includeAfter });
     if (onPhone()) await downloadPath(path);
   },
   engramInspect: (path: string, password: string) => call<EngramPreview>("engram_inspect", { path, password }),

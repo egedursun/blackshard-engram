@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AtSign, CalendarHeart, Camera, Check, ChevronRight, Loader2, MapPin, MessageSquarePlus, Phone, Plus, Save, Trash2, Undo2, X } from "lucide-react";
 
-import { api, toBackendError, type AnecdoteDto, type Contact, type ContactKind, type Photo, type PersonDate, type PersonInput, type PersonRecord } from "@/lib/api";
+import { CLOSENESS, ROLES, api, toBackendError, type Rol, type Yakinlik, type AnecdoteDto, type Contact, type ContactKind, type Photo, type PersonDate, type PersonInput, type PersonRecord } from "@/lib/api";
 import { EMPTY_PERSON, anecdoteText, cleanInput, monthNames, sameInput, toInput, validDate } from "@/lib/people";
 import { whenLabel } from "@/lib/memory-when";
 import { formatDateTime, formatMemoryDate } from "@/lib/format";
@@ -395,6 +395,27 @@ export function PersonForm({
         <Field label={F.relation}>
           <Input value={draft.relation ?? ""} onChange={(e) => patch({ relation: e.target.value || null })} placeholder={F.relationPlaceholder} maxLength={80} disabled={busy} />
         </Field>
+        <Field label={F.rol}>
+          <Select value={draft.rol ?? ""} onChange={(e) => patch({ rol: (e.target.value || null) as Rol | null })} disabled={busy}>
+            <option value="">{F.axisUnset}</option>
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {t.people.roles[r]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={F.yakinlik}>
+          <Select value={draft.yakinlik ?? ""} onChange={(e) => patch({ yakinlik: (e.target.value || null) as Yakinlik | null })} disabled={busy}>
+            <option value="">{F.axisUnset}</option>
+            {CLOSENESS.map((c) => (
+              <option key={c} value={c}>
+                {t.people.closeness[c]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <p className="-mt-2 text-[12px] leading-5 text-muted-foreground md:col-span-2">{F.axesHint}</p>
         <Field label={F.nickname}>
           <Input value={draft.nickname ?? ""} onChange={(e) => patch({ nickname: e.target.value || null })} placeholder={F.nicknamePlaceholder} maxLength={80} disabled={busy} />
         </Field>
