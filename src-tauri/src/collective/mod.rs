@@ -295,6 +295,23 @@ pub fn running(profile: &str) -> bool {
     runs().active.contains_key(profile)
 }
 
+pub fn wait_stopped(profile: Option<&str>, limit: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + limit;
+    loop {
+        let busy = match profile {
+            Some(profile) => running(profile),
+            None => !runs().active.is_empty(),
+        };
+        if !busy {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 pub fn cancelled(profile: &str) -> bool {
     runs().cancelled.contains(profile)
 }
