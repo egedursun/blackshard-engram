@@ -789,9 +789,9 @@
     "summary_empty": "Sohbet özeti boş döndü.",
     "search_starting": "Hafıza araması başlıyor; birkaç saniye sonra yeniden dene.",
     "tools": {
-      "search": "Sohbet hafızasında ara",
-      "list": "Sohbet hafızasını listele",
-      "read": "Sohbet hafızasını oku",
+      "search": "Gönderilenlerde ara",
+      "list": "Gönderilenleri listele",
+      "read": "Gönderileni oku",
       "store": "Hatırla",
       "update": "Bir anıyı güncelle",
       "delete": "Bir anıyı unut",
@@ -943,7 +943,8 @@
       "birthday": "Doğum günü",
       "anniversary": "Yıl dönümü",
       "other_date": "Önemli gün"
-    }
+    },
+    "invalid_axis": "Bu rol ya da yakınlık seçeneklerden biri değil."
   },
   "media": {
     "unreadable": "Dosya kaydedildi ama okunamadı.",
@@ -1337,5 +1338,34 @@
       "failed": "Güvenlik duvarı izni eklenemedi. Telefonun yine de Managed bağlantıyla bağlanabilir.",
       "not_authorized": "Sistem değişikliğe izin vermedi: parola kabul edilmedi ya da bu masaüstünde parolayı soracak bir pencere yok. Telefonun yine de Managed bağlantıyla bağlanabilir."
     }
+  },
+  "post": {
+    "tools": {
+      "save": "Yaşadığını tut",
+      "update": "Tuttuğunu yeniden yaz",
+      "forget": "Tuttuğunu unut",
+      "person": "Birinde değişeni not et"
+    },
+    "empty": "{what} boş olamaz.",
+    "too_long": "{what} en fazla {max} karakter olabilir.",
+    "choice": "{what} şunlardan biri olmalı: {allowed}.",
+    "what": {
+      "memory": "Anı",
+      "note": "Not",
+      "anecdote": "Anekdot",
+      "person": "Not",
+      "text": "Metin"
+    },
+    "anecdote_needs_teller": "Bir anekdotun anlatanı bilinmeli; karşındaki kim olduğunu henüz söylemedi.",
+    "no_person": "Bu person_id kimseye ait değil.",
+    "person_needs_name": "person_id ya da name ver.",
+    "owner_edited": "Bu kaydı kişi kendisi düzeltti; olduğu gibi bırak.",
+    "no_piece": "Böyle bir yazı yok.",
+    "not_saved": "Kayıt yazılamadı.",
+    "not_found": "Görebildiğin {key} diye bir kayıt yok.",
+    "not_yours": "Bunu başka biriyle yaşadın; yalnızca karşındakiyle yaşadıklarını değiştirebilirsin.",
+    "experience_fixed": "Yaşantılar konuşmalarından kendiliğinden yazılır ve değiştirilemez.",
+    "piece_by_artifact": "Bu yazıyı artifact araçlarıyla değiştir.",
+    "anonymous_specter": "Kiminle konuştuğunu bilmeden bir şey tutamazsın."
   }
 }

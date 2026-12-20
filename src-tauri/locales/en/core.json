@@ -789,9 +789,9 @@
     "summary_empty": "The conversation summary came back empty.",
     "search_starting": "Memory search is starting; try again in a few seconds.",
     "tools": {
-      "search": "Search conversation memory",
-      "list": "List conversation memory",
-      "read": "Read conversation memory",
+      "search": "Search what you were sent",
+      "list": "List what you were sent",
+      "read": "Read what you were sent",
       "store": "Remember",
       "update": "Update a memory",
       "delete": "Forget a memory",
@@ -943,7 +943,8 @@
       "birthday": "Birthday",
       "anniversary": "Anniversary",
       "other_date": "Important day"
-    }
+    },
+    "invalid_axis": "That role or closeness isn't one of the choices."
   },
   "media": {
     "unreadable": "The file was saved but could not be read.",
@@ -1337,5 +1338,34 @@
       "failed": "The firewall permission couldn't be added. Your phone can still connect through Managed.",
       "not_authorized": "The system didn't allow the change: the password wasn't accepted, or this desktop has no window for asking it. Your phone can still connect through Managed."
     }
+  },
+  "post": {
+    "tools": {
+      "save": "Keep what you lived",
+      "update": "Rewrite what you kept",
+      "forget": "Forget what you kept",
+      "person": "Note what changed about someone"
+    },
+    "empty": "{what} can't be empty.",
+    "too_long": "{what} can be at most {max} characters.",
+    "choice": "{what} must be one of: {allowed}.",
+    "what": {
+      "memory": "The memory",
+      "note": "The note",
+      "anecdote": "The anecdote",
+      "person": "The note",
+      "text": "The text"
+    },
+    "anecdote_needs_teller": "An anecdote needs its teller, and the person you're talking with hasn't said who they are.",
+    "no_person": "No one has this person_id.",
+    "person_needs_name": "Give person_id or name.",
+    "owner_edited": "The person corrected this record themselves; leave it as it is.",
+    "no_piece": "No such piece exists.",
+    "not_saved": "The record couldn't be saved.",
+    "not_found": "There is no record {key} that you can see.",
+    "not_yours": "You lived this with someone else; you can only change what you lived with the person you're talking with.",
+    "experience_fixed": "Experiences are written from your conversations by themselves and can't be changed.",
+    "piece_by_artifact": "Change this piece with the artifact tools.",
+    "anonymous_specter": "You can't keep anything before you know who you're talking with."
   }
 }

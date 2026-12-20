@@ -161,6 +161,8 @@ fn person_json(p: &crate::people::PersonRow, photos: &[String]) -> serde_json::V
         "relationship_to_you": p.relation,
         "job_title": p.title,
         "workplace": p.organization,
+        "rol": p.rol,
+        "yakinlik": p.yakinlik,
         "description": p.description,
         "important_dates": p.dates.iter().map(super::people_index::date_text).collect::<Vec<_>>(),
         "phones": of("phone"),
@@ -171,6 +173,34 @@ fn person_json(p: &crate::people::PersonRow, photos: &[String]) -> serde_json::V
         "anecdotes_told": p.anecdotes,
         "photo_ids": photos,
         "voice_known": p.has_voice,
+    })
+}
+
+fn apply_now(card: &mut serde_json::Value, now: &crate::post::Entry) {
+    let mut before = serde_json::Map::new();
+    for (field, value) in [("relationship_to_you", &now.relation), ("rol", &now.rol), ("yakinlik", &now.yakinlik), ("job_title", &now.job_title), ("workplace", &now.organization)] {
+        if let Some(v) = value {
+            before.insert(field.into(), card.get(field).cloned().unwrap_or(serde_json::Value::Null));
+            card[field] = json!(v);
+        }
+    }
+    card["kesit"] = json!(crate::search::schema::AFTER);
+    card["changed_after_snapshot"] = json!({ "record_key": now.key, "note": (!now.body.is_empty()).then(|| now.body.clone()), "told_by": now.speaker, "before": before });
+}
+
+fn met_card(entry: &crate::post::Entry) -> serde_json::Value {
+    json!({
+        "person_id": entry.key,
+        "name": entry.name,
+        "relationship_to_you": entry.relation,
+        "rol": entry.rol,
+        "yakinlik": entry.yakinlik,
+        "job_title": entry.job_title,
+        "workplace": entry.organization,
+        "description": (!entry.body.is_empty()).then(|| entry.body.clone()),
+        "kesit": crate::search::schema::AFTER,
+        "met_after_snapshot": true,
+        "told_by": entry.speaker,
     })
 }
 
@@ -203,6 +233,14 @@ impl PhotoTools {
     pub fn with_caller(mut self, caller: crate::agent::Caller) -> Self {
         self.caller = Some(caller);
         self
+    }
+
+    fn post_viewer(&self, data: &crate::user_data::UserData) -> Option<crate::agent::Viewer> {
+        if !crate::tools::registry::agent_memory_enabled(data) {
+            return None;
+        }
+        let caller = self.caller.as_ref()?;
+        data.conn().ok().and_then(|c| caller.viewer(&c).ok())
     }
 
     pub fn sight(&self) -> serde_json::Value {
@@ -384,7 +422,7 @@ impl PhotoTools {
 
     #[tool(
         name = "find_people",
-        description = "Finds people in the life of the person you embody by name, nickname, relationship, workplace, phone number or e-mail. Returns every match with what is known about each: their relationship to you (relationship_to_you, in your own words), nickname, job_title and workplace, description, important dates, contact details, how many recorded conversations you had with them and when the last one was, how many anecdotes they told about you and their photo_ids. Matching ignores case and Turkish letters and tolerates small spelling differences."
+        description = "Finds people in the life of the person you embody by name, nickname, relationship, workplace, phone number or e-mail. Returns every match with what is known about each: their relationship to you (relationship_to_you, in your own words), nickname, job_title and workplace, description, important dates, contact details, how many recorded conversations you had with them and when the last one was, how many anecdotes they told about you and their photo_ids. Matching ignores case and Turkish letters and tolerates small spelling differences. Where they stand to you is in rol (partner, ust, esit or alt) and how close you are in yakinlik (yakin, uzak or hasim). What changed about someone after your identity snapshot is used instead of the old value and shown under changed_after_snapshot; someone you met after it has a person_id like person:<id>."
     )]
     async fn find_people(&self, Parameters(args): Parameters<FindPeopleArgs>) -> Result<CallToolResult, ErrorData> {
         let query = args.query.trim().to_string();
@@ -420,16 +458,34 @@ impl PhotoTools {
                 }
             }
         }
+        let viewer = self.post_viewer(&data);
+        let (now, met) = match (&viewer, data.conn()) {
+            (Some(v), Ok(conn)) => (crate::post::overrides(&conn, v).unwrap_or_default(), crate::post::met_after(&conn, v).unwrap_or_default()),
+            _ => Default::default(),
+        };
+        let wanted_name: String = query.chars().map(crate::agent::fold).collect();
+        for entry in &met {
+            let hay: String = [entry.name.as_deref(), entry.relation.as_deref(), entry.organization.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" ").chars().map(crate::agent::fold).collect();
+            if wanted_name.split_whitespace().any(|w| hay.contains(w)) && !ids.contains(&entry.key) {
+                ids.push(entry.key.clone());
+            }
+        }
         let (ids, next) = crate::tools::pages::slice(ids, skip, limit);
         let people: Vec<serde_json::Value> = ids
             .iter()
-            .filter_map(|id| all.iter().find(|p| &p.id == id))
-            .map(|p| {
+            .filter_map(|id| {
+                if let Some(entry) = met.iter().find(|e| &e.key == id) {
+                    return Some(met_card(entry));
+                }
+                let p = all.iter().find(|p| &p.id == id)?;
                 let mut card = person_json(p, photos.get(&format!("person:{}", p.id)).map(Vec::as_slice).unwrap_or_default());
+                if let Some(changed) = now.get(&p.id) {
+                    apply_now(&mut card, changed);
+                }
                 if restricted {
                     hide_contacts(&mut card);
                 }
-                card
+                Some(card)
             })
             .collect();
         let body = json!({ "query": query, "count": people.len(), "people": people, "next_offset": next });
@@ -438,9 +494,21 @@ impl PhotoTools {
 
     #[tool(
         name = "read_person",
-        description = "Everything known about one person in the life of the person you embody: their card, the anecdotes they told about you (each with anecdote_id, when it happened and how it begins) and your recorded conversations with them (experience_id and day). Read an anecdote in full in the people alias with read_whole_record (record_key anecdote:<anecdote_id>); read a conversation in the text alias (record_key experience:<experience_id>)."
+        description = "Everything known about one person in the life of the person you embody: their card, the anecdotes they told about you (each with anecdote_id, when it happened and how it begins) and your recorded conversations with them (experience_id and day). Read an anecdote in full in the people alias with read_whole_record (record_key anecdote:<anecdote_id>); read a conversation in the text alias (record_key experience:<experience_id>). Anecdotes they told you after your identity snapshot are listed under anecdotes_after_snapshot."
     )]
     async fn read_person(&self, Parameters(args): Parameters<ReadPersonArgs>) -> Result<CallToolResult, ErrorData> {
+        if args.person_id.trim().starts_with("person:") {
+            let Some(data) = self.service.active_data() else { return fail("No profile is signed in.") };
+            let viewer = self.post_viewer(&data);
+            let found = match (viewer, data.conn()) {
+                (Some(v), Ok(conn)) => crate::post::get(&conn, args.person_id.trim()).ok().flatten().filter(|e| e.visible_to(&v) && e.person_id.is_none()),
+                _ => None,
+            };
+            return match found {
+                Some(entry) => Ok(CallToolResult::success(vec![Content::text(serde_json::to_string_pretty(&json!({ "person": met_card(&entry) })).unwrap_or_default())])),
+                None => fail("No person has this person_id."),
+            };
+        }
         let id = args.person_id.trim().to_ascii_lowercase();
         if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
             return fail("person_id must be a 32-character id from find_people.");
@@ -474,6 +542,28 @@ impl PhotoTools {
             Ok(Some(json!({ "person": card, "anecdotes": anecdotes, "conversations": conversations })))
         })
         .await;
+        let loaded = match (loaded, self.service.active_data().and_then(|d| self.post_viewer(&d))) {
+            (Ok(Ok(Some(mut body))), Some(viewer)) => {
+                let held = self.service.active_data();
+                if let Some(conn) = held.as_ref().and_then(|d| d.conn().ok()) {
+                    let pid = person_key.trim_start_matches("person:");
+                    if let Some(changed) = crate::post::overrides(&conn, &viewer).ok().and_then(|mut o| o.remove(pid)) {
+                        apply_now(&mut body["person"], &changed);
+                    }
+                    let told: Vec<serde_json::Value> = crate::post::all(&conn, crate::post::Kind::Anecdote)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|a| a.teller_person_id.as_deref() == Some(pid) && a.visible_to(&viewer))
+                        .map(|a| json!({ "record_key": a.key, "when": a.date_spec, "begins": a.body.chars().take(280).collect::<String>(), "kesit": crate::search::schema::AFTER }))
+                        .collect();
+                    if !told.is_empty() {
+                        body["anecdotes_after_snapshot"] = json!(told);
+                    }
+                }
+                Ok(Ok(Some(body)))
+            }
+            (other, _) => other,
+        };
         let loaded = match (loaded, self.service.restricted()) {
             (Ok(Ok(Some(body))), true) => Ok(Ok(self.restrict_person(&profile, &person_key, body).await)),
             (other, _) => other,

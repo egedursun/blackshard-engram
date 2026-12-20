@@ -481,7 +481,6 @@ fn live_agent_memory_end_to_end() {
         let conn = data.conn().unwrap();
         crate::agent::store_note(&conn, &crate::agent::Author { source: crate::agent::Source::Chat, session: Some(ayse.clone()), speaker: Some("Ayşe".into()) }, "Ayşe'nin kızı Elif Ankara'da tıp okuyor.", now).unwrap();
         crate::agent::store_note(&conn, &crate::agent::Author { source: crate::agent::Source::Chat, session: Some(open.clone()), speaker: None }, "Komşunun kedisi Pamuk kayboldu, sokakta arıyorlar.", now).unwrap();
-        crate::agent::save_summary(&conn, &crate::agent::SummaryInput { session: &open, content: "Biriyle Kapadokya gezisini konuştuk; balon turuna binmek istiyor.", message_count: 2, covered_seq: 2, started_at: now, last_message_at: now }, now).unwrap();
     }
     let ids = vec![profile.to_string()];
     let lister: ProfileLister = Arc::new(move || Some(ids.clone()));
@@ -507,14 +506,13 @@ fn live_agent_memory_end_to_end() {
             async move { tool_text(&crate::tools::documents::call(&c, name, &args).await) }
         };
 
-        assert!(memory(&as_ayse, "memory_search", serde_json::json!({ "query": "tıp" })).await.contains("Elif"), "Ayşe finds her own memory");
-        assert!(!memory(&as_open, "memory_search", serde_json::json!({ "query": "tıp" })).await.contains("Elif"), "a stranger doesn't");
-        let cat = memory(&as_ayse, "memory_search", serde_json::json!({ "query": "kedi" })).await;
+        assert!(memory(&as_ayse, "received_search", serde_json::json!({ "query": "tıp" })).await.contains("Elif"), "Ayşe finds her own memory");
+        assert!(!memory(&as_open, "received_search", serde_json::json!({ "query": "tıp" })).await.contains("Elif"), "a stranger doesn't");
+        let cat = memory(&as_ayse, "received_search", serde_json::json!({ "query": "kedi" })).await;
         assert!(cat.contains("Pamuk"), "anonymous memories reach everyone; stems match: {cat}");
-        assert!(memory(&as_open, "memory_search", serde_json::json!({ "query": "kapadokya", "kinds": ["summary"] })).await.contains("balon"));
         let today = crate::chat::iso_day(now);
-        assert!(memory(&as_open, "memory_list", serde_json::json!({ "from": today, "to": today })).await.contains("Pamuk"));
-        assert!(!memory(&as_open, "memory_list", serde_json::json!({ "to": "2000-01-01" })).await.contains("Pamuk"));
+        assert!(memory(&as_open, "received_list", serde_json::json!({ "from": today, "to": today })).await.contains("Pamuk"));
+        assert!(!memory(&as_open, "received_list", serde_json::json!({ "to": "2000-01-01" })).await.contains("Pamuk"));
 
         let found = docs(&as_open, "doc_search", serde_json::json!({ "query": "balon turu göreme" })).await;
         assert!(found.contains("6.15") && found.contains(&doc.id), "{}", &found[..found.len().min(600)]);
@@ -522,9 +520,9 @@ fn live_agent_memory_end_to_end() {
         let read = docs(&as_open, "doc_read", serde_json::json!({ "document_id": doc.id, "offset": offset.saturating_sub(100), "length": 4000 })).await;
         assert!(read.contains("230 avro"), "the passage offset points into the document");
 
-        let first = memory(&mcp, "memory_store", serde_json::json!({ "content": "Deniz babasının atölyesinden kalan rendeyi getirecek." })).await;
-        assert!(memory(&mcp, "memory_search", serde_json::json!({ "query": "rende" })).await.contains("atölyesinden"), "a stored memory is searchable at once: {first}");
-        let twin = memory(&mcp, "memory_store", serde_json::json!({ "content": "Deniz rendeyi bu hafta getirecek." })).await;
+        let first = memory(&mcp, "life_save", serde_json::json!({ "kind": "memory", "content": "Deniz babasının atölyesinden kalan rendeyi getirecek." })).await;
+        assert!(first.contains("memory:"), "{first}");
+        let twin = memory(&mcp, "life_save", serde_json::json!({ "kind": "memory", "content": "Deniz rendeyi bu hafta getirecek." })).await;
         assert!(twin.contains("atölyesinden"), "storing a near duplicate points to the memory that already exists: {twin}");
 
         wait_for("sohbet görselinin analizi", 300, || {
@@ -543,7 +541,7 @@ fn live_agent_memory_end_to_end() {
             let conn = data.conn().unwrap();
             crate::agent::set_session_speaker(&conn, &open, Some("Mehmet"), true, now + 1).unwrap();
         }
-        assert!(!memory(&as_ayse, "memory_search", serde_json::json!({ "query": "kedi" })).await.contains("Pamuk"), "naming the other conversation's person hides its memories from Ayşe");
+        assert!(!memory(&as_ayse, "received_search", serde_json::json!({ "query": "kedi" })).await.contains("Pamuk"), "naming the other conversation's person hides its memories from Ayşe");
         {
             let conn = data.conn().unwrap();
             crate::agent::delete_for_session(&conn, &open).unwrap();

@@ -35,6 +35,10 @@ pub struct PersonInput {
     pub organization: Option<String>,
     pub description: Option<String>,
     #[serde(default)]
+    pub rol: Option<String>,
+    #[serde(default)]
+    pub yakinlik: Option<String>,
+    #[serde(default)]
     pub dates: Vec<PersonDate>,
     #[serde(default)]
     pub contacts: Vec<Contact>,
@@ -50,6 +54,8 @@ pub struct PersonRow {
     pub title: Option<String>,
     pub organization: Option<String>,
     pub description: Option<String>,
+    pub rol: Option<String>,
+    pub yakinlik: Option<String>,
     pub source: String,
     pub has_voice: bool,
     pub dates: Vec<PersonDate>,
@@ -136,9 +142,29 @@ pub fn clean(input: PersonInput) -> AppResult<PersonInput> {
         title: optional(input.title, 120, || crate::t!("core.people.invalid_title"))?,
         organization: optional(input.organization, 120, || crate::t!("core.people.invalid_organization"))?,
         description,
+        rol: axis(input.rol, &crate::post::ROLES)?,
+        yakinlik: axis(input.yakinlik, &crate::post::CLOSENESS)?,
         dates,
         contacts,
     })
+}
+
+fn axis(value: Option<String>, allowed: &[&str]) -> AppResult<Option<String>> {
+    match value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(v) if allowed.contains(&v.as_str()) => Ok(Some(v)),
+        Some(_) => Err(invalid(crate::t!("core.people.invalid_axis"))),
+    }
+}
+
+pub fn fill_axes(conn: &Connection, id: &str, rol: Option<&str>, yakinlik: Option<&str>, now: i64) -> AppResult<bool> {
+    let rol = axis(rol.map(str::to_string), &crate::post::ROLES)?;
+    let yakinlik = axis(yakinlik.map(str::to_string), &crate::post::CLOSENESS)?;
+    let changed = conn.execute(
+        "UPDATE people SET rol = COALESCE(rol, ?2), yakinlik = COALESCE(yakinlik, ?3), updated_at = ?4 WHERE id = ?1 AND ((rol IS NULL AND ?2 IS NOT NULL) OR (yakinlik IS NULL AND ?3 IS NOT NULL))",
+        params![id, rol, yakinlik, now],
+    )?;
+    Ok(changed > 0)
 }
 
 fn write_details(conn: &Connection, id: &str, input: &PersonInput) -> AppResult<()> {
@@ -165,9 +191,9 @@ pub fn create(conn: &Connection, input: &PersonInput, source: &str, now: i64) ->
     let id = crate::chat::store::new_id();
     atomically(conn, || {
         conn.execute(
-            "INSERT INTO people (id, name, nickname, relation, title, organization, description, source, samples, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?9)",
-            params![id, input.name, input.nickname, input.relation, input.title, input.organization, input.description, source, now],
+            "INSERT INTO people (id, name, nickname, relation, title, organization, description, rol, yakinlik, source, samples, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?11)",
+            params![id, input.name, input.nickname, input.relation, input.title, input.organization, input.description, input.rol, input.yakinlik, source, now],
         )?;
         write_details(conn, &id, input)?;
         Ok(id.clone())
@@ -177,8 +203,8 @@ pub fn create(conn: &Connection, input: &PersonInput, source: &str, now: i64) ->
 pub fn update(conn: &Connection, id: &str, input: &PersonInput, now: i64) -> AppResult<()> {
     atomically(conn, || {
         let changed = conn.execute(
-            "UPDATE people SET name = ?2, nickname = ?3, relation = ?4, title = ?5, organization = ?6, description = ?7, updated_at = ?8 WHERE id = ?1",
-            params![id, input.name, input.nickname, input.relation, input.title, input.organization, input.description, now],
+            "UPDATE people SET name = ?2, nickname = ?3, relation = ?4, title = ?5, organization = ?6, description = ?7, rol = ?8, yakinlik = ?9, updated_at = ?10 WHERE id = ?1",
+            params![id, input.name, input.nickname, input.relation, input.title, input.organization, input.description, input.rol, input.yakinlik, now],
         )?;
         if changed == 0 {
             return Err(invalid(crate::t!("core.people.not_found")));
@@ -211,6 +237,8 @@ pub fn fill_missing(conn: &Connection, id: &str, input: &PersonInput, now: i64) 
         title: pick(&current.title, &input.title),
         organization: pick(&current.organization, &input.organization),
         description: pick(&current.description, &input.description),
+        rol: pick(&current.rol, &input.rol),
+        yakinlik: pick(&current.yakinlik, &input.yakinlik),
         dates,
         contacts,
     };
@@ -260,7 +288,7 @@ const PERSON_SELECT: &str = "SELECT p.id, p.name, p.nickname, p.relation, p.titl
         (SELECT COUNT(DISTINCT s.experience_id) FROM experience_speakers s WHERE s.person_id = p.id),
         (SELECT MAX(e.occurred_on) FROM experience_speakers s JOIN experiences e ON e.id = s.experience_id WHERE s.person_id = p.id),
         (SELECT COUNT(*) FROM anecdote_tellers t WHERE t.person_id = p.id),
-        p.created_at, p.updated_at
+        p.created_at, p.updated_at, p.rol, p.yakinlik
      FROM people p";
 
 fn map_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PersonRow> {
@@ -279,6 +307,8 @@ fn map_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PersonRow> {
         anecdotes: r.get(11)?,
         created_at: r.get(12)?,
         updated_at: r.get(13)?,
+        rol: r.get(14)?,
+        yakinlik: r.get(15)?,
         dates: Vec::new(),
         contacts: Vec::new(),
     })
@@ -393,6 +423,8 @@ mod tests {
             relation: None,
             title: None,
             organization: None,
+            rol: None,
+            yakinlik: None,
             description: None,
             source: "vcard".into(),
             has_voice: false,

@@ -77,14 +77,11 @@ mod integration {
         let conn = data.conn().unwrap();
         let session = store::create_session(&conn, "Sohbet", 1).unwrap().id;
         let id = session.as_str();
-        let input = |text: &'static str, seq: i64| SummaryInput { session: id, content: text, message_count: 2, covered_seq: seq, started_at: 1, last_message_at: 5 };
-        let first = save_summary(&conn, &input("İlk özet.", 2), 10).unwrap();
-        let second = save_summary(&conn, &input("Yeni özet.", 4), 20).unwrap();
-        assert_eq!(first.id, second.id, "a newer summary replaces the old one");
-        assert_eq!(all(&conn, &[Kind::Summary]).unwrap().len(), 1);
-        assert_eq!(second.content, "Yeni özet.");
-        assert!(update_note(&conn, &viewer(None), &second.id, "değiştir", 30).is_err(), "summaries are read-only");
-        assert!(delete_note(&conn, &viewer(None), &second.id).is_err(), "summaries can't be deleted by tools");
+        turn(&conn, id, "merhaba", "selam", 2);
+        assert!(crate::post::capture::set_summary(&conn, id, "İlk özet.", 2, 10).unwrap());
+        assert!(crate::post::capture::set_summary(&conn, id, "Yeni özet.", 4, 20).unwrap());
+        assert_eq!(crate::post::all(&conn, crate::post::Kind::Experience).unwrap().len(), 1, "a newer summary replaces the old one inside the same experience");
+        assert_eq!(crate::post::capture::summary_of(&conn, id).unwrap().as_deref(), Some("Yeni özet."));
         let note = store_note(&conn, &author(None, None), "Not.", 31).unwrap();
         assert_eq!(update_note(&conn, &viewer(None), &note.id, "Güncel not.", 32).unwrap().content, "Güncel not.");
         assert!(update_note(&conn, &viewer(Some("Başkası")), &note.id, "x", 33).is_ok(), "anonymous notes stay editable by anyone");
@@ -108,11 +105,12 @@ mod integration {
         assert_eq!(document_text(&data, &doc).unwrap(), "Kira sözleşmesi metni");
         let note = store_note(&conn, &author(Some(&session), None), "Kirayı ayın beşinde ödüyor.", 3).unwrap();
         assert_eq!(note.session_id.as_deref(), Some(session.as_str()));
-        save_summary(&conn, &SummaryInput { session: &session, content: "Özet.", message_count: 2, covered_seq: 2, started_at: 1, last_message_at: 3 }, 4).unwrap();
+        turn(&conn, &session, "kira", "tamam", 3);
+        crate::post::capture::set_summary(&conn, &session, "Özet.", 2, 4).unwrap();
 
         delete_for_session(&conn, &session).unwrap();
         store::delete_session(&conn, &session).unwrap();
-        assert!(summary_of(&conn, &session).unwrap().is_none());
+        assert!(crate::post::capture::summary_of(&conn, &session).unwrap().is_none(), "the conversation's experience leaves with it");
         let document = get_any(&conn, &doc.id).unwrap().expect("what people sent stays in the archive when the conversation goes");
         assert!(file.is_file() && document.session_id.is_none());
         let kept = get_any(&conn, &note.id).unwrap().expect("saved memories outlive the conversation");
@@ -148,10 +146,10 @@ mod integration {
         assert_eq!(summary::idle_sessions(&conn, 30, 10).unwrap(), vec![session.clone()], "quiet with unsummarized replies");
         summary::add_part(&conn, &session, last, sixth, "Altıncı tur.", 31).unwrap();
         summary::sync_memory(&conn, &session, true, 31).unwrap();
-        assert_eq!(summary_of(&conn, &session).unwrap().unwrap().content, "İlk beş tur.\n\nAltıncı tur.", "pieces are appended, never rewritten");
+        assert_eq!(crate::post::capture::summary_of(&conn, &session).unwrap().unwrap(), "İlk beş tur.\n\nAltıncı tur.", "pieces are appended, never rewritten");
         invalidate_summary(&conn, &session, sixth - 1).unwrap();
         assert_eq!(summary::covered(&conn, &session).unwrap(), last, "a regenerated reply drops only the pieces that covered it");
-        assert_eq!(summary_of(&conn, &session).unwrap().unwrap().content, "İlk beş tur.");
+        assert_eq!(crate::post::capture::summary_of(&conn, &session).unwrap().unwrap(), "İlk beş tur.");
 
         let transcript = summary::transcript(&conn, &session, "Deniz", 0, i64::MAX).unwrap();
         assert!(transcript.contains("Deniz: yeni cevap") && transcript.contains("soru 0"));
@@ -179,7 +177,7 @@ mod integration {
         let left: Vec<i64> = summary::parts(&conn, &session).unwrap().iter().filter(|p| p.kind == "part").map(|p| p.from_seq).collect();
         assert!(left.iter().all(|from| *from >= cut), "pieces under the summary are gone, later ones stay");
         summary::sync_memory(&conn, &session, true, 60).unwrap();
-        assert!(summary_of(&conn, &session).unwrap().unwrap().content.starts_with("Önceki kısmın anısı.\n\nparça"));
+        assert!(crate::post::capture::summary_of(&conn, &session).unwrap().unwrap().starts_with("Önceki kısmın anısı.\n\nparça"));
 
         let history = crate::chat::history(&conn, &session, i64::MAX).unwrap();
         assert!(history[0].1.starts_with("soru 0"), "the first message stays verbatim");

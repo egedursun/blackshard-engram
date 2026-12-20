@@ -1071,8 +1071,8 @@ mod tests {
             let text = talks(&conn, Some("DENİZ"), &own, "Ben", true).unwrap();
             assert!(text.contains("Deniz sınava hazırlanıyordu.") && text.contains("geçtim!") && text.contains("tebrikler"), "{text}");
             assert!(!text.contains("sınavım var") && !text.contains("eski konuşma") && !text.contains("Ali'nin") && !text.contains("kendiliğinden"), "{text}");
-            assert!(text.contains("memory_list") && text.contains("DENİZ"), "{text}");
-            assert!(!talks(&conn, Some("Deniz"), &own, "Ben", false).unwrap().contains("memory_list"));
+            assert!(text.contains("kind experience") && text.contains("DENİZ"), "{text}");
+            assert!(!talks(&conn, Some("Deniz"), &own, "Ben", false).unwrap().contains("kind experience"));
         }
 
         #[test]

@@ -37,7 +37,8 @@ pub fn tools() -> Vec<Tool> {
                 "kind": { "type": "string", "enum": artifacts::KINDS, "description": "document: Markdown text (letters, stories, lists, recipes). code: source code. html: a styled page; scripts don't run. svg: a drawing. slides: a presentation in Markdown; put a line with only --- between slides, start each slide with a # heading, use - bullets (indent two spaces for a sub-bullet), and put speaker notes after a line starting with Notes:. sheet: a spreadsheet as CSV, one row per line, cells separated by commas (a sheet with semicolons between cells is read too, with decimal commas as in Turkish Excel); a cell starting with = is a formula (A1 references, ranges like B2:B9, + - * / ^ & and comparisons, SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, MEDIAN, PRODUCT, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, SQRT, IF, AND, OR, NOT, CONCAT, LEN, UPPER, LOWER, TRIM); separate function arguments with ; so the commas stay cell separators, and put any cell that contains a comma or a quote in double quotes. Use a first row of column names." },
                 "language": { "type": "string", "description": "Only for code: the language, e.g. python." },
                 "content": { "type": "string", "description": "The whole content." },
-                "id": { "type": "string", "description": "Only to rewrite one you wrote before entirely." }
+                "id": { "type": "string", "description": "Only to rewrite one you wrote before entirely." },
+                "category": { "type": "string", "enum": crate::post::PIECE_CATEGORIES, "description": "What kind of writing it is, as your writings are sorted: eser (a creative work such as a story or a poem), mesaj (a message), mektup (a letter or an e-mail), sosyal (a social media post), belge (a document, report, plan, list or code), gorus (an opinion piece) or diger (anything else). Notes you keep for yourself go to life_save, not here." }
             }, "required": ["title", "kind", "content"] })),
         )
         .with_title(crate::t!("core.artifacts.tools.create"))
@@ -164,6 +165,15 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
                 Some(id) => artifacts::rewrite(&conn, &viewer, id, &new, message.as_deref(), now).map_err(|e| e.to_string()),
                 None => artifacts::create(&conn, &Author::of(ctx.caller, &viewer), &new, message.as_deref(), now).map_err(|e| e.to_string()),
             });
+            if let (Ok(artifact), Some(category)) = (&result, text_arg(args, "category")) {
+                let categorized = ctx.data.conn().map_err(|e| e.to_string()).and_then(|conn| {
+                    let id: String = conn.query_row("SELECT id FROM post_writings WHERE artifact_id = ?1", rusqlite::params![artifact.id], |r| r.get(0)).map_err(|e| e.to_string())?;
+                    crate::post::set_category(&conn, &id, category, now).map_err(|e| e.to_string())
+                });
+                if let Err(e) = categorized {
+                    return fail(e);
+                }
+            }
             match result {
                 Ok(artifact) => {
                     announce(ctx, &artifact, artifact.version == 1);

@@ -1398,6 +1398,155 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX collective_letters_message ON collective_letters(message);
     ",
 ),
+(
+    51,
+    "
+    ALTER TABLE people ADD COLUMN rol TEXT CHECK (rol IS NULL OR rol IN ('partner', 'ust', 'esit', 'alt'));
+    ALTER TABLE people ADD COLUMN yakinlik TEXT CHECK (yakinlik IS NULL OR yakinlik IN ('yakin', 'uzak', 'hasim'));
+    CREATE TABLE post_memories (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        date_spec       TEXT    NOT NULL CHECK (length(date_spec) BETWEEN 4 AND 24),
+        date_from       TEXT    NOT NULL CHECK (length(date_from) = 10 AND date_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        date_to         TEXT    NOT NULL CHECK (length(date_to) = 10 AND date_to GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date_to >= date_from),
+        body            TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 20000),
+        word_count      INTEGER NOT NULL DEFAULT 0 CHECK (word_count >= 0),
+        session_id      TEXT    CHECK (session_id IS NULL OR (length(session_id) = 32 AND session_id NOT GLOB '*[^0-9a-f]*')),
+        message_seq     INTEGER,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp', 'collective', 'auto', 'migration', 'owner')),
+        actor           TEXT    NOT NULL CHECK (length(actor) BETWEEN 1 AND 40),
+        owner_edited_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    CREATE INDEX idx_post_memories_when ON post_memories(date_from, date_to);
+    CREATE INDEX idx_post_memories_speaker ON post_memories(speaker_key);
+    CREATE TABLE post_writings (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        category        TEXT    CHECK (category IS NULL OR category IN ('eser', 'mesaj', 'mektup', 'sosyal', 'belge', 'gorus', 'not', 'diger')),
+        title           TEXT    CHECK (title IS NULL OR length(title) BETWEEN 1 AND 300),
+        body            TEXT    CHECK (body IS NULL OR length(body) BETWEEN 1 AND 1000000),
+        artifact_id     TEXT    UNIQUE REFERENCES artifacts(id) ON DELETE CASCADE,
+        word_count      INTEGER NOT NULL DEFAULT 0 CHECK (word_count >= 0),
+        session_id      TEXT    CHECK (session_id IS NULL OR (length(session_id) = 32 AND session_id NOT GLOB '*[^0-9a-f]*')),
+        message_seq     INTEGER,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp', 'collective', 'auto', 'migration', 'owner')),
+        actor           TEXT    NOT NULL CHECK (length(actor) BETWEEN 1 AND 40),
+        owner_edited_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL)),
+        CHECK ((body IS NULL) <> (artifact_id IS NULL)),
+        CHECK (artifact_id IS NOT NULL OR category IS NOT NULL),
+        CHECK (artifact_id IS NULL OR category IS NULL OR category <> 'not')
+    );
+    CREATE INDEX idx_post_writings_updated ON post_writings(updated_at);
+    CREATE TABLE post_people (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        person_id       TEXT    REFERENCES people(id) ON DELETE SET NULL,
+        name            TEXT    CHECK (name IS NULL OR length(name) BETWEEN 1 AND 120),
+        relation        TEXT    CHECK (relation IS NULL OR length(relation) BETWEEN 1 AND 80),
+        rol             TEXT    CHECK (rol IS NULL OR rol IN ('partner', 'ust', 'esit', 'alt')),
+        yakinlik        TEXT    CHECK (yakinlik IS NULL OR yakinlik IN ('yakin', 'uzak', 'hasim')),
+        title           TEXT    CHECK (title IS NULL OR length(title) BETWEEN 1 AND 120),
+        organization    TEXT    CHECK (organization IS NULL OR length(organization) BETWEEN 1 AND 120),
+        note            TEXT    CHECK (note IS NULL OR length(note) BETWEEN 1 AND 8000),
+        session_id      TEXT    CHECK (session_id IS NULL OR (length(session_id) = 32 AND session_id NOT GLOB '*[^0-9a-f]*')),
+        message_seq     INTEGER,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp', 'collective', 'auto', 'migration', 'owner')),
+        actor           TEXT    NOT NULL CHECK (length(actor) BETWEEN 1 AND 40),
+        owner_edited_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL)),
+        CHECK (person_id IS NOT NULL OR name IS NOT NULL)
+    );
+    CREATE UNIQUE INDEX idx_post_people_override ON post_people(person_id, COALESCE(speaker_key, '')) WHERE person_id IS NOT NULL;
+    CREATE TABLE post_anecdotes (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        date_spec       TEXT    NOT NULL CHECK (length(date_spec) BETWEEN 4 AND 24),
+        date_from       TEXT    NOT NULL CHECK (length(date_from) = 10 AND date_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        date_to         TEXT    NOT NULL CHECK (length(date_to) = 10 AND date_to GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date_to >= date_from),
+        body            TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 20000),
+        word_count      INTEGER NOT NULL DEFAULT 0 CHECK (word_count >= 0),
+        teller_person_id TEXT   REFERENCES people(id) ON DELETE SET NULL,
+        teller_post_id  TEXT    REFERENCES post_people(id) ON DELETE SET NULL,
+        teller_name     TEXT    NOT NULL CHECK (length(teller_name) BETWEEN 1 AND 120),
+        session_id      TEXT    CHECK (session_id IS NULL OR (length(session_id) = 32 AND session_id NOT GLOB '*[^0-9a-f]*')),
+        message_seq     INTEGER,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp', 'collective', 'auto', 'migration', 'owner')),
+        actor           TEXT    NOT NULL CHECK (length(actor) BETWEEN 1 AND 40),
+        owner_edited_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    CREATE INDEX idx_post_anecdotes_teller ON post_anecdotes(teller_person_id);
+    CREATE TABLE post_experiences (
+        id              TEXT    PRIMARY KEY NOT NULL CHECK (length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+        occurred_on     TEXT    NOT NULL CHECK (length(occurred_on) = 10 AND occurred_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        start_time      TEXT    CHECK (start_time IS NULL OR (length(start_time) = 5 AND start_time GLOB '[0-2][0-9]:[0-5][0-9]')),
+        title           TEXT    CHECK (title IS NULL OR length(title) BETWEEN 1 AND 200),
+        summary         TEXT,
+        summary_covered_seq INTEGER NOT NULL DEFAULT 0,
+        captured_seq    INTEGER NOT NULL DEFAULT 0,
+        message_count   INTEGER NOT NULL DEFAULT 0 CHECK (message_count >= 0),
+        word_count      INTEGER NOT NULL DEFAULT 0 CHECK (word_count >= 0),
+        last_message_at INTEGER,
+        session_id      TEXT    CHECK (session_id IS NULL OR (length(session_id) = 32 AND session_id NOT GLOB '*[^0-9a-f]*')),
+        message_seq     INTEGER,
+        speaker         TEXT    CHECK (speaker IS NULL OR length(speaker) BETWEEN 1 AND 80),
+        speaker_key     TEXT    CHECK (speaker_key IS NULL OR length(speaker_key) BETWEEN 1 AND 80),
+        source          TEXT    NOT NULL CHECK (source IN ('chat', 'api', 'mcp', 'collective', 'auto', 'migration', 'owner')),
+        actor           TEXT    NOT NULL CHECK (length(actor) BETWEEN 1 AND 40),
+        owner_edited_at INTEGER,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL,
+        CHECK ((speaker IS NULL) = (speaker_key IS NULL))
+    );
+    CREATE UNIQUE INDEX idx_post_experiences_session ON post_experiences(session_id) WHERE session_id IS NOT NULL;
+    CREATE INDEX idx_post_experiences_when ON post_experiences(occurred_on);
+    CREATE TABLE post_experience_segments (
+        experience_id   TEXT    NOT NULL REFERENCES post_experiences(id) ON DELETE CASCADE,
+        seq             INTEGER NOT NULL,
+        at_ms           INTEGER NOT NULL,
+        is_self         INTEGER NOT NULL CHECK (is_self IN (0, 1)),
+        label           TEXT    NOT NULL CHECK (length(label) BETWEEN 1 AND 120),
+        text            TEXT    NOT NULL,
+        PRIMARY KEY (experience_id, seq)
+    );
+    CREATE TABLE post_forgotten (
+        record_key      TEXT    NOT NULL,
+        summary         TEXT    NOT NULL,
+        session_id      TEXT,
+        speaker         TEXT,
+        actor           TEXT    NOT NULL,
+        forgotten_at    INTEGER NOT NULL
+    );
+    CREATE INDEX idx_post_forgotten_at ON post_forgotten(forgotten_at);
+    CREATE TABLE post_text_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    CREATE TABLE post_people_index_state (
+        record_key    TEXT    PRIMARY KEY NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        content_hash  TEXT    NOT NULL CHECK (length(content_hash) = 64),
+        chunk_count   INTEGER NOT NULL CHECK (chunk_count >= 1),
+        indexed_at    INTEGER NOT NULL
+    );
+    UPDATE settings SET value = replace(replace(replace(replace(replace(replace(value, '\"memory_search\"', '\"received_search\"'), '\"memory_list\"', '\"received_list\"'), '\"memory_read\"', '\"received_read\"'), '\"memory_store\"', '\"life_save\"'), '\"memory_update\"', '\"life_update\"'), '\"memory_delete\"', '\"life_forget\"') WHERE key = 'chat.tools';
+    ",
+),
 ];
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map(|m| m.0).unwrap_or(0)
@@ -1957,6 +2106,8 @@ pub enum IndexState {
     Songs,
     Media,
     AgentMedia,
+    PostText,
+    PostPeople,
 }
 
 impl IndexState {
@@ -1969,6 +2120,8 @@ impl IndexState {
             IndexState::Songs => "song_index_state",
             IndexState::Media => "media_index_state",
             IndexState::AgentMedia => "agent_media_index_state",
+            IndexState::PostText => "post_text_index_state",
+            IndexState::PostPeople => "post_people_index_state",
         }
     }
 
@@ -1979,6 +2132,7 @@ impl IndexState {
             IndexState::Drawings => "drawing:%",
             IndexState::Songs => "song:%",
             IndexState::Media | IndexState::AgentMedia => "segment:%",
+            IndexState::PostText | IndexState::PostPeople => "\u{0}%",
         }
     }
 }
@@ -2157,7 +2311,7 @@ mod tests {
             (25, 0xbf6916b1a94f083f), (26, 0xeacc7a0cabf1764a), (27, 0x8831ac0708f2499e), (28, 0xa0e85f0bf0da6637), (29, 0xac604fa044be29a0), (30, 0x5a04fd846a001934), (31, 0x4cc4e5b743f4a65b), (32, 0xb49b299370438319),
             (33, 0xfe90a23567ab1b39), (34, 0x48321dc0447656f5), (35, 0x7e5a63deb499965e), (36, 0x698589634a3c3bd4), (37, 0xb9a3653a26e6b030), (38, 0x6089ba7303e327a2), (39, 0x53a1e2e8a7fbc206), (40, 0x2e91bf772209a43c),
             (41, 0xdaaf7f90dcea9550), (42, 0xfbdedd67a64210eb), (43, 0x61e3feb674525f9d), (44, 0x596bc9b93c452b58),
-            (45, 0xa1d69b273ffbbbb2), (46, 0x052dc5056f23d106), (47, 0xc3181c3f91cdaa50), (48, 0xaae153d359d3532c), (49, 0x337447d7eda77757), (50, 0xf327254803bcf0c5),
+            (45, 0xa1d69b273ffbbbb2), (46, 0x052dc5056f23d106), (47, 0xc3181c3f91cdaa50), (48, 0xaae153d359d3532c), (49, 0x337447d7eda77757), (50, 0xf327254803bcf0c5), (51, 0x0),
         ];
         let now = fingerprints(MIGRATIONS);
         assert!(now.len() >= APPLIED.len() && now.windows(2).all(|w| w[1].0 == w[0].0 + 1), "versions only grow, one at a time");

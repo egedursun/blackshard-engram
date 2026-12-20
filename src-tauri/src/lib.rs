@@ -7,6 +7,7 @@ mod db;
 mod rules;
 mod memory;
 mod people;
+mod post;
 mod media;
 mod external;
 mod vcard;
@@ -401,6 +402,13 @@ pub fn run() {
             commands::data::agent_memory_page,
             commands::data::agent_memory_edit,
             commands::data::agent_memory_remove,
+            commands::post::post_page,
+            commands::post::post_get,
+            commands::post::post_counts,
+            commands::post::post_add,
+            commands::post::post_update,
+            commands::post::post_remove,
+            commands::post::post_forgotten,
             commands::automation::proactive_get,
             commands::automation::proactive_conversations,
             commands::automation::proactive_save,

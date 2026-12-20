@@ -167,7 +167,7 @@ async fn agent(client: &Client, data: &UserData, viewer: &Viewer, text: &str, si
     if !crate::tools::registry::agent_memory_enabled(data) {
         return Vec::new();
     }
-    let kinds: Vec<Kind> = crate::agent::tools::SEARCHABLE.into_iter().chain([Kind::Document]).chain(crate::tools::registry::artifacts_enabled(data).then_some(Kind::Artifact)).collect();
+    let kinds: Vec<Kind> = crate::agent::tools::SEARCHABLE.into_iter().chain([Kind::Document]).collect();
     let q = index::Query { text, kinds: &kinds, from: None, to: None, record: None, person: None, limit: size, skip: 0, per_record: true };
     let image_query = crate::agent::images::ImageQuery { vector: None, text, limit: size, skip: 0, from: None, to: None };
     let (records, images) = tokio::join!(index::search(client, &data.profile_id, viewer, &q), crate::agent::images::search(client, &data.profile_id, viewer, &image_query));

@@ -651,6 +651,8 @@ fn anecdotes_and_a_persons_card_details_are_indexed_and_leave_with_their_person(
                 title: Some("Öğretmen".into()),
                 organization: Some("Kadıköy Lisesi".into()),
                 description: Some("Bana bisiklet sürmeyi öğretti.".into()),
+                rol: Some("esit".into()),
+                yakinlik: Some("yakin".into()),
                 dates: vec![crate::people::PersonDate { label: "Doğum günü".into(), year: Some(1978), month: 3, day: 14 }, crate::people::PersonDate { label: "Tanıştık".into(), year: None, month: 9, day: 1 }],
                 contacts: vec![crate::people::Contact { kind: "email".into(), label: Some("work".into()), value: "ayse@ornek.com".into() }, crate::people::Contact { kind: "address".into(), label: None, value: "Moda, İstanbul".into() }],
             },

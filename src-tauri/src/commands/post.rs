@@ -1,0 +1,137 @@
+use serde::Serialize;
+use tauri::{AppHandle, State};
+
+use super::common::{blocking, now_ms};
+use crate::error::{AppError, AppResult};
+use crate::post::{self, Counts, Entry, Filter, Forgotten, Kind, OwnerInput};
+use crate::state::AppState;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostItem {
+    #[serde(flatten)]
+    pub entry: Entry,
+    pub session_gone: bool,
+    pub transcript: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostPage {
+    pub items: Vec<PostItem>,
+    pub total: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForgottenPage {
+    pub items: Vec<Forgotten>,
+    pub total: usize,
+}
+
+fn kind_of(raw: Option<&str>) -> AppResult<Option<Kind>> {
+    match raw.map(str::trim).filter(|k| !k.is_empty()) {
+        None => Ok(None),
+        Some(k) => Kind::parse(k).map(Some).ok_or_else(|| AppError::Validation(crate::t!("core.post.choice", what = "kind", allowed = "memory, writing, anecdote, person, experience"))),
+    }
+}
+
+fn item(conn: &rusqlite::Connection, entry: Entry, full: bool) -> AppResult<PostItem> {
+    let transcript = match (full, entry.kind()) {
+        (true, Kind::Experience) => Some(post::capture::transcript(conn, &entry.id)?).filter(|t| !t.is_empty()),
+        _ => None,
+    };
+    Ok(PostItem { session_gone: post::session_gone(conn, &entry)?, transcript, entry })
+}
+
+fn changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
+    state.search.agent_changed();
+    crate::alerts::emit_all(app, post::CHANGED_EVENT, ());
+}
+
+fn resolve(state: &AppState, when: Option<&str>) -> AppResult<crate::memory::When> {
+    let birth = state.active_birth_date()?;
+    post::when(when, birth.as_deref(), &post::today())
+}
+
+#[crate::command]
+pub async fn post_page(state: State<'_, AppState>, kind: Option<String>, query: Option<String>, offset: Option<usize>, limit: Option<usize>) -> AppResult<PostPage> {
+    let tenant = state.active_data()?;
+    let kind = kind_of(kind.as_deref())?;
+    blocking(move || {
+        let conn = tenant.conn()?;
+        let (entries, total) = post::list(&conn, &Filter { kind, query: query.unwrap_or_default(), offset: offset.unwrap_or(0), limit: limit.unwrap_or(20).clamp(1, 200) })?;
+        let items = entries.into_iter().map(|e| item(&conn, e, false)).collect::<AppResult<Vec<_>>>()?;
+        Ok(PostPage { items, total })
+    })
+    .await
+}
+
+#[crate::command]
+pub async fn post_get(state: State<'_, AppState>, key: String) -> AppResult<PostItem> {
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let conn = tenant.conn()?;
+        let entry = post::get(&conn, &key)?.ok_or_else(|| AppError::Validation(crate::t!("core.post.not_found", key = key)))?;
+        item(&conn, entry, true)
+    })
+    .await
+}
+
+#[crate::command]
+pub async fn post_counts(state: State<'_, AppState>) -> AppResult<Counts> {
+    let tenant = state.active_data()?;
+    blocking(move || post::counts(&*tenant.conn()?)).await
+}
+
+#[crate::command]
+pub async fn post_add<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, input: OwnerInput) -> AppResult<PostItem> {
+    let tenant = state.active_data()?;
+    let at = resolve(&state, input.when.as_deref())?;
+    let made = blocking(move || {
+        let conn = tenant.conn()?;
+        let entry = post::owner_add(&conn, &input, &at, now_ms())?;
+        item(&conn, entry, true)
+    })
+    .await?;
+    changed(&app, &state);
+    Ok(made)
+}
+
+#[crate::command]
+pub async fn post_update<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, key: String, input: OwnerInput) -> AppResult<PostItem> {
+    let tenant = state.active_data()?;
+    let at = match input.when.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
+        Some(w) => Some(resolve(&state, Some(w))?),
+        None => None,
+    };
+    let made = blocking(move || {
+        let conn = tenant.conn()?;
+        let entry = post::owner_update(&conn, &key, &input.change(at), now_ms())?;
+        item(&conn, entry, true)
+    })
+    .await?;
+    changed(&app, &state);
+    Ok(made)
+}
+
+#[crate::command]
+pub async fn post_remove<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, key: String) -> AppResult<()> {
+    let tenant = state.active_data()?;
+    blocking(move || post::owner_delete(&*tenant.conn()?, &key, now_ms()).map(|_| ())).await?;
+    changed(&app, &state);
+    Ok(())
+}
+
+#[crate::command]
+pub async fn post_forgotten(state: State<'_, AppState>, offset: Option<usize>, limit: Option<usize>) -> AppResult<ForgottenPage> {
+    let tenant = state.active_data()?;
+    blocking(move || {
+        let (items, total) = post::forgotten(&*tenant.conn()?, offset.unwrap_or(0), limit.unwrap_or(20).clamp(1, 200))?;
+        Ok(ForgottenPage { items, total })
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests;

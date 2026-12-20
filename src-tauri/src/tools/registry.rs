@@ -570,8 +570,8 @@ mod tests {
             set_tool(&data, &entry.id, "sil", false).unwrap();
             set_tool(&data, &entry.id, "sil", false).unwrap();
             assert_eq!(find(&data, &entry.id).unwrap().disabled_tools, vec!["sil".to_string()]);
-            set_tool(&data, MEMORY, "memory_store", false).unwrap();
-            assert!(!builtin_tool_on(&data, MEMORY, "memory_store") && builtin_tool_on(&data, MEMORY, "memory_list"));
+            set_tool(&data, MEMORY, "life_save", false).unwrap();
+            assert!(!builtin_tool_on(&data, MEMORY, "life_save") && builtin_tool_on(&data, MEMORY, "received_list"));
             set_enabled(&data, PEOPLE, false).unwrap();
             assert!(!people_enabled_in(&data.conn().unwrap()) && people_entry(&data).is_some_and(|e| !e.enabled));
             assert!(set_enabled(&data, "yok", true).is_err() && set_in_specters(&data, MEMORY, true).is_err());

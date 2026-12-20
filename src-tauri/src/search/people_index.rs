@@ -15,7 +15,7 @@ use crate::people::{self, PersonRow, Teller};
 use crate::user_data::UserData;
 
 pub const VERSION: u32 = 3;
-const INDEX_SETTING: &str = "search.people_index";
+pub(crate) const INDEX_SETTING: &str = "search.people_index";
 const BULK_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn alias(profile_id: &str) -> String {
@@ -104,10 +104,21 @@ fn body(lang: Lang, alias_name: Option<&str>) -> Value {
             }
         }
     }));
+    if let (Some(props), Value::Object(extra)) = (body.pointer_mut("/mappings/properties").and_then(Value::as_object_mut), extra_fields()) {
+        props.extend(extra);
+    }
     if let Some(a) = alias_name {
         body["aliases"] = json!({ a: {} });
     }
     body
+}
+
+pub fn extra_fields() -> Value {
+    let mut fields = schema::kesit_fields();
+    for name in ["person_ref", "rol", "yakinlik"] {
+        fields.insert(name.into(), json!({ "type": "keyword" }));
+    }
+    Value::Object(fields)
 }
 
 pub fn meta(lang: Lang) -> Value {
@@ -144,6 +155,7 @@ impl Item {
                 doc.insert("chunk_index".into(), json!(i));
                 doc.insert("chunk_count".into(), json!(count));
                 doc.insert("content".into(), json!(piece.text));
+                doc.entry(schema::KESIT).or_insert(json!(schema::BEFORE));
                 (format!("{}#{i}", self.key), Value::Object(doc))
             })
             .collect()
@@ -180,7 +192,7 @@ fn person_item(p: &PersonRow, photos: &Photos) -> Item {
     f.insert("kind".into(), json!("person"));
     f.insert("record_id".into(), json!(p.id));
     f.insert("name".into(), json!(p.name));
-    for (key, value) in [("nickname", &p.nickname), ("relation", &p.relation), ("title", &p.title), ("organization", &p.organization)] {
+    for (key, value) in [("nickname", &p.nickname), ("relation", &p.relation), ("title", &p.title), ("organization", &p.organization), ("rol", &p.rol), ("yakinlik", &p.yakinlik)] {
         if let Some(v) = value {
             f.insert(key.into(), json!(v));
         }
@@ -273,6 +285,7 @@ async fn ensure_index(client: &Client, data: &UserData, lang: Lang) -> AppResult
     client.create_raw(&target, body(lang, free.then_some(alias_name.as_str()))).await?;
     let conn = data.conn()?;
     db::clear_index_state(&conn, IndexState::People, false)?;
+    conn.execute("DELETE FROM post_people_index_state", [])?;
     db::set_setting(&conn, INDEX_SETTING, &target)?;
     Ok(target)
 }

@@ -166,24 +166,17 @@ pub fn sync_memory(conn: &Connection, session: &str, create: bool, now: i64) -> 
     let all = parts(conn, session)?;
     let text = memory_text(&all);
     if text.is_empty() {
-        conn.execute("DELETE FROM agent_memory WHERE kind = 'summary' AND session_id = ?1", params![session])?;
+        crate::post::capture::clear_summary(conn, session, now)?;
         return Ok(false);
     }
-    if !create && super::summary_of(conn, session)?.is_none() {
+    if !create && crate::post::capture::experience_of(conn, session)?.is_none() {
         return Ok(false);
     }
-    let Some(meta) = store::get_session(conn, session)? else { return Ok(false) };
+    if store::get_session(conn, session)?.is_none() {
+        return Ok(false);
+    }
     let covered = all.iter().map(|p| p.to_seq).max().unwrap_or(0);
-    let (count, last): (i64, Option<i64>) = conn.query_row(
-        "SELECT COUNT(*), MAX(created_at) FROM chat_messages WHERE session_id = ?1 AND seq <= ?2",
-        params![session, covered],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    super::save_summary(
-        conn,
-        &super::SummaryInput { session, content: &text, message_count: count, covered_seq: covered, started_at: meta.created_at, last_message_at: last.unwrap_or(meta.updated_at) },
-        now,
-    )?;
+    crate::post::capture::set_summary(conn, session, &text, covered, now)?;
     Ok(true)
 }
 
@@ -289,6 +282,12 @@ pub fn after_turn<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session:
             compact(&app, &data, &session, cut).await;
         }
         drop(hold);
+        if enabled(&data) {
+            let captured = data.conn().and_then(|c| crate::post::capture::capture(&c, &session, crate::commands::now_ms()));
+            if matches!(captured, Ok(Some(_))) {
+                state.search.agent_changed();
+            }
+        }
         let due = enabled(&data) && data.conn().ok().map(|c| due_after_turn(&c, &session, settings.summary_every).unwrap_or(false)).unwrap_or(false);
         if due {
             summarize(&app, &data, &session).await;
@@ -323,8 +322,7 @@ async fn sweep_profile<R: Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     }
 }
 
-fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Option<String> {
-    let when = chrono::DateTime::from_timestamp_millis(message.created_at).map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+pub fn message_body(message: &store::Message) -> Option<String> {
     if message.role == "user" {
         let text = message.content.get("text").and_then(Value::as_str).unwrap_or("").trim().to_string();
         let names: Vec<&str> = message
@@ -335,13 +333,13 @@ fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Optio
             .unwrap_or_default();
         let shown = if names.is_empty() { String::new() } else { crate::t!("ai.agent.summary.shown", names = names.join(", ")) };
         let body = [text, shown].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
-        (!body.is_empty()).then(|| format!("[{when}] {speaker}: {body}"))
+        (!body.is_empty()).then_some(body)
     } else {
         if !matches!(message.status.as_str(), "done" | "stopped") {
             return None;
         }
         if crate::chat::is_silent(&message.content) {
-            return Some(format!("[{when}] {persona}: {}", crate::t!("ai.agent.summary.silent")));
+            return Some(crate::t!("ai.agent.summary.silent"));
         }
         let text = message
             .content
@@ -353,8 +351,14 @@ fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Optio
         let wrote: Vec<String> = crate::chat::artifact_refs(&message.content).into_iter().map(|(_, title)| format!("«{title}»")).collect();
         let wrote = if wrote.is_empty() { String::new() } else { crate::t!("ai.agent.summary.wrote", titles = wrote.join(", ")) };
         let body = [text.to_string(), wrote].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
-        (!body.is_empty()).then(|| format!("[{when}] {persona}: {body}"))
+        (!body.is_empty()).then_some(body)
     }
+}
+
+fn speaker_line(message: &store::Message, speaker: &str, persona: &str) -> Option<String> {
+    let when = chrono::DateTime::from_timestamp_millis(message.created_at).map(|d| d.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+    let who = if message.role == "user" { speaker } else { persona };
+    message_body(message).map(|body| format!("[{when}] {who}: {body}"))
 }
 
 pub fn transcript(conn: &Connection, session: &str, persona: &str, after: i64, upto: i64) -> AppResult<String> {
@@ -557,7 +561,7 @@ mod tests {
             crate::tools::registry::set_enabled(&data, crate::tools::registry::MEMORY, true).unwrap();
             sweep(t.handle()).await;
             assert_eq!(parts(&data.conn().unwrap(), &quiet).unwrap().len(), 1, "an idle conversation gets its summary on the sweep");
-            assert!(crate::agent::summary_of(&data.conn().unwrap(), &quiet).unwrap().is_some());
+            assert!(crate::post::capture::summary_of(&data.conn().unwrap(), &quiet).unwrap().is_some());
         }
 
         #[test]
@@ -575,17 +579,17 @@ mod tests {
             assert_eq!(covered(&conn, &session).unwrap(), second);
             assert!(!sync_memory(&conn, &session, false, 32).unwrap(), "without create, no memory appears by itself");
             assert!(sync_memory(&conn, &session, true, 33).unwrap());
-            let memory = crate::agent::summary_of(&conn, &session).unwrap().unwrap();
-            assert_eq!(memory.content, "Selamlaştılar.\n\nKahve içtiler.");
+            let memory = crate::post::capture::summary_of(&conn, &session).unwrap().unwrap();
+            assert_eq!(memory, "Selamlaştılar.\n\nKahve içtiler.");
             replace_compact(&conn, &session, first, "Kısaca selam.", 34).unwrap();
             assert_eq!(compact_of(&conn, &session).unwrap().unwrap().content, "Kısaca selam.");
             assert_eq!(parts(&conn, &session).unwrap().iter().filter(|p| p.kind == "part").count(), 1, "parts the compact covers are folded into it");
             override_memory(&conn, &session, "Elle yazıldı.", 35).unwrap();
             sync_memory(&conn, &session, false, 36).unwrap();
-            assert_eq!(crate::agent::summary_of(&conn, &session).unwrap().unwrap().content, "Elle yazıldı.");
+            assert_eq!(crate::post::capture::summary_of(&conn, &session).unwrap().unwrap(), "Elle yazıldı.");
             drop_from(&conn, &session, 0).unwrap();
             assert!(!sync_memory(&conn, &session, false, 37).unwrap());
-            assert!(crate::agent::summary_of(&conn, &session).unwrap().is_none(), "rewinding to the start leaves no memory of it");
+            assert!(crate::post::capture::summary_of(&conn, &session).unwrap().is_none(), "rewinding to the start leaves no memory of it");
             assert!(idle_sessions(&conn, 100, 10).unwrap().contains(&session));
         }
 

@@ -363,6 +363,7 @@ impl Inner {
         crate::chat::clear_staging(&data, None);
         if let Ok(conn) = data.conn() {
             let _ = crate::agent::artifacts::mirror_all(&data, &conn);
+            let _ = crate::post::capture::carry_over(&conn, crate::tools::registry::agent_memory_enabled(&data), now_ms);
             let _ = crate::agent::drawings::sweep_orphan_files(&data, &conn);
             let _ = crate::agent::songs::sweep_orphan_files(&data, &conn);
             let _ = crate::tools::computer::checkpoints::sweep_held(&data, &conn);

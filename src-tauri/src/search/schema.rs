@@ -5,7 +5,27 @@ use crate::i18n::{t_in, Lang};
 pub const SCHEMA_VERSION: u32 = 4;
 
 pub const KESIT: &str = "kesit";
+pub const BEFORE: &str = "önce";
 pub const AFTER: &str = "sonra";
+
+pub fn kesit_fields() -> serde_json::Map<String, Value> {
+    json!({
+        "kesit": { "type": "keyword" },
+        "speaker": { "type": "keyword" },
+        "speaker_name": { "type": "keyword", "index": false },
+        "session_id": { "type": "keyword" },
+        "source": { "type": "keyword" }
+    })
+    .as_object()
+    .cloned()
+    .unwrap_or_default()
+}
+
+pub fn text_extra_fields() -> Value {
+    let mut fields = kesit_fields();
+    fields.insert("summary".into(), language_text());
+    Value::Object(fields)
+}
 
 pub fn after_snapshot() -> Value {
     json!({ "term": { KESIT: AFTER } })
@@ -145,7 +165,7 @@ pub fn text_meta(lang: Lang) -> Value {
 }
 
 pub fn text_index_body(lang: Lang) -> Value {
-    super::tags::with_mappings(json!({
+    let mut body = super::tags::with_mappings(json!({
         "settings": {
             "index": {
                 "number_of_shards": 1,
@@ -186,7 +206,11 @@ pub fn text_index_body(lang: Lang) -> Value {
             }
         },
         "aliases": {}
-    }))
+    }));
+    if let (Some(props), Value::Object(extra)) = (body.pointer_mut("/mappings/properties").and_then(Value::as_object_mut), text_extra_fields()) {
+        props.extend(extra);
+    }
+    body
 }
 
 #[cfg(test)]

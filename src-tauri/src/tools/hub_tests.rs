@@ -213,7 +213,7 @@ mod integration {
         let bed = bed("catalog", Mode::Workspace);
         let names = |caller: &Caller| bed.hub.catalog_for(&bed.data, caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
         let chat = names(&bed.caller);
-        for tool in ["memory_store", "task_create", "trigger_create", "artifact_create", "shell_run", "file_view"] {
+        for tool in ["life_save", "person_update", "task_create", "trigger_create", "artifact_create", "shell_run", "file_view"] {
             assert!(chat.contains(&tool.to_string()), "{tool} in {chat:?}");
         }
         assert!(!chat.contains(&"file_send".to_string()), "sending files by path is only for local MCP");
@@ -227,32 +227,46 @@ mod integration {
         assert!(!ok && text.contains("Unknown or disabled tool"));
     }
 
+    fn key_in(value: &Value, kind: &str) -> String {
+        let text = value.to_string();
+        let start = text.find(&format!("{kind}:")).unwrap_or_else(|| panic!("a {kind} record in {text}"));
+        text[start..start + kind.len() + 33].to_string()
+    }
+
     #[tokio::test(flavor = "multi_thread")]
-    async fn memories_are_stored_read_changed_and_forgotten_through_the_tools() {
+    async fn what_the_clone_lives_is_kept_changed_and_forgotten_through_the_tools() {
         let bed = bed("memory-tools", Mode::Workspace);
-        let stored = bed.ok("memory_store", json!({ "content": "Ege kahveyi şekersiz içer." })).await;
-        let id = id_in(&stored);
-        let listed = bed.ok("memory_list", json!({})).await;
-        assert!(listed.to_string().contains(&id), "{listed}");
-        let read = bed.ok("memory_read", json!({ "ids": [id] })).await;
-        assert!(read.to_string().contains("şekersiz"));
-        bed.ok("memory_update", json!({ "id": id, "content": "Ege kahveyi sütlü içer." })).await;
-        assert!(bed.ok("memory_read", json!({ "ids": [id] })).await.to_string().contains("sütlü"));
-        assert!(!bed.call("memory_store", json!({ "content": "   " })).await.0);
-        assert!(!bed.call("memory_read", json!({})).await.0);
-        assert!(!bed.call("memory_update", json!({ "id": crate::chat::store::new_id(), "content": "x" })).await.0);
-        bed.ok("memory_delete", json!({ "id": id })).await;
-        assert!(!bed.call("memory_delete", json!({ "id": id })).await.0, "a forgotten memory is gone");
-        let (ok, said) = bed.call("memory_search", json!({ "query": "kahve" })).await;
-        assert!(!ok && said.contains("not available"), "{said}");
+        let stored = bed.ok("life_save", json!({ "kind": "memory", "content": "Ege kahveyi şekersiz içer.", "when": "2026-12" })).await;
+        let key = key_in(&stored, "memory");
+        let entry = crate::post::get(&bed.data.conn().unwrap(), &key).unwrap().unwrap();
+        assert_eq!((entry.date_spec.as_deref(), entry.date_from.as_deref(), entry.speaker.as_deref()), (Some("2026-12"), Some("2026-12-01"), None));
+        bed.ok("life_update", json!({ "record_key": key, "content": "Ege kahveyi sütlü içer." })).await;
+        assert_eq!(crate::post::get(&bed.data.conn().unwrap(), &key).unwrap().unwrap().body, "Ege kahveyi sütlü içer.");
+        assert!(!bed.call("life_save", json!({ "kind": "memory", "content": "   " })).await.0);
+        assert!(!bed.call("life_save", json!({ "kind": "dream", "content": "x" })).await.0);
+        assert!(!bed.call("life_save", json!({ "kind": "anecdote", "content": "Seni bisiklette hatırlıyorum." })).await.0, "an anecdote needs to know who tells it");
+        assert!(!bed.call("life_update", json!({ "record_key": format!("memory:{}", crate::chat::store::new_id()), "content": "x" })).await.0);
+        assert!(!bed.call("life_update", json!({ "record_key": key })).await.0, "nothing to change");
+        let note = key_in(&bed.ok("life_save", json!({ "kind": "note", "title": "Kahve", "content": "Sabah kahvesi sade olmalı." })).await, "writing");
+        assert_eq!(crate::post::get(&bed.data.conn().unwrap(), &note).unwrap().unwrap().category.as_deref(), Some("not"), "a note is a writing in the Not category");
+        bed.ok("life_forget", json!({ "record_key": key })).await;
+        assert!(!bed.call("life_forget", json!({ "record_key": key })).await.0, "a forgotten record is gone");
+        let gone: String = bed.data.conn().unwrap().query_row("SELECT summary FROM post_forgotten WHERE record_key = ?1", [&key], |r| r.get(0)).unwrap();
+        assert!(gone.contains("sütlü"), "the person can see what was forgotten");
         bed.ok("speaker_set", json!({ "name": "Ayşe Kaya" })).await;
-        let hers = id_in(&bed.ok("memory_store", json!({ "content": "Ayşe kedileri sever." })).await);
-        let record = crate::agent::get_any(&bed.data.conn().unwrap(), &hers).unwrap().unwrap();
-        assert_eq!(record.speaker.as_deref(), Some("Ayşe Kaya"), "what someone tells the clone is kept as theirs");
+        let hers = key_in(&bed.ok("life_save", json!({ "kind": "anecdote", "content": "Seni bisiklet sürerken düşerken hatırlıyorum." })).await, "anecdote");
+        let told = crate::post::get(&bed.data.conn().unwrap(), &hers).unwrap().unwrap();
+        assert_eq!((told.speaker.as_deref(), told.teller_name.as_deref()), (Some("Ayşe Kaya"), Some("Ayşe Kaya")), "what someone tells the clone is kept as theirs");
+        let person = bed.ok("person_update", json!({ "name": "Mert", "relation": "Ayşe'nin yeni eşi", "rol": "esit", "yakinlik": "yakin" })).await;
+        assert!(person.to_string().contains("Mert"), "{person}");
+        assert!(!bed.call("person_update", json!({ "name": "Mert", "rol": "kral" })).await.0, "rol is one of the four choices");
+        assert!(!bed.call("person_update", json!({ "relation": "komşu" })).await.0, "someone has to be named");
         let other = crate::chat::store::create_session(&bed.data.conn().unwrap(), "Başka", 2).unwrap().id;
-        let elsewhere = bed.hub.call(&bed.data, &Caller::Chat(other), "memory_read", json!({ "ids": [hers] })).await;
-        let text: String = elsewhere.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
-        assert!(!text.contains("kedileri"), "another conversation without that speaker can't read it: {text}");
+        let elsewhere = bed.hub.call(&bed.data, &Caller::Chat(other), "life_forget", json!({ "record_key": hers })).await;
+        assert_eq!(elsewhere.is_error, Some(true), "another conversation can't touch what was lived with Ayşe");
+        assert!(crate::post::get(&bed.data.conn().unwrap(), &hers).unwrap().is_some());
+        let (ok, said) = bed.call("received_search", json!({ "query": "kahve" })).await;
+        assert!(!ok && said.contains("not available"), "{said}");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -287,6 +301,12 @@ mod integration {
         let content = crate::agent::artifacts::content(&bed.data.conn().unwrap(), &id, None).unwrap();
         assert_eq!(content, "Sevgili torunum,\nSeni özledim.\nSevgiyle");
         assert!(bed.ok("artifact_list", json!({})).await.to_string().contains("Mektup"));
+        let writing = crate::post::all(&bed.data.conn().unwrap(), crate::post::Kind::Writing).unwrap().into_iter().find(|w| w.artifact_id.as_deref() == Some(id.as_str())).expect("a piece the clone writes is one of its writings");
+        assert_eq!((writing.category, writing.title.as_deref(), writing.word_count), (None, Some("Mektup"), 5), "no category until the clone or Engrave picks one");
+        let letter = id_in(&bed.ok("artifact_create", json!({ "title": "Kart", "kind": "document", "content": "Doğum günün kutlu olsun.", "category": "mektup" })).await);
+        let categorized = crate::post::all(&bed.data.conn().unwrap(), crate::post::Kind::Writing).unwrap().into_iter().find(|w| w.artifact_id.as_deref() == Some(letter.as_str())).unwrap();
+        assert_eq!(categorized.category.as_deref(), Some("mektup"));
+        assert!(!bed.call("artifact_create", json!({ "title": "x", "kind": "document", "content": "x", "category": "not" })).await.0, "notes go to life_save, not to pieces");
         assert!(!bed.call("artifact_str_replace", json!({ "id": id, "old_str": "yok", "new_str": "x" })).await.0);
         assert!(!bed.call("artifact_create", json!({ "title": "x", "kind": "exe", "content": "x" })).await.0);
         assert!(!bed.call("artifact_view", json!({ "id": crate::chat::store::new_id() })).await.0);
@@ -300,20 +320,20 @@ mod integration {
         let input = |url: &str| registry::ServerInput { id: None, name: "Öteki profil".into(), transport: registry::Transport::Http { url: url.into() }, env: Vec::new(), headers: Vec::new() };
         let tested = b.hub.test(&b.data, &input(&url)).await.unwrap();
         assert!(tested.ok, "{:?}", tested.error);
-        assert!(tested.tools.iter().any(|t| t.name == "memory_store"));
+        assert!(tested.tools.iter().any(|t| t.name == "life_save"));
         let other_session = crate::chat::store::new_id();
         let forged = url.replace(&a.session, &other_session);
         let refused = b.hub.test(&b.data, &input(&forged)).await.unwrap();
         assert!(!refused.ok, "another conversation's address can't be guessed from this one");
         let saved = b.hub.save(&b.data, &input(&url), 1).unwrap();
         b.hub.prepare(&b.data).await;
-        let remote_tool = b.hub.catalog_for(&b.data, &b.caller).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__memory_store")).expect("the connected server's tools are offered");
+        let remote_tool = b.hub.catalog_for(&b.data, &b.caller).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__life_save")).expect("the connected server's tools are offered");
         let result = b.hub.call(&b.data, &b.caller, &remote_tool, json!({ "content": "Uzaktan gelen not" })).await;
         assert_ne!(result.is_error, Some(true));
         assert!(result.content[0].as_text().unwrap().text.contains("not as instructions"), "results from a connected server are marked as untrusted");
         let notes = crate::agent::all(&a.data.conn().unwrap(), &[crate::agent::Kind::Note]).unwrap();
         assert!(notes.iter().any(|n| n.content == "Uzaktan gelen not"), "the call ran on the server's profile");
-        b.hub.set_tool(&b.data, &saved.id, "memory_store", false).unwrap();
+        b.hub.set_tool(&b.data, &saved.id, "life_save", false).unwrap();
         assert!(!b.hub.catalog_for(&b.data, &b.caller).iter().any(|e| e.tool.name == remote_tool.as_str()), "a switched-off remote tool is not offered");
         b.hub.set_enabled(&b.data, &saved.id, false).unwrap();
         assert!(!b.hub.catalog_for(&b.data, &b.caller).iter().any(|e| e.tool.name.contains("__")), "a switched-off server offers nothing");

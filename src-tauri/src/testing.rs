@@ -108,6 +108,15 @@ impl Deref for TempData {
     }
 }
 
+pub fn chat_turn(conn: &rusqlite::Connection, session: &str, text: &str, reply: &str, at: i64) -> i64 {
+    use crate::chat::store;
+    store::insert_message(conn, store::NewMessage { session_id: session, role: "user", content: &serde_json::json!({ "text": text }), status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+    let assistant = store::insert_message(conn, store::NewMessage { session_id: session, role: "assistant", content: &serde_json::json!({ "blocks": [] }), status: "streaming", parent_session: None, model: None, provider: None, now: at }).unwrap();
+    let content = serde_json::json!({ "blocks": [{ "type": "text", "text": reply }] });
+    store::finish_message(conn, &assistant.id, store::Finish { content: &content, status: "done", error: None, engine_session: None, usage: None, now: at }).unwrap();
+    assistant.seq
+}
+
 pub fn temp_data(tag: &str) -> TempData {
     TempData::new(tag)
 }

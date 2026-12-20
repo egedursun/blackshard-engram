@@ -45,7 +45,7 @@ pub fn contacts(conn: &Connection) -> AppResult<Vec<Contact>> {
                 continue;
             }
             lines.push(crate::t!("ai.collective.contact.you_wrote", specters = list.join(", "), chat = title.unwrap_or_default()));
-            let summary: Option<String> = conn.query_row("SELECT content FROM agent_memory WHERE kind = 'summary' AND session_id = ?1 AND speaker_key IS NULL", params![session], |r| r.get(0)).optional()?;
+            let summary: Option<String> = conn.query_row("SELECT summary FROM post_experiences WHERE session_id = ?1 AND speaker_key IS NULL AND summary IS NOT NULL", params![session], |r| r.get(0)).optional()?;
             if let Some(summary) = summary {
                 lines.push(crate::t!("ai.collective.contact.summary", text = summary.chars().take(2000).collect::<String>()));
             }
