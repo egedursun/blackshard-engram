@@ -5,7 +5,7 @@ import { api, fileUrl, type AnswerDto, type MemoryDto } from "@/lib/api";
 import { formatClock, formatInteger } from "@/lib/format";
 import { memoryLabel } from "@/lib/memory-when";
 import { isPreview } from "@/lib/preview-flag";
-import { QUESTION_BY_ID } from "@/lib/questions";
+import { QUESTION_BY_ID, questionNumber } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { Pagination } from "@/components/ui/pagination";
@@ -68,7 +68,7 @@ export function buildCandidates(answers: Record<string, AnswerDto>, memories: Me
       id: `answer:${a.questionId}`,
       kind: "answer",
       key: a.questionId,
-      label: a.questionId,
+      label: questionNumber(a.questionId),
       context: QUESTION_BY_ID.get(a.questionId)?.text ?? null,
       text: a.editedText ?? a.rawText,
       durationMs: a.durationMs,
@@ -301,24 +301,6 @@ export function VoiceReferencePicker({
                     onClick={() => onSelect(c)}
                     className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                   >
-                    <span className={cn("min-w-0 flex-1 space-y-1", unusable && "opacity-55")}>
-                      <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5 text-foreground/90">
-                          {c.kind === "answer" ? (
-                            <MessagesSquare className="size-3.5 text-brand-cyan" aria-hidden="true" />
-                          ) : (
-                            <BookHeart className="size-3.5 text-brand-pink" aria-hidden="true" />
-                          )}
-                          <span className={cn(c.kind === "answer" && "font-mono")}>{c.label}</span>
-                        </span>
-                        <span className="tabular-nums">{formatClock(c.durationMs)}</span>
-                        {(c.fit === "short" || c.fit === "tooShort") && <FitChip fit={c.fit} />}
-                      </span>
-                      {c.context && <span className="line-clamp-1 block text-[12.5px] text-muted-foreground">{c.context}</span>}
-                      <span className={cn("line-clamp-2 block text-[13.5px] leading-5", c.text ? "text-foreground/90" : "text-muted-foreground italic")}>
-                        {c.text ?? t.voice.picker.noText}
-                      </span>
-                    </span>
                     <span
                       aria-hidden="true"
                       className={cn(
@@ -327,6 +309,24 @@ export function VoiceReferencePicker({
                       )}
                     >
                       {selected && <Check className="size-3" strokeWidth={3} />}
+                    </span>
+                    <span className={cn("min-w-0 flex-1 space-y-1", unusable && "opacity-55")}>
+                      <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 text-foreground/90">
+                          {c.kind === "answer" ? (
+                            <MessagesSquare className="size-3.5 text-brand-cyan" aria-hidden="true" />
+                          ) : (
+                            <BookHeart className="size-3.5 text-brand-pink" aria-hidden="true" />
+                          )}
+                          <span>{c.label}</span>
+                        </span>
+                        <span className="tabular-nums">{formatClock(c.durationMs)}</span>
+                        {(c.fit === "short" || c.fit === "tooShort") && <FitChip fit={c.fit} />}
+                      </span>
+                      {c.context && <span className="line-clamp-1 block text-[12.5px] text-muted-foreground">{c.context}</span>}
+                      <span className={cn("line-clamp-2 block text-[13.5px] leading-5", c.text ? "text-foreground/90" : "text-muted-foreground italic")}>
+                        {c.text ?? t.voice.picker.noText}
+                      </span>
                     </span>
                   </button>
                 </li>
