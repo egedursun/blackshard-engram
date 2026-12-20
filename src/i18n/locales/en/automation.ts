@@ -86,7 +86,7 @@ export const automation: Messages["automation"] = {
     kinds: { at: "Once", cron: "Schedule", webhook: "Web address", folder: "Folder", watch: "Watch" },
     kindHints: {
       at: "Runs once on the day and time you choose.",
-      cron: "Runs on the schedule of a cron expression, in local time.",
+      cron: "Runs again and again on the schedule you choose, in local time.",
       webhook: "Once it's set up, it gets a secret web address of its own. It runs when another program sends a POST request to that address; what was sent is added to the event.",
       folder: "Runs when files are added, changed or removed in the folder.",
       watch: "A command runs in the background, or a WebSocket address is listened to; every new line or message is an event. Events wake your digital twin at most once a minute, gathered together. When the command ends, so does the watch.",
@@ -188,7 +188,7 @@ export const automation: Messages["automation"] = {
     description: "Say when it runs and what your digital clone should do then.",
     name: "Name",
     namePlaceholder: "For example Morning summary",
-    kind: "When",
+    kind: "Trigger",
     at: "Day and time",
     cronPlaceholder: "0 9 * * 1-5",
     schedule: {

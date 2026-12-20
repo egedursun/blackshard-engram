@@ -84,7 +84,7 @@ export const automation = {
     kinds: { at: "Bir kez", cron: "Düzenli", webhook: "Web adresi", folder: "Klasör", watch: "İzleme" },
     kindHints: {
       at: "Seçtiğin gün ve saatte bir kez çalışır.",
-      cron: "Cron ifadesiyle belirlenen düzende çalışır; saatler yerel saattir.",
+      cron: "Seçtiğin düzende tekrar tekrar çalışır; saatler yerel saattir.",
       webhook: "Kurulunca bu tetikleyiciye özel, gizli bir web adresi oluşur. Başka bir program o adrese POST isteği gönderdiğinde çalışır; gönderilen içerik olaya eklenir.",
       folder: "Klasöre dosya eklendiğinde, değiştiğinde ya da silindiğinde çalışır.",
       watch: "Arka planda bir komut çalışır ya da bir WebSocket adresi dinlenir; her yeni satır ya da mesaj bir olaydır. Olaylar dijital ikizini en fazla dakikada bir, toplu halde uyandırır. Komut biterse izleme de biter.",
@@ -186,7 +186,7 @@ export const automation = {
     description: "Ne zaman çalışacağını ve dijital ikizinin o zaman ne yapacağını yaz.",
     name: "Ad",
     namePlaceholder: "Örneğin Sabah özeti",
-    kind: "Ne zaman",
+    kind: "Ne olunca",
     at: "Gün ve saat",
     cronPlaceholder: "0 9 * * 1-5",
     schedule: {

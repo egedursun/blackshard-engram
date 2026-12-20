@@ -239,7 +239,7 @@ function TriggerDetail({ trigger, act, onOpenChat, onEdit, onDelete }: { trigger
             { label: L.facts.runs, value: String(trigger.runs) },
           ]}
         />
-        {schedule && trigger.kind === "cron" && <CronFields expr={schedule} />}
+        {schedule && trigger.kind === "cron" && !describeCron(schedule) && <CronFields expr={schedule} />}
         {schedule && (trigger.kind === "watch" || trigger.kind === "folder") && (
           <Block title={L.facts.watched}>
             <CodeBlock code={schedule} lang={trigger.kind === "watch" && trigger.spec.command ? "bash" : null} wrap />
