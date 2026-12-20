@@ -24,7 +24,7 @@ const L = () => t.chat.artifacts;
 
 async function openLibrary() {
   render(<ChatPage profileId={PROFILE_ID} name="Elif" photos={[]} voiceClone={null} faceStatus={null} onOpenTasks={() => undefined} />);
-  await userEvent.click(await screen.findByRole("button", { name: L().open }));
+  await userEvent.click(await screen.findByRole("button", { name: L().library }));
   return screen.findByRole("region", { name: L().library });
 }
 
@@ -95,7 +95,7 @@ describe("artifacts", () => {
     const box = within(panel).getByRole("textbox", { name: doc.title });
     await userEvent.type(box, " Sevgiyle.");
     expect(within(panel).getByText(L().unsaved)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: L().open }));
+    await userEvent.click(screen.getByRole("button", { name: L().library }));
     const ask = await screen.findByRole("alertdialog");
     expect(ask).toHaveTextContent(L().discardTitle);
     await userEvent.click(within(ask).getByRole("button", { name: t.common.cancel }));
