@@ -36,6 +36,7 @@ pub enum Job {
     Import,
     Generation,
     Dna,
+    Sync,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -412,5 +413,6 @@ mod tests {
         assert_eq!(json["installWhenReady"], false);
         assert_eq!(serde_json::to_value(Failure::Signature).unwrap(), "signature");
         assert_eq!(serde_json::to_value(Job::Dna).unwrap(), "dna");
+        assert_eq!(serde_json::to_value(Job::Sync).unwrap(), "sync");
     }
 }

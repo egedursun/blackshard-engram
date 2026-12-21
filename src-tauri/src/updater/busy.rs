@@ -16,6 +16,7 @@ pub fn running_in(state: &AppState) -> Option<Job> {
         (Job::Generation, inner.image_engine.busy() || inner.music_engine.busy()),
         (Job::Clone, inner.voice_engine.busy() || inner.face_engine.busy() || inner.body_engine.busy() || inner.talk_engine.busy()),
         (Job::Import, inner.experiences.busy() || crate::engram::busy() || inner.perception_engine.busy()),
+        (Job::Sync, crate::collective::any_running()),
         (
             Job::Download,
             flag(&inner.downloading)

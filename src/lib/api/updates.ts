@@ -2,7 +2,7 @@ import { call, subscribe } from "./core";
 
 export type UpdatePhase = "idle" | "off" | "checking" | "current" | "available" | "downloading" | "ready" | "installing" | "failed";
 export type UpdateFailure = "offline" | "server" | "signature" | "disk" | "install" | "address";
-export type UpdateJob = "engrave" | "download" | "clone" | "import" | "generation" | "dna";
+export type UpdateJob = "engrave" | "download" | "clone" | "import" | "generation" | "dna" | "sync";
 export type UpdateManaged = "official" | "organization" | "off" | "unconfigured";
 
 export interface UpdateStatus {

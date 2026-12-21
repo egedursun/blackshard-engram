@@ -5,6 +5,26 @@ import { api, type UpdateStatus } from "@/lib/api";
 let status: UpdateStatus | null = null;
 let stop: (() => void) | null = null;
 const listeners = new Set<() => void>();
+let rows = 0;
+const rowListeners = new Set<() => void>();
+
+function subscribeRows(listener: () => void) {
+  rowListeners.add(listener);
+  return () => rowListeners.delete(listener);
+}
+
+export function showRow(): () => void {
+  rows += 1;
+  for (const l of rowListeners) l();
+  return () => {
+    rows -= 1;
+    for (const l of rowListeners) l();
+  };
+}
+
+export function useRowShown(): boolean {
+  return useSyncExternalStore(subscribeRows, () => rows > 0);
+}
 
 function set(next: UpdateStatus) {
   status = next;

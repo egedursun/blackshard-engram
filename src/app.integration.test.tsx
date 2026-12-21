@@ -58,7 +58,10 @@ describe("app start", () => {
       expect(screen.getByText(t.updates.gate.installing)).toBeInTheDocument();
       await fire("updates://status", { ...ready, phase: "ready", version: "0.6.0", failure: "disk", asked: true });
       expect(screen.getByText(t.updates.failures.disk)).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: new RegExp(t.common.retry) }));
+      expect(screen.queryByRole("button", { name: new RegExp(t.common.retry) })).not.toBeInTheDocument();
+      const calls = commandCalls("updates_install").length;
+      await user.click(screen.getByRole("button", { name: new RegExp(t.updates.gate.now) }));
+      expect(commandCalls("updates_install").length).toBe(calls + 1);
       await fire("updates://status", { ...ready, phase: "current" });
       expect(screen.getByText(t.updates.gate.current)).toBeInTheDocument();
       await fire("updates://status", { ...ready, phase: "available", version: "0.6.0", selfUpdate: false });

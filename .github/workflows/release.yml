@@ -376,6 +376,115 @@ jobs:
             --data-binary "@$OUT/$FILE" \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$FILE" > /dev/null
 
+  updater-e2e:
+    name: Updater end to end (${{ matrix.name }})
+    if: github.event_name != 'push'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux AppImage
+            os: ubuntu-24.04
+            bundle: appimage
+          - name: Windows NSIS
+            os: windows-latest
+            bundle: nsis
+          - name: macOS app
+            os: macos-latest
+            bundle: app
+    env:
+      BLACKSHARD_DEFAULT_UPDATE_URL: ""
+      BLACKSHARD_DEFAULT_COLLECTIVE_URL: ""
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          prefix-key: v1-updater-e2e
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake clang libclang-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf libasound2-dev libpipewire-0.3-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev libfuse2t64 xvfb dbus-x11 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          & "$root\vcpkg.exe" install zlib:x64-windows-static-md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lib = Join-Path $root "installed\x64-windows-static-md\lib"
+          $known = "zlibstatic.lib", "zlib.lib", "zs.lib", "z.lib" | Where-Object { Test-Path (Join-Path $lib $_) }
+          if (-not $known) {
+            $found = Get-ChildItem $lib -Filter *.lib | Where-Object { $_.Name -match "z" } | Select-Object -First 1
+            if (-not $found) { throw "vcpkg did not produce a static zlib library in $lib" }
+            Copy-Item $found.FullName (Join-Path $lib "zlib.lib")
+          }
+          "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - run: npm ci
+
+      - name: Build version N and N+1 with a throwaway updater key
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/updater-e2e"
+          mkdir -p "$work/old" "$work/new"
+          npx tauri signer generate --ci -p "" -w "$work/e2e.key" > /dev/null
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$work/e2e.key")"
+          export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+          config="$(node -e 'const fs=require("fs");process.stdout.write(JSON.stringify({identifier:"com.blackshard.updater-e2e",bundle:{createUpdaterArtifacts:true,externalBin:null,resources:null},plugins:{updater:{pubkey:fs.readFileSync(process.argv[1],"utf8").trim()}}}))' "$work/e2e.key.pub")"
+          from="$(node -p "require('./package.json').version")"
+          to="$(node -p "const [a,b,c]=require('./package.json').version.split('.').map(Number);[a,b,c+1].join('.')")"
+          bundle_dir="src-tauri/target/release/bundle"
+          npm version "$to" --no-git-tag-version --allow-same-version > /dev/null
+          npx tauri build --bundles ${{ matrix.bundle }} --config "$config"
+          find "$bundle_dir" -maxdepth 2 \( -name "*.app.tar.gz*" -o -name "*-setup.exe*" -o -name "*.AppImage*" \) -exec cp {} "$work/new/" \;
+          git checkout -- package.json package-lock.json
+          npx tauri build --bundles ${{ matrix.bundle }} --config "$config"
+          case "${{ matrix.bundle }}" in
+            app) ditto "$bundle_dir/macos/BlackShard.app" "$work/old/BlackShard.app"; old="$work/old/BlackShard.app" ;;
+            appimage) cp "$bundle_dir"/appimage/*_"$from"_*.AppImage "$work/old/"; old="$(ls "$work"/old/*.AppImage)" ;;
+            nsis) cp "$bundle_dir"/nsis/*_"$from"_*-setup.exe "$work/old/"; old="$(ls "$work"/old/*-setup.exe)" ;;
+          esac
+          ls -l "$work/old" "$work/new"
+          { echo "E2E_WORK=$work"; echo "E2E_OLD=$old"; echo "E2E_FROM=$from"; echo "E2E_TO=$to"; } >> "$GITHUB_ENV"
+
+      - name: Update N to N+1 from a local server
+        shell: bash
+        run: |
+          set -euo pipefail
+          run=(node scripts/release/updater-e2e.mjs --old "$E2E_OLD" --new "$E2E_WORK/new" --from "$E2E_FROM" --to "$E2E_TO" --identifier com.blackshard.updater-e2e --work "$E2E_WORK/run")
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a dbus-run-session -- "${run[@]}"
+          else
+            "${run[@]}"
+          fi
+
+      - name: Keep the run log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: updater-e2e-${{ matrix.bundle }}
+          path: |
+            ${{ env.E2E_WORK }}/run/result.json
+            ${{ env.E2E_WORK }}/run/*.log
+          if-no-files-found: ignore
+
   updater-manifest:
     name: Assemble and check the updater manifest
     needs: [release, build]

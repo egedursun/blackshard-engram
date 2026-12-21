@@ -33,7 +33,7 @@ describe("updates row", () => {
       expect(await screen.findByText(t.updates.row.title)).toBeInTheDocument();
       expect(screen.getByText(t.updates.row.current, { exact: false })).toBeInTheDocument();
       expect(screen.getByText(t.updates.row.lastCheck(t.format.minutesAgo("5")), { exact: false })).toBeInTheDocument();
-      expect(screen.getByText(t.updates.row.automatic)).toBeInTheDocument();
+      expect(screen.queryByText(t.updates.row.manual)).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: new RegExp(t.updates.row.check) }));
       expect(commandCalls("updates_check").length).toBeGreaterThan(0);
       expect(await screen.findByRole("button", { name: new RegExp(t.updates.row.checking) })).toBeDisabled();
@@ -81,6 +81,7 @@ describe("updates row", () => {
       const view = show(status({ phase: "available", selfUpdate: false, version: "0.6.0" }));
       expect(await screen.findByText(t.updates.row.available("0.6.0"), { exact: false })).toBeInTheDocument();
       expect(screen.getByText(t.updates.row.manual)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: new RegExp(t.updates.row.check) })).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: new RegExp(t.updates.notice.openPage) }));
       await waitFor(() => expect(commandCalls("plugin:opener|open_url").at(-1)?.args).toMatchObject({ url: PAGE }));
       view.unmount();
@@ -95,7 +96,7 @@ describe("updates row", () => {
       expect(screen.queryByRole("button", { name: new RegExp(t.updates.row.check) })).not.toBeInTheDocument();
       off.unmount();
       const own = show(status({ managed: "organization" }));
-      expect(await screen.findByText(`${t.updates.row.organization} ${t.updates.row.automatic}`)).toBeInTheDocument();
+      expect(await screen.findByText(t.updates.row.organization)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: new RegExp(t.updates.row.check) })).toBeEnabled();
       own.unmount();
       const wrong = show(status({ phase: "failed", managed: "organization", failure: "address", asked: true }));
@@ -112,7 +113,8 @@ describe("updates row", () => {
     inLanguages(async () => {
       const view = show(status({ phase: "ready", version: "0.6.0", failure: "install", asked: true }));
       expect(await screen.findByText(t.updates.failures.install)).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: new RegExp(t.common.retry) }));
+      expect(screen.queryByRole("button", { name: new RegExp(t.common.retry) })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: new RegExp(t.updates.notice.restart) }));
       expect(commandCalls("updates_install").length).toBeGreaterThan(0);
       view.unmount();
     }),
