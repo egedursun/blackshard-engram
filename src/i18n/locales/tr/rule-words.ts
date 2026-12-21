@@ -19,3 +19,7 @@ export const PAYOUT_CAP = (100 / RULES.ownerSharePercent).toLocaleString(
 );
 export const COMMISSION = 100 - RULES.ownerSharePercent;
 export const RATING_RANGE = `${RULES.ratingMin} ile ${RULES.ratingMax}`;
+const updateMinutes: number = LOCAL_RULES.updateFirstMinutes;
+const updateHours: number = LOCAL_RULES.updateEveryHours;
+export const UPDATE_FIRST = `${updateMinutes} dakika`;
+export const UPDATE_EVERY = updateHours === 1 ? "saatte bir" : `${updateHours} saatte bir`;

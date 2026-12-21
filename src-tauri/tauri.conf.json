@@ -131,5 +131,15 @@
     "longDescription": "BlackShard carries your consciousness and persona (your voice, your face, the way you think and feel, your memories) into a digital clone that runs on your own computer. Answer questions, record memories, import conversations and writings, clone your voice and face, and talk with your clone. Everything stays on your device unless you choose otherwise.",
     "homepage": "https://egedursun.github.io/blackshard-engram",
     "license": "Apache-2.0"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYzMjM1MDgyNjEwRTdCQjEKUldTeGV3NWhnbEFqWXpjbFd1eFVMTkJIem9USUVNR1paczNuRHEzT0NwbnZicisrZlBXVXZCcm4K",
+      "requireSignedVersion": true,
+      "dangerousInsecureTransportProtocol": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

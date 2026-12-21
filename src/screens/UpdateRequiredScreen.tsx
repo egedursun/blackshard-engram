@@ -1,12 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Download, Power } from "lucide-react";
+import { ArrowUpRight, Download, LoaderCircle, Power, RotateCw } from "lucide-react";
 
-import { api } from "@/lib/api";
+import { api, type UpdateStatus } from "@/lib/api";
 import { t } from "@/i18n";
 import { isRemote } from "@/lib/preview-flag";
+import { percentOf, updates, useUpdates } from "@/lib/use-updates";
 import { Aurora } from "@/components/ambient";
 import { ShardMark } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { InlineError } from "@/components/ui/inline-error";
+import { Progress } from "@/components/ui/progress";
+import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 
 export function UpdateGate({ children }: { children: ReactNode }) {
   const [newer, setNewer] = useState<boolean | null>(isRemote ? false : null);
@@ -28,8 +32,45 @@ export function UpdateGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function progressLine(s: UpdateStatus, started: boolean): string | null {
+  const G = t.updates.gate;
+  if (s.managed === "off" || s.managed === "unconfigured") return G.off;
+  if (!started) return null;
+  const percent = percentOf(s);
+  switch (s.phase) {
+    case "checking":
+      return G.checking;
+    case "downloading":
+      return percent === null ? G.downloading : G.downloadingPercent(percent);
+    case "ready":
+      return s.failure ? null : G.waiting;
+    case "installing":
+      return G.installing;
+    case "current":
+      return G.current;
+    case "available":
+      return s.page ? t.updates.notice.availableBody(s.version ?? "") : t.updates.notice.availableManaged(s.version ?? "");
+    default:
+      return null;
+  }
+}
+
 function UpdateRequiredScreen() {
   const L = t.profiles.newerData;
+  const G = t.updates.gate;
+  const status = useUpdates();
+  const link = useOpenLink();
+  const [started, setStarted] = useState(false);
+  const managed = status?.managed === "off" || status?.managed === "unconfigured";
+  const working = status !== null && ["checking", "downloading", "installing"].includes(status.phase);
+  const line = status ? progressLine(status, started) : null;
+  const failure = status?.failure && (started || status.asked) ? t.updates.failures[status.failure] : null;
+  const percent = status ? percentOf(status) : null;
+  const start = () => {
+    setStarted(true);
+    void updates.install();
+  };
+
   return (
     <div className="relative grid h-full place-items-center overflow-hidden px-6">
       <Aurora />
@@ -43,9 +84,35 @@ function UpdateRequiredScreen() {
           <Download className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {L.hint}
         </p>
-        <Button variant="outline" className="mt-6" onClick={() => void api.quitNow().catch(() => undefined)}>
-          <Power /> {L.quit}
-        </Button>
+        {(line || (started && status?.phase === "downloading")) && (
+          <div className="mt-4 space-y-2 text-left" aria-live="polite">
+            {line && (
+              <p className="flex items-center gap-2 text-[13px] leading-5 text-foreground/85">
+                {working && <LoaderCircle className="size-3.5 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />}
+                {line}
+              </p>
+            )}
+            {status?.phase === "downloading" && <Progress value={percent ?? 0} aria-label={G.downloading} />}
+          </div>
+        )}
+        {failure && <InlineError className="mt-4 justify-center text-left" message={failure} onRetry={start} />}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <Button variant="outline" onClick={() => void api.quitNow().catch(() => undefined)}>
+            <Power /> {L.quit}
+          </Button>
+          {status?.phase === "available" && status.page ? (
+            <Button onClick={() => link.open(status.page, ["https:"])}>
+              {t.updates.notice.openPage} <ArrowUpRight />
+            </Button>
+          ) : (
+            !managed && (
+              <Button disabled={!status || working} onClick={start}>
+                {working ? <LoaderCircle className="animate-spin" /> : <RotateCw />} {G.now}
+              </Button>
+            )
+          )}
+        </div>
+        <LinkFailed show={link.failed !== null} />
       </div>
     </div>
   );

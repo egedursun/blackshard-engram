@@ -103,6 +103,7 @@ IPC şartnamesi üretilir, asla elle düzenlenmez. Bir komut ekledikten ya da de
 
 - **CI** (`.github/workflows/ci.yml`) her push ve pull request için arayüzün tip denetimini yapar ve onu derler; clippy ve testleri macOS, Linux ve Windows'ta çalıştırır.
 - **Sürümler** (`.github/workflows/release.yml`) bir `v*` etiketi gönderildiğinde çalışır. Yardımcı süreçleri ve macOS (Apple Silicon), Linux (x64) ve Windows (x64) kurulum dosyalarını derler ve taslak bir sürüme ekler.
+- **Güncelleme paketleri.** `TAURI_SIGNING_PRIVATE_KEY` ve `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` gizli değişkenleri varken sürüm güncelleme paketlerini de derleyip imzalar ve `latest.json` yayımlar; etiketli derleme bunlar olmadan durur. Derlemeler deponun `releases/latest/download/latest.json` adresini `BLACKSHARD_DEFAULT_UPDATE_URL` olarak taşır. Bkz. [Güncellemeler](updates.md#sürümler).
 - **İmzalama.** Şu depo gizli değişkenleri tanımlandığında macOS imzalama ve onaylama (notarization) kendiliğinden açılır: `APPLE_CERTIFICATE` (base64 `.p12`), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (uygulamaya özel şifre) ve `APPLE_TEAM_ID`. Bunlar olmadan derlemeler imzasızdır.
 
 ## Sürümleme
@@ -123,4 +124,4 @@ BlackShard [Anlamsal Sürümleme](https://semver.org/lang/tr/) kurallarını izl
 1. Yeni sürümü ayarla (örneğin `npm version 0.2.0 --no-git-tag-version`) ve `npm run docs:api` çalıştır.
 2. [`CHANGELOG.md`](../../CHANGELOG.md) dosyasında **Unreleased** altındaki maddeleri yeni sürümün bölümüne taşı.
 3. Değişiklikleri işle (commit), ardından eşleşen bir etiket gönder: `git tag v0.2.0 && git push origin v0.2.0`. Etiket ile `package.json` uyuşmazsa iş akışı durur.
-4. İş akışının bitmesini bekle, GitHub'daki taslak sürümü gözden geçir ve yayınla.
+4. İş akışının bitmesini bekle, GitHub'daki taslak sürümü gözden geçir ve yayınla. Kurulu kopyalar yeni sürümü yayımlandığı anda görür, çünkü `latest/download/latest.json` en son yayımlanan sürümü izler.

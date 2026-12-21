@@ -497,6 +497,10 @@
         "q": "Do I need an internet connection?",
         "a": "Only the first time, to download what each feature needs. After that, everything works offline except cloud chat and, if you turn them on, web search and page reading."
       },
+      "updates": {
+        "q": "How does BlackShard keep itself current?",
+        "a": "Quietly, and only with your consent. When a new version is out, the app downloads it in the background, confirms from its signature that it truly comes from BlackShard, and asks you once it's ready: restart now, or let it wait until the app next closes. Your engram, your memories and your models stay as they are, and nothing is cut short while work is underway. On a computer your organisation manages, your organisation decides how updates arrive."
+      },
       "connect": {
         "q": "Can I use my clone in other apps or AI tools?",
         "a": "Yes. With the OpenAI-compatible API, your clone answers with its own model in Open WebUI, LibreChat or your own programs. With MCP, an AI tool such as Claude, Cursor, VS Code or Codex connects to your engram, and either becomes you or tells your life from your memory. You turn both on in the app's chat settings."

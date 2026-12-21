@@ -256,6 +256,10 @@ chmod +x BlackShard_<version>_amd64.AppImage
 
 Intel Macs and ARM builds of Windows and Linux are not published yet; you can [build them from source](#building-from-source).
 
+### Updates
+
+The macOS app, the Windows installer and the Linux AppImage update themselves: a new version downloads in the background, its signature is verified, and BlackShard asks you to **Restart and update** or leave it for **Later**, in which case it installs when the app closes. Nothing installs while a long job such as Engrave or a model download is running. The `.msi`, `.deb`, `.rpm` and portable packages say when a new version is out and open the release page. Organizations can turn updates off with `BLACKSHARD_UPDATES=off` or point the app at their own `latest.json` with `BLACKSHARD_UPDATE_URL`. See [Updates](docs/en/updates.md).
+
 ## System requirements
 
 | | Minimum | Recommended |

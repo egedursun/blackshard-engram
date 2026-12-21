@@ -50,6 +50,7 @@ Messages are translated into the active language on the Rust side. The client tu
 
 | Event | Payload | When |
 |---|---|---|
+| `updates://status` | `UpdateStatus` | The updater's state changed: checking, downloading (with progress), ready, waiting for a job, installing, deferred or failed. See [Updates](updates.md). |
 | `model://download-progress` | `DownloadProgress` | The speech recognition and speaker models are downloading. |
 | `voice://install-progress` | `VoiceInstallProgress` | The voice engine is being set up: model download, then Python components. |
 | `face://install-progress` | `FaceInstallProgress` | The face engine is downloading or installing. |

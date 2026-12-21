@@ -30,7 +30,10 @@ const TUNNEL_WAIT_STEPS: u32 = 820;
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 enum Request {
-    Hello,
+    Hello {
+        #[serde(default)]
+        version: Option<String>,
+    },
     Pair {
         token: String,
         name: String,
@@ -110,6 +113,14 @@ fn error(code: &str, message: String) -> serde_json::Value {
     serde_json::json!({ "code": code, "message": message })
 }
 
+fn phone_newer(phone: Option<&str>) -> bool {
+    let parse = |v: &str| semver::Version::parse(v.trim().trim_start_matches('v')).ok();
+    match (phone.and_then(parse), parse(crate::VERSION)) {
+        (Some(phone), Some(desktop)) => phone > desktop,
+        _ => false,
+    }
+}
+
 fn hello(state: &AppState, profile: &str, remote: &PeerId) -> Result<Hello, serde_json::Value> {
     let conn = state.registry_conn().map_err(|e| error("internal", e.to_string()))?;
     let found = crate::profiles::get(&conn, profile).map_err(|e| error("internal", e.to_string()))?.ok_or_else(|| error("not_found", crate::t!("core.profile.not_found")))?;
@@ -160,7 +171,10 @@ async fn handle(state: &AppState, profile: &str, remote: PeerId, stream: &mut Pi
     }
     match request {
         Request::Pair { .. } => Ok(()),
-        Request::Hello => {
+        Request::Hello { version } => {
+            if phone_newer(version.as_deref()) {
+                crate::updater::trigger();
+            }
             if super::is_trusted(profile, &remote) {
                 super::claim(state, profile, &remote);
             }
@@ -480,6 +494,22 @@ async fn events(state: &AppState, profile: &str, remote: &PeerId, stream: &mut P
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_phone_with_a_newer_version_asks_the_desktop_to_update() {
+        let desktop = semver::Version::parse(crate::VERSION).unwrap();
+        let newer = semver::Version::new(desktop.major, desktop.minor, desktop.patch + 1).to_string();
+        assert!(super::phone_newer(Some(&newer)));
+        assert!(super::phone_newer(Some(&format!("v{newer}"))));
+        assert!(!super::phone_newer(Some(crate::VERSION)));
+        assert!(!super::phone_newer(Some("0.0.1")));
+        assert!(!super::phone_newer(Some("yeni")));
+        assert!(!super::phone_newer(None));
+        let hello: super::Request = serde_json::from_value(serde_json::json!({ "t": "hello" })).unwrap();
+        assert!(matches!(hello, super::Request::Hello { version: None }));
+        let hello: super::Request = serde_json::from_value(serde_json::json!({ "t": "hello", "version": newer })).unwrap();
+        assert!(matches!(hello, super::Request::Hello { version: Some(_) }));
+    }
+
     #[test]
     fn scanning_the_qr_again_keeps_the_pairing_and_only_restores_trust() {
         let phone = libp2p::identity::Keypair::generate_ed25519().public().to_peer_id();

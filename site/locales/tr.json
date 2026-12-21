@@ -497,6 +497,10 @@
         "q": "İnternet bağlantısı gerekiyor mu?",
         "a": "Yalnızca ilk kurulumda, özelliklerin ihtiyaç duyduğu modelleri indirmek için. Sonrasında bulut sohbeti ve açarsan internette arama ile sayfa okuma dışında her şey internetsiz çalışır."
       },
+      "updates": {
+        "q": "BlackShard kendini nasıl yeniler?",
+        "a": "Sessizce ve senin onayınla. Yeni bir sürüm çıktığında uygulama onu arka planda indirir, gerçekten BlackShard'dan geldiğini imzasından doğrular ve hazır olduğunda sana sorar: istersen hemen yeniden başlatırsın, istersen bir sonraki kapanışa bırakırsın. Engramın, anıların ve modellerin olduğu gibi kalır; bir iş sürerken hiçbir şey yarıda kesilmez. Kurumunun yönettiği bir bilgisayardaysan güncellemelerin yolunu kurumun belirler."
+      },
       "connect": {
         "q": "Klonumu başka uygulamalarda ya da yapay zekâ araçlarında kullanabilir miyim?",
         "a": "Evet. OpenAI uyumlu API ile klonun Open WebUI, LibreChat ya da kendi programlarında kendi modeliyle cevap verir. MCP ile Claude, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracı engramına bağlanır; ister senin kendin olur, ister hayatını hafızana dayanarak anlatır. İkisini de uygulamanın sohbet ayarlarından açarsın."

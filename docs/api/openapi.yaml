@@ -70,6 +70,8 @@ tags:
     description: "The profile's Specters: the four ready-made ones and the Customs, turning them on and off, pausing them all, price, access table and workspace settings, making and deleting Customs from the Engrave schema, what turning one on still needs, looking up a profile's public name and photo by ID, and records kept out of every Specter except Legacy."
   - name: Terms
     description: Acceptance of the terms of use and the privacy notice, kept per app version.
+  - name: Updates
+    description: "The app's own updates: the current state, checking on request, restarting into a downloaded version once no long job is running, and leaving it to install when the app closes."
 paths:
   "/active_profile":
     post:
@@ -11298,6 +11300,86 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/updates_check":
+    post:
+      tags:
+        - Updates
+      operationId: updates_check
+      summary: Updates check
+      x-client-method: api.updatesCheck
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UpdateStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/updates_install":
+    post:
+      tags:
+        - Updates
+      operationId: updates_install
+      summary: Updates install
+      x-client-method: api.updatesInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UpdateStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/updates_later":
+    post:
+      tags:
+        - Updates
+      operationId: updates_later
+      summary: Updates later
+      x-client-method: api.updatesLater
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UpdateStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/updates_status":
+    post:
+      tags:
+        - Updates
+      operationId: updates_status
+      summary: Updates status
+      x-client-method: api.updatesStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UpdateStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
 webhooks:
   "account://signed-in":
     post:
@@ -12091,6 +12173,21 @@ webhooks:
           "application/json":
             schema:
               type: "null"
+      responses:
+        "200":
+          description: Events need no response.
+  "updates://status":
+    post:
+      tags:
+        - Updates
+      operationId: event_updates_status
+      summary: Updates status
+      x-client-method: api.onUpdatesStatus
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/UpdateStatus"
       responses:
         "200":
           description: Events need no response.
@@ -18612,6 +18709,98 @@ components:
         - dueAt
         - startedAt
         - finishedAt
+    UpdateStatus:
+      type: object
+      properties:
+        current:
+          type: string
+        phase:
+          type: string
+          enum:
+            - failed
+            - ready
+            - idle
+            - installing
+            - "off"
+            - checking
+            - current
+            - available
+            - downloading
+        managed:
+          type: string
+          enum:
+            - "off"
+            - official
+            - organization
+            - unconfigured
+        selfUpdate:
+          type: boolean
+        version:
+          type:
+            - string
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
+        page:
+          type:
+            - string
+            - "null"
+        downloaded:
+          type: number
+        total:
+          type:
+            - number
+            - "null"
+        lastCheck:
+          type:
+            - number
+            - "null"
+        failure:
+          type:
+            - string
+            - "null"
+          enum:
+            - address
+            - offline
+            - server
+            - signature
+            - disk
+            - install
+        asked:
+          type: boolean
+        deferred:
+          type: boolean
+        waiting:
+          type:
+            - string
+            - "null"
+          enum:
+            - dna
+            - engrave
+            - download
+            - clone
+            - import
+            - generation
+        installWhenReady:
+          type: boolean
+      required:
+        - current
+        - phase
+        - managed
+        - selfUpdate
+        - version
+        - notes
+        - page
+        - downloaded
+        - total
+        - lastCheck
+        - failure
+        - asked
+        - deferred
+        - waiting
+        - installWhenReady
     VcardCandidate:
       type: object
       properties:

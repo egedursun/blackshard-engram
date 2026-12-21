@@ -43,6 +43,47 @@ describe("app start", () => {
   });
 
   test(
+    "the update screen runs the update itself and explains what happens",
+    inLanguages(async () => {
+      const ready = fixture("updates_status");
+      onCommand("updates_install", () => ({ ...ready, phase: "checking", asked: true, installWhenReady: true }));
+      const view = boot({ startup_status: { newerData: true } });
+      await user.click(await screen.findByRole("button", { name: new RegExp(t.updates.gate.now) }));
+      expect(commandCalls("updates_install").length).toBeGreaterThan(0);
+      expect(await screen.findByText(t.updates.gate.checking)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: new RegExp(t.updates.gate.now) })).toBeDisabled();
+      await fire("updates://status", { ...ready, phase: "downloading", version: "0.6.0", downloaded: 30, total: 100, installWhenReady: true });
+      expect(screen.getByText(t.updates.gate.downloadingPercent(30))).toBeInTheDocument();
+      await fire("updates://status", { ...ready, phase: "installing", version: "0.6.0" });
+      expect(screen.getByText(t.updates.gate.installing)).toBeInTheDocument();
+      await fire("updates://status", { ...ready, phase: "ready", version: "0.6.0", failure: "disk", asked: true });
+      expect(screen.getByText(t.updates.failures.disk)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: new RegExp(t.common.retry) }));
+      await fire("updates://status", { ...ready, phase: "current" });
+      expect(screen.getByText(t.updates.gate.current)).toBeInTheDocument();
+      await fire("updates://status", { ...ready, phase: "available", version: "0.6.0", selfUpdate: false });
+      expect(screen.getByRole("button", { name: new RegExp(t.updates.notice.openPage) })).toBeInTheDocument();
+      view.unmount();
+    }),
+  );
+
+  test("an organisation that manages updates leaves only quitting on the update screen", async () => {
+    boot({ startup_status: { newerData: true }, updates_status: { ...fixture("updates_status"), phase: "off", managed: "off" } });
+    expect(await screen.findByText(t.updates.gate.off)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: new RegExp(t.updates.gate.now) })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: new RegExp(t.profiles.newerData.quit) })).toBeInTheDocument();
+  });
+
+  test("a ready update is announced over the app and can wait", async () => {
+    const ready = { ...fixture("updates_status"), phase: "ready", version: "0.6.0", notes: "Notlar" };
+    onCommand("updates_later", () => ({ ...ready, deferred: true }));
+    boot({ updates_status: ready });
+    expect(await screen.findByText(t.updates.notice.readyTitle)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t.updates.notice.later }));
+    await waitFor(() => expect(screen.queryByText(t.updates.notice.readyTitle)).not.toBeInTheDocument());
+  });
+
+  test(
     "the terms must be accepted once before anything else",
     inLanguages(async () => {
       const before = commandCalls("terms_accept").length;

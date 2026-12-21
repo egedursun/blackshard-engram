@@ -66,6 +66,7 @@ mod tray;
 mod desktop;
 mod mobile;
 mod terms;
+mod updater;
 pub mod i18n;
 
 pub const VERSION: &str = env!("BLACKSHARD_VERSION");
@@ -91,10 +92,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             #[cfg(target_os = "linux")]
             enable_linux_microphone(app)?;
             let data_dir = app.path().app_data_dir()?;
+            updater::start(app.handle());
             if profiles::newer_than_app(&data_dir.join("profiles.db")) {
                 app.manage(state::Startup { newer_data: true });
                 tray::install(app.handle());
@@ -128,6 +131,10 @@ pub fn run() {
         .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::account::startup_status,
+            commands::updates::updates_status,
+            commands::updates::updates_check,
+            commands::updates::updates_install,
+            commands::updates::updates_later,
             commands::account::list_profiles,
             commands::account::create_profile,
             commands::account::set_ui_language,
@@ -556,6 +563,7 @@ pub fn run() {
             }
             if let tauri::RunEvent::Exit = event {
                 release(app);
+                updater::on_exit(app);
             }
         });
 }

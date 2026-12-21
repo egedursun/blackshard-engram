@@ -170,7 +170,7 @@ export const mobile = {
     password: "Şifre",
     unlock: "Kilidi aç",
     desktopOldTitle: "Masaüstü uygulamanı güncelle",
-    desktopOldBody: (phone: string, desktop: string) => `Telefondaki BlackShard ${phone}, masaüstündeki ${desktop}. Masaüstündeki uygulamayı güncelleyince telefon kendiliğinden bağlanır.`,
+    desktopOldBody: (phone: string, desktop: string) => `Telefondaki BlackShard ${phone}, masaüstündeki ${desktop}. Masaüstü yeni sürümü aramaya başladı; hazır olunca orada “Yeniden başlat ve güncelle” çıkar. Güncellemeden sonra telefon kendiliğinden bağlanır.`,
     updating: "Telefondaki uygulama güncelleniyor…",
     unpairedTitle: "Bu telefonun eşleşmesi kaldırıldı",
     unpairedBody: "Masaüstünde bu telefonun erişimi kapatıldı. Yeniden bağlanmak için kodu yeniden okut.",

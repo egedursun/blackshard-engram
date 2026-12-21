@@ -8,8 +8,11 @@ on:
       - ".github/workflows/release.yml"
       - "scripts/build-*.sh"
       - "src-tauri/tauri.conf.json"
+      - "src-tauri/tauri.updater.conf.json"
       - "src-tauri/Cargo.toml"
       - "src-tauri/build.rs"
+      - "src-tauri/src/updater/**"
+      - "scripts/release/**"
   workflow_dispatch:
 
 concurrency:
@@ -20,6 +23,7 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "13.4"
   PUBLISH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
   BLACKSHARD_DEFAULT_COLLECTIVE_URL: ${{ vars.BLACKSHARD_DEFAULT_COLLECTIVE_URL }}
+  BLACKSHARD_DEFAULT_UPDATE_URL: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
 
 permissions:
   contents: write
@@ -30,6 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       id: ${{ steps.create.outputs.id }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v5
 
@@ -54,6 +59,29 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Check that updates can be signed
+        if: env.PUBLISH == 'true'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets; official releases carry signed update packages."
+            exit 1
+          fi
+
+      - name: Read the release notes from the changelog
+        id: notes
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          notes="$(node --input-type=module -e "import { changelogSection } from './scripts/release/updater-manifest.mjs'; import fs from 'node:fs'; process.stdout.write(changelogSection(fs.readFileSync('CHANGELOG.md', 'utf8'), process.argv[1]))" "$version")"
+          {
+            echo "notes<<BLACKSHARD_NOTES_END"
+            echo "$notes"
+            echo "BLACKSHARD_NOTES_END"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create or reuse the draft release
         if: env.PUBLISH == 'true'
@@ -223,20 +251,47 @@ jobs:
 
       - run: npm ci
 
+      - name: Sign update packages when the updater key is configured
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "UPDATER_ARGS=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_ENV"
+          else
+            echo "No updater signing key; building without update packages."
+          fi
+
       - name: Build and upload installers
         if: env.PUBLISH == 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.release.outputs.id }}
-          args: --target ${{ matrix.target }}
+          tagName: ${{ github.ref_name }}
+          releaseBody: ${{ needs.release.outputs.notes }}
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: --target ${{ matrix.target }} ${{ env.UPDATER_ARGS }}
 
       - name: Build installers without publishing
         if: env.PUBLISH != 'true'
         uses: tauri-apps/tauri-action@v0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} ${{ env.UPDATER_ARGS }}
+
+      - name: List the update packages
+        shell: bash
+        run: |
+          if [ -n "${UPDATER_ARGS:-}" ]; then
+            find "src-tauri/target/${{ matrix.target }}/release/bundle" \( -name "*.sig" -o -name "*.app.tar.gz" -o -name "*-setup.exe" -o -name "*.AppImage" \) -print
+          fi
 
       - name: Package portable builds
         shell: bash
@@ -320,3 +375,23 @@ jobs:
             -H "Content-Type: application/octet-stream" \
             --data-binary "@$OUT/$FILE" \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$FILE" > /dev/null
+
+  updater-manifest:
+    name: Assemble and check the updater manifest
+    needs: [release, build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Write latest.json from the signed packages of every platform
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          node scripts/release/updater-manifest.mjs --version "$version" --repo "$GITHUB_REPOSITORY" --release "${{ needs.release.outputs.id }}" --tag "$GITHUB_REF_NAME" --changelog CHANGELOG.md --require darwin,linux,windows

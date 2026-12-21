@@ -146,6 +146,10 @@ impl Engraver {
         crate::state::lock(&self.runs).contains_key(profile)
     }
 
+    pub fn any_running(&self) -> bool {
+        !crate::state::lock(&self.runs).is_empty()
+    }
+
     fn current(&self, profile: &str, generation: u64) -> bool {
         crate::state::lock(&self.latest).get(profile) == Some(&generation)
     }

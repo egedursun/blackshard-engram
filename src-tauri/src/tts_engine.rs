@@ -150,6 +150,10 @@ impl Engine {
         Engine { worker: crate::voice::engine(), lock: Arc::default(), cancelled: Arc::default() }
     }
 
+    pub fn busy(&self) -> bool {
+        self.worker.busy()
+    }
+
     fn generate(&self, request: &LongRequest<'_>, text: &str, seed: u32, scratch: &Path) -> AppResult<(Vec<f32>, u32, String)> {
         let _ = fs::remove_file(scratch);
         let message = json!({
