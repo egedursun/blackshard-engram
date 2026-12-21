@@ -10,6 +10,7 @@ import { ErrorNote } from "@/components/chat/shared";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
@@ -85,7 +86,15 @@ function Editor({ start, fresh, onSave, onCancel }: { start: InnerDraft; fresh: 
   const [error, setError] = useState<string | null>(null);
   const used = length(draft.text);
   const near = used >= LR.innerStateChars * 0.9;
-  const ready = draft.text.trim().length > 0 && used <= LR.innerStateChars && !busy;
+  const [wakesText, setWakesText] = useState(String(start.wakes ?? 1));
+  const counted = draft.wakes !== null;
+  const wakesValid = !counted || (Number.isInteger(draft.wakes) && (draft.wakes ?? 0) >= 1 && (draft.wakes ?? 0) <= LR.innerStateWakes);
+  const ready = draft.text.trim().length > 0 && used <= LR.innerStateChars && wakesValid && !busy;
+  const setWakes = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, String(LR.innerStateWakes).length);
+    setWakesText(digits);
+    setDraft({ ...draft, wakes: digits === "" ? 0 : Number(digits) });
+  };
 
   const submit = () => {
     if (!ready) return;
@@ -113,15 +122,30 @@ function Editor({ start, fresh, onSave, onCancel }: { start: InnerDraft; fresh: 
         <KindPicker value={draft.kind} onChange={(kind) => setDraft({ ...draft, kind })} />
         <Segmented
           label={L.lifetimeLabel}
-          value={draft.once ? "once" : "repeat"}
+          value={counted ? "count" : "repeat"}
           options={[
-            { value: "once", label: L.lifetimes.once },
+            { value: "count", label: L.lifetimes.count },
             { value: "repeat", label: L.lifetimes.repeat },
           ]}
-          onChange={(v) => setDraft({ ...draft, once: v === "once" })}
+          onChange={(v) => setDraft({ ...draft, wakes: v === "count" ? Number(wakesText) || 1 : null })}
         />
+        {counted && (
+          <label className="flex h-9 items-center gap-2 text-[12.5px] text-muted-foreground">
+            {L.wakesLabel}
+            <Input
+              inputMode="numeric"
+              aria-label={L.wakesLabel}
+              aria-invalid={!wakesValid}
+              value={wakesText}
+              onChange={(e) => setWakes(e.target.value)}
+              onBlur={() => wakesText === "" && setWakes("1")}
+              className="h-9 w-20 text-center tabular-nums"
+            />
+          </label>
+        )}
       </div>
-      <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground">{draft.once ? L.lifetimeHints.once : L.lifetimeHints.repeat}</p>
+      <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground">{counted ? L.lifetimeHints.count : L.lifetimeHints.repeat}</p>
+      {!wakesValid && <p className="mt-1 text-[11.5px] text-warning">{L.wakesRange}</p>}
       <div className="relative mt-3">
         <Textarea
           autoFocus
@@ -156,7 +180,7 @@ function Editor({ start, fresh, onSave, onCancel }: { start: InnerDraft; fresh: 
 
 function Item({ item, onEdit, onDelete }: { item: InnerState; onEdit: () => void; onDelete: () => void }) {
   const L = t.automation.proactive.inner;
-  const Life = item.once ? CircleDot : Repeat;
+  const Life = item.wakes !== null ? CircleDot : Repeat;
   return (
     <div className="group flex gap-3 rounded-xl bg-muted/15 px-3.5 py-3 ring-1 ring-border/60 ring-inset transition-[box-shadow] hover:ring-border">
       <KindMark kind={item.kind} />
@@ -165,7 +189,7 @@ function Item({ item, onEdit, onDelete }: { item: InnerState; onEdit: () => void
           <span className="text-[12.5px] font-medium text-foreground">{L.kinds[item.kind]}</span>
           <span className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.05] px-2 py-0.5 text-[11px] text-muted-foreground ring-1 ring-border/60 ring-inset">
             <Life aria-hidden="true" className="size-3" />
-            {item.once ? L.lifetimes.once : L.lifetimes.repeat}
+            {item.wakes !== null ? L.wakesLeft(item.wakes) : L.lifetimes.repeat}
           </span>
         </div>
         <p className="mt-1 text-[13px] leading-5 whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]">{item.text}</p>
@@ -236,7 +260,7 @@ function InnerStates({ name, items, onView }: { name: string; items: InnerState[
           {items.map((item) => (
             <li key={item.id}>
               {editing === item.id ? (
-                <Editor start={{ kind: item.kind, text: item.text, once: item.once }} fresh={false} onSave={save} onCancel={() => setEditing(null)} />
+                <Editor start={{ kind: item.kind, text: item.text, wakes: item.wakes }} fresh={false} onSave={save} onCancel={() => setEditing(null)} />
               ) : (
                 <Item item={item} onEdit={() => setEditing(item.id)} onDelete={() => setDeleting(item)} />
               )}
@@ -245,7 +269,7 @@ function InnerStates({ name, items, onView }: { name: string; items: InnerState[
         </ul>
       )}
       {editing === "new" ? (
-        <Editor start={{ kind: "thought", text: "", once: false }} fresh onSave={save} onCancel={() => setEditing(null)} />
+        <Editor start={{ kind: "thought", text: "", wakes: null }} fresh onSave={save} onCancel={() => setEditing(null)} />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
           <Button size="sm" variant="tinted" onClick={() => setEditing("new")} disabled={full}>

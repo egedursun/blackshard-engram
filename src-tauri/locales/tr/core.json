@@ -905,7 +905,8 @@
       "empty": "Boş bir iç hal eklenemez; bir şey yaz.",
       "too_long": "Bir iç hal en çok {max} karakter olabilir.",
       "full": "En çok {max} iç hal tutulabilir; yenisini eklemek için birini sil.",
-      "not_found": "Bu iç hal artık yok."
+      "not_found": "Bu iç hal artık yok.",
+      "wakes": "Uyanış sayısı 1 ile {max} arasında olmalı."
     }
   },
   "profile_photo": {

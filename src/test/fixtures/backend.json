@@ -1859,7 +1859,7 @@
     "id": "inininininininininininininininin",
     "kind": "feeling",
     "text": "İçimde tatlı bir özlem var; bugün herkese biraz daha yumuşak bakıyorum.",
-    "once": false,
+    "wakes": null,
     "createdAt": 1797584454242,
     "updatedAt": 1797584454242
    },
@@ -1867,7 +1867,7 @@
     "id": "itititititititititititititititit",
     "kind": "intent",
     "text": "Deniz'in doğum günü için ona küçük bir şarkı yapmak istiyorum.",
-    "once": true,
+    "wakes": 1,
     "createdAt": 1797667254242,
     "updatedAt": 1797667254242
    }

@@ -113,7 +113,7 @@ export interface InnerState {
   id: string;
   kind: InnerKind;
   text: string;
-  once: boolean;
+  wakes: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -121,7 +121,7 @@ export interface InnerState {
 export interface InnerDraft {
   kind: InnerKind;
   text: string;
-  once: boolean;
+  wakes: number | null;
 }
 
 export interface ProactiveView {

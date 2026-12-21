@@ -21,11 +21,12 @@ pub struct LocalRules {
     pub reach_lookback_days: i64,
     pub inner_states: i64,
     pub inner_state_chars: i64,
+    pub inner_state_wakes: i64,
     pub update_first_minutes: i64,
     pub update_every_hours: i64,
 }
 
-pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000, update_first_minutes: 1, update_every_hours: 6 };
+pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000, inner_state_wakes: 1_000, update_first_minutes: 1, update_every_hours: 6 };
 
 impl LocalRules {
     pub const fn sync_every_ms(&self) -> i64 {
