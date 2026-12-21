@@ -289,10 +289,11 @@ impl Drop for Indices {
 
 pub struct MockModel {
     pub requests: Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
+    profile: String,
 }
 
 impl MockModel {
-    pub async fn start(streams: Vec<Vec<serde_json::Value>>, answer: &str) -> MockModel {
+    pub async fn start(profile: &str, streams: Vec<Vec<serde_json::Value>>, answer: &str) -> MockModel {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -335,8 +336,8 @@ impl MockModel {
                 });
             }
         });
-        crate::commands::chat::test_model::set(Some(base));
-        MockModel { requests }
+        crate::commands::chat::test_model::set(profile, Some(base));
+        MockModel { requests, profile: profile.to_string() }
     }
 
     pub fn text(events: &[&str]) -> Vec<serde_json::Value> {
@@ -355,7 +356,7 @@ impl MockModel {
 
 impl Drop for MockModel {
     fn drop(&mut self) {
-        crate::commands::chat::test_model::set(None);
+        crate::commands::chat::test_model::set(&self.profile, None);
     }
 }
 

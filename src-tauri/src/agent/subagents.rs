@@ -754,7 +754,7 @@ mod run_tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn helpers_run_their_own_turns_and_keep_a_transcript() {
             let t = crate::testing::TestApp::new("helpers-run");
-            let _model = crate::testing::MockModel::start(vec![], "Deniz mavidir.").await;
+            let _model = crate::testing::MockModel::start(&t.profile, vec![], "Deniz mavidir.").await;
             let data = t.data();
             let session = crate::chat::store::create_session(&data.conn().unwrap(), "Ana", 1).unwrap().id;
             let (run_id, handles) = start(t.handle(), &data, &session, vec![("Deniz".into(), "Denizi anlat".into()), ("Dağ".into(), "Dağı anlat".into())]).unwrap();

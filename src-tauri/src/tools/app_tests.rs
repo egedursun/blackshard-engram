@@ -45,7 +45,7 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn helpers_started_from_a_tool_report_back_and_can_be_listed_waited_for_and_stopped() {
         let d = desk("app-helpers");
-        let _model = MockModel::start(Vec::new(), "Bitti: deniz mavi.").await;
+        let _model = MockModel::start(&d.t.profile, Vec::new(), "Bitti: deniz mavi.").await;
         let (ok, text) = d.call("agent_run", json!({ "tasks": [{ "title": "Deniz", "prompt": "Denizi anlat" }], "background": false })).await;
         assert!(ok, "{text}");
         assert!(text.contains("deniz mavi"), "a waited run returns the reports: {text}");
@@ -70,7 +70,7 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_finished_helper_picks_up_again_when_messaged_and_reports_anew() {
         let d = desk("app-helper-message");
-        let _model = MockModel::start(Vec::new(), "Rapor: dağlar yüksek.").await;
+        let _model = MockModel::start(&d.t.profile, Vec::new(), "Rapor: dağlar yüksek.").await;
         let (ok, text) = d.call("agent_run", json!({ "tasks": [{ "title": "Dağ", "prompt": "Dağları anlat" }], "background": false })).await;
         assert!(ok, "{text}");
         let run_id = crate::agent::subagents::of_session(&d.data.conn().unwrap(), &d.session).unwrap()[0].run_id.clone();
@@ -637,7 +637,7 @@ for line in sys.stdin:
             ready_runtime(&crate::imagegen::layout(&models), ".runtime.done", &engine.join("requirements.txt"));
             generation::generation_image_set(caller(), d.t.handle().clone(), d.t.state(), true).await.unwrap();
             let streams = vec![MockModel::tool("d1", "draw", json!({ "prompt": "watercolor tea glasses", "title": "Çay", "orientation": "square" })), MockModel::text(&["Sana bir çay çizdim."])];
-            let _model = MockModel::start(streams, "Başlık").await;
+            let _model = MockModel::start(&d.t.profile, streams, "Başlık").await;
             crate::agent::proactive::test_memory::ready_after(&d.t.profile, 0);
             crate::agent::proactive::run(d.t.handle(), &d.data).await;
             let stored = crate::agent::proactive::load(&d.data).unwrap();

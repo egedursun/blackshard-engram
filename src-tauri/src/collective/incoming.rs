@@ -611,7 +611,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_queued_message_is_claimed_answered_and_the_reply_goes_back_sealed() {
             let w = world("incoming-answer").await;
-            let _judge = crate::testing::MockModel::start(Vec::new(), "4").await;
+            let _judge = crate::testing::MockModel::start(&w.owner.id, Vec::new(), "4").await;
             let incoming = queue(&w, "Merhaba Deniz, nasılsın?").await;
             w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
             kick(w.app.handle(), Arc::clone(&w.owner.data));
