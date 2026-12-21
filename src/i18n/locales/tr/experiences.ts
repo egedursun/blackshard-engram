@@ -122,6 +122,8 @@ export const experiences = {
   when: {
     date: "Tarih",
     startTime: "Başlangıç saati",
+    unsaved: "Tarih ya da saat değişti",
+    unchanged: "Değişiklik yok",
   },
   view: {
     dateAndTime: "Tarih ve saat",

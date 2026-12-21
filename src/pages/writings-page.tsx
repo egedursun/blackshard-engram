@@ -115,6 +115,7 @@ export function WritingsPage({
   const viewKey = `blackshard.writings.view.${profileId}`;
   const listScrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profileId}.writings`);
   const [view, setView] = useState<ViewState>(() => loadView(viewKey));
+  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [selectedId, setSelectedId] = usePersistentState<string>(
     `blackshard.writings.selected.${profileId}`,
     NEW_ID,
@@ -266,6 +267,7 @@ export function WritingsPage({
       title={t.writings.page.title}
       description={t.writings.page.description}
       mainKey={editorId}
+      footer={<div ref={setDock} />}
       aside={
         <>
           <ListToolbar
@@ -402,6 +404,7 @@ export function WritingsPage({
         onSaved={handleSaved}
         onRemoved={handleRemoved}
         onDraftChange={handleDraftChange}
+        dock={dock}
       />
     </SplitPage>
   );

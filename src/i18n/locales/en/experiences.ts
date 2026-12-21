@@ -125,6 +125,8 @@ export const experiences: Messages["experiences"] = {
   when: {
     date: "Date",
     startTime: "Start time",
+    unsaved: "Date or time changed",
+    unchanged: "No changes",
   },
   view: {
     dateAndTime: "Date and time",

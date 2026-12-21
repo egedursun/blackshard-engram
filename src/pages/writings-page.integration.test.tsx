@@ -131,8 +131,8 @@ describe("writing editor", () => {
     expect(await screen.findByText("disk full")).toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole("button", { name: t.common.save }));
-    await waitFor(() => expect(screen.getByText(new RegExp(t.writings.editor.allSaved))).toBeInTheDocument());
-    await user.click(screen.getByText(t.writings.editor.deleteTitle).closest(".border-t")!.querySelector("button")!);
+    await waitFor(() => expect(screen.getAllByText(new RegExp(t.writings.editor.allSaved)).length).toBeGreaterThan(0));
+    await user.click(screen.getByText(t.writings.editor.deleteTitle).closest("div.border-t")!.querySelector("button")!);
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: t.writings.editor.deleteForever }));
     await waitFor(() => expect(aside().getByText(t.writings.page.count(2))).toBeInTheDocument());

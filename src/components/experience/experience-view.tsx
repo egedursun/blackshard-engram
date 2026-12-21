@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { SpecterVisibility } from "@/components/specter-visibility";
+import { SaveBar } from "@/components/ui/save-bar";
 
 function ProgressCard({ experience, progress }: { experience: Experience; progress: ExperienceProgress | undefined }) {
   const percent = progressPercent(progress, experience);
@@ -53,6 +54,7 @@ function WhenEditor({ experience, birthDate, onSaved, onClose }: { experience: E
   const [time, setTime] = useState(experience.startTime ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const changed = date !== experience.occurredOn || time !== (experience.startTime ?? "");
   async function save() {
     setBusy(true);
     setError(null);
@@ -68,12 +70,18 @@ function WhenEditor({ experience, birthDate, onSaved, onClose }: { experience: E
     <div className="flex flex-wrap items-center gap-2 rounded-xl bg-background/50 p-3 ring-1 ring-inset ring-border/60">
       <DateField label={t.experiences.when.date} value={date} onChange={setDate} min={birthDate ?? undefined} max={todayIso()} disabled={busy} size="sm" />
       <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} disabled={busy} aria-label={t.experiences.when.startTime} className="h-8 w-[104px] text-[13px] tabular-nums" />
-      <Button size="sm" onClick={() => void save()} disabled={busy || !date}>
-        {busy ? <Loader2 className="animate-spin" /> : <Check />} {t.common.save}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={onClose} disabled={busy}>
-        {t.common.cancel}
-      </Button>
+      <SaveBar
+        state={changed ? "dirty" : "waiting"}
+        message={changed ? t.experiences.when.unsaved : t.experiences.when.unchanged}
+        saveLabel={t.common.save}
+        saveIcon={<Check />}
+        saving={busy}
+        canSave={changed && Boolean(date)}
+        onSave={() => void save()}
+        discardLabel={t.common.cancel}
+        onDiscard={onClose}
+        className="w-full"
+      />
       {error && <p className="w-full text-[12px] text-destructive">{error}</p>}
     </div>
   );

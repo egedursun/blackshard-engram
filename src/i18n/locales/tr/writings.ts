@@ -94,7 +94,7 @@ export const writings = {
     words: (n: number) => `${n.toLocaleString("tr-TR")} kelime`,
     missingList: (items: string) => `Eksik: ${items}`,
     addWriting: "Yazıtı ekle",
-    shortcutHint: (shortcut: string) => `${shortcut} ile de kaydedebilirsin.`,
+    saveKeys: (keys: string) => `${keys} ile kaydet`,
     links: "Bağlantılar",
     linksHint: (max: number) => `Yazının yayımlandığı adres ya da ilgili sayfalar. En fazla ${max} bağlantı.`,
     addLink: "Bağlantı ekle",

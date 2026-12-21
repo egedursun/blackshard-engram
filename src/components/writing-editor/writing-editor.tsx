@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Loader2, Save, Trash2, Undo2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 
 import { api, toBackendError, type Photo, type WritingDto } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { shortcutLabel } from "@/lib/platform";
 import { t } from "@/i18n";
-import { cn, prefs } from "@/lib/utils";
+import { prefs } from "@/lib/utils";
 import { CATEGORY_BY_KEY } from "@/lib/writings";
 import { AttachmentsSection } from "@/components/attachments-section";
 import { Alert } from "@/components/ui/alert";
@@ -21,10 +20,12 @@ import { useFileImport } from "@/components/writing-editor/use-file-import";
 import { WrittenOnField } from "@/components/writing-editor/written-on-field";
 import { useMedia } from "@/lib/media-context";
 import { SpecterVisibility } from "@/components/specter-visibility";
+import { SaveBar } from "@/components/ui/save-bar";
 
 const DRAFT_DELAY_MS = 400;
 
 interface Props {
+  dock?: HTMLElement | null;
   profileId: string;
   writingId: string;
   writing: WritingDto | undefined;
@@ -50,6 +51,7 @@ export function WritingEditor({
   onSaved,
   onRemoved,
   onDraftChange,
+  dock = null,
 }: Props) {
   const isNew = writing === undefined;
   const storageKey = draftKey(profileId, writingId);
@@ -221,27 +223,20 @@ export function WritingEditor({
         onFile={(file) => void fileImport.importFile(file)}
         onError={setError}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
-          <Text variant="caption" className="min-w-0 tabular-nums">
-            <span className={cn(dirty && "text-warning")}>{dirty ? t.writings.editor.unsaved : t.writings.editor.allSaved}</span>
-            {` · ${t.writings.editor.chars(form.body.length)} · ${t.writings.editor.words(countWords(form.body))}`}
-            {dirty && missing.length > 0 && ` · ${t.writings.editor.missingList(missing.join(", "))}`}
-          </Text>
-          <div className="flex items-center gap-2">
-            {dirty && (
-              <Button variant="ghost" size="sm" onClick={() => setConfirmDiscard(true)} disabled={saving}>
-                <Undo2 /> {t.common.cancel}
-              </Button>
-            )}
-            <Button size="sm" onClick={() => void save()} disabled={!canSave}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />}
-              {isNew ? t.writings.editor.addWriting : t.common.save}
-            </Button>
-          </div>
-        </div>
-        <Text variant="caption" className="block max-md:hidden">
-          {t.writings.editor.shortcutHint(shortcutLabel("S"))}
-        </Text>
+        <SaveBar
+          state={dirty ? "dirty" : isNew ? "waiting" : "saved"}
+          message={[dirty ? t.writings.editor.unsaved : t.writings.editor.allSaved, t.writings.editor.chars(form.body.length), t.writings.editor.words(countWords(form.body)), dirty && missing.length > 0 ? t.writings.editor.missingList(missing.join(", ")) : ""].filter(Boolean).join(" · ")}
+          short={dirty ? t.writings.editor.unsaved : t.writings.editor.allSaved}
+          shortcut={t.writings.editor.saveKeys}
+          saveLabel={isNew ? t.writings.editor.addWriting : t.common.save}
+          saving={saving}
+          canSave={canSave}
+          onSave={() => void save()}
+          discardLabel={dirty ? t.common.cancel : undefined}
+          onDiscard={dirty ? () => setConfirmDiscard(true) : undefined}
+          dock={dock}
+          className="border-t border-border/60 pt-4"
+        />
       </BodyField>
 
       <LinksField links={form.links} onChange={(links) => update("links", links)} onError={setError} />

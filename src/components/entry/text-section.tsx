@@ -1,16 +1,14 @@
 import type { KeyboardEvent } from "react";
-import { FileText, Loader2, RotateCcw, Save, Undo2 } from "lucide-react";
+import { FileText, Loader2, RotateCcw } from "lucide-react";
 
 import { language, t } from "@/i18n";
-import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
-import { shortcutLabel } from "@/lib/platform";
 import type { EntryRecord } from "@/lib/entries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
-import { Text } from "@/components/ui/typography";
 import { Textarea } from "@/components/ui/textarea";
+import { SaveBar, isSaveShortcut } from "@/components/ui/save-bar";
 
 function countWords(text: string): number {
   const trimmed = text.trim();
@@ -52,7 +50,7 @@ export function TextSection({ entry, draft, placeholder, busy, locked, saving, o
   const canRevert = entry?.editedText != null && entry.rawText != null && draft !== entry.rawText;
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+    if (isSaveShortcut(e)) {
       e.preventDefault();
       onSave();
     }
@@ -67,31 +65,28 @@ export function TextSection({ entry, draft, placeholder, busy, locked, saving, o
           <Button variant="ghost" size="sm" onClick={onImport} disabled={busy || locked} title={t.questions.entry.importing.documentHint} className="text-muted-foreground hover:text-foreground">
             {importing ? <Loader2 className="animate-spin" /> : <FileText />} {importing ? t.questions.entry.importing.reading : t.questions.entry.importing.document}
           </Button>
+          {canRevert && (
+            <Button variant="ghost" size="sm" onClick={() => onDraftChange(entry.rawText ?? "")} disabled={busy} className="text-muted-foreground hover:text-foreground">
+              <RotateCcw /> {text.revert}
+            </Button>
+          )}
           {hasText ? <Badge variant="success">{text.saved}</Badge> : hasAudio ? <Badge variant="warning">{text.missing}</Badge> : null}
         </>
       }
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Text variant="caption" className="tabular-nums" aria-live="polite">
-            <span className={cn(unsaved && "text-warning")}>{unsaved ? text.unsaved : hasText ? text.allSaved : text.empty}</span>
-            {` · ${text.counts(draft.length, countWords(draft))}`}
-          </Text>
-          <div className="flex flex-wrap items-center gap-2">
-            {dirty && (hasText || filled) && (
-              <Button variant="ghost" size="sm" onClick={onDiscard} disabled={busy}>
-                <Undo2 /> {text.discard}
-              </Button>
-            )}
-            {canRevert && (
-              <Button variant="ghost" size="sm" onClick={() => onDraftChange(entry.rawText ?? "")} disabled={busy}>
-                <RotateCcw /> {text.revert}
-              </Button>
-            )}
-            <Button size="sm" onClick={onSave} disabled={!dirty || !filled || busy}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />} {text.save}
-            </Button>
-          </div>
-        </div>
+        <SaveBar
+          state={unsaved ? "dirty" : hasText ? "saved" : "waiting"}
+          message={`${unsaved ? text.unsaved : hasText ? text.allSaved : text.empty} · ${text.counts(draft.length, countWords(draft))}`}
+          short={unsaved ? text.unsaved : hasText ? text.allSaved : text.empty}
+          shortcut={text.saveKeys}
+          saveLabel={text.save}
+          saving={saving}
+          canSave={dirty && filled && !busy}
+          onSave={onSave}
+          discardLabel={dirty && (hasText || filled) ? text.discard : undefined}
+          onDiscard={dirty && (hasText || filled) ? onDiscard : undefined}
+          disabled={busy && !saving}
+        />
       }
     >
       <Textarea
@@ -105,9 +100,6 @@ export function TextSection({ entry, draft, placeholder, busy, locked, saving, o
         disabled={locked}
         className="min-h-60 rounded-xl bg-input px-5 py-4 text-[15px] leading-7"
       />
-      <Text variant="caption" className="mt-2 block max-md:hidden">
-        {text.shortcut(shortcutLabel("S"))}
-      </Text>
     </Section>
   );
 }
