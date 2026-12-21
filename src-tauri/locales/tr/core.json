@@ -256,7 +256,8 @@
     "label_platform": "Nerede alanı",
     "saved_unreadable": "Yazıt kaydedildi ama okunamadı.",
     "not_found": "Yazıt bulunamadı; silinmiş olabilir.",
-    "updated_unreadable": "Yazıt güncellendi ama okunamadı."
+    "updated_unreadable": "Yazıt güncellendi ama okunamadı.",
+    "invalid_style": "Kanal chat ya da long, hedef self, public ya da recipient olmalı."
   },
   "audio": {
     "too_long": "Kayıt süresi en fazla {rules.recording_minutes} dakika olabilir.",
@@ -783,7 +784,8 @@
     "tagging_missing": "Engrav için önce Genel bakış'taki zorunlu modelleri indir; etiketleme modeli hazır değil.",
     "search_unavailable": "Arama motoru hazır olmadığı için etiketler yeniden hesaplanamadı. Motor açılınca devam ettir.",
     "card_missing": "Bir Specter kartının bölümleri eksik; Engrav'ı devam ettir.",
-    "part_missing": "Kartın “{section}” bölümü eksik; Engrav'ı devam ettir."
+    "part_missing": "Kartın “{section}” bölümü eksik; Engrav'ı devam ettir.",
+    "style_section": "Üslup"
   },
   "agent": {
     "not_saved": "Kayıt kaydedildi ama geri okunamadı.",

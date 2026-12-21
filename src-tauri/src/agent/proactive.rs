@@ -618,11 +618,12 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     let backend = crate::commands::chat::backend_for(&state, data, &settings, caller.clone()).await?;
     let viewer = caller.viewer(&*data.conn()?)?;
     let prompt = format!("{}{}", crate::specters::render_prompt(&state, data, &persona, &settings, true, &viewer).await?, super::inner::rules(inner));
+    let style = crate::style::for_caller(&state.search, data, &caller, None).await;
     let dir = crate::chat::chat_dir(data);
     let workdir = crate::chat::turn_dir(data);
     let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));
     let when = Local::now().format("%A %Y-%m-%d %H:%M").to_string();
-    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder: format!("{}{}", crate::chat::turn_reminder(), super::inner::tail(inner)) };
+    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder: crate::chat::hidden_note("", &super::inner::tail(inner), &style) };
     let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
     let send = if tool_on(crate::agent::conversation::REACH) { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
     let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };

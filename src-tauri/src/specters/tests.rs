@@ -20,7 +20,7 @@ mod integration {
         assert!(!book.paused);
         assert_eq!(book.specters.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["legacy", "bond", "expert", "probe"]);
         assert!(book.specters.iter().all(|s| !s.on && s.price_micro == 0 && !s.everyone && s.people.is_empty() && !s.workspace), "everything starts off, free and open to nobody");
-        assert_eq!(book.specters.iter().map(|s| s.fields().len()).collect::<Vec<_>>(), [205, 191, 99, 55]);
+        assert_eq!(book.specters.iter().map(|s| s.fields().len()).collect::<Vec<_>>(), [202, 188, 96, 52]);
         assert_eq!((book.get("legacy").unwrap().mode, book.get("bond").unwrap().mode), (None, Some(Mode::Soft)), "Legacy has no mode, the others start Soft");
         for id in ["legacy", "bond", "expert", "probe"] {
             assert!(delete(&conn, id).is_err());
@@ -28,7 +28,7 @@ mod integration {
         crate::db::set_setting(&conn, SETTING, r#"{"paused":true,"specters":[{"id":"bond","kind":"bond","fields":[1],"on":true}]}"#).unwrap();
         let book = load(&conn).unwrap();
         assert!(book.paused && book.get("bond").unwrap().on && book.specters.len() == 4);
-        assert_eq!(book.get("bond").unwrap().fields().len(), 191, "a preset's field list can't be edited");
+        assert_eq!(book.get("bond").unwrap().fields().len(), 188, "a preset's field list can't be edited");
         drop(conn);
         let _ = std::fs::remove_dir_all(dir);
     }
