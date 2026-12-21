@@ -385,13 +385,8 @@
   "style": {
     "label": {
       "system": "Sen bir üslup etiketleyicisisin. Sana bir kişinin kendi yazdığı ya da söylediği paragraflar verilir. Her paragrafı aşağıdaki şemayla etiketlersin: yalnızca o paragrafta görülen seçeneklerin ID'lerini yazarsın. Arama yapmazsın, araç kullanmazsın; yalnızca verilen metne bakarsın. Kurallara harfiyen uyarsın.\n\n## {title}\n\n{rules}\n\n## Şema\n\n{questions}",
-      "question": "### `{id}` {name} · {kind}\n{options}\n- `{none}` Yok\nÖrnekler: {examples}",
+      "question": "### `{id}` {name} · {kind}\n{options}\nÖrnekler: {examples}",
       "closes": " (işaretliyse aynı paragrafta şunlar işaretlenemez: {ids})",
-      "kinds": {
-        "binary": "Var/Yok",
-        "single": "tek seçim",
-        "multi": "çoklu seçim"
-      },
       "item": "### Paragraf {n}\nÖncesi (yalnızca bağlam, etiketlenmez):\n{before}\n\nParagraf:\n<<<\n{text}\n>>>\n\nSonrası (yalnızca bağlam, etiketlenmez):\n{after}",
       "no_context": "(yok)",
       "task": "Aşağıdaki {count} paragrafı şemayla etiketle. Her paragraf için yalnızca Var olan seçeneklerin ID'lerini ver; Yok (.0) ID'lerini yazma, hiçbiri yoksa boş liste ver. Bağlam yalnızca anlamak içindir; yalnızca paragrafın kendisinde görüleni işaretle.\n\nYalnızca şu biçimde bir JSON nesnesiyle cevap ver, başka bir şey yazma:\n{skeleton}\n\n{items}",
@@ -411,9 +406,9 @@
       "item": "### Yazı {n}\nBaşlık: {title}\nPlatform: {platform}\n<<<\n{body}\n>>>"
     },
     "block": {
-      "body": "<üslup>\nBu turda şu üslupla yaz.\n{body}\n</üslup>",
-      "line": "Paragrafların %{percent} {sentence}",
-      "example": "Örnek paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\n«{text}»"
+      "header": "Üslubun:",
+      "line": "Paragrafların %{percent}'{suffix} {sentence}",
+      "example": "Kişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):"
     },
     "option": {
       "ABS-01.1": "yüksek bir soyutluk düzeyinde yazılır.",
@@ -524,7 +519,7 @@
       "PNV-03.2": "anlatıcı kendi iç dünyasını açar.",
       "PNV-03.3": "anlatıcı taraflıdır, kendi yargısını katar.",
       "PNV-04.1": "çağrışımla, bir şeyden ötekine atlayarak yazılır.",
-      "PNV-05.1": "kişi kendisi için genel bir zamir kullanarak herkes adına anlatır.",
+      "PNV-05.1": "kişi kendi yaşadığını genel bir zamirle, herkesin yaşadığıymış gibi anlatır.",
       "PNV-06.1": "biz diliyle anlatılır.",
       "PNV-08.1": "konuşmalar aktarılarak canlandırılır.",
       "PNV-09.1": "konuşan kendinden üçüncü şahısla söz eder.",

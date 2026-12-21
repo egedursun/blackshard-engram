@@ -20,22 +20,13 @@ impl Text {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Binary,
     Single,
+    #[serde(rename = "multiple")]
     Multi,
-}
-
-impl Kind {
-    pub fn key(self) -> &'static str {
-        match self {
-            Kind::Binary => "binary",
-            Kind::Single => "single",
-            Kind::Multi => "multi",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -46,13 +37,37 @@ pub struct Choice {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+struct RawQuestion {
+    id: String,
+    #[serde(rename = "type")]
+    kind: Kind,
+    name: Text,
+    examples: Text,
+    options: Vec<Choice>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct RawRules {
+    title: String,
+    items: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct RawSchema {
+    version: i64,
+    rules: HashMap<String, RawRules>,
+    types: HashMap<Kind, Text>,
+    questions: Vec<RawQuestion>,
+}
+
+#[derive(Debug, Clone)]
 pub struct Question {
     pub id: String,
-    #[serde(rename = "type")]
     pub kind: Kind,
     pub name: Text,
     pub examples: Text,
     pub options: Vec<Choice>,
+    pub listed: Vec<Choice>,
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
@@ -63,11 +78,12 @@ pub struct Retired {
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Schema {
     pub version: i64,
     pub title: Text,
     pub rules: Vec<Text>,
+    pub types: HashMap<Kind, Text>,
     pub retired: Retired,
     pub questions: Vec<Question>,
 }
@@ -80,9 +96,30 @@ pub struct Index {
 }
 
 pub const SOURCE: &str = include_str!("../../style/schema.json");
+pub const RETIRED: &str = include_str!("../../style/retired.json");
+
+pub fn none(id: &str) -> bool {
+    id.ends_with(".0")
+}
 
 pub fn parse(raw: &str) -> Index {
-    let schema: Schema = serde_json::from_str(raw).expect("style schema");
+    let raw: RawSchema = serde_json::from_str(raw).expect("style schema");
+    let retired: Retired = serde_json::from_str(RETIRED).expect("retired style ids");
+    let rules = |lang: &str| raw.rules.get(lang).cloned().expect("style rules in every language");
+    let (tr, en) = (rules("tr"), rules("en"));
+    let questions: Vec<Question> = raw
+        .questions
+        .into_iter()
+        .map(|q| Question { id: q.id, kind: q.kind, name: q.name, examples: q.examples, options: q.options.iter().filter(|o| !none(&o.id)).cloned().collect(), listed: q.options })
+        .collect();
+    let schema = Schema {
+        version: raw.version,
+        title: Text { tr: tr.title, en: en.title },
+        rules: tr.items.into_iter().zip(en.items).map(|(tr, en)| Text { tr, en }).collect(),
+        types: raw.types,
+        retired,
+        questions,
+    };
     let mut order = HashMap::new();
     let mut question = HashMap::new();
     let mut closes = HashMap::new();
@@ -126,7 +163,7 @@ impl Index {
         let mut chosen: Vec<String> = Vec::new();
         for raw in ids {
             let id = raw.trim();
-            if id.ends_with(".0") && self.schema.questions.iter().any(|q| format!("{}.0", q.id) == id) {
+            if none(id) && self.schema.questions.iter().any(|q| q.listed.iter().any(|o| o.id == id)) {
                 continue;
             }
             if !self.known(id) {
@@ -165,7 +202,7 @@ impl Index {
             .iter()
             .map(|q| {
                 let options = q
-                    .options
+                    .listed
                     .iter()
                     .map(|o| {
                         let closes = if o.closes.is_empty() { String::new() } else { crate::tf_in!(lang, "ai.style.label.closes", ids = o.closes.join(", ")) };
@@ -178,8 +215,7 @@ impl Index {
                     "ai.style.label.question",
                     id = q.id,
                     name = q.name.get(lang),
-                    kind = crate::i18n::t_in(lang, &format!("ai.style.label.kinds.{}", q.kind.key())),
-                    none = format!("{}.0", q.id),
+                    kind = self.schema.types.get(&q.kind).map(|t| t.get(lang)).unwrap_or_default(),
                     options = options,
                     examples = q.examples.get(lang)
                 )
