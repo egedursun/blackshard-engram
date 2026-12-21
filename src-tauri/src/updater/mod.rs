@@ -27,6 +27,8 @@ const PENDING_BIN: &str = "pending.bin";
 const STATE_JSON: &str = "state.json";
 const WATCH_EVERY: Duration = Duration::from_secs(3);
 const PROGRESS_EVERY: Duration = Duration::from_millis(200);
+const CONNECT_WAIT: Duration = Duration::from_secs(30);
+const STALL_WAIT: Duration = Duration::from_secs(60);
 
 static TRIGGER: OnceLock<Arc<Notify>> = OnceLock::new();
 
@@ -204,6 +206,7 @@ fn updater<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<Updater, Failure
     app.updater_builder()
         .endpoints(vec![url])
         .map_err(|e| classify(&e))?
+        .configure_client(|client| client.connect_timeout(CONNECT_WAIT).read_timeout(STALL_WAIT))
         .on_before_exit(move || {
             crate::release(&handle);
             handle.cleanup_before_exit();
@@ -271,6 +274,7 @@ pub async fn install<R: Runtime>(app: &AppHandle<R>, updates: &Arc<Updates>) {
         return;
     }
     emit(app, updates);
+    remember_installer_language(app);
     let applied = tauri::async_runtime::spawn_blocking(move || apply(&pending, true)).await.unwrap_or(Err(Failure::Install));
     match applied {
         Ok(()) => {
@@ -287,6 +291,31 @@ pub async fn install<R: Runtime>(app: &AppHandle<R>, updates: &Arc<Updates>) {
             save_failure(&updates.dir, failure);
             emit(app, updates);
         }
+    }
+}
+
+pub fn installer_language(lang: crate::i18n::Lang) -> &'static str {
+    match lang {
+        crate::i18n::Lang::Tr => "1055",
+        crate::i18n::Lang::En => "1033",
+    }
+}
+
+fn installer_key<R: Runtime>(app: &AppHandle<R>) -> String {
+    let config = app.config();
+    let product = config.product_name.clone().unwrap_or_else(|| app.package_info().name.clone());
+    let manufacturer = config.bundle.publisher.clone().unwrap_or_else(|| config.identifier.split('.').nth(1).unwrap_or(&product).to_string());
+    format!("HKCU\\Software\\{manufacturer}\\{product}")
+}
+
+fn remember_installer_language<R: Runtime>(app: &AppHandle<R>) {
+    if !cfg!(windows) {
+        return;
+    }
+    let key = installer_key(app);
+    let known = std::process::Command::new("reg").args(["query", &key, "/v", "Installer Language"]).output().is_ok_and(|out| out.status.success());
+    if !known {
+        let _ = std::process::Command::new("reg").args(["add", &key, "/v", "Installer Language", "/t", "REG_SZ", "/d", installer_language(crate::i18n::interface()), "/f"]).output();
     }
 }
 
@@ -316,6 +345,7 @@ pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {
     let Some(updates) = app.try_state::<Arc<Updates>>() else { return };
     let Some(pending) = updates.pending() else { return };
     updates.set_pending(None);
+    remember_installer_language(app);
     if apply(&pending, false).is_ok() {
         forget_pending(&updates.dir);
     }
@@ -337,6 +367,7 @@ fn restore<R: Runtime>(app: &AppHandle<R>, updates: &Updates) -> Option<Pending>
 
 fn install_at_launch<R: Runtime>(app: &AppHandle<R>, updates: &Arc<Updates>) {
     let Some(pending) = restore(app, updates) else { return };
+    remember_installer_language(app);
     let applied = apply(&pending, true);
     forget_pending(&updates.dir);
     match applied {

@@ -152,11 +152,14 @@ function environment() {
   return env;
 }
 
+const launched = new Set();
+
 function launch(program) {
   const child = spawn(program, ["--autostart"], { env: environment(), detached: PLATFORM !== "windows", stdio: ["ignore", "pipe", "pipe"] });
   const out = fs.createWriteStream(path.join(work, `app-${child.pid}.log`));
   child.stdout.pipe(out);
   child.stderr.pipe(out);
+  launched.add(child.pid);
   note(`launched ${program} as ${child.pid}`);
   return child;
 }
@@ -216,6 +219,7 @@ function readJson(file) {
 const results = [];
 
 async function scenario(name) {
+  stopEverything();
   note(`--- scenario ${name}`);
   tamper = name === "tamper";
   const installed = install(name);
@@ -278,6 +282,49 @@ async function scenario(name) {
   note(`${name}: ${JSON.stringify(result)}`);
 }
 
+function kill(pid) {
+  if (PLATFORM === "windows")
+    try {
+      execFileSync("taskkill", ["/F", "/T", "/PID", String(pid)], { stdio: "ignore" });
+    } catch {
+      undefined;
+    }
+  else
+    for (const target of [-pid, pid])
+      try {
+        process.kill(target, "SIGKILL");
+      } catch {
+        undefined;
+      }
+}
+
+function stopEverything() {
+  for (const pid of launched) kill(pid);
+  if (PLATFORM === "windows") {
+    let installed = [];
+    try {
+      installed = running(windowsExe());
+    } catch {
+      installed = [];
+    }
+    for (const pid of installed) kill(pid);
+    return;
+  }
+  for (const match of [`${work}/`, `${a.identifier}/`]) for (const pid of running(match)) kill(pid);
+}
+
+const deadline = setTimeout(() => {
+  note("FAILED: the whole run took too long");
+  stopEverything();
+  process.exit(1);
+}, 45 * 60_000);
+
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.on(signal, () => {
+    stopEverything();
+    process.exit(1);
+  });
+
 let failed = null;
 try {
   for (const name of scenarios) await scenario(name);
@@ -285,6 +332,8 @@ try {
   failed = error;
   note(`FAILED: ${error.message}`);
 } finally {
+  clearTimeout(deadline);
+  stopEverything();
   server.close();
   if (PLATFORM === "mac") {
     for (const sub of ["Application Support", "Caches", "WebKit", "HTTPStorages", "Logs"]) fs.rmSync(path.join(os.homedir(), "Library", sub, a.identifier), { recursive: true, force: true });

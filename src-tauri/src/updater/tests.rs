@@ -257,3 +257,13 @@ fn the_trigger_reaches_the_scheduler_once_it_is_installed() {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
     runtime.block_on(async { tokio::time::timeout(Duration::from_secs(1), notify.notified()).await.expect("the trigger is delivered") });
 }
+
+#[test]
+fn the_windows_installer_runs_in_the_app_language_without_asking() {
+    assert_eq!(installer_language(crate::i18n::Lang::Tr), "1055");
+    assert_eq!(installer_language(crate::i18n::Lang::En), "1033");
+    let app = tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).expect("mock app builds");
+    let key = installer_key(app.handle());
+    assert!(key.starts_with("HKCU\\Software\\") && key.split('\\').count() == 4, "{key}");
+    remember_installer_language(app.handle());
+}
