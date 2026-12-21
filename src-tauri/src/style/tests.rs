@@ -332,6 +332,27 @@ fn a_seeded_roll_with_negatives_renders_the_exact_block_in_both_languages() {
 }
 
 #[test]
+fn every_yes_no_option_and_no_other_has_a_negative_sentence_in_both_languages() {
+    let index = schema::index();
+    let mut binary = 0;
+    for q in &index.schema.questions {
+        for o in &q.listed {
+            for lang in Lang::ALL {
+                let found = block::negative(lang, &o.id);
+                let expected = q.kind == Kind::Binary && !schema::none(&o.id);
+                assert_eq!(found.is_some(), expected, "{} in {}", o.id, lang.code());
+                assert!(found.is_none_or(|text| !text.trim().is_empty() && text.ends_with('.')), "{}", o.id);
+            }
+            binary += usize::from(q.kind == Kind::Binary && !schema::none(&o.id));
+        }
+    }
+    assert_eq!(binary, 102);
+    assert_eq!(block::negative(Lang::Tr, "PNC-09.1").as_deref(), Some("Noktalı virgül kullanılmaz."));
+    assert_eq!(block::negative(Lang::En, "PNC-09.1").as_deref(), Some("No semicolons are used."));
+    assert_eq!(block::negative(Lang::Tr, "VIS-01.1"), None, "a retired option has none");
+}
+
+#[test]
 fn the_block_names_no_cell_and_carries_the_example_note() {
     for lang in Lang::ALL {
         assert_eq!(block::render(lang, &[], None), "", "no lines and no example: no block");
@@ -641,7 +662,14 @@ mod integration {
         store::rebuild(&conn).unwrap();
         let mut rng = super::seeded(5);
         let rolls = 3000;
-        let shown = (0..rolls).filter(|_| !block::lines(&conn, Form::Own, Lang::En, &mut rng).unwrap().unwrap().is_empty()).count();
+        let positive = "A hypothetical situation is posed.".to_string();
+        let negative = block::negative(Lang::En, "ENI-01.1").unwrap();
+        let mut shown = 0;
+        for _ in 0..rolls {
+            let lines = block::lines(&conn, Form::Own, Lang::En, &mut rng).unwrap().unwrap();
+            assert!(lines == vec![positive.clone()] || lines == vec![negative.clone()], "a yes/no habit is either in or written as its negative: {lines:?}");
+            shown += usize::from(lines[0] == positive);
+        }
         let freq = shown as f64 / rolls as f64;
         assert!((freq - 3.0 / 41.0).abs() < 0.02, "3 of 41 paragraphs: {freq}");
         let empty = block::lines(&conn, Form::Own, Lang::En, &mut super::seeded(0)).unwrap();
