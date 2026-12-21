@@ -11,6 +11,7 @@ export const profiles: Messages["profiles"] = {
   users: {
     title: "Users",
     description: "Each user opens their own database.",
+    loadFailed: "Couldn't load the users",
     emptyTitle: "No users yet",
     emptyBody: "Create your first user below.",
     born: (date: string) => `Born ${date}`,

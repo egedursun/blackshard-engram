@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
+import { LoadNotice } from "@/components/ui/load-error";
 
 function Tile({ label, value, hint }: { label: string; value: number | null; hint?: string }) {
   return (
@@ -63,7 +64,7 @@ export function MemoryIndexCard({ status, onRetry, retryError, loadError, onRelo
       }
     >
       <div className="space-y-4">
-        <InlineError message={loadError && t.overview.memoryIndex.statusUnavailable} onRetry={onReload} />
+        {loadError && <LoadNotice title={t.overview.memoryIndex.statusUnavailable} onRetry={onReload} />}
         {(ready || stats) && (
           <dl className={cn("grid grid-cols-3 gap-2", !(mediaStats && mediaStats.files > 0) && "xl:grid-cols-5")}>
             <Tile label={t.overview.memoryIndex.tiles.answers} value={stats?.answers ?? null} />

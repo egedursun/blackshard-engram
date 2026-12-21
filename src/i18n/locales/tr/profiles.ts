@@ -8,6 +8,7 @@ export const profiles = {
   users: {
     title: "Kullanıcılar",
     description: "Bir kullanıcı seçtiğinde kendi veritabanı açılır.",
+    loadFailed: "Kullanıcılar yüklenemedi",
     emptyTitle: "Henüz kullanıcı yok",
     emptyBody: "Aşağıdan ilk kullanıcını oluştur.",
     born: (date: string) => `Doğum ${date}`,

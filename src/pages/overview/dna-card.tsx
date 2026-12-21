@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { formatInteger } from "@/lib/format";
 import type { DnaState } from "@/lib/use-dna";
@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
-import { InlineError } from "@/components/ui/inline-error";
 import { capitalize, ShareBars } from "@/pages/dna/shared";
 import { useResults, diseaseScores } from "@/pages/dna/use-results";
 import { alteredGenes, clinvarGroups, scoreGroups } from "@/pages/dna/insights";
 import { SectionLink } from "./section-link";
+import { LoadError } from "@/components/ui/load-error";
 
 function Tile({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
@@ -22,7 +22,8 @@ function Tile({ label, value, accent }: { label: string; value: string; accent?:
 }
 
 function Results({ revision }: { revision: number }) {
-  const results = useResults(revision);
+  const [attempt, setAttempt] = useState(0);
+  const results = useResults(`${revision}:${attempt}`);
   const S = t.dna.summary;
   const regional = results.regional.value;
   const top = useMemo(() => (regional ? Object.fromEntries(Object.entries(regional.shares).sort((a, b) => b[1] - a[1]).slice(0, 4)) : null), [regional]);
@@ -42,7 +43,7 @@ function Results({ revision }: { revision: number }) {
           <Tile label={t.dna.overviewCard.drugs} value={`${formatInteger(altered.length)}/${formatInteger(genes.length)}`} accent={altered.length > 0} />
         </dl>
         <Text variant="caption">{t.dna.overviewCard.line(groups.carrier.length, risks.raised.length)}</Text>
-        {error && <InlineError message={error} />}
+        {error && <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={() => setAttempt((n) => n + 1)} className="items-start px-0 py-2 text-left" />}
       </div>
     </div>
   );

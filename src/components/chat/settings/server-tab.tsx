@@ -24,6 +24,7 @@ import { InlineError } from "@/components/ui/inline-error";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 import { LoadNotice } from "@/components/ui/load-error";
 import { Segmented } from "@/components/ui/segmented";
+import { LoadError } from "@/components/ui/load-error";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -372,6 +373,7 @@ function SpecterWork() {
   const W = t.chat.settings.server.work;
   const [limits, setLimits] = useState<WorkLimits | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     api
@@ -381,8 +383,11 @@ function SpecterWork() {
     return () => {
       alive = false;
     };
-  }, []);
-  if (!limits) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
+  }, [attempt]);
+  if (!limits) return error ? <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={() => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  }} className="py-4" /> : <Delayed><PanelSkeleton lines={2} /></Delayed>;
   return (
     <Field title={W.title} description={W.hint}>
       <Stepper

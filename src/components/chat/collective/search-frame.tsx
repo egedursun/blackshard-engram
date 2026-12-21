@@ -7,11 +7,11 @@ import { formatInteger } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { parseJson } from "@/components/chat/trace/tool-results";
-import { InlineError } from "@/components/ui/inline-error";
 import { Pagination } from "@/components/ui/pagination";
 import { useProfiles } from "@/pages/collective/use-specters";
 import { CopyId, TalkInPerson, Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
 import { Avatar } from "@/components/ui/avatar";
+import { LoadError } from "@/components/ui/load-error";
 
 type Input = { criteria?: unknown; rank?: unknown; online?: unknown };
 
@@ -121,6 +121,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
   const [turned, setTurned] = useState(false);
   const [open, setOpen] = useState(false);
   const paging = useAction();
+  const [lastPage, setLastPage] = useState(1);
   useEffect(() => setView(first), [first]);
   const terms = useMemo(() => termsOf(criteria), [criteria]);
   const ids = useMemo(() => (view?.people ?? []).map((p) => p.id), [view]);
@@ -128,6 +129,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
   if (!running && !view) return null;
   const showResults = view && typed.done;
   const go = (page: number) => {
+    setLastPage(page);
     setTurned(true);
     setOpen(true);
     void paging.run(async () => {
@@ -149,7 +151,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
           })}
         </ul>
       )}
-      {paging.error && <InlineError message={paging.error} className="mt-2" />}
+      {paging.error && <LoadError compact title={t.ui.loadError.section} detail={paging.error} onRetry={() => go(lastPage)} className="py-4" />}
       {showResults && (view.people.length > FIRST || (open && view.pages > 1)) && (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/40 px-1 pt-2">
           {view.people.length > FIRST && (
