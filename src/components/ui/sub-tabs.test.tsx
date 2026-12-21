@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
+import { setDeviceLanguage, t } from "@/i18n";
 import { SubTabs } from "./sub-tabs";
 import { Segmented } from "./segmented";
 
@@ -32,5 +33,25 @@ describe("sub tabs and segmented controls", () => {
     rerender(<Segmented label="x" value="a" onChange={() => undefined} options={many} fill />);
     expect(screen.getByRole("radiogroup").className).toContain("flex w-full");
     expect(screen.getAllByRole("radio")[0].className).toContain("flex-1");
+  });
+});
+
+describe("sub tabs with icons and count states", () => {
+  test("a count still loading shows a skeleton, a failed one says so, Home and End jump", () => {
+    setDeviceLanguage("tr");
+    const onChange = vi.fn();
+    const { getAllByRole, getByRole } = render(
+      <SubTabs size="lg" label="Taraf" value="a" onChange={onChange} idPrefix="side" controls="panel" tabs={[{ value: "a", label: "A", count: null }, { value: "b", label: "B", countFailed: true }, { value: "c", label: "C", count: 3 }]} />,
+    );
+    const tabs = getAllByRole("tab");
+    expect(tabs[0]).toHaveAttribute("id", "side-a");
+    expect(tabs[0]).toHaveAttribute("aria-controls", "panel");
+    expect(tabs[0].textContent).toBe("A");
+    expect(tabs[1]).toHaveTextContent(t.ui.loadError.valueUnknown);
+    expect(tabs[2]).toHaveTextContent("3");
+    fireEvent.keyDown(getByRole("tablist"), { key: "End" });
+    expect(onChange).toHaveBeenLastCalledWith("c");
+    fireEvent.keyDown(getByRole("tablist"), { key: "Home" });
+    expect(onChange).toHaveBeenLastCalledWith("a");
   });
 });

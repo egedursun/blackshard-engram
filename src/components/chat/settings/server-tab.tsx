@@ -23,6 +23,7 @@ import { IncomingActivity, IncomingSection, useTalkActivity } from "./incoming-s
 import { InlineError } from "@/components/ui/inline-error";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 import { LoadNotice } from "@/components/ui/load-error";
+import { Segmented } from "@/components/ui/segmented";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -160,28 +161,6 @@ function Code({ code, lang }: { code: string; lang: string }) {
         <HighlightedCode code={code} lang={lang} />
       </code>
     </pre>
-  );
-}
-
-function Tabs<T extends string>({ items, value, onChange, label, render }: { items: T[]; value: T; onChange: (v: T) => void; label: string; render: (v: T) => string }) {
-  return (
-    <div className="flex flex-wrap gap-1" role="tablist" aria-label={label}>
-      {items.map((item) => (
-        <button
-          key={item}
-          type="button"
-          role="tab"
-          aria-selected={value === item}
-          onClick={() => onChange(item)}
-          className={cn(
-            "h-7 cursor-pointer rounded-md px-2.5 text-[12px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-            value === item ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-          )}
-        >
-          {render(item)}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -677,13 +656,13 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
 
       <Field title={L.usage} description={usage === "openai" ? L.usageHint : L.mcpUsageHint(status.persona ?? "BlackShard")}>
         <div className="space-y-2">
-          <Tabs items={["mcp", "openai"] as UsageKind[]} value={usage} onChange={setUsage} label={L.usage} render={(v) => L.usageKinds[v]} />
+          <Segmented options={(["mcp", "openai"] as UsageKind[]).map((v) => ({ value: v, label: L.usageKinds[v] }))} value={usage} onChange={setUsage} label={L.usage} />
           <div className="overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/60">
             <div className="border-b border-border/60 px-2 py-1.5">
               {usage === "openai" ? (
-                <Tabs items={OPENAI_SNIPPETS} value={snippet} onChange={setSnippet} label={L.usageKinds.openai} render={(v) => SNIPPET_LABEL[v]} />
+                <Segmented options={OPENAI_SNIPPETS.map((v) => ({ value: v, label: SNIPPET_LABEL[v] }))} value={snippet} onChange={setSnippet} label={L.usageKinds.openai} />
               ) : (
-                <Tabs items={MCP_CLIENTS} value={client} onChange={setClient} label={L.usageKinds.mcp} render={(v) => L.mcpClients[v].label} />
+                <Segmented options={MCP_CLIENTS.map((v) => ({ value: v, label: L.mcpClients[v].label }))} value={client} onChange={setClient} label={L.usageKinds.mcp} />
               )}
             </div>
             <div className="flex items-start gap-3 border-b border-border/60 py-1.5 pr-1.5 pl-3.5">

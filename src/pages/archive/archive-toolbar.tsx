@@ -12,6 +12,7 @@ import { ValueSkeleton } from "@/components/ui/skeleton";
 import { CATEGORIES, CATEGORY_ICONS, SIDES, SORTS, UNNAMED, type ArchiveView } from "@/pages/archive/archive-view";
 import { ChoiceCombobox } from "@/components/ui/choice-combobox";
 import { displayName } from "@/lib/human-text";
+import { SubTabs } from "@/components/ui/sub-tabs";
 
 interface Props {
   view: ArchiveView;
@@ -36,20 +37,11 @@ function step(e: KeyboardEvent<HTMLButtonElement>, index: number, length: number
 
 export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speakers, names, sources, onChange }: Props) {
   const A = t.archive;
-  const sideRefs = useRef<Partial<Record<ArchiveSide, HTMLButtonElement | null>>>({});
   const categoryRefs = useRef<Partial<Record<ArchiveCategory, HTMLButtonElement | null>>>({});
   const categories = CATEGORIES;
   const [more, setMore] = useState(false);
   const refined = [view.person, view.source].filter(Boolean).length;
   const pickSide = (side: ArchiveSide) => onChange({ side, category: "all", person: "", source: "" });
-
-  function onSideKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const next = step(e, index, SIDES.length);
-    if (next === null) return;
-    e.preventDefault();
-    pickSide(SIDES[next]);
-    sideRefs.current[SIDES[next]]?.focus();
-  }
 
   function onCategoryKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     const next = step(e, index, categories.length);
@@ -61,38 +53,15 @@ export function ArchiveToolbar({ view, sideCounts, counts, failed = false, speak
 
   return (
     <div className="flex flex-col gap-4 border-b border-border/60 pt-4">
-      <div role="tablist" aria-label={A.sidesLabel} className="flex min-w-0 gap-x-7 border-b border-border/60">
-        {SIDES.map((side, i) => {
-          const active = side === view.side;
-          const Icon = SIDE_ICONS[side];
-          return (
-            <button
-              key={side}
-              ref={(el) => {
-                sideRefs.current[side] = el;
-              }}
-              role="tab"
-              id={`archive-side-${side}`}
-              aria-selected={active}
-              aria-controls="archive-panel"
-              tabIndex={active ? 0 : -1}
-              type="button"
-              onClick={() => pickSide(side)}
-              onKeyDown={(e) => onSideKey(e, i)}
-              className={cn(
-                "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none max-md:min-h-11 transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className={cn("size-4", active ? "text-brand-lavender" : "text-muted-foreground")} />
-              {A.sides[side]}
-              <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] tabular-nums", active ? "bg-brand-violet/15 text-brand-lavender" : "bg-accent text-muted-foreground")}>
-                {sideCounts ? formatInteger(sideCounts[side]) : failed ? <ErrorValue className={cn(active ? "" : "text-destructive/70")} /> : <ValueSkeleton className="h-2.5 w-4" />}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <SubTabs
+        size="lg"
+        label={A.sidesLabel}
+        value={view.side}
+        onChange={pickSide}
+        idPrefix="archive-side"
+        controls="archive-panel"
+        tabs={SIDES.map((side) => ({ value: side, label: A.sides[side], icon: SIDE_ICONS[side], count: sideCounts ? sideCounts[side] : null, countFailed: !sideCounts && failed }))}
+      />
 
       <div role="radiogroup" aria-label={A.categoriesLabel} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 scrollbar-none max-md:[mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-32px),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
         {categories.map((category, i) => {
