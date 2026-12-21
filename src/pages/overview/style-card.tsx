@@ -105,12 +105,13 @@ function Single({ icon: Icon, label, hint, form, cellKey }: { icon: LucideIcon; 
         data-sends={form.sends}
         className={cn(
           "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 ring-1 ring-inset ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring @max-md:flex-col @max-md:items-start @max-md:justify-center @max-md:gap-0.5 @max-md:px-2.5",
-          form.sends ? TONE.long.fill : DIM,
+          form.sends ? TONE.long.fill : DIM_HALF.long,
         )}
       >
         <span className={cn("flex min-w-0 items-center gap-1.5 text-[12px]", form.sends ? "text-foreground/80" : "text-muted-foreground/70")}>
           <Icon className={cn("size-3.5 shrink-0", form.sends ? TONE.long.icon : "text-muted-foreground/60")} aria-hidden="true" />
           <span className="truncate">{label}</span>
+          <ScrollText className={cn("size-3 shrink-0", form.sends ? TONE.long.icon : "text-brand-lavender/50")} aria-label={t.overview.style.long} />
         </span>
         <span className={cn("text-[14.5px] leading-none font-semibold tabular-nums @max-md:text-[13px]", form.sends ? "text-foreground" : "text-muted-foreground/45")}>{count(form.paragraphs)}</span>
       </div>
