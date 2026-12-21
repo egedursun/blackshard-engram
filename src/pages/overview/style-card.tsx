@@ -59,7 +59,7 @@ function TipBody({ title, lines }: { title: string; lines: string[] }) {
 
 function Half({ channel, form }: { channel: Channel; form: StyleForm }) {
   return (
-    <span data-channel={channel} data-sends={form.sends} className={cn("grid place-items-center text-[14.5px] leading-none font-semibold tabular-nums transition-colors", form.sends ? cn(TONE[channel].fill, TONE[channel].text) : DIM)}>
+    <span data-channel={channel} data-sends={form.sends} className={cn("grid place-items-center text-[14.5px] leading-none font-semibold tabular-nums transition-colors @max-md:text-[13px]", form.sends ? cn(TONE[channel].fill, TONE[channel].text) : DIM)}>
       {formatInteger(form.paragraphs)}
     </span>
   );
@@ -96,7 +96,7 @@ function Single({ icon: Icon, label, hint, form, cellKey }: { icon: LucideIcon; 
         data-cell={cellKey}
         data-sends={form.sends}
         className={cn(
-          "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 ring-1 ring-inset ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-0.5 max-sm:px-2.5",
+          "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 ring-1 ring-inset ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring @max-md:flex-col @max-md:items-start @max-md:justify-center @max-md:gap-0.5 @max-md:px-2.5",
           form.sends ? TONE.long.fill : DIM,
         )}
       >
@@ -104,7 +104,7 @@ function Single({ icon: Icon, label, hint, form, cellKey }: { icon: LucideIcon; 
           <Icon className={cn("size-3.5 shrink-0", form.sends ? TONE.long.icon : "text-muted-foreground/60")} aria-hidden="true" />
           <span className="truncate">{label}</span>
         </span>
-        <span className={cn("text-[14.5px] leading-none font-semibold tabular-nums", form.sends ? "text-foreground" : "text-muted-foreground/45")}>{formatInteger(form.paragraphs)}</span>
+        <span className={cn("text-[14.5px] leading-none font-semibold tabular-nums @max-md:text-[13px]", form.sends ? "text-foreground" : "text-muted-foreground/45")}>{formatInteger(form.paragraphs)}</span>
       </div>
     </Tip>
   );
@@ -113,7 +113,7 @@ function Single({ icon: Icon, label, hint, form, cellKey }: { icon: LucideIcon; 
 function RoleLabel({ rol }: { rol: Rol }) {
   const Icon = ROLE_ICON[rol];
   return (
-    <div className="flex h-11 items-center gap-1.5 pr-1.5 text-[12px] text-muted-foreground max-sm:w-12 max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:pr-0 max-sm:text-[10.5px]">
+    <div className="flex h-11 items-center gap-1.5 pr-1.5 text-[12px] text-muted-foreground @max-md:w-12 @max-md:flex-col @max-md:justify-center @max-md:gap-0.5 @max-md:pr-0 @max-md:text-[10.5px]">
       <Icon className="size-3.5 shrink-0 text-foreground/70" aria-hidden="true" />
       <span className="truncate">{t.people.roles[rol]}</span>
     </div>
@@ -123,7 +123,7 @@ function RoleLabel({ rol }: { rol: Rol }) {
 function ClosenessHead({ yakinlik }: { yakinlik: Yakinlik }) {
   const Icon = CLOSENESS_ICON[yakinlik];
   return (
-    <div className="col-span-2 flex min-w-0 items-center justify-center gap-1.5 text-[12px] text-muted-foreground max-sm:text-[11px]">
+    <div className="col-span-2 flex min-w-0 items-center justify-center gap-1.5 text-[12px] text-muted-foreground @max-md:text-[11px]">
       <Icon className="size-3.5 shrink-0 text-foreground/70" aria-hidden="true" />
       <span className="truncate">{t.people.closeness[yakinlik]}</span>
     </div>
@@ -146,7 +146,7 @@ function Legend() {
     <span className="flex items-center gap-1.5">
       <span className={cn("size-2 shrink-0 rounded-[3px]", TONE[channel].swatch)} aria-hidden="true" />
       <span className="text-foreground/80">{label}</span>
-      <span className="max-sm:hidden">· {hint}</span>
+      <span className="@max-md:hidden">· {hint}</span>
     </span>
   );
   return (
@@ -195,7 +195,7 @@ export function StyleMatrix({ overview }: { overview: StyleOverview }) {
 
 function MatrixSkeleton() {
   return (
-    <div role="status" aria-label={t.common.loading} aria-busy="true" className={COLUMNS}>
+    <div role="status" aria-label={t.common.loading} aria-busy="true" className={cn("@container", COLUMNS)}>
       <span />
       {CLOSENESS.map((y) => (
         <span key={y} className="col-span-2 flex justify-center py-0.5">
@@ -204,8 +204,8 @@ function MatrixSkeleton() {
       ))}
       {ROLES.map((rol) => (
         <div key={rol} className="contents">
-          <span className="flex h-11 items-center pr-1.5 max-sm:w-12">
-            <Bar className="h-3 w-12 max-sm:w-9" />
+          <span className="flex h-11 items-center pr-1.5 @max-md:w-12">
+            <Bar className="h-3 w-12 @max-md:w-9" />
           </span>
           {CLOSENESS.map((y) => (
             <Bar key={y} className="col-span-2 h-11 rounded-lg" />
@@ -227,7 +227,7 @@ function EmptyState() {
     public: { paragraphs: 0, sends: false },
   };
   return (
-    <div className="relative">
+    <div className="@container relative">
       <div aria-hidden="true" inert className="pointer-events-none opacity-35 select-none [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_85%)]">
         <StyleMatrix overview={ghost} />
       </div>
@@ -309,7 +309,7 @@ export function StyleCard() {
         (isEmpty(overview) ? (
           <EmptyState />
         ) : (
-          <div className="space-y-3.5">
+          <div className="@container space-y-3.5">
             <StyleMatrix overview={overview} />
             <Legend />
           </div>
