@@ -75,13 +75,38 @@ describe.each(["tr", "en"] as const)("account page (%s)", (lang) => {
     const user = userEvent.setup();
     render(<Harness initial={{ ...base, birthDate: "1990-06-15" }} />);
     expect(screen.getByText(formatMemoryDate("1990-06-15"))).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: new RegExp(t.common.edit) })[0]);
+    await user.click(screen.getAllByRole("button", { name: new RegExp(t.common.edit) })[1]);
     const save = screen.getByRole("button", { name: t.common.save });
     expect(save).toBeDisabled();
     await user.click(screen.getByRole("radio", { name: t.common.genders.male }));
     await waitFor(() => expect(commandCalls("update_gender")[0]?.args).toEqual({ gender: "male" }));
     await user.click(screen.getByRole("button", { name: t.common.cancel }));
     expect(screen.queryByRole("button", { name: t.common.save })).not.toBeInTheDocument();
+  });
+});
+
+describe("account name", () => {
+  test("the name is changed from the account page and a taken name is explained", async () => {
+    let taken = true;
+    backend({ update_name: (args: unknown) => (taken ? Promise.reject({ code: "validation", message: "Bu ad başka bir profilde kullanılıyor." }) : { ...base, displayName: (args as { name: string }).name }) });
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getAllByRole("button", { name: new RegExp(t.common.edit) })[0]);
+    const field = screen.getByRole("textbox", { name: t.account.info.name });
+    const save = screen.getByRole("button", { name: t.common.save });
+    expect(save).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, "   ");
+    expect(save).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, "  Yeni Ad ");
+    await user.click(save);
+    expect(await screen.findByText("Bu ad başka bir profilde kullanılıyor.")).toBeInTheDocument();
+    expect(commandCalls("update_name")[0]?.args).toEqual({ name: "Yeni Ad" });
+    taken = false;
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: t.account.info.name })).not.toBeInTheDocument());
+    expect(screen.getAllByText("Yeni Ad").length).toBeGreaterThan(0);
   });
 });
 

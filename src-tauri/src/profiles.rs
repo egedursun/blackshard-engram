@@ -436,6 +436,17 @@ pub fn set_birth_date(conn: &Connection, id: &str, birth_date: &str) -> AppResul
     Ok(())
 }
 
+pub fn rename(conn: &Connection, id: &str, raw: &str) -> AppResult<()> {
+    let name = normalize_name(raw)?;
+    match conn.execute("UPDATE profiles SET display_name = ?2 WHERE id = ?1", params![id, name]) {
+        Ok(_) => Ok(()),
+        Err(rusqlite::Error::SqliteFailure(err, Some(detail))) if err.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE && detail.contains("profiles_name_unique") => {
+            Err(AppError::Validation(crate::t!("core.profiles.name_taken")))
+        }
+        Err(e) => Err(AppError::Db(e)),
+    }
+}
+
 pub fn set_gender(conn: &Connection, id: &str, gender: Gender) -> AppResult<()> {
     conn.execute("UPDATE profiles SET gender = ?2 WHERE id = ?1", params![id, gender.code()])?;
     Ok(())
@@ -587,6 +598,11 @@ mod tests {
         forget_mobile_revocations(&conn, other).unwrap();
         assert!(revoked_mobile(&conn, other).unwrap().is_empty());
         set_birth_date(&conn, ID, "1979-12-31").unwrap();
+        rename(&conn, ID, "  Yeni Ad  ").unwrap();
+        assert_eq!(get(&conn, ID).unwrap().unwrap().display_name, "Yeni Ad");
+        rename(&conn, ID, "yeni ad").unwrap();
+        assert_eq!(get(&conn, ID).unwrap().unwrap().display_name, "yeni ad", "a profile can change the case of its own name");
+        assert!(rename(&conn, ID, "   ").is_err());
         set_language(&conn, ID, crate::i18n::Lang::Tr).unwrap();
         touch_sign_in(&conn, other, 99).unwrap();
         let listed = list(&conn).unwrap();

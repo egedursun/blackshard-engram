@@ -32,6 +32,18 @@ pub async fn create_profile(state: State<'_, AppState>, name: String, birth_date
 }
 
 #[crate::command]
+pub async fn update_name(state: State<'_, AppState>, name: String) -> AppResult<Profile> {
+    let profile_id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
+    let state = state.inner().clone();
+    blocking(move || {
+        let registry = state.registry_conn()?;
+        profiles::rename(&registry, &profile_id, &name)?;
+        profiles::get(&registry, &profile_id)?.ok_or_else(|| AppError::Internal(crate::t!("core.commands.profile.unreadable")))
+    })
+    .await
+}
+
+#[crate::command]
 pub async fn update_gender(state: State<'_, AppState>, gender: String) -> AppResult<Profile> {
     let gender = profiles::Gender::require(&gender)?;
     let profile_id = state.active_profile_id()?.ok_or_else(|| AppError::Validation(crate::t!("core.profile.select_user")))?;
@@ -309,6 +321,7 @@ mod tests {
                     list_profiles,
                     create_profile,
                     update_gender,
+                    update_name,
                     delete_profile,
                     sign_out,
                     lock_profile,
@@ -343,6 +356,10 @@ mod tests {
             assert_eq!(ipc.call("active_profile", json!({})).unwrap()["id"].as_str(), Some(signed.id.as_str()));
             assert_eq!(ipc.call("update_gender", json!({ "gender": "other" })).unwrap()["gender"].as_str(), Some("other"));
             assert!(ipc.call("update_gender", json!({ "gender": "robot" })).is_err());
+            assert!(ipc.call("update_name", json!({ "name": "MERT" })).is_err(), "another profile's name stays taken, whatever the case");
+            assert!(ipc.call("update_name", json!({ "name": " " })).is_err());
+            assert_eq!(ipc.call("update_name", json!({ "name": " Yeni Ad " })).unwrap()["displayName"].as_str(), Some("Yeni Ad"));
+            assert!(ipc.call("list_profiles", json!({})).unwrap().as_array().unwrap().iter().any(|p| p["displayName"].as_str() == Some("Yeni Ad")));
             assert!(ipc.call("delete_profile", json!({ "profileId": mert_id, "password": PASSWORD })).is_err(), "another profile's password deletes nothing");
             assert!(ipc.call("delete_profile", json!({ "profileId": "../../x", "password": "mertin-sifresi-1" })).is_err());
             ipc.call("delete_profile", json!({ "profileId": mert_id, "password": "mertin-sifresi-1" })).unwrap();
@@ -350,6 +367,7 @@ mod tests {
             ipc.call("sign_out", json!({})).unwrap();
             assert!(ipc.call("active_profile", json!({})).unwrap().is_null());
             assert!(ipc.call("update_gender", json!({ "gender": "male" })).is_err(), "nothing changes without a profile on screen");
+            assert!(ipc.call("update_name", json!({ "name": "Başka" })).is_err(), "nothing is renamed without a profile on screen");
             assert!(signed.state.runtime(&signed.id).is_some(), "signing out leaves the profile running");
             signed.state.sign_in(&signed.id, PASSWORD, 9).unwrap();
             ipc.call("lock_profile", json!({})).unwrap();

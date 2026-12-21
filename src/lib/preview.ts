@@ -1211,6 +1211,12 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       profiles = profiles.map((p) => (p.id === active!.id ? active! : p));
       return active;
     }
+    case "update_name": {
+      if (!active) return null;
+      active = { ...active, displayName: String(args?.name ?? "").trim() || active.displayName };
+      profiles = profiles.map((p) => (p.id === active!.id ? active! : p));
+      return active;
+    }
     case "update_birth_date": {
       if (!active) return null;
       active = { ...active, birthDate: String(args?.date ?? "") };
