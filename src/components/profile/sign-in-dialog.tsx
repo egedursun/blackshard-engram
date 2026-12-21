@@ -3,10 +3,11 @@ import { KeyRound, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
 import { ProfileCardAvatar } from "@/components/profile-avatar";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { NewPasswordFields, PasswordInput, newPasswordValid } from "@/components/ui/password-input";
+import { initialOf } from "@/lib/people";
 
 type Step = "password" | "renew";
 
@@ -87,7 +88,7 @@ export function SignInDialog({ profile, onClose, onSignedIn }: { profile: Profil
     }
   }
 
-  const initial = profile?.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+  const initial = initialOf(profile?.displayName ?? "");
 
   return (
     <Dialog open={profile !== null} onOpenChange={(open) => !open && void close()}>
