@@ -222,6 +222,8 @@ async function scenario(name) {
   const data = prepareData(home ?? os.homedir());
   if (PLATFORM === "mac") prepareData(os.homedir());
   const updates = path.join(data, "updates");
+  const keep = crypto.randomUUID();
+  fs.writeFileSync(path.join(data, "keep.txt"), keep);
   const before = installedVersion(installed.target);
   if (before !== a.from) throw new Error(`${name}: the installed app reports ${before}, expected ${a.from}`);
   const started = Date.now();
@@ -270,6 +272,8 @@ async function scenario(name) {
     } catch {
       undefined;
     }
+  result.dataKept = fs.readFileSync(path.join(data, "keep.txt"), "utf8") === keep;
+  if (!result.dataKept) throw new Error(`${name}: the data folder lost its contents`);
   results.push(result);
   note(`${name}: ${JSON.stringify(result)}`);
 }

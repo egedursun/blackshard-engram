@@ -80,13 +80,25 @@ impl Updates {
     }
 }
 
-pub fn self_updating(bundle: Option<tauri::utils::config::BundleType>, appimage: bool) -> bool {
+pub fn self_updating(bundle: Option<tauri::utils::config::BundleType>, appimage: bool, exe: &Path, debug: bool) -> bool {
     use tauri::utils::config::BundleType;
+    if debug {
+        return false;
+    }
     match bundle {
-        Some(BundleType::App | BundleType::Nsis) => true,
+        Some(BundleType::App) => in_app_bundle(exe),
+        Some(BundleType::Nsis) => true,
         Some(BundleType::AppImage) => appimage,
         _ => false,
     }
+}
+
+fn in_app_bundle(exe: &Path) -> bool {
+    let mut parts = exe.ancestors().skip(1);
+    let macos = parts.next().and_then(Path::file_name).is_some_and(|n| n == "MacOS");
+    let contents = parts.next().and_then(Path::file_name).is_some_and(|n| n == "Contents");
+    let app = parts.next().and_then(Path::extension).is_some_and(|e| e == "app");
+    macos && contents && app
 }
 
 fn appimage<R: Runtime>(app: &AppHandle<R>) -> bool {
@@ -103,7 +115,8 @@ fn appimage<R: Runtime>(app: &AppHandle<R>) -> bool {
 
 pub fn start<R: Runtime>(app: &AppHandle<R>) {
     let Ok(data) = app.path().app_data_dir() else { return };
-    let updates = Updates::new(data.join(DIR), source::current(), self_updating(tauri::utils::platform::bundle_type(), appimage(app)));
+    let exe = std::env::current_exe().unwrap_or_default();
+    let updates = Updates::new(data.join(DIR), source::current(), self_updating(tauri::utils::platform::bundle_type(), appimage(app), &exe, cfg!(debug_assertions)));
     install_at_launch(app, &updates);
     let _ = TRIGGER.set(updates.trigger.clone());
     app.manage(updates.clone());

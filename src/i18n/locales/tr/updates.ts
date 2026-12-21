@@ -23,6 +23,7 @@ export const updates = {
     import: "Bir içe aktarma",
     generation: "Bir görsel ya da şarkı üretimi",
     dna: "DNA analizi",
+    sync: "Bir Collective eşitlemesi",
   },
   failures: {
     offline: "Güncelleme sunucusuna ulaşılamadı. İnternet bağlantını kontrol edip yeniden dene.",
@@ -43,7 +44,6 @@ export const updates = {
     downloadingPercent: (percent: number) => `Yeni sürüm indiriliyor · %${percent}`,
     ready: (version: string) => `BlackShard ${version} hazır.`,
     available: (version: string) => `BlackShard ${version} yayımlandı.`,
-    automatic: "Yeni sürümler arka planda iner; hazır olunca yeniden başlatman istenir.",
     manual: "Bu kurulum kendini güncelleyemiyor; yeni sürüm çıkınca indirme sayfasını gösterir.",
     off: "Güncellemeleri kurumun yönetiyor; bu bilgisayar kendiliğinden denetlemez.",
     organization: "Güncellemeler kurumunun belirlediği adresten gelir.",

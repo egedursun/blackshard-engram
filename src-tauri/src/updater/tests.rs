@@ -206,6 +206,7 @@ mod integration {
         assert_eq!((status.phase, status.waiting), (Phase::Ready, Some(Job::Download)));
         assert!(rig.updates.pending().is_some(), "nothing was installed");
         assert_eq!(rig.files(), (true, true));
+        rig.app.state::<crate::state::AppState>().release_files();
     }
 }
 
@@ -225,14 +226,27 @@ fn failures_are_sorted_by_what_the_user_can_do_about_them() {
 #[test]
 fn only_the_app_bundle_the_nsis_installer_and_a_real_appimage_update_themselves() {
     use tauri::utils::config::BundleType;
-    assert!(self_updating(Some(BundleType::App), false));
-    assert!(self_updating(Some(BundleType::Nsis), false));
-    assert!(self_updating(Some(BundleType::AppImage), true));
-    assert!(!self_updating(Some(BundleType::AppImage), false));
-    assert!(!self_updating(Some(BundleType::Msi), false));
-    assert!(!self_updating(Some(BundleType::Deb), false));
-    assert!(!self_updating(Some(BundleType::Rpm), false));
-    assert!(!self_updating(None, false));
+    let app = Path::new("/Applications/BlackShard.app/Contents/MacOS/blackshard");
+    let bare = Path::new("/opt/blackshard/bin/blackshard");
+    assert!(self_updating(Some(BundleType::App), false, app, false));
+    assert!(self_updating(Some(BundleType::Nsis), false, bare, false));
+    assert!(self_updating(Some(BundleType::AppImage), true, bare, false));
+    assert!(!self_updating(Some(BundleType::AppImage), false, bare, false));
+    assert!(!self_updating(Some(BundleType::Msi), false, bare, false));
+    assert!(!self_updating(Some(BundleType::Deb), false, bare, false));
+    assert!(!self_updating(Some(BundleType::Rpm), false, bare, false));
+    assert!(!self_updating(None, false, bare, false));
+}
+
+#[test]
+fn a_development_build_or_a_mac_binary_outside_its_bundle_never_replaces_itself() {
+    use tauri::utils::config::BundleType;
+    let app = Path::new("/Applications/BlackShard.app/Contents/MacOS/blackshard");
+    assert!(!self_updating(Some(BundleType::App), false, app, true));
+    assert!(!self_updating(Some(BundleType::Nsis), false, app, true));
+    assert!(!self_updating(Some(BundleType::App), false, Path::new("/work/src-tauri/target/debug/blackshard"), false));
+    assert!(!self_updating(Some(BundleType::App), false, Path::new("/x/Contents/MacOS/blackshard"), false));
+    assert!(!self_updating(Some(BundleType::App), false, Path::new("blackshard"), false));
 }
 
 #[test]

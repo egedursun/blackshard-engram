@@ -163,7 +163,10 @@ pub async fn probe(http: &reqwest::Client, url: &str, tls_only: bool, version_on
     let Some(info) = info else { return Tested::failed(TestError::NotCollective) };
     match client::mismatch(info.protocol, PROTOCOL) {
         Some(Mismatch::ServerOld) => return Tested::failed(TestError::ServerOld),
-        Some(Mismatch::AppOld) => return Tested::failed(TestError::AppOld),
+        Some(Mismatch::AppOld) => {
+            crate::updater::trigger();
+            return Tested::failed(TestError::AppOld);
+        }
         None => {}
     }
     if version_only {

@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronDown, Hourglass, LoaderCircle, RotateCw } from "lu
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { isRemote } from "@/lib/preview-flag";
-import { updates, useUpdates } from "@/lib/use-updates";
+import { updates, useRowShown, useUpdates } from "@/lib/use-updates";
 import type { UpdateStatus } from "@/lib/api";
 import { ShardMark } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -48,8 +48,9 @@ export function UpdateNotes({ notes, className }: { notes: string | null; classN
 export function UpdateNotice() {
   const status = useUpdates();
   const link = useOpenLink();
+  const rowShown = useRowShown();
   const kind = noticeKind(status);
-  if (isRemote || !status || !kind) return null;
+  if (isRemote || rowShown || !status || !kind) return null;
   const L = t.updates.notice;
   const version = status.version ?? "";
   const waiting = kind === "ready" && status.waiting ? L.waiting(t.updates.jobs[status.waiting]) : null;
@@ -61,7 +62,7 @@ export function UpdateNotice() {
       role="status"
       aria-live="polite"
       aria-label={L.label}
-      className="glass animate-panel-in fixed right-5 bottom-5 z-50 w-[min(384px,calc(100vw-2.5rem))] overflow-hidden rounded-2xl bg-card/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,.85)] ring-1 ring-inset ring-border/70 backdrop-blur-xl"
+      className="glass animate-panel-in fixed right-5 bottom-5 z-50 w-[min(384px,calc(100vw-2.5rem))] max-md:right-3 max-md:bottom-[calc(var(--safe-bottom,0px)+5.5rem)] max-md:w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl bg-card/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,.85)] ring-1 ring-inset ring-border/70 backdrop-blur-xl"
     >
       <span className="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full bg-brand-violet/20 blur-3xl" aria-hidden="true" />
       <div className="relative space-y-3 p-4">

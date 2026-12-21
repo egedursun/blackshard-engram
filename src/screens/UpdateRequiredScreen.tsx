@@ -95,7 +95,7 @@ function UpdateRequiredScreen() {
             {status?.phase === "downloading" && <Progress value={percent ?? 0} aria-label={G.downloading} />}
           </div>
         )}
-        {failure && <InlineError className="mt-4 justify-center text-left" message={failure} onRetry={start} />}
+        {failure && <InlineError className="mt-4 justify-center text-left" message={failure} />}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           <Button variant="outline" onClick={() => void api.quitNow().catch(() => undefined)}>
             <Power /> {L.quit}
@@ -107,7 +107,7 @@ function UpdateRequiredScreen() {
           ) : (
             !managed && (
               <Button disabled={!status || working} onClick={start}>
-                {working ? <LoaderCircle className="animate-spin" /> : <RotateCw />} {G.now}
+                <RotateCw /> {G.now}
               </Button>
             )
           )}

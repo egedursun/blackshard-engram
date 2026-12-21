@@ -4,7 +4,9 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { formatRelative } from "@/lib/format";
 import { isRemote } from "@/lib/preview-flag";
-import { percentOf, updates, useUpdates } from "@/lib/use-updates";
+import { useEffect } from "react";
+
+import { percentOf, showRow, updates, useUpdates } from "@/lib/use-updates";
 import type { UpdateStatus } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
@@ -32,18 +34,20 @@ function headline(s: UpdateStatus): string {
   }
 }
 
-function note(s: UpdateStatus): string {
+function note(s: UpdateStatus): string | null {
   const L = t.updates.row;
   if (s.managed === "off") return L.off;
   if (s.managed === "unconfigured") return L.unconfigured;
-  const how = s.selfUpdate ? L.automatic : L.manual;
-  return s.managed === "organization" ? `${L.organization} ${how}` : how;
+  const manual = s.selfUpdate ? null : L.manual;
+  if (s.managed === "organization") return manual ? `${L.organization} ${manual}` : L.organization;
+  return manual;
 }
 
 export function UpdateRow({ className }: { className?: string }) {
   const status = useUpdates();
   const link = useOpenLink();
   const L = t.updates.row;
+  useEffect(() => (isRemote ? undefined : showRow()), []);
   const frame = cn("rounded-xl bg-background/40 p-3.5 ring-1 ring-inset ring-border/60", className);
   if (isRemote) {
     return (
@@ -72,7 +76,7 @@ export function UpdateRow({ className }: { className?: string }) {
             {showLast && status.lastCheck !== null && <span className="text-muted-foreground/70"> · {L.lastCheck(formatRelative(status.lastCheck))}</span>}
           </p>
         </div>
-        {canCheck && status.phase !== "ready" && status.phase !== "installing" && (
+        {canCheck && status.phase !== "ready" && status.phase !== "installing" && !(status.phase === "available" && status.page) && (
           <Button variant="outline" size="sm" disabled={working} onClick={() => void updates.check()}>
             {checking ? <LoaderCircle className="animate-spin" /> : <RefreshCw />} {checking ? L.checking : L.check}
           </Button>
@@ -95,9 +99,9 @@ export function UpdateRow({ className }: { className?: string }) {
           {waiting}
         </p>
       )}
-      {failure && <InlineError className="mt-2.5" message={failure} onRetry={status.phase === "ready" ? () => void updates.install() : canCheck ? () => void updates.check() : undefined} />}
+      {failure && <InlineError className="mt-2.5" message={failure} onRetry={status.phase !== "ready" && canCheck ? () => void updates.check() : undefined} />}
       <LinkFailed show={link.failed !== null} />
-      <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground/80">{note(status)}</p>
+      {note(status) && <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground/80">{note(status)}</p>}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { UpdateStatus } from "@/lib/api";
 import { fire, inLanguages } from "@/test/backend";
 import { commandCalls, onCommands } from "@/test/ipc";
 import { noticeKind, UpdateNotice } from "./update-notice";
+import { UpdateRow } from "./update-row";
 
 const user = userEvent.setup({ delay: null });
 const PAGE = "https://github.com/egedursun/blackshard-engram/releases/latest";
@@ -121,4 +122,23 @@ describe("update notice", () => {
     await fire("updates://status", status());
     expect(screen.getByRole("status", { name: t.updates.notice.label })).toBeInTheDocument();
   });
+
+  test(
+    "the updates row is the only place while it is on screen",
+    inLanguages(async () => {
+      onCommands({ updates_status: status() });
+      const view = render(
+        <>
+          <UpdateNotice />
+          <UpdateRow />
+        </>,
+      );
+      expect(await screen.findByText(t.updates.row.ready("0.6.0"))).toBeInTheDocument();
+      expect(screen.queryByRole("status", { name: t.updates.notice.label })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: new RegExp(t.updates.notice.restart) })).toHaveLength(1);
+      view.rerender(<UpdateNotice />);
+      expect(await screen.findByRole("status", { name: t.updates.notice.label })).toBeInTheDocument();
+      view.unmount();
+    }),
+  );
 });

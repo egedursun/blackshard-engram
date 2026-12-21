@@ -25,6 +25,7 @@ export const updates: Messages["updates"] = {
     import: "An import",
     generation: "An image or song being made",
     dna: "A DNA analysis",
+    sync: "A Collective sync",
   },
   failures: {
     offline: "The update server couldn't be reached. Check your internet connection and try again.",
@@ -45,7 +46,6 @@ export const updates: Messages["updates"] = {
     downloadingPercent: (percent: number) => `Downloading the new version · ${percent}%`,
     ready: (version: string) => `BlackShard ${version} is ready.`,
     available: (version: string) => `BlackShard ${version} has been released.`,
-    automatic: "New versions download in the background; you're asked to restart once one is ready.",
     manual: "This installation can't update itself; when a new version is out it points you to the download page.",
     off: "Your organisation manages updates; this computer doesn't check by itself.",
     organization: "Updates come from the address your organisation set.",
