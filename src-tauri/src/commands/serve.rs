@@ -50,6 +50,17 @@ pub async fn serve_key_forget_speaker(app: tauri::AppHandle, state: State<'_, Ap
 }
 
 #[crate::command]
+pub async fn serve_key_set_person(app: tauri::AppHandle, state: State<'_, AppState>, id: String, person_id: Option<String>) -> AppResult<KeyView> {
+    let data = state.active_data()?;
+    let key = {
+        let conn = data.conn()?;
+        store::set_key_person(&conn, &id, person_id.as_deref())?
+    };
+    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
+    Ok(key)
+}
+
+#[crate::command]
 pub async fn serve_key_revoke(state: State<'_, AppState>, id: String) -> AppResult<Vec<KeyView>> {
     let data = state.active_data()?;
     let conn = data.conn()?;

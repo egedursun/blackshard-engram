@@ -62,6 +62,8 @@ struct StoredKey {
     rate_limit: Option<u32>,
     #[serde(default)]
     speaker: Option<String>,
+    #[serde(default)]
+    person: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -94,6 +96,7 @@ pub struct KeyView {
     pub expires_at: Option<i64>,
     pub rate_limit: Option<u32>,
     pub speaker: Option<String>,
+    pub person_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,7 +122,7 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 }
 
 fn view(k: &StoredKey) -> KeyView {
-    KeyView { id: k.id.clone(), name: k.name.clone(), hint: k.hint.clone(), created_at: k.created_at, last_used_at: k.last_used_at, expires_at: k.expires_at, rate_limit: k.rate_limit, speaker: k.speaker.clone() }
+    KeyView { id: k.id.clone(), name: k.name.clone(), hint: k.hint.clone(), created_at: k.created_at, last_used_at: k.last_used_at, expires_at: k.expires_at, rate_limit: k.rate_limit, speaker: k.speaker.clone(), person_id: k.person.clone() }
 }
 
 pub fn load_config(conn: &Connection) -> AppResult<Config> {
@@ -168,7 +171,7 @@ pub fn create_key(conn: &Connection, name: &str, limits: KeyLimits, now: i64) ->
     OsRng.fill_bytes(&mut raw);
     let secret = format!("{KEY_PREFIX}{}", hex::encode(raw));
     let hint = format!("{KEY_PREFIX}…{}", &secret[secret.len() - 4..]);
-    let stored = StoredKey { id: crate::chat::store::new_id(), name, hash: hash(&secret), hint, created_at: now, last_used_at: None, expires_at: limits.expires_at, rate_limit: limits.rate_limit, speaker: None };
+    let stored = StoredKey { id: crate::chat::store::new_id(), name, hash: hash(&secret), hint, created_at: now, last_used_at: None, expires_at: limits.expires_at, rate_limit: limits.rate_limit, speaker: None, person: None };
     keys.push(stored.clone());
     save_keys(conn, &keys)?;
     Ok(CreatedKey { key: view(&stored), secret })
@@ -227,6 +230,10 @@ pub fn work_session(conn: &Connection, key: &str, speaker: Option<&str>, now: i6
             crate::agent::set_session_speaker(conn, &session, Some(name), true, now)?;
         }
     }
+    let person = key_person(conn, key)?;
+    if crate::agent::person::of_session(conn, &session)? != person {
+        crate::agent::person::bind_session(conn, &session, person.as_deref())?;
+    }
     Ok(session)
 }
 
@@ -234,11 +241,83 @@ pub fn key_speaker(conn: &Connection, id: &str) -> AppResult<Option<String>> {
     Ok(load_keys(conn)?.into_iter().find(|k| k.id == id).and_then(|k| k.speaker))
 }
 
-pub fn key_scope(conn: &Connection, id: &str) -> AppResult<String> {
-    let name = load_keys(conn)?.into_iter().find(|k| k.id == id).map(|k| k.name).unwrap_or_default();
+fn scope_of(id: &str, name: &str) -> String {
     let label: String = name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(24).collect();
     let tag: String = id.chars().take(6).collect();
-    Ok(if label.is_empty() { format!(" #{tag}") } else { format!(" · {label} #{tag}") })
+    if label.is_empty() {
+        format!(" #{tag}")
+    } else {
+        format!(" · {label} #{tag}")
+    }
+}
+
+pub fn key_scope(conn: &Connection, id: &str) -> AppResult<String> {
+    let name = load_keys(conn)?.into_iter().find(|k| k.id == id).map(|k| k.name).unwrap_or_default();
+    Ok(scope_of(id, &name))
+}
+
+pub fn key_person(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+    Ok(load_keys(conn)?.into_iter().find(|k| k.id == id).and_then(|k| k.person))
+}
+
+pub fn scoped_person(conn: &Connection, speaker: &str) -> AppResult<Option<Option<String>>> {
+    Ok(load_keys(conn)?.into_iter().find(|k| {
+        let scope = scope_of(&k.id, &k.name);
+        speaker.len() > scope.len() && speaker.ends_with(&scope)
+    }).map(|k| k.person))
+}
+
+pub fn set_key_person(conn: &Connection, id: &str, person: Option<&str>) -> AppResult<KeyView> {
+    let wanted = match person.map(str::trim).filter(|p| !p.is_empty()) {
+        Some(raw) => {
+            let pid = raw.to_ascii_lowercase();
+            if !crate::chat::store::is_id(&pid) || !crate::people::exists(conn, &pid)? {
+                return Err(AppError::Validation(crate::t!("core.serve.key_person_missing")));
+            }
+            Some(pid)
+        }
+        None => None,
+    };
+    let mut keys = load_keys(conn)?;
+    let key = keys.iter_mut().find(|k| k.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.serve.key_not_found")))?;
+    let scope = scope_of(&key.id, &key.name);
+    if key.person != wanted {
+        key.person = wanted.clone();
+        let updated = view(key);
+        crate::db::atomically(conn, || {
+            save_keys(conn, &keys)?;
+            conn.execute(
+                "UPDATE chat_sessions SET speaker_person = ?2 WHERE speaker IS NOT NULL AND length(speaker) > length(?1) AND substr(speaker, -length(?1)) = ?1",
+                rusqlite::params![scope, wanted],
+            )?;
+            if let Some(work) = crate::db::get_setting(conn, &format!("serve.work.{id}"))? {
+                crate::agent::person::bind_session(conn, &work, wanted.as_deref())?;
+            }
+            Ok(())
+        })?;
+        return Ok(updated);
+    }
+    Ok(view(key))
+}
+
+pub fn backfill_people(conn: &Connection) -> AppResult<()> {
+    let mut keys = load_keys(conn)?;
+    let mut changed = false;
+    for key in keys.iter_mut().filter(|k| k.person.is_none()) {
+        let Some(name) = key.speaker.clone() else { continue };
+        let seen = crate::agent::scoped(&name, Some(&scope_of(&key.id, &key.name)));
+        let found = crate::agent::person::candidates(conn, &name, Some(&crate::agent::speaker_key(&seen)))?;
+        if let [only] = found.as_slice() {
+            if !only.person_id.starts_with(crate::agent::person::POST) {
+                key.person = Some(only.person_id.clone());
+                changed = true;
+            }
+        }
+    }
+    if changed {
+        save_keys(conn, &keys)?;
+    }
+    Ok(())
 }
 
 pub fn bound_speaker(conn: &Connection, id: &str) -> AppResult<Option<String>> {
@@ -321,13 +400,13 @@ mod tests {
         let (a, b) = (key_scope(&conn, &laptop.id).unwrap(), key_scope(&conn, &phone.id).unwrap());
         assert_ne!(a, b, "two keys with the same name still keep their speakers apart");
         assert!(a.starts_with(" · Laptop #") && a.ends_with(&laptop.id[..6]));
-        let claimed = crate::agent::SpeakerCell::bound(Some("Ayşe".into()), true, a.clone());
+        let claimed = crate::agent::SpeakerCell::bound(Some("Ayşe".into()), true, a.clone(), &laptop.id);
         assert_eq!(claimed.plain().as_deref(), Some("Ayşe"));
         let as_seen = claimed.get().unwrap();
         assert_ne!(crate::agent::speaker_key(&as_seen), crate::agent::speaker_key("Ayşe"), "claiming a name through a key never reaches what that person said in the app");
-        let other = crate::agent::SpeakerCell::bound(Some("Ayşe".into()), true, b);
+        let other = crate::agent::SpeakerCell::bound(Some("Ayşe".into()), true, b, &phone.id);
         assert_ne!(crate::agent::speaker_key(&other.get().unwrap()), crate::agent::speaker_key(&as_seen), "nor what was said through another key");
-        let forged = crate::agent::SpeakerCell::bound(Some(as_seen.clone()), false, key_scope(&conn, &phone.id).unwrap());
+        let forged = crate::agent::SpeakerCell::bound(Some(as_seen.clone()), false, key_scope(&conn, &phone.id).unwrap(), &phone.id);
         assert_ne!(crate::agent::speaker_key(&forged.get().unwrap()), crate::agent::speaker_key(&as_seen), "typing another key's full name doesn't help either");
         assert!(crate::agent::scoped(&"x".repeat(200), Some(&a)).chars().count() <= crate::agent::MAX_SPEAKER);
         assert_eq!(bound_speaker(&conn, &laptop.id).unwrap(), None);

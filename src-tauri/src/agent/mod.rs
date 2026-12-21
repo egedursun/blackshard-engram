@@ -4,6 +4,7 @@ pub mod conversation;
 pub mod drawings;
 pub mod songs;
 pub mod inner;
+pub mod person;
 pub mod proactive;
 pub mod subagents;
 pub mod tasks;
@@ -102,21 +103,26 @@ pub struct SpeakerCell {
     work: Mutex<Option<String>>,
     stop: Mutex<Option<tokio_util::sync::CancellationToken>>,
     scope: Option<String>,
+    key: Option<String>,
 }
 
 impl SpeakerCell {
     pub fn new(speaker: Option<String>, locked: bool) -> Arc<Self> {
-        Self::make(speaker, locked, None)
+        Self::make(speaker, locked, None, None)
     }
 
-    pub fn bound(speaker: Option<String>, locked: bool, scope: String) -> Arc<Self> {
-        Self::make(speaker, locked, Some(scope))
+    pub fn bound(speaker: Option<String>, locked: bool, scope: String, key: &str) -> Arc<Self> {
+        Self::make(speaker, locked, Some(scope), Some(key.to_string()))
     }
 
-    fn make(speaker: Option<String>, locked: bool, scope: Option<String>) -> Arc<Self> {
+    fn make(speaker: Option<String>, locked: bool, scope: Option<String>, key: Option<String>) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), scope })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), scope, key })
+    }
+
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
     }
 
     pub fn plain(&self) -> Option<String> {
@@ -619,6 +625,13 @@ pub fn set_session_speaker(conn: &Connection, session: &str, raw: Option<&str>, 
         return Ok(SpeakerChange::Unchanged);
     }
     conn.execute("UPDATE chat_sessions SET speaker = ?2, speaker_source = ?3 WHERE id = ?1", params![session, wanted, wanted_source])?;
+    if speaker.as_deref().map(speaker_key) != wanted.as_deref().map(speaker_key) {
+        let bound = match wanted.as_deref() {
+            Some(name) => person::resolve(conn, name)?,
+            None => None,
+        };
+        person::bind_session(conn, session, bound.as_deref())?;
+    }
     if speaker != wanted {
         let key = wanted.as_deref().map(speaker_key);
         conn.execute("UPDATE agent_memory SET speaker = ?2, speaker_key = ?3, updated_at = ?4 WHERE session_id = ?1", params![session, wanted, key, now])?;

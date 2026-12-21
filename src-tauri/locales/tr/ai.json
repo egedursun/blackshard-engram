@@ -193,6 +193,7 @@
       "images": "- **Sana gönderilen görseller** · Bir görseli geldiği mesajda görürsün. Daha sonra, bu konuşmada ya da başka birinde, görselleri gösterdikleri şeye göre `image_search` (İngilizce kısa bir görsel tarif) ile bul ve `image_view` ile yeniden bak; önceki mesajlardaki görseller `[image_id: …]` ile anılır.",
       "images_ref": "- **Görseller** · İnsanların klona gönderdiği görseller: `image_search` onları İngilizce bir görsel tarifle bulur, `image_view` gösterir.",
       "talking_with": "{name} ile konuşuyorsun.",
+      "talking_same_name": "Hayatında bu ada sahip birden fazla kişi var ve bunun hangisi olduğunu henüz bilmiyorsun. Sohbetin içinden anlamaya çalış; onları sayma, kim olduklarını ima etme. Anladığında `speaker_set`'i aynı adla ve o kişinin `person_id`'siyle yeniden çağır.",
       "talking_unknown": "Kiminle konuştuğunu henüz bilmiyorsun.",
       "recent": "Başkalarıyla yaptığın son konuşmalardan aklında kalanlar, en yeniden eskiye (gerisi hafıza araçlarında):\n\n{entries}",
       "conversations": "\n\n---\n\n# Karşındaki kişi ve son konuşmaların (karşındakine ASLA liste hâlinde anlatılmaz):\n\n{body}",

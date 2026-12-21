@@ -11,6 +11,7 @@ export interface ServeState {
   updateKey: (id: string, limits: ServeKeyLimits) => Promise<void>;
   revokeKey: (id: string) => Promise<void>;
   forgetSpeaker: (id: string) => Promise<void>;
+  setPerson: (id: string, personId: string | null) => Promise<void>;
 }
 
 export function useServe(): ServeState {
@@ -77,5 +78,10 @@ export function useServe(): ServeState {
     setStatus((current) => (current ? { ...current, keys } : current));
   }, []);
 
-  return { status, error, refresh, configure, createKey, updateKey, revokeKey, forgetSpeaker };
+  const setPerson = useCallback(async (id: string, personId: string | null) => {
+    const updated = await api.serveKeySetPerson(id, personId);
+    setStatus((current) => (current ? { ...current, keys: current.keys.map((k) => (k.id === id ? updated : k)) } : current));
+  }, []);
+
+  return { status, error, refresh, configure, createKey, updateKey, revokeKey, forgetSpeaker, setPerson };
 }

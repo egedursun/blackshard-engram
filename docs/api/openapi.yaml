@@ -8239,6 +8239,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/serve_key_set_person":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_key_set_person
+      summary: Serve key set person
+      x-client-method: api.serveKeySetPerson
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                personId:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - id
+                - personId
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ServeKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/serve_key_update":
     post:
       tags:
@@ -17369,6 +17405,10 @@ components:
           type:
             - string
             - "null"
+        personId:
+          type:
+            - string
+            - "null"
         rateLimit:
           type:
             - number
@@ -17384,6 +17424,7 @@ components:
         - createdAt
         - lastUsedAt
         - speaker
+        - personId
         - rateLimit
         - expiresAt
     ServeKeyLimits:

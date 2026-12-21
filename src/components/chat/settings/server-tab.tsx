@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, X } from "lucide-react";
+import { AlertTriangle, Check, Contact, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, X } from "lucide-react";
 
 import { t } from "@/i18n";
-import { api, toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus, type WorkLimits } from "@/lib/api";
+import { api, toBackendError, type PersonRecord, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus, type WorkLimits } from "@/lib/api";
 import { formatBytes, formatDate, formatInteger, formatPercent, formatRelative } from "@/lib/format";
 import { HighlightedCode } from "@/components/chat/highlighted-code";
 import type { ServeState } from "@/lib/use-serve";
@@ -25,6 +25,7 @@ import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 import { LoadNotice } from "@/components/ui/load-error";
 import { Segmented } from "@/components/ui/segmented";
 import { LoadError } from "@/components/ui/load-error";
+import { PersonCombobox, usePerson } from "@/components/people/person-combobox";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -243,18 +244,21 @@ function LimitFields({ validity, onValidity, rate, onRate, keep, disabled, idPre
   );
 }
 
-function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits) => Promise<void>; onForgetSpeaker: () => Promise<unknown> }) {
+function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits, personId: string | null) => Promise<void>; onForgetSpeaker: () => Promise<unknown> }) {
   const L = t.chat.settings.server;
   const forget = useAction();
+  const owner = usePerson(item.personId);
   const [editing, setEditing] = useState(false);
   const [validity, setValidity] = useState<Validity | "keep">("keep");
   const [rate, setRate] = useState("");
+  const [person, setPerson] = useState<PersonRecord | null>(null);
   const [saving, setSaving] = useState(false);
   const expired = item.expiresAt !== null && item.expiresAt <= Date.now();
 
   function open() {
     setValidity(expired ? DEFAULT_VALIDITY : "keep");
     setRate(item.rateLimit === null ? "" : String(item.rateLimit));
+    setPerson(owner);
     setEditing(true);
   }
 
@@ -264,7 +268,7 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
     if (rateLimit === undefined || saving) return;
     setSaving(true);
     try {
-      await onSave({ rateLimit, expiresAt: expiresAt(validity, item.expiresAt) });
+      await onSave({ rateLimit, expiresAt: expiresAt(validity, item.expiresAt) }, person ? person.id : owner ? null : item.personId);
       setEditing(false);
     } catch {
       return;
@@ -287,6 +291,11 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
             <Badge tone={item.rateLimit === null ? "muted" : "brand"} icon={<Gauge className="size-3" />}>
               {item.rateLimit === null ? L.unlimited : L.limitBadge(formatInteger(item.rateLimit))}
             </Badge>
+            {owner && (
+              <Badge tone="muted" icon={<Contact className="size-3" />} title={L.keyPersonHint}>
+                {L.keyPersonBadge(owner.name)}
+              </Badge>
+            )}
             {item.speaker && (
               <span className="inline-flex items-center gap-1 rounded-full bg-success/10 py-0.5 pr-1 pl-2 text-[11px] font-medium text-success ring-1 ring-inset ring-success/25" title={L.keySpeakerHint}>
                 <UserRound className="size-3" />
@@ -316,6 +325,11 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
       {editing && (
         <form onSubmit={(e) => void save(e)} className="mt-3 space-y-3 rounded-lg bg-background/50 p-3 ring-1 ring-inset ring-border/60">
           <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={!expired} disabled={saving} idPrefix={`key-${item.id}`} />
+          <div className="space-y-1">
+            <span className="block text-[12px] font-medium text-foreground/85">{L.keyPerson}</span>
+            <PersonCombobox value={person} onChange={setPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} disabled={saving} />
+            <p className="text-[12px] leading-5 text-muted-foreground">{L.keyPersonHint}</p>
+          </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setEditing(false)} disabled={saving}>
               {t.common.cancel}
@@ -474,10 +488,11 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
     }
   }
 
-  async function save(item: ServeKey, limits: ServeKeyLimits) {
+  async function save(item: ServeKey, limits: ServeKeyLimits, personId: string | null) {
     setError(null);
     try {
       await serve.updateKey(item.id, limits);
+      if (personId !== item.personId) await serve.setPerson(item.id, personId);
     } catch (err) {
       setError(toBackendError(err).message);
       throw err;
@@ -639,7 +654,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
             <div className="overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
               <ul className="divide-y divide-border/60">
                 {keyPages.visible.map((item) => (
-                  <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits) => save(item, limits)} onForgetSpeaker={() => serve.forgetSpeaker(item.id)} />
+                  <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits, personId) => save(item, limits, personId)} onForgetSpeaker={() => serve.forgetSpeaker(item.id)} />
                 ))}
               </ul>
               <ListFooter count={status.keys.length} page={keyPages.page} pageCount={keyPages.pageCount} onPageChange={keyPages.setPage} />
