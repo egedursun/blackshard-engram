@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown, Code2, FileText, LayoutTemplate, Presentation, Shapes, Sheet, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, Code2, FileText, LayoutTemplate, Presentation, Shapes, Sheet, type LucideIcon } from "lucide-react";
 
 import type { ArtifactKind } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,7 @@ export function ArtifactPreview({ kind, language, title, text, onOpenArchive, cl
         {onOpenArchive && (
           <Button variant="ghost" size="sm" onClick={onOpenArchive} title={P.editInArchive} className="ml-auto h-7 shrink-0 gap-1 px-2 text-[12px]">
             {t.post.fields.openInArchive}
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            <ArrowRight className="size-3.5" aria-hidden="true" />
           </Button>
         )}
       </header>

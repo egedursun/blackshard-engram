@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
+import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, Inbox, Send, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
 import { displayName } from "@/lib/human-text";
 
 import { t } from "@/i18n";
@@ -30,8 +30,8 @@ export function priceText(micro: number): string {
 
 const TABS: { value: ChatTab; icon: typeof MessagesSquare }[] = [
   { value: "own", icon: MessagesSquare },
-  { value: "out", icon: ArrowUpRight },
-  { value: "in", icon: ArrowDownLeft },
+  { value: "out", icon: Send },
+  { value: "in", icon: Inbox },
 ];
 
 export function ChatTabs({ value, onChange, waiting = 0 }: { value: ChatTab; onChange: (tab: ChatTab) => void; waiting?: number }) {

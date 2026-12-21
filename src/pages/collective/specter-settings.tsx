@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Loader2, SquareTerminal, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Loader2, SquareTerminal, Trash2 } from "lucide-react";
 
 import { api, type Specter, type SpecterBook, type SpecterPatch } from "@/lib/api";
 import { Markdown } from "@/components/chat/markdown";
@@ -81,7 +81,7 @@ function SystemOff({ onEnabled, onOpenTools }: { onEnabled: () => void; onOpenTo
           </Button>
           {onOpenTools && (
             <Button size="sm" variant="ghost" onClick={onOpenTools} className="h-8 text-muted-foreground hover:text-foreground">
-              {W.settings} <ArrowUpRight />
+              {W.settings} <ArrowRight />
             </Button>
           )}
         </div>

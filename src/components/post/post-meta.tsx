@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronDown, ShieldCheck } from "lucide-react";
 
 import type { PostItem, PostKind } from "@/lib/api";
 import { parseWhen, whenLabel } from "@/lib/memory-when";
@@ -171,7 +171,7 @@ export function DetailHeader({ item, title, action, onOpenChat }: { item: PostIt
               {chat && (
                 <Button variant="outline" size="sm" onClick={() => onOpenChat?.(chat)} className="gap-1">
                   {M.openChat}
-                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Button>
               )}
             </div>

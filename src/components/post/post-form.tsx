@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, CalendarDays, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
+import { ArrowRight, CalendarDays, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
 import { parseMemo } from "@/lib/human-text";
 import { MemoView } from "./memo-view";
 import { ArtifactPreview } from "@/components/ui/artifact-preview";
@@ -275,7 +275,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
                   {onOpenSnapshot && (
                     <button type="button" onClick={() => onOpenSnapshot(linked.id)} className="inline-flex cursor-pointer items-center gap-0.5 rounded text-[12.5px] font-medium text-brand-cyan outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                       {F.openInSnapshot}
-                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </p>

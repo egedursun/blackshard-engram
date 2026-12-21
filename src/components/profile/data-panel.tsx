@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlarmClock, ArrowUpRight, AudioLines, BookHeart, ChevronRight, File, FileText, Film, Image as ImageIcon, Inbox, ListChecks, Loader2, MessagesSquare, NotebookPen, Package, PenLine, Pencil, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, ArrowRight, AudioLines, BookHeart, ChevronRight, File, FileText, Film, Image as ImageIcon, Inbox, ListChecks, Loader2, MessagesSquare, NotebookPen, Package, PenLine, Pencil, Trash2, UserRound, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type AgentMemoryKind, type AgentMemoryRecord, type DataScope, type DataStats } from "@/lib/api";
@@ -264,7 +264,7 @@ export function MemorySection({ stats, onChanged, onOpenAfter }: { stats: DataSt
           {AFTER_PAGES.map((key) => (
             <Button key={key} variant="outline" size="sm" onClick={() => onOpenAfter(key)} className="gap-1.5">
               {t.shell.nav[key]}
-              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              <ArrowRight className="size-3.5" aria-hidden="true" />
             </Button>
           ))}
         </div>
