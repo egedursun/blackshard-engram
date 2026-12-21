@@ -385,7 +385,7 @@ mod integration {
         assert_eq!(form(&format!("experience:{alone}")), vec![Some("chat:esit-uzak".into())]);
         assert_eq!(found.len(), 10, "nothing from post tables or anecdotes");
 
-        crate::writing::set_recipients(&conn, &message, &[mom.clone()]).unwrap();
+        crate::writing::set_recipients(&conn, &message, std::slice::from_ref(&mom)).unwrap();
         crate::writing::set_recipients(&conn, &letter, &[mom.clone(), boss.clone()]).unwrap();
         crate::writing::set_style(&conn, &other, Some("chat"), Some("recipient"), "owner").unwrap();
         crate::writing::set_recipients(&conn, &other, &[friend.clone(), "f".repeat(32)]).unwrap();
@@ -530,7 +530,7 @@ mod integration {
         assert_eq!(before.cells.len(), 12);
         assert_eq!(cell(&before, "esit", "uzak").chat, FormCount { paragraphs: 3, sends: true });
         assert_eq!(cell(&before, "esit", "uzak").people, 1, "a person with empty axes counts as Eşit–Uzak");
-        crate::writing::set_recipients(&conn, &mesaj, &[cem.clone()]).unwrap();
+        crate::writing::set_recipients(&conn, &mesaj, std::slice::from_ref(&cem)).unwrap();
         let input = crate::people::PersonInput { name: "Cem".into(), rol: Some("alt".into()), yakinlik: Some("yakin".into()), ..Default::default() };
         crate::people::update(&conn, &cem, &input, 3).unwrap();
         let after = overview(&conn, 3).unwrap();
@@ -588,7 +588,7 @@ mod integration {
         let conn = data.conn().unwrap();
         let cem = person(&conn, "Cem", Some("alt"), Some("yakin"));
         let mesaj = writing(&conn, "mesaj", "Mesaj bir.\n\nMesaj iki.\n\nMesaj üç.", None);
-        crate::writing::set_recipients(&conn, &mesaj, &[cem.clone()]).unwrap();
+        crate::writing::set_recipients(&conn, &mesaj, std::slice::from_ref(&cem)).unwrap();
         memory(&conn, "Anı bir.\n\nAnı iki.");
         label_all(&conn, &["ENI-01.1"]);
         let session = crate::chat::store::create_session(&conn, "Sohbet", 1).unwrap().id;

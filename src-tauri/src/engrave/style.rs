@@ -308,9 +308,9 @@ mod tests {
     }
 
     struct Rig {
-        signed: crate::testdir::Signed,
-        ipc: crate::testdir::Ipc,
         data: Arc<crate::user_data::UserData>,
+        ipc: crate::testdir::Ipc,
+        signed: crate::testdir::Signed,
     }
 
     impl Rig {
@@ -318,7 +318,7 @@ mod tests {
             let signed = crate::testdir::Signed::new(tag);
             let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
             let data = signed.data();
-            Rig { signed, ipc, data }
+            Rig { data, ipc, signed }
         }
 
         fn launch(&self, base: &str) -> Launch<crate::testdir::Mock> {
