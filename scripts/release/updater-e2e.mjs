@@ -40,7 +40,7 @@ if (OFFICIAL.has(a.identifier)) {
 
 const work = path.resolve(a.work);
 const home = a.home ? path.resolve(a.home) : PLATFORM === "windows" ? null : path.join(work, "home");
-const scenarios = (a.scenarios ?? (PLATFORM === "windows" ? "launch,tamper" : "quit,launch,tamper")).split(",").filter(Boolean);
+const scenarios = (a.scenarios ?? (PLATFORM === "windows" ? "tamper,launch" : "tamper,quit,launch")).split(",").filter(Boolean);
 const log = [];
 const note = (line) => {
   const stamped = `${new Date().toISOString()} ${line}`;
@@ -161,18 +161,6 @@ function launch(program) {
   return child;
 }
 
-function descendants(pid) {
-  if (PLATFORM === "windows") return [];
-  let found = [];
-  try {
-    const kids = execFileSync("pgrep", ["-P", String(pid)], { encoding: "utf8" }).split(/\s+/).filter(Boolean).map(Number);
-    for (const kid of kids) found = found.concat([kid], descendants(kid));
-  } catch {
-    undefined;
-  }
-  return found;
-}
-
 function alive(pid) {
   try {
     process.kill(pid, 0);
@@ -254,15 +242,8 @@ async function scenario(name) {
     result.readyAfterSeconds = Math.round((Date.now() - started) / 1000);
     note(`${name}: update ready after ${result.readyAfterSeconds}s`);
     if (name === "quit") {
-      const targets = [app.pid, ...descendants(app.pid)];
-      for (const pid of targets.reverse()) {
-        try {
-          process.kill(pid, "SIGTERM");
-        } catch {
-          undefined;
-        }
-      }
-      await until("the app to quit", () => targets.every((pid) => !alive(pid)) || null, EXIT_WAIT).catch(() => null);
+      process.kill(app.pid, "SIGTERM");
+      await until("the app to quit", () => !alive(app.pid) || null, EXIT_WAIT).catch(() => null);
       await until("the install on quit", () => installedVersion(installed.target) === a.to || null, EXIT_WAIT);
     } else {
       hardStop(match);
