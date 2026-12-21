@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
 
 import type { PostItem, PostKind } from "@/lib/api";
@@ -9,6 +9,9 @@ import { formatDate, formatDateTimeFull, formatShortDate, formatTime } from "@/l
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/typography";
 import { PersonAvatar } from "@/components/people/person-avatar";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { initialOf } from "@/lib/people";
+import { cn } from "@/lib/utils";
 import { pieceLabel } from "@/components/ui/artifact-preview";
 
 function oneLine(text: string | null | undefined): string {
@@ -113,6 +116,15 @@ export function visibility(item: PostItem | null): string {
   return isRawId(item.speaker) ? t.post.meta.visibleToCaller : t.post.meta.visibleToPerson(item.speaker);
 }
 
+export const RecordOwner = createContext<{ id: string; name: string } | null>(null);
+
+export function RecordAvatar({ item, className }: { item: PostItem; className?: string }) {
+  const owner = useContext(RecordOwner);
+  const who = item.kind === "person" ? rowWho(item) : whoLabel(item);
+  if (owner && item.kind !== "person" && who === t.human.you) return <ProfileAvatar seed={owner.id} initial={initialOf(owner.name)} className={cn("rounded-full", className)} />;
+  return <PersonAvatar id={item.caller ?? item.speaker ?? item.personId ?? item.id} name={who} className={className} />;
+}
+
 function Technical({ item }: { item: PostItem }) {
   const H = t.human;
   const rows: [string, string][] = [];
@@ -139,7 +151,6 @@ function Technical({ item }: { item: PostItem }) {
 
 export function DetailHeader({ item, title, action, onOpenChat }: { item: PostItem; title?: string; action?: ReactNode; onOpenChat?: (sessionId: string) => void }) {
   const M = t.post.meta;
-  const who = whoLabel(item);
   const named = rowLead(item);
   const heading = title ?? (item.kind === "person" ? rowWho(item) : (named ?? withLabel(item)));
   const showWho = item.kind === "person" || Boolean(title) || Boolean(named);
@@ -149,7 +160,7 @@ export function DetailHeader({ item, title, action, onOpenChat }: { item: PostIt
   return (
     <header className="max-w-[680px] space-y-3 pt-2">
       <div className="flex items-start gap-3">
-        <PersonAvatar id={item.caller ?? item.speaker ?? item.personId ?? item.id} name={item.kind === "person" ? rowWho(item) : who} className="mt-0.5 size-10" />
+        <RecordAvatar item={item} className="mt-0.5 size-10" />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <Text as="h2" variant="question" className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">
@@ -179,10 +190,10 @@ export function DetailHeader({ item, title, action, onOpenChat }: { item: PostIt
   );
 }
 
-export function RecordHeader({ kicker, title, purpose, action, children }: { kicker: string; title: string; purpose?: string; action?: ReactNode; children?: ReactNode }) {
+export function RecordHeader({ kicker, title, purpose, action, children }: { kicker?: string; title: string; purpose?: string; action?: ReactNode; children?: ReactNode }) {
   return (
     <header className="max-w-[680px] space-y-2 pt-2">
-      <Text variant="caption">{kicker}</Text>
+      {kicker && <Text variant="caption">{kicker}</Text>}
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <Text as="h2" variant="question" className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">
           {title}

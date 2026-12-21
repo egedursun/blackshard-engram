@@ -154,6 +154,8 @@ describe("archive page", () => {
     expect((await screen.findAllByRole("status", { name: t.common.loading })).length).toBeGreaterThan(2);
     expect(within(screen.getByRole("tablist", { name: t.archive.sidesLabel })).queryByText("0")).not.toBeInTheDocument();
     expect(within(screen.getByRole("radiogroup", { name: t.archive.categoriesLabel })).queryByText("0")).not.toBeInTheDocument();
+    const grid = screen.getAllByRole("status", { name: t.common.loading }).find((el) => el.tagName === "UL");
+    expect(grid?.children).toHaveLength(8);
   });
 
   test("a failed first load explains itself and retries", async () => {

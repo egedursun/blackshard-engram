@@ -9,8 +9,7 @@ import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
-import { headline, rowLead, rowText, rowWho } from "@/components/post/post-meta";
-import { PersonAvatar } from "@/components/people/person-avatar";
+import { RecordAvatar, headline, rowLead, rowText, rowWho } from "@/components/post/post-meta";
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
@@ -71,7 +70,7 @@ export function AgentMemoryCard({ onOpen }: { onOpen: () => void }) {
               <ul className="divide-y divide-border/50 rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
                 {latest.map((item) => (
                   <li key={item.key} className="flex items-start gap-3 px-3.5 py-2.5">
-                    <PersonAvatar id={item.caller ?? item.speaker ?? item.personId ?? item.id} name={rowWho(item)} className="mt-0.5 size-7 text-[11px]" />
+                    <RecordAvatar item={item} className="mt-0.5 size-7 text-[11px]" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2 text-[12px] text-muted-foreground">
                         <span className="min-w-0 truncate text-[13px] font-medium text-foreground/90">{rowWho(item)}</span>

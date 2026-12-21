@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ChevronDown, Plus } from "lucide-react";
 
 import { api, toBackendError, type Experience, type ExperienceSegment, type ExperienceSpeaker, type PersonRecord, type PostCounts, type PostItem, type PostKind, type PostSort, type PostSourceFilter } from "@/lib/api";
-import { PersonAvatar } from "@/components/people/person-avatar";
 import { Dialogue } from "@/components/experience/dialogue";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -21,7 +20,7 @@ import { useIsPhone } from "@/lib/use-phone";
 
 import { ForgottenDialog } from "./forgotten-dialog";
 import { FORM_WIDTH, PostForm, WhenControl } from "./post-form";
-import { DetailHeader, RecordHeader, dated, dayLabel, rowLead, rowText, rowWho, shortDate } from "./post-meta";
+import { DetailHeader, RecordAvatar, RecordHeader, dated, dayLabel, rowLead, rowText, rowWho, shortDate } from "./post-meta";
 import { displayName, sourceTag } from "@/lib/human-text";
 import { LoadError } from "@/components/ui/load-error";
 
@@ -60,13 +59,15 @@ function Row({ item, active, onSelect }: { item: PostItem; active: boolean; onSe
         className={cn("group relative flex w-full cursor-pointer items-start gap-3 px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", active ? "bg-accent" : "hover:bg-accent/50")}
       >
         {active && <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-gradient-to-b from-brand-violet to-brand-cyan" />}
-        <PersonAvatar id={item.caller ?? item.speaker ?? item.personId ?? item.id} name={who} className="mt-0.5 size-8 text-[12px]" />
+        <RecordAvatar item={item} className="mt-0.5 size-8 text-[12px]" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-baseline gap-2">
-            <span className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{who}</span>
-            <span className="shrink-0 text-[11.5px] text-muted-foreground">{sourceTag(item)}</span>
-            {item.sessionGone && <span className="shrink-0 text-[11.5px] text-muted-foreground/80">· {t.post.meta.sessionGone}</span>}
-            <span className="ml-auto shrink-0 text-[12px] text-muted-foreground">{shortDate(item)}</span>
+            <span className="max-w-[72%] shrink-0 truncate text-[13.5px] font-medium text-foreground">{who}</span>
+            <span className="min-w-0 truncate text-[11.5px] text-muted-foreground">
+              {sourceTag(item)}
+              {item.sessionGone && <span className="text-muted-foreground/80"> · {t.post.meta.sessionGone}</span>}
+            </span>
+            <span className="ml-auto shrink-0 pl-1 text-[12px] text-muted-foreground">{shortDate(item)}</span>
           </span>
           {(lead || text) && (
             <span className={cn("line-clamp-2 text-[13px] leading-5 break-words", active ? "text-foreground/85" : "text-muted-foreground")}>
@@ -190,6 +191,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   const [detail, setDetail] = useState<PostItem | null>(null);
   const [removing, setRemoving] = useState(false);
   const [forgotten, setForgotten] = useState(false);
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
   const [forgottenCount, setForgottenCount] = useState(0);
   const [counts, setCounts] = useState<PostCounts | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -244,7 +246,11 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
         setDetail(item);
         if (item.key !== selected) setSelected(item.key);
       },
-      () => live && setSelected(null),
+      () => {
+        if (!live) return;
+        setGone((now) => new Set(now).add(selected));
+        setSelected(null);
+      },
     );
     return () => {
       live = false;
@@ -254,7 +260,12 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   const items = data?.items ?? [];
   const empty = data !== null && data.total === 0 && !filtersActive;
-  const showNew = selected === NEW || (selected === null && !phone);
+  const first = data?.items.find((i) => !gone.has(i.key))?.key ?? null;
+  const showNew = selected === NEW || (selected === null && !phone && data !== null && first === null);
+
+  useEffect(() => {
+    if (!phone && selected === null && first !== null) setSelected(first);
+  }, [phone, selected, first]);
 
   function resetPage<T>(set: (v: T) => void) {
     return (v: T) => {
@@ -294,6 +305,13 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
   const newLabel = K.newTitle;
   const few = (data?.total ?? 0) <= 5 && !filtersActive && sort === "newest" && page === 1;
   const status = failed || empty || !data ? "\u00a0" : K.count(data.total);
+
+  const forgottenRow = (frame: string) => (
+    <button type="button" onClick={() => setForgotten(true)} className={cn("flex w-full cursor-pointer items-center gap-2 px-3.5 py-2.5 text-left text-[12.5px] text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", frame)}>
+      <Archive className="size-3.5 shrink-0" aria-hidden="true" />
+      {L.forgotten(forgottenCount)}
+    </button>
+  );
 
   const aside = (
     <>
@@ -361,25 +379,28 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
             {L.noMatches}
           </Text>
         ) : (
-          <ul className="divide-y divide-border/50 overflow-hidden rounded-xl bg-card/30 ring-1 ring-inset ring-border/60" role="listbox" aria-label={K.title}>
-            {items.map((item) => (
-              <Row key={item.key} item={item} active={selected === item.key} onSelect={setSelected} />
-            ))}
-          </ul>
+          <div className="overflow-hidden rounded-xl bg-card/30 ring-1 ring-inset ring-border/60">
+            <ul className="divide-y divide-border/50" role="listbox" aria-label={K.title}>
+              {items.map((item) => (
+                <Row key={item.key} item={item} active={selected === item.key} onSelect={setSelected} />
+              ))}
+            </ul>
+            {forgottenRow("border-t border-border/50")}
+          </div>
         )}
+        {!failed && data !== null && items.length === 0 && forgottenRow("mt-2 rounded-xl ring-1 ring-inset ring-border/60")}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
-        {pageCount > 1 ? <Pagination page={page} pageCount={pageCount} onPageChange={setPage} /> : <span />}
-        <Button variant="ghost" size="sm" onClick={() => setForgotten(true)} className="-ml-2 text-[12.5px]">
-          <Archive /> {L.forgotten(forgottenCount)}
-        </Button>
-      </div>
+      {pageCount > 1 && (
+        <div className="flex shrink-0 items-center border-t border-border/60 pt-2">
+          <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />
+        </div>
+      )}
     </>
   );
 
   const main = showNew ? (
     <div className="space-y-6">
-      <RecordHeader kicker={t.post.kesit.after} title={newLabel} purpose={K.purpose} />
+      <RecordHeader title={newLabel} purpose={K.purpose} />
       <PostForm
         dock={dock}
         key={`new-${kind}`}

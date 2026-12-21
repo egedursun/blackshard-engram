@@ -53,7 +53,8 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     expect(await screen.findByText(t.post.kinds.memory.count(1000))).toBeInTheDocument();
     expect(list().getAllByRole("option")).toHaveLength(PAGE_SIZE);
     expect(args("post_page")[0]).toMatchObject({ kind: "memory", query: "", offset: 0, limit: PAGE_SIZE, sort: "newest", speaker: null, source: null });
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle);
+    await waitFor(() => expect(list().getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true"));
+    expect(screen.queryByRole("heading", { level: 2, name: t.post.kinds.memory.newTitle })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: t.ui.pagination.next }));
     expect(await list().findByRole("option", { name: /Kayıt 0021/ })).toBeInTheDocument();
@@ -307,12 +308,12 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
 
   test("a record removed elsewhere drops the selection, and changes reload the list", async () => {
     const store = postBackend([post("memory", 9, { body: "Başka yerde silinecek" })]);
-    const user = userEvent.setup();
+    onCommand("post_get", () => Promise.reject({ code: "validation", message: "not found" }));
     render(<AfterPage kinds={["memory"]} people={[]} />);
     expect(await screen.findByText(t.post.kinds.memory.count(1))).toBeInTheDocument();
-    onCommand("post_get", () => Promise.reject({ code: "validation", message: "not found" }));
-    await user.click(list().getByRole("option", { name: /Başka yerde silinecek/ }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle));
+    expect(list().getByRole("option", { name: /Başka yerde silinecek/ })).toHaveAttribute("aria-selected", "false");
+
     store.rows().push(post("memory", 10, { body: "Klonun yeni tuttuğu" }));
     onCommand("post_page", () => ({ items: store.rows(), total: store.rows().length }));
     await fire("post://changed", null);
