@@ -2,17 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Radar, Search } from "lucide-react";
 
 import { t } from "@/i18n";
-import { initialOf } from "@/lib/people";
 import { api, type ChatToolBlock, type SearchPerson, type SearchView } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { parseJson } from "@/components/chat/trace/tool-results";
-import { ShardAvatar } from "@/components/icons";
 import { InlineError } from "@/components/ui/inline-error";
 import { Pagination } from "@/components/ui/pagination";
 import { useProfiles } from "@/pages/collective/use-specters";
 import { CopyId, TalkInPerson, Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
+import { Avatar } from "@/components/ui/avatar";
 
 type Input = { criteria?: unknown; rank?: unknown; online?: unknown };
 
@@ -66,7 +65,7 @@ function Result({ person, photo, terms, partialOf, order, animate }: { person: S
   return (
     <li className={cn("py-3", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 70}ms` } : undefined}>
       <div className="flex items-center gap-2.5">
-        {photo ? <img src={photo} alt="" className="size-7 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={person.id} initial={initialOf(name)} className="size-7 rounded-lg text-[11px]" />}
+        <Avatar seed={person.id} name={name} src={photo} className="size-7 rounded-lg text-[11px]" />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[13.5px] font-semibold text-[color-mix(in_oklab,var(--brand-violet),white_45%)]">{name}</p>
           <p className="truncate font-mono text-[11px] text-brand-cyan/80">

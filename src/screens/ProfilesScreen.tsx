@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArchiveRestore, ArrowRight, CloudDownload, Brain, ChevronRight, Infinity as InfinityIcon, KeyRound, Loader2, Lock, Mic, Plus, Trash2, UserRound } from "lucide-react";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
-import { language, locale, setDeviceLanguage, t } from "@/i18n";
+import { language, setDeviceLanguage, t } from "@/i18n";
 import { LanguageSelect } from "@/i18n/language-select";
 import { formatDateTime, formatMemoryDate, todayIso } from "@/lib/format";
 import { MAX_PROFILE_NAME_CHARS } from "@/lib/constants";
@@ -31,9 +31,10 @@ import { usePaged } from "@/lib/use-paged";
 import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
 import { BadgeAnchor, NavBadge } from "@/components/ui/nav-badge";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { initialOf } from "@/lib/people";
 
 function Avatar({ profile, unseen }: { profile: Profile; unseen: number }) {
-  const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+  const initial = initialOf(profile.displayName);
   return (
     <BadgeAnchor>
       <ProfileCardAvatar profileId={profile.id} initial={initial} />

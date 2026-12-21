@@ -18,7 +18,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { Page } from "@/components/layout/page";
-import { locale, t, type Language } from "@/i18n";
+import { t, type Language } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { isRemote } from "@/lib/preview-flag";
 import { LanguageSelect } from "@/i18n/language-select";
@@ -28,6 +28,7 @@ import { useAction } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
 import { useCopy } from "@/components/chat/use-copy";
+import { initialOf } from "@/lib/people";
 
 interface Props {
   profile: Profile;
@@ -202,7 +203,7 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
   const [confirmLock, setConfirmLock] = useState(false);
   const [savingLanguage, setSavingLanguage] = useState(false);
   const genderSave = useAction();
-  const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+  const initial = initialOf(profile.displayName);
 
   async function saveBirth() {
     if (!birthDraft || savingBirth) return;

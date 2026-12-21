@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, Loader2, MessageCircleHeart, MessageSquare, Sparkles, UserRound } from "lucide-react";
+import { ChevronRight, Loader2, MessageCircleHeart, MessageSquare, Sparkles } from "lucide-react";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { api, toBackendError, type ProactiveConversation, type ProactiveSettings, type ProactiveUnit, type ProactiveView } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ import { Advanced } from "./inner-states";
 import { EmptyState } from "./panel";
 import { LoadError, PanelError } from "@/components/ui/load-error";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { Avatar } from "@/components/ui/avatar";
 
 const UNITS: ProactiveUnit[] = ["minute", "hour", "day", "week", "month"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -82,9 +83,7 @@ function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
           const who = r.person ?? L.you;
           return (
             <li key={`${who}-${i}`} className="flex min-w-0 gap-3 rounded-xl bg-muted/15 px-3.5 py-3 ring-1 ring-inset ring-border/60">
-              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/12 text-[12px] font-semibold text-primary ring-1 ring-inset ring-primary/25">
-                {r.person ? who.trim().charAt(0).toLocaleUpperCase(locale()) : <UserRound className="size-3.5" />}
-              </span>
+              <Avatar seed={r.person ?? "self"} name={r.person} className="size-7 rounded-full text-[12px]" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12.5px] font-medium text-foreground">{who}</p>
                 <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{r.reason}</p>

@@ -3,7 +3,7 @@ import { Check, FileUp, Loader2, Minus } from "lucide-react";
 import type { DragEvent } from "react";
 
 import { api, toBackendError, type VcardCandidate, type VcardPreview, type VcardResult } from "@/lib/api";
-import { compareNames, digits, initialOf, matchesQuery, personHaystack } from "@/lib/people";
+import { compareNames, digits, matchesQuery, personHaystack } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
@@ -15,7 +15,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
-import { ShardAvatar } from "@/components/icons";
+import { Avatar } from "@/components/ui/avatar";
 
 type Filter = "all" | "new" | "existing";
 type Sort = "file" | "name";
@@ -83,7 +83,7 @@ function Row({ c, checked, asNew, onToggle, onMode }: { c: VcardCandidate; check
         {c.thumbnail ? (
           <img src={c.thumbnail} alt="" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-white/10" />
         ) : (
-          <ShardAvatar seed={`${c.index}:${c.person.name}`} initial={initialOf(c.person.name)} className="size-9 rounded-lg text-[12px]" />
+          <Avatar seed={`${c.index}:${c.person.name}`} name={c.person.name} className="size-9 rounded-lg text-[12px]" />
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13.5px] font-medium text-foreground">{c.person.name}</span>

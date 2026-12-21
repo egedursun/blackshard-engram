@@ -4,15 +4,14 @@ import { Loader2 } from "lucide-react";
 import { t } from "@/i18n";
 import { api, toBackendError, type TalkActivity, type TalkLimits, type TalkPerson } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
-import { initialOf } from "@/lib/people";
 import { ErrorNote } from "@/components/chat/shared";
-import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ActivityGroup, MeterTile } from "./activity";
 import { LIST_PAGE, ListFooter } from "./list-footer";
 import { usePaged } from "@/lib/use-paged";
 import { Field, Stepper } from "./fields";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
+import { Avatar, photoSrc } from "@/components/ui/avatar";
 
 function compact(n: number): string {
   if (n >= 1_000_000) return `${formatInteger(Math.round(n / 100_000) / 10)}M`;
@@ -109,7 +108,7 @@ export function IncomingSection({ activity, onLimits }: { activity: TalkActivity
           <ul className="divide-y divide-border/60">
             {blockedPages.visible.map((person) => (
               <li key={person.peer} className="flex items-center gap-3 px-3.5 py-2.5">
-                {person.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-8 shrink-0 rounded-lg object-cover" /> : <ShardAvatar seed={person.peer} initial={initialOf(person.name || "?")} className="size-8 rounded-lg text-[11.5px]" />}
+                <Avatar seed={person.peer} name={person.name} src={photoSrc(person.photo)} className="size-8 rounded-lg text-[11.5px]" />
                 <div className="min-w-0 flex-1 leading-tight">
                   <p className="truncate text-[13px] font-medium text-foreground">{person.name || person.peer}</p>
                   <p className="truncate font-mono text-[11px] text-muted-foreground">{person.peer}</p>
