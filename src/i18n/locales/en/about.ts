@@ -201,13 +201,13 @@ export const about: Messages["about"] = {
       people: {
         title: "People",
         body: "The people in your life and what they tell about you.",
-        steps: ["Import your contacts or add the people close to you one by one", "Write who each of them is to you and their important days", "Record or write something a person close to you tells about you, or import a voice message they sent", "Several people can share a name; details such as relationship and workplace let your clone tell them apart", "Choose a role and closeness for each person or let Engrave fill them; in the After the clone view, see what changed about someone and who your clone met since"],
+        steps: ["Import your contacts or add the people close to you one by one", "Write who each of them is to you and their important days", "Record or write something a person close to you tells about you, or import a voice message they sent", "Several people can share a name; details such as relationship and workplace let your clone tell them apart", "Choose a role and closeness for each person or let Engrave fill them; when your clone talks with that person, it writes the way you write to them", "In the After the clone view, see what changed about someone and who your clone met since"],
         tip: "Anecdotes teach your clone how others see you; they are never taken for your own memories.",
       },
       writings: {
         title: "Writings",
         body: "Everything you have written: letters, messages, poems, notes, code.",
-        steps: ["Choose a category", "Write it, paste it or import it from a file", "Add when and where it was written", "In the After the clone view, see what your clone wrote and the notes it keeps"],
+        steps: ["Choose a category", "Write it, paste it or import it from a file", "Add when and where it was written", "For messages and letters, pick the Recipient; your clone learns from this how you write to whom", "In the After the clone view, see what your clone wrote and the notes it keeps"],
         tip: "Your old messages and emails are the truest examples of the way you really write.",
       },
       gallery: {
@@ -244,7 +244,7 @@ export const about: Messages["about"] = {
         title: "Chat",
         body: "Before it answers, it searches its memory, looks at your photos and speaks the way you would.",
         steps: ["Connect your Claude or ChatGPT subscription, an API key, or your local model", "If you like, turn on web search, document reading or your own MCP tools", "Ask for a letter, a presentation or a spreadsheet and it opens beside the chat; turn on the computer tools and it can run commands and work with files",
-          "Listen to replies in your own voice", "If you like, turn on image and music generation in the Generation tab so your clone can draw for you by hand and compose and sing songs", "Turn on video and sound perception in the Media tab so your clone learns what can be seen in your videos and heard in your recordings", "If you want, open your clone to other apps and AI tools from the API & MCP tab"],
+          "Listen to replies in your own voice", "If you like, turn on image and music generation in the Generation tab so your clone can draw for you by hand and compose and sing songs", "Turn on video and sound perception in the Media tab so your clone learns what can be seen in your videos and heard in your recordings", "If you want, open your clone to other apps and AI tools from the API & MCP tab; choose who each key belongs to so your clone writes to that person in your own style", "Run Engrave; along with your card, it learns the style of the paragraphs you wrote, and the Style card on the Overview shows how many paragraphs it learned from for each kind of person"],
         tip: "Ask the questions your loved ones would ask; that's how you'll notice what is still missing.",
       },
       tasks: {

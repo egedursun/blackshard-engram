@@ -199,13 +199,13 @@ export const about = {
       people: {
         title: "Kişiler",
         body: "Hayatındaki insanlar ve senin hakkında anlattıkları.",
-        steps: ["Rehberini içe aktar ya da yakınlarını tek tek ekle", "Her birine sana göre kim olduğunu ve önemli günlerini yaz", "Bir yakının senin hakkında anlattığını kaydet, yaz ya da gönderdiği sesli mesajı dosyadan al", "Aynı adlı birden fazla kişi olabilir; ilişki ve kurum gibi bilgiler ikizinin onları ayırt etmesini sağlar", "Her kişiye rol ve yakınlık seç ya da Engrave doldursun; Klondan sonra görünümünde birinde değişenleri ve yeni tanışılanları gör"],
+        steps: ["Rehberini içe aktar ya da yakınlarını tek tek ekle", "Her birine sana göre kim olduğunu ve önemli günlerini yaz", "Bir yakının senin hakkında anlattığını kaydet, yaz ya da gönderdiği sesli mesajı dosyadan al", "Aynı adlı birden fazla kişi olabilir; ilişki ve kurum gibi bilgiler ikizinin onları ayırt etmesini sağlar", "Her kişiye rol ve yakınlık seç ya da Engrave doldursun; klonun o kişiyle konuşurken, sen ona nasıl yazıyorsan öyle yazar", "Klondan sonra görünümünde birinde değişenleri ve yeni tanışılanları gör"],
         tip: "Anekdotlar ikizine başkalarının seni nasıl gördüğünü öğretir; kendi anın sanılmazlar.",
       },
       writings: {
         title: "Yazıtlar",
         body: "Yazdığın her şey: mektuplar, mesajlar, şiirler, notlar, kodlar.",
-        steps: ["Kategorisini seç", "Metni yaz, yapıştır ya da dosyadan aktar", "Yazıldığı tarihi ve yeri ekle", "Klondan sonra görünümünde ikizinin yazdıklarını ve tuttuğu notları gör"],
+        steps: ["Kategorisini seç", "Metni yaz, yapıştır ya da dosyadan aktar", "Yazıldığı tarihi ve yeri ekle", "Mesaj ve mektuplarda Alıcı'yı seç; klonun kime nasıl yazdığını buradan öğrenir", "Klondan sonra görünümünde ikizinin yazdıklarını ve tuttuğu notları gör"],
         tip: "Eski mesajların ve e-postaların, gerçek dilinin en iyi örnekleridir.",
       },
       gallery: {
@@ -242,7 +242,7 @@ export const about = {
         title: "Sohbet",
         body: "Cevap vermeden önce hafızasında arar, fotoğraflarına bakar ve senin gibi konuşur.",
         steps: ["Claude ya da ChatGPT aboneliğini, bir API anahtarını veya yerel modelini bağla", "İstersen internette arama, belge okuma ya da kendi MCP araçlarını aç", "Bir mektup, sunum ya da tablo iste, sohbetin yanında açılır; bilgisayar araçlarını açarsan komut çalıştırır ve dosyalarla çalışır",
-          "Cevapları kendi sesinle dinle", "İstersen Üretim sekmesinden görsel ve müzik üretimini aç; klonun senin için elle çizsin, beste yapıp şarkı söylesin", "Medya sekmesinden görüntü ve ses algısını aç; klonun videolarında görüleni ve kayıtlarında duyulanı öğrensin", "Dilersen klonunu API ve MCP sekmesinden başka uygulamalara ve yapay zekâ araçlarına aç"],
+          "Cevapları kendi sesinle dinle", "İstersen Üretim sekmesinden görsel ve müzik üretimini aç; klonun senin için elle çizsin, beste yapıp şarkı söylesin", "Medya sekmesinden görüntü ve ses algısını aç; klonun videolarında görüleni ve kayıtlarında duyulanı öğrensin", "Dilersen klonunu API ve MCP sekmesinden başka uygulamalara ve yapay zekâ araçlarına aç; her anahtarın kime ait olduğunu seç ki klonun o kişiye kendi üslubunla yazsın", "Engrave'i çalıştır; kartınla birlikte yazdığın paragrafların üslubu da öğrenilir, Genel bakış'taki Üslup kartında kime nasıl yazdığının kaç paragraftan öğrenildiğini gör"],
         tip: "Sevdiklerinin soracağı soruları sor; eksik kalan konuları böylece fark edersin.",
       },
       tasks: {
