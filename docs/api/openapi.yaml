@@ -3849,6 +3849,39 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/person_get":
+    post:
+      tags:
+        - People and anecdotes
+      operationId: person_get
+      summary: Person get
+      x-client-method: api.personGet
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/PersonRecord"
+                  - type: "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/person_set_photo":
     post:
       tags:

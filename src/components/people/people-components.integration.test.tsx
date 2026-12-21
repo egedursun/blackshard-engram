@@ -6,10 +6,10 @@ import "@/test/heavy-page";
 import { setDeviceLanguage, t } from "@/i18n";
 import { EMPTY_PERSON } from "@/lib/people";
 import { commandCalls, onCommands } from "@/test/ipc";
-import { person } from "@/test/engram-fixtures";
+import { person, searchablePeople } from "@/test/engram-fixtures";
 
 import { VcardImportDialog } from "./vcard-import-dialog";
-import { PersonSearch } from "./person-search";
+import { PersonPicker } from "./person-combobox";
 import { AnecdoteDialog } from "./anecdote-dialog";
 
 afterEach(() => setDeviceLanguage("tr"));
@@ -81,23 +81,48 @@ describe("person search", () => {
   test("finds people by folded name and creates a new one from the query", async () => {
     setDeviceLanguage("tr");
     const people = [person("p1", { name: "Çağrı Öztürk", relation: "Arkadaş" }), person("p2", { name: "Ali Veli" })];
-    onCommands({ person_create: person("p3", { name: "Yeni Kişi" }) });
+    onCommands({ person_create: person("p3", { name: "Yeni Kişi" }), people_search: searchablePeople(() => people) });
     const onPick = vi.fn();
     const onCreated = vi.fn();
     const user = userEvent.setup();
-    render(<PersonSearch people={people} photos={new Map()} selectedId={null} onPick={onPick} onCreated={onCreated} />);
+    render(<PersonPicker selectedId={null} onPick={onPick} onCreated={onCreated} />);
     const box = screen.getByRole("combobox");
     await user.type(box, "cagri");
     await user.click(await screen.findByText("Çağrı Öztürk"));
     expect(onPick).toHaveBeenCalledWith(people[0]);
     await user.clear(box);
     await user.type(box, "Yeni Kişi");
-    await user.keyboard("{ArrowDown}{Enter}");
+    expect(await screen.findByText(t.people.picker.create("Yeni Kişi"))).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Çağrı/ })).not.toBeInTheDocument());
+    await user.keyboard("{Enter}");
     await user.type(screen.getByLabelText(t.people.picker.relationOptional), " Komşu ");
     await user.click(screen.getByRole("button", { name: t.people.picker.add }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ name: "Yeni Kişi" })));
     expect(commandCalls("person_create")[0]?.args).toMatchObject({ person: { name: "Yeni Kişi", relation: "Komşu" } });
     expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Yeni Kişi" }));
+  });
+});
+
+describe("person picker paging", () => {
+  test("every one of ten thousand people is reachable by scrolling, and a name can be kept as a label only", async () => {
+    setDeviceLanguage("en");
+    const many = Array.from({ length: 10_000 }, (_, i) => person(`p${i}`, { name: `Person ${String(i).padStart(5, "0")}` }));
+    onCommands({ people_search: searchablePeople(() => many) });
+    const onLabel = vi.fn();
+    const user = userEvent.setup();
+    render(<PersonPicker selectedId="p1" onPick={vi.fn()} onCreated={vi.fn()} onLabel={onLabel} />);
+    const list = await screen.findByRole("listbox");
+    await within(list).findByText("Person 00000");
+    expect(within(list).getAllByRole("option")).toHaveLength(50);
+    expect(screen.queryByText(/more/)).not.toBeInTheDocument();
+    Object.defineProperty(list, "scrollHeight", { configurable: true, value: 2000 });
+    Object.defineProperty(list, "clientHeight", { configurable: true, value: 300 });
+    list.scrollTop = 1800;
+    list.dispatchEvent(new Event("scroll"));
+    await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(100));
+    await user.type(screen.getByRole("combobox"), "Mavi");
+    await user.click(await screen.findByText(t.people.picker.labelOnly("Mavi")));
+    expect(onLabel).toHaveBeenCalledWith("Mavi");
   });
 });
 
@@ -108,7 +133,8 @@ describe("anecdote dialog", () => {
     const onPicked = vi.fn();
     const onOpenChange = vi.fn();
     const user = userEvent.setup();
-    render(<AnecdoteDialog open onOpenChange={onOpenChange} people={people} photos={new Map()} onCreated={vi.fn()} onPicked={onPicked} />);
+    onCommands({ people_search: searchablePeople(() => people) });
+    render(<AnecdoteDialog open onOpenChange={onOpenChange} onCreated={vi.fn()} onPicked={onPicked} />);
     await user.type(screen.getByRole("combobox"), "ayse");
     await user.click(await screen.findByText("Ayşe Yılmaz"));
     expect(onPicked).toHaveBeenCalledWith(people[0]);

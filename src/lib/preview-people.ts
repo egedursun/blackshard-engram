@@ -121,10 +121,13 @@ export function peoplePreview(cmd: string, args: Record<string, unknown> | undef
       tally();
       const fold = (v: string) => v.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
       const words = fold(String(args?.query ?? "")).split(/\s+/).filter(Boolean);
-      const found = people.filter((p) => words.every((w) => fold([p.name, p.nickname, p.relation, p.organization, p.title].filter(Boolean).join(" ")).includes(w))).sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
+      const found = people.filter((p) => words.every((w) => fold([p.name, p.nickname, p.relation, p.organization, p.title, ...p.contacts.flatMap((c) => [c.value, c.value.replace(/\D/g, "")])].filter(Boolean).join(" ")).includes(w))).sort((a, b) => fold(a.name).localeCompare(fold(b.name)));
       const offset = Number(args?.offset ?? 0);
       return { items: found.slice(offset, offset + Number(args?.limit ?? 50)), total: found.length };
     }
+    case "person_get":
+      tally();
+      return people.find((p) => p.id === String(args?.id)) ?? null;
     case "person_create": {
       const input = args?.person as PersonInput;
       const created = person(5000 + people.length, input.name, { ...input, source: "manual", createdAt: Date.now(), updatedAt: Date.now() });

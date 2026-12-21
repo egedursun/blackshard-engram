@@ -143,7 +143,6 @@ export const experiences = {
     listenFromHere: "Bu andan dinle",
     changeSpeaker: "Konuşmacıyı değiştir",
     changeLineSpeaker: "Bu satırın konuşmacısını değiştir",
-    chooseSpeaker: "Konuşmacı seç",
     newSpeaker: "Yeni konuşmacı",
     speakerTbd: "Konuşmacı belirlenecek",
     title: "Konuşma",

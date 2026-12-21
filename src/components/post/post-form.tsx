@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, CalendarDays, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
+import { ArrowRight, CalendarDays, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
 import { parseMemo } from "@/lib/human-text";
 import { MemoView } from "./memo-view";
 import { ArtifactPreview } from "@/components/ui/artifact-preview";
-import { PersonCombobox } from "@/components/people/person-combobox";
+import { PersonCombobox, usePerson } from "@/components/people/person-combobox";
 
-import { WRITING_CATEGORIES, api, toBackendError, type PersonRecord, type PostInput, type PostItem, type PostKind, type WritingCategory } from "@/lib/api";
+import { WRITING_CATEGORIES, api, toBackendError, type PostInput, type PostItem, type PostKind, type WritingCategory } from "@/lib/api";
 import { t } from "@/i18n";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,6 @@ function missing(kind: PostKind, draft: Draft, piece: boolean, short = false): s
 export interface FormProps {
   kind: PostKind;
   item: PostItem | null;
-  people: PersonRecord[];
   birthDate: string | null;
   today: string;
   onSaved: (item: PostItem) => void;
@@ -97,7 +96,7 @@ export function WhenControl({ value, birthDate, today, busy, onChange, label }: 
   );
 }
 
-export function PostForm({ kind, item, people, birthDate, today, onSaved, onCancel, onRemove, onOpenArchive, onOpenSnapshot, dock = null }: FormProps) {
+export function PostForm({ kind, item, birthDate, today, onSaved, onCancel, onRemove, onOpenArchive, onOpenSnapshot, dock = null }: FormProps) {
   const F = t.post.fields;
   const A = t.post.actions;
   const [draft, setDraft] = useState<Draft>(() => draftOf(kind, item));
@@ -116,7 +115,8 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
   const piece = item?.artifactId != null;
   const [editingSummary, setEditingSummary] = useState(false);
   const memo = kind === "experience" && item ? parseMemo(draft.summary) : null;
-  const linked = people.find((p) => p.id === draft.personId) ?? null;
+  const linked = usePerson(draft.personId);
+  const teller = usePerson(item ? item.tellerPersonId : draft.tellerPersonId);
   const why = missing(kind, draft, piece);
   const whyShort = missing(kind, draft, piece, true);
 
@@ -189,12 +189,12 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
           <div className="grid gap-5 sm:grid-cols-2">
             {item ? (
               <Field label={F.teller}>
-                <p className="py-2 text-[14px] text-foreground/90">{people.find((p) => p.id === item.tellerPersonId)?.name ?? item.tellerName ?? "—"}</p>
+                <p className="py-2 text-[14px] text-foreground/90">{teller?.name ?? item.tellerName ?? "—"}</p>
               </Field>
             ) : (
               <>
                 <Field label={F.teller}>
-                  <PersonCombobox value={people.find((p) => p.id === draft.tellerPersonId) ?? null} onChange={(p) => patch({ tellerPersonId: p?.id ?? null })} label={F.teller} placeholder={F.tellerOutside} noneLabel={F.tellerOutside} disabled={busy} />
+                  <PersonCombobox value={teller} onChange={(p) => patch({ tellerPersonId: p?.id ?? null })} label={F.teller} placeholder={F.tellerOutside} noneLabel={F.tellerOutside} disabled={busy} />
                 </Field>
                 {!draft.tellerPersonId && (
                   <Field label={F.tellerName}>
@@ -275,7 +275,7 @@ export function PostForm({ kind, item, people, birthDate, today, onSaved, onCanc
                   {onOpenSnapshot && (
                     <button type="button" onClick={() => onOpenSnapshot(linked.id)} className="inline-flex cursor-pointer items-center gap-0.5 rounded text-[12.5px] font-medium text-brand-cyan outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                       {F.openInSnapshot}
-                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </p>

@@ -28,7 +28,7 @@ describe.each(["tr", "en"] as const)("after the clone (%s)", (lang) => {
     ]);
     onCommands({ post_update: (a: Record<string, unknown> | undefined) => ({ ...post("memory", 1, { body: "Ayşe'nin kızı tıp kazandı.", speaker: "Ayşe" }), dateSpec: (a?.input as { when?: string }).when ?? "2026-11", ownerEditedAt: 1_800_000_000_000 }) });
     const user = userEvent.setup();
-    render(<AfterPage kinds={["memory"]} people={[]} birthDate={BIRTH} />);
+    render(<AfterPage kinds={["memory"]} birthDate={BIRTH} />);
     expect(await screen.findByText(t.post.kinds.memory.count(2))).toBeInTheDocument();
     const list = within(screen.getByRole("listbox"));
     expect(list.getByText(new RegExp(t.post.meta.sessionGone))).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe.each(["tr", "en"] as const)("after the clone (%s)", (lang) => {
   test("people and anecdotes share one view with equal tabs", async () => {
     postBackend([post("person", 3, { personId: "b".repeat(32), name: "Mert", relation: "damadım", rol: "esit", speaker: "Ayşe" }), post("anecdote", 4, { body: "Seni bisiklette hatırlıyorum.", tellerName: "Ayşe", dateSpec: "1975", dateFrom: "1975-01-01" })]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["person", "anecdote"]} people={[]} />);
+    render(<AfterPage kinds={["person", "anecdote"]} />);
     expect(await within(await screen.findByRole("listbox")).findByRole("option", { name: /Mert/ })).toBeInTheDocument();
     expect(screen.getByText(t.post.kinds.person.count(1))).toBeInTheDocument();
     expect(await screen.findByRole("tab", { name: new RegExp(`${t.post.kinds.person.title}\\s*0`) })).toHaveAttribute("aria-selected", "true");
@@ -89,7 +89,7 @@ describe("after the clone, other kinds", () => {
       post("writing", 6, { body: "name,age\nAyşe,70\nMert,40", artifactId: "e".repeat(32), category: null, piece: { kind: "sheet", language: null, title: "A letter", lines: 3, chars: 24 } }),
     ]);
     const user = userEvent.setup();
-    const { unmount } = render(<AfterPage kinds={["experience"]} people={[]} />);
+    const { unmount } = render(<AfterPage kinds={["experience"]} />);
     await user.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: /We talked about Elif/ }));
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.human.with("Ayşe"));
     const section = await screen.findByRole("region", { name: t.post.fields.transcript });
@@ -104,7 +104,7 @@ describe("after the clone, other kinds", () => {
     expect(await screen.findByText(t.post.fields.noTranscript)).toBeInTheDocument();
     unmount();
 
-    render(<AfterPage kinds={["writing"]} people={[]} />);
+    render(<AfterPage kinds={["writing"]} />);
     await user.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: /A letter/ }));
     const preview = await screen.findByRole("region", { name: "A letter" });
     expect(preview).toHaveTextContent(`${t.human.pieceKinds.sheet} · ${t.human.piece.columns(2)} · ${t.human.piece.rows(2)}`);
@@ -120,7 +120,7 @@ describe("after the clone, other kinds", () => {
     const user = userEvent.setup();
     render(
       <RecordOwner.Provider value={{ id: "p1", name: "Ege" }}>
-        <AfterPage kinds={["memory"]} people={[]} />
+        <AfterPage kinds={["memory"]} />
       </RecordOwner.Provider>,
     );
     const list = within(await screen.findByRole("listbox"));
@@ -148,7 +148,7 @@ describe("after the clone, other kinds", () => {
     const user = userEvent.setup();
     const profile = "a".repeat(32);
     const view = () => (
-      <KesitArea profileId={profile} page="memories" kinds={["memory"]} people={[]}>
+      <KesitArea profileId={profile} page="memories" kinds={["memory"]}>
         <SplitPage title="Anılar" description="Açıklama" aside={<p>liste</p>}>
           <p>engram sayfası</p>
         </SplitPage>

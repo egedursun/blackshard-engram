@@ -220,8 +220,7 @@ describe("speakers and line speakers", () => {
     setDeviceLanguage("en");
     const audioExp = { ...E1, source: "audio" as const, hasAudio: true };
     backend([audioExp], {
-      people_all: [{ id: "p9", name: "Zeynep", nickname: null, relation: null, title: null, organization: null, description: null, dates: [], contacts: [], source: "manual", hasVoice: false, experiences: 0, lastTalked: null, anecdotes: 0, createdAt: 0, updatedAt: 0 }],
-      list_photos: [],
+      people_search: { items: [{ id: "p9", name: "Zeynep", nickname: null, relation: null, title: null, organization: null, description: null, dates: [], contacts: [], source: "manual", hasVoice: false, experiences: 0, lastTalked: null, anecdotes: 0, createdAt: 0, updatedAt: 0 }], total: 1 },
       experience_set_speaker: () => detail(audioExp),
     });
     const user = userEvent.setup();
@@ -249,10 +248,17 @@ describe("speakers and line speakers", () => {
     renderPage();
     const line = await screen.findByText("Tamam, başlayalım.");
     const bubble = line.closest("[data-seq]") as HTMLElement;
-    await user.selectOptions(within(bubble).getByLabelText(t.experiences.dialogue.changeLineSpeaker), "me");
+    await user.click(within(bubble).getByRole("button", { name: t.experiences.dialogue.changeLineSpeaker }));
+    const menu = await screen.findByRole("menu", { name: t.experiences.dialogue.changeLineSpeaker });
+    expect(within(menu).getByRole("menuitemradio", { checked: true })).toBeInTheDocument();
+    await user.click(within(menu).getByRole("menuitemradio", { name: t.experiences.me }));
     await waitFor(() => expect(commandCalls("experience_update_segment")[0]?.args).toMatchObject({ seq: 2, speaker: "me" }));
     const again = (await screen.findByText("Tamam, başlayalım.")).closest("[data-seq]") as HTMLElement;
-    await user.selectOptions(within(again).getByLabelText(t.experiences.dialogue.changeLineSpeaker), "__new__");
+    await user.click(within(again).getByRole("button", { name: t.experiences.dialogue.changeLineSpeaker }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await user.click(within(again).getByRole("button", { name: t.experiences.dialogue.changeLineSpeaker }));
+    await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: t.experiences.dialogue.newSpeaker }));
     await waitFor(() => expect(commandCalls("experience_update_segment")[1]?.args).toMatchObject({ speaker: "s9" }));
     expect(commandCalls("experience_new_speaker")[0]?.args).toEqual({ id: "e1" });
   });

@@ -18,6 +18,7 @@ import type {
 } from "@/lib/api";
 import type { InstallTask } from "@/lib/use-install-task";
 import { onCommands } from "@/test/ipc";
+import { compareNames, digits, matchesQuery, personHaystack } from "@/lib/people";
 
 export const DAY = 86_400_000;
 export const NOW = new Date(2026, 11, 19, 12, 0, 0).getTime();
@@ -117,4 +118,18 @@ export function engramBackend(over: Record<string, unknown> = {}) {
     dna_files: { files: [], analyzing: null },
     ...over,
   });
+}
+
+export function searchablePeople(list: () => PersonRecord[]) {
+  return (args: unknown) => {
+    const a = (args ?? {}) as { query?: string; offset?: number; limit?: number };
+    const q = (a.query ?? "").trim();
+    const found = list().filter((p) => matchesQuery(personHaystack(p), p.contacts.map((c) => digits(c.value)).join(" "), q)).sort((x, y) => compareNames(x.name, y.name));
+    const offset = a.offset ?? 0;
+    return { items: found.slice(offset, offset + (a.limit ?? 50)), total: found.length };
+  };
+}
+
+export function peopleBackend(list: PersonRecord[]) {
+  onCommands({ people_search: searchablePeople(() => list), person_get: (args: unknown) => list.find((p) => p.id === (args as { id?: string } | undefined)?.id) ?? null });
 }

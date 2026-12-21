@@ -168,7 +168,6 @@ export const people: Messages["people"] = {
     creating: "Adding…",
     relationOptional: "Relationship (optional)",
     add: "Add",
-    more: (n: number) => `${n} more · narrow the search`,
     labelOnly: (name: string) => `Use “${name}” only here`,
     labelOnlyHint: "Not added to People",
   },
