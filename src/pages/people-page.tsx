@@ -24,7 +24,7 @@ import { Text } from "@/components/ui/typography";
 import { SplitPage, FadeScroll } from "@/components/layout/page";
 import { PersonAvatar } from "@/components/people/person-avatar";
 import { PersonForm } from "@/components/people/person-form";
-import { PersonSearch } from "@/components/people/person-search";
+import { PersonPicker } from "@/components/people/person-combobox";
 import { VcardImportDialog } from "@/components/people/vcard-import-dialog";
 import { AnecdoteDialog } from "@/components/people/anecdote-dialog";
 import { ConfirmDialog } from "@/components/writing-editor/editor-dialogs";
@@ -537,7 +537,7 @@ export function PeoplePage({
               </Button>
             )}
           </div>
-          <PersonSearch autoFocus people={people} photos={personPhotos} selectedId={tellerId} onPick={(p) => void pickTeller(p)} onCreated={onPersonSaved} />
+          <PersonPicker autoFocus selectedId={tellerId} onPick={(p) => void pickTeller(p)} onCreated={onPersonSaved} />
         </section>
       )}
       {tellerError && <p className="text-[12px] text-destructive">{tellerError}</p>}
@@ -624,7 +624,7 @@ export function PeoplePage({
         onConfirm={() => deletingAnecdote && void deleteAnecdote(deletingAnecdote)}
       />
       <VcardImportDialog open={importing} onOpenChange={setImporting} onImported={imported} />
-      <AnecdoteDialog open={quickOpen} onOpenChange={setQuickOpen} people={people} photos={personPhotos} onCreated={onPersonSaved} onPicked={(person) => startAnecdote(person.id)} />
+      <AnecdoteDialog open={quickOpen} onOpenChange={setQuickOpen} onCreated={onPersonSaved} onPicked={(person) => startAnecdote(person.id)} />
     </SplitPage>
   );
 }

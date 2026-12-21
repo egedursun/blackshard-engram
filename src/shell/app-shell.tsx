@@ -62,7 +62,8 @@ import { ErrorBoundary } from "@/shell/error-boundary";
 import { useChatUnread } from "@/lib/chat-unread";
 import { ArchivePage, AutomationPage, CollectivePage, BodyPage, ChatPage, DnaPage, ExperiencesPage, FacePage, GalleryPage, MemoriesPage, OverviewPage, PageFallback, PeoplePage, QuestionsPage, VoicePage, WritingsPage, preloadPages } from "@/shell/lazy-pages";
 import type { PeopleTab } from "@/pages/people-page";
-import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
+import { notifyPeopleChanged, onPeopleChanged, photoOf } from "@/lib/people";
+import { PersonPhotos } from "@/components/people/person-combobox";
 import { MediaProvider, type MediaStore } from "@/lib/media-context";
 import { RecordOwner } from "@/components/post/post-meta";
 import { openGalleryTab } from "@/pages/gallery/gallery-view";
@@ -314,6 +315,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     });
   }, [track]);
 
+  const personPhotos = useMemo(() => photoOf(photos, "person"), [photos]);
   const recordOwner = useMemo(() => ({ id: profile.id, name: profile.displayName }), [profile.id, profile.displayName]);
   const mediaStore = useMemo<MediaStore>(
     () => ({
@@ -576,6 +578,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     <MediaProvider value={mediaStore}>
     <BrainProvider key={profile.id} onGoTo={goToRegion}>
     <RecordOwner.Provider value={recordOwner}>
+    <PersonPhotos.Provider value={personPhotos}>
     <div className="relative flex h-full flex-col md:flex-row">
       <Aurora />
       <a href="#main-content" className="sr-only z-[300] rounded-lg bg-popover px-4 py-2.5 text-[13px] font-medium text-foreground shadow-lg ring-2 ring-ring outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
@@ -745,7 +748,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           />
         )}
         {page === "memories" && (
-          <KesitArea profileId={profile.id} page="memories" kinds={["memory"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
+          <KesitArea profileId={profile.id} page="memories" kinds={["memory"]} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
             <MemoriesPage
               profile={profile}
               modelReady={model?.ready ?? false}
@@ -762,7 +765,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </KesitArea>
         )}
         {page === "experiences" && (
-          <KesitArea profileId={profile.id} page="experiences" kinds={["experience"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
+          <KesitArea profileId={profile.id} page="experiences" kinds={["experience"]} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
             <ExperiencesPage
               profile={profile}
               model={model}
@@ -776,7 +779,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </KesitArea>
         )}
         {page === "people" && (
-          <KesitArea profileId={profile.id} page="people" kinds={["person", "anecdote"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem} onOpenSnapshot={(id) => openPeople({ tab: "people", id })}>
+          <KesitArea profileId={profile.id} page="people" kinds={["person", "anecdote"]} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem} onOpenSnapshot={(id) => openPeople({ tab: "people", id })}>
             <PeoplePage
               profile={profile}
               modelReady={model?.ready ?? false}
@@ -798,7 +801,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
           </KesitArea>
         )}
         {page === "writings" && (
-          <KesitArea profileId={profile.id} page="writings" kinds={["writing"]} people={people} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
+          <KesitArea profileId={profile.id} page="writings" kinds={["writing"]} birthDate={profile.birthDate} onOpenChat={openChatSession} onOpenArchive={openArchiveItem}>
             <WritingsPage
               profile={profile}
               writings={writings}
@@ -928,6 +931,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         }}
       />
     </div>
+    </PersonPhotos.Provider>
     </RecordOwner.Provider>
     </BrainProvider>
     </MediaProvider>

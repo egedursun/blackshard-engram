@@ -227,6 +227,7 @@ pub fn run() {
             commands::answers::import_answer_audio,
             commands::people::people_all,
             commands::people::people_search,
+            commands::people::person_get,
             commands::media::media_list,
             commands::media::attachments_add,
             commands::media::media_pick,

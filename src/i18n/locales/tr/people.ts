@@ -166,7 +166,6 @@ export const people = {
     creating: "Ekleniyor…",
     relationOptional: "İlişki (isteğe bağlı)",
     add: "Ekle",
-    more: (n: number) => `${n} kişi daha · aramayı daralt`,
     labelOnly: (name: string) => `“${name}” adını yalnızca burada kullan`,
     labelOnlyHint: "Kişilere eklenmez",
   },

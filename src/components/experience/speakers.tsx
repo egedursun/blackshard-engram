@@ -1,37 +1,19 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Eraser, Loader2, Sparkles, UserRound, X } from "lucide-react";
 
-import { api, toBackendError, type Experience, type ExperienceDetail, type ExperienceSpeaker, type Photo, type PersonRecord } from "@/lib/api";
-import { photoOf } from "@/lib/people";
+import { api, toBackendError, type Experience, type ExperienceDetail, type ExperienceSpeaker, type PersonRecord } from "@/lib/api";
 import { speakerName, speakerTone } from "@/lib/experiences";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Toggle } from "@/components/chat/toggle";
-import { PersonSearch } from "@/components/people/person-search";
+import { PersonPicker } from "@/components/people/person-combobox";
 import { notifyPeopleChanged } from "@/lib/people";
-import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 function SpeakerEditor({ experience, speaker, onSaved, onClose }: { experience: Experience; speaker: ExperienceSpeaker; onSaved: (d: ExperienceDetail) => void; onClose: () => void }) {
-  const [people, setPeople] = useState<PersonRecord[] | null>(null);
-  const [photos, setPhotos] = useState<Map<string, Photo>>(new Map());
   const [remember, setRemember] = useState(experience.source === "audio");
   const [busy, setBusy] = useState<"save" | "self" | "clear" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canRemember = experience.source === "audio";
-
-  useEffect(() => {
-    let alive = true;
-    Promise.all([api.peopleAll(), api.listPhotos()])
-      .then(([list, all]) => {
-        if (!alive) return;
-        setPeople(list);
-        setPhotos(photoOf(all, "person"));
-      })
-      .catch((err) => alive && setError(toBackendError(err).message));
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   async function apply(kind: "save" | "self" | "clear", run: () => Promise<ExperienceDetail>) {
     setBusy(kind);
@@ -62,20 +44,13 @@ function SpeakerEditor({ experience, speaker, onSaved, onClose }: { experience: 
           <X className="size-4" />
         </button>
       </div>
-      {people === null ? (
-        <Delayed>
-          <ListSkeleton rows={2} lines={1} lead />
-        </Delayed>
-      ) : busy === "save" ? (
+      {busy === "save" ? (
         <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> {t.common.save}
         </div>
       ) : (
-        <PersonSearch autoFocus people={people} photos={photos} selectedId={speaker.isSelf ? null : speaker.personId} onPick={(p) => void save(p)}
-          onCreated={(p) => {
-            setPeople((prev) => [...(prev ?? []), p]);
-            notifyPeopleChanged();
-          }}
+        <PersonPicker autoFocus selectedId={speaker.isSelf ? null : speaker.personId} onPick={(p) => void save(p)}
+          onCreated={() => notifyPeopleChanged()}
           onLabel={(label) => void apply("save", () => api.experienceSetSpeaker(experience.id, speaker.key, label, false, false))}
         />
       )}

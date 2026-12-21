@@ -7,7 +7,7 @@ import { setDeviceLanguage, t } from "@/i18n";
 import type { PostItem } from "@/lib/api";
 import { fire } from "@/test/backend";
 import { commandCalls, onCommand } from "@/test/ipc";
-import { person } from "@/test/engram-fixtures";
+import { person, peopleBackend } from "@/test/engram-fixtures";
 import { post, postBackend } from "@/test/post-fixtures";
 
 import { AfterPage, PAGE_SIZE } from "./after-page";
@@ -46,7 +46,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
       return real(a);
     });
     const user = userEvent.setup();
-    render(<AfterPage kinds={["memory"]} people={[]} />);
+    render(<AfterPage kinds={["memory"]} />);
     expect(screen.getAllByRole("status", { name: t.common.loading }).length).toBeGreaterThan(0);
     expect(screen.queryByText(t.common.loading)).not.toBeInTheDocument();
     release();
@@ -91,7 +91,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     const ok = { items: [post("memory", 1, { body: "Geri geldi", dateSpec: "2026-12-01", dateFrom: "2026-12-01" })], total: 1 };
     onCommand("post_page", () => (fail ? Promise.reject({ code: "internal", message: "veritabanı kilitli" }) : ok));
     const user = userEvent.setup();
-    render(<AfterPage kinds={["memory"]} people={[]} />);
+    render(<AfterPage kinds={["memory"]} />);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(t.post.list.error);
     expect(alert).toHaveTextContent("veritabanı kilitli");
@@ -103,7 +103,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
   test("an empty view invites the first record and opens the form beside it", async () => {
     postBackend([]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["memory"]} people={[]} birthDate="1950-01-01" />);
+    render(<AfterPage kinds={["memory"]} birthDate="1950-01-01" />);
     expect(await screen.findByText(t.post.kinds.memory.emptyTitle)).toBeInTheDocument();
     expect(screen.getByText(t.post.kinds.memory.emptyBody)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle);
@@ -127,7 +127,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
       post("memory", 6, { body: "Sohbeti silinen", sessionId: "d".repeat(32), sessionGone: true }),
     ]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["memory"]} people={[]} onOpenChat={onOpenChat} />);
+    render(<AfterPage kinds={["memory"]} onOpenChat={onOpenChat} />);
     const M = t.post.meta;
     const H = t.human;
     const metaLine = () => screen.getByLabelText(M.label);
@@ -161,7 +161,8 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     postBackend([]);
     const user = userEvent.setup();
     const people = [person(ENGRAM_PERSON, { name: "Ayşe Yılmaz", relation: "kuzenim" })];
-    const { unmount } = render(<AfterPage kinds={["writing"]} people={people} />);
+    peopleBackend(people);
+    const { unmount } = render(<AfterPage kinds={["writing"]} />);
     expect(await screen.findByText(t.post.kinds.writing.emptyTitle)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: t.post.fields.category })).toHaveValue("not");
     await user.type(screen.getByRole("textbox", { name: new RegExp(t.post.fields.title) }), "Kahve");
@@ -172,7 +173,8 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     expect(await list().findByRole("option", { name: /Kahve/ })).toBeInTheDocument();
     unmount();
 
-    const second = render(<AfterPage kinds={["anecdote"]} people={people} />);
+    peopleBackend(people);
+    const second = render(<AfterPage kinds={["anecdote"]} />);
     await screen.findByText(t.post.kinds.anecdote.emptyTitle);
     await user.type(screen.getByRole("textbox", { name: t.post.fields.body }), "Seni bisiklette hatırlıyorum.");
     expect(save()).toBeDisabled();
@@ -186,7 +188,8 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     expect(commandCalls("post_add")[1]?.args).toMatchObject({ input: { kind: "anecdote", tellerPersonId: ENGRAM_PERSON, tellerName: null, body: "Seni bisiklette hatırlıyorum." } });
     second.unmount();
 
-    render(<AfterPage kinds={["experience"]} people={people} />);
+    peopleBackend(people);
+    render(<AfterPage kinds={["experience"]} />);
     await screen.findByText(t.post.kinds.experience.emptyTitle);
     expect(save()).toBeDisabled();
     expect(screen.getAllByText(t.post.fields.need.summary).length).toBeGreaterThan(0);
@@ -201,7 +204,8 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     postBackend([post("person", 7, { personId: ENGRAM_PERSON, name: "Mert", relation: "damadım", rol: "esit", yakinlik: null, jobTitle: null, speaker: "Ayşe" })]);
     const user = userEvent.setup();
     const engram = person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim", rol: "alt", yakinlik: "uzak", title: "Mühendis", organization: null });
-    render(<AfterPage kinds={["person", "anecdote"]} people={[engram]} />);
+    peopleBackend([engram]);
+    render(<AfterPage kinds={["person", "anecdote"]} />);
     await user.click(await (await opened()).findByRole("option", { name: /Mert/ }));
     const F = t.post.fields;
     expect(await screen.findByText(F.inSnapshot("yeğenim"))).toBeInTheDocument();
@@ -229,7 +233,8 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
   test("adding a person: linked to someone known before the clone, or met later", async () => {
     postBackend([]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["person", "anecdote"]} people={[person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]} />);
+    peopleBackend([person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]);
+    render(<AfterPage kinds={["person", "anecdote"]} />);
     await screen.findByText(t.post.kinds.person.emptyTitle);
     const F = t.post.fields;
     const mert = person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" });
@@ -270,7 +275,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
       post_remove: () => Promise.reject({ code: "internal", message: "silinemedi" }),
     });
     const user = userEvent.setup();
-    render(<AfterPage kinds={["memory"]} people={[]} />);
+    render(<AfterPage kinds={["memory"]} />);
     await user.click(await (await opened()).findByRole("option", { name: /Eski metin/ }));
     const body = await screen.findByRole("textbox", { name: t.post.fields.body });
     await user.type(body, " ve yenisi");
@@ -290,13 +295,13 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
   test("Forgotten shows its count, an empty state, then pages through what was deleted", async () => {
     const store = postBackend([]);
     const user = userEvent.setup();
-    const { unmount } = render(<AfterPage kinds={["memory"]} people={[]} />);
+    const { unmount } = render(<AfterPage kinds={["memory"]} />);
     await user.click(await screen.findByRole("button", { name: t.post.list.forgotten(0) }));
     expect(await within(await screen.findByRole("dialog")).findByText(t.post.forgotten.empty)).toBeInTheDocument();
     unmount();
 
     for (let i = 0; i < 25; i++) store.forgotten.push({ recordKey: `memory:${i}`, summary: `Unutulan ${i}`, sessionId: null, speaker: i % 2 ? "Ayşe" : null, actor: i % 3 === 0 ? "owner" : i % 3 === 1 ? "clone" : "rewind", forgottenAt: 1_750_000_000_000 + i });
-    render(<AfterPage kinds={["memory"]} people={[]} />);
+    render(<AfterPage kinds={["memory"]} />);
     await user.click(await screen.findByRole("button", { name: t.post.list.forgotten(25) }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText("Unutulan 0")).toBeInTheDocument();
@@ -309,7 +314,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
   test("a record removed elsewhere drops the selection, and changes reload the list", async () => {
     const store = postBackend([post("memory", 9, { body: "Başka yerde silinecek" })]);
     onCommand("post_get", () => Promise.reject({ code: "validation", message: "not found" }));
-    render(<AfterPage kinds={["memory"]} people={[]} />);
+    render(<AfterPage kinds={["memory"]} />);
     expect(await screen.findByText(t.post.kinds.memory.count(1))).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle));
     expect(list().getByRole("option", { name: /Başka yerde silinecek/ })).toHaveAttribute("aria-selected", "false");
@@ -327,7 +332,7 @@ describe.each(["tr", "en"] as const)("after the clone, flows (%s)", (lang) => {
     });
     const onOpenArchive = vi.fn();
     const user = userEvent.setup();
-    render(<AfterPage kinds={["writing"]} people={[]} initialKey={`artifact:${"e".repeat(32)}`} onOpenArchive={onOpenArchive} />);
+    render(<AfterPage kinds={["writing"]} initialKey={`artifact:${"e".repeat(32)}`} onOpenArchive={onOpenArchive} />);
     expect(await screen.findByRole("heading", { level: 2, name: "Torunuma mektup" })).toBeInTheDocument();
     await waitFor(() => expect(list().getByRole("option", { name: /Torunuma mektup/ })).toHaveAttribute("aria-selected", "true"));
     const preview = screen.getByRole("region", { name: "Torunuma mektup" });
@@ -347,7 +352,7 @@ describe("after the clone, conversations", () => {
     ];
     postBackend([post("experience", 12, { title: "Coffee", summary: "Elif.", source: "auto", actor: "auto", speaker: "Ayşe", segments })]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["experience"]} people={[]} />);
+    render(<AfterPage kinds={["experience"]} />);
     await user.click(await (await opened()).findByRole("option", { name: /Coffee/ }));
     const section = await screen.findByRole("region", { name: t.post.fields.transcript });
     expect(within(section).getByText("Elif got in!")).toBeInTheDocument();
@@ -362,7 +367,8 @@ describe("after the clone, conversations", () => {
     postBackend([post("person", 13, { personId: ENGRAM_PERSON, name: "Mert", relation: "damadım" })]);
     const onOpenSnapshot = vi.fn();
     const user = userEvent.setup();
-    render(<AfterPage kinds={["person", "anecdote"]} people={[person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]} onOpenSnapshot={onOpenSnapshot} />);
+    peopleBackend([person(ENGRAM_PERSON, { name: "Mert", relation: "yeğenim" })]);
+    render(<AfterPage kinds={["person", "anecdote"]} onOpenSnapshot={onOpenSnapshot} />);
     await user.click(await (await opened()).findByRole("option", { name: /Mert/ }));
     await user.click(await screen.findByRole("button", { name: new RegExp(t.post.fields.openInSnapshot) }));
     expect(onOpenSnapshot).toHaveBeenCalledWith(ENGRAM_PERSON);
@@ -372,7 +378,7 @@ describe("after the clone, conversations", () => {
     setDeviceLanguage("tr");
     postBackend([]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["memory"]} people={[]} />);
+    render(<AfterPage kinds={["memory"]} />);
     const body = await screen.findByRole("textbox", { name: t.post.fields.body });
     await user.type(body, "Kısayolla kaydedildi.");
     await user.keyboard("{Control>}s{/Control}");
@@ -393,7 +399,7 @@ describe.each(["tr", "en"] as const)("after the snapshot never shows raw ids or 
       post("experience", 4, { title: "Kendiliğinden · Ali", summary: null, speaker: "Ali", source: "chat", actor: "proactive", occurredOn: "2026-12-13" }),
     ]);
     const user = userEvent.setup();
-    render(<AfterPage kinds={["experience"]} people={[]} />);
+    render(<AfterPage kinds={["experience"]} />);
     const listbox = await screen.findByRole("listbox");
     const rows = within(listbox).getAllByRole("option");
     expect(rows).toHaveLength(4);

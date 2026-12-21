@@ -17,51 +17,49 @@ export interface ComboPage<T> {
 
 export interface ComboPinned {
   key: string;
-  label: string;
+  label: ReactNode;
+  hint?: string;
   icon?: ReactNode;
+  tone?: "brand" | "plain";
   onSelect: () => void;
 }
 
-export interface ComboboxProps<T> {
-  value: T | null;
-  onChange: (value: T | null) => void;
+type Pinned = ComboPinned[] | ((query: string) => ComboPinned[]);
+
+export interface ComboPanelProps<T> {
   search: (query: string, offset: number, limit: number) => Promise<ComboPage<T>>;
   itemKey: (item: T) => string;
   renderRow: (item: T, active: boolean) => ReactNode;
-  renderValue: (item: T) => ReactNode;
+  onChoose: (item: T) => void;
   label: string;
-  placeholder: string;
   searchPlaceholder?: string;
-  pinned?: ComboPinned[];
+  pinned?: Pinned;
+  trailing?: Pinned;
   emptyText?: string;
   noMatchText?: string;
-  clearLabel?: string;
-  disabled?: boolean;
-  className?: string;
   pageSize?: number;
+  autoFocus?: boolean;
+  onEscape?: () => void;
+  className?: string;
+  listClassName?: string;
 }
 
-const GAP = 6;
-const WIDTH = 380;
-const HEIGHT = 420;
+function resolve(list: Pinned | undefined, query: string): ComboPinned[] {
+  if (!list) return [];
+  return typeof list === "function" ? list(query) : list;
+}
 
-export function Combobox<T>({ value, onChange, search, itemKey, renderRow, renderValue, label, placeholder, searchPlaceholder, pinned = [], emptyText, noMatchText, clearLabel, disabled, className, pageSize = 50 }: ComboboxProps<T>) {
+export function ComboPanel<T>({ search, itemKey, renderRow, onChoose, label, searchPlaceholder, pinned, trailing, emptyText, noMatchText, pageSize = 50, autoFocus = true, onEscape, className, listClassName }: ComboPanelProps<T>) {
   const C = t.ui.combobox;
-  const phone = useIsPhone();
-  const floating = useFloatingContainer();
   const listId = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
-  const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const turn = useRef(0);
 
   const fetchPage = useCallback(
@@ -84,66 +82,26 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
   );
 
   useEffect(() => {
-    if (!open) return;
+    turn.current++;
+    setLoading(true);
     const timer = window.setTimeout(() => void fetchPage(query, 0), query ? 150 : 0);
     setActive(0);
     return () => window.clearTimeout(timer);
-  }, [open, query, fetchPage]);
-
-  const place = useCallback(() => {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const width = Math.min(Math.max(rect.width, WIDTH), window.innerWidth - GAP * 2);
-    const below = window.innerHeight - rect.bottom - GAP;
-    const top = below >= HEIGHT || rect.top < HEIGHT ? rect.bottom + GAP : rect.top - GAP - HEIGHT;
-    setPosition({ top: Math.max(GAP, top), left: Math.min(Math.max(GAP, rect.left), window.innerWidth - width - GAP), width });
-  }, []);
-
-  useLayoutEffect(() => {
-    if (open && !phone) place();
-  }, [open, phone, place]);
+  }, [query, fetchPage]);
 
   useEffect(() => {
-    if (!open) return;
-    inputRef.current?.focus();
-    function onPointer(e: MouseEvent) {
-      const target = e.target as Node;
-      if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
-      setOpen(false);
-    }
-    function onEscape(e: globalThis.KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-      setQuery("");
-      triggerRef.current?.focus();
-    }
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onEscape, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onEscape, true);
-    };
-  }, [open, place]);
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
-  const options = [...pinned.map((p) => ({ pinned: p as ComboPinned, item: null as T | null })), ...items.map((item) => ({ pinned: null as ComboPinned | null, item }))];
-
-  function close() {
-    setOpen(false);
-    setQuery("");
-    triggerRef.current?.focus();
-  }
+  const head = resolve(pinned, query.trim());
+  const tail = resolve(trailing, query.trim());
+  const options: ({ pinned: ComboPinned } | { item: T })[] = [...head.map((p) => ({ pinned: p })), ...items.map((item) => ({ item })), ...tail.map((p) => ({ pinned: p }))];
 
   function choose(index: number) {
     const option = options[index];
     if (!option) return;
-    if (option.pinned) option.pinned.onSelect();
-    else onChange(option.item);
-    close();
+    if ("pinned" in option) option.pinned.onSelect();
+    else onChoose(option.item);
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -155,11 +113,11 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
       setActive((a) => Math.max(0, a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      choose(active);
-    } else if (e.key === "Escape") {
+      if (!loading) choose(active);
+    } else if (e.key === "Escape" && onEscape) {
       e.preventDefault();
       e.stopPropagation();
-      close();
+      onEscape();
     }
   }
 
@@ -173,15 +131,33 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
     if (el.scrollTop + el.clientHeight > el.scrollHeight - 120) void fetchPage(query, items.length);
   }
 
-  const body = (
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-label={label}
-      className={cn("flex flex-col overflow-hidden bg-popover shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)] ring-1 ring-border/70", phone ? "fixed inset-x-0 bottom-0 z-[160] max-h-[80vh] rounded-t-2xl pb-[max(var(--safe-bottom),0.5rem)]" : "fixed z-[160] rounded-xl")}
-      style={phone ? undefined : position ? { top: position.top, left: position.left, width: position.width, maxHeight: HEIGHT } : { visibility: "hidden" }}
-      onKeyDown={onKeyDown}
-    >
+  function pinnedRow(p: ComboPinned, index: number, edge: string | false) {
+    const on = index === active;
+    return (
+      <li
+        key={`pinned-${p.key}`}
+        id={`${listId}-${index}`}
+        data-index={index}
+        role="option"
+        aria-selected={on}
+        onMouseEnter={() => setActive(index)}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => choose(index)}
+        className={cn("mx-1 flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2", on ? (p.tone === "plain" ? "bg-accent" : "bg-brand-violet/10") : "hover:bg-accent/50", edge)}
+      >
+        {p.icon && <span className={cn("grid size-8 shrink-0 place-items-center rounded-full ring-1 ring-inset [&_svg]:size-4", p.tone === "plain" ? "bg-muted text-muted-foreground ring-border" : "bg-brand-violet/15 text-brand-lavender ring-brand-violet/25")}>{p.icon}</span>}
+        <span className="min-w-0 flex-1">
+          <span className={cn("block truncate text-[13.5px]", p.tone === "plain" ? "text-foreground" : "font-medium text-brand-lavender")}>{p.label}</span>
+          {p.hint && <span className="block truncate text-[12px] text-muted-foreground">{p.hint}</span>}
+        </span>
+      </li>
+    );
+  }
+
+  const nothing = !loading && !error && items.length === 0;
+
+  return (
+    <div className={cn("flex min-h-0 flex-col", className)} onKeyDown={onKeyDown}>
       <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
@@ -194,17 +170,19 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={searchPlaceholder ?? C.search}
+          spellCheck={false}
           className="h-9 min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground/70"
         />
         {loading && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />}
       </div>
-      <ul ref={listRef} id={listId} role="listbox" aria-label={label} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto py-1 scrollbar-thin">
-        {options.map((option, index) => {
+      <ul ref={listRef} id={listId} role="listbox" aria-label={label} onScroll={onScroll} className={cn("min-h-0 flex-1 overflow-y-auto py-1 scrollbar-thin", listClassName)}>
+        {head.map((p, i) => pinnedRow(p, i, i === head.length - 1 && "mb-1"))}
+        {items.map((item, i) => {
+          const index = head.length + i;
           const on = index === active;
-          const key = option.pinned ? `pinned-${option.pinned.key}` : itemKey(option.item as T);
           return (
             <li
-              key={key}
+              key={itemKey(item)}
               id={`${listId}-${index}`}
               data-index={index}
               role="option"
@@ -212,21 +190,14 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
               onMouseEnter={() => setActive(index)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(index)}
-              className={cn("mx-1 flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2", on ? "bg-accent" : "hover:bg-accent/50", option.pinned && index === pinned.length - 1 && "mb-1")}
+              className={cn("mx-1 flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2", on ? "bg-accent" : "hover:bg-accent/50")}
             >
-              {option.pinned ? (
-                <span className="flex items-center gap-2.5 text-[13.5px] font-medium text-brand-lavender">
-                  {option.pinned.icon}
-                  {option.pinned.label}
-                </span>
-              ) : (
-                renderRow(option.item as T, on)
-              )}
+              {renderRow(item, on)}
             </li>
           );
         })}
         {loading && items.length === 0 && !error &&
-          Array.from({ length: 5 }, (_, i) => (
+          Array.from({ length: 4 }, (_, i) => (
             <li key={`sk-${i}`} aria-hidden="true" className="mx-1 flex items-center gap-3 px-2.5 py-2">
               <Bar className="size-8 rounded-full" />
               <span className="flex-1 space-y-1.5">
@@ -235,10 +206,10 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
               </span>
             </li>
           ))}
-        {!loading && !error && items.length === 0 && (
-          <li className="flex flex-col items-center gap-2 px-4 py-6 text-center text-[13px] text-muted-foreground">
+        {nothing && (
+          <li className="flex flex-col items-center gap-2 px-4 py-5 text-center text-[13px] text-muted-foreground">
             {query ? (noMatchText ?? C.noMatch) : (emptyText ?? C.empty)}
-            {query && (
+            {query && tail.length === 0 && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -253,7 +224,7 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
           </li>
         )}
         {error && (
-          <li role="alert" className="flex flex-col items-center gap-2 px-4 py-6 text-center text-[13px] text-muted-foreground">
+          <li role="alert" className="flex flex-col items-center gap-2 px-4 py-5 text-center text-[13px] text-muted-foreground">
             {C.error}
             <Button
               variant="outline"
@@ -267,7 +238,124 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
             </Button>
           </li>
         )}
+        {tail.map((p, i) => pinnedRow(p, head.length + items.length + i, i === 0 && items.length > 0 && "mt-1"))}
       </ul>
+    </div>
+  );
+}
+
+export interface ComboboxProps<T> {
+  value: T | null;
+  onChange: (value: T | null) => void;
+  search: (query: string, offset: number, limit: number) => Promise<ComboPage<T>>;
+  itemKey: (item: T) => string;
+  renderRow: (item: T, active: boolean) => ReactNode;
+  renderValue: (item: T) => ReactNode;
+  label: string;
+  placeholder: string;
+  searchPlaceholder?: string;
+  pinned?: Pinned;
+  trailing?: Pinned;
+  emptyText?: string;
+  noMatchText?: string;
+  clearLabel?: string;
+  disabled?: boolean;
+  className?: string;
+  pageSize?: number;
+}
+
+const GAP = 6;
+const WIDTH = 380;
+const HEIGHT = 420;
+
+export function Combobox<T>({ value, onChange, search, itemKey, renderRow, renderValue, label, placeholder, searchPlaceholder, pinned, trailing, emptyText, noMatchText, clearLabel, disabled, className, pageSize }: ComboboxProps<T>) {
+  const C = t.ui.combobox;
+  const phone = useIsPhone();
+  const floating = useFloatingContainer();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  const place = useCallback(() => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = Math.min(Math.max(rect.width, WIDTH), window.innerWidth - GAP * 2);
+    const below = window.innerHeight - rect.bottom - GAP;
+    const top = below >= HEIGHT || rect.top < HEIGHT ? rect.bottom + GAP : rect.top - GAP - HEIGHT;
+    setPosition({ top: Math.max(GAP, top), left: Math.min(Math.max(GAP, rect.left), window.innerWidth - width - GAP), width });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open && !phone) place();
+  }, [open, phone, place]);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(e: MouseEvent) {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
+    }
+    function onEscape(e: globalThis.KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      close();
+    }
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onEscape, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onEscape, true);
+    };
+  }, [open, place, close]);
+
+  const wrap = (list: Pinned | undefined): Pinned | undefined => {
+    if (!list) return undefined;
+    return (q: string) =>
+      resolve(list, q).map((p) => ({
+        ...p,
+        onSelect: () => {
+          p.onSelect();
+          close();
+        },
+      }));
+  };
+
+  const body = (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label={label}
+      className={cn("flex flex-col overflow-hidden bg-popover shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)] ring-1 ring-border/70", phone ? "fixed inset-x-0 bottom-0 z-[160] max-h-[80vh] rounded-t-2xl pb-[max(var(--safe-bottom),0.5rem)]" : "fixed z-[160] rounded-xl")}
+      style={phone ? undefined : position ? { top: position.top, left: position.left, width: position.width, maxHeight: HEIGHT } : { visibility: "hidden" }}
+    >
+      <ComboPanel
+        search={search}
+        itemKey={itemKey}
+        renderRow={renderRow}
+        onChoose={(item) => {
+          onChange(item);
+          close();
+        }}
+        label={label}
+        searchPlaceholder={searchPlaceholder}
+        pinned={wrap(pinned)}
+        trailing={wrap(trailing)}
+        emptyText={emptyText}
+        noMatchText={noMatchText}
+        pageSize={pageSize}
+        onEscape={close}
+      />
     </div>
   );
 
@@ -297,12 +385,18 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
           <X className="size-3.5" />
         </button>
       )}
-      {open && createPortal(phone ? (
-        <>
-          <div aria-hidden="true" className="fixed inset-0 z-[150] bg-black/50" onClick={close} />
-          {body}
-        </>
-      ) : body, floating)}
+      {open &&
+        createPortal(
+          phone ? (
+            <>
+              <div aria-hidden="true" className="fixed inset-0 z-[150] bg-black/50" onClick={close} />
+              {body}
+            </>
+          ) : (
+            body
+          ),
+          floating,
+        )}
     </div>
   );
 }

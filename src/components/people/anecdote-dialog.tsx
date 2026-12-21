@@ -1,21 +1,17 @@
-import type { Photo, PersonRecord } from "@/lib/api";
+import type { PersonRecord } from "@/lib/api";
 import { t } from "@/i18n";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-import { PersonSearch } from "./person-search";
+import { PersonPicker } from "./person-combobox";
 
 export function AnecdoteDialog({
   open,
   onOpenChange,
-  people,
-  photos,
   onPicked,
   onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  people: PersonRecord[];
-  photos: Map<string, Photo>;
   onPicked: (person: PersonRecord) => void;
   onCreated: (person: PersonRecord) => void;
 }) {
@@ -29,10 +25,8 @@ export function AnecdoteDialog({
         </DialogHeader>
         <DialogBody>
           {open && (
-            <PersonSearch
+            <PersonPicker
               autoFocus
-              people={people}
-              photos={photos}
               onCreated={onCreated}
               onPick={(person) => {
                 onOpenChange(false);
