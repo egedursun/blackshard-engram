@@ -31,6 +31,14 @@ const TONE: Record<Channel, { fill: string; text: string; icon: string; swatch: 
 };
 
 const DIM = "bg-white/[0.015] text-muted-foreground/45";
+const DIM_HALF: Record<Channel, string> = {
+  chat: "bg-brand-cyan/[0.035] text-muted-foreground/60",
+  long: "bg-brand-violet/[0.045] text-muted-foreground/60",
+};
+
+function count(paragraphs: number): string {
+  return paragraphs === 0 ? "–" : formatInteger(paragraphs);
+}
 const COLUMNS = "grid grid-cols-[auto_repeat(6,minmax(0,1fr))] gap-x-1.5 gap-y-1.5";
 
 const STYLE_EVENTS_MS = 2_000;
@@ -59,8 +67,8 @@ function TipBody({ title, lines }: { title: string; lines: string[] }) {
 
 function Half({ channel, form }: { channel: Channel; form: StyleForm }) {
   return (
-    <span data-channel={channel} data-sends={form.sends} className={cn("grid place-items-center text-[14.5px] leading-none font-semibold tabular-nums transition-colors @max-md:text-[13px]", form.sends ? cn(TONE[channel].fill, TONE[channel].text) : DIM)}>
-      {formatInteger(form.paragraphs)}
+    <span data-channel={channel} data-sends={form.sends} className={cn("grid place-items-center text-[14.5px] leading-none font-semibold tabular-nums transition-colors @max-md:text-[13px]", form.sends ? cn(TONE[channel].fill, TONE[channel].text) : DIM_HALF[channel])}>
+      {count(form.paragraphs)}
     </span>
   );
 }
@@ -76,7 +84,7 @@ function Cell({ cell }: { cell: StyleCell }) {
         tabIndex={0}
         aria-label={[title, ...lines].join(". ")}
         data-cell={`${cell.rol}-${cell.yakinlik}`}
-        className="grid h-11 w-full grid-cols-2 divide-x divide-border/50 overflow-hidden rounded-lg ring-1 ring-inset ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid h-11 w-full grid-cols-2 divide-x divide-border overflow-hidden rounded-lg ring-1 ring-inset ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Half channel="chat" form={cell.chat} />
         <Half channel="long" form={cell.long} />
@@ -104,7 +112,7 @@ function Single({ icon: Icon, label, hint, form, cellKey }: { icon: LucideIcon; 
           <Icon className={cn("size-3.5 shrink-0", form.sends ? TONE.long.icon : "text-muted-foreground/60")} aria-hidden="true" />
           <span className="truncate">{label}</span>
         </span>
-        <span className={cn("text-[14.5px] leading-none font-semibold tabular-nums @max-md:text-[13px]", form.sends ? "text-foreground" : "text-muted-foreground/45")}>{formatInteger(form.paragraphs)}</span>
+        <span className={cn("text-[14.5px] leading-none font-semibold tabular-nums @max-md:text-[13px]", form.sends ? "text-foreground" : "text-muted-foreground/45")}>{count(form.paragraphs)}</span>
       </div>
     </Tip>
   );
@@ -219,27 +227,14 @@ function MatrixSkeleton() {
   );
 }
 
-function EmptyState() {
+function EmptyNotice() {
   const L = t.overview.style;
-  const ghost: StyleOverview = {
-    cells: ROLES.flatMap((rol) => CLOSENESS.map((yakinlik) => ({ rol, yakinlik, chat: { paragraphs: 0, sends: false }, long: { paragraphs: 0, sends: false }, people: 0 }))),
-    self: { paragraphs: 0, sends: false },
-    public: { paragraphs: 0, sends: false },
-  };
   return (
-    <div className="@container relative">
-      <div aria-hidden="true" inert className="pointer-events-none opacity-35 select-none [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_85%)]">
-        <StyleMatrix overview={ghost} />
-      </div>
-      <div role="status" className="absolute inset-0 grid place-items-center px-4">
-        <div className="flex max-w-[340px] flex-col items-center gap-2 text-center">
-          <span className="grid size-10 place-items-center rounded-xl bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
-            <Feather className="size-[18px]" aria-hidden="true" />
-          </span>
-          <p className="text-[14px] font-semibold text-foreground">{L.emptyTitle}</p>
-          <p className="text-[12.5px] leading-5 text-muted-foreground text-balance">{L.empty}</p>
-        </div>
-      </div>
+    <div role="status" className="flex items-start gap-3 rounded-lg bg-brand-violet/[0.06] px-3.5 py-2.5 ring-1 ring-inset ring-brand-violet/20">
+      <Feather className="mt-0.5 size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
+      <p className="text-[12.5px] leading-5 text-muted-foreground">
+        <span className="font-medium text-foreground">{L.emptyTitle}</span> {L.empty}
+      </p>
     </div>
   );
 }
@@ -305,15 +300,13 @@ export function StyleCard() {
     <Section title={L.title} description={L.description}>
       {error && (overview ? <LoadNotice title={t.ui.loadError.section} detail={error} onRetry={() => void refresh()} className="mb-3" /> : <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={() => void refresh()} />)}
       {!overview && !error && <MatrixSkeleton />}
-      {overview &&
-        (isEmpty(overview) ? (
-          <EmptyState />
-        ) : (
-          <div className="@container space-y-3.5">
-            <StyleMatrix overview={overview} />
-            <Legend />
-          </div>
-        ))}
+      {overview && (
+        <div className="@container space-y-3.5">
+          {isEmpty(overview) && <EmptyNotice />}
+          <StyleMatrix overview={overview} />
+          <Legend />
+        </div>
+      )}
     </Section>
   );
 }

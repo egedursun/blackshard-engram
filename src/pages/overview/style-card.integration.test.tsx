@@ -136,7 +136,9 @@ describe.each(["tr", "en"] as const)("style card on the overview (%s)", (lang) =
     const L = t.overview.style;
     expect(await screen.findByText(L.emptyTitle)).toBeInTheDocument();
     expect(screen.getByText(L.empty)).toBeInTheDocument();
-    expect(screen.queryByText(L.dim)).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: L.matrix })).toBeInTheDocument();
+    expect(cell("partner-yakin").querySelector('[data-channel="chat"]')).toHaveTextContent("–");
+    expect(cell("partner-yakin").querySelector('[data-channel="long"]')).toHaveTextContent("–");
   });
 
   test("labels climbing during Engrave refresh the counts", async () => {
