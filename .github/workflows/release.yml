@@ -413,6 +413,7 @@ jobs:
         with:
           workspaces: src-tauri
           prefix-key: v1-updater-e2e
+          cache-on-failure: true
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -483,6 +484,8 @@ jobs:
           path: |
             ${{ env.E2E_WORK }}/run/result.json
             ${{ env.E2E_WORK }}/run/*.log
+            ${{ env.E2E_WORK }}/run/diagnose.txt
+            ${{ env.E2E_WORK }}/run/screen.png
           if-no-files-found: ignore
 
   updater-manifest:
