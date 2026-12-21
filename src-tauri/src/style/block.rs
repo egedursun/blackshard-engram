@@ -29,15 +29,8 @@ pub fn suffix(x: i64) -> &'static str {
     }
 }
 
-pub fn share(lang: Lang, x: i64) -> String {
-    match lang {
-        Lang::Tr => format!("{x}'{}", suffix(x)),
-        Lang::En => x.to_string(),
-    }
-}
-
 pub fn line(lang: Lang, x: i64, sentence: &str) -> String {
-    crate::tf_in!(lang, "ai.style.block.line", percent = share(lang, x), sentence = sentence)
+    crate::tf_in!(lang, "ai.style.block.line", percent = x, suffix = suffix(x), sentence = sentence)
 }
 
 pub fn lines(conn: &Connection, form: Form, lang: Lang) -> AppResult<Option<Vec<String>>> {
@@ -63,14 +56,18 @@ pub fn render(lang: Lang, lines: &[String], example: Option<&str>) -> String {
     if lines.is_empty() && example.is_none() {
         return String::new();
     }
-    let mut parts: Vec<String> = Vec::new();
-    if !lines.is_empty() {
-        parts.push(lines.join("\n"));
+    let mut out = crate::i18n::t_in(lang, "ai.style.block.header");
+    for line in lines {
+        out.push_str("\n- ");
+        out.push_str(line);
     }
     if let Some(text) = example {
-        parts.push(crate::tf_in!(lang, "ai.style.block.example", text = text));
+        out.push_str("\n\n");
+        out.push_str(&crate::i18n::t_in(lang, "ai.style.block.example"));
+        out.push('\n');
+        out.push_str(text);
     }
-    format!("\n\n{}", crate::tf_in!(lang, "ai.style.block.body", body = parts.join("\n\n")))
+    format!("\n\n{out}")
 }
 
 pub fn flat(text: &str) -> String {

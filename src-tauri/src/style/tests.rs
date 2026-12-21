@@ -83,7 +83,7 @@ fn the_schema_matches_the_owners_file() {
     assert_eq!(options.len(), 196);
     assert_eq!(options.iter().collect::<HashSet<_>>().len(), 196, "every option id is used once");
     assert_eq!(index.schema.rules.len(), 14);
-    assert!(index.schema.version >= 1);
+    assert_eq!(index.schema.version, 2, "the owner's file");
     for q in questions {
         assert!(q.options.iter().all(|o| o.id.starts_with(&format!("{}.", q.id)) && !o.id.ends_with(".0")), "{}", q.id);
         if q.kind == Kind::Binary {
@@ -217,13 +217,14 @@ fn the_block_names_no_cell_and_carries_the_example_note() {
         let only = block::render(lang, &["L1".into()], None);
         assert!(only.starts_with("\n\n") && only.contains("L1"));
         let full = block::render(lang, &["L1".into(), "L2".into()], Some("Örnek metin"));
-        assert!(full.contains("L1\nL2") && full.contains("«Örnek metin»"));
+        assert_eq!(full, format!("\n\n{}\n- L1\n- L2\n\n{}\nÖrnek metin", t_in(lang, "ai.style.block.header"), t_in(lang, "ai.style.block.example")));
+        assert!(!full.contains('«') && !full.contains('<'), "nothing but the owner's texts");
         for word in ["Hasım", "hasim", "Alt", "partner", "esit-uzak", "Eşit", "Kendisi", "Genel kitle", "Partner"] {
             assert!(!full.contains(word), "{word} in {full}");
         }
     }
-    assert!(block::render(Lang::Tr, &[], Some("x")).contains("yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma"));
-    assert!(block::render(Lang::En, &[], Some("x")).contains("only to show the style; do not use its content, names or sentences"));
+    assert_eq!(block::render(Lang::Tr, &["Paragrafların %30'unda ton sıcaktır.".into()], Some("Merhaba.")), "\n\nÜslubun:\n- Paragrafların %30'unda ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
+    assert_eq!(block::render(Lang::En, &[], Some("Hi.")), "\n\nYour style:\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
 }
 
 #[test]
@@ -244,7 +245,7 @@ fn the_labelling_prompt_holds_every_rule_and_question_in_the_app_language_and_ne
         let index = schema::index();
         assert!(index.schema.rules.iter().all(|r| system.contains(r.get(lang))));
         assert!(index.schema.questions.iter().all(|q| system.contains(&format!("`{}`", q.id)) && system.contains(&format!("`{}.0`", q.id))));
-        assert!(system.contains("TNM-03.3") && system.contains(t_in(lang, "ai.style.label.kinds.multi").as_str()));
+        assert!(system.contains("TNM-03.3") && system.contains(index.schema.types[&Kind::Multi].get(lang)));
         assert!(!system.contains("ton sıcaktır"), "block sentences never reach the labelling model");
     }
     assert!(label::system(Lang::Tr).contains("## Şema") && label::system(Lang::En).contains("## Schema"));
@@ -277,7 +278,7 @@ fn the_hidden_note_ends_with_the_style_block_after_the_crumbs() {
 #[test]
 fn the_association_note_says_its_crumbs_are_for_content_not_style() {
     assert!(t_in(Lang::Tr, "ai.chat.association").contains("Bu kırıntılarda başkalarının sözleri ve senin sonradan yazdıkların da olabilir; içerik içindir, üslubun için değil."));
-    assert!(t_in(Lang::En, "ai.chat.association").contains("These crumbs may also hold other people's words and things you wrote later; they are for content, not for your style."));
+    assert!(t_in(Lang::En, "ai.chat.association").contains("These fragments may include other people's words and things you wrote later; they are for content, not for your style."));
 }
 
 #[test]
@@ -461,7 +462,11 @@ mod integration {
         let conn = data.conn().unwrap();
         memory(&conn, "A.\n\nB.\n\nC.");
         label_all(&conn, &["ENI-01.1"]);
-        conn.execute("UPDATE style_labels SET schema_version = schema_version - 1", []).unwrap();
+        conn.execute("UPDATE style_labels SET schema_version = schema_version - 1, options = '[\"ENI-01.1\",\"VIS-01.1\",\"FNC-09.1\"]'", []).unwrap();
+        store::rebuild(&conn).unwrap();
+        assert_eq!(store::profile(&conn, "long:self").unwrap(), vec![("ENI-01.1".into(), 3, 3)], "options the current schema no longer has are never counted");
+        assert!(block::lines(&conn, Form::Own, Lang::Tr).unwrap().unwrap().iter().all(|l| !l.contains("VIS-01") && !l.contains("FNC-09")));
+        assert_eq!(block::lines(&conn, Form::Own, Lang::Tr).unwrap().unwrap().len(), 1);
         crate::db::set_setting(&conn, "style.state", "{}").unwrap();
         let progress = store::progress(&conn, 9).unwrap();
         assert_eq!((progress.labelled, progress.pending, progress.calls), (0, 3, 1), "labels of an older schema are asked again");
@@ -600,8 +605,8 @@ mod integration {
         assert_eq!(anonymous, "", "the anonymous speaker's Eşit–Uzak form is empty and no other form stands in");
         set_session_speaker(&data.conn().unwrap(), &session, Some("Cem"), false, 2).unwrap();
         let block = crate::i18n::within(Lang::Tr, || rt.block_on(for_caller(&search, &arc, &Caller::Chat(session.clone()), None)));
-        assert!(block.contains("Paragrafların %100'ünde") && block.contains("«Mesaj "), "{block}");
-        assert_eq!(block.matches("<üslup>").count(), 1);
+        assert!(block.contains("\n- Paragrafların %100'ünde") && block.contains(":\nMesaj "), "{block}");
+        assert_eq!(block.matches("Üslubun:").count(), 1);
         let own = rt.block_on(for_caller(&search, &arc, &Caller::Chat(session.clone()), Some(Some("not"))));
         assert_eq!(own, "", "Kendisi has only 2 paragraphs here");
         let message = crate::chat::store::insert_message(&data.conn().unwrap(), crate::chat::store::NewMessage { session_id: &session, role: "user", content: &serde_json::json!({ "text": "x", "artifact": { "id": "a".repeat(32) } }), status: "done", parent_session: None, model: None, provider: None, now: 3 }).unwrap();
