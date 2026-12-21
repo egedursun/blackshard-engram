@@ -407,7 +407,6 @@
     },
     "block": {
       "header": "Your style:",
-      "line": "In {percent}% of paragraphs, {sentence}",
       "example": "A paragraph the person wrote before (only to show the style; do not use its content, names or sentences):"
     },
     "option": {

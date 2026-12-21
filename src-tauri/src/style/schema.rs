@@ -155,8 +155,8 @@ impl Index {
         self.order.contains_key(id)
     }
 
-    pub fn position(&self, id: &str) -> Option<usize> {
-        self.order.get(id).copied()
+    pub fn shuts(&self, a: &str, b: &str) -> bool {
+        self.closes.get(a).is_some_and(|set| set.contains(b)) || self.closes.get(b).is_some_and(|set| set.contains(a))
     }
 
     pub fn check(&self, ids: &[String]) -> Result<Vec<String>, Problem> {

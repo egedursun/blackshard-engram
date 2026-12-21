@@ -407,7 +407,6 @@
     },
     "block": {
       "header": "Üslubun:",
-      "line": "Paragrafların %{percent}'{suffix} {sentence}",
       "example": "Kişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):"
     },
     "option": {
