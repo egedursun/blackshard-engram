@@ -1,4 +1,5 @@
 import { call, subscribe } from "./core";
+import type { StyleProgress } from "./style";
 
 export type EngravePhase = "idle" | "running" | "paused" | "done";
 
@@ -30,6 +31,7 @@ export interface EngraveStatus {
   main: boolean;
   specters: { id: string; done: number; total: number }[];
   missingCards: string[];
+  style: StyleProgress | null;
 }
 
 export const engraveApi = {

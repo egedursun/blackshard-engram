@@ -240,6 +240,8 @@ mod tests {
         assert_eq!(interface(), Lang::Tr);
     }
 
+    const GRAMMAR: &[(&str, &str)] = &[("ai.style.block.line", "suffix")];
+
     #[test]
     fn catalogs_match_across_languages() {
         let all = catalogs();
@@ -250,7 +252,9 @@ mod tests {
             let extra: Vec<_> = cat.keys().filter(|k| !base.contains_key(*k)).collect();
             assert!(missing.is_empty() && extra.is_empty(), "{}: missing {missing:?} extra {extra:?}", lang.code());
             for (k, v) in base {
-                assert_eq!(placeholders(v), placeholders(&cat[k]), "{} {k}", lang.code());
+                let grammar: BTreeSet<String> = GRAMMAR.iter().filter(|(key, _)| key == k).map(|(_, name)| name.to_string()).collect();
+                let own = |text: &str| placeholders(text).difference(&grammar).cloned().collect::<BTreeSet<_>>();
+                assert_eq!(own(v), own(&cat[k]), "{} {k}", lang.code());
             }
         }
     }

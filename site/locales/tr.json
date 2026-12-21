@@ -509,6 +509,10 @@
         "q": "Klonum videolarımı ve kayıtlarımı anlayabilir mi?",
         "a": "Evet, dilersen. Klonun videolarını izler, kayıtlarını dinler: neyin göründüğünü, hangi seslerin ve müziğin duyulduğunu öğrenir; bir anı tarif ettiğinde onu bulur. Söylenen sözleri zaten anlar; bu ona görüntüyü ve sesin kendisini de ekler. Bunların hepsi kendi bilgisayarında olur ve engramınla birlikte taşınır."
       },
+      "style": {
+        "q": "Klonum benim gibi mi yazar?",
+        "a": "Evet. Klonun yalnızca ne söyleyeceğini değil, nasıl söyleyeceğini de senden öğrenir. Üslubunu kendi yazdığın mesajlardan, mektuplardan ve anlattıklarından çıkarır; annene, bir arkadaşına ya da yöneticine nasıl yazıyorsan, o kişiyle konuşurken öyle yazar. Bunu yalnızca senin sözlerinden öğrenir; kendi sonradan yazdıkları üslubunu değiştirmez."
+      },
       "dna": {
         "q": "Klonum DNA'mı tanıyabilir mi?",
         "a": "Evet, dilersen. Bir DNA testinden aldığın ham dosyayı eklediğinde klonun kökenini, anne ve baba soyunu, yatkınlıklarını, taşıyıcılığını ve ilaçlara nasıl yanıt verebileceğini öğrenir; sorulduğunda bunları kendi genleri olarak anlatır. İnceleme tamamen kendi bilgisayarında yapılır ve DNA'n engramınla birlikte taşınır. Sağlıkla ilgili sonuçlar teşhis değildir; önemli görünen bir bulguyu bir hekimle konuşmalısın."

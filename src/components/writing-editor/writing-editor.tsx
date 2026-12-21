@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 
-import { api, toBackendError, type Photo, type WritingDto } from "@/lib/api";
+import { api, toBackendError, type PersonRecord, type Photo, type WritingDto } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { t } from "@/i18n";
 import { prefs } from "@/lib/utils";
@@ -14,7 +14,9 @@ import { Text } from "@/components/ui/typography";
 import { BodyField } from "@/components/writing-editor/body-field";
 import { CategoryPicker } from "@/components/writing-editor/category-picker";
 import { ConfirmDialog, ImportChoiceDialog } from "@/components/writing-editor/editor-dialogs";
-import { countWords, draftKey, formFromWriting, isBlank, isValidLink, parseDraft, sameForm, toInput, type Form } from "@/components/writing-editor/form";
+import { countWords, draftKey, formFromWriting, isBlank, isValidLink, parseDraft, recipientsMatter, sameForm, sameRecipients, shownStyle, styleChanged, toInput, type Form } from "@/components/writing-editor/form";
+import { RecipientsField } from "@/components/writing-editor/recipients-field";
+import { StyleRouteField } from "@/components/writing-editor/style-route-field";
 import { LinksField } from "@/components/writing-editor/links-field";
 import { useFileImport } from "@/components/writing-editor/use-file-import";
 import { WrittenOnField } from "@/components/writing-editor/written-on-field";
@@ -71,7 +73,30 @@ export function WritingEditor({
   formRef.current = form;
 
   const fileImport = useFileImport({ storageKey, formRef, setForm, onError: setError, onNotice: setNotice });
-  const dirty = !sameForm(form, saved);
+  const [savedRecipients, setSavedRecipients] = useState<PersonRecord[] | null>(isNew ? [] : null);
+  const [recipientsError, setRecipientsError] = useState<string | null>(null);
+  const writingKey = writing?.id ?? null;
+  const loadRecipients = useCallback(() => {
+    if (!writingKey) return () => undefined;
+    let live = true;
+    setRecipientsError(null);
+    api.writingRecipients(writingKey).then(
+      (list) => live && setSavedRecipients(list),
+      (err) => live && setRecipientsError(toBackendError(err).message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [writingKey]);
+  const route = shownStyle(form, writing);
+  const routeOwner = form.style !== null ? form.style.channel !== null || form.style.target !== null : writing?.styleBy === "owner";
+  const showRecipients = recipientsMatter(form.category, form.category === "diger" ? route.target : null);
+  const needRecipients = showRecipients && savedRecipients === null;
+  useEffect(() => (needRecipients ? loadRecipients() : undefined), [needRecipients, loadRecipients]);
+  const recipients = form.recipients ?? savedRecipients ?? [];
+  const recipientsDirty = showRecipients && form.recipients !== null && (savedRecipients === null || !sameRecipients(form.recipients, savedRecipients));
+  const routeDirty = styleChanged(form, writing);
+  const dirty = !sameForm(form, saved) || recipientsDirty || routeDirty;
   const keepDraft = dirty && !(isNew && isBlank(form));
 
   useEffect(() => {
@@ -126,7 +151,23 @@ export function WritingEditor({
     setError(null);
     try {
       const input = toInput({ ...current, category: current.category });
-      const result = isNew ? await api.createWriting(input) : await api.updateWriting(writing.id, input);
+      let result = isNew ? await api.createWriting(input) : await api.updateWriting(writing.id, input);
+      try {
+        if (styleChanged(current, writing) && current.style) result = await api.setWritingStyle(result.id, current.style.channel, current.style.target);
+        const target = current.category === "diger" ? shownStyle(current, result).target : null;
+        if (current.recipients !== null && recipientsMatter(current.category, target) && !(savedRecipients && sameRecipients(current.recipients, savedRecipients))) {
+          setSavedRecipients(await api.setWritingRecipients(result.id, current.recipients.map((p) => p.id)));
+        }
+      } catch (err) {
+        if (!isNew) {
+          onSaved(result);
+          throw err;
+        }
+        forgetDraft();
+        prefs.set(draftKey(profileId, result.id), JSON.stringify({ ...formFromWriting(result), recipients: current.recipients, style: current.style }));
+        onSaved(result);
+        return;
+      }
       forgetDraft();
       setForm(formFromWriting(result));
       onSaved(result);
@@ -209,6 +250,19 @@ export function WritingEditor({
           <Input value={form.platform} maxLength={100} autoComplete="off" onChange={(e) => update("platform", e.target.value)} placeholder={t.writings.editor.platformPlaceholder} />
         </label>
       </section>
+
+      {form.category === "diger" && (isNew || writing) && <StyleRouteField value={route} owner={routeOwner} onChange={(next) => update("style", next)} disabled={saving} />}
+
+      {showRecipients && (
+        <RecipientsField
+          value={recipients}
+          loading={savedRecipients === null && form.recipients === null}
+          error={form.recipients === null ? recipientsError : null}
+          onRetry={() => void loadRecipients()}
+          onChange={(people) => update("recipients", people)}
+          disabled={saving}
+        />
+      )}
 
       <WrittenOnField value={form} birthDate={birthDate} onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))} />
 

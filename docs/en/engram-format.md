@@ -77,7 +77,7 @@ The profile's identity key pair is never written to an engram.
 ## Export
 
 1. Take a snapshot: hard-link (or copy) the user's files into a temporary folder and write the database with `VACUUM INTO`, so export never blocks the app.
-   Unless the person chooses to include the life after the clone, the copy of the database is then emptied of everything the clone lived after the person was cloned (chats and their messages, the after-the-clone tables, what people sent, artifacts, drawings, songs, Collective conversations) and the `chat/` folder is left out.
+   Unless the person chooses to include the life after the clone, the copy of the database is then emptied of everything the clone lived after the person was cloned (chats and their messages, the after-the-clone tables, what people sent, artifacts, drawings, songs, Collective conversations) and the `chat/` folder is left out. The style labels and profiles (`style_labels`, `style_profiles`) come only from the engram and always stay.
 2. Confirm the account password, check that the file password meets the password rules, and wrap the data key again with the file password.
 3. Check that the destination has room for the estimated size plus a margin.
 4. Stream `manifest.json`, `profile.db`, `files/` and `made/` through tar, zstd and the sealer, keyed by the file password, into a temporary file next to the destination.

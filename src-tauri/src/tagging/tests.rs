@@ -19,7 +19,7 @@ fn a_chunk_takes_the_fields_of_its_five_nearest_examples_without_repeats() {
     let order = question_order();
     assert_eq!(order.len(), 1968);
     let examples = Examples::build(&spread(), &HashMap::new());
-    assert_eq!(examples.len(), 1968, "every question is one example");
+    assert_eq!(examples.len(), 1942, "every question that feeds a field is one example; the 26 the style schema measures are not");
     let tags = examples.tags(&at(0));
     let expected: Vec<u16> = union(order.iter().take(NEAREST).filter_map(|q| schema::field_of(&q.id)));
     assert_eq!(tags, expected);
@@ -37,7 +37,7 @@ fn an_answer_stands_for_its_question_even_when_it_spans_several_chunks() {
     assert!(!before.tags(&at(far)).contains(&first));
     let answers = HashMap::from([(order[0].id.clone(), vec![at(far), at(far)])]);
     let after = Examples::build(&spread(), &answers);
-    assert_eq!(after.len(), 1968, "an answer in several chunks is still one example");
+    assert_eq!(after.len(), 1942, "an answer in several chunks is still one example");
     assert!(after.tags(&at(far)).contains(&first));
 }
 

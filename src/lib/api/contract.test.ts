@@ -23,6 +23,7 @@ import { photoApi } from "./photos";
 import { profilePhotoApi } from "./profile-photo";
 import { profileApi } from "./profiles";
 import { searchApi } from "./search";
+import { styleApi } from "./style";
 import { talkApi } from "./talk";
 import { toolApi } from "./tools";
 import { voiceApi } from "./voice";
@@ -132,7 +133,7 @@ describe("frontend and backend agree on the IPC surface", () => {
   });
 });
 
-const MODULES = { archiveApi, artifactApi, automationApi, bodyApi, chatApi, dnaApi, engramApi, engraveApi, entryApi, experienceApi, faceApi, generationApi, mediaApi, peopleApi, perceptionApi, photoApi, profilePhotoApi, profileApi, searchApi, talkApi, toolApi, voiceApi, writingApi };
+const MODULES = { archiveApi, artifactApi, automationApi, bodyApi, chatApi, dnaApi, engramApi, engraveApi, entryApi, experienceApi, faceApi, generationApi, mediaApi, peopleApi, perceptionApi, photoApi, profilePhotoApi, profileApi, searchApi, styleApi, talkApi, toolApi, voiceApi, writingApi };
 
 function argFor(name: string): unknown {
   if (/samples/i.test(name)) return new Float32Array([0, 0.5]);

@@ -509,6 +509,10 @@
         "q": "Can my clone understand my videos and recordings?",
         "a": "Yes, if you wish. Your clone watches your videos and listens to your recordings: it learns what can be seen and which sounds and music can be heard, and finds a moment when you describe it. It already understands the words that are spoken; this adds the picture and the sound itself. All of it happens on your own computer and travels with your engram."
       },
+      "style": {
+        "q": "Does my clone write like me?",
+        "a": "Yes. Your clone learns not only what to say but how you say it. It draws your style from the messages, letters and stories you wrote yourself, and writes to each person the way you write to them: your mother, a friend, your manager. It learns this only from your own words; what it writes later never changes your style."
+      },
       "dna": {
         "q": "Can my clone know my DNA?",
         "a": "Yes, if you want it to. When you add the raw file from a DNA test, your clone learns your origins, your maternal and paternal lineages, your predispositions, what you carry and how you may respond to medicines, and speaks of them as its own genes when asked. The analysis happens entirely on your own computer, and your DNA travels with your engram. The health results are not a diagnosis; anything that seems to matter should be discussed with a doctor."

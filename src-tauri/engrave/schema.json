@@ -1,5 +1,5 @@
 {
- "version": 2,
+ "version": 3,
  "sections": [
   {
    "part": "C01",
@@ -4214,8 +4214,8 @@
   {
    "part": "C09",
    "title": {
-    "tr": "Dil ve üslup",
-    "en": "Language and style"
+    "tr": "Üslup",
+    "en": "Style"
    },
    "subgroups": [
     168,
@@ -4230,18 +4230,15 @@
      "type": "text",
      "questions": [
       "C09-041",
-      "C09-042",
-      "C09-043",
-      "C09-044",
-      "C09-047"
+      "C09-042"
      ],
      "label": {
-      "tr": "Konuşma",
-      "en": "Speech"
+      "tr": "Kiminle hangi dil",
+      "en": "Which language with whom"
      },
      "note": {
-      "tr": "Kiminle hangi dil, Aksan ve telaffuz, Konuşma ritmi",
-      "en": "Which language with whom, Accent and pronunciation, Rhythm of speech"
+      "tr": "Hangi dilin kiminle, hangi ortamda ve hangi amaçla konuşulduğu; düşünürken ve duygularını söylerken hangi dil",
+      "en": "Which language is spoken with whom, where and for what; which language when thinking and when putting feelings into words"
      }
     },
     {
@@ -4261,83 +4258,18 @@
      }
     },
     {
-     "id": 160,
-     "type": "text",
-     "questions": [
-      "C09-048",
-      "C09-049",
-      "C09-050",
-      "C09-051"
-     ],
-     "label": {
-      "tr": "Yazı üslubu",
-      "en": "Writing style"
-     },
-     "note": {
-      "tr": "Yazı alışkanlıkları, Mesajlaşma, Türe göre yazı, Tipik yazı örnekleri",
-      "en": "Writing habits, Messaging, Writing by genre, Typical writing samples"
-     }
-    },
-    {
-     "id": 161,
-     "type": "rules",
-     "questions": [
-      "C09-052",
-      "C09-053",
-      "C09-054",
-      "C09-055",
-      "C09-056",
-      "C09-057",
-      "C09-058",
-      "C09-059",
-      "C09-060",
-      "C09-061",
-      "C09-062"
-     ],
-     "label": {
-      "tr": "Anlatım ve iletişim",
-      "en": "Explaining and communicating"
-     },
-     "note": {
-      "tr": "Anlatım sırası ve araçları, İstek ve ikna dili, Düzeltme, eleştiri ve ret dili, Eleştirildiğinde ilk söz, Özür, teşekkür ve iltifat ifadeleri, Teselli, motivasyon ve kötü haber, Duyguyu dile getirme",
-      "en": "Order and tools of explanation, Language of requests and persuasion, Language of correcting, criticising and refusing, First words when criticised, Apologies, thanks and compliments, Consoling, motivating and bad news, Putting feelings into words"
-     }
-    },
-    {
      "id": 162,
      "type": "list",
      "questions": [
-      "C09-063",
-      "C09-064",
-      "C09-065",
-      "C09-066",
-      "C09-067",
-      "C09-068"
+      "C09-066"
      ],
      "label": {
-      "tr": "Mizah, hitap ve itici dil",
-      "en": "Humour, address and off-putting language"
+      "tr": "Hitaplar",
+      "en": "Forms of address"
      },
      "note": {
-      "tr": "Mizah, Rahatsız eden espriler, Küfür ve argo, Hitaplar, İtici bulunan dil, Samimiyeti dilden okuma",
-      "en": "Humour, Jokes that bother you, Swearing and slang, Forms of address, Language you find off-putting, Reading sincerity from language"
-     }
-    },
-    {
-     "id": 163,
-     "type": "list",
-     "questions": [
-      "C09-069",
-      "C09-070",
-      "C09-071"
-     ],
-     "label": {
-      "tr": "Kendi cümleleri",
-      "en": "Your own sentences"
-     },
-     "note": {
-      "tr": "Aynı isteğin farklı kişilere söylenişi, Tür örnekleri, Taklit edilmesi istenen ve istenmeyen üslup",
-      "en": "The same request to different people, Genre samples, Style to imitate and to avoid"
+      "tr": "Kendisine nasıl hitap edilmesini istediği, kime hangi hitabı kullandığı",
+      "en": "How they like to be addressed and which forms of address they use with whom"
      }
     }
    ]
@@ -4587,8 +4519,8 @@
       "en": "Style by context"
      },
      "note": {
-      "tr": "Tepkini belirleyen bağlam, Bağlama göre üslup",
-      "en": "Context that shapes your reaction, Style by context"
+      "tr": "Tepkini belirleyen bağlam; kişiye bağlı olmayan durumlarda üslup (saat, acele gibi). Kişiye göre fark buraya yazılmaz.",
+      "en": "Context that shapes your reaction; style in situations that do not depend on the person (time of day, being in a hurry). Differences by person are not written here."
      }
     }
    ]

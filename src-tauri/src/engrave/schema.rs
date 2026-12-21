@@ -248,7 +248,7 @@ mod tests {
     fn every_question_feeds_exactly_one_field_of_its_own_section_and_everything_is_labelled_in_every_language() {
         let sections = sections();
         assert_eq!(sections.len(), 45);
-        assert_eq!(sections.iter().map(|s| s.fields.len()).sum::<usize>(), 205);
+        assert_eq!(sections.iter().map(|s| s.fields.len()).sum::<usize>(), 202);
         let mut keys = HashSet::new();
         let mut subgroups = HashSet::new();
         let mut fed = HashSet::new();
@@ -275,16 +275,22 @@ mod tests {
                 }
             }
         }
-        assert_eq!(subgroups.len(), 231, "every subgroup of the question set is covered");
-        assert_eq!(fed.len(), 1968, "every question feeds a field");
+        assert_eq!(subgroups.len(), 231, "every subgroup of the question set is covered, so the tagging question order never shifts");
+        let style: Vec<String> = [43, 44, 47].into_iter().chain(48..=65).chain([67, 68, 69, 70, 71]).map(|n| format!("C09-{n:03}")).collect();
+        assert!(style.iter().all(|q| !fed.contains(q)), "what the style schema measures is no longer a card field");
+        assert_eq!(fed.len() + style.len(), 1968, "every other question feeds a field");
         assert_eq!(find("C05.01").map(|s| s.title(Lang::En)), Some("Emotional profile"));
     }
 
     #[test]
     fn every_field_has_a_permanent_id_and_every_question_knows_its_field() {
         let ids: Vec<u16> = fields().map(|(_, f)| f.id).collect();
-        assert_eq!(ids.len(), 205);
-        assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 205, "an id names one field only");
+        assert_eq!(ids.len(), 202);
+        assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 202, "an id names one field only");
+        assert!([160, 161, 163].iter().all(|id| field(*id).is_none()), "the removed style fields keep their ids out of use");
+        let style = find("C09.02").unwrap();
+        assert_eq!((style.title(Lang::Tr), style.title(Lang::En)), ("Üslup", "Style"));
+        assert_eq!(style.fields.iter().map(|f| f.id).collect::<Vec<_>>(), [158, 159, 162], "only which language with whom, frequent words and forms of address stay");
         assert_eq!(field(1).map(|(s, f)| (s.key.as_str(), f.label.get(Lang::Tr))), Some(("C01.01", "Adlar ve doğum")));
         assert_eq!(field_of("C01-002"), Some(1));
         for (_, f) in fields() {
@@ -299,7 +305,7 @@ mod tests {
     fn the_preset_specters_open_exactly_the_fields_of_the_spec_table() {
         let label = |id: u16| field(id).map(|(_, f)| f.label.get(Lang::Tr)).unwrap();
         let named = |name: &str| fields().find(|(_, f)| f.label.get(Lang::Tr) == name).map(|(_, f)| f.id).unwrap();
-        assert_eq!((preset(Preset::Expert).len(), preset(Preset::Bond).len(), preset(Preset::Probe).len()), (99, 191, 55));
+        assert_eq!((preset(Preset::Expert).len(), preset(Preset::Bond).len(), preset(Preset::Probe).len()), (96, 188, 52));
         for p in [Preset::Expert, Preset::Bond, Preset::Probe] {
             assert!(preset(p).iter().all(|&id| field(id).is_some()), "{p:?} names only real fields");
             assert_eq!(preset(p).iter().collect::<HashSet<_>>().len(), preset(p).len());

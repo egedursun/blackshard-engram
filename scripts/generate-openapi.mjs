@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "dna", "generation", "perception", "people", "post", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave", "collective", "specters", "legal"];
+const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "dna", "generation", "perception", "people", "post", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave", "style", "collective", "specters", "legal"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   "profile-photo": ["Profile photo", "The user's profile photo and the square crop used as the avatar."],
@@ -35,6 +35,7 @@ const TAGS = {
   specters: ["Specters", "The profile's Specters: the four ready-made ones and the Customs, turning them on and off, pausing them all, price, access table and workspace settings, making and deleting Customs from the Engrave schema, what turning one on still needs, looking up a profile's public name and photo by ID, and records kept out of every Specter except Legacy."],
   legal: ["Terms", "Acceptance of the terms of use and the privacy notice, kept per app version."],
   engrave: ["Engrave", "Building the identity card that enters every prompt: status, start, resume and cancel."],
+  style: ["Style", "The style profile Engrave builds from the person's own paragraphs: paragraph counts per relationship and channel, the recipients of message and letter writings, and the owner's correction of where an Other writing counts."],
 };
 
 const program = ts.createProgram(

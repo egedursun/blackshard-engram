@@ -42,6 +42,7 @@ import { OverviewHero } from "./overview/overview-hero";
 import { PartsCard } from "./overview/parts-card";
 import { RecentCard } from "./overview/recent-card";
 import { SectionLink } from "./overview/section-link";
+import { StyleCard } from "./overview/style-card";
 import { usePhotoStats, useTotals, useWritingStats } from "./overview/use-overview-stats";
 import { WritingsCard } from "./overview/writings-card";
 import { showInGallery, type MediaTab } from "@/pages/gallery/gallery-view";
@@ -207,8 +208,10 @@ export function OverviewPage({
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <EngraveOverviewCard onOpen={() => onNavigate("chat")} />
-        <AutomationCard onOpen={() => onNavigate("automation")} />
+        <StyleCard />
       </div>
+
+      <AutomationCard onOpen={() => onNavigate("automation")} />
 
       <CollectiveCard onOpen={() => onNavigate("collective")} />
 

@@ -49,6 +49,7 @@ mod brain;
 mod engrave;
 mod tagging;
 mod specters;
+mod style;
 mod engram;
 mod onnx;
 mod serve;
@@ -251,6 +252,10 @@ pub fn run() {
             commands::writings::create_writing,
             commands::writings::update_writing,
             commands::writings::delete_writing,
+            commands::style::style_overview,
+            commands::style::writing_recipients_get,
+            commands::style::writing_recipients_set,
+            commands::style::writing_style_set,
             commands::writings::import_formats,
             commands::writings::extract_file,
             commands::voice::voice_model_status,

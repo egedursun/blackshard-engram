@@ -62,6 +62,8 @@ tags:
     description: Encrypted export and import, brain statistics and model downloads.
   - name: Engrave
     description: "Building the identity card that enters every prompt: status, start, resume and cancel."
+  - name: Style
+    description: "The style profile Engrave builds from the person's own paragraphs: paragraph counts per relationship and channel, the recipients of message and letter writings, and the owner's correction of where an Other writing counts."
   - name: Obsidian Collective
     description: "Cloud Sync to Obsidian Collective: creating, entering, moving and recovering credit keys, renewing a lost or leaked key, changing its recovery email, credit packages, purchases and the balance, reservations and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its ID and password, or finding it by recovery email, to download it as a new profile, add credits to it or delete it with its lineage."
   - name: Specters
@@ -9276,6 +9278,145 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/style_overview":
+    post:
+      tags:
+        - Style
+      operationId: style_overview
+      summary: Style overview
+      x-client-method: api.styleOverview
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/StyleOverview"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/writing_recipients_get":
+    post:
+      tags:
+        - Style
+      operationId: writing_recipients_get
+      summary: Writing recipients
+      x-client-method: api.writingRecipients
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PersonRecord"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/writing_recipients_set":
+    post:
+      tags:
+        - Style
+      operationId: writing_recipients_set
+      summary: Set writing recipients
+      x-client-method: api.setWritingRecipients
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                personIds:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - id
+                - personIds
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PersonRecord"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/writing_style_set":
+    post:
+      tags:
+        - Style
+      operationId: writing_style_set
+      summary: Set writing style
+      x-client-method: api.setWritingStyle
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                channel:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - chat
+                    - long
+                target:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - self
+                    - public
+                    - recipient
+              required:
+                - id
+                - channel
+                - target
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WritingDto"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_cancel_sync":
     post:
       tags:
@@ -15057,6 +15198,10 @@ components:
           type: array
           items:
             type: string
+        style:
+          oneOf:
+            - $ref: "#/components/schemas/StyleProgress"
+            - type: "null"
       required:
         - phase
         - done
@@ -15072,6 +15217,7 @@ components:
         - main
         - specters
         - missingCards
+        - style
     Experience:
       type: object
       properties:
@@ -16674,12 +16820,12 @@ components:
           type: string
           enum:
             - chat
+            - owner
             - api
             - mcp
             - collective
             - auto
             - migration
-            - owner
         actor:
           type: string
         ownerEditedAt:
@@ -17843,6 +17989,78 @@ components:
         - index
         - caption
         - takenOn
+    StyleCell:
+      type: object
+      properties:
+        rol:
+          type: string
+          enum:
+            - partner
+            - ust
+            - esit
+            - alt
+        yakinlik:
+          type: string
+          enum:
+            - yakin
+            - uzak
+            - hasim
+        chat:
+          $ref: "#/components/schemas/StyleForm"
+        long:
+          $ref: "#/components/schemas/StyleForm"
+        people:
+          type: number
+      required:
+        - rol
+        - yakinlik
+        - chat
+        - long
+        - people
+    StyleForm:
+      type: object
+      properties:
+        paragraphs:
+          type: number
+        sends:
+          type: boolean
+      required:
+        - paragraphs
+        - sends
+    StyleOverview:
+      type: object
+      properties:
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/StyleCell"
+        self:
+          $ref: "#/components/schemas/StyleForm"
+        public:
+          $ref: "#/components/schemas/StyleForm"
+      required:
+        - cells
+        - self
+        - public
+    StyleProgress:
+      type: object
+      properties:
+        labelled:
+          type: number
+        total:
+          type: number
+        skipped:
+          type: number
+        pending:
+          type: number
+        calls:
+          type: number
+      required:
+        - labelled
+        - total
+        - skipped
+        - pending
+        - calls
     SwitchedOff:
       type: object
       properties:
@@ -18081,8 +18299,8 @@ components:
             - string
             - "null"
           enum:
-            - speaker
             - owner
+            - speaker
             - screen
             - workspace
             - legacy
@@ -18196,8 +18414,8 @@ components:
             - string
             - "null"
           enum:
-            - speaker
             - owner
+            - speaker
             - screen
             - workspace
             - legacy
@@ -18665,6 +18883,28 @@ components:
           type: array
           items:
             type: string
+        styleChannel:
+          type:
+            - string
+            - "null"
+          enum:
+            - chat
+            - long
+        styleTarget:
+          type:
+            - string
+            - "null"
+          enum:
+            - self
+            - public
+            - recipient
+        styleBy:
+          type:
+            - string
+            - "null"
+          enum:
+            - engrave
+            - owner
         createdAt:
           type: number
         updatedAt:

@@ -29,6 +29,9 @@ pub struct WritingRow {
     pub links: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    pub style_channel: Option<String>,
+    pub style_target: Option<String>,
+    pub style_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -65,6 +68,9 @@ pub struct WritingDto {
     pub links: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    pub style_channel: Option<String>,
+    pub style_target: Option<String>,
+    pub style_by: Option<String>,
 }
 
 impl From<WritingRow> for WritingDto {
@@ -83,6 +89,9 @@ impl From<WritingRow> for WritingDto {
             links: row.links,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            style_channel: row.style_channel,
+            style_target: row.style_target,
+            style_by: row.style_by,
         }
     }
 }
@@ -209,7 +218,7 @@ pub fn clean(input: WritingInput, birth: Option<&str>) -> AppResult<Clean> {
 }
 
 const COLUMNS: &str =
-    "id, category, title, platform, written_on, body, word_count, created_at, updated_at, source_name, source_kind, source_format";
+    "id, category, title, platform, written_on, body, word_count, created_at, updated_at, source_name, source_kind, source_format, style_channel, style_target, style_by";
 
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WritingRow> {
     Ok(WritingRow {
@@ -226,6 +235,9 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WritingRow> {
         source_kind: row.get(10)?,
         source_format: row.get(11)?,
         links: Vec::new(),
+        style_channel: row.get(12)?,
+        style_target: row.get(13)?,
+        style_by: row.get(14)?,
     })
 }
 
@@ -327,4 +339,51 @@ pub fn update(conn: &Connection, id: &str, data: &Clean, now_ms: i64) -> AppResu
 pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
     conn.execute("DELETE FROM writings WHERE id = ?1", params![id])?;
     Ok(())
+}
+
+pub const STYLE_CHANNELS: &[&str] = &["chat", "long"];
+pub const STYLE_TARGETS: &[&str] = &["self", "public", "recipient"];
+
+pub fn recipients(conn: &Connection, id: &str) -> AppResult<Vec<crate::people::PersonRow>> {
+    let mut out = Vec::new();
+    for person in crate::style::units::recipients_of(conn, id)? {
+        if let Some(row) = crate::people::get(conn, &person)? {
+            out.push(row);
+        }
+    }
+    Ok(out)
+}
+
+pub fn set_recipients(conn: &Connection, id: &str, people: &[String]) -> AppResult<Vec<crate::people::PersonRow>> {
+    if get(conn, id)?.is_none() {
+        return Err(AppError::Validation(crate::t!("core.writing.not_found")));
+    }
+    crate::db::atomically(conn, || {
+        conn.execute("DELETE FROM writing_recipients WHERE writing_id = ?1", params![id])?;
+        let mut position = 0i64;
+        for person in people {
+            let person = person.trim();
+            if crate::people::exists(conn, person)? {
+                position += conn.execute("INSERT OR IGNORE INTO writing_recipients (writing_id, person_id, position) VALUES (?1, ?2, ?3)", params![id, person, position])? as i64;
+            }
+        }
+        Ok(())
+    })?;
+    recipients(conn, id)
+}
+
+pub fn set_style(conn: &Connection, id: &str, channel: Option<&str>, target: Option<&str>, by: &str) -> AppResult<Option<WritingRow>> {
+    if channel.is_some_and(|c| !STYLE_CHANNELS.contains(&c)) || target.is_some_and(|t| !STYLE_TARGETS.contains(&t)) {
+        return Err(AppError::Validation(crate::t!("core.writing.invalid_style")));
+    }
+    let channel = match target {
+        Some("self") | Some("public") => Some("long"),
+        _ => channel,
+    };
+    let by = (channel.is_some() || target.is_some()).then_some(by);
+    let changed = conn.execute("UPDATE writings SET style_channel = ?2, style_target = ?3, style_by = ?4 WHERE id = ?1", params![id, channel, target, by])?;
+    if changed == 0 {
+        return Err(AppError::Validation(crate::t!("core.writing.not_found")));
+    }
+    get(conn, id)
 }

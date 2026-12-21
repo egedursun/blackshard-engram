@@ -75,14 +75,24 @@ WAL günlüklü, `synchronous=FULL`, yabancı anahtarları açık ve `trusted_sc
 |---|---|
 | `answers` | Cevaplanan her soru için bir satır (`C01-001` gibi bir `question_id`): `audio_file`, `duration_ms`, `raw_text` (döküm), `edited_text` (kullanıcının düzeltmesi), `transcribed_at`, `edited_at`, `transcription_ms`, `word_count`. |
 | `memories` | Her anı için bir satır (`id`); cevaplarla aynı ses ve metin sütunları. Ne zaman olduğu `date_spec` içindedir: bir gün (`2003-03-14`), bir ay (`2003-03`), bir mevsim (`2003-summer`; `2004-winter` Aralık 2003'ten Şubat 2004'e kadardır), bir yıl (`2003`), bir yaş (`age:8` ya da `age:7-8`) veya bir yıl aralığı (`1995..1998`). `date_from` ve `date_to` anının kapsayabileceği günleri tutar; doğum tarihi ve bugünle kırpılır, doğum tarihi değişince yeniden hesaplanır. Bir güne istenildiği kadar anı eklenebilir. |
-| `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count` ve kaynak dosyanın `source_name`, `source_kind`, `source_format` bilgileri. |
+| `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count`, kaynak dosyanın `source_name`, `source_kind`, `source_format` bilgileri ve Diğer için üslup kanalı ile hedefi (`style_channel` `chat`/`long`, `style_target` `self`/`public`/`recipient`, `style_by` `engrave`/`owner`; sahibin seçimi hiç değiştirilmez). |
 | `writing_links` | Bir yazıta eklenen bağlantılar, sırasıyla. |
+| `writing_recipients` | Bir Mesaj'ın ya da Mektup'un (ya da birine yazılmış bir Diğer yazısının) yazıldığı kişiler: `writing_id`, `person_id`, `position`. Yazı ya da kişi silinince giderler. |
 | `anecdotes` | Her anekdot için bir satır: başka birinin kullanıcı hakkında hatırladığı, kendi sözleriyle anlattığı bir şey. `memories` ile aynı ses, metin ve tarih sütunları; doğum tarihi değişince onlarla birlikte yeniden hesaplanır. Anekdotlar anılardan ayrı tutulur; böylece ikiz başkasının anısını hiçbir zaman kendi anısı sanmaz. |
 | `anecdote_tellers` | Her anekdotu kimin anlattığı: `person_id` ve adının bir kopyası (`name`). Kişi silinirse `person_id` boşalır, ad kalır. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`, `person`, `anecdote`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. Bir kişinin en fazla bir fotoğrafı olur. |
 | `media` | Video ve ses ekleri: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, isteğe bağlı `caption`, `position` ve tek başına video ve sesli anılar için `taken_on`. Metne dönüştürülmezler; görüntü ve ses algısı açıkken ne gösterdikleri ve nasıl duyuldukları açıklanır ve dizinlenir (aşağıya bak). Bir kayıtta en fazla beş video ve beş ses kaydı olur ve kayıtla birlikte silinirler. |
 
 Kullanıcının gördüğü metin, varsa `edited_text`, yoksa `raw_text` olur. Arayüzdeki durum sütunlardan çıkar: ne ses ne metin varsa "Cevapsız", metinsiz ses varsa "Kayıt yapıldı", herhangi bir metin varsa "Kaydedildi" gösterilir.
+
+### Üslup
+
+| Tablo | İçerik |
+|---|---|
+| `style_labels` | Bir önce kaydının etiketlenen her paragrafı için bir satır: `record_key`, `ord` (kayıttaki yeri), `hash` (metninin SHA-256'sı), `form` (`chat:<rol>-<yakinlik>`, `long:<rol>-<yakinlik>`, `long:self`, `long:public`; kişileri farklı hücrelerdeyse boş), `options` (seçenek ID'lerinin JSON listesi; paragraf atlandıysa boş), `schema_version`, `model`, `created_at`. Paragraf metni saklanmaz. |
+| `style_profiles` | Form ve seçenek başına `k` (seçeneğin görüldüğü paragraf sayısı), `n` (formdaki etiketli paragraf sayısı) ve `rate` (k/n). Etiketler ya da formlar değişince etiketlerden yeniden kurulur. |
+
+Üslup şemasının kendisi `src-tauri/style/schema.json` dosyasıdır; bkz. [Yapay zekâ hattı](ai-pipeline.md#üslup). İki tablo da dizinlenmez ve hiçbir araçtan okunamaz.
 
 ### Yaşantılar
 

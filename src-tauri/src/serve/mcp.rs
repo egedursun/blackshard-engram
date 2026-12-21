@@ -322,6 +322,11 @@ impl<R: tauri::Runtime> PersonaServer<R> {
         Ok(Scope { data, persona, settings, mode })
     }
 
+    async fn style(&self, s: &Scope, context: &RequestContext<RoleServer>) -> Result<String, ErrorData> {
+        let caller = crate::agent::Caller::Mcp(self.speaker_cell(s, context)?);
+        Ok(crate::style::for_caller(&self.app.state::<AppState>().search, &s.data, &caller, None).await)
+    }
+
     fn persona_text(&self) -> Result<String, ErrorData> {
         let s = self.scope()?;
         crate::chat::render_mcp_persona(&s.data, &s.persona, &s.settings).map_err(internal)
@@ -424,7 +429,8 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         let s = self.scope()?;
         let dir = crate::tools::pages::dir(&s.data);
         if name == BECOME {
-            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(self.persona_text()?)]), Some(&dir)).into());
+            let text = format!("{}{}", self.persona_text()?, self.style(&s, &context).await?);
+            return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(text)]), Some(&dir)).into());
         }
         if name == INSTRUCTIONS {
             let text = crate::chat::render_mcp_instructions(&s.data, &s.persona, &s.settings, s.mode == McpMode::Narrator).map_err(internal)?;
@@ -494,13 +500,13 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         Ok(ListPromptsResult::with_all_items(vec![prompt]))
     }
 
-    async fn get_prompt(&self, request: GetPromptRequestParams, _context: RequestContext<RoleServer>) -> Result<GetPromptResponse, ErrorData> {
+    async fn get_prompt(&self, request: GetPromptRequestParams, context: RequestContext<RoleServer>) -> Result<GetPromptResponse, ErrorData> {
         if request.name != PROMPT {
             return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_prompt", name = request.name), None));
         }
         let _activity = Activity::begin(&self.stats, &self.app);
-        let text = self.persona_text()?;
         let s = self.scope()?;
+        let text = format!("{}{}", self.persona_text()?, self.style(&s, &context).await?);
         let result = GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).with_description(crate::t!("ai.mcp.prompt_description", name = s.persona.name));
         Ok(result.into())
     }

@@ -256,7 +256,8 @@
     "label_platform": "The \"Where\" field",
     "saved_unreadable": "The writing was saved but couldn't be read back.",
     "not_found": "Writing not found. It may have been deleted.",
-    "updated_unreadable": "The writing was updated but couldn't be read back."
+    "updated_unreadable": "The writing was updated but couldn't be read back.",
+    "invalid_style": "The channel must be chat or long and the target self, public or recipient."
   },
   "audio": {
     "too_long": "Recordings can be up to {rules.recording_minutes} minutes long.",
@@ -783,7 +784,8 @@
     "tagging_missing": "Download the required models on Overview first; Engrave needs the tagging model.",
     "search_unavailable": "The search engine isn't ready, so the tags couldn't be recalculated. Resume once it's running.",
     "card_missing": "Some sections of a Specter card are missing; resume Engrave.",
-    "part_missing": "The “{section}” section of the card is missing; resume Engrave."
+    "part_missing": "The “{section}” section of the card is missing; resume Engrave.",
+    "style_section": "Style"
   },
   "agent": {
     "not_saved": "The record was saved but couldn't be read back.",

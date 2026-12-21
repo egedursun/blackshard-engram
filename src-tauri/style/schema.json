@@ -1,0 +1,4812 @@
+{
+  "version": 2,
+  "rules": {
+    "tr": {
+      "title": "Şemayı değerlendirme kuralları",
+      "items": [
+        "1. Her soru tek bir paragrafı tarif eder. Paragraf, boş satırla ayrılan metin bloğudur; tek satır sonu paragrafı bölmez. Boş satır içermeyen mesaj tek paragraftır.",
+        "2. Tek seçimli sorularda tam olarak bir seçenek işaretlenir. Çoklu seçimli sorularda paragrafta görülen bütün seçenekler işaretlenir. Hiçbiri yoksa yalnızca Yok işaretlenir.",
+        "3. Yok (.0): sorudaki seçeneklerin hiçbiri paragrafta yok. Var/Yok sorularında Var (Yok dışındaki tek seçenek; çoğunlukla .1, çok seçenekliden dönüşen sorularda eski seçenek ID'si korunur) davranışın paragrafta olduğunu, Yok (.0) olmadığını gösterir.",
+        "4. Sorular içeriği değil biçimi tarif eder: paragrafın ne söylediğini değil, nasıl söylediğini.",
+        "5. Örnekler yalnızca açıklayıcıdır.",
+        "6. Sorular dilden bağımsızdır; örnekler Türkçedir.",
+        "7. Kapatır: bir seçenek işaretliyse Kapatır sütununda yazan seçenekler aynı paragrafta işaretlenemez; bu, çoklu seçimli bir sorunun kendi seçenekleri için de geçerlidir. Yok hiçbir şeyi kapatmaz, kendisi de kapanmaz. — işareti kapattığı bir şey olmadığını gösterir.",
+        "8. ID: soru ID = kategori kodu + kategori içi sıra (TNM-03); seçenek ID = soru ID + nokta + seçenek sırası (TNM-03.1); Yok her zaman .0.",
+        "9. \"Sapma\" ve \"atlama\" maddelerinde ölçüt, paragrafın yazıldığı dilin yazım ve dilbilgisi kuralıdır; Var kurala aykırılığı gösterir. Dilde böyle bir kural yoksa (ör. büyük harfi olmayan yazılar, uyumu olmayan diller) Yok işaretlenir.",
+        "10. \"Zorunlu olmayan\", \"gerekenden fazla\" ve \"düşürülebilecek\" maddelerinde yalnızca dilin gerektirmediği kullanım sayılır; dilin zaten zorunlu kıldığı kullanım Var değildir.",
+        "11. Noktalama işaretleri o dildeki karşılığıyla değerlendirilir (ör. Yunancada soru işareti \";\", Çincede nokta \"。\", Fransızcada tırnak « »).",
+        "12. Dilbilgisi kategorisi soruları (mastar, yan cümle, zaman, sözcük türü) kişinin dilindeki karşılığıyla değerlendirilir; dilde karşılığı yoksa Yok işaretlenir.",
+        "13. Etiketlenen birim paragraftır. Aynı mesajın öteki paragrafları ve konuşmanın önceki kısmı bağlam olarak verilir, ama yalnızca bu paragrafta görülen işaretlenir; mesajın başına özgü öğeler (ör. hitap) sonraki paragraflarda Yok olur.",
+        "14. Birden çok paragrafa yayılan yapılarda (liste, sıralama, kapsam) paragraf, yapının kendisine düşen parçasına göre işaretlenir."
+      ]
+    },
+    "en": {
+      "title": "Rules for applying the schema",
+      "items": [
+        "1. Each question describes a single paragraph. A paragraph is a block of text separated by blank lines; a single line break does not split a paragraph. A message without blank lines is one paragraph.",
+        "2. In single-choice questions, mark exactly one option. In multiple-choice questions, mark every option that appears in the paragraph. If none appears, mark only None.",
+        "3. None (.0): none of the question's options appears in the paragraph. In Present/None questions, Present (the only option besides None; usually .1, though questions converted from multiple choice keep their former option ID) means the behaviour appears in the paragraph, and None (.0) means it does not.",
+        "4. Questions describe form, not content: not what the paragraph says, but how it says it.",
+        "5. Examples are illustrative only.",
+        "6. Questions are language-independent; the examples are in English.",
+        "7. Closes: if an option is marked, the options listed in its Closes column cannot be marked in the same paragraph; this also applies among the options of a single multiple-choice question. None closes nothing and is never closed. — means it closes nothing.",
+        "8. IDs: question ID = category code + number within the category (TNM-03); option ID = question ID + full stop + option number (TNM-03.1); None is always .0.",
+        "9. For \"deviation\" and \"omitting\" items, the yardstick is the spelling and grammar rules of the language the paragraph is written in; Present means the rule is broken. If the language has no such rule (e.g. scripts without capital letters, languages without agreement), mark None.",
+        "10. For \"optional\", \"excessive\" and \"could be dropped\" items, count only usage the language does not require; usage the language already requires is not Present.",
+        "11. Punctuation is judged by its equivalent in the language (e.g. the Greek question mark \";\", the Chinese full stop \"。\", French quotation marks « »).",
+        "12. Grammar-category questions (infinitive, subordinate clause, tense, word class) are judged by their equivalent in the person's language; if the language has none, mark None.",
+        "13. The unit being labelled is the paragraph. The message's other paragraphs and the earlier part of the conversation are given as context, but only what appears in this paragraph is marked; elements specific to the start of a message (e.g. a form of address) are None in later paragraphs.",
+        "14. For structures spanning several paragraphs (a list, a sequence, scope), each paragraph is marked by the part of the structure that falls within it."
+      ]
+    }
+  },
+  "types": {
+    "binary": {
+      "tr": "Var/Yok",
+      "en": "Present/None"
+    },
+    "multiple": {
+      "tr": "Çoklu seçim",
+      "en": "Multiple choice"
+    },
+    "single": {
+      "tr": "Tek seçim",
+      "en": "Single choice"
+    }
+  },
+  "questions": [
+    {
+      "id": "ENI-01",
+      "type": "binary",
+      "name": {
+        "tr": "Varsayım kurma",
+        "en": "Hypotheticals"
+      },
+      "examples": {
+        "tr": "Bir planım yok. Düşünsene, bütün gün yağmur yağsa ne yapardık?",
+        "en": "No plans yet. Imagine it rained all day, what would we do?"
+      },
+      "options": [
+        {
+          "id": "ENI-01.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ENI-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ENI-04",
+      "type": "binary",
+      "name": {
+        "tr": "Onay sorusu (…değil mi?)",
+        "en": "Tag question (…isn't it?)"
+      },
+      "examples": {
+        "tr": "Belki yürüyüşe çıkarım. Hava güzel olacak, değil mi?",
+        "en": "Maybe I'll go for a walk. It's going to be nice out, isn't it?"
+      },
+      "options": [
+        {
+          "id": "ENI-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ENI-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ENI-06",
+      "type": "binary",
+      "name": {
+        "tr": "Önceki sözlere atıf",
+        "en": "Referring back to earlier remarks"
+      },
+      "examples": {
+        "tr": "Geçen hafta dediğin parka gidelim mi?",
+        "en": "Shall we go to that park you mentioned last week?"
+      },
+      "options": [
+        {
+          "id": "ENI-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ENI-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ENI-07",
+      "type": "binary",
+      "name": {
+        "tr": "Katkıyı takdir etme",
+        "en": "Acknowledging a contribution"
+      },
+      "examples": {
+        "tr": "Önerin için sağ ol, aklıma hiç gelmemişti.",
+        "en": "Thanks for the suggestion, it hadn't crossed my mind."
+      },
+      "options": [
+        {
+          "id": "ENI-07.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ENI-07.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ENI-08",
+      "type": "binary",
+      "name": {
+        "tr": "Seçenek sunma",
+        "en": "Offering options"
+      },
+      "examples": {
+        "tr": "Yürüyüş mü sinema mı, sen seç.",
+        "en": "A walk or a film? Your call."
+      },
+      "options": [
+        {
+          "id": "ENI-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ENI-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNI-01",
+      "type": "single",
+      "name": {
+        "tr": "Hiyerarşik konum",
+        "en": "Hierarchical stance"
+      },
+      "examples": {
+        "tr": "Saygıyla alttan: Siz daha iyi bilirsiniz tabii, ama bence genel olarak iyiydi.\nAçıkça eşit: Genel olarak iyiydi, bence şurası olmamış. Sen ne dersin?",
+        "en": "Deferential: You know better than I do, of course, but I thought it was good overall.\nExplicitly equal: It was good overall, though I don't think that part worked. What do you think?"
+      },
+      "options": [
+        {
+          "id": "SNI-01.1",
+          "name": {
+            "tr": "Saygıyla alttan",
+            "en": "Deferential"
+          },
+          "closes": [
+            "TNM-04.3"
+          ]
+        },
+        {
+          "id": "SNI-01.2",
+          "name": {
+            "tr": "Açıkça eşit",
+            "en": "Explicitly equal"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNI-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNI-03",
+      "type": "binary",
+      "name": {
+        "tr": "Öğüt veren",
+        "en": "Advice-giving"
+      },
+      "examples": {
+        "tr": "Genel olarak iyiydi. Bak, bu tür planlarda hep şuna dikkat et: önce bütçe.",
+        "en": "Good overall. Look, with plans like this, always watch one thing: the budget comes first."
+      },
+      "options": [
+        {
+          "id": "SNI-03.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNI-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNI-04",
+      "type": "binary",
+      "name": {
+        "tr": "Karşı görüşü kabul eden",
+        "en": "Conceding the other view"
+      },
+      "examples": {
+        "tr": "Bütçeyi önceleyenler haklı olabilir, ama bence genel olarak iyiydi.",
+        "en": "Those who'd put the budget first may have a point, but I thought it was good overall."
+      },
+      "options": [
+        {
+          "id": "SNI-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNI-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNI-05",
+      "type": "binary",
+      "name": {
+        "tr": "Kendini merkeze alan dil",
+        "en": "Self-centred language"
+      },
+      "examples": {
+        "tr": "Var: Plan iyiydi; ben olmasam bu kadar iyi olmazdı.\nYok: Plan iyiydi; ekip çok emek vermiş.",
+        "en": "Present: The plan was good; it wouldn't have been this good without me.\nNone: The plan was good; the team put a lot into it."
+      },
+      "options": [
+        {
+          "id": "SNI-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNI-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNI-08",
+      "type": "binary",
+      "name": {
+        "tr": "Tarafsız dil",
+        "en": "Neutral language"
+      },
+      "examples": {
+        "tr": "Plan dengeli, bazı kısımlar gözden geçirilebilir.",
+        "en": "The plan is balanced; a few parts could be revisited."
+      },
+      "options": [
+        {
+          "id": "SNI-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "PNV-03.3"
+          ]
+        },
+        {
+          "id": "SNI-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNI-10",
+      "type": "binary",
+      "name": {
+        "tr": "Empati",
+        "en": "Empathy"
+      },
+      "examples": {
+        "tr": "Çok uğraştığını biliyorum, genel olarak iyiydi.",
+        "en": "I know how hard you worked on it; it was good overall."
+      },
+      "options": [
+        {
+          "id": "SNI-10.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNI-10.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TNM-01",
+      "type": "binary",
+      "name": {
+        "tr": "Hafif mizah",
+        "en": "Light humour"
+      },
+      "examples": {
+        "tr": "Olur, karşılığında bir pizza borçlusun.",
+        "en": "Sure, but you owe me a pizza."
+      },
+      "options": [
+        {
+          "id": "TNM-01.3",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "TNM-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TNM-03",
+      "type": "multiple",
+      "name": {
+        "tr": "Sıcaklık",
+        "en": "Warmth"
+      },
+      "examples": {
+        "tr": "Sıcak: Tabii canım, ne zaman istersen!\nSoğuk ve mesafeli: Olur. Saat kaçta.",
+        "en": "Warm: Of course, love, whenever you like!\nCold and distant: Fine. What time."
+      },
+      "options": [
+        {
+          "id": "TNM-03.1",
+          "name": {
+            "tr": "Sıcak",
+            "en": "Warm"
+          },
+          "closes": [
+            "TNM-03.3"
+          ]
+        },
+        {
+          "id": "TNM-03.3",
+          "name": {
+            "tr": "Soğuk ve mesafeli",
+            "en": "Cold and distant"
+          },
+          "closes": [
+            "TNM-03.1",
+            "TNM-04.3",
+            "TNM-05.1",
+            "PNV-03.2",
+            "EMO-01.3"
+          ]
+        },
+        {
+          "id": "TNM-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TNM-04",
+      "type": "binary",
+      "name": {
+        "tr": "Sert ve iddialı",
+        "en": "Harsh and assertive"
+      },
+      "examples": {
+        "tr": "Gelirim, ama bu sefer koliler önceden hazır olsun!",
+        "en": "I'll come, but this time the boxes had better be packed beforehand!"
+      },
+      "options": [
+        {
+          "id": "TNM-04.3",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "SNI-01.1",
+            "TNM-03.3",
+            "TNM-05.2"
+          ]
+        },
+        {
+          "id": "TNM-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TNM-05",
+      "type": "single",
+      "name": {
+        "tr": "Enerji",
+        "en": "Energy"
+      },
+      "examples": {
+        "tr": "Enerjik: Olur olur, sabah erkenden oradayım!\nSakin ve istikrarlı: Olur, acele yok; sabah başlar, sırayla toparlarız.",
+        "en": "Energetic: Yes, yes, I'll be there first thing!\nCalm and steady: Sure, no rush; we'll start in the morning and pack things up one by one."
+      },
+      "options": [
+        {
+          "id": "TNM-05.1",
+          "name": {
+            "tr": "Enerjik",
+            "en": "Energetic"
+          },
+          "closes": [
+            "TNM-03.3"
+          ]
+        },
+        {
+          "id": "TNM-05.2",
+          "name": {
+            "tr": "Sakin ve istikrarlı",
+            "en": "Calm and steady"
+          },
+          "closes": [
+            "TNM-04.3",
+            "EMO-01.3",
+            "EMO-02.2"
+          ]
+        },
+        {
+          "id": "TNM-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TNM-06",
+      "type": "binary",
+      "name": {
+        "tr": "Şüpheci",
+        "en": "Sceptical"
+      },
+      "examples": {
+        "tr": "Olur da kamyon gerçekten ayarlandı mı?",
+        "en": "Sure, but has the van actually been booked?"
+      },
+      "options": [
+        {
+          "id": "TNM-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "TNM-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RDB-01",
+      "type": "single",
+      "name": {
+        "tr": "Dil düzeyi",
+        "en": "Reading level"
+      },
+      "examples": {
+        "tr": "Anaokulu: Bankaya para borçlusun. Vermezsen borç büyür.\n3. sınıf: Bankaya borcun varsa ve ödemezsen, her ay biraz daha büyür.\nOrtaokul: Kartta kalan borca her ay faiz işler ve borç gittikçe büyür.\nLise: Ödenmeyen bakiyeye her ay faiz işletilir ve faiz anaparaya eklendiği için borç bileşik olarak büyür.\nÜniversite birinci sınıf: Dönem sonunda ödenmeyen bakiyeye akdi faiz uygulanır; faiz anaparaya eklendiğinden bileşik büyüme oluşur.\nLisansüstü: Ödenmeyen bakiye üzerinden işleyen akdi faiz, dönemsel kapitalizasyon nedeniyle borcu üstel bir seyirle büyütür.",
+        "en": "Kindergarten: You owe the bank money. If you don't pay, it gets bigger.\n3rd grade: If you owe the bank and don't pay it back, the debt grows a little every month.\nMiddle school: Interest is added to the balance left on the card each month, so the debt keeps growing.\nHigh school: Interest is charged on the unpaid balance every month, and because it is added to the principal, the debt compounds.\nCollege freshman: At the end of each billing cycle, the contractual rate applies to the outstanding balance; since interest is capitalised, growth compounds.\nGraduate: Contractual interest accruing on the outstanding balance, through periodic capitalisation, drives the debt along an exponential trajectory."
+      },
+      "options": [
+        {
+          "id": "RDB-01.1",
+          "name": {
+            "tr": "Anaokulu",
+            "en": "Kindergarten"
+          },
+          "closes": [
+            "RDB-04.2",
+            "FRM-02.1",
+            "FRM-02.2",
+            "FRM-02.3",
+            "ABS-01.1"
+          ]
+        },
+        {
+          "id": "RDB-01.2",
+          "name": {
+            "tr": "3. sınıf",
+            "en": "3rd grade"
+          },
+          "closes": [
+            "RDB-04.2",
+            "FRM-02.1",
+            "FRM-02.2",
+            "FRM-02.3",
+            "ABS-01.1"
+          ]
+        },
+        {
+          "id": "RDB-01.3",
+          "name": {
+            "tr": "Ortaokul",
+            "en": "Middle school"
+          },
+          "closes": []
+        },
+        {
+          "id": "RDB-01.4",
+          "name": {
+            "tr": "Lise",
+            "en": "High school"
+          },
+          "closes": []
+        },
+        {
+          "id": "RDB-01.5",
+          "name": {
+            "tr": "Üniversite birinci sınıf",
+            "en": "College freshman"
+          },
+          "closes": []
+        },
+        {
+          "id": "RDB-01.6",
+          "name": {
+            "tr": "Lisansüstü",
+            "en": "Graduate"
+          },
+          "closes": []
+        },
+        {
+          "id": "RDB-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RDB-03",
+      "type": "binary",
+      "name": {
+        "tr": "Satır satır yazma",
+        "en": "Line-by-line layout"
+      },
+      "examples": {
+        "tr": "Ödemediğin borca faiz ekleniyor. / O faiz de borca katılıyor. / Yani borç büyüyor. (her biri ayrı satırda)",
+        "en": "Interest gets added to what you haven't paid. / That interest becomes part of the debt. / So the debt grows. (each on its own line)"
+      },
+      "options": [
+        {
+          "id": "RDB-03.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RDB-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RDB-04",
+      "type": "multiple",
+      "name": {
+        "tr": "Terimler",
+        "en": "Terms"
+      },
+      "examples": {
+        "tr": "Açıklar: Faiz, borcu kullanmanın bedeli demek. Ödemediğin kısma her ay faiz ekleniyor.\nBildiğini varsayar: Akdi faiz dönem borcuna işliyor, bilirsin.",
+        "en": "Explains them: Interest is the price of borrowing. Each month it's added to whatever you haven't paid off.\nAssumes the reader knows: The APR applies to the statement balance, you know how it is."
+      },
+      "options": [
+        {
+          "id": "RDB-04.1",
+          "name": {
+            "tr": "Açıklar",
+            "en": "Explains them"
+          },
+          "closes": []
+        },
+        {
+          "id": "RDB-04.2",
+          "name": {
+            "tr": "Bildiğini varsayar",
+            "en": "Assumes the reader knows"
+          },
+          "closes": [
+            "RDB-01.1",
+            "RDB-01.2"
+          ]
+        },
+        {
+          "id": "RDB-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FRM-01",
+      "type": "single",
+      "name": {
+        "tr": "Resmiyet düzeyi",
+        "en": "Formality"
+      },
+      "examples": {
+        "tr": "Çok resmî: Toplantımız yarın saat 10.00'da toplantı salonunda gerçekleştirilecektir.\nYarı resmî: Toplantı yarın saat 10'da, toplantı odasında olacak.\nGündelik: 10'da, odada.\nKarışık: Toplantımız yarın saat 10'da, kaçırma ha.",
+        "en": "Very formal: Our meeting will be held tomorrow at 10:00 a.m. in the conference room.\nSemi-formal: The meeting is tomorrow at 10 in the meeting room.\nCasual: 10, in the room.\nMixed: Our meeting will be held tomorrow at 10, don't you dare miss it."
+      },
+      "options": [
+        {
+          "id": "FRM-01.1",
+          "name": {
+            "tr": "Çok resmî",
+            "en": "Very formal"
+          },
+          "closes": [
+            "PNV-04.1",
+            "CNR-05.1"
+          ]
+        },
+        {
+          "id": "FRM-01.2",
+          "name": {
+            "tr": "Yarı resmî",
+            "en": "Semi-formal"
+          },
+          "closes": []
+        },
+        {
+          "id": "FRM-01.3",
+          "name": {
+            "tr": "Gündelik",
+            "en": "Casual"
+          },
+          "closes": [
+            "FRM-02.1",
+            "FRM-02.2",
+            "FRM-02.3",
+            "FRM-02.4"
+          ]
+        },
+        {
+          "id": "FRM-01.4",
+          "name": {
+            "tr": "Karışık",
+            "en": "Mixed"
+          },
+          "closes": []
+        },
+        {
+          "id": "FRM-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FRM-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Resmî üslup türü",
+        "en": "Type of formal register"
+      },
+      "examples": {
+        "tr": "Hukuki: İşbu toplantı yarın saat 10.00'da icra edilecektir.\nBürokratik: Toplantının yarın saat 10.00'da yapılması hususunu bilgilerinize sunarım.\nAkademik: Toplantı, yarın saat 10.00'da, toplantı odasında gerçekleştirilecektir; gündem ekte sunulmuştur.\nTörensel: Yarın saat 10.00'da, değerli katılımlarınızla toplantımızı gerçekleştireceğiz.\nTeknik: Toplantı 10.00–11.00 arası, B-2 salonunda; katılım zorunlu.\nİş yazışması: Merhaba, yarınki toplantı saat 10.00'da toplantı odasında. İyi çalışmalar.",
+        "en": "Legal: The said meeting shall be convened tomorrow at 10:00 a.m.\nBureaucratic: Please be advised that the meeting is scheduled to take place tomorrow at 10:00 a.m.\nAcademic: The meeting will be held tomorrow at 10:00 a.m. in the seminar room; the agenda is provided in the appendix.\nCeremonial: Tomorrow at 10:00 a.m., we shall hold our meeting, honoured by your esteemed presence.\nTechnical: Meeting 10:00–11:00, Room B-2; attendance mandatory.\nBusiness correspondence: Hi, tomorrow's meeting is at 10:00 a.m. in the meeting room. Best regards."
+      },
+      "options": [
+        {
+          "id": "FRM-02.1",
+          "name": {
+            "tr": "Hukuki",
+            "en": "Legal"
+          },
+          "closes": [
+            "RDB-01.1",
+            "RDB-01.2",
+            "FRM-01.3"
+          ]
+        },
+        {
+          "id": "FRM-02.2",
+          "name": {
+            "tr": "Bürokratik",
+            "en": "Bureaucratic"
+          },
+          "closes": [
+            "RDB-01.1",
+            "RDB-01.2",
+            "FRM-01.3"
+          ]
+        },
+        {
+          "id": "FRM-02.3",
+          "name": {
+            "tr": "Akademik",
+            "en": "Academic"
+          },
+          "closes": [
+            "RDB-01.1",
+            "RDB-01.2",
+            "FRM-01.3"
+          ]
+        },
+        {
+          "id": "FRM-02.4",
+          "name": {
+            "tr": "Törensel",
+            "en": "Ceremonial"
+          },
+          "closes": [
+            "FRM-01.3"
+          ]
+        },
+        {
+          "id": "FRM-02.5",
+          "name": {
+            "tr": "Teknik",
+            "en": "Technical"
+          },
+          "closes": []
+        },
+        {
+          "id": "FRM-02.6",
+          "name": {
+            "tr": "İş yazışması",
+            "en": "Business correspondence"
+          },
+          "closes": []
+        },
+        {
+          "id": "FRM-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FRM-03",
+      "type": "binary",
+      "name": {
+        "tr": "Laf uzatan",
+        "en": "Digressive"
+      },
+      "examples": {
+        "tr": "Saat 10'da! Bu arada kahve alıyorum, sana da alayım mı?",
+        "en": "At 10! By the way, I'm grabbing a coffee, want one?"
+      },
+      "options": [
+        {
+          "id": "FRM-03.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FRM-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FRM-04",
+      "type": "binary",
+      "name": {
+        "tr": "Emoji",
+        "en": "Emoji"
+      },
+      "examples": {
+        "tr": "Saat 10'da, toplantı odasında 👍",
+        "en": "At 10, in the meeting room 👍"
+      },
+      "options": [
+        {
+          "id": "FRM-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FRM-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FRM-14",
+      "type": "binary",
+      "name": {
+        "tr": "Nezaketli dil",
+        "en": "Polite language"
+      },
+      "examples": {
+        "tr": "Saat 10'da efendim, rica ederim.",
+        "en": "At 10, sir, my pleasure."
+      },
+      "options": [
+        {
+          "id": "FRM-14.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FRM-14.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-01",
+      "type": "single",
+      "name": {
+        "tr": "Anlatı zamanı",
+        "en": "Narrative tense"
+      },
+      "examples": {
+        "tr": "Şimdiki zamanla canlandırma: Düğüne gidiyoruz, bir bakıyorum herkes dans ediyor.\nGeçmiş zamanla anlatma: Çok güzeldi, gece yarısına kadar dans ettik.\nZaman kaydırma: Gittik, bir bakıyorum herkes dans ediyor, sonra pasta kesildi.",
+        "en": "Historic present: So we're heading to the wedding, and I look around and everyone's dancing.\nPast tense: It was lovely; we danced until midnight.\nTense shifting: We went, and I look around and everyone's dancing, then they cut the cake."
+      },
+      "options": [
+        {
+          "id": "PNV-01.1",
+          "name": {
+            "tr": "Şimdiki zamanla canlandırma",
+            "en": "Historic present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-01.2",
+          "name": {
+            "tr": "Geçmiş zamanla anlatma",
+            "en": "Past tense"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-01.3",
+          "name": {
+            "tr": "Zaman kaydırma",
+            "en": "Tense shifting"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-02",
+      "type": "binary",
+      "name": {
+        "tr": "Edilgen",
+        "en": "Passive voice"
+      },
+      "examples": {
+        "tr": "Davul zurna çalındı, gece yarısına kadar oynandı.",
+        "en": "Music was played and the dancing went on until midnight."
+      },
+      "options": [
+        {
+          "id": "PNV-02.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-03",
+      "type": "multiple",
+      "name": {
+        "tr": "Anlatıcı mesafesi",
+        "en": "Narrator's distance"
+      },
+      "examples": {
+        "tr": "İç dünyayı açan: İçimden 'ne güzel' diyordum, bir yandan da çok yorgundum.\nTaraflı: Güzeldi ama damadın ailesi her zamanki gibi ukalaydı.",
+        "en": "Revealing the inner world: Inside I kept thinking 'how lovely', and at the same time I was exhausted.\nPartisan: It was nice, but the groom's family were as smug as ever."
+      },
+      "options": [
+        {
+          "id": "PNV-03.2",
+          "name": {
+            "tr": "İç dünyayı açan",
+            "en": "Revealing the inner world"
+          },
+          "closes": [
+            "TNM-03.3",
+            "EMO-01.1"
+          ]
+        },
+        {
+          "id": "PNV-03.3",
+          "name": {
+            "tr": "Taraflı",
+            "en": "Partisan"
+          },
+          "closes": [
+            "SNI-08.1"
+          ]
+        },
+        {
+          "id": "PNV-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-04",
+      "type": "binary",
+      "name": {
+        "tr": "Çağrışımla yazma",
+        "en": "Associative writing"
+      },
+      "examples": {
+        "tr": "Düğün, müzik, Ayşe'nin elbisesi, o pasta, ah o pasta, sonra yağmur…",
+        "en": "The wedding, the music, Sarah's dress, that cake, oh that cake, then the rain…"
+      },
+      "options": [
+        {
+          "id": "PNV-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "FRM-01.1"
+          ]
+        },
+        {
+          "id": "PNV-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-05",
+      "type": "binary",
+      "name": {
+        "tr": "Genel kişi zamiriyle anlatma",
+        "en": "Generic \"you\""
+      },
+      "examples": {
+        "tr": "Bir giriyorsun salona, müzik bangır bangır, herkes piste.",
+        "en": "You walk into the hall, the music's blaring, everyone's on the dance floor."
+      },
+      "options": [
+        {
+          "id": "PNV-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-06",
+      "type": "binary",
+      "name": {
+        "tr": "Biz dili",
+        "en": "\"We\" narration"
+      },
+      "examples": {
+        "tr": "Çok eğlendik, gece yarısına kadar kalktık oynadık.",
+        "en": "We had a blast; we were up dancing until midnight."
+      },
+      "options": [
+        {
+          "id": "PNV-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-08",
+      "type": "binary",
+      "name": {
+        "tr": "Konuşmayı canlandırarak anlatma",
+        "en": "Dramatised dialogue"
+      },
+      "examples": {
+        "tr": "Bana 'Geliyor musun?' dedi, ben de 'Tabii' dedim.",
+        "en": "She goes 'Are you coming?' and I go 'Of course.'"
+      },
+      "options": [
+        {
+          "id": "PNV-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNV-09",
+      "type": "binary",
+      "name": {
+        "tr": "Kendinden üçüncü şahısla söz etme",
+        "en": "Referring to oneself in the third person"
+      },
+      "examples": {
+        "tr": "Deniz yorgundu ama Deniz yine de dans etti.",
+        "en": "Dan was tired, but Dan danced anyway."
+      },
+      "options": [
+        {
+          "id": "PNV-09.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNV-09.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "EMO-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Duygu dışavurumu",
+        "en": "Emotional expression"
+      },
+      "examples": {
+        "tr": "Duygusunu belli etmeyen: Hmm… ne diyeceğimi bilemedim. Neden?\nDuygusunu tutan: Ciddi misin? Üzüldüm açıkçası, ama anlıyorum. Neden?\nYoğun duygu dili: İnanamıyorum, bu müthiş cesur bir şey, içim titredi!",
+        "en": "Concealed: Hmm… I don't know what to say. Why?\nRestrained: Are you serious? I'm a bit upset, honestly, but I understand. Why?\nIntense: I can't believe it, that's incredibly brave, it shook me to the core!"
+      },
+      "options": [
+        {
+          "id": "EMO-01.1",
+          "name": {
+            "tr": "Duygusunu belli etmeyen",
+            "en": "Concealed"
+          },
+          "closes": [
+            "PNV-03.2",
+            "EMO-01.2",
+            "EMO-01.3"
+          ]
+        },
+        {
+          "id": "EMO-01.2",
+          "name": {
+            "tr": "Duygusunu tutan",
+            "en": "Restrained"
+          },
+          "closes": [
+            "EMO-01.1",
+            "EMO-01.3",
+            "EMO-02.2"
+          ]
+        },
+        {
+          "id": "EMO-01.3",
+          "name": {
+            "tr": "Yoğun duygu dili",
+            "en": "Intense"
+          },
+          "closes": [
+            "TNM-03.3",
+            "TNM-05.2",
+            "EMO-01.1",
+            "EMO-01.2"
+          ]
+        },
+        {
+          "id": "EMO-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "EMO-02",
+      "type": "binary",
+      "name": {
+        "tr": "Dalgalı duygu akışı",
+        "en": "Fluctuating emotion"
+      },
+      "examples": {
+        "tr": "Ne?! Harika! Yok yok, bu çok riskli, neden?!",
+        "en": "What?! Amazing! No, no, that's far too risky, why?!"
+      },
+      "options": [
+        {
+          "id": "EMO-02.2",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "TNM-05.2",
+            "EMO-01.2"
+          ]
+        },
+        {
+          "id": "EMO-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "DSC-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Ayrıntı düzeyi",
+        "en": "Level of detail"
+      },
+      "examples": {
+        "tr": "Genel hatlarla: Genel olarak güzel bir semt, ev de fena değil.\nCanlı ama kısa: Ferah, aydınlık, kahve kokulu.",
+        "en": "Broad strokes: It's a nice area overall, and the flat isn't bad.\nVivid but brief: Airy, bright, smells of coffee."
+      },
+      "options": [
+        {
+          "id": "DSC-01.1",
+          "name": {
+            "tr": "Genel hatlarla",
+            "en": "Broad strokes"
+          },
+          "closes": [
+            "DSC-01.3",
+            "DSC-07.1"
+          ]
+        },
+        {
+          "id": "DSC-01.3",
+          "name": {
+            "tr": "Canlı ama kısa",
+            "en": "Vivid but brief"
+          },
+          "closes": [
+            "DSC-01.1"
+          ]
+        },
+        {
+          "id": "DSC-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "DSC-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Sözcük türü ağırlığı",
+        "en": "Word-class weight"
+      },
+      "examples": {
+        "tr": "İsim yoğun: Salon, mutfak, balkon, manzara: hepsi güzel.\nFiil yoğun: Taşındık, yerleştik, boyadık, şimdi keyfini çıkarıyoruz.\nSıfat yoğun: Geniş, aydınlık, sessiz, sıcacık bir ev.",
+        "en": "Noun-heavy: Living room, kitchen, balcony, view: all lovely.\nVerb-heavy: We moved, settled in, painted, and now we're enjoying it.\nAdjective-heavy: A spacious, bright, quiet, cosy home."
+      },
+      "options": [
+        {
+          "id": "DSC-02.1",
+          "name": {
+            "tr": "İsim yoğun",
+            "en": "Noun-heavy"
+          },
+          "closes": []
+        },
+        {
+          "id": "DSC-02.2",
+          "name": {
+            "tr": "Fiil yoğun",
+            "en": "Verb-heavy"
+          },
+          "closes": []
+        },
+        {
+          "id": "DSC-02.3",
+          "name": {
+            "tr": "Sıfat yoğun",
+            "en": "Adjective-heavy"
+          },
+          "closes": []
+        },
+        {
+          "id": "DSC-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "DSC-07",
+      "type": "binary",
+      "name": {
+        "tr": "Zengin duyusal ayrıntı",
+        "en": "Rich sensory detail"
+      },
+      "examples": {
+        "tr": "Sabah ışığı, taze boya kokusu, ahşap zeminin sıcaklığı…",
+        "en": "Morning light, the smell of fresh paint, the warmth of the wooden floor…"
+      },
+      "options": [
+        {
+          "id": "DSC-07.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "DSC-01.1"
+          ]
+        },
+        {
+          "id": "DSC-07.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "DSC-08",
+      "type": "binary",
+      "name": {
+        "tr": "Şiirsel",
+        "en": "Poetic"
+      },
+      "examples": {
+        "tr": "Sabahları ışık yavaş yavaş döşemeye yayılıyor; akşamları ev derin bir sessizliğe gömülüyor.",
+        "en": "In the mornings the light spreads slowly across the floor; in the evenings the house sinks into a deep silence."
+      },
+      "options": [
+        {
+          "id": "DSC-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "DSC-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "DSC-09",
+      "type": "binary",
+      "name": {
+        "tr": "Duyguyu göstererek anlatma",
+        "en": "Showing emotion"
+      },
+      "examples": {
+        "tr": "Kapıdan girince yüzüme bir gülümseme yayıldı.",
+        "en": "As I walked through the door, a smile spread across my face."
+      },
+      "options": [
+        {
+          "id": "DSC-09.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "DSC-09.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "DSC-11",
+      "type": "binary",
+      "name": {
+        "tr": "Mekânsal ilişki",
+        "en": "Spatial relations"
+      },
+      "examples": {
+        "tr": "Salon girişin solunda, mutfak arkasında, balkon salona açılıyor.",
+        "en": "The living room is to the left of the entrance, the kitchen behind it, and the balcony opens off the living room."
+      },
+      "options": [
+        {
+          "id": "DSC-11.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "DSC-11.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INF-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Kapsam",
+        "en": "Scope"
+      },
+      "examples": {
+        "tr": "Tek fikir: Bence alınır.\nSeçici ayrıntı: Tek bakman gereken şey servis ağı, o da kötü.\nHer şeyi kapsama: Fiyat, yakıt, bakım, ikinci el değeri, sigorta, güvenlik puanı… hepsine baktım.",
+        "en": "Single idea: I'd buy it.\nSelective detail: The one thing to look at is the service network, and it's bad.\nExhaustive: Price, fuel, maintenance, resale value, insurance, safety rating… I checked them all."
+      },
+      "options": [
+        {
+          "id": "INF-01.1",
+          "name": {
+            "tr": "Tek fikir",
+            "en": "Single idea"
+          },
+          "closes": [
+            "INF-01.3",
+            "INF-04.1",
+            "INF-11.1"
+          ]
+        },
+        {
+          "id": "INF-01.2",
+          "name": {
+            "tr": "Seçici ayrıntı",
+            "en": "Selective detail"
+          },
+          "closes": [
+            "INF-01.3"
+          ]
+        },
+        {
+          "id": "INF-01.3",
+          "name": {
+            "tr": "Her şeyi kapsama",
+            "en": "Exhaustive"
+          },
+          "closes": [
+            "INF-01.1",
+            "INF-01.2"
+          ]
+        },
+        {
+          "id": "INF-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INF-02",
+      "type": "binary",
+      "name": {
+        "tr": "Katmanlı açıklama",
+        "en": "Layered explanation"
+      },
+      "examples": {
+        "tr": "Kısa cevap: alınır. Biraz açayım: … Daha da açarsam: …",
+        "en": "Short answer: buy it. A bit more: … More still: …"
+      },
+      "options": [
+        {
+          "id": "INF-02.2",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "INF-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INF-03",
+      "type": "multiple",
+      "name": {
+        "tr": "Yorum payı",
+        "en": "Room for interpretation"
+      },
+      "examples": {
+        "tr": "Bilgi ve yorum dengesi: Fiyatı 1,2 milyon; bu segmentte ucuz sayılır, bence değer.\nİmalı yazma: Alınır… tabii kime göre.",
+        "en": "Balance of fact and opinion: It's 30k; that's cheap for this segment, and I think it's worth it.\nInsinuation: Worth buying… depending on who's asking."
+      },
+      "options": [
+        {
+          "id": "INF-03.2",
+          "name": {
+            "tr": "Bilgi ve yorum dengesi",
+            "en": "Balance of fact and opinion"
+          },
+          "closes": []
+        },
+        {
+          "id": "INF-03.3",
+          "name": {
+            "tr": "İmalı yazma",
+            "en": "Insinuation"
+          },
+          "closes": []
+        },
+        {
+          "id": "INF-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INF-04",
+      "type": "binary",
+      "name": {
+        "tr": "Parçalara ayırma",
+        "en": "Breaking down"
+      },
+      "examples": {
+        "tr": "Üç şeye bak: fiyat, yakıt, servis. Fiyatı iyi, yakıtı orta, servisi kötü.",
+        "en": "Look at three things: price, fuel, service. Price is good, fuel average, service poor."
+      },
+      "options": [
+        {
+          "id": "INF-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "INF-01.1"
+          ]
+        },
+        {
+          "id": "INF-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INF-08",
+      "type": "binary",
+      "name": {
+        "tr": "Örnekle açıklama",
+        "en": "Explaining by example"
+      },
+      "examples": {
+        "tr": "Alınır; mesela kuzende var, beş yılda bir kere servise gitti.",
+        "en": "Buy it; your cousin has one, for instance, and it's been to the garage once in five years."
+      },
+      "options": [
+        {
+          "id": "INF-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "INF-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INF-10",
+      "type": "binary",
+      "name": {
+        "tr": "Bağlam verme",
+        "en": "Giving context"
+      },
+      "examples": {
+        "tr": "Bu model geçen yıl yenilendi, o yüzden şunu söyleyeyim…",
+        "en": "This model was updated last year, so let me say this…"
+      },
+      "options": [
+        {
+          "id": "INF-10.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "INF-10.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INF-11",
+      "type": "binary",
+      "name": {
+        "tr": "Cümle başına çok bilgi",
+        "en": "Dense sentences"
+      },
+      "examples": {
+        "tr": "Bence alınır, çünkü 1,2 milyona hibrit, beş yıl garantili ve yakıtı 5,8.",
+        "en": "I'd buy it, because for 30k it's a hybrid with a five-year warranty and it does 50 miles to the gallon."
+      },
+      "options": [
+        {
+          "id": "INF-11.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "INF-01.1",
+            "SNS-05.1"
+          ]
+        },
+        {
+          "id": "INF-11.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "LOG-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Akıl yürütme yönü",
+        "en": "Direction of reasoning"
+      },
+      "examples": {
+        "tr": "Önce sonuç: Geç. Çünkü maaş daha iyi, ekip daha genç.\nİlkeden sonuca: İnsan büyüyebileceği yerde çalışmalı; orada büyürsün; o yüzden geç.",
+        "en": "Conclusion first: Switch. The pay's better and the team's younger.\nFrom principle to conclusion: You should work where you can grow; you'll grow there; so switch."
+      },
+      "options": [
+        {
+          "id": "LOG-01.1",
+          "name": {
+            "tr": "Önce sonuç",
+            "en": "Conclusion first"
+          },
+          "closes": [
+            "LOG-01.3"
+          ]
+        },
+        {
+          "id": "LOG-01.3",
+          "name": {
+            "tr": "İlkeden sonuca",
+            "en": "From principle to conclusion"
+          },
+          "closes": [
+            "LOG-01.1"
+          ]
+        },
+        {
+          "id": "LOG-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "LOG-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Sıralama",
+        "en": "Ordering"
+      },
+      "examples": {
+        "tr": "Kronolojik: Önce başvurdun, sonra mülakat, şimdi teklif; bence kabul et.\nSondan başa: Dün teklif geldi, geçen hafta mülakattaydın, bir ay önce başvurmuştun…\nZamanda atlama: Teklif dün geldi; mülakatta da… neyse, başvuruyu bir ay önce yapmıştın.",
+        "en": "Chronological: First you applied, then the interview, now the offer; I'd accept.\nReverse: The offer came yesterday, you had the interview last week, you'd applied a month before…\nTime jumps: The offer came yesterday; and at the interview… anyway, you'd applied a month ago."
+      },
+      "options": [
+        {
+          "id": "LOG-02.1",
+          "name": {
+            "tr": "Kronolojik",
+            "en": "Chronological"
+          },
+          "closes": [
+            "LOG-02.2",
+            "LOG-02.3"
+          ]
+        },
+        {
+          "id": "LOG-02.2",
+          "name": {
+            "tr": "Sondan başa",
+            "en": "Reverse"
+          },
+          "closes": [
+            "LOG-02.1",
+            "LOG-02.3"
+          ]
+        },
+        {
+          "id": "LOG-02.3",
+          "name": {
+            "tr": "Zamanda atlama",
+            "en": "Time jumps"
+          },
+          "closes": [
+            "LOG-02.1",
+            "LOG-02.2"
+          ]
+        },
+        {
+          "id": "LOG-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "LOG-03",
+      "type": "single",
+      "name": {
+        "tr": "Liste yapısı",
+        "en": "List structure"
+      },
+      "examples": {
+        "tr": "Düz liste: 1. Maaş 2. Ekip 3. Yol: üçünde de yeni iş önde.\nİç içe maddeler: 1. Maaş: a) brüt iyi b) yan haklar zayıf 2. Ekip: …",
+        "en": "Flat list: 1. Pay 2. Team 3. Commute: the new job wins on all three.\nNested list: 1. Pay: a) good salary b) weak benefits 2. Team: …"
+      },
+      "options": [
+        {
+          "id": "LOG-03.1",
+          "name": {
+            "tr": "Düz liste",
+            "en": "Flat list"
+          },
+          "closes": []
+        },
+        {
+          "id": "LOG-03.2",
+          "name": {
+            "tr": "İç içe maddeler",
+            "en": "Nested list"
+          },
+          "closes": []
+        },
+        {
+          "id": "LOG-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "LOG-05",
+      "type": "binary",
+      "name": {
+        "tr": "Koşullu dallanma",
+        "en": "Conditional branching"
+      },
+      "examples": {
+        "tr": "Maaş önemliyse geç; değilse ekibe bak; ekip iyiyse kal.",
+        "en": "If the pay matters, switch; if not, look at the team; if the team's good, stay."
+      },
+      "options": [
+        {
+          "id": "LOG-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "LOG-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "LOG-08",
+      "type": "binary",
+      "name": {
+        "tr": "Sorun-çözüm",
+        "en": "Problem and solution"
+      },
+      "examples": {
+        "tr": "Sorun: yerinde sayıyorsun. Çözüm: yeni iş.",
+        "en": "Problem: you're stuck. Solution: a new job."
+      },
+      "options": [
+        {
+          "id": "LOG-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "LOG-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "LOG-10",
+      "type": "binary",
+      "name": {
+        "tr": "Düşünerek ilerleme",
+        "en": "Thinking aloud"
+      },
+      "examples": {
+        "tr": "Ben de çok düşündüm; bence asıl soru neyi kaybedeceğin.",
+        "en": "I've thought about it a lot too; I think the real question is what you'd lose."
+      },
+      "options": [
+        {
+          "id": "LOG-10.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "LOG-10.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ABS-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Soyutluk düzeyi",
+        "en": "Level of abstraction"
+      },
+      "examples": {
+        "tr": "Yüksek soyutluk: Mutluluk bir değer meselesi, para ise bir ölçü birimi.\nSomut ayrıntı: Ayda 30 bin kazanınca kirayı dert etmiyorsun; o rahatlık mutluluk.\nPratik: Faturayı ödeyebiliyorsan yeter.",
+        "en": "Highly abstract: Happiness is a matter of value; money is a unit of measure.\nConcrete detail: When you earn 3,000 a month, you stop worrying about rent; that ease is happiness.\nPractical: If you can pay the bills, that's enough."
+      },
+      "options": [
+        {
+          "id": "ABS-01.1",
+          "name": {
+            "tr": "Yüksek soyutluk",
+            "en": "Highly abstract"
+          },
+          "closes": [
+            "RDB-01.1",
+            "RDB-01.2"
+          ]
+        },
+        {
+          "id": "ABS-01.2",
+          "name": {
+            "tr": "Somut ayrıntı",
+            "en": "Concrete detail"
+          },
+          "closes": []
+        },
+        {
+          "id": "ABS-01.3",
+          "name": {
+            "tr": "Pratik",
+            "en": "Practical"
+          },
+          "closes": []
+        },
+        {
+          "id": "ABS-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ABS-02",
+      "type": "binary",
+      "name": {
+        "tr": "Net, kaçamaksız",
+        "en": "Clear and direct"
+      },
+      "examples": {
+        "tr": "Getirmez. Huzur getirir, mutluluk başka.",
+        "en": "It doesn't. Peace of mind, yes; happiness is something else."
+      },
+      "options": [
+        {
+          "id": "ABS-02.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ABS-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ABS-05",
+      "type": "binary",
+      "name": {
+        "tr": "Doğrudan gözlem",
+        "en": "Direct observation"
+      },
+      "examples": {
+        "tr": "Etrafıma bakıyorum: zenginler de mutsuz olabiliyor.",
+        "en": "I look around me: rich people can be unhappy too."
+      },
+      "options": [
+        {
+          "id": "ABS-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ABS-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ABS-06",
+      "type": "binary",
+      "name": {
+        "tr": "Genelleme",
+        "en": "Generalisation"
+      },
+      "examples": {
+        "tr": "İnsanlar hep daha fazlasını ister.",
+        "en": "People always want more."
+      },
+      "options": [
+        {
+          "id": "ABS-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ABS-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ABS-08",
+      "type": "binary",
+      "name": {
+        "tr": "Bilimsel kesinlik",
+        "en": "Scientific precision"
+      },
+      "examples": {
+        "tr": "Araştırmalar belli bir gelire kadar mutluluğun arttığını gösteriyor.",
+        "en": "Research shows that happiness rises with income up to a certain point."
+      },
+      "options": [
+        {
+          "id": "ABS-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ABS-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TMP-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Zaman yönelimi",
+        "en": "Time orientation"
+      },
+      "examples": {
+        "tr": "Şimdiye odaklı: Şu an hâlâ o rahatlıktayım.\nGeleceğe dönük: Güzeldi; artık her yıl gideceğim.",
+        "en": "Present-focused: I'm still in that relaxed state right now.\nFuture-oriented: It was lovely; I'll go every year from now on."
+      },
+      "options": [
+        {
+          "id": "TMP-01.1",
+          "name": {
+            "tr": "Şimdiye odaklı",
+            "en": "Present-focused"
+          },
+          "closes": []
+        },
+        {
+          "id": "TMP-01.2",
+          "name": {
+            "tr": "Geleceğe dönük",
+            "en": "Future-oriented"
+          },
+          "closes": []
+        },
+        {
+          "id": "TMP-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TMP-02",
+      "type": "single",
+      "name": {
+        "tr": "Anlık odak",
+        "en": "Focus of the moment"
+      },
+      "examples": {
+        "tr": "Tek ana odaklanma: Tatilin özeti tek an: tekneden denize atladığım o saniye.\nGündelik anlar: Sabah kahvesi, öğle uykusu, akşam yürüyüşü…",
+        "en": "One key moment: The whole holiday in one moment: that second I jumped off the boat into the sea.\nEveryday moments: Morning coffee, an afternoon nap, an evening walk…"
+      },
+      "options": [
+        {
+          "id": "TMP-02.1",
+          "name": {
+            "tr": "Tek ana odaklanma",
+            "en": "One key moment"
+          },
+          "closes": []
+        },
+        {
+          "id": "TMP-02.2",
+          "name": {
+            "tr": "Gündelik anlar",
+            "en": "Everyday moments"
+          },
+          "closes": []
+        },
+        {
+          "id": "TMP-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TMP-03",
+      "type": "binary",
+      "name": {
+        "tr": "Kendi hayatına bağlama",
+        "en": "Linking to one's own life"
+      },
+      "examples": {
+        "tr": "Üniversiteden beri ilk kez bu kadar uzun tatil yaptım.",
+        "en": "It's my longest holiday since university."
+      },
+      "options": [
+        {
+          "id": "TMP-03.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "TMP-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TND-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Teknik düzey",
+        "en": "Technical depth"
+      },
+      "examples": {
+        "tr": "Basit teknik özet: Kısaca: telefon fazla çalışıyor, ısınıyor.\nDerin teknik açıklama: İşlemci yük altında frekansını artırıyor, güç tüketimi ve ısı da onunla artıyor…",
+        "en": "Simple technical summary: In short: the phone is working too hard and heating up.\nIn-depth technical explanation: Under load, the processor raises its clock frequency, and power draw and heat rise with it…"
+      },
+      "options": [
+        {
+          "id": "TND-01.2",
+          "name": {
+            "tr": "Basit teknik özet",
+            "en": "Simple technical summary"
+          },
+          "closes": [
+            "TND-01.3"
+          ]
+        },
+        {
+          "id": "TND-01.3",
+          "name": {
+            "tr": "Derin teknik açıklama",
+            "en": "In-depth technical explanation"
+          },
+          "closes": [
+            "TND-01.2"
+          ]
+        },
+        {
+          "id": "TND-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TND-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Talimat biçimi",
+        "en": "Instruction style"
+      },
+      "examples": {
+        "tr": "Net talimat: Şarjdan çıkar, kılıfı çıkar, arka planı kapat.\nAdım adım talimat: 1. Ayarlar'a gir 2. Pil'e dokun 3. En çok harcayan uygulamayı kapat.",
+        "en": "Direct instructions: Unplug it, take off the case, close background apps.\nStep-by-step instructions: 1. Open Settings 2. Tap Battery 3. Close the app using the most power."
+      },
+      "options": [
+        {
+          "id": "TND-02.1",
+          "name": {
+            "tr": "Net talimat",
+            "en": "Direct instructions"
+          },
+          "closes": []
+        },
+        {
+          "id": "TND-02.2",
+          "name": {
+            "tr": "Adım adım talimat",
+            "en": "Step-by-step instructions"
+          },
+          "closes": []
+        },
+        {
+          "id": "TND-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TND-04",
+      "type": "binary",
+      "name": {
+        "tr": "Bütüncül bakış",
+        "en": "Holistic view"
+      },
+      "examples": {
+        "tr": "Isınma tek başına sorun değil; pil, işlemci ve yazılım birlikte etkiliyor.",
+        "en": "Heat alone isn't the problem; the battery, the processor and the software all play a part."
+      },
+      "options": [
+        {
+          "id": "TND-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "TND-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "TND-06",
+      "type": "binary",
+      "name": {
+        "tr": "Formülle anlatma",
+        "en": "Explaining with a formula"
+      },
+      "examples": {
+        "tr": "Kabaca ısı, güç çarpı süre; güç de gerilim çarpı akım.",
+        "en": "Roughly, heat is power times time, and power is voltage times current."
+      },
+      "options": [
+        {
+          "id": "TND-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "TND-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "CNR-01",
+      "type": "binary",
+      "name": {
+        "tr": "Ana dilden sözcük katma",
+        "en": "Words from one's mother tongue"
+      },
+      "examples": {
+        "tr": "Ailemi ziyarete gittim, annem 'xêr be' diye karşıladı.",
+        "en": "I visited my family, and Mum greeted me with 'xêr be'."
+      },
+      "options": [
+        {
+          "id": "CNR-01.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "CNR-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "CNR-02",
+      "type": "binary",
+      "name": {
+        "tr": "Atasözü ve kültürel deyim",
+        "en": "Proverbs and cultural idioms"
+      },
+      "examples": {
+        "tr": "Misafir umduğunu değil bulduğunu yer derler; annem sofrayı donattı.",
+        "en": "Beggars can't be choosers, as they say; still, Mum laid on a feast."
+      },
+      "options": [
+        {
+          "id": "CNR-02.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "CNR-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "CNR-05",
+      "type": "binary",
+      "name": {
+        "tr": "Yöresel ağız",
+        "en": "Regional dialect"
+      },
+      "examples": {
+        "tr": "Ailemi ziyarete gittim, bi güzel yidik içtik.",
+        "en": "Went to see the family, we ate proper well, we did."
+      },
+      "options": [
+        {
+          "id": "CNR-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": [
+            "FRM-01.1"
+          ]
+        },
+        {
+          "id": "CNR-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "CNR-06",
+      "type": "binary",
+      "name": {
+        "tr": "Yerelden bakma",
+        "en": "Local perspective"
+      },
+      "examples": {
+        "tr": "Bizim memlekette aile ziyareti büyük olaydır.",
+        "en": "Back home, visiting family is a big deal."
+      },
+      "options": [
+        {
+          "id": "CNR-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "CNR-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "CNR-07",
+      "type": "binary",
+      "name": {
+        "tr": "Dinî kalıp ifadeler",
+        "en": "Religious formulae"
+      },
+      "examples": {
+        "tr": "Ailemi ziyarete gittim, Allah'a şükür hepsi iyi, maşallah.",
+        "en": "I visited my family; thank God they're all well, God bless them."
+      },
+      "options": [
+        {
+          "id": "CNR-07.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "CNR-07.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FIG-02",
+      "type": "binary",
+      "name": {
+        "tr": "Düzdeğişmece",
+        "en": "Metonymy"
+      },
+      "examples": {
+        "tr": "Zordu; bütün sınıf ağladı.",
+        "en": "It was tough; the whole room was in tears."
+      },
+      "options": [
+        {
+          "id": "FIG-02.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FIG-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FIG-03",
+      "type": "multiple",
+      "name": {
+        "tr": "Büyüklüğü çarpıtma",
+        "en": "Distorting scale"
+      },
+      "examples": {
+        "tr": "Abartma: Beynim duman oldu, bin soru vardı.\nHafife alma: Biraz zordu sadece.",
+        "en": "Exaggeration: My brain was fried, there were a million questions.\nUnderstatement: It was a bit tricky, that's all."
+      },
+      "options": [
+        {
+          "id": "FIG-03.1",
+          "name": {
+            "tr": "Abartma",
+            "en": "Exaggeration"
+          },
+          "closes": []
+        },
+        {
+          "id": "FIG-03.2",
+          "name": {
+            "tr": "Hafife alma",
+            "en": "Understatement"
+          },
+          "closes": []
+        },
+        {
+          "id": "FIG-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FIG-05",
+      "type": "binary",
+      "name": {
+        "tr": "Paradoks",
+        "en": "Paradox"
+      },
+      "examples": {
+        "tr": "O kadar zordu ki kolay geldi.",
+        "en": "It was so hard it felt easy."
+      },
+      "options": [
+        {
+          "id": "FIG-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FIG-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FIG-20",
+      "type": "binary",
+      "name": {
+        "tr": "Simge",
+        "en": "Symbolism"
+      },
+      "examples": {
+        "tr": "Kalemim kırıldı; sanırım bu bir işaretti.",
+        "en": "My pen broke; I think it was a sign."
+      },
+      "options": [
+        {
+          "id": "FIG-20.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FIG-20.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FIG-23",
+      "type": "binary",
+      "name": {
+        "tr": "Yansıma sözcük",
+        "en": "Onomatopoeia"
+      },
+      "examples": {
+        "tr": "Tık tık kalemler, sonra şak diye kâğıtlar kapandı.",
+        "en": "Tap, tap went the pencils, then snap, the papers closed."
+      },
+      "options": [
+        {
+          "id": "FIG-23.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FIG-23.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-01",
+      "type": "binary",
+      "name": {
+        "tr": "Yarım bırakma",
+        "en": "Trailing off"
+      },
+      "examples": {
+        "tr": "İyi de patron bir... neyse, alışıyorum.",
+        "en": "Fine, but the boss is a bit… anyway, I'm getting used to it."
+      },
+      "options": [
+        {
+          "id": "RHT-01.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-04",
+      "type": "multiple",
+      "name": {
+        "tr": "Gerekçe biçimi",
+        "en": "Form of justification"
+      },
+      "examples": {
+        "tr": "Açık gerekçe: Ekip küçük, iş çok, o yüzden yoğun ama öğreniyorum.\nKısaltılmış gerekçe: Yoğun ama öğreniyorum, değer.",
+        "en": "Explicit reasoning: The team's small and there's a lot to do, so it's intense, but I'm learning.\nCompressed reasoning: Intense but I'm learning, worth it."
+      },
+      "options": [
+        {
+          "id": "RHT-04.1",
+          "name": {
+            "tr": "Açık gerekçe",
+            "en": "Explicit reasoning"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-04.2",
+          "name": {
+            "tr": "Kısaltılmış gerekçe",
+            "en": "Compressed reasoning"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-07",
+      "type": "binary",
+      "name": {
+        "tr": "Retorik soru",
+        "en": "Rhetorical question"
+      },
+      "examples": {
+        "tr": "Yoğun; ama hangi iş değil ki?",
+        "en": "It's intense; but what job isn't?"
+      },
+      "options": [
+        {
+          "id": "RHT-07.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-07.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-08",
+      "type": "multiple",
+      "name": {
+        "tr": "Sıralamada bağlaç",
+        "en": "Conjunctions in a series"
+      },
+      "examples": {
+        "tr": "Bağlaçsız sıralama: Geliyorum, çalışıyorum, gidiyorum.\nBağlaç yığma: Toplantı ve rapor ve mail ve yine toplantı.",
+        "en": "Without conjunctions: I come in, I work, I leave.\nPiled-up conjunctions: Meetings and reports and emails and more meetings."
+      },
+      "options": [
+        {
+          "id": "RHT-08.1",
+          "name": {
+            "tr": "Bağlaçsız sıralama",
+            "en": "Without conjunctions"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-08.2",
+          "name": {
+            "tr": "Bağlaç yığma",
+            "en": "Piled-up conjunctions"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-09",
+      "type": "binary",
+      "name": {
+        "tr": "Derece derece yükselme",
+        "en": "Climax"
+      },
+      "examples": {
+        "tr": "Yoğun, çok yoğun, nefes alamıyorum.",
+        "en": "Busy, really busy, I can't breathe."
+      },
+      "options": [
+        {
+          "id": "RHT-09.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-09.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-10",
+      "type": "binary",
+      "name": {
+        "tr": "Bağlama",
+        "en": "Zeugma"
+      },
+      "examples": {
+        "tr": "İşe hem laptopımı hem sabrımı götürüyorum.",
+        "en": "I take my laptop and my patience to work."
+      },
+      "options": [
+        {
+          "id": "RHT-10.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-10.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-12",
+      "type": "binary",
+      "name": {
+        "tr": "Metafor",
+        "en": "Metaphor"
+      },
+      "examples": {
+        "tr": "İş bir koşu bandı, durmak yok.",
+        "en": "Work is a treadmill; there's no stopping."
+      },
+      "options": [
+        {
+          "id": "RHT-12.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-12.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-13",
+      "type": "binary",
+      "name": {
+        "tr": "İroni",
+        "en": "Irony"
+      },
+      "examples": {
+        "tr": "Harika, tam istediğim gibi: hiç boş vaktim yok.",
+        "en": "Great, just what I wanted: no free time at all."
+      },
+      "options": [
+        {
+          "id": "RHT-13.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-13.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-14",
+      "type": "binary",
+      "name": {
+        "tr": "Otoriteye dayanma",
+        "en": "Appeal to authority"
+      },
+      "examples": {
+        "tr": "On yıllık İK'cı arkadaşım da ilk ay böyle olur dedi.",
+        "en": "My friend who's been in HR for ten years says the first month is always like this."
+      },
+      "options": [
+        {
+          "id": "RHT-14.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-14.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-16",
+      "type": "binary",
+      "name": {
+        "tr": "Üçleme",
+        "en": "Tricolon"
+      },
+      "examples": {
+        "tr": "Yoğun, hızlı, öğretici.",
+        "en": "Busy, fast, eye-opening."
+      },
+      "options": [
+        {
+          "id": "RHT-16.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-16.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "RHT-17",
+      "type": "binary",
+      "name": {
+        "tr": "Duyguya seslenme",
+        "en": "Appeal to emotion"
+      },
+      "examples": {
+        "tr": "Yoğun; akşam eve gelince çocuğumu ancak uyurken görüyorum.",
+        "en": "It's intense; by the time I get home, my kid's already asleep."
+      },
+      "options": [
+        {
+          "id": "RHT-17.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "RHT-17.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "INA-11",
+      "type": "multiple",
+      "name": {
+        "tr": "Göndermenin açıklığı",
+        "en": "Explicitness of references"
+      },
+      "examples": {
+        "tr": "Örtük gönderme: Bin bir gece sürdü ama bitti.\nAçık gönderme: Kafka'nın Dönüşüm'ünü okudun mu? Ben şu an oyum.",
+        "en": "Implicit allusion: It took a thousand and one nights, but it's done.\nExplicit reference: Have you read Kafka's The Metamorphosis? That's me right now."
+      },
+      "options": [
+        {
+          "id": "INA-11.1",
+          "name": {
+            "tr": "Örtük gönderme",
+            "en": "Implicit allusion"
+          },
+          "closes": []
+        },
+        {
+          "id": "INA-11.2",
+          "name": {
+            "tr": "Açık gönderme",
+            "en": "Explicit reference"
+          },
+          "closes": []
+        },
+        {
+          "id": "INA-11.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Cümle yapısı",
+        "en": "Sentence structure"
+      },
+      "examples": {
+        "tr": "Yalın: Evdeyim. Film izleyeceğim.\nSıralı: Evdeyim ve film izleyeceğim.\nYan cümleli: Yorulduğum için evde kalıp film izleyeceğim.",
+        "en": "Simple: I'm home. I'll watch a film.\nCoordinated: I'm home and I'll watch a film.\nWith subordinate clauses: Because I'm tired, I'll stay in and watch a film."
+      },
+      "options": [
+        {
+          "id": "SNS-02.2",
+          "name": {
+            "tr": "Yalın",
+            "en": "Simple"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-02.3",
+          "name": {
+            "tr": "Sıralı",
+            "en": "Coordinated"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-02.4",
+          "name": {
+            "tr": "Yan cümleli",
+            "en": "With subordinate clauses"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-03",
+      "type": "binary",
+      "name": {
+        "tr": "Olağan sözcük sırasından sapma",
+        "en": "Deviation from usual word order"
+      },
+      "examples": {
+        "tr": "İzleyeceğim bir film, evdeyim.",
+        "en": "A film I'll watch, I'm home."
+      },
+      "options": [
+        {
+          "id": "SNS-03.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-04",
+      "type": "binary",
+      "name": {
+        "tr": "Açıklayıcı ara söz",
+        "en": "Explanatory aside"
+      },
+      "examples": {
+        "tr": "Filmi, o eski Kurosawa'yı, açacağım.",
+        "en": "The film, that old Kurosawa one, is what I'm putting on."
+      },
+      "options": [
+        {
+          "id": "SNS-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-05",
+      "type": "single",
+      "name": {
+        "tr": "Cümle uzunluğu",
+        "en": "Sentence length"
+      },
+      "examples": {
+        "tr": "Kısa vurucu: Evdeyim. Film var. Yeter.\nUzun akıcı: Evdeyim, biraz yemek yapıp battaniyeye gömülerek uzun zamandır izlemek istediğim o filmi açacağım.\nDeğişken: Evdeyim. Uzun bir günün ardından battaniyeye gömülüp bir film izleyeceğim.",
+        "en": "Short and punchy: I'm home. Film's on. Enough.\nLong and flowing: I'm home, and after making a bit of dinner I'll curl up under a blanket and finally put on that film I've been meaning to watch for ages.\nVaried: I'm home. After a long day, I'm going to curl up under a blanket and watch a film."
+      },
+      "options": [
+        {
+          "id": "SNS-05.1",
+          "name": {
+            "tr": "Kısa vurucu",
+            "en": "Short and punchy"
+          },
+          "closes": [
+            "INF-11.1"
+          ]
+        },
+        {
+          "id": "SNS-05.2",
+          "name": {
+            "tr": "Uzun akıcı",
+            "en": "Long and flowing"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-05.3",
+          "name": {
+            "tr": "Değişken",
+            "en": "Varied"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-06",
+      "type": "binary",
+      "name": {
+        "tr": "Mastarlı yapı",
+        "en": "Infinitive constructions"
+      },
+      "examples": {
+        "tr": "Film izlemek, biraz da kafa dinlemek.",
+        "en": "To watch a film, and to clear my head a little."
+      },
+      "options": [
+        {
+          "id": "SNS-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-08",
+      "type": "binary",
+      "name": {
+        "tr": "Dengeli yapı",
+        "en": "Parallelism"
+      },
+      "examples": {
+        "tr": "Akşam evdeyim, gece filmdeyim.",
+        "en": "Home in the evening, film at night."
+      },
+      "options": [
+        {
+          "id": "SNS-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-09",
+      "type": "binary",
+      "name": {
+        "tr": "Hitap",
+        "en": "Direct address"
+      },
+      "examples": {
+        "tr": "Evdeyim kanka, film izleyeceğim.",
+        "en": "I'm home, mate, watching a film."
+      },
+      "options": [
+        {
+          "id": "SNS-09.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-09.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-11",
+      "type": "binary",
+      "name": {
+        "tr": "Karşıtlık bildiren yan cümle",
+        "en": "Contrastive clause"
+      },
+      "examples": {
+        "tr": "Dışarı çıkmak isterdim ama evdeyim.",
+        "en": "I'd have liked to go out, but I'm home."
+      },
+      "options": [
+        {
+          "id": "SNS-11.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-11.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-13",
+      "type": "binary",
+      "name": {
+        "tr": "Vurucu kapanış",
+        "en": "Punchy ending"
+      },
+      "examples": {
+        "tr": "Evdeyim, film izleyeceğim: tek başıma.",
+        "en": "I'm home, watching a film: alone."
+      },
+      "options": [
+        {
+          "id": "SNS-13.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-13.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SNS-14",
+      "type": "binary",
+      "name": {
+        "tr": "Özne-yüklem uyumundan sapma",
+        "en": "Deviation from subject–verb agreement"
+      },
+      "examples": {
+        "tr": "Var: Biz evdeyim, film izleyeceğiz.\nYok: Biz evdeyiz, film izleyeceğiz.",
+        "en": "Present: We is home, we'll watch a film.\nNone: We are home, we'll watch a film."
+      },
+      "options": [
+        {
+          "id": "SNS-14.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SNS-14.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "VIS-01",
+      "type": "binary",
+      "name": {
+        "tr": "Paragrafın ardından ayırıcı çizgi",
+        "en": "Rule after a paragraph"
+      },
+      "examples": {
+        "tr": "Rapor ve sunum lazım. ——— Saat 10'da başlıyor.",
+        "en": "We need the report and the slides. ——— It starts at 10."
+      },
+      "options": [
+        {
+          "id": "VIS-01.2",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "VIS-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "VIS-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Başlık biçimi",
+        "en": "Heading style"
+      },
+      "examples": {
+        "tr": "Kalın: *Gerekenler:* rapor, sunum.\nBüyük harf: ZAMAN: cumartesi 8. YER: Ayşe'ler.",
+        "en": "Bold: *Needed:* report, slides.\nCapitals: WHEN: Saturday 8. WHERE: Sarah's."
+      },
+      "options": [
+        {
+          "id": "VIS-02.1",
+          "name": {
+            "tr": "Kalın",
+            "en": "Bold"
+          },
+          "closes": []
+        },
+        {
+          "id": "VIS-02.2",
+          "name": {
+            "tr": "Büyük harf",
+            "en": "Capitals"
+          },
+          "closes": []
+        },
+        {
+          "id": "VIS-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "VIS-03",
+      "type": "binary",
+      "name": {
+        "tr": "Alıntıya yanıt veren paragraf",
+        "en": "Replying to a quote"
+      },
+      "examples": {
+        "tr": "> ne lazım? (altına) Rapor ve sunum.",
+        "en": "> what do we need? (below it) The report and the slides."
+      },
+      "options": [
+        {
+          "id": "VIS-03.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "VIS-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-01",
+      "type": "binary",
+      "name": {
+        "tr": "Karşılaştırma",
+        "en": "Comparison"
+      },
+      "examples": {
+        "tr": "Gelemem; yarın daha uygun olur.",
+        "en": "I can't make it; tomorrow would work better."
+      },
+      "options": [
+        {
+          "id": "FNC-01.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-03",
+      "type": "multiple",
+      "name": {
+        "tr": "Ünlem türü",
+        "en": "Type of interjection"
+      },
+      "examples": {
+        "tr": "Şaşırma ünlemi: Aa, bu akşam mı? Gelemem.\nDuygu ünlemi: Off, gelemem, işim var.",
+        "en": "Surprise: Oh, tonight? I can't.\nEmotion: Ugh, I can't, I've got work."
+      },
+      "options": [
+        {
+          "id": "FNC-03.1",
+          "name": {
+            "tr": "Şaşırma ünlemi",
+            "en": "Surprise"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-03.2",
+          "name": {
+            "tr": "Duygu ünlemi",
+            "en": "Emotion"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-04",
+      "type": "binary",
+      "name": {
+        "tr": "Vurgu için dönüşlülük zamiri (ben kendim)",
+        "en": "Emphatic reflexive (I myself)"
+      },
+      "examples": {
+        "tr": "Ben kendim de gelmek isterdim ama işim var.",
+        "en": "I'd have liked to come myself, but I've got work."
+      },
+      "options": [
+        {
+          "id": "FNC-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-05",
+      "type": "binary",
+      "name": {
+        "tr": "Gereklilik",
+        "en": "Necessity"
+      },
+      "examples": {
+        "tr": "Bunu bitirmem lazım, gelemem.",
+        "en": "I have to finish this, so I can't come."
+      },
+      "options": [
+        {
+          "id": "FNC-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-06",
+      "type": "binary",
+      "name": {
+        "tr": "Zorunlu olmayan belirleyici kullanma",
+        "en": "Optional determiner"
+      },
+      "examples": {
+        "tr": "Her akşam bir iş çıkıyor.",
+        "en": "Every evening there's some kind of a job."
+      },
+      "options": [
+        {
+          "id": "FNC-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-08",
+      "type": "binary",
+      "name": {
+        "tr": "Düşürülebilecek iyelik zamirini açıkça kullanma",
+        "en": "Possessive pronoun that could be dropped"
+      },
+      "examples": {
+        "tr": "Benim işim var. (\"İşim var\" yeterdi.)",
+        "en": "I've got my work to finish. (\"I've got work to finish\" would do.)"
+      },
+      "options": [
+        {
+          "id": "FNC-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-11",
+      "type": "binary",
+      "name": {
+        "tr": "Olasılık",
+        "en": "Possibility"
+      },
+      "examples": {
+        "tr": "Belki gelebilirim, bakarız.",
+        "en": "Maybe I can come, we'll see."
+      },
+      "options": [
+        {
+          "id": "FNC-11.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-11.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "FNC-18",
+      "type": "binary",
+      "name": {
+        "tr": "Bağlantı sözcüğü",
+        "en": "Linking words"
+      },
+      "examples": {
+        "tr": "Gelemem. Ayrıca yarın erken kalkacağım.",
+        "en": "I can't come. Besides, I'm up early tomorrow."
+      },
+      "options": [
+        {
+          "id": "FNC-18.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "FNC-18.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "WNE-01",
+      "type": "multiple",
+      "name": {
+        "tr": "Sözcük yineleme",
+        "en": "Word repetition"
+      },
+      "examples": {
+        "tr": "Yineleme: Güzel, güzel, çok güzel.\nEşanlamlıyla çeşitleme: Ekranı harika, kamerası muhteşem, pili şahane.",
+        "en": "Repetition: Nice, nice, really nice.\nSynonym variation: The screen's superb, the camera's stunning, the battery's fantastic."
+      },
+      "options": [
+        {
+          "id": "WNE-01.1",
+          "name": {
+            "tr": "Yineleme",
+            "en": "Repetition"
+          },
+          "closes": []
+        },
+        {
+          "id": "WNE-01.2",
+          "name": {
+            "tr": "Eşanlamlıyla çeşitleme",
+            "en": "Synonym variation"
+          },
+          "closes": []
+        },
+        {
+          "id": "WNE-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "WNE-04",
+      "type": "binary",
+      "name": {
+        "tr": "Canlı fiil",
+        "en": "Vivid verbs"
+      },
+      "examples": {
+        "tr": "Uçuyor, şakır şakır çalışıyor.",
+        "en": "It flies; it purrs along."
+      },
+      "options": [
+        {
+          "id": "WNE-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "WNE-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "WNE-05",
+      "type": "binary",
+      "name": {
+        "tr": "Kesin fiil",
+        "en": "Precise verbs"
+      },
+      "examples": {
+        "tr": "Saniyede açılıyor, hiç donmuyor.",
+        "en": "It boots in a second and never freezes."
+      },
+      "options": [
+        {
+          "id": "WNE-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "WNE-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "WNE-09",
+      "type": "binary",
+      "name": {
+        "tr": "Canlı sıfat",
+        "en": "Vivid adjectives"
+      },
+      "examples": {
+        "tr": "Pırıl pırıl, ipek gibi bir ekran.",
+        "en": "A gleaming, silky screen."
+      },
+      "options": [
+        {
+          "id": "WNE-09.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "WNE-09.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-01",
+      "type": "binary",
+      "name": {
+        "tr": "Duraklatan üç nokta",
+        "en": "Pausing ellipsis"
+      },
+      "examples": {
+        "tr": "Evet... saat 7'de buluşalım.",
+        "en": "Yes... let's meet at 7."
+      },
+      "options": [
+        {
+          "id": "PNC-01.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Ara bilgi ayracı",
+        "en": "Brackets for asides"
+      },
+      "examples": {
+        "tr": "Köşeli ayraç: Saat 7'de [stadın önünde] buluşalım.\nAyraç: 7'de buluşalım (kapı 3'te).",
+        "en": "Square brackets: Let's meet at 7 [outside the stadium].\nRound brackets: Meet at 7 (gate 3)."
+      },
+      "options": [
+        {
+          "id": "PNC-02.1",
+          "name": {
+            "tr": "Köşeli ayraç",
+            "en": "Square brackets"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-02.2",
+          "name": {
+            "tr": "Ayraç",
+            "en": "Round brackets"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-03",
+      "type": "multiple",
+      "name": {
+        "tr": "Tırnağın işlevi",
+        "en": "Use of quotation marks"
+      },
+      "examples": {
+        "tr": "Ad: 'Derbi Gecesi' yayınını da açarız sonra.\nKonuşma: Ahmet 'gelirim' dedi.",
+        "en": "Name: We'll put on the 'Derby Night' show afterwards.\nSpeech: Tom said 'I'll come'."
+      },
+      "options": [
+        {
+          "id": "PNC-03.1",
+          "name": {
+            "tr": "Ad",
+            "en": "Name"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-03.2",
+          "name": {
+            "tr": "Konuşma",
+            "en": "Speech"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-04",
+      "type": "binary",
+      "name": {
+        "tr": "Gerekenden fazla virgül",
+        "en": "Excessive commas"
+      },
+      "examples": {
+        "tr": "Evet, 7'de, kapıda, tamam mı.",
+        "en": "Yes, at 7, at the gate, OK."
+      },
+      "options": [
+        {
+          "id": "PNC-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-06",
+      "type": "binary",
+      "name": {
+        "tr": "Ara söz virgülü",
+        "en": "Commas around asides"
+      },
+      "examples": {
+        "tr": "Evet, bence, 7 iyi.",
+        "en": "Yes, I think, 7 is good."
+      },
+      "options": [
+        {
+          "id": "PNC-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-07",
+      "type": "binary",
+      "name": {
+        "tr": "Kesme işareti kuralından sapma",
+        "en": "Deviation from apostrophe rules"
+      },
+      "examples": {
+        "tr": "Var: Ahmetin arabasıyla gideriz.\nYok: Ahmet'in arabasıyla gideriz.",
+        "en": "Present: We'll go in Toms car.\nNone: We'll go in Tom's car."
+      },
+      "options": [
+        {
+          "id": "PNC-07.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-07.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-08",
+      "type": "binary",
+      "name": {
+        "tr": "Zorunlu olmayan giriş virgülü",
+        "en": "Optional introductory comma"
+      },
+      "examples": {
+        "tr": "Yarın, 7'de buluşalım.",
+        "en": "Tomorrow, let's meet at 7."
+      },
+      "options": [
+        {
+          "id": "PNC-08.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-08.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-09",
+      "type": "binary",
+      "name": {
+        "tr": "Noktalı virgül",
+        "en": "Semicolon"
+      },
+      "examples": {
+        "tr": "Evet; 7'de buluşalım.",
+        "en": "Yes; let's meet at 7."
+      },
+      "options": [
+        {
+          "id": "PNC-09.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-09.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-10",
+      "type": "binary",
+      "name": {
+        "tr": "Cümleler arasında bitiş işaretini atlama",
+        "en": "Omitting the full stop between sentences"
+      },
+      "examples": {
+        "tr": "Var: Evet 7'de buluşalım.\nYok: Evet. 7'de buluşalım.",
+        "en": "Present: I'm free let's meet at 7.\nNone: I'm free. Let's meet at 7."
+      },
+      "options": [
+        {
+          "id": "PNC-10.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-10.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-14",
+      "type": "binary",
+      "name": {
+        "tr": "Açıklamadan önce iki nokta",
+        "en": "Colon before an explanation"
+      },
+      "examples": {
+        "tr": "Erken gidelim: kuyruk oluyor.",
+        "en": "Let's go early: there's always a queue."
+      },
+      "options": [
+        {
+          "id": "PNC-14.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-14.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-15",
+      "type": "binary",
+      "name": {
+        "tr": "Soruda soru işaretini atlama",
+        "en": "Omitting the question mark"
+      },
+      "examples": {
+        "tr": "Var: 7'de mi\nYok: 7'de mi?",
+        "en": "Present: At 7 then\nNone: At 7 then?"
+      },
+      "options": [
+        {
+          "id": "PNC-15.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-15.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "PNC-16",
+      "type": "binary",
+      "name": {
+        "tr": "Paragraf sonunda bitiş işaretini atlama",
+        "en": "Omitting final punctuation"
+      },
+      "examples": {
+        "tr": "Var: Tamam\nYok: Tamam.",
+        "en": "Present: OK\nNone: OK."
+      },
+      "options": [
+        {
+          "id": "PNC-16.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "PNC-16.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-01",
+      "type": "binary",
+      "name": {
+        "tr": "Cümle başında büyük harf kuralından sapma",
+        "en": "Deviation from sentence-initial capitalisation"
+      },
+      "examples": {
+        "tr": "Var: cumartesi 8'de.\nYok: Cumartesi 8'de.",
+        "en": "Present: see you at 8.\nNone: See you at 8."
+      },
+      "options": [
+        {
+          "id": "SCC-01.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-01.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-02",
+      "type": "multiple",
+      "name": {
+        "tr": "Eğik çizginin işlevi",
+        "en": "Use of the slash"
+      },
+      "examples": {
+        "tr": "Kesir: Pastanın 1/2'si bizden.\nSeçenek: Cumartesi/pazar.",
+        "en": "Fraction: 1/2 of the cake is on us.\nAlternatives: Saturday/Sunday."
+      },
+      "options": [
+        {
+          "id": "SCC-02.1",
+          "name": {
+            "tr": "Kesir",
+            "en": "Fraction"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-02.2",
+          "name": {
+            "tr": "Seçenek",
+            "en": "Alternatives"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-03",
+      "type": "multiple",
+      "name": {
+        "tr": "Vurgu işareti",
+        "en": "Emphasis marker"
+      },
+      "examples": {
+        "tr": "Büyük harf: CUMARTESİ 8'de, sakın geç kalma.\nYıldız: *Cumartesi* 8'de.\nAlt çizgi: _Cumartesi_ 8'de.\nTırnak: 'Cumartesi' 8'de, unutma.",
+        "en": "Capitals: SATURDAY at 8, don't be late.\nAsterisks: *Saturday* at 8.\nUnderscores: _Saturday_ at 8.\nQuotation marks: 'Saturday' at 8, don't forget."
+      },
+      "options": [
+        {
+          "id": "SCC-03.1",
+          "name": {
+            "tr": "Büyük harf",
+            "en": "Capitals"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-03.2",
+          "name": {
+            "tr": "Yıldız",
+            "en": "Asterisks"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-03.3",
+          "name": {
+            "tr": "Alt çizgi",
+            "en": "Underscores"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-03.4",
+          "name": {
+            "tr": "Tırnak",
+            "en": "Quotation marks"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-04",
+      "type": "binary",
+      "name": {
+        "tr": "Kısaltmada büyük harf kuralından sapma",
+        "en": "Deviation from capitalisation in abbreviations"
+      },
+      "examples": {
+        "tr": "Var: avm'nin yanında.\nYok: AVM'nin yanında.",
+        "en": "Present: next to the bbc building.\nNone: next to the BBC building."
+      },
+      "options": [
+        {
+          "id": "SCC-04.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-04.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-05",
+      "type": "binary",
+      "name": {
+        "tr": "Özel adda büyük harf kuralından sapma",
+        "en": "Deviation from capitalisation of proper nouns"
+      },
+      "examples": {
+        "tr": "Var: ayşe de geliyor.\nYok: Ayşe de geliyor.",
+        "en": "Present: sarah's coming too.\nNone: Sarah's coming too."
+      },
+      "options": [
+        {
+          "id": "SCC-05.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-05.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-06",
+      "type": "binary",
+      "name": {
+        "tr": "Sıralamada ayırma işaretini atlama",
+        "en": "Omitting separators in a series"
+      },
+      "examples": {
+        "tr": "Var: Pasta mum balon lazım.\nYok: Pasta, mum, balon lazım.",
+        "en": "Present: We need cake candles balloons.\nNone: We need cake, candles, balloons."
+      },
+      "options": [
+        {
+          "id": "SCC-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-07",
+      "type": "multiple",
+      "name": {
+        "tr": "Çizginin işlevi",
+        "en": "Use of the dash"
+      },
+      "examples": {
+        "tr": "Ayırma: Cumartesi - 8 - Ayşe'ler.\nDuraklatma: Cumartesi — ve sürpriz var.",
+        "en": "Separating: Saturday - 8 - Sarah's.\nPausing: Saturday — and there's a surprise."
+      },
+      "options": [
+        {
+          "id": "SCC-07.1",
+          "name": {
+            "tr": "Ayırma",
+            "en": "Separating"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-07.2",
+          "name": {
+            "tr": "Duraklatma",
+            "en": "Pausing"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-07.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-09",
+      "type": "binary",
+      "name": {
+        "tr": "Gün ve ay adında büyük harf kuralından sapma",
+        "en": "Deviation from capitalisation of days and months"
+      },
+      "examples": {
+        "tr": "Var: Bu Cumartesi 8'de.\nYok: Bu cumartesi 8'de.",
+        "en": "Present: This saturday at 8.\nNone: This Saturday at 8."
+      },
+      "options": [
+        {
+          "id": "SCC-09.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-09.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "SCC-10",
+      "type": "binary",
+      "name": {
+        "tr": "Yıldızla not",
+        "en": "Asterisked note"
+      },
+      "examples": {
+        "tr": "Cumartesi 8'de.* (alt satırda) *Hediye ortak.",
+        "en": "Saturday at 8.* (on the next line) *The present is from all of us."
+      },
+      "options": [
+        {
+          "id": "SCC-10.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "SCC-10.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ANA-02",
+      "type": "binary",
+      "name": {
+        "tr": "Sektör kısaltması",
+        "en": "Industry abbreviations"
+      },
+      "examples": {
+        "tr": "KPI'ları ve OKR'ları konuşacağız.",
+        "en": "We'll go over the KPIs and OKRs."
+      },
+      "options": [
+        {
+          "id": "ANA-02.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ANA-02.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ANA-03",
+      "type": "binary",
+      "name": {
+        "tr": "Tarih kısaltması",
+        "en": "Date abbreviations"
+      },
+      "examples": {
+        "tr": "Sunum MÖ 3000'den kalma.",
+        "en": "The presentation dates from 3000 BC."
+      },
+      "options": [
+        {
+          "id": "ANA-03.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ANA-03.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ANA-06",
+      "type": "binary",
+      "name": {
+        "tr": "Unvan kısaltması",
+        "en": "Title abbreviations"
+      },
+      "examples": {
+        "tr": "Dr. Ayşe Hanım gelecek.",
+        "en": "Dr. Smith will be there."
+      },
+      "options": [
+        {
+          "id": "ANA-06.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ANA-06.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ANA-10",
+      "type": "binary",
+      "name": {
+        "tr": "Sayımı kısaltmayla bitirme",
+        "en": "Ending a list with an abbreviation"
+      },
+      "examples": {
+        "tr": "Muhasebe, İK vs. gelecek.",
+        "en": "Accounts, HR, etc. will be there."
+      },
+      "options": [
+        {
+          "id": "ANA-10.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ANA-10.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ANA-12",
+      "type": "multiple",
+      "name": {
+        "tr": "Kısaltmada nokta tercihi (dilin serbest bıraktığı yerde)",
+        "en": "Full stops in abbreviations (where the language allows either)"
+      },
+      "examples": {
+        "tr": "Noktasız: TBMM'den biri de var.\nNoktalı: T.B.M.M.'den biri de var.",
+        "en": "Without full stops: Someone from the USA is coming too.\nWith full stops: Someone from the U.S.A. is coming too."
+      },
+      "options": [
+        {
+          "id": "ANA-12.1",
+          "name": {
+            "tr": "Noktasız",
+            "en": "Without full stops"
+          },
+          "closes": []
+        },
+        {
+          "id": "ANA-12.2",
+          "name": {
+            "tr": "Noktalı",
+            "en": "With full stops"
+          },
+          "closes": []
+        },
+        {
+          "id": "ANA-12.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    },
+    {
+      "id": "ANA-13",
+      "type": "binary",
+      "name": {
+        "tr": "Ölçü kısaltması",
+        "en": "Unit abbreviations"
+      },
+      "examples": {
+        "tr": "Ofis 2 km uzakta.",
+        "en": "The office is 2 km away."
+      },
+      "options": [
+        {
+          "id": "ANA-13.1",
+          "name": {
+            "tr": "Var",
+            "en": "Present"
+          },
+          "closes": []
+        },
+        {
+          "id": "ANA-13.0",
+          "name": {
+            "tr": "Yok",
+            "en": "None"
+          },
+          "closes": []
+        }
+      ]
+    }
+  ]
+}

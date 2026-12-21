@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import { api, type EngraveStatus } from "@/lib/api";
 import { CardsConfirm, planCards, type CardsPlan } from "@/components/engrave/cards-confirm";
 import { formatDateTime, formatInteger, formatPercent } from "@/lib/format";
-import { engravePercent, type useEngrave } from "@/lib/use-engrave";
+import { engravePercent, stylePercent, styleStage, type useEngrave } from "@/lib/use-engrave";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
 import {
@@ -90,7 +90,22 @@ const ICON = "relative grid size-8 shrink-0 place-items-center rounded-lg ring-1
 const INERT = "cursor-not-allowed bg-transparent text-muted-foreground/60 ring-border/60";
 
 function counts(status: EngraveStatus) {
-  return { done: formatInteger(status.done), total: formatInteger(status.total), percent: formatPercent(engravePercent(status)) };
+  const stage = styleStage(status);
+  if (stage) return { done: formatInteger(stage.labelled), total: formatInteger(stage.total), percent: formatPercent(stylePercent(stage)), value: stylePercent(stage), stage: true };
+  return { done: formatInteger(status.done), total: formatInteger(status.total), percent: formatPercent(engravePercent(status)), value: engravePercent(status), stage: false };
+}
+
+function styleLines(status: EngraveStatus): string[] {
+  const E = t.chat.engrave;
+  const style = status.style;
+  if (!style || style.total <= 0) return [];
+  return [E.styleLine(formatInteger(style.labelled), formatInteger(style.total)), style.skipped > 0 ? E.styleSkipped(formatInteger(style.skipped)) : null].filter((l): l is string => l !== null);
+}
+
+function StyleTip({ status }: { status: EngraveStatus }) {
+  const lines = styleLines(status);
+  if (lines.length === 0) return null;
+  return <span className="mt-0.5 block text-muted-foreground tabular-nums">{lines.join(" · ")}</span>;
 }
 
 export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnType<typeof useEngrave>; disabledReason: string | null }) {
@@ -122,7 +137,9 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
 
   const why = disabledReason ?? (status.taggingReady ? null : E.taggingMissing);
   const blocked = why !== null || busy;
-  const { done, total, percent } = counts(status);
+  const { done, total, percent, value, stage } = counts(status);
+  const cardCounts = { done: formatInteger(status.done) };
+  const runningLabel = stage ? E.styleLabel(done, total, percent) : E.progressLabel(done, total, percent);
   const missing = status.phase === "done" && status.missingCards.length > 0;
   const stale = status.phase === "done" && (status.stale || missing);
   const staleText = status.stale ? (status.languageChanged ? E.staleLanguage : E.staleChanges(status.pending)) : E.staleCards(status.missingCards.length);
@@ -131,10 +148,11 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
   let main: ReactNode;
   if (status.phase === "running") {
     main = (
-      <Tip content={E.progressLabel(done, total, percent)}>
-        <div role="progressbar" aria-valuemin={0} aria-valuemax={status.total} aria-valuenow={status.done} aria-label={E.progressLabel(done, total, percent)} tabIndex={0} className={cn(BASE, "min-w-[118px] justify-center bg-brand-violet/[0.08] text-foreground/90 tabular-nums ring-transparent")}>
-          <ProgressOutline percent={engravePercent(status)} paused={false} />
+      <Tip content={<><span className="block">{runningLabel}</span>{!stage && <StyleTip status={status} />}</>}>
+        <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label={[runningLabel, ...(stage ? [] : styleLines(status))].join(". ")} tabIndex={0} className={cn(BASE, "min-w-[118px] justify-center bg-brand-violet/[0.08] text-foreground/90 tabular-nums ring-transparent")}>
+          <ProgressOutline percent={value} paused={false} />
           <Loader2 className="size-3.5 animate-spin text-brand-cyan motion-reduce:animate-none" aria-hidden="true" />
+          {stage && <span>{E.styleStage}</span>}
           <span>{E.progress(done, total)}</span>
           <span className="text-muted-foreground">·</span>
           <span>{percent}</span>
@@ -143,18 +161,19 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
     );
   } else if (status.phase === "paused") {
     main = (
-      <Tip content={<><span className="block font-medium">{E.pausedTitle}</span>{status.error && <span className="mt-0.5 block text-muted-foreground [overflow-wrap:anywhere]">{status.error}</span>}{why && <span className="mt-0.5 block text-warning">{why}</span>}</>}>
+      <Tip content={<><span className="block font-medium">{E.pausedTitle}</span><StyleTip status={status} />{status.error && <span className="mt-0.5 block text-muted-foreground [overflow-wrap:anywhere]">{status.error}</span>}{why && <span className="mt-0.5 block text-warning">{why}</span>}</>}>
         <button
           type="button"
           disabled={blocked}
           onClick={() => void engrave.resume()}
-          aria-label={E.resumeLabel(done, total)}
+          aria-label={stage ? [E.pausedTitle, ...styleLines(status), E.resume].join(". ") : E.resumeLabel(done, total)}
           className={cn(BASE, "min-w-[118px] justify-center tabular-nums ring-transparent", blocked ? "cursor-not-allowed text-muted-foreground/70" : "cursor-pointer bg-warning/[0.08] text-warning hover:bg-warning/[0.14]")}
         >
-          <ProgressOutline percent={engravePercent(status)} paused />
+          <ProgressOutline percent={value} paused />
           {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
           <span>{E.resume}</span>
           <span className="opacity-60">·</span>
+          {stage && <span>{E.styleStage}</span>}
           <span>{E.progress(done, total)}</span>
         </button>
       </Tip>
@@ -164,12 +183,12 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
     const title = stale ? E.stale : E.done;
     const action = why ?? (stale ? E.update : E.rebuildHint);
     main = (
-      <Tip content={<><span className="block font-medium">{title}</span>{stale && <span className="mt-0.5 block text-muted-foreground">{staleText}</span>}{when && <span className="mt-0.5 block text-muted-foreground">{when}</span>}<span className={cn("mt-0.5 block text-muted-foreground", why && "text-warning")}>{action}</span></>}>
+      <Tip content={<><span className="block font-medium">{title}</span>{stale && <span className="mt-0.5 block text-muted-foreground">{staleText}</span>}{when && <span className="mt-0.5 block text-muted-foreground">{when}</span>}<StyleTip status={status} /><span className={cn("mt-0.5 block text-muted-foreground", why && "text-warning")}>{action}</span></>}>
         <button
           type="button"
           disabled={blocked}
           onClick={confirm}
-          aria-label={[title, stale ? staleText : null, when, action].filter(Boolean).join(". ")}
+          aria-label={[title, stale ? staleText : null, when, ...styleLines(status), action].filter(Boolean).join(". ")}
           className={cn(
             ICON,
             stale
@@ -223,7 +242,7 @@ export function EngraveControl({ engrave, disabledReason }: { engrave: ReturnTyp
           <AlertDialogHeader>
             <AlertDialogTitle>{E.cancel.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              {E.cancel.body(done)}
+              {E.cancel.body(cardCounts.done)}
               {status.card && <span className="mt-2 block">{E.cancel.keep}</span>}
             </AlertDialogDescription>
           </AlertDialogHeader>

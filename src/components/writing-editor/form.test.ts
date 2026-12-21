@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
-import { writing } from "@/test/engram-fixtures";
+import { person, writing } from "@/test/engram-fixtures";
 import { onCommand } from "@/test/ipc";
 
 import {
@@ -14,8 +14,13 @@ import {
   isValidLink,
   loadFormats,
   localToday,
+  ownerStyle,
   parseDraft,
+  recipientsMatter,
   sameForm,
+  sameRecipients,
+  shownStyle,
+  styleChanged,
   sourceLabel,
   suggestCategory,
   titleFromFile,
@@ -104,5 +109,39 @@ describe("writing form", () => {
     expect(await loadFormats()).toEqual([{ label: "Text", extensions: ["txt"] }]);
     fail = true;
     expect(await loadFormats()).toEqual([{ label: "Text", extensions: ["txt"] }]);
+  });
+
+  test("recipients and the Diğer route survive drafts and only count where they matter", () => {
+    const a = person("p1");
+    const b = person("p2", { name: "Nermin Aksoy" });
+    const draft = parseDraft(JSON.stringify({ category: "diger", recipients: [a, { id: 3 }, null, b], style: { channel: "chat", target: "nowhere" } }));
+    expect(draft?.recipients?.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(draft?.style).toEqual({ channel: "chat", target: null });
+    expect(parseDraft(JSON.stringify({ recipients: "x", style: 4 }))).toMatchObject({ recipients: null, style: null });
+    expect(isBlank({ ...EMPTY_FORM, recipients: [a] })).toBe(false);
+    expect(isBlank({ ...EMPTY_FORM, recipients: [] })).toBe(true);
+
+    expect(recipientsMatter("mesaj", null)).toBe(true);
+    expect(recipientsMatter("mektup", null)).toBe(true);
+    expect(recipientsMatter("diger", "recipient")).toBe(true);
+    expect(recipientsMatter("diger", "self")).toBe(false);
+    expect(recipientsMatter("eser", "recipient")).toBe(false);
+    expect(sameRecipients([a, b], [a, b])).toBe(true);
+    expect(sameRecipients([a, b], [b, a])).toBe(false);
+    expect(sameRecipients([a], [a, b])).toBe(false);
+
+    const byEngrave = writing("w1", { category: "diger", styleChannel: "long", styleTarget: "public", styleBy: "engrave" });
+    const byOwner = writing("w2", { category: "diger", styleChannel: "chat", styleTarget: "recipient", styleBy: "owner" });
+    expect(ownerStyle(byEngrave)).toEqual({ channel: null, target: null });
+    expect(ownerStyle(byOwner)).toEqual({ channel: "chat", target: "recipient" });
+    expect(ownerStyle(undefined)).toEqual({ channel: null, target: null });
+    const form = formFromWriting(byEngrave);
+    expect(shownStyle(form, byEngrave)).toEqual({ channel: "long", target: "public" });
+    expect(shownStyle(form, undefined)).toEqual({ channel: null, target: null });
+    expect(styleChanged(form, byEngrave)).toBe(false);
+    expect(styleChanged({ ...form, style: { channel: "chat", target: "public" } }, byEngrave)).toBe(true);
+    expect(styleChanged({ ...form, style: { channel: null, target: null } }, byEngrave)).toBe(false);
+    expect(styleChanged({ ...form, style: { channel: null, target: null } }, byOwner)).toBe(true);
+    expect(styleChanged({ ...form, category: "mesaj", style: { channel: "chat", target: "self" } }, byEngrave)).toBe(false);
   });
 });
