@@ -16,6 +16,7 @@ import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
 import { BuyCreditsDialog } from "@/pages/collective/buy-credits-dialog";
 import { SetupWizard } from "@/pages/collective/setup-wizard";
 import { useCollective } from "@/pages/collective/use-collective";
+import { Bar } from "@/components/ui/skeleton";
 
 const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp };
 
@@ -48,7 +49,7 @@ function Qr({ invitation }: { invitation: MobileInvitation | null }) {
             <div role="img" aria-label={D.qrLabel} className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: invitation.svg }} />
           ) : (
             <div role="status" className="grid size-full place-items-center">
-              <Loader2 className="size-6 animate-spin text-neutral-400" aria-hidden="true" />
+              <Bar className="size-full rounded-lg bg-neutral-200" />
               <span className="sr-only">{D.preparing}</span>
             </div>
           )}

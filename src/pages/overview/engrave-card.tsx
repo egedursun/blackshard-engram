@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
-import { InlineError } from "@/components/ui/inline-error";
+import { LoadError, LoadNotice } from "@/components/ui/load-error";
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {
   return (
@@ -52,7 +52,7 @@ export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
         </button>
       }
     >
-      <InlineError message={loadError} onRetry={() => void refresh()} className={cn(status && "mb-3")} />
+      {loadError && (status ? <LoadNotice title={t.ui.loadError.section} detail={loadError} onRetry={() => void refresh()} className="mb-3" /> : <LoadError compact title={t.ui.loadError.section} detail={loadError} onRetry={() => void refresh()} />)}
       {status && (
         <div className="space-y-4">
           {(phase === "running" || phase === "paused") && (

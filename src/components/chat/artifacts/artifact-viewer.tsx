@@ -23,6 +23,7 @@ import { KindIcon, kindLabel } from "./artifact-meta";
 import { SelectionAsk } from "./selection-ask";
 import type { ArtifactPanel } from "./use-artifact-panel";
 import { shortcutLabel } from "@/lib/platform";
+import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
 
 const FORMATS: Partial<Record<ArtifactKind, string[]>> = { slides: ["pptx", "md"], sheet: ["xlsx", "csv"] };
 
@@ -221,8 +222,10 @@ export function ArtifactViewer({
 
   if (!view) {
     return (
-      <div className="grid flex-1 place-items-center" role="status" aria-label={L.loading}>
-        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      <div className="flex-1 p-5">
+        <Delayed>
+          <BlockSkeleton />
+        </Delayed>
       </div>
     );
   }

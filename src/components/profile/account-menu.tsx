@@ -5,7 +5,7 @@ import { ArrowLeftRight, Lock, Power, Smartphone, UserRound, type LucideIcon } f
 import { leaveAfterSync } from "@/lib/leave";
 import { api, toBackendError, type Profile } from "@/lib/api";
 import type { ProfileRuntime } from "@/lib/api/profiles";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ProfileAvatar, ProfileCardAvatar } from "@/components/profile-avatar";
 import { LockProfileDialog } from "@/components/profile/lock-profile-dialog";
@@ -15,10 +15,7 @@ import { PHONE_SWITCH_EVENT } from "@/lib/open-page";
 import { useIsPhone } from "@/lib/use-phone";
 import { OPEN_MOBILE_EVENT } from "@/lib/open-page";
 import { BadgeAnchor, NavDot } from "@/components/ui/nav-badge";
-
-function initialOf(name: string) {
-  return name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
-}
+import { initialOf } from "@/lib/people";
 
 function Badge({ count, className }: { count: number; className?: string }) {
   return (

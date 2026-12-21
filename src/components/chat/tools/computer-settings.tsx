@@ -10,7 +10,8 @@ import { ErrorNote } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { Button } from "@/components/ui/button";
 import { Fold } from "@/components/chat/tools/fold";
-import { LoadNotice } from "@/components/ui/load-error";
+import { LoadError } from "@/components/ui/load-error";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
 const MODES: ComputerMode[] = ["ask", "workspace", "full"];
 
@@ -32,9 +33,9 @@ function useComputerStatus() {
 
 export function SystemSettings() {
   const L = t.chat.tools.computer;
-  const { status, setStatus, error, setError } = useComputerStatus();
+  const { status, setStatus, error, setError, refresh } = useComputerStatus();
   const [saving, setSaving] = useState(false);
-  if (!status) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
+  if (!status) return error ? <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={refresh} className="py-4" /> : <Delayed><PanelSkeleton lines={2} /></Delayed>;
   const { settings, sandbox } = status;
 
   const save = async (next: Partial<typeof settings>) => {
@@ -148,7 +149,7 @@ export function ScreenAccess() {
   const L = t.chat.tools.computer;
   const { status, setStatus, error, setError, refresh } = useComputerStatus();
   const [asking, setAsking] = useState<"screen" | "input" | null>(null);
-  if (!status) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
+  if (!status) return error ? <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={refresh} className="py-4" /> : <Delayed><PanelSkeleton lines={2} /></Delayed>;
   if (!status.access.macos) return null;
 
   const ask = async (kind: "screen" | "input") => {

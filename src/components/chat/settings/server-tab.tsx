@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, X } from "lucide-react";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { api, toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus, type WorkLimits } from "@/lib/api";
-import { formatBytes, formatInteger, formatPercent, formatRelative } from "@/lib/format";
+import { formatBytes, formatDate, formatInteger, formatPercent, formatRelative } from "@/lib/format";
 import { HighlightedCode } from "@/components/chat/highlighted-code";
 import type { ServeState } from "@/lib/use-serve";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,8 @@ import { IncomingActivity, IncomingSection, useTalkActivity } from "./incoming-s
 import { InlineError } from "@/components/ui/inline-error";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 import { LoadNotice } from "@/components/ui/load-error";
+import { Segmented } from "@/components/ui/segmented";
+import { LoadError } from "@/components/ui/load-error";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -163,28 +165,6 @@ function Code({ code, lang }: { code: string; lang: string }) {
   );
 }
 
-function Tabs<T extends string>({ items, value, onChange, label, render }: { items: T[]; value: T; onChange: (v: T) => void; label: string; render: (v: T) => string }) {
-  return (
-    <div className="flex flex-wrap gap-1" role="tablist" aria-label={label}>
-      {items.map((item) => (
-        <button
-          key={item}
-          type="button"
-          role="tab"
-          aria-selected={value === item}
-          onClick={() => onChange(item)}
-          className={cn(
-            "h-7 cursor-pointer rounded-md px-2.5 text-[12px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-            value === item ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-          )}
-        >
-          {render(item)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function expiresAt(validity: Validity | "keep", current: number | null): number | null {
   if (validity === "keep") return current;
   const days = VALIDITY[validity];
@@ -197,10 +177,6 @@ function parseRate(text: string): number | null | undefined {
   if (!/^\d+$/.test(clean)) return undefined;
   const n = Number(clean);
   return n >= 1 && n <= MAX_RATE ? n : undefined;
-}
-
-function formatDate(ms: number): string {
-  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(ms);
 }
 
 function Badge({ tone, icon, children, title }: { tone: "muted" | "warning" | "danger" | "brand"; icon: ReactNode; children: ReactNode; title?: string }) {
@@ -397,6 +373,7 @@ function SpecterWork() {
   const W = t.chat.settings.server.work;
   const [limits, setLimits] = useState<WorkLimits | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     api
@@ -406,8 +383,11 @@ function SpecterWork() {
     return () => {
       alive = false;
     };
-  }, []);
-  if (!limits) return error ? <LoadNotice title={t.ui.loadError.section} detail={error} /> : null;
+  }, [attempt]);
+  if (!limits) return error ? <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={() => {
+    setError(null);
+    setAttempt((n) => n + 1);
+  }} className="py-4" /> : <Delayed><PanelSkeleton lines={2} /></Delayed>;
   return (
     <Field title={W.title} description={W.hint}>
       <Stepper
@@ -681,13 +661,13 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
 
       <Field title={L.usage} description={usage === "openai" ? L.usageHint : L.mcpUsageHint(status.persona ?? "BlackShard")}>
         <div className="space-y-2">
-          <Tabs items={["mcp", "openai"] as UsageKind[]} value={usage} onChange={setUsage} label={L.usage} render={(v) => L.usageKinds[v]} />
+          <Segmented options={(["mcp", "openai"] as UsageKind[]).map((v) => ({ value: v, label: L.usageKinds[v] }))} value={usage} onChange={setUsage} label={L.usage} />
           <div className="overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/60">
             <div className="border-b border-border/60 px-2 py-1.5">
               {usage === "openai" ? (
-                <Tabs items={OPENAI_SNIPPETS} value={snippet} onChange={setSnippet} label={L.usageKinds.openai} render={(v) => SNIPPET_LABEL[v]} />
+                <Segmented options={OPENAI_SNIPPETS.map((v) => ({ value: v, label: SNIPPET_LABEL[v] }))} value={snippet} onChange={setSnippet} label={L.usageKinds.openai} />
               ) : (
-                <Tabs items={MCP_CLIENTS} value={client} onChange={setClient} label={L.usageKinds.mcp} render={(v) => L.mcpClients[v].label} />
+                <Segmented options={MCP_CLIENTS.map((v) => ({ value: v, label: L.mcpClients[v].label }))} value={client} onChange={setClient} label={L.usageKinds.mcp} />
               )}
             </div>
             <div className="flex items-start gap-3 border-b border-border/60 py-1.5 pr-1.5 pl-3.5">

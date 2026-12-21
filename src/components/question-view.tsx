@@ -88,8 +88,6 @@ export function QuestionView({
       >
         <nav aria-label={t.questions.view.location} className="min-w-0 space-y-0.5">
           <p className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
-            <span className="shrink-0 font-mono">{question.partId}</span>
-            <span aria-hidden="true" className="text-muted-foreground/50">·</span>
             <span className="truncate" title={partTitle}>{partTitle}</span>
           </p>
           <p className="truncate text-[13.5px] font-medium text-foreground/90" title={question.group}>

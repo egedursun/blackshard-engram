@@ -97,7 +97,7 @@ export const writings: Messages["writings"] = {
     words: (n: number) => plural(n, { one: "# word", other: "# words" }),
     missingList: (items: string) => `Missing: ${items}`,
     addWriting: "Add writing",
-    shortcutHint: (shortcut: string) => `You can also save with ${shortcut}.`,
+    saveKeys: (keys: string) => `${keys} to save`,
     links: "Links",
     linksHint: (max: number) => `Where it was published, or related pages. Up to ${max} links.`,
     addLink: "Add link",

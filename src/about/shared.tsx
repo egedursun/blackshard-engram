@@ -1,7 +1,8 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { SubTabs } from "@/components/ui/sub-tabs";
 
 export type AboutTab = "intro" | "guide" | "faq" | "about";
 export type GuideTarget = "overview" | "chat" | "automation" | "archive" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "collective" | "mobile";
@@ -25,40 +26,7 @@ export const POSITIONING = <Positioning />;
 const TABS: AboutTab[] = ["intro", "guide", "faq", "about"];
 
 export function AboutTabs({ tab, onChange }: { tab: AboutTab; onChange: (tab: AboutTab) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const i = TABS.indexOf(tab);
-    const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
-    if (next < 0) return;
-    e.preventDefault();
-    onChange(TABS[next]);
-    ref.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
-  };
-  return (
-    <div ref={ref} role="tablist" aria-label={t.about.tabsLabel} onKeyDown={onKey} className="flex gap-7 border-b border-border/60">
-      {TABS.map((key) => {
-        const active = key === tab;
-        return (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            id={`about-tab-${key}`}
-            aria-controls="about-panel"
-            tabIndex={active ? 0 : -1}
-            onClick={() => onChange(key)}
-            className={cn(
-              "-mb-px cursor-pointer border-b-2 pb-3.5 text-[14px] outline-none max-md:min-h-11 max-md:min-w-11 max-md:px-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.about.tabs[key]}
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <SubTabs size="lg" label={t.about.tabsLabel} value={tab} onChange={onChange} idPrefix="about-tab" controls="about-panel" tabs={TABS.map((key) => ({ value: key, label: t.about.tabs[key] }))} />;
 }
 
 export function OptionalBadge({ className }: { className?: string }) {

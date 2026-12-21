@@ -30,7 +30,7 @@ export function IconFill({ icon: Icon, tone, caption }: { icon: LucideIcon; tone
       <span className={cn("grid size-10 place-items-center rounded-xl bg-background/40 md:size-14 md:rounded-2xl ring-1 ring-inset ring-white/10 backdrop-blur-sm transition-transform duration-300 group-hover:scale-105", tone === "audio" ? "text-brand-cyan" : "text-brand-lavender")}>
         <Icon className="size-5 md:size-6" />
       </span>
-      {caption && <span className="font-mono text-[11px] font-medium tracking-[0.12em] text-foreground/70">{caption}</span>}
+      {caption && <span className="text-[11px] font-semibold tracking-[0.12em] text-foreground/70">{caption}</span>}
     </span>
   );
 }

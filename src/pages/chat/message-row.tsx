@@ -22,13 +22,12 @@ import { PeerMessage, ReceivedFiles } from "./talk/talk-parts";
 import { AttachmentCard, ChatAudio, ChatImage, ChatVideo } from "@/components/chat/chat-media";
 import { AskedCard } from "@/components/chat/question-bar";
 import { ProfileAvatar } from "@/components/profile-avatar";
-import { ShardAvatar } from "@/components/icons";
-import { initialOf } from "@/lib/people";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { CopyButton, IconButton } from "./controls";
 import { artifactsIn, clock, messageText, segment, type MessageArtifact } from "./helpers";
 import type { SpeechPhase } from "./use-speech";
+import { Avatar, photoSrc } from "@/components/ui/avatar";
 
 function traced(blocks: (ChatToolBlock | ChatNoteBlock)[]) {
   return blocks.filter((b) => !(b.type === "tool" && b.name === "ask_user" && b.status !== "running"));
@@ -317,7 +316,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <li className={cn("group", mine && "flex flex-col items-end")}>
       <div className={cn("mb-2 flex items-center gap-2", mine && "flex-row-reverse")}>
-        {author ? author.photo ? <img src={`data:image/jpeg;base64,${author.photo}`} alt="" className="size-6 shrink-0 rounded-full object-cover" /> : <ShardAvatar seed={author.seed} initial={initialOf(author.name)} className="size-6 rounded-full text-[10.5px]" /> : <ProfileAvatar seed={profileId} initial={initial} className="size-6" />}
+        {author ? <Avatar seed={author.seed} name={author.name} src={photoSrc(author.photo)} className="size-6 rounded-full text-[10.5px]" /> : <ProfileAvatar seed={profileId} initial={initial} className="size-6" />}
         <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{author?.name ?? name}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
         {message.status === "stopped" && <span className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">{P.stopped}</span>}

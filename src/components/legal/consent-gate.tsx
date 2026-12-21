@@ -9,6 +9,7 @@ import { ConsentCheck } from "@/components/clone/consent-check";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { InlineError } from "@/components/ui/inline-error";
 import { LegalReader, type LegalKind } from "./legal-reader";
+import { LoadError } from "@/components/ui/load-error";
 
 function parts(version: string): number[] {
   return version.split(/[.+-]/).map((p) => Number.parseInt(p, 10) || 0);
@@ -179,7 +180,7 @@ export function ConsentGate({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
 
-  if (error) return <InlineError message={error} onRetry={() => setAttempt((n) => n + 1)} className="m-8" />;
+  if (error) return <LoadError title={t.ui.loadError.section} detail={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!status) {
     return (
       <div role="status" className="grid h-full place-items-center">

@@ -2,17 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Radar, Search } from "lucide-react";
 
 import { t } from "@/i18n";
-import { initialOf } from "@/lib/people";
 import { api, type ChatToolBlock, type SearchPerson, type SearchView } from "@/lib/api";
 import { formatInteger } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { parseJson } from "@/components/chat/trace/tool-results";
-import { ShardAvatar } from "@/components/icons";
-import { InlineError } from "@/components/ui/inline-error";
 import { Pagination } from "@/components/ui/pagination";
 import { useProfiles } from "@/pages/collective/use-specters";
 import { CopyId, TalkInPerson, Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
+import { Avatar } from "@/components/ui/avatar";
+import { LoadError } from "@/components/ui/load-error";
 
 type Input = { criteria?: unknown; rank?: unknown; online?: unknown };
 
@@ -48,7 +47,7 @@ function QueryBar({ query, typing, running, count }: { query: string; typing: bo
           <Search className="size-3.5" />
         )}
       </span>
-      <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground" aria-label={P.query}>
+      <p className="min-w-0 flex-1 truncate text-[12.5px] text-foreground" aria-label={P.query}>
         {query || <span className="text-muted-foreground">…</span>}
         {(typing || running) && <span aria-hidden="true" className="ml-px inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-caret bg-brand-lavender motion-reduce:animate-none" />}
       </p>
@@ -66,7 +65,7 @@ function Result({ person, photo, terms, partialOf, order, animate }: { person: S
   return (
     <li className={cn("py-3", animate && "animate-result-in motion-reduce:animate-none")} style={animate ? { animationDelay: `${order * 70}ms` } : undefined}>
       <div className="flex items-center gap-2.5">
-        {photo ? <img src={photo} alt="" className="size-7 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={person.id} initial={initialOf(name)} className="size-7 rounded-lg text-[11px]" />}
+        <Avatar seed={person.id} name={name} src={photo} className="size-7 rounded-lg text-[11px]" />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[13.5px] font-semibold text-[color-mix(in_oklab,var(--brand-violet),white_45%)]">{name}</p>
           <p className="truncate font-mono text-[11px] text-brand-cyan/80">
@@ -122,6 +121,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
   const [turned, setTurned] = useState(false);
   const [open, setOpen] = useState(false);
   const paging = useAction();
+  const [lastPage, setLastPage] = useState(1);
   useEffect(() => setView(first), [first]);
   const terms = useMemo(() => termsOf(criteria), [criteria]);
   const ids = useMemo(() => (view?.people ?? []).map((p) => p.id), [view]);
@@ -129,6 +129,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
   if (!running && !view) return null;
   const showResults = view && typed.done;
   const go = (page: number) => {
+    setLastPage(page);
     setTurned(true);
     setOpen(true);
     void paging.run(async () => {
@@ -150,7 +151,7 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
           })}
         </ul>
       )}
-      {paging.error && <InlineError message={paging.error} className="mt-2" />}
+      {paging.error && <LoadError compact title={t.ui.loadError.section} detail={paging.error} onRetry={() => go(lastPage)} className="py-4" />}
       {showResults && (view.people.length > FIRST || (open && view.pages > 1)) && (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/40 px-1 pt-2">
           {view.people.length > FIRST && (

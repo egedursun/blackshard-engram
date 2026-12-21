@@ -1,4 +1,5 @@
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
+import { formatTime } from "@/lib/format";
 import type { ArtifactKind, ChatBlock, ChatMessage, ChatNoteBlock, ChatSession, ChatToolBlock } from "@/lib/api";
 
 type Segment = { kind: "text"; text: string } | { kind: "tools"; blocks: (ChatToolBlock | ChatNoteBlock)[] };
@@ -31,7 +32,7 @@ export function hasSpokenText(m: ChatMessage): boolean {
 }
 
 export function clock(ms: number): string {
-  return new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+  return formatTime(ms);
 }
 
 function progress(m: ChatMessage): number {

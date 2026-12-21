@@ -4,18 +4,17 @@ import { Loader2, UserPlus, X } from "lucide-react";
 import type { Specter, SpecterPerson } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatCredits } from "@/lib/format";
-import { initialOf } from "@/lib/people";
 import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { usePaged } from "@/lib/use-paged";
 import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
 import { PersonPicker } from "@/components/chat/collective/person-picker";
 import { Toggle } from "@/components/chat/toggle";
-import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { PriceInput } from "./specter-price";
 import { lookupProfile, useProfiles } from "./use-specters";
+import { Avatar } from "@/components/ui/avatar";
 
 type Choice = "everyone" | "chosen";
 
@@ -68,7 +67,7 @@ export function SpecterAccess({ specter, step, synced, busy, onChange }: { spect
               const name = profile?.name ?? null;
               return (
                 <li key={person.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                  {profile?.photo ? <img src={profile.photo} alt="" className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={person.id} initial={initialOf(name ?? "?")} className="size-9 text-[12px]" />}
+                  <Avatar seed={person.id} name={name} src={profile?.photo} className="size-9 rounded-lg text-[12px]" />
                   <div className="min-w-0 flex-1">
                     <p className={cn("truncate text-[13px] font-medium", name ? "text-foreground" : "text-muted-foreground")}>
                       {name ?? (found === "failed" || !synced ? A.unresolved : <Loader2 className="inline size-3.5 animate-spin" aria-label={t.common.loading} />)}

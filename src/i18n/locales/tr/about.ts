@@ -332,7 +332,6 @@ export const about = {
     notFoundBody: "Sorunu doğrudan geliştiriciye yazabilirsin.",
     placeholder: "Örneğin: şifremi unutursam",
     searchLabel: "Sıkça sorulanlarda ara",
-    clearSearch: "Aramayı temizle",
     results: (n: number) => `${n} sonuç · en ilgili olan en üstte`,
     noResults: "Sonuç yok",
     count: (n: number) => `${n} soru`,

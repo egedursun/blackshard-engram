@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Eye, RefreshCw, Search, Wrench } from "lucide-react";
+import { Eye, RefreshCw, Wrench } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import type { ApiModel } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Choice } from "./fields";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { SearchField } from "@/components/ui/search-field";
 
 const MODEL_PAGE = 100;
 
@@ -42,10 +42,7 @@ export function ApiModelPicker({ models, value, onChange, loading, error, onRefr
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={L.searchModels} className="h-9 pl-8 text-[13px]" aria-label={L.searchModelsLabel} />
-        </div>
+        <SearchField value={query} onChange={setQuery} placeholder={L.searchModels} label={L.searchModelsLabel} className="flex-1" />
         <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading} aria-label={L.refreshModels} title={L.refreshList}>
           <RefreshCw className={cn(loading && "animate-spin")} />
         </Button>

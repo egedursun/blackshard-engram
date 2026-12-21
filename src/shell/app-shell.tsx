@@ -38,7 +38,6 @@ import { useVoiceModelInstall } from "@/lib/use-voice-model";
 import { useFaceInstall } from "@/lib/use-face-install";
 import { ShardMark } from "@/components/icons";
 import { MemoryIndexIndicator } from "@/components/memory-index-indicator";
-import { Button } from "@/components/ui/button";
 import { AccountPage } from "@/pages/account-page";
 import { AccountMenu } from "@/components/profile/account-menu";
 import { Alert } from "@/components/ui/alert";
@@ -78,6 +77,7 @@ import { BadgeAnchor } from "@/components/ui/nav-badge";
 import { archiveOpenKey } from "@/pages/archive/archive-view";
 import { KesitArea } from "@/components/post/kesit-area";
 import { kesitOpenKey } from "@/components/post/kesit";
+import { LoadError } from "@/components/ui/load-error";
 
 export type PageKey = "overview" | "chat" | "automation" | "archive" | "collective" | "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "account" | "about";
 
@@ -508,18 +508,15 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   if (loadError) {
     return (
       <div className="grid h-full place-items-center p-8">
-        <div className="w-full max-w-md space-y-4">
-          <Alert tone="destructive" title={t.shell.loadFailedTitle}>{loadError}</Alert>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setLoading(true);
-              void load();
-            }}
-          >
-            {t.common.retry}
-          </Button>
-        </div>
+        <LoadError
+          title={t.shell.loadFailedTitle}
+          detail={loadError}
+          onRetry={() => {
+            setLoading(true);
+            void load();
+          }}
+          className="w-full max-w-md"
+        />
       </div>
     );
   }

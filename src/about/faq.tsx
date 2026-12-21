@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Mail, Search, SearchX, X } from "lucide-react";
+import { ChevronDown, Mail, SearchX } from "lucide-react";
 
 import { language, locale, messagesFor, t, type Language, type Messages } from "@/i18n";
 import { localeOf } from "@/i18n/languages";
 import { cn } from "@/lib/utils";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
+import { SearchField } from "@/components/ui/search-field";
 
 type Category = Exclude<keyof Messages["about"]["faq"]["categories"], "all">;
 
@@ -138,24 +139,15 @@ export function Faq() {
       </aside>
 
       <div className="min-w-0 space-y-5">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setOpen(null);
-            }}
-            placeholder={m.placeholder}
-            aria-label={m.searchLabel}
-            className="h-12 w-full rounded-2xl bg-card/60 pr-12 pl-12 text-[15px] lg:h-14 text-foreground ring-1 ring-inset ring-border/80 outline-none transition-shadow placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-brand-violet/60"
-          />
-          {query && (
-            <button type="button" onClick={() => setQuery("")} aria-label={m.clearSearch} className="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
+        <SearchField
+          value={query}
+          onChange={(next) => {
+            setQuery(next);
+            setOpen(null);
+          }}
+          placeholder={m.placeholder}
+          label={m.searchLabel}
+        />
         <p className="text-[12.5px] text-muted-foreground tabular-nums" aria-live="polite">
           {searching ? (results.length > 0 ? m.results(results.length) : m.noResults) : m.count(results.length)}
         </p>

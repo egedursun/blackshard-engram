@@ -3,8 +3,7 @@ import { Check, ChevronDown, CircleDashed, CircleStop, ExternalLink, ListChecks,
 
 import { t } from "@/i18n";
 import { api, type AgentTask, type HelperView, type ShellJob, type TaskStatus } from "@/lib/api";
-import { formatTotalDuration } from "@/lib/format";
-import { locale } from "@/i18n";
+import { formatShortDate, formatTotalDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useIsPhone } from "@/lib/use-phone";
 import { HelperStatusIcon, helperKey, helperLine } from "@/components/chat/agent-run";
@@ -113,7 +112,7 @@ function TaskLine({ task, onStatus, onCancel }: { task: AgentTask; onStatus: (st
       <span className={cn("min-w-0 flex-1 truncate text-[13px]", active ? "text-foreground/90" : "text-muted-foreground line-through decoration-muted-foreground/50")} title={task.title}>
         {task.title}
       </span>
-      {task.due && active && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{L.due(new Date(`${task.due.slice(0, 10)}T12:00`).toLocaleDateString(locale(), { day: "numeric", month: "short" }))}</span>}
+      {task.due && active && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{L.due(formatShortDate(task.due.slice(0, 10)))}</span>}
       {active && (
         <button type="button" aria-label={L.cancel} title={L.cancel} onClick={onCancel} className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring">
           <X className="size-3.5" />

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArchiveRestore, ArrowRight, CloudDownload, Brain, ChevronRight, Infinity as InfinityIcon, KeyRound, Loader2, Lock, Mic, Plus, Trash2, UserRound } from "lucide-react";
 
 import { api, toBackendError, type Profile } from "@/lib/api";
-import { language, locale, setDeviceLanguage, t } from "@/i18n";
+import { language, setDeviceLanguage, t } from "@/i18n";
 import { LanguageSelect } from "@/i18n/language-select";
 import { formatDateTime, formatMemoryDate, todayIso } from "@/lib/format";
 import { MAX_PROFILE_NAME_CHARS } from "@/lib/constants";
@@ -31,9 +31,11 @@ import { usePaged } from "@/lib/use-paged";
 import { LIST_PAGE, ListFooter } from "@/components/chat/settings/list-footer";
 import { BadgeAnchor, NavBadge } from "@/components/ui/nav-badge";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { initialOf } from "@/lib/people";
+import { LoadError } from "@/components/ui/load-error";
 
 function Avatar({ profile, unseen }: { profile: Profile; unseen: number }) {
-  const initial = profile.displayName.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+  const initial = initialOf(profile.displayName);
   return (
     <BadgeAnchor>
       <ProfileCardAvatar profileId={profile.id} initial={initial} />
@@ -121,20 +123,20 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
     }
   }
 
+  const [listError, setListError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     api
       .listProfiles()
       .then((list) => {
+        setListError(null);
         setProfiles(list);
         const target = signInTo ? list.find((p) => p.id === signInTo) : undefined;
         if (target) setToSignIn(target);
         onTargetUsed?.();
       })
-      .catch((err) => {
-        setProfiles([]);
-        setError(toBackendError(err).message);
-      });
-  }, []);
+      .catch((err) => setListError(toBackendError(err).message));
+  }, [attempt]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -207,7 +209,17 @@ export function ProfilesScreen({ onSignedIn, signInTo = null, onTargetUsed }: Pr
         {error && <Alert tone="destructive" onDismiss={() => setError(null)}>{error}</Alert>}
 
         <Section title={t.profiles.users.title} description={t.profiles.users.description}>
-          {profiles === null ? (
+          {listError && profiles === null ? (
+            <LoadError
+              compact
+              title={t.profiles.users.loadFailed}
+              detail={listError}
+              onRetry={() => {
+                setListError(null);
+                setAttempt((n) => n + 1);
+              }}
+            />
+          ) : profiles === null ? (
             <Delayed>
               <ListSkeleton rows={4} lines={2} lead />
             </Delayed>

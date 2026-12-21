@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { setDeviceLanguage } from "@/i18n";
 import {
+  formatMonthShort,
+  formatTimeWithSeconds,
   formatShortDate,
   formatBytes,
   formatCalendarDate,
@@ -161,4 +163,17 @@ test("today is the local calendar day, zero padded", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 0, 5, 23, 59, 0));
   expect(todayIso()).toBe("2026-01-05");
+});
+
+describe("short month and seconds", () => {
+  test("Turkish and English share one shape", () => {
+    setDeviceLanguage("tr");
+    expect(formatMonthShort("2026-11-15")).toBe("Kas");
+    expect(formatTimeWithSeconds(new Date(2026, 11, 14, 8, 5, 9))).toBe("08:05:09");
+    setDeviceLanguage("en");
+    expect(formatMonthShort("2026-11-15")).toBe("Nov");
+    expect(formatTimeWithSeconds(new Date(2026, 11, 14, 18, 5, 9))).toMatch(/^6:05:09\sPM$|^18:05:09$/);
+    expect(formatMonthShort("nope")).toBe("—");
+    expect(formatTimeWithSeconds("nope")).toBe("—");
+  });
 });

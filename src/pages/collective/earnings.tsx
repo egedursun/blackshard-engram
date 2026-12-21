@@ -26,10 +26,10 @@ import {
   type CollectivePayoutStatus,
 } from "@/lib/api";
 import { locale, t } from "@/i18n";
-import { formatCredits, formatDateTime, formatInteger } from "@/lib/format";
+import { formatCredits, formatDateTime, formatInteger, formatShortDate, formatTime } from "@/lib/format";
 import { errorText, useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
-import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { Delayed, ListSkeleton, PanelSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,6 +41,7 @@ import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
 import { formatUsd } from "./credit-chip";
+import { LoadError } from "@/components/ui/load-error";
 
 const QUOTE_DELAY_MS = 350;
 const POLL_MS = 2500;
@@ -287,10 +288,7 @@ export function EarningsSection({
       : null;
   const release =
     balance.nextReleaseAt !== null
-      ? new Intl.DateTimeFormat(locale(), {
-          day: "numeric",
-          month: "long",
-        }).format(balance.nextReleaseAt)
+      ? formatShortDate(balance.nextReleaseAt)
       : null;
 
   return (
@@ -636,10 +634,7 @@ function AmountStep({
   }
 
   const expires = quote
-    ? new Intl.DateTimeFormat(locale(), {
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(quote.expiresAt)
+    ? formatTime(quote.expiresAt)
     : null;
 
   return (
@@ -931,13 +926,16 @@ export function WithdrawDialog({
             </div>
           </div>
           <div className="mt-6">
-            {error && (
+            {error && step.kind === "loading" && <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={() => void load()} className="py-4" />}
+            {error && step.kind !== "loading" && (
               <p role="alert" className="text-[12.5px] text-destructive">
                 {error}
               </p>
             )}
             {step.kind === "loading" && !error && (
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
+              <Delayed>
+                <PanelSkeleton lines={2} />
+              </Delayed>
             )}
             {step.kind === "unavailable" && (
               <p className="rounded-xl bg-background/50 px-4 py-3 text-[13px] text-muted-foreground ring-1 ring-inset ring-border/70">

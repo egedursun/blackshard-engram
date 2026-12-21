@@ -10,6 +10,8 @@ import { IconButton } from "@/pages/chat/controls";
 import { kindName } from "@/pages/archive/archive-card";
 import { KindIcon, kindLabel } from "./artifact-meta";
 import { MadeIcon } from "./made-view";
+import { LoadError } from "@/components/ui/load-error";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 function thumbSrc(item: ArchiveItem): string {
   const path = item.missing ? null : (item.thumb ?? (item.kind === "drawing" ? item.path : null));
@@ -28,6 +30,7 @@ export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }
   const [rows, setRows] = useState<ArchiveItem[] | null>(null);
   const [next, setNext] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [tick, setTick] = useState(0);
   const loaded = useRef(0);
   const busy = useRef(false);
@@ -58,7 +61,7 @@ export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, tick, fetchPage]);
+  }, [query, tick, fetchPage, attempt]);
 
   useEffect(() => {
     loaded.current = 0;
@@ -122,14 +125,20 @@ export function ArtifactLibrary({ activeSessionId, onOpen, onOpenMade, onClose }
         <SearchField value={query} onChange={setQuery} placeholder={L.search} label={L.search} />
       </div>
       <div ref={box} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 scrollbar-thin">
-        {error ? (
-          <p className="px-2 py-6 text-center text-[12.5px] text-destructive" role="alert">
-            {error}
-          </p>
+        {error && rows === null ? (
+          <LoadError
+            compact
+            title={t.ui.loadError.section}
+            detail={error}
+            onRetry={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+          />
         ) : rows === null ? (
-          <div className="flex justify-center py-16" role="status" aria-label={L.loading}>
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          </div>
+          <Delayed>
+            <ListSkeleton rows={5} lines={2} lead className="px-1 pt-1" />
+          </Delayed>
         ) : rows.length === 0 ? (
           <p className="mx-auto max-w-[300px] px-2 py-16 text-center text-[13px] leading-relaxed text-muted-foreground">{query.trim() ? L.noMatch : L.empty}</p>
         ) : (

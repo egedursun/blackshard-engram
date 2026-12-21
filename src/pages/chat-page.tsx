@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
-import { ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
+import { ArrowDown, History, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { api, toBackendError, type ChatMessage, type ChatSession, type ChatTab, type TalkPerson, type FaceStatus, type Photo, type RewindMode, type RewindPreview, type ShellJob, type VoiceClone, type Prestige } from "@/lib/api";
 import { formatRelative } from "@/lib/format";
 import { PROVIDER_LABEL, sessionTitle, shortModelName, useChatConnections } from "@/lib/use-connections";
@@ -61,6 +61,8 @@ import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
 import { useAction } from "@/lib/use-action";
 import { LoadNotice } from "@/components/ui/load-error";
+import { initialOf } from "@/lib/people";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export function ChatPage({
   profileId,
@@ -306,7 +308,7 @@ export function ChatPage({
   const codexName = settings ? (codexNames[settings.codexModel] ?? (provider === "codex" && !settings.codexModel ? Object.values(codexNames)[0] : null)) : null;
   const modelChip = settings ? `${PROVIDER_LABEL[provider]} · ${shortModelName(provider, settings, connections.apis.models, codexName)}` : P.settingsChip;
 
-  const initial = name.trim().charAt(0).toLocaleUpperCase(locale()) || "?";
+  const initial = initialOf(name);
   const preparing = speech !== null && speech.phase !== "play";
   const twinState: { label: string; tone: TwinTone } = checkFailed
     ? { label: P.twin.checkFailed, tone: "muted" }
@@ -513,9 +515,9 @@ export function ChatPage({
                 {showConnect ? (
                   <ConnectGuide name={name} onConnect={() => openSettings("connection")} />
                 ) : chat.loading && messages.length === 0 ? (
-                  <div className="flex justify-center py-24" role="status" aria-label={P.loading}>
-                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                  </div>
+                  <Delayed>
+                    <ListSkeleton rows={4} lines={2} lead className="py-6" />
+                  </Delayed>
                 ) : messages.length === 0 && threadKind && activeSession?.peer ? (
                   <ThreadEmpty kind={threadKind} person={threadPerson} peer={activeSession.peer} specters={thread?.specters ?? null} me={{ name, seed: profileId }} chosen={thread?.chosen ?? []} onChoose={thread?.choose} />
                 ) : messages.length === 0 && activeSession?.connection ? (

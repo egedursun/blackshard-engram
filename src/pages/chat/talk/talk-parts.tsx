@@ -1,13 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
+import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, Inbox, Send, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
 import { displayName } from "@/lib/human-text";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { api, type ChatAttachmentRef, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
-import { formatCredits, formatInteger } from "@/lib/format";
+import { formatCredits, formatInteger, formatTime } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
-import { ShardAvatar } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
@@ -23,6 +22,7 @@ import { ProfileAvatar } from "@/components/profile-avatar";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
+import { Avatar, photoSrc } from "@/components/ui/avatar";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -30,8 +30,8 @@ export function priceText(micro: number): string {
 
 const TABS: { value: ChatTab; icon: typeof MessagesSquare }[] = [
   { value: "own", icon: MessagesSquare },
-  { value: "out", icon: ArrowUpRight },
-  { value: "in", icon: ArrowDownLeft },
+  { value: "out", icon: Send },
+  { value: "in", icon: Inbox },
 ];
 
 export function ChatTabs({ value, onChange, waiting = 0 }: { value: ChatTab; onChange: (tab: ChatTab) => void; waiting?: number }) {
@@ -81,7 +81,7 @@ function PersonAvatar({ person, peer, online }: { person: TalkPerson | null; pee
   const name = displayName(person?.name);
   return (
     <span className="relative shrink-0">
-      {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-8 rounded-lg object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(name)} className="size-8 rounded-lg text-[11.5px]" />}
+      <Avatar seed={peer} name={name} src={photoSrc(person?.photo)} className="size-8 rounded-lg text-[11.5px]" />
       {online !== undefined && <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background", online ? "bg-success" : "bg-destructive")} />}
     </span>
   );
@@ -322,7 +322,7 @@ export function PeerMessage({ message, peer, name, person, specters }: { message
   const files = message.content.attachments ?? [];
   return (
     <li className="group flex gap-3">
-      {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="mt-0.5 size-7 shrink-0 rounded-full object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(shown)} className="mt-0.5 size-7 rounded-full text-[11px]" />}
+      <Avatar seed={peer} name={shown} src={photoSrc(person?.photo)} className="mt-0.5 size-7 rounded-full text-[11px]" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-[13px] font-semibold text-foreground/90">{shown}</span>
@@ -332,7 +332,7 @@ export function PeerMessage({ message, peer, name, person, specters }: { message
               {s}
             </span>
           ))}
-          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{new Date(message.createdAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatTime(message.createdAt)}</span>
         </div>
         {files.length > 0 && <ReceivedFiles items={files} at={message.createdAt} />}
         {text && text !== "…" && <div className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{text}</div>}
@@ -354,7 +354,7 @@ export function ThreadEmpty({ kind, person, peer, specters, me, chosen = [], onC
     <div className="mx-auto w-full max-w-2xl space-y-4 py-6">
       <div className="flex items-center gap-3.5">
         <span className="relative shrink-0">
-          {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-14 rounded-2xl object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={peer} initial={initialOf(name)} className="size-14 rounded-2xl text-[19px]" />}
+          <Avatar seed={peer} name={name} src={photoSrc(person?.photo)} className="size-14 rounded-2xl text-[19px]" />
           {kind === "h2a" && specters !== null && <span role="img" aria-label={online ? t.chat.collective.inspect.online : t.chat.collective.inspect.offline} title={online ? t.chat.collective.inspect.online : t.chat.collective.inspect.offline} className={cn("absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-background", online ? "bg-success" : "bg-destructive")} />}
         </span>
         <div className="min-w-0 flex-1">

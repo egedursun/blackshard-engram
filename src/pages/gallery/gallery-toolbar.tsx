@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
+import { SubTabs } from "@/components/ui/sub-tabs";
 import {
   NO_DATE,
   SORT_KEYS,
@@ -36,7 +37,6 @@ const MEDIA_ICONS = { photos: Images, videos: Film, audio: AudioLines } as const
 const SOURCE_ICONS: Record<Exclude<TabKey, "standalone">, LucideIcon> = { all: LayoutGrid, answers: MessagesSquare, memories: BookHeart, writings: ScrollText, experiences: Waves, people: Contact };
 
 export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onAdd }: Props) {
-  const mediaRefs = useRef<Partial<Record<MediaTab, HTMLButtonElement | null>>>({});
   const sourceRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
   const { tab } = view;
   const [more, setMore] = useState(false);
@@ -48,15 +48,6 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
     if (e.key === "Home") return 0;
     if (e.key === "End") return length - 1;
     return null;
-  }
-
-  function onMediaKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const next = step(e, index, MEDIA_TABS.length);
-    if (next === null) return;
-    e.preventDefault();
-    const key = MEDIA_TABS[next];
-    onChange({ media: key, partFilter: "", year: "" });
-    mediaRefs.current[key]?.focus();
   }
 
   function onSourceKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -74,38 +65,17 @@ export function GalleryToolbar({ view, mediaCounts, counts, years, onChange, onA
   return (
     <div className="flex flex-col gap-4 border-b border-border/60 pt-4">
       <div className="flex flex-col gap-3 border-b border-border/60 md:flex-row md:items-end md:justify-between md:gap-6">
-        <div role="tablist" aria-label={t.gallery.mediaTabsLabel} className="flex min-w-0 gap-x-7 overflow-x-auto [scrollbar-width:none] max-md:gap-x-1">
-          {MEDIA_TABS.map((m, i) => {
-            const active = m === view.media;
-            const Icon = MEDIA_ICONS[m];
-            return (
-              <button
-                key={m}
-                ref={(el) => {
-                  mediaRefs.current[m] = el;
-                }}
-                role="tab"
-                id={`gallery-media-${m}`}
-                aria-selected={active}
-                aria-controls="gallery-panel"
-                tabIndex={active ? 0 : -1}
-                type="button"
-                onClick={() => onChange({ media: m, partFilter: "", year: "" })}
-                onKeyDown={(e) => onMediaKeyDown(e, i)}
-                className={cn(
-                  "-mb-px flex shrink-0 cursor-pointer items-center gap-2.5 rounded-t-md border-b-2 pb-3.5 text-[15px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:flex-1 max-md:justify-center max-md:gap-1.5 max-md:text-[14px]",
-                  active ? "border-brand-violet font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Icon className={cn("size-4 max-md:hidden", active ? "text-brand-lavender" : "text-muted-foreground")} />
-                {t.gallery.mediaTabs[m]}
-                <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] tabular-nums", active ? "bg-brand-violet/15 text-brand-lavender" : "bg-accent text-muted-foreground")}>
-                  {formatInteger(mediaCounts[m])}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <SubTabs
+          size="lg"
+          phoneFill
+          label={t.gallery.mediaTabsLabel}
+          value={view.media}
+          onChange={(media) => onChange({ media, partFilter: "", year: "" })}
+          idPrefix="gallery-media"
+          controls="gallery-panel"
+          className="border-b-0"
+          tabs={MEDIA_TABS.map((m) => ({ value: m, label: t.gallery.mediaTabs[m], icon: MEDIA_ICONS[m], count: mediaCounts[m] }))}
+        />
         <Button size="sm" onClick={onAdd} className="shrink-0 max-md:mb-3 max-md:w-full md:mb-2.5 md:self-end">
           <AddIcon /> {t.gallery.addMemory[view.media]}
         </Button>

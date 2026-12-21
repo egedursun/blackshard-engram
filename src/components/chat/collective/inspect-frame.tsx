@@ -2,18 +2,17 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ScanSearch, UserX } from "lucide-react";
 
 import { t } from "@/i18n";
-import { initialOf } from "@/lib/people";
 import { api, type ChatToolBlock, type SearchPrestige, type SpecterKind } from "@/lib/api";
 import { formatCredits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Markdown } from "@/components/chat/markdown";
 import { parseJson } from "@/components/chat/trace/tool-results";
-import { ShardAvatar } from "@/components/icons";
 import { SpecterArt } from "@/pages/collective/specter-art";
 import { useProfiles } from "@/pages/collective/use-specters";
 import { CopyId, TalkInPerson, PrestigeBadge, describeSpecter, shortId, specterTitle, useLive } from "./shared";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
+import { Avatar } from "@/components/ui/avatar";
 
 export interface Seen {
   id: string;
@@ -158,7 +157,7 @@ function PersonView({ person, photo, order, animate, open, onToggle }: { person:
           {photo ? (
             <img src={photo} alt="" className="size-8 rounded-lg object-cover ring-1 ring-inset ring-white/10" />
           ) : named ? (
-            <ShardAvatar seed={person.id} initial={initialOf(named)} className="size-8 rounded-lg text-[11.5px]" />
+            <Avatar seed={person.id} name={named} className="size-8 rounded-lg text-[11.5px]" />
           ) : (
             <span className="grid size-8 place-items-center rounded-lg bg-muted/40 text-muted-foreground ring-1 ring-inset ring-border/60">
               <UserX className="size-4" />

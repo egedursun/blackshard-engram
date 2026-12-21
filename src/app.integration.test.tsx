@@ -172,6 +172,7 @@ describe("users", () => {
       },
     });
     expect(await screen.findByText("Kullanıcılar okunamadı.")).toBeInTheDocument();
-    expect(screen.getByText(t.profiles.users.emptyTitle)).toBeInTheDocument();
+    expect(screen.getByText(t.profiles.users.loadFailed)).toBeInTheDocument();
+    expect(screen.queryByText(t.profiles.users.emptyTitle)).not.toBeInTheDocument();
   });
 });

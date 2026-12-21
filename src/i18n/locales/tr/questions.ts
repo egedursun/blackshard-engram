@@ -71,7 +71,7 @@ export const questions = {
       discard: "Vazgeç",
       revert: "Özgün metne dön",
       save: "Metni kaydet",
-      shortcut: (keys: string) => `${keys} ile de kaydedebilirsin.`,
+      saveKeys: (keys: string) => `${keys} ile kaydet`,
       draftRestored: "Kaydedilmemiş metnin geri yüklendi. Kaydedebilir ya da vazgeçebilirsin.",
     },
     confirm: {

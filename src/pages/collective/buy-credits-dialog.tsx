@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { CreditChip, Price, formatUsd } from "./credit-chip";
 import { dailyMicro } from "./use-collective";
 import { RULES } from "@/lib/rules.generated";
+import { LoadError } from "@/components/ui/load-error";
+import { Delayed, TileSkeleton } from "@/components/ui/skeleton";
 
 type Step = { kind: "choose" } | { kind: "checkout"; purchase: CollectivePurchase } | { kind: "paid"; credits: number } | { kind: "failed"; unverified: boolean };
 
@@ -194,6 +196,7 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
   const [step, setStep] = useState<Step>({ kind: "choose" });
   const [amount, setAmount] = useState("100");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [prices, setPrices] = useState<CollectivePrices | null>(null);
   const [size, setSize] = useState<number | null>(null);
   const action = useAction();
@@ -226,7 +229,7 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
     return () => {
       cancelled = true;
     };
-  }, [open, clear, joining]);
+  }, [open, clear, joining, attempt]);
 
   const best = useMemo(() => {
     if (!offer?.packages.length) return null;
@@ -281,8 +284,12 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
 
           {step.kind === "choose" && (
             <div className="mt-6 space-y-5">
-              {loadError && <p className="text-[12.5px] text-destructive">{loadError}</p>}
-              {!offer && !loadError && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
+              {loadError && <LoadError compact title={t.ui.loadError.section} detail={loadError} onRetry={() => setAttempt((n) => n + 1)} className="py-6" />}
+              {!offer && !loadError && (
+                <Delayed>
+                  <TileSkeleton count={3} />
+                </Delayed>
+              )}
               {offer?.checkout === "unavailable" && <p className="rounded-xl bg-background/50 px-4 py-3 text-[13px] text-muted-foreground ring-1 ring-inset ring-border/70">{B.unavailable}</p>}
               {offer && offer.checkout !== "unavailable" && (
                 <>

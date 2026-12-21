@@ -6,8 +6,6 @@ import { displayName } from "@/lib/human-text";
 import { t } from "@/i18n";
 import type { ChatSession, Prestige, TalkPerson } from "@/lib/api";
 import { StandingPill } from "@/components/chat/collective/rating";
-import { initialOf } from "@/lib/people";
-import { ShardAvatar } from "@/components/icons";
 import { formatRelative } from "@/lib/format";
 import { sessionTitle } from "@/lib/use-connections";
 import { cn } from "@/lib/utils";
@@ -20,6 +18,7 @@ import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { groupSessions } from "./helpers";
 import { FadeScroll } from "@/components/layout/page";
+import { Avatar, photoSrc } from "@/components/ui/avatar";
 
 function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
   return (
@@ -129,7 +128,7 @@ const SessionItem = memo(function SessionItem({
             <span className={cn(session.thread && "flex items-start gap-2.5")}>
               {session.thread && session.peer && (
                 <span className="mt-0.5 shrink-0">
-                  {person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className="size-9 rounded-lg object-cover ring-1 ring-inset ring-white/10" /> : <ShardAvatar seed={session.peer} initial={initialOf(person?.name || shown)} className="size-9 rounded-lg text-[12px]" />}
+                  <Avatar seed={session.peer} name={person?.name || shown} src={photoSrc(person?.photo)} className="size-9 rounded-lg text-[12px]" />
                 </span>
               )}
               <span className="block min-w-0 flex-1">

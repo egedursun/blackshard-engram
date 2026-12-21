@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Scale, Server, ShieldAlert, ShieldCheck, Smartphone, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
-import { locale, t } from "@/i18n";
-import { formatCredits, formatLedgerCredits, formatInteger } from "@/lib/format";
+import { t } from "@/i18n";
+import { formatCredits, formatInteger, formatLedgerCredits, formatShortDate, formatTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
@@ -69,7 +69,7 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
   const C = t.collective.credit;
   const style = KIND_STYLE[item.kind] ?? KIND_STYLE.unknown;
   const Icon = style.icon;
-  const time = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(item.at);
+  const time = formatTime(item.at);
   const owner = item.copy ? (item.copy === profileId ? C.thisProfile : C.copyOf(shortId(item.copy))) : null;
   return (
     <li className="flex items-center gap-3.5 px-4 py-3">
@@ -105,10 +105,9 @@ function Ledger({ state, profileId }: { state: CollectiveState; profileId: strin
     listRef.current?.scrollTo({ top: 0 });
   }, [ledgerPage]);
   const groups = useMemo(() => {
-    const day = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" });
     const out: { label: string; items: CollectiveLedgerItem[] }[] = [];
     for (const item of ledger?.items ?? []) {
-      const label = day.format(item.at);
+      const label = formatShortDate(item.at);
       if (out.at(-1)?.label === label) out.at(-1)?.items.push(item);
       else out.push({ label, items: [item] });
     }

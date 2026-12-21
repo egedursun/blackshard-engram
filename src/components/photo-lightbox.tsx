@@ -308,7 +308,7 @@ export function PhotoLightbox({
                 {photo.caption ?? t.photos.noCaption}
               </Text>
               {question && (
-                <Text variant="caption" className="mt-1 font-mono">
+                <Text variant="caption" className="mt-1">
                   {questionNumber(photo.questionId)} · {question.text}
                 </Text>
               )}

@@ -4,15 +4,14 @@ import { ChevronRight, MessagesSquare, Paperclip } from "lucide-react";
 import { t } from "@/i18n";
 import { api, type AgentConversation, type ChatAttachmentRef, type ChatMessage, type ChatToolBlock, type TalkMessage } from "@/lib/api";
 import { formatCredits } from "@/lib/format";
-import { initialOf } from "@/lib/people";
 import { parseJson } from "@/components/chat/trace/tool-results";
-import { ShardAvatar } from "@/components/icons";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { Avatar, photoSrc } from "@/components/ui/avatar";
 
 const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
@@ -89,7 +88,7 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
   const spent = (conversation?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
   const specterText = specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
   if (block.status === "error") return null;
-  const avatar = (size: string) => (person?.photo ? <img src={`data:image/jpeg;base64,${person.photo}`} alt="" className={`${size} shrink-0 rounded-lg object-cover`} /> : <ShardAvatar seed={to || "?"} initial={initialOf(name)} className={`${size} rounded-lg text-[11.5px]`} />);
+  const avatar = (size: string) => <Avatar seed={to || "?"} name={name} src={photoSrc(person?.photo)} className={`${size} rounded-lg text-[11.5px]`} />;
   return (
     <>
       <section aria-label={C.title} className="max-w-2xl overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/60">

@@ -73,7 +73,7 @@ export const questions: Messages["questions"] = {
       discard: "Discard",
       revert: "Restore original",
       save: "Save text",
-      shortcut: (keys: string) => `You can also save with ${keys}.`,
+      saveKeys: (keys: string) => `${keys} to save`,
       draftRestored: "Your unsaved text was restored. Save it or discard it.",
     },
     confirm: {
