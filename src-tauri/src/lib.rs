@@ -150,6 +150,7 @@ pub fn run() {
             commands::account::quit_now,
             commands::account::update_birth_date,
             commands::account::update_gender,
+            commands::account::update_name,
             commands::speech::model_status,
             commands::speech::download_model,
             commands::speech::download_stop,

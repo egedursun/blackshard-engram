@@ -28,6 +28,7 @@ export const profileApi = {
   setProfileLanguage: (language: string) => call<Profile>("set_profile_language", { language }),
   updateBirthDate: (date: string) => call<Profile>("update_birth_date", { date }),
   updateGender: (gender: Gender) => call<Profile>("update_gender", { gender }),
+  updateName: (name: string) => call<Profile>("update_name", { name }),
   signIn: (profileId: string, password: string) => call<Profile>("sign_in", { profileId, password }),
   changePassword: (current: string, next: string) => call<Profile>("change_password", { current, next }),
   signOut: () => call<void>("sign_out"),

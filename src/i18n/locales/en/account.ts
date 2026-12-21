@@ -11,6 +11,9 @@ export const account: Messages["account"] = {
   },
   info: {
     title: "Details",
+    name: "Name",
+    nameHint: "Your digital clone knows itself by this name. You can change it here.",
+    nameEditHint: "This name shows on the sign-in screen, in chats, on the Collective and on your phone.",
     birthDate: "Date of birth",
     birthPlaceholder: "Pick your date of birth",
     birthEditHint: "Sets when your memories begin. It can't be later than your earliest memory.",

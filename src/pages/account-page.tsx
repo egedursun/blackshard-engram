@@ -14,6 +14,7 @@ import { NewPasswordFields, PasswordInput, newPasswordValid } from "@/components
 import { DeleteProfileDialog } from "@/components/profile/delete-profile-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
@@ -193,6 +194,10 @@ function PasswordSection({ onChanged }: { onChanged: (p: Profile) => void }) {
 export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, onOpenFace, onOpenAfter }: Props) {
   const data = useDataStats();
   const scrollRef = useScrollMemory<HTMLDivElement>(`blackshard.scroll.${profile.id}.account`);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(profile.displayName);
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [editingBirth, setEditingBirth] = useState(false);
   const [birthDraft, setBirthDraft] = useState(profile.birthDate ?? "");
   const [savingBirth, setSavingBirth] = useState(false);
@@ -204,6 +209,22 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
   const [savingLanguage, setSavingLanguage] = useState(false);
   const genderSave = useAction();
   const initial = initialOf(profile.displayName);
+
+  async function saveName(event?: FormEvent) {
+    event?.preventDefault();
+    const next = nameDraft.trim();
+    if (!next || next === profile.displayName || savingName) return;
+    setSavingName(true);
+    setNameError(null);
+    try {
+      onProfileChange(await api.updateName(next));
+      setEditingName(false);
+    } catch (err) {
+      setNameError(toBackendError(err).message);
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   async function saveBirth() {
     if (!birthDraft || savingBirth) return;
@@ -253,6 +274,74 @@ export function AccountPage({ profile, onProfileChange, onSignedOut, faceReady, 
         <IdentityCard profile={profile} initial={initial} />
 
         <Section title={t.account.info.title}>
+          {editingName ? (
+            <form onSubmit={(event) => void saveName(event)} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-border/50 py-4">
+              <div className="min-w-0 flex-1 basis-56 space-y-1">
+                <Text variant="label">{t.account.info.name}</Text>
+                <Text variant="caption">{t.account.info.nameEditHint}</Text>
+                {nameError && (
+                  <Alert tone="destructive" onDismiss={() => setNameError(null)} className="mt-2">
+                    {nameError}
+                  </Alert>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <Input
+                  aria-label={t.account.info.name}
+                  value={nameDraft}
+                  onChange={(event) => setNameDraft(event.target.value)}
+                  maxLength={256}
+                  autoFocus
+                  onFocus={(event) => event.currentTarget.select()}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Escape" || savingName) return;
+                    event.preventDefault();
+                    setEditingName(false);
+                    setNameError(null);
+                    setNameDraft(profile.displayName);
+                  }}
+                  className="w-52"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={savingName}
+                  onClick={() => {
+                    setEditingName(false);
+                    setNameError(null);
+                    setNameDraft(profile.displayName);
+                  }}
+                >
+                  {t.common.cancel}
+                </Button>
+                <Button type="submit" size="sm" disabled={!nameDraft.trim() || nameDraft.trim() === profile.displayName || savingName}>
+                  {savingName && <Loader2 className="animate-spin" />} {t.common.save}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex items-center justify-between gap-6 border-b border-border/50 py-4">
+              <div className="min-w-0 space-y-1">
+                <Text variant="label">{t.account.info.name}</Text>
+                <Text variant="caption">{t.account.info.nameHint}</Text>
+              </div>
+              <div className="flex min-w-0 shrink items-center gap-4">
+                <Text variant="body" className="truncate text-[14px]">{profile.displayName}</Text>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => {
+                    setNameDraft(profile.displayName);
+                    setEditingName(true);
+                  }}
+                >
+                  <Pencil /> {t.common.edit}
+                </Button>
+              </div>
+            </div>
+          )}
           <ProfilePhotoRow profileId={profile.id} faceReady={faceReady} onOpenFace={onOpenFace} />
           {editingBirth ? (
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-border/50 py-4">

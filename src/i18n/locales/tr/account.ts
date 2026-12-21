@@ -9,6 +9,9 @@ export const account = {
   },
   info: {
     title: "Bilgiler",
+    name: "Ad",
+    nameHint: "Dijital ikizin kendini bu adla tanır. Buradan değiştirebilirsin.",
+    nameEditHint: "Giriş ekranında, sohbetlerde, Collective'de ve telefonda bu ad görünür.",
     birthDate: "Doğum tarihi",
     birthPlaceholder: "Doğum tarihini seç",
     birthEditHint: "Anıların başlangıcını belirler. En eski anıdan sonra olamaz.",
