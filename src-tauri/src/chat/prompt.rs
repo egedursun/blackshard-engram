@@ -205,7 +205,7 @@ fn memory_values(data: &UserData, viewer: Option<&Viewer>, tools_on: bool) -> Ap
         None => (String::new(), String::new()),
         Some(viewer) => {
             let digest = if memory { crate::agent::digest(&*data.conn()?, viewer)? } else { String::new() };
-            let unsure = memory && tools_on && viewer.present && crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled && e.tool_enabled("find_people")) && crate::agent::person::unsure(&*data.conn()?, viewer)?;
+            let unsure = memory && tools_on && viewer.present && crate::tools::registry::find(data, crate::tools::registry::MEMORY).is_ok_and(|e| e.tool_enabled(crate::agent::tools::SPEAKER)) && crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled && e.tool_enabled("find_people")) && crate::agent::person::unsure(&*data.conn()?, viewer)?;
             let speaker = match (viewer.session.as_deref(), viewer.speaker.as_deref()) {
                 (_, Some(name)) => {
                     let with = crate::t!("ai.agent.prompt.talking_with", name = data.conn().ok().and_then(|c| crate::collective::threads::name_of(&c, name)).unwrap_or_else(|| name.to_string()));
