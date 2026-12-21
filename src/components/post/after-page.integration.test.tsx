@@ -9,6 +9,7 @@ import { post, postBackend } from "@/test/post-fixtures";
 import { prefs } from "@/lib/utils";
 
 import { AfterPage, headline } from "./after-page";
+import { RecordOwner } from "./post-meta";
 import { KesitArea } from "./kesit-area";
 import { kesitOpenKey } from "./kesit";
 import { SplitPage } from "@/components/layout/page";
@@ -53,7 +54,8 @@ describe.each(["tr", "en"] as const)("after the clone (%s)", (lang) => {
     expect(within(confirm).getByText(t.post.actions.removeBody)).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: t.post.actions.remove }));
     await waitFor(() => expect(screen.getByText(t.post.kinds.memory.count(1))).toBeInTheDocument());
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(t.post.kinds.memory.newTitle);
+    await waitFor(() => expect(within(screen.getByRole("listbox")).getByRole("option", { name: /Komşunun kedisi/ })).toHaveAttribute("aria-selected", "true"));
+    expect(screen.getByRole("heading", { level: 2 })).not.toHaveTextContent(t.post.kinds.memory.newTitle);
 
     await user.click(screen.getAllByRole("button", { name: t.post.kinds.memory.newTitle })[0]);
     expect(screen.getByText(t.post.fields.whenHint)).toBeInTheDocument();
@@ -110,6 +112,26 @@ describe("after the clone, other kinds", () => {
     expect(screen.queryByRole("textbox", { name: t.post.fields.body })).not.toBeInTheDocument();
     expect(screen.getByText(t.post.fields.uncategorizedHint)).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: t.writings.categories.not.label })).not.toBeInTheDocument();
+  });
+
+  test("the owner's own records wear the owner's avatar, and the forgotten list sits under the list", async () => {
+    setDeviceLanguage("tr");
+    postBackend([post("memory", 3, { body: "Kendi notum", speaker: null, source: "owner" }), post("memory", 4, { body: "Ayşe anlattı", speaker: "Ayşe" })]);
+    const user = userEvent.setup();
+    render(
+      <RecordOwner.Provider value={{ id: "p1", name: "Ege" }}>
+        <AfterPage kinds={["memory"]} people={[]} />
+      </RecordOwner.Provider>,
+    );
+    const list = within(await screen.findByRole("listbox"));
+    const mine = list.getByRole("option", { name: /Kendi notum/ });
+    expect(within(mine).getByText(t.human.you)).toBeInTheDocument();
+    expect(within(mine).getByText("E")).toBeInTheDocument();
+    expect(within(list.getByRole("option", { name: /Ayşe anlattı/ })).getByText("A")).toBeInTheDocument();
+    const forgotten = screen.getByRole("button", { name: new RegExp(t.post.list.forgotten(0).replace(/[()]/g, ".")) });
+    expect(forgotten.previousElementSibling).toBe(screen.getByRole("listbox"));
+    await user.click(forgotten);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   test("headlines fall back sensibly", () => {

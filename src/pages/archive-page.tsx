@@ -20,7 +20,7 @@ import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
 import { LoadError } from "@/components/ui/load-error";
 import { NoResults } from "@/components/ui/no-results";
-import { Delayed, GridSkeleton } from "@/components/ui/skeleton";
+import { GridSkeleton } from "@/components/ui/skeleton";
 
 export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileId: string; onOpenChat: (sessionId: string) => void; onOpenWriting?: (artifactId: string) => void }) {
   const A = t.archive;
@@ -160,9 +160,7 @@ export function ArchivePage({ profileId, onOpenChat, onOpenWriting }: { profileI
           {error && !page ? (
             <LoadError title={A.loadFailed} detail={error} onRetry={() => void reload()} />
           ) : waiting ? (
-            <Delayed>
-              <GridSkeleton count={8} className="lg:grid-cols-4" />
-            </Delayed>
+            <GridSkeleton count={8} className="gap-x-3 gap-y-6 md:gap-x-4 md:gap-y-6 lg:grid-cols-4" />
           ) : items.length === 0 && active ? (
             <NoResults noun={t.common.nouns.item} total={sideCounts?.[view.side]} filtered={Boolean(view.person || view.source)} onClear={resetFilters} className={cn(loading && "opacity-50")} />
           ) : items.length === 0 ? (

@@ -64,6 +64,7 @@ import { ArchivePage, AutomationPage, CollectivePage, BodyPage, ChatPage, DnaPag
 import type { PeopleTab } from "@/pages/people-page";
 import { notifyPeopleChanged, onPeopleChanged } from "@/lib/people";
 import { MediaProvider, type MediaStore } from "@/lib/media-context";
+import { RecordOwner } from "@/components/post/post-meta";
 import { openGalleryTab } from "@/pages/gallery/gallery-view";
 import { errorText } from "@/lib/use-action";
 import { InlineError } from "@/components/ui/inline-error";
@@ -313,6 +314,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
     });
   }, [track]);
 
+  const recordOwner = useMemo(() => ({ id: profile.id, name: profile.displayName }), [profile.id, profile.displayName]);
   const mediaStore = useMemo<MediaStore>(
     () => ({
       media,
@@ -573,6 +575,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
   return (
     <MediaProvider value={mediaStore}>
     <BrainProvider key={profile.id} onGoTo={goToRegion}>
+    <RecordOwner.Provider value={recordOwner}>
     <div className="relative flex h-full flex-col md:flex-row">
       <Aurora />
       <a href="#main-content" className="sr-only z-[300] rounded-lg bg-popover px-4 py-2.5 text-[13px] font-medium text-foreground shadow-lg ring-2 ring-ring outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
@@ -925,6 +928,7 @@ export function AppShell({ profile, onProfileChange, onSignedOut }: Props) {
         }}
       />
     </div>
+    </RecordOwner.Provider>
     </BrainProvider>
     </MediaProvider>
   );
