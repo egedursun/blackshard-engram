@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, FolderOpen, ListX, Loader2, Save, X } from "lucide-react";
+import { ArrowLeft, FolderOpen, ListX, Save, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, fileUrl, toBackendError, type ArchiveItem } from "@/lib/api";
@@ -11,6 +11,7 @@ import { itemIcon, kindName } from "@/pages/archive/archive-card";
 import { SentBody, SongBody } from "@/pages/archive/archive-detail";
 import type { ArtifactPanel } from "./use-artifact-panel";
 import { isRemote } from "@/lib/preview-flag";
+import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
 
 export function MadeIcon({ item, className }: { item: ArchiveItem; className?: string }) {
   const Icon = itemIcon(item);
@@ -98,8 +99,10 @@ export function MadeView({ id, panel }: { id: string; panel: ArtifactPanel }) {
         </IconButton>
       </header>
       {item === undefined && !error ? (
-        <div className="grid flex-1 place-items-center" role="status" aria-label={L.loading}>
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
+        <div className="flex-1 p-5">
+          <Delayed>
+            <BlockSkeleton />
+          </Delayed>
         </div>
       ) : !item ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">

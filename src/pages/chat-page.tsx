@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
-import { ArrowDown, History, Library, Link2, Loader2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
+import { ArrowDown, History, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import { t } from "@/i18n";
@@ -62,6 +62,7 @@ import { takeSettingsRequest } from "@/lib/settings-request";
 import { useAction } from "@/lib/use-action";
 import { LoadNotice } from "@/components/ui/load-error";
 import { initialOf } from "@/lib/people";
+import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
 export function ChatPage({
   profileId,
@@ -514,9 +515,9 @@ export function ChatPage({
                 {showConnect ? (
                   <ConnectGuide name={name} onConnect={() => openSettings("connection")} />
                 ) : chat.loading && messages.length === 0 ? (
-                  <div className="flex justify-center py-24" role="status" aria-label={P.loading}>
-                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                  </div>
+                  <Delayed>
+                    <ListSkeleton rows={4} lines={2} lead className="py-6" />
+                  </Delayed>
                 ) : messages.length === 0 && threadKind && activeSession?.peer ? (
                   <ThreadEmpty kind={threadKind} person={threadPerson} peer={activeSession.peer} specters={thread?.specters ?? null} me={{ name, seed: profileId }} chosen={thread?.chosen ?? []} onChoose={thread?.choose} />
                 ) : messages.length === 0 && activeSession?.connection ? (

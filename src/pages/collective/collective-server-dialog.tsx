@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { InlineError } from "@/components/ui/inline-error";
 import { Input } from "@/components/ui/input";
 import { hostOf, serverChanged, useCollectiveServer } from "./use-server";
+import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
 type Choice = "official" | "custom";
 
@@ -135,7 +136,9 @@ export function CollectiveServerDialog({ open, onClose, onSaved }: { open: boole
           </div>
 
           {!server ? (
-            <Loader2 className="mt-6 size-5 animate-spin text-muted-foreground" />
+            <Delayed>
+              <PanelSkeleton lines={3} className="mt-6" />
+            </Delayed>
           ) : (
             <form onSubmit={(e) => void test(e)} className="mt-6 space-y-4">
               {server.defaultUrl && (
