@@ -67,6 +67,7 @@ impl<R: Runtime> Labeller<'_, R> {
         let mut open = units;
         let mut flaws: BTreeMap<usize, Flaw> = BTreeMap::new();
         let mut answered = false;
+        let mut unanswered = false;
         let mut last_error = String::new();
         for attempt in 0..=label::RETRIES {
             if self.stopped() {
@@ -87,10 +88,11 @@ impl<R: Runtime> Labeller<'_, R> {
             }
             if !outcome.ok {
                 last_error = outcome.error.unwrap_or_else(|| crate::t!("core.engrave.no_answer"));
-                flaws.clear();
+                unanswered = true;
                 continue;
             }
             answered = true;
+            unanswered = false;
             let read = label::read(&answer, open.len());
             let mut next = Vec::new();
             let mut next_flaws = BTreeMap::new();
@@ -120,7 +122,7 @@ impl<R: Runtime> Labeller<'_, R> {
                 return;
             }
         }
-        if !answered {
+        if !answered || unanswered {
             self.unreachable(last_error);
             return;
         }
@@ -416,6 +418,21 @@ mod tests {
         let good = gateway(all_valid(&[]));
         assert_eq!(rig.run(&good.base, 4), None);
         assert_eq!(good.served.load(Ordering::SeqCst), 1, "the next run continues from the remaining paragraph");
+        assert_eq!(rig.progress().pending, 0);
+    }
+
+    #[test]
+    fn a_model_that_stops_answering_after_an_invalid_reply_leaves_the_paragraph_pending_not_skipped() {
+        let rig = Rig::new("style-transport");
+        rig.memory(&paragraphs(2));
+        let gate = gateway(Arc::new(|_: &str, n| (n == 0).then(|| json!({ "1": ["ENI-01.1"], "2": ["TNM-03.1", "TNM-03.3"] }).to_string())));
+        let failure = rig.run(&gate.base, 1).expect("the run pauses with a reason");
+        assert!(failure.contains(&crate::i18n::t_in(Lang::Tr, "core.engrave.style_section")), "{failure}");
+        assert_eq!(gate.served.load(Ordering::SeqCst), 1 + label::RETRIES);
+        assert_eq!(rig.progress(), store::Progress { labelled: 1, total: 2, skipped: 0, pending: 1, calls: 1 }, "a missing answer is not an invalid one");
+        let good = gateway(all_valid(&[]));
+        assert_eq!(rig.run(&good.base, 2), None);
+        assert_eq!(good.served.load(Ordering::SeqCst), 1, "the next run labels the paragraph");
         assert_eq!(rig.progress().pending, 0);
     }
 
