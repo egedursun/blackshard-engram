@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ChevronDown, Plus } from "lucide-react";
 
-import { api, toBackendError, type Experience, type ExperienceSegment, type ExperienceSpeaker, type PersonRecord, type PostCounts, type PostItem, type PostKind, type PostSort, type PostSourceFilter } from "@/lib/api";
+import { api, toBackendError, type Experience, type ExperienceSegment, type ExperienceSpeaker, type PostCounts, type PostItem, type PostKind, type PostSort, type PostSourceFilter } from "@/lib/api";
 import { Dialogue } from "@/components/experience/dialogue";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -32,7 +32,6 @@ const OWNER = "\u0001owner";
 
 export interface AfterProps {
   kinds: PostKind[];
-  people: PersonRecord[];
   birthDate?: string | null;
   onOpenChat?: (sessionId: string) => void;
   onOpenArchive?: (artifactId: string) => void;
@@ -172,7 +171,7 @@ function countOf(c: PostCounts, kind: PostKind): number {
   return { memory: c.memories, writing: c.writings, anecdote: c.anecdotes, person: c.people, experience: c.experiences }[kind];
 }
 
-export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenArchive, onOpenSnapshot, initialKey = null }: AfterProps) {
+export function AfterPage({ kinds, birthDate = null, onOpenChat, onOpenArchive, onOpenSnapshot, initialKey = null }: AfterProps) {
   const today = useToday();
   const phone = useIsPhone();
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
@@ -406,7 +405,6 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
         key={`new-${kind}`}
         kind={kind}
         item={null}
-        people={people}
         birthDate={birthDate}
         today={today}
         onSaved={(item) => void load().then(() => setSelected(item.key))}
@@ -421,7 +419,7 @@ export function AfterPage({ kinds, people, birthDate = null, onOpenChat, onOpenA
         onOpenChat={onOpenChat}
         action={dated(detail.kind) ? <WhenControl value={detail.dateSpec} birthDate={birthDate} today={today} busy={false} onChange={(spec) => void changeWhen(detail, spec)} /> : undefined}
       />
-      <PostForm dock={dock} key={detail.key} kind={kind} item={detail} people={people} birthDate={birthDate} today={today} onSaved={(item) => setDetail(item)} onCancel={() => undefined} onRemove={() => setRemoving(true)} onOpenArchive={onOpenArchive} onOpenSnapshot={onOpenSnapshot} />
+      <PostForm dock={dock} key={detail.key} kind={kind} item={detail} birthDate={birthDate} today={today} onSaved={(item) => setDetail(item)} onCancel={() => undefined} onRemove={() => setRemoving(true)} onOpenArchive={onOpenArchive} onOpenSnapshot={onOpenSnapshot} />
       {detail.kind === "experience" && <Transcript item={detail} />}
     </div>
   ) : selected ? (

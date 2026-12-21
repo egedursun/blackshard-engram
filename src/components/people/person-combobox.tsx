@@ -1,42 +1,157 @@
-import { useCallback } from "react";
-import { UserPlus } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { Check, Loader2, Plus, Tag, UserPlus } from "lucide-react";
 
-import { api, type PersonRecord } from "@/lib/api";
-import { Combobox } from "@/components/ui/combobox";
+import { api, toBackendError, type Photo, type PersonRecord } from "@/lib/api";
+import { EMPTY_PERSON, subtitle } from "@/lib/people";
+import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ComboPanel, Combobox, type ComboPinned } from "@/components/ui/combobox";
 import { PersonAvatar } from "@/components/people/person-avatar";
 
-function context(p: PersonRecord): string {
-  return [p.relation, p.organization].filter(Boolean).join(" · ");
+export const PersonPhotos = createContext<ReadonlyMap<string, Photo>>(new Map());
+
+const known = new Map<string, PersonRecord>();
+
+function remember(person: PersonRecord): PersonRecord {
+  known.set(person.id, person);
+  return person;
 }
 
-function Line({ person }: { person: PersonRecord }) {
-  const sub = context(person);
+async function searchPeople(query: string, offset: number, limit: number) {
+  const page = await api.peopleSearch(query, offset, limit);
+  page.items.forEach(remember);
+  return page;
+}
+
+export function usePerson(id: string | null | undefined): PersonRecord | null {
+  const [person, setPerson] = useState<PersonRecord | null>(() => (id ? (known.get(id) ?? null) : null));
+  useEffect(() => {
+    if (!id) {
+      setPerson(null);
+      return;
+    }
+    setPerson(known.get(id) ?? null);
+    let live = true;
+    void api.personGet(id).then(
+      (found) => live && setPerson(found ? remember(found) : null),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return person;
+}
+
+export function PersonLine({ person, selected = false }: { person: PersonRecord; selected?: boolean }) {
+  const photos = useContext(PersonPhotos);
+  const sub = subtitle(person);
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2.5">
-      <PersonAvatar id={person.id} name={person.name} className="size-8 text-[12px]" />
+      <PersonAvatar id={person.id} name={person.name} photo={photos.get(person.id)} className="size-8 rounded-full text-[12px]" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-medium text-foreground">{person.name}</span>
         {sub && <span className="block truncate text-[12px] text-muted-foreground">{sub}</span>}
       </span>
+      {selected && <Check className="size-4 shrink-0 text-brand-cyan" aria-hidden="true" />}
     </span>
   );
 }
 
 export function PersonCombobox({ value, onChange, label, placeholder, noneLabel, onNone, disabled, className }: { value: PersonRecord | null; onChange: (person: PersonRecord | null) => void; label: string; placeholder: string; noneLabel?: string; onNone?: () => void; disabled?: boolean; className?: string }) {
-  const search = useCallback((query: string, offset: number, limit: number) => api.peopleSearch(query, offset, limit), []);
   return (
     <Combobox<PersonRecord>
       value={value}
       onChange={onChange}
-      search={search}
+      search={searchPeople}
       itemKey={(p) => p.id}
-      renderRow={(p) => <Line person={p} />}
-      renderValue={(p) => <Line person={p} />}
+      renderRow={(p) => <PersonLine person={p} selected={p.id === value?.id} />}
+      renderValue={(p) => <PersonLine person={p} />}
       label={label}
       placeholder={placeholder}
-      pinned={noneLabel ? [{ key: "none", label: noneLabel, icon: <UserPlus className="size-4" aria-hidden="true" />, onSelect: () => (onNone ?? (() => onChange(null)))() }] : []}
+      pinned={noneLabel ? [{ key: "none", label: noneLabel, icon: <UserPlus />, onSelect: () => (onNone ?? (() => onChange(null)))() }] : []}
       disabled={disabled}
       className={className}
+    />
+  );
+}
+
+export function PersonPicker({ selectedId, onPick, onCreated, onLabel, autoFocus, className }: { selectedId?: string | null; onPick: (person: PersonRecord) => void; onCreated: (person: PersonRecord) => void; onLabel?: (name: string) => void; autoFocus?: boolean; className?: string }) {
+  const L = t.people.picker;
+  const [creating, setCreating] = useState<string | null>(null);
+  const [relation, setRelation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const trailing = useCallback(
+    (query: string): ComboPinned[] => {
+      const name = query.replace(/\s+/g, " ").trim();
+      const out: ComboPinned[] = [];
+      if (name && name.length <= 120) out.push({ key: "create", label: L.create(name), icon: <Plus />, onSelect: () => setCreating(name) });
+      if (onLabel && name && name.length <= 80) out.push({ key: "label", label: L.labelOnly(name), hint: L.labelOnlyHint, icon: <Tag />, tone: "plain", onSelect: () => onLabel(name) });
+      return out;
+    },
+    [L, onLabel],
+  );
+
+  async function create(name: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const person = await api.personCreate({ ...EMPTY_PERSON, name, relation: relation.trim() || null });
+      onCreated(person);
+      onPick(person);
+    } catch (err) {
+      setError(toBackendError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (creating !== null) {
+    return (
+      <form
+        className={cn("space-y-3 rounded-xl bg-background/60 p-3.5 ring-1 ring-inset ring-border/70", className)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void create(creating);
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <PersonAvatar id="new" name={creating} className="size-9 rounded-full" />
+          <span className="min-w-0 truncate text-[14px] font-medium text-foreground">{creating}</span>
+        </div>
+        <Input autoFocus value={relation} onChange={(e) => setRelation(e.target.value)} placeholder={t.people.form.relationPlaceholder} aria-label={L.relationOptional} maxLength={80} className="h-9 text-[13.5px]" />
+        {error && <p className="text-[12px] text-destructive">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setCreating(null)} disabled={busy}>
+            {t.people.form.cancel}
+          </Button>
+          <Button type="submit" size="sm" disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" /> : <Plus />} {busy ? L.creating : L.add}
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <ComboPanel<PersonRecord>
+      search={searchPeople}
+      itemKey={(p) => p.id}
+      renderRow={(p) => <PersonLine person={p} selected={p.id === selectedId} />}
+      onChoose={onPick}
+      label={L.search}
+      searchPlaceholder={L.search}
+      trailing={trailing}
+      emptyText={L.empty}
+      noMatchText={L.empty}
+      autoFocus={autoFocus}
+      className={cn("overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/70", className)}
+      listClassName="max-h-72"
     />
   );
 }

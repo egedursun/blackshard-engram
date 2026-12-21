@@ -1,5 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Loader2, LocateFixed, Pencil, Trash2, UserRound, X } from "lucide-react";
+import { Check, Loader2, LocateFixed, Pencil, Trash2, UserPlus, UserRound, X } from "lucide-react";
 
 import { api, toBackendError, type Experience, type ExperienceSegment } from "@/lib/api";
 import { clockAt, speakerName, speakerTone } from "@/lib/experiences";
@@ -7,6 +7,7 @@ import { shortcutLabel } from "@/lib/platform";
 import { locale, t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { MenuButton } from "@/components/ui/menu-button";
 
 const PAGE = 250;
 
@@ -191,24 +192,19 @@ const Bubble = memo(function Bubble({
               <button type="button" onClick={() => setEditing(true)} aria-label={t.common.edit} title={t.common.edit} className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                 <Pencil className="size-3.5" />
               </button>
-              <label className="relative grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent/60 hover:text-foreground" title={t.experiences.dialogue.changeSpeaker}>
+              <MenuButton
+                label={t.experiences.dialogue.changeLineSpeaker}
+                title={t.experiences.dialogue.changeSpeaker}
+                align={mine ? "end" : "start"}
+                className="size-7 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                items={[
+                  ...(!self ? [{ key: "self", label: t.experiences.me, icon: <span className="size-2 rounded-full bg-brand-violet" />, checked: false, onSelect: () => void reassign("self") }] : []),
+                  ...experience.speakers.map((s) => ({ key: s.key, label: s.isSelf ? t.experiences.me : speakerName(s), icon: <span className={cn("size-2 rounded-full", speakerTone(experience.speakers, s.key).dot)} />, checked: segment.speaker === s.key, onSelect: () => void reassign(s.key) })),
+                  { key: "__new__", label: t.experiences.dialogue.newSpeaker, icon: <UserPlus className="size-3.5 text-brand-lavender" />, onSelect: () => void reassign("__new__") },
+                ]}
+              >
                 <UserRound className="size-3.5" />
-                <select
-                  value={segment.speaker ?? ""}
-                  onChange={(e) => void reassign(e.target.value)}
-                  aria-label={t.experiences.dialogue.changeLineSpeaker}
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                >
-                  {!segment.speaker && <option value="">{t.experiences.dialogue.chooseSpeaker}</option>}
-                  {!self && <option value="self">{t.experiences.me}</option>}
-                  {experience.speakers.map((s) => (
-                    <option key={s.key} value={s.key}>
-                      {speakerName(s)}
-                    </option>
-                  ))}
-                  <option value="__new__">{t.experiences.dialogue.newSpeaker}</option>
-                </select>
-              </label>
+              </MenuButton>
             </>
           )}
         </div>

@@ -38,7 +38,8 @@ pub fn search(rows: Vec<PersonRow>, query: &str, offset: usize, limit: usize) ->
     let mut found: Vec<(String, PersonRow)> = rows
         .into_iter()
         .filter_map(|p| {
-            let hay = fold(&[Some(p.name.as_str()), p.nickname.as_deref(), p.relation.as_deref(), p.organization.as_deref(), p.title.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" "));
+            let contacts = p.contacts.iter().flat_map(|c| [c.value.clone(), c.value.chars().filter(char::is_ascii_digit).collect()]).collect::<Vec<String>>().join(" ");
+            let hay = fold(&[Some(p.name.as_str()), p.nickname.as_deref(), p.relation.as_deref(), p.organization.as_deref(), p.title.as_deref(), Some(contacts.as_str())].into_iter().flatten().collect::<Vec<_>>().join(" "));
             words.iter().all(|w| hay.contains(w.as_str())).then(|| (fold(&p.name), p))
         })
         .collect();
@@ -51,6 +52,12 @@ pub fn search(rows: Vec<PersonRow>, query: &str, offset: usize, limit: usize) ->
 pub async fn people_search(state: State<'_, AppState>, query: Option<String>, offset: Option<usize>, limit: Option<usize>) -> AppResult<PeoplePage> {
     let tenant = state.active_data()?;
     blocking(move || Ok(search(people::list(&*tenant.conn()?)?, query.as_deref().unwrap_or(""), offset.unwrap_or(0), limit.unwrap_or(50)))).await
+}
+
+#[crate::command]
+pub async fn person_get(state: State<'_, AppState>, id: String) -> AppResult<Option<PersonRow>> {
+    let tenant = state.active_data()?;
+    blocking(move || people::get(&*tenant.conn()?, &id)).await
 }
 
 #[crate::command]
@@ -306,12 +313,14 @@ mod tests {
         let mut rows: Vec<PersonRow> = (0..10_000).map(|i| person(i, &format!("Kişi {i:05}"), None)).collect();
         rows.push(person(10_001, "Şükrü Çağlayan", Some("kuzenim")));
         rows.push(person(10_002, "Ayşe Öztürk", Some("komşum")));
+        rows[3].contacts.push(crate::people::Contact { kind: "phone".into(), label: None, value: "+90 532 111 22 33".into() });
         let page = search(rows.clone(), "", 9_990, 50);
         assert_eq!((page.total, page.items.len()), (10_002, 12));
         assert_eq!(search(rows.clone(), "sukru caglayan", 0, 50).items[0].name, "Şükrü Çağlayan");
         assert_eq!(search(rows.clone(), "KUZEN", 0, 50).items[0].name, "Şükrü Çağlayan");
         assert_eq!(search(rows.clone(), "ayse komsum", 0, 50).total, 1);
         assert_eq!(search(rows.clone(), "kisi 0001", 0, 5).total, 11);
+        assert_eq!(search(rows.clone(), "5321112233", 0, 5).items[0].name, "Kişi 00003");
         assert_eq!(search(rows, "yok böyle biri", 0, 5).total, 0);
     }
 

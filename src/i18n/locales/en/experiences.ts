@@ -149,7 +149,6 @@ export const experiences: Messages["experiences"] = {
     listenFromHere: "Listen from here",
     changeSpeaker: "Change speaker",
     changeLineSpeaker: "Change this line's speaker",
-    chooseSpeaker: "Choose a speaker",
     newSpeaker: "New speaker",
     speakerTbd: "Speaker not yet identified",
     title: "Conversation",
