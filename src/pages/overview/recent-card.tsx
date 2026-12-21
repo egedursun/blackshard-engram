@@ -103,10 +103,10 @@ export function RecentCard({ answers, memories, writings, onOpenQuestion, onOpen
                 className="flex w-full cursor-pointer flex-col gap-1.5 rounded-lg px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                  <span className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground tabular-nums">
                     <span className="truncate">{item.label}</span>
-                    {item.kind === "memory" && <span className="shrink-0 font-sans text-brand-lavender">{r.memory}</span>}
-                    {item.kind === "writing" && <span className="shrink-0 font-sans text-brand-cyan">{r.writing}</span>}
+                    {item.kind === "memory" && <span className="shrink-0 text-brand-lavender">{r.memory}</span>}
+                    {item.kind === "writing" && <span className="shrink-0 text-brand-cyan">{r.writing}</span>}
                   </span>
                   {item.status && (
                     <Badge variant="outline" className="shrink-0 gap-1.5 px-2 py-0 text-[11px]">

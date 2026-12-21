@@ -92,7 +92,7 @@ function GuideCard({ card, tone, wide, onNavigate }: { card: Card; tone: string;
       <ol className={cn("flex-1 space-y-2.5", wide ? "mt-5 md:mt-0" : "mt-5")}>
         {text.steps.map((step, i) => (
           <li key={step} className="flex gap-3 text-[13.5px] leading-6 text-foreground/85">
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-foreground/[0.06] font-mono text-[11px] text-muted-foreground ring-1 ring-inset ring-border">{i + 1}</span>
+            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-foreground/[0.06] text-[11px] font-medium text-muted-foreground tabular-nums ring-1 ring-inset ring-border">{i + 1}</span>
             {step}
           </li>
         ))}

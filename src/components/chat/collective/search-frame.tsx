@@ -48,7 +48,7 @@ function QueryBar({ query, typing, running, count }: { query: string; typing: bo
           <Search className="size-3.5" />
         )}
       </span>
-      <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground" aria-label={P.query}>
+      <p className="min-w-0 flex-1 truncate text-[12.5px] text-foreground" aria-label={P.query}>
         {query || <span className="text-muted-foreground">…</span>}
         {(typing || running) && <span aria-hidden="true" className="ml-px inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-caret bg-brand-lavender motion-reduce:animate-none" />}
       </p>

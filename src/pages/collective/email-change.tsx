@@ -40,7 +40,7 @@ function Flow({ current, onChanged, onClose }: { current: string; onChanged: (ma
             <Mail className="size-4 shrink-0 text-brand-lavender" aria-hidden="true" />
             <div className="min-w-0">
               <p className="text-[11.5px] text-muted-foreground">{E.currentLabel}</p>
-              <p className="font-mono text-[13.5px] text-foreground">{current}</p>
+              <p className="text-[13.5px] text-foreground [overflow-wrap:anywhere]">{current}</p>
             </div>
           </div>
           <p className="text-[13px] leading-6 text-muted-foreground">{E.currentBody}</p>
@@ -152,7 +152,7 @@ export function RecoveryEmailRow() {
         </span>
         <div className="min-w-0">
           <p className="text-[12px] text-muted-foreground">{E.title}</p>
-          <p className="font-mono text-[13.5px] text-foreground">{current ?? "—"}</p>
+          <p className="text-[13.5px] text-foreground [overflow-wrap:anywhere]">{current ?? "—"}</p>
         </div>
       </div>
       <Button variant="tinted" size="sm" onClick={() => setOpen(true)} disabled={!current}>

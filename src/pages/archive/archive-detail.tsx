@@ -300,7 +300,7 @@ function DrawingBody({ item }: { item: ArchiveItem }) {
             <span>{D.prompt}</span>
             <CopyText text={item.prompt} />
           </h3>
-          <p className="max-h-48 overflow-auto rounded-xl bg-background/40 px-3.5 py-3 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin" lang="en">
+          <p className="max-h-48 overflow-auto rounded-xl bg-background/40 px-3.5 py-3 text-[12.5px] leading-5 break-words whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin" lang="en">
             {item.prompt}
           </p>
         </section>
@@ -339,7 +339,7 @@ export function SongBody({ item }: { item: ArchiveItem }) {
             <span>{D.style}</span>
             <CopyText text={song.style} />
           </h3>
-          <p className="max-h-48 overflow-auto rounded-xl bg-background/40 px-3.5 py-3 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin" lang="en">
+          <p className="max-h-48 overflow-auto rounded-xl bg-background/40 px-3.5 py-3 text-[12.5px] leading-5 break-words whitespace-pre-wrap text-foreground/85 ring-1 ring-inset ring-border/60 scrollbar-thin" lang="en">
             {song.style}
           </p>
         </section>

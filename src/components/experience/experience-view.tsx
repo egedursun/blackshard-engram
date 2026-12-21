@@ -67,7 +67,7 @@ function WhenEditor({ experience, birthDate, onSaved, onClose }: { experience: E
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl bg-background/50 p-3 ring-1 ring-inset ring-border/60">
       <DateField label={t.experiences.when.date} value={date} onChange={setDate} min={birthDate ?? undefined} max={todayIso()} disabled={busy} size="sm" />
-      <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} disabled={busy} aria-label={t.experiences.when.startTime} className="h-8 w-[104px] font-mono text-[13px]" />
+      <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} disabled={busy} aria-label={t.experiences.when.startTime} className="h-8 w-[104px] text-[13px] tabular-nums" />
       <Button size="sm" onClick={() => void save()} disabled={busy || !date}>
         {busy ? <Loader2 className="animate-spin" /> : <Check />} {t.common.save}
       </Button>
