@@ -175,7 +175,7 @@ pub fn newer_than_app(path: &Path) -> bool {
 pub fn open(path: &Path) -> AppResult<Connection> {
     let conn = crate::db::connect(path)?;
     crate::db::refuse_newer(&conn, latest())?;
-    crate::db::migrate(&conn, MIGRATIONS)?;
+    let conn = crate::db::guarded(path, conn, latest(), |conn| crate::db::migrate(conn, MIGRATIONS))?;
     secure_legacy(&conn)?;
     Ok(conn)
 }

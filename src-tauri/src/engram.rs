@@ -34,7 +34,7 @@ const DIR_COST: u64 = 512;
 const MAX_COST_MEMORY: u32 = 1 << 20;
 const MAX_COST_PASSES: u32 = 16;
 const MAX_COST_LANES: u32 = 16;
-const SKIP_ROOT: &[&str] = &["bifrost", "blackshard.db", "blackshard.db-wal", "blackshard.db-shm", "blackshard.db-journal"];
+const SKIP_ROOT: &[&str] = &["bifrost", "blackshard.db", "blackshard.db-wal", "blackshard.db-shm", "blackshard.db-journal", "blackshard.db.before-update", "blackshard.db.restoring"];
 
 static BUSY: AtomicBool = AtomicBool::new(false);
 static CANCEL: AtomicBool = AtomicBool::new(false);
