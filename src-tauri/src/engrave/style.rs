@@ -78,7 +78,7 @@ impl<R: Runtime> Labeller<'_, R> {
                 text = format!("{}\n\n{text}", label::retry_note(self.lang, &flaws));
             }
             let (outcome, answer) = self.ask(&self.system, &format!("{tag}-{attempt}"), text).await;
-            if outcome.stopped || self.stopped() {
+            if outcome.stopped || self.token.is_cancelled() {
                 return;
             }
             if outcome.needs_login() {
@@ -245,4 +245,219 @@ pub(super) async fn run<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings,
     }
     emit(&launch.app, data);
     failure
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::Arc;
+
+    use serde_json::{json, Value};
+
+    use super::super::{begin, store as card_store, Engraver};
+    use super::*;
+    use crate::style::units;
+
+    type Reply = Arc<dyn Fn(&str, usize) -> Option<String> + Send + Sync>;
+
+    struct Gateway {
+        base: String,
+        served: Arc<AtomicUsize>,
+        bodies: Arc<Mutex<Vec<String>>>,
+    }
+
+    fn gateway(reply: Reply) -> Gateway {
+        use axum::http::{header, StatusCode};
+        use axum::response::IntoResponse;
+        let served = Arc::new(AtomicUsize::new(0));
+        let bodies = Arc::new(Mutex::new(Vec::new()));
+        let (count, seen) = (Arc::clone(&served), Arc::clone(&bodies));
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(move |body: String| {
+                let n = count.fetch_add(1, Ordering::SeqCst);
+                crate::state::lock(&seen).push(body.clone());
+                let answer = reply(&body, n);
+                async move {
+                    match answer {
+                        None => (StatusCode::BAD_REQUEST, "{\"error\":{\"message\":\"bad request\"}}").into_response(),
+                        Some(text) => {
+                            let stream = format!("data: {}\n\ndata: {}\n\ndata: [DONE]\n\n", json!({ "choices": [{ "delta": { "content": text } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] }));
+                            ([(header::CONTENT_TYPE, "text/event-stream")], stream).into_response()
+                        }
+                    }
+                }
+            }),
+        );
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tauri::async_runtime::spawn(async move {
+            let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+            let _ = axum::serve(listener, app).await;
+        });
+        Gateway { base, served, bodies }
+    }
+
+    fn all_valid(ids: &'static [&'static str]) -> Reply {
+        Arc::new(move |body: &str, _| {
+            let count = (1..=5).take_while(|n| body.contains(&format!("\\\"{n}\\\": [\\\"…\\\"]"))).count();
+            let map: serde_json::Map<String, Value> = (1..=count.max(1)).map(|n| (n.to_string(), json!(ids))).collect();
+            Some(Value::Object(map).to_string())
+        })
+    }
+
+    struct Rig {
+        signed: crate::testdir::Signed,
+        ipc: crate::testdir::Ipc,
+        data: Arc<crate::user_data::UserData>,
+    }
+
+    impl Rig {
+        fn new(tag: &str) -> Rig {
+            let signed = crate::testdir::Signed::new(tag);
+            let ipc = crate::testdir::Ipc::new(&signed.state, tauri::generate_handler![]);
+            let data = signed.data();
+            Rig { signed, ipc, data }
+        }
+
+        fn launch(&self, base: &str) -> Launch<crate::testdir::Mock> {
+            *crate::state::lock(&self.signed.state.engrave.gateway) = Some(base.to_string());
+            Launch { app: self.ipc.app.handle().clone(), state: self.signed.state.clone(), data: self.signed.data(), persona: crate::chat::Persona { name: "Elif".into(), birth_date: Some("1980-01-01".into()), gender: Default::default() } }
+        }
+
+        fn run(&self, base: &str, generation: u64) -> Option<String> {
+            let launch = self.launch(base);
+            let engraver: &Engraver = &launch.state.engrave;
+            crate::state::lock(&engraver.latest).insert(launch.data.profile_id.clone(), generation);
+            tauri::async_runtime::block_on(run(&launch, &ChatSettings::default(), &CancellationToken::new(), Lang::Tr, generation))
+        }
+
+        fn conn(&self) -> crate::user_data::Conn<'_> {
+            self.data.conn().unwrap()
+        }
+
+        fn memory(&self, text: &str) -> String {
+            let id = crate::commands::common::new_id();
+            let when = crate::memory::resolve("2015", Some("1980-01-01")).unwrap();
+            crate::memory::set_manual_text(&self.conn(), crate::memory::Book::Memories, &id, &when, text, 3, 1).unwrap();
+            id
+        }
+
+        fn progress(&self) -> store::Progress {
+            store::progress(&self.conn(), crate::commands::now_ms()).unwrap()
+        }
+    }
+
+    fn paragraphs(n: usize) -> String {
+        (0..n).map(|i| format!("Paragraf numarası {i}.")).collect::<Vec<_>>().join("\n\n")
+    }
+
+    #[test]
+    fn engrave_labels_five_paragraphs_a_call_with_the_same_prefix_and_asks_nothing_when_all_are_labelled() {
+        let rig = Rig::new("style-engrave");
+        rig.memory(&paragraphs(7));
+        let gate = gateway(all_valid(&["ENI-01.1"]));
+        assert_eq!(rig.run(&gate.base, 1), None);
+        assert_eq!(gate.served.load(Ordering::SeqCst), 2, "seven paragraphs, two calls");
+        assert_eq!(rig.progress(), store::Progress { labelled: 7, total: 7, skipped: 0, pending: 0, calls: 0 });
+        let bodies = crate::state::lock(&gate.bodies).clone();
+        let system = |b: &str| serde_json::from_str::<Value>(b).unwrap()["messages"][0]["content"].as_str().unwrap_or_default().to_string();
+        assert_eq!(system(&bodies[0]), system(&bodies[1]), "every call starts with the same rules and schema");
+        assert!(system(&bodies[0]).contains("## Şema"), "the app language");
+        let model: String = rig.conn().query_row("SELECT DISTINCT model FROM style_labels", [], |r| r.get(0)).unwrap();
+        assert_eq!(model, "test/model");
+        assert_eq!(store::profile(&rig.conn(), "long:self").unwrap(), vec![("ENI-01.1".into(), 7, 7)]);
+        assert_eq!(rig.run(&gate.base, 2), None);
+        assert_eq!(gate.served.load(Ordering::SeqCst), 2, "nothing new, nothing asked");
+    }
+
+    #[test]
+    fn an_invalid_paragraph_is_asked_again_alone_and_skipped_after_three_retries() {
+        let rig = Rig::new("style-retry");
+        rig.memory(&paragraphs(2));
+        let gate = gateway(Arc::new(|body: &str, n| {
+            Some(match n {
+                0 => json!({ "1": ["ENI-01.1"], "2": ["TNM-03.1", "TNM-03.3"] }).to_string(),
+                _ => {
+                    assert!(body.contains("TNM-03.3") && !body.contains("\\\"2\\\": [\\\"…\\\"]"), "only the invalid paragraph comes back, with the reason");
+                    json!({ "1": ["TNM-03.1"] }).to_string()
+                }
+            })
+        }));
+        assert_eq!(rig.run(&gate.base, 1), None);
+        assert_eq!(gate.served.load(Ordering::SeqCst), 2);
+        assert_eq!(rig.progress().labelled, 2);
+
+        let rig = Rig::new("style-skip");
+        rig.memory(&paragraphs(3));
+        let gate = gateway(Arc::new(|_: &str, _| Some("{\"1\": [\"YOK-1.1\"], \"2\": \"x\", \"3\": []}".into())));
+        assert_eq!(rig.run(&gate.base, 1), None, "skipping is not a failure");
+        assert_eq!(gate.served.load(Ordering::SeqCst), 1 + label::RETRIES, "one try and three retries");
+        assert_eq!(rig.progress(), store::Progress { labelled: 1, total: 3, skipped: 2, pending: 0, calls: 0 });
+        assert_eq!(rig.run(&gate.base, 2), None);
+        assert_eq!(gate.served.load(Ordering::SeqCst), 1 + label::RETRIES, "skipped paragraphs wait for a change, not for the next run");
+    }
+
+    #[test]
+    fn a_model_that_never_answers_pauses_engrave_and_the_labels_already_made_survive_a_cancel() {
+        let rig = Rig::new("style-pause");
+        rig.memory(&paragraphs(6));
+        let half = gateway(Arc::new(|body: &str, _| body.contains("numarası 0.").then(|| json!({ "1": [], "2": [], "3": [], "4": [], "5": [] }).to_string())));
+        let failure = rig.run(&half.base, 1).expect("the run stops with a reason");
+        assert!(failure.contains(&crate::i18n::t_in(Lang::Tr, "core.engrave.style_section")), "{failure}");
+        assert_eq!(half.served.load(Ordering::SeqCst), 2 + label::RETRIES, "the batch that got no answer was tried four times");
+        assert_eq!(rig.progress(), store::Progress { labelled: 5, total: 6, skipped: 0, pending: 1, calls: 1 });
+        let data = rig.signed.data();
+        begin(&data, 3).unwrap();
+        rig.signed.state.engrave.cancel(&data).unwrap();
+        assert!(card_store::job(&rig.conn()).unwrap().is_none());
+        assert_eq!(rig.progress().labelled, 5, "cancelling Engrave keeps the labels");
+        let good = gateway(all_valid(&[]));
+        assert_eq!(rig.run(&good.base, 4), None);
+        assert_eq!(good.served.load(Ordering::SeqCst), 1, "the next run continues from the remaining paragraph");
+        assert_eq!(rig.progress().pending, 0);
+    }
+
+    #[test]
+    fn engrave_types_a_diger_piece_but_never_overrides_the_owner() {
+        let rig = Rig::new("style-kinds");
+        let conn = rig.conn();
+        let piece = |body: &str| {
+            let input = crate::writing::WritingInput { category: "diger".into(), title: Some("Başlık".into()), platform: None, written_on: None, body: body.into(), source_name: None, source_kind: None, source_format: None, links: Vec::new() };
+            let id = crate::commands::common::new_id();
+            crate::writing::insert(&conn, &id, &crate::writing::clean(input, None).unwrap(), 1).unwrap();
+            id
+        };
+        let mine = piece("Benim seçtiğim.");
+        let theirs = piece("Engrave seçsin.");
+        crate::writing::set_style(&conn, &mine, None, Some("public"), "owner").unwrap();
+        let labels = all_valid(&["ENI-01.1"]);
+        let gate = gateway(Arc::new(move |body: &str, n| {
+            if body.contains("\\\"channel\\\"") {
+                assert!(body.contains("Engrave seçsin.") && !body.contains("Benim seçtiğim."), "the owner's choice is never asked again");
+                return Some(json!({ "1": { "channel": "chat", "target": "self" } }).to_string());
+            }
+            labels(body, n)
+        }));
+        assert_eq!(rig.run(&gate.base, 1), None);
+        let row = |id: &str| crate::writing::get(&conn, id).unwrap().unwrap();
+        assert_eq!((row(&theirs).style_channel, row(&theirs).style_target, row(&theirs).style_by), (Some("long".into()), Some("self".into()), Some("engrave".into())));
+        assert_eq!((row(&mine).style_target, row(&mine).style_by), (Some("public".into()), Some("owner".into())));
+        let mut people = units::People::new(&conn);
+        assert_eq!(units::of_record(&conn, &format!("writing:{theirs}"), &mut people).unwrap()[0].form, Some(units::Form::Own));
+        let forms: Vec<Option<String>> = conn.prepare("SELECT form FROM style_labels ORDER BY form").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(forms, vec![Some("long:public".into()), Some("long:self".into())]);
+        assert!(untyped(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_engrave_status_reports_the_style_progress() {
+        let rig = Rig::new("style-status");
+        rig.memory(&paragraphs(11));
+        let status = super::super::status(&rig.signed.data()).unwrap();
+        assert_eq!(status.style, store::Progress { labelled: 0, total: 11, skipped: 0, pending: 11, calls: 3 });
+        let value = serde_json::to_value(&status).unwrap();
+        assert_eq!(value["style"], json!({ "labelled": 0, "total": 11, "skipped": 0, "pending": 11, "calls": 3 }));
+    }
 }
