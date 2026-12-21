@@ -166,6 +166,11 @@ fn quit<R: Runtime>(app: &AppHandle<R>) {
     crate::alerts::emit_desktop(app, crate::collective::LEAVE_EVENT, "quit");
 }
 
+pub fn restart<R: Runtime>(app: &AppHandle<R>) {
+    QUITTING.store(true, Ordering::SeqCst);
+    app.request_restart();
+}
+
 pub fn quit_now<R: Runtime>(app: &AppHandle<R>) {
     QUITTING.store(true, Ordering::SeqCst);
     app.exit(0);

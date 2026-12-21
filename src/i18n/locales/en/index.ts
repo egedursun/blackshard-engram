@@ -29,6 +29,7 @@ import { about } from "./about";
 import { legal } from "./legal";
 import { mobile } from "./mobile";
 import { human } from "./human";
+import { updates } from "./updates";
 
 export const en: Messages = {
   common,
@@ -61,4 +62,5 @@ export const en: Messages = {
   legal,
   mobile,
   human,
+  updates,
 };

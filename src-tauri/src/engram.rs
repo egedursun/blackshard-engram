@@ -1175,6 +1175,10 @@ pub fn estimate(data: &UserData, root: &Path) -> AppResult<Estimate> {
     Ok(Estimate { bytes: bytes + db, files, last_export })
 }
 
+pub fn busy() -> bool {
+    BUSY.load(Ordering::SeqCst)
+}
+
 pub fn cancel() {
     if BUSY.load(Ordering::SeqCst) {
         CANCEL.store(true, Ordering::SeqCst);

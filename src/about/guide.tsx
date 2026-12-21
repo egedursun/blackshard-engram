@@ -1,4 +1,4 @@
-import { Archive, ArrowRight, AudioLines, BookHeart, Brain, Clock, CloudUpload, Contact, Dna, FileArchive, Ghost, Images, KeyRound, Lightbulb, ListTodo, MessageCircleHeart, MessagesSquare, Mic, PersonStanding, ScanFace, ScrollText, ShieldCheck, Smartphone, Sparkles, UserPlus, Volume2, Waves, type LucideIcon } from "lucide-react";
+import { Archive, ArrowRight, AudioLines, BookHeart, Brain, Clock, CloudUpload, Contact, Dna, FileArchive, Ghost, Images, KeyRound, Lightbulb, ListTodo, MessageCircleHeart, MessagesSquare, Mic, PersonStanding, RefreshCw, ScanFace, ScrollText, ShieldCheck, Smartphone, Sparkles, UserPlus, Volume2, Waves, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -16,9 +16,9 @@ const JOURNEY = [
   { key: "chat", icon: MessageCircleHeart },
 ] as const;
 
-type CardKey = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "chat" | "tasks" | "archive" | "brain" | "engram" | "collective" | "specters" | "mobile";
+type CardKey = "questions" | "memories" | "experiences" | "people" | "writings" | "gallery" | "voice" | "face" | "body" | "dna" | "chat" | "tasks" | "archive" | "brain" | "engram" | "collective" | "specters" | "mobile" | "updates";
 
-type Card = { key: CardKey; icon: LucideIcon; target: GuideTarget };
+type Card = { key: CardKey; icon: LucideIcon; target?: GuideTarget };
 
 const GROUPS: { key: "tell" | "identity" | "talk" | "keep"; tone: string; cards: Card[] }[] = [
   {
@@ -61,6 +61,7 @@ const GROUPS: { key: "tell" | "identity" | "talk" | "keep"; tone: string; cards:
       { key: "engram", icon: FileArchive, target: "account" },
       { key: "collective", icon: CloudUpload, target: "collective" },
       { key: "specters", icon: Ghost, target: "collective" },
+      { key: "updates", icon: RefreshCw },
     ],
   },
 ];
@@ -78,6 +79,7 @@ const TIPS = [
 
 function GuideCard({ card, tone, wide, onNavigate }: { card: Card; tone: string; wide?: boolean; onNavigate?: (target: GuideTarget) => void }) {
   const text = t.about.guide.cards[card.key];
+  const target = card.target;
   return (
     <div className={cn("group min-w-0 rounded-2xl bg-card/50 p-5 ring-1 ring-inset ring-border/70 transition-colors hover:bg-card/75 sm:p-6", wide ? "grid gap-x-10 md:col-span-2 md:grid-cols-2" : "flex flex-col")}>
       <div className={cn("flex items-start gap-4", wide && "md:row-span-2")}>
@@ -101,10 +103,10 @@ function GuideCard({ card, tone, wide, onNavigate }: { card: Card; tone: string;
         <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-amber-300" />
         {text.tip}
       </p>
-      {onNavigate && !(isRemote && card.target === "mobile") && (
+      {onNavigate && target && !(isRemote && target === "mobile") && (
         <div className={cn("mt-4 flex justify-end", wide && "md:col-start-2")}>
-          <Button variant="ghost" size="sm" onClick={() => onNavigate(card.target)} className="text-muted-foreground hover:text-foreground">
-            {t.about.guide.goTo[card.target]} <ArrowRight />
+          <Button variant="ghost" size="sm" onClick={() => onNavigate(target)} className="text-muted-foreground hover:text-foreground">
+            {t.about.guide.goTo[target]} <ArrowRight />
           </Button>
         </div>
       )}

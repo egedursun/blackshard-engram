@@ -325,7 +325,7 @@ export class Link {
   }
 
   hello(): Promise<Hello> {
-    return this.exchange<Hello>({ t: "hello" }) as Promise<Hello>;
+    return this.exchange<Hello>({ t: "hello", version: __APP_VERSION__ }) as Promise<Hello>;
   }
 
   pair(token: string, name: string): Promise<Hello> {

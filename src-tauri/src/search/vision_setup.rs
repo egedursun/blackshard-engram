@@ -26,6 +26,10 @@ impl Service {
         }
     }
 
+    pub fn vision_installing(&self) -> bool {
+        self.0.vision_installing.load(Ordering::SeqCst)
+    }
+
     pub fn stop_vision(&self, discard: bool) {
         self.0.vision_paused.store(true, Ordering::SeqCst);
         if self.0.vision_installing.load(Ordering::SeqCst) {

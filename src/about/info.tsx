@@ -8,6 +8,7 @@ import { APP_VERSION } from "@/lib/version";
 import { CollectiveArt } from "./gem-art";
 import { BRAND_LINE, Kicker, POSITIONING, SLOGAN, OptionalBadge } from "./shared";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
+import { UpdateRow } from "@/components/update-row";
 
 const REPOSITORY = "https://github.com/egedursun/blackshard-engram";
 
@@ -119,6 +120,7 @@ function ReleaseAndLicense({ version }: { version: string }) {
               </div>
             ))}
           </dl>
+          <UpdateRow className="relative" />
           <div className="relative flex flex-wrap gap-2">
             <ExternalLink icon={ScrollText} label={r.notes} href={`${REPOSITORY}/releases`} />
             <ExternalLink icon={Code2} label={r.source} href={REPOSITORY} />

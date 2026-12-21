@@ -27,6 +27,7 @@ import { serveApi } from "./api/serve";
 import { specterApi } from "./api/specters";
 import { styleApi } from "./api/style";
 import { toolApi } from "./api/tools";
+import { updatesApi } from "./api/updates";
 import { voiceApi } from "./api/voice";
 import { writingApi } from "./api/writings";
 
@@ -61,6 +62,7 @@ export type * from "./api/serve";
 export type * from "./api/specters";
 export type * from "./api/style";
 export type * from "./api/tools";
+export type * from "./api/updates";
 export type * from "./api/voice";
 export type * from "./api/writings";
 
@@ -95,5 +97,6 @@ export const api = {
   ...engramApi,
   ...engraveApi,
   ...styleApi,
+  ...updatesApi,
   openExternal,
 };

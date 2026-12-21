@@ -103,6 +103,7 @@ The IPC specification is generated, never edited by hand. After adding or changi
 
 - **CI** (`.github/workflows/ci.yml`) type-checks and builds the interface, and runs clippy and the tests on macOS, Linux and Windows for every push and pull request.
 - **Releases** (`.github/workflows/release.yml`) run when a `v*` tag is pushed. They build the sidecars and the installers for macOS (Apple Silicon), Linux (x64) and Windows (x64) and attach them to a draft release.
+- **Update packages.** With the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, the release also builds and signs the update packages and publishes `latest.json`; a tag build stops without them. Builds embed `BLACKSHARD_DEFAULT_UPDATE_URL`, the repository's `releases/latest/download/latest.json`. See [Updates](updates.md#releases).
 - **Signing.** macOS signing and notarization turn on when these repository secrets exist: `APPLE_CERTIFICATE` (base64 `.p12`), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID`. Without them the builds are unsigned.
 
 ## Versioning
@@ -123,4 +124,4 @@ BlackShard follows [Semantic Versioning](https://semver.org). While the major ve
 1. Set the new version, for example `npm version 0.2.0 --no-git-tag-version`, and run `npm run docs:api`.
 2. Move the entries under **Unreleased** in [`CHANGELOG.md`](../../CHANGELOG.md) to a section for the new version.
 3. Commit, then push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`. The workflow stops if the tag and `package.json` disagree.
-4. Wait for the workflow, review the draft release on GitHub and publish it.
+4. Wait for the workflow, review the draft release on GitHub and publish it. Installed copies see the new version once it is published, because `latest/download/latest.json` follows the latest published release.

@@ -336,6 +336,9 @@ impl Client {
         if let Ok(mut map) = ranges().lock() {
             map.insert(self.base.clone(), info.protocol);
         }
+        if mismatch(info.protocol, PROTOCOL) == Some(Mismatch::AppOld) {
+            crate::updater::trigger();
+        }
     }
 
     fn decode<R: DeserializeOwned>(bytes: &[u8]) -> Result<R> {

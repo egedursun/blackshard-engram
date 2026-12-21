@@ -5357,5 +5357,22 @@
    "sends": false
   }
  },
- "writing_recipients_get": []
+ "writing_recipients_get": [],
+ "updates_status": {
+  "current": "0.0.0-test",
+  "phase": "current",
+  "managed": "official",
+  "selfUpdate": true,
+  "version": null,
+  "notes": null,
+  "page": "https://github.com/egedursun/blackshard-engram/releases/latest",
+  "downloaded": 0,
+  "total": null,
+  "lastCheck": 1797670854241,
+  "failure": null,
+  "asked": false,
+  "deferred": false,
+  "waiting": null,
+  "installWhenReady": false
+ }
 }

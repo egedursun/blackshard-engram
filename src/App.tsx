@@ -14,6 +14,7 @@ import { InlineError } from "@/components/ui/inline-error";
 import { LeaveSyncDialog } from "@/components/profile/leave-sync-dialog";
 import { ConsentGate } from "@/components/legal/consent-gate";
 import { UpdateGate } from "@/screens/UpdateRequiredScreen";
+import { UpdateNotice } from "@/components/update-notice";
 import { isRemote } from "@/lib/preview-flag";
 import { PHONE_SIGNED_OUT_EVENT } from "@/lib/open-page";
 
@@ -38,6 +39,7 @@ export default function App() {
               <Screens />
             </ConsentGate>
             <LeaveSyncDialog />
+            <UpdateNotice />
           </UpdateGate>
         </ErrorBoundary>
       </I18nRoot>

@@ -56,6 +56,10 @@ fn now_ms() -> i64 {
 }
 
 impl Worker {
+    pub fn busy(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+
     pub fn progress(&self) -> Vec<Progress> {
         self.progress.lock().map(|p| p.values().cloned().collect()).unwrap_or_default()
     }

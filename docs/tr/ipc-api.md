@@ -50,6 +50,7 @@ Mesajlar Rust tarafında etkin dile çevrilir. İstemci her reddi `code` ve `mes
 
 | Olay | Yük | Ne zaman |
 |---|---|---|
+| `updates://status` | `UpdateStatus` | Güncelleyicinin durumu değişti: denetleniyor, iniyor (ilerlemeyle), hazır, bir işi bekliyor, kuruluyor, ertelendi ya da başarısız. Bkz. [Güncellemeler](updates.md). |
 | `model://download-progress` | `DownloadProgress` | Konuşma tanıma ve konuşmacı modelleri iniyor. |
 | `voice://install-progress` | `VoiceInstallProgress` | Ses motoru kuruluyor: önce model indirilir, sonra Python bileşenleri kurulur. |
 | `face://install-progress` | `FaceInstallProgress` | Yüz motoru iniyor ya da kuruluyor. |

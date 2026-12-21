@@ -13,6 +13,7 @@ import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-m
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
 import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
+import { NOT_UPDATES, updatesPreview } from "./preview-updates";
 import { NOT_POST, postPreview } from "./preview-post";
 import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
 import { APP_VERSION } from "@/lib/version";
@@ -1156,6 +1157,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     },
   );
   if (collective !== NOT_COLLECTIVE) return collective;
+  const updated = updatesPreview(cmd, previewEmit);
+  if (updated !== NOT_UPDATES) return updated;
   switch (cmd) {
     case "terms_status":
       return { acceptedVersion: termsAccepted, currentVersion: APP_VERSION };

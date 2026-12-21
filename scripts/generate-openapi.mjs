@@ -6,7 +6,7 @@ import ts from "typescript";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
 const OUT = join(ROOT, "docs/api/openapi.yaml");
-const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "dna", "generation", "perception", "people", "post", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave", "style", "collective", "specters", "legal"];
+const MODULES = ["profiles", "profile-photo", "entries", "photos", "media", "writings", "voice", "face", "body", "dna", "generation", "perception", "people", "post", "chat", "artifacts", "archive", "automation", "tools", "serve", "experiences", "search", "engram", "engrave", "style", "collective", "specters", "legal", "updates"];
 const TAGS = {
   profiles: ["Users", "Users, sign-in, passwords and language."],
   "profile-photo": ["Profile photo", "The user's profile photo and the square crop used as the avatar."],
@@ -34,6 +34,7 @@ const TAGS = {
   collective: ["Obsidian Collective", "Cloud Sync to Obsidian Collective: creating, entering, moving and recovering credit keys, renewing a lost or leaked key, changing its recovery email, credit packages, purchases and the balance, reservations and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its ID and password, or finding it by recovery email, to download it as a new profile, add credits to it or delete it with its lineage."],
   specters: ["Specters", "The profile's Specters: the four ready-made ones and the Customs, turning them on and off, pausing them all, price, access table and workspace settings, making and deleting Customs from the Engrave schema, what turning one on still needs, looking up a profile's public name and photo by ID, and records kept out of every Specter except Legacy."],
   legal: ["Terms", "Acceptance of the terms of use and the privacy notice, kept per app version."],
+  updates: ["Updates", "The app's own updates: the current state, checking on request, restarting into a downloaded version once no long job is running, and leaving it to install when the app closes."],
   engrave: ["Engrave", "Building the identity card that enters every prompt: status, start, resume and cancel."],
   style: ["Style", "The style profile Engrave builds from the person's own paragraphs: paragraph counts per relationship and channel, the recipients of message and letter writings, and the owner's correction of where an Other writing counts."],
 };

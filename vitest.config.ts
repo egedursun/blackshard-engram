@@ -49,7 +49,7 @@ export default defineConfig({
         "src/test/**",
         "src/**/*.d.ts",
         "src/lib/preview.ts",
-        "src/lib/preview-{archive,collective,dna,media,mobile,people,style}.ts",
+        "src/lib/preview-{archive,collective,dna,media,mobile,people,style,updates}.ts",
         "src/lib/preview-assets/**",
         "src/lib/rules.generated.ts",
         "src/i18n/locales/**",

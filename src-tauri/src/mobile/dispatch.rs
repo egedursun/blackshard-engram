@@ -17,7 +17,7 @@ const HIDDEN: &[&str] = &["archive_reveal", "archive_entry_reveal", "engram_reve
 
 const DESKTOP_DIALOGS: &[&str] = &["dna_pick", "media_pick", "experience_pick_files", "engram_pick_open", "pick_folder"];
 
-const DESKTOP_SESSION: &[&str] = &["sign_in", "sign_out", "create_profile", "list_profiles", "dev_sign_in", "quit_app", "quit_now"];
+const DESKTOP_SESSION: &[&str] = &["sign_in", "sign_out", "create_profile", "list_profiles", "dev_sign_in", "quit_app", "quit_now", "updates_install", "updates_later"];
 
 const DESKTOP_DEVICES: &[&str] = &["mobile_invite", "mobile_cancel_invite", "mobile_set_mode", "mobile_unpair", "mobile_firewall", "mobile_firewall_allow", "mobile_firewall_settings"];
 

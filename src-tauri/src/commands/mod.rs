@@ -30,6 +30,7 @@ pub mod speech;
 pub mod specters;
 pub mod style;
 pub mod tools;
+pub mod updates;
 pub mod voice;
 pub mod writings;
 

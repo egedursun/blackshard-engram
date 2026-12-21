@@ -19,3 +19,7 @@ export const PAYOUT_CAP = (100 / RULES.ownerSharePercent).toLocaleString(
 );
 export const COMMISSION = 100 - RULES.ownerSharePercent;
 export const RATING_RANGE = `${RULES.ratingMin} to ${RULES.ratingMax}`;
+const updateMinutes: number = LOCAL_RULES.updateFirstMinutes;
+const updateHours: number = LOCAL_RULES.updateEveryHours;
+export const UPDATE_FIRST = updateMinutes === 1 ? "1 minute" : `${updateMinutes} minutes`;
+export const UPDATE_EVERY = updateHours === 1 ? "every hour" : `every ${updateHours} hours`;

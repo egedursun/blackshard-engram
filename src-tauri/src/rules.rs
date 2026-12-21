@@ -21,9 +21,11 @@ pub struct LocalRules {
     pub reach_lookback_days: i64,
     pub inner_states: i64,
     pub inner_state_chars: i64,
+    pub update_first_minutes: i64,
+    pub update_every_hours: i64,
 }
 
-pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000 };
+pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000, update_first_minutes: 1, update_every_hours: 6 };
 
 impl LocalRules {
     pub const fn sync_every_ms(&self) -> i64 {
@@ -48,6 +50,14 @@ impl LocalRules {
 
     pub const fn reach_lookback_ms(&self) -> i64 {
         self.reach_lookback_days * DAY_MS
+    }
+
+    pub const fn update_first_ms(&self) -> i64 {
+        self.update_first_minutes * MINUTE_MS
+    }
+
+    pub const fn update_every_ms(&self) -> i64 {
+        self.update_every_hours * HOUR_MS
     }
 }
 
@@ -76,6 +86,7 @@ const _: () = {
     assert!(LOCAL.engram_tokens_per_hour > 0 && LOCAL.engram_tokens_per_hour <= LOCAL.total_tokens_per_hour);
     assert!(LOCAL.concurrent_turns > 0 && LOCAL.work_disk_gb > 0 && LOCAL.cached_input_divisor > 0);
     assert!(LOCAL.sync_every_ms() <= 24 * HOUR_MS);
+    assert!(LOCAL.update_first_minutes > 0 && LOCAL.update_every_hours > 0);
 };
 
 #[cfg(test)]
@@ -191,6 +202,7 @@ mod tests {
         unit(&[r.max_rank_terms], &[" ranking", " terms"], &[" sıralama"]);
         unit(&[r.queue_per_engram, r.queue_total, r.max_queue], &[" messages", " waiting"], &[" mesaj", " bekleyen"]);
         unit(&[LOCAL.experience_audio_hours], &[" hours"], &[" saat"]);
+        unit(&[LOCAL.update_every_hours], &[" hours"], &[" saat"]);
         unit(&[r.lock_free_attempts], &[" free", " wrong"], &[" deneme", " yanlış"]);
         out.push(format!("aynı anda {}", LOCAL.concurrent_turns));
         for max in [r.name_max_chars, r.specter_name_max_chars] {
@@ -314,12 +326,24 @@ mod tests {
         }
     }
 
+    fn update_words(lang: Lang) -> (String, String) {
+        let (m, h) = (LOCAL.update_first_minutes, LOCAL.update_every_hours);
+        match lang {
+            Lang::En => (if m == 1 { "1 minute".into() } else { format!("{m} minutes") }, if h == 1 { "every hour".into() } else { format!("every {h} hours") }),
+            Lang::Tr => (format!("{m} dakika"), if h == 1 { "saatte bir".into() } else { format!("{h} saatte bir") }),
+        }
+    }
+
     fn told() -> Vec<String> {
         let (r, l) = (RULES, LOCAL);
         let step_tr = values(Lang::Tr).into_iter().find(|(k, _)| k == "price_step").map(|(_, v)| v).unwrap_or_default();
         let step_en = if r.price_step_hundredths == 1 { "in hundredths of a credit".to_string() } else { format!("in steps of {} credits", r.price_step_hundredths as f64 / 100.0) };
         let hold_en = if r.reply_traffic_hold_credits == 1 { "1 credit".to_string() } else { format!("{} credits", r.reply_traffic_hold_credits) };
+        let (first_en, every_en) = update_words(Lang::En);
+        let (first_tr, every_tr) = update_words(Lang::Tr);
         vec![
+            format!("The app checks {first_en} after it starts and then {every_en} while it stays open"),
+            format!("Uygulama açıldıktan {first_tr} sonra, sonra açık kaldığı sürece {every_tr} denetler"),
             format!("(up to {} minutes, rejected if it is silent)", l.recording_minutes),
             format!("quiet for {} minutes, the memory", l.summary_idle_minutes),
             format!("everyone it talked with in the last {} days", l.reach_lookback_days),
