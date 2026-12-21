@@ -2,8 +2,8 @@ import { useState } from "react";
 import { CircleCheck, CloudUpload, Coins, Loader2, Lock, PauseCircle, RefreshCw, Square, Trash2 } from "lucide-react";
 
 import { api } from "@/lib/api";
-import { locale, t } from "@/i18n";
-import { formatBytes, formatCredits, formatDateTime } from "@/lib/format";
+import { t } from "@/i18n";
+import { formatBytes, formatCredits, formatDateTime, formatTime } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { BlockSkeleton, Delayed } from "@/components/ui/skeleton";
@@ -20,8 +20,6 @@ import { LOCAL_RULES, MINUTE_MS } from "@/lib/rules.generated";
 
 
 const SYNC_EVERY_MS = LOCAL_RULES.syncEveryMinutes * MINUTE_MS;
-
-const formatTime = (ms: number) => new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(ms);
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (

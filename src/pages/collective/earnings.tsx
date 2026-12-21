@@ -26,7 +26,7 @@ import {
   type CollectivePayoutStatus,
 } from "@/lib/api";
 import { locale, t } from "@/i18n";
-import { formatCredits, formatDateTime, formatInteger } from "@/lib/format";
+import { formatCredits, formatDateTime, formatInteger, formatShortDate, formatTime } from "@/lib/format";
 import { errorText, useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
@@ -287,10 +287,7 @@ export function EarningsSection({
       : null;
   const release =
     balance.nextReleaseAt !== null
-      ? new Intl.DateTimeFormat(locale(), {
-          day: "numeric",
-          month: "long",
-        }).format(balance.nextReleaseAt)
+      ? formatShortDate(balance.nextReleaseAt)
       : null;
 
   return (
@@ -636,10 +633,7 @@ function AmountStep({
   }
 
   const expires = quote
-    ? new Intl.DateTimeFormat(locale(), {
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(quote.expiresAt)
+    ? formatTime(quote.expiresAt)
     : null;
 
   return (

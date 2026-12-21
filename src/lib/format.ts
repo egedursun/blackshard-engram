@@ -102,6 +102,18 @@ export function formatTime(input: string | number | Date): string {
   return dateFormat("time", { hour: lead(), minute: "2-digit" }).format(date);
 }
 
+export function formatTimeWithSeconds(input: string | number | Date): string {
+  const date = dayOf(input);
+  if (!date) return "—";
+  return dateFormat("timeSeconds", { hour: lead(), minute: "2-digit", second: "2-digit" }).format(date);
+}
+
+export function formatMonthShort(input: string | number | Date): string {
+  const date = dayOf(input);
+  if (!date) return "—";
+  return dateFormat("monthShort", { month: "short" }).format(date);
+}
+
 export function formatDateTime(ms: number): string {
   if (!Number.isFinite(ms)) return "—";
   const date = new Date(ms);

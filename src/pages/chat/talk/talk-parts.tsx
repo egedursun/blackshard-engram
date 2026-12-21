@@ -2,9 +2,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Check, MousePointerClick, Plus, Wallet, Ghost, ArrowDownLeft, ArrowUpRight, MessagesSquare, AudioLines, Ban, ScanFace, Volume2, VolumeOff, CircleCheck, CircleSlash, Clock3, Loader2, Star, Tag, UserX, X } from "lucide-react";
 import { displayName } from "@/lib/human-text";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { api, type ChatAttachmentRef, type ChatMessage, type ChatTab, type InspectedSpecter, type TalkMessage, type TalkPerson } from "@/lib/api";
-import { formatCredits, formatInteger } from "@/lib/format";
+import { formatCredits, formatInteger, formatTime } from "@/lib/format";
 import { initialOf } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { ShardAvatar } from "@/components/icons";
@@ -332,7 +332,7 @@ export function PeerMessage({ message, peer, name, person, specters }: { message
               {s}
             </span>
           ))}
-          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{new Date(message.createdAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatTime(message.createdAt)}</span>
         </div>
         {files.length > 0 && <ReceivedFiles items={files} at={message.createdAt} />}
         {text && text !== "…" && <div className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{text}</div>}

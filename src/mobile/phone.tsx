@@ -17,6 +17,7 @@ import { forgetPairing, Link, RemoteError, savePairing, storedPairing, storedPai
 import { Scanner } from "./scanner";
 import { allow, markAsked, register, shouldAsk } from "./push";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
+import { formatTimeWithSeconds } from "@/lib/format";
 
 export const MIN_CONNECTING_MS = 1400;
 export const REDIAL_MS = 600;
@@ -465,7 +466,7 @@ export function Phone() {
         {screen.kind === "unreachable" && screen.tries > 1 && (
           <p key={screen.at} role="status" className="mt-4 inline-flex animate-[bs-rise_0.45s_cubic-bezier(0.2,0.8,0.2,1)_both] items-center gap-2 rounded-full bg-warning/10 px-3.5 py-1.5 text-[12.5px] font-medium text-warning ring-1 ring-inset ring-warning/30">
             <RefreshCw className="size-3.5" aria-hidden="true" />
-            {P.stillUnreachable(new Date(screen.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }), screen.tries)}
+            {P.stillUnreachable(formatTimeWithSeconds(screen.at), screen.tries)}
           </p>
         )}
       </>

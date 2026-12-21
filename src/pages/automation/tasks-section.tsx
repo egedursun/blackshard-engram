@@ -3,7 +3,7 @@ import { Ban, CalendarClock, Check, ListChecks, MessageSquare, NotebookPen, Rota
 
 import { locale, t } from "@/i18n";
 import { api, type AgentTask, type TaskStatus } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PanelError } from "@/components/ui/load-error";
 import { ConfirmStop, type Pending } from "@/components/chat/confirm-stop";
@@ -88,7 +88,7 @@ const isActive = (task: AgentTask) => task.status === "open" || task.status === 
 
 function dueLabel(due: string): string {
   if (due.length > 10) return formatDateTime(new Date(due.replace(" ", "T")).getTime());
-  return new Date(`${due}T12:00`).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+  return formatDate(due);
 }
 
 function StatusChip({ status }: { status: TaskStatus }) {

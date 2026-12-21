@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Loader2, Mail, MailCheck, RotateCw, ShieldCheck } from "lucide-react";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { useAction } from "@/lib/use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineError } from "@/components/ui/inline-error";
+import { formatTime } from "@/lib/format";
 
 const RESEND_SECONDS = 30;
 
@@ -46,7 +47,7 @@ export interface SentText {
 
 function SentNotice({ sends, to, sentAt, hint, text }: { sends: number; to: ReactNode; sentAt: number; hint: string; text?: SentText }) {
   const K = t.collective.key;
-  const time = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(sentAt);
+  const time = formatTime(sentAt);
   const message = text ? (sends > 1 ? text.again(time) : text.first) : (sends > 1 ? K.resent : K.sent)(to, time);
   return (
     <div key={sends} className="flex animate-panel-in items-start gap-3 rounded-xl bg-success/[0.06] px-3.5 py-3 ring-1 ring-inset ring-success/25">

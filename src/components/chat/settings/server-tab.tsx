@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, X } from "lucide-react";
 
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { api, toBackendError, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus, type WorkLimits } from "@/lib/api";
-import { formatBytes, formatInteger, formatPercent, formatRelative } from "@/lib/format";
+import { formatBytes, formatDate, formatInteger, formatPercent, formatRelative } from "@/lib/format";
 import { HighlightedCode } from "@/components/chat/highlighted-code";
 import type { ServeState } from "@/lib/use-serve";
 import { cn } from "@/lib/utils";
@@ -197,10 +197,6 @@ function parseRate(text: string): number | null | undefined {
   if (!/^\d+$/.test(clean)) return undefined;
   const n = Number(clean);
   return n >= 1 && n <= MAX_RATE ? n : undefined;
-}
-
-function formatDate(ms: number): string {
-  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(ms);
 }
 
 function Badge({ tone, icon, children, title }: { tone: "muted" | "warning" | "danger" | "brand"; icon: ReactNode; children: ReactNode; title?: string }) {

@@ -18,7 +18,7 @@ import {
   type StandingDetail,
   type TalkMessage,
 } from "@/lib/api";
-import { formatInteger } from "@/lib/format";
+import { formatInteger, formatMonthShort } from "@/lib/format";
 import { RULES } from "@/lib/rules.generated";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
@@ -350,10 +350,7 @@ function lastMonths(count: number): string[] {
 }
 
 function monthLabel(month: string): string {
-  const [year, m] = month.split("-").map(Number);
-  return new Date(year, m - 1, 15).toLocaleDateString(locale(), {
-    month: "short",
-  });
+  return formatMonthShort(`${month}-15`);
 }
 
 function change(detail: StandingDetail): number | null {
