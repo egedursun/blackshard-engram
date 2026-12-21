@@ -18,6 +18,7 @@ function seedPeople(): PersonRecord[] {
     person(0, "Nermin Aksoy", { nickname: "Tonton", relation: "Annem", description: "Emekli öğretmen. Her pazar telefonda bir saat konuşuruz.", dates: [{ label: "Doğum günü", year: 1961, month: 4, day: 22 }], experiences: 4, anecdotes: 3, hasVoice: true }),
     person(1, "Hasan Aksoy", { relation: "Babam", title: "Mimar", dates: [{ label: "Doğum günü", year: 1958, month: 12, day: 19 }, { label: "Evlilik yıl dönümü", year: 1986, month: 6, day: 14 }] }),
     person(2, "Ahmet Yılmaz", { nickname: "Ahmo", relation: "Liseden arkadaşım", organization: "Acme Yazılım", title: "Mühendis", experiences: 2, anecdotes: 1 }),
+    person(4, "Şükriye Gülümser Karaosmanoğlu Büyükçekmeceli", { nickname: "Gülümser Teyze", relation: "Teyzem", organization: "Büyükçekmece Halk Eğitim Merkezi" }),
     person(3, "Ahmet Kaya", { relation: "Üniversiteden arkadaşım", organization: "Boğaziçi Üniversitesi", dates: [{ label: "Doğum günü", year: null, month: new Date().getMonth() + 1, day: Math.min(28, new Date().getDate() + 3) }] }),
   ];
   const rest = Array.from({ length: 58 }, (_, i) => {
@@ -105,6 +106,14 @@ function tally() {
 const NOT_HANDLED = Symbol("not handled");
 
 export const previewPersonId = (n: number): string => hex(n, "person");
+
+export function previewPeopleByIds(ids: string[]): PersonRecord[] {
+  return ids.map((id) => people.find((p) => p.id === id)).filter((p): p is PersonRecord => Boolean(p));
+}
+
+export function previewPeopleIds(): string[] {
+  return people.map((p) => p.id);
+}
 
 export function peoplePreviewStats(): { people: number; anecdotes: number } {
   return { people: people.filter((p) => p.relation || p.description || p.anecdotes || p.experiences).length, anecdotes: Object.keys(anecdotes).length };

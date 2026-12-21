@@ -1,22 +1,46 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowRight, BadgeCheck, Gem, Ghost, PauseCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeCheck, Feather, Gem, Ghost, PauseCircle } from "lucide-react";
 
 import { api } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatDateTime, formatInteger, formatPercent } from "@/lib/format";
-import { engravePercent, useEngrave } from "@/lib/use-engrave";
+import { engravePercent, stylePercent, useEngrave } from "@/lib/use-engrave";
+import type { StyleProgress } from "@/lib/api";
 import { PROVIDER_LABEL } from "@/lib/use-connections";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Section } from "@/components/ui/section";
 import { Text } from "@/components/ui/typography";
 import { LoadError, LoadNotice } from "@/components/ui/load-error";
+import { Tip } from "@/components/ui/tip";
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {
   return (
     <div className="rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/60">
       <dt className="text-[11.5px] text-muted-foreground">{label}</dt>
       <dd className={cn("text-[17px] leading-6 font-semibold tabular-nums", tone === "warning" ? "text-warning" : "text-foreground")}>{value}</dd>
+    </div>
+  );
+}
+
+function StyleRow({ style, running }: { style: StyleProgress; running: boolean }) {
+  const L = t.overview.engrave;
+  const label = L.styleProgress(formatInteger(style.labelled), formatInteger(style.total));
+  return (
+    <div data-testid="engrave-style" className="space-y-2 rounded-lg bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/60">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px]">
+        <Feather className={cn("size-3.5 shrink-0", running ? "text-brand-cyan" : "text-brand-lavender")} aria-hidden="true" />
+        <span className="font-medium text-foreground/90">{L.style}</span>
+        <span className="text-muted-foreground tabular-nums">{label}</span>
+        {style.skipped > 0 && (
+          <Tip content={L.styleSkippedHint} align="start">
+            <span tabIndex={0} aria-label={`${L.styleSkipped(formatInteger(style.skipped))}. ${L.styleSkippedHint}`} className="rounded-sm text-warning/90 tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              · {L.styleSkipped(formatInteger(style.skipped))}
+            </span>
+          </Tip>
+        )}
+      </div>
+      <Progress value={stylePercent(style)} aria-label={`${L.style}: ${label}`} className="h-1" />
     </div>
   );
 }
@@ -89,6 +113,7 @@ export function EngraveOverviewCard({ onOpen }: { onOpen: () => void }) {
               )}
             </>
           )}
+          {status.style && status.style.total > 0 && <StyleRow style={status.style} running={phase === "running"} />}
         </div>
       )}
     </Section>

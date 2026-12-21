@@ -1,4 +1,5 @@
 import { blobBytes, call, loadPreview, upload } from "./core";
+import type { StyleChannel, StyleTarget } from "./style";
 
 export type WritingCategory = "eser" | "mesaj" | "mektup" | "sosyal" | "belge" | "gorus" | "not" | "diger";
 
@@ -16,6 +17,9 @@ export interface WritingDto {
   sourceKind: SourceKind | null;
   sourceFormat: string | null;
   links: string[];
+  styleChannel?: StyleChannel | null;
+  styleTarget?: StyleTarget | null;
+  styleBy?: "engrave" | "owner" | null;
   createdAt: number;
   updatedAt: number;
 }

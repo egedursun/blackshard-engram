@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, toBackendError, type EngraveStatus } from "@/lib/api";
+import { api, toBackendError, type EngraveStatus, type StyleProgress } from "@/lib/api";
 
 const RUNNING_POLL = 4_000;
 const IDLE_POLL = 30_000;
 
 export function engravePercent(status: EngraveStatus): number {
   return status.total > 0 ? Math.round((status.done / status.total) * 100) : 0;
+}
+
+export function stylePercent(style: StyleProgress): number {
+  return style.total > 0 ? Math.floor((style.labelled / style.total) * 100) : 0;
+}
+
+export function styleStage(status: EngraveStatus): StyleProgress | null {
+  const style = status.style;
+  if (!style || status.total <= 0 || status.done < status.total) return null;
+  return style.labelled + style.skipped < style.total ? style : null;
 }
 
 export function useEngrave({ onError }: { onError?: (message: string) => void } = {}) {

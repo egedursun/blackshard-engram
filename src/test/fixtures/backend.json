@@ -217,7 +217,14 @@
    "bond",
    "expert",
    "probe"
-  ]
+  ],
+  "style": {
+   "labelled": 0,
+   "total": 0,
+   "skipped": 0,
+   "pending": 0,
+   "calls": 0
+  }
  },
  "model_status": {
   "ready": true,
@@ -5181,5 +5188,174 @@
    "signed": false,
    "receivedAt": 1789899855951
   }
- ]
+ ],
+ "style_overview": {
+  "cells": [
+   {
+    "rol": "partner",
+    "yakinlik": "yakin",
+    "chat": {
+     "paragraphs": 1240,
+     "sends": true
+    },
+    "long": {
+     "paragraphs": 86,
+     "sends": true
+    },
+    "people": 1
+   },
+   {
+    "rol": "partner",
+    "yakinlik": "uzak",
+    "chat": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "long": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "people": 0
+   },
+   {
+    "rol": "partner",
+    "yakinlik": "hasim",
+    "chat": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "long": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "people": 0
+   },
+   {
+    "rol": "ust",
+    "yakinlik": "yakin",
+    "chat": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "long": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "people": 0
+   },
+   {
+    "rol": "ust",
+    "yakinlik": "uzak",
+    "chat": {
+     "paragraphs": 158,
+     "sends": true
+    },
+    "long": {
+     "paragraphs": 203,
+     "sends": true
+    },
+    "people": 11
+   },
+   {
+    "rol": "ust",
+    "yakinlik": "hasim",
+    "chat": {
+     "paragraphs": 9,
+     "sends": true
+    },
+    "long": {
+     "paragraphs": 1,
+     "sends": false
+    },
+    "people": 1
+   },
+   {
+    "rol": "esit",
+    "yakinlik": "yakin",
+    "chat": {
+     "paragraphs": 2418,
+     "sends": true
+    },
+    "long": {
+     "paragraphs": 64,
+     "sends": true
+    },
+    "people": 23
+   },
+   {
+    "rol": "esit",
+    "yakinlik": "uzak",
+    "chat": {
+     "paragraphs": 731,
+     "sends": true
+    },
+    "long": {
+     "paragraphs": 122,
+     "sends": true
+    },
+    "people": 187
+   },
+   {
+    "rol": "esit",
+    "yakinlik": "hasim",
+    "chat": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "long": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "people": 0
+   },
+   {
+    "rol": "alt",
+    "yakinlik": "yakin",
+    "chat": {
+     "paragraphs": 96,
+     "sends": true
+    },
+    "long": {
+     "paragraphs": 2,
+     "sends": false
+    },
+    "people": 3
+   },
+   {
+    "rol": "alt",
+    "yakinlik": "uzak",
+    "chat": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "long": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "people": 0
+   },
+   {
+    "rol": "alt",
+    "yakinlik": "hasim",
+    "chat": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "long": {
+     "paragraphs": 0,
+     "sends": false
+    },
+    "people": 0
+   }
+  ],
+  "self": {
+   "paragraphs": 1875,
+   "sends": true
+  },
+  "public": {
+   "paragraphs": 2,
+   "sends": false
+  }
+ },
+ "writing_recipients_get": []
 }

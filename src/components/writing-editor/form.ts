@@ -1,4 +1,4 @@
-import { api, type FormatGroup, type SourceKind, type WritingCategory, type WritingDto, type WritingInput } from "@/lib/api";
+import { api, type FormatGroup, type PersonRecord, type SourceKind, type StyleChannel, type StyleTarget, type WritingCategory, type WritingDto, type WritingInput } from "@/lib/api";
 import { t } from "@/i18n";
 import { isWritingCategory } from "@/lib/writings";
 
@@ -8,6 +8,11 @@ export interface Source {
   name: string;
   kind: SourceKind;
   format: string;
+}
+
+export interface StyleChoice {
+  channel: StyleChannel | null;
+  target: StyleTarget | null;
 }
 
 export interface Form {
@@ -20,6 +25,8 @@ export interface Form {
   body: string;
   links: string[];
   source: Source | null;
+  recipients: PersonRecord[] | null;
+  style: StyleChoice | null;
 }
 
 export const EMPTY_FORM: Form = {
@@ -32,6 +39,8 @@ export const EMPTY_FORM: Form = {
   body: "",
   links: [],
   source: null,
+  recipients: null,
+  style: null,
 };
 export const MAX_LINKS = 10;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -74,7 +83,48 @@ export function formFromWriting(writing: WritingDto | undefined): Form {
       writing.sourceName && writing.sourceKind
         ? { name: writing.sourceName, kind: writing.sourceKind, format: writing.sourceFormat ?? "" }
         : null,
+    recipients: null,
+    style: null,
   };
+}
+
+const CHANNELS: readonly string[] = ["chat", "long"];
+const TARGETS: readonly string[] = ["self", "public", "recipient"];
+
+function parseRecipients(value: unknown): PersonRecord[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.filter((p): p is PersonRecord => Boolean(p) && typeof p === "object" && typeof (p as PersonRecord).id === "string" && typeof (p as PersonRecord).name === "string");
+}
+
+function parseStyle(value: unknown): StyleChoice | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  return {
+    channel: typeof v.channel === "string" && CHANNELS.includes(v.channel) ? (v.channel as StyleChannel) : null,
+    target: typeof v.target === "string" && TARGETS.includes(v.target) ? (v.target as StyleTarget) : null,
+  };
+}
+
+export function recipientsMatter(category: WritingCategory | null, target: StyleTarget | null): boolean {
+  return category === "mesaj" || category === "mektup" || (category === "diger" && target === "recipient");
+}
+
+export function sameRecipients(a: PersonRecord[], b: PersonRecord[]): boolean {
+  return a.length === b.length && a.every((p, i) => p.id === b[i].id);
+}
+
+export function ownerStyle(writing: WritingDto | undefined): StyleChoice {
+  return writing?.styleBy === "owner" ? { channel: writing.styleChannel ?? null, target: writing.styleTarget ?? null } : { channel: null, target: null };
+}
+
+export function shownStyle(form: Form, writing: WritingDto | undefined): StyleChoice {
+  return form.style ?? { channel: writing?.styleChannel ?? null, target: writing?.styleTarget ?? null };
+}
+
+export function styleChanged(form: Form, writing: WritingDto | undefined): boolean {
+  if (form.style === null || form.category !== "diger") return false;
+  const saved = ownerStyle(writing);
+  return form.style.channel !== saved.channel || form.style.target !== saved.target;
 }
 
 export function parseDraft(raw: string | null): Form | null {
@@ -94,6 +144,8 @@ export function parseDraft(raw: string | null): Form | null {
       body: typeof v.body === "string" ? v.body : "",
       links: Array.isArray(v.links) ? v.links.filter((l): l is string => typeof l === "string").slice(0, MAX_LINKS) : [],
       source,
+      recipients: parseRecipients(v.recipients),
+      style: parseStyle(v.style),
     };
   } catch {
     return null;
@@ -125,7 +177,8 @@ export function isBlank(form: Form): boolean {
     !form.platform.trim() &&
     form.dateMode === "none" &&
     !form.body.trim() &&
-    cleanLinks(form.links).length === 0
+    cleanLinks(form.links).length === 0 &&
+    (form.recipients?.length ?? 0) === 0
   );
 }
 

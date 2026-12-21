@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Check, Loader2, Plus, Tag, UserPlus } from "lucide-react";
+import { Check, Loader2, Plus, Tag, UserPlus, X } from "lucide-react";
 
 import { api, toBackendError, type Photo, type PersonRecord } from "@/lib/api";
 import { EMPTY_PERSON, subtitle } from "@/lib/people";
@@ -75,6 +75,50 @@ export function PersonCombobox({ value, onChange, label, placeholder, noneLabel,
       disabled={disabled}
       className={className}
     />
+  );
+}
+
+export function PersonChip({ person, removeLabel, onRemove, disabled }: { person: PersonRecord; removeLabel: string; onRemove: () => void; disabled?: boolean }) {
+  const photos = useContext(PersonPhotos);
+  return (
+    <li className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-accent/50 py-0.5 pr-0.5 pl-0.5 ring-1 ring-inset ring-border/70">
+      <PersonAvatar id={person.id} name={person.name} photo={photos.get(person.id)} className="size-6 shrink-0 rounded-full text-[10px]" />
+      <span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={person.name}>
+        {person.name}
+      </span>
+      <button type="button" aria-label={removeLabel} title={removeLabel} onClick={onRemove} disabled={disabled} className="hit-44 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50">
+        <X className="size-3.5" aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
+
+export function PersonMultiPicker({ value, onChange, label, listLabel, addLabel, searchPlaceholder, emptyText, noMatchText, removeLabel, disabled, className }: { value: PersonRecord[]; onChange: (people: PersonRecord[]) => void; label: string; listLabel: string; addLabel: string; searchPlaceholder?: string; emptyText?: string; noMatchText?: string; removeLabel: (name: string) => string; disabled?: boolean; className?: string }) {
+  const chosen = new Set(value.map((p) => p.id));
+  return (
+    <div className={cn("space-y-2", className)}>
+      {value.length > 0 && (
+        <ul aria-label={listLabel} className="flex flex-wrap gap-1.5">
+          {value.map((p) => (
+            <PersonChip key={p.id} person={p} removeLabel={removeLabel(p.name)} disabled={disabled} onRemove={() => onChange(value.filter((x) => x.id !== p.id))} />
+          ))}
+        </ul>
+      )}
+      <Combobox<PersonRecord>
+        value={null}
+        onChange={(p) => p && onChange(chosen.has(p.id) ? value.filter((x) => x.id !== p.id) : [...value, p])}
+        search={searchPeople}
+        itemKey={(p) => p.id}
+        renderRow={(p) => <PersonLine person={p} selected={chosen.has(p.id)} />}
+        renderValue={(p) => <PersonLine person={p} />}
+        label={label}
+        placeholder={addLabel}
+        searchPlaceholder={searchPlaceholder}
+        emptyText={emptyText}
+        noMatchText={noMatchText}
+        disabled={disabled}
+      />
+    </div>
   );
 }
 

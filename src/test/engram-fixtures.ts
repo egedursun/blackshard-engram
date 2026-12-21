@@ -80,7 +80,7 @@ export const searchReady: SearchStatus = {
   media: { phase: "ready", stage: null, done: 0, total: 0, current: 0, stats: null, error: null },
 };
 
-export const engraveIdle: EngraveStatus = { phase: "idle", done: 0, total: 0, error: null, startedAt: null, card: null, pending: 0, threshold: 20, stale: false, languageChanged: false, taggingReady: true, main: true, specters: [], missingCards: [] } as unknown as EngraveStatus;
+export const engraveIdle: EngraveStatus = { phase: "idle", done: 0, total: 0, error: null, startedAt: null, card: null, pending: 0, threshold: 20, stale: false, languageChanged: false, taggingReady: true, main: true, specters: [], missingCards: [], style: { labelled: 0, total: 0, skipped: 0, pending: 0, calls: 0 } } as unknown as EngraveStatus;
 
 export function idleTask<P>(): InstallTask<P> {
   return { active: false, progress: null, stats: { bytesPerSecond: null, etaMs: null }, stageStartedAt: null, stopping: null, error: null, start: () => undefined, pause: () => undefined, cancel: () => undefined, dismissError: () => undefined };

@@ -8,12 +8,13 @@ const PHOTO = {
   sea: new URL("./preview-assets/sea.png", import.meta.url).href,
 };
 import { mobilePreview, NOT_MOBILE } from "./preview-mobile";
-import { NOT_HANDLED, peoplePreview, peoplePreviewStats } from "./preview-people";
+import { NOT_HANDLED, peoplePreview, peoplePreviewStats, previewPeopleByIds, previewPeopleIds } from "./preview-people";
 import { NOT_MEDIA, attachToFirst, mediaCounts, mediaPreview } from "./preview-media";
 import { NOT_ARCHIVE, archivePreview, clearSentPreview } from "./preview-archive";
 import { NOT_DNA, dnaPreview } from "./preview-dna";
 import { NOT_COLLECTIVE, collectivePreview, previewSpecterGate } from "./preview-collective";
 import { NOT_POST, postPreview } from "./preview-post";
+import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
 import { APP_VERSION } from "@/lib/version";
 import { LOCAL_RULES } from "@/lib/rules.generated";
 import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, InnerDraft, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
@@ -196,6 +197,7 @@ let writings: WritingDto[] = writingSeed.map(([category, title, platform, writte
   sourceKind: null,
   sourceFormat: null,
   links: category === "sosyal" ? [`https://example.com/elif/paylasim-${i}`] : category === "gorus" ? [`https://example.com/blog/yazi-${i}`] : [],
+  ...(category === "diger" ? { styleChannel: "long" as const, styleTarget: "recipient" as const, styleBy: "engrave" as const } : {}),
   createdAt: NOW - (i + 1) * DAY,
   updatedAt: NOW - (i + 1) * DAY,
 }));
@@ -406,7 +408,7 @@ const chatNow = Date.now();
 let previewWorkLimit = 20;
 const ENGRAVE_TOTAL = 45;
 const engraveDemo = new URLSearchParams(window.location.search).get("engrave");
-const engraveCardOf = (createdAt: number): EngraveCard => ({ version: 2, lang: "tr", createdAt, startedAt: createdAt - 3_600_000, provider: "claude", model: "claude-haiku-5-5", records: 2968, sections: ENGRAVE_TOTAL, fields: 205, filled: 198 });
+const engraveCardOf = (createdAt: number): EngraveCard => ({ version: 3, lang: "tr", createdAt, startedAt: createdAt - 3_600_000, provider: "claude", model: "claude-haiku-5-5", records: 2968, sections: ENGRAVE_TOTAL, fields: 202, filled: 195 });
 let engraveCard: EngraveCard | null = engraveDemo === "done" || engraveDemo === "stale" ? engraveCardOf(Date.now() - 86_400_000) : null;
 let engraveJob: { startedAt: number; base: number; paused: boolean; error: string | null } | null =
   engraveDemo === "running" ? { startedAt: Date.now(), base: 7, paused: false, error: null } : engraveDemo === "paused" ? { startedAt: Date.now(), base: 23, paused: true, error: "Claude kullanım sınırına ulaşıldı." } : null;
@@ -418,13 +420,14 @@ function engraveStatus(): EngraveStatus {
       engraveCard = engraveCardOf(Date.now());
       engraveJob = null;
     } else {
-      return { phase: engraveJob.paused ? "paused" : "running", done, total: ENGRAVE_TOTAL, error: engraveJob.error, startedAt: engraveJob.startedAt, card: engraveCard, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady: true, main: true, specters: [{ id: "bond", done: 0, total: 41 }, { id: "expert", done: 0, total: 30 }, { id: "probe", done: 0, total: 18 }], missingCards: engraveCard ? [] : ["bond", "expert", "probe"] };
+      const style = previewStyleProgress("running", engraveJob.paused ? engraveJob.base : Math.floor((Date.now() - engraveJob.startedAt) / 400), false);
+      return { phase: engraveJob.paused ? "paused" : "running", done, total: ENGRAVE_TOTAL, error: engraveJob.error, startedAt: engraveJob.startedAt, card: engraveCard, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady: true, main: true, specters: [{ id: "bond", done: 0, total: 41 }, { id: "expert", done: 0, total: 30 }, { id: "probe", done: 0, total: 18 }], missingCards: engraveCard ? [] : ["bond", "expert", "probe"], style };
     }
   }
   const taggingReady = modelPreview().taggingReady;
-  if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady, main: false, specters: [], missingCards: ["bond", "expert", "probe"] };
+  if (!engraveCard) return { phase: "idle", done: 0, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: null, pending: 0, threshold: 0, stale: false, languageChanged: false, taggingReady, main: false, specters: [], missingCards: ["bond", "expert", "probe"], style: previewStyleProgress("idle", 0, false) };
   const pending = engraveDemo === "stale" ? 312 : 4;
-  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [] };
+  return { phase: "done", done: ENGRAVE_TOTAL, total: ENGRAVE_TOTAL, error: null, startedAt: null, card: engraveCard, pending, threshold: 297, stale: pending >= 297, languageChanged: false, taggingReady, main: false, specters: [], missingCards: [], style: previewStyleProgress("done", 0, engraveDemo === "stale") };
 }
 
 const chatMediaPreview = new URLSearchParams(window.location.search).has("chatmedia");
@@ -1118,6 +1121,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
   if (hang === true || (Array.isArray(hang) && hang.includes(cmd))) await new Promise(() => undefined);
   if (controls.__previewFail?.includes(cmd)) throw { code: "io", message: cmd };
   if (controls.__previewOverride && cmd in controls.__previewOverride) return structuredClone(controls.__previewOverride[cmd]);
+  const styled = stylePreview(cmd, args, engraveStatus().style?.labelled ?? 0, previewPeopleByIds, previewPeopleIds, (id) => writings.find((w) => w.id === id)?.category);
+  if (styled !== NOT_STYLE) return styled;
   const people = peoplePreview(cmd, args, (id, when, at) => memoryShell(id, when, at, active?.birthDate ?? undefined), { get: () => previewPhotos, set: (next) => (previewPhotos = next) });
   if (people !== NOT_HANDLED) return people;
   attachToFirst(Object.keys(memories)[0]);
@@ -2205,7 +2210,17 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "update_writing": {
       const current = writings.find((w) => w.id === args?.id);
       if (!current) throw new Error("Yazıt bulunamadı; silinmiş olabilir.");
-      const next = writingFromInput(current.id, args?.input as WritingInput, current.createdAt);
+      const next = { ...writingFromInput(current.id, args?.input as WritingInput, current.createdAt), styleChannel: current.styleChannel ?? null, styleTarget: current.styleTarget ?? null, styleBy: current.styleBy ?? null };
+      writings = writings.map((w) => (w.id === current.id ? next : w));
+      return next;
+    }
+    case "writing_style_set": {
+      const current = writings.find((w) => w.id === args?.id);
+      if (!current) throw new Error("Yazıt bulunamadı; silinmiş olabilir.");
+      const channel = (args?.channel ?? null) as WritingDto["styleChannel"];
+      const target = (args?.target ?? null) as WritingDto["styleTarget"];
+      const owner = channel !== null || target !== null;
+      const next: WritingDto = { ...current, styleChannel: owner ? channel : "long", styleTarget: owner ? target : "self", styleBy: owner ? "owner" : "engrave", updatedAt: Date.now() };
       writings = writings.map((w) => (w.id === current.id ? next : w));
       return next;
     }

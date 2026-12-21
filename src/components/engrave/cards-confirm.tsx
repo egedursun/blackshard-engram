@@ -1,8 +1,8 @@
 import { Gem, Loader2, ShieldAlert } from "lucide-react";
 
-import type { EngraveStatus, Specter, SpecterBook } from "@/lib/api";
+import type { EngraveStatus, Specter, SpecterBook, StyleProgress } from "@/lib/api";
 import { t } from "@/i18n";
-import { formatDecimal } from "@/lib/format";
+import { formatDecimal, formatInteger } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -15,16 +15,18 @@ export interface CardsPlan {
   specters: Pick<Specter, "id" | "kind" | "name" | "fields">[];
   custom?: string;
   totalFields: number;
+  style: StyleProgress | null;
 }
 
 export function planCards(book: SpecterBook | null, status: EngraveStatus | null, draft?: Pick<Specter, "id" | "kind" | "name" | "fields">): CardsPlan {
   const others = (book?.specters ?? []).filter((s) => s.kind !== "legacy");
   const totalFields = book?.specters.find((s) => s.kind === "legacy")?.fields.length ?? 0;
   const fresh = Boolean(status?.card) && !status?.stale;
+  const style = status?.style ?? null;
   if (draft) {
-    return fresh ? { kind: "custom", main: false, specters: [draft], custom: draft.name ?? "", totalFields } : { kind: "custom", main: true, specters: [...others, draft], custom: draft.name ?? "", totalFields };
+    return fresh ? { kind: "custom", main: false, specters: [draft], custom: draft.name ?? "", totalFields, style: null } : { kind: "custom", main: true, specters: [...others, draft], custom: draft.name ?? "", totalFields, style };
   }
-  return { kind: status?.card ? "update" : "create", main: true, specters: others, totalFields };
+  return { kind: status?.card ? "update" : "create", main: true, specters: others, totalFields, style };
 }
 
 function Row({ art, title, sub }: { art: React.ReactNode; title: string; sub: string }) {
@@ -78,6 +80,7 @@ export function CardsConfirm({ plan, busy, error, onClose, onConfirm }: { plan: 
               </div>
               <div className="mt-3 space-y-1 text-[12px] leading-5 text-muted-foreground">
                 {times && <p>{C.cost(times)}</p>}
+                {plan.main && plan.style && <p data-testid="cards-style">{plan.style.pending > 0 ? C.style(formatInteger(plan.style.pending), formatInteger(plan.style.calls)) : C.styleNone}</p>}
                 {plan.kind === "update" && <p>{C.keep}</p>}
                 {plan.main && <p>{t.chat.engrave.confirm.tags}</p>}
               </div>
