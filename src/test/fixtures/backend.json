@@ -305,7 +305,8 @@
     "lastUsedAt": 1797668454238,
     "rateLimit": 60,
     "expiresAt": 1804928454238,
-    "speaker": null
+    "speaker": null,
+    "personId": null
    },
    {
     "id": "llllllllllllllllllllllllllllllll",
@@ -315,7 +316,8 @@
     "lastUsedAt": null,
     "rateLimit": null,
     "expiresAt": null,
-    "speaker": "Deniz"
+    "speaker": "Deniz",
+    "personId": null
    },
    {
     "id": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
@@ -325,7 +327,8 @@
     "lastUsedAt": 1794992454238,
     "rateLimit": 10,
     "expiresAt": 1796806854238,
-    "speaker": null
+    "speaker": null,
+    "personId": null
    }
   ]
  },

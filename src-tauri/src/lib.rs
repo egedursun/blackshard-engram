@@ -512,6 +512,7 @@ pub fn run() {
             commands::serve::serve_key_update,
             commands::serve::serve_key_revoke,
             commands::serve::serve_key_forget_speaker,
+            commands::serve::serve_key_set_person,
             commands::engram::engram_estimate,
             commands::engram::engram_pick_save,
             commands::engram::engram_pick_open,

@@ -179,7 +179,8 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 }
             }
             let person = ctx.data.conn().ok().and_then(|c| ctx.caller.viewer(&c).ok()).and_then(|v| v.speaker);
-            match crate::agent::proactive::reach(app, ctx.data, person.as_deref(), message).await {
+            let bound = ctx.data.conn().ok().and_then(|c| crate::agent::person::of_caller(&c, ctx.caller).ok().flatten());
+            match crate::agent::proactive::reach(app, ctx.data, person.as_deref(), bound.as_deref(), message).await {
                 Ok(conversation) => {
                     let note = if matches!(ctx.caller, Caller::Api(_) | Caller::Mcp(_)) {
                         "Delivered to them in BlackShard as your message, with a notification. Your reply here is still read: answer what was asked and say in a few words that you sent it."

@@ -193,6 +193,7 @@
       "images": "- **Images people sent you** · You see an image in the message it arrives with. Later, in this conversation or another one, find images by what they show with `image_search` (a short visual description in English) and look at them again with `image_view`; images from earlier messages are referred to as `[image_id: …]`.",
       "images_ref": "- **Images** · Images people sent the clone: `image_search` finds them by a visual description in English and `image_view` shows them.",
       "talking_with": "You are talking with {name}.",
+      "talking_same_name": "More than one person in your life has this name, and you don't know yet which one this is. Try to work it out from the conversation without listing them or hinting at who they are; once you know, call `speaker_set` again with the same name and that person's `person_id`.",
       "talking_unknown": "You don't know who you are talking with yet.",
       "recent": "What you remember from your latest conversations with others, newest first (everything else is in your memory tools):\n\n{entries}",
       "conversations": "\n\n---\n\n# The person in front of you and your latest conversations (NEVER told to the other person as a list):\n\n{body}",

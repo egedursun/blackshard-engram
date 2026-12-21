@@ -203,6 +203,38 @@ describe("server settings", () => {
     await waitFor(() => expect(within(dialog).queryByRole("button", { name: S().server.forgetSpeaker("Deniz") })).not.toBeInTheDocument());
   });
 
+  test("a key is tied to the person it belongs to and can be untied again", async () => {
+    const ayse = { id: "a".repeat(32), name: "Ayşe Kaya", nickname: null, relation: "kızım", title: null, organization: null, description: null, rol: null, yakinlik: null, dates: [], contacts: [], source: "manual", hasVoice: false, experiences: 0, lastTalked: null, anecdotes: 0, createdAt: 1, updatedAt: 1 };
+    let owner: string | null = null;
+    onCommands({
+      people_search: () => ({ items: [ayse], total: 1 }),
+      person_get: (a: { id: string }) => (a.id === ayse.id ? ayse : null),
+      serve_key_update: (a: { limits: object }) => ({ ...status.keys[0], ...a.limits, personId: owner }),
+      serve_key_set_person: (a: { personId: string | null }) => {
+        owner = a.personId;
+        return { ...status.keys[0], personId: owner };
+      },
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    const pick = async (name: string | RegExp) => {
+      await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+      await userEvent.click(within(dialog).getByRole("button", { name: L.keyPerson }));
+      await userEvent.click(await screen.findByRole("option", { name }));
+      await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
+    };
+    await pick(/Ayşe Kaya/);
+    await waitFor(() => expect(commandCalls("serve_key_set_person")[0]?.args).toEqual({ id: status.keys[0].id, personId: ayse.id }));
+    expect(await within(dialog).findByText(L.keyPersonBadge("Ayşe Kaya"))).toBeInTheDocument();
+    await pick(L.keyPersonNone);
+    await waitFor(() => expect(commandCalls("serve_key_set_person")[1]?.args).toEqual({ id: status.keys[0].id, personId: null }));
+    await waitFor(() => expect(within(dialog).queryByText(L.keyPersonBadge("Ayşe Kaya"))).not.toBeInTheDocument());
+    await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
+    await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
+    await waitFor(() => expect(commandCalls("serve_key_update")).toHaveLength(3));
+    expect(commandCalls("serve_key_set_person")).toHaveLength(2);
+  });
+
   test("the usage snippets switch between MCP clients and the OpenAI API", async () => {
     const dialog = await openSettings("server");
     const L = S().server;

@@ -724,6 +724,7 @@
     "key_name_required": "Anahtara bir ad ver.",
     "key_name_too_long": "Anahtar adı en fazla {max} karakter olabilir.",
     "key_not_found": "Bu anahtar artık yok.",
+    "key_person_missing": "Bu kişi artık Kişiler'de yok.",
     "port_in_use": "{port} numaralı bağlantı noktasını başka bir program kullanıyor. Farklı bir bağlantı noktası seç.",
     "bind_failed": "API sunucusu başlatılamadı: {detail}",
     "not_ready": "API sunucusu henüz hazır değil. Birazdan yeniden dene.",

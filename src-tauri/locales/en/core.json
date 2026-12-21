@@ -724,6 +724,7 @@
     "key_name_required": "Give the key a name.",
     "key_name_too_long": "Key names can be at most {max} characters.",
     "key_not_found": "This key no longer exists.",
+    "key_person_missing": "That person is no longer in your People.",
     "port_in_use": "Port {port} is already in use by another program. Choose a different port.",
     "bind_failed": "The API server couldn't start: {detail}",
     "not_ready": "The API server isn't ready yet. Try again in a moment.",

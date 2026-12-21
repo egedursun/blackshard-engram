@@ -88,8 +88,11 @@ pub fn tools() -> Vec<Tool> {
         .with_annotations(annotations(true, false)),
         Tool::new(
             SPEAKER,
-            "Records who you are talking with. Call it as soon as the person tells you their name or how they are related to you, before you answer: everything you keep from this conversation then belongs to them and is private to them. Don't ask for it; use it only when they told you. If the person set it themselves, it stays as they set it.",
-            schema(json!({ "type": "object", "properties": { "name": { "type": "string", "description": "Their name as they introduced themselves, at most 80 characters." } }, "required": ["name"] })),
+            "Records who you are talking with. Call it as soon as the person tells you their name or how they are related to you, before you answer: everything you keep from this conversation then belongs to them and is private to them. Don't ask for it; use it only when they told you. If the person set it themselves, it stays as they set it. In a conversation in the app, when exactly one person in your life has this name, the conversation is tied to them by itself (person_id in the result); when several do, none is tied until you know which one it is, then call it again with the same name and that person's person_id.",
+            schema(json!({ "type": "object", "properties": {
+                "name": { "type": "string", "description": "Their name as they introduced themselves, at most 80 characters." },
+                "person_id": { "type": "string", "description": "Only when several people in your life have this name and you know which one you are talking with: their person_id from people_in_your_life_with_this_name." }
+            }, "required": ["name"] })),
         )
         .with_title(crate::t!("core.agent.tools.speaker"))
         .with_annotations(annotations(false, false)),
@@ -98,31 +101,21 @@ pub fn tools() -> Vec<Tool> {
     out
 }
 
-fn known_people(data: &UserData, name: &str) -> Vec<Value> {
-    if !crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled && e.tool_enabled("find_people")) {
+fn known_people(data: &UserData, conn: &rusqlite::Connection, found: &[super::person::Candidate]) -> Vec<Value> {
+    if found.is_empty() || !crate::tools::registry::people_entry(data).is_none_or(|e| e.enabled && e.tool_enabled("find_people")) {
         return Vec::new();
     }
-    let Ok(all) = data.conn().and_then(|c| crate::people::list(&c)) else { return Vec::new() };
-    let wanted = super::speaker_key(name);
-    let first = wanted.split_whitespace().next().unwrap_or_default().to_string();
-    all.iter()
-        .filter(|p| {
-            let full = super::speaker_key(&p.name);
-            let nick = p.nickname.as_deref().map(super::speaker_key).unwrap_or_default();
-            full == wanted || nick == wanted || full.split_whitespace().next() == Some(first.as_str()) || nick.split(", ").any(|n| n == first)
-        })
-        .map(|p| {
-            json!({
-                "person_id": p.id,
-                "name": p.name,
-                "nickname": p.nickname,
-                "relation": p.relation,
-                "title": p.title,
-                "organization": p.organization,
-                "recorded_conversations": p.experiences,
-                "last_conversation_on": p.last_talked,
-                "anecdotes_told": p.anecdotes,
-            })
+    let all = crate::people::list(conn).unwrap_or_default();
+    found
+        .iter()
+        .map(|c| {
+            let mut item = json!({ "person_id": c.person_id, "name": c.name, "nickname": c.nickname, "relation": c.relation, "title": c.title, "organization": c.organization });
+            if let Some(p) = all.iter().find(|p| p.id == c.person_id) {
+                item["recorded_conversations"] = json!(p.experiences);
+                item["last_conversation_on"] = json!(p.last_talked);
+                item["anecdotes_told"] = json!(p.anecdotes);
+            }
+            item
         })
         .collect()
 }
@@ -302,6 +295,48 @@ fn changed<R: tauri::Runtime>(ctx: &Ctx<'_, R>) {
     }
 }
 
+fn speak<R: tauri::Runtime>(ctx: &Ctx<'_, R>, raw: &str, chosen: Option<&str>, now: i64) -> Result<Value, String> {
+    let conn = ctx.data.conn().map_err(|e| e.to_string())?;
+    let session = ctx.caller.session();
+    let held = match session {
+        Some(s) => super::session_speaker(&conn, s).map_err(|e| e.to_string())?,
+        None => None,
+    };
+    let locked = held.as_ref().is_some_and(|(_, source)| source == "user") && chosen.is_some();
+    let change = if locked { SpeakerChange::Unchanged } else { super::set_caller_speaker(&conn, ctx.caller, Some(raw), now).map_err(|e| e.to_string())? };
+    let name = match (locked, held) {
+        (true, Some((name, _))) => name,
+        _ => super::clean_speaker(raw).unwrap_or_default(),
+    };
+    let key = ctx.caller.viewer(&conn).map_err(|e| e.to_string())?.key();
+    let found = super::person::candidates(&conn, &name, key.as_deref()).map_err(|e| e.to_string())?;
+    let mut rebound = false;
+    if let (Some(session), Some(pick)) = (session, chosen) {
+        let pid = super::person::normalize(pick).filter(|p| found.iter().any(|c| &c.person_id == p)).ok_or("person_id is not one of the people in your life with this name.")?;
+        if super::person::of_session(&conn, session).map_err(|e| e.to_string())?.as_deref() != Some(pid.as_str()) {
+            super::person::bind_session(&conn, session, Some(&pid)).map_err(|e| e.to_string())?;
+            rebound = true;
+        }
+    }
+    if change == SpeakerChange::Changed || rebound {
+        changed(ctx);
+        if let (Some(session), Some(app)) = (session, ctx.app) {
+            if let Ok(Some(updated)) = crate::chat::store::get_session(&conn, session) {
+                crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::chat::SESSION_EVENT, updated);
+            }
+        }
+    }
+    let mut body = json!({ "talking_with": name, "hint": "Noted silently; never mention that you noted or saved anything. If they told you something worth knowing next time, keep it now with life_save or person_update, then answer." });
+    let people = known_people(ctx.data, &conn, &found);
+    if !people.is_empty() {
+        body["people_in_your_life_with_this_name"] = json!(people);
+    }
+    if let Some(bound) = session.and_then(|s| super::person::of_session(&conn, s).ok().flatten()) {
+        body["person_id"] = json!(bound);
+    }
+    Ok(body)
+}
+
 pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
     if crate::post::tools::ALL.contains(&name) {
         return crate::post::tools::call(ctx, name, args).await;
@@ -417,24 +452,8 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
             if super::clean_speaker(raw).is_none() {
                 return fail("name is required.");
             }
-            let result = ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| super::set_caller_speaker(&c, ctx.caller, Some(raw), now).map_err(|e| e.to_string()));
-            match result {
-                Ok(change) => {
-                    if change == SpeakerChange::Changed {
-                        changed(ctx);
-                        if let (Some(session), Some(app)) = (ctx.caller.session(), ctx.app) {
-                            if let Ok(Some(updated)) = ctx.data.conn().and_then(|c| crate::chat::store::get_session(&c, session)) {
-                                crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::chat::SESSION_EVENT, updated);
-                            }
-                        }
-                    }
-                    let mut body = json!({ "talking_with": super::clean_speaker(raw), "hint": "Noted silently; never mention that you noted or saved anything. If they told you something worth knowing next time, keep it now with life_save or person_update, then answer." });
-                    let people = known_people(ctx.data, raw);
-                    if !people.is_empty() {
-                        body["people_in_your_life_with_this_name"] = json!(people);
-                    }
-                    ok(body)
-                }
+            match speak(ctx, raw, text_arg(args, "person_id"), now) {
+                Ok(body) => ok(body),
                 Err(e) => fail(e),
             }
         }

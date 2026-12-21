@@ -969,14 +969,14 @@ const builtinTools = {
 
 let serveConfig: ServeConfig = { enabled: new URLSearchParams(window.location.search).has("serve"), port: 7731, lan: false, openai: true, mcp: true, mcpMode: "persona" };
 let serveKeys: ServeKey[] = [
-  { id: "k".repeat(32), name: "Open WebUI", hint: "bsk_…9f3a", createdAt: NOW - 6 * DAY, lastUsedAt: NOW - 40 * 60_000, rateLimit: 60, expiresAt: NOW + 84 * DAY, speaker: null },
-  { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: "Deniz" },
-  { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY, speaker: null },
+  { id: "k".repeat(32), name: "Open WebUI", hint: "bsk_…9f3a", createdAt: NOW - 6 * DAY, lastUsedAt: NOW - 40 * 60_000, rateLimit: 60, expiresAt: NOW + 84 * DAY, speaker: null, personId: null },
+  { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: "Deniz", personId: null },
+  { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY, speaker: null, personId: null },
 ];
 const previewMany = new URLSearchParams(window.location.search).has("many");
 const manyId = (i: number) => (i + 4096).toString(16).padStart(8, "0").repeat(4);
 if (previewMany) {
-  serveKeys = [...serveKeys, ...Array.from({ length: 997 }, (_, i): ServeKey => ({ id: manyId(i), name: `Anahtar ${i + 4}`, hint: `bsk_…${(i + 4096).toString(16).slice(-4)}`, createdAt: NOW - i * 3_600_000, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: null }))];
+  serveKeys = [...serveKeys, ...Array.from({ length: 997 }, (_, i): ServeKey => ({ id: manyId(i), name: `Anahtar ${i + 4}`, hint: `bsk_…${(i + 4096).toString(16).slice(-4)}`, createdAt: NOW - i * 3_600_000, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: null, personId: null }))];
 }
 function serveStatus(): ServeStatus {
   const blocker = chatSettings.provider !== "api" ? "subscription" : chatSettings.apiModel ? null : "no_api_model";
@@ -1407,7 +1407,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "serve_key_create": {
       const secret = `bsk_${Array.from({ length: 48 }, (_, i) => "0123456789abcdef"[(i * 7 + 3) % 16]).join("")}`;
       const limits = (args?.limits ?? { rateLimit: null, expiresAt: null }) as ServeKeyLimits;
-      const key: ServeKey = { id: String(Date.now()).padStart(32, "0"), name: String(args?.name ?? "").trim(), hint: `bsk_…${secret.slice(-4)}`, createdAt: Date.now(), lastUsedAt: null, speaker: null, ...limits };
+      const key: ServeKey = { id: String(Date.now()).padStart(32, "0"), name: String(args?.name ?? "").trim(), hint: `bsk_…${secret.slice(-4)}`, createdAt: Date.now(), lastUsedAt: null, speaker: null, personId: null, ...limits };
       serveKeys = [...serveKeys, key];
       return { key, secret };
     }
@@ -1422,6 +1422,9 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "serve_key_forget_speaker":
       serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, speaker: null } : k));
       return serveKeys;
+    case "serve_key_set_person":
+      serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, personId: (args?.personId as string | null) ?? null } : k));
+      return serveKeys.find((k) => k.id === args?.id);
     case "specters_limits":
       return { limits: { workDiskGb: previewWorkLimit }, usedBytes: Number(new URLSearchParams(window.location.search).get("workused") ?? 1_284_000_000) };
     case "specters_set_limits":

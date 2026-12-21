@@ -1567,6 +1567,12 @@ const MIGRATIONS: &[(i64, &str)] = &[
     DELETE FROM post_people_index_state;
     ",
 ),
+(
+    53,
+    "
+    ALTER TABLE chat_sessions ADD COLUMN speaker_person TEXT CHECK (speaker_person IS NULL OR (length(speaker_person) = 32 AND speaker_person NOT GLOB '*[^0-9a-f]*') OR (length(speaker_person) = 39 AND substr(speaker_person, 1, 7) = 'person:' AND substr(speaker_person, 8) NOT GLOB '*[^0-9a-f]*'));
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {
@@ -1580,8 +1586,17 @@ pub fn latest_version() -> i64 {
 pub fn open(path: &Path) -> AppResult<Connection> {
     let conn = connect(path)?;
     refuse_newer(&conn, latest_version())?;
-    migrate(&conn, MIGRATIONS)?;
+    upgrade(&conn)?;
     Ok(conn)
+}
+
+pub fn upgrade(conn: &Connection) -> AppResult<()> {
+    let before: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    migrate(conn, MIGRATIONS)?;
+    if before < crate::agent::person::BACKFILL_VERSION {
+        crate::agent::person::backfill(conn)?;
+    }
+    Ok(())
 }
 
 pub fn connect(path: &Path) -> AppResult<Connection> {

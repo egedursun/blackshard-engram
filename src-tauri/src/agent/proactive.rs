@@ -249,7 +249,21 @@ pub fn tick<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, now: i6
     tauri::async_runtime::spawn(async move { run(&app, &data).await });
 }
 
-fn session_for(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<&str>, now: i64) -> AppResult<String> {
+fn session_for(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<&str>, bound: Option<&str>, now: i64) -> AppResult<String> {
+    let id = open_session(conn, stored, person, now)?;
+    if let Some(name) = person {
+        let wanted = match bound {
+            Some(found) => Some(found.to_string()),
+            None => super::person::recipient(conn, name)?,
+        };
+        if super::person::of_session(conn, &id)? != wanted {
+            super::person::bind_session(conn, &id, wanted.as_deref())?;
+        }
+    }
+    Ok(id)
+}
+
+fn open_session(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<&str>, now: i64) -> AppResult<String> {
     let known = match person {
         None => stored.session_id.clone(),
         Some(name) => stored.people.get(&super::speaker_key(name)).cloned(),
@@ -272,11 +286,11 @@ fn session_for(conn: &rusqlite::Connection, stored: &mut Stored, person: Option<
     Ok(session.id)
 }
 
-pub async fn reach<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, person: Option<&str>, text: &str) -> AppResult<String> {
+pub async fn reach<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, person: Option<&str>, bound: Option<&str>, text: &str) -> AppResult<String> {
     let now = crate::commands::now_ms();
     let (session, title) = {
         let mut stored = load(data)?;
-        let session = session_for(&*data.conn()?, &mut stored, person, now)?;
+        let session = session_for(&*data.conn()?, &mut stored, person, bound, now)?;
         store(data, &stored)?;
         let title = store::get_session(&*data.conn()?, &session)?.map(|s| s.title).unwrap_or_default();
         (session, title)
@@ -585,7 +599,7 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     let state = app.state::<AppState>();
     let session = {
         let mut stored = load(data)?;
-        let session = session_for(&*data.conn()?, &mut stored, person, now)?;
+        let session = session_for(&*data.conn()?, &mut stored, person, None, now)?;
         store(data, &stored)?;
         session
     };
@@ -954,13 +968,13 @@ mod tests {
             async fn reaching_out_writes_into_that_persons_conversation() {
                 let t = crate::testing::TestApp::new("proactive-send");
                 let data = t.data();
-                let title = reach(t.handle(), &data, Some("Ayşe"), "Seni düşündüm, nasılsın?").await.unwrap();
+                let title = reach(t.handle(), &data, Some("Ayşe"), None, "Seni düşündüm, nasılsın?").await.unwrap();
                 assert!(title.contains("Ayşe"), "{title}");
                 let stored = load(&data).unwrap();
                 let session = stored.people.get(&crate::agent::speaker_key("Ayşe")).unwrap();
                 let messages = store::messages(&data.conn().unwrap(), session).unwrap();
                 assert_eq!((messages.len(), messages[0].content["origin"]["kind"].as_str()), (1, Some("proactive")));
-                reach(t.handle(), &data, Some("ayşe"), "Bir de bu").await.unwrap();
+                reach(t.handle(), &data, Some("ayşe"), None, "Bir de bu").await.unwrap();
                 assert_eq!(store::messages(&data.conn().unwrap(), session).unwrap().len(), 2, "the same person gets the same conversation");
             }
 
@@ -971,10 +985,10 @@ mod tests {
                 let now = Local::now().timestamp_millis();
                 let hour = 3_600_000;
                 let mut stored = Stored::default();
-                let owner = session_for(&conn, &mut stored, None, now - 10 * hour).unwrap();
-                let ayse = session_for(&conn, &mut stored, Some("Ayşe"), now - 10 * hour).unwrap();
-                assert_eq!(session_for(&conn, &mut stored, Some("ayşe"), now).unwrap(), ayse, "each person keeps one proactive conversation");
-                assert_eq!(session_for(&conn, &mut stored, None, now).unwrap(), owner);
+                let owner = session_for(&conn, &mut stored, None, None, now - 10 * hour).unwrap();
+                let ayse = session_for(&conn, &mut stored, Some("Ayşe"), None, now - 10 * hour).unwrap();
+                assert_eq!(session_for(&conn, &mut stored, Some("ayşe"), None, now).unwrap(), ayse, "each person keeps one proactive conversation");
+                assert_eq!(session_for(&conn, &mut stored, None, None, now).unwrap(), owner);
                 let cem = store::create_session(&conn, "Cem ile", now).unwrap().id;
                 crate::agent::set_session_speaker(&conn, &cem, Some("Cem"), true, now).unwrap();
                 say(&conn, &cem, "user", json!({ "text": "Selam" }), now - 2 * hour);
@@ -1105,12 +1119,34 @@ mod tests {
             assert!(people(&conn, now - 1_000, now).unwrap().is_empty(), "a caller from Collective is never picked for a check-in");
 
             let mut stored = Stored::default();
-            let first = session_for(&conn, &mut stored, Some("Deniz"), now).unwrap();
-            assert_eq!(session_for(&conn, &mut stored, Some("DENİZ"), now).unwrap(), first, "the same person keeps one conversation");
+            let first = session_for(&conn, &mut stored, Some("Deniz"), None, now).unwrap();
+            assert_eq!(session_for(&conn, &mut stored, Some("DENİZ"), None, now).unwrap(), first, "the same person keeps one conversation");
             assert_eq!(super::super::super::session_speaker(&conn, &first).unwrap().map(|s| s.0).as_deref(), Some("Deniz"));
-            let open = session_for(&conn, &mut stored, None, now).unwrap();
+            let open = session_for(&conn, &mut stored, None, None, now).unwrap();
             assert!(open != first && stored.session_id.as_deref() == Some(open.as_str()));
             drop(conn);
+        }
+
+        #[test]
+        fn a_check_in_reaches_the_person_its_conversations_are_bound_to() {
+            let data = crate::testing::temp_data("proactive-bound");
+            let conn = data.conn().unwrap();
+            let make = |name: &str| crate::people::create(&conn, &crate::people::PersonInput { name: name.into(), ..Default::default() }, "manual", 1).unwrap();
+            let (demir, yilmaz) = (make("Mehmet Demir"), make("Mehmet Yılmaz"));
+            let now = Local::now().timestamp_millis();
+            let talk = store::create_session(&conn, "Sohbet", now).unwrap().id;
+            crate::agent::set_session_speaker(&conn, &talk, Some("Mehmet"), false, now).unwrap();
+            let person = crate::agent::person::of_session;
+            let mut stored = Stored::default();
+            let check = session_for(&conn, &mut stored, Some("Mehmet"), None, now).unwrap();
+            assert_eq!(person(&conn, &check).unwrap(), None, "two Mehmets and no conversation knows which: nobody");
+            crate::agent::person::bind_session(&conn, &talk, Some(&yilmaz)).unwrap();
+            assert_eq!(session_for(&conn, &mut stored, Some("mehmet"), None, now).unwrap(), check);
+            assert_eq!(person(&conn, &check).unwrap(), Some(yilmaz), "the check-in follows what the conversation found out");
+            assert_eq!(session_for(&conn, &mut stored, Some("Mehmet"), Some(&demir), now).unwrap(), check);
+            assert_eq!(person(&conn, &check).unwrap(), Some(demir), "a message sent from a conversation reaches that conversation's person");
+            let owner = session_for(&conn, &mut stored, None, None, now).unwrap();
+            assert_eq!(person(&conn, &owner).unwrap(), None, "the owner without a name has no person");
         }
     }
 }

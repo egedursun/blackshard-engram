@@ -9,7 +9,7 @@ import { useChatSpecters } from "@/lib/use-chat-specters";
 import { useServe } from "@/lib/use-serve";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 
-const key = (id: string, name = "Laptop") => ({ id, name, prefix: "bsk_abcd", createdAt: 1, lastUsedAt: null, expiresAt: null, rateLimit: null, speaker: null });
+const key = (id: string, name = "Laptop") => ({ id, name, prefix: "bsk_abcd", createdAt: 1, lastUsedAt: null, expiresAt: null, rateLimit: null, speaker: null, personId: null });
 const status = (keys: unknown[]) => ({ config: { enabled: true, port: 7911, lan: false, openai: true, mcp: true, mcpMode: "persona" }, running: true, address: "http://127.0.0.1:7911/v1", keys });
 
 beforeEach(() => setDeviceLanguage("en"));
@@ -30,6 +30,7 @@ describe("the API server hook", () => {
       serve_key_update: key("k1", "Laptop"),
       serve_key_revoke: [key("k2", "Phone")],
       serve_key_forget_speaker: [],
+      serve_key_set_person: { ...key("k2", "Phone"), personId: "p1" },
     });
     const { result } = renderHook(() => useServe());
     await waitFor(() => expect(result.current.status?.keys).toHaveLength(1));
@@ -46,6 +47,9 @@ describe("the API server hook", () => {
     await act(() => result.current.updateKey("k1", { expiresAt: 5, rateLimit: null } as never));
     await act(() => result.current.revokeKey("k1"));
     expect(result.current.status?.keys.map((k) => k.id)).toEqual(["k2"]);
+    await act(() => result.current.setPerson("k2", "p1"));
+    expect(result.current.status?.keys[0].personId).toBe("p1");
+    expect(commandCalls("serve_key_set_person")[0].args).toEqual({ id: "k2", personId: "p1" });
     await act(() => result.current.forgetSpeaker("k2"));
     expect(result.current.status?.keys).toEqual([]);
     const next = await act(() => result.current.configure({ enabled: false } as never));

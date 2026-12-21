@@ -153,7 +153,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
         let Some(id) = Self::client_key(context) else { return Ok(crate::agent::SpeakerCell::new(None, false)) };
         let conn = s.data.conn().map_err(internal)?;
         let known = store::key_speaker(&conn, &id).map_err(internal)?;
-        Ok(crate::agent::SpeakerCell::bound(known, false, store::key_scope(&conn, &id).map_err(internal)?))
+        Ok(crate::agent::SpeakerCell::bound(known, false, store::key_scope(&conn, &id).map_err(internal)?, &id))
     }
 
     fn viewer(s: &Scope, context: &RequestContext<RoleServer>) -> Result<crate::agent::Viewer, ErrorData> {
@@ -443,7 +443,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                 None => None,
             };
             let cell = match &key {
-                Some(id) => crate::agent::SpeakerCell::bound(known.clone(), false, store::key_scope(&*s.data.conn().map_err(internal)?, id).map_err(internal)?),
+                Some(id) => crate::agent::SpeakerCell::bound(known.clone(), false, store::key_scope(&*s.data.conn().map_err(internal)?, id).map_err(internal)?, id),
                 None => crate::agent::SpeakerCell::new(known.clone(), false),
             };
             cell.set_stop(Some(context.ct.clone()));

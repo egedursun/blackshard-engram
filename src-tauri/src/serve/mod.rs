@@ -508,10 +508,10 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(|e| unavailable(e.to_string()))?;
     let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(|e| unavailable(e.to_string()))?;
     let (speaker, mut keep) = match parsed.user.clone() {
-        Some(user) => (crate::agent::SpeakerCell::bound(Some(user), true, scope), None),
+        Some(user) => (crate::agent::SpeakerCell::bound(Some(user), true, scope, key), None),
         None => {
             let known = data.conn().and_then(|c| store::key_speaker(&c, key)).map_err(|e| unavailable(e.to_string()))?;
-            let cell = crate::agent::SpeakerCell::bound(known.clone(), false, scope);
+            let cell = crate::agent::SpeakerCell::bound(known.clone(), false, scope, key);
             let keep = KeySpeaker { data: Arc::clone(&data), key: key.to_string(), known, cell: Arc::clone(&cell), app: ctx.app.clone(), sent: Vec::new() };
             (cell, Some(keep))
         }
