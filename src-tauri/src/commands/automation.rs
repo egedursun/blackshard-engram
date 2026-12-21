@@ -365,7 +365,7 @@ mod tests {
             let quiet = crate::alerts::Settings { waiting: true, triggers: false, proactive: false, helpers: true };
             assert_eq!(notifications_save(caller(), t.state(), quiet.clone()).await.unwrap(), quiet);
             assert_eq!(notifications_get(caller(), t.state()).await.unwrap(), quiet);
-            let draft = |text: &str| crate::agent::inner::Draft { kind: crate::agent::inner::Kind::Curiosity, text: text.into(), once: false };
+            let draft = |text: &str| crate::agent::inner::Draft { kind: crate::agent::inner::Kind::Curiosity, text: text.into(), wakes: None };
             let view = proactive_inner_add(caller(), app.clone(), t.state(), draft("Denizi merak ediyorum")).await.unwrap();
             assert_eq!(view.inner.len(), 1);
             let id = view.inner[0].id.clone();

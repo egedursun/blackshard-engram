@@ -905,7 +905,8 @@
       "empty": "An inner state can't be empty; write something.",
       "too_long": "An inner state can be at most {max} characters.",
       "full": "At most {max} inner states can be kept; delete one to add another.",
-      "not_found": "This inner state no longer exists."
+      "not_found": "This inner state no longer exists.",
+      "wakes": "The number of wakes must be between 1 and {max}."
     }
   },
   "profile_photo": {

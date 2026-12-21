@@ -43,14 +43,37 @@ describe("inner states", () => {
     }),
   );
 
-  test("a new one-time intent is added with Ctrl+Enter", async () => {
+  test("a new counted intent is added with Ctrl+Enter and shows its wakes left", async () => {
     await openInner();
     await user.click(screen.getByRole("button", { name: new RegExp(I().add) }));
-    await user.click(screen.getByRole("radio", { name: I().lifetimes.once }));
+    expect(screen.queryByRole("textbox", { name: I().wakesLabel })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: I().lifetimes.count }));
+    const wakes = screen.getByRole("textbox", { name: I().wakesLabel });
+    expect(wakes).toHaveValue("1");
+    await user.clear(wakes);
+    await user.type(wakes, "3x");
+    expect(wakes).toHaveValue("3");
     await user.type(screen.getByRole("textbox", { name: I().textLabel }), "  Mert'e kitabı sormak istiyorum.  ");
     await user.keyboard("{Control>}{Enter}{/Control}");
-    await waitFor(() => expect(commandCalls("proactive_inner_add")[0]?.args).toMatchObject({ draft: { text: "Mert'e kitabı sormak istiyorum.", once: true } }));
+    await waitFor(() => expect(commandCalls("proactive_inner_add")[0]?.args).toMatchObject({ draft: { text: "Mert'e kitabı sormak istiyorum.", wakes: 3 } }));
     expect(await screen.findByText("Mert'e kitabı sormak istiyorum.")).toBeInTheDocument();
+    expect(screen.getByText(I().wakesLeft(3))).toBeInTheDocument();
+  });
+
+  test("a wake count out of range blocks saving and switching to repeating clears it", async () => {
+    await openInner();
+    await user.click(screen.getByRole("button", { name: new RegExp(I().add) }));
+    await user.click(screen.getByRole("radio", { name: I().lifetimes.count }));
+    await user.type(screen.getByRole("textbox", { name: I().textLabel }), "Bir düşünce");
+    const wakes = screen.getByRole("textbox", { name: I().wakesLabel });
+    await user.clear(wakes);
+    await user.type(wakes, "0");
+    expect(screen.getByText(I().wakesRange)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: new RegExp(I().create) })).toBeDisabled();
+    await user.click(screen.getByRole("radio", { name: I().lifetimes.repeat }));
+    expect(screen.queryByRole("textbox", { name: I().wakesLabel })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: new RegExp(I().create) }));
+    await waitFor(() => expect(commandCalls("proactive_inner_add")[0]?.args).toMatchObject({ draft: { text: "Bir düşünce", wakes: null } }));
   });
 
   test("an existing one is edited and Escape cancels a second edit", async () => {

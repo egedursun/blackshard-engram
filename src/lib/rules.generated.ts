@@ -60,6 +60,7 @@ export const LOCAL_RULES = {
   reachLookbackDays: 7,
   innerStates: 10,
   innerStateChars: 1000,
+  innerStateWakes: 1000,
   updateFirstMinutes: 1,
   updateEveryHours: 6,
 } as const;
