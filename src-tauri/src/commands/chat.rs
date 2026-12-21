@@ -114,7 +114,7 @@ async fn api_choice(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSet
 
 pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings) -> AppResult<chat::TitleBackend> {
     #[cfg(test)]
-    if let Some(endpoint) = test_model::endpoint() {
+    if let Some(endpoint) = test_model::endpoint(&tenant.profile_id) {
         return Ok(chat::TitleBackend::Api { endpoint, model: "test/model".into(), info: None });
     }
     match settings.provider {
@@ -136,7 +136,7 @@ pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, set
 
 async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: Option<crate::agent::Caller>, specter: Option<&crate::search::specter_scope::SpecterScope>) -> AppResult<Backend> {
     #[cfg(test)]
-    if let Some(endpoint) = test_model::endpoint() {
+    if let Some(endpoint) = test_model::endpoint(&tenant.profile_id) {
         let memory = crate::search::photo_mcp::PhotoTools::new(std::sync::Arc::new(test_model::NoMemory));
         let tools = Arc::new(match caller {
             Some(caller) => state.tools_for(&tenant.profile_id)?.toolbox(memory, tenant, caller),
@@ -1000,14 +1000,22 @@ pub async fn chat_overview(state: State<'_, AppState>) -> AppResult<ChatOverview
 
 #[cfg(test)]
 pub(crate) mod test_model {
-    static BASE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    use std::collections::HashMap;
+    use std::sync::{Mutex, PoisonError};
 
-    pub fn set(base: Option<String>) {
-        *BASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = base;
+    static BASE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+    pub fn set(profile: &str, base: Option<String>) {
+        let mut all = BASE.lock().unwrap_or_else(PoisonError::into_inner);
+        let all = all.get_or_insert_with(HashMap::new);
+        match base {
+            Some(base) => all.insert(profile.to_string(), base),
+            None => all.remove(profile),
+        };
     }
 
-    pub fn endpoint() -> Option<crate::chat::api::Endpoint> {
-        let base = BASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()?;
+    pub fn endpoint(profile: &str) -> Option<crate::chat::api::Endpoint> {
+        let base = BASE.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(profile)?.clone();
         Some(crate::chat::api::Endpoint { base, vk: zeroize::Zeroizing::new("vk".to_string()) })
     }
 
@@ -1050,7 +1058,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_sent_message_gets_a_streamed_reply_a_title_and_can_be_retried() {
             let t = TestApp::new("cmd-chat-send");
-            let model = crate::testing::MockModel::start(vec![crate::testing::MockModel::text(&["Mer", "haba!"]), crate::testing::MockModel::text(&["Yeniden merhaba!"])], "Kahve sohbeti").await;
+            let model = crate::testing::MockModel::start(&t.profile, vec![crate::testing::MockModel::text(&["Mer", "haba!"]), crate::testing::MockModel::text(&["Yeniden merhaba!"])], "Kahve sohbeti").await;
             let app = t.handle().clone();
             let session = chat_create_session(caller(), t.state()).await.unwrap();
             assert!(chat_send(caller(), app.clone(), t.state(), session.id.clone(), "   ".into(), Vec::new(), None).await.is_err(), "an empty message is refused");
@@ -1083,7 +1091,7 @@ mod tests {
         async fn a_reply_that_uses_a_tool_shows_the_call_and_a_failing_model_shows_the_error() {
             let t = TestApp::new("cmd-chat-tool");
             let note = json!({ "kind": "note", "content": "Ege şekersiz kahve içer." });
-            let _model = crate::testing::MockModel::start(vec![crate::testing::MockModel::tool("c1", "life_save", note), crate::testing::MockModel::text(&["Not aldım."])], "Başlık").await;
+            let _model = crate::testing::MockModel::start(&t.profile, vec![crate::testing::MockModel::tool("c1", "life_save", note), crate::testing::MockModel::text(&["Not aldım."])], "Başlık").await;
             let app = t.handle().clone();
             let session = chat_create_session(caller(), t.state()).await.unwrap();
             let sent = chat_send(caller(), app.clone(), t.state(), session.id.clone(), "Bunu hatırla".into(), Vec::new(), None).await.unwrap();

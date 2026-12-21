@@ -524,7 +524,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn the_helper_model_writes_summary_parts_and_compacts_and_the_sweep_finds_idle_conversations() {
             let t = crate::testing::TestApp::new("summary-model");
-            let model = crate::testing::MockModel::start(Vec::new(), "```\n# Özet\nAyşe ile Kaş tatilini konuştular.\n```").await;
+            let model = crate::testing::MockModel::start(&t.profile, Vec::new(), "```\n# Özet\nAyşe ile Kaş tatilini konuştular.\n```").await;
             let data = t.data();
             let session = {
                 let conn = data.conn().unwrap();

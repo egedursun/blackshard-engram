@@ -996,7 +996,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_fired_trigger_runs_a_turn_in_its_own_conversation_and_records_the_run() {
             let t = crate::testing::TestApp::new("triggers-fire");
-            let _model = crate::testing::MockModel::start(vec![crate::testing::MockModel::text(&["Günaydın!"])], "Sabah").await;
+            let _model = crate::testing::MockModel::start(&t.profile, vec![crate::testing::MockModel::text(&["Günaydın!"])], "Sabah").await;
             let data = t.data();
             let trigger = create(&data.conn().unwrap(), &new("Sabah", "cron", json!({ "cron": "0 9 * * *" }), None), crate::commands::now_ms()).unwrap();
             fire(t.handle(), &t.state(), &data, &trigger.id, Some("saat dokuz".into()), "manual", None).await;
@@ -1016,7 +1016,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_webhook_fires_its_trigger_with_the_posted_body_and_unknown_tokens_do_nothing() {
             let t = crate::testing::TestApp::new("triggers-webhook");
-            let _model = crate::testing::MockModel::start(vec![], "Geldi.").await;
+            let _model = crate::testing::MockModel::start(&t.profile, vec![], "Geldi.").await;
             let data = t.data();
             let hook = create(&data.conn().unwrap(), &new("Kanca", "webhook", json!({}), None), crate::commands::now_ms()).unwrap();
             assert!(!fire_webhook(t.handle(), &t.profile, "yok", "x".into()).await.unwrap());
@@ -1050,7 +1050,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn the_runner_fires_due_and_missed_schedules_and_wakes_when_a_trigger_changes() {
             let t = crate::testing::TestApp::new("triggers-runner");
-            let _model = crate::testing::MockModel::start(Vec::new(), "Tamam.").await;
+            let _model = crate::testing::MockModel::start(&t.profile, Vec::new(), "Tamam.").await;
             let data = t.data();
             let now = crate::commands::now_ms();
             let once = create(&data.conn().unwrap(), &new("Bir kez", "at", json!({ "at": later() }), None), now).unwrap();
@@ -1085,7 +1085,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_folder_trigger_fires_once_for_a_burst_of_changes_and_stops_watching_when_removed() {
             let t = crate::testing::TestApp::new("triggers-folder");
-            let _model = crate::testing::MockModel::start(Vec::new(), "Gördüm.").await;
+            let _model = crate::testing::MockModel::start(&t.profile, Vec::new(), "Gördüm.").await;
             let data = t.data();
             let folder = crate::testing::TempDir::new("triggers-folder-watched");
             let trigger = create(&data.conn().unwrap(), &new("Gelen kutusu", "folder", json!({ "folder": folder.to_string_lossy() }), None), crate::commands::now_ms()).unwrap();
@@ -1111,7 +1111,7 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_command_watch_fires_with_its_lines_and_once_more_when_the_command_ends() {
             let t = crate::testing::TestApp::new("triggers-watch");
-            let _model = crate::testing::MockModel::start(Vec::new(), "İzledim.").await;
+            let _model = crate::testing::MockModel::start(&t.profile, Vec::new(), "İzledim.").await;
             let data = t.data();
             let ws = crate::testing::TempDir::new("triggers-watch-ws");
             crate::tools::computer::save(&data, &crate::tools::computer::Settings { workspace: ws.to_string_lossy().into_owned(), ..Default::default() }).unwrap();

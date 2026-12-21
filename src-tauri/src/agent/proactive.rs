@@ -785,10 +785,10 @@ mod tests {
                 Local.with_ymd_and_hms(2027, 3, 10, h, 0, 0).single().unwrap().timestamp_millis()
             }
 
-            async fn refusing_model() -> tokio::task::JoinHandle<()> {
+            async fn refusing_model(profile: &str) -> tokio::task::JoinHandle<()> {
                 use tokio::io::{AsyncReadExt, AsyncWriteExt};
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-                crate::commands::chat::test_model::set(Some(format!("http://{}", listener.local_addr().unwrap())));
+                crate::commands::chat::test_model::set(profile, Some(format!("http://{}", listener.local_addr().unwrap())));
                 tokio::spawn(async move {
                     while let Ok((mut socket, _)) = listener.accept().await {
                         let mut chunk = [0u8; 65536];
@@ -808,7 +808,7 @@ mod tests {
             async fn a_check_waits_for_memory_by_the_clock_and_a_written_reply_reaches_the_owner() {
                 let t = TestApp::new("proactive-run");
                 let data = t.data();
-                let model = MockModel::start(vec![MockModel::text(&["Bugün seni düşündüm."])], "Başlık").await;
+                let model = MockModel::start(&t.profile, vec![MockModel::text(&["Bugün seni düşündüm."])], "Başlık").await;
                 test_memory::ready_after(&t.profile, 3);
                 let clock = crate::clock::Fake::new();
                 clock.run(run(t.handle(), &data)).await;
@@ -828,7 +828,7 @@ mod tests {
             async fn memory_that_never_comes_up_is_waited_for_five_minutes_and_silence_leaves_no_empty_conversation() {
                 let t = TestApp::new("proactive-silent");
                 let data = t.data();
-                let _model = MockModel::start(vec![MockModel::tool("s1", conversation_silent(), json!({ "reason": "Daha yeni konuştuk" })), MockModel::text(&[])], "Başlık").await;
+                let _model = MockModel::start(&t.profile, vec![MockModel::tool("s1", conversation_silent(), json!({ "reason": "Daha yeni konuştuk" })), MockModel::text(&[])], "Başlık").await;
                 test_memory::never(&t.profile);
                 let clock = crate::clock::Fake::new();
                 clock.run(run(t.handle(), &data)).await;
@@ -862,7 +862,7 @@ mod tests {
                     MockModel::tool("r1", crate::agent::conversation::REACH, json!({ "message": "Ayşe, sınavın nasıl geçti?" })),
                     MockModel::text(&[]),
                 ];
-                let model = MockModel::start(streams, "Başlık").await;
+                let model = MockModel::start(&t.profile, streams, "Başlık").await;
                 test_memory::ready_after(&t.profile, 0);
                 let clock = crate::clock::Fake::new();
                 clock.run(run(t.handle(), &data)).await;
@@ -881,7 +881,7 @@ mod tests {
             async fn a_refusing_model_is_recorded_as_an_error_and_a_second_check_never_overlaps() {
                 let t = TestApp::new("proactive-error");
                 let data = t.data();
-                let server = refusing_model().await;
+                let server = refusing_model(&t.profile).await;
                 test_memory::ready_after(&t.profile, 0);
                 let clock = crate::clock::Fake::new();
                 clock.run(run(t.handle(), &data)).await;
@@ -893,7 +893,7 @@ mod tests {
                 run(t.handle(), &data).await;
                 assert_eq!(load(&data).unwrap().checks, 1, "a check already running for this profile is not started twice");
                 crate::state::lock(running()).remove(&t.profile);
-                crate::commands::chat::test_model::set(None);
+                crate::commands::chat::test_model::set(&t.profile, None);
                 server.abort();
             }
 
@@ -901,7 +901,7 @@ mod tests {
             async fn the_periodic_tick_schedules_waits_for_memory_keeps_quiet_hours_and_runs_when_due() {
                 let t = TestApp::new("proactive-tick");
                 let data = t.data();
-                let _model = MockModel::start(Vec::new(), "Günün nasıl geçti?").await;
+                let _model = MockModel::start(&t.profile, Vec::new(), "Günün nasıl geçti?").await;
                 test_memory::ready_after(&t.profile, 0);
                 tick(t.handle(), &data, at(14), true);
                 assert!(load(&data).unwrap().next_at.is_none(), "nothing is scheduled while check-ins are off");
