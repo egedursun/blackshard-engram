@@ -1087,7 +1087,9 @@ mod tests {
                 j.specters = vec![custom.id.clone(), "s-missing".into()];
             });
             run_now(&launch, 2);
-            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "staged sections are never asked again");
+            let style = 1 + crate::style::label::RETRIES;
+            assert_eq!(served.load(Ordering::SeqCst), schema::total() + style, "staged sections are never asked again; the Style section asks about the one answer paragraph and skips it when the answer is no label set");
+            assert_eq!(crate::style::store::progress(&data.conn().unwrap(), 9).unwrap().skipped, 1);
             let paused = store::job(&data.conn().unwrap()).unwrap().unwrap();
             assert_eq!((paused.state, paused.error.as_deref()), (store::JobState::Paused, Some(crate::i18n::t_in(Lang::Tr, "core.engrave.search_unavailable").as_str())), "a Specter card waits for the search node");
             job_with(&data, |j| {
@@ -1100,7 +1102,7 @@ mod tests {
             assert!(shown.card.is_some(), "the card is published");
             assert!(crate::chat::render_engrave_prompt(&data, &persona(), &ChatSettings::default(), Lang::Tr).is_ok());
             run_now(&launch, 4);
-            assert_eq!(served.load(Ordering::SeqCst), schema::total(), "without a running job nothing is asked");
+            assert_eq!(served.load(Ordering::SeqCst), schema::total() + style, "without a running job nothing is asked");
         }
 
         #[test]

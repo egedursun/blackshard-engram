@@ -275,7 +275,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(subgroups.len(), 228, "every subgroup but the three of writing style, explaining and own sentences is covered");
+        assert_eq!(subgroups.len(), 231, "every subgroup of the question set is covered, so the tagging question order never shifts");
         let style: Vec<String> = [43, 44, 47].into_iter().chain(48..=65).chain([67, 68, 69, 70, 71]).map(|n| format!("C09-{n:03}")).collect();
         assert!(style.iter().all(|q| !fed.contains(q)), "what the style schema measures is no longer a card field");
         assert_eq!(fed.len() + style.len(), 1968, "every other question feeds a field");
