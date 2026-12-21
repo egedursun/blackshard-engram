@@ -217,6 +217,33 @@ function readJson(file) {
 }
 
 const results = [];
+let current = null;
+
+function powershell(command) {
+  try {
+    return execFileSync("powershell", ["-NoProfile", "-Command", command], { encoding: "utf8", timeout: 60_000 });
+  } catch (error) {
+    return `failed: ${error.message}`;
+  }
+}
+
+function diagnose() {
+  if (PLATFORM !== "windows") return;
+  const shot = path.join(work, "screen.png").replaceAll("'", "''");
+  const sections = [
+    ["windows", "Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table -AutoSize Id,ProcessName,MainWindowTitle | Out-String -Width 300"],
+    ["processes", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'setup|blackshard|updater' } | Format-List ProcessId,ParentProcessId,Name,CommandLine | Out-String -Width 400"],
+    ["installer registry", "Get-ChildItem HKCU:\\Software -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.PSPath 'BlackShard' } | Where-Object { Test-Path $_ } | ForEach-Object { $_; Get-ItemProperty $_ | Format-List | Out-String -Width 300 }"],
+    ["installer temp", "Get-ChildItem $env:TEMP -Directory -Filter '*updater*' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-ChildItem $_.FullName | Format-Table -AutoSize Name,Length,LastWriteTime | Out-String -Width 300 }"],
+    ["screenshot", `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Left,$b.Top,0,0,$i.Size); $i.Save('${shot}'); 'saved'`],
+  ];
+  const lines = sections.map(([title, command]) => `## ${title}\n${powershell(command)}`);
+  if (current) {
+    const files = fs.existsSync(current) ? fs.readdirSync(current) : [];
+    lines.push(`## updates folder\n${files.join("\n")}\n${fs.existsSync(path.join(current, "state.json")) ? fs.readFileSync(path.join(current, "state.json"), "utf8") : "no state.json"}`);
+  }
+  fs.writeFileSync(path.join(work, "diagnose.txt"), lines.join("\n\n"));
+}
 
 async function scenario(name) {
   stopEverything();
@@ -226,6 +253,7 @@ async function scenario(name) {
   const data = prepareData(home ?? os.homedir());
   if (PLATFORM === "mac") prepareData(os.homedir());
   const updates = path.join(data, "updates");
+  current = updates;
   const keep = crypto.randomUUID();
   fs.writeFileSync(path.join(data, "keep.txt"), keep);
   const before = installedVersion(installed.target);
@@ -315,6 +343,7 @@ function stopEverything() {
 
 const deadline = setTimeout(() => {
   note("FAILED: the whole run took too long");
+  diagnose();
   stopEverything();
   process.exit(1);
 }, 45 * 60_000);
@@ -331,6 +360,7 @@ try {
 } catch (error) {
   failed = error;
   note(`FAILED: ${error.message}`);
+  diagnose();
 } finally {
   clearTimeout(deadline);
   stopEverything();
