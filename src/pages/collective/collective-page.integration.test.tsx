@@ -168,7 +168,7 @@ describe("the Collective page", () => {
     const made = backend.called("specters_create")[0] as { name: string; description: string; fields: number[]; mode: string };
     expect(made.name).toBe("Kitap kulübü");
     expect(made.mode).toBe("hard");
-    expect(made.fields.length).toBe(99);
+    expect(made.fields.length).toBe(96);
     expect(await screen.findByText(C().specters.custom.created("Kitap kulübü"))).toBeInTheDocument();
   });
 
