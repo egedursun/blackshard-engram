@@ -30,7 +30,6 @@ const TONE: Record<Channel, { fill: string; text: string; icon: string; swatch: 
   },
 };
 
-const DIM = "bg-white/[0.015] text-muted-foreground/45";
 const DIM_HALF: Record<Channel, string> = {
   chat: "bg-brand-cyan/[0.035] text-muted-foreground/60",
   long: "bg-brand-violet/[0.045] text-muted-foreground/60",
