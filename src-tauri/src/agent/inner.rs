@@ -286,13 +286,13 @@ mod tests {
             spend(&data, &load(&data).unwrap()).unwrap();
             assert!(load(&data).unwrap().is_empty(), "spent after its last wake");
             let legacy = r#"[{"id":"a","kind":"feeling","text":"eski","once":true,"createdAt":1,"updatedAt":1},{"id":"b","kind":"thought","text":"kalıcı","once":false,"createdAt":1,"updatedAt":1}]"#;
-            crate::db::set_setting(&*data.conn().unwrap(), SETTING, legacy).unwrap();
+            crate::db::set_setting(&data.conn().unwrap(), SETTING, legacy).unwrap();
             let read = load(&data).unwrap();
             assert_eq!((read[0].wakes, read[1].wakes), (Some(1), None));
-            let stored = crate::db::get_setting(&*data.conn().unwrap(), SETTING).unwrap();
+            let stored = crate::db::get_setting(&data.conn().unwrap(), SETTING).unwrap();
             assert!(stored.is_some());
             add(&data, &draft(None), 2).unwrap();
-            let rewritten = crate::db::get_setting(&*data.conn().unwrap(), SETTING).unwrap().unwrap();
+            let rewritten = crate::db::get_setting(&data.conn().unwrap(), SETTING).unwrap().unwrap();
             assert!(!rewritten.contains("\"once\"") && rewritten.contains("\"wakes\":1"), "{rewritten}");
         }
     }
