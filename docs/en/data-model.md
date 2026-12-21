@@ -75,14 +75,24 @@ SQLite with WAL journaling, `synchronous=FULL`, foreign keys on and `trusted_sch
 |---|---|
 | `answers` | One row per answered question (`question_id` such as `C01-001`): `audio_file`, `duration_ms`, `raw_text` (the transcript), `edited_text` (the user's correction), `transcribed_at`, `edited_at`, `transcription_ms`, `word_count`. |
 | `memories` | One row per memory (`id`), with the same audio and text columns as answers. When it happened is `date_spec`: a day (`2003-03-14`), a month (`2003-03`), a season (`2003-summer`; `2004-winter` runs from December 2003 to February 2004), a year (`2003`), an age (`age:8` or `age:7-8`) or a span of years (`1995..1998`). `date_from` and `date_to` hold the days it may cover, clipped to the date of birth and today, and are recalculated when the date of birth changes. A day can hold any number of memories. |
-| `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count`, and the source file's `source_name`, `source_kind` and `source_format`. |
+| `writings` | `id`, `category` (`eser`, `mesaj`, `mektup`, `sosyal`, `belge`, `gorus`, `not`, `diger`), `title`, `platform`, `written_on`, `body`, `word_count`, the source file's `source_name`, `source_kind` and `source_format`, and for Diğer the style channel and target (`style_channel` `chat`/`long`, `style_target` `self`/`public`/`recipient`, `style_by` `engrave`/`owner`; the owner's choice is never replaced). |
 | `writing_links` | Links attached to a writing, in order. |
+| `writing_recipients` | The people a Mesaj or Mektup (or a Diğer piece aimed at someone) was written to: `writing_id`, `person_id`, `position`. They leave with the writing or the person. |
 | `anecdotes` | One row per anecdote: something another person remembers about the user, in that person's words. The same audio, text and date columns as `memories`, recalculated with them when the date of birth changes. Anecdotes are kept apart from memories so that the clone never takes someone else's memory for its own. |
 | `anecdote_tellers` | Who told each anecdote: `person_id` and a copy of their `name`. When the person is deleted, `person_id` is cleared and the name stays. |
 | `photos` | `id`, `owner_kind` (`answer`, `memory`, `writing`, `experience`, `standalone`, `person`, `anecdote`), `owner_key`, `file_name`, `mime`, `byte_size`, `caption`, `position`, `taken_on`. A person has at most one photo. |
 | `media` | Video and audio attachments: `id`, `kind` (`video`, `audio`), `owner_kind` (`answer`, `memory`, `anecdote`, `writing`, `experience`, `standalone`), `owner_key`, `file_name`, `original_name`, `mime`, `byte_size`, the optional `caption`, `position` and, for standalone video and audio memories, `taken_on`. They are never transcribed; while video and sound perception is on, what they show and sound like is captioned and indexed (see below). A record holds at most five videos and five recordings, and they are deleted with it. |
 
 The text a user sees is `edited_text` when it exists and `raw_text` otherwise. The status shown in the interface follows from the columns: no audio and no text means unanswered, audio without text means recorded, and any text means saved.
+
+### Writing style
+
+| Table | Contents |
+|---|---|
+| `style_labels` | One row per labelled paragraph of an önce record: `record_key`, `ord` (its place in the record), `hash` (SHA-256 of its text), `form` (`chat:<rol>-<yakinlik>`, `long:<rol>-<yakinlik>`, `long:self`, `long:public`, or empty when its people sit in different cells), `options` (JSON list of option ids; empty when the paragraph was skipped), `schema_version`, `model`, `created_at`. No paragraph text is stored. |
+| `style_profiles` | Per form and option: `k` (paragraphs where the option is present), `n` (labelled paragraphs in the form) and `rate` (k/n). Rebuilt from the labels whenever they or the forms change. |
+
+The style schema itself is `src-tauri/style/schema.json`; see [AI pipeline](ai-pipeline.md#writing-style-üslup). Neither table is indexed or reachable from any tool.
 
 ### Experiences
 
