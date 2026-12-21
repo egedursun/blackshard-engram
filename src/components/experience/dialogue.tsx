@@ -4,10 +4,11 @@ import { Check, Loader2, LocateFixed, Pencil, Trash2, UserPlus, UserRound, X } f
 import { api, toBackendError, type Experience, type ExperienceSegment } from "@/lib/api";
 import { clockAt, speakerName, speakerTone } from "@/lib/experiences";
 import { shortcutLabel } from "@/lib/platform";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { MenuButton } from "@/components/ui/menu-button";
+import { initialOf } from "@/lib/people";
 
 const PAGE = 250;
 
@@ -26,17 +27,6 @@ function gapLabel(ms: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m > 0 ? t.experiences.dialogue.gapHoursMinutes(h, m) : t.experiences.dialogue.gapHours(h);
-}
-
-function initials(name: string): string {
-  const letters = name
-    .replace(/[^\p{L}\p{N} ]/gu, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toLocaleUpperCase(locale()))
-    .join("");
-  return letters || "?";
 }
 
 const Bubble = memo(function Bubble({
@@ -240,7 +230,7 @@ const TurnBlock = memo(function TurnBlock({
     <li className={cn("flex gap-2.5 pb-2 [content-visibility:auto] [contain-intrinsic-size:auto_120px]", mine ? "flex-row-reverse" : "flex-row")}>
       {!mine && (
         <span className={cn("mt-6 grid size-8 shrink-0 place-items-center rounded-full text-[11.5px] font-semibold ring-1 ring-inset", turn.speaker ? cn(tone.soft, tone.text, tone.ring) : "bg-muted text-muted-foreground ring-border")} aria-hidden="true">
-          {name ? initials(name) : <UserRound className="size-3.5" />}
+          {name ? initialOf(name) : <UserRound className="size-3.5" />}
         </span>
       )}
       <div className={cn("flex min-w-0 flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
