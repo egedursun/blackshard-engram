@@ -107,7 +107,7 @@ export interface ProactiveSettings {
   quietTo: number;
 }
 
-export type InnerKind = "thought" | "feeling" | "intent" | "curiosity";
+export type InnerKind = "thought" | "feeling" | "intent" | "curiosity" | "action";
 
 export interface InnerState {
   id: string;

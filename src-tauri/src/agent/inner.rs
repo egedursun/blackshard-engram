@@ -16,6 +16,7 @@ pub enum Kind {
     Feeling,
     Intent,
     Curiosity,
+    Action,
 }
 
 impl Kind {
@@ -25,6 +26,7 @@ impl Kind {
             Kind::Feeling => "feeling",
             Kind::Intent => "intent",
             Kind::Curiosity => "curiosity",
+            Kind::Action => "action",
         }
     }
 }
@@ -188,7 +190,7 @@ mod tests {
             for intro in ["wake", "chat"] {
                 assert!(t_in(lang, &format!("ai.proactive.inner.{intro}")).contains(&open), "{lang:?} {intro}");
             }
-            for kind in [Kind::Thought, Kind::Feeling, Kind::Intent, Kind::Curiosity] {
+            for kind in [Kind::Thought, Kind::Feeling, Kind::Intent, Kind::Curiosity, Kind::Action] {
                 let tag = t_in(lang, &format!("ai.proactive.inner.tags.{}", kind.key()));
                 assert!(!tag.is_empty() && !tag.contains(' ') && rules.contains(&format!("<{tag}>")), "{lang:?} {kind:?}");
             }

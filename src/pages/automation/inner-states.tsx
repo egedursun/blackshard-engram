@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Brain, Check, ChevronDown, CircleDot, Compass, Heart, Loader2, Pencil, Plus, Repeat, SlidersHorizontal, Telescope, Trash2, type LucideIcon } from "lucide-react";
+import { Brain, Check, ChevronDown, CircleDot, Compass, Heart, History, Loader2, Pencil, Plus, Repeat, SlidersHorizontal, Telescope, Trash2, type LucideIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type InnerDraft, type InnerKind, type InnerState, type ProactiveView } from "@/lib/api";
@@ -15,13 +15,14 @@ import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tip";
 
-const KINDS: InnerKind[] = ["thought", "feeling", "intent", "curiosity"];
+const KINDS: InnerKind[] = ["thought", "feeling", "intent", "curiosity", "action"];
 
 const LOOK: Record<InnerKind, { icon: LucideIcon; tone: string }> = {
   thought: { icon: Brain, tone: "bg-brand-cyan/10 text-brand-cyan ring-brand-cyan/30" },
   feeling: { icon: Heart, tone: "bg-brand-pink/10 text-brand-pink ring-brand-pink/30" },
   intent: { icon: Compass, tone: "bg-brand-violet/12 text-brand-lavender ring-brand-violet/35" },
   curiosity: { icon: Telescope, tone: "bg-warning/10 text-warning ring-warning/30" },
+  action: { icon: History, tone: "bg-success/10 text-success ring-success/30" },
 };
 
 const length = (text: string) => Array.from(text).length;

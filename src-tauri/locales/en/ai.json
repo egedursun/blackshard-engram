@@ -315,7 +315,8 @@
         "thought": "thought",
         "feeling": "feeling",
         "intent": "intent",
-        "curiosity": "curiosity"
+        "curiosity": "curiosity",
+        "action": "action"
       },
       "block": "<inner_state>\n{items}\n</inner_state>",
       "wake": "# Your inner state: highest priority\n\nThis wake's message ends with an `<inner_state>` block.",

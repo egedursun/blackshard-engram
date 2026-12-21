@@ -315,7 +315,8 @@
         "thought": "düşünce",
         "feeling": "duygu",
         "intent": "niyet",
-        "curiosity": "merak"
+        "curiosity": "merak",
+        "action": "eylem"
       },
       "block": "<iç_halin>\n{items}\n</iç_halin>",
       "wake": "# İç halin: en yüksek öncelik\n\nBu uyanışın mesajı bir `<iç_halin>` bloğuyla bitiyor.",
