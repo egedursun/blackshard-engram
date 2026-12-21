@@ -1573,6 +1573,42 @@ const MIGRATIONS: &[(i64, &str)] = &[
     ALTER TABLE chat_sessions ADD COLUMN speaker_person TEXT CHECK (speaker_person IS NULL OR (length(speaker_person) = 32 AND speaker_person NOT GLOB '*[^0-9a-f]*') OR (length(speaker_person) = 39 AND substr(speaker_person, 1, 7) = 'person:' AND substr(speaker_person, 8) NOT GLOB '*[^0-9a-f]*'));
     ",
 ),
+(
+    54,
+    "
+    ALTER TABLE writings ADD COLUMN style_channel TEXT CHECK (style_channel IS NULL OR style_channel IN ('chat', 'long'));
+    ALTER TABLE writings ADD COLUMN style_target TEXT CHECK (style_target IS NULL OR style_target IN ('self', 'public', 'recipient'));
+    ALTER TABLE writings ADD COLUMN style_by TEXT CHECK (style_by IS NULL OR style_by IN ('engrave', 'owner'));
+    CREATE TABLE writing_recipients (
+        writing_id  TEXT    NOT NULL REFERENCES writings(id) ON DELETE CASCADE,
+        person_id   TEXT    NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        position    INTEGER NOT NULL CHECK (position >= 0),
+        PRIMARY KEY (writing_id, person_id)
+    );
+    CREATE INDEX idx_writing_recipients_person ON writing_recipients(person_id);
+    CREATE TABLE style_labels (
+        record_key      TEXT    NOT NULL CHECK (length(record_key) BETWEEN 3 AND 64),
+        ord             INTEGER NOT NULL CHECK (ord >= 0),
+        hash            TEXT    NOT NULL CHECK (length(hash) = 64 AND hash NOT GLOB '*[^0-9a-f]*'),
+        form            TEXT,
+        options         TEXT    CHECK (options IS NULL OR json_valid(options)),
+        schema_version  INTEGER NOT NULL,
+        model           TEXT    NOT NULL,
+        created_at      INTEGER NOT NULL,
+        PRIMARY KEY (record_key, ord)
+    );
+    CREATE INDEX idx_style_labels_hash ON style_labels(hash, schema_version);
+    CREATE INDEX idx_style_labels_form ON style_labels(form);
+    CREATE TABLE style_profiles (
+        form    TEXT    NOT NULL,
+        option  TEXT    NOT NULL,
+        k       INTEGER NOT NULL CHECK (k >= 1),
+        n       INTEGER NOT NULL CHECK (n >= k),
+        rate    REAL    NOT NULL CHECK (rate > 0 AND rate <= 1),
+        PRIMARY KEY (form, option)
+    );
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

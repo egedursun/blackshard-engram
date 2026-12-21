@@ -1,0 +1,3736 @@
+{
+ "version": 1,
+ "title": {
+  "tr": "Şemayı değerlendirme kuralları",
+  "en": "Şemayı değerlendirme kuralları"
+ },
+ "rules": [
+  {
+   "tr": "1. Her soru tek bir paragrafı tarif eder. Paragraf, boş satırla ayrılan metin bloğudur; tek satır sonu paragrafı bölmez. Boş satır içermeyen mesaj tek paragraftır.",
+   "en": "1. Her soru tek bir paragrafı tarif eder. Paragraf, boş satırla ayrılan metin bloğudur; tek satır sonu paragrafı bölmez. Boş satır içermeyen mesaj tek paragraftır."
+  },
+  {
+   "tr": "2. Tek seçimli sorularda tam olarak bir seçenek işaretlenir. Çoklu seçimli sorularda paragrafta görülen bütün seçenekler işaretlenir. Hiçbiri yoksa yalnızca Yok işaretlenir.",
+   "en": "2. Tek seçimli sorularda tam olarak bir seçenek işaretlenir. Çoklu seçimli sorularda paragrafta görülen bütün seçenekler işaretlenir. Hiçbiri yoksa yalnızca Yok işaretlenir."
+  },
+  {
+   "tr": "3. Yok (.0): sorudaki seçeneklerin hiçbiri paragrafta yok. Var/Yok sorularında Var (Yok dışındaki tek seçenek; çoğunlukla .1, çok seçenekliden dönüşen sorularda eski seçenek ID'si korunur) davranışın paragrafta olduğunu, Yok (.0) olmadığını gösterir.",
+   "en": "3. Yok (.0): sorudaki seçeneklerin hiçbiri paragrafta yok. Var/Yok sorularında Var (Yok dışındaki tek seçenek; çoğunlukla .1, çok seçenekliden dönüşen sorularda eski seçenek ID'si korunur) davranışın paragrafta olduğunu, Yok (.0) olmadığını gösterir."
+  },
+  {
+   "tr": "4. Sorular içeriği değil biçimi tarif eder: paragrafın ne söylediğini değil, nasıl söylediğini.",
+   "en": "4. Sorular içeriği değil biçimi tarif eder: paragrafın ne söylediğini değil, nasıl söylediğini."
+  },
+  {
+   "tr": "5. Örnekler yalnızca açıklayıcıdır.",
+   "en": "5. Örnekler yalnızca açıklayıcıdır."
+  },
+  {
+   "tr": "6. Sorular dilden bağımsızdır; örnekler Türkçedir.",
+   "en": "6. Sorular dilden bağımsızdır; örnekler Türkçedir."
+  },
+  {
+   "tr": "7. Kapatır: bir seçenek işaretliyse Kapatır sütununda yazan seçenekler aynı paragrafta işaretlenemez; bu, çoklu seçimli bir sorunun kendi seçenekleri için de geçerlidir. Yok hiçbir şeyi kapatmaz, kendisi de kapanmaz. — işareti kapattığı bir şey olmadığını gösterir.",
+   "en": "7. Kapatır: bir seçenek işaretliyse Kapatır sütununda yazan seçenekler aynı paragrafta işaretlenemez; bu, çoklu seçimli bir sorunun kendi seçenekleri için de geçerlidir. Yok hiçbir şeyi kapatmaz, kendisi de kapanmaz. — işareti kapattığı bir şey olmadığını gösterir."
+  },
+  {
+   "tr": "8. ID: soru ID = kategori kodu + kategori içi sıra (TNM-03); seçenek ID = soru ID + nokta + seçenek sırası (TNM-03.1); Yok her zaman .0.",
+   "en": "8. ID: soru ID = kategori kodu + kategori içi sıra (TNM-03); seçenek ID = soru ID + nokta + seçenek sırası (TNM-03.1); Yok her zaman .0."
+  },
+  {
+   "tr": "9. \"Sapma\" ve \"atlama\" maddelerinde ölçüt, paragrafın yazıldığı dilin yazım ve dilbilgisi kuralıdır; Var kurala aykırılığı gösterir. Dilde böyle bir kural yoksa (ör. büyük harfi olmayan yazılar, uyumu olmayan diller) Yok işaretlenir.",
+   "en": "9. \"Sapma\" ve \"atlama\" maddelerinde ölçüt, paragrafın yazıldığı dilin yazım ve dilbilgisi kuralıdır; Var kurala aykırılığı gösterir. Dilde böyle bir kural yoksa (ör. büyük harfi olmayan yazılar, uyumu olmayan diller) Yok işaretlenir."
+  },
+  {
+   "tr": "10. \"Zorunlu olmayan\" ve \"gerekenden fazla\" maddelerinde yalnızca dilin gerektirmediği kullanım sayılır; dilin zaten zorunlu kıldığı kullanım Var değildir.",
+   "en": "10. \"Zorunlu olmayan\" ve \"gerekenden fazla\" maddelerinde yalnızca dilin gerektirmediği kullanım sayılır; dilin zaten zorunlu kıldığı kullanım Var değildir."
+  },
+  {
+   "tr": "11. Noktalama işaretleri o dildeki karşılığıyla değerlendirilir (ör. Yunancada soru işareti \";\", Çincede nokta \"。\", Fransızcada tırnak « »).",
+   "en": "11. Noktalama işaretleri o dildeki karşılığıyla değerlendirilir (ör. Yunancada soru işareti \";\", Çincede nokta \"。\", Fransızcada tırnak « »)."
+  },
+  {
+   "tr": "12. Dilbilgisi kategorisi soruları (edat, bağlaç, mastar, yan cümle, zaman, sözcük türü) kişinin dilindeki karşılığıyla değerlendirilir; dilde karşılığı yoksa Yok işaretlenir.",
+   "en": "12. Dilbilgisi kategorisi soruları (edat, bağlaç, mastar, yan cümle, zaman, sözcük türü) kişinin dilindeki karşılığıyla değerlendirilir; dilde karşılığı yoksa Yok işaretlenir."
+  },
+  {
+   "tr": "13. Etiketlenen birim paragraftır. Aynı mesajın öteki paragrafları ve konuşmanın önceki kısmı bağlam olarak verilir, ama yalnızca bu paragrafta görülen işaretlenir; mesajın başına özgü öğeler (ör. hitap) sonraki paragraflarda Yok olur.",
+   "en": "13. Etiketlenen birim paragraftır. Aynı mesajın öteki paragrafları ve konuşmanın önceki kısmı bağlam olarak verilir, ama yalnızca bu paragrafta görülen işaretlenir; mesajın başına özgü öğeler (ör. hitap) sonraki paragraflarda Yok olur."
+  },
+  {
+   "tr": "14. Birden çok paragrafa yayılan yapılarda (liste, sıralama, kapsam) paragraf, yapının kendisine düşen parçasına göre işaretlenir.",
+   "en": "14. Birden çok paragrafa yayılan yapılarda (liste, sıralama, kapsam) paragraf, yapının kendisine düşen parçasına göre işaretlenir."
+  }
+ ],
+ "retired": {
+  "questions": [
+   "ANA-11",
+   "CNT-05",
+   "FNC-09",
+   "FNC-13",
+   "FNC-16",
+   "FNC-19",
+   "FNC-22",
+   "LOG-09",
+   "LOG-11",
+   "TND-03"
+  ],
+  "options": [
+   "ANA-11.1",
+   "CNT-05.1",
+   "FNC-09.1",
+   "FNC-13.1",
+   "FNC-16.1",
+   "FNC-19.1",
+   "FNC-22.1",
+   "LOG-09.1",
+   "LOG-11.1",
+   "RDB-03.2",
+   "TND-03.1",
+   "VIS-01.1"
+  ]
+ },
+ "questions": [
+  {
+   "id": "ENI-01",
+   "type": "binary",
+   "name": {
+    "tr": "Varsayım kurma",
+    "en": "Varsayım kurma"
+   },
+   "examples": {
+    "tr": "Bir planım yok. Düşünsene, bütün gün yağmur yağsa ne yapardık?",
+    "en": "Bir planım yok. Düşünsene, bütün gün yağmur yağsa ne yapardık?"
+   },
+   "options": [
+    {
+     "id": "ENI-01.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ENI-04",
+   "type": "binary",
+   "name": {
+    "tr": "Onay sorusu (…değil mi?)",
+    "en": "Onay sorusu (…değil mi?)"
+   },
+   "examples": {
+    "tr": "Belki yürüyüşe çıkarım. Hava güzel olacak, değil mi?",
+    "en": "Belki yürüyüşe çıkarım. Hava güzel olacak, değil mi?"
+   },
+   "options": [
+    {
+     "id": "ENI-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ENI-06",
+   "type": "binary",
+   "name": {
+    "tr": "Önceki sözlere atıf",
+    "en": "Önceki sözlere atıf"
+   },
+   "examples": {
+    "tr": "Geçen hafta dediğin parka gidelim mi?",
+    "en": "Geçen hafta dediğin parka gidelim mi?"
+   },
+   "options": [
+    {
+     "id": "ENI-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ENI-07",
+   "type": "binary",
+   "name": {
+    "tr": "Katkıyı takdir etme",
+    "en": "Katkıyı takdir etme"
+   },
+   "examples": {
+    "tr": "Önerin için sağ ol, aklıma hiç gelmemişti.",
+    "en": "Önerin için sağ ol, aklıma hiç gelmemişti."
+   },
+   "options": [
+    {
+     "id": "ENI-07.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ENI-08",
+   "type": "binary",
+   "name": {
+    "tr": "Seçenek sunma",
+    "en": "Seçenek sunma"
+   },
+   "examples": {
+    "tr": "Yürüyüş mü sinema mı, sen seç.",
+    "en": "Yürüyüş mü sinema mı, sen seç."
+   },
+   "options": [
+    {
+     "id": "ENI-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNI-01",
+   "type": "single",
+   "name": {
+    "tr": "Hiyerarşik konum",
+    "en": "Hiyerarşik konum"
+   },
+   "examples": {
+    "tr": "Saygıyla alttan: Siz daha iyi bilirsiniz tabii, ama bence genel olarak iyiydi.\nAçıkça eşit: Genel olarak iyiydi, bence şurası olmamış. Sen ne dersin?",
+    "en": "Saygıyla alttan: Siz daha iyi bilirsiniz tabii, ama bence genel olarak iyiydi.\nAçıkça eşit: Genel olarak iyiydi, bence şurası olmamış. Sen ne dersin?"
+   },
+   "options": [
+    {
+     "id": "SNI-01.1",
+     "name": {
+      "tr": "Saygıyla alttan",
+      "en": "Saygıyla alttan"
+     },
+     "closes": [
+      "TNM-04.3"
+     ]
+    },
+    {
+     "id": "SNI-01.2",
+     "name": {
+      "tr": "Açıkça eşit",
+      "en": "Açıkça eşit"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNI-03",
+   "type": "binary",
+   "name": {
+    "tr": "Öğüt veren",
+    "en": "Öğüt veren"
+   },
+   "examples": {
+    "tr": "Genel olarak iyiydi. Bak, bu tür planlarda hep şuna dikkat et: önce bütçe.",
+    "en": "Genel olarak iyiydi. Bak, bu tür planlarda hep şuna dikkat et: önce bütçe."
+   },
+   "options": [
+    {
+     "id": "SNI-03.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNI-04",
+   "type": "binary",
+   "name": {
+    "tr": "Karşı görüşü kabul eden",
+    "en": "Karşı görüşü kabul eden"
+   },
+   "examples": {
+    "tr": "Bütçeyi önceleyenler haklı olabilir, ama bence genel olarak iyiydi.",
+    "en": "Bütçeyi önceleyenler haklı olabilir, ama bence genel olarak iyiydi."
+   },
+   "options": [
+    {
+     "id": "SNI-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNI-05",
+   "type": "binary",
+   "name": {
+    "tr": "Kendini merkeze alan dil",
+    "en": "Kendini merkeze alan dil"
+   },
+   "examples": {
+    "tr": "Var: Plan iyiydi; ben olmasam bu kadar iyi olmazdı.\nYok: Plan iyiydi; ekip çok emek vermiş.",
+    "en": "Var: Plan iyiydi; ben olmasam bu kadar iyi olmazdı.\nYok: Plan iyiydi; ekip çok emek vermiş."
+   },
+   "options": [
+    {
+     "id": "SNI-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNI-08",
+   "type": "binary",
+   "name": {
+    "tr": "Tarafsız dil",
+    "en": "Tarafsız dil"
+   },
+   "examples": {
+    "tr": "Plan dengeli, bazı kısımlar gözden geçirilebilir.",
+    "en": "Plan dengeli, bazı kısımlar gözden geçirilebilir."
+   },
+   "options": [
+    {
+     "id": "SNI-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "PNV-03.3"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SNI-10",
+   "type": "binary",
+   "name": {
+    "tr": "Empati",
+    "en": "Empati"
+   },
+   "examples": {
+    "tr": "Çok uğraştığını biliyorum, genel olarak iyiydi.",
+    "en": "Çok uğraştığını biliyorum, genel olarak iyiydi."
+   },
+   "options": [
+    {
+     "id": "SNI-10.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TNM-01",
+   "type": "binary",
+   "name": {
+    "tr": "Hafif mizah",
+    "en": "Hafif mizah"
+   },
+   "examples": {
+    "tr": "Olur, karşılığında bir pizza borçlusun.",
+    "en": "Olur, karşılığında bir pizza borçlusun."
+   },
+   "options": [
+    {
+     "id": "TNM-01.3",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TNM-03",
+   "type": "multi",
+   "name": {
+    "tr": "Sıcaklık",
+    "en": "Sıcaklık"
+   },
+   "examples": {
+    "tr": "Sıcak: Tabii canım, ne zaman istersen!\nSoğuk ve mesafeli: Olur. Saat kaçta.",
+    "en": "Sıcak: Tabii canım, ne zaman istersen!\nSoğuk ve mesafeli: Olur. Saat kaçta."
+   },
+   "options": [
+    {
+     "id": "TNM-03.1",
+     "name": {
+      "tr": "Sıcak",
+      "en": "Sıcak"
+     },
+     "closes": [
+      "TNM-03.3"
+     ]
+    },
+    {
+     "id": "TNM-03.3",
+     "name": {
+      "tr": "Soğuk ve mesafeli",
+      "en": "Soğuk ve mesafeli"
+     },
+     "closes": [
+      "TNM-03.1",
+      "TNM-04.3",
+      "TNM-05.1",
+      "PNV-03.2",
+      "EMO-01.3"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TNM-04",
+   "type": "binary",
+   "name": {
+    "tr": "Sert ve iddialı",
+    "en": "Sert ve iddialı"
+   },
+   "examples": {
+    "tr": "Gelirim, ama bu sefer koliler önceden hazır olsun!",
+    "en": "Gelirim, ama bu sefer koliler önceden hazır olsun!"
+   },
+   "options": [
+    {
+     "id": "TNM-04.3",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "SNI-01.1",
+      "TNM-03.3",
+      "TNM-05.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TNM-05",
+   "type": "single",
+   "name": {
+    "tr": "Enerji",
+    "en": "Enerji"
+   },
+   "examples": {
+    "tr": "Enerjik: Olur olur, sabah erkenden oradayım!\nSakin ve istikrarlı: Olur, acele yok; sabah başlar, sırayla toparlarız.",
+    "en": "Enerjik: Olur olur, sabah erkenden oradayım!\nSakin ve istikrarlı: Olur, acele yok; sabah başlar, sırayla toparlarız."
+   },
+   "options": [
+    {
+     "id": "TNM-05.1",
+     "name": {
+      "tr": "Enerjik",
+      "en": "Enerjik"
+     },
+     "closes": [
+      "TNM-03.3"
+     ]
+    },
+    {
+     "id": "TNM-05.2",
+     "name": {
+      "tr": "Sakin ve istikrarlı",
+      "en": "Sakin ve istikrarlı"
+     },
+     "closes": [
+      "TNM-04.3",
+      "EMO-01.3",
+      "EMO-02.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TNM-06",
+   "type": "binary",
+   "name": {
+    "tr": "Şüpheci",
+    "en": "Şüpheci"
+   },
+   "examples": {
+    "tr": "Olur da kamyon gerçekten ayarlandı mı?",
+    "en": "Olur da kamyon gerçekten ayarlandı mı?"
+   },
+   "options": [
+    {
+     "id": "TNM-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RDB-01",
+   "type": "single",
+   "name": {
+    "tr": "Dil düzeyi",
+    "en": "Dil düzeyi"
+   },
+   "examples": {
+    "tr": "Anaokulu: Bankaya para borçlusun. Vermezsen borç büyür.\n3. sınıf: Bankaya borcun varsa ve ödemezsen, her ay biraz daha büyür.\nOrtaokul: Kartta kalan borca her ay faiz işler ve borç gittikçe büyür.\nLise: Ödenmeyen bakiyeye her ay faiz işletilir ve faiz anaparaya eklendiği için borç bileşik olarak büyür.\nÜniversite birinci sınıf: Dönem sonunda ödenmeyen bakiyeye akdi faiz uygulanır; faiz anaparaya eklendiğinden bileşik büyüme oluşur.\nLisansüstü: Ödenmeyen bakiye üzerinden işleyen akdi faiz, dönemsel kapitalizasyon nedeniyle borcu üstel bir seyirle büyütür.",
+    "en": "Anaokulu: Bankaya para borçlusun. Vermezsen borç büyür.\n3. sınıf: Bankaya borcun varsa ve ödemezsen, her ay biraz daha büyür.\nOrtaokul: Kartta kalan borca her ay faiz işler ve borç gittikçe büyür.\nLise: Ödenmeyen bakiyeye her ay faiz işletilir ve faiz anaparaya eklendiği için borç bileşik olarak büyür.\nÜniversite birinci sınıf: Dönem sonunda ödenmeyen bakiyeye akdi faiz uygulanır; faiz anaparaya eklendiğinden bileşik büyüme oluşur.\nLisansüstü: Ödenmeyen bakiye üzerinden işleyen akdi faiz, dönemsel kapitalizasyon nedeniyle borcu üstel bir seyirle büyütür."
+   },
+   "options": [
+    {
+     "id": "RDB-01.1",
+     "name": {
+      "tr": "Anaokulu",
+      "en": "Anaokulu"
+     },
+     "closes": [
+      "RDB-04.2",
+      "FRM-02.1",
+      "FRM-02.2",
+      "FRM-02.3",
+      "ABS-01.1"
+     ]
+    },
+    {
+     "id": "RDB-01.2",
+     "name": {
+      "tr": "3. sınıf",
+      "en": "3. sınıf"
+     },
+     "closes": [
+      "RDB-04.2",
+      "FRM-02.1",
+      "FRM-02.2",
+      "FRM-02.3",
+      "ABS-01.1"
+     ]
+    },
+    {
+     "id": "RDB-01.3",
+     "name": {
+      "tr": "Ortaokul",
+      "en": "Ortaokul"
+     },
+     "closes": []
+    },
+    {
+     "id": "RDB-01.4",
+     "name": {
+      "tr": "Lise",
+      "en": "Lise"
+     },
+     "closes": []
+    },
+    {
+     "id": "RDB-01.5",
+     "name": {
+      "tr": "Üniversite birinci sınıf",
+      "en": "Üniversite birinci sınıf"
+     },
+     "closes": []
+    },
+    {
+     "id": "RDB-01.6",
+     "name": {
+      "tr": "Lisansüstü",
+      "en": "Lisansüstü"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RDB-03",
+   "type": "binary",
+   "name": {
+    "tr": "Satır satır yazma",
+    "en": "Satır satır yazma"
+   },
+   "examples": {
+    "tr": "Ödemediğin borca faiz ekleniyor. / O faiz de borca katılıyor. / Yani borç büyüyor. (her biri ayrı satırda)",
+    "en": "Ödemediğin borca faiz ekleniyor. / O faiz de borca katılıyor. / Yani borç büyüyor. (her biri ayrı satırda)"
+   },
+   "options": [
+    {
+     "id": "RDB-03.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RDB-04",
+   "type": "multi",
+   "name": {
+    "tr": "Terimler",
+    "en": "Terimler"
+   },
+   "examples": {
+    "tr": "Açıklar: Faiz, borcu kullanmanın bedeli demek. Ödemediğin kısma her ay faiz ekleniyor.\nBildiğini varsayar: Akdi faiz dönem borcuna işliyor, bilirsin.",
+    "en": "Açıklar: Faiz, borcu kullanmanın bedeli demek. Ödemediğin kısma her ay faiz ekleniyor.\nBildiğini varsayar: Akdi faiz dönem borcuna işliyor, bilirsin."
+   },
+   "options": [
+    {
+     "id": "RDB-04.1",
+     "name": {
+      "tr": "Açıklar",
+      "en": "Açıklar"
+     },
+     "closes": []
+    },
+    {
+     "id": "RDB-04.2",
+     "name": {
+      "tr": "Bildiğini varsayar",
+      "en": "Bildiğini varsayar"
+     },
+     "closes": [
+      "RDB-01.1",
+      "RDB-01.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FRM-01",
+   "type": "single",
+   "name": {
+    "tr": "Resmiyet düzeyi",
+    "en": "Resmiyet düzeyi"
+   },
+   "examples": {
+    "tr": "Çok resmî: Toplantımız yarın saat 10.00'da toplantı salonunda gerçekleştirilecektir.\nYarı resmî: Toplantı yarın saat 10'da, toplantı odasında olacak.\nGündelik: 10'da, odada.\nKarışık: Toplantımız yarın saat 10'da, kaçırma ha.",
+    "en": "Çok resmî: Toplantımız yarın saat 10.00'da toplantı salonunda gerçekleştirilecektir.\nYarı resmî: Toplantı yarın saat 10'da, toplantı odasında olacak.\nGündelik: 10'da, odada.\nKarışık: Toplantımız yarın saat 10'da, kaçırma ha."
+   },
+   "options": [
+    {
+     "id": "FRM-01.1",
+     "name": {
+      "tr": "Çok resmî",
+      "en": "Çok resmî"
+     },
+     "closes": [
+      "PNV-04.1",
+      "CNR-05.1"
+     ]
+    },
+    {
+     "id": "FRM-01.2",
+     "name": {
+      "tr": "Yarı resmî",
+      "en": "Yarı resmî"
+     },
+     "closes": []
+    },
+    {
+     "id": "FRM-01.3",
+     "name": {
+      "tr": "Gündelik",
+      "en": "Gündelik"
+     },
+     "closes": [
+      "FRM-02.1",
+      "FRM-02.2",
+      "FRM-02.3",
+      "FRM-02.4"
+     ]
+    },
+    {
+     "id": "FRM-01.4",
+     "name": {
+      "tr": "Karışık",
+      "en": "Karışık"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FRM-02",
+   "type": "multi",
+   "name": {
+    "tr": "Resmî üslup türü",
+    "en": "Resmî üslup türü"
+   },
+   "examples": {
+    "tr": "Hukuki: İşbu toplantı yarın saat 10.00'da icra edilecektir.\nBürokratik: Toplantının yarın saat 10.00'da yapılması hususunu bilgilerinize sunarım.\nAkademik: Toplantı, yarın saat 10.00'da, toplantı odasında gerçekleştirilecektir; gündem ekte sunulmuştur.\nTörensel: Yarın saat 10.00'da, değerli katılımlarınızla toplantımızı gerçekleştireceğiz.\nTeknik: Toplantı 10.00–11.00 arası, B-2 salonunda; katılım zorunlu.\nİş yazışması: Merhaba, yarınki toplantı saat 10.00'da toplantı odasında. İyi çalışmalar.",
+    "en": "Hukuki: İşbu toplantı yarın saat 10.00'da icra edilecektir.\nBürokratik: Toplantının yarın saat 10.00'da yapılması hususunu bilgilerinize sunarım.\nAkademik: Toplantı, yarın saat 10.00'da, toplantı odasında gerçekleştirilecektir; gündem ekte sunulmuştur.\nTörensel: Yarın saat 10.00'da, değerli katılımlarınızla toplantımızı gerçekleştireceğiz.\nTeknik: Toplantı 10.00–11.00 arası, B-2 salonunda; katılım zorunlu.\nİş yazışması: Merhaba, yarınki toplantı saat 10.00'da toplantı odasında. İyi çalışmalar."
+   },
+   "options": [
+    {
+     "id": "FRM-02.1",
+     "name": {
+      "tr": "Hukuki",
+      "en": "Hukuki"
+     },
+     "closes": [
+      "RDB-01.1",
+      "RDB-01.2",
+      "FRM-01.3"
+     ]
+    },
+    {
+     "id": "FRM-02.2",
+     "name": {
+      "tr": "Bürokratik",
+      "en": "Bürokratik"
+     },
+     "closes": [
+      "RDB-01.1",
+      "RDB-01.2",
+      "FRM-01.3"
+     ]
+    },
+    {
+     "id": "FRM-02.3",
+     "name": {
+      "tr": "Akademik",
+      "en": "Akademik"
+     },
+     "closes": [
+      "RDB-01.1",
+      "RDB-01.2",
+      "FRM-01.3"
+     ]
+    },
+    {
+     "id": "FRM-02.4",
+     "name": {
+      "tr": "Törensel",
+      "en": "Törensel"
+     },
+     "closes": [
+      "FRM-01.3"
+     ]
+    },
+    {
+     "id": "FRM-02.5",
+     "name": {
+      "tr": "Teknik",
+      "en": "Teknik"
+     },
+     "closes": []
+    },
+    {
+     "id": "FRM-02.6",
+     "name": {
+      "tr": "İş yazışması",
+      "en": "İş yazışması"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FRM-03",
+   "type": "binary",
+   "name": {
+    "tr": "Laf uzatan",
+    "en": "Laf uzatan"
+   },
+   "examples": {
+    "tr": "Saat 10'da! Bu arada kahve alıyorum, sana da alayım mı?",
+    "en": "Saat 10'da! Bu arada kahve alıyorum, sana da alayım mı?"
+   },
+   "options": [
+    {
+     "id": "FRM-03.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FRM-04",
+   "type": "binary",
+   "name": {
+    "tr": "Emoji",
+    "en": "Emoji"
+   },
+   "examples": {
+    "tr": "Saat 10'da, toplantı odasında 👍",
+    "en": "Saat 10'da, toplantı odasında 👍"
+   },
+   "options": [
+    {
+     "id": "FRM-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FRM-14",
+   "type": "binary",
+   "name": {
+    "tr": "Nezaketli dil",
+    "en": "Nezaketli dil"
+   },
+   "examples": {
+    "tr": "Saat 10'da efendim, rica ederim.",
+    "en": "Saat 10'da efendim, rica ederim."
+   },
+   "options": [
+    {
+     "id": "FRM-14.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNV-01",
+   "type": "single",
+   "name": {
+    "tr": "Anlatı zamanı",
+    "en": "Anlatı zamanı"
+   },
+   "examples": {
+    "tr": "Şimdiki zamanla canlandırma: Düğüne gidiyoruz, bir bakıyorum herkes dans ediyor.\nGeçmiş zamanla anlatma: Çok güzeldi, gece yarısına kadar dans ettik.\nZaman kaydırma: Gittik, bir bakıyorum herkes dans ediyor, sonra pasta kesildi.",
+    "en": "Şimdiki zamanla canlandırma: Düğüne gidiyoruz, bir bakıyorum herkes dans ediyor.\nGeçmiş zamanla anlatma: Çok güzeldi, gece yarısına kadar dans ettik.\nZaman kaydırma: Gittik, bir bakıyorum herkes dans ediyor, sonra pasta kesildi."
+   },
+   "options": [
+    {
+     "id": "PNV-01.1",
+     "name": {
+      "tr": "Şimdiki zamanla canlandırma",
+      "en": "Şimdiki zamanla canlandırma"
+     },
+     "closes": []
+    },
+    {
+     "id": "PNV-01.2",
+     "name": {
+      "tr": "Geçmiş zamanla anlatma",
+      "en": "Geçmiş zamanla anlatma"
+     },
+     "closes": []
+    },
+    {
+     "id": "PNV-01.3",
+     "name": {
+      "tr": "Zaman kaydırma",
+      "en": "Zaman kaydırma"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNV-02",
+   "type": "binary",
+   "name": {
+    "tr": "Edilgen",
+    "en": "Edilgen"
+   },
+   "examples": {
+    "tr": "Davul zurna çalındı, gece yarısına kadar oynandı.",
+    "en": "Davul zurna çalındı, gece yarısına kadar oynandı."
+   },
+   "options": [
+    {
+     "id": "PNV-02.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNV-03",
+   "type": "multi",
+   "name": {
+    "tr": "Anlatıcı mesafesi",
+    "en": "Anlatıcı mesafesi"
+   },
+   "examples": {
+    "tr": "İç dünyayı açan: İçimden 'ne güzel' diyordum, bir yandan da çok yorgundum.\nTaraflı: Güzeldi ama damadın ailesi her zamanki gibi ukalaydı.",
+    "en": "İç dünyayı açan: İçimden 'ne güzel' diyordum, bir yandan da çok yorgundum.\nTaraflı: Güzeldi ama damadın ailesi her zamanki gibi ukalaydı."
+   },
+   "options": [
+    {
+     "id": "PNV-03.2",
+     "name": {
+      "tr": "İç dünyayı açan",
+      "en": "İç dünyayı açan"
+     },
+     "closes": [
+      "TNM-03.3",
+      "EMO-01.1"
+     ]
+    },
+    {
+     "id": "PNV-03.3",
+     "name": {
+      "tr": "Taraflı",
+      "en": "Taraflı"
+     },
+     "closes": [
+      "SNI-08.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PNV-04",
+   "type": "binary",
+   "name": {
+    "tr": "Çağrışımla yazma",
+    "en": "Çağrışımla yazma"
+   },
+   "examples": {
+    "tr": "Düğün, müzik, Ayşe'nin elbisesi, o pasta, ah o pasta, sonra yağmur…",
+    "en": "Düğün, müzik, Ayşe'nin elbisesi, o pasta, ah o pasta, sonra yağmur…"
+   },
+   "options": [
+    {
+     "id": "PNV-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "FRM-01.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PNV-05",
+   "type": "binary",
+   "name": {
+    "tr": "Genel kişi zamiriyle anlatma",
+    "en": "Genel kişi zamiriyle anlatma"
+   },
+   "examples": {
+    "tr": "Bir giriyorsun salona, müzik bangır bangır, herkes piste.",
+    "en": "Bir giriyorsun salona, müzik bangır bangır, herkes piste."
+   },
+   "options": [
+    {
+     "id": "PNV-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNV-06",
+   "type": "binary",
+   "name": {
+    "tr": "Biz dili",
+    "en": "Biz dili"
+   },
+   "examples": {
+    "tr": "Çok eğlendik, gece yarısına kadar kalktık oynadık.",
+    "en": "Çok eğlendik, gece yarısına kadar kalktık oynadık."
+   },
+   "options": [
+    {
+     "id": "PNV-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNV-08",
+   "type": "binary",
+   "name": {
+    "tr": "Konuşmayı canlandırarak anlatma",
+    "en": "Konuşmayı canlandırarak anlatma"
+   },
+   "examples": {
+    "tr": "Bana 'Geliyor musun?' dedi, ben de 'Tabii' dedim.",
+    "en": "Bana 'Geliyor musun?' dedi, ben de 'Tabii' dedim."
+   },
+   "options": [
+    {
+     "id": "PNV-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNV-09",
+   "type": "binary",
+   "name": {
+    "tr": "Kendinden üçüncü şahısla söz etme",
+    "en": "Kendinden üçüncü şahısla söz etme"
+   },
+   "examples": {
+    "tr": "Deniz yorgundu ama Deniz yine de dans etti.",
+    "en": "Deniz yorgundu ama Deniz yine de dans etti."
+   },
+   "options": [
+    {
+     "id": "PNV-09.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "EMO-01",
+   "type": "multi",
+   "name": {
+    "tr": "Duygu dışavurumu",
+    "en": "Duygu dışavurumu"
+   },
+   "examples": {
+    "tr": "Duygusunu belli etmeyen: Hmm… ne diyeceğimi bilemedim. Neden?\nDuygusunu tutan: Ciddi misin? Üzüldüm açıkçası, ama anlıyorum. Neden?\nYoğun duygu dili: İnanamıyorum, bu müthiş cesur bir şey, içim titredi!",
+    "en": "Duygusunu belli etmeyen: Hmm… ne diyeceğimi bilemedim. Neden?\nDuygusunu tutan: Ciddi misin? Üzüldüm açıkçası, ama anlıyorum. Neden?\nYoğun duygu dili: İnanamıyorum, bu müthiş cesur bir şey, içim titredi!"
+   },
+   "options": [
+    {
+     "id": "EMO-01.1",
+     "name": {
+      "tr": "Duygusunu belli etmeyen",
+      "en": "Duygusunu belli etmeyen"
+     },
+     "closes": [
+      "PNV-03.2",
+      "EMO-01.2",
+      "EMO-01.3"
+     ]
+    },
+    {
+     "id": "EMO-01.2",
+     "name": {
+      "tr": "Duygusunu tutan",
+      "en": "Duygusunu tutan"
+     },
+     "closes": [
+      "EMO-01.1",
+      "EMO-01.3",
+      "EMO-02.2"
+     ]
+    },
+    {
+     "id": "EMO-01.3",
+     "name": {
+      "tr": "Yoğun duygu dili",
+      "en": "Yoğun duygu dili"
+     },
+     "closes": [
+      "TNM-03.3",
+      "TNM-05.2",
+      "EMO-01.1",
+      "EMO-01.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EMO-02",
+   "type": "binary",
+   "name": {
+    "tr": "Dalgalı duygu akışı",
+    "en": "Dalgalı duygu akışı"
+   },
+   "examples": {
+    "tr": "Ne?! Harika! Yok yok, bu çok riskli, neden?!",
+    "en": "Ne?! Harika! Yok yok, bu çok riskli, neden?!"
+   },
+   "options": [
+    {
+     "id": "EMO-02.2",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "TNM-05.2",
+      "EMO-01.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "DSC-01",
+   "type": "multi",
+   "name": {
+    "tr": "Ayrıntı düzeyi",
+    "en": "Ayrıntı düzeyi"
+   },
+   "examples": {
+    "tr": "Genel hatlarla: Genel olarak güzel bir semt, ev de fena değil.\nCanlı ama kısa: Ferah, aydınlık, kahve kokulu.",
+    "en": "Genel hatlarla: Genel olarak güzel bir semt, ev de fena değil.\nCanlı ama kısa: Ferah, aydınlık, kahve kokulu."
+   },
+   "options": [
+    {
+     "id": "DSC-01.1",
+     "name": {
+      "tr": "Genel hatlarla",
+      "en": "Genel hatlarla"
+     },
+     "closes": [
+      "DSC-01.3",
+      "DSC-07.1"
+     ]
+    },
+    {
+     "id": "DSC-01.3",
+     "name": {
+      "tr": "Canlı ama kısa",
+      "en": "Canlı ama kısa"
+     },
+     "closes": [
+      "DSC-01.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "DSC-02",
+   "type": "multi",
+   "name": {
+    "tr": "Sözcük türü ağırlığı",
+    "en": "Sözcük türü ağırlığı"
+   },
+   "examples": {
+    "tr": "İsim yoğun: Salon, mutfak, balkon, manzara: hepsi güzel.\nFiil yoğun: Taşındık, yerleştik, boyadık, şimdi keyfini çıkarıyoruz.\nSıfat yoğun: Geniş, aydınlık, sessiz, sıcacık bir ev.",
+    "en": "İsim yoğun: Salon, mutfak, balkon, manzara: hepsi güzel.\nFiil yoğun: Taşındık, yerleştik, boyadık, şimdi keyfini çıkarıyoruz.\nSıfat yoğun: Geniş, aydınlık, sessiz, sıcacık bir ev."
+   },
+   "options": [
+    {
+     "id": "DSC-02.1",
+     "name": {
+      "tr": "İsim yoğun",
+      "en": "İsim yoğun"
+     },
+     "closes": []
+    },
+    {
+     "id": "DSC-02.2",
+     "name": {
+      "tr": "Fiil yoğun",
+      "en": "Fiil yoğun"
+     },
+     "closes": []
+    },
+    {
+     "id": "DSC-02.3",
+     "name": {
+      "tr": "Sıfat yoğun",
+      "en": "Sıfat yoğun"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "DSC-07",
+   "type": "binary",
+   "name": {
+    "tr": "Zengin duyusal ayrıntı",
+    "en": "Zengin duyusal ayrıntı"
+   },
+   "examples": {
+    "tr": "Sabah ışığı, taze boya kokusu, ahşap zeminin sıcaklığı…",
+    "en": "Sabah ışığı, taze boya kokusu, ahşap zeminin sıcaklığı…"
+   },
+   "options": [
+    {
+     "id": "DSC-07.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "DSC-01.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "DSC-08",
+   "type": "binary",
+   "name": {
+    "tr": "Şiirsel",
+    "en": "Şiirsel"
+   },
+   "examples": {
+    "tr": "Sabahları ışık yavaş yavaş döşemeye yayılıyor; akşamları ev derin bir sessizliğe gömülüyor.",
+    "en": "Sabahları ışık yavaş yavaş döşemeye yayılıyor; akşamları ev derin bir sessizliğe gömülüyor."
+   },
+   "options": [
+    {
+     "id": "DSC-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "DSC-09",
+   "type": "binary",
+   "name": {
+    "tr": "Duyguyu göstererek anlatma",
+    "en": "Duyguyu göstererek anlatma"
+   },
+   "examples": {
+    "tr": "Kapıdan girince yüzüme bir gülümseme yayıldı.",
+    "en": "Kapıdan girince yüzüme bir gülümseme yayıldı."
+   },
+   "options": [
+    {
+     "id": "DSC-09.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "DSC-11",
+   "type": "binary",
+   "name": {
+    "tr": "Mekânsal ilişki",
+    "en": "Mekânsal ilişki"
+   },
+   "examples": {
+    "tr": "Salon girişin solunda, mutfak arkasında, balkon salona açılıyor.",
+    "en": "Salon girişin solunda, mutfak arkasında, balkon salona açılıyor."
+   },
+   "options": [
+    {
+     "id": "DSC-11.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "INF-01",
+   "type": "multi",
+   "name": {
+    "tr": "Kapsam",
+    "en": "Kapsam"
+   },
+   "examples": {
+    "tr": "Tek fikir: Bence alınır.\nSeçici ayrıntı: Tek bakman gereken şey servis ağı, o da kötü.\nHer şeyi kapsama: Fiyat, yakıt, bakım, ikinci el değeri, sigorta, güvenlik puanı… hepsine baktım.",
+    "en": "Tek fikir: Bence alınır.\nSeçici ayrıntı: Tek bakman gereken şey servis ağı, o da kötü.\nHer şeyi kapsama: Fiyat, yakıt, bakım, ikinci el değeri, sigorta, güvenlik puanı… hepsine baktım."
+   },
+   "options": [
+    {
+     "id": "INF-01.1",
+     "name": {
+      "tr": "Tek fikir",
+      "en": "Tek fikir"
+     },
+     "closes": [
+      "INF-01.3",
+      "INF-04.1",
+      "INF-11.1"
+     ]
+    },
+    {
+     "id": "INF-01.2",
+     "name": {
+      "tr": "Seçici ayrıntı",
+      "en": "Seçici ayrıntı"
+     },
+     "closes": [
+      "INF-01.3"
+     ]
+    },
+    {
+     "id": "INF-01.3",
+     "name": {
+      "tr": "Her şeyi kapsama",
+      "en": "Her şeyi kapsama"
+     },
+     "closes": [
+      "INF-01.1",
+      "INF-01.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "INF-02",
+   "type": "binary",
+   "name": {
+    "tr": "Katmanlı açıklama",
+    "en": "Katmanlı açıklama"
+   },
+   "examples": {
+    "tr": "Kısa cevap: alınır. Biraz açayım: … Daha da açarsam: …",
+    "en": "Kısa cevap: alınır. Biraz açayım: … Daha da açarsam: …"
+   },
+   "options": [
+    {
+     "id": "INF-02.2",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "INF-03",
+   "type": "multi",
+   "name": {
+    "tr": "Yorum payı",
+    "en": "Yorum payı"
+   },
+   "examples": {
+    "tr": "Bilgi ve yorum dengesi: Fiyatı 1,2 milyon; bu segmentte ucuz sayılır, bence değer.\nİmalı yazma: Alınır… tabii kime göre.",
+    "en": "Bilgi ve yorum dengesi: Fiyatı 1,2 milyon; bu segmentte ucuz sayılır, bence değer.\nİmalı yazma: Alınır… tabii kime göre."
+   },
+   "options": [
+    {
+     "id": "INF-03.2",
+     "name": {
+      "tr": "Bilgi ve yorum dengesi",
+      "en": "Bilgi ve yorum dengesi"
+     },
+     "closes": []
+    },
+    {
+     "id": "INF-03.3",
+     "name": {
+      "tr": "İmalı yazma",
+      "en": "İmalı yazma"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "INF-04",
+   "type": "binary",
+   "name": {
+    "tr": "Parçalara ayırma",
+    "en": "Parçalara ayırma"
+   },
+   "examples": {
+    "tr": "Üç şeye bak: fiyat, yakıt, servis. Fiyatı iyi, yakıtı orta, servisi kötü.",
+    "en": "Üç şeye bak: fiyat, yakıt, servis. Fiyatı iyi, yakıtı orta, servisi kötü."
+   },
+   "options": [
+    {
+     "id": "INF-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "INF-01.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "INF-08",
+   "type": "binary",
+   "name": {
+    "tr": "Örnekle açıklama",
+    "en": "Örnekle açıklama"
+   },
+   "examples": {
+    "tr": "Alınır; mesela kuzende var, beş yılda bir kere servise gitti.",
+    "en": "Alınır; mesela kuzende var, beş yılda bir kere servise gitti."
+   },
+   "options": [
+    {
+     "id": "INF-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "INF-10",
+   "type": "binary",
+   "name": {
+    "tr": "Bağlam verme",
+    "en": "Bağlam verme"
+   },
+   "examples": {
+    "tr": "Bu model geçen yıl yenilendi, o yüzden şunu söyleyeyim…",
+    "en": "Bu model geçen yıl yenilendi, o yüzden şunu söyleyeyim…"
+   },
+   "options": [
+    {
+     "id": "INF-10.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "INF-11",
+   "type": "binary",
+   "name": {
+    "tr": "Cümle başına çok bilgi",
+    "en": "Cümle başına çok bilgi"
+   },
+   "examples": {
+    "tr": "Bence alınır, çünkü 1,2 milyona hibrit, beş yıl garantili ve yakıtı 5,8.",
+    "en": "Bence alınır, çünkü 1,2 milyona hibrit, beş yıl garantili ve yakıtı 5,8."
+   },
+   "options": [
+    {
+     "id": "INF-11.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "INF-01.1",
+      "SNS-05.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LOG-01",
+   "type": "multi",
+   "name": {
+    "tr": "Akıl yürütme yönü",
+    "en": "Akıl yürütme yönü"
+   },
+   "examples": {
+    "tr": "Önce sonuç: Geç. Çünkü maaş daha iyi, ekip daha genç.\nİlkeden sonuca: İnsan büyüyebileceği yerde çalışmalı; orada büyürsün; o yüzden geç.",
+    "en": "Önce sonuç: Geç. Çünkü maaş daha iyi, ekip daha genç.\nİlkeden sonuca: İnsan büyüyebileceği yerde çalışmalı; orada büyürsün; o yüzden geç."
+   },
+   "options": [
+    {
+     "id": "LOG-01.1",
+     "name": {
+      "tr": "Önce sonuç",
+      "en": "Önce sonuç"
+     },
+     "closes": [
+      "LOG-01.3"
+     ]
+    },
+    {
+     "id": "LOG-01.3",
+     "name": {
+      "tr": "İlkeden sonuca",
+      "en": "İlkeden sonuca"
+     },
+     "closes": [
+      "LOG-01.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LOG-02",
+   "type": "multi",
+   "name": {
+    "tr": "Sıralama",
+    "en": "Sıralama"
+   },
+   "examples": {
+    "tr": "Kronolojik: Önce başvurdun, sonra mülakat, şimdi teklif; bence kabul et.\nSondan başa: Dün teklif geldi, geçen hafta mülakattaydın, bir ay önce başvurmuştun…\nZamanda atlama: Teklif dün geldi; mülakatta da… neyse, başvuruyu bir ay önce yapmıştın.",
+    "en": "Kronolojik: Önce başvurdun, sonra mülakat, şimdi teklif; bence kabul et.\nSondan başa: Dün teklif geldi, geçen hafta mülakattaydın, bir ay önce başvurmuştun…\nZamanda atlama: Teklif dün geldi; mülakatta da… neyse, başvuruyu bir ay önce yapmıştın."
+   },
+   "options": [
+    {
+     "id": "LOG-02.1",
+     "name": {
+      "tr": "Kronolojik",
+      "en": "Kronolojik"
+     },
+     "closes": [
+      "LOG-02.2",
+      "LOG-02.3"
+     ]
+    },
+    {
+     "id": "LOG-02.2",
+     "name": {
+      "tr": "Sondan başa",
+      "en": "Sondan başa"
+     },
+     "closes": [
+      "LOG-02.1",
+      "LOG-02.3"
+     ]
+    },
+    {
+     "id": "LOG-02.3",
+     "name": {
+      "tr": "Zamanda atlama",
+      "en": "Zamanda atlama"
+     },
+     "closes": [
+      "LOG-02.1",
+      "LOG-02.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LOG-03",
+   "type": "single",
+   "name": {
+    "tr": "Liste yapısı",
+    "en": "Liste yapısı"
+   },
+   "examples": {
+    "tr": "Düz liste: 1. Maaş 2. Ekip 3. Yol: üçünde de yeni iş önde.\nİç içe maddeler: 1. Maaş: a) brüt iyi b) yan haklar zayıf 2. Ekip: …",
+    "en": "Düz liste: 1. Maaş 2. Ekip 3. Yol: üçünde de yeni iş önde.\nİç içe maddeler: 1. Maaş: a) brüt iyi b) yan haklar zayıf 2. Ekip: …"
+   },
+   "options": [
+    {
+     "id": "LOG-03.1",
+     "name": {
+      "tr": "Düz liste",
+      "en": "Düz liste"
+     },
+     "closes": []
+    },
+    {
+     "id": "LOG-03.2",
+     "name": {
+      "tr": "İç içe maddeler",
+      "en": "İç içe maddeler"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "LOG-05",
+   "type": "binary",
+   "name": {
+    "tr": "Koşullu dallanma",
+    "en": "Koşullu dallanma"
+   },
+   "examples": {
+    "tr": "Maaş önemliyse geç; değilse ekibe bak; ekip iyiyse kal.",
+    "en": "Maaş önemliyse geç; değilse ekibe bak; ekip iyiyse kal."
+   },
+   "options": [
+    {
+     "id": "LOG-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "LOG-08",
+   "type": "binary",
+   "name": {
+    "tr": "Sorun-çözüm",
+    "en": "Sorun-çözüm"
+   },
+   "examples": {
+    "tr": "Sorun: yerinde sayıyorsun. Çözüm: yeni iş.",
+    "en": "Sorun: yerinde sayıyorsun. Çözüm: yeni iş."
+   },
+   "options": [
+    {
+     "id": "LOG-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "LOG-10",
+   "type": "binary",
+   "name": {
+    "tr": "Düşünerek ilerleme",
+    "en": "Düşünerek ilerleme"
+   },
+   "examples": {
+    "tr": "Ben de çok düşündüm; bence asıl soru neyi kaybedeceğin.",
+    "en": "Ben de çok düşündüm; bence asıl soru neyi kaybedeceğin."
+   },
+   "options": [
+    {
+     "id": "LOG-10.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ABS-01",
+   "type": "multi",
+   "name": {
+    "tr": "Soyutluk düzeyi",
+    "en": "Soyutluk düzeyi"
+   },
+   "examples": {
+    "tr": "Yüksek soyutluk: Mutluluk bir değer meselesi, para ise bir ölçü birimi.\nSomut ayrıntı: Ayda 30 bin kazanınca kirayı dert etmiyorsun; o rahatlık mutluluk.\nPratik: Faturayı ödeyebiliyorsan yeter.",
+    "en": "Yüksek soyutluk: Mutluluk bir değer meselesi, para ise bir ölçü birimi.\nSomut ayrıntı: Ayda 30 bin kazanınca kirayı dert etmiyorsun; o rahatlık mutluluk.\nPratik: Faturayı ödeyebiliyorsan yeter."
+   },
+   "options": [
+    {
+     "id": "ABS-01.1",
+     "name": {
+      "tr": "Yüksek soyutluk",
+      "en": "Yüksek soyutluk"
+     },
+     "closes": [
+      "RDB-01.1",
+      "RDB-01.2"
+     ]
+    },
+    {
+     "id": "ABS-01.2",
+     "name": {
+      "tr": "Somut ayrıntı",
+      "en": "Somut ayrıntı"
+     },
+     "closes": []
+    },
+    {
+     "id": "ABS-01.3",
+     "name": {
+      "tr": "Pratik",
+      "en": "Pratik"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ABS-02",
+   "type": "binary",
+   "name": {
+    "tr": "Net, kaçamaksız",
+    "en": "Net, kaçamaksız"
+   },
+   "examples": {
+    "tr": "Getirmez. Huzur getirir, mutluluk başka.",
+    "en": "Getirmez. Huzur getirir, mutluluk başka."
+   },
+   "options": [
+    {
+     "id": "ABS-02.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ABS-05",
+   "type": "binary",
+   "name": {
+    "tr": "Doğrudan gözlem",
+    "en": "Doğrudan gözlem"
+   },
+   "examples": {
+    "tr": "Etrafıma bakıyorum: zenginler de mutsuz olabiliyor.",
+    "en": "Etrafıma bakıyorum: zenginler de mutsuz olabiliyor."
+   },
+   "options": [
+    {
+     "id": "ABS-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ABS-06",
+   "type": "binary",
+   "name": {
+    "tr": "Genelleme",
+    "en": "Genelleme"
+   },
+   "examples": {
+    "tr": "İnsanlar hep daha fazlasını ister.",
+    "en": "İnsanlar hep daha fazlasını ister."
+   },
+   "options": [
+    {
+     "id": "ABS-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ABS-08",
+   "type": "binary",
+   "name": {
+    "tr": "Bilimsel kesinlik",
+    "en": "Bilimsel kesinlik"
+   },
+   "examples": {
+    "tr": "Araştırmalar belli bir gelire kadar mutluluğun arttığını gösteriyor.",
+    "en": "Araştırmalar belli bir gelire kadar mutluluğun arttığını gösteriyor."
+   },
+   "options": [
+    {
+     "id": "ABS-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TMP-01",
+   "type": "multi",
+   "name": {
+    "tr": "Zaman yönelimi",
+    "en": "Zaman yönelimi"
+   },
+   "examples": {
+    "tr": "Şimdiye odaklı: Şu an hâlâ o rahatlıktayım.\nGeleceğe dönük: Güzeldi; artık her yıl gideceğim.",
+    "en": "Şimdiye odaklı: Şu an hâlâ o rahatlıktayım.\nGeleceğe dönük: Güzeldi; artık her yıl gideceğim."
+   },
+   "options": [
+    {
+     "id": "TMP-01.1",
+     "name": {
+      "tr": "Şimdiye odaklı",
+      "en": "Şimdiye odaklı"
+     },
+     "closes": []
+    },
+    {
+     "id": "TMP-01.2",
+     "name": {
+      "tr": "Geleceğe dönük",
+      "en": "Geleceğe dönük"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TMP-02",
+   "type": "single",
+   "name": {
+    "tr": "Anlık odak",
+    "en": "Anlık odak"
+   },
+   "examples": {
+    "tr": "Tek ana odaklanma: Tatilin özeti tek an: tekneden denize atladığım o saniye.\nGündelik anlar: Sabah kahvesi, öğle uykusu, akşam yürüyüşü…",
+    "en": "Tek ana odaklanma: Tatilin özeti tek an: tekneden denize atladığım o saniye.\nGündelik anlar: Sabah kahvesi, öğle uykusu, akşam yürüyüşü…"
+   },
+   "options": [
+    {
+     "id": "TMP-02.1",
+     "name": {
+      "tr": "Tek ana odaklanma",
+      "en": "Tek ana odaklanma"
+     },
+     "closes": []
+    },
+    {
+     "id": "TMP-02.2",
+     "name": {
+      "tr": "Gündelik anlar",
+      "en": "Gündelik anlar"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TMP-03",
+   "type": "binary",
+   "name": {
+    "tr": "Kendi hayatına bağlama",
+    "en": "Kendi hayatına bağlama"
+   },
+   "examples": {
+    "tr": "Üniversiteden beri ilk kez bu kadar uzun tatil yaptım.",
+    "en": "Üniversiteden beri ilk kez bu kadar uzun tatil yaptım."
+   },
+   "options": [
+    {
+     "id": "TMP-03.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TND-01",
+   "type": "multi",
+   "name": {
+    "tr": "Teknik düzey",
+    "en": "Teknik düzey"
+   },
+   "examples": {
+    "tr": "Basit teknik özet: Kısaca: telefon fazla çalışıyor, ısınıyor.\nDerin teknik açıklama: İşlemci yük altında frekansını artırıyor, güç tüketimi ve ısı da onunla artıyor…",
+    "en": "Basit teknik özet: Kısaca: telefon fazla çalışıyor, ısınıyor.\nDerin teknik açıklama: İşlemci yük altında frekansını artırıyor, güç tüketimi ve ısı da onunla artıyor…"
+   },
+   "options": [
+    {
+     "id": "TND-01.2",
+     "name": {
+      "tr": "Basit teknik özet",
+      "en": "Basit teknik özet"
+     },
+     "closes": [
+      "TND-01.3"
+     ]
+    },
+    {
+     "id": "TND-01.3",
+     "name": {
+      "tr": "Derin teknik açıklama",
+      "en": "Derin teknik açıklama"
+     },
+     "closes": [
+      "TND-01.2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TND-02",
+   "type": "multi",
+   "name": {
+    "tr": "Talimat biçimi",
+    "en": "Talimat biçimi"
+   },
+   "examples": {
+    "tr": "Net talimat: Şarjdan çıkar, kılıfı çıkar, arka planı kapat.\nAdım adım talimat: 1. Ayarlar'a gir 2. Pil'e dokun 3. En çok harcayan uygulamayı kapat.",
+    "en": "Net talimat: Şarjdan çıkar, kılıfı çıkar, arka planı kapat.\nAdım adım talimat: 1. Ayarlar'a gir 2. Pil'e dokun 3. En çok harcayan uygulamayı kapat."
+   },
+   "options": [
+    {
+     "id": "TND-02.1",
+     "name": {
+      "tr": "Net talimat",
+      "en": "Net talimat"
+     },
+     "closes": []
+    },
+    {
+     "id": "TND-02.2",
+     "name": {
+      "tr": "Adım adım talimat",
+      "en": "Adım adım talimat"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TND-04",
+   "type": "binary",
+   "name": {
+    "tr": "Bütüncül bakış",
+    "en": "Bütüncül bakış"
+   },
+   "examples": {
+    "tr": "Isınma tek başına sorun değil; pil, işlemci ve yazılım birlikte etkiliyor.",
+    "en": "Isınma tek başına sorun değil; pil, işlemci ve yazılım birlikte etkiliyor."
+   },
+   "options": [
+    {
+     "id": "TND-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "TND-06",
+   "type": "binary",
+   "name": {
+    "tr": "Formülle anlatma",
+    "en": "Formülle anlatma"
+   },
+   "examples": {
+    "tr": "Kabaca ısı, güç çarpı süre; güç de gerilim çarpı akım.",
+    "en": "Kabaca ısı, güç çarpı süre; güç de gerilim çarpı akım."
+   },
+   "options": [
+    {
+     "id": "TND-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "CNR-01",
+   "type": "binary",
+   "name": {
+    "tr": "Ana dilden sözcük katma",
+    "en": "Ana dilden sözcük katma"
+   },
+   "examples": {
+    "tr": "Ailemi ziyarete gittim, annem 'xêr be' diye karşıladı.",
+    "en": "Ailemi ziyarete gittim, annem 'xêr be' diye karşıladı."
+   },
+   "options": [
+    {
+     "id": "CNR-01.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "CNR-02",
+   "type": "binary",
+   "name": {
+    "tr": "Atasözü ve kültürel deyim",
+    "en": "Atasözü ve kültürel deyim"
+   },
+   "examples": {
+    "tr": "Misafir umduğunu değil bulduğunu yer derler; annem sofrayı donattı.",
+    "en": "Misafir umduğunu değil bulduğunu yer derler; annem sofrayı donattı."
+   },
+   "options": [
+    {
+     "id": "CNR-02.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "CNR-05",
+   "type": "binary",
+   "name": {
+    "tr": "Yöresel ağız",
+    "en": "Yöresel ağız"
+   },
+   "examples": {
+    "tr": "Ailemi ziyarete gittim, bi güzel yidik içtik.",
+    "en": "Ailemi ziyarete gittim, bi güzel yidik içtik."
+   },
+   "options": [
+    {
+     "id": "CNR-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": [
+      "FRM-01.1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CNR-06",
+   "type": "binary",
+   "name": {
+    "tr": "Yerelden bakma",
+    "en": "Yerelden bakma"
+   },
+   "examples": {
+    "tr": "Bizim memlekette aile ziyareti büyük olaydır.",
+    "en": "Bizim memlekette aile ziyareti büyük olaydır."
+   },
+   "options": [
+    {
+     "id": "CNR-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "CNR-07",
+   "type": "binary",
+   "name": {
+    "tr": "Dinî kalıp ifadeler",
+    "en": "Dinî kalıp ifadeler"
+   },
+   "examples": {
+    "tr": "Ailemi ziyarete gittim, Allah'a şükür hepsi iyi, maşallah.",
+    "en": "Ailemi ziyarete gittim, Allah'a şükür hepsi iyi, maşallah."
+   },
+   "options": [
+    {
+     "id": "CNR-07.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FIG-02",
+   "type": "binary",
+   "name": {
+    "tr": "Düzdeğişmece",
+    "en": "Düzdeğişmece"
+   },
+   "examples": {
+    "tr": "Zordu; bütün sınıf ağladı.",
+    "en": "Zordu; bütün sınıf ağladı."
+   },
+   "options": [
+    {
+     "id": "FIG-02.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FIG-03",
+   "type": "multi",
+   "name": {
+    "tr": "Büyüklüğü çarpıtma",
+    "en": "Büyüklüğü çarpıtma"
+   },
+   "examples": {
+    "tr": "Abartma: Beynim duman oldu, bin soru vardı.\nHafife alma: Biraz zordu sadece.",
+    "en": "Abartma: Beynim duman oldu, bin soru vardı.\nHafife alma: Biraz zordu sadece."
+   },
+   "options": [
+    {
+     "id": "FIG-03.1",
+     "name": {
+      "tr": "Abartma",
+      "en": "Abartma"
+     },
+     "closes": []
+    },
+    {
+     "id": "FIG-03.2",
+     "name": {
+      "tr": "Hafife alma",
+      "en": "Hafife alma"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FIG-05",
+   "type": "binary",
+   "name": {
+    "tr": "Paradoks",
+    "en": "Paradoks"
+   },
+   "examples": {
+    "tr": "O kadar zordu ki kolay geldi.",
+    "en": "O kadar zordu ki kolay geldi."
+   },
+   "options": [
+    {
+     "id": "FIG-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FIG-20",
+   "type": "binary",
+   "name": {
+    "tr": "Simge",
+    "en": "Simge"
+   },
+   "examples": {
+    "tr": "Kalemim kırıldı; sanırım bu bir işaretti.",
+    "en": "Kalemim kırıldı; sanırım bu bir işaretti."
+   },
+   "options": [
+    {
+     "id": "FIG-20.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FIG-23",
+   "type": "binary",
+   "name": {
+    "tr": "Yansıma sözcük",
+    "en": "Yansıma sözcük"
+   },
+   "examples": {
+    "tr": "Tık tık kalemler, sonra şak diye kâğıtlar kapandı.",
+    "en": "Tık tık kalemler, sonra şak diye kâğıtlar kapandı."
+   },
+   "options": [
+    {
+     "id": "FIG-23.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-01",
+   "type": "binary",
+   "name": {
+    "tr": "Yarım bırakma",
+    "en": "Yarım bırakma"
+   },
+   "examples": {
+    "tr": "İyi de patron bir... neyse, alışıyorum.",
+    "en": "İyi de patron bir... neyse, alışıyorum."
+   },
+   "options": [
+    {
+     "id": "RHT-01.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-04",
+   "type": "multi",
+   "name": {
+    "tr": "Gerekçe biçimi",
+    "en": "Gerekçe biçimi"
+   },
+   "examples": {
+    "tr": "Açık gerekçe: Ekip küçük, iş çok, o yüzden yoğun ama öğreniyorum.\nKısaltılmış gerekçe: Yoğun ama öğreniyorum, değer.",
+    "en": "Açık gerekçe: Ekip küçük, iş çok, o yüzden yoğun ama öğreniyorum.\nKısaltılmış gerekçe: Yoğun ama öğreniyorum, değer."
+   },
+   "options": [
+    {
+     "id": "RHT-04.1",
+     "name": {
+      "tr": "Açık gerekçe",
+      "en": "Açık gerekçe"
+     },
+     "closes": []
+    },
+    {
+     "id": "RHT-04.2",
+     "name": {
+      "tr": "Kısaltılmış gerekçe",
+      "en": "Kısaltılmış gerekçe"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-07",
+   "type": "binary",
+   "name": {
+    "tr": "Retorik soru",
+    "en": "Retorik soru"
+   },
+   "examples": {
+    "tr": "Yoğun; ama hangi iş değil ki?",
+    "en": "Yoğun; ama hangi iş değil ki?"
+   },
+   "options": [
+    {
+     "id": "RHT-07.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-08",
+   "type": "multi",
+   "name": {
+    "tr": "Sıralamada bağlaç",
+    "en": "Sıralamada bağlaç"
+   },
+   "examples": {
+    "tr": "Bağlaçsız sıralama: Geliyorum, çalışıyorum, gidiyorum.\nBağlaç yığma: Toplantı ve rapor ve mail ve yine toplantı.",
+    "en": "Bağlaçsız sıralama: Geliyorum, çalışıyorum, gidiyorum.\nBağlaç yığma: Toplantı ve rapor ve mail ve yine toplantı."
+   },
+   "options": [
+    {
+     "id": "RHT-08.1",
+     "name": {
+      "tr": "Bağlaçsız sıralama",
+      "en": "Bağlaçsız sıralama"
+     },
+     "closes": []
+    },
+    {
+     "id": "RHT-08.2",
+     "name": {
+      "tr": "Bağlaç yığma",
+      "en": "Bağlaç yığma"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-09",
+   "type": "binary",
+   "name": {
+    "tr": "Derece derece yükselme",
+    "en": "Derece derece yükselme"
+   },
+   "examples": {
+    "tr": "Yoğun, çok yoğun, nefes alamıyorum.",
+    "en": "Yoğun, çok yoğun, nefes alamıyorum."
+   },
+   "options": [
+    {
+     "id": "RHT-09.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-10",
+   "type": "binary",
+   "name": {
+    "tr": "Bağlama",
+    "en": "Bağlama"
+   },
+   "examples": {
+    "tr": "İşe hem laptopımı hem sabrımı götürüyorum.",
+    "en": "İşe hem laptopımı hem sabrımı götürüyorum."
+   },
+   "options": [
+    {
+     "id": "RHT-10.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-12",
+   "type": "binary",
+   "name": {
+    "tr": "Metafor",
+    "en": "Metafor"
+   },
+   "examples": {
+    "tr": "İş bir koşu bandı, durmak yok.",
+    "en": "İş bir koşu bandı, durmak yok."
+   },
+   "options": [
+    {
+     "id": "RHT-12.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-13",
+   "type": "binary",
+   "name": {
+    "tr": "İroni",
+    "en": "İroni"
+   },
+   "examples": {
+    "tr": "Harika, tam istediğim gibi: hiç boş vaktim yok.",
+    "en": "Harika, tam istediğim gibi: hiç boş vaktim yok."
+   },
+   "options": [
+    {
+     "id": "RHT-13.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-14",
+   "type": "binary",
+   "name": {
+    "tr": "Otoriteye dayanma",
+    "en": "Otoriteye dayanma"
+   },
+   "examples": {
+    "tr": "On yıllık İK'cı arkadaşım da ilk ay böyle olur dedi.",
+    "en": "On yıllık İK'cı arkadaşım da ilk ay böyle olur dedi."
+   },
+   "options": [
+    {
+     "id": "RHT-14.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-16",
+   "type": "binary",
+   "name": {
+    "tr": "Üçleme",
+    "en": "Üçleme"
+   },
+   "examples": {
+    "tr": "Yoğun, hızlı, öğretici.",
+    "en": "Yoğun, hızlı, öğretici."
+   },
+   "options": [
+    {
+     "id": "RHT-16.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "RHT-17",
+   "type": "binary",
+   "name": {
+    "tr": "Duyguya seslenme",
+    "en": "Duyguya seslenme"
+   },
+   "examples": {
+    "tr": "Yoğun; akşam eve gelince çocuğumu ancak uyurken görüyorum.",
+    "en": "Yoğun; akşam eve gelince çocuğumu ancak uyurken görüyorum."
+   },
+   "options": [
+    {
+     "id": "RHT-17.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "INA-11",
+   "type": "multi",
+   "name": {
+    "tr": "Göndermenin açıklığı",
+    "en": "Göndermenin açıklığı"
+   },
+   "examples": {
+    "tr": "Örtük gönderme: Bin bir gece sürdü ama bitti.\nAçık gönderme: Kafka'nın Dönüşüm'ünü okudun mu? Ben şu an oyum.",
+    "en": "Örtük gönderme: Bin bir gece sürdü ama bitti.\nAçık gönderme: Kafka'nın Dönüşüm'ünü okudun mu? Ben şu an oyum."
+   },
+   "options": [
+    {
+     "id": "INA-11.1",
+     "name": {
+      "tr": "Örtük gönderme",
+      "en": "Örtük gönderme"
+     },
+     "closes": []
+    },
+    {
+     "id": "INA-11.2",
+     "name": {
+      "tr": "Açık gönderme",
+      "en": "Açık gönderme"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-02",
+   "type": "multi",
+   "name": {
+    "tr": "Cümle yapısı",
+    "en": "Cümle yapısı"
+   },
+   "examples": {
+    "tr": "Yalın: Evdeyim. Film izleyeceğim.\nSıralı: Evdeyim ve film izleyeceğim.\nYan cümleli: Yorulduğum için evde kalıp film izleyeceğim.",
+    "en": "Yalın: Evdeyim. Film izleyeceğim.\nSıralı: Evdeyim ve film izleyeceğim.\nYan cümleli: Yorulduğum için evde kalıp film izleyeceğim."
+   },
+   "options": [
+    {
+     "id": "SNS-02.2",
+     "name": {
+      "tr": "Yalın",
+      "en": "Yalın"
+     },
+     "closes": []
+    },
+    {
+     "id": "SNS-02.3",
+     "name": {
+      "tr": "Sıralı",
+      "en": "Sıralı"
+     },
+     "closes": []
+    },
+    {
+     "id": "SNS-02.4",
+     "name": {
+      "tr": "Yan cümleli",
+      "en": "Yan cümleli"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-03",
+   "type": "binary",
+   "name": {
+    "tr": "Olağan sözcük sırasından sapma",
+    "en": "Olağan sözcük sırasından sapma"
+   },
+   "examples": {
+    "tr": "İzleyeceğim bir film, evdeyim.",
+    "en": "İzleyeceğim bir film, evdeyim."
+   },
+   "options": [
+    {
+     "id": "SNS-03.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-04",
+   "type": "binary",
+   "name": {
+    "tr": "Açıklayıcı ara söz",
+    "en": "Açıklayıcı ara söz"
+   },
+   "examples": {
+    "tr": "Filmi, o eski Kurosawa'yı, açacağım.",
+    "en": "Filmi, o eski Kurosawa'yı, açacağım."
+   },
+   "options": [
+    {
+     "id": "SNS-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-05",
+   "type": "single",
+   "name": {
+    "tr": "Cümle uzunluğu",
+    "en": "Cümle uzunluğu"
+   },
+   "examples": {
+    "tr": "Kısa vurucu: Evdeyim. Film var. Yeter.\nUzun akıcı: Evdeyim, biraz yemek yapıp battaniyeye gömülerek uzun zamandır izlemek istediğim o filmi açacağım.\nDeğişken: Evdeyim. Uzun bir günün ardından battaniyeye gömülüp bir film izleyeceğim.",
+    "en": "Kısa vurucu: Evdeyim. Film var. Yeter.\nUzun akıcı: Evdeyim, biraz yemek yapıp battaniyeye gömülerek uzun zamandır izlemek istediğim o filmi açacağım.\nDeğişken: Evdeyim. Uzun bir günün ardından battaniyeye gömülüp bir film izleyeceğim."
+   },
+   "options": [
+    {
+     "id": "SNS-05.1",
+     "name": {
+      "tr": "Kısa vurucu",
+      "en": "Kısa vurucu"
+     },
+     "closes": [
+      "INF-11.1"
+     ]
+    },
+    {
+     "id": "SNS-05.2",
+     "name": {
+      "tr": "Uzun akıcı",
+      "en": "Uzun akıcı"
+     },
+     "closes": []
+    },
+    {
+     "id": "SNS-05.3",
+     "name": {
+      "tr": "Değişken",
+      "en": "Değişken"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-06",
+   "type": "binary",
+   "name": {
+    "tr": "Mastarlı yapı",
+    "en": "Mastarlı yapı"
+   },
+   "examples": {
+    "tr": "Film izlemek, biraz da kafa dinlemek.",
+    "en": "Film izlemek, biraz da kafa dinlemek."
+   },
+   "options": [
+    {
+     "id": "SNS-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-08",
+   "type": "binary",
+   "name": {
+    "tr": "Dengeli yapı",
+    "en": "Dengeli yapı"
+   },
+   "examples": {
+    "tr": "Akşam evdeyim, gece filmdeyim.",
+    "en": "Akşam evdeyim, gece filmdeyim."
+   },
+   "options": [
+    {
+     "id": "SNS-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-09",
+   "type": "binary",
+   "name": {
+    "tr": "Hitap",
+    "en": "Hitap"
+   },
+   "examples": {
+    "tr": "Evdeyim kanka, film izleyeceğim.",
+    "en": "Evdeyim kanka, film izleyeceğim."
+   },
+   "options": [
+    {
+     "id": "SNS-09.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-11",
+   "type": "binary",
+   "name": {
+    "tr": "Karşıtlık bildiren yan cümle",
+    "en": "Karşıtlık bildiren yan cümle"
+   },
+   "examples": {
+    "tr": "Dışarı çıkmak isterdim ama evdeyim.",
+    "en": "Dışarı çıkmak isterdim ama evdeyim."
+   },
+   "options": [
+    {
+     "id": "SNS-11.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-13",
+   "type": "binary",
+   "name": {
+    "tr": "Vurucu kapanış",
+    "en": "Vurucu kapanış"
+   },
+   "examples": {
+    "tr": "Evdeyim, film izleyeceğim: tek başıma.",
+    "en": "Evdeyim, film izleyeceğim: tek başıma."
+   },
+   "options": [
+    {
+     "id": "SNS-13.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SNS-14",
+   "type": "binary",
+   "name": {
+    "tr": "Özne-yüklem uyumundan sapma",
+    "en": "Özne-yüklem uyumundan sapma"
+   },
+   "examples": {
+    "tr": "Var: Biz evdeyim, film izleyeceğiz.\nYok: Biz evdeyiz, film izleyeceğiz.",
+    "en": "Var: Biz evdeyim, film izleyeceğiz.\nYok: Biz evdeyiz, film izleyeceğiz."
+   },
+   "options": [
+    {
+     "id": "SNS-14.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "VIS-01",
+   "type": "binary",
+   "name": {
+    "tr": "Paragrafın ardından ayırıcı çizgi",
+    "en": "Paragrafın ardından ayırıcı çizgi"
+   },
+   "examples": {
+    "tr": "Rapor ve sunum lazım. ——— Saat 10'da başlıyor.",
+    "en": "Rapor ve sunum lazım. ——— Saat 10'da başlıyor."
+   },
+   "options": [
+    {
+     "id": "VIS-01.2",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "VIS-02",
+   "type": "multi",
+   "name": {
+    "tr": "Başlık biçimi",
+    "en": "Başlık biçimi"
+   },
+   "examples": {
+    "tr": "Kalın: *Gerekenler:* rapor, sunum.\nBüyük harf: ZAMAN: cumartesi 8. YER: Ayşe'ler.",
+    "en": "Kalın: *Gerekenler:* rapor, sunum.\nBüyük harf: ZAMAN: cumartesi 8. YER: Ayşe'ler."
+   },
+   "options": [
+    {
+     "id": "VIS-02.1",
+     "name": {
+      "tr": "Kalın",
+      "en": "Kalın"
+     },
+     "closes": []
+    },
+    {
+     "id": "VIS-02.2",
+     "name": {
+      "tr": "Büyük harf",
+      "en": "Büyük harf"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "VIS-03",
+   "type": "binary",
+   "name": {
+    "tr": "Alıntıya yanıt veren paragraf",
+    "en": "Alıntıya yanıt veren paragraf"
+   },
+   "examples": {
+    "tr": "> ne lazım? (altına) Rapor ve sunum.",
+    "en": "> ne lazım? (altına) Rapor ve sunum."
+   },
+   "options": [
+    {
+     "id": "VIS-03.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-01",
+   "type": "binary",
+   "name": {
+    "tr": "Karşılaştırma",
+    "en": "Karşılaştırma"
+   },
+   "examples": {
+    "tr": "Gelemem; yarın daha uygun olur.",
+    "en": "Gelemem; yarın daha uygun olur."
+   },
+   "options": [
+    {
+     "id": "FNC-01.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-03",
+   "type": "multi",
+   "name": {
+    "tr": "Ünlem türü",
+    "en": "Ünlem türü"
+   },
+   "examples": {
+    "tr": "Şaşırma ünlemi: Aa, bu akşam mı? Gelemem.\nDuygu ünlemi: Off, gelemem, işim var.",
+    "en": "Şaşırma ünlemi: Aa, bu akşam mı? Gelemem.\nDuygu ünlemi: Off, gelemem, işim var."
+   },
+   "options": [
+    {
+     "id": "FNC-03.1",
+     "name": {
+      "tr": "Şaşırma ünlemi",
+      "en": "Şaşırma ünlemi"
+     },
+     "closes": []
+    },
+    {
+     "id": "FNC-03.2",
+     "name": {
+      "tr": "Duygu ünlemi",
+      "en": "Duygu ünlemi"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-04",
+   "type": "binary",
+   "name": {
+    "tr": "Vurgu için dönüşlülük zamiri (ben kendim)",
+    "en": "Vurgu için dönüşlülük zamiri (ben kendim)"
+   },
+   "examples": {
+    "tr": "Ben kendim de gelmek isterdim ama işim var.",
+    "en": "Ben kendim de gelmek isterdim ama işim var."
+   },
+   "options": [
+    {
+     "id": "FNC-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-05",
+   "type": "binary",
+   "name": {
+    "tr": "Gereklilik",
+    "en": "Gereklilik"
+   },
+   "examples": {
+    "tr": "Bunu bitirmem lazım, gelemem.",
+    "en": "Bunu bitirmem lazım, gelemem."
+   },
+   "options": [
+    {
+     "id": "FNC-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-06",
+   "type": "binary",
+   "name": {
+    "tr": "Zorunlu olmayan belirleyici kullanma",
+    "en": "Zorunlu olmayan belirleyici kullanma"
+   },
+   "examples": {
+    "tr": "Her akşam bir iş çıkıyor.",
+    "en": "Her akşam bir iş çıkıyor."
+   },
+   "options": [
+    {
+     "id": "FNC-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-08",
+   "type": "binary",
+   "name": {
+    "tr": "Düşürülebilecek iyelik zamirini açıkça kullanma",
+    "en": "Düşürülebilecek iyelik zamirini açıkça kullanma"
+   },
+   "examples": {
+    "tr": "Benim işim var. (\"İşim var\" yeterdi.)",
+    "en": "Benim işim var. (\"İşim var\" yeterdi.)"
+   },
+   "options": [
+    {
+     "id": "FNC-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-11",
+   "type": "binary",
+   "name": {
+    "tr": "Olasılık",
+    "en": "Olasılık"
+   },
+   "examples": {
+    "tr": "Belki gelebilirim, bakarız.",
+    "en": "Belki gelebilirim, bakarız."
+   },
+   "options": [
+    {
+     "id": "FNC-11.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "FNC-18",
+   "type": "binary",
+   "name": {
+    "tr": "Bağlantı sözcüğü",
+    "en": "Bağlantı sözcüğü"
+   },
+   "examples": {
+    "tr": "Gelemem. Ayrıca yarın erken kalkacağım.",
+    "en": "Gelemem. Ayrıca yarın erken kalkacağım."
+   },
+   "options": [
+    {
+     "id": "FNC-18.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "WNE-01",
+   "type": "multi",
+   "name": {
+    "tr": "Sözcük yineleme",
+    "en": "Sözcük yineleme"
+   },
+   "examples": {
+    "tr": "Yineleme: Güzel, güzel, çok güzel.\nEşanlamlıyla çeşitleme: Ekranı harika, kamerası muhteşem, pili şahane.",
+    "en": "Yineleme: Güzel, güzel, çok güzel.\nEşanlamlıyla çeşitleme: Ekranı harika, kamerası muhteşem, pili şahane."
+   },
+   "options": [
+    {
+     "id": "WNE-01.1",
+     "name": {
+      "tr": "Yineleme",
+      "en": "Yineleme"
+     },
+     "closes": []
+    },
+    {
+     "id": "WNE-01.2",
+     "name": {
+      "tr": "Eşanlamlıyla çeşitleme",
+      "en": "Eşanlamlıyla çeşitleme"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "WNE-04",
+   "type": "binary",
+   "name": {
+    "tr": "Canlı fiil",
+    "en": "Canlı fiil"
+   },
+   "examples": {
+    "tr": "Uçuyor, şakır şakır çalışıyor.",
+    "en": "Uçuyor, şakır şakır çalışıyor."
+   },
+   "options": [
+    {
+     "id": "WNE-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "WNE-05",
+   "type": "binary",
+   "name": {
+    "tr": "Kesin fiil",
+    "en": "Kesin fiil"
+   },
+   "examples": {
+    "tr": "Saniyede açılıyor, hiç donmuyor.",
+    "en": "Saniyede açılıyor, hiç donmuyor."
+   },
+   "options": [
+    {
+     "id": "WNE-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "WNE-09",
+   "type": "binary",
+   "name": {
+    "tr": "Canlı sıfat",
+    "en": "Canlı sıfat"
+   },
+   "examples": {
+    "tr": "Pırıl pırıl, ipek gibi bir ekran.",
+    "en": "Pırıl pırıl, ipek gibi bir ekran."
+   },
+   "options": [
+    {
+     "id": "WNE-09.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-01",
+   "type": "binary",
+   "name": {
+    "tr": "Duraklatan üç nokta",
+    "en": "Duraklatan üç nokta"
+   },
+   "examples": {
+    "tr": "Evet... saat 7'de buluşalım.",
+    "en": "Evet... saat 7'de buluşalım."
+   },
+   "options": [
+    {
+     "id": "PNC-01.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-02",
+   "type": "multi",
+   "name": {
+    "tr": "Ara bilgi ayracı",
+    "en": "Ara bilgi ayracı"
+   },
+   "examples": {
+    "tr": "Köşeli ayraç: Saat 7'de [stadın önünde] buluşalım.\nAyraç: 7'de buluşalım (kapı 3'te).",
+    "en": "Köşeli ayraç: Saat 7'de [stadın önünde] buluşalım.\nAyraç: 7'de buluşalım (kapı 3'te)."
+   },
+   "options": [
+    {
+     "id": "PNC-02.1",
+     "name": {
+      "tr": "Köşeli ayraç",
+      "en": "Köşeli ayraç"
+     },
+     "closes": []
+    },
+    {
+     "id": "PNC-02.2",
+     "name": {
+      "tr": "Ayraç",
+      "en": "Ayraç"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-03",
+   "type": "multi",
+   "name": {
+    "tr": "Tırnağın işlevi",
+    "en": "Tırnağın işlevi"
+   },
+   "examples": {
+    "tr": "Ad: 'Derbi Gecesi' yayınını da açarız sonra.\nKonuşma: Ahmet 'gelirim' dedi.",
+    "en": "Ad: 'Derbi Gecesi' yayınını da açarız sonra.\nKonuşma: Ahmet 'gelirim' dedi."
+   },
+   "options": [
+    {
+     "id": "PNC-03.1",
+     "name": {
+      "tr": "Ad",
+      "en": "Ad"
+     },
+     "closes": []
+    },
+    {
+     "id": "PNC-03.2",
+     "name": {
+      "tr": "Konuşma",
+      "en": "Konuşma"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-04",
+   "type": "binary",
+   "name": {
+    "tr": "Gerekenden fazla virgül",
+    "en": "Gerekenden fazla virgül"
+   },
+   "examples": {
+    "tr": "Evet, 7'de, kapıda, tamam mı.",
+    "en": "Evet, 7'de, kapıda, tamam mı."
+   },
+   "options": [
+    {
+     "id": "PNC-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-06",
+   "type": "binary",
+   "name": {
+    "tr": "Ara söz virgülü",
+    "en": "Ara söz virgülü"
+   },
+   "examples": {
+    "tr": "Evet, bence, 7 iyi.",
+    "en": "Evet, bence, 7 iyi."
+   },
+   "options": [
+    {
+     "id": "PNC-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-07",
+   "type": "binary",
+   "name": {
+    "tr": "Kesme işareti kuralından sapma",
+    "en": "Kesme işareti kuralından sapma"
+   },
+   "examples": {
+    "tr": "Var: Ahmetin arabasıyla gideriz.\nYok: Ahmet'in arabasıyla gideriz.",
+    "en": "Var: Ahmetin arabasıyla gideriz.\nYok: Ahmet'in arabasıyla gideriz."
+   },
+   "options": [
+    {
+     "id": "PNC-07.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-08",
+   "type": "binary",
+   "name": {
+    "tr": "Zorunlu olmayan giriş virgülü",
+    "en": "Zorunlu olmayan giriş virgülü"
+   },
+   "examples": {
+    "tr": "Yarın, 7'de buluşalım.",
+    "en": "Yarın, 7'de buluşalım."
+   },
+   "options": [
+    {
+     "id": "PNC-08.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-09",
+   "type": "binary",
+   "name": {
+    "tr": "Noktalı virgül",
+    "en": "Noktalı virgül"
+   },
+   "examples": {
+    "tr": "Evet; 7'de buluşalım.",
+    "en": "Evet; 7'de buluşalım."
+   },
+   "options": [
+    {
+     "id": "PNC-09.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-10",
+   "type": "binary",
+   "name": {
+    "tr": "Cümleler arasında bitiş işaretini atlama",
+    "en": "Cümleler arasında bitiş işaretini atlama"
+   },
+   "examples": {
+    "tr": "Var: Evet 7'de buluşalım.\nYok: Evet. 7'de buluşalım.",
+    "en": "Var: Evet 7'de buluşalım.\nYok: Evet. 7'de buluşalım."
+   },
+   "options": [
+    {
+     "id": "PNC-10.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-14",
+   "type": "binary",
+   "name": {
+    "tr": "Açıklamadan önce iki nokta",
+    "en": "Açıklamadan önce iki nokta"
+   },
+   "examples": {
+    "tr": "Erken gidelim: kuyruk oluyor.",
+    "en": "Erken gidelim: kuyruk oluyor."
+   },
+   "options": [
+    {
+     "id": "PNC-14.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-15",
+   "type": "binary",
+   "name": {
+    "tr": "Soruda soru işaretini atlama",
+    "en": "Soruda soru işaretini atlama"
+   },
+   "examples": {
+    "tr": "Var: 7'de mi\nYok: 7'de mi?",
+    "en": "Var: 7'de mi\nYok: 7'de mi?"
+   },
+   "options": [
+    {
+     "id": "PNC-15.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "PNC-16",
+   "type": "binary",
+   "name": {
+    "tr": "Paragraf sonunda bitiş işaretini atlama",
+    "en": "Paragraf sonunda bitiş işaretini atlama"
+   },
+   "examples": {
+    "tr": "Var: Tamam\nYok: Tamam.",
+    "en": "Var: Tamam\nYok: Tamam."
+   },
+   "options": [
+    {
+     "id": "PNC-16.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-01",
+   "type": "binary",
+   "name": {
+    "tr": "Cümle başında büyük harf kuralından sapma",
+    "en": "Cümle başında büyük harf kuralından sapma"
+   },
+   "examples": {
+    "tr": "Var: cumartesi 8'de.\nYok: Cumartesi 8'de.",
+    "en": "Var: cumartesi 8'de.\nYok: Cumartesi 8'de."
+   },
+   "options": [
+    {
+     "id": "SCC-01.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-02",
+   "type": "multi",
+   "name": {
+    "tr": "Eğik çizginin işlevi",
+    "en": "Eğik çizginin işlevi"
+   },
+   "examples": {
+    "tr": "Kesir: Pastanın 1/2'si bizden.\nSeçenek: Cumartesi/pazar.",
+    "en": "Kesir: Pastanın 1/2'si bizden.\nSeçenek: Cumartesi/pazar."
+   },
+   "options": [
+    {
+     "id": "SCC-02.1",
+     "name": {
+      "tr": "Kesir",
+      "en": "Kesir"
+     },
+     "closes": []
+    },
+    {
+     "id": "SCC-02.2",
+     "name": {
+      "tr": "Seçenek",
+      "en": "Seçenek"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-03",
+   "type": "multi",
+   "name": {
+    "tr": "Vurgu işareti",
+    "en": "Vurgu işareti"
+   },
+   "examples": {
+    "tr": "Büyük harf: CUMARTESİ 8'de, sakın geç kalma.\nYıldız: *Cumartesi* 8'de.\nAlt çizgi: _Cumartesi_ 8'de.\nTırnak: 'Cumartesi' 8'de, unutma.",
+    "en": "Büyük harf: CUMARTESİ 8'de, sakın geç kalma.\nYıldız: *Cumartesi* 8'de.\nAlt çizgi: _Cumartesi_ 8'de.\nTırnak: 'Cumartesi' 8'de, unutma."
+   },
+   "options": [
+    {
+     "id": "SCC-03.1",
+     "name": {
+      "tr": "Büyük harf",
+      "en": "Büyük harf"
+     },
+     "closes": []
+    },
+    {
+     "id": "SCC-03.2",
+     "name": {
+      "tr": "Yıldız",
+      "en": "Yıldız"
+     },
+     "closes": []
+    },
+    {
+     "id": "SCC-03.3",
+     "name": {
+      "tr": "Alt çizgi",
+      "en": "Alt çizgi"
+     },
+     "closes": []
+    },
+    {
+     "id": "SCC-03.4",
+     "name": {
+      "tr": "Tırnak",
+      "en": "Tırnak"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-04",
+   "type": "binary",
+   "name": {
+    "tr": "Kısaltmada büyük harf kuralından sapma",
+    "en": "Kısaltmada büyük harf kuralından sapma"
+   },
+   "examples": {
+    "tr": "Var: avm'nin yanında.\nYok: AVM'nin yanında.",
+    "en": "Var: avm'nin yanında.\nYok: AVM'nin yanında."
+   },
+   "options": [
+    {
+     "id": "SCC-04.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-05",
+   "type": "binary",
+   "name": {
+    "tr": "Özel adda büyük harf kuralından sapma",
+    "en": "Özel adda büyük harf kuralından sapma"
+   },
+   "examples": {
+    "tr": "Var: ayşe de geliyor.\nYok: Ayşe de geliyor.",
+    "en": "Var: ayşe de geliyor.\nYok: Ayşe de geliyor."
+   },
+   "options": [
+    {
+     "id": "SCC-05.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-06",
+   "type": "binary",
+   "name": {
+    "tr": "Sıralamada ayırma işaretini atlama",
+    "en": "Sıralamada ayırma işaretini atlama"
+   },
+   "examples": {
+    "tr": "Var: Pasta mum balon lazım.\nYok: Pasta, mum, balon lazım.",
+    "en": "Var: Pasta mum balon lazım.\nYok: Pasta, mum, balon lazım."
+   },
+   "options": [
+    {
+     "id": "SCC-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-07",
+   "type": "multi",
+   "name": {
+    "tr": "Çizginin işlevi",
+    "en": "Çizginin işlevi"
+   },
+   "examples": {
+    "tr": "Ayırma: Cumartesi - 8 - Ayşe'ler.\nDuraklatma: Cumartesi — ve sürpriz var.",
+    "en": "Ayırma: Cumartesi - 8 - Ayşe'ler.\nDuraklatma: Cumartesi — ve sürpriz var."
+   },
+   "options": [
+    {
+     "id": "SCC-07.1",
+     "name": {
+      "tr": "Ayırma",
+      "en": "Ayırma"
+     },
+     "closes": []
+    },
+    {
+     "id": "SCC-07.2",
+     "name": {
+      "tr": "Duraklatma",
+      "en": "Duraklatma"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-09",
+   "type": "binary",
+   "name": {
+    "tr": "Gün ve ay adında büyük harf kuralından sapma",
+    "en": "Gün ve ay adında büyük harf kuralından sapma"
+   },
+   "examples": {
+    "tr": "Var: Bu Cumartesi 8'de.\nYok: Bu cumartesi 8'de.",
+    "en": "Var: Bu Cumartesi 8'de.\nYok: Bu cumartesi 8'de."
+   },
+   "options": [
+    {
+     "id": "SCC-09.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "SCC-10",
+   "type": "binary",
+   "name": {
+    "tr": "Yıldızla not",
+    "en": "Yıldızla not"
+   },
+   "examples": {
+    "tr": "Cumartesi 8'de.* (alt satırda) *Hediye ortak.",
+    "en": "Cumartesi 8'de.* (alt satırda) *Hediye ortak."
+   },
+   "options": [
+    {
+     "id": "SCC-10.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ANA-02",
+   "type": "binary",
+   "name": {
+    "tr": "Sektör kısaltması",
+    "en": "Sektör kısaltması"
+   },
+   "examples": {
+    "tr": "KPI'ları ve OKR'ları konuşacağız.",
+    "en": "KPI'ları ve OKR'ları konuşacağız."
+   },
+   "options": [
+    {
+     "id": "ANA-02.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ANA-03",
+   "type": "binary",
+   "name": {
+    "tr": "Tarih kısaltması",
+    "en": "Tarih kısaltması"
+   },
+   "examples": {
+    "tr": "Sunum MÖ 3000'den kalma.",
+    "en": "Sunum MÖ 3000'den kalma."
+   },
+   "options": [
+    {
+     "id": "ANA-03.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ANA-06",
+   "type": "binary",
+   "name": {
+    "tr": "Unvan kısaltması",
+    "en": "Unvan kısaltması"
+   },
+   "examples": {
+    "tr": "Dr. Ayşe Hanım gelecek.",
+    "en": "Dr. Ayşe Hanım gelecek."
+   },
+   "options": [
+    {
+     "id": "ANA-06.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ANA-10",
+   "type": "binary",
+   "name": {
+    "tr": "Sayımı kısaltmayla bitirme",
+    "en": "Sayımı kısaltmayla bitirme"
+   },
+   "examples": {
+    "tr": "Muhasebe, İK vs. gelecek.",
+    "en": "Muhasebe, İK vs. gelecek."
+   },
+   "options": [
+    {
+     "id": "ANA-10.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ANA-12",
+   "type": "multi",
+   "name": {
+    "tr": "Kısaltmada nokta tercihi (dilin serbest bıraktığı yerde)",
+    "en": "Kısaltmada nokta tercihi (dilin serbest bıraktığı yerde)"
+   },
+   "examples": {
+    "tr": "Noktasız: TBMM'den biri de var.\nNoktalı: T.B.M.M.'den biri de var.",
+    "en": "Noktasız: TBMM'den biri de var.\nNoktalı: T.B.M.M.'den biri de var."
+   },
+   "options": [
+    {
+     "id": "ANA-12.1",
+     "name": {
+      "tr": "Noktasız",
+      "en": "Noktasız"
+     },
+     "closes": []
+    },
+    {
+     "id": "ANA-12.2",
+     "name": {
+      "tr": "Noktalı",
+      "en": "Noktalı"
+     },
+     "closes": []
+    }
+   ]
+  },
+  {
+   "id": "ANA-13",
+   "type": "binary",
+   "name": {
+    "tr": "Ölçü kısaltması",
+    "en": "Ölçü kısaltması"
+   },
+   "examples": {
+    "tr": "Ofis 2 km uzakta.",
+    "en": "Ofis 2 km uzakta."
+   },
+   "options": [
+    {
+     "id": "ANA-13.1",
+     "name": {
+      "tr": "Var",
+      "en": "Var"
+     },
+     "closes": []
+    }
+   ]
+  }
+ ]
+}

@@ -4,6 +4,7 @@ pub mod ledger;
 pub mod schema;
 pub mod sort;
 pub mod store;
+pub mod style;
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -54,6 +55,7 @@ pub struct Status {
     pub main: bool,
     pub specters: Vec<SpecterProgress>,
     pub missing_cards: Vec<String>,
+    pub style: crate::style::store::Progress,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -79,7 +81,8 @@ pub fn status(data: &UserData) -> AppResult<Status> {
             missing_cards.push(specter.id.clone());
         }
     }
-    let mut status = Status { phase: Phase::Idle, done: 0, total, error: None, started_at: None, card: card.clone(), pending: 0, threshold: 0, stale: false, language_changed: false, tagging_ready: false, main: false, specters: Vec::new(), missing_cards };
+    let style = crate::style::store::progress(&conn, crate::commands::now_ms())?;
+    let mut status = Status { phase: Phase::Idle, done: 0, total, error: None, started_at: None, card: card.clone(), pending: 0, threshold: 0, stale: false, language_changed: false, tagging_ready: false, main: false, specters: Vec::new(), missing_cards, style };
     if let Some(job) = store::job(&conn)? {
         status.phase = match job.state {
             store::JobState::Running => Phase::Running,
@@ -622,6 +625,12 @@ async fn run<R: Runtime>(launch: &Launch<R>, generation: u64, token: Cancellatio
             }
         }
         sort_life(launch, &settings, &token, lang, generation).await;
+        if let Some(message) = style::run(launch, &settings, &token, lang, generation).await {
+            return engraver.pause(generation, data, message);
+        }
+        if token.is_cancelled() || !engraver.current(&data.profile_id, generation) {
+            return;
+        }
     }
     'publish: loop {
         loop {

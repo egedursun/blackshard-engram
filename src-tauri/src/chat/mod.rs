@@ -45,6 +45,10 @@ pub fn turn_reminder() -> String {
     crate::t!("ai.chat.turn_reminder", now = prompt::now_line())
 }
 
+pub fn hidden_note(recalled: &str, tail: &str, style: &str) -> String {
+    format!("{recalled}{}{tail}{style}", turn_reminder())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ChatSettings {
@@ -717,7 +721,13 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         let prompt_path = chat_dir(&ctx.data).join(format!("system-{}.md", assistant.id));
         let viewer = ctx.data.conn().and_then(|c| crate::agent::Caller::Chat(session.clone()).viewer(&c)).unwrap_or_else(|_| crate::agent::Viewer { session: Some(session.clone()), speaker: None, present: true, replies: true , works: false, specters: None });
         let state = tauri::Manager::state::<crate::state::AppState>(&ctx.app);
-        let (rendered, recalled) = tokio::join!(crate::specters::render_prompt(&state, &ctx.data, &ctx.persona, &ctx.settings, true, &viewer), association::recall(&state.search, &ctx.data, &ctx.settings, &viewer, &ctx.query));
+        let writing = ctx.data.conn().ok().and_then(|c| crate::style::focus(&c, &session, assistant.seq).ok()).flatten();
+        let caller = crate::agent::Caller::Chat(session.clone());
+        let (rendered, recalled, style) = tokio::join!(
+            crate::specters::render_prompt(&state, &ctx.data, &ctx.persona, &ctx.settings, true, &viewer),
+            association::recall(&state.search, &ctx.data, &ctx.settings, &viewer, &ctx.query),
+            crate::style::for_caller(&state.search, &ctx.data, &caller, writing.as_ref().map(|c| c.as_deref()))
+        );
         let inner = crate::agent::inner::chat(&ctx.data);
         let rendered = rendered.map(|p| format!("{p}{}", inner.rules));
         let summaries = &state.summaries;
@@ -754,7 +764,7 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
             Ok(prompt) => {
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: format!("{recalled}{}{}", turn_reminder(), inner.tail) };
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: hidden_note(&recalled, &inner.tail, &style) };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
