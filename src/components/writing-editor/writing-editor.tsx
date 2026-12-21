@@ -94,7 +94,7 @@ export function WritingEditor({
   const needRecipients = showRecipients && savedRecipients === null;
   useEffect(() => (needRecipients ? loadRecipients() : undefined), [needRecipients, loadRecipients]);
   const recipients = form.recipients ?? savedRecipients ?? [];
-  const recipientsDirty = showRecipients && form.recipients !== null && savedRecipients !== null && !sameRecipients(form.recipients, savedRecipients);
+  const recipientsDirty = showRecipients && form.recipients !== null && (savedRecipients === null || !sameRecipients(form.recipients, savedRecipients));
   const routeDirty = styleChanged(form, writing);
   const dirty = !sameForm(form, saved) || recipientsDirty || routeDirty;
   const keepDraft = dirty && !(isNew && isBlank(form));
