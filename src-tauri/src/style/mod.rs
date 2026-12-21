@@ -91,8 +91,9 @@ pub async fn reminder(search: &crate::search::Service, data: &Arc<UserData>, vie
     let lang = crate::i18n::current();
     let prepared = data.conn().and_then(|conn| {
         store::ensure(&conn, crate::commands::now_ms())?;
-        let Some(lines) = block::lines(&conn, form, lang)? else { return Ok(None) };
-        let candidates = block::candidates(&conn, form, &mut rand::rng())?;
+        let mut rng = rand::rng();
+        let Some(lines) = block::lines(&conn, form, lang, &mut rng)? else { return Ok(None) };
+        let candidates = block::candidates(&conn, form, &mut rng)?;
         Ok(Some((lines, candidates)))
     });
     let Ok(Some((lines, candidates))) = prepared else { return String::new() };

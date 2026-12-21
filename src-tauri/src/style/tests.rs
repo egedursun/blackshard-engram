@@ -186,28 +186,170 @@ fn diger_pieces_get_a_channel_and_a_target_and_nothing_else() {
     }
 }
 
-#[test]
-fn a_rate_is_rounded_to_the_nearest_five_percent() {
-    assert_eq!(block::percent(3, 10), 30);
-    assert_eq!(block::percent(1, 8), 15, "12.5 % rounds up");
-    assert_eq!(block::percent(1, 40), 5, "2.5 % rounds up");
-    assert_eq!(block::percent(1, 41), 0);
-    assert_eq!(block::percent(3, 150), 0);
-    assert_eq!(block::percent(7, 7), 100);
-    assert_eq!(block::percent(2, 3), 65);
-    assert_eq!(block::percent(1, 3), 35);
-    assert_eq!(block::percent(0, 0), 0);
+fn seeded(seed: u64) -> rand::rngs::StdRng {
+    <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(seed)
+}
+
+fn rates(list: &[(&str, f64)]) -> std::collections::HashMap<String, f64> {
+    list.iter().map(|(id, rate)| (id.to_string(), *rate)).collect()
 }
 
 #[test]
-fn every_rounded_percent_takes_the_turkish_suffix_from_the_owners_table() {
-    let table = [(5, "inde"), (10, "unda"), (15, "inde"), (20, "sinde"), (25, "inde"), (30, "unda"), (35, "inde"), (40, "ında"), (45, "inde"), (50, "sinde"), (55, "inde"), (60, "ında"), (65, "inde"), (70, "inde"), (75, "inde"), (80, "inde"), (85, "inde"), (90, "ında"), (95, "inde"), (100, "ünde")];
-    for (x, suffix) in table {
-        assert_eq!(block::suffix(x), suffix, "{x}");
-        assert_eq!(block::line(Lang::Tr, x, "ton sıcaktır."), format!("Paragrafların %{x}'{suffix} ton sıcaktır."));
+fn every_option_is_drawn_about_as_often_as_its_rate() {
+    let given = rates(&[("ENI-01.1", 0.3), ("VIS-01.2", 0.8), ("TNM-05.1", 0.2), ("TNM-05.2", 0.5), ("RDB-01.3", 0.1)]);
+    let mut rng = seeded(7);
+    let rolls = 4000;
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut no_tone = 0;
+    for _ in 0..rolls {
+        let drawn = block::draw(&given, &mut rng).kept;
+        if !drawn.iter().any(|id| id.starts_with("TNM-05.")) {
+            no_tone += 1;
+        }
+        for id in drawn {
+            *seen.entry(id).or_insert(0) += 1;
+        }
     }
-    assert_eq!(block::line(Lang::Tr, 30, "ton sıcaktır."), "Paragrafların %30'unda ton sıcaktır.");
-    assert_eq!(block::line(Lang::En, 30, "the tone is warm."), "In 30% of paragraphs, the tone is warm.");
+    for (id, rate) in &given {
+        let freq = seen.get(id).copied().unwrap_or(0) as f64 / rolls as f64;
+        assert!((freq - rate).abs() < 0.03, "{id}: drawn {freq}, rate {rate}");
+    }
+    let none = no_tone as f64 / rolls as f64;
+    assert!((none - 0.3).abs() < 0.03, "a single-choice question draws nothing with the probability left over: {none}");
+    assert_eq!(block::draw(&given, &mut seeded(42)), block::draw(&given, &mut seeded(42)), "the same seed draws the same block");
+}
+
+#[test]
+fn a_drawn_block_keeps_one_option_per_single_choice_question_honours_kapatir_and_never_holds_a_yok() {
+    let index = schema::index();
+    let everything: std::collections::HashMap<String, f64> = index.schema.questions.iter().flat_map(|q| q.listed.iter().map(|o| (o.id.clone(), 0.6))).collect();
+    assert!(everything.contains_key("ENI-01.0"));
+    let mut rng = seeded(11);
+    for _ in 0..300 {
+        let drawn = block::draw(&everything, &mut rng).kept;
+        assert!(!drawn.is_empty());
+        assert!(drawn.iter().all(|id| !schema::none(id)), "{drawn:?}");
+        assert_eq!(index.check(&drawn), Ok(drawn.clone()), "every block passes the labelling rules");
+        for q in &index.schema.questions {
+            if q.kind != Kind::Multi {
+                assert!(q.options.iter().filter(|o| drawn.contains(&o.id)).count() <= 1, "{}", q.id);
+            }
+        }
+        for a in &drawn {
+            for b in &drawn {
+                assert!(!index.shuts(a, b), "{a} closes {b}");
+            }
+        }
+    }
+    let both = rates(&[("TNM-03.1", 1.0), ("TNM-03.3", 1.0)]);
+    let mut warm = 0;
+    for _ in 0..400 {
+        let drawn = block::draw(&both, &mut rng).kept;
+        assert_eq!(drawn.len(), 1, "an option closed by one already kept is dropped");
+        if drawn[0] == "TNM-03.1" {
+            warm += 1;
+        }
+    }
+    assert!((150..250).contains(&warm), "the drawn options are kept in random order: {warm}");
+    assert!(index.shuts("TNM-03.3", "TNM-03.1") && index.shuts("TNM-03.1", "TNM-03.3") && !index.shuts("ENI-01.1", "TNM-03.1"));
+}
+
+#[test]
+fn a_drawn_line_is_the_owners_sentence_with_a_capital_first_letter() {
+    assert_eq!(block::capital(Lang::Tr, "isimler ağır basar."), "İsimler ağır basar.");
+    assert_eq!(block::capital(Lang::Tr, "ılık bir ton."), "Ilık bir ton.");
+    assert_eq!(block::capital(Lang::Tr, "çok yalın."), "Çok yalın.");
+    assert_eq!(block::capital(Lang::En, "in short."), "In short.");
+    assert_eq!(block::capital(Lang::En, "the tone is warm."), "The tone is warm.");
+    assert_eq!(block::capital(Lang::Tr, ""), "");
+}
+
+#[test]
+fn a_seeded_roll_renders_the_exact_block_in_both_languages() {
+    let given = rates(&[("TNM-03.1", 1.0), ("ENI-01.1", 1.0), ("VIS-01.2", 0.0)]);
+    let drawn = block::draw(&given, &mut seeded(3)).kept;
+    assert_eq!(drawn, ids(&["ENI-01.1", "TNM-03.1"]), "schema order");
+    let render = |lang: Lang, example: &str| {
+        let lines: Vec<String> = drawn.iter().map(|id| block::capital(lang, &t_in(lang, &format!("ai.style.option.{id}")))).collect();
+        block::render(lang, &lines, Some(example))
+    };
+    assert_eq!(render(Lang::Tr, "Merhaba."), "\n\nÜslubun:\n- Varsayımsal bir durum kurulur.\n- Ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
+    assert_eq!(render(Lang::En, "Hi."), "\n\nYour style:\n- A hypothetical situation is posed.\n- The tone is warm.\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
+    for lang in Lang::ALL {
+        assert!(!render(lang, "x").contains('%'), "no percentages in the block");
+    }
+}
+
+#[test]
+fn a_binary_option_rolled_out_is_missed_and_only_binary_options_ever_are() {
+    let given = rates(&[("ENI-01.1", 0.3), ("VIS-01.2", 0.6), ("PNC-09.1", 1.0), ("TNM-03.1", 0.4), ("TNM-05.2", 0.5)]);
+    let binary = ["ENI-01.1", "VIS-01.2", "PNC-09.1"];
+    let mut rng = seeded(21);
+    let rolls = 4000;
+    let mut missed: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for _ in 0..rolls {
+        let drawn = block::draw(&given, &mut rng);
+        assert!(drawn.missed.iter().all(|id| binary.contains(&id.as_str())), "only Var/Yok options get a negative: {drawn:?}");
+        assert!(drawn.missed.iter().all(|id| !drawn.kept.contains(id)), "never both: {drawn:?}");
+        for id in binary {
+            assert!(drawn.kept.iter().any(|k| k == id) != drawn.missed.iter().any(|m| m == id), "{id} is either in or out: {drawn:?}");
+        }
+        let order: Vec<usize> = drawn.missed.iter().map(|id| binary.iter().position(|b| b == id).unwrap()).collect();
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "schema order");
+        for id in drawn.missed {
+            *missed.entry(id).or_insert(0) += 1;
+        }
+    }
+    for (id, rate) in [("ENI-01.1", 0.3), ("VIS-01.2", 0.6)] {
+        let freq = missed.get(id).copied().unwrap_or(0) as f64 / rolls as f64;
+        assert!((freq - (1.0 - rate)).abs() < 0.03, "{id}: missed {freq}");
+    }
+    assert_eq!(missed.get("PNC-09.1"), None, "a rate of 1 is never rolled out");
+    assert_eq!(block::draw(&rates(&[("VIS-01.1", 0.0)]), &mut rng), block::Draw::default(), "an option outside the schema is neither drawn nor negated");
+}
+
+#[test]
+fn a_seeded_roll_with_negatives_renders_the_exact_block_in_both_languages() {
+    let given = rates(&[("TNM-03.1", 0.0), ("ENI-01.1", 1.0), ("PNC-09.1", 0.0), ("VIS-01.2", 0.0)]);
+    let drawn = block::draw(&given, &mut seeded(9));
+    assert_eq!(drawn, block::Draw { kept: ids(&["ENI-01.1"]), missed: ids(&["VIS-01.2", "PNC-09.1"]) }, "a multiple-choice option rolled out leaves no trace");
+    let fixture = |lang: Lang| {
+        move |id: &str| match (lang, id) {
+            (Lang::Tr, "VIS-01.2") => Some("paragrafın ardından ayırıcı çizgi gelmez.".to_string()),
+            (Lang::Tr, "PNC-09.1") => Some("noktalı virgül kullanılmaz.".to_string()),
+            (Lang::En, "VIS-01.2") => Some("no horizontal rule follows the paragraph.".to_string()),
+            (Lang::En, "PNC-09.1") => Some("no semicolons are used.".to_string()),
+            _ => None,
+        }
+    };
+    let tr = block::render(Lang::Tr, &block::compose(Lang::Tr, &drawn, fixture(Lang::Tr)), Some("Merhaba."));
+    assert_eq!(tr, "\n\nÜslubun:\n- Varsayımsal bir durum kurulur.\n- Paragrafın ardından ayırıcı çizgi gelmez.\n- Noktalı virgül kullanılmaz.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
+    let en = block::render(Lang::En, &block::compose(Lang::En, &drawn, fixture(Lang::En)), Some("Hi."));
+    assert_eq!(en, "\n\nYour style:\n- A hypothetical situation is posed.\n- No horizontal rule follows the paragraph.\n- No semicolons are used.\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
+    let without = block::compose(Lang::Tr, &drawn, |_| None);
+    assert_eq!(without, vec!["Varsayımsal bir durum kurulur.".to_string()], "an option with no negative sentence adds no line");
+    assert_eq!(block::negative(Lang::Tr, "TNM-03.1"), None, "a multiple-choice option has no negative sentence");
+}
+
+#[test]
+fn every_yes_no_option_and_no_other_has_a_negative_sentence_in_both_languages() {
+    let index = schema::index();
+    let mut binary = 0;
+    for q in &index.schema.questions {
+        for o in &q.listed {
+            for lang in Lang::ALL {
+                let found = block::negative(lang, &o.id);
+                let expected = q.kind == Kind::Binary && !schema::none(&o.id);
+                assert_eq!(found.is_some(), expected, "{} in {}", o.id, lang.code());
+                assert!(found.is_none_or(|text| !text.trim().is_empty() && text.ends_with('.')), "{}", o.id);
+            }
+            binary += usize::from(q.kind == Kind::Binary && !schema::none(&o.id));
+        }
+    }
+    assert_eq!(binary, 102);
+    assert_eq!(block::negative(Lang::Tr, "PNC-09.1").as_deref(), Some("Noktalı virgül kullanılmaz."));
+    assert_eq!(block::negative(Lang::En, "PNC-09.1").as_deref(), Some("No semicolons are used."));
+    assert_eq!(block::negative(Lang::Tr, "VIS-01.1"), None, "a retired option has none");
 }
 
 #[test]
@@ -223,7 +365,7 @@ fn the_block_names_no_cell_and_carries_the_example_note() {
             assert!(!full.contains(word), "{word} in {full}");
         }
     }
-    assert_eq!(block::render(Lang::Tr, &["Paragrafların %30'unda ton sıcaktır.".into()], Some("Merhaba.")), "\n\nÜslubun:\n- Paragrafların %30'unda ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
+    assert_eq!(block::render(Lang::Tr, &["Ton sıcaktır.".into()], Some("Merhaba.")), "\n\nÜslubun:\n- Ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
     assert_eq!(block::render(Lang::En, &[], Some("Hi.")), "\n\nYour style:\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
 }
 
@@ -465,8 +607,7 @@ mod integration {
         conn.execute("UPDATE style_labels SET schema_version = schema_version - 1, options = '[\"ENI-01.1\",\"VIS-01.1\",\"FNC-09.1\"]'", []).unwrap();
         store::rebuild(&conn).unwrap();
         assert_eq!(store::profile(&conn, "long:self").unwrap(), vec![("ENI-01.1".into(), 3, 3)], "options the current schema no longer has are never counted");
-        assert!(block::lines(&conn, Form::Own, Lang::Tr).unwrap().unwrap().iter().all(|l| !l.contains("VIS-01") && !l.contains("FNC-09")));
-        assert_eq!(block::lines(&conn, Form::Own, Lang::Tr).unwrap().unwrap().len(), 1);
+        assert_eq!(block::lines(&conn, Form::Own, Lang::Tr, &mut seeded(2)).unwrap().unwrap(), vec!["Varsayımsal bir durum kurulur.".to_string()]);
         crate::db::set_setting(&conn, "style.state", "{}").unwrap();
         let progress = store::progress(&conn, 9).unwrap();
         assert_eq!((progress.labelled, progress.pending, progress.calls), (0, 3, 1), "labels of an older schema are asked again");
@@ -492,16 +633,23 @@ mod integration {
         store::rebuild(&conn).unwrap();
         let rows: Vec<(String, i64, i64, f64)> = conn.prepare("SELECT option, k, n, rate FROM style_profiles WHERE form = 'long:self' ORDER BY option").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect();
         assert_eq!(rows, vec![("ENI-01.1".into(), 4, 4, 1.0), ("TNM-03.1".into(), 3, 4, 0.75), ("VIS-01.2".into(), 1, 4, 0.25)], "a repeat counts once and an unknown id not at all");
-        let lines = block::lines(&conn, Form::Own, Lang::Tr).unwrap().unwrap();
-        assert_eq!(lines, vec![block::line(Lang::Tr, 100, &t_in(Lang::Tr, "ai.style.option.ENI-01.1")), block::line(Lang::Tr, 75, &t_in(Lang::Tr, "ai.style.option.TNM-03.1"))], "k < 3 stays out and the schema order holds");
-        assert_eq!(block::lines(&conn, Form::Public, Lang::Tr).unwrap(), None, "a form under 3 paragraphs has no block at all");
+        let always = "Varsayımsal bir durum kurulur.".to_string();
+        let warm = "Ton sıcaktır.".to_string();
+        let mut with_warm = 0;
+        for seed in 0..200 {
+            let lines = block::lines(&conn, Form::Own, Lang::Tr, &mut super::seeded(seed)).unwrap().unwrap();
+            assert!(lines == vec![always.clone()] || lines == vec![always.clone(), warm.clone()], "k < 3 stays out, a rate of 1 always comes in and the schema order holds: {lines:?}");
+            with_warm += usize::from(lines.len() == 2);
+        }
+        assert!((125..175).contains(&with_warm), "3 of 4 paragraphs: {with_warm} of 200");
+        assert_eq!(block::lines(&conn, Form::Public, Lang::Tr, &mut super::seeded(1)).unwrap(), None, "a form under 3 paragraphs has no block at all");
         let overview = overview(&conn, 3).unwrap();
         assert_eq!(overview.own, FormCount { paragraphs: 4, sends: true });
         assert_eq!(overview.public, FormCount { paragraphs: 0, sends: false });
     }
 
     #[test]
-    fn a_rate_that_rounds_to_zero_leaves_its_line_out() {
+    fn a_rare_habit_still_comes_in_now_and_then() {
         let data = data();
         let conn = data.conn().unwrap();
         let text = (0..41).map(|i| format!("Paragraf {i}.")).collect::<Vec<_>>().join("\n\n");
@@ -512,15 +660,20 @@ mod integration {
             store::label(&conn, unit, Some(&ids(set)), "m", 2).unwrap();
         }
         store::rebuild(&conn).unwrap();
-        assert_eq!(block::percent(3, 41), 5);
-        assert_eq!(block::lines(&conn, Form::Own, Lang::En).unwrap().unwrap().len(), 1);
-        let text = (0..150).map(|i| format!("P {i}.")).collect::<Vec<_>>().join("\n\n");
-        memory(&conn, &text);
-        for unit in store::sync(&conn, 3).unwrap() {
-            store::label(&conn, &unit, Some(&[]), "m", 3).unwrap();
+        let mut rng = super::seeded(5);
+        let rolls = 3000;
+        let positive = "A hypothetical situation is posed.".to_string();
+        let negative = block::negative(Lang::En, "ENI-01.1").unwrap();
+        let mut shown = 0;
+        for _ in 0..rolls {
+            let lines = block::lines(&conn, Form::Own, Lang::En, &mut rng).unwrap().unwrap();
+            assert!(lines == vec![positive.clone()] || lines == vec![negative.clone()], "a yes/no habit is either in or written as its negative: {lines:?}");
+            shown += usize::from(lines[0] == positive);
         }
-        store::rebuild(&conn).unwrap();
-        assert_eq!(block::lines(&conn, Form::Own, Lang::En).unwrap(), Some(Vec::new()), "3 of 191 rounds to 0 % and is dropped");
+        let freq = shown as f64 / rolls as f64;
+        assert!((freq - 3.0 / 41.0).abs() < 0.02, "3 of 41 paragraphs: {freq}");
+        let empty = block::lines(&conn, Form::Own, Lang::En, &mut super::seeded(0)).unwrap();
+        assert!(empty.is_some(), "a form with enough paragraphs keeps its block even when no line is drawn");
     }
 
     #[test]
@@ -605,7 +758,7 @@ mod integration {
         assert_eq!(anonymous, "", "the anonymous speaker's Eşit–Uzak form is empty and no other form stands in");
         set_session_speaker(&data.conn().unwrap(), &session, Some("Cem"), false, 2).unwrap();
         let block = crate::i18n::within(Lang::Tr, || rt.block_on(for_caller(&search, &arc, &Caller::Chat(session.clone()), None)));
-        assert!(block.contains("\n- Paragrafların %100'ünde") && block.contains(":\nMesaj "), "{block}");
+        assert!(block.contains("\n- Varsayımsal bir durum kurulur.\n") && block.contains(":\nMesaj ") && !block.contains('%'), "{block}");
         assert_eq!(block.matches("Üslubun:").count(), 1);
         let own = rt.block_on(for_caller(&search, &arc, &Caller::Chat(session.clone()), Some(Some("not"))));
         assert_eq!(own, "", "Kendisi has only 2 paragraphs here");

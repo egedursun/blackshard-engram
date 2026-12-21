@@ -12,44 +12,83 @@ use crate::i18n::Lang;
 
 pub const HABIT: i64 = 3;
 
-pub fn percent(k: i64, n: i64) -> i64 {
-    if n <= 0 {
-        return 0;
-    }
-    ((k * 40 + n) / (2 * n)) * 5
-}
-
-pub fn suffix(x: i64) -> &'static str {
-    match x {
-        10 | 30 => "unda",
-        20 | 50 => "sinde",
-        40 | 60 | 90 => "ında",
-        100 => "ünde",
-        _ => "inde",
+pub fn capital(lang: Lang, sentence: &str) -> String {
+    let mut chars = sentence.chars();
+    match (lang, chars.next()) {
+        (_, None) => String::new(),
+        (Lang::Tr, Some('i')) => format!("İ{}", chars.as_str()),
+        (Lang::Tr, Some('ı')) => format!("I{}", chars.as_str()),
+        (_, Some(first)) => format!("{}{}", first.to_uppercase(), chars.as_str()),
     }
 }
 
-pub fn line(lang: Lang, x: i64, sentence: &str) -> String {
-    crate::tf_in!(lang, "ai.style.block.line", percent = x, suffix = suffix(x), sentence = sentence)
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Draw {
+    pub kept: Vec<String>,
+    pub missed: Vec<String>,
 }
 
-pub fn lines(conn: &Connection, form: Form, lang: Lang) -> AppResult<Option<Vec<String>>> {
+pub fn draw(rates: &HashMap<String, f64>, rng: &mut (impl rand::Rng + ?Sized)) -> Draw {
+    let index = schema::index();
+    loop {
+        let mut drawn: Vec<String> = Vec::new();
+        let mut missed: Vec<String> = Vec::new();
+        for question in &index.schema.questions {
+            let eligible = question.options.iter().filter_map(|o| rates.get(&o.id).map(|rate| (o.id.as_str(), rate.clamp(0.0, 1.0))));
+            if question.kind == schema::Kind::Single {
+                let roll: f64 = rand::RngExt::random(rng);
+                let mut reach = 0.0;
+                for (id, rate) in eligible {
+                    reach += rate;
+                    if roll < reach {
+                        drawn.push(id.to_string());
+                        break;
+                    }
+                }
+            } else {
+                for (id, rate) in eligible {
+                    if rand::RngExt::random_bool(rng, rate) {
+                        drawn.push(id.to_string());
+                    } else if question.kind == schema::Kind::Binary {
+                        missed.push(id.to_string());
+                    }
+                }
+            }
+        }
+        drawn.shuffle(rng);
+        let mut kept: Vec<String> = Vec::new();
+        for id in drawn {
+            if !kept.iter().any(|k| index.shuts(k, &id)) {
+                kept.push(id);
+            }
+        }
+        if let Ok(kept) = index.check(&kept) {
+            return Draw { kept, missed };
+        }
+    }
+}
+
+pub fn negative(lang: Lang, id: &str) -> Option<String> {
+    let key = format!("ai.style.negative.{id}");
+    let text = crate::i18n::t_in(lang, &key);
+    (text != key).then_some(text)
+}
+
+pub fn compose(lang: Lang, drawn: &Draw, negatives: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let positive = drawn.kept.iter().map(|id| capital(lang, &crate::i18n::t_in(lang, &format!("ai.style.option.{id}"))));
+    let negative = drawn.missed.iter().filter_map(|id| negatives(id)).map(|text| capital(lang, &text));
+    positive.chain(negative).collect()
+}
+
+pub fn lines(conn: &Connection, form: Form, lang: Lang, rng: &mut (impl rand::Rng + ?Sized)) -> AppResult<Option<Vec<String>>> {
     let key = form.key();
     let n = store::counts(conn)?.get(&key).copied().unwrap_or(0) as i64;
     if n < HABIT {
         return Ok(None);
     }
     let index = schema::index();
-    let mut rows: Vec<(usize, String, i64)> = store::profile(conn, &key)?.into_iter().filter(|(id, k, _)| *k >= HABIT && index.known(id)).filter_map(|(id, k, _)| index.position(&id).map(|p| (p, id, k))).collect();
-    rows.sort();
-    let out = rows
-        .into_iter()
-        .filter_map(|(_, id, k)| {
-            let x = percent(k, n);
-            (x > 0).then(|| line(lang, x, &crate::i18n::t_in(lang, &format!("ai.style.option.{id}"))))
-        })
-        .collect();
-    Ok(Some(out))
+    let rates: HashMap<String, f64> = store::profile(conn, &key)?.into_iter().filter(|(id, k, _)| *k >= HABIT && index.known(id)).map(|(id, k, _)| (id, k as f64 / n as f64)).collect();
+    Ok(Some(compose(lang, &draw(&rates, rng), |id| negative(lang, id))))
 }
 
 pub fn render(lang: Lang, lines: &[String], example: Option<&str>) -> String {
