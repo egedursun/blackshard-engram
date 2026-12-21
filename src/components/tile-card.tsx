@@ -39,7 +39,7 @@ export function TextFill({ text, mono = false }: { text: string; mono?: boolean 
   return (
     <span className="block size-full bg-gradient-to-br from-brand-violet/10 to-brand-cyan/5 p-3 md:p-4">
       <span className="block size-full overflow-hidden rounded-lg bg-background/55 px-3 py-2.5 ring-1 ring-inset ring-white/10 [mask-image:linear-gradient(to_bottom,black_70%,transparent)]">
-        <span className={cn("block text-[11.5px] leading-[1.55] whitespace-pre-line text-foreground/75 [overflow-wrap:anywhere]", mono && "font-mono text-[10.5px]")}>{text}</span>
+        <span className={cn("block text-[11.5px] leading-[1.55] text-foreground/75", mono ? "font-mono text-[10.5px] whitespace-pre" : "whitespace-pre-line [overflow-wrap:anywhere]")}>{text}</span>
       </span>
     </span>
   );

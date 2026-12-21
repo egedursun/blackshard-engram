@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useIsPhone } from "@/lib/use-phone";
 import { Delayed, DetailSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { FadeScroll } from "@/components/layout/page";
+import { ChoiceCombobox } from "@/components/ui/choice-combobox";
 
 export const LIST_PAGE = 10;
 
@@ -151,6 +152,7 @@ export interface Picker<T extends string = string> {
   value: T;
   options: Choice<T>[];
   onChange: (value: T) => void;
+  searchable?: { noun: { one: string; other: string }; pinned?: string[] };
 }
 
 export function ListControls({ query, onQuery, placeholder, pickers, count, active, narrowed = true, onClear, action }: { query: string; onQuery: (q: string) => void; placeholder: string; pickers: Picker[]; count: ReactNode; active: boolean; narrowed?: boolean; onClear: () => void; action?: ReactNode }) {
@@ -158,7 +160,18 @@ export function ListControls({ query, onQuery, placeholder, pickers, count, acti
   const filters = pickers.slice(0, -1);
   const changed = filters.filter((p) => p.value !== p.options[0]?.value).length;
   const [open, setOpen] = useState(changed > 0);
-  const select = (p: Picker) => (
+  const select = (p: Picker) => p.searchable ? (
+    <ChoiceCombobox
+      label={p.label}
+      value={p.value}
+      onChange={p.onChange}
+      allLabel={p.options[0]?.label ?? p.label}
+      choices={p.options.slice(1).filter((o) => !p.searchable?.pinned?.includes(o.value)).map((o) => ({ key: o.value, label: o.label }))}
+      pinned={p.options.filter((o) => p.searchable?.pinned?.includes(o.value)).map((o) => ({ key: o.value, label: o.label }))}
+      noun={p.searchable.noun}
+      className="max-w-none"
+    />
+  ) : (
     <Select aria-label={p.label} title={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)}>
       {p.options.map((o) => (
         <option key={o.value} value={o.value}>

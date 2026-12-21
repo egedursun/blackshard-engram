@@ -272,7 +272,7 @@ export function TasksPanel({ tasks, failed = null, onRetry = () => undefined, ac
             pickers={[
               { label: L.statusLabel, value: view.status, options: STATUS_FILTERS.map((value) => ({ value, label: L.statusFilters[value] })), onChange: (value) => patch({ status: value as StatusFilter }) },
               { label: L.dueLabel, value: view.due, options: DUE_FILTERS.map((value) => ({ value, label: L.dueFilters[value] })), onChange: (value) => patch({ due: value as DueFilter }) },
-              { label: L.personLabel, value: view.person, options: [{ value: "", label: L.anyone }, ...people.map((value) => ({ value, label: value })), { value: NO_ONE, label: L.noOne }], onChange: (person) => patch({ person }) },
+              { label: L.personLabel, value: view.person, options: [{ value: "", label: L.anyone }, ...people.map((value) => ({ value, label: value })), { value: NO_ONE, label: L.noOne }], onChange: (person) => patch({ person }), searchable: { noun: t.common.nouns.person, pinned: [NO_ONE] } },
               { label: L.sortLabel, value: view.sort, options: SORTS.map((value) => ({ value, label: L.sorts[value] })), onChange: (value) => patch({ sort: value as Sort }) },
             ]}
           />

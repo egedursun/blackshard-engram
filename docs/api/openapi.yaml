@@ -12542,6 +12542,10 @@ components:
           type:
             - string
             - "null"
+        head:
+          type:
+            - string
+            - "null"
         svg:
           type:
             - string
@@ -12607,6 +12611,7 @@ components:
         - lines
         - files
         - excerpt
+        - head
         - svg
         - thumb
         - textOnly

@@ -2,6 +2,7 @@ import type { Messages } from "../tr";
 
 export const ui: Messages["ui"] = {
   combobox: { search: "Search…", noMatch: "No one matches your search", clearSearch: "Clear search", empty: "No one yet", error: "The list couldn't be loaded", retry: "Try again", clear: "Clear selection" },
+  choice: { empty: (noun: { one: string; other: string }) => `No ${noun.other} to choose from yet` },
   pageInfo: (title: string) => `About ${title}`,
   loadError: {
     section: "Couldn't load this section",

@@ -31,6 +31,7 @@ export interface ArchiveItem {
   lines: number | null;
   files: number | null;
   excerpt: string | null;
+  head: string | null;
   svg: string | null;
   thumb: string | null;
   textOnly: boolean;
