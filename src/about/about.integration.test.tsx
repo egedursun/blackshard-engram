@@ -73,10 +73,10 @@ describe.each(["tr", "en"] as const)("about page (%s)", (lang) => {
     const top = screen.getByText(t.about.faq.topMatch).closest("li")!;
     expect(top.textContent?.toLowerCase()).toContain("dna");
     expect(top.querySelector("mark")).not.toBeNull();
-    await user.click(screen.getByRole("button", { name: t.about.faq.clearSearch }));
+    await user.click(screen.getByRole("button", { name: t.ui.search.clear }));
     await user.type(box, "qqqqzzzz");
     expect(await screen.findByText(t.about.faq.noResults)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: t.about.faq.clearSearch }));
+    await user.click(screen.getByRole("button", { name: t.ui.search.clear }));
     const nav = screen.getByRole("navigation", { name: t.about.faq.categoriesLabel });
     await user.click(within(nav).getByRole("button", { name: new RegExp(t.about.faq.categories.dna) }));
     const dnaCount = items.filter((i) => i.category === "dna").length;

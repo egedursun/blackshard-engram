@@ -334,7 +334,6 @@ export const about: Messages["about"] = {
     notFoundBody: "You can send your question straight to the developer.",
     placeholder: "For example: forgot my password",
     searchLabel: "Search the FAQ",
-    clearSearch: "Clear search",
     results: (n: number) => `${plural(n, { one: "# result", other: "# results" })} · most relevant first`,
     noResults: "No results",
     count: (n: number) => plural(n, { one: "# question", other: "# questions" }),
