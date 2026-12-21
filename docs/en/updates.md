@@ -55,6 +55,10 @@ In the data folder, under `updates/`:
 | `pending.json` | The `latest.json` it came from, used to restore and verify it at the next start. |
 | `state.json` | `lastCheck` (milliseconds) and `lastFailure`. |
 
+## Snapshot before a database migration
+
+On its first start, a new version takes a `VACUUM INTO` snapshot of a database (a profile database or the profile list) before migrating it: `blackshard.db.before-update`. If the migration or the backfill after it fails, the database is put back from that snapshot exactly as it was and the app shows the error; the data stays as the previous version left it. Only the latest snapshot is kept; the next update replaces it. The snapshot is never exported or synced.
+
 ## Releases
 
 The release workflow (`.github/workflows/release.yml`) builds the update packages when the signing key is present: it adds `src-tauri/tauri.updater.conf.json` (`bundle.createUpdaterArtifacts: true`) to the build and passes the key to `tauri build`, which signs each package with its version. A tag build stops if the key is missing. Pull request builds without the secret skip the update packages and still build every installer.

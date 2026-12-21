@@ -1,5 +1,5 @@
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -1622,8 +1622,46 @@ pub fn latest_version() -> i64 {
 pub fn open(path: &Path) -> AppResult<Connection> {
     let conn = connect(path)?;
     refuse_newer(&conn, latest_version())?;
-    upgrade(&conn)?;
-    Ok(conn)
+    guarded(path, conn, latest_version(), upgrade)
+}
+
+pub fn before_update(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".before-update");
+    PathBuf::from(name)
+}
+
+pub fn guarded(path: &Path, conn: Connection, latest: i64, upgrade: impl FnOnce(&Connection) -> AppResult<()>) -> AppResult<Connection> {
+    let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if current == 0 || current >= latest {
+        upgrade(&conn)?;
+        return Ok(conn);
+    }
+    let snapshot = before_update(path);
+    let _ = std::fs::remove_file(&snapshot);
+    conn.execute("VACUUM INTO ?1", params![snapshot.to_string_lossy()])?;
+    match upgrade(&conn) {
+        Ok(()) => Ok(conn),
+        Err(err) => {
+            drop(conn);
+            restore_before_update(path, &snapshot)?;
+            Err(err)
+        }
+    }
+}
+
+fn restore_before_update(path: &Path, snapshot: &Path) -> AppResult<()> {
+    let mut staged = path.as_os_str().to_os_string();
+    staged.push(".restoring");
+    let staged = PathBuf::from(staged);
+    std::fs::copy(snapshot, &staged)?;
+    for suffix in ["-wal", "-shm"] {
+        let mut side = path.as_os_str().to_os_string();
+        side.push(suffix);
+        let _ = std::fs::remove_file(PathBuf::from(side));
+    }
+    std::fs::rename(&staged, path)?;
+    Ok(())
 }
 
 pub fn upgrade(conn: &Connection) -> AppResult<()> {
@@ -2392,6 +2430,64 @@ mod tests {
         let now = fingerprints(MIGRATIONS);
         assert!(now.len() >= APPLIED.len() && now.windows(2).all(|w| w[1].0 == w[0].0 + 1), "versions only grow, one at a time");
         assert_eq!(&now[..APPLIED.len()], APPLIED, "a profile that already ran this version never sees the edit; add a new migration and record it here");
+    }
+
+    fn snapshot_case(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("bs-before-update-{name}-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("blackshard.db");
+        let conn = connect(&path).unwrap();
+        migrate(&conn, &MIGRATIONS[..MIGRATIONS.len() - 1]).unwrap();
+        conn.execute("INSERT INTO settings (key, value) VALUES ('kept', 'yes')", []).unwrap();
+        (dir, path)
+    }
+
+    fn version_and_kept(path: &Path) -> (i64, Option<String>) {
+        let conn = Connection::open(path).unwrap();
+        let version = conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
+        let kept = conn.query_row("SELECT value FROM settings WHERE key = 'kept'", [], |row| row.get(0)).optional().unwrap();
+        (version, kept)
+    }
+
+    #[test]
+    fn an_update_keeps_the_profile_as_it_was_before_migrating() {
+        let (dir, path) = snapshot_case("ok");
+        let before = latest_version() - 1;
+        let conn = guarded(&path, connect(&path).unwrap(), latest_version(), upgrade).unwrap();
+        drop(conn);
+        assert_eq!(version_and_kept(&path), (latest_version(), Some("yes".into())));
+        assert_eq!(version_and_kept(&before_update(&path)), (before, Some("yes".into())), "the snapshot is the profile before this update");
+        let again = guarded(&path, connect(&path).unwrap(), latest_version(), upgrade).unwrap();
+        drop(again);
+        assert_eq!(version_and_kept(&before_update(&path)).0, before, "an up-to-date profile keeps the last snapshot untouched");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_failed_migration_puts_the_profile_back() {
+        let (dir, path) = snapshot_case("fail");
+        let before = latest_version() - 1;
+        let failing = |conn: &Connection| -> AppResult<()> {
+            migrate(conn, MIGRATIONS)?;
+            conn.execute("DELETE FROM settings WHERE key = 'kept'", [])?;
+            Err(AppError::Internal("broken".into()))
+        };
+        assert!(guarded(&path, connect(&path).unwrap(), latest_version(), failing).is_err());
+        assert_eq!(version_and_kept(&path), (before, Some("yes".into())), "the profile is exactly as it was before the update");
+        let reopened = open(&path).unwrap();
+        drop(reopened);
+        assert_eq!(version_and_kept(&path), (latest_version(), Some("yes".into())));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_new_profile_has_no_snapshot() {
+        let dir = std::env::temp_dir().join(format!("bs-before-update-new-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("blackshard.db");
+        drop(open(&path).unwrap());
+        assert!(!before_update(&path).exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn memory_db() -> Connection {

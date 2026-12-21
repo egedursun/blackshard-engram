@@ -55,6 +55,10 @@ Veri klasöründe `updates/` altında:
 | `pending.json` | Paketin geldiği `latest.json`; bir sonraki açılışta paketi geri yüklemek ve doğrulamak için. |
 | `state.json` | `lastCheck` (milisaniye) ve `lastFailure`. |
 
+## Veritabanı göçünden önceki görüntü
+
+Yeni sürüm ilk açılışta bir veritabanını (profil veritabanı ya da profil listesi) göç ettirmeden önce onun anlık görüntüsünü `VACUUM INTO` ile yanına alır: `blackshard.db.before-update`. Göç ya da ardından gelen veri doldurma bozulursa veritabanı bu görüntüden olduğu gibi geri konur ve uygulama hatayı gösterir; veri bir önceki sürümdeki hâlinde kalır. Yalnızca son görüntü tutulur, bir sonraki güncellemede yenisiyle değişir. Görüntü dışa aktarıma ve Cloud Sync'e girmez.
+
 ## Sürümler
 
 Sürüm iş akışı (`.github/workflows/release.yml`) imza anahtarı tanımlıysa güncelleme paketlerini de üretir: derlemeye `src-tauri/tauri.updater.conf.json` (`bundle.createUpdaterArtifacts: true`) dosyasını ekler ve anahtarı `tauri build`'e verir; her paket sürümüyle birlikte imzalanır. Etiketli bir derleme anahtar yoksa durur. Gizli değişkene erişemeyen pull request derlemeleri güncelleme paketlerini atlar ve bütün kurulum dosyalarını yine üretir.
