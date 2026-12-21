@@ -22,10 +22,17 @@ pub fn capital(lang: Lang, sentence: &str) -> String {
     }
 }
 
-pub fn draw(rates: &HashMap<String, f64>, rng: &mut (impl rand::Rng + ?Sized)) -> Vec<String> {
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Draw {
+    pub kept: Vec<String>,
+    pub missed: Vec<String>,
+}
+
+pub fn draw(rates: &HashMap<String, f64>, rng: &mut (impl rand::Rng + ?Sized)) -> Draw {
     let index = schema::index();
     loop {
         let mut drawn: Vec<String> = Vec::new();
+        let mut missed: Vec<String> = Vec::new();
         for question in &index.schema.questions {
             let eligible = question.options.iter().filter_map(|o| rates.get(&o.id).map(|rate| (o.id.as_str(), rate.clamp(0.0, 1.0))));
             if question.kind == schema::Kind::Single {
@@ -42,6 +49,8 @@ pub fn draw(rates: &HashMap<String, f64>, rng: &mut (impl rand::Rng + ?Sized)) -
                 for (id, rate) in eligible {
                     if rand::RngExt::random_bool(rng, rate) {
                         drawn.push(id.to_string());
+                    } else if question.kind == schema::Kind::Binary {
+                        missed.push(id.to_string());
                     }
                 }
             }
@@ -53,10 +62,22 @@ pub fn draw(rates: &HashMap<String, f64>, rng: &mut (impl rand::Rng + ?Sized)) -
                 kept.push(id);
             }
         }
-        if let Ok(valid) = index.check(&kept) {
-            return valid;
+        if let Ok(kept) = index.check(&kept) {
+            return Draw { kept, missed };
         }
     }
+}
+
+pub fn negative(lang: Lang, id: &str) -> Option<String> {
+    let key = format!("ai.style.negative.{id}");
+    let text = crate::i18n::t_in(lang, &key);
+    (text != key).then_some(text)
+}
+
+pub fn compose(lang: Lang, drawn: &Draw, negatives: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let positive = drawn.kept.iter().map(|id| capital(lang, &crate::i18n::t_in(lang, &format!("ai.style.option.{id}"))));
+    let negative = drawn.missed.iter().filter_map(|id| negatives(id)).map(|text| capital(lang, &text));
+    positive.chain(negative).collect()
 }
 
 pub fn lines(conn: &Connection, form: Form, lang: Lang, rng: &mut (impl rand::Rng + ?Sized)) -> AppResult<Option<Vec<String>>> {
@@ -67,7 +88,7 @@ pub fn lines(conn: &Connection, form: Form, lang: Lang, rng: &mut (impl rand::Rn
     }
     let index = schema::index();
     let rates: HashMap<String, f64> = store::profile(conn, &key)?.into_iter().filter(|(id, k, _)| *k >= HABIT && index.known(id)).map(|(id, k, _)| (id, k as f64 / n as f64)).collect();
-    Ok(Some(draw(&rates, rng).iter().map(|id| capital(lang, &crate::i18n::t_in(lang, &format!("ai.style.option.{id}")))).collect()))
+    Ok(Some(compose(lang, &draw(&rates, rng), |id| negative(lang, id))))
 }
 
 pub fn render(lang: Lang, lines: &[String], example: Option<&str>) -> String {

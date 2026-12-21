@@ -202,7 +202,7 @@ fn every_option_is_drawn_about_as_often_as_its_rate() {
     let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut no_tone = 0;
     for _ in 0..rolls {
-        let drawn = block::draw(&given, &mut rng);
+        let drawn = block::draw(&given, &mut rng).kept;
         if !drawn.iter().any(|id| id.starts_with("TNM-05.")) {
             no_tone += 1;
         }
@@ -226,7 +226,7 @@ fn a_drawn_block_keeps_one_option_per_single_choice_question_honours_kapatir_and
     assert!(everything.contains_key("ENI-01.0"));
     let mut rng = seeded(11);
     for _ in 0..300 {
-        let drawn = block::draw(&everything, &mut rng);
+        let drawn = block::draw(&everything, &mut rng).kept;
         assert!(!drawn.is_empty());
         assert!(drawn.iter().all(|id| !schema::none(id)), "{drawn:?}");
         assert_eq!(index.check(&drawn), Ok(drawn.clone()), "every block passes the labelling rules");
@@ -244,7 +244,7 @@ fn a_drawn_block_keeps_one_option_per_single_choice_question_honours_kapatir_and
     let both = rates(&[("TNM-03.1", 1.0), ("TNM-03.3", 1.0)]);
     let mut warm = 0;
     for _ in 0..400 {
-        let drawn = block::draw(&both, &mut rng);
+        let drawn = block::draw(&both, &mut rng).kept;
         assert_eq!(drawn.len(), 1, "an option closed by one already kept is dropped");
         if drawn[0] == "TNM-03.1" {
             warm += 1;
@@ -267,7 +267,7 @@ fn a_drawn_line_is_the_owners_sentence_with_a_capital_first_letter() {
 #[test]
 fn a_seeded_roll_renders_the_exact_block_in_both_languages() {
     let given = rates(&[("TNM-03.1", 1.0), ("ENI-01.1", 1.0), ("VIS-01.2", 0.0)]);
-    let drawn = block::draw(&given, &mut seeded(3));
+    let drawn = block::draw(&given, &mut seeded(3)).kept;
     assert_eq!(drawn, ids(&["ENI-01.1", "TNM-03.1"]), "schema order");
     let render = |lang: Lang, example: &str| {
         let lines: Vec<String> = drawn.iter().map(|id| block::capital(lang, &t_in(lang, &format!("ai.style.option.{id}")))).collect();
@@ -278,6 +278,57 @@ fn a_seeded_roll_renders_the_exact_block_in_both_languages() {
     for lang in Lang::ALL {
         assert!(!render(lang, "x").contains('%'), "no percentages in the block");
     }
+}
+
+#[test]
+fn a_binary_option_rolled_out_is_missed_and_only_binary_options_ever_are() {
+    let given = rates(&[("ENI-01.1", 0.3), ("VIS-01.2", 0.6), ("PNC-09.1", 1.0), ("TNM-03.1", 0.4), ("TNM-05.2", 0.5)]);
+    let binary = ["ENI-01.1", "VIS-01.2", "PNC-09.1"];
+    let mut rng = seeded(21);
+    let rolls = 4000;
+    let mut missed: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for _ in 0..rolls {
+        let drawn = block::draw(&given, &mut rng);
+        assert!(drawn.missed.iter().all(|id| binary.contains(&id.as_str())), "only Var/Yok options get a negative: {drawn:?}");
+        assert!(drawn.missed.iter().all(|id| !drawn.kept.contains(id)), "never both: {drawn:?}");
+        for id in binary {
+            assert!(drawn.kept.iter().any(|k| k == id) != drawn.missed.iter().any(|m| m == id), "{id} is either in or out: {drawn:?}");
+        }
+        let order: Vec<usize> = drawn.missed.iter().map(|id| binary.iter().position(|b| b == id).unwrap()).collect();
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "schema order");
+        for id in drawn.missed {
+            *missed.entry(id).or_insert(0) += 1;
+        }
+    }
+    for (id, rate) in [("ENI-01.1", 0.3), ("VIS-01.2", 0.6)] {
+        let freq = missed.get(id).copied().unwrap_or(0) as f64 / rolls as f64;
+        assert!((freq - (1.0 - rate)).abs() < 0.03, "{id}: missed {freq}");
+    }
+    assert_eq!(missed.get("PNC-09.1"), None, "a rate of 1 is never rolled out");
+    assert_eq!(block::draw(&rates(&[("VIS-01.1", 0.0)]), &mut rng), block::Draw::default(), "an option outside the schema is neither drawn nor negated");
+}
+
+#[test]
+fn a_seeded_roll_with_negatives_renders_the_exact_block_in_both_languages() {
+    let given = rates(&[("TNM-03.1", 0.0), ("ENI-01.1", 1.0), ("PNC-09.1", 0.0), ("VIS-01.2", 0.0)]);
+    let drawn = block::draw(&given, &mut seeded(9));
+    assert_eq!(drawn, block::Draw { kept: ids(&["ENI-01.1"]), missed: ids(&["VIS-01.2", "PNC-09.1"]) }, "a multiple-choice option rolled out leaves no trace");
+    let fixture = |lang: Lang| {
+        move |id: &str| match (lang, id) {
+            (Lang::Tr, "VIS-01.2") => Some("paragrafın ardından ayırıcı çizgi gelmez.".to_string()),
+            (Lang::Tr, "PNC-09.1") => Some("noktalı virgül kullanılmaz.".to_string()),
+            (Lang::En, "VIS-01.2") => Some("no horizontal rule follows the paragraph.".to_string()),
+            (Lang::En, "PNC-09.1") => Some("no semicolons are used.".to_string()),
+            _ => None,
+        }
+    };
+    let tr = block::render(Lang::Tr, &block::compose(Lang::Tr, &drawn, fixture(Lang::Tr)), Some("Merhaba."));
+    assert_eq!(tr, "\n\nÜslubun:\n- Varsayımsal bir durum kurulur.\n- Paragrafın ardından ayırıcı çizgi gelmez.\n- Noktalı virgül kullanılmaz.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
+    let en = block::render(Lang::En, &block::compose(Lang::En, &drawn, fixture(Lang::En)), Some("Hi."));
+    assert_eq!(en, "\n\nYour style:\n- A hypothetical situation is posed.\n- No horizontal rule follows the paragraph.\n- No semicolons are used.\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
+    let without = block::compose(Lang::Tr, &drawn, |_| None);
+    assert_eq!(without, vec!["Varsayımsal bir durum kurulur.".to_string()], "an option with no negative sentence adds no line");
+    assert_eq!(block::negative(Lang::Tr, "TNM-03.1"), None, "a multiple-choice option has no negative sentence");
 }
 
 #[test]
