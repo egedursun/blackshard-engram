@@ -111,8 +111,16 @@ mod integration {
             assert!(through.contains("did not allow"), "a link out of the workspace is outside: {through}");
             assert!(!outside.join("b.txt").exists());
         }
-        computer::rules::add(&bed.data, computer::rules::Kind::Write, &format!("{}/**", computer::real_path(outside.path()).display()), 1).unwrap();
+        computer::rules::add(&bed.data, computer::rules::Kind::Write, &format!("{}/**", outside.path().display()), 1).unwrap();
         bed.ok(CREATE, json!({ "path": target, "file_text": "kurala göre" })).await;
+        #[cfg(unix)]
+        {
+            let elsewhere = TempDir::new("files-out-elsewhere");
+            std::os::unix::fs::symlink(elsewhere.path(), outside.join("kacis")).unwrap();
+            let escaped = bed.err(CREATE, json!({ "path": outside.join("kacis").join("c.txt"), "file_text": "x" })).await;
+            assert!(escaped.contains("did not allow"), "a link inside an allowed folder doesn't carry the rule to where it points: {escaped}");
+            assert!(!elsewhere.join("c.txt").exists());
+        }
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "kurala göre");
         assert!(bed.ok(VIEW, json!({ "path": target })).await["text"].as_str().unwrap().contains("kurala göre"), "reading outside is free in workspace mode");
     }

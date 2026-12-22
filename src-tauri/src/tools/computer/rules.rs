@@ -56,12 +56,27 @@ pub fn add(data: &UserData, kind: Kind, pattern: &str, now: i64) -> AppResult<Ve
     if pattern.is_empty() || pattern == "*" || pattern == "**" || pattern == "/**" {
         return Err(AppError::Validation(crate::t!("core.computer.rule_too_wide")));
     }
+    let pattern = if matches!(kind, Kind::Read | Kind::Write) { resolved(&pattern) } else { pattern };
     let mut rules = load(data)?;
     if !rules.iter().any(|r| r.kind == kind && r.pattern == pattern) {
         rules.push(Rule { id: crate::chat::store::new_id(), kind, pattern, created_at: now });
         store(data, &rules)?;
     }
     Ok(rules)
+}
+
+fn resolved(pattern: &str) -> String {
+    let wild = pattern.find('*').unwrap_or(pattern.len());
+    let cut = pattern[..wild].rfind(['/', '\\']).map(|i| i + 1).unwrap_or(0);
+    let (fixed, rest) = pattern.split_at(cut);
+    if fixed.is_empty() || !std::path::Path::new(fixed).is_absolute() {
+        return pattern.to_string();
+    }
+    let mut real = super::real_path(std::path::Path::new(fixed)).to_string_lossy().into_owned();
+    if !real.ends_with(['/', '\\']) {
+        real.push(std::path::MAIN_SEPARATOR);
+    }
+    format!("{real}{rest}")
 }
 
 pub fn remove(data: &UserData, id: &str) -> AppResult<Vec<Rule>> {

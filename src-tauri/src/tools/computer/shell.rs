@@ -349,7 +349,7 @@ pub async fn permit_command<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Sett
         let path = super::expand(&target, here);
         let free = !unknown && settings.mode == Mode::Workspace && super::inside(&settings.workspace(), &path);
         if !free {
-            let subject = if unknown { target.clone() } else { path.to_string_lossy().into_owned() };
+            let subject = if unknown { target.clone() } else { super::real_path(&path).to_string_lossy().into_owned() };
             ctx.permit(Scope::Write, tool, &subject, Some(here)).await?;
         }
     }
