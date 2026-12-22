@@ -374,7 +374,8 @@
     "file_send_outside": "{path} bu konuşmanın çalışma klasöründe bir dosya değil; yalnızca oradaki dosyalar gönderilebilir.",
     "file_send_done": "Cevabına eklenmiş olarak konuştuğun kişiye gidecek.",
     "busy": "Bu bilgisayardaki bütün sandbox kullanıcıları şu an başka konuşmalarla meşgul, bu yüzden burada komut başlatılamıyor. Biraz sonra tekrar dene.",
-    "proxy_port": "Çalışma alanının ağ proxy'si bu bilgisayarda {port} portunu kullanamıyor ({error}). Onu kullanan programı kapat ya da Specter'ın ayarlarında çalışma alanını kapatıp açarak yeniden kur."
+    "proxy_port": "Çalışma alanının ağ proxy'si bu bilgisayarda {port} portunu kullanamıyor ({error}). Onu kullanan programı kapat ya da Specter'ın ayarlarında çalışma alanını kapatıp açarak yeniden kur.",
+    "network_failed": "Çalışma alanının ağı kurulamadı ({detail}). Tekrar dene; sürerse Specter'ın ayarlarında çalışma alanını kapatıp aç."
   },
   "collective": {
     "contact": {

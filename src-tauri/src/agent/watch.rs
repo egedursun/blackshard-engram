@@ -188,7 +188,10 @@ async fn watch_command(data: &UserData, id: &str, command: &str, token: &Cancell
     let _ = std::fs::create_dir_all(&log_dir);
     let log = log_dir.join(format!("{id}.log"));
     let Ok(errors) = std::fs::File::create(&log) else { return Some(crate::t!("ai.triggers.watch_failed", detail = log.display())) };
-    let mut cmd = shell.command;
+    let mut cmd = match shell.command {
+        Ok(cmd) => cmd,
+        Err(e) => return Some(crate::t!("ai.triggers.watch_failed", detail = e)),
+    };
     cmd.current_dir(&shell.workspace).env("TERM", "dumb").env("PAGER", "cat").env("NO_COLOR", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::from(errors));
     let mut wrap = CommandWrap::from(cmd);
     #[cfg(unix)]
@@ -354,6 +357,47 @@ mod tests {
             crate::specters::delete(&conn, &custom.id).unwrap();
             assert!(super::super::super::triggers::get(&conn, &trigger.id).unwrap().is_none(), "deleting the Custom deletes its triggers");
             drop(conn);
+        }
+
+        #[cfg(target_os = "linux")]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn on_linux_a_specter_watch_reaches_the_servers_its_room_started_and_nothing_else_local() {
+            let root = crate::testing::TempDir::new("watch-room-net");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let conn = data.conn().unwrap();
+            let custom = crate::specters::create(&conn, crate::specters::Draft { description: crate::specters::TEST_DESCRIPTION.into(), name: "Bekçi".into(), fields: vec![104], mode: crate::specters::Mode::Soft }, 1).unwrap();
+            crate::specters::update(&conn, profile, &custom.id, crate::specters::Patch { workspace: Some(true), ..Default::default() }).unwrap();
+            let new = super::super::super::triggers::NewTrigger { name: "Sunucu", kind: "watch", spec: spec(&json!({ "command": "true" })).unwrap(), prompt: "Bak.", speaker: None };
+            let trigger = super::super::super::triggers::create(&conn, &new, 2).unwrap();
+            let chat = crate::chat::store::create_session(&conn, "Deneme", 2).unwrap();
+            super::super::super::triggers::bind_to_specters(&conn, &trigger.id, std::slice::from_ref(&custom.id), &chat.id).unwrap();
+            drop(conn);
+            let room = crate::tools::computer::room::open(&data, &chat.id).await.unwrap();
+            let settings = crate::tools::computer::Settings { workspace: room.work.to_string_lossy().into_owned(), mode: crate::tools::computer::Mode::Workspace, network: true, room: Some(room.clone()) };
+            let mut cmd = crate::tools::computer::shell::background(&settings).command.unwrap();
+            cmd.current_dir(&room.work).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+            let mut server = cmd.spawn().unwrap();
+            let mut stdin = server.stdin.take().unwrap();
+            stdin.write_all(b"exec python3 -u -m http.server 0 --bind 127.0.0.1\n").await.unwrap();
+            let mut said = BufReader::new(server.stdout.take().unwrap()).lines();
+            let line = tokio::time::timeout(std::time::Duration::from_secs(30), said.next_line()).await.unwrap().unwrap().unwrap();
+            let port = line.split("port ").nth(1).and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next()).unwrap().to_string();
+            let owner = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let owner_port = owner.local_addr().unwrap().port();
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let push = {
+                let seen = Arc::clone(&seen);
+                move |line: String| crate::state::lock(&seen).push(line)
+            };
+            let script = format!("curl -s -o /dev/null -w '%{{http_code}}\\n' --max-time 10 http://127.0.0.1:{port}/; curl -s -o /dev/null -w '%{{http_code}}\\n' --max-time 5 http://127.0.0.1:{owner_port}/");
+            watch_command(&data, &trigger.id, &script, &CancellationToken::new(), push).await.unwrap();
+            assert_eq!(*crate::state::lock(&seen), vec!["200".to_string(), "000".to_string()], "a watch reaches the server its room started and not the owner's port");
+            owner.set_nonblocking(true).unwrap();
+            assert!(owner.accept().is_err(), "the owner's service never saw a connection");
+            drop(stdin);
+            let _ = server.kill().await;
+            crate::tools::computer::room::remove(&data, &chat.id);
         }
 
         #[tokio::test]
