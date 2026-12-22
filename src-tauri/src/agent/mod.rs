@@ -269,7 +269,7 @@ impl Viewer {
             None => !self.as_specter(),
             Some(owner) => {
                 let key = speaker_key(owner);
-                self.key().as_deref() == Some(key.as_str()) || (!self.as_specter() && !is_engram_id(&key))
+                !self.as_specter() || self.key().as_deref() == Some(key.as_str())
             }
         }
     }
@@ -285,14 +285,7 @@ impl Viewer {
         if self.as_specter() {
             return self.owner_sql_clause(args);
         }
-        let shared = "(speaker_key IS NULL OR NOT (length(speaker_key) = 32 AND speaker_key NOT GLOB '*[^0-9a-f]*'))";
-        match self.key() {
-            Some(key) => {
-                args.push(Sql::Text(key));
-                format!("({shared} OR speaker_key = ?{})", args.len())
-            }
-            None => shared.into(),
-        }
+        "1 = 1".into()
     }
 
     pub fn owner_sql_clause(&self, args: &mut Vec<Sql>) -> String {
@@ -311,11 +304,9 @@ impl Viewer {
     }
 
     pub fn index_filter(&self) -> serde_json::Value {
-        let shared = serde_json::json!({ "bool": { "must_not": { "regexp": { "speaker": COLLECTIVE_KEY } } } });
         match (self.key(), self.as_specter()) {
-            (Some(key), false) => serde_json::json!({ "bool": { "should": [shared, { "term": { "speaker": key } }], "minimum_should_match": 1 } }),
+            (_, false) => serde_json::json!({ "match_all": {} }),
             (Some(key), true) => serde_json::json!({ "term": { "speaker": key } }),
-            (None, false) => shared,
             (None, true) => serde_json::json!({ "match_none": {} }),
         }
     }
@@ -347,8 +338,6 @@ pub fn scoped(name: &str, scope: Option<&str>) -> String {
     out.push_str(suffix);
     out
 }
-
-pub const COLLECTIVE_KEY: &str = "[0-9a-f]{32}";
 
 pub fn is_engram_id(raw: &str) -> bool {
     raw.len() == 32 && raw.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))

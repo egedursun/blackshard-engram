@@ -375,6 +375,7 @@
       "wrote_to_you": "They wrote to you: your Specters {specters}.",
       "summary": "Summary of that conversation: {text}"
     },
+    "contact_remembered": "What you tell this Specter is remembered by its owner's clone, which may also know it in its owner's other conversations; it decides itself what to pass on.",
     "contact_remote_note": "Sent. The reply will arrive in the app, in the chat “{chat}”, as a new turn; don't wait for it. Find what came of it later with received_search in this person's record (kind contact), and in that chat's experience in your written memory.",
     "contact_remote_history": "An {via} client wrote this to the Specters ({specters}) of the person with engram ID {to}, on your behalf:\n{message}",
     "rating": {

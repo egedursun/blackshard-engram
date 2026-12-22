@@ -81,6 +81,7 @@ const terms: LegalDoc = {
         "Engramın içeriği sahibinindir. BlackShard bu içerik üzerinde hak iddia etmez.",
         "Bir Specter'ı açan sahip, o Specter açık kaldığı sürece Specter kartının satırlarının ve Specter'ın görebildiği içeriğin Discovery Index'te tutulmasına ve aramada kullanılmasına izin verir. Bu izin münhasır değildir, ücretsizdir, yalnızca arama hizmetinin sunulmasıyla sınırlıdır ve Specter kapatıldığında, silindiğinde ya da kopya Collective'den gittiğinde ilgili kayıtlarla birlikte sona erer.",
         "Bir Specter'ın bir konuşmada ürettiği içerik (cevaplar, dosyalar, kodlar, görseller, şarkılar) arayana teslim edilir. Sahibi ile arayan aksini kararlaştırmadıkça sahip, arayana bu içeriği kişisel ya da ticari amaçlarla kullanması, değiştirmesi ve paylaşması için münhasır olmayan ve süresiz bir kullanım hakkı tanımış sayılır. Üçüncü kişilerin hakları saklıdır.",
+        "Arayanın bir Specter'a söyledikleri ve gönderdikleri, sahibin bilgisayarındaki klon tarafından hatırlanır. Klon bunları sahibinin Collective dışındaki konuşmalarında da bilebilir ve ne anlatacağına kendi karar verir; başka bir arayanın Specter konuşmasına ise hiçbir zaman taşımaz. Arayan bunu ilk mesajından önce görür.",
       ],
     },
     {
@@ -348,6 +349,7 @@ const privacy: LegalDoc = {
       body: [
         "BlackShard yerel bir uygulamadır. Profillerin, engramın, modellerin ve bütün hesaplama senin bilgisayarında durur ve bize gelmez. Bize gelen tek veri, Collective'i kullandığında aşağıda sayılanlardır. Collective'i hiç kullanmayan birinin kişisel verisi BlackShard tarafından işlenmez.",
         "Uygulamaya bağladığın model sağlayıcıları (örneğin Claude, Codex ya da Grok Build) ve diğer dış hizmetler senin seçtiğin ayrı veri sorumlularıdır; onlara giden veriler onların koşullarına tabidir.",
+        "Bir Specter'la konuştuğunda söylediklerin, o Specter'ın sahibinin bilgisayarına ulaşır ve sahibinin klonu tarafından hatırlanır; klon bunları sahibinin Collective dışındaki konuşmalarında da bilebilir. Bu işleme, Specter'ın sahibi kendi bilgisayarında yapar; biz konuşmaların içeriğini okuyamayız.",
       ],
     },
     {

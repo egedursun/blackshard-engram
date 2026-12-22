@@ -13,14 +13,9 @@ pub fn of(viewer: &crate::agent::Viewer) -> Value {
     let after = schema::after_snapshot();
     let mut should = vec![engram()];
     let own = |key: String| json!({ "bool": { "filter": [after.clone(), { "term": { "speaker": key } }] } });
-    let shared = json!({ "bool": { "filter": [after.clone()], "must_not": [{ "regexp": { "speaker": crate::agent::COLLECTIVE_KEY } }] } });
     match (viewer.key(), viewer.as_specter()) {
-        (Some(key), false) => {
-            should.push(shared);
-            should.push(own(key));
-        }
+        (_, false) => should.push(after.clone()),
         (Some(key), true) => should.push(own(key)),
-        (None, false) => should.push(shared),
         (None, true) => {}
     }
     json!({ "bool": { "should": should, "minimum_should_match": 1 } })
@@ -172,10 +167,10 @@ mod tests {
     fn each_viewer_sees_the_engram_and_only_what_was_said_with_them() {
         let text = |v: &Viewer| of(v).to_string();
         let owner = text(&Viewer::default());
-        assert!(owner.contains(crate::agent::COLLECTIVE_KEY) && !owner.contains("\"term\":{\"speaker\""), "the owner's chat sees everything said in the app, nothing a Collective caller said");
+        assert!(!owner.contains("\"speaker\""), "outside the Collective every chat knows everything the clone lived, a Collective caller's conversations included");
         let ayse = of(&Viewer { speaker: Some("Ayşe".into()), ..Viewer::default() });
-        assert_eq!(ayse["bool"]["should"].as_array().unwrap().len(), 3);
-        assert!(ayse.to_string().contains("\"speaker\":\"ayse\""));
+        assert_eq!(ayse["bool"]["should"].as_array().unwrap().len(), 2);
+        assert!(!ayse.to_string().contains("\"speaker\""));
         let specter = of(&Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() });
         assert_eq!(specter["bool"]["should"].as_array().unwrap().len(), 2, "a Specter caller never sees what the owner told");
         let stranger = of(&Viewer { specters: Some(vec!["s".into()]), ..Viewer::default() });

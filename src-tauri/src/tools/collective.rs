@@ -550,7 +550,7 @@ async fn contact_once<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, arg
     }
     match sent {
         Ok(delivered) => {
-            let mut result = json!({ "status": "sent", "message_id": delivered.id, "conversation": conversation, "held_credits": delivered.held_micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64, "note": "The reply will arrive later in this chat as a new turn. Don't wait for it." });
+            let mut result = json!({ "status": "sent", "message_id": delivered.id, "conversation": conversation, "held_credits": delivered.held_micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64, "note": "The reply will arrive later in this chat as a new turn. Don't wait for it.", "remembered": crate::t!("ai.collective.contact_remembered") });
             if remote {
                 let title = ctx.data.conn().ok().and_then(|c| crate::chat::store::get_session(&c, &session).ok().flatten()).map(|s| s.title).unwrap_or_default();
                 result["note"] = json!(crate::t!("ai.collective.contact_remote_note", chat = title));

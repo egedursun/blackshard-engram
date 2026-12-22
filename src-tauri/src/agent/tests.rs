@@ -40,11 +40,12 @@ fn a_specter_never_sees_what_the_owner_told_the_agent_and_sees_only_its_own_call
     assert_eq!(owner.owner_sql_clause(&mut Vec::new()), "speaker_key IS NULL", "what belongs to a person (tasks, triggers) stays with them");
     assert!(owner.sees_speaker(Some("Ayşe")) && ayse.sees_speaker(Some("Cem")), "every chat in the app knows what was said in the others");
     let collective = "ab".repeat(16);
-    assert!(!owner.sees_speaker(Some(&collective)) && !ayse.sees_speaker(Some(&collective)), "a Collective caller's conversation stays with that caller");
+    assert!(owner.sees_speaker(Some(&collective)) && ayse.sees_speaker(Some(&collective)), "outside the Collective the clone also knows what a Collective caller told it");
+    assert!(!as_specter(Some("Ayşe")).sees_speaker(Some(&collective)), "but never inside another caller's Specter conversation");
     assert!(viewer(Some(&collective)).sees_speaker(Some(&collective)));
     assert!(!owner.owns_speaker(Some("Ayşe")) && ayse.owns_speaker(Some("ayşe")));
-    assert!(owner.sql_clause(&mut Vec::new()).contains("NOT GLOB '*[^0-9a-f]*'"));
-    assert_eq!(owner.index_filter(), serde_json::json!({ "bool": { "must_not": { "regexp": { "speaker": crate::agent::COLLECTIVE_KEY } } } }));
+    assert_eq!(owner.sql_clause(&mut Vec::new()), "1 = 1");
+    assert_eq!(owner.index_filter(), serde_json::json!({ "match_all": {} }));
 }
 
 mod integration {

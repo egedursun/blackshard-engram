@@ -605,7 +605,7 @@
       },
       "specters": {
         "q": "Specter nedir?",
-        "a": "Klonunun başkalarına açtığın bir yanı. Her Specter hayatının yalnızca senin seçtiğin kısımlarını bilir: biri ailen ve senden sonraki kuşaklar için her şeyini taşıyabilir, bir diğeri meslektaşların için yalnızca işini, bir başkası araştırmacılar için hikâyeni. Onunla kimin konuşabileceğine ve ücret isteyip istemeyeceğine sen karar verirsin; kimseye açmadan önce kendin de deneyebilirsin."
+        "a": "Klonunun başkalarına açtığın bir yanı. Her Specter hayatının yalnızca senin seçtiğin kısımlarını bilir: biri ailen ve senden sonraki kuşaklar için her şeyini taşıyabilir, bir diğeri meslektaşların için yalnızca işini, bir başkası araştırmacılar için hikâyeni. Onunla kimin konuşabileceğine ve ücret isteyip istemeyeceğine sen karar verirsin; kimseye açmadan önce kendin de deneyebilirsin. Bir Specter'la konuşanlara, söylediklerinin klonun tarafından hatırlanacağı ve senin diğer konuşmalarında da bilinebileceği ilk mesajlarından önce açıkça söylenir."
       },
       "collectivePrivacy": {
         "q": "Obsidian Collective engramımı okuyabilir mi?",

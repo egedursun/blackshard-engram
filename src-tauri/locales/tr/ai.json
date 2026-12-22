@@ -375,6 +375,7 @@
       "wrote_to_you": "O sana yazdı: Specter'ların {specters}.",
       "summary": "O konuşmanın özeti: {text}"
     },
+    "contact_remembered": "Bu Specter'la konuştukların, onun sahibinin klonu tarafından hatırlanır ve klon bunları sahibinin diğer konuşmalarında da bilebilir; ne anlatacağına kendi karar verir.",
     "contact_remote_note": "Mesaj gitti. Cevap, uygulamada “{chat}” sohbetine yeni bir tur olarak düşecek; bekleme. Sonucunu daha sonra received_search ile bu kişinin kaydında (kind contact) ve yazılı hafızandaki o sohbetin yaşantısında bulursun.",
     "contact_remote_history": "Bir {via} istemcisi senin adına engram ID'si {to} olan kişinin Specter'larına ({specters}) şunu yazdı:\n{message}",
     "rating": {
