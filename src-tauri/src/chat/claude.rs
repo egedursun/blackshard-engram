@@ -392,6 +392,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                     let n = |k: &str| usage.get(k).and_then(Value::as_u64).unwrap_or(0);
                     spent.insert(id.to_string(), (n("input_tokens") + n("cache_read_input_tokens") + n("cache_creation_input_tokens"), n("cache_read_input_tokens"), n("output_tokens")));
                 }
+                if let Some(model) = event.pointer("/message/model").and_then(Value::as_str).filter(|m| m.starts_with("claude-")) {
+                    outcome.model = Some(model.to_string());
+                }
                 let synthetic = event.pointer("/message/model").and_then(Value::as_str) == Some("<synthetic>")
                     || event.pointer("/message/usage").is_some_and(|u| u.get("input_tokens").and_then(Value::as_u64) == Some(0) && u.get("output_tokens").and_then(Value::as_u64) == Some(0));
                 for block in event.pointer("/message/content").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -532,6 +535,7 @@ mod tests {
             let (outcome, seen) = turn(&cli, &dir, Some("ebeveyn")).await;
             assert!(outcome.ok, "{:?}", outcome.error);
             assert_eq!(outcome.session.as_deref(), Some("oturum-2"));
+            assert_eq!(outcome.model.as_deref(), Some("claude-test"), "the model Claude Code actually used is kept, not the alias asked for");
             assert_eq!(outcome.usage.as_ref().unwrap()["inputTokens"], 16);
             let kinds: Vec<String> = seen.iter().map(|e| format!("{e:?}").split(['(', ' ']).next().unwrap().to_string()).collect();
             assert_eq!(kinds, ["TextDelta", "ToolStart", "ToolInput", "TextBlock", "ToolUse", "ToolResult"]);

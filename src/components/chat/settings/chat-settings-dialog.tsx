@@ -23,7 +23,7 @@ import { SpecterTab } from "./specter-tab";
 
 const CONTEXT_MIN = 200_000;
 const CONTEXT_MAX = 1_000_000;
-const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", grokModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: "" };
+const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "haiku", codexModel: "", grokModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: "" };
 
 export type SettingsTab = "connection" | "model" | "specter" | "tools" | "generation" | "research" | "media" | "server";
 

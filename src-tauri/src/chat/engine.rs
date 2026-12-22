@@ -143,6 +143,7 @@ pub struct TurnOutcome {
     pub error: Option<String>,
     pub issue: Option<Issue>,
     pub usage: Option<Value>,
+    pub model: Option<String>,
 }
 
 impl TurnOutcome {

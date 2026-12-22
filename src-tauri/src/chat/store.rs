@@ -299,6 +299,11 @@ pub struct Finish<'a> {
     pub now: i64,
 }
 
+pub fn set_model(conn: &Connection, id: &str, model: &str) -> AppResult<()> {
+    conn.execute("UPDATE chat_messages SET model = ?2 WHERE id = ?1", params![id, model])?;
+    Ok(())
+}
+
 pub fn finish_message(conn: &Connection, id: &str, f: Finish<'_>) -> AppResult<bool> {
     let changed = conn.execute(
         "UPDATE chat_messages SET content = ?2, status = ?3, error = ?4, engine_session = COALESCE(?5, engine_session), usage = COALESCE(?6, usage), updated_at = ?7 WHERE id = ?1",

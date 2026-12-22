@@ -14,9 +14,10 @@ import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { LoadNotice } from "@/components/ui/load-error";
 
 export const CLAUDE_MODELS = [
-  { id: "claude-haiku-5-5", name: "Haiku 5.5", note: "haiku" },
-  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", note: "sonnet" },
-  { id: "claude-opus-5-5", name: "Opus 5.5", note: "opus" },
+  { id: "haiku", name: "Haiku", note: "haiku" },
+  { id: "sonnet", name: "Sonnet", note: "sonnet" },
+  { id: "opus", name: "Opus", note: "opus" },
+  { id: "fable", name: "Fable", note: "fable" },
 ] as const;
 
 type Effort = ChatSettings["effort"];
