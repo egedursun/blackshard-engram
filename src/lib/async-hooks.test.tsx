@@ -418,6 +418,7 @@ describe("useChatConnections", () => {
     onCommands({
       claude_status: sub(),
       codex_status: sub({ installed: false }),
+      grok_status: sub({ installed: false }),
       api_providers: [],
       api_connections: [],
       api_gateway_status: { running: true },
@@ -432,6 +433,13 @@ describe("useChatConnections", () => {
     expect(result.current.firstConnected).toBe("claude");
     expect(result.current.isConnected("codex")).toBe(false);
     expect(result.current.anyConnected).toBe(true);
+  });
+
+  test("a Grok Build sign-in comes after Claude and Codex but before an API key", async () => {
+    const { result } = setup({ claude_status: sub(), grok_status: sub({ loggedIn: true, usage: { plan: "Premium" } }), api_connections: [{ kind: "openai" }] });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.firstConnected).toBe("grok");
+    expect(result.current.grok.status?.usage?.plan).toBe("Premium");
   });
 
   test("an API connection alone counts", async () => {

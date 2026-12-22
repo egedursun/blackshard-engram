@@ -6,6 +6,7 @@ import { Monogram } from "@/components/chat/shared";
 const OPTIONS = [
   { key: "claude", seed: "claude", label: "Claude Code" },
   { key: "codex", seed: "codex", label: "Codex" },
+  { key: "grok", seed: "grok", label: "Grok Build" },
   { key: "api", seed: "api", label: "API" },
 ] as const;
 

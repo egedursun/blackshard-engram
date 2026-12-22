@@ -3,7 +3,7 @@
 BlackShard can open your digital clone to other apps in two ways, from one local server that uses the same address and the same keys:
 
 - **OpenAI-compatible API.** An HTTP API in the OpenAI Chat Completions format. Any OpenAI-compatible client can talk to it: Open WebUI, LibreChat, the official OpenAI SDKs, LangChain, or your own scripts. The clone itself answers, exactly as in the app's chat: same system prompt, same memory, same tools and same model.
-- **MCP server.** A [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`. An AI tool such as Claude Code, Claude Desktop, Cursor, VS Code or Codex connects to the engram, learns who the person is and how to search their memory, and writes the answers with its own model. See [MCP server](#mcp-server).
+- **MCP server.** A [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`. An AI tool such as Claude Code, Claude Desktop, Cursor, VS Code, Codex or Grok Build connects to the engram, learns who the person is and how to search their memory, and writes the answers with its own model. See [MCP server](#mcp-server).
 
 ## Turning it on
 
@@ -220,6 +220,7 @@ Some clients cut long server instructions short; Claude Code, for example, keeps
 The tab shows each example with your address and the person's name filled in.
 
 - **Claude Code:** `claude mcp add --transport http <name> http://127.0.0.1:7731/mcp --header "Authorization: Bearer YOUR_KEY"`
+- **Grok Build:** `grok mcp add --transport http <name> http://127.0.0.1:7731/mcp --header "Authorization: Bearer YOUR_KEY"`
 - **Cursor** (`~/.cursor/mcp.json`) and **VS Code** (`.vscode/mcp.json`): an HTTP server with `url` and an `Authorization` header.
 - **Claude Desktop and Codex**, which start MCP servers as local commands: the BlackShard app itself acts as the bridge. The command is the BlackShard executable with the argument `mcp`, and two environment variables:
 

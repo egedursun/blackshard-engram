@@ -107,7 +107,7 @@ const terms: LegalDoc = {
     {
       heading: "Model connections",
       body: [
-        "Complying with the terms of the models and services the user connects (Claude, Codex and others) is the user's responsibility. This also applies to an owner who runs their Specters through that connection.",
+        "Complying with the terms of the models and services the user connects (Claude, Codex, Grok Build and others) is the user's responsibility. This also applies to an owner who runs their Specters through that connection.",
         "Open models and tools the app downloads and runs on the user's computer at their request are subject to their own licenses (see Licenses). A feature that runs on a component licensed for non-commercial use only may be used only for the purposes that license allows.",
       ],
     },
@@ -328,7 +328,7 @@ const privacy: LegalDoc = {
       heading: "Scope: what stays on your computer",
       body: [
         "BlackShard is a local app. Profiles, the engram, models and all computation stay on your computer and don't reach us. The only data that reaches us is what is listed below, when you use Collective. BlackShard processes no personal data of someone who never uses Collective.",
-        "The model providers you connect to the app (for example Claude or Codex) and other external services are separate controllers you chose; data sent to them is subject to their terms.",
+        "The model providers you connect to the app (for example Claude, Codex or Grok Build) and other external services are separate controllers you chose; data sent to them is subject to their terms.",
       ],
     },
     {

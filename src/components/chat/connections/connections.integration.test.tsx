@@ -95,6 +95,31 @@ describe("connections", () => {
     await waitFor(() => expect(commandCalls("codex_install")).toHaveLength(1));
   });
 
+  test(
+    "the Grok Build card names the account, the plan and the pay-as-you-go limit",
+    inLanguages(async () => {
+      const dialog = await openSettings("connection");
+      expect(within(dialog).getByText("Grok Build")).toBeInTheDocument();
+      const L = t.chat.settings.grokCard;
+      expect(within(dialog).getByText(new RegExp(L.planName("Premium")))).toBeInTheDocument();
+      expect(within(dialog).getByText(new RegExp(L.used(12, "weekly").replace(/[%()]/g, ".")))).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    }),
+  );
+
+  test("choosing a Grok Build model groups what the plan includes and saves the choice", async () => {
+    const dialog = await openSettings("model");
+    await user.click(within(dialog).getByRole("button", { name: /Grok Build/ }));
+    const S = t.chat.settings;
+    expect(await within(dialog).findByText(S.grokIncluded)).toBeInTheDocument();
+    expect(within(dialog).getByText(S.grokBilled)).toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: /grok-4\.7/ })).toHaveAttribute("aria-selected", "true");
+    await user.click(within(dialog).getByRole("option", { name: /claude-opus-5-5/ }));
+    await user.click(within(dialog).getByRole("button", { name: t.common.save }));
+    await waitFor(() => expect(commandCalls("chat_settings_set")[0]?.args).toMatchObject({ settings: { provider: "grok", grokModel: "claude-opus-5-5" } }));
+  });
+
   test("choosing an API model lists the provider's models and saves the choice", async () => {
     const dialog = await openSettings("model");
     await user.click(within(dialog).getByRole("button", { name: /API/ }));

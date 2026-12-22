@@ -103,6 +103,14 @@ async fn codex_choice(state: &AppState, exe: &std::path::Path, home: &chat::engi
     Ok((model, effort))
 }
 
+async fn grok_choice(state: &AppState, exe: &std::path::Path, home: &chat::engine::Home, settings: &ChatSettings) -> AppResult<String> {
+    if !settings.grok_model.is_empty() {
+        return Ok(settings.grok_model.clone());
+    }
+    let catalog = state.chat.grok_catalog(exe, home).await;
+    catalog.iter().find(|m| m.default).or(catalog.first()).map(|m| m.id.clone()).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.grok_no_model")))
+}
+
 async fn api_choice(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings) -> AppResult<(chat::api::Endpoint, Option<chat::api::ApiModel>)> {
     if settings.api_model.is_empty() {
         return Err(AppError::Validation(crate::t!("core.commands.chat.api_model_first")));
@@ -126,6 +134,11 @@ pub(crate) async fn helper_backend(state: &AppState, tenant: &Arc<UserData>, set
             let exe = chat::codex::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.codex_missing_hint")))?;
             let (model, _) = codex_choice(state, &exe, &chat::engine::Home::of(tenant), settings).await?;
             Ok(chat::TitleBackend::Codex { exe, model })
+        }
+        Provider::Grok => {
+            let exe = chat::grok::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.grok_missing_hint")))?;
+            let model = grok_choice(state, &exe, &chat::engine::Home::of(tenant), settings).await?;
+            Ok(chat::TitleBackend::Grok { exe, model })
         }
         Provider::Api => {
             let (endpoint, info) = api_choice(state, tenant, settings).await?;
@@ -176,6 +189,13 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
             let (model, effort) = codex_choice(state, &exe, &home, settings).await?;
             let mcp_url = memory()?;
             Ok(Backend::Codex { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, model, effort, home, _keep: keep })
+        }
+        Provider::Grok => {
+            let exe = chat::grok::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.grok_missing_hint")))?;
+            let home = chat::engine::Home::of(tenant);
+            let model = grok_choice(state, &exe, &home, settings).await?;
+            let mcp_url = memory()?;
+            Ok(Backend::Grok { exe, mcp_url, tools_url: extra_tools_url(state, tenant, caller.as_ref()).await?, model, effort: settings.effort.clone(), home, _keep: keep })
         }
         Provider::Api => {
             let tools = match specter {

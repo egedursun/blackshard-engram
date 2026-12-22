@@ -5,6 +5,7 @@ pub mod claude;
 pub mod codex;
 pub mod engine;
 pub mod files;
+pub mod grok;
 pub mod sent;
 mod prompt;
 pub mod store;
@@ -55,6 +56,7 @@ pub struct ChatSettings {
     pub provider: Provider,
     pub model: String,
     pub codex_model: String,
+    pub grok_model: String,
     pub api_model: String,
     pub effort: String,
     pub context_tokens: u32,
@@ -75,6 +77,7 @@ impl Default for ChatSettings {
             provider: Provider::Claude,
             model: "claude-haiku-5-5".into(),
             codex_model: String::new(),
+            grok_model: String::new(),
             api_model: String::new(),
             effort: "medium".into(),
             context_tokens: 250_000,
@@ -99,8 +102,9 @@ impl ChatSettings {
         let valid = |m: &str| m.len() <= 200 && !m.starts_with('-') && m.chars().all(|c| c.is_ascii_alphanumeric() || "._:-/[]@+".contains(c));
         self.model = self.model.trim().to_string();
         self.codex_model = self.codex_model.trim().to_string();
+        self.grok_model = self.grok_model.trim().to_string();
         self.api_model = self.api_model.trim().to_string();
-        if self.model.is_empty() || !valid(&self.model) || !valid(&self.codex_model) || !valid(&self.api_model) {
+        if self.model.is_empty() || !valid(&self.model) || !valid(&self.codex_model) || !valid(&self.grok_model) || !valid(&self.api_model) {
             return Err(AppError::Validation(crate::t!("core.chat.settings.model_name")));
         }
         if self.provider == Provider::Api && !self.api_model.is_empty() && !self.api_model.contains('/') {
@@ -166,10 +170,13 @@ pub struct Chat {
     next_turn: AtomicU64,
     pub claude_login: engine::Login,
     pub codex_login: engine::Login,
+    pub grok_login: engine::Login,
     pub claude_installing: AtomicBool,
     pub codex_installing: AtomicBool,
+    pub grok_installing: AtomicBool,
     pub gateway: api::Gateway,
     codex_models: tokio::sync::Mutex<Option<(engine::Home, Instant, Vec<codex::CodexModel>)>>,
+    grok_models: tokio::sync::Mutex<Option<(engine::Home, Instant, Vec<grok::GrokModel>)>>,
 }
 
 pub struct TurnGuard {
@@ -213,6 +220,24 @@ impl Chat {
             *slot = Some((home.clone(), Instant::now(), list.clone()));
         }
         list
+    }
+
+    pub async fn grok_catalog(&self, exe: &Path, home: &engine::Home) -> Vec<grok::GrokModel> {
+        let mut slot = self.grok_models.lock().await;
+        if let Some((owner, at, list)) = slot.as_ref() {
+            if owner == home && at.elapsed() < Duration::from_secs(600) && !list.is_empty() {
+                return list.clone();
+            }
+        }
+        let list = grok::models(exe, home).await.unwrap_or_default();
+        if !list.is_empty() {
+            *slot = Some((home.clone(), Instant::now(), list.clone()));
+        }
+        list
+    }
+
+    pub async fn forget_grok_catalog(&self) {
+        *self.grok_models.lock().await = None;
     }
 
     pub fn running_sessions(&self, profile: &str) -> Vec<String> {
@@ -570,6 +595,7 @@ pub type Keep = Option<Arc<crate::search::specter_scope::SpecterScope>>;
 pub enum Backend {
     Claude { exe: PathBuf, mcp_url: String, tools_url: Option<String>, home: engine::Home, _keep: Keep },
     Codex { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home, _keep: Keep },
+    Grok { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home, _keep: Keep },
     Api { endpoint: api::Endpoint, model: String, info: Option<api::ApiModel>, tools: Arc<crate::tools::Toolbox>, _keep: Keep },
 }
 
@@ -578,6 +604,7 @@ impl Backend {
         match self {
             Backend::Claude { .. } => Provider::Claude,
             Backend::Codex { .. } => Provider::Codex,
+            Backend::Grok { .. } => Provider::Grok,
             Backend::Api { .. } => Provider::Api,
         }
     }
@@ -586,6 +613,7 @@ impl Backend {
         match self {
             Backend::Claude { .. } => settings.model.clone(),
             Backend::Codex { model, .. } => model.clone(),
+            Backend::Grok { model, .. } => model.clone(),
             Backend::Api { model, .. } => model.clone(),
         }
     }
@@ -634,7 +662,7 @@ pub fn is_default_title(title: &str) -> bool {
 fn missing_session(outcome: &TurnOutcome) -> bool {
     outcome.error.as_deref().map(|e| {
         let l = e.to_lowercase();
-        l.contains("no conversation found") || (l.contains("not found") && (l.contains("session") || l.contains("thread") || l.contains("rollout") || l.contains("conversation")))
+        l.contains("no conversation found") || l.contains("no session found") || (l.contains("not found") && (l.contains("session") || l.contains("thread") || l.contains("rollout") || l.contains("conversation")))
     }).unwrap_or(false)
 }
 
@@ -691,6 +719,26 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 reminder: rc.reminder.clone(),
             };
             codex::run_turn(spec, rc.token.clone(), on_event).await
+        }
+        Backend::Grok { exe, mcp_url, tools_url, model, effort, home, .. } => {
+            if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
+                return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
+            }
+            let spec = grok::TurnSpec {
+                exe: exe.clone(),
+                home: home.clone(),
+                cwd: rc.workdir.to_path_buf(),
+                system_prompt: rc.prompt_path.to_path_buf(),
+                mcp_url: mcp_url.clone(),
+                tools_url: tools_url.clone(),
+                model: model.clone(),
+                effort: effort.clone(),
+                max_turns: rc.max_turns,
+                parent,
+                input,
+                reminder: rc.reminder.clone(),
+            };
+            grok::run_turn(spec, rc.token.clone(), on_event).await
         }
         Backend::Api { endpoint, model, info, tools, .. } => {
             let spec = api::TurnSpec {
@@ -847,6 +895,7 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
 pub enum TitleBackend {
     Claude { exe: PathBuf, model: String },
     Codex { exe: PathBuf, model: String },
+    Grok { exe: PathBuf, model: String },
     Api { endpoint: api::Endpoint, model: String, info: Option<api::ApiModel> },
 }
 
@@ -854,6 +903,7 @@ pub fn title_backend(backend: &Backend, settings: &ChatSettings) -> TitleBackend
     match backend {
         Backend::Claude { exe, .. } => TitleBackend::Claude { exe: exe.clone(), model: settings.model.clone() },
         Backend::Codex { exe, model, .. } => TitleBackend::Codex { exe: exe.clone(), model: model.clone() },
+        Backend::Grok { exe, model, .. } => TitleBackend::Grok { exe: exe.clone(), model: model.clone() },
         Backend::Api { endpoint, model, info, .. } => TitleBackend::Api { endpoint: endpoint.clone(), model: model.clone(), info: info.clone() },
     }
 }
@@ -871,6 +921,15 @@ pub fn spawn_title<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>, backend: 
                     return;
                 }
                 let title = codex::quick_title(&exe, &workdir, &engine::Home::of(&data), &model, &prompt, &text).await;
+                let _ = std::fs::remove_file(&prompt);
+                title
+            }
+            TitleBackend::Grok { exe, model } => {
+                let prompt = workdir.join(format!("title-{session}.md"));
+                if std::fs::write(&prompt, claude::title_prompt()).is_err() {
+                    return;
+                }
+                let title = grok::quick_title(&exe, &workdir, &engine::Home::of(&data), &model, &prompt, &text).await;
                 let _ = std::fs::remove_file(&prompt);
                 title
             }
@@ -911,6 +970,13 @@ pub async fn complete(data: &UserData, backend: &TitleBackend, system: &str, inp
             let prompt = workdir.join(format!("helper-{}.md", store::new_id()));
             std::fs::write(&prompt, system).ok()?;
             let text = codex::quick_complete(exe, &workdir, &engine::Home::of(data), model, &prompt, input, timeout).await;
+            let _ = std::fs::remove_file(&prompt);
+            text
+        }
+        TitleBackend::Grok { exe, model } => {
+            let prompt = workdir.join(format!("helper-{}.md", store::new_id()));
+            std::fs::write(&prompt, system).ok()?;
+            let text = grok::quick_complete(exe, &workdir, &engine::Home::of(data), model, &prompt, input, timeout).await;
             let _ = std::fs::remove_file(&prompt);
             text
         }

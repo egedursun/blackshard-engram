@@ -1195,6 +1195,7 @@ mod tests {
     fn dna_work_and_upload_folders_stay_out_of_engrams() {
         let any = std::path::Path::new("/nonexistent");
         assert!(skip(std::path::Path::new("engines/codex/auth.json"), any), "Claude and Codex sign-ins never leave the computer");
+        assert!(skip(std::path::Path::new("engines/grok/auth.json"), any) && skip(std::path::Path::new("engines/grok/sessions/a/b.sqlite"), any), "nor do Grok Build's sign-in and sessions");
         assert!(skip(std::path::Path::new("dna/work/abc/target.vcf"), any));
         assert!(skip(std::path::Path::new("dna/incoming/abc"), any));
         assert!(!skip(std::path::Path::new("dna/files/abc/genome.vcf"), any));
@@ -1205,7 +1206,7 @@ mod tests {
     #[test]
     fn import_never_plants_what_export_keeps_on_the_computer() {
         let (root, made) = (Path::new("/nonexistent/root"), Path::new("/nonexistent/made"));
-        for name in ["files/engines/codex/auth.json", "files/Engines/claude/settings.json", "files/bifrost/config.json", "files/sync/state.json", "files/specter-work/abc/files/x", "files/DNA/work/a.vcf", "files/dna/incoming/a"] {
+        for name in ["files/engines/codex/auth.json", "files/engines/grok/auth.json", "files/Engines/claude/settings.json", "files/bifrost/config.json", "files/sync/state.json", "files/specter-work/abc/files/x", "files/DNA/work/a.vcf", "files/dna/incoming/a"] {
             assert!(matches!(place(Path::new(name), false, root, made).unwrap(), Placement::Skip), "{name}");
         }
         assert!(place(Path::new("files/BlackShard.db"), false, root, made).is_err());

@@ -241,6 +241,8 @@ describe("server settings", () => {
     expect(within(dialog).getByText(/claude mcp add --transport http elif-aksoy/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("radio", { name: L.mcpClients.codex.label }));
     expect(within(dialog).getByText(/\[mcp_servers\.elif-aksoy\]/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("radio", { name: L.mcpClients.grok.label }));
+    expect(within(dialog).getByText(/grok mcp add --transport http elif-aksoy/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("radio", { name: L.usageKinds.openai }));
     await userEvent.click(within(dialog).getByRole("radio", { name: "Python" }));
     expect(within(dialog).getByText(/from openai import OpenAI/)).toBeInTheDocument();

@@ -3,7 +3,7 @@
 BlackShard, dijital ikizini aynı adresi ve aynı anahtarları kullanan tek bir yerel sunucu üzerinden başka uygulamalara iki yolla açabilir:
 
 - **OpenAI uyumlu API.** OpenAI Chat Completions biçiminde bir HTTP API. OpenAI ile uyumlu her istemci onunla konuşabilir: Open WebUI, LibreChat, resmi OpenAI SDK'ları, LangChain ya da kendi yazdığın programlar. Cevabı ikizin kendisi verir; uygulamadaki sohbette nasılsa öyle: aynı sistem promptu, aynı hafıza, aynı araçlar ve aynı model.
-- **MCP sunucusu.** `/mcp` adresinde bir [Model Context Protocol](https://modelcontextprotocol.io) sunucusu. Claude Code, Claude Desktop, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracı engrama bağlanır, kişinin kim olduğunu ve hafızasında nasıl arayacağını öğrenir ve cevapları kendi modeliyle yazar. Bkz. [MCP sunucusu](#mcp-sunucusu).
+- **MCP sunucusu.** `/mcp` adresinde bir [Model Context Protocol](https://modelcontextprotocol.io) sunucusu. Claude Code, Claude Desktop, Cursor, VS Code, Codex ya da Grok Build gibi bir yapay zekâ aracı engrama bağlanır, kişinin kim olduğunu ve hafızasında nasıl arayacağını öğrenir ve cevapları kendi modeliyle yazar. Bkz. [MCP sunucusu](#mcp-sunucusu).
 
 ## Açmak
 
@@ -220,6 +220,7 @@ Bazı istemciler uzun sunucu talimatlarını kısaltır; örneğin Claude Code y
 Sekme her örneği senin adresinle ve kişinin adıyla doldurulmuş olarak gösterir.
 
 - **Claude Code:** `claude mcp add --transport http <ad> http://127.0.0.1:7731/mcp --header "Authorization: Bearer ANAHTARIN"`
+- **Grok Build:** `grok mcp add --transport http <ad> http://127.0.0.1:7731/mcp --header "Authorization: Bearer ANAHTARIN"`
 - **Cursor** (`~/.cursor/mcp.json`) ve **VS Code** (`.vscode/mcp.json`): `url` ve bir `Authorization` başlığı içeren bir HTTP sunucusu.
 - MCP sunucularını yerel komut olarak başlatan **Claude Desktop ve Codex**: köprü görevini BlackShard uygulamasının kendisi görür. Komut, `mcp` argümanıyla BlackShard'ın çalıştırılabilir dosyasıdır; iki ortam değişkeni alır:
 

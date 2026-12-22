@@ -1,7 +1,7 @@
 import type { ArtifactFocus } from "./artifacts";
 import { blobBytes, call, subscribe, upload } from "./core";
 
-export type ChatProvider = "claude" | "codex" | "api";
+export type ChatProvider = "claude" | "codex" | "grok" | "api";
 
 export interface TalkPart {
   messageId: string;
@@ -30,6 +30,7 @@ export interface ChatSettings {
   provider: ChatProvider;
   model: string;
   codexModel: string;
+  grokModel: string;
   apiModel: string;
   effort: "low" | "medium" | "high" | "xhigh" | "max";
   contextTokens: number;
@@ -51,7 +52,25 @@ export interface ClaudeStatus {
   loggedIn: boolean;
   authMethod: string | null;
   account?: string | null;
+  usage?: GrokUsage | null;
   error: string | null;
+}
+
+export interface GrokUsage {
+  plan: string;
+  period: string | null;
+  usedPercent: number | null;
+  resetsAt: string | null;
+  extra: string | null;
+  extraUsedCents: number | null;
+  extraLimitCents: number | null;
+}
+
+export interface GrokModel {
+  id: string;
+  name: string;
+  default: boolean;
+  included: boolean;
 }
 
 export type SubscriptionStatus = ClaudeStatus;
@@ -260,6 +279,12 @@ export const chatApi = {
   codexLoginCancel: () => call<void>("codex_login_cancel"),
   codexLogout: () => call<SubscriptionStatus>("codex_logout"),
   codexModels: () => call<CodexModel[]>("codex_models"),
+  grokStatus: () => call<SubscriptionStatus>("grok_status"),
+  grokInstall: () => call<SubscriptionStatus>("grok_install"),
+  grokLogin: () => call<string | null>("grok_login"),
+  grokLoginCancel: () => call<void>("grok_login_cancel"),
+  grokLogout: () => call<SubscriptionStatus>("grok_logout"),
+  grokModels: () => call<GrokModel[]>("grok_models"),
 
   apiProviders: () => call<ApiProviderInfo[]>("api_providers"),
   apiConnections: () => call<ApiConnection[]>("api_connections"),

@@ -404,7 +404,7 @@ const previewModels: ApiModel[] = [
 ];
 const serveReady = new URLSearchParams(window.location.search).get("serve") === "ok";
 let talkSample: { path: string; durationMs: number; generationMs: number } | null = null;
-let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: new URLSearchParams(window.location.search).get("specter") ?? "" };
+let chatSettings: ChatSettings = { provider: serveReady ? "api" : "claude", model: "claude-haiku-5-5", codexModel: "", grokModel: "", apiModel: serveReady ? "openrouter/x-ai/grok-4.7" : "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: new URLSearchParams(window.location.search).get("specter") ?? "" };
 const chatNow = Date.now();
 let previewWorkLimit = 20;
 const ENGRAVE_TOTAL = 45;
@@ -1327,6 +1327,27 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         { id: "gpt-6.2-sol", name: "GPT-6.2-Sol", description: "Hızlı ve her gün için ideal.", defaultEffort: "low", efforts: ["low", "medium", "high", "xhigh", "max"], contextWindow: 500000 },
         { id: "gpt-6.2-astra", name: "GPT-6.2-Astra", description: "En yetenekli model.", defaultEffort: "low", efforts: ["low", "medium", "high", "xhigh", "max"], contextWindow: 272000 },
         { id: "gpt-6-luna", name: "GPT-6-Luna", description: "Hafif ve ekonomik.", defaultEffort: "medium", efforts: ["low", "medium", "high", "xhigh", "max"], contextWindow: 272000 },
+      ];
+    case "grok_status": {
+      const demo = new URLSearchParams(window.location.search).get("grok");
+      if (demo === "missing") return { installed: false, path: null, version: null, loggedIn: false, authMethod: null, account: null, usage: null, error: null };
+      if (demo === "logout") return { installed: true, path: "/Users/demo/.grok/bin/grok", version: "2.0.25", loggedIn: false, authMethod: null, account: null, usage: null, error: null };
+      return { installed: true, path: "/Users/demo/.grok/bin/grok", version: "2.0.25", loggedIn: true, authMethod: null, account: "demo@example.com", usage: { plan: "Premium", period: "weekly", usedPercent: 12, resetsAt: "2026-12-29T18:40:20Z", extra: "limited", extraUsedCents: 40, extraLimitCents: 500 }, error: null };
+    }
+    case "grok_install":
+    case "grok_logout":
+      return { installed: true, path: "/Users/demo/.grok/bin/grok", version: "2.0.25", loggedIn: false, authMethod: null, account: null, usage: null, error: null };
+    case "grok_login":
+      return "https://cursor.com/api/auth/login";
+    case "grok_login_cancel":
+      return undefined;
+    case "grok_models":
+      return [
+        { id: "grok-4.7", name: "grok-4.7", default: true, included: true },
+        { id: "composer-2.5", name: "composer-2.5", default: false, included: true },
+        { id: "grok-4.6", name: "grok-4.6", default: false, included: true },
+        { id: "claude-opus-5-5", name: "claude-opus-5-5", default: false, included: false },
+        { id: "gpt-6.2-sol", name: "gpt-6.2-sol", default: false, included: false },
       ];
     case "brain_stats": {
       const answered: Record<string, number> = {};

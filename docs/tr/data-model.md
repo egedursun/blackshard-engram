@@ -29,7 +29,7 @@ com.blackshard.desktop/
 │       ├── chat/              Klona gönderilen bütün dosyalar ve belgelerle görsellerin özgünleri dahil ajan hafızası dosyaları (chat/memory), gerçek dosya olarak her yapıt (chat/artifacts), PNG olarak her çizim (chat/drawings), MP3 olarak her şarkı (chat/songs), insanların gönderdiği kayıtların Lighthouse arama öznitelikleri (chat/memory-features), henüz gönderilmemiş ekler (chat/staging) ve abonelik sağlayıcılarının çalışma klasörleri
 │       ├── sync/              Bu kullanıcının Cloud Sync durumu (bkz. Cloud Sync dosyaları)
 │       ├── specter-work/      Çalışma alanı açık bir Specter'la her konuşmaya bir oda: files/ ve tmp/; hiç eşitlenmez ve dışa aktarılmaz, konuşmayla silinir
-│       ├── engines/           Bu kullanıcının kendi Claude Code ve Codex klasörleri (engines/claude, engines/codex) ve oturumları; dışa aktarılmaz
+│       ├── engines/           Bu kullanıcının kendi Claude Code, Codex ve Grok Build klasörleri (engines/claude, engines/codex, engines/grok) ve oturumları; dışa aktarılmaz
 │       └── bifrost/           Bu kullanıcı için API ağ geçidi yapılandırması
 ├── models/                    İndirilen modeller ve çalışma ortamları; tüm kullanıcılar için ortak
 │   ├── ggml-large-v3-turbo-q5_0.bin   Konuşma tanıma

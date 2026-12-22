@@ -42,7 +42,7 @@ The sidecar scripts download pinned sources, build them and place the results in
 | `voicemodel=missing`, `face=missing` | Show the download cards (downloads can be paused and resumed). |
 | `space=low` | Simulate low disk space on the voice download card. |
 | `search=<state>` | Memory index states: `installing`, `runtime`, `starting`, `failed`, `photos-installing`, `photos-captioning`, `photos-failed`. |
-| `claude=missing`, `claude=logout`, `codex=…` | Subscription connection states in the chat settings. |
+| `claude=missing`, `claude=logout`, `codex=…`, `grok=…` | Subscription connection states in the chat settings. |
 | `api=none`, `experiences=none` | Empty states. |
 
 Example: `http://localhost:1420/?user=1&lang=en&page=chat`.

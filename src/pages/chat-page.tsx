@@ -96,7 +96,7 @@ export function ChatPage({
   const chat = useChat({ profileId, query, tab, onTurnDone: (m) => autoSpeak.current(m), onReveal: () => pin.current() });
   const scroll = useStickToBottom(chat.running || chat.sending);
   pin.current = scroll.pin;
-  const { settings, setSettings, settingsRef, codexNames, update, loadError: settingsError, reload: reloadSettings } = useChatSettings({ codexConnected: connections.codex.connected, onError: chat.fail });
+  const { settings, setSettings, settingsRef, codexNames, grokDefault, update, loadError: settingsError, reload: reloadSettings } = useChatSettings({ codexConnected: connections.codex.connected, grokConnected: connections.grok.connected, onError: chat.fail });
   const engrave = useEngrave({ onError: chat.fail });
   const chatSpecters = useChatSpecters(engrave.status);
   const talk = useTalkStatus(faceStatus?.ready === true);
@@ -291,7 +291,7 @@ export function ChatPage({
   }, [thread?.view, threadKind, messages]);
   const isRunning = useCallback((id: string) => streaming.has(id) || (id === activeId && running), [streaming, activeId, running]);
 
-  const checkFailed = (!connections.ready && Boolean(connections.claude.error || connections.codex.error)) || (!settings && settingsError !== null);
+  const checkFailed = (!connections.ready && Boolean(connections.claude.error || connections.codex.error || connections.grok.error)) || (!settings && settingsError !== null);
   const disabledReason = checkFailed
     ? P.disabled.checkFailed
     : !connections.ready || !settings
@@ -306,7 +306,7 @@ export function ChatPage({
             ? P.disabled.memoryPreparing
             : null;
   const codexName = settings ? (codexNames[settings.codexModel] ?? (provider === "codex" && !settings.codexModel ? Object.values(codexNames)[0] : null)) : null;
-  const modelChip = settings ? `${PROVIDER_LABEL[provider]} · ${shortModelName(provider, settings, connections.apis.models, codexName)}` : P.settingsChip;
+  const modelChip = settings ? `${PROVIDER_LABEL[provider]} · ${shortModelName(provider, settings, connections.apis.models, codexName, grokDefault)}` : P.settingsChip;
 
   const initial = initialOf(name);
   const preparing = speech !== null && speech.phase !== "play";
@@ -619,9 +619,9 @@ export function ChatPage({
                   onOpenTasks={onOpenTasks}
                   yielding={questions.pending.length > 0 || approvals.pending.length > 0}
                 />
-                {(settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? engrave.loadError) && <LoadNotice
+                {(settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? connections.grok.error ?? engrave.loadError) && <LoadNotice
                   title={P.partsFailed}
-                  detail={settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? engrave.loadError}
+                  detail={settingsError ?? approvals.error ?? questions.error ?? connections.apis.loadError ?? connections.claude.error ?? connections.codex.error ?? connections.grok.error ?? engrave.loadError}
                   onRetry={() => {
                     reloadSettings();
                     approvals.reload();

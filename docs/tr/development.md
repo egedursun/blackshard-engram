@@ -42,7 +42,7 @@ Yardımcı süreç betikleri sabitlenmiş kaynakları indirir, derler ve sonuçl
 | `voicemodel=missing`, `face=missing` | İndirme kartlarını gösterir (indirmeler duraklatılıp sürdürülebilir). |
 | `space=low` | Ses indirme kartında düşük disk alanını taklit eder. |
 | `search=<durum>` | Hafıza dizini durumları: `installing`, `runtime`, `starting`, `failed`, `photos-installing`, `photos-captioning`, `photos-failed`. |
-| `claude=missing`, `claude=logout`, `codex=…` | Sohbet ayarlarındaki abonelik bağlantısı durumları. |
+| `claude=missing`, `claude=logout`, `codex=…`, `grok=…` | Sohbet ayarlarındaki abonelik bağlantısı durumları. |
 | `api=none`, `experiences=none` | Boş durumlar. |
 
 Örnek: `http://localhost:1420/?user=1&lang=en&page=chat`.

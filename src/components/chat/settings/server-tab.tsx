@@ -34,13 +34,13 @@ const VALIDITY = { d7: 7, d30: 30, d60: 60, d90: 90, y1: 365, never: 0 } as cons
 type Validity = keyof typeof VALIDITY;
 const DEFAULT_VALIDITY: Validity = "d90";
 
-const SNIPPET_LANG: Record<OpenAiSnippet | McpClient, string> = { curl: "bash", python: "python", javascript: "javascript", claudeCode: "bash", claudeDesktop: "json", cursor: "json", vscode: "json", codex: "toml" };
+const SNIPPET_LANG: Record<OpenAiSnippet | McpClient, string> = { curl: "bash", python: "python", javascript: "javascript", claudeCode: "bash", claudeDesktop: "json", cursor: "json", vscode: "json", codex: "toml", grok: "bash" };
 
 type UsageKind = "openai" | "mcp";
 type OpenAiSnippet = "curl" | "python" | "javascript";
-type McpClient = "claudeCode" | "claudeDesktop" | "cursor" | "vscode" | "codex";
+type McpClient = "claudeCode" | "claudeDesktop" | "cursor" | "vscode" | "codex" | "grok";
 const OPENAI_SNIPPETS: OpenAiSnippet[] = ["curl", "python", "javascript"];
-const MCP_CLIENTS: McpClient[] = ["claudeCode", "claudeDesktop", "cursor", "vscode", "codex"];
+const MCP_CLIENTS: McpClient[] = ["claudeCode", "claudeDesktop", "cursor", "vscode", "codex", "grok"];
 const SNIPPET_LABEL: Record<OpenAiSnippet, string> = { curl: "cURL", python: "Python", javascript: "JavaScript" };
 
 function slug(name: string | null): string {
@@ -130,6 +130,10 @@ function mcpSnippet(client: McpClient, name: string, url: string, key: string, e
   const q = (value: string) => JSON.stringify(value);
   if (client === "claudeCode") {
     return [`claude mcp add --transport http ${name} \\`, `  ${url} \\`, `  --header "Authorization: Bearer ${key}"`].join("\n");
+  }
+  if (client === "grok") {
+    const server = /^[a-z]/.test(name) ? name : `blackshard-${name}`;
+    return [`grok mcp add --transport http ${server} \\`, `  ${url} \\`, `  --header "Authorization: Bearer ${key}"`].join("\n");
   }
   if (client === "claudeDesktop") {
     return [

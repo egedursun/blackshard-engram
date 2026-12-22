@@ -35,7 +35,7 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
   const [overview, setOverview] = useState<ChatOverview | null>(null);
   const serve = useServe();
   const [tools, setTools] = useState<ToolServer[] | null>(null);
-  const [state, setState] = useState<{ claude: SubscriptionStatus | null; codex: SubscriptionStatus | null; apis: ApiConnection[]; settings: ChatSettings | null } | null>(null);
+  const [state, setState] = useState<{ claude: SubscriptionStatus | null; codex: SubscriptionStatus | null; grok: SubscriptionStatus | null; apis: ApiConnection[]; settings: ChatSettings | null } | null>(null);
 
   const load = useAction();
   const { run } = load;
@@ -46,7 +46,7 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
       Promise.all([
         api.chatOverview().then((o) => alive.current && setOverview(o)),
         api.toolsList().then((list) => alive.current && setTools(list)),
-        Promise.all([api.claudeStatus(), api.codexStatus(), api.apiConnections(), api.chatSettings()]).then(([claude, codex, apis, settings]) => alive.current && setState({ claude, codex, apis, settings })),
+        Promise.all([api.claudeStatus(), api.codexStatus(), api.grokStatus(), api.apiConnections(), api.chatSettings()]).then(([claude, codex, grok, apis, settings]) => alive.current && setState({ claude, codex, grok, apis, settings })),
       ]),
     );
   }, [run]);
@@ -63,8 +63,9 @@ export function ChatOverviewCard({ onOpen }: { onOpen: () => void }) {
     ? [
         state.claude?.installed && state.claude.loggedIn ? "claude" : null,
         state.codex?.installed && state.codex.loggedIn ? "codex" : null,
+        state.grok?.installed && state.grok.loggedIn ? "grok" : null,
         state.apis.length > 0 ? "api" : null,
-      ].filter((x): x is "claude" | "codex" | "api" => x !== null)
+      ].filter((x): x is "claude" | "codex" | "grok" | "api" => x !== null)
     : [];
   const selected = state?.settings?.provider ?? "claude";
   const L = t.chat.overview;

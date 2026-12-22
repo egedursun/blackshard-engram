@@ -304,6 +304,9 @@ describe("chat connection labels", () => {
     expect(shortModelName("codex", settings)).toBe("Codex");
     expect(shortModelName("codex", { ...settings, codexModel: "gpt-5" })).toBe("gpt-5");
     expect(shortModelName("codex", settings, null, "GPT-5 Codex")).toBe("GPT-5 Codex");
+    expect(shortModelName("grok", settings)).toBe("Grok");
+    expect(shortModelName("grok", settings, null, null, "grok-4.7")).toBe("grok-4.7");
+    expect(shortModelName("grok", { ...settings, grokModel: "composer-2.5" }, null, null, "grok-4.7")).toBe("composer-2.5");
     expect(shortModelName("api", { ...settings, apiModel: "openai/gpt-4o" })).toBe("gpt-4o");
     expect(shortModelName("api", { ...settings, apiModel: "x" }, [{ id: "x", name: "Model X" } as never])).toBe("Model X");
     expect(shortModelName("api", settings)).toBe(t.chat.connections.noModel);

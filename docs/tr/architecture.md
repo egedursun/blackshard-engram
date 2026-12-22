@@ -21,7 +21,7 @@ flowchart LR
         Face["Yüz motoru<br/>(Python, LAM)"]
         Cap["llama-server<br/>(fotoğraf açıklamaları)"]
         GW["Bifrost ağ geçidi<br/>(API sağlayıcıları)"]
-        CLI["Claude Code / Codex CLI"]
+        CLI["Claude Code / Codex / Grok Build CLI"]
     end
     Pages --> Client
     Client -- "invoke(komut)" --> Commands
@@ -52,7 +52,7 @@ flowchart LR
 | DNA motoru (Python, uv ile) | Bir DNA dosyası incelenmek üzere sıraya girince; sıra boşalınca durur | Ham DNA dosyalarını okur, eksik genotipleri Beagle ile tamamlar, kökeni FLARE ile hesaplar; soy hatlarını, ClinVar'ı, poligenik skorları ve ilaç yanıtını (PharmCAT) okur. Düşük öncelikle, her seferinde bir dosya çalışır. Yalnızca CPU. |
 | `llama-server` | Fotoğraflar açıklanınca; 30 dakika kullanılmazsa durur | Fotoğrafları arama için açıklayan Qwen3-VL modelini çalıştırır. |
 | Bifrost ağ geçidi | API anahtarı veya yerel model bağlantısı kullanıldığında | OpenRouter, OpenAI, Anthropic, Gemini, Ollama, vLLM, SGLang ve diğer sunucuların önünde tek bir OpenAI uyumlu uç nokta. |
-| Claude Code veya Codex CLI | Abonelik sağlayıcısıyla yapılan bir sohbet turu sırasında | Turu kullanıcının kendi aboneliğiyle çalıştırır. |
+| Claude Code, Codex veya Grok Build CLI | Abonelik sağlayıcısıyla yapılan bir sohbet turu sırasında | Turu kullanıcının kendi aboneliğiyle çalıştırır. |
 
 Her alt süreç `procs` modülüne kaydedilir ve çıkışta, iptalde ya da çökmede toplanır. Motorlar (Python motorları ve kurucuları, fotoğraf açıklama sunucusu, OpenSearch ve köprüsü, API ağ geçidi) ayrıca uygulamanın ömrüne bağlıdır: macOS ve Linux'ta uygulama çökerse onları küçük bir bekçi süreç sonlandırır; Windows'ta bir iş nesnesine (job object) konurlar ve uygulamanın süreci bitince Windows bu nesneyi kapatıp onları sonlandırır. Whisper (konuşma tanıma) çekirdek sürecin içinde çalışır ve 30 dakika kullanılmazsa bellekten kaldırılır.
 
@@ -109,7 +109,7 @@ src-tauri/src/
 ├── experience/         Konuşma içe aktarma, metne dönüştürme, konuşmacı ayrımı, kişiler
 ├── search/             OpenSearch kurulumu ve yaşam döngüsü, dizinleme (metin, fotoğraf, kişiler), fotoğraf ve kişi araması, MCP köprüsü
 ├── vision/             Fotoğraf açıklama (llama-server) ve görüntü gömmeleri (SigLIP 2)
-├── chat/               Sohbet oturumları, prompt, sağlayıcılar (Claude, Codex, API) ve akış
+├── chat/               Sohbet oturumları, prompt, sağlayıcılar (Claude, Codex, Grok, API) ve akış
 ├── tools/              Yerleşik araçlar (belgeler, web) ve kullanıcının MCP sunucuları
 ├── engram.rs           Şifreli dışa ve içe aktarma
 ├── mobile/             BlackShard Mobile: telefon dinleyicisi (libp2p WebRTC Direct, Collective üzerinden Managed), eşleştirme, komut dağıtıcı, Web Push ve kilit açılmadan önce gereken anahtarlar
