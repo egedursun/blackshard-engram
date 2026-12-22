@@ -396,7 +396,6 @@ mod integration {
     struct World {
         fake: Fake,
         server: Arc<Server>,
-        owner: testkit::Profile,
         caller_id: String,
         caller: Arc<crate::user_data::UserData>,
         app: tauri::App<tauri::test::MockRuntime>,
@@ -404,6 +403,7 @@ mod integration {
         own: String,
         choice: Arc<Mutex<Option<crate::tools::approval::Choice>>>,
         asked: Arc<Mutex<Vec<Value>>>,
+        owner: testkit::Profile,
     }
 
     async fn world(tag: &str) -> World {
