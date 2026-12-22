@@ -495,10 +495,60 @@ mod integration {
         crate::db::set_setting(&w.owner.data.conn().unwrap(), offers::CREDIT_USD, &serde_json::to_string(&offers::CreditUsd { low_micro_usd: 75_000, high_micro_usd: 89_800 }).unwrap()).unwrap();
         crate::i18n::within(crate::i18n::Lang::Tr, || {
             let prompt = offers::prompt_section(&w.owner.data, Some(&viewer), crate::i18n::Lang::Tr);
-            assert!(prompt.contains("engram_offer_make") && prompt.contains("Bir kredi bugün 0,075–0,0898 dolar.") && !prompt.contains("{credit_usd}") && prompt.contains("teslim edildi"), "the procedure, the filled guide and the offer's state: {prompt}");
+            assert!(prompt.contains("engram_offer_make") && prompt.contains("Bir kredi bugün 0,075–0,0898 dolar.") && !prompt.contains("{credit_usd}") && !prompt.contains(&second), "the procedure and the filled guide, without the offer's state: {prompt}");
+            assert!(offers::status_section(&w.owner.data, Some(&viewer), crate::i18n::Lang::Tr).contains("teslim edildi"), "the state goes in the status section");
         });
         assert!(offers::prompt_section(&w.owner.data, Some(&crate::agent::Viewer { session: Some(w.own.clone()), specters: Some(vec!["expert".into()]), ..Default::default() }), crate::i18n::Lang::En).is_empty(), "a trial in the owner's own chat has no offers");
         assert!(offers::prompt_section(&w.owner.data, None, crate::i18n::Lang::En).is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_offer_status_closes_the_prompt_so_everything_before_it_stays_cached() {
+        let w = world("offers-cache").await;
+        if !crate::tools::computer::room::available() {
+            return;
+        }
+        let persona = crate::chat::Persona { name: "Selin Uzman".into(), birth_date: None, gender: crate::profiles::Gender::Other };
+        let settings = crate::chat::load_settings(&w.owner.data).unwrap();
+        let projection = crate::chat::Projection { legacy: false, fields: Default::default(), cards: Vec::new(), archive: "arşiv".into() };
+        let viewer = crate::agent::Viewer { session: Some(w.incoming.clone()), speaker: Some(w.caller_id.clone()), present: true, replies: true, works: true, specters: Some(vec!["expert".into()]) };
+        let id = hex(500);
+        let mut offer = wire(&id, CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Open, 3 * C, 10);
+        offers::upsert(&w.owner.data.conn().unwrap(), &offer).unwrap();
+        offers::keep_spec(&w.owner.data.conn().unwrap(), &id, "Rapor yaz.", None, Some(&w.incoming)).unwrap();
+        for lang in crate::i18n::Lang::ALL {
+            crate::i18n::within(lang, || {
+                let header = crate::i18n::t_in(lang, "ai.offers.status_section");
+                let marker = &header[..header.find("{status}").unwrap()];
+                let mut renders = Vec::new();
+                for (n, state) in [OfferState::Open, OfferState::Accepted, OfferState::Delivered].into_iter().enumerate() {
+                    offer.state = state;
+                    offer.updated_at += 1 + n as i64;
+                    offer.accepted_at = (state != OfferState::Open).then_some(15);
+                    offer.deadline_at = (state != OfferState::Open).then_some(collective_protocol::offers::deadline_of(15, 24));
+                    offers::upsert(&w.owner.data.conn().unwrap(), &offer).unwrap();
+                    let prompt = crate::chat::render_specter_prompt(&w.owner.data, &persona, &settings, true, &viewer, &projection).unwrap();
+                    let at = prompt.rfind(marker).expect("the prompt carries the offer status");
+                    let procedure = offers::prompt_section(&w.owner.data, Some(&viewer), lang);
+                    assert!(!procedure.is_empty() && !procedure.contains(&id) && prompt[..at].contains(procedure.trim()), "{lang:?}: the procedure and guide are in the prefix and name no offer");
+                    let status = offers::status_line(&w.owner.data.conn().unwrap(), CONVERSATION, lang);
+                    assert_eq!(prompt[at..].trim(), format!("{marker}{status}").trim(), "{lang:?}: the status is the very end of the prompt");
+                    assert!(!prompt[..at].contains(&id), "{lang:?}: nothing before the status names the offer");
+                    renders.push((prompt[..at].to_string(), prompt[at..].to_string()));
+                }
+                assert!(renders.windows(2).all(|pair| pair[0].0 == pair[1].0), "{lang:?}: the prompt is byte for byte the same up to the status whatever state the offer is in");
+                assert!(renders.windows(2).all(|pair| pair[0].1 != pair[1].1), "{lang:?}: only the status changes");
+            });
+        }
+        let own = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Ajan", 1).unwrap().id;
+        let theirs = wire(&hex(501), OTHER, &w.owner.id, &w.caller_id, OfferState::Open, 2 * C, 10);
+        threads::add_thread(&w.caller.conn().unwrap(), &Thread { direction: "out".into(), peer: w.owner.id.clone(), conversation: OTHER.into(), kind: "a2a".into(), session_id: own.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+        offers::upsert(&w.caller.conn().unwrap(), &theirs).unwrap();
+        offers::keep_spec(&w.caller.conn().unwrap(), &hex(501), "Çeviri yap.", None, Some(&own)).unwrap();
+        let caller_settings = crate::chat::load_settings(&w.caller).unwrap();
+        let caller_view = crate::agent::Viewer { session: Some(own), speaker: None, present: true, replies: true, works: true, specters: None };
+        let prompt = crate::chat::render_prompt_with(&w.caller, &crate::chat::Persona { name: "Mert Arayan".into(), birth_date: None, gender: crate::profiles::Gender::Other }, &caller_settings, true, &caller_view).unwrap();
+        assert!(!prompt.contains(&hex(501)) && !prompt.contains("Çeviri yap.") && !prompt.contains("engram_offer_make"), "the caller's offers travel in tool results and reply turns, never in the system prompt");
     }
 
     #[tokio::test(flavor = "multi_thread")]

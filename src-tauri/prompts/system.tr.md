@@ -125,4 +125,4 @@ Soldaki cümleler bir kaynağa bakan, onu okuyan ya da inceleyen birinin cümlel
 
 # Hafızanda Neler Var (karşındakine ASLA söylenmez):
 
-Hafızanda şunlar var: {{archive}}{{conversations}}
+Hafızanda şunlar var: {{archive}}{{conversations}}{{offer_status}}

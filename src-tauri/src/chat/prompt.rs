@@ -261,6 +261,7 @@ fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &C
     let timezone = timezone_name(&now);
     let mut values: Values = vec![
         ("extra_tools", if extra { format!("{}{}", extra_tools(data, viewer.is_some_and(|v| v.specters.is_some())), crate::collective::offers::prompt_section(data, viewer, lang)) } else { String::new() }),
+        ("offer_status", if extra { crate::collective::offers::status_section(data, viewer, lang) } else { String::new() }),
         ("name", persona.name.clone()),
         ("birth_date", birth.map(|b| long_date_in(lang, b)).unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"))),
         ("age", age),
@@ -597,7 +598,7 @@ mod tests {
 
     #[test]
     fn everything_that_changes_between_turns_comes_after_everything_that_does_not_so_providers_can_cache_the_prefix() {
-        let volatile = ["today", "time", "timezone", "archive", "conversations", "conversations_ref"];
+        let volatile = ["today", "time", "timezone", "archive", "conversations", "conversations_ref", "offer_status"];
         for lang in Lang::ALL {
             for (name, template) in [("system", system_prompt(lang)), ("mcp", mcp_prompt(lang)), ("engrave", engrave_prompt(lang))] {
                 let all = placeholders(template);

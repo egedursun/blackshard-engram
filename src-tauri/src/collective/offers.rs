@@ -572,7 +572,7 @@ pub fn status_line(conn: &Connection, conversation: &str, lang: crate::i18n::Lan
 }
 
 pub fn prompt_section(data: &UserData, viewer: Option<&crate::agent::Viewer>, lang: crate::i18n::Lang) -> String {
-    let Some((thread, chosen)) = viewer.and_then(|v| incoming_offers_on(data, v)) else { return String::new() };
+    let Some((_, chosen)) = viewer.and_then(|v| incoming_offers_on(data, v)) else { return String::new() };
     let usd = credit_usd_text(known_credit_usd(data), lang);
     let mut guides: Vec<String> = Vec::new();
     for specter in &chosen {
@@ -581,8 +581,13 @@ pub fn prompt_section(data: &UserData, viewer: Option<&crate::agent::Viewer>, la
             guides.push(guide);
         }
     }
+    crate::tf_in!(lang, "ai.offers.procedure", max_hours = collective_protocol::offers::MAX_DELIVERY_HOURS, valid_days = collective_protocol::rules::RULES.offer_valid_days, factor = collective_protocol::offers::DEADLINE_FACTOR, guide = guides.join("\n\n---\n\n"))
+}
+
+pub fn status_section(data: &UserData, viewer: Option<&crate::agent::Viewer>, lang: crate::i18n::Lang) -> String {
+    let Some((thread, _)) = viewer.and_then(|v| incoming_offers_on(data, v)) else { return String::new() };
     let status = data.conn().ok().map(|c| status_line(&c, &thread.conversation, lang)).unwrap_or_default();
-    crate::tf_in!(lang, "ai.offers.procedure", status = status, max_hours = collective_protocol::offers::MAX_DELIVERY_HOURS, valid_days = collective_protocol::rules::RULES.offer_valid_days, factor = collective_protocol::offers::DEADLINE_FACTOR, guide = guides.join("\n\n---\n\n"))
+    crate::tf_in!(lang, "ai.offers.status_section", status = status)
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
