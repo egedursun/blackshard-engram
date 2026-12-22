@@ -358,6 +358,7 @@
   },
   "workspace": {
     "blocked_local": "Bu adres engellendi: yerel ağ. Çalışma alanı internete çıkar ama ev ağına ve bilgisayardaki yerel servislere ulaşamaz.",
+    "blocked_port": "Bu port engellendi: bu çalışma alanındaki hiçbir program bu portu dinlemiyor. Çalışma alanı yalnızca kendi başlattığı yerel sunuculara bağlanabilir, bilgisayardaki diğer servislere ulaşamaz.",
     "unresolved": "Bu adres çözümlenemedi.",
     "unsupported": "Bu protokol desteklenmiyor. Çalışma alanı internete yalnızca HTTP ve HTTPS ile çıkar; SSH ile git ve doğrudan veritabanı bağlantıları çalışmaz.",
     "unreachable": "Bu adrese ulaşılamadı.",

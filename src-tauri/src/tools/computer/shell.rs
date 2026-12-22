@@ -221,6 +221,9 @@ fn spawn(shape: &Shape, script_dir: &Path, key: &str) -> Result<Shell, String> {
     let mut child = wrap.spawn().map_err(|e| format!("The shell could not start: {e}"))?;
     if let Some(pid) = child.id() {
         crate::procs::register(pid);
+        if let Some(room) = &shape.room {
+            super::room::adopt(room, pid);
+        }
     }
     let stdin = child.stdin().take().ok_or("The shell has no input.")?;
     let (tx, output) = mpsc::unbounded_channel();
@@ -404,6 +407,9 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args
         });
         return match ctx.machine.jobs.start(ctx.app, &ctx.data.profile_id, &session, &command, command_for(&shape), shape.workspace.clone(), dir, Some(done)) {
             Ok(job) => {
+                if let (Some(room), Some(pid)) = (settings.room.as_ref(), ctx.machine.jobs.pid(&job.id)) {
+                    super::room::adopt(room, pid);
+                }
                 if let (Some(room), Some(handle)) = (settings.room.clone(), ctx.machine.jobs.handle(&job.id)) {
                     let data = Arc::clone(ctx.data);
                     tokio::spawn(async move {
@@ -508,12 +514,30 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args
     if sandbox && ran.exit.unwrap_or(0) != 0 && (ran.output.contains("Operation not permitted") || ran.output.contains("Read-only file system")) {
         result["note"] = json!("The shell may only change files inside the workspace folder and the temporary folder. Work there, or ask the person to give you full access in the settings.");
     }
+    if settings.room.is_some() && !cfg!(target_os = "linux") && ran.exit.unwrap_or(0) != 0 && local_refused(&ran.output) {
+        result["note"] = json!(LOCAL_NOTE);
+    }
     ok(result)
+}
+
+const LOCAL_NOTE: &str = "Inside the workspace, connections to localhost go through its proxy and reach only servers this workspace started; every other local port is closed. Use a client that follows the proxy settings already set here (curl, Python, Node's http and fetch, pip, npm, git); a direct socket connection to localhost is refused.";
+
+fn local_refused(output: &str) -> bool {
+    let denied = output.contains("EPERM") || output.contains("Operation not permitted") || output.contains("forbidden by its access permissions") || output.contains("10013");
+    denied && ["127.0.0.1", "localhost", "::1", "[::1]"].iter().any(|host| output.contains(host))
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_local_connection_is_told_apart_from_a_refused_file_write() {
+        assert!(local_refused("Error: connect EPERM 127.0.0.1:54321"));
+        assert!(local_refused("curl: (7) Failed to connect to localhost port 3000: Operation not permitted"));
+        assert!(!local_refused("touch: /etc/x: Operation not permitted"));
+        assert!(!local_refused("curl: (7) Failed to connect to 127.0.0.1 port 9: Connection refused"));
+    }
 
     #[cfg(target_os = "macos")]
     #[tokio::test(flavor = "multi_thread")]
@@ -524,7 +548,7 @@ mod tests {
         for dir in [&work, &tmp] {
             std::fs::create_dir_all(dir).unwrap();
         }
-        let port = super::super::proxy::port().await.unwrap();
+        let port = super::super::proxy::room_port(root.path()).unwrap();
         let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: port, socket: None, full: false, limit_gb: 20 };
         let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
         let mut shell = spawn(&shape, &room.tmp.join(".shell"), "net").unwrap();
@@ -603,7 +627,7 @@ mod tests {
                 std::fs::create_dir_all(dir).unwrap();
             }
             std::fs::write(other.join("secret.txt"), "gizli").unwrap();
-            let port = super::super::super::proxy::port().await.unwrap();
+            let port = super::super::super::proxy::room_port(&root.join("a")).unwrap();
             let room = super::super::super::room::Room { work: super::super::super::real_path(&work), tmp: super::super::super::real_path(&tmp), proxy: port, socket: None, full: false, limit_gb: 20 };
             let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
             let mut shell = spawn(&shape, &room.tmp.join(".shell"), "room").unwrap();
@@ -622,12 +646,157 @@ mod tests {
             assert!(outside.exit != Some(0) && !other.join("new.txt").exists(), "nothing is written outside");
             let local = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://192.168.1.1/", wait, &cancel).await.unwrap();
             assert_eq!(local.output.trim(), "403", "the proxy refuses the local network");
-            let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '' --proxy $HTTP_PROXY http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+            let through = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
             assert_eq!(through.output.trim(), "403", "the proxy refuses the owner's localhost");
-            let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9/", wait, &cancel).await.unwrap();
+            let around = run(&mut shell, "curl -s -o /dev/null -w '%{http_code}' --max-time 5 --noproxy '*' http://127.0.0.1:9/", wait, &cancel).await.unwrap();
             assert_eq!(around.output.trim(), "000", "and localhost can't be reached around it");
             let direct = run(&mut shell, "curl -s --noproxy '*' --max-time 5 https://1.1.1.1/ >/dev/null; echo $?", wait, &cancel).await.unwrap();
             assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy");
+        }
+
+        fn serve(name: &str, bind: &str) -> String {
+            format!("python3 -u -m http.server 0 --bind {bind} > {name}.log 2>&1 & for i in $(seq 100); do p=$(sed -n 's/.*port \\([0-9]*\\).*/\\1/p' {name}.log); [ -n \"$p\" ] && break; sleep 0.1; done; echo $p")
+        }
+
+        fn status(port: &str, extra: &str) -> String {
+            format!("curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 {extra} http://127.0.0.1:{port}/")
+        }
+
+        fn lan_ip() -> Option<std::net::IpAddr> {
+            let probe = std::net::UdpSocket::bind(("0.0.0.0", 0)).ok()?;
+            probe.connect(("192.0.2.1", 9)).ok()?;
+            let ip = probe.local_addr().ok()?.ip();
+            (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+        }
+
+        #[cfg(target_os = "macos")]
+        fn mac_room(root: &std::path::Path, name: &str) -> super::super::super::room::Room {
+            let (work, tmp) = (root.join(name).join("files"), root.join(name).join("tmp"));
+            for dir in [&work, &tmp] {
+                std::fs::create_dir_all(dir).unwrap();
+            }
+            let proxy = super::super::super::proxy::room_port(&root.join(name)).unwrap();
+            super::super::super::room::Room { work: super::super::super::real_path(&work), tmp: super::super::super::real_path(&tmp), proxy, socket: None, full: false, limit_gb: 20 }
+        }
+
+        #[cfg(target_os = "macos")]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_specter_room_reaches_the_servers_its_own_processes_listen_on_and_no_other_local_port() {
+            let root = crate::testing::TempDir::new("room-ports");
+            let (a, b) = (mac_room(root.path(), "a"), mac_room(root.path(), "b"));
+            let shape = |room: &super::super::super::room::Room| Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+            let mut first = spawn(&shape(&a), &a.tmp.join(".shell"), "one").unwrap();
+            let mut second = spawn(&shape(&a), &a.tmp.join(".shell"), "two").unwrap();
+            let mut other = spawn(&shape(&b), &b.tmp.join(".shell"), "other").unwrap();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let wait = Duration::from_secs(60);
+            let owner = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let owner_port = owner.local_addr().unwrap().port().to_string();
+
+            let own = run(&mut first, &serve("own", "127.0.0.1"), wait, &cancel).await.unwrap();
+            let port = own.output.trim().to_string();
+            assert!(port.parse::<u16>().is_ok(), "the room starts a server on 127.0.0.1: {}", own.output);
+            let reached = run(&mut first, &status(&port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(reached.output.trim(), "200", "the room reaches its own server");
+            let named = run(&mut first, &format!("curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 http://localhost:{port}/"), wait, &cancel).await.unwrap();
+            assert_eq!(named.output.trim(), "200", "by name too");
+            let sibling = run(&mut second, &status(&port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(sibling.output.trim(), "200", "and from another shell of the same room");
+            let direct = run(&mut first, &status(&port, "--noproxy '*'"), wait, &cancel).await.unwrap();
+            assert_eq!(direct.output.trim(), "000", "the kernel still closes every direct local connection; the proxy is the only way");
+
+            let held = run(&mut first, &status(&owner_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(held.output.trim(), "403", "a port held outside the room is refused");
+            let said = run(&mut first, &format!("curl -s --max-time 10 http://127.0.0.1:{owner_port}/"), wait, &cancel).await.unwrap();
+            assert_eq!(said.output.trim(), super::super::super::proxy::Refusal::Port.text(), "with a plain reason");
+            let around = run(&mut first, &status(&owner_port, "--noproxy '*'"), wait, &cancel).await.unwrap();
+            assert_eq!(around.output.trim(), "000", "and can't be reached around the proxy");
+            owner.set_nonblocking(true).unwrap();
+            assert!(owner.accept().is_err(), "the owner's service never saw a connection");
+
+            let stranger = run(&mut other, &status(&port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(stranger.output.trim(), "403", "another room can't reach the first room's server");
+            let stranger_direct = run(&mut other, &status(&port, "--noproxy '*'"), wait, &cancel).await.unwrap();
+            assert_eq!(stranger_direct.output.trim(), "000", "not even directly");
+
+            let wide = run(&mut first, &serve("wide", "0.0.0.0"), wait, &cancel).await.unwrap();
+            let wide_port = wide.output.trim().to_string();
+            assert!(wide_port.parse::<u16>().is_ok(), "{}", wide.output);
+            let inside = run(&mut first, &status(&wide_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(inside.output.trim(), "200", "a server on every address is the room's own on loopback");
+            let across = run(&mut other, &status(&wide_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(across.output.trim(), "403", "and stays closed to another room");
+            if let Some(ip) = lan_ip() {
+                let lan = run(&mut first, &format!("curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 http://{ip}:{wide_port}/"), wait, &cancel).await.unwrap();
+                assert_eq!(lan.output.trim(), "403", "the own-port rule covers loopback only; the computer's network address stays the local network");
+            }
+
+            let taken = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let taken_port = taken.local_addr().unwrap().port();
+            let shadow = run(&mut first, &format!("python3 -u -m http.server {taken_port} --bind 0.0.0.0 > shadow.log 2>&1 & for i in $(seq 100); do grep -q Serving shadow.log && break; sleep 0.1; done; cat shadow.log"), wait, &cancel).await.unwrap();
+            assert!(shadow.output.contains("Serving"), "the room listens on every address of a port the owner holds on 127.0.0.1: {}", shadow.output);
+            let landed = run(&mut first, &status(&taken_port.to_string(), ""), wait, &cancel).await.unwrap();
+            assert_eq!(landed.output.trim(), "403", "a connection the kernel hands to the owner's more specific listener is dropped");
+            taken.set_nonblocking(true).unwrap();
+            let (mut stream, _) = taken.accept().expect("the proxy's connection waits in the owner's queue");
+            stream.set_nonblocking(false).unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+            let mut buf = [0u8; 64];
+            assert_eq!(std::io::Read::read(&mut stream, &mut buf).unwrap_or(0), 0, "and closed before a single byte reached it");
+
+            if std::process::Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) {
+                let script = "const h=require('http');const s=h.createServer((q,r)=>r.end('own')).listen(0,()=>{h.get('http://127.0.0.1:'+s.address().port+'/',res=>{let d='';res.on('data',c=>d+=c);res.on('end',()=>{console.log(d);s.close()})}).on('error',e=>{console.log(e.code);s.close()})})";
+                let node = run(&mut first, &format!("node -e \"{script}\""), wait, &cancel).await.unwrap();
+                assert_eq!(node.output.trim(), "own", "a Node test that starts its app on a free port and calls it works");
+            }
+        }
+
+        #[cfg(target_os = "linux")]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn on_linux_a_specter_room_reaches_the_servers_it_starts_and_no_other_local_port() {
+            let root = crate::testing::TempDir::new("room-ports");
+            assert!(super::super::super::room::available(), "bubblewrap and the relay must be available on Linux");
+            let socket = super::super::super::proxy::socket().await.unwrap();
+            let room_at = |name: &str| {
+                let (work, tmp) = (root.join(name).join("files"), root.join(name).join("tmp"));
+                for dir in [&work, &tmp] {
+                    std::fs::create_dir_all(dir).unwrap();
+                }
+                super::super::super::room::Room { work: super::super::super::real_path(&work), tmp: super::super::super::real_path(&tmp), proxy: super::super::super::room::RELAY_PORT, socket: Some(socket.clone()), full: false, limit_gb: 20 }
+            };
+            let (a, b) = (room_at("a"), room_at("b"));
+            let shape = |room: &super::super::super::room::Room| Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+            let mut first = spawn(&shape(&a), &a.tmp.join(".shell"), "one").unwrap();
+            let mut other = spawn(&shape(&b), &b.tmp.join(".shell"), "other").unwrap();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let wait = Duration::from_secs(60);
+            let owner = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let owner_port = owner.local_addr().unwrap().port().to_string();
+
+            let own = run(&mut first, &serve("own", "127.0.0.1"), wait, &cancel).await.unwrap();
+            let port = own.output.trim().to_string();
+            assert!(port.parse::<u16>().is_ok(), "the room starts a server on 127.0.0.1: {}", own.output);
+            let reached = run(&mut first, &status(&port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(reached.output.trim(), "200", "the room reaches its own server");
+            let held = run(&mut first, &status(&owner_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(held.output.trim(), "000", "a port held outside the room doesn't exist in the room's network");
+            let through = run(&mut first, &status(&owner_port, "--noproxy '' --proxy $HTTP_PROXY"), wait, &cancel).await.unwrap();
+            assert_eq!(through.output.trim(), "403", "and the proxy refuses it");
+            owner.set_nonblocking(true).unwrap();
+            assert!(owner.accept().is_err(), "the owner's service never saw a connection");
+            let stranger = run(&mut other, &status(&port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(stranger.output.trim(), "000", "another room can't reach the first room's server");
+
+            let wide = run(&mut first, &serve("wide", "0.0.0.0"), wait, &cancel).await.unwrap();
+            let wide_port: u16 = wide.output.trim().parse().unwrap_or_else(|_| panic!("{}", wide.output));
+            let inside = run(&mut first, &status(&wide_port.to_string(), ""), wait, &cancel).await.unwrap();
+            assert_eq!(inside.output.trim(), "200", "a server on every address is the room's own");
+            let across = run(&mut other, &status(&wide_port.to_string(), ""), wait, &cancel).await.unwrap();
+            assert_eq!(across.output.trim(), "000", "and stays closed to another room");
+            assert!(std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], wide_port)), Duration::from_secs(2)).is_err(), "and to the computer outside the room");
+            if let Some(ip) = lan_ip() {
+                assert!(std::net::TcpStream::connect_timeout(&std::net::SocketAddr::new(ip, wide_port), Duration::from_secs(2)).is_err(), "and to the network");
+            }
         }
 
         #[cfg(target_os = "linux")]
@@ -726,6 +895,29 @@ mod windows_tests {
         assert_ne!(direct.output.trim(), "0", "nothing goes out except through the proxy: {}", direct.output);
         let out = run(&mut shell, "curl.exe -s -o NUL -w '%{http_code}' --max-time 20 https://example.com/", wait, &cancel).await.unwrap();
         assert_eq!(out.output.trim(), "200", "the internet is reachable through the proxy: {}", out.output);
+        let owner = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let owner_port = owner.local_addr().unwrap().port();
+        let serve = r#"$l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0); $l.Start(); $global:own = $l.LocalEndpoint.Port; $global:ps = [powershell]::Create(); $null = $global:ps.AddScript({ param($l) while ($true) { $c = $l.AcceptTcpClient(); $s = $c.GetStream(); $r = [System.IO.StreamReader]::new($s); while ($true) { $line = $r.ReadLine(); if ([string]::IsNullOrEmpty($line)) { break } }; $b = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Length: 3`r`nConnection: close`r`n`r`nown"); $s.Write($b, 0, $b.Length); $c.Close() } }).AddArgument($l); $global:job = $global:ps.BeginInvoke(); $global:own"#;
+        let started = run(&mut shell, serve, wait, &cancel).await.unwrap();
+        let own_port = started.output.trim().to_string();
+        assert!(own_port.parse::<u16>().is_ok(), "the room starts a server on 127.0.0.1: {}", started.output);
+        let reached = run(&mut shell, &format!("curl.exe -s --max-time 10 http://127.0.0.1:{own_port}/"), wait, &cancel).await.unwrap();
+        assert_eq!(reached.output.trim(), "own", "the room reaches its own server through the proxy: {}", reached.output);
+        let direct = run(&mut shell, &format!("curl.exe -s -o NUL -w '%{{http_code}}' --max-time 5 --noproxy '*' http://127.0.0.1:{own_port}/"), wait, &cancel).await.unwrap();
+        assert_eq!(direct.output.trim(), "000", "the filters still close every direct local connection: {}", direct.output);
+        let held = run(&mut shell, &format!("curl.exe -s -o NUL -w '%{{http_code}}' --max-time 10 http://127.0.0.1:{owner_port}/"), wait, &cancel).await.unwrap();
+        assert_eq!(held.output.trim(), "403", "a port held outside the room is refused: {}", held.output);
+        owner.set_nonblocking(true).unwrap();
+        assert!(owner.accept().is_err(), "the owner's service never saw a connection");
+        let (other_work, other_tmp) = (root.join("b/files"), root.join("b/tmp"));
+        for dir in [&other_tmp, &other_tmp.join("AppData/Roaming"), &other_tmp.join("AppData/Local")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let second = super::super::room::Room { work: other_work.clone(), tmp: other_tmp.clone(), proxy: port, socket: None, full: false, limit_gb: 20 };
+        let mut stranger = spawn(&Shape { workspace: second.work.clone(), sandbox: true, network: true, room: Some(second.clone()) }, &second.tmp.join(".shell"), "stranger").unwrap();
+        let across = run(&mut stranger, &format!("curl.exe -s -o NUL -w '%{{http_code}}' --max-time 10 http://127.0.0.1:{own_port}/"), wait, &cancel).await.unwrap();
+        assert_eq!(across.output.trim(), "403", "another room can't reach the first room's server: {}", across.output);
+        drop(stranger);
         drop(shell);
         let gone = std::process::Command::new(&winbox).arg("remove").arg(&store).output().unwrap();
         assert!(gone.status.success(), "{}", String::from_utf8_lossy(&gone.stderr));

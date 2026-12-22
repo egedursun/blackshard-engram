@@ -2,6 +2,7 @@ pub mod checkpoints;
 pub mod files;
 pub mod jobs;
 pub mod made;
+pub mod ports;
 pub mod proxy;
 pub mod room;
 pub mod rules;
