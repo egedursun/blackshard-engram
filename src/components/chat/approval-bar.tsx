@@ -108,10 +108,10 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
       <InlineError message={action.error} className="px-3.5 pt-2.5" />
       <div className="flex flex-wrap items-center justify-end gap-2 px-3.5 py-3">
         {approval.suggestion && (approval.scope !== "pay" || payAmount !== null) && (
-          <Button size="sm" variant="ghost" className="mr-auto max-w-full min-w-0 text-muted-foreground" onClick={() => choose("always")} disabled={busy !== null} title={approval.scope === "pay" ? (payAmount !== null ? L.payAlwaysHint(payAmount) : undefined) : L.alwaysHint(approval.suggestion)}>
+          <Button size="sm" variant="ghost" className={cn("mr-auto max-w-full min-w-0 text-muted-foreground", approval.scope === "pay" && "max-md:h-auto max-md:min-h-11 max-md:basis-full max-md:justify-start max-md:px-2 max-md:py-2 max-md:whitespace-normal")} onClick={() => choose("always")} disabled={busy !== null} title={approval.scope === "pay" ? (payAmount !== null ? L.payAlwaysHint(payAmount) : undefined) : L.alwaysHint(approval.suggestion)}>
             {busy === "always" ? <Loader2 className="animate-spin" /> : <Always />}
             {approval.scope === "pay" ? (
-              <span className="truncate">{L.payAlways(payAmount ?? "")}</span>
+              <span className="text-left md:truncate">{L.payAlways(payAmount ?? "")}</span>
             ) : (
               <span className="truncate">
                 {L.always}: <span className="font-mono text-foreground/85">{approval.suggestion}</span>
