@@ -499,14 +499,16 @@ mod tests {
             sync(&client, &data).await.unwrap();
             let owner = Viewer::default();
             let (found, total) = search(&client, &data.profile_id, &owner, "yaz", 10, 0).await.unwrap();
-            assert_eq!((found.iter().map(|h| h.song_id.clone()).collect::<Vec<_>>(), total), (vec![mine.clone()], 1), "the owner's own chat sees only songs made without a speaker");
+            let mut both: Vec<String> = found.iter().map(|h| h.song_id.clone()).collect();
+            both.sort();
+            assert_eq!((both, total), (vec![mine.clone(), hers.clone()], 2), "outside the Collective the owner's chat hears every song the clone made");
             let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
             let (theirs, _) = search(&client, &data.profile_id, &ayse, "ninni", 10, 0).await.unwrap();
             assert_eq!(theirs.iter().map(|h| h.song_id.clone()).collect::<Vec<_>>(), vec![hers.clone()]);
             assert!(search(&client, &data.profile_id, &ayse, "yaz", 10, 0).await.unwrap().0.iter().all(|h| h.song_id == hers), "a Specter caller never finds the owner's songs");
             remove(&data, &data.conn().unwrap(), &mine).unwrap();
             sync(&client, &data).await.unwrap();
-            assert!(search(&client, &data.profile_id, &owner, "yaz", 10, 0).await.unwrap().0.is_empty(), "a deleted song leaves the index");
+            assert!(search(&client, &data.profile_id, &owner, "yaz", 10, 0).await.unwrap().0.iter().all(|h| h.song_id != mine), "a deleted song leaves the index");
         }
     }
 }
