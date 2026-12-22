@@ -41,6 +41,8 @@ pub enum ErrorCode {
     Maintenance,
     LicenseExpired,
     EngramLimitReached,
+    OffersUnsupported,
+    OfferClosed,
     #[serde(other)]
     Unknown,
 }
@@ -125,6 +127,8 @@ mod tests {
             (ErrorCode::PayoutBelowFee, "payout_below_fee"),
             (ErrorCode::LicenseExpired, "license_expired"),
             (ErrorCode::EngramLimitReached, "engram_limit_reached"),
+            (ErrorCode::OffersUnsupported, "offers_unsupported"),
+            (ErrorCode::OfferClosed, "offer_closed"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
@@ -139,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn an_older_app_reads_the_license_codes_as_unknown() {
+    fn an_older_app_reads_the_license_and_offer_codes_as_unknown() {
         #[derive(Deserialize, Debug, PartialEq)]
         #[serde(rename_all = "snake_case")]
         enum OlderCode {
@@ -151,7 +155,7 @@ mod tests {
         struct OlderBody {
             code: OlderCode,
         }
-        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached] {
+        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached, ErrorCode::OffersUnsupported, ErrorCode::OfferClosed] {
             let wire = serde_json::to_string(&ErrorBody::new(code)).unwrap();
             assert_eq!(serde_json::from_str::<OlderBody>(&wire).unwrap().code, OlderCode::Unknown);
         }
