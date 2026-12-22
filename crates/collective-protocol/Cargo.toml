@@ -1,6 +1,6 @@
 [package]
 name = "blackshard-collective-protocol"
-version = "0.17.0"
+version = "0.18.0"
 description = "The contract between BlackShard and Obsidian Collective."
 authors = ["Ege Dogan Dursun"]
 license = "Apache-2.0"

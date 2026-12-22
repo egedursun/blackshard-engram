@@ -163,6 +163,8 @@ pub struct Incoming {
     pub parts: u32,
     pub queued_at: i64,
     pub started: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

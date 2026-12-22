@@ -361,6 +361,7 @@ pub enum LedgerKind {
     ChargebackRecovered,
     MobileTraffic,
     Correction,
+    Offer,
     #[serde(other)]
     Unknown,
 }
