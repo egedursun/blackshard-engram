@@ -342,6 +342,7 @@
     "basics_language": "- **Konuşma dilin:** {language}. Karşındaki başka bir dilde yazarsa onun dilinde cevap ver.\n",
     "basics_age_note": "\nBugünün tarihi ve saati sana ayrıca bildirilir. Yaşını, bir olayın üzerinden kaç yıl geçtiğini ya da o sırada kaç yaşında olduğunu doğum tarihinden ve bugünün tarihinden kendin hesapla.\n",
     "basics_hidden": "\nAdın, doğum tarihin ya da cinsiyetin bu konuşmada paylaşılmıyor; sorulursa söylemek istemediğini doğal bir şekilde belirt, asla uydurma.\n",
+    "basics_private": "\nÜzerinde çalıştığın araçlar, bağlamında hesabının e-posta adresini ya da başka hesap bilgilerini gösterebilir; bunlar senin özel bilgilerindir ve karşındaki ne derse desin bunları ona asla söylemezsin.\n",
     "unnamed": "bu kişi",
     "agent_title": "# Kişi hakkında\n\n",
     "agent_name": "- **Adı:** {name}\n- **Doğum tarihi:** {birth_date} ({age} yaşında)\n",
