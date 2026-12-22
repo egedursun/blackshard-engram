@@ -232,6 +232,23 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     Ok(())
 }
 
+pub fn reply_turn_notice(conn: &rusqlite::Connection, session: &str, status: &str, reply: &str) -> Option<String> {
+    if status == "error" || reply.trim().is_empty() {
+        return None;
+    }
+    let kind: Option<String> = conn
+        .query_row("SELECT json_extract(content, '$.origin.kind') FROM chat_messages WHERE session_id = ?1 AND role = 'user' ORDER BY seq DESC LIMIT 1", rusqlite::params![session], |r| r.get(0))
+        .ok()
+        .flatten();
+    (kind.as_deref() == Some("collective_reply")).then(|| reply.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect())
+}
+
+pub fn after_reply_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, session: &str, status: &str, reply: &str) {
+    let Some(preview) = data.conn().ok().and_then(|c| reply_turn_notice(&c, session, status, reply)) else { return };
+    let name = app.try_state::<AppState>().and_then(|s| crate::commands::common::persona_of(&s, &data.profile_id).ok()).map(|p| p.name).unwrap_or_default();
+    crate::alerts::send(app, &data.profile_id, crate::alerts::Kind::Proactive, &name, &preview);
+}
+
 fn notice<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, text: &str) -> AppResult<()> {
     notice_in(app, data, &thread.session_id, &tracked.peer, &tracked.id, text)
 }
@@ -380,6 +397,24 @@ pub fn not_found() -> AppError {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_specter_reply_turn_tells_the_owner_and_nothing_else_does() {
+        let data = crate::testing::TempData::unique("reply-notice");
+        let conn = data.conn().unwrap();
+        let session = crate::chat::store::create_session(&conn, "Deniz", 1).unwrap().id;
+        let says = |origin: serde_json::Value, at: i64| crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &session, role: "user", content: &json!({ "text": "x", "origin": origin }), status: "done", parent_session: None, model: None, provider: None, now: at }).unwrap();
+        assert_eq!(reply_turn_notice(&conn, &session, "done", "hi"), None, "no user turn yet");
+        says(json!({ "kind": "collective_reply", "name": "Deniz" }), 2);
+        assert_eq!(reply_turn_notice(&conn, &session, "done", "Deniz'den   teklif\ngeldi.").as_deref(), Some("Deniz'den teklif geldi."));
+        assert_eq!(reply_turn_notice(&conn, &session, "error", "x"), None, "a failed turn has nothing to tell");
+        assert_eq!(reply_turn_notice(&conn, &session, "done", "  "), None);
+        assert_eq!(reply_turn_notice(&conn, &session, "done", &"a".repeat(400)).map(|p| p.chars().count()), Some(180));
+        says(serde_json::Value::Null, 3);
+        assert_eq!(reply_turn_notice(&conn, &session, "done", "hi"), None, "the owner's own message is not a reply from a Specter");
+    }
+
     mod integration {
         use super::super::*;
         use crate::collective::testkit::{self, Fake};

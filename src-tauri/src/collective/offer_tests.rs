@@ -885,6 +885,9 @@ mod integration {
         assert_eq!(agent_turn.origin.as_ref().unwrap()["offer"]["offer_id"].as_str(), Some(second.as_str()));
         assert_eq!(agent_turn.origin.as_ref().unwrap()["offer"]["spec"].as_str(), Some("Ajan için iş."));
         assert!(crate::chat::origin_note(agent_turn.origin.as_ref().unwrap()).contains("engram_offer_accept"), "the agent is told how to answer");
+        let hours = agent_turn.origin.as_ref().unwrap()["offer"]["delivery_hours"].as_i64().unwrap();
+        assert_eq!(agent_turn.origin.as_ref().unwrap()["offer"]["deadline_hours_after_acceptance"].as_i64(), Some(hours * collective_protocol::offers::DEADLINE_FACTOR), "the caller's agent knows the deadline it would get");
+        assert!(!crate::chat::origin_note(agent_turn.origin.as_ref().unwrap()).contains("reach_out (") && crate::chat::origin_note(agent_turn.origin.as_ref().unwrap()).contains("reach_out"), "the agent is told to answer here, not through reach_out");
         let view = offers::views_for(&w.caller.conn().unwrap(), &w.caller_id, &h2a).unwrap();
         assert_eq!(view.iter().map(|v| (v.id.as_str(), v.direction, v.peer.as_str())).collect::<Vec<_>>(), vec![(first.as_str(), "out", w.owner.id.as_str())]);
 
