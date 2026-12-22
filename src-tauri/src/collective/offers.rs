@@ -412,7 +412,20 @@ fn to_tell(data: &UserData, offer: &Offer) -> Option<(String, String)> {
     Some((thread.session_id, name))
 }
 
+fn stop_work(state: &AppState, data: &UserData, offer: &Offer) {
+    if offer.owner != data.profile_id || !matches!(offer.state, OfferState::Abandoned | OfferState::Refunded) {
+        return;
+    }
+    let Ok(conn) = data.conn() else { return };
+    let Ok(Some(thread)) = super::threads::thread(&conn, "in", &offer.caller, &offer.conversation) else { return };
+    let working = super::threads::tracked_in(&conn, &thread.session_id).unwrap_or_default().into_iter().any(|t| t.direction == "in" && t.state == "processing" && super::threads::chain_of_session(&conn, &thread.session_id).ok().flatten().is_some_and(|chain| super::threads::chain_ended(&conn, &chain)));
+    if working {
+        state.chat.stop(&thread.session_id);
+    }
+}
+
 async fn react<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, offer: &Offer, _before: OfferState) {
+    stop_work(state, data, offer);
     let Some((session, name)) = to_tell(data, offer) else { return };
     let price = super::format_credits(offer.price_micro);
     let text = match offer.state {

@@ -335,12 +335,26 @@ pub async fn extra<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
 pub async fn wake<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, text: String, files: Vec<String>, origin: Value) -> Option<AppResult<()>> {
     let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in")?;
     let state = app.state::<AppState>();
+    if data.conn().ok().and_then(|c| threads::chain_of_session(&c, session).ok().flatten().map(|chain| threads::chain_ended(&c, &chain))).unwrap_or(false) {
+        return Some(keep_quietly(app, data, &thread, &text, &files, &origin));
+    }
     let spent = data.conn().ok().and_then(|c| threads::chain_of_session(&c, session).ok().flatten().filter(|chain| threads::chain_capped(&c, chain)).map(|chain| threads::chain_tokens(&c, &chain).unwrap_or(0))).unwrap_or(0);
     if spent >= limits(data).engram_tokens {
         return Some(keep_for_later(app, &state, data, &thread, &text, &files, &origin).await);
     }
     let payload = json!({ "text": text, "files": files, "origin": origin });
     Some(start_owner_turn(app, data, session, thread.specters.clone(), Origin::Work, payload).await.map_err(talk::failure))
+}
+
+fn keep_quietly<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, thread: &Thread, text: &str, files: &[String], origin: &Value) -> AppResult<()> {
+    let (mut stored, _) = crate::chat::prepare_turn(data, &thread.session_id, text, files, None)?;
+    stored["origin"] = origin.clone();
+    let conn = data.conn()?;
+    let now = crate::commands::now_ms();
+    let kept = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "user", content: &stored, status: "done", parent_session: None, model: None, provider: None, now })?;
+    crate::chat::store::touch_session(&conn, &thread.session_id, now)?;
+    crate::chat::emit(app, &data.profile_id, &kept);
+    Ok(())
 }
 
 async fn keep_for_later<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, text: &str, files: &[String], origin: &Value) -> AppResult<()> {
@@ -541,7 +555,8 @@ async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tr
     for offer in &offered {
         let _ = super::offers::put_letter(&mut letter, offer);
     }
-    let silent = offered.is_empty() && (crate::chat::is_silent(&message.content) || (letter.head.text.trim().is_empty() && letter.files.is_empty()));
+    let ended = data.conn().ok().is_some_and(|c| threads::chain_ended(&c, &tracked.id));
+    let silent = ended || (offered.is_empty() && (crate::chat::is_silent(&message.content) || (letter.head.text.trim().is_empty() && letter.files.is_empty())));
     let (voice, face) = with_desk(&data.profile_id, |d| d.asked.remove(&tracked.id)).unwrap_or((false, false));
     if !silent && !letter.head.text.trim().is_empty() && (voice || face) {
         let owner = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();

@@ -265,6 +265,15 @@ pub fn offer_of_chain(conn: &Connection, chain: &str) -> AppResult<Option<String
     Ok(conn.query_row("SELECT offer FROM collective_messages WHERE id = ?1 AND direction = 'in'", params![chain], |r| r.get(0)).optional()?.flatten())
 }
 
+pub fn chain_ended(conn: &Connection, chain: &str) -> bool {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM collective_messages m JOIN collective_offers o ON o.id = m.offer WHERE m.id = ?1 AND m.direction = 'in' AND o.state IN ('abandoned', 'refunded'))",
+        params![chain],
+        |r| r.get::<_, bool>(0),
+    )
+    .unwrap_or(false)
+}
+
 pub fn chain_capped(conn: &Connection, chain: &str) -> bool {
     offer_of_chain(conn, chain).ok().flatten().is_none()
 }

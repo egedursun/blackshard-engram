@@ -964,6 +964,52 @@ mod live_offers {
             (json!({ "type": "tool", "id": format!("make-{}", made["offer_id"].as_str().unwrap()), "name": "engram_offer_make", "input": args, "status": "done", "result": made.to_string() }), made["offer_id"].as_str().unwrap().to_string())
         }
 
+        async fn caller_settled(&self, held: i64) -> collective_protocol::api::Balance {
+            let started = std::time::Instant::now();
+            loop {
+                let (balance, ledger) = super::super::setup::balance(&self.state, &self.caller.vault, 0).await.unwrap().unwrap();
+                if balance.reserved_micro == held {
+                    return balance;
+                }
+                let tracked = super::super::threads::tracked_conversation(&self.caller.conn().unwrap(), &self.owner.profile_id, "").unwrap_or_default();
+                let open: Vec<(String, String, i64, Option<i64>)> = self.caller.conn().unwrap().prepare("SELECT id, state, held_micro, charged_micro FROM collective_messages WHERE direction = 'out' ORDER BY created_at").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().filter_map(Result::ok).collect();
+                assert!(started.elapsed() < std::time::Duration::from_secs(90), "holds settle: {} held now, {held} expected; open messages {open:?}; {} tracked; ledger {:?}", balance.reserved_micro, tracked.len(), ledger.items.iter().take(8).map(|e| (e.kind, e.amount_micro, e.offer.clone())).collect::<Vec<_>>());
+                self.kick_caller();
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+        }
+
+        async fn finish_accepted_turns(&self) {
+            for sent in turns::sent().into_iter().filter(|s| s.origin.as_ref().is_some_and(|o| o["offer"]["id"].is_string())) {
+                let running = super::super::threads::tracked_by_chat(&self.owner.conn().unwrap(), &sent.reply).unwrap().is_some_and(|t| t.state == "processing");
+                if running {
+                    self.end_turn(&sent, vec![json!({ "type": "text", "text": "İşe başladım." })]).await;
+                }
+            }
+        }
+
+        async fn owner_turn_freeing_slots(&self, marker: &str) -> turns::Sent {
+            let started = std::time::Instant::now();
+            loop {
+                if let Some(sent) = turns::sent().into_iter().find(|s| s.text.contains(marker)) {
+                    crate::specters::set_session_selection(&self.owner.conn().unwrap(), &sent.session, Some(&["expert".to_string()])).unwrap();
+                    return sent;
+                }
+                assert!(started.elapsed() < std::time::Duration::from_secs(90), "timed out waiting for the owner's turn for {marker}");
+                self.finish_accepted_turns().await;
+                self.kick_owner();
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+        }
+
+        async fn offered(&self, marker: &str, spec: &str, price: f64) -> String {
+            let turn = self.owner_turn_freeing_slots(marker).await;
+            let (block, id) = self.offer(&turn.session, spec, price, 24).await;
+            self.end_turn(&turn, vec![block, json!({ "type": "text", "text": "Teklifimi gönderdim." })]).await;
+            self.seen_by_caller(&id, OfferState::Open).await;
+            id
+        }
+
         async fn seen_by_caller(&self, id: &str, state: OfferState) -> offers::Kept {
             let mut kept = None;
             settle(&format!("the caller to see {id} as {state:?}"), || self.kick_caller(), || {
@@ -1100,6 +1146,7 @@ mod live_offers {
         .await;
         let work = work.unwrap();
         assert_eq!((work.text.as_str(), work.session.as_str()), (spec, first.session.as_str()), "the clone gets the accepted spec in the same conversation");
+        assert_eq!(work.origin.as_ref().unwrap()["message"].as_str(), accepted.accept_message.as_deref(), "the owner's accepted turn is the message the caller follows");
         crate::specters::set_session_selection(&w.owner.conn().unwrap(), &work.session, Some(&["expert".to_string()])).unwrap();
         let (again, refused) = w.tool(&w.owner, &work.session, "engram_offer_make", json!({ "spec": "Bir iş daha", "price": 1, "delivery_hours": 1 })).await;
         assert!(!again && refused == crate::t!("core.collective.offers.errors.accepted_first", offer = id), "accepted work blocks a new offer: {refused}");
@@ -1150,6 +1197,46 @@ mod live_offers {
         let (owner_now, _) = super::super::setup::balance(&w.state, &w.owner.vault, 0).await.unwrap().unwrap();
         assert_eq!(owner_now.blocked_micro - owner_start.blocked_micro, owner_share(C) + owner_share(5 * C), "the owner's 80% of the reply and of the offer waits in the block");
         step("balances exact: caller charged reply + offer + traffic, owner 80% blocked");
+
+        let asked_again = "İkinci bir iş: belgeleri de güncelle.";
+        super::super::outgoing::send(&w.state, &w.caller, super::super::outgoing::Message { peer: &w.owner.profile_id, conversation: &thread.conversation, session: &h2a, kind: "h2a", specters: &thread.specters, price_micro: C, letter: &super::super::letters::Letter::text(asked_again), chat_message: None }).await.unwrap();
+        let second = w.owner_turn(asked_again).await;
+        let (block, gone) = w.offer(&second.session, "Belgeleri güncelle.", 5.0, 2).await;
+        w.end_turn(&second, vec![block, json!({ "type": "text", "text": "İkinci teklifim ekte." })]).await;
+        w.seen_by_caller(&gone, OfferState::Open).await;
+        let rest = w.caller_settled(caller_start.reserved_micro).await;
+        let (owner_before, _) = super::super::setup::balance(&w.state, &w.owner.vault, 0).await.unwrap().unwrap();
+        offers::accept(w.app.handle(), &w.state, &w.caller, offers::Accepting { id: &gone, by: collective_protocol::conversations::SentBy::Human, chain: None }).await.unwrap();
+        let mut taken = None;
+        settle("the second accepted turn", || w.kick_owner(), || {
+            taken = turns::sent().into_iter().find(|s| s.origin.as_ref().is_some_and(|o| o["offer"]["id"].as_str() == Some(gone.as_str())));
+            taken.is_some()
+        })
+        .await;
+        let taken = taken.unwrap();
+        super::super::outgoing::forget_session(&w.state, &w.caller, &h2a).await.unwrap();
+        w.seen_by_caller(&gone, OfferState::Abandoned).await;
+        assert_eq!(offers::refresh(w.app.handle(), &w.owner, &gone).await.unwrap().unwrap().state, OfferState::Abandoned, "the owner sees the caller walk away");
+        let cards = (offers::views_for(&w.caller.conn().unwrap(), &w.caller.profile_id, &h2a).unwrap(), offers::views_for(&w.owner.conn().unwrap(), &w.owner.profile_id, &taken.session).unwrap());
+        assert!(cards.0.iter().chain(cards.1.iter()).filter(|v| v.id == gone).all(|v| v.state == OfferState::Abandoned) && cards.0.iter().any(|v| v.id == gone) && cards.1.iter().any(|v| v.id == gone), "both cards read Vazgeçildi");
+        let woken = super::super::incoming::wake(w.app.handle(), &w.owner, &taken.session, "Arka plan işi bitti".into(), Vec::new(), json!({ "kind": "trigger" })).await;
+        assert!(matches!(woken, Some(Ok(()))));
+        assert!(!turns::sent().iter().any(|s| s.text == "Arka plan işi bitti"), "no further work turn runs for an abandoned offer");
+        let work_turns: i64 = w.owner.conn().unwrap().query_row("SELECT COUNT(*) FROM collective_messages WHERE session_id = ?1 AND origin = 'work'", rusqlite::params![taken.session], |r| r.get(0)).unwrap();
+        assert_eq!(work_turns, 0, "nothing is begun on the server for it either");
+        w.end_turn(&taken, vec![json!({ "type": "text", "text": "Arayan vazgeçti; durdum." })]).await;
+        let after_walk = w.caller_settled(caller_start.reserved_micro).await;
+        assert_eq!(rest.balance_micro - after_walk.balance_micro, 5 * C, "the caller who walked away pays the price and gets nothing back");
+        let (owner_after, owner_ledger) = super::super::setup::balance(&w.state, &w.owner.vault, 0).await.unwrap().unwrap();
+        assert_eq!(owner_after.blocked_micro - owner_before.blocked_micro, owner_share(5 * C), "the owner is paid 80% into the block");
+        let rows = |offer: &str| {
+            let mut rows: Vec<(LedgerKind, i64)> = owner_ledger.items.iter().filter(|e| e.offer.as_deref() == Some(offer)).map(|e| (e.kind, e.amount_micro)).collect();
+            rows.sort_by_key(|r| (format!("{:?}", r.0), r.1));
+            rows
+        };
+        assert!(!rows(&id).is_empty(), "the owner's ledger names the delivered offer: {:?}", owner_ledger.items);
+        assert_eq!(rows(&gone), rows(&id), "an abandoned offer pays the owner exactly as a delivered one at the same price");
+        step("after acceptance the caller deleted the Giden conversation: abandoned, owner paid as on delivery, caller not refunded, the clone's work stopped and both cards read abandoned");
 
         offers::set_pay_limit(&w.caller, 50 * C).unwrap();
         let (conversation, cheap, _) = w.offered_to_agent("Ajan işi bir", None, "Küçük bir iş.", 3.0).await;
@@ -1228,6 +1315,104 @@ mod live_offers {
         let after = settled().await;
         assert_eq!(after.balance_micro, before.balance_micro, "the caller is refunded in full: the price and the reply hold come back");
         step("the owner deleted the Gelen conversation after acceptance and the caller was refunded in full");
+
+        let (base, secret) = crate::serve::serve_for_test(w.app.handle().clone(), &w.caller).await;
+        let relay = crate::serve::stdio::Relay::new(&format!("{base}/mcp"), &secret);
+        relay.send(json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "dış istemci", "version": "1" } } })).await.expect("the bridge opens an MCP session");
+        relay.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+        let listed = relay.send(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await.unwrap();
+        let names: Vec<String> = listed["result"]["tools"].as_array().map(|t| t.iter().filter_map(|x| x["name"].as_str().map(str::to_string)).collect()).unwrap_or_default();
+        assert!(names.iter().any(|n| n == "engram_offer_accept") && names.iter().any(|n| n == "engram_offer_decline") && !names.iter().any(|n| n == "engram_offer_make" || n == "engram_offer_deliver"), "an MCP client answers offers but never makes them: {names:?}");
+        let mut next = 10;
+        let mut mcp = |name: &str, arguments: Value| {
+            next += 1;
+            json!({ "jsonrpc": "2.0", "id": next, "method": "tools/call", "params": { "name": name, "arguments": arguments } })
+        };
+        let answered = |v: &Value| (v["result"]["isError"] != json!(true) && v.get("error").is_none(), v["result"]["content"].as_array().map(|c| c.iter().filter_map(|x| x["text"].as_str()).collect::<Vec<_>>().join("\n")).unwrap_or_else(|| v.to_string()));
+        let contact = |marker: &str| json!({ "to": w.owner.profile_id, "specters": ["expert"], "message": marker, "price": 1, "new": true });
+        offers::set_pay_limit(&w.caller, 50 * C).unwrap();
+        let (ok, said) = answered(&relay.send(mcp("engram_contact", contact("MCP işi bir"))).await.unwrap());
+        assert!(ok, "{said}");
+        let first_mcp = w.offered("MCP işi bir", "MCP ile gelen iş.", 2.0).await;
+        let session = offers::get(&w.caller.conn().unwrap(), &first_mcp).unwrap().unwrap().session_id.unwrap();
+        assert!(crate::chat::store::get_session(&w.caller.conn().unwrap(), &session).unwrap().unwrap().title.contains("MCP"), "the offer lands in the MCP client's chat");
+        let before = w.asked.load(std::sync::atomic::Ordering::SeqCst);
+        let (ok, said) = answered(&relay.send(mcp("engram_offer_accept", json!({ "offer": first_mcp }))).await.unwrap());
+        assert!(ok && said.contains("accepted"), "under the limit an MCP agent accepts without asking: {said}");
+        assert_eq!(w.asked.load(std::sync::atomic::Ordering::SeqCst), before);
+        offers::set_pay_limit(&w.caller, C).unwrap();
+        let (ok, said) = answered(&relay.send(mcp("engram_contact", contact("MCP işi iki"))).await.unwrap());
+        assert!(ok, "{said}");
+        let dear_mcp = w.offered("MCP işi iki", "Pahalı MCP işi.", 4.0).await;
+        *w.choice.lock().unwrap() = Choice::Deny;
+        let (ok, said) = answered(&relay.send(mcp("engram_offer_accept", json!({ "offer": dear_mcp }))).await.unwrap());
+        assert!(!ok && said == crate::t!("core.collective.offers.errors.denied"), "over the limit the owner is asked for the remote agent too, and says no: {said}");
+        assert_eq!(w.asked.load(std::sync::atomic::Ordering::SeqCst), before + 1);
+        *w.choice.lock().unwrap() = Choice::Once;
+        let (ok, said) = answered(&relay.send(mcp("engram_offer_accept", json!({ "offer": dear_mcp }))).await.unwrap());
+        assert!(ok, "allowed, the MCP agent's acceptance goes through: {said}");
+        assert_eq!(offers::refresh(w.app.handle(), &w.owner, &dear_mcp).await.unwrap().unwrap().accepted_by.as_deref(), Some("agent"));
+        let (ok, said) = answered(&relay.send(mcp("engram_contact", contact("MCP işi üç"))).await.unwrap());
+        assert!(ok, "{said}");
+        let no_mcp = w.offered("MCP işi üç", "Reddedilecek MCP işi.", 2.0).await;
+        let (ok, said) = answered(&relay.send(mcp("engram_offer_decline", json!({ "offer": no_mcp }))).await.unwrap());
+        assert!(ok, "{said}");
+        assert_eq!(offers::refresh(w.app.handle(), &w.owner, &no_mcp).await.unwrap().unwrap().state, OfferState::Declined);
+        step("an MCP client through the stdio bridge accepted under the limit, was asked above it (denied, then allowed) and declined");
+
+        {
+            let mut settings = crate::chat::load_settings(&w.caller).unwrap();
+            settings.provider = crate::chat::Provider::Api;
+            settings.api_model = "test/model".into();
+            crate::chat::save_settings(&w.caller, settings).unwrap();
+        }
+        let http = reqwest::Client::new();
+        let mut models = Vec::new();
+        let complete = |tool: (&'static str, Value)| {
+            let caller = w.caller.profile_id.clone();
+            let (http, base, secret) = (http.clone(), base.clone(), secret.clone());
+            async move {
+                let model = crate::testing::MockModel::start(&caller, vec![crate::testing::MockModel::tool("t1", tool.0, tool.1), crate::testing::MockModel::text(&["Tamam."])], "4").await;
+                let answer = http.post(format!("{base}/v1/chat/completions")).bearer_auth(&secret).json(&json!({ "model": crate::serve::openai::MODEL_ID, "messages": [{ "role": "user", "content": "Collective'deki teklifle ilgilen." }] })).send().await.unwrap();
+                let status = answer.status();
+                let body: Value = answer.json().await.unwrap_or_default();
+                assert_eq!(status, 200, "{body}");
+                let results: Vec<String> = model.requests.lock().unwrap().iter().flat_map(|r| r["messages"].as_array().cloned().unwrap_or_default()).filter(|m| m["role"] == "tool").map(|m| m["content"].to_string()).collect();
+                (model, results.join("\n"))
+            }
+        };
+        offers::set_pay_limit(&w.caller, 50 * C).unwrap();
+        let (model, said) = complete(("engram_contact", contact("API işi bir"))).await;
+        models.push(model);
+        assert!(said.contains("sent"), "{said}");
+        let first_api = w.offered("API işi bir", "API ile gelen iş.", 2.0).await;
+        let before = w.asked.load(std::sync::atomic::Ordering::SeqCst);
+        let (model, said) = complete(("engram_offer_accept", json!({ "offer": first_api }))).await;
+        models.push(model);
+        assert!(said.contains("accepted"), "under the limit an API agent accepts without asking: {said}");
+        assert_eq!(w.asked.load(std::sync::atomic::Ordering::SeqCst), before);
+        offers::set_pay_limit(&w.caller, C).unwrap();
+        let (model, _) = complete(("engram_contact", contact("API işi iki"))).await;
+        models.push(model);
+        let dear_api = w.offered("API işi iki", "Pahalı API işi.", 4.0).await;
+        *w.choice.lock().unwrap() = Choice::Deny;
+        let (model, said) = complete(("engram_offer_accept", json!({ "offer": dear_api }))).await;
+        models.push(model);
+        assert!(said.contains(&crate::t!("core.collective.offers.errors.denied")), "over the limit the API agent's payment is asked about and refused: {said}");
+        assert_eq!(w.asked.load(std::sync::atomic::Ordering::SeqCst), before + 1);
+        assert_eq!(offers::refresh(w.app.handle(), &w.caller, &dear_api).await.unwrap().unwrap().state, OfferState::Open);
+        *w.choice.lock().unwrap() = Choice::Once;
+        let (model, said) = complete(("engram_offer_accept", json!({ "offer": dear_api }))).await;
+        models.push(model);
+        assert!(said.contains("accepted"), "{said}");
+        let (model, _) = complete(("engram_contact", contact("API işi üç"))).await;
+        models.push(model);
+        let no_api = w.offered("API işi üç", "Reddedilecek API işi.", 2.0).await;
+        let (model, said) = complete(("engram_offer_decline", json!({ "offer": no_api }))).await;
+        models.push(model);
+        assert!(said.contains("declined"), "{said}");
+        assert_eq!(offers::refresh(w.app.handle(), &w.owner, &no_api).await.unwrap().unwrap().state, OfferState::Declined);
+        step("an OpenAI-compatible API client's agent accepted under the limit, was asked above it (denied, then allowed) and declined");
 
         drop(w.app);
         for data in [&w.owner, &w.caller] {

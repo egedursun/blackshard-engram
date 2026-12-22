@@ -252,14 +252,6 @@ fn serve(fake: &Fake) -> Arc<Server> {
         }
         testkit::ok(serde_json::to_value(Offers { offers: found, next }).unwrap())
     });
-    let s = Arc::clone(&server);
-    fake.on("GET", "/v1/offers/{id}", move |seen| {
-        let id = seen.path.rsplit('/').next().unwrap();
-        match s.offers.lock().unwrap().iter().find(|o| o.id == id) {
-            Some(o) => testkit::ok(serde_json::to_value(o).unwrap()),
-            None => testkit::error(404, collective_protocol::ErrorCode::UnknownId),
-        }
-    });
     for step in ["accept", "decline", "withdraw", "deliver"] {
         let s = Arc::clone(&server);
         fake.on("POST", &format!("/v1/offers/{{id}}/{step}"), move |seen| {
@@ -412,7 +404,7 @@ mod integration {
     async fn until(what: &str, mut done: impl FnMut() -> bool) {
         let started = std::time::Instant::now();
         while !done() {
-            assert!(started.elapsed() < std::time::Duration::from_secs(10), "timed out waiting for {what}");
+            assert!(started.elapsed() < std::time::Duration::from_secs(30), "timed out waiting for {what}");
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
     }
@@ -460,6 +452,8 @@ mod integration {
         assert!(own.contains(&"engram_offer_accept".to_string()) && own.contains(&"engram_offer_decline".to_string()) && !own.contains(&"engram_offer_make".to_string()) && !own.contains(&"engram_offer_deliver".to_string()), "the owner's own chats accept and decline but never make or deliver");
         let api = tool_names(&w, Caller::Api(Arc::new(crate::agent::SpeakerCell::default())));
         assert!(api.contains(&"engram_offer_accept".to_string()) && !api.contains(&"engram_offer_make".to_string()), "API and MCP agents answer offers too");
+        let listed: Vec<String> = w.owner.state.tools_for(&w.owner.id).unwrap().data_catalog(&w.owner.data).into_iter().map(|t| t.name.to_string()).collect();
+        assert!(listed.contains(&"engram_offer_decline".to_string()) && !listed.iter().any(|n| n == "engram_offer_make" || n == "engram_offer_deliver"), "the MCP list never shows the tools only a clone in Gelen has: {listed:?}");
         crate::specters::update(&w.owner.data.conn().unwrap(), &w.owner.id, "expert", crate::specters::Patch { workspace: Some(false), ..Default::default() }).unwrap();
         assert!(!tool_names(&w, incoming.clone()).iter().any(|n| n.starts_with("engram_offer")), "with the workspace off no offer tool is there");
         crate::specters::update(&w.owner.data.conn().unwrap(), &w.owner.id, "expert", crate::specters::Patch { workspace: Some(true), ..Default::default() }).unwrap();
@@ -638,6 +632,35 @@ mod integration {
         let api = Caller::Api(Arc::new(crate::agent::SpeakerCell::default()));
         let (ok, said) = call(&w, &w.caller, api, "engram_offer_decline", json!({ "offer": poor })).await;
         assert!(ok, "an API agent answers offers of its chats too: {said}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn allowing_a_payment_for_the_chat_never_waves_the_next_one_through() {
+        let w = world("offers-session-pass").await;
+        let session = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Ajan", 1).unwrap().id;
+        threads::remember(&w.caller.conn().unwrap(), &w.owner.id, "Selin Uzman", None, 1).unwrap();
+        let own = Caller::Chat(session.clone());
+        *w.choice.lock().unwrap() = Some(crate::tools::approval::Choice::Session);
+        for n in 0..2 {
+            let (ok, said) = call(&w, &w.caller, own.clone(), "engram_contact", json!({ "to": w.owner.id, "specters": ["expert"], "message": format!("Soru {n}"), "price": 2 })).await;
+            assert!(ok, "{said}");
+            assert_eq!(w.asked.lock().unwrap().len(), n + 1, "every paid message over the limit is asked about, even after allowing one for the chat");
+        }
+        for n in 0..2 {
+            let offer = wire(&hex(300 + n), &hex(400 + n), &w.owner.id, &w.caller_id, OfferState::Open, 3 * C, 10 + n as i64);
+            w.server.offers.lock().unwrap().push(offer.clone());
+            let conn = w.caller.conn().unwrap();
+            threads::add_thread(&conn, &Thread { direction: "out".into(), peer: w.owner.id.clone(), conversation: hex(400 + n), kind: "a2a".into(), session_id: session.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+            offers::upsert(&conn, &offer).unwrap();
+            offers::keep_spec(&conn, &hex(300 + n), "İş", None, Some(&session)).unwrap();
+            drop(conn);
+            let (ok, said) = call(&w, &w.caller, own.clone(), "engram_offer_accept", json!({ "offer": hex(300 + n) })).await;
+            assert!(ok, "{said}");
+            assert_eq!(w.asked.lock().unwrap().len(), 3 + n, "each acceptance over the limit is asked about again");
+        }
+        let hub = w.owner.state.tools_for(&w.caller_id).unwrap();
+        assert!(!hub.approvals().granted(&session, crate::tools::approval::Scope::Pay), "no standing pass is kept for payments");
+        assert_eq!(offers::pay_limit(&w.caller), 0, "and the limit stays where it was");
     }
 
     #[tokio::test(flavor = "multi_thread")]

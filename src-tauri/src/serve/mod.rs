@@ -723,6 +723,19 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
 }
 
 #[cfg(test)]
+pub(crate) async fn serve_for_test<R: tauri::Runtime>(app: AppHandle<R>, data: &crate::user_data::UserData) -> (String, String) {
+    let secret = store::create_key(&data.conn().unwrap(), "Test istemcisi", store::KeyLimits { rate_limit: None, expires_at: None }, now_ms()).unwrap().secret;
+    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: Arc::new(Semaphore::new(MAX_CONCURRENT)), limiter: Arc::default(), port: 7911 };
+    let router = routes(Router::new(), store::Config { enabled: true, ..store::Config::default() }, ctx);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
+    });
+    (base, secret)
+}
+
+#[cfg(test)]
 mod tests {
     use super::{mcp_cost, rejects_sampling};
 

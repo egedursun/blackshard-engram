@@ -13,10 +13,6 @@ pub const FILE_MIME: &str = "application/json";
 pub mod paths {
     pub const OFFERS: &str = "/v1/offers";
 
-    pub fn offer(id: &str) -> String {
-        format!("{OFFERS}/{id}")
-    }
-
     pub fn accept(id: &str) -> String {
         format!("{OFFERS}/{id}/accept")
     }

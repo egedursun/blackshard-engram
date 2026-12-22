@@ -128,6 +128,7 @@ impl Approvals {
         lock(&self.pending).remove(&id);
         let outcome = match choice {
             Some(Choice::Once | Choice::Always) => Outcome::Allowed,
+            Some(Choice::Session) if scope == Scope::Pay => Outcome::Allowed,
             Some(Choice::Session) => {
                 lock(&self.grants).insert((session.to_string(), scope, subject.to_lowercase()));
                 Outcome::Allowed

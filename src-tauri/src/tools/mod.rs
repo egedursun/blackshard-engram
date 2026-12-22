@@ -744,6 +744,7 @@ impl Hub {
                 _ => true,
             },
             Owner::Documents if exposed.original == documents::FILE_SEND => matches!(caller, Caller::Mcp(_)),
+            Owner::Collective if collective::OFFERING.contains(&exposed.original.as_str()) => caller.session().is_some(),
             _ => true,
         }
     }
