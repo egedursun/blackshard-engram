@@ -890,6 +890,7 @@ mod live_offers {
         own_chat: String,
         choice: Arc<std::sync::Mutex<Choice>>,
         asked: Arc<std::sync::atomic::AtomicUsize>,
+        _models: Vec<crate::testing::MockModel>,
     }
 
     fn text_of(r: &rmcp::model::CallToolResult) -> String {
@@ -899,6 +900,10 @@ mod live_offers {
     fn json_in(text: &str) -> Value {
         let start = text.find('{').unwrap_or(0);
         serde_json::from_str(&text[start..]).unwrap_or(Value::Null)
+    }
+
+    fn step(what: &str) {
+        eprintln!("live_offers_round_trip ok: {what}");
     }
 
     async fn settle(what: &str, mut kick: impl FnMut(), mut done: impl FnMut() -> bool) {
@@ -962,7 +967,7 @@ mod live_offers {
         async fn seen_by_caller(&self, id: &str, state: OfferState) -> offers::Kept {
             let mut kept = None;
             settle(&format!("the caller to see {id} as {state:?}"), || self.kick_caller(), || {
-                kept = offers::get(&self.caller.conn().unwrap(), id).unwrap().filter(|k| k.state == state);
+                kept = offers::get(&self.caller.conn().unwrap(), id).unwrap().filter(|k| k.state == state && (state != OfferState::Open || k.spec.is_some()));
                 kept.is_some()
             })
             .await;
@@ -992,10 +997,24 @@ mod live_offers {
         }
     }
 
+    async fn member(state: &AppState, name: &str, password: &str, at: i64, models: &mut Vec<crate::testing::MockModel>) -> Arc<crate::user_data::UserData> {
+        let profile = state.create_profile(name, "1990-01-01", crate::profiles::Gender::Other, password, crate::i18n::Lang::Tr, at).unwrap();
+        let data = enter(state, &profile.id, password, at + 1);
+        models.push(crate::testing::MockModel::start(&profile.id, Vec::new(), "4").await);
+        let email = format!("offers-{}@example.test", &profile.id[..8]);
+        super::super::setup::new_credit_key(&profile.id, &email).await.unwrap();
+        super::super::setup::verify_credit_key(state, &data.vault, &code_from_mailpit(&email).await).await.unwrap();
+        super::super::setup::top_up(state, &data.vault, 200, None).await.unwrap();
+        super::super::setup::register(state, &data.vault, password).await.unwrap();
+        super::super::sync::run(state, Arc::clone(&data), quiet()).await.unwrap();
+        data
+    }
+
     async fn world(state: AppState) -> World {
         let password = "teklif-şifresi-1";
-        let owner = joined(&state, "Selin Teklifçi", password, 1).await;
-        let caller = joined(&state, "Mert Müşteri", password, 3).await;
+        let mut models = Vec::new();
+        let owner = member(&state, "Selin Teklifçi", password, 1, &mut models).await;
+        let caller = member(&state, "Mert Müşteri", password, 3, &mut models).await;
         {
             let conn = owner.conn().unwrap();
             crate::specters::update(&conn, &owner.profile_id, "expert", crate::specters::Patch { price_micro: Some(C), everyone: Some(true), workspace: Some(true), ..Default::default() }).unwrap();
@@ -1023,7 +1042,7 @@ mod live_offers {
             }
         });
         let own_chat = crate::chat::store::create_session(&caller.conn().unwrap(), "İş arıyorum", crate::commands::now_ms()).unwrap().id;
-        World { state, app, owner, caller, own_chat, choice, asked }
+        World { state, app, owner, caller, own_chat, choice, asked, _models: models }
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1037,7 +1056,7 @@ mod live_offers {
         std::env::set_var(super::super::client::ENV, server.trim_end_matches('/'));
         let (_dir, state) = fresh("offers-live");
         let w = world(state).await;
-        let caller_me = super::super::talk::Me::of(&w.state, &w.caller).unwrap();
+        step("both engrams joined Collective, funded and the owner's Expert is on with its workspace and a price");
         let owner_me = super::super::talk::Me::of(&w.state, &w.owner).unwrap();
         let (caller_start, _) = super::super::setup::balance(&w.state, &w.caller.vault, 0).await.unwrap().unwrap();
         let (owner_start, _) = super::super::setup::balance(&w.state, &w.owner.vault, 0).await.unwrap().unwrap();
@@ -1049,18 +1068,21 @@ mod live_offers {
         let asked = "Büyük bir iş: deponun testlerini düzeltir misin?";
         super::super::outgoing::send(&w.state, &w.caller, super::super::outgoing::Message { peer: &w.owner.profile_id, conversation: &thread.conversation, session: &h2a, kind: "h2a", specters: &thread.specters, price_micro: C, letter: &super::super::letters::Letter::text(asked), chat_message: None }).await.unwrap();
         let first = w.owner_turn(asked).await;
+        step("the caller's H2A message reached the owner's clone");
         let spec = "## Kapsam\nTestleri düzelt.\n\n## Teslim\nDüzeltilmiş dosyalar.";
         let price = 5.0;
         let (block, id) = w.offer(&first.session, spec, price, 2).await;
         let shown = offers::get(&w.owner.conn().unwrap(), &id).unwrap().unwrap();
         assert_eq!((shown.state, shown.price_micro, shown.delivery_hours, shown.spec.as_deref()), (OfferState::Open, 5 * C, 2, Some(spec)), "the owner keeps the offer with its spec");
         w.end_turn(&first, vec![block, json!({ "type": "text", "text": "Teklifim ekte." })]).await;
+        step("the clone made an offer with engram_offer_make and its reply went out sealed");
 
         let seen = w.seen_by_caller(&id, OfferState::Open).await;
         assert_eq!((seen.spec.as_deref(), seen.price_micro, seen.session_id.as_deref()), (Some(spec), 5 * C, Some(h2a.as_str())), "the caller reads the sealed offer");
         let card = offers::views_for(&w.caller.conn().unwrap(), &w.caller.profile_id, &h2a).unwrap();
         assert_eq!(card.iter().map(|o| (o.id.as_str(), o.direction, o.state)).collect::<Vec<_>>(), vec![(id.as_str(), "out", OfferState::Open)], "the Giden thread shows one open offer card");
         assert!(crate::chat::store::messages(&w.caller.conn().unwrap(), &h2a).unwrap().iter().any(|m| m.content["offer"].as_str() == Some(id.as_str())), "the reply that brought it carries the card");
+        step("the caller sees the offer card data in Giden");
 
         let accepted = offers::accept(w.app.handle(), &w.state, &w.caller, offers::Accepting { id: &id, by: collective_protocol::conversations::SentBy::Human, chain: None }).await.unwrap();
         assert_eq!((accepted.state, accepted.accepted_by.as_deref()), (OfferState::Accepted, Some("human")));
@@ -1068,6 +1090,7 @@ mod live_offers {
         assert!(deadline >= accepted.accepted_at.unwrap() + 4 * 3_600_000 - 5_000, "the deadline is twice the delivery time");
         let (holding, _) = super::super::setup::balance(&w.state, &w.caller.vault, 0).await.unwrap().unwrap();
         assert!(holding.reserved_micro >= 5 * C + collective_protocol::conversations::REPLY_TRAFFIC_HOLD_MICRO, "the price and a credit for the reply are held");
+        step("the person accepted; price and reply hold are reserved");
 
         let mut work = None;
         settle("the accepted-offer turn", || w.kick_owner(), || {
@@ -1082,6 +1105,7 @@ mod live_offers {
         assert!(!again && refused == crate::t!("core.collective.offers.errors.accepted_first", offer = id), "accepted work blocks a new offer: {refused}");
         let direct = offers::make(&owner_me, &collective_protocol::offers::OfferMake { id: super::super::talk::new_id(), conversation: thread.conversation.clone(), caller: w.caller.profile_id.clone(), specters: vec!["expert".into()], price_micro: C, delivery_hours: 1 }).await;
         assert_eq!(direct.err().and_then(|f| super::super::talk::code_of(&f)), Some(collective_protocol::ErrorCode::AlreadyStarted), "the server refuses it too");
+        step("the accepted turn arrived with the spec; a second offer is refused by the app and the server");
 
         let file = crate::chat::attach(&w.owner, &work.session, "rapor.md", "text/markdown", "# Rapor\nTestler geçti.".as_bytes()).unwrap().id;
         let (ok, said) = w.tool(&w.owner, &work.session, "engram_offer_deliver", json!({ "message": "İş tamam, rapor ekte.", "files": [file] })).await;
@@ -1101,10 +1125,15 @@ mod live_offers {
         assert_eq!(delivery.content["attachments"].as_array().map(|a| a.len()), Some(1), "the delivery brings its file");
         let view = offers::views_for(&w.caller.conn().unwrap(), &w.caller.profile_id, &h2a).unwrap().into_iter().find(|o| o.id == id).unwrap();
         assert_eq!(view.delivery_chat.as_deref(), Some(delivery.id.as_str()), "the card links to the delivery message");
+        step("delivered with an attachment; the caller has the delivery message and the card links to it");
 
         let started = std::time::Instant::now();
-        while super::super::setup::balance(&w.state, &w.caller.vault, 0).await.unwrap().unwrap().0.reserved_micro != 0 {
-            assert!(started.elapsed() < std::time::Duration::from_secs(90), "every hold settles once the turns finish");
+        loop {
+            let now = super::super::setup::balance(&w.state, &w.caller.vault, 0).await.unwrap().unwrap().0;
+            if now.reserved_micro == caller_start.reserved_micro {
+                break;
+            }
+            assert!(started.elapsed() < std::time::Duration::from_secs(90), "every hold settles once the turns finish: {} held now, {} at the start", now.reserved_micro, caller_start.reserved_micro);
             w.kick_caller();
             tokio::time::sleep(std::time::Duration::from_millis(400)).await;
         }
@@ -1120,6 +1149,7 @@ mod live_offers {
         assert!(named.items.iter().any(|i| i.kind == LedgerKind::Offer && i.person.as_deref() == Some("Selin Teklifçi")), "the row names the other party");
         let (owner_now, _) = super::super::setup::balance(&w.state, &w.owner.vault, 0).await.unwrap().unwrap();
         assert_eq!(owner_now.blocked_micro - owner_start.blocked_micro, owner_share(C) + owner_share(5 * C), "the owner's 80% of the reply and of the offer waits in the block");
+        step("balances exact: caller charged reply + offer + traffic, owner 80% blocked");
 
         offers::set_pay_limit(&w.caller, 50 * C).unwrap();
         let (conversation, cheap, _) = w.offered_to_agent("Ajan işi bir", None, "Küçük bir iş.", 3.0).await;
@@ -1134,6 +1164,7 @@ mod live_offers {
         let (no, why) = w.tool(&w.owner, &turn.session, "engram_offer_make", json!({ "spec": "Yeni iş", "price": 1, "delivery_hours": 1 })).await;
         assert!(!no && why.contains(&cheap), "an accepted offer refuses another one in its conversation: {why}");
         w.end_turn(&turn, vec![json!({ "type": "text", "text": "Önce işi bitireyim." })]).await;
+        step("agent accepted under the limit without asking; accepted work refuses another offer");
 
         offers::set_pay_limit(&w.caller, C).unwrap();
         let (_, denied, _) = w.offered_to_agent("Ajan işi iki", None, "Pahalı bir iş.", 4.0).await;
@@ -1142,29 +1173,61 @@ mod live_offers {
         let (ok, said) = w.tool(&w.caller, &w.own_chat, "engram_offer_accept", json!({ "offer": denied })).await;
         assert!(!ok && said == crate::t!("core.collective.offers.errors.denied"), "over the limit the owner is asked and says no: {said}");
         assert_eq!(w.asked.load(std::sync::atomic::Ordering::SeqCst), before + 1);
-        assert_eq!(offers::fetch(&caller_me, &denied).await.unwrap().state, OfferState::Open, "a refused payment leaves the offer open");
+        assert_eq!(offers::refresh(w.app.handle(), &w.caller, &denied).await.unwrap().unwrap().state, OfferState::Open, "a refused payment leaves the offer open");
         *w.choice.lock().unwrap() = Choice::Once;
         let (ok, said) = w.tool(&w.caller, &w.own_chat, "engram_offer_accept", json!({ "offer": denied })).await;
         assert!(ok, "asked again, the owner allows it: {said}");
         assert_eq!(w.asked.load(std::sync::atomic::Ordering::SeqCst), before + 2);
         assert_eq!(offers::pay_limit(&w.caller), C, "allowing once doesn't change the limit");
+        step("above the limit the owner was asked: denied left it open, allowed accepted it");
 
         let (_, declined, _) = w.offered_to_agent("Ajan işi üç", None, "Reddedilecek iş.", 2.0).await;
         let (ok, said) = w.tool(&w.caller, &w.own_chat, "engram_offer_decline", json!({ "offer": declined })).await;
         assert!(ok, "{said}");
-        assert_eq!(offers::fetch(&owner_me, &declined).await.unwrap().state, OfferState::Declined, "the owner sees the decline");
+        assert_eq!(offers::refresh(w.app.handle(), &w.owner, &declined).await.unwrap().unwrap().state, OfferState::Declined, "the owner sees the decline");
         assert_eq!(offers::get(&w.caller.conn().unwrap(), &declined).unwrap().unwrap().declined_by.as_deref(), Some("agent"));
+        step("the agent declined an offer");
 
         let (_, pulled, _) = w.offered_to_agent("Ajan işi dört", None, "Geri çekilecek iş.", 2.0).await;
         offers::withdraw(w.app.handle(), &w.state, &w.owner, &pulled).await.unwrap();
         w.seen_by_caller(&pulled, OfferState::Withdrawn).await;
         settle("the agent to hear of the withdrawal", || w.kick_caller(), || turns::sent().iter().any(|s| s.session == w.own_chat && s.origin.as_ref().is_some_and(|o| o["kind"] == "collective_offer" && o["offer"].as_str() == Some(pulled.as_str())))).await;
+        step("the owner withdrew an open offer and the agent heard of it");
 
         let (conversation, older, _) = w.offered_to_agent("Ajan işi beş", None, "İlk teklif.", 2.0).await;
         let (_, newer, _) = w.offered_to_agent("Ajan işi beş, pazarlık", Some(&conversation), "Daraltılmış teklif.", 1.5).await;
         w.seen_by_caller(&older, OfferState::Withdrawn).await;
         assert_eq!(offers::get(&w.caller.conn().unwrap(), &newer).unwrap().unwrap().state, OfferState::Open, "a second offer supersedes the open one");
         assert!(!turns::sent().iter().any(|s| s.origin.as_ref().is_some_and(|o| o["kind"] == "collective_offer" && o["offer"].as_str() == Some(older.as_str()))), "a superseded offer needs no separate note");
+        step("a second offer superseded the open one");
+
+        offers::set_pay_limit(&w.caller, 50 * C).unwrap();
+        let (_, doomed, doomed_turn) = w.offered_to_agent("Ajan işi altı", None, "Silinecek iş.", 3.0).await;
+        let still_held = caller_start.reserved_micro + 3 * C + 4 * C + 2 * collective_protocol::conversations::REPLY_TRAFFIC_HOLD_MICRO;
+        let settled = || async {
+            let started = std::time::Instant::now();
+            loop {
+                let (balance, _) = super::super::setup::balance(&w.state, &w.caller.vault, 0).await.unwrap().unwrap();
+                if balance.reserved_micro == still_held {
+                    return balance;
+                }
+                assert!(started.elapsed() < std::time::Duration::from_secs(90), "only the two accepted agent offers stay held: {} held now, {still_held} expected", balance.reserved_micro);
+                w.kick_caller();
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+        };
+        let before = settled().await;
+        let (ok, said) = w.tool(&w.caller, &w.own_chat, "engram_offer_accept", json!({ "offer": doomed })).await;
+        assert!(ok, "{said}");
+        let (held, _) = super::super::setup::balance(&w.state, &w.caller.vault, 0).await.unwrap().unwrap();
+        assert!(held.reserved_micro >= 3 * C, "the price is held");
+        super::super::outgoing::forget_session(&w.state, &w.owner, &doomed_turn.session).await.unwrap();
+        assert!(super::super::load(&w.state, &w.owner.profile_id).dropped_pending.is_empty(), "the server took the drop at once");
+        assert_eq!(offers::refresh(w.app.handle(), &w.owner, &doomed).await.unwrap().unwrap().state, OfferState::Refunded, "deleting the Gelen conversation after acceptance refunds on the server");
+        w.seen_by_caller(&doomed, OfferState::Refunded).await;
+        let after = settled().await;
+        assert_eq!(after.balance_micro, before.balance_micro, "the caller is refunded in full: the price and the reply hold come back");
+        step("the owner deleted the Gelen conversation after acceptance and the caller was refunded in full");
 
         drop(w.app);
         for data in [&w.owner, &w.caller] {
@@ -1172,5 +1235,6 @@ mod live_offers {
             super::super::open::open(&id, "teklif-şifresi-1", false).await.unwrap();
             assert!(super::super::open::delete(&w.state, &id).await.unwrap() >= 1, "the test removes the engrams it made");
         }
+        step("both engrams were removed from the server");
     }
 }

@@ -171,6 +171,10 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
             let _ = super::presence::send_pending(&client, &super::client::Signer { id: &me.id, key: &me.key }, &state, data).await;
         }
     }
+    if !local.dropped_pending.is_empty() {
+        super::outgoing::flush_dropped(&state, data).await;
+        super::offers::kick(app, Arc::clone(data));
+    }
     let waiting = talk::inbox(&me).await.unwrap_or_default();
     if waiting.iter().any(|m| m.offer.is_some()) || data.conn().is_ok_and(|c| super::offers::any_live(&c)) {
         super::offers::kick(app, Arc::clone(data));

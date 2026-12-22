@@ -89,6 +89,15 @@ pub struct Local {
     pub admin_locks: Vec<collective_protocol::api::SpecterLock>,
     #[serde(default)]
     pub suspension: Option<collective_protocol::api::Suspension>,
+    #[serde(default)]
+    pub dropped_pending: Vec<DroppedConversation>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DroppedConversation {
+    pub peer: String,
+    pub conversation: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -400,6 +409,9 @@ pub fn spawn_scheduler<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
                 let local = load(&state, &profile);
                 if local.started {
                     online::ensure(&app, &profile);
+                    if !local.dropped_pending.is_empty() {
+                        incoming::kick(&app, std::sync::Arc::clone(&runtime.data));
+                    }
                     if !offers::synced_once(&profile) || runtime.data.conn().is_ok_and(|c| offers::any_live(&c)) {
                         offers::kick(&app, std::sync::Arc::clone(&runtime.data));
                     }

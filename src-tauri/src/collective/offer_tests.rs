@@ -845,7 +845,7 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn the_owner_withdraws_an_open_offer_and_deleting_the_conversation_withdraws_what_is_live() {
+    async fn the_owner_withdraws_an_open_offer_and_deleting_the_gelen_conversation_refunds_an_accepted_one() {
         let w = world("offers-withdraw").await;
         let id = hex(70);
         let open = wire(&id, CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Open, C, 5);
@@ -857,10 +857,45 @@ mod integration {
         let gone = offers::withdraw(w.app.handle(), &w.owner.state, &w.owner.data, &id).await.unwrap();
         assert_eq!(gone.state, OfferState::Withdrawn);
         assert!(offers::withdraw(w.app.handle(), &w.owner.state, &w.owner.data, &id).await.unwrap_err().to_string() == crate::t!("core.collective.offers.errors.not_open"));
-        let live = wire(&hex(71), CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Open, C, 6);
-        w.server.offers.lock().unwrap().push(live.clone());
-        offers::upsert(&w.owner.data.conn().unwrap(), &live).unwrap();
-        crate::collective::outgoing::forget_session(&w.owner.state, &w.owner.data, &w.incoming).await.unwrap();
-        assert_eq!(w.fake.seen("POST", &collective_protocol::offers::paths::withdraw(&hex(71))).len(), 1, "deleting an incoming conversation withdraws its live offer");
+        let mut accepted = wire(&hex(71), CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Accepted, 6 * C, 6);
+        accepted.accepted_at = Some(6);
+        accepted.deadline_at = Some(crate::commands::now_ms() + 3_600_000);
+        let open = wire(&hex(72), OTHER, &w.owner.id, &w.caller_id, OfferState::Open, C, 6);
+        w.server.offers.lock().unwrap().extend([accepted.clone(), open.clone()]);
+        for offer in [&accepted, &open] {
+            offers::upsert(&w.owner.data.conn().unwrap(), offer).unwrap();
+        }
+        let gelen = w.incoming.clone();
+        w.fake.fail("DELETE", "/v1/inbox/{sender}/{conversation}", 503, collective_protocol::ErrorCode::Maintenance);
+        crate::collective::outgoing::forget_session(&w.owner.state, &w.owner.data, &gelen).await.unwrap();
+        let path = collective_protocol::conversations::paths::inbox_conversation(&w.caller_id, CONVERSATION);
+        assert_eq!(w.fake.seen("DELETE", &path).len(), 1, "deleting a Gelen conversation drops it on the server");
+        assert_eq!(crate::collective::load(&w.owner.state, &w.owner.id).dropped_pending, vec![crate::collective::DroppedConversation { peer: w.caller_id.clone(), conversation: CONVERSATION.into() }], "a drop the server couldn't take waits to be sent again");
+        assert_eq!(offers::get(&w.owner.data.conn().unwrap(), &hex(71)).unwrap().unwrap().state, OfferState::Accepted, "nothing changes before the server says so");
+        let s = Arc::clone(&w.server);
+        w.fake.on("DELETE", "/v1/inbox/{sender}/{conversation}", move |seen| {
+            let conversation = seen.path.rsplit('/').next().unwrap().to_string();
+            let now = s.tick();
+            for offer in s.offers.lock().unwrap().iter_mut().filter(|o| o.conversation == conversation && o.state.is_live()) {
+                offer.state = if offer.state == OfferState::Accepted { OfferState::Refunded } else { OfferState::Withdrawn };
+                offer.updated_at = now;
+            }
+            (204, Vec::new())
+        });
+        crate::collective::incoming::kick(w.app.handle(), Arc::clone(&w.owner.data));
+        until("the drop to be sent again", || w.fake.seen("DELETE", &path).len() == 2 && crate::collective::load(&w.owner.state, &w.owner.id).dropped_pending.is_empty()).await;
+        until("the mirror to follow the server", || offers::get(&w.owner.data.conn().unwrap(), &hex(71)).unwrap().unwrap().state == OfferState::Refunded).await;
+        assert_eq!(offers::get(&w.owner.data.conn().unwrap(), &hex(72)).unwrap().unwrap().state, OfferState::Open, "another conversation's offer stays");
+        assert!(w.fake.seen("POST", &collective_protocol::offers::paths::withdraw(&hex(71))).is_empty(), "the drop closes the offers; no withdraw is needed");
+        offers::upsert(&w.caller.conn().unwrap(), &accepted).unwrap();
+        offers::sync(w.app.handle(), &w.caller).await.unwrap();
+        let refunded = offers::get(&w.caller.conn().unwrap(), &hex(71)).unwrap().unwrap();
+        assert_eq!(refunded.state, OfferState::Refunded, "the caller sees the refund after sync");
+        assert_eq!(offers::view(&w.caller.conn().unwrap(), &w.caller_id, refunded).refunded_micro, Some(6 * C), "in full");
+        w.fake.fail("DELETE", "/v1/inbox/{sender}/{conversation}", 404, collective_protocol::ErrorCode::UnknownId);
+        let other = crate::chat::store::create_session(&w.owner.data.conn().unwrap(), "Başka", 1).unwrap().id;
+        threads::add_thread(&w.owner.data.conn().unwrap(), &Thread { direction: "in".into(), peer: w.caller_id.clone(), conversation: OTHER.into(), kind: "in".into(), session_id: other.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+        crate::collective::outgoing::forget_session(&w.owner.state, &w.owner.data, &other).await.unwrap();
+        assert!(crate::collective::load(&w.owner.state, &w.owner.id).dropped_pending.is_empty(), "a drop the server refuses for good isn't retried");
     }
 }

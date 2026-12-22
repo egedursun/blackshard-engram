@@ -310,30 +310,53 @@ pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()
     threads::set_state(&*data.conn()?, id, "cancelled", Some("cancelled"), crate::commands::now_ms())
 }
 
-async fn withdraw_offers_of(state: &AppState, data: &UserData, session: &str) {
-    let live: Vec<String> = data
-        .conn()
-        .ok()
-        .and_then(|c| {
-            let thread = threads::thread_of_session(&c, session).ok().flatten().filter(|t| t.direction == "in")?;
-            super::offers::in_conversation(&c, &thread.conversation).ok()
-        })
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|o| o.owner == data.profile_id && o.state.is_live())
-        .map(|o| o.id)
-        .collect();
-    if live.is_empty() {
-        return;
-    }
-    let Ok(me) = Me::of(state, data) else { return };
-    for id in live {
-        let _ = super::offers::withdraw_on_server(&me, &id).await;
+fn retried(fail: &super::client::Fail) -> bool {
+    match fail {
+        super::client::Fail::App(_) => true,
+        super::client::Fail::Api(body) => matches!(body.code, ErrorCode::Maintenance | ErrorCode::RateLimited | ErrorCode::InsufficientBalance | ErrorCode::CreditKeyRotated | ErrorCode::Unknown),
     }
 }
 
+async fn drop_on_server(state: &AppState, data: &UserData, dropped: &super::DroppedConversation) -> bool {
+    let me = match Me::of(state, data) {
+        Ok(me) => me,
+        Err(_) => return !super::load(state, &data.profile_id).started,
+    };
+    match talk::drop_incoming(&me, &dropped.peer, &dropped.conversation).await {
+        Ok(()) => true,
+        Err(fail) => !retried(&fail),
+    }
+}
+
+async fn drop_incoming(state: &AppState, data: &UserData, session: &str) {
+    let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in" && t.kind == "in");
+    let Some(thread) = thread else { return };
+    let dropped = super::DroppedConversation { peer: thread.peer, conversation: thread.conversation };
+    if drop_on_server(state, data, &dropped).await {
+        return;
+    }
+    let mut local = super::load(state, &data.profile_id);
+    if !local.dropped_pending.contains(&dropped) {
+        local.dropped_pending.push(dropped);
+    }
+    let _ = super::save(state, &data.profile_id, &local);
+}
+
+pub async fn flush_dropped(state: &AppState, data: &UserData) {
+    let waiting = super::load(state, &data.profile_id).dropped_pending;
+    let mut kept = Vec::new();
+    for dropped in waiting {
+        if !drop_on_server(state, data, &dropped).await {
+            kept.push(dropped);
+        }
+    }
+    let mut local = super::load(state, &data.profile_id);
+    local.dropped_pending.retain(|d| kept.contains(d));
+    let _ = super::save(state, &data.profile_id, &local);
+}
+
 pub async fn forget_session(state: &AppState, data: &UserData, session: &str) -> AppResult<()> {
-    withdraw_offers_of(state, data, session).await;
+    drop_incoming(state, data, session).await;
     let conversations: Vec<(String, String)> = {
         let conn = data.conn()?;
         let mut stmt = conn.prepare("SELECT DISTINCT peer, conversation FROM collective_threads WHERE session_id = ?1 AND direction = 'out'")?;
@@ -366,8 +389,9 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn deleting_a_conversation_never_touches_the_callers_queue_and_cancels_only_what_this_profile_sent() {
+        async fn deleting_a_conversation_tells_the_server_only_for_a_gelen_thread_and_cancels_only_what_this_profile_sent() {
             let fake = Fake::current().await;
+            fake.json("DELETE", "/v1/inbox/{sender}/{conversation}", serde_json::Value::Null);
             let p = testkit::profile("forget-session");
             crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
             let caller = "c".repeat(32);
@@ -376,16 +400,19 @@ mod tests {
                 threads::add_thread(&p.data.conn().unwrap(), &thread("in", kind, &caller, &conversation.repeat(16), &session)).unwrap();
                 forget_session(&p.state, &p.data, &session).await.unwrap();
             }
-            assert!(fake.all().is_empty(), "an incoming conversation is deleted only here: {:?}", fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect::<Vec<_>>());
+            let told: Vec<String> = fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect();
+            assert_eq!(told, [format!("DELETE {}", collective_protocol::conversations::paths::inbox_conversation(&caller, &"12".repeat(16)))], "only a Gelen conversation is dropped on the server, so its offers close; the caller's queue is never cancelled from here");
+            assert!(crate::collective::load(&p.state, &p.id).dropped_pending.is_empty());
+            let before = fake.all().len();
 
             let out = crate::chat::store::create_session(&p.data.conn().unwrap(), "giden", 2).unwrap().id;
             let conversation = "ab".repeat(16);
             threads::add_thread(&p.data.conn().unwrap(), &thread("out", "a2a", &caller, &conversation, &out)).unwrap();
             fake.json("DELETE", "/v1/conversations/{id}", serde_json::Value::Null);
             forget_session(&p.state, &p.data, &out).await.unwrap();
-            let sent: Vec<String> = fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect();
+            let sent: Vec<String> = fake.all().iter().skip(before).map(|s| format!("{} {}", s.method, s.path)).collect();
             assert_eq!(sent, [format!("DELETE /v1/conversations/{conversation}")]);
-            assert!(fake.all().iter().all(|s| !s.path.starts_with(collective_protocol::conversations::paths::INBOX)));
+            assert!(fake.all().iter().skip(before).all(|s| !s.path.starts_with(collective_protocol::conversations::paths::INBOX)), "deleting an outgoing conversation never drops anything from an inbox");
         }
     
         fn event(id: i64, message: &str, conversation: &str, with: &str, happened: Happened) -> serde_json::Value {

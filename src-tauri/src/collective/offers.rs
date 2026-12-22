@@ -208,10 +208,6 @@ pub async fn make(me: &Me, ask: &OfferMake) -> Result<Offer, Fail> {
     Client::new()?.signed(&signer(me), Method::POST, paths::OFFERS, Some(ask)).await
 }
 
-pub async fn fetch(me: &Me, id: &str) -> Result<Offer, Fail> {
-    Client::new()?.signed::<(), _>(&signer(me), Method::GET, &paths::offer(id), None).await
-}
-
 pub async fn page(me: &Me, since: i64) -> Result<Offers, Fail> {
     Client::new()?.signed::<(), _>(&signer(me), Method::GET, &format!("{}?since={since}", paths::OFFERS), None).await
 }
@@ -388,13 +384,7 @@ pub async fn sync<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -
 }
 
 pub async fn refresh<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, id: &str) -> AppResult<Option<Kept>> {
-    let Some(state) = app.try_state::<AppState>() else { return Ok(None) };
-    let me = Me::of(&state, data)?;
-    let offer = fetch(&me, id).await.map_err(failure)?;
-    let before = upsert(&*data.conn()?, &offer)?;
-    if let Some(before) = before {
-        react(app, &state, data, &offer, before).await;
-    }
+    sync(app, data).await?;
     crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
     get(&*data.conn()?, id)
 }
@@ -671,11 +661,7 @@ pub async fn accept<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, dat
     let known = get(&*data.conn()?, ask.id)?;
     let kept = match known {
         Some(kept) => kept,
-        None => {
-            let offer = fetch(&me, ask.id).await.map_err(failure)?;
-            upsert(&*data.conn()?, &offer)?;
-            get(&*data.conn()?, ask.id)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.offers.errors.unknown")))?
-        }
+        None => refresh(app, data, ask.id).await?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.offers.errors.unknown")))?,
     };
     if kept.caller != me.id {
         return Err(AppError::Validation(crate::t!("core.collective.offers.errors.not_yours")));
@@ -748,18 +734,14 @@ pub async fn withdraw<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, d
 }
 
 pub async fn received<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, letter: &OfferLetter, owner: &str, conversation: &str, reply: &str, session: &str) -> Option<Kept> {
-    let state = app.try_state::<AppState>()?;
-    let me = Me::of(&state, data).ok()?;
-    let offer = fetch(&me, &letter.id).await.ok()?;
-    if offer.owner != owner || offer.conversation != conversation || offer.caller != me.id {
+    let _ = sync(app, data).await;
+    let conn = data.conn().ok()?;
+    let offer = get(&conn, &letter.id).ok().flatten()?;
+    if offer.owner != owner || offer.conversation != conversation || offer.caller != data.profile_id {
         return None;
     }
-    {
-        let conn = data.conn().ok()?;
-        upsert(&conn, &offer).ok()?;
-        keep_spec(&conn, &offer.id, &letter.spec, Some(reply), Some(session)).ok()?;
-    }
-    get(&*data.conn().ok()?, &offer.id).ok().flatten()
+    keep_spec(&conn, &offer.id, &letter.spec, Some(reply), Some(session)).ok()?;
+    get(&conn, &offer.id).ok().flatten()
 }
 
 pub fn agent_view(kept: &Kept) -> Value {
