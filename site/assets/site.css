@@ -1785,6 +1785,7 @@ button {
 }
 
 .field input,
+.field select,
 .field textarea {
   width: 100%;
   padding: 13px 15px;
@@ -1798,6 +1799,15 @@ button {
   transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
 }
 
+.field select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 55%, calc(100% - 15px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 38px;
+}
+
 .field textarea {
   min-height: 92px;
   resize: vertical;
@@ -1809,15 +1819,17 @@ button {
 }
 
 .field input:hover,
+.field select:hover,
 .field textarea:hover {
   border-color: rgba(255, 255, 255, 0.2);
 }
 
 .field input:focus,
+.field select:focus,
 .field textarea:focus {
   outline: none;
   border-color: rgba(167, 139, 250, 0.85);
-  background: rgba(10, 10, 16, 0.9);
+  background-color: rgba(10, 10, 16, 0.9);
   box-shadow: 0 0 0 4px rgba(139, 108, 255, 0.18);
 }
 

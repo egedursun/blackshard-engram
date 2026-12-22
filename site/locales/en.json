@@ -19,6 +19,7 @@
     "app": "The app",
     "connect": "Connect",
     "free": "Free",
+    "interview": "Interview",
     "memento": "Memento",
     "collective": "Obsidian Collective",
     "faq": "FAQ",
@@ -327,6 +328,67 @@
     "noteTitle": "An honest note",
     "note": "If you choose to talk with your clone through a cloud model provider, that provider may charge you for it; that is between you and them. You can also run a model on your own computer and pay nothing at all. Obsidian Collective, BlackShard's own cloud, is a separate, optional service that costs credits; you never need it to use BlackShard."
   },
+  "interview": {
+    "kicker": "Professional interview",
+    "title": "Tell your story together",
+    "body": "You use BlackShard on your own: you answer the questions and build your clone yourself. If you like, someone can walk the path with you. An experienced interviewer joins you in an online meeting and makes sure your answers are given with care; then a quality specialist reads your answers a second time and measures how faithful the resulting clone is to you.",
+    "points": {
+      "interviewer": {
+        "title": "An interviewer",
+        "body": "Listens to you, asks the right question at the right moment and makes sure your answers go below the surface, complete and careful."
+      },
+      "qa": {
+        "title": "A second reading",
+        "body": "A quality specialist reads your answers again and measures how faithful your clone is to you, and tells you where it falls short."
+      },
+      "private": {
+        "title": "Your recordings stay with you",
+        "body": "The interview happens online. Your recordings stay on your own computer; neither the interviewer nor the quality specialist can reach them, they only help you in the meeting."
+      }
+    },
+    "noteTitle": "An honest note",
+    "note": "This service is entirely optional; the app and every feature stay free, always. We work by the hour, and you can book as many hours as you like. For a complete, fully comprehensive clone we recommend 400 hours; fewer hours still leave a meaningful clone, just not as comprehensive. Interviews are in Turkish and English for now.",
+    "order": {
+      "title": "Book interview hours",
+      "price": "$150",
+      "priceLabel": "per hour, plus VAT",
+      "fields": {
+        "name": "Full name",
+        "email": "Email",
+        "phone": "Phone",
+        "country": "Country",
+        "hours": "Number of hours",
+        "language": "Interview language",
+        "message": "Note"
+      },
+      "placeholders": {
+        "hours": "For example 10",
+        "message": "Anything you'd like to tell us"
+      },
+      "options": {
+        "language": {
+          "tr": "Turkish",
+          "en": "English"
+        }
+      },
+      "optional": "optional",
+      "submit": "Send the request by email",
+      "privacy": "This form sends your details nowhere. A ready request email opens in your mail app; you choose whether to send it. We write to you about suitable times and payment.",
+      "sent": {
+        "title": "Your request email is ready",
+        "body": "Your request reaches us when you send the email that opened in your mail app. If it didn't open, copy the request and send it to:",
+        "copy": "Copy the request",
+        "copied": "Copied",
+        "again": "Open again"
+      },
+      "mail": {
+        "subject": "BlackShard professional interview request",
+        "greeting": "Hello, I'd like to book hours of the BlackShard professional interview service.",
+        "price": "Hourly rate",
+        "priceValue": "$150 + VAT"
+      }
+    }
+  },
   "memento": {
     "kicker": "Memento",
     "title": "Your engram, in the palm of your hand",
@@ -488,6 +550,10 @@
       "free": {
         "q": "Is it really free?",
         "a": "Yes, under every condition. BlackShard has no account, no subscription and no paid tier, and it never asks you for anything. A cloud model provider you choose to connect for chat may charge you, and you can use a model on your own computer instead. Obsidian Collective, BlackShard's optional cloud, is a separate service that costs credits; you never need it to use BlackShard. If you'd like to keep your engram as a physical keepsake, you can order a Memento separately; it is entirely optional."
+      },
+      "interview": {
+        "q": "Can someone help me while I build my clone?",
+        "a": "Yes, if you like. In the professional interview service an experienced interviewer joins you in an online meeting and makes sure your answers are given with care, and a quality specialist reads your answers a second time and measures how faithful your clone is to you. It costs 150 dollars an hour plus VAT, and you can book as many hours as you like; for a complete, fully comprehensive clone we recommend 400 hours. Your recordings still stay only on your own computer. The service is optional; the app is free, always."
       },
       "data": {
         "q": "Where is my data?",

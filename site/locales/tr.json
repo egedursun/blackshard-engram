@@ -19,6 +19,7 @@
     "app": "Uygulama",
     "connect": "Bağlan",
     "free": "Ücretsiz",
+    "interview": "Görüşme",
     "memento": "Memento",
     "collective": "Obsidian Collective",
     "faq": "SSS",
@@ -327,6 +328,67 @@
     "noteTitle": "Dürüst bir not",
     "note": "Klonunla bir bulut yapay zekâ sağlayıcısı üzerinden konuşmayı seçersen o sağlayıcı senden ücret alabilir; bu, seninle sağlayıcı arasındadır. Dilersen modeli kendi bilgisayarında çalıştırabilir ve hiçbir ücret ödemezsin. BlackShard'ın kendi bulutu Obsidian Collective ise kredi gerektiren, ayrı ve isteğe bağlı bir hizmettir; BlackShard'ı kullanmak için ona hiç ihtiyacın yok."
   },
+  "interview": {
+    "kicker": "Profesyonel görüşme",
+    "title": "Hikâyeni birlikte anlatalım",
+    "body": "BlackShard'ı kendi başına kullanırsın: soruları sen cevaplar, klonunu sen kurarsın. İstersen bu yolda yanında biri olur. Deneyimli bir görüşmeci çevrimiçi bir toplantıda sana eşlik eder ve cevaplarının özenle verilmesini gözetir; ardından bir kalite uzmanı cevaplarını ikinci kez okur ve oluşan klonun sana ne kadar sadık olduğunu ölçer.",
+    "points": {
+      "interviewer": {
+        "title": "Bir görüşmeci",
+        "body": "Seni dinler, doğru soruyu doğru anda sorar ve cevaplarının yüzeyde kalmamasını, eksiksiz ve özenli olmasını gözetir."
+      },
+      "qa": {
+        "title": "İkinci bir okuma",
+        "body": "Bir kalite uzmanı cevaplarını yeniden okur ve klonunun sana ne kadar sadık olduğunu ölçer; nerede eksik kaldığını söyler."
+      },
+      "private": {
+        "title": "Kayıtların sende kalır",
+        "body": "Görüşme çevrimiçi yapılır. Kayıtların yalnızca senin bilgisayarında durur; görüşmeci de kalite uzmanı da onlara erişemez, yalnızca toplantıda sana yardım eder."
+      }
+    },
+    "noteTitle": "Dürüst bir not",
+    "note": "Bu hizmet tamamen isteğe bağlıdır; uygulama ve bütün özellikleri her koşulda ücretsiz kalır. Saatle çalışırız ve istediğin kadar saat alabilirsin. Eksiksiz ve tam kapsamlı bir klon için önerimiz 400 saattir; daha az saat de anlamlı bir klon bırakır, yalnızca o kadar kapsamlı olmaz. Görüşmeler şimdilik Türkçe ve İngilizce yapılır.",
+    "order": {
+      "title": "Görüşme saatlerini ayırt",
+      "price": "$150",
+      "priceLabel": "saat başına, KDV hariç",
+      "fields": {
+        "name": "Ad soyad",
+        "email": "E-posta",
+        "phone": "Telefon",
+        "country": "Ülke",
+        "hours": "Saat sayısı",
+        "language": "Görüşme dili",
+        "message": "Not"
+      },
+      "placeholders": {
+        "hours": "Örneğin 10",
+        "message": "Bize iletmek istediğin bir şey varsa"
+      },
+      "options": {
+        "language": {
+          "tr": "Türkçe",
+          "en": "İngilizce"
+        }
+      },
+      "optional": "isteğe bağlı",
+      "submit": "Talebi e-postayla gönder",
+      "privacy": "Bu form bilgilerini hiçbir yere göndermez. E-posta uygulamanda hazır bir talep e-postası açılır; göndermeyi sen seçersin. Uygun zamanlar ve ödeme için sana e-postayla yazarız.",
+      "sent": {
+        "title": "Talep e-postan hazır",
+        "body": "E-posta uygulamanda açılan e-postayı gönderdiğinde talebin bize ulaşır. Açılmadıysa talep metnini kopyalayıp şu adrese gönder:",
+        "copy": "Talep metnini kopyala",
+        "copied": "Kopyalandı",
+        "again": "Yeniden aç"
+      },
+      "mail": {
+        "subject": "BlackShard profesyonel görüşme talebi",
+        "greeting": "Merhaba, BlackShard profesyonel görüşme hizmeti için saat ayırtmak istiyorum.",
+        "price": "Saat ücreti",
+        "priceValue": "$150 + KDV"
+      }
+    }
+  },
   "memento": {
     "kicker": "Memento",
     "title": "Engramın, avucunda",
@@ -488,6 +550,10 @@
       "free": {
         "q": "Gerçekten ücretsiz mi?",
         "a": "Evet, her koşulda. BlackShard'da hesap, abonelik ya da ücretli sürüm yok; senden hiçbir şey istemez. Sohbet için bağlamayı seçtiğin bir bulut yapay zekâ sağlayıcısı senden ücret alabilir; onun yerine kendi bilgisayarında çalışan bir model de kullanabilirsin. BlackShard'ın isteğe bağlı bulutu Obsidian Collective ise kredi gerektiren ayrı bir hizmettir; BlackShard'ı kullanmak için ona hiç ihtiyacın yok. Engramını fiziksel bir emanet olarak saklamak istersen Memento'yu ayrıca sipariş edebilirsin; tamamen isteğe bağlıdır."
+      },
+      "interview": {
+        "q": "Klonumu oluştururken bana yardım eden biri olabilir mi?",
+        "a": "Evet, istersen. Profesyonel görüşme hizmetinde deneyimli bir görüşmeci çevrimiçi bir toplantıda sana eşlik eder ve cevaplarının özenle verilmesini gözetir; bir kalite uzmanı da cevaplarını ikinci kez okuyup klonunun sana ne kadar sadık olduğunu ölçer. Saatliği 150 dolar artı KDV'dir, istediğin kadar saat alabilirsin; eksiksiz ve tam kapsamlı bir klon için önerimiz 400 saattir. Kayıtların yine yalnızca senin bilgisayarında kalır. Hizmet isteğe bağlıdır; uygulama her koşulda ücretsizdir."
       },
       "data": {
         "q": "Verilerim nerede?",
