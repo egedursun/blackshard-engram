@@ -769,6 +769,7 @@ pub fn agent_view(kept: &Kept) -> Value {
         "spec": kept.spec,
         "price_credits": kept.price_micro as f64 / collective_protocol::api::MICRO_PER_CREDIT as f64,
         "delivery_hours": kept.delivery_hours,
+        "deadline_hours_after_acceptance": i64::from(kept.delivery_hours) * collective_protocol::offers::DEADLINE_FACTOR,
         "valid_until": crate::chat::iso_time(kept.expires_at),
         "deadline": kept.deadline_at.map(crate::chat::iso_time),
     })

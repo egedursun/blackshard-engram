@@ -920,6 +920,7 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         }
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
+        crate::collective::outgoing::after_reply_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::incoming::count_usage(&ctx.data, &session, message.usage.as_ref());
         if let Some(app) = crate::alerts::wry(&ctx.app) {
             crate::collective::incoming::after_turn(app, &ctx.data, &message);
