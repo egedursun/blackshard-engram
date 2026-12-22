@@ -111,12 +111,12 @@ export function AccountMenu({ profile, current, disabled, onOpenAccount, onLeave
             aria-label={M.label}
             title={M.label}
             className={cn(
-              "relative shrink-0 cursor-pointer rounded-xl p-1 md:mt-1 outline-none ring-offset-2 ring-offset-card transition-shadow focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
+              "relative shrink-0 cursor-pointer rounded-xl p-1 md:mt-1 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-40",
               current ? "ring-2 ring-brand-violet/70" : "hover:ring-1 hover:ring-border data-[state=open]:ring-1 data-[state=open]:ring-border",
             )}
           >
-            <BadgeAnchor>
-              <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-10" />
+            <BadgeAnchor className="grid">
+              <ProfileAvatar seed={profile.id} initial={initialOf(profile.displayName)} className="size-10 rounded-lg shadow-none ring-0" />
               {unseen > 0 && <NavDot label={t.profiles.users.unseen(unseen)} />}
             </BadgeAnchor>
           </button>
