@@ -564,9 +564,10 @@ mod tests {
                 async move { search(&client, &profile, &viewer, &Query { text, kinds: &[Kind::Note], from: None, to: None, record: None, limit: 10, skip: 0, per_record: true, person: None }).await.unwrap() }
             };
             let (owner_hits, owner_total) = search_as(Viewer::default(), "deniz").await;
-            assert_eq!((ids(&owner_hits), owner_total), (vec![mine.id.clone()], 1), "the owner's own chat sees only what the owner said");
+            let everyone = { let mut v = vec![mine.id.clone(), hers.id.clone(), his.id.clone()]; v.sort(); v };
+            assert_eq!((ids(&owner_hits), owner_total), (everyone.clone(), 3), "outside the Collective the owner's chat knows what the clone lived with everyone");
             let ayse = Viewer { speaker: Some("ayşe".into()), ..Viewer::default() };
-            assert_eq!(ids(&search_as(ayse, "deniz").await.0), { let mut v = vec![mine.id.clone(), hers.id.clone()]; v.sort(); v });
+            assert_eq!(ids(&search_as(ayse, "deniz").await.0), everyone, "so does a chat with someone else in the app");
             let specter = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
             assert_eq!(ids(&search_as(specter, "deniz").await.0), vec![hers.id.clone()], "inside a Specter only the caller's own words are found");
             assert!(search_as(Viewer { specters: Some(vec!["s".into()]), ..Viewer::default() }, "deniz").await.0.is_empty());

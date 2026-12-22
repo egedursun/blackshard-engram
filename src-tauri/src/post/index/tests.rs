@@ -69,9 +69,10 @@ mod integration {
         };
         let engram_key = format!("memory:{}", "e".repeat(32));
         let owner = search_as(Viewer::default()).await;
-        assert_eq!(owner, { let mut v = vec![engram_key.clone(), mine.key.clone()]; v.sort(); v }, "the owner's chat sees the engram and what nobody in particular said");
+        let everything = { let mut v = vec![engram_key.clone(), mine.key.clone(), hers.key.clone(), note.key.clone()]; v.sort(); v };
+        assert_eq!(owner, everything, "outside the Collective the owner's chat sees the engram and the clone's whole life after it");
         let ayse = search_as(Viewer { speaker: Some("ayşe".into()), ..Viewer::default() }).await;
-        assert_eq!(ayse, { let mut v = vec![engram_key.clone(), mine.key.clone(), hers.key.clone(), note.key.clone()]; v.sort(); v });
+        assert_eq!(ayse, everything, "so does a chat with someone else in the app");
         let as_specter = search_as(Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() }).await;
         assert_eq!(as_specter, { let mut v = vec![engram_key.clone(), hers.key.clone(), note.key.clone()]; v.sort(); v }, "a Specter caller never sees what the owner told");
         let only = keys(&client.search(&text, json!({ "size": 20, "query": { "bool": { "must": [{ "match": { "content": "deniz" } }], "filter": [crate::search::sight::engram()] } } })).await.unwrap());

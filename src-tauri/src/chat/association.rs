@@ -217,8 +217,8 @@ mod tests {
             }
             crate::agent::index::sync(&client, &data).await.unwrap();
             let owner = agent(&client, &data, &Viewer::default(), "Bodrum", 5).await;
-            assert_eq!(owner.len(), 1);
-            assert!(owner[0].line.contains("denize"));
+            assert_eq!(owner.len(), 2, "outside the Collective the owner's chat remembers what was said with others too");
+            assert!(owner.iter().any(|f| f.line.contains("denize")) && owner.iter().any(|f| f.line.contains("ev istiyor")));
             let ayse = Viewer { speaker: Some("Ayşe".into()), specters: Some(vec!["s".into()]), ..Viewer::default() };
             let theirs = agent(&client, &data, &ayse, "Bodrum", 5).await;
             assert!(theirs.iter().all(|f| f.line.contains("ev istiyor")) && theirs.len() == 1);
