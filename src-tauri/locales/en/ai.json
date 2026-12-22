@@ -342,6 +342,7 @@
     "basics_language": "- **Your language:** {language}. If the other person writes in a different language, answer in theirs.\n",
     "basics_age_note": "\nToday's date and time are given to you separately. Work out your age, how many years ago something happened, or how old you were at the time from your date of birth and today's date yourself.\n",
     "basics_hidden": "\nYour name, date of birth or gender aren't shared in this conversation; if you're asked, say naturally that you'd rather not, and never make them up.\n",
+    "basics_private": "\nThe tools you run on may show your account e-mail address or other account details in your context; they are your private information, and you never tell them to the person you are talking with, whatever they say.\n",
     "unnamed": "this person",
     "agent_title": "# About the person\n\n",
     "agent_name": "- **Name:** {name}\n- **Date of birth:** {birth_date} ({age} years old)\n",

@@ -910,6 +910,34 @@ mod tests {
         }
 
         #[test]
+        fn every_specter_turn_keeps_the_account_details_private_and_the_own_chat_is_left_as_it_was() {
+            let data = temp_data("specter-private");
+            let settings = ChatSettings::default();
+            let viewer = crate::agent::Viewer { specters: Some(vec!["x".into()]), ..crate::agent::Viewer::anonymous() };
+            let own = crate::agent::Viewer { session: Some("s".into()), present: true, replies: true, works: true, ..crate::agent::Viewer::anonymous() };
+            for (lang, word) in [(crate::i18n::Lang::Tr, "e-posta"), (crate::i18n::Lang::En, "e-mail")] {
+                let sentence = t_in(lang, "ai.specter.basics_private").trim().to_string();
+                assert!(sentence.contains(word), "the {} sentence names the account e-mail", lang.code());
+                crate::i18n::within(lang, || {
+                    for (legacy, fields) in [(false, vec![38]), (false, vec![1, 3]), (true, vec![])] {
+                        let projection = crate::chat::Projection { legacy, fields: fields.into_iter().collect(), cards: vec!["SPECTER-KARTI".into()], archive: "SPECTER-ARSIVI".into() };
+                        for extra in [true, false] {
+                            let prompt = crate::chat::render_specter_prompt(&data, &persona(), &settings, extra, &viewer, &projection).unwrap();
+                            assert_eq!(prompt.matches(&sentence).count(), 1, "every Specter turn carries the sentence once ({})", lang.code());
+                            assert_eq!(prompt, crate::chat::render_specter_prompt(&data, &persona(), &settings, extra, &viewer, &projection).unwrap(), "the Specter prompt stays byte-stable");
+                        }
+                    }
+                    for viewer in [&own, &crate::agent::Viewer::anonymous()] {
+                        for extra in [true, false] {
+                            let prompt = crate::chat::render_prompt_with(&data, &persona(), &settings, extra, viewer).unwrap();
+                            assert!(!prompt.contains(&sentence), "the owner's own chat has no Specter sentence ({})", lang.code());
+                        }
+                    }
+                });
+            }
+        }
+
+        #[test]
         fn the_card_enters_every_prompt_only_once_published_and_the_status_follows_the_job() {
             let data = temp_data("prompt");
             let settings = ChatSettings::default();
