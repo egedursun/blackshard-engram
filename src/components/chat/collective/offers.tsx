@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 
 export const LIVE: readonly OfferState[] = ["open", "accepted"];
 
-type Offers = { offers: OfferView[]; ready: boolean; error: string | null; reload: () => void };
+type Offers = { offers: OfferView[]; ready: boolean; error: string | null; reload: () => void; framed: ReadonlyMap<string, number>; frame: (id: string) => () => void };
 
 const OffersContext = createContext<Offers | null>(null);
 
@@ -24,6 +24,19 @@ export function useOffers(sessionId: string | null): Offers {
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((n) => n + 1), []);
+  const [framed, setFramed] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const frame = useCallback((id: string) => {
+    const shift = (by: number) =>
+      setFramed((prev) => {
+        const next = new Map(prev);
+        const count = (next.get(id) ?? 0) + by;
+        if (count > 0) next.set(id, count);
+        else next.delete(id);
+        return next;
+      });
+    shift(1);
+    return () => shift(-1);
+  }, []);
   useEffect(() => {
     setOffers([]);
     setReady(false);
@@ -54,7 +67,14 @@ export function useOffers(sessionId: string | null): Offers {
     const off = api.onCollectiveThreads(reload);
     return () => void off.then((f) => f());
   }, [sessionId, reload]);
-  return useMemo(() => ({ offers, ready, error, reload }), [offers, ready, error, reload]);
+  return useMemo(() => ({ offers, ready, error, reload, framed, frame }), [offers, ready, error, reload, framed, frame]);
+}
+
+const NO_OFFERS: Offers = { offers: [], ready: false, error: null, reload: () => undefined, framed: new Map(), frame: () => () => undefined };
+
+export function useFramed(id: string | null) {
+  const { frame } = useOfferList();
+  useEffect(() => (id ? frame(id) : undefined), [id, frame]);
 }
 
 export function OffersScope({ value, children }: { value: Offers; children: ReactNode }) {
@@ -66,7 +86,7 @@ export function OffersProvider({ sessionId, children }: { sessionId: string | nu
 }
 
 export function useOfferList(): Offers {
-  return useContext(OffersContext) ?? { offers: [], ready: false, error: null, reload: () => undefined };
+  return useContext(OffersContext) ?? NO_OFFERS;
 }
 
 export function offerAnchor(id: string): string {
@@ -207,11 +227,12 @@ function Spec({ text }: { text: string }) {
   );
 }
 
-function Fact({ label, value, tone }: { label: string; value: string; tone?: "success" | "warning" }) {
+function Fact({ label, value, tone, hint }: { label: string; value: string; tone?: "success" | "warning"; hint?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
       <dd className={cn("truncate text-[13px] font-medium text-foreground tabular-nums", tone === "success" && "text-success", tone === "warning" && "text-warning")}>{value}</dd>
+      {hint && <dd className="text-[11px] leading-4 text-muted-foreground">{hint}</dd>}
     </div>
   );
 }
@@ -310,9 +331,9 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
   const name = offer.peerName || offer.peer.slice(0, 12);
   const price = credits(offer.priceMicro);
   const by = acted(offer);
-  const facts: { label: string; value: string; tone?: "success" | "warning" }[] = [
+  const facts: { label: string; value: string; tone?: "success" | "warning"; hint?: string }[] = [
     { label: O.price, value: price },
-    { label: O.delivery, value: duration(offer.deliveryHours) },
+    { label: O.delivery, value: duration(offer.deliveryHours), hint: offer.state === "open" ? O.deadlineRule(duration(offer.deliveryHours * RULES.offerDeadlineFactor)) : undefined },
   ];
   if (offer.state === "open") facts.push({ label: O.validUntil, value: formatDateTime(offer.expiresAt) });
   if (offer.state === "accepted" && offer.deadlineAt !== null) facts.push({ label: O.deadline, value: formatDateTime(offer.deadlineAt) });
@@ -335,7 +356,7 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
         {offer.spec ? <Spec text={offer.spec} /> : <p className="text-[12.5px] text-muted-foreground italic">{O.noSpec}</p>}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/50 pt-2.5 sm:grid-cols-3">
           {facts.map((f) => (
-            <Fact key={f.label + f.value} label={f.label} value={f.value} tone={f.tone} />
+            <Fact key={f.label + f.value} label={f.label} value={f.value} tone={f.tone} hint={f.hint} />
           ))}
         </dl>
         <div className="space-y-0.5 text-[12px] leading-5">
@@ -383,10 +404,9 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
 
 export function ReplyOffer({ id }: { id: string }) {
   const O = t.chat.offers;
-  const { offers } = useOfferList();
+  const { offers, framed } = useOfferList();
   const offer = offers.find((o) => o.id === id);
-  const latest = offer ? [...offers].filter((o) => o.conversation === offer.conversation && o.direction === "out").sort((a, b) => b.createdAt - a.createdAt)[0] : undefined;
-  if (!offer || latest?.id !== id) return <OfferSlot id={id} />;
+  if (!offer || !framed.has(id)) return <OfferSlot id={id} />;
   return (
     <Pill tone="violet" icon={FileSignature} onClick={() => scrollToAnchor(offerAnchor(id))} title={O.header.show}>
       {`${O.title} · ${O.states[offer.state]}`}

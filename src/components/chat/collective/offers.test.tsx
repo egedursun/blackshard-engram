@@ -10,7 +10,7 @@ import { fire, inLanguages } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 import { ApprovalBar } from "@/components/chat/approval-bar";
 import { ContactFrame } from "./contact-frame";
-import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferCard, OfferHeaderLine, OfferSlot, OfferStateNote, OffersProvider, OffersScope, ReplyOffer, deadlineFor, latestLive, messageAnchor, offerAnchor, scrollToAnchor } from "./offers";
+import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferCard, OfferHeaderLine, OfferSlot, OfferStateNote, OffersProvider, ReplyOffer, deadlineFor, latestLive, messageAnchor, offerAnchor, scrollToAnchor } from "./offers";
 
 const user = userEvent.setup({ delay: null });
 const O = () => t.chat.offers;
@@ -385,18 +385,35 @@ describe("the A2A frame", () => {
 });
 
 describe("an offer under an A2A reply", () => {
-  test("the latest offer is a link to the card in the frame; an older one shows in full", async () => {
-    const older = offer({ id: "e1".repeat(16), createdAt: NOW - 5 * HOUR_MS, state: "withdrawn" });
-    const value = { offers: [older, offer()], ready: true, error: null, reload: () => undefined };
+  const conversation = "c4".repeat(16);
+  const sent: TalkMessage = { id: "a1".repeat(16), direction: "out", peer: "00".repeat(16), conversation, sessionId: "cv".repeat(16), chatMessage: null, specters: ["expert"], priceMicro: 0, heldMicro: 0, chargedMicro: 0, state: "answered", reason: null, createdAt: NOW - 3 * HOUR_MS, updatedAt: NOW, rating: null, ratingState: null, ratingBy: null, ratingUntil: null };
+  const scene = (messages: TalkMessage[]) => {
+    onCommands({
+      collective_agent_conversations: [{ thread: { direction: "out", peer: "00".repeat(16), conversation, kind: "a2a", sessionId: "cv".repeat(16), specters: ["expert"], createdAt: NOW }, person: null, messages }],
+      collective_offers: [offer({ conversation })],
+    });
+    const block: ChatToolBlock = { type: "tool", id: "k3", name: "engram_contact", input: { to: "00".repeat(16), specters: ["expert"], message: "İş." }, status: "done", result: JSON.stringify({ message_id: sent.id, conversation }) };
     render(
-      <OffersScope value={value}>
+      <OffersProvider sessionId={"cv".repeat(16)}>
+        <ContactFrame block={block} sessionId={"cv".repeat(16)} />
         <ReplyOffer id={ID} />
-        <ReplyOffer id={older.id} />
-      </OffersScope>,
+      </OffersProvider>,
     );
-    expect(screen.getByRole("button", { name: `${O().title} · ${O().states.open}` })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: `${O().title} · ${O().states.open}` })).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: `${O().title} · ${O().states.withdrawn}` })).toBeInTheDocument();
+  };
+
+  test("when the frame shows the card, the reply links to it instead of repeating it", async () => {
+    scene([sent]);
+    const link = await screen.findByRole("button", { name: `${O().title} · ${O().states.open}` });
+    expect(screen.getAllByRole("region", { name: `${O().title} · ${O().states.open}` })).toHaveLength(1);
+    await user.click(link);
+    expect(document.activeElement?.id).toBe(offerAnchor(ID));
+  });
+
+  test("when the frame doesn't show the card, the reply shows it in full", async () => {
+    scene([sent, { ...sent, id: "a2".repeat(16), createdAt: NOW - 2 * HOUR_MS }]);
+    expect(await screen.findByRole("region", { name: `${O().title} · ${O().states.open}` })).toBeInTheDocument();
+    expect(screen.getAllByRole("region", { name: `${O().title} · ${O().states.open}` })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: `${O().title} · ${O().states.open}` })).not.toBeInTheDocument();
   });
 });
 
@@ -412,6 +429,7 @@ describe("paying approvals", () => {
       expect(screen.getByText(L.payAlwaysHint(formatCredits(2_000_000)))).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: new RegExp(L.payAlways(formatCredits(2_000_000))) }));
       expect(decide).toHaveBeenCalledWith(base.id, "always", "2000000");
+      expect(screen.queryByRole("button", { name: new RegExp(L.session) })).not.toBeInTheDocument();
       view.unmount();
       const accept = render(<ApprovalBar approval={{ ...base, tool: "engram_offer_accept", detail: "Teklif" }} waiting={1} name="Elif" onDecide={decide} />);
       expect(screen.getByText(L.payOfferTitle("Elif"))).toBeInTheDocument();

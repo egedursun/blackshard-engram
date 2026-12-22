@@ -122,9 +122,11 @@ export function ApprovalBar({ approval, waiting, name, onDecide }: { approval: T
         <Button size="sm" variant="ghost" onClick={() => choose("deny")} disabled={busy !== null}>
           {L.deny}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => choose("session")} disabled={busy !== null}>
-          {busy === "session" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {L.session}
-        </Button>
+        {approval.scope !== "pay" && (
+          <Button size="sm" variant="outline" onClick={() => choose("session")} disabled={busy !== null}>
+            {busy === "session" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {L.session}
+          </Button>
+        )}
         <Button size="sm" onClick={() => choose("once")} disabled={busy !== null}>
           {busy === "once" && <Loader2 className="animate-spin" />} {L.allow}
         </Button>

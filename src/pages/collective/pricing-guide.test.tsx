@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -60,10 +60,29 @@ describe("the pricing guide", () => {
     await user.type(field, " ve fazlası{Control>}{Enter}{/Control}");
     await waitFor(() => expect(commandCalls("specters_set_pricing_guide").at(-1)?.args).toEqual({ id: ID, text: "Kendi kurallarım ve fazlası" }));
     await user.click(screen.getByRole("button", { name: P().reset }));
+    const dialog = await screen.findByRole("alertdialog", { name: P().resetConfirm.title });
+    expect(commandCalls("specters_set_pricing_guide").at(-1)?.args).toEqual({ id: ID, text: "Kendi kurallarım ve fazlası" });
+    await user.click(within(dialog).getByRole("button", { name: P().resetConfirm.action }));
     await waitFor(() => expect(commandCalls("specters_set_pricing_guide").at(-1)?.args).toEqual({ id: ID, text: null }));
     expect(field).toHaveValue(TEMPLATE);
     expect(await screen.findByText(P().resetDone)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: P().reset })).not.toBeInTheDocument();
+  });
+
+  test("uploading over the owner's own text asks first; over the template it doesn't", async () => {
+    stored = "Kendi kurallarım";
+    const view = render(<PricingGuideField specterId={ID} name="Expert" />);
+    await screen.findByRole("textbox", { name: P().label("Expert") });
+    await user.click(screen.getByRole("button", { name: P().upload }));
+    const dialog = await screen.findByRole("alertdialog", { name: P().uploadConfirm.title });
+    await user.click(within(dialog).getByRole("button", { name: t.common.cancel }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    view.unmount();
+    stored = null;
+    render(<PricingGuideField specterId={ID} name="Expert" />);
+    await screen.findByRole("textbox", { name: P().label("Expert") });
+    await user.click(screen.getByRole("button", { name: P().upload }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   test("a pasted text replaces the template and is saved when the field is left", async () => {

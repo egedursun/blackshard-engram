@@ -545,6 +545,8 @@ export const collective: Messages["collective"] = {
       uploading: "Reading the document…",
       reset: "Back to the default",
       resetDone: "Back to the template",
+      resetConfirm: { title: "Back to the default", body: "Your guide is deleted and the app's template takes its place. This can't be undone.", action: "Back to the default" },
+      uploadConfirm: { title: "Replace the guide with a document", body: "The text of the document you choose replaces the guide you wrote. This can't be undone.", action: "Choose a document" },
       saving: "Saving…",
       saved: "Saved",
       loading: "Loading the guide…",

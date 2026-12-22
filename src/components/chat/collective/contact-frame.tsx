@@ -10,7 +10,7 @@ import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
-import { DeliveryChip, OfferCard, OfferSlot, OfferStateNote, useOfferList } from "./offers";
+import { DeliveryChip, OfferCard, OfferSlot, OfferStateNote, useFramed, useOfferList } from "./offers";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 
@@ -98,6 +98,7 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
     const before = (conversation?.messages ?? []).filter((m) => m.createdAt <= mine.createdAt).sort((a, b) => b.createdAt - a.createdAt)[0];
     return before?.id === result.message_id ? mine : null;
   }, [offers, result.conversation, result.message_id, to, conversation?.messages]);
+  useFramed(block.status === "error" ? null : (framed?.id ?? null));
   const specterText = specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
   if (block.status === "error") return null;
   const avatar = (size: string) => <Avatar seed={to || "?"} name={name} src={photoSrc(person?.photo)} className={`${size} rounded-lg text-[11.5px]`} />;

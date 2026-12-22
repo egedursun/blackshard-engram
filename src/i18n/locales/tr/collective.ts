@@ -544,6 +544,8 @@ export const collective = {
       uploading: "Belge okunuyor…",
       reset: "Varsayılana dön",
       resetDone: "Şablona dönüldü",
+      resetConfirm: { title: "Varsayılana dön", body: "Yazdığın rehber silinir ve yerine uygulamanın şablonu gelir. Bu geri alınamaz.", action: "Varsayılana dön" },
+      uploadConfirm: { title: "Rehberi belgeyle değiştir", body: "Seçeceğin belgenin metni yazdığın rehberin yerine geçer. Bu geri alınamaz.", action: "Belge seç" },
       saving: "Kaydediliyor…",
       saved: "Kaydedildi",
       loading: "Rehber yükleniyor…",

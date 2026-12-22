@@ -7,6 +7,7 @@ import { errorText } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { LoadError } from "@/components/ui/load-error";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
@@ -38,6 +39,12 @@ export function PricingGuideField({ specterId, name, disabled }: { specterId: st
   const [text, setText] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [reading, setReading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [kind, setKind] = useState<"reset" | "upload">("reset");
+  const ask = (next: "reset" | "upload") => {
+    setKind(next);
+    setConfirming(true);
+  };
   const [accept, setAccept] = useState(DOCUMENT_FALLBACK);
   const pending = useRef<string | null>(null);
   const turn = useRef(0);
@@ -141,6 +148,7 @@ export function PricingGuideField({ specterId, name, disabled }: { specterId: st
   const isDefault = same(text, guide.template);
   const busy = disabled || reading;
   const id = `specter-${specterId}-pricing`;
+  const C = kind === "upload" ? L.uploadConfirm : L.resetConfirm;
 
   return (
     <div className="space-y-2.5">
@@ -192,11 +200,11 @@ export function PricingGuideField({ specterId, name, disabled }: { specterId: st
             if (file) void upload(file);
           }}
         />
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => (isDefault ? fileInput.current?.click() : ask("upload"))}>
           {reading ? <Loader2 className="animate-spin" /> : <FileUp />} {reading ? L.uploading : L.upload}
         </Button>
         {!isDefault && (
-          <button type="button" disabled={busy} onClick={reset} className="inline-flex cursor-pointer items-center gap-1 rounded px-1 text-[12px] text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => ask("reset")} className="inline-flex cursor-pointer items-center gap-1 rounded px-1 text-[12px] text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
             <RotateCcw className="size-3.5" /> {L.reset}
           </button>
         )}
@@ -216,6 +224,27 @@ export function PricingGuideField({ specterId, name, disabled }: { specterId: st
           ) : null}
         </span>
       </div>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{C.title}</AlertDialogTitle>
+            <AlertDialogDescription>{C.body}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <Button
+              variant={kind === "reset" ? "destructive" : "default"}
+              onClick={() => {
+                setConfirming(false);
+                if (kind === "reset") reset();
+                else fileInput.current?.click();
+              }}
+            >
+              {kind === "upload" ? <FileUp /> : <RotateCcw />} {C.action}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
