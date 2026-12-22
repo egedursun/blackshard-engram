@@ -724,6 +724,10 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
             if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
+            let mut input = input;
+            if parent.is_some() && input.history.is_none() {
+                input.history = engine::render_history(&history);
+            }
             let spec = grok::TurnSpec {
                 exe: exe.clone(),
                 home: home.clone(),
@@ -734,7 +738,6 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 model: model.clone(),
                 effort: effort.clone(),
                 max_turns: rc.max_turns,
-                parent,
                 input,
                 reminder: rc.reminder.clone(),
             };

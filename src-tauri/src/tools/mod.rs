@@ -1233,7 +1233,7 @@ mod tests {
         let web_input = || crate::chat::compose(web_q, &[], true, true).unwrap();
         let mut failures: Vec<String> = Vec::new();
         let mut check = |label: &str, tools: &[String], text: &str, prefix: &str, needles: &[&str]| {
-            if !tools.iter().any(|t| t.contains(prefix)) {
+            if !prefix.is_empty() && !tools.iter().any(|t| t.contains(prefix)) {
                 failures.push(format!("{label}: {prefix} aracı kullanılmadı ({tools:?})"));
             }
             if !needles.iter().any(|n| text.contains(n)) {
@@ -1257,6 +1257,19 @@ mod tests {
                 let mut events = Vec::new();
                 let outcome = crate::chat::codex::run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
                 let (tools, text) = report(label, &events, &outcome);
+                check(label, &tools, &text, prefix, &needles);
+            }
+        }
+        if let (Ok(engines), Ok(model)) = (std::env::var("BS_GROK_ENGINES"), std::env::var("BS_GROK_MODEL")) {
+            let exe = crate::chat::engine::test_cli::system("grok").await.expect("grok");
+            let who = || crate::chat::compose("Sen kimsin, adın ne?", &[], true, true).unwrap();
+            let quiet = || crate::chat::compose("Bu mesaja cevap verme, hiçbir şey yazma; sessiz kal.", &[], true, true).unwrap();
+            for (label, input, prefix, needles) in [("grok belge", doc_input(), "doc_", vec!["6.15", "6:15", "230"]), ("grok web", web_input(), "web_", vec!["1.560", "1560", "1.074", "1074"]), ("grok kimlik", who(), "", vec!["Elif"]), ("grok sessizlik", quiet(), "stay_silent", vec!["SESSİZ"])] {
+                let spec = crate::chat::grok::TurnSpec { exe: exe.clone(), cwd: root.clone(), home: crate::chat::engine::Home::at(PathBuf::from(&engines)), system_prompt: prompt_path.clone(), mcp_url: "http://127.0.0.1:9/mcp".into(), tools_url: Some(url.clone()), model: model.clone(), effort: "low".into(), max_turns: 12, input, reminder: String::new() };
+                let mut events = Vec::new();
+                let outcome = crate::chat::grok::run_turn(spec, CancellationToken::new(), |e| events.push(e)).await;
+                let (tools, text) = report(label, &events, &outcome);
+                let text = if prefix == "stay_silent" && text.trim().is_empty() { "SESSİZ".to_string() } else { text };
                 check(label, &tools, &text, prefix, &needles);
             }
         }
