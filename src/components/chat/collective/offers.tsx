@@ -218,7 +218,7 @@ function Spec({ text }: { text: string }) {
         {long && !open && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-card to-transparent" />}
       </div>
       {(long || open) && (
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="mt-1.5 inline-flex cursor-pointer items-center gap-1 rounded text-[12px] font-medium text-brand-lavender outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="mt-1.5 inline-flex cursor-pointer items-center gap-1 rounded text-[12px] font-medium text-brand-lavender outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:mt-0 max-md:min-h-11 max-md:pr-2">
           <ChevronDown className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
           {open ? O.showLess : O.showAll}
         </button>
@@ -365,7 +365,7 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
         </div>
       </div>
       {(offer.state === "open" || (offer.state === "delivered" && !owner)) && (
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 px-3.5 py-2.5">
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 px-3.5 py-2.5 max-md:flex-col-reverse max-md:items-stretch">
           <InlineError message={decline.error} className="mr-auto" />
           {offer.state === "open" && !owner && (
             <>
@@ -437,12 +437,12 @@ export function OfferHeaderLine({ offers }: { offers: OfferView[] }) {
       onClick={() => scrollToAnchor(offerAnchor(live.id))}
       title={H.show}
       className={cn(
-        "flex w-full min-w-0 cursor-pointer items-center gap-2 border-b px-5 py-1.5 text-left text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "flex w-full min-w-0 cursor-pointer items-center gap-2 border-b px-5 py-1.5 text-left text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-md:min-h-11 max-md:px-4",
         live.state === "accepted" ? "border-brand-violet/25 bg-brand-violet/[0.07] text-brand-lavender hover:bg-brand-violet/[0.12]" : "border-brand-cyan/25 bg-brand-cyan/[0.06] text-brand-cyan hover:bg-brand-cyan/[0.1]",
       )}
     >
       <FileSignature className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">{text}</span>
+      <span className="min-w-0 flex-1 md:truncate max-md:line-clamp-2">{text}</span>
       <span className="shrink-0 text-[11.5px] font-normal opacity-80 max-md:sr-only">{H.show}</span>
     </button>
   );
@@ -458,7 +458,7 @@ function Pill({ tone, icon: Icon, children, onClick, title }: { tone: "violet" |
   );
   const cls = cn("inline-flex w-fit max-w-[90%] items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium ring-1 ring-inset", tones[tone]);
   return onClick ? (
-    <button type="button" onClick={onClick} title={title} className={cn(cls, "cursor-pointer outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring")}>
+    <button type="button" onClick={onClick} title={title} className={cn(cls, "cursor-pointer outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:px-4")}>
       {body}
     </button>
   ) : (

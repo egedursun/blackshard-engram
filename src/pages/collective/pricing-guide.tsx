@@ -204,7 +204,7 @@ export function PricingGuideField({ specterId, name, disabled }: { specterId: st
           {reading ? <Loader2 className="animate-spin" /> : <FileUp />} {reading ? L.uploading : L.upload}
         </Button>
         {!isDefault && (
-          <button type="button" disabled={busy} onClick={() => ask("reset")} className="inline-flex cursor-pointer items-center gap-1 rounded px-1 text-[12px] text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={() => ask("reset")} className="inline-flex cursor-pointer items-center gap-1 rounded px-1 text-[12px] text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 max-md:min-h-11 max-md:px-2">
             <RotateCcw className="size-3.5" /> {L.reset}
           </button>
         )}

@@ -384,6 +384,27 @@ describe("the A2A frame", () => {
   });
 });
 
+describe("on a phone", () => {
+  test("every offer control is a full touch target and the long ones don't get cut", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(224);
+    render(
+      <>
+        <OfferHeaderLine offers={[offer()]} />
+        <OfferCard offer={offer({ spec: Array.from({ length: 40 }, (_, i) => `- Madde ${i}`).join("\n") })} />
+        <AcceptedMarker messageId="m1" name="Deniz" offerId={ID} />
+      </>,
+    );
+    const header = screen.getByRole("button", { name: new RegExp(O().header.open(credits(120_000_000), "").split(" · ")[0]) });
+    expect(header).toHaveClass("max-md:min-h-11");
+    expect(header.querySelector(".max-md\\:line-clamp-2")).not.toBeNull();
+    expect(await screen.findByRole("button", { name: O().showAll })).toHaveClass("max-md:min-h-11");
+    expect(screen.getByRole("button", { name: O().marker.accepted("Deniz") })).toHaveClass("max-md:min-h-11");
+    const accept = screen.getByRole("button", { name: O().accept(credits(120_000_000)) });
+    expect(accept.closest("footer")).toHaveClass("max-md:flex-col-reverse", "max-md:items-stretch");
+  });
+});
+
 describe("an offer under an A2A reply", () => {
   const conversation = "c4".repeat(16);
   const sent: TalkMessage = { id: "a1".repeat(16), direction: "out", peer: "00".repeat(16), conversation, sessionId: "cv".repeat(16), chatMessage: null, specters: ["expert"], priceMicro: 0, heldMicro: 0, chargedMicro: 0, state: "answered", reason: null, createdAt: NOW - 3 * HOUR_MS, updatedAt: NOW, rating: null, ratingState: null, ratingBy: null, ratingUntil: null };
@@ -427,6 +448,10 @@ describe("paying approvals", () => {
       const view = render(<ApprovalBar approval={base} waiting={1} name="Elif" onDecide={decide} />);
       const L = t.chat.approvals;
       expect(screen.getByText(L.payAlwaysHint(formatCredits(2_000_000)))).toBeInTheDocument();
+      const always = screen.getByText(L.payAlways(formatCredits(2_000_000)));
+      expect(always).toHaveClass("md:truncate");
+      expect(always).not.toHaveClass("truncate");
+      expect(always.closest("button")).toHaveClass("max-md:whitespace-normal", "max-md:basis-full");
       await user.click(screen.getByRole("button", { name: new RegExp(L.payAlways(formatCredits(2_000_000))) }));
       expect(decide).toHaveBeenCalledWith(base.id, "always", "2000000");
       expect(screen.queryByRole("button", { name: new RegExp(L.session) })).not.toBeInTheDocument();
