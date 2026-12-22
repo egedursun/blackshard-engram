@@ -49,6 +49,18 @@ describe("conversations with other people", () => {
     }),
   );
 
+  test("on a phone the memory note folds behind an info button next to the Specter picker", async () => {
+    open("out", outgoing.id);
+    const info = await screen.findByRole("button", { name: T().memoryToggle });
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    const note = document.getElementById(info.getAttribute("aria-controls") as string) as HTMLElement;
+    expect(note).toHaveTextContent(T().memoryNote);
+    expect(note).toHaveClass("max-md:hidden");
+    await user.click(info);
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    expect(note).not.toHaveClass("max-md:hidden");
+  });
+
   test("an incoming conversation is read-only", async () => {
     open("in", incoming.id);
     expect(await screen.findByText(T().readOnly)).toBeInTheDocument();

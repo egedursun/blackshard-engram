@@ -131,7 +131,7 @@ function Stars({
   return (
     <div
       role="group"
-      className={cn("flex items-center", gap)}
+      className={cn("flex items-center max-md:gap-0", gap)}
       onMouseLeave={() => rating.setHover(null)}
     >
       {SCORES.map((score) => (
@@ -145,7 +145,7 @@ function Stars({
           onFocus={() => rating.setHover(score)}
           onBlur={() => rating.setHover(null)}
           onClick={() => void rating.rate(score)}
-          className="grid cursor-pointer place-items-center rounded-md p-0.5 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring enabled:hover:scale-110 disabled:cursor-default motion-reduce:transition-none"
+          className="grid cursor-pointer place-items-center rounded-md p-0.5 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring enabled:hover:scale-110 disabled:cursor-default motion-reduce:transition-none max-md:size-11 max-md:p-0"
         >
           <Star
             className={cn(
@@ -227,7 +227,7 @@ export function RatingPicker({
   return (
     <div
       className={cn(
-        "inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full bg-card/60 py-1 pr-2 pl-3 text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/60",
+        "inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full bg-card/60 py-1 pr-2 pl-3 text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/60 max-md:rounded-2xl max-md:py-0.5 max-md:pr-1",
         className,
       )}
     >

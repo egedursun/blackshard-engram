@@ -88,6 +88,7 @@ export function ChatPage({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
   const [canRecord, setCanRecord] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<ChatSession | null>(null);
   const autoSpeak = useRef<(m: ChatMessage) => void>(() => undefined);
@@ -508,10 +509,24 @@ export function ChatPage({
             </header>
             {threadKind === "h2a" && <OfferHeaderLine offers={offers.offers} />}
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
-              <div className={cn("shrink-0 border-b px-5 py-2 transition-colors", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
-                <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
-                <p className="mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-4 text-muted-foreground">
-                  <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+              <div className={cn("shrink-0 border-b px-5 py-2 transition-colors max-md:px-4 max-md:py-1", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
+                <div className="flex min-w-0 items-center gap-1">
+                  <div className="min-w-0 flex-1">
+                    <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
+                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={memoryOpen}
+                    aria-controls="talk-memory-note"
+                    aria-label={t.chat.talk.memoryToggle}
+                    onClick={() => setMemoryOpen((v) => !v)}
+                    className={cn("-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring md:hidden", memoryOpen && "text-foreground")}
+                  >
+                    <Info className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <p id="talk-memory-note" className={cn("mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-4 text-muted-foreground", !memoryOpen && "max-md:hidden")}>
+                  <Info className="mt-px size-3.5 shrink-0 max-md:hidden" aria-hidden="true" />
                   <span>{t.chat.talk.memoryNote}</span>
                 </p>
               </div>

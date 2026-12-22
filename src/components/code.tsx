@@ -13,7 +13,7 @@ export function CodeBlock({ code, lang, wrap = false, className }: { code: strin
   const label = failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy;
   return (
     <div className={cn("group/code relative", className)}>
-      <pre className={cn("overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin", TEXT, wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre")}>
+      <pre className={cn("overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 text-foreground/90 max-md:pr-3 ring-1 ring-inset ring-border/70 scrollbar-thin", TEXT, wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre")}>
         <code>{lang ? <HighlightedCode code={code} lang={lang} /> : code}</code>
       </pre>
       <button
@@ -21,12 +21,13 @@ export function CodeBlock({ code, lang, wrap = false, className }: { code: strin
         onClick={() => copy(code)}
         aria-label={label}
         title={label}
-        className={cn("absolute top-2 right-2 grid size-7 cursor-pointer place-items-center rounded-md bg-card/80 text-muted-foreground opacity-0 ring-1 ring-inset ring-border/70 outline-none transition-opacity group-hover/code:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring", failed && "opacity-100")}
+        className={cn("absolute top-2 right-2 grid size-7 cursor-pointer place-items-center rounded-md bg-card/80 text-muted-foreground opacity-0 ring-1 ring-inset ring-border/70 outline-none transition-opacity group-hover/code:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring max-md:static max-md:ml-auto max-md:flex max-md:h-11 max-md:w-fit max-md:gap-1.5 max-md:bg-transparent max-md:px-2 max-md:text-[12px] max-md:opacity-100 max-md:ring-0", failed && "opacity-100")}
       >
         {failed ? <X className="size-3.5 text-destructive" /> : copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+        <span aria-hidden="true" className="md:hidden">{label}</span>
       </button>
       {failed && (
-        <span role="alert" className="absolute top-2.5 right-11 rounded-md bg-card/90 px-1.5 py-0.5 text-[11.5px] text-destructive ring-1 ring-inset ring-destructive/30">
+        <span role="alert" className="absolute top-2.5 right-11 max-md:hidden rounded-md bg-card/90 px-1.5 py-0.5 text-[11.5px] text-destructive ring-1 ring-inset ring-destructive/30">
           {t.common.copyFailed}
         </span>
       )}

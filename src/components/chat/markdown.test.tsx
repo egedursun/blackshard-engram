@@ -71,4 +71,12 @@ describe("markdown in answers", () => {
     expect(domainOf("https://www.example.com/x")).toBe("example.com");
     expect(domainOf("bozuk")).toBe("bozuk");
   });
+
+  test("on a phone a code block's copy button sits under the code, visible and full size", () => {
+    render(<Markdown text={"```js\nconst x = 1;\n```"} />);
+    const copy = screen.getByRole("button", { name: t.common.copy });
+    expect(copy).toHaveClass("max-md:static", "max-md:h-11", "max-md:opacity-100");
+    expect(copy).toHaveTextContent(t.common.copy);
+    expect(copy.previousElementSibling?.tagName).toBe("PRE");
+  });
 });
