@@ -7,9 +7,11 @@ import type { ToolLabel } from "@/lib/use-tools";
 import { cn } from "@/lib/utils";
 import { ToolCard } from "@/components/chat/trace/tool-card";
 import { isAgentTool, isArtifactTool, isCollectiveTool, isDocumentTool, isWorkTool } from "@/components/chat/trace/tool-describe";
+import { withoutMisnamed } from "@/components/chat/trace/tool-results";
 
-export function ResearchTrace({ blocks: all, photos, live, labelFor }: { blocks: (ChatToolBlock | ChatNoteBlock)[]; photos: Map<string, Photo>; live: boolean; labelFor?: (name: string) => ToolLabel | null }) {
+export function ResearchTrace({ blocks: given, photos, live, labelFor }: { blocks: (ChatToolBlock | ChatNoteBlock)[]; photos: Map<string, Photo>; live: boolean; labelFor?: (name: string) => ToolLabel | null }) {
   const [open, setOpen] = useState(false);
+  const all = withoutMisnamed(given);
   const L = t.chat.trace;
   const liveTitle = L.live as Record<string, string>;
   const blocks = all.filter((b): b is ChatToolBlock => b.type === "tool");

@@ -263,3 +263,19 @@ export function readableUrl(url: string): string {
     return url;
   }
 }
+
+const MISNAMED = /no such tool available|tool not found|unknown tool/i;
+
+function baseName(name: string): string {
+  return name.replace(/^mcp__(memory|tools)__/, "").replace(/^(memory|tools)__/, "");
+}
+
+export function withoutMisnamed<B extends { type: string }>(blocks: B[]): B[] {
+  const tools = blocks.map((b) => (b.type === "tool" ? (b as unknown as ChatToolBlock) : null));
+  return blocks.filter((_, i) => {
+    const call = tools[i];
+    if (!call || call.status !== "error" || !MISNAMED.test(call.result ?? "")) return true;
+    const base = baseName(call.name);
+    return !tools.slice(i + 1).some((later) => later !== null && later.status === "done" && baseName(later.name) === base);
+  });
+}
