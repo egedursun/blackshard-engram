@@ -11,7 +11,7 @@ import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
 import { ErrorNote, Monogram } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { ScreenAccess, SystemSettings } from "@/components/chat/tools/computer-settings";
-import { AppRules, CommandRules, PaidContactRule } from "@/components/chat/tools/permission-rules";
+import { AppRules, CommandRules, PayLimitRule } from "@/components/chat/tools/permission-rules";
 
 type BuiltinMeta = { icon: typeof FileText; description: string; notReady: string | null; tools: Record<string, { title: string; note: string }> };
 
@@ -224,7 +224,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
 
       {server.builtin && server.enabled && server.id === "collective" && (
         <div className="px-3.5 pb-3">
-          <PaidContactRule />
+          <PayLimitRule />
         </div>
       )}
 

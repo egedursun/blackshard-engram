@@ -268,6 +268,47 @@ pub fn run() -> i32 {
 }
 
 #[cfg(test)]
+#[derive(Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+#[cfg(test)]
+impl Write for Captured {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+pub(crate) struct Relay {
+    bridge: Arc<Bridge>,
+    out: Captured,
+}
+
+#[cfg(test)]
+impl Relay {
+    pub(crate) fn new(url: &str, key: &str) -> Self {
+        let out = Captured::default();
+        let bridge = Arc::new(Bridge { client: reqwest::Client::new(), url: url.to_string(), key: key.to_string(), session: Mutex::new(Session::default()), out: Mutex::new(Box::new(out.clone())) });
+        Self { bridge, out }
+    }
+
+    pub(crate) async fn send(&self, message: Value) -> Option<Value> {
+        let before = self.lines().len();
+        self.bridge.forward(message).await;
+        self.lines().get(before).cloned()
+    }
+
+    fn lines(&self) -> Vec<Value> {
+        String::from_utf8_lossy(&self.out.0.lock().unwrap()).lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

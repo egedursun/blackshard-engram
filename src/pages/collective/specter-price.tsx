@@ -10,6 +10,7 @@ export function PriceInput({
   step,
   placeholder,
   label,
+  describedBy,
   disabled,
   onCommit,
   onInvalid,
@@ -20,6 +21,7 @@ export function PriceInput({
   step: number;
   placeholder?: string;
   label: string;
+  describedBy?: string;
   disabled?: boolean;
   onCommit: (micro: number | null) => void;
   onInvalid: (bad: boolean) => void;
@@ -51,6 +53,7 @@ export function PriceInput({
       id={id}
       inputMode="decimal"
       aria-label={label}
+      aria-describedby={describedBy}
       aria-invalid={bad || undefined}
       value={text}
       placeholder={placeholder}

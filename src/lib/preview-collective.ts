@@ -1,8 +1,12 @@
 import type { CollectiveBalance, CollectiveCheckout, CollectiveLedgerItem, CollectiveServer, CollectiveServerTest, CollectivePayout, CollectivePayoutAccountStatus, CollectivePayoutProvider, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
 import { language, t } from "@/i18n";
 import { RULES } from "@/lib/rules.generated";
+import guideTr from "../../src-tauri/prompts/pricing.tr.md?raw";
+import guideEn from "../../src-tauri/prompts/pricing.en.md?raw";
 
 export const NOT_COLLECTIVE = Symbol("not collective");
+
+const guides = new Map<string, string>();
 
 const MICRO = 1_000_000;
 const day = 86_400_000;
@@ -112,6 +116,12 @@ function seedLedger(profile: string) {
     if (i === 21) entries.unshift({ at: now - i * day, kind: "download", amountMicro: -4_780_000, copy: OTHER_COPY });
     if (i === 12) entries.unshift({ at: now - i * day, kind: "purchase", amountMicro: 500 * MICRO, copy: null });
     if (i === 9) entries.unshift({ at: now - i * day, kind: "refund", amountMicro: 1_200_000, copy: profile });
+    if (i === 6) entries.unshift({ at: now - i * day, kind: "reservation", amountMicro: -45 * MICRO, copy: profile, offer: "f7".repeat(16), person: "Deniz Kaya" });
+    if (i === 3) {
+      entries.unshift({ at: now - i * day, kind: "reservation", amountMicro: 45 * MICRO, copy: profile, offer: "f7".repeat(16), person: "Deniz Kaya" });
+      entries.unshift({ at: now - i * day + 1, kind: "offer", amountMicro: -45 * MICRO, copy: profile, offer: "f7".repeat(16), person: "Deniz Kaya" });
+    }
+    if (i === 2) entries.unshift({ at: now - i * day, kind: "earning", amountMicro: 96 * MICRO, copy: profile, offer: "f8".repeat(16), person: "Ayşe Demir" });
     if (i % 4 === 2) {
       const price = (20 + (i % 5) * 5) * MICRO;
       entries.unshift({ at: now - i * day - 1_800_000, kind: "earning", amountMicro: price, copy: profile });
@@ -259,6 +269,18 @@ async function spectersPreview(cmd: string, args: Record<string, unknown> | unde
       if (new URLSearchParams(window.location.search).get("card") === "blank") return "";
       const name = target.kind === "custom" ? target.name : target.kind[0].toUpperCase() + target.kind.slice(1);
       return `## Kimlik, Aile Kökeni ve Yaşam Öyküsü\n\n### Kimlik ve aidiyet\n\n- **Diller:** Türkçe ana dilin; İngilizceyi iş için akıcı konuşursun.\n\n## İş ve Kariyer\n\n### İş ve kariyer\n\n- **Şu anki iş:** 2024'ten beri bir yazılım şirketinde ekip lideri olarak çalışıyorsun.\n- **Çalışma biçimi:**\n  - Sabahları derin işe, öğleden sonraları toplantılara ayırırsın.\n  - Yazılı ve kısa iletişimi seversin.\n\n_${name}_`;
+    }
+    case "specters_pricing_guide":
+    case "specters_set_pricing_guide": {
+      const template = language() === "tr" ? guideTr : guideEn;
+      const id = String(args?.id ?? "");
+      if (cmd === "specters_set_pricing_guide") {
+        const text = typeof args?.text === "string" ? args.text : null;
+        if (text === null || text.trim() === "" || text.trim() === guideTr.trim() || text.trim() === guideEn.trim()) guides.delete(id);
+        else guides.set(id, text);
+      }
+      const custom = guides.get(id);
+      return { text: custom ?? template, custom: custom !== undefined, template };
     }
     case "specters_hidden":
       return [...hidden].sort();

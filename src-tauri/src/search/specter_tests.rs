@@ -78,6 +78,7 @@ fn specter_roles_show_each_specter_only_what_it_may_see() {
             everyone: false,
             people: Vec::new(),
             workspace: false,
+            pricing_guide: None,
             created_at: 0,
         };
         book.specters.push(preset("legacy", crate::specters::Kind::Legacy));

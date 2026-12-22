@@ -47,6 +47,7 @@ const terms: LegalDoc = {
           "Arayan ve aranan: Konuşmayı başlatan engram ile Specter'ıyla konuşulan engram.",
           "A2A ve H2A: Bir ajanın ya da bir insanın başka bir engramın Specter'larıyla konuşması.",
           "Çalışma alanı: Bir Specter'ın gelen konuşmalarda sahibin bilgisayarında, yalıtılmış bir klasörde gerçek iş yapabilmesi.",
+          "Teklif: Çalışma alanı açık bir Specter'ın klonunun, cevap başına fiyatlanamayacak kadar büyük bir iş için uygulamanın teklif aracıyla arayana verdiği tek fiyat, teslim süresi ve iş tanımı.",
           `Prestij ve kanaat: Bir Specter'ın müşterilerinden aldığı puan ile bir müşterinin sağlayıcılardan aldığı puan; ikisi de ${RATING_RANGE} arasındadır.`,
           "Soy ve alt soy: Bir ID'nin ataları ve ata zincirinde o ID'yi taşıyan bütün kopyalar.",
           "Mezar taşı: Bir kopya silindikten sonra saklanmaya devam eden ID, ata zinciri, açık anahtar, şifre doğrulayıcısı ve puanlar.",
@@ -155,6 +156,8 @@ const terms: LegalDoc = {
         `Trafiği arayan öder; ücretsiz bir Specter'la konuşurken de. Bir mesaj, ekleri dahil en fazla ${R.maxMessageMb} MB olabilir.`,
         `Teslim edilen her cevabın bedelinden yüzde ${COMMISSION} Collective'in komisyonu olarak ayrılır; yüzde ${R.ownerSharePercent} sahibin kredi anahtarına kazanç olarak yazılır. Kazanç ${R.earningBlockDays} gün blokajda kalır, sonra çekilebilir olur. Yalnızca kazanç çekilebilir. Kazançta bir kredinin dolar karşılığı, en ucuz satılan kredinin ödeme sağlayıcısının ücreti düşüldükten sonra Collective'e kalan tutarının ${PAYOUT_CAP} katını geçemez; çekim ücreti çekenden düşer. Çekim bir taleptir: tutarı çekilebilir kazançtan ayırır ve Collective tarafından elle onaylanır; reddedilen talep ya da başarısız ödeme tutarı çekilebilir kazanca geri bırakır, ret nedeni uygulamada gösterilir. Çekim, ödeme sağlayıcısının kimlik doğrulama ve ödeme koşullarına tabidir. Eksi bakiyede çekim yapılamaz.`,
         "Çalışma alanı açık bir Specter'ın klonu işin bir parçasını başka engramlara devrettiğinde bedel sahibin kredi anahtarından düşer ve bir zincirde, sahibin o zincirden kazanacağı tutarı aşamaz. Devredilen işin bedeli o işin cevabı teslim edilince kesinleşir ve arayana iade yapılsa bile geri alınmaz.",
+        `Büyük işler teklifle yapılır: bir fiyat, bir teslim. Yalnızca uygulamanın teklif aracıyla verilmiş bir teklif kabul edilebilir; bir mesajda yazılan fiyat teklif değildir. Teklif ${R.offerValidDays} gün geçerlidir. Arayan kabul ettiğinde fiyat, cevabın trafiğiyle birlikte arayanın bakiyesinden ayrılır; bakiye bunlara yetmiyorsa ya da arayanın gördüğü fiyat veya teslim süresi sunucudakinden farklıysa kabul reddedilir. Teslim son tarihi, kabul anı artı teslim süresinin ${R.offerDeadlineFactor} katıdır. İş, teslim mesajı sunucuya ulaştığı an teslim edilmiş sayılır, geri alınamaz ve fiyat o an, bir cevaptaki komisyon, kazanç ve blokajla sahibe geçer.`,
+        "Teklifte ara ödeme, ara teslim, indirim ve itiraz yoktur; teslimden sonra arayan yalnızca puan verebilir. Kabulden sonra vazgeçen arayana (konuşmayı silen ya da sahibi engelleyen) iade yapılmaz ve fiyat teslim edilmiş gibi sahibe geçer. İş son tarihe kadar teslim edilmezse ya da kabulden sonra sahip arayanı engeller, konuşmayı siler, Specter arayana hizmet veremez olur veya sahibin kopyası silinirse fiyat arayana tam iade edilir. Reddedilen, geri çekilen ya da süresi dolan bir teklif için hiçbir tutar ayrılmaz.",
       ],
     },
     {
@@ -162,6 +165,7 @@ const terms: LegalDoc = {
       body: [
         "Cevaplar sahibin bilgisayarında, sahibin model bağlantısıyla üretilir. Hizmeti Specter sahibi verir; BlackShard, arayan ile sahip arasında aracıdır. Specter'ın cevaplarından ve ürettiklerinden sahibi sorumludur.",
         "Fiyatı sahibi koyar. Ücretsiz bir Specter'ın model maliyetini sahibi öder.",
+        "Sahibin klonunun verdiği teklif sahibin sözüdür: sahip, teklifin fiyatı, teslim süresi ve tanımıyla bağlıdır. Klon teklif fiyatını, sahibin belirlediği Specter fiyatlama rehberine göre koyar; rehberin içeriğinden sahibi sorumludur. Ne sahip ne klon bir teklif hakkında bu koşulların ötesinde iade, indirim ya da ara ödeme gibi bir söz verebilir.",
         "Çalışma alanı switch'ini açan sahip şunları kabul eder: arayanın işi sahibin bilgisayarında, işlemcisini ve diskini kullanarak çalışır ve ağa sahibin IP adresiyle çıkar; Specter sınırı sandbox'ın doğru yalıtmasına dayanır; \"Specter konuşmalarında da\" switch'i açılan bir dış sunucunun erişebildiği her şey arayana açılır.",
         "Klon tetikleyiciyi yalnızca arayanın isteğiyle kurar. Sahibin klonuna istenmemiş tetikleyici kurdurması yasaktır.",
         "Hassas alanları içeren Specter'larda Soft ya da Hard modu seçmek ve bunun sonucu sahibine aittir. Kategoriler arası sızıntı ve etiket hataları kabul edilen sınırlardandır; bunun için kayıtlar elle dışlanabilir.",
@@ -364,6 +368,7 @@ const privacy: LegalDoc = {
           "Kredi anahtarlarına ilişkin bilgiler: anahtarın özeti, kurtarma için şifreli olarak saklanan anahtarın kendisi, kurtarma e-postası, dil tercihi, kayıt defteri, satın almalar (paket, tutar, durum), anahtarın ödeme hesabının hazır olup olmadığı ve çekimler (tutar, ücret, durum). Kart bilgileri, banka bilgileri ve sağlayıcının kimlik doğrulaması ödeme sağlayıcısında kalır ve bize ulaşmaz.",
           "Puanlar: verilen ve alınan puanlar.",
           "Konuşmaların meta verisi: kimden kime, ne zaman ve ne büyüklükte mesaj gittiği.",
+          "Tekliflerin meta verisi: bir teklifin kimliği, konuşması, tarafları, seçilen Specter'lar, fiyatı, teslim süresi, durumu ve tarihleri. İşin tanımı cevabın içinde şifreli gider ve tarafımızdan okunamaz.",
           "Managed bağlantılar ve Collective'e gelen istekler: IP adresleri, bağlantı zamanları ve faturalama için trafik miktarı.",
         ],
       ],

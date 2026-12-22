@@ -1217,7 +1217,9 @@
       "maintenance_only_until": "Collective is under maintenance; expected end {until}.",
       "server_old": "The server is older than this version of BlackShard. Ask your organization's administrator to update the server.",
       "license_expired": "Your organization's Collective license has expired. Contact your organization's Collective administrator.",
-      "engram_limit_reached": "Your organization's Collective license has reached its engram limit. Contact your organization's Collective administrator."
+      "engram_limit_reached": "Your organization's Collective license has reached its engram limit. Contact your organization's Collective administrator.",
+      "offers_unsupported": "The caller's app doesn't support offers yet.",
+      "offer_closed": "This offer isn't open anymore: it expired, its deadline passed or it was closed."
     },
     "insecure_url": "The Collective address must start with https://; unencrypted connections aren't allowed.",
     "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",
@@ -1255,7 +1257,12 @@
       "contact_budget": "This send ({cost} credits: the price, traffic and what is held for the reply) goes over what is left for this job ({left} credits); it wasn't sent and nothing was charged. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
       "remote_chat": "{name} · {via}",
       "contact_file_name": "Each file needs a name: the file name with its extension, such as report.pdf.",
-      "contact_file_data": "{name} needs data: the file's bytes as base64."
+      "contact_file_data": "{name} needs data: the file's bytes as base64.",
+      "offer_make": "Make the caller an offer",
+      "offer_deliver": "Deliver the offered work",
+      "offer_accept": "Accept an offer",
+      "offer_decline": "Decline an offer",
+      "offer_ask": "Accept {name}'s offer: {price} credits, delivery time {hours} hours"
     },
     "talk": {
       "unreachable": "This person can't be reached right now; the Specters you chose aren't open to you or they paused.",
@@ -1301,6 +1308,30 @@
       "locked_by_admin": "This address was set by your organization and can't be changed here.",
       "locked_by_sync": "The server can't be changed; Cloud Sync is started on these profiles: {profiles}. Delete the Collective copy on these profiles first.",
       "invalid": "This isn't a server address. Check the address."
+    },
+    "offers": {
+      "bad_limit": "The limit must be 0 or more, in steps of {rules.price_step} credits.",
+      "errors": {
+        "balance": "The balance doesn't cover the offer's price and the 1 credit held for the reply's traffic; the offer stays open.",
+        "changed": "The offer's price or delivery time changed; look at the current offer and try again.",
+        "already": "A new offer can't be made in this conversation before the accepted work is delivered.",
+        "not_permitted": "This offer can't be made or answered right now; the Specter may no longer serve this person.",
+        "caller_old": "The caller's app doesn't support offers yet; no offer was made. Keep working per reply.",
+        "unknown": "This offer wasn't found.",
+        "not_yours": "This offer wasn't made to you.",
+        "not_open": "This offer isn't open anymore.",
+        "only_incoming": "Offers are made and delivered only in an Incoming conversation with a Specter whose workspace is on.",
+        "incomplete": "An offer needs a spec, a price above 0 (credits) and a delivery time in hours.",
+        "hours": "The delivery time must be a whole number of hours from 1 to {max}.",
+        "accepted_first": "There is accepted work in this conversation ({offer}); a new offer can't be made before it is delivered. Deliver it first with engram_offer_deliver.",
+        "no_message": "Write a message for the caller to go with the delivery.",
+        "nothing_to_deliver": "There is no accepted offer to deliver in this conversation.",
+        "too_late": "This work's delivery deadline has passed; it can't be delivered, and the price goes back to the caller.",
+        "not_delivered": "The delivery message reached the caller but the delivery couldn't be recorded: {reason}",
+        "not_here": "This offer didn't come in this conversation; you can answer only offers that came to this chat.",
+        "budget": "Accepting this offer ({cost} credits: the price and what is held for the reply's traffic) goes over what is left for this job ({left} credits); it wasn't accepted. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
+        "denied": "Your owner didn't allow accepting this offer; it stays open."
+      }
     }
   },
   "tagging": {

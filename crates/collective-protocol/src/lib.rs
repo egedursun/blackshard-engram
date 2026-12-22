@@ -5,6 +5,7 @@ pub mod earnings;
 pub mod expr;
 pub mod letters;
 pub mod mobile;
+pub mod offers;
 pub mod ratings;
 pub mod rules;
 mod error;

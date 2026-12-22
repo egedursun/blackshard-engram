@@ -18,7 +18,7 @@ import { NOT_POST, postPreview } from "./preview-post";
 import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
 import { APP_VERSION } from "@/lib/version";
 import { LOCAL_RULES } from "@/lib/rules.generated";
-import type { AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, InnerDraft, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
+import type { OfferState, OfferView, AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, InnerDraft, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { compareMemories, parseWhen, resolveWhen } from "@/lib/memory-when";
 
@@ -622,14 +622,40 @@ chatMessages[searchSession] = [
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 30100, outputTokens: 280, turns: 2, durationMs: 6400 }, audioFile: null, specter: null, createdAt: chatNow - 43 * 60_000, updatedAt: chatNow - 43 * 60_000 },
 ];
 const jobsShown = new URLSearchParams(window.location.search).has("jobs");
+const previewOfferState = (new URLSearchParams(window.location.search).get("offer") ?? "open") as OfferState;
+const previewSpec = "## Ne yapılacak\nDöngü vektörleştirme raporundaki üç sıcak döngüyü inceleyip neden vektörleşmediklerini bulacağım ve düzeltmeleri yazacağım.\n\n## Ne teslim edilecek\n- Her döngü için kısa bir açıklama\n- Düzeltilmiş kod ve `-Rpass` çıktısının önce/sonra karşılaştırması\n\n## İşin bittiği nasıl anlaşılacak\nÜç döngü de `-Rpass=loop-vectorize` ile vektörleşmiş görünür ve testler geçer.\n\n## Kapsam dışı\nDöngüler dışındaki performans sorunları ve yeni özellikler.\n\n## Tahmini süre\nAraştırma ve deneme payıyla bir buçuk gün.";
+function previewOffer(over: Partial<OfferView> & { id: string; conversation: string; direction: "in" | "out"; peer: string; peerName: string; sessionId: string }): OfferView {
+  const state = over.state ?? previewOfferState;
+  const accepted = state === "open" || state === "declined" || state === "withdrawn" || state === "expired" ? null : chatNow - 6 * 3_600_000;
+  return {
+    specters: ["expert"],
+    priceMicro: 120_000_000,
+    deliveryHours: 36,
+    state,
+    createdAt: chatNow - 8 * 3_600_000,
+    expiresAt: chatNow + 6 * 86_400_000,
+    acceptedAt: accepted,
+    deadlineAt: accepted === null ? null : accepted + 72 * 3_600_000,
+    closedAt: ["open", "accepted"].includes(state) ? null : chatNow - 3_600_000,
+    acceptedBy: accepted === null ? null : over.direction === "in" ? "agent" : "human",
+    declinedBy: state === "declined" ? "human" : null,
+    spec: previewSpec,
+    deliveryChat: state === "delivered" ? (over.direction === "out" ? "od".repeat(16) : null) : null,
+    earnedMicro: state === "delivered" && over.direction === "in" ? 96_000_000 : null,
+    refundedMicro: state === "refunded" ? 120_000_000 : null,
+    updatedAt: chatNow - 3_600_000,
+    ...over,
+  };
+}
 const outSession = "o1".repeat(16);
 const inSession = "i1".repeat(16);
 chatSessions.push({ id: outSession, title: "Deniz Kaya", createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 20 * 60_000, messageCount: 3, preview: "Döngü vektörleştirmede nereden başlamalıyım?", speaker: null, speakerSource: null, proactive: false, connection: false, unread: true, thread: "h2a", peer: "00".repeat(16) });
 chatSessions.push({ id: inSession, title: "Ayşe Demir", createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000, messageCount: 2, preview: "Elbette, ilk adım veri bağımlılıklarını görmek.", speaker: "04".repeat(16), speakerSource: "user", proactive: false, connection: false, unread: false, thread: "in", peer: "04".repeat(16) });
 chatMessages[outSession] = [
   { id: "ou".repeat(16), sessionId: outSession, seq: 1, role: "user", content: { text: "Merhaba Deniz, LLVM'de döngü vektörleştirme üzerine çalışıyorum. Nereden başlamamı önerirsin?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 3 * 3_600_000 },
-  { id: "oa".repeat(16), sessionId: outSession, seq: 2, role: "assistant", content: { origin: { kind: "collective_reply" as const, peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c1".repeat(16), message: "t1".repeat(16) }, blocks: [{ type: "text", text: "Önce LoopVectorize geçişinin maliyet modelini oku; sonra küçük bir döngüyle -Rpass=loop-vectorize çıktısına bak. Neden vektörleşmediğini çoğu zaman orada görürsün." }], attachments: [{ id: "f0".repeat(16), kind: "video", name: "Deniz Kaya.mp4", chars: null, truncated: false, path: "http://localhost:1420/preview/none.mp4" }, { id: "f1".repeat(16), kind: "audio", name: "Deniz Kaya.wav", chars: null, truncated: false, path: "http://localhost:1420/preview/none.wav" }, { id: "f2".repeat(16), kind: "image", name: "Vektörleşme şeması.png", chars: null, truncated: false, path: "http://localhost:1420/about/engram.svg" }, { id: "f3".repeat(16), kind: "document", name: "Döngü notları.md", chars: 1800, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: { inputTokens: 21400, outputTokens: 380, turns: 3, durationMs: 6400 }, audioFile: null, specter: "expert", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
+  { id: "oa".repeat(16), sessionId: outSession, seq: 2, role: "assistant", content: { offer: "f9".repeat(16), origin: { kind: "collective_reply" as const, peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c1".repeat(16), message: "t1".repeat(16) }, blocks: [{ type: "text", text: "Önce LoopVectorize geçişinin maliyet modelini oku; sonra küçük bir döngüyle -Rpass=loop-vectorize çıktısına bak. Neden vektörleşmediğini çoğu zaman orada görürsün." }], attachments: [{ id: "f0".repeat(16), kind: "video", name: "Deniz Kaya.mp4", chars: null, truncated: false, path: "http://localhost:1420/preview/none.mp4" }, { id: "f1".repeat(16), kind: "audio", name: "Deniz Kaya.wav", chars: null, truncated: false, path: "http://localhost:1420/preview/none.wav" }, { id: "f2".repeat(16), kind: "image", name: "Vektörleşme şeması.png", chars: null, truncated: false, path: "http://localhost:1420/about/engram.svg" }, { id: "f3".repeat(16), kind: "document", name: "Döngü notları.md", chars: 1800, truncated: false, path: "" }] }, status: "done", error: null, model: null, usage: { inputTokens: 21400, outputTokens: 380, turns: 3, durationMs: 6400 }, audioFile: null, specter: "expert", createdAt: chatNow - 2 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000 },
   { id: "ov".repeat(16), sessionId: outSession, seq: 3, role: "user", content: { text: "Teşekkürler! Bağımlılık analizi için de bir kaynak önerir misin?", attachments: [] }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000 },
+  ...(previewOfferState === "delivered" ? [{ id: "od".repeat(16), sessionId: outSession, seq: 5, role: "assistant" as const, content: { delivers: "f9".repeat(16), origin: { kind: "collective_reply" as const, peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c1".repeat(16), message: "t1".repeat(16) }, blocks: [{ type: "text" as const, text: "Üç döngünün düzeltmesi ekte; ikisi hizalama, biri takma ad yüzünden vektörleşmiyordu. Önce/sonra -Rpass çıktıları da dosyada." }] }, status: "done" as const, error: null, model: null, usage: null, audioFile: null, specter: "expert", createdAt: chatNow - 10 * 60_000, updatedAt: chatNow - 10 * 60_000 }] : []),
   ...(jobsShown ? [{ id: "on".repeat(16), sessionId: outSession, seq: 4, role: "assistant" as const, content: { blocks: [{ type: "text" as const, text: "Kurduğun bir iş tetiklendi ama bakiyen yetmediği için çalışmadı; ücret alınmadı." }], origin: { kind: "collective_notice" as const, peer: "00".repeat(16), message: "t9".repeat(16) } }, status: "done" as const, error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 5 * 60_000, updatedAt: chatNow - 5 * 60_000 }] : []),
 ];
 chatMessages[inSession] = [
@@ -639,6 +665,7 @@ chatMessages[inSession] = [
   { id: "iw".repeat(16), sessionId: inSession, seq: 4, role: "assistant", content: { blocks: [
     { type: "tool", id: "g1", name: "engram_contact", input: { to: "05".repeat(16), specters: ["expert"], message: "Merhaba, seramik sırları konusunda yeni başlayan birine hangi sırla başlamasını önerirsin?", price: 0.5 }, status: "done", result: JSON.stringify({ status: "sent", message_id: "t4".repeat(16), conversation: "c5".repeat(16), held_credits: 1.5 }) },
     { type: "text", text: "Emre Şahin'in Expert'ine sordum; cevabı gelince sana özetleyeceğim." },
+    { type: "tool", id: "g2", name: "engram_offer_make", input: { spec: previewSpec, price: 120, delivery_hours: 36 }, status: "done", result: JSON.stringify({ status: "made", offer_id: "f8".repeat(16), price_credits: 120, delivery_hours: 36, valid_until: "2026-12-29 10:00" }) },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: { inputTokens: 18400, outputTokens: 220, turns: 2, durationMs: 5200 }, audioFile: null, specter: "expert", createdAt: chatNow - 109 * 60_000, updatedAt: chatNow - 109 * 60_000 },
   { id: "ir".repeat(16), sessionId: inSession, seq: 90, role: "user", content: { text: "Yeni başlayan biri için en kolayı şeffaf bir taban sırrıdır; 1000 derecede pişen, akmayan hazır bir sırla başla. Kalınlığı kredi kartı kadar tut, fırın programını da ilk denemede not et.", attachments: [], origin: { kind: "collective_reply", peer: "05".repeat(16), name: "Emre Şahin", conversation: "c5".repeat(16), message: "t4".repeat(16) } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 100 * 60_000, updatedAt: chatNow - 100 * 60_000 },
 ];
@@ -654,7 +681,7 @@ chatMessages[contactSession] = [
     { type: "tool", id: "k1", name: "engram_contact", input: { to: "00".repeat(16), specters: ["expert"], message: "Merhaba Deniz, LLVM'de döngü vektörleştirmeye yeni başlayan biri için hangi kaynağı önerirsin?", price: 2 }, status: "done", result: JSON.stringify({ status: "sent", message_id: "t3".repeat(16), conversation: "c2".repeat(16), held_credits: 3 }) },
     { type: "text", text: "Deniz Kaya'nın Expert'ine yazdım; cevabı gelince burada göreceksin." },
   ] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 35 * 60_000, updatedAt: chatNow - 35 * 60_000 },
-  { id: "cr".repeat(16), sessionId: contactSession, seq: 3, role: "user", content: { text: "Yeni başlayan biri için en iyi yol LLVM'in kendi belgesi: \"Auto-Vectorization in LLVM\". Önce onu oku, sonra küçük bir döngü yazıp -Rpass=loop-vectorize ve -Rpass-missed=loop-vectorize ile derle; derleyici neyi neden vektörleştirmediğini satır satır söyler.\n\nİkinci adım olarak maliyet modeline bak: TargetTransformInfo'nun döndürdüğü maliyetler hangi genişliğin seçildiğini belirler. Bunu görmek için -debug-only=loop-vectorize çıktısı çok öğreticidir.\n\nÜçüncüsü, gerçek bir kod tabanında dene: bir görüntü işleme döngüsü ya da basit bir matris çarpımı iyi örnektir. Hizalama, takma ad (aliasing) ve döngü taşıyan bağımlılıklar en sık engellerdir.\n\nNotlarımı ekledim; işine yararsa dönüş yap.", attachments: [{ id: "f4".repeat(16), kind: "document", name: "Vektörleştirme notları.md", chars: 2400, truncated: false, path: "" }], origin: { kind: "collective_reply", peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c2".repeat(16), message: "t3".repeat(16), specters: ["expert"] } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 30 * 60_000, updatedAt: chatNow - 30 * 60_000 },
+  { id: "cr".repeat(16), sessionId: contactSession, seq: 3, role: "user", content: { text: "Yeni başlayan biri için en iyi yol LLVM'in kendi belgesi: \"Auto-Vectorization in LLVM\". Önce onu oku, sonra küçük bir döngü yazıp -Rpass=loop-vectorize ve -Rpass-missed=loop-vectorize ile derle; derleyici neyi neden vektörleştirmediğini satır satır söyler.\n\nİkinci adım olarak maliyet modeline bak: TargetTransformInfo'nun döndürdüğü maliyetler hangi genişliğin seçildiğini belirler. Bunu görmek için -debug-only=loop-vectorize çıktısı çok öğreticidir.\n\nÜçüncüsü, gerçek bir kod tabanında dene: bir görüntü işleme döngüsü ya da basit bir matris çarpımı iyi örnektir. Hizalama, takma ad (aliasing) ve döngü taşıyan bağımlılıklar en sık engellerdir.\n\nNotlarımı ekledim; işine yararsa dönüş yap.", attachments: [{ id: "f4".repeat(16), kind: "document", name: "Vektörleştirme notları.md", chars: 2400, truncated: false, path: "" }], origin: { kind: "collective_reply", peer: "00".repeat(16), name: "Deniz Kaya", conversation: "c2".repeat(16), message: "t3".repeat(16), specters: ["expert"], offer: { offer_id: "f7".repeat(16), state: "open", spec: previewSpec, price_credits: 45, delivery_hours: 12, valid_until: "2026-12-29 10:00", deadline: null } } }, status: "done", error: null, model: null, usage: null, audioFile: null, specter: null, createdAt: chatNow - 30 * 60_000, updatedAt: chatNow - 30 * 60_000 },
   { id: "cb".repeat(16), sessionId: contactSession, seq: 4, role: "assistant", content: { blocks: [{ type: "text", text: "Deniz Kaya cevap verdi: önce LLVM'in Auto-Vectorization belgesini okumanı, sonra küçük bir döngüyü -Rpass=loop-vectorize ile derleyip derleyicinin açıklamalarına bakmanı öneriyor. Notlarını da gönderdi." }] }, status: "done", error: null, model: "claude-haiku-5-5", usage: null, audioFile: null, specter: null, createdAt: chatNow - 29 * 60_000, updatedAt: chatNow - 29 * 60_000 },
 ];
 const previewTalk = {
@@ -670,11 +697,16 @@ const previewTalk = {
   messages: [
     { id: "t1".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ou".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: 2_000_002, state: "answered", reason: null, createdAt: chatNow - 3 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000, rating: 4, ratingState: "sent" as const, ratingBy: "owner" as const, ratingUntil: chatNow + 180 * 86_400_000 },
     { id: "t2".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c1".repeat(16), sessionId: outSession, chatMessage: "ov".repeat(16), specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: jobsShown ? "dropped" : "queued", reason: jobsShown ? "balance" : null, createdAt: chatNow - 20 * 60_000, updatedAt: chatNow - 20 * 60_000, rating: null, ratingState: null, ratingBy: null, ratingUntil: null },
-    { id: "t3".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), sessionId: contactSession, chatMessage: null, specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: null, state: "processing", reason: null, createdAt: chatNow - 36 * 60_000, updatedAt: chatNow - 36 * 60_000, rating: null, ratingState: null, ratingBy: null, ratingUntil: null },
+    { id: "t3".repeat(16), direction: "out", peer: "00".repeat(16), conversation: "c2".repeat(16), sessionId: contactSession, chatMessage: null, specters: ["expert"], priceMicro: 2_000_000, heldMicro: 3_000_001, chargedMicro: 2_000_002, state: "answered", reason: null, createdAt: chatNow - 36 * 60_000, updatedAt: chatNow - 30 * 60_000, rating: null, ratingState: null, ratingBy: null, ratingUntil: chatNow + 180 * 86_400_000 },
     { id: "m1".repeat(16), direction: "in", peer: "04".repeat(16), conversation: "c1".repeat(16), sessionId: inSession, chatMessage: "ia".repeat(16), specters: ["bond"], priceMicro: 0, heldMicro: 0, chargedMicro: 0, state: "answered", reason: null, createdAt: chatNow - 5 * 3_600_000, updatedAt: chatNow - 2 * 3_600_000, rating: 4, ratingState: "sent", ratingBy: "clone", ratingUntil: chatNow + 180 * 86_400_000 },
   ],
   limits: { engramTokens: 1_000_000, totalTokens: 3_000_000, perEngram: 10, total: 100, ttlHours: 24 },
-  paid: false,
+  payLimit: 0,
+  offers: [
+    previewOffer({ id: "f9".repeat(16), conversation: "c1".repeat(16), direction: "out", peer: "00".repeat(16), peerName: "Deniz Kaya", sessionId: outSession }),
+    previewOffer({ id: "f8".repeat(16), conversation: "c1".repeat(16), direction: "in", peer: "04".repeat(16), peerName: "Ayşe Demir", sessionId: inSession }),
+    previewOffer({ id: "f7".repeat(16), conversation: "c2".repeat(16), direction: "out", peer: "00".repeat(16), peerName: "Deniz Kaya", sessionId: contactSession, priceMicro: 45_000_000, deliveryHours: 12, createdAt: chatNow - 31 * 60_000, ...(["open", "declined", "withdrawn", "expired"].includes(previewOfferState) ? {} : { acceptedBy: "agent" as const }), ...(previewOfferState === "declined" ? { declinedBy: "agent" as const } : {}), ...(previewOfferState === "refunded" ? { refundedMicro: 45_000_000 } : {}) }),
+  ] as OfferView[],
 };
 const proactiveSession = "pr".repeat(16);
 chatSessions.push({ id: "e".repeat(32), title: "Asistanım · bağlantı", createdAt: chatNow - 86_400_000, updatedAt: chatNow - 30 * 60_000, messageCount: 0, preview: null, speaker: "Deniz", speakerSource: "user", proactive: false, connection: true, unread: false, thread: null, peer: null });
@@ -1009,6 +1041,10 @@ let toolServers: ToolServer[] = [
     { name: "engram_inspect", exposed: "engram_inspect", title: "Collective'de Specter inceleme", description: "Looks closely at people on Obsidian Collective.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_card", exposed: "engram_card", title: "Specter kartını okuma", description: "Reads an inspected Specter's card section by section.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_contact", exposed: "engram_contact", title: "Collective'de Specter'a yaz", description: "Writes to a person's chosen Specters.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_offer_make", exposed: "engram_offer_make", title: "Arayana teklif ver", description: "Makes the caller an offer.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_offer_deliver", exposed: "engram_offer_deliver", title: "Teklif edilen işi teslim et", description: "Delivers the offered work.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_offer_accept", exposed: "engram_offer_accept", title: "Teklifi kabul et", description: "Accepts an offer.", enabled: true, destructive: false, specterOff: false },
+    { name: "engram_offer_decline", exposed: "engram_offer_decline", title: "Teklifi reddet", description: "Declines an offer.", enabled: true, destructive: true, specterOff: false },
     { name: "engram_save", exposed: "engram_save", title: "Kişiyi kaydet", description: "Saves a person from Collective.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_list", exposed: "engram_list", title: "Kayıtlı kişileri listele", description: "Lists saved people.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_delete", exposed: "engram_delete", title: "Kişiyi kayıttan çıkar", description: "Removes a saved person.", enabled: true, destructive: true, specterOff: false },
@@ -1619,11 +1655,23 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return previewStanding();
     case "collective_callers_standing":
       return ((args?.peers as string[] | undefined) ?? []).map((peer, i) => ({ peer, standing: peer === "04".repeat(16) ? { score: 4.2, raters: 12 } : i % 3 === 2 ? null : { score: 3.6 + (i % 5) * 0.3, raters: 3 + i * 7 } }));
-    case "collective_paid_rule":
-      return previewTalk.paid;
-    case "collective_set_paid_rule":
-      previewTalk.paid = Boolean(args?.on);
-      return previewTalk.paid;
+    case "collective_pay_limit":
+      return previewTalk.payLimit;
+    case "collective_set_pay_limit":
+      previewTalk.payLimit = Number(args?.limitMicro ?? 0);
+      return previewTalk.payLimit;
+    case "collective_offers":
+      return previewTalk.offers.filter((o) => o.sessionId === args?.sessionId);
+    case "collective_offer_accept":
+    case "collective_offer_decline":
+    case "collective_offer_withdraw": {
+      const found = previewTalk.offers.find((o) => o.id === args?.offerId);
+      if (!found) throw { code: "validation", message: "Bu teklif bulunamadı." };
+      const now = Date.now();
+      if (cmd === "collective_offer_accept") Object.assign(found, { state: "accepted", acceptedAt: now, acceptedBy: "human", deadlineAt: now + found.deliveryHours * 2 * 3_600_000 });
+      else Object.assign(found, { state: cmd === "collective_offer_decline" ? "declined" : "withdrawn", closedAt: now, declinedBy: cmd === "collective_offer_decline" ? "human" : null });
+      return found;
+    }
     case "collective_open_thread":
       return chatSessions.find((x) => x.id === outSession);
     case "chat_get_session":
@@ -1737,7 +1785,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "pick_folder":
       return "/Users/elif/Documents/Yeni klasör";
     case "tools_approvals":
-      if (new URLSearchParams(window.location.search).get("approval") === "pay") return [{ id: "ap".repeat(16), sessionId: contactSession, scope: "pay", tool: "engram_contact", detail: "Deniz Kaya adlı kişinin Specter'larına yazmak: cevap başına 2 kredi", cwd: null, agent: null, suggestion: "paid", createdAt: Date.now(), status: "pending" }];
+      if (new URLSearchParams(window.location.search).get("approval") === "offer") return [{ id: "ap".repeat(16), sessionId: contactSession, scope: "pay", tool: "engram_offer_accept", detail: new URLSearchParams(window.location.search).get("lang") === "en" ? "Accept Deniz Kaya's offer: 45 credits, delivery time 12 hours" : "Deniz Kaya adlı kişinin teklifini kabul etmek: 45 kredi, teslim süresi 12 saat", cwd: null, agent: null, suggestion: "45000000", createdAt: Date.now(), status: "pending" }];
+      if (new URLSearchParams(window.location.search).get("approval") === "pay") return [{ id: "ap".repeat(16), sessionId: contactSession, scope: "pay", tool: "engram_contact", detail: "Deniz Kaya adlı kişinin Specter'larına yazmak: cevap başına 2 kredi", cwd: null, agent: null, suggestion: "2000000", createdAt: Date.now(), status: "pending" }];
       return previewApprovals;
     case "tools_approval_decide":
       previewDecide?.(String(args?.choice));

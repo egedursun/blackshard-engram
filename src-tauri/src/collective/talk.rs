@@ -60,7 +60,7 @@ impl Me {
         Ok(Self { id: data.profile_id.clone(), key: super::sync::signing_key(state, &data.vault)? })
     }
 
-    fn signer(&self) -> Signer<'_> {
+    pub fn signer(&self) -> Signer<'_> {
         Signer { id: &self.id, key: &self.key }
     }
 }
@@ -137,7 +137,7 @@ pub async fn requeue(me: &Me, message: &str) -> Result<(), Fail> {
     Client::new()?.signed_raw(&me.signer(), Method::POST, &paths::requeue(message), Vec::new(), false).await.map(|_| ())
 }
 
-pub async fn reply(me: &Me, message: &str, caller_key: &str, letter: &Letter) -> Result<(), Fail> {
+pub async fn reply(me: &Me, message: &str, caller_key: &str, letter: &Letter) -> Result<String, Fail> {
     let to = letters::verifying_key(caller_key).map_err(|e| Fail::App(AppError::Validation(e)))?;
     let reply = new_id();
     let plain = letter.signed(&me.key, &reply).encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
@@ -146,7 +146,7 @@ pub async fn reply(me: &Me, message: &str, caller_key: &str, letter: &Letter) ->
     let _: ReplyStarted = client.signed(&me.signer(), Method::POST, &paths::replies(message), Some(&ReplyStart { id: reply.clone(), bytes: sealed.len() as u64 })).await?;
     upload(&client, me, &sealed, |n| paths::reply_part(message, &reply, n)).await?;
     client.signed_raw(&me.signer(), Method::POST, &paths::reply_sealed(message, &reply), Vec::new(), false).await?;
-    Ok(())
+    Ok(reply)
 }
 
 pub async fn finish(me: &Me, message: &str, sent: bool) -> Result<(), Fail> {
@@ -172,6 +172,10 @@ pub async fn ack(me: &Me, event: i64) -> Result<(), Fail> {
 
 pub async fn cancel(me: &Me, message: &str) -> Result<(), Fail> {
     Client::new()?.signed_raw(&me.signer(), Method::DELETE, &paths::message(message), Vec::new(), false).await.map(|_| ())
+}
+
+pub async fn drop_incoming(me: &Me, sender: &str, conversation: &str) -> Result<(), Fail> {
+    Client::new()?.signed_raw(&me.signer(), Method::DELETE, &paths::inbox_conversation(sender, conversation), Vec::new(), false).await.map(|_| ())
 }
 
 pub async fn cancel_conversation(me: &Me, conversation: &str) -> Result<(), Fail> {
@@ -267,7 +271,7 @@ mod tests {
             let stored = parts.lock().unwrap().values().next().unwrap().clone();
             assert!(!String::from_utf8_lossy(&stored).contains("Merhaba"), "Collective only ever sees the sealed letter");
 
-            let incoming = Incoming { id: id.clone(), conversation: "ab12".repeat(8).as_str().into(), from: p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz".into(), photo: None, specters: vec!["bond".into()], price_micro: 2_000_000, bytes: stored.len() as u64, parts: 1, queued_at: 1, started: false };
+            let incoming = Incoming { id: id.clone(), conversation: "ab12".repeat(8).as_str().into(), from: p.id.clone(), from_key: hex::encode(me.key.verifying_key().to_bytes()), name: "Deniz".into(), photo: None, specters: vec!["bond".into()], price_micro: 2_000_000, bytes: stored.len() as u64, parts: 1, queued_at: 1, started: false, offer: None };
             fake.json("GET", paths::INBOX, serde_json::json!({ "messages": [incoming] }));
             let waiting = inbox(&them).await.unwrap();
             assert_eq!(waiting.len(), 1);

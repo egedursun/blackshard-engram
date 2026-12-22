@@ -744,6 +744,7 @@ impl Hub {
                 _ => true,
             },
             Owner::Documents if exposed.original == documents::FILE_SEND => matches!(caller, Caller::Mcp(_)),
+            Owner::Collective if collective::OFFERING.contains(&exposed.original.as_str()) => caller.session().is_some(),
             _ => true,
         }
     }
@@ -761,8 +762,10 @@ impl Hub {
             Some(_) => computer::system_tools().into_iter().map(|t| (t.name.to_string(), t)).collect(),
             None => HashMap::new(),
         };
+        let offering = gate.is_some_and(|g| g.incoming && g.workspace);
         self.catalog(data)
             .into_iter()
+            .filter(|e| offering || !(e.owner == Owner::Collective && collective::OFFERING.contains(&e.original.as_str())))
             .filter(|e| (Self::allowed_for(caller, e) || gives(e)) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters) && !(e.owner == Owner::System && e.original == computer::files::OPEN)))
             .map(|mut e| {
                 if gives(&e) {

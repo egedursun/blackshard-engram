@@ -316,12 +316,12 @@ export function ClipSwitches({ name, voice, face, onChange }: { name: string; vo
   );
 }
 
-export function PeerMessage({ message, peer, name, person, specters }: { message: ChatMessage; peer: string; name: string; person?: TalkPerson; specters: string[] }) {
+export function PeerMessage({ message, peer, name, person, specters, badge, children }: { message: ChatMessage; peer: string; name: string; person?: TalkPerson; specters: string[]; badge?: ReactNode; children?: ReactNode }) {
   const shown = displayName(person?.name, name);
   const text = typeof message.content.text === "string" ? message.content.text.trim() : "";
   const files = message.content.attachments ?? [];
   return (
-    <li className="group flex gap-3">
+    <li id={`chat-message-${message.id}`} className="group flex gap-3 outline-none">
       <Avatar seed={peer} name={shown} src={photoSrc(person?.photo)} className="mt-0.5 size-7 rounded-full text-[11px]" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex min-w-0 items-center gap-2">
@@ -334,8 +334,10 @@ export function PeerMessage({ message, peer, name, person, specters }: { message
           ))}
           <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatTime(message.createdAt)}</span>
         </div>
+        {badge}
         {files.length > 0 && <ReceivedFiles items={files} at={message.createdAt} />}
         {text && text !== "…" && <div className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{text}</div>}
+        {children}
       </div>
     </li>
   );

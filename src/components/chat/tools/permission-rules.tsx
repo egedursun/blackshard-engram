@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Ban, FilePen, FileSearch, Plus, ShieldCheck, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { Ban, Check, FilePen, FileSearch, Loader2, Plus, ShieldCheck, SquareTerminal, X, type LucideIcon } from "lucide-react";
 
 import { locale, t } from "@/i18n";
 import { api, toBackendError, type Permissions, type RuleKind } from "@/lib/api";
@@ -9,9 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/ui/search-field";
 import { Fold } from "@/components/chat/tools/fold";
-import { Toggle } from "@/components/chat/toggle";
+import { formatCredits } from "@/lib/format";
+import { MICRO_PER_CREDIT, RULES } from "@/lib/rules.generated";
+import { PriceInput } from "@/pages/collective/specter-price";
 import { LoadError } from "@/components/ui/load-error";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
+
+const PRICE_STEP_MICRO = (MICRO_PER_CREDIT * RULES.priceStepHundredths) / 100;
 
 const PAGE = 8;
 const KIND_ICON: Record<RuleKind, LucideIcon> = { shell: SquareTerminal, read: FileSearch, write: FilePen, app: ShieldCheck };
@@ -230,32 +234,77 @@ export function AppRules() {
   );
 }
 
-export function PaidContactRule() {
-  const L = t.chat.tools.paidRule;
-  const [on, setOn] = useState<boolean | null>(null);
+export function PayLimitRule() {
+  const L = t.chat.tools.payLimit;
+  const [limit, setLimit] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api.collectivePaidRule().then(setOn, (err) => setError(toBackendError(err).message));
+    api.collectivePayLimit().then(setLimit, (err) => setError(toBackendError(err).message));
   }, [attempt]);
-  if (on === null) return error ? <LoadError compact title={t.ui.loadError.section} detail={error} onRetry={() => {
-    setError(null);
-    setAttempt((n) => n + 1);
-  }} className="py-4" /> : <Delayed><PanelSkeleton lines={2} /></Delayed>;
-  return (
-    <div className="space-y-1.5 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
-      <Toggle
-        checked={on}
-        label={L.title}
-        description={on ? L.on : L.off}
-        onChange={(next) => {
-          setOn(next);
-          api.collectiveSetPaidRule(next).catch((err) => {
-            setOn(!next);
-            setError(toBackendError(err).message);
-          });
+  if (limit === null)
+    return error ? (
+      <LoadError
+        compact
+        title={t.ui.loadError.section}
+        detail={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt((n) => n + 1);
         }}
+        className="py-4"
       />
+    ) : (
+      <Delayed>
+        <PanelSkeleton lines={2} />
+      </Delayed>
+    );
+  const commit = (micro: number | null) => {
+    const next = micro ?? 0;
+    setSaving(true);
+    setSaved(false);
+    setError(null);
+    api.collectiveSetPayLimit(next).then(
+      (value) => {
+        setLimit(value);
+        setSaved(true);
+      },
+      (err) => setError(toBackendError(err).message),
+    ).finally(() => setSaving(false));
+  };
+  return (
+    <div className="space-y-2 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
+          <label htmlFor="collective-pay-limit" className="block text-[13px] font-medium text-foreground">
+            {L.title}
+          </label>
+          <p id="collective-pay-limit-hint" className="mt-0.5 text-[12px] leading-5 text-muted-foreground">
+            {limit > 0 ? L.on(formatCredits(limit)) : L.off}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <PriceInput id="collective-pay-limit" micro={limit} step={PRICE_STEP_MICRO} label={L.title} describedBy={bad ? "collective-pay-limit-hint collective-pay-limit-status" : "collective-pay-limit-hint"} disabled={saving} onInvalid={setBad} onCommit={commit} />
+          <span className="text-[12.5px] text-muted-foreground">{L.unit}</span>
+        </div>
+      </div>
+      <p className="text-[11.5px] leading-4 text-muted-foreground">{L.note}</p>
+      <div id="collective-pay-limit-status" aria-live="polite" className="min-h-4 text-[11.5px] leading-4">
+        {bad ? (
+          <span className="text-destructive">{L.bad}</span>
+        ) : saving ? (
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <Loader2 className="size-3 animate-spin" /> {L.saving}
+          </span>
+        ) : saved ? (
+          <span className="flex items-center gap-1.5 text-success">
+            <Check className="size-3" /> {L.saved}
+          </span>
+        ) : null}
+      </div>
       {error && <ErrorNote>{error}</ErrorNote>}
     </div>
   );

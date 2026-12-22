@@ -89,6 +89,9 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
         }
     }
     super::ratings::flush(&state, data).await;
+    if data.conn().is_ok_and(|c| super::offers::any_live(&c)) {
+        super::offers::kick(app, Arc::clone(data));
+    }
     emit(app);
 }
 
@@ -129,9 +132,20 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 return Ok(());
             }
             threads::keep_letter(&*data.conn()?, reply, &tracked.id, &tracked.peer, &letter, now)?;
+            let (letter, offered) = super::offers::take_letter(&letter);
             threads::add_answered(&*data.conn()?, &tracked.id, &letter.head.text)?;
+            let mut offer = None;
+            for found in &offered {
+                if let Some(kept) = super::offers::received(app, data, found, &tracked.peer, &tracked.conversation, reply, &tracked.session_id).await {
+                    offer = Some(kept);
+                }
+            }
+            let accepted = data.conn().ok().and_then(|c| super::offers::in_conversation(&c, &tracked.conversation).ok()).is_some_and(|all| all.iter().any(|o| o.state == collective_protocol::offers::OfferState::Accepted));
+            if accepted {
+                let _ = super::offers::sync(app, data).await;
+            }
             if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
-                arrive(app, state, data, &thread, &tracked, &letter).await?;
+                arrive(app, state, data, &thread, &tracked, &letter, Arrival { reply, offer: offer.as_ref() }).await?;
             }
         }
         Happened::Finished { charged_micro, .. } => {
@@ -170,12 +184,25 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     Ok(())
 }
 
-async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter) -> AppResult<()> {
+struct Arrival<'a> {
+    reply: &'a str,
+    offer: Option<&'a super::offers::Kept>,
+}
+
+async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter, arrival: Arrival<'_>) -> AppResult<()> {
     let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
     let text = letter.head.text.clone();
     let files = super::cards::stage(data, &thread.session_id, letter).await;
+    let offer = arrival.offer.map(super::offers::agent_view);
+    let delivers = super::offers::in_conversation(&*data.conn()?, &thread.conversation)?.into_iter().find(|o| o.delivered_reply.as_deref() == Some(arrival.reply)).map(|o| o.id);
     if thread.kind == "a2a" {
-        let origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "specters": tracked.specters });
+        let mut origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "reply": arrival.reply, "specters": tracked.specters });
+        if let Some(offer) = &offer {
+            origin["offer"] = offer.clone();
+        }
+        if let Some(id) = &delivers {
+            origin["delivers"] = json!(id);
+        }
         let text = if text.trim().is_empty() && files.is_empty() { "…".to_string() } else { text };
         if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone()).await {
             return done;
@@ -185,7 +212,13 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     }
     let attachments = if files.is_empty() { json!([]) } else { crate::chat::prepare_turn(data, &thread.session_id, "", &files, None)?.0["attachments"].take() };
     let conn = data.conn()?;
-    let content = json!({ "blocks": [{ "type": "text", "text": text }], "attachments": attachments, "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id } });
+    let mut content = json!({ "blocks": [{ "type": "text", "text": text }], "attachments": attachments, "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id, "reply": arrival.reply } });
+    if let Some(kept) = arrival.offer {
+        content["offer"] = json!(kept.id);
+    }
+    if let Some(id) = &delivers {
+        content["delivers"] = json!(id);
+    }
     let now = crate::commands::now_ms();
     let mut stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
     if let Some(usage) = letter.head.usage.as_ref().filter(|u| u.is_object()) {
@@ -277,7 +310,53 @@ pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()
     threads::set_state(&*data.conn()?, id, "cancelled", Some("cancelled"), crate::commands::now_ms())
 }
 
+fn retried(fail: &super::client::Fail) -> bool {
+    match fail {
+        super::client::Fail::App(_) => true,
+        super::client::Fail::Api(body) => matches!(body.code, ErrorCode::Maintenance | ErrorCode::RateLimited | ErrorCode::InsufficientBalance | ErrorCode::CreditKeyRotated | ErrorCode::Unknown),
+    }
+}
+
+async fn drop_on_server(state: &AppState, data: &UserData, dropped: &super::DroppedConversation) -> bool {
+    let me = match Me::of(state, data) {
+        Ok(me) => me,
+        Err(_) => return !super::load(state, &data.profile_id).started,
+    };
+    match talk::drop_incoming(&me, &dropped.peer, &dropped.conversation).await {
+        Ok(()) => true,
+        Err(fail) => !retried(&fail),
+    }
+}
+
+async fn drop_incoming(state: &AppState, data: &UserData, session: &str) {
+    let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in" && t.kind == "in");
+    let Some(thread) = thread else { return };
+    let dropped = super::DroppedConversation { peer: thread.peer, conversation: thread.conversation };
+    if drop_on_server(state, data, &dropped).await {
+        return;
+    }
+    let mut local = super::load(state, &data.profile_id);
+    if !local.dropped_pending.contains(&dropped) {
+        local.dropped_pending.push(dropped);
+    }
+    let _ = super::save(state, &data.profile_id, &local);
+}
+
+pub async fn flush_dropped(state: &AppState, data: &UserData) {
+    let waiting = super::load(state, &data.profile_id).dropped_pending;
+    let mut kept = Vec::new();
+    for dropped in waiting {
+        if !drop_on_server(state, data, &dropped).await {
+            kept.push(dropped);
+        }
+    }
+    let mut local = super::load(state, &data.profile_id);
+    local.dropped_pending.retain(|d| kept.contains(d));
+    let _ = super::save(state, &data.profile_id, &local);
+}
+
 pub async fn forget_session(state: &AppState, data: &UserData, session: &str) -> AppResult<()> {
+    drop_incoming(state, data, session).await;
     let conversations: Vec<(String, String)> = {
         let conn = data.conn()?;
         let mut stmt = conn.prepare("SELECT DISTINCT peer, conversation FROM collective_threads WHERE session_id = ?1 AND direction = 'out'")?;
@@ -298,15 +377,6 @@ pub fn not_found() -> AppError {
     AppError::Validation(crate::i18n::t("core.collective.talk.unreachable"))
 }
 
-const PAID_WITHOUT_ASKING: &str = "collective.paid_contact";
-
-pub fn paid_without_asking(data: &UserData) -> bool {
-    data.conn().ok().and_then(|c| crate::db::get_setting(&c, PAID_WITHOUT_ASKING).ok().flatten()).as_deref() == Some("1")
-}
-
-pub fn set_paid_without_asking(data: &UserData, on: bool) -> AppResult<()> {
-    crate::db::set_setting(&*data.conn()?, PAID_WITHOUT_ASKING, if on { "1" } else { "0" })
-}
 
 #[cfg(test)]
 mod tests {
@@ -319,8 +389,9 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn deleting_a_conversation_never_touches_the_callers_queue_and_cancels_only_what_this_profile_sent() {
+        async fn deleting_a_conversation_tells_the_server_only_for_a_gelen_thread_and_cancels_only_what_this_profile_sent() {
             let fake = Fake::current().await;
+            fake.json("DELETE", "/v1/inbox/{sender}/{conversation}", serde_json::Value::Null);
             let p = testkit::profile("forget-session");
             crate::collective::save(&p.state, &p.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
             let caller = "c".repeat(32);
@@ -329,16 +400,19 @@ mod tests {
                 threads::add_thread(&p.data.conn().unwrap(), &thread("in", kind, &caller, &conversation.repeat(16), &session)).unwrap();
                 forget_session(&p.state, &p.data, &session).await.unwrap();
             }
-            assert!(fake.all().is_empty(), "an incoming conversation is deleted only here: {:?}", fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect::<Vec<_>>());
+            let told: Vec<String> = fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect();
+            assert_eq!(told, [format!("DELETE {}", collective_protocol::conversations::paths::inbox_conversation(&caller, &"12".repeat(16)))], "only a Gelen conversation is dropped on the server, so its offers close; the caller's queue is never cancelled from here");
+            assert!(crate::collective::load(&p.state, &p.id).dropped_pending.is_empty());
+            let before = fake.all().len();
 
             let out = crate::chat::store::create_session(&p.data.conn().unwrap(), "giden", 2).unwrap().id;
             let conversation = "ab".repeat(16);
             threads::add_thread(&p.data.conn().unwrap(), &thread("out", "a2a", &caller, &conversation, &out)).unwrap();
             fake.json("DELETE", "/v1/conversations/{id}", serde_json::Value::Null);
             forget_session(&p.state, &p.data, &out).await.unwrap();
-            let sent: Vec<String> = fake.all().iter().map(|s| format!("{} {}", s.method, s.path)).collect();
+            let sent: Vec<String> = fake.all().iter().skip(before).map(|s| format!("{} {}", s.method, s.path)).collect();
             assert_eq!(sent, [format!("DELETE /v1/conversations/{conversation}")]);
-            assert!(fake.all().iter().all(|s| !s.path.starts_with(collective_protocol::conversations::paths::INBOX)));
+            assert!(fake.all().iter().skip(before).all(|s| !s.path.starts_with(collective_protocol::conversations::paths::INBOX)), "deleting an outgoing conversation never drops anything from an inbox");
         }
     
         fn event(id: i64, message: &str, conversation: &str, with: &str, happened: Happened) -> serde_json::Value {
@@ -417,9 +491,6 @@ mod tests {
             assert_eq!(threads::tracked(&p.data.conn().unwrap(), &second.id).unwrap().unwrap().reason.as_deref(), Some("price_changed"));
             cancel(&p.state, &p.data, &second.id).await.unwrap();
             assert_eq!(threads::tracked(&p.data.conn().unwrap(), &second.id).unwrap().unwrap().state, "cancelled");
-            assert!(!paid_without_asking(&p.data));
-            set_paid_without_asking(&p.data, true).unwrap();
-            assert!(paid_without_asking(&p.data));
         }
 
         #[tokio::test]

@@ -133,6 +133,8 @@ pub fn message(body: ErrorBody) -> String {
         ErrorCode::UnsupportedProtocol => protocol_message(),
         ErrorCode::LicenseExpired => crate::t!("core.collective.errors.license_expired"),
         ErrorCode::EngramLimitReached => crate::t!("core.collective.errors.engram_limit_reached"),
+        ErrorCode::OffersUnsupported => crate::t!("core.collective.errors.offers_unsupported"),
+        ErrorCode::OfferClosed => crate::t!("core.collective.errors.offer_closed"),
         ErrorCode::StaleRequest => crate::t!("core.collective.errors.clock"),
         ErrorCode::TokenExpired => crate::t!("core.collective.errors.token_expired"),
         ErrorCode::NotPermitted => crate::t!("core.collective.errors.not_permitted"),

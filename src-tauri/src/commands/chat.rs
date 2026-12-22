@@ -426,6 +426,9 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
     state.active_tools()?.end_session(&session_id);
     let tenant = state.active_data()?;
     let _ = crate::collective::outgoing::forget_session(&state, &tenant, &session_id).await;
+    if crate::collective::load(&state, &tenant.profile_id).started {
+        crate::collective::offers::kick(&app, Arc::clone(&tenant));
+    }
     if let Ok(conn) = tenant.conn() {
         crate::collective::work::forget_conversation(&conn, &session_id)?;
         if let Ok(Some(thread)) = crate::collective::threads::thread_of_session(&conn, &session_id) {

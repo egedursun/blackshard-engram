@@ -71,6 +71,8 @@ pub struct Specter {
     pub people: Vec<Person>,
     #[serde(default)]
     pub workspace: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pricing_guide: Option<String>,
     #[serde(default)]
     pub created_at: i64,
 }
@@ -89,6 +91,7 @@ impl Specter {
             everyone: false,
             people: Vec::new(),
             workspace: false,
+            pricing_guide: None,
             created_at: 0,
         }
     }
@@ -240,6 +243,7 @@ pub fn create(conn: &Connection, draft: Draft, now: i64) -> AppResult<Specter> {
         everyone: false,
         people: Vec::new(),
         workspace: false,
+        pricing_guide: None,
         created_at: now,
     };
     book.specters.push(specter.clone());
@@ -320,6 +324,14 @@ pub fn update(conn: &Connection, own_id: &str, id: &str, patch: Patch) -> AppRes
     }
     save(conn, &book)?;
     crate::collective::work::forget_unreachable(conn)?;
+    Ok(book)
+}
+
+pub fn set_pricing_guide(conn: &Connection, id: &str, text: Option<&str>) -> AppResult<Book> {
+    let mut book = load(conn)?;
+    let specter = book.get_mut(id)?;
+    specter.pricing_guide = text.filter(|t| !crate::collective::offers::untouched(t)).map(|t| t.replace("\r\n", "\n"));
+    save(conn, &book)?;
     Ok(book)
 }
 

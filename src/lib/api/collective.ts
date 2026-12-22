@@ -54,6 +54,7 @@ export type CollectiveLedgerKind =
   | "chargeback_recovered"
   | "mobile_traffic"
   | "correction"
+  | "offer"
   | "unknown";
 
 export type CollectivePayoutProvider = "simulated" | "hosted" | "unavailable" | "internal" | "unknown";
@@ -102,6 +103,8 @@ export interface CollectiveLedgerItem {
   kind: CollectiveLedgerKind;
   amountMicro: number;
   copy: string | null;
+  offer?: string | null;
+  person?: string | null;
 }
 
 export interface CollectivePackage {

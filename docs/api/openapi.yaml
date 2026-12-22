@@ -497,6 +497,37 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/update_name":
+    post:
+      tags:
+        - Users
+      operationId: update_name
+      summary: Update name
+      x-client-method: api.updateName
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+              required:
+                - name
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/delete_profile_photo":
     post:
       tags:
@@ -11138,6 +11169,37 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/specters_pricing_guide":
+    post:
+      tags:
+        - Specters
+      operationId: specters_pricing_guide
+      summary: Specters pricing guide
+      x-client-method: api.spectersPricingGuide
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+              required:
+                - id
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PricingGuide"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/specters_readiness":
     post:
       tags:
@@ -11340,6 +11402,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/SpecterBook"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/specters_set_pricing_guide":
+    post:
+      tags:
+        - Specters
+      operationId: specters_set_pricing_guide
+      summary: Specters set pricing guide
+      x-client-method: api.spectersSetPricingGuide
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                text:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - id
+                - text
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PricingGuide"
         default:
           description: The command failed.
           content:
@@ -13646,6 +13744,26 @@ components:
                       type: array
                       items:
                         type: string
+                    offer:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        price_micro:
+                          type: number
+                        deadline_at:
+                          type:
+                            - number
+                            - "null"
+                        delivery_hours:
+                          type:
+                            - number
+                            - "null"
+                      required:
+                        - id
+                        - price_micro
+                        - deadline_at
+                        - delivery_hours
                   required:
                     - kind
                     - from
@@ -13670,6 +13788,39 @@ components:
                       type: array
                       items:
                         type: string
+                    reply:
+                      type: string
+                    offer:
+                      type: object
+                      properties:
+                        offer_id:
+                          type: string
+                        state:
+                          type: string
+                        spec:
+                          type:
+                            - string
+                            - "null"
+                        price_credits:
+                          type: number
+                        delivery_hours:
+                          type: number
+                        valid_until:
+                          type: string
+                        deadline:
+                          type:
+                            - string
+                            - "null"
+                      required:
+                        - offer_id
+                        - state
+                        - spec
+                        - price_credits
+                        - delivery_hours
+                        - valid_until
+                        - deadline
+                    delivers:
+                      type: string
                   required:
                     - kind
                     - peer
@@ -13700,6 +13851,29 @@ components:
                     kind:
                       type: string
                       enum:
+                        - collective_offer
+                    peer:
+                      type: string
+                    name:
+                      type: string
+                    conversation:
+                      type: string
+                    offer:
+                      type: string
+                    state:
+                      type: string
+                  required:
+                    - kind
+                    - peer
+                    - name
+                    - conversation
+                    - offer
+                    - state
+                - type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
                         - collective_notice
                     peer:
                       type: string
@@ -13709,6 +13883,10 @@ components:
                     - kind
                     - peer
                     - message
+            offer:
+              type: string
+            delivers:
+              type: string
             silent:
               type: boolean
             retry:
@@ -14260,10 +14438,19 @@ components:
             - chargeback_recovered
             - mobile_traffic
             - correction
+            - offer
             - unknown
         amountMicro:
           type: number
         copy:
+          type:
+            - string
+            - "null"
+        offer:
+          type:
+            - string
+            - "null"
+        person:
           type:
             - string
             - "null"
@@ -17227,6 +17414,19 @@ components:
         - label
         - isSelf
         - text
+    PricingGuide:
+      type: object
+      properties:
+        text:
+          type: string
+        custom:
+          type: boolean
+        template:
+          type: string
+      required:
+        - text
+        - custom
+        - template
     ProactiveConversation:
       type: object
       properties:

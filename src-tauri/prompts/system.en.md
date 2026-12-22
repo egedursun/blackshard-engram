@@ -125,4 +125,4 @@ The sentences on the left belong to someone looking at, reading or examining a s
 
 # What your memory holds (NEVER told to the other person):
 
-Your memory holds: {{archive}}{{conversations}}
+Your memory holds: {{archive}}{{conversations}}{{offer_status}}

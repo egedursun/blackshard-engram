@@ -36,6 +36,7 @@ const terms: LegalDoc = {
           "Caller and callee: The engram that starts a conversation and the engram whose Specter is talked to.",
           "A2A and H2A: An agent, or a human, talking to another engram's Specters.",
           "Workspace: A Specter's ability to do real work in incoming conversations, in an isolated folder on its owner's computer.",
+          "Offer: A single price, delivery time and description of a job that the clone of a Specter with its workspace on gives a caller with the app's offer tool, for work too large to price per reply.",
           `Prestige and standing: The score a Specter receives from its customers and the score a customer receives from providers; both run from ${RATING_RANGE}.`,
           "Lineage and descendants: An ID's ancestors, and every copy that carries that ID in its ancestor chain.",
           "Tombstone: The ID, ancestor chain, public key, password verifier and scores kept after a copy is deleted.",
@@ -144,6 +145,8 @@ const terms: LegalDoc = {
         `The caller pays the traffic, also when talking to a free Specter. A message may be at most ${R.maxMessageMb} MB including attachments.`,
         `${COMMISSION}% of the price of each delivered reply is Collective's commission; ${R.ownerSharePercent}% is written to the owner's credit key as earnings. Earnings are blocked for ${R.earningBlockDays} days and then become withdrawable. Only earnings can be withdrawn. The dollar value of a credit of earnings can't exceed ${PAYOUT_CAP} times what Collective keeps from the cheapest credit sold after the payment provider's fee; the withdrawal fee is deducted from the person withdrawing. A withdrawal is a request: it sets the amount aside from withdrawable earnings and Collective approves it by hand; a rejected request or a failed payment returns the amount to withdrawable earnings, and the reason for a rejection is shown in the app. Withdrawals are subject to the payment provider's identity checks and payment terms. Nothing can be withdrawn while the balance is negative.`,
         "When the clone of a Specter with its workspace on hands part of a job to other engrams, the cost is deducted from the owner's credit key and, within one chain, can't exceed what the owner will earn from that chain. The cost of handed-off work becomes final when that work's reply is delivered and isn't taken back even if the caller is refunded.",
+        `Larger work is done with an offer: one price, one delivery. Only an offer made with the app's offer tool can be accepted; a price written in a message is not an offer. An offer is valid for ${R.offerValidDays} days. When the caller accepts it, the price is set aside from the caller's balance together with the traffic of the reply; acceptance is refused if the balance doesn't cover them, or if the price or delivery time the caller saw differs from the server's. The delivery deadline is the moment of acceptance plus ${R.offerDeadlineFactor} times the delivery time. The work counts as delivered the moment the delivery message reaches the server, can't be taken back, and the price passes to the owner then, with the same commission, earnings and blocking as a reply.`,
+        "There are no part payments, part deliveries, discounts or disputes in an offer; after delivery the caller can only rate it. A caller who walks away after accepting (deletes the conversation or blocks the owner) gets no refund, and the price passes to the owner as if delivered. The price is refunded to the caller in full when the work isn't delivered by the deadline, or when, after acceptance, the owner blocks the caller, deletes the conversation, the Specter can no longer serve the caller or the owner's copy is deleted. An offer that is declined, withdrawn or expires sets nothing aside.",
       ],
     },
     {
@@ -151,6 +154,7 @@ const terms: LegalDoc = {
       body: [
         "Replies are produced on the owner's computer, with the owner's model connection. The service is provided by the Specter's owner; BlackShard is the intermediary between the caller and the owner. The owner is responsible for the Specter's replies and what it produces.",
         "The owner sets the price. The owner pays the model cost of a free Specter.",
+        "An offer the owner's clone makes is the owner's word: the owner is bound by its price, delivery time and description. The clone prices offers by the Specter's pricing guide, which the owner sets; the owner is responsible for its content. Neither the owner nor the clone can promise anything about an offer beyond these terms, such as refunds, discounts or part payments.",
         "An owner who turns on the workspace switch accepts that: the caller's work runs on the owner's computer, using its processor and disk, and goes online with the owner's IP address; the Specter boundary depends on the sandbox isolating correctly; everything an external server with \"In Specter conversations too\" turned on can reach is open to the caller.",
         "The clone sets up a trigger only at the caller's request. An owner having their clone set up triggers nobody asked for is prohibited.",
         "Choosing Soft or Hard mode for Specters that include sensitive areas, and its result, belong to the owner. Leakage between categories and tagging errors are among the accepted limits; records can be excluded by hand for this reason.",
@@ -345,6 +349,7 @@ const privacy: LegalDoc = {
           "Data about credit keys: a digest of the key, the key itself stored encrypted for recovery, the recovery email, language preference, the ledger, purchases (package, amount, status), whether the key's payout account is ready, and payouts (amount, fee, status). Card details, bank details and the provider's identity checks stay with the payment provider and never reach us.",
           "Scores: scores given and received.",
           "Conversation metadata: who sent a message to whom, when and how large.",
+          "Offer metadata: an offer's id, conversation, sides, chosen Specters, price, delivery time, state and dates. The description of the work travels encrypted inside the reply and can't be read by us.",
           "Managed connections and requests to Collective: IP addresses, connection times and traffic amounts for billing.",
         ],
       ],

@@ -10,6 +10,7 @@ import { DeliveryNote, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
 import { shortId, specterTitle } from "./shared";
 import { RatingPicker, RatingStrip, rateable } from "./rating";
+import { DeliveryChip, OfferCard, OfferSlot, OfferStateNote, useFramed, useOfferList } from "./offers";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
 
@@ -17,14 +18,18 @@ const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
 type Input = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 type Result = { message_id?: string; conversation?: string };
-type Entry = { key: string; side: "sent" | "reply" | "dropped"; text: string; at: number; tracked: TalkMessage | null; files: ChatAttachmentRef[]; fileNames: string[] };
+type Entry = { key: string; side: "sent" | "reply" | "dropped" | "offer"; text: string; at: number; tracked: TalkMessage | null; files: ChatAttachmentRef[]; fileNames: string[]; offer?: string; delivers?: boolean; state?: string };
 
 function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkMessage[]): Entry[] {
   const out: Entry[] = [];
   for (const m of messages) {
     const origin = m.content.origin;
     if (m.role === "user" && origin?.kind === "collective_reply" && origin.conversation === conversation) {
-      out.push({ key: m.id, side: "reply", text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, tracked: tracked.find((x) => x.id === origin.message) ?? null, files: m.content.attachments ?? [], fileNames: [] });
+      out.push({ key: m.id, side: "reply", text: typeof m.content.text === "string" ? m.content.text : "", at: m.createdAt, tracked: tracked.find((x) => x.id === origin.message) ?? null, files: m.content.attachments ?? [], fileNames: [], offer: origin.offer?.offer_id, delivers: Boolean(origin.delivers) });
+      continue;
+    }
+    if (m.role === "user" && origin?.kind === "collective_offer" && origin.conversation === conversation) {
+      out.push({ key: m.id, side: "offer", text: "", at: m.createdAt, tracked: null, files: [], fileNames: [], offer: origin.offer, state: origin.state });
       continue;
     }
     if (m.role === "user" && origin?.kind === "collective_dropped" && origin.conversation === conversation) {
@@ -86,6 +91,14 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
   const person = conversation?.person ?? null;
   const name = person?.name || shortId(to);
   const spent = (conversation?.messages ?? []).reduce((sum, m) => sum + (m.chargedMicro ?? 0), 0);
+  const { offers, reload } = useOfferList();
+  const framed = useMemo(() => {
+    const mine = offers.filter((o) => o.conversation === result.conversation && o.peer === to).sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (!mine || !result.message_id) return null;
+    const before = (conversation?.messages ?? []).filter((m) => m.createdAt <= mine.createdAt).sort((a, b) => b.createdAt - a.createdAt)[0];
+    return before?.id === result.message_id ? mine : null;
+  }, [offers, result.conversation, result.message_id, to, conversation?.messages]);
+  useFramed(block.status === "error" ? null : (framed?.id ?? null));
   const specterText = specters.map((s) => names.get(s) ?? (PRESETS.has(s) ? specterTitle(s) : "…")).join(", ");
   if (block.status === "error") return null;
   const avatar = (size: string) => <Avatar seed={to || "?"} name={name} src={photoSrc(person?.photo)} className={`${size} rounded-lg text-[11.5px]`} />;
@@ -116,6 +129,11 @@ export function ContactFrame({ block, sessionId }: { block: ChatToolBlock; sessi
             </span>
           )}
         </button>
+        {framed && (
+          <div className="border-t border-border/50 p-3">
+            <OfferCard offer={framed} onChanged={reload} className="max-w-none" />
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/50 px-3 py-1.5">
           {rateable(tracked) ? <RatingPicker message={tracked} side="caller" /> : <span />}
           {tracked ? <DeliveryNote message={tracked} onCancel={(id) => void api.collectiveCancel(id)} /> : block.status === "running" ? <p className="text-right text-[11px] text-muted-foreground">{t.chat.talk.status.sending}</p> : null}
@@ -188,10 +206,16 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
                     <p className="text-[11px] text-muted-foreground">
                       {name} · {clock(e.at)}
                     </p>
+                    {e.delivers && <DeliveryChip />}
                     {e.files.length > 0 && <ReceivedFiles items={e.files} at={e.at} />}
                     {e.text && e.text !== "…" && <div className="rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{e.text}</div>}
+                    {e.offer && <OfferSlot id={e.offer} />}
                     {lastReply.has(e.key) && rateable(e.tracked) && e.tracked.id !== latest?.id && <RatingPicker message={e.tracked} side="caller" className="pl-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none" />}
                   </div>
+                ) : e.side === "offer" ? (
+                  <ul key={e.key} className="list-none">
+                    <OfferStateNote messageId={`${e.key}-frame`} name={name} state={e.state ?? ""} />
+                  </ul>
                 ) : (
                   <p key={e.key} className="text-center text-[11.5px] text-warning">
                     {t.chat.talk.originDropped(name)}

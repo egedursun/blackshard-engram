@@ -140,9 +140,40 @@ export interface ComplaintReport {
   language: string;
 }
 
+export type OfferState = "open" | "accepted" | "delivered" | "declined" | "withdrawn" | "expired" | "refunded" | "abandoned" | "unknown";
+
+export interface OfferView {
+  id: string;
+  conversation: string;
+  direction: "in" | "out";
+  peer: string;
+  peerName: string | null;
+  specters: string[];
+  priceMicro: number;
+  deliveryHours: number;
+  state: OfferState;
+  createdAt: number;
+  expiresAt: number;
+  acceptedAt: number | null;
+  deadlineAt: number | null;
+  closedAt: number | null;
+  acceptedBy: "human" | "agent" | null;
+  declinedBy: "human" | "agent" | null;
+  spec: string | null;
+  sessionId: string | null;
+  deliveryChat: string | null;
+  earnedMicro: number | null;
+  refundedMicro: number | null;
+  updatedAt: number;
+}
+
 export const talkApi = {
-  collectivePaidRule: () => call<boolean>("collective_paid_rule"),
-  collectiveSetPaidRule: (on: boolean) => call<boolean>("collective_set_paid_rule", { on }),
+  collectivePayLimit: () => call<number>("collective_pay_limit"),
+  collectiveSetPayLimit: (limitMicro: number) => call<number>("collective_set_pay_limit", { limitMicro }),
+  collectiveOffers: (sessionId: string) => call<OfferView[]>("collective_offers", { sessionId }),
+  collectiveOfferAccept: (offerId: string) => call<OfferView>("collective_offer_accept", { offerId }),
+  collectiveOfferDecline: (offerId: string) => call<OfferView>("collective_offer_decline", { offerId }),
+  collectiveOfferWithdraw: (offerId: string) => call<OfferView>("collective_offer_withdraw", { offerId }),
   collectiveInspect: (ids: string[]) => call<{ people: InspectedPerson[] }>("collective_inspect", { ids }),
   collectiveOpenThread: (peer: string) => call<ChatSession>("collective_open_thread", { peer }),
   collectiveThread: (sessionId: string) => call<TalkThreadView | null>("collective_thread", { sessionId }),
