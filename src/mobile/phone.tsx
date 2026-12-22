@@ -155,7 +155,7 @@ function PasswordNote({ id, error, help }: { id: string; error: string | null; h
 
 function Stage({ icon, title, body, children, busy, hint }: { icon?: ReactNode; title: string; body?: ReactNode; children?: ReactNode; busy?: boolean; hint?: string }) {
   return (
-    <div className="relative flex min-h-full flex-col overflow-hidden px-6 pt-[max(var(--safe-top),3rem)] pb-[max(var(--safe-bottom),2rem)]">
+    <div className="relative flex min-h-full flex-col overflow-hidden px-6 pt-[max(var(--safe-head),3rem)] pb-[max(var(--safe-bottom),2rem)]">
       <Aurora />
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
         <span className={RISE}>

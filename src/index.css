@@ -350,6 +350,16 @@
   --titlebar-inset: 16px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-fade: 0px;
+  --safe-head: calc(var(--safe-top) + var(--safe-fade));
+}
+
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --safe-fade: 24px;
+    }
+  }
 }
 
 :root[data-platform="macos"] {

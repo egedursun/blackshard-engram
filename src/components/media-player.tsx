@@ -172,7 +172,7 @@ export function VideoDialog({ item, onClose, actions, notice }: { item: MediaIte
   const src = fileUrl(item.path);
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={item.caption ?? item.originalName} className="fixed inset-0 z-50 flex flex-col bg-background/90 pb-[var(--safe-bottom)] backdrop-blur-xl max-md:bg-background max-md:backdrop-blur-none" onClick={onClose}>
-      <div ref={headRef} className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-top),0.75rem)] max-md:pb-3" onClick={(e) => e.stopPropagation()}>
+      <div ref={headRef} className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-head),0.75rem)] max-md:pb-3" onClick={(e) => e.stopPropagation()}>
         <div className="min-w-0">
           <p className="truncate text-[14px] font-medium text-foreground">{item.caption ?? item.originalName}</p>
           {item.caption && <p className="truncate text-[12px] text-muted-foreground">{item.originalName}</p>}
