@@ -37,6 +37,7 @@ fn wire(id: &str, conversation: &str, owner: &str, caller: &str, state: OfferSta
         delivered_message: None,
         delivered_reply: None,
         accepted_by: None,
+        cause: None,
         updated_at: updated,
     }
 }
