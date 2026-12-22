@@ -37,7 +37,14 @@ fn a_specter_never_sees_what_the_owner_told_the_agent_and_sees_only_its_own_call
     assert_eq!(as_specter(Some("Ayşe")).sql_clause(&mut args), "speaker_key = ?1");
     assert_eq!(as_specter(None).sql_clause(&mut Vec::new()), "0 = 1");
     assert_eq!(as_specter(None).index_filter(), serde_json::json!({ "match_none": {} }));
-    assert_eq!(owner.sql_clause(&mut Vec::new()), "speaker_key IS NULL");
+    assert_eq!(owner.owner_sql_clause(&mut Vec::new()), "speaker_key IS NULL", "what belongs to a person (tasks, triggers) stays with them");
+    assert!(owner.sees_speaker(Some("Ayşe")) && ayse.sees_speaker(Some("Cem")), "every chat in the app knows what was said in the others");
+    let collective = "ab".repeat(16);
+    assert!(!owner.sees_speaker(Some(&collective)) && !ayse.sees_speaker(Some(&collective)), "a Collective caller's conversation stays with that caller");
+    assert!(viewer(Some(&collective)).sees_speaker(Some(&collective)));
+    assert!(!owner.owns_speaker(Some("Ayşe")) && ayse.owns_speaker(Some("ayşe")));
+    assert!(owner.sql_clause(&mut Vec::new()).contains("NOT GLOB '*[^0-9a-f]*'"));
+    assert_eq!(owner.index_filter(), serde_json::json!({ "bool": { "must_not": { "regexp": { "speaker": crate::agent::COLLECTIVE_KEY } } } }));
 }
 
 mod integration {
@@ -54,7 +61,7 @@ mod integration {
         assert_eq!(set_session_speaker(&conn, &session, Some("  Ayşe   Yılmaz "), false, 3).unwrap(), SpeakerChange::Changed);
         let tagged = get_any(&conn, &open.id).unwrap().unwrap();
         assert_eq!(tagged.speaker.as_deref(), Some("Ayşe Yılmaz"), "the session's records move to the person it turned out to be");
-        assert!(get(&conn, &viewer(None), &open.id).unwrap().is_none(), "a stranger can't see Ayşe's memories");
+        assert!(get(&conn, &viewer(None), &open.id).unwrap().is_some() && get(&conn, &viewer(Some("Cem")), &open.id).unwrap().is_some(), "what Ayşe said is known in every chat in the app");
         assert!(get(&conn, &viewer(Some("AYSE yilmaz")), &open.id).unwrap().is_some(), "names match regardless of case and Turkish letters");
 
         assert_eq!(set_session_speaker(&conn, &session, Some("Mehmet"), true, 4).unwrap(), SpeakerChange::Changed);
@@ -219,7 +226,8 @@ mod integration {
         let made = artifacts::create(&conn, &author, &NewArtifact { kind: "document", language: None, title: "Elif'e mektup", content: letter }, Some(&"m".repeat(32)), 2).unwrap();
         assert_eq!((made.version, made.lines, made.kind.as_str()), (1, 6, "document"));
         assert_eq!(artifacts::content(&conn, &made.id, None).unwrap(), letter, "content survives compression unchanged");
-        assert!(artifacts::get(&conn, &viewer(None), &made.id).unwrap().is_none(), "a stranger can't open Ayşe's piece");
+        assert!(artifacts::get(&conn, &viewer(None), &made.id).unwrap().is_some(), "every chat in the app can open Ayşe's piece");
+        assert!(artifacts::get(&conn, &crate::agent::Viewer { specters: Some(vec!["bond".into()]), ..viewer(Some(&"cd".repeat(16))) }, &made.id).unwrap().is_none(), "a Collective caller can't");
         let ayse = viewer(Some("ayse"));
 
         assert!(artifacts::str_replace(&conn, &ayse, &made.id, "kiraz ağacı", "x", None, 3).unwrap_err().to_string().contains("not found"));

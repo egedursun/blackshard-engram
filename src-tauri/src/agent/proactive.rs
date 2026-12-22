@@ -1026,7 +1026,7 @@ mod tests {
                 let list = sent(&conn, &sees_ayse, None, None, 10).unwrap();
                 assert_eq!(list.len(), 1);
                 assert_eq!((list[0].to.as_deref(), list[0].text.as_str()), (Some("Ayşe"), "Seni düşündüm"));
-                assert!(sent(&conn, &crate::agent::Viewer { speaker: Some("Cem".into()), ..Default::default() }, None, None, 10).unwrap().is_empty(), "what the clone wrote to Ayşe is hers");
+                assert!(!sent(&conn, &crate::agent::Viewer { speaker: Some("Cem".into()), ..Default::default() }, None, None, 10).unwrap().is_empty(), "the clone remembers what it wrote to Ayşe in every chat in the app");
                 assert!(sent(&conn, &sees_ayse, Some(now), None, 10).unwrap().is_empty());
                 store(&data, &stored).unwrap();
                 let page = conversations(&data, 0, 1).unwrap();
@@ -1063,7 +1063,7 @@ mod tests {
             write(Some("Ali"), "Normal cevap", "trigger", 40);
             let ali = super::super::super::Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true , works: false, specters: None };
             let seen: Vec<String> = sent(&conn, &ali, None, None, 10).unwrap().into_iter().map(|m| m.text).collect();
-            assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string()], "newest first, never another person's, never ordinary replies");
+            assert_eq!(seen, vec!["Ali'ye".to_string(), "Herkese açık".to_string(), "Deniz'e özel".to_string()], "newest first, what it wrote to anyone in the app, never ordinary replies");
             assert_eq!(sent(&conn, &ali, Some(25), None, 10).unwrap().len(), 1, "the date range is applied");
             let ids: Vec<String> = store::list_sessions(&conn).unwrap().into_iter().map(|s| s.id).collect();
             let mut stored = Stored::default();

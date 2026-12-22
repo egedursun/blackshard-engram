@@ -475,7 +475,7 @@ mod tests {
             let free = add(&open, None, None);
             assert!(free.lyrics.is_none() && free.voice == "none");
             let ali = Viewer { session: None, speaker: Some("Ali".into()), present: false, replies: true, works: false, specters: None };
-            assert!(get(&conn, &ali, &deniz).unwrap().is_none(), "Ali must not hear what was made for Deniz");
+            assert!(get(&conn, &ali, &deniz).unwrap().is_some(), "what was made for Deniz is known in Ali's chat too");
             assert!(get(&conn, &ali, &open).unwrap().is_some());
             assert_eq!(claim(&conn, &[deniz.clone(), open.clone()], "Ali").unwrap(), 1);
             conn.execute("UPDATE songs SET message_id = 'm' WHERE id = ?1", params![deniz]).unwrap();

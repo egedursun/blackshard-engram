@@ -121,7 +121,7 @@ fn a_person_record_overrides_the_engram_for_the_one_who_told_it_and_someone_new_
     assert_eq!(crate::people::get(&conn, &mert).unwrap().unwrap().relation.as_deref(), Some("yeğenim"), "the engram person is untouched");
     let new = save_person(&conn, &origin(Some("Ayşe"), None), &PersonInput { name: Some("Deniz".into()), relation: Some("yeni komşum".into()), ..PersonInput::default() }, 5).unwrap();
     assert_eq!(met_after(&conn, &viewer(Some("Ayşe"))).unwrap().iter().map(|e| e.id.clone()).collect::<Vec<_>>(), vec![new.id.clone()]);
-    assert!(met_after(&conn, &viewer(Some("Cem"))).unwrap().is_empty());
+    assert_eq!(met_after(&conn, &viewer(Some("Cem"))).unwrap().len(), 1, "someone Ayşe introduced is known in Cem's chat too");
     assert!(save_person(&conn, &origin(None, None), &PersonInput { rol: Some("esit".into()), ..PersonInput::default() }, 6).is_err());
     assert!(save_person(&conn, &origin(None, None), &PersonInput { name: Some("X".into()), rol: Some("kral".into()), ..PersonInput::default() }, 6).is_err());
     assert!(save_person(&conn, &origin(None, None), &PersonInput { person_id: Some("f".repeat(32)), ..PersonInput::default() }, 6).is_err());
@@ -275,7 +275,7 @@ fn recent_experiences_reach_the_prompt_only_for_whom_they_belong() {
     capture::set_summary(&conn, &mine, "Sahiple konuştum.", 2, 6).unwrap();
     capture::set_summary(&conn, &hers, "Ayşe ile konuştum.", 2, 7).unwrap();
     let owner = crate::agent::digest(&conn, &viewer(None)).unwrap();
-    assert!(owner.contains("Sahiple") && !owner.contains("Ayşe ile"), "{owner}");
+    assert!(owner.contains("Sahiple") && owner.contains("Ayşe ile"), "the owner's chat remembers the talk with Ayşe too: {owner}");
     let ayse = crate::agent::digest(&conn, &Viewer { session: Some(mine.clone()), ..viewer(Some("Ayşe")) }).unwrap();
     assert!(ayse.contains("Ayşe ile") && !ayse.contains("Sahiple"), "the current conversation isn't repeated back: {ayse}");
     assert!(crate::agent::digest(&conn, &specter(None)).unwrap().is_empty());

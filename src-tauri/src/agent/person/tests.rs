@@ -132,7 +132,7 @@ mod integration {
         let met = after(&conn, Some("Ayşe"), crate::post::PersonInput { name: Some("Bora".into()), rol: Some("alt".into()), yakinlik: Some("yakin".into()), ..crate::post::PersonInput::default() });
         let key = format!("person:{met}");
         assert_eq!(effective_for(&conn, &viewer(Some("Ayşe")), Some(&key)).unwrap(), Some(Effective { person_id: key.clone(), rol: Some("alt".into()), yakinlik: Some("yakin".into()) }));
-        assert_eq!(effective_for(&conn, &viewer(Some("Cem")), Some(&key)).unwrap(), None);
+        assert_eq!(effective_for(&conn, &viewer(Some("Cem")), Some(&key)).unwrap().map(|e| e.person_id), Some(key.clone()), "someone Ayşe introduced is known in Cem's chat too");
 
         let session = talk(&conn, "Ayşe");
         let found = effective(&conn, &Caller::Chat(session.clone())).unwrap().unwrap();

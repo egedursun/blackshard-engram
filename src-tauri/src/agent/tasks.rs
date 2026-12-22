@@ -77,7 +77,7 @@ fn due_of(raw: &str) -> AppResult<Option<String>> {
 }
 
 fn visible_to(viewer: &Viewer, task: &Task) -> bool {
-    viewer.sees_speaker(task.speaker.as_deref())
+    viewer.owns_speaker(task.speaker.as_deref())
 }
 
 pub fn get_any(conn: &Connection, id: &str) -> AppResult<Option<Task>> {
@@ -173,7 +173,7 @@ pub fn list(conn: &Connection, viewer: Option<&Viewer>, filter: &Filter) -> AppR
     let mut args: Vec<Sql> = Vec::new();
     let mut conditions: Vec<String> = Vec::new();
     if let Some(viewer) = viewer {
-        conditions.push(viewer.sql_clause(&mut args));
+        conditions.push(viewer.owner_sql_clause(&mut args));
     }
     if !filter.statuses.is_empty() {
         let marks: Vec<String> = filter

@@ -1381,9 +1381,10 @@ mod tests {
             let key = kept_key(&saved);
             let entry = crate::post::get(&data.conn().unwrap(), &key).unwrap().unwrap();
             assert_eq!((entry.speaker.as_deref(), entry.session_id.as_deref(), entry.source.as_str(), entry.actor.as_str()), (Some("Ayşe"), Some(session.as_str()), "chat", "clone"), "every record says where it came from");
-            assert!(call(&stranger, "life_update", serde_json::json!({ "record_key": key, "content": "x" })).await.contains(&key), "someone else's conversation can't change it");
+            call(&stranger, "life_update", serde_json::json!({ "record_key": key, "content": "x" })).await;
+            assert!(crate::post::get(&data.conn().unwrap(), &key).unwrap().unwrap().body.contains("tıp okuyor"), "another conversation knows it but can't change it");
             assert!(!call(&client, "received_read", serde_json::json!({ "ids": [entry.id] })).await.contains("tıp okuyor"), "what the clone lived is not among what it was sent");
-            assert!(!call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "Ayşe's document stays hers once she is known");
+            assert!(call(&stranger, "doc_read", serde_json::json!({ "document_id": id })).await.contains("uzun bir belge"), "what Ayşe sent is known in every chat in the app");
             let listed = call(&client, "received_list", serde_json::json!({ "kinds": ["document"] })).await;
             assert!(listed.contains(&id), "{listed}");
             assert!(call(&client, "life_update", serde_json::json!({ "record_key": key, "content": "Elif artık İzmir'de." })).await.contains("İzmir"));

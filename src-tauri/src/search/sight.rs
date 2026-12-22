@@ -10,17 +10,17 @@ pub fn engram() -> Value {
 }
 
 pub fn of(viewer: &crate::agent::Viewer) -> Value {
-    let unspoken = json!({ "bool": { "must_not": [{ "exists": { "field": "speaker" } }] } });
     let after = schema::after_snapshot();
     let mut should = vec![engram()];
     let own = |key: String| json!({ "bool": { "filter": [after.clone(), { "term": { "speaker": key } }] } });
+    let shared = json!({ "bool": { "filter": [after.clone()], "must_not": [{ "regexp": { "speaker": crate::agent::COLLECTIVE_KEY } }] } });
     match (viewer.key(), viewer.as_specter()) {
         (Some(key), false) => {
-            should.push(json!({ "bool": { "filter": [after.clone(), unspoken] } }));
+            should.push(shared);
             should.push(own(key));
         }
         (Some(key), true) => should.push(own(key)),
-        (None, false) => should.push(json!({ "bool": { "filter": [after.clone(), unspoken] } })),
+        (None, false) => should.push(shared),
         (None, true) => {}
     }
     json!({ "bool": { "should": should, "minimum_should_match": 1 } })
@@ -172,7 +172,7 @@ mod tests {
     fn each_viewer_sees_the_engram_and_only_what_was_said_with_them() {
         let text = |v: &Viewer| of(v).to_string();
         let owner = text(&Viewer::default());
-        assert!(owner.contains("\"must_not\":[{\"exists\"") && !owner.contains("\"speaker\":\""), "the owner's chat sees what nobody in particular said, no one else's");
+        assert!(owner.contains(crate::agent::COLLECTIVE_KEY) && !owner.contains("\"term\":{\"speaker\""), "the owner's chat sees everything said in the app, nothing a Collective caller said");
         let ayse = of(&Viewer { speaker: Some("Ayşe".into()), ..Viewer::default() });
         assert_eq!(ayse["bool"]["should"].as_array().unwrap().len(), 3);
         assert!(ayse.to_string().contains("\"speaker\":\"ayse\""));

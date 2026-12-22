@@ -162,7 +162,7 @@ impl Entry {
     pub fn visible_to(&self, viewer: &Viewer) -> bool {
         match self.speaker_key.as_deref() {
             None => !viewer.as_specter(),
-            Some(key) => viewer.key().as_deref() == Some(key),
+            Some(key) => viewer.key().as_deref() == Some(key) || (!viewer.as_specter() && !crate::agent::is_engram_id(key)),
         }
     }
 
@@ -854,15 +854,17 @@ pub fn counts(conn: &Connection) -> AppResult<Counts> {
 }
 
 pub fn overrides(conn: &Connection, viewer: &Viewer) -> AppResult<HashMap<String, Entry>> {
+    let key = viewer.key();
+    let rank = |e: &Entry| match e.speaker_key.as_deref() {
+        Some(k) if Some(k) == key.as_deref() => 2,
+        None => 1,
+        Some(_) => 0,
+    };
     let mut out: HashMap<String, Entry> = HashMap::new();
     for entry in all(conn, Kind::Person)?.into_iter().filter(|e| e.person_id.is_some() && e.visible_to(viewer)) {
         let pid = entry.person_id.clone().unwrap_or_default();
-        let mine = entry.speaker_key.is_some();
-        match out.get(&pid) {
-            Some(held) if held.speaker_key.is_some() && !mine => {}
-            _ => {
-                out.insert(pid, entry);
-            }
+        if out.get(&pid).is_none_or(|held| rank(&entry) > rank(held)) {
+            out.insert(pid, entry);
         }
     }
     Ok(out)
