@@ -265,5 +265,7 @@ fn the_windows_installer_runs_in_the_app_language_without_asking() {
     let app = tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).expect("mock app builds");
     let key = installer_key(app.handle());
     assert!(key.starts_with("HKCU\\Software\\") && key.split('\\').count() == 4, "{key}");
+    let publisher = bundled_publisher().expect("the bundle names a publisher");
+    assert_eq!(key, format!("HKCU\\Software\\{publisher}\\{}", app.config().product_name.clone().unwrap_or_else(|| app.package_info().name.clone())), "the same key the NSIS installer reads, even though the runtime config carries no publisher");
     remember_installer_language(app.handle());
 }
