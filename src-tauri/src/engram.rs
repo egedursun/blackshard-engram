@@ -723,7 +723,7 @@ pub const AFTER_TABLES: &[&str] = &[
     "post_experience_segments", "post_experiences", "post_anecdotes", "post_people", "post_writings", "post_memories", "post_forgotten", "post_text_index_state", "post_people_index_state",
     "agent_task_notes", "agent_tasks", "agent_trigger_runs", "agent_triggers", "agent_helper_runs", "agent_file_checkpoints", "agent_made_files", "agent_image_ai", "agent_index_state", "agent_memory",
     "agent_media_ai_segments", "agent_media_ai_runs", "agent_media_index_state", "artifact_versions", "artifacts", "drawing_ai", "drawing_index_state", "drawings", "song_index_state", "songs",
-    "collective_letters", "collective_messages", "collective_threads", "collective_people", "chat_summary_parts", "chat_messages", "chat_sessions",
+    "collective_offers", "collective_letters", "collective_messages", "collective_threads", "collective_people", "chat_summary_parts", "chat_messages", "chat_sessions",
 ];
 
 pub fn strip_after(conn: &Connection) -> AppResult<()> {

@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
+import { formatCredits } from "@/lib/format";
 import { fixture, inLanguages, installBackend } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 import { ScreenAccess, SystemSettings } from "./computer-settings";
-import { AppRules, CommandRules, PaidContactRule } from "./permission-rules";
+import { AppRules, CommandRules, PayLimitRule } from "./permission-rules";
 
 const user = userEvent.setup({ delay: null });
 const R = () => t.chat.tools.rules;
@@ -76,14 +77,48 @@ describe("lasting permissions", () => {
     expect(await screen.findByText(/İzinler okunamadı\./)).toBeInTheDocument();
   });
 
-  test("writing to paid Specters without asking can be switched, and a failure switches it back", async () => {
-    onCommands({ collective_paid_rule: false, collective_set_paid_rule: () => Promise.reject({ code: "io", message: "Kaydedilemedi." }) });
-    render(<PaidContactRule />);
-    const toggle = await screen.findByRole("switch", { name: t.chat.tools.paidRule.title });
-    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
-    await user.click(toggle);
+  test(
+    "the pay-without-asking limit starts at 0, saves in credit steps and refuses a bad amount",
+    inLanguages(async () => {
+      let saved = 0;
+      onCommands({ collective_pay_limit: () => saved, collective_set_pay_limit: (a: { limitMicro: number }) => (saved = a.limitMicro) });
+      const view = render(<PayLimitRule />);
+      const L = t.chat.tools.payLimit;
+      const field = await screen.findByRole("textbox", { name: L.title });
+      expect(field).toHaveValue("0");
+      expect(screen.getByText(L.off)).toBeInTheDocument();
+      await user.clear(field);
+      await user.type(field, "2,5{Enter}");
+      await waitFor(() => expect(commandCalls("collective_set_pay_limit").at(-1)?.args).toEqual({ limitMicro: 2_500_000 }));
+      expect(await screen.findByText(L.saved)).toBeInTheDocument();
+      expect(screen.getByText(L.on(formatCredits(2_500_000)))).toBeInTheDocument();
+      await user.clear(field);
+      await user.type(field, "1,234{Enter}");
+      expect(await screen.findByText(L.bad)).toBeInTheDocument();
+      await user.clear(field);
+      await user.type(field, "{Enter}");
+      await waitFor(() => expect(commandCalls("collective_set_pay_limit").at(-1)?.args).toEqual({ limitMicro: 0 }));
+      view.unmount();
+    }),
+  );
+
+  test("a failed save of the pay limit says why, and a failed load can be retried", async () => {
+    let fail = true;
+    onCommands({
+      collective_pay_limit: () => {
+        if (fail) throw { code: "io", message: "Okunamadı." };
+        return 1_000_000;
+      },
+      collective_set_pay_limit: () => Promise.reject({ code: "io", message: "Kaydedilemedi." }),
+    });
+    render(<PayLimitRule />);
+    expect(await screen.findByText(/Okunamadı\./)).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: t.common.retry }));
+    const field = await screen.findByRole("textbox", { name: t.chat.tools.payLimit.title });
+    await user.clear(field);
+    await user.type(field, "3{Enter}");
     expect(await screen.findByText("Kaydedilemedi.")).toBeInTheDocument();
-    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
   });
 });
 

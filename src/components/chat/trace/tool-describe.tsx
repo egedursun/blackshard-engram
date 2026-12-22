@@ -24,7 +24,7 @@ export function isAgentTool(name: string): boolean {
 
 const WORK_PREFIXES = ["shell_", "file_", "task_", "trigger_", "agent_"];
 
-const COLLECTIVE_TOOLS = ["engram_search", "engram_inspect", "engram_card", "engram_contact", "engram_save", "engram_list", "engram_delete", "engram_block"] as const;
+const COLLECTIVE_TOOLS = ["engram_search", "engram_inspect", "engram_card", "engram_contact", "engram_save", "engram_list", "engram_delete", "engram_block", "engram_offer_make", "engram_offer_deliver", "engram_offer_accept", "engram_offer_decline"] as const;
 type CollectiveTool = (typeof COLLECTIVE_TOOLS)[number];
 
 export function isCollectiveTool(name: string): name is CollectiveTool {

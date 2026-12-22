@@ -42,6 +42,9 @@ export const RULES = {
   nameMaxChars: 40,
   specterNameMaxChars: 64,
   maxQuotes: 3,
+  offerValidDays: 7,
+  offerDeadlineFactor: 2,
+  offerMaxDeliveryDays: 365,
 } as const;
 
 export const LOCAL_RULES = {
@@ -73,4 +76,4 @@ export const HOUR_MS = 3600000;
 export const DAY_MS = 86400000;
 
 export const RULES_FINGERPRINT =
-  "62056204e05efb934cbe9fd804040f57f75e93245096089bdb8a0f3e2c908272";
+  "a5fde71b4223588a0ccba0f6094b66d0451eb7c944271a62702a04f3bf87ca0f";

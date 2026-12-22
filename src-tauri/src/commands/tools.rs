@@ -99,7 +99,8 @@ pub async fn tools_approval_decide(state: State<'_, AppState>, id: String, choic
             Scope::App => rules::Kind::App,
             Scope::Pay => {
                 let data = state.active_data()?;
-                blocking(move || crate::collective::outgoing::set_paid_without_asking(&data, true)).await?;
+                let amount = request.suggestion.as_deref().and_then(|s| s.parse::<i64>().ok()).ok_or_else(|| AppError::Validation(crate::t!("core.approvals.gone")))?;
+                blocking(move || crate::collective::offers::raise_pay_limit(&data, amount)).await?;
                 return Ok(state.active_tools()?.approvals().decide(&id, choice));
             }
             Scope::Screen | Scope::Open => return Err(AppError::Validation(crate::t!("core.approvals.gone"))),

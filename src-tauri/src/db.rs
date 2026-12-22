@@ -1609,6 +1609,40 @@ const MIGRATIONS: &[(i64, &str)] = &[
     );
     ",
 ),
+(
+    55,
+    "
+    CREATE TABLE collective_offers (
+        id                TEXT    PRIMARY KEY CHECK (length(id) = 32),
+        conversation      TEXT    NOT NULL,
+        owner             TEXT    NOT NULL,
+        caller            TEXT    NOT NULL,
+        specters          TEXT    NOT NULL,
+        price_micro       INTEGER NOT NULL CHECK (price_micro >= 0),
+        delivery_hours    INTEGER NOT NULL CHECK (delivery_hours >= 0),
+        state             TEXT    NOT NULL,
+        created_at        INTEGER NOT NULL,
+        expires_at        INTEGER NOT NULL,
+        accepted_at       INTEGER,
+        deadline_at       INTEGER,
+        closed_at         INTEGER,
+        accept_message    TEXT,
+        delivered_message TEXT,
+        delivered_reply   TEXT,
+        accepted_by       TEXT    CHECK (accepted_by IS NULL OR accepted_by IN ('human', 'agent')),
+        declined_by       TEXT    CHECK (declined_by IS NULL OR declined_by IN ('human', 'agent')),
+        spec              TEXT,
+        reply             TEXT,
+        session_id        TEXT,
+        told              TEXT,
+        updated_at        INTEGER NOT NULL
+    );
+    CREATE INDEX collective_offers_conversation ON collective_offers(conversation, created_at);
+    CREATE INDEX collective_offers_live ON collective_offers(state) WHERE state IN ('open', 'accepted');
+    ALTER TABLE collective_messages ADD COLUMN offer TEXT;
+    DELETE FROM settings WHERE key = 'collective.paid_contact';
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

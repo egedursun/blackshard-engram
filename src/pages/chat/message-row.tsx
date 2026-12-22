@@ -9,13 +9,14 @@ import { cn } from "@/lib/utils";
 import type { SettingsTab } from "@/components/chat/settings/chat-settings-dialog";
 import { Markdown, domainOf, sourceKey } from "@/components/chat/markdown";
 import { LinkFailed, useOpenLink } from "@/components/chat/use-open-link";
-import { fetched, webHits } from "@/components/chat/trace/tool-results";
+import { fetched, parseJson, webHits } from "@/components/chat/trace/tool-results";
 import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
 import { AgentRunCard } from "@/components/chat/agent-run";
 import { InspectFrame } from "@/components/chat/collective/inspect-frame";
 import { ContactFrame } from "@/components/chat/collective/contact-frame";
 import { SearchFrame } from "@/components/chat/collective/search-frame";
+import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferSlot, OfferStateNote, messageAnchor } from "@/components/chat/collective/offers";
 import { DrawingCard } from "@/components/chat/drawing-card";
 import { SongCard } from "@/components/chat/song-card";
 import { PeerMessage, ReceivedFiles } from "./talk/talk-parts";
@@ -28,6 +29,16 @@ import { CopyButton, IconButton } from "./controls";
 import { artifactsIn, clock, messageText, segment, type MessageArtifact } from "./helpers";
 import type { SpeechPhase } from "./use-speech";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+
+function offerIdOf(block: ChatToolBlock): string | null {
+  const id = (parseJson(block.result) as { offer_id?: unknown } | null)?.offer_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+function earnedOf(block: ChatToolBlock): number | null {
+  const earned = (parseJson(block.result) as { earned_credits?: unknown } | null)?.earned_credits;
+  return typeof earned === "number" && Number.isFinite(earned) ? earned : null;
+}
 
 function traced(blocks: (ChatToolBlock | ChatNoteBlock)[]) {
   return blocks.filter((b) => !(b.type === "tool" && b.name === "ask_user" && b.status !== "running"));
@@ -63,10 +74,22 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
   const attachments = message.content.attachments ?? [];
   const focus = message.content.artifact;
   const origin = message.content.origin;
+  if (origin?.kind === "collective" && origin.offer) {
+    return <AcceptedMarker messageId={message.id} name={people?.get(origin.from)?.name || origin.name} offerId={origin.offer.id} />;
+  }
+  if (origin?.kind === "collective_offer") {
+    return <OfferStateNote messageId={message.id} name={people?.get(origin.peer)?.name || origin.name} state={origin.state} />;
+  }
   if (origin?.kind === "collective" || origin?.kind === "collective_reply") {
     const peer = origin.kind === "collective" ? origin.from : origin.peer;
     const ids = origin.kind === "collective" ? origin.specters : (origin.specters ?? []);
-    return <PeerMessage message={message} peer={peer} name={origin.name} person={people?.get(peer)} specters={ids.map((id) => specterName?.(id) ?? null).filter((n): n is string => Boolean(n))} />;
+    const offer = origin.kind === "collective_reply" ? origin.offer?.offer_id : undefined;
+    const delivers = origin.kind === "collective_reply" ? origin.delivers : undefined;
+    return (
+      <PeerMessage message={message} peer={peer} name={origin.name} person={people?.get(peer)} specters={ids.map((id) => specterName?.(id) ?? null).filter((n): n is string => Boolean(n))} badge={delivers ? <DeliveryChip /> : undefined}>
+        {offer && <OfferSlot id={offer} />}
+      </PeerMessage>
+    );
   }
   if (origin?.kind === "collective_dropped") {
     return (
@@ -314,7 +337,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const proactive = message.content.origin?.kind === "proactive";
 
   return (
-    <li className={cn("group", mine && "flex flex-col items-end")}>
+    <li id={messageAnchor(message.id)} className={cn("group outline-none", mine && "flex flex-col items-end")}>
       <div className={cn("mb-2 flex items-center gap-2", mine && "flex-row-reverse")}>
         {author ? <Avatar seed={author.seed} name={author.name} src={photoSrc(author.photo)} className="size-6 rounded-full text-[10.5px]" /> : <ProfileAvatar seed={profileId} initial={initial} className="size-6" />}
         <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{author?.name ?? name}</span>
@@ -351,6 +374,10 @@ export const AssistantMessage = memo(function AssistantMessage({
                   <InspectFrame key={b.id} block={b} />
                 ) : b.type === "tool" && b.name === "engram_contact" && b.status !== "error" ? (
                   <ContactFrame key={b.id} block={b} sessionId={message.sessionId} />
+                ) : b.type === "tool" && b.name === "engram_offer_make" && b.status === "done" && offerIdOf(b) ? (
+                  <OfferSlot key={b.id} id={offerIdOf(b) as string} />
+                ) : b.type === "tool" && b.name === "engram_offer_deliver" && b.status === "done" && offerIdOf(b) ? (
+                  <DeliveredStamp key={b.id} offerId={offerIdOf(b) as string} earnedCredits={earnedOf(b)} />
                 ) : null,
               )}
               {written[i].map((a) => (
@@ -367,7 +394,9 @@ export const AssistantMessage = memo(function AssistantMessage({
             )
           ),
         )}
+        {message.content.delivers && <DeliveryChip />}
         {!silent && (message.content.attachments ?? []).length > 0 && <ReceivedFiles items={message.content.attachments ?? []} at={message.createdAt} autoPlay={playFiles && isLast && Date.now() - message.createdAt < 30_000} />}
+        {message.content.offer && <OfferSlot id={message.content.offer} />}
         {streaming && !silent && segments.length === 0 && !message.content.retry && <Thinking />}
         {streaming && message.content.retry && <Retrying retry={message.content.retry} />}
         {!silent && !streaming && sources.list.length > 0 && <Sources list={sources.list} />}

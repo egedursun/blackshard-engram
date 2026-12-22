@@ -89,6 +89,9 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
         }
     }
     super::ratings::flush(&state, data).await;
+    if data.conn().is_ok_and(|c| super::offers::any_live(&c)) {
+        super::offers::kick(app, Arc::clone(data));
+    }
     emit(app);
 }
 
@@ -129,9 +132,20 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 return Ok(());
             }
             threads::keep_letter(&*data.conn()?, reply, &tracked.id, &tracked.peer, &letter, now)?;
+            let (letter, offered) = super::offers::take_letter(&letter);
             threads::add_answered(&*data.conn()?, &tracked.id, &letter.head.text)?;
+            let mut offer = None;
+            for found in &offered {
+                if let Some(kept) = super::offers::received(app, data, found, &tracked.peer, &tracked.conversation, reply, &tracked.session_id).await {
+                    offer = Some(kept);
+                }
+            }
+            let accepted = data.conn().ok().and_then(|c| super::offers::in_conversation(&c, &tracked.conversation).ok()).is_some_and(|all| all.iter().any(|o| o.state == collective_protocol::offers::OfferState::Accepted));
+            if accepted {
+                let _ = super::offers::sync(app, data).await;
+            }
             if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
-                arrive(app, state, data, &thread, &tracked, &letter).await?;
+                arrive(app, state, data, &thread, &tracked, &letter, Arrival { reply, offer: offer.as_ref() }).await?;
             }
         }
         Happened::Finished { charged_micro, .. } => {
@@ -170,12 +184,25 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     Ok(())
 }
 
-async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter) -> AppResult<()> {
+struct Arrival<'a> {
+    reply: &'a str,
+    offer: Option<&'a super::offers::Kept>,
+}
+
+async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter, arrival: Arrival<'_>) -> AppResult<()> {
     let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
     let text = letter.head.text.clone();
     let files = super::cards::stage(data, &thread.session_id, letter).await;
+    let offer = arrival.offer.map(super::offers::agent_view);
+    let delivers = super::offers::in_conversation(&*data.conn()?, &thread.conversation)?.into_iter().find(|o| o.delivered_reply.as_deref() == Some(arrival.reply)).map(|o| o.id);
     if thread.kind == "a2a" {
-        let origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "specters": tracked.specters });
+        let mut origin = json!({ "kind": "collective_reply", "peer": tracked.peer, "name": name, "conversation": thread.conversation, "message": tracked.id, "reply": arrival.reply, "specters": tracked.specters });
+        if let Some(offer) = &offer {
+            origin["offer"] = offer.clone();
+        }
+        if let Some(id) = &delivers {
+            origin["delivers"] = json!(id);
+        }
         let text = if text.trim().is_empty() && files.is_empty() { "…".to_string() } else { text };
         if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone()).await {
             return done;
@@ -185,7 +212,13 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     }
     let attachments = if files.is_empty() { json!([]) } else { crate::chat::prepare_turn(data, &thread.session_id, "", &files, None)?.0["attachments"].take() };
     let conn = data.conn()?;
-    let content = json!({ "blocks": [{ "type": "text", "text": text }], "attachments": attachments, "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id } });
+    let mut content = json!({ "blocks": [{ "type": "text", "text": text }], "attachments": attachments, "origin": { "kind": "collective_reply", "peer": tracked.peer, "message": tracked.id, "reply": arrival.reply } });
+    if let Some(kept) = arrival.offer {
+        content["offer"] = json!(kept.id);
+    }
+    if let Some(id) = &delivers {
+        content["delivers"] = json!(id);
+    }
     let now = crate::commands::now_ms();
     let mut stored = crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &thread.session_id, role: "assistant", content: &content, status: "done", parent_session: None, model: None, provider: None, now })?;
     if let Some(usage) = letter.head.usage.as_ref().filter(|u| u.is_object()) {
@@ -277,7 +310,30 @@ pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()
     threads::set_state(&*data.conn()?, id, "cancelled", Some("cancelled"), crate::commands::now_ms())
 }
 
+async fn withdraw_offers_of(state: &AppState, data: &UserData, session: &str) {
+    let live: Vec<String> = data
+        .conn()
+        .ok()
+        .and_then(|c| {
+            let thread = threads::thread_of_session(&c, session).ok().flatten().filter(|t| t.direction == "in")?;
+            super::offers::in_conversation(&c, &thread.conversation).ok()
+        })
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|o| o.owner == data.profile_id && o.state.is_live())
+        .map(|o| o.id)
+        .collect();
+    if live.is_empty() {
+        return;
+    }
+    let Ok(me) = Me::of(state, data) else { return };
+    for id in live {
+        let _ = super::offers::withdraw_on_server(&me, &id).await;
+    }
+}
+
 pub async fn forget_session(state: &AppState, data: &UserData, session: &str) -> AppResult<()> {
+    withdraw_offers_of(state, data, session).await;
     let conversations: Vec<(String, String)> = {
         let conn = data.conn()?;
         let mut stmt = conn.prepare("SELECT DISTINCT peer, conversation FROM collective_threads WHERE session_id = ?1 AND direction = 'out'")?;
@@ -298,15 +354,6 @@ pub fn not_found() -> AppError {
     AppError::Validation(crate::i18n::t("core.collective.talk.unreachable"))
 }
 
-const PAID_WITHOUT_ASKING: &str = "collective.paid_contact";
-
-pub fn paid_without_asking(data: &UserData) -> bool {
-    data.conn().ok().and_then(|c| crate::db::get_setting(&c, PAID_WITHOUT_ASKING).ok().flatten()).as_deref() == Some("1")
-}
-
-pub fn set_paid_without_asking(data: &UserData, on: bool) -> AppResult<()> {
-    crate::db::set_setting(&*data.conn()?, PAID_WITHOUT_ASKING, if on { "1" } else { "0" })
-}
 
 #[cfg(test)]
 mod tests {
@@ -417,9 +464,6 @@ mod tests {
             assert_eq!(threads::tracked(&p.data.conn().unwrap(), &second.id).unwrap().unwrap().reason.as_deref(), Some("price_changed"));
             cancel(&p.state, &p.data, &second.id).await.unwrap();
             assert_eq!(threads::tracked(&p.data.conn().unwrap(), &second.id).unwrap().unwrap().state, "cancelled");
-            assert!(!paid_without_asking(&p.data));
-            set_paid_without_asking(&p.data, true).unwrap();
-            assert!(paid_without_asking(&p.data));
         }
 
         #[tokio::test]

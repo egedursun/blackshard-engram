@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Scale, Server, ShieldAlert, ShieldCheck, Smartphone, Undo2, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, FileSignature, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Scale, Server, ShieldAlert, ShieldCheck, Smartphone, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { t } from "@/i18n";
@@ -39,6 +39,7 @@ const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string 
   chargeback_recovered: { icon: ShieldCheck, tone: "bg-success/12 text-success ring-success/25" },
   mobile_traffic: { icon: Smartphone, tone: "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25" },
   correction: { icon: Scale, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
+  offer: { icon: FileSignature, tone: "bg-brand-violet/14 text-brand-lavender ring-brand-violet/25" },
   unknown: { icon: CircleDot, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
 };
 
@@ -77,7 +78,7 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-medium text-foreground">{item.kind === "reservation" ? (item.amountMicro < 0 ? C.reservationHeld : C.reservationReleased) : (C.kinds[item.kind] ?? C.kinds.unknown)}</span>
+        <span className="block text-[13.5px] font-medium text-foreground">{item.kind === "reservation" ? (item.amountMicro < 0 ? C.reservationHeld : C.reservationReleased) : item.kind === "offer" && item.person ? C.offerWith(item.person) : (C.kinds[item.kind] ?? C.kinds.unknown)}</span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-muted-foreground tabular-nums">
           {time}
           {owner && (

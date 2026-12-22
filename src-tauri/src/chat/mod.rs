@@ -331,9 +331,30 @@ pub fn origin_note(origin: &Value) -> String {
                 Some(p) => crate::t!("ai.chat.collective_standing", score = crate::collective::format_score(p.score), raters = p.raters, months = collective_protocol::ratings::WINDOW_MONTHS),
                 None => crate::t!("ai.chat.collective_standing_new"),
             };
-            return format!("{} {standing}", crate::t!("ai.chat.collective_from", name = name));
+            let from = format!("{} {standing}", crate::t!("ai.chat.collective_from", name = name));
+            return match origin.get("offer").filter(|o| o.is_object()) {
+                Some(offer) => {
+                    let deadline = offer.get("deadline_at").and_then(Value::as_i64).map(iso_time).unwrap_or_default();
+                    let price = crate::collective::format_credits(offer.get("price_micro").and_then(Value::as_i64).unwrap_or(0));
+                    format!("{from}\n{}", crate::t!("ai.chat.collective_offer_accepted", name = name, offer = offer.get("id").and_then(Value::as_str).unwrap_or(""), price = price, deadline = deadline))
+                }
+                None => from,
+            };
         }
-        Some("collective_reply") => return crate::t!("ai.chat.collective_reply", name = name, conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("")),
+        Some("collective_reply") => {
+            let conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("");
+            let mut note = crate::t!("ai.chat.collective_reply", name = name, conversation = conversation);
+            if let Some(offer) = origin.get("offer").filter(|o| o.is_object()) {
+                note.push('\n');
+                note.push_str(&crate::t!("ai.chat.collective_offer", name = name, offer = offer.to_string()));
+            }
+            if let Some(id) = origin.get("delivers").and_then(Value::as_str) {
+                note.push('\n');
+                note.push_str(&crate::t!("ai.chat.collective_offer_delivered", name = name, offer = id));
+            }
+            return note;
+        }
+        Some("collective_offer") => return format!("({})", crate::t!("ai.chat.collective_offer_note", name = name, offer = origin.get("offer").and_then(Value::as_str).unwrap_or(""), conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or(""))),
         Some("collective_dropped") => return crate::t!("ai.chat.collective_dropped_note", name = name, conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("")),
         _ => {}
     }

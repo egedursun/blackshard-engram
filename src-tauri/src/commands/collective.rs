@@ -93,7 +93,7 @@ pub async fn collective_credit_key_use<R: tauri::Runtime>(app: AppHandle<R>, sta
 #[crate::command]
 pub async fn collective_credits(state: State<'_, AppState>, offset: Option<u64>) -> AppResult<Option<Credits>> {
     let data = state.active_data()?;
-    Ok(setup::balance(&state, &data.vault, offset.unwrap_or(0)).await?.map(|(balance, ledger)| Credits { balance: balance.into(), ledger: ledger.into() }))
+    Ok(setup::balance(&state, &data.vault, offset.unwrap_or(0)).await?.map(|(balance, ledger)| Credits { balance: balance.into(), ledger: LedgerView::from(ledger).named(&data) }))
 }
 
 #[crate::command]

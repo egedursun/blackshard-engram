@@ -256,8 +256,24 @@ pub fn add_chain_tokens(conn: &Connection, session: &str, tokens: i64) -> AppRes
     Ok(())
 }
 
+pub fn set_offer(conn: &Connection, id: &str, offer: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_messages SET offer = ?2 WHERE id = ?1", params![id, offer])?;
+    Ok(())
+}
+
+pub fn offer_of_chain(conn: &Connection, chain: &str) -> AppResult<Option<String>> {
+    Ok(conn.query_row("SELECT offer FROM collective_messages WHERE id = ?1 AND direction = 'in'", params![chain], |r| r.get(0)).optional()?.flatten())
+}
+
+pub fn chain_capped(conn: &Connection, chain: &str) -> bool {
+    offer_of_chain(conn, chain).ok().flatten().is_none()
+}
+
 pub fn chain_budget(conn: &Connection, chain: &str) -> AppResult<(i64, i64)> {
-    let price: i64 = conn.query_row("SELECT price_micro FROM collective_messages WHERE id = ?1", params![chain], |r| r.get(0)).optional()?.unwrap_or(0);
+    let price: i64 = match offer_of_chain(conn, chain)? {
+        Some(offer) => conn.query_row("SELECT price_micro FROM collective_offers WHERE id = ?1", params![offer], |r| r.get(0)).optional()?.unwrap_or(0),
+        None => conn.query_row("SELECT price_micro FROM collective_messages WHERE id = ?1", params![chain], |r| r.get(0)).optional()?.unwrap_or(0),
+    };
     let spent: i64 = conn.query_row(
         "SELECT COALESCE(SUM(CASE WHEN state IN ('dropped', 'cancelled') THEN 0 ELSE COALESCE(charged_micro, held_micro) END), 0) FROM collective_messages WHERE direction = 'out' AND chain = ?1",
         params![chain],

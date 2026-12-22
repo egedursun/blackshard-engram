@@ -16,6 +16,7 @@ import { ModePicker } from "./specter-mode";
 import { SpecterArt } from "./specter-art";
 import { specterState } from "./specter-card";
 import { PriceInput } from "./specter-price";
+import { PricingGuideField } from "./pricing-guide";
 import { localized, specterName, useSpecterSchema } from "./use-specters";
 import { describeSpecter } from "@/components/chat/collective/shared";
 
@@ -300,6 +301,11 @@ export function SpecterSettings({
 
               <Block title={S.work.title} body={S.work.body}>
                 <Toggle checked={specter.workspace && book.workspaceSupported} disabled={!book.workspaceSupported || saving} onChange={(on) => void patch({ workspace: on })} label={L.workspace.label} description={book.workspaceSupported ? L.workspace.body : L.workspace.unsupported} />
+                {working && (
+                  <div className="mt-3.5 border-t border-border/50 pt-3.5">
+                    <PricingGuideField specterId={specter.id} name={name} disabled={saving} />
+                  </div>
+                )}
                 {working && systemOn === false && (
                   <SystemOff
                     onEnabled={() => setSystemOn(true)}

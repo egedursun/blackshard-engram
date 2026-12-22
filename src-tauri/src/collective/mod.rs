@@ -19,8 +19,11 @@ pub mod turns;
 pub mod incoming;
 pub mod outgoing;
 pub mod work;
+pub mod offers;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod offer_tests;
 #[cfg(test)]
 pub mod testkit;
 
@@ -232,6 +235,8 @@ pub struct LedgerItem {
     pub kind: collective_protocol::api::LedgerKind,
     pub amount_micro: i64,
     pub copy: Option<String>,
+    pub offer: Option<String>,
+    pub person: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -245,7 +250,19 @@ pub struct LedgerView {
 
 impl From<collective_protocol::api::LedgerPage> for LedgerView {
     fn from(page: collective_protocol::api::LedgerPage) -> Self {
-        Self { items: page.items.into_iter().map(|e| LedgerItem { at: e.at, kind: e.kind, amount_micro: e.amount_micro, copy: e.copy }).collect(), next_offset: page.next_offset, total: page.total, page_size: page.page_size }
+        Self { items: page.items.into_iter().map(|e| LedgerItem { at: e.at, kind: e.kind, amount_micro: e.amount_micro, copy: e.copy, offer: e.offer, person: None }).collect(), next_offset: page.next_offset, total: page.total, page_size: page.page_size }
+    }
+}
+
+impl LedgerView {
+    pub fn named(mut self, data: &crate::user_data::UserData) -> Self {
+        let Ok(conn) = data.conn() else { return self };
+        for item in self.items.iter_mut() {
+            let Some(kept) = item.offer.as_deref().and_then(|id| offers::get(&conn, id).ok().flatten()) else { continue };
+            let peer = kept.peer_of(&data.profile_id).to_string();
+            item.person = threads::name_of(&conn, &peer).filter(|n| !n.trim().is_empty()).or(Some(peer));
+        }
+        self
     }
 }
 
@@ -383,6 +400,9 @@ pub fn spawn_scheduler<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
                 let local = load(&state, &profile);
                 if local.started {
                     online::ensure(&app, &profile);
+                    if !offers::synced_once(&profile) || runtime.data.conn().is_ok_and(|c| offers::any_live(&c)) {
+                        offers::kick(&app, std::sync::Arc::clone(&runtime.data));
+                    }
                 }
                 let due = local.started && (local.interrupted || local.last_sync_at.is_none_or(|at| now - at >= SYNC_EVERY_MS));
                 if (due || sync::password_waiting(&state, &profile)) && !running(&profile) {

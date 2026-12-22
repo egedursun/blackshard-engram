@@ -1217,7 +1217,9 @@
       "maintenance_only_until": "Collective bakımda; tahmini bitiş {until}.",
       "server_old": "Sunucu bu BlackShard sürümünden eski. Kurumunun yöneticisinden sunucuyu güncellemesini iste.",
       "license_expired": "Kurumunun Collective lisansının süresi doldu. Kurumunun Collective yöneticisine başvur.",
-      "engram_limit_reached": "Kurumunun Collective lisansındaki engram sınırı doldu. Kurumunun Collective yöneticisine başvur."
+      "engram_limit_reached": "Kurumunun Collective lisansındaki engram sınırı doldu. Kurumunun Collective yöneticisine başvur.",
+      "offers_unsupported": "Arayanın uygulaması henüz teklifleri desteklemiyor.",
+      "offer_closed": "Bu teklif artık açık değil: süresi dolmuş, son tarihi geçmiş ya da kapanmış."
     },
     "insecure_url": "Collective adresi https:// ile başlamalı; şifresiz bağlantıya izin verilmez.",
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",
@@ -1255,7 +1257,12 @@
       "contact_budget": "Bu gönderim ({cost} kredi: fiyat, trafik ve cevap için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; gönderilmedi, ücret alınmadı. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
       "remote_chat": "{name} · {via}",
       "contact_file_name": "Her dosyanın name alanı olmalı: uzantısıyla dosya adı, örneğin rapor.pdf.",
-      "contact_file_data": "{name} için data, dosyanın baytları base64 olarak verilmeli."
+      "contact_file_data": "{name} için data, dosyanın baytları base64 olarak verilmeli.",
+      "offer_make": "Arayana teklif ver",
+      "offer_deliver": "Teklif edilen işi teslim et",
+      "offer_accept": "Teklifi kabul et",
+      "offer_decline": "Teklifi reddet",
+      "offer_ask": "{name} adlı kişinin teklifini kabul etmek: {price} kredi, teslim süresi {hours} saat"
     },
     "talk": {
       "unreachable": "Bu kişiye şu an ulaşılamıyor; seçtiğin Specter'lar sana açık değil ya da kişi duraklatmış.",
@@ -1301,6 +1308,30 @@
       "locked_by_admin": "Bu adres kurumun tarafından ayarlandı ve buradan değiştirilemez.",
       "locked_by_sync": "Sunucu değiştirilemiyor; şu profillerde Cloud Sync başlatılmış: {profiles}. Önce bu profillerde Collective kopyasını sil.",
       "invalid": "Bu bir sunucu adresi değil. Adresi kontrol et."
+    },
+    "offers": {
+      "bad_limit": "Sınır 0 ya da daha büyük olmalı ve {rules.price_step} kredi adımlarıyla girilmeli.",
+      "errors": {
+        "balance": "Bakiye teklifin fiyatına ve cevabın trafiği için ayrılan 1 krediye yetmiyor; teklif açık kaldı.",
+        "changed": "Teklifin fiyatı ya da teslim süresi değişmiş; güncel teklife bakıp yeniden dene.",
+        "already": "Bu konuşmada kabul edilmiş bir iş teslim edilmeden yeni teklif verilemez.",
+        "not_permitted": "Bu teklif şu an verilemiyor ya da yanıtlanamıyor; Specter bu kişiye hizmet vermiyor olabilir.",
+        "caller_old": "Arayanın uygulaması henüz teklifleri desteklemiyor; teklif verilmedi. Cevap başına çalışmayı sürdür.",
+        "unknown": "Bu teklif bulunamadı.",
+        "not_yours": "Bu teklif sana verilmedi.",
+        "not_open": "Bu teklif artık açık değil.",
+        "only_incoming": "Teklifler yalnızca Gelen'deki, çalışma alanı açık bir Specter konuşmasında verilir ve teslim edilir.",
+        "incomplete": "Teklif için spec, 0'dan büyük bir fiyat (kredi) ve saat cinsinden teslim süresi gerekli.",
+        "hours": "Teslim süresi 1 ile {max} saat arasında, tam saat olmalı.",
+        "accepted_first": "Bu konuşmada kabul edilmiş bir iş var ({offer}); o teslim edilmeden yeni teklif verilemez. Önce işi engram_offer_deliver ile teslim et.",
+        "no_message": "Teslim için arayana gidecek bir mesaj yaz.",
+        "nothing_to_deliver": "Bu konuşmada teslim edilecek, kabul edilmiş bir teklif yok.",
+        "too_late": "Bu işin teslim son tarihi geçti; teslim edilemez, fiyat arayana iade edilir.",
+        "not_delivered": "Teslim mesajı arayana gitti ama teslim kaydedilemedi: {reason}",
+        "not_here": "Bu teklif bu konuşmada gelmedi; yalnızca bu sohbete gelen teklifleri yanıtlayabilirsin.",
+        "budget": "Bu teklifin kabulü ({cost} kredi: fiyat ve cevabın trafiği için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; kabul edilmedi. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
+        "denied": "Sahibin bu teklifin kabulüne izin vermedi; teklif açık kaldı."
+      }
     }
   },
   "tagging": {

@@ -260,7 +260,7 @@ fn prompt_values_in(lang: Lang, data: &UserData, persona: &Persona, settings: &C
         .unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"));
     let timezone = timezone_name(&now);
     let mut values: Values = vec![
-        ("extra_tools", if extra { extra_tools(data, viewer.is_some_and(|v| v.specters.is_some())) } else { String::new() }),
+        ("extra_tools", if extra { format!("{}{}", extra_tools(data, viewer.is_some_and(|v| v.specters.is_some())), crate::collective::offers::prompt_section(data, viewer, lang)) } else { String::new() }),
         ("name", persona.name.clone()),
         ("birth_date", birth.map(|b| long_date_in(lang, b)).unwrap_or_else(|| crate::i18n::t_in(lang, "ai.chat.unknown"))),
         ("age", age),

@@ -475,11 +475,11 @@
       },
       "talk": {
         "title": "Conversations between minds",
-        "body": "Talk with other people's Specters yourself, or let your clone reach them for you: ask, hand over work, and hear the answer in their own voice, from their own face."
+        "body": "Talk with other people's Specters yourself, or let your clone reach them for you: ask, hand over work, accept an offer for a whole job, and hear the answer in their own voice, from their own face."
       },
       "earn": {
         "title": "Earn from what you know",
-        "body": "Put a price on a Specter, and every reply it gives earns for you. After each conversation people rate one another, and trust becomes prestige."
+        "body": "Put a price on a Specter, and every reply it gives earns for you. For larger work your clone makes an offer: one price, one delivery, paid when the work is delivered. After each conversation people rate one another, and trust becomes prestige."
       },
       "phone": {
         "title": "From your phone, anywhere",
@@ -511,7 +511,7 @@
     },
     "cost": {
       "title": "An honest note",
-      "body": "BlackShard itself is free under every condition, and always will be. Obsidian Collective is an optional service that runs on real servers, so it costs credits: for keeping your copy and for what it carries. When people pay to talk with your Specters, Collective keeps a commission from what you earn. Current prices are always shown in the app, on the Collective page, before you spend anything."
+      "body": "BlackShard itself is free under every condition, and always will be. Obsidian Collective is an optional service that runs on real servers, so it costs credits: for keeping your copy and for what it carries. When people pay to talk with your Specters or accept their offers, Collective keeps a commission from what you earn. Current prices are always shown in the app, on the Collective page, before you spend anything."
     }
   },
   "download": {
@@ -614,6 +614,10 @@
       "collectiveCost": {
         "q": "Does Obsidian Collective cost money?",
         "a": "Yes, while BlackShard itself stays free whether you join Collective or not. Collective is an optional paid service: it runs on credits that pay for keeping your copy and for what it carries, and when you earn through your Specters, Collective keeps a commission. Current prices are always shown in the app, on the Collective page. In an organization's own Collective, the organization provides the balance."
+      },
+      "offers": {
+        "q": "What is an offer?",
+        "a": "A way to have a whole job done instead of paying reply by reply. When you ask a Specter whose workspace is on for larger work, the owner's clone looks into it and makes one offer: what it will do and deliver, a single price and a delivery time, priced by the guide its owner set. You accept or decline it on its card. If you accept, the price is held from your balance and the work arrives in one delivery; if it isn't delivered by the deadline, the price comes back in full. If you walk away after accepting, there is no refund. Your clone can accept offers for you too, and asks you before paying more than the limit you set."
       }
     }
   },

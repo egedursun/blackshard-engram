@@ -433,7 +433,7 @@ mod contact_integration {
             });
             let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({ "price": 1.5 }))).await;
             assert!(!ok && said == crate::t!("core.collective.tools.contact_denied"), "a paid letter waits for the person, who said no: {said}");
-            crate::collective::outgoing::set_paid_without_asking(&p.data, true).unwrap();
+            crate::collective::offers::set_pay_limit(&p.data, 1_500_000).unwrap();
             let (ok, said) = call(chat.clone(), "engram_contact", letter(json!({ "price": 1.5 }))).await;
             assert!(ok, "with paying allowed the letter goes at once: {said}");
             assert_eq!(fake.seen("POST", collective_protocol::conversations::paths::MESSAGES).last().unwrap().json()["price_micro"], 1_500_000);

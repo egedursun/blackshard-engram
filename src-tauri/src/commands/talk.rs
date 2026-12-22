@@ -6,6 +6,7 @@ use tauri::{AppHandle, State};
 use crate::chat::store;
 use crate::collective::incoming::{self, Limits};
 use crate::collective::letters::Letter;
+use crate::collective::offers;
 use crate::collective::outgoing;
 use crate::collective::talk::{self, Me};
 use crate::collective::threads::{self, Person, Thread, Tracked};
@@ -299,15 +300,55 @@ pub async fn collective_agent_conversations(state: State<'_, AppState>, session_
 }
 
 #[crate::command]
-pub async fn collective_paid_rule(state: State<'_, AppState>) -> AppResult<bool> {
+pub async fn collective_pay_limit(state: State<'_, AppState>) -> AppResult<i64> {
     let data = state.active_data()?;
-    blocking(move || Ok(outgoing::paid_without_asking(&data))).await
+    blocking(move || Ok(offers::pay_limit(&data))).await
 }
 
 #[crate::command]
-pub async fn collective_set_paid_rule(state: State<'_, AppState>, on: bool) -> AppResult<bool> {
+pub async fn collective_set_pay_limit(state: State<'_, AppState>, limit_micro: i64) -> AppResult<i64> {
     let data = state.active_data()?;
-    blocking(move || outgoing::set_paid_without_asking(&data, on).map(|_| on)).await
+    blocking(move || offers::set_pay_limit(&data, limit_micro)).await
+}
+
+#[crate::command]
+pub async fn collective_offers<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, session_id: String) -> AppResult<Vec<offers::OfferView>> {
+    let data = state.active_data()?;
+    if crate::collective::load(&state, &data.profile_id).started && !offers::synced_once(&format!("view:{}", data.profile_id)) {
+        offers::kick(&app, Arc::clone(&data));
+    }
+    blocking(move || offers::views_for(&*data.conn()?, &data.profile_id, &session_id)).await
+}
+
+fn offer_view(data: &crate::user_data::UserData, kept: offers::Kept) -> AppResult<offers::OfferView> {
+    Ok(offers::view(&*data.conn()?, &data.profile_id, kept))
+}
+
+#[crate::command]
+pub async fn collective_offer_accept<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, offer_id: String) -> AppResult<offers::OfferView> {
+    let data = state.active_data()?;
+    let id = crate::collective::client::record_id(&offer_id)?.to_string();
+    let kept = offers::accept(&app, &state, &data, offers::Accepting { id: &id, by: collective_protocol::conversations::SentBy::Human, chain: None }).await?;
+    changed(&app);
+    offer_view(&data, kept)
+}
+
+#[crate::command]
+pub async fn collective_offer_decline<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, offer_id: String) -> AppResult<offers::OfferView> {
+    let data = state.active_data()?;
+    let id = crate::collective::client::record_id(&offer_id)?.to_string();
+    let kept = offers::decline(&app, &state, &data, &id, collective_protocol::conversations::SentBy::Human).await?;
+    changed(&app);
+    offer_view(&data, kept)
+}
+
+#[crate::command]
+pub async fn collective_offer_withdraw<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, offer_id: String) -> AppResult<offers::OfferView> {
+    let data = state.active_data()?;
+    let id = crate::collective::client::record_id(&offer_id)?.to_string();
+    let kept = offers::withdraw(&app, &state, &data, &id).await?;
+    changed(&app);
+    offer_view(&data, kept)
 }
 
 #[crate::command]
@@ -402,9 +443,12 @@ mod tests {
             let people = collective_people(Caller::current(), state.clone()).await.unwrap();
             assert_eq!(people.iter().find(|x| x.peer == peer).map(|x| (x.name.as_str(), x.saved)), Some(("Ayşe", true)));
             assert!(collective_agent_conversations(Caller::current(), state.clone(), first.id.clone()).await.unwrap().is_empty());
-            assert!(!collective_paid_rule(Caller::current(), state.clone()).await.unwrap());
-            assert!(collective_set_paid_rule(Caller::current(), state.clone(), true).await.unwrap());
-            assert!(collective_paid_rule(Caller::current(), state.clone()).await.unwrap());
+            assert_eq!(collective_pay_limit(Caller::current(), state.clone()).await.unwrap(), 0, "everyone starts from a limit of 0");
+            assert_eq!(collective_set_pay_limit(Caller::current(), state.clone(), 1_250_000).await.unwrap(), 1_250_000);
+            assert_eq!(collective_pay_limit(Caller::current(), state.clone()).await.unwrap(), 1_250_000);
+            assert!(collective_set_pay_limit(Caller::current(), state.clone(), 1_250_001).await.is_err(), "the limit goes in steps of 0.01 credits");
+            assert!(collective_set_pay_limit(Caller::current(), state.clone(), -10_000).await.is_err());
+            assert!(collective_offers(Caller::current(), app.handle().clone(), state.clone(), first.id.clone()).await.unwrap().is_empty());
             assert!(collective_letters(Caller::current(), state.clone(), peer.clone()).await.unwrap().is_empty());
             assert!(collective_letters(Caller::current(), state.clone(), "../x".into()).await.is_err());
             assert!(collective_file_peaks(Caller::current(), state.clone(), "nope".into(), 10).await.is_err());

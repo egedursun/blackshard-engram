@@ -193,6 +193,35 @@ pub async fn specters_update<R: tauri::Runtime>(app: AppHandle<R>, state: State<
     change(&app, &state, tenant, reindex, move |conn, own| specters::update(conn, own, &id, patch)).await
 }
 
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GuideView {
+    pub text: String,
+    pub custom: bool,
+    pub template: String,
+}
+
+pub(crate) fn guide_view(book: &Book, id: &str) -> AppResult<GuideView> {
+    let specter = book.get(id).ok_or_else(|| AppError::Validation(crate::t!("core.specters.unknown")))?;
+    let template = collective::offers::template(crate::i18n::current()).to_string();
+    match specter.pricing_guide.clone().filter(|g| !collective::offers::untouched(g)) {
+        Some(text) => Ok(GuideView { text, custom: true, template }),
+        None => Ok(GuideView { text: template.clone(), custom: false, template }),
+    }
+}
+
+#[crate::command]
+pub async fn specters_pricing_guide(state: State<'_, AppState>, id: String) -> AppResult<GuideView> {
+    let tenant = state.active_data()?;
+    blocking(move || guide_view(&specters::load(&*tenant.conn()?)?, &id)).await
+}
+
+#[crate::command]
+pub async fn specters_set_pricing_guide(state: State<'_, AppState>, id: String, text: Option<String>) -> AppResult<GuideView> {
+    let tenant = state.active_data()?;
+    blocking(move || guide_view(&specters::set_pricing_guide(&*tenant.conn()?, &id, text.as_deref())?, &id)).await
+}
+
 #[crate::command]
 pub async fn specters_set_paused<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, paused: bool) -> AppResult<SpectersView> {
     let tenant = state.active_data()?;

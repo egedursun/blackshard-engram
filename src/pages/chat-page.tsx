@@ -55,6 +55,7 @@ import { useStickToBottom } from "./chat/use-stick-to-bottom";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import { useThread } from "./chat/talk/use-thread";
 import { OPEN_THREAD_EVENT } from "@/components/chat/collective/shared";
+import { OfferHeaderLine, OffersScope, useOffers } from "@/components/chat/collective/offers";
 import { RatingPicker, StandingPill, rateable } from "@/components/chat/collective/rating";
 import { BlockButton, ChatTabs, DeliveryNote, NewThread, ReadOnlyNote, ClipSwitches, SpecterPicker, ThreadEmpty, ThreadTitle, priceText } from "./chat/talk/talk-parts";
 import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
@@ -210,6 +211,7 @@ export function ChatPage({
   const connected = connections.isConnected(provider);
   const activeSession = chat.activeSession;
   const thread = useThread(activeSession);
+  const offers = useOffers(activeSession?.id ?? null);
   const specterLabel = (id: string): string | null => {
     if (threadKind === "h2a") {
       const found = thread?.specters?.find((s) => s.id === id);
@@ -504,6 +506,7 @@ export function ChatPage({
               </Tip>
               )}
             </header>
+            {threadKind === "h2a" && <OfferHeaderLine offers={offers.offers} />}
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
               <div className={cn("shrink-0 border-b px-5 py-2 transition-colors", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
                 <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
@@ -538,6 +541,7 @@ export function ChatPage({
                     onPick={(s) => void chat.send(s, [])}
                   />
                 ) : (
+                  <OffersScope value={offers}>
                   <ChatMediaProvider key={activeId ?? ""}>
                   <ol className="space-y-7">
                     {messages.map((m) =>
@@ -581,6 +585,7 @@ export function ChatPage({
                     )}
                   </ol>
                   </ChatMediaProvider>
+                  </OffersScope>
                 )}
               </div>
             </div>

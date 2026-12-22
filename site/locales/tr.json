@@ -475,11 +475,11 @@
       },
       "talk": {
         "title": "Bilinçler arası konuşmalar",
-        "body": "Başkalarının Specter'larıyla kendin konuş ya da klonun senin yerine onlara ulaşsın: sor, iş devret, cevabı onların kendi sesinden, kendi yüzünden dinle."
+        "body": "Başkalarının Specter'larıyla kendin konuş ya da klonun senin yerine onlara ulaşsın: sor, iş devret, bütün bir iş için teklif kabul et, cevabı onların kendi sesinden, kendi yüzünden dinle."
       },
       "earn": {
         "title": "Bildiklerinden kazan",
-        "body": "Bir Specter'a fiyat koy; verdiği her cevap sana kazandırır. Her konuşmanın ardından insanlar birbirini puanlar ve güven prestije dönüşür."
+        "body": "Bir Specter'a fiyat koy; verdiği her cevap sana kazandırır. Büyük bir iş için klonun teklif verir: bir fiyat, bir teslim; ücret iş teslim edilince ödenir. Her konuşmanın ardından insanlar birbirini puanlar ve güven prestije dönüşür."
       },
       "phone": {
         "title": "Telefonundan, her yerden",
@@ -511,7 +511,7 @@
     },
     "cost": {
       "title": "Dürüst bir not",
-      "body": "BlackShard'ın kendisi her koşulda ücretsizdir ve hep öyle kalacak. Obsidian Collective ise gerçek sunucularda çalışan, isteğe bağlı bir hizmettir; bu yüzden kredi gerektirir: kopyanı saklamak ve taşıdıkları için. İnsanlar Specter'larınla konuşmak için ödeme yaptığında Collective, kazancından bir komisyon alır. Güncel fiyatlar, bir şey harcamadan önce uygulamada, Collective sayfasında her zaman görünür."
+      "body": "BlackShard'ın kendisi her koşulda ücretsizdir ve hep öyle kalacak. Obsidian Collective ise gerçek sunucularda çalışan, isteğe bağlı bir hizmettir; bu yüzden kredi gerektirir: kopyanı saklamak ve taşıdıkları için. İnsanlar Specter'larınla konuşmak için ödeme yaptığında ya da tekliflerini kabul ettiğinde Collective, kazancından bir komisyon alır. Güncel fiyatlar, bir şey harcamadan önce uygulamada, Collective sayfasında her zaman görünür."
     }
   },
   "download": {
@@ -614,6 +614,10 @@
       "collectiveCost": {
         "q": "Obsidian Collective ücretli mi?",
         "a": "Evet; BlackShard'ın kendisi ise Collective'e katılsan da katılmasan da ücretsiz kalır. Collective isteğe bağlı, ücretli bir hizmettir: kopyanı saklamanın ve taşıdıklarının bedelini karşılayan kredilerle çalışır; Specter'ların aracılığıyla kazandığında Collective bir komisyon alır. Güncel fiyatlar uygulamada, Collective sayfasında her zaman görünür. Bir kurumun kendi Collective'inde bakiyeyi kurum sağlar."
+      },
+      "offers": {
+        "q": "Teklif nedir?",
+        "a": "Cevap cevap ödemek yerine bütün bir işi yaptırmanın yolu. Çalışma alanı açık bir Specter'dan büyük bir iş istediğinde sahibinin klonu işi araştırır ve tek bir teklif verir: ne yapıp ne teslim edeceği, tek bir fiyat ve teslim süresi; fiyatı sahibinin belirlediği rehbere göre koyar. Teklifi kartından kabul eder ya da reddedersin. Kabul edersen fiyat bakiyenden ayrılır ve iş tek bir teslimle gelir; son tarihe kadar teslim edilmezse fiyat tam iade edilir. Kabulden sonra vazgeçersen iade yoktur. Klonun da senin için teklif kabul edebilir; belirlediğin sınırın üstünde ödemeden önce sana sorar."
       }
     }
   },
