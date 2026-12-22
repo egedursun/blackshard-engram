@@ -1,6 +1,7 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -20,6 +21,8 @@ const TOOLS_URL: &str = "BLACKSHARD_TOOLS_URL";
 const MCP_TOOLS: &str = "search_tool,use_tool";
 const HIDDEN_TOOLS: [&str; 4] = ["search_tool", "McpAuth", "FetchMcpResource", "ListMcpResources"];
 const REMOVED_TOOLS: &str = "FetchMcpResource,ListMcpResources";
+const RULES_DIR: &str = "rules";
+const RULES_FILE: &str = "blackshard.md";
 const IMAGE_MARK: &str = "[image content will be provided separately]";
 const OWN_TABLES: [&str; 4] = ["mcp_servers.memory", "mcp_servers.tools", "compat.claude", "compat.cursor"];
 const CONFIG: &str = "[mcp_servers.memory]\nurl = \"${BLACKSHARD_MEMORY_URL}\"\nstartup_timeout_sec = 15\ntool_timeout_sec = 86400\n\n[mcp_servers.tools]\nurl = \"${BLACKSHARD_TOOLS_URL}\"\nstartup_timeout_sec = 15\ntool_timeout_sec = 86400\n\n[compat.claude]\nskills = false\nrules = false\nagents = false\nmcps = false\nhooks = false\n\n[compat.cursor]\nskills = false\nrules = false\nagents = false\nmcps = false\nhooks = false\n";
@@ -244,9 +247,31 @@ fn isolate(command: &mut Command, memory: &str, tools: &str) {
     }
 }
 
-fn closed_args(command: &mut Command, model: &str, effort: &str, system_prompt: &Path, max_turns: u32) {
+fn closed_args(command: &mut Command, model: &str, effort: &str, max_turns: u32) {
     command.args(["--no-subagents", "--no-plan", "--no-memory", "--disable-web-search", "--max-turns", &max_turns.max(1).to_string()]);
-    command.args(["-m", model, "--effort", effort]).arg("--system-prompt-file").arg(system_prompt);
+    command.args(["-m", model, "--effort", effort]);
+}
+
+static STARTING: LazyLock<Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>> = LazyLock::new(Default::default);
+
+fn starting_gate(home: &Path) -> Arc<tokio::sync::Mutex<()>> {
+    crate::state::lock(&STARTING).entry(home.to_path_buf()).or_default().clone()
+}
+
+fn rules_path(home: &Path) -> PathBuf {
+    home.join(RULES_DIR).join(RULES_FILE)
+}
+
+fn place_rules(home: &Path, prompt: &str) -> std::io::Result<()> {
+    let path = rules_path(home);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, prompt)
+}
+
+fn clear_rules(home: &Path) {
+    let _ = std::fs::remove_file(rules_path(home));
 }
 
 pub struct TurnSpec {
@@ -259,7 +284,6 @@ pub struct TurnSpec {
     pub model: String,
     pub effort: String,
     pub max_turns: u32,
-    pub parent: Option<String>,
     pub input: TurnInput,
     pub reminder: String,
 }
@@ -367,19 +391,31 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     if spec.tools_url.is_some() {
         command.args(["--allow", "MCPTool(tools__*)"]);
     }
-    closed_args(&mut command, &spec.model, &spec.effort, &spec.system_prompt, spec.max_turns);
+    closed_args(&mut command, &spec.model, &spec.effort, spec.max_turns);
     for image in &spec.input.images {
         command.arg("--image").arg(image);
-    }
-    if let Some(parent) = &spec.parent {
-        command.args(["--resume", parent, "--fork-session"]);
     }
     command.current_dir(&spec.cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     hide(&mut command);
     let mut outcome = TurnOutcome::default();
+    let prompt = match std::fs::read_to_string(&spec.system_prompt) {
+        Ok(p) => p,
+        Err(e) => {
+            outcome.error = Some(crate::t!("core.chat.start_failed", name = LABEL, detail = e));
+            return outcome;
+        }
+    };
+    let grok_home = spec.home.grok();
+    let gate = starting_gate(&grok_home);
+    let mut starting = Some(gate.lock().await);
+    if let Err(e) = place_rules(&grok_home, &prompt) {
+        outcome.error = Some(crate::t!("core.chat.start_failed", name = LABEL, detail = e));
+        return outcome;
+    }
     let mut child = match command.spawn() {
         Ok(c) => c,
         Err(e) => {
+            clear_rules(&grok_home);
             outcome.error = Some(crate::t!("core.chat.start_failed", name = LABEL, detail = e));
             return outcome;
         }
@@ -411,6 +447,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             }
             line = tokio::time::timeout(super::engine::IDLE_LIMIT, lines.next_line()) => line,
         };
+        if starting.is_some() && next.is_ok() {
+            clear_rules(&grok_home);
+            starting = None;
+        }
         let line = match next {
             Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
@@ -494,6 +534,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             _ => {}
         }
     }
+    if starting.take().is_some() {
+        clear_rules(&grok_home);
+    }
     if !ended && !outcome.stopped {
         flush(&mut segment, &mut on_event);
     }
@@ -529,7 +572,9 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
     home.apply(&mut command);
     isolate(&mut command, "", "");
     command.args(["-p", "--output-format", "json", "--tools", HIDDEN_TOOLS[0], "--disallowed-tools", MCP_TOOLS, "--permission-mode", "dontAsk"]);
-    closed_args(&mut command, model, "low", prompt_file, 1);
+    closed_args(&mut command, model, "low", 1);
+    let instructions = std::fs::read_to_string(prompt_file).unwrap_or_default();
+    let input = if instructions.trim().is_empty() { input.to_string() } else { format!("{}\n\n{input}", instructions.trim()) };
     command.current_dir(cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     hide(&mut command);
     let mut child = command.spawn().ok()?;
@@ -617,7 +662,8 @@ mod tests {
         use super::*;
         use crate::testing::{lines, FakeCli, TempDir};
 
-        fn spec(cli: &FakeCli, dir: &Path, parent: Option<&str>, tools: bool) -> TurnSpec {
+        fn spec(cli: &FakeCli, dir: &Path, tools: bool) -> TurnSpec {
+            std::fs::write(dir.join("system.md"), "Sen Elif'sin.").unwrap();
             TurnSpec {
                 exe: cli.exe.clone(),
                 cwd: dir.to_path_buf(),
@@ -628,15 +674,14 @@ mod tests {
                 model: "grok-test".into(),
                 effort: "high".into(),
                 max_turns: 7,
-                parent: parent.map(str::to_string),
                 input: TurnInput { text: "Merhaba".into(), images: vec![dir.join("foto.jpg")], history: Some("önceki konuşma".into()) },
                 reminder: "hatırlatma".into(),
             }
         }
 
-        async fn turn(cli: &FakeCli, dir: &Path, parent: Option<&str>, tools: bool) -> (TurnOutcome, Vec<TurnEvent>) {
+        async fn turn(cli: &FakeCli, dir: &Path, tools: bool) -> (TurnOutcome, Vec<TurnEvent>) {
             let mut events = Vec::new();
-            let outcome = run_turn(spec(cli, dir, parent, tools), CancellationToken::new(), |e| events.push(e)).await;
+            let outcome = run_turn(spec(cli, dir, tools), CancellationToken::new(), |e| events.push(e)).await;
             (outcome, events)
         }
 
@@ -672,7 +717,7 @@ mod tests {
                 json!({ "type": "end", "stopReason": "end_turn", "sessionId": "oturum-1", "requestId": "r", "usage": { "input_tokens": 20, "cache_read_input_tokens": 30, "cache_creation_input_tokens": 1, "output_tokens": 6 }, "num_turns": 3 }),
             ];
             let cli = FakeCli::new(&dir, "grok", "grok 2.0.25 (abc) [unified]", &lines(&events), "warning: This session's replaced system prompt does not apply\n", 0, false);
-            let (outcome, seen) = turn(&cli, &dir, Some("ana"), true).await;
+            let (outcome, seen) = turn(&cli, &dir, true).await;
             assert!(outcome.ok, "{:?}", outcome.error);
             assert_eq!(outcome.session.as_deref(), Some("oturum-1"));
             let usage = outcome.usage.unwrap();
@@ -690,9 +735,10 @@ mod tests {
             assert_eq!(after("--disallowed-tools").as_deref(), Some("FetchMcpResource,ListMcpResources"));
             assert!(args.windows(2).any(|w| w == ["--allow", "MCPTool(memory__*)"]) && args.windows(2).any(|w| w == ["--allow", "MCPTool(tools__*)"]));
             assert_eq!((after("-m").as_deref(), after("--effort").as_deref(), after("--max-turns").as_deref()), (Some("grok-test"), Some("high"), Some("7")));
-            assert!(args.windows(3).any(|w| w == ["--resume", "ana", "--fork-session"]), "a branch forks its parent session");
+            assert!(!args.iter().any(|a| a == "--resume" || a == "--fork-session"), "every turn is a new Grok session: a resumed one keeps the rules it started with");
             assert!(args.windows(2).any(|w| w[0] == "--image" && w[1].ends_with("foto.jpg")));
-            assert_eq!(after("--system-prompt-file").map(PathBuf::from), Some(dir.join("system.md")));
+            assert!(!args.iter().any(|a| a.starts_with("--system-prompt")), "grok-4.7 on Cursor-managed inference ignores a replaced system prompt; the prompt goes in as rules");
+            assert!(!rules_path(&dir.join("engines").join("grok")).exists(), "the rules file is gone once Grok has started");
             for flag in ["--no-subagents", "--no-plan", "--no-memory", "--disable-web-search"] {
                 assert!(args.iter().any(|a| a == flag), "{flag}");
             }
@@ -713,27 +759,41 @@ mod tests {
             let dir = TempDir::new("grok-fail");
             let ended = |reason: &str| lines(&[json!({ "type": "text", "data": "yarım" }), json!({ "type": "max_turns_reached" }), json!({ "type": "end", "stopReason": reason, "sessionId": "s" })]);
             let limit = FakeCli::new(&dir, "limit", "grok 2.0.25", &ended("max_turn_requests"), "Error: max turns reached\n", 1, false);
-            let (outcome, seen) = turn(&limit, &dir, None, false).await;
+            let (outcome, seen) = turn(&limit, &dir, false).await;
             assert!(!outcome.ok && outcome.error.unwrap().contains('7'), "the turn limit is named");
             assert!(matches!(seen.last(), Some(TurnEvent::TextBlock(t)) if t == "yarım"), "the text written before the limit is kept");
             assert!(!limit.args().iter().any(|a| a == "MCPTool(tools__*)"), "without a tool server only memory is allowed");
             let odd = FakeCli::new(&dir, "odd", "grok 2.0.25", &ended("hook_blocked"), "", 0, false);
-            assert!(turn(&odd, &dir, None, false).await.0.error.unwrap().contains("hook blocked"));
+            assert!(turn(&odd, &dir, false).await.0.error.unwrap().contains("hook blocked"));
             let login = FakeCli::new(&dir, "login", "grok 2.0.25", &lines(&[json!({ "type": "error", "message": "Not signed in. To authenticate without a browser, run:\n  grok login --device-code" })]), "", 1, false);
-            assert!(turn(&login, &dir, None, false).await.0.needs_login());
+            assert!(turn(&login, &dir, false).await.0.needs_login());
             let model = FakeCli::new(&dir, "model", "grok 2.0.25", &lines(&[json!({ "type": "error", "message": "Couldn't create session: Invalid params: \"Cannot use this model: grok-yok\"" })]), "", 1, false);
-            assert_eq!(turn(&model, &dir, None, false).await.0.issue, Some(Issue::Model));
-            let missing = FakeCli::new(&dir, "missing", "grok 2.0.25", &lines(&[json!({ "type": "error", "message": "No session found with ID: 1111" })]), "", 1, false);
-            let (outcome, _) = turn(&missing, &dir, Some("1111"), false).await;
-            assert!(crate::chat::missing_session(&outcome), "a forgotten parent session starts over from the written history");
+            assert_eq!(turn(&model, &dir, false).await.0.issue, Some(Issue::Model));
             let crashed = FakeCli::new(&dir, "crashed", "grok 2.0.25", "", "warning: replaced system prompt\nweekly usage limit reached\n", 1, false);
-            let (outcome, _) = turn(&crashed, &dir, None, false).await;
+            let (outcome, _) = turn(&crashed, &dir, false).await;
             assert!(outcome.error.unwrap().contains("weekly usage limit reached"), "the end of stderr explains a crash, without its warnings");
             let silent = FakeCli::new(&dir, "silent", "grok 2.0.25", "", "", 1, false);
-            assert!(turn(&silent, &dir, None, false).await.0.error.unwrap().contains("Grok Build"));
-            let mut gone = spec(&silent, &dir, None, false);
+            assert!(turn(&silent, &dir, false).await.0.error.unwrap().contains("Grok Build"));
+            let mut gone = spec(&silent, &dir, false);
             gone.exe = dir.join("yok");
             assert!(run_turn(gone, CancellationToken::new(), |_| {}).await.error.unwrap().contains("Grok Build"));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_starting_turn_has_the_rules_file_to_itself() {
+            let dir = TempDir::new("grok-rules");
+            let home = dir.join("grok");
+            let gate = starting_gate(&home);
+            let held = gate.lock().await;
+            place_rules(&home, "Sen Elif'sin.").unwrap();
+            assert!(Arc::ptr_eq(&gate, &starting_gate(&home)), "one gate per Grok home");
+            assert!(starting_gate(&home).try_lock().is_err(), "a second turn waits until the first one has started");
+            assert_eq!(std::fs::read_to_string(rules_path(&home)).unwrap(), "Sen Elif'sin.");
+            clear_rules(&home);
+            drop(held);
+            assert!(!rules_path(&home).exists());
+            assert!(starting_gate(&home).try_lock().is_ok());
+            assert!(!Arc::ptr_eq(&gate, &starting_gate(&dir.join("başka"))), "another profile starts on its own");
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -742,7 +802,7 @@ mod tests {
             let cli = FakeCli::new(&dir, "hang", "grok 2.0.25", &lines(&[json!({ "type": "text", "data": "ilk" })]), "", 0, true);
             let cancel = CancellationToken::new();
             let stop = cancel.clone();
-            let outcome = run_turn(spec(&cli, &dir, None, false), cancel, move |e| {
+            let outcome = run_turn(spec(&cli, &dir, false), cancel, move |e| {
                 if matches!(e, TurnEvent::TextDelta(_)) {
                     stop.cancel();
                 }
@@ -785,11 +845,13 @@ mod tests {
             assert!(logout(&listing.exe, &home).await.is_ok());
             let answer = json!({ "type": "result", "subtype": "success", "is_error": false, "result": "“Kapadokya gezisi”", "usage": { "input_tokens": 3, "cache_read_input_tokens": 1, "output_tokens": 2 } });
             let title = FakeCli::new(&dir, "title", "grok 2.0.25", &answer.to_string(), "", 0, false);
+            std::fs::write(dir.join("p.md"), "Kısa bir başlık yaz.").unwrap();
             assert_eq!(quick_title(&title.exe, &dir, &home, "grok-4.7", &dir.join("p.md"), "Kapadokya'ya gittik").await.as_deref(), Some("Kapadokya gezisi"));
             let args = title.args();
             assert!(args.windows(2).any(|w| w == ["--output-format", "json"]) && args.windows(2).any(|w| w == ["--disallowed-tools", "search_tool,use_tool"]) && args.windows(2).any(|w| w == ["--max-turns", "1"]));
             assert!(!title.env().contains("xai-gizli") && title.env().contains("BLACKSHARD_MEMORY_URL=\n"), "a helper call sees no key and no memory server");
-            assert!(title.stdin().contains("Kapadokya'ya gittik"));
+            assert!(title.stdin().starts_with("Kısa bir başlık yaz.") && title.stdin().contains("Kapadokya'ya gittik"), "the instructions travel with the input, since a replaced system prompt can be ignored");
+            assert!(!args.iter().any(|a| a.starts_with("--system-prompt")));
             let failed = FakeCli::new(&dir, "title-err", "grok 2.0.25", &json!({ "type": "error", "message": "x" }).to_string(), "", 1, false);
             assert!(quick_complete(&failed.exe, &dir, &home, "m", &dir.join("p.md"), "i", Duration::from_secs(20)).await.is_none());
         }
