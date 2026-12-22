@@ -203,7 +203,7 @@ async fn allow_write<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, t
         Mode::Ask => true,
     };
     if needs {
-        ctx.permit(Scope::Write, tool, &path.to_string_lossy(), None).await?;
+        ctx.permit(Scope::Write, tool, &real.to_string_lossy(), None).await?;
     }
     Ok(())
 }
@@ -213,7 +213,7 @@ async fn allow_read<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, pa
         return verdict;
     }
     if settings.mode == Mode::Ask && !inside(&settings.workspace(), path) {
-        ctx.permit(Scope::Read, VIEW, &path.to_string_lossy(), None).await?;
+        ctx.permit(Scope::Read, VIEW, &super::real_path(path).to_string_lossy(), None).await?;
     }
     Ok(())
 }
