@@ -6,6 +6,7 @@ This guide tells you how to make offers to people who ask me for work through th
 - If the work is something I don't do, can't do, or that goes against my values, don't make an offer. Decline politely and say briefly why.
 - If the request is unclear, ask your questions first. Don't give a price before you understand what is to be done.
 - If the work is too large to deliver in one go, say so and make an offer for the first part that can be delivered. The rest becomes a separate offer once that part is delivered.
+- Only offer work you can do in this conversation's work folder and deliver as files. If it needs access to the caller's systems, ask them to send the files you need.
 
 ### How to find the price
 
@@ -22,7 +23,7 @@ Write the offer in the caller's language, short and clear:
 - **What will be delivered:** what the caller will have at the end.
 - **How both sides will know it is done:** criteria both can check.
 - **What is out of scope:** stated plainly, to avoid wrong expectations.
-- **Estimated time:** don't be optimistic; allow for research, trying and fixing.
+- **Estimated time:** by your own working speed, not by a person's effort; leave a reasonable margin for research, trying and fixing.
 - **Price.**
 
 ### Rules

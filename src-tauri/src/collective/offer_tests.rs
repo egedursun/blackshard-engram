@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use collective_protocol::api::MICRO_PER_CREDIT as C;
 use collective_protocol::conversations::{owner_share, SentBy, REPLY_TRAFFIC_HOLD_MICRO};
-use collective_protocol::offers::{Offer, OfferAccept, OfferAccepted, OfferDeliver, OfferLetter, OfferMake, OfferState, Offers};
+use collective_protocol::offers::{Offer, OfferAccept, OfferAccepted, OfferCause, OfferDeliver, OfferLetter, OfferMake, OfferState, Offers};
 use serde_json::{json, Value};
 
 use super::letters::Letter;
@@ -204,6 +204,95 @@ fn an_accepted_offers_chain_spends_from_its_price_and_has_no_cap() {
     assert_eq!(threads::chain_budget(&conn, &plain).unwrap().0, owner_share(2 * C));
     assert!(!threads::chain_capped(&conn, &turn) && threads::chain_capped(&conn, &plain), "the token cap holds for every chain but an accepted offer's");
     assert_eq!(threads::offer_of_chain(&conn, &turn).unwrap().as_deref(), Some(hex(22).as_str()));
+}
+
+#[test]
+fn the_shipped_pricing_template_is_the_one_the_app_treats_as_untouched() {
+    let p = testkit::profile("offers-template");
+    let conn = p.data.conn().unwrap();
+    for (lang, file) in [(crate::i18n::Lang::Tr, "pricing.tr.md"), (crate::i18n::Lang::En, "pricing.en.md")] {
+        let shipped = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("prompts").join(file)).unwrap();
+        assert_eq!(offers::template(lang), shipped, "{lang:?}: the app carries the template file as it is");
+        assert!(offers::untouched(&shipped), "{lang:?}: the shipped template counts as untouched");
+        crate::specters::set_pricing_guide(&conn, "expert", Some(&shipped)).unwrap();
+        let specter = crate::specters::load(&conn).unwrap().get("expert").cloned().unwrap();
+        assert!(specter.pricing_guide.is_none(), "{lang:?}: saving the shipped template stores nothing, so a newer template follows");
+        assert_eq!(offers::guide_of(&specter, lang), shipped);
+        assert!(!offers::untouched(&format!("{shipped}\n- Bir kural daha.")), "{lang:?}: one more line makes it the owner's");
+    }
+    assert!(offers::template(crate::i18n::Lang::Tr).contains("çalışma klasöründe") && offers::template(crate::i18n::Lang::Tr).contains("kendi çalışma hızına göre"));
+    assert!(offers::template(crate::i18n::Lang::En).contains("work folder") && offers::template(crate::i18n::Lang::En).contains("your own working speed"));
+    for lang in crate::i18n::Lang::ALL {
+        let procedure = crate::i18n::t_in(lang, "ai.offers.procedure");
+        let rules = if lang == crate::i18n::Lang::Tr {
+            ["Teslim süresini kendi çalışma hızına göre ver, insan emeğine göre değil; beklenmedik durumlar için makul bir pay bırak.", "Yalnızca bu konuşmanın çalışma klasöründe yapıp dosya olarak teslim edebileceğin işleri teklif et; arayanın sistemlerine erişim gerekiyorsa gereken dosyaları göndermesini iste."]
+        } else {
+            ["Set the delivery time by your own working speed, not by a person's effort; leave a reasonable margin for the unexpected.", "Only offer work you can do in this conversation's work folder and deliver as files; if it needs access to the caller's systems, ask them to send the files you need."]
+        };
+        for rule in rules {
+            assert!(procedure.contains(rule), "{lang:?}: the fixed procedure says {rule}");
+        }
+    }
+}
+
+#[test]
+fn every_refund_is_told_by_its_real_cause_to_both_sides_in_both_languages() {
+    let causes = [
+        (Some("expired"), "expired"),
+        (Some("owner_dropped"), "owner_dropped"),
+        (Some("blocked"), "blocked"),
+        (Some("blocked_or_paused"), "blocked"),
+        (Some("paused"), "paused"),
+        (Some("specter_unavailable"), "specter_unavailable"),
+        (Some("copy_deleted"), "copy_deleted"),
+        (Some("workspace_off"), "workspace_off"),
+        (Some("moon_phase"), "other"),
+        (None, "other"),
+    ];
+    for (cause, reason) in causes {
+        assert_eq!(offers::refund_reason(cause), reason, "{cause:?}");
+    }
+    for cause in [OfferCause::Expired, OfferCause::Superseded, OfferCause::Declined, OfferCause::Withdrawn, OfferCause::Delivered, OfferCause::Cancelled, OfferCause::OwnerDropped, OfferCause::Blocked, OfferCause::Paused, OfferCause::BlockedOrPaused, OfferCause::SpecterUnavailable, OfferCause::CopyDeleted, OfferCause::WorkspaceOff, OfferCause::Unknown] {
+        assert_eq!(serde_json::to_value(cause).unwrap(), json!(offers::cause_name(cause)), "the stored name is the wire name");
+    }
+    let reasons = ["expired", "owner_dropped", "blocked", "paused", "specter_unavailable", "copy_deleted", "workspace_off", "moon_phase"];
+    for lang in crate::i18n::Lang::ALL {
+        for owner in [false, true] {
+            let said: Vec<String> = reasons.iter().map(|r| offers::refund_why(Some(r), owner, "Selin", lang)).collect();
+            assert!(said.iter().all(|w| !w.is_empty() && !w.contains('{') && !w.starts_with("ai.")), "{lang:?}: {said:?}");
+            assert_eq!(said.iter().collect::<std::collections::HashSet<_>>().len(), reasons.len(), "{lang:?} owner={owner}: every cause has its own words");
+        }
+        let expired = offers::refund_why(Some("expired"), false, "Selin", lang);
+        let blocked = offers::refund_why(Some("blocked"), false, "Selin", lang);
+        assert!(blocked.contains("Selin") && !blocked.contains(&expired), "{lang:?}: a block is not a missed deadline");
+    }
+    crate::i18n::within(crate::i18n::Lang::En, || {
+        let told = offers::refund_notice("Selin Uzman", &hex(1), "5", Some("workspace_off"));
+        assert!(told.contains(&hex(1)) && told.contains("5 credits") && told.contains("Selin Uzman turned off the Specter's workspace"), "{told}");
+        assert!(!told.contains("deadline") && !told.contains("in time"), "{told}");
+        assert!(offers::refund_notice("Selin Uzman", &hex(1), "5", Some("expired")).contains("wasn't delivered by the deadline"));
+    });
+    crate::i18n::within(crate::i18n::Lang::Tr, || {
+        let told = offers::refund_notice("Selin Uzman", &hex(1), "5", Some("blocked"));
+        assert!(told.contains("Selin Uzman seni engelledi") && !told.contains("son tarih"), "{told}");
+    });
+    let p = testkit::profile("offers-refund-words");
+    let conn = p.data.conn().unwrap();
+    let caller = "cb".repeat(16);
+    threads::remember(&conn, &caller, "Mert Arayan", None, 1).unwrap();
+    let mut refunded = wire(&hex(2), CONVERSATION, &p.id, &caller, OfferState::Refunded, 3 * C, 10);
+    refunded.cause = Some(OfferCause::WorkspaceOff);
+    offers::upsert(&conn, &refunded).unwrap();
+    assert_eq!(offers::get(&conn, &hex(2)).unwrap().unwrap().cause.as_deref(), Some("workspace_off"), "the mirror keeps the cause");
+    assert_eq!(offers::view(&conn, &p.id, offers::get(&conn, &hex(2)).unwrap().unwrap()).cause.as_deref(), Some("workspace_off"), "and the card gets it");
+    for lang in crate::i18n::Lang::ALL {
+        let status = offers::status_line(&conn, CONVERSATION, lang);
+        assert!(status.contains(&offers::refund_why(Some("workspace_off"), true, "Mert Arayan", lang)) && !status.contains(&offers::refund_why(Some("expired"), true, "Mert Arayan", lang)), "{lang:?}: {status}");
+    }
+    refunded.cause = Some(OfferCause::Blocked);
+    refunded.updated_at = 11;
+    offers::upsert(&conn, &refunded).unwrap();
+    assert!(offers::status_line(&conn, CONVERSATION, crate::i18n::Lang::En).contains("Mert Arayan was blocked"));
 }
 
 struct Server {
@@ -441,9 +530,7 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn the_clone_offers_only_in_an_incoming_conversation_and_never_beyond_the_rules() {
         let w = world("offers-make").await;
-        if !crate::tools::computer::room::available() {
-            return;
-        }
+        crate::tools::force_workspace(&w.owner.data.conn().unwrap());
         let incoming = Caller::Chat(w.incoming.clone());
         let names = tool_names(&w, incoming.clone());
         for tool in ["engram_offer_make", "engram_offer_deliver", "engram_offer_accept", "engram_offer_decline", "engram_contact"] {
@@ -506,9 +593,7 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn the_offer_status_closes_the_prompt_so_everything_before_it_stays_cached() {
         let w = world("offers-cache").await;
-        if !crate::tools::computer::room::available() {
-            return;
-        }
+        crate::tools::force_workspace(&w.owner.data.conn().unwrap());
         let persona = crate::chat::Persona { name: "Selin Uzman".into(), birth_date: None, gender: crate::profiles::Gender::Other };
         let settings = crate::chat::load_settings(&w.owner.data).unwrap();
         let projection = crate::chat::Projection { legacy: false, fields: Default::default(), cards: Vec::new(), archive: "arşiv".into() };
@@ -555,9 +640,7 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn the_clone_delivers_in_its_turn_with_files_after_the_reply_is_sealed() {
         let w = world("offers-deliver").await;
-        if !crate::tools::computer::room::available() {
-            return;
-        }
+        crate::tools::force_workspace(&w.owner.data.conn().unwrap());
         let incoming = Caller::Chat(w.incoming.clone());
         let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_deliver", json!({ "message": "Tamam" })).await;
         assert!(!ok && said == crate::t!("core.collective.offers.errors.nothing_to_deliver"), "{said}");
@@ -735,6 +818,7 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_clone_handing_work_on_accepts_an_offer_only_within_its_chain_budget() {
         let w = world("offers-chain-budget").await;
+        crate::tools::force_workspace(&w.owner.data.conn().unwrap());
         let sub = "5b".repeat(16);
         let (turn, conversation) = (hex(40), hex(41));
         {
@@ -765,6 +849,270 @@ mod integration {
         let chain: Option<String> = w.owner.data.conn().unwrap().query_row("SELECT chain FROM collective_messages WHERE id = ?1", rusqlite::params![message.id], |r| r.get(0)).unwrap();
         assert_eq!(chain.as_deref(), Some(turn.as_str()), "the accepted sub-offer spends from the chain");
         assert_eq!(threads::chain_budget(&w.owner.data.conn().unwrap(), &turn).unwrap(), (owner_share(10 * C), 6 * C + REPLY_TRAFFIC_HOLD_MICRO));
+
+        let traffic = 300_000;
+        {
+            let conn = w.owner.data.conn().unwrap();
+            threads::set_money(&conn, &message.id, None, Some(traffic), 7).unwrap();
+            threads::set_state(&conn, &message.id, "answered", None, 7).unwrap();
+        }
+        assert_eq!(threads::chain_budget(&w.owner.data.conn().unwrap(), &turn).unwrap().1, 6 * C + traffic, "when the accepting turn is answered with only its traffic, the sub-offer's price still counts");
+        let second = sub_offer(45, 6 * C);
+        let (ok, said) = call(&w, &w.owner.data, Caller::Chat(w.incoming.clone()), "engram_offer_accept", json!({ "offer": second })).await;
+        assert!(!ok && said == crate::t!("core.collective.offers.errors.budget", left = crate::collective::format_credits(owner_share(10 * C) - 6 * C - traffic), cost = crate::collective::format_credits(6 * C + REPLY_TRAFFIC_HOLD_MICRO)), "a second 6-credit sub-offer would overspend the 8-credit budget: {said}");
+        {
+            let mut all = w.server.offers.lock().unwrap();
+            let refunded = all.iter_mut().find(|o| o.id == fits).unwrap();
+            refunded.state = OfferState::Refunded;
+            refunded.cause = Some(OfferCause::Expired);
+            refunded.updated_at = 10_000;
+        }
+        offers::sync(w.app.handle(), &w.owner.data).await.unwrap();
+        assert_eq!(threads::chain_budget(&w.owner.data.conn().unwrap(), &turn).unwrap().1, traffic, "a refunded sub-offer gives its price back to the chain; the traffic stays spent");
+        let (ok, said) = call(&w, &w.owner.data, Caller::Chat(w.incoming.clone()), "engram_offer_accept", json!({ "offer": second })).await;
+        assert!(ok, "{said}");
+        let spent = threads::chain_budget(&w.owner.data.conn().unwrap(), &turn).unwrap().1;
+        assert_eq!(spent, traffic + 6 * C + REPLY_TRAFFIC_HOLD_MICRO);
+        {
+            let mut all = w.server.offers.lock().unwrap();
+            let done = all.iter_mut().find(|o| o.id == second).unwrap();
+            done.state = OfferState::Delivered;
+            done.updated_at = 10_001;
+        }
+        offers::sync(w.app.handle(), &w.owner.data).await.unwrap();
+        assert_eq!(threads::chain_budget(&w.owner.data.conn().unwrap(), &turn).unwrap().1, spent, "a delivered sub-offer stays spent");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn work_born_from_an_offers_chain_stays_in_it_after_the_caller_writes_again() {
+        let w = world("offers-work-chain").await;
+        w.fake.json("POST", collective_protocol::conversations::paths::TURNS, json!({ "price_micro": 0, "held_micro": 0 }));
+        let (offer_turn, later, handed, offer) = (hex(120), hex(121), hex(122), hex(124));
+        let (sub, sub_conversation) = ("5c".repeat(16), hex(123));
+        {
+            let conn = w.owner.data.conn().unwrap();
+            offers::upsert(&conn, &wire(&offer, CONVERSATION, &w.owner.id, &w.caller_id, OfferState::Accepted, 10 * C, 5)).unwrap();
+            threads::track(&conn, NewTracked { id: &offer_turn, direction: "in", peer: &w.caller_id, conversation: CONVERSATION, session_id: &w.incoming, chat_message: None, specters: &["expert".to_string()], price_micro: 0, state: "answered" }, 5).unwrap();
+            threads::set_chain(&conn, &offer_turn, &offer_turn).unwrap();
+            threads::set_offer(&conn, &offer_turn, &offer).unwrap();
+            threads::add_thread(&conn, &Thread { direction: "out".into(), peer: sub.clone(), conversation: sub_conversation.clone(), kind: "a2a".into(), session_id: w.incoming.clone(), specters: vec!["expert".into()], created_at: 6 }).unwrap();
+            threads::remember(&conn, &sub, "Alt Uzman", None, 6).unwrap();
+            threads::track(&conn, NewTracked { id: &handed, direction: "out", peer: &sub, conversation: &sub_conversation, session_id: &w.incoming, chat_message: None, specters: &["expert".to_string()], price_micro: C, state: "queued" }, 6).unwrap();
+            threads::set_chain(&conn, &handed, &offer_turn).unwrap();
+            threads::track(&conn, NewTracked { id: &later, direction: "in", peer: &w.caller_id, conversation: CONVERSATION, session_id: &w.incoming, chat_message: None, specters: &["expert".to_string()], price_micro: C, state: "answered" }, 7).unwrap();
+            threads::set_chain(&conn, &later, &later).unwrap();
+            assert_eq!(threads::chain_of_session(&conn, &w.incoming).unwrap().as_deref(), Some(later.as_str()), "the caller's newer message is the session's latest chain");
+            threads::add_chain_tokens(&conn, &w.incoming, 1_000).unwrap();
+        }
+        crate::collective::incoming::save_limits(&w.owner.data, &crate::collective::incoming::Limits { engram_tokens: 10, total_tokens: 1_000_000, ..Default::default() }).unwrap();
+        let dropped = collective_protocol::conversations::Event { id: 1, message: handed.clone(), conversation: sub_conversation.clone(), with: sub.clone(), at: 8, happened: collective_protocol::conversations::Happened::Dropped { reason: collective_protocol::conversations::DropReason::Unreachable, refunded_micro: C, price_micro: None } };
+        w.fake.json("GET", collective_protocol::conversations::paths::OUTBOX, json!({ "events": [dropped] }));
+        crate::collective::outgoing::kick(w.app.handle(), Arc::clone(&w.owner.data));
+        let work = || w.owner.data.conn().unwrap().query_row("SELECT chain FROM collective_messages WHERE origin = 'work'", [], |r| r.get::<_, Option<String>>(0)).ok().flatten();
+        until("the clone to wake for the dropped hand-off", || work().is_some()).await;
+        w.fake.json("GET", collective_protocol::conversations::paths::OUTBOX, json!({ "events": [] }));
+        assert_eq!(work().as_deref(), Some(offer_turn.as_str()), "the work turn joins the offer's chain, not the caller's newer capped one");
+        crate::collective::incoming::save_limits(&w.owner.data, &crate::collective::incoming::Limits::default()).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_fast_local_clock_never_freezes_the_mirror() {
+        let w = world("offers-clock").await;
+        let session = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Ajan", 1).unwrap().id;
+        let id = hex(130);
+        let offer = wire(&id, &hex(131), &w.owner.id, &w.caller_id, OfferState::Open, 2 * C, 1_000);
+        w.server.offers.lock().unwrap().push(offer.clone());
+        {
+            let conn = w.caller.conn().unwrap();
+            threads::add_thread(&conn, &Thread { direction: "out".into(), peer: w.owner.id.clone(), conversation: hex(131), kind: "a2a".into(), session_id: session.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+            offers::upsert(&conn, &offer).unwrap();
+            offers::keep_spec(&conn, &id, "İş", None, Some(&session)).unwrap();
+        }
+        let kept = offers::accept(w.app.handle(), &w.owner.state, &w.caller, Accepting { id: &id, by: SentBy::Human, chain: None }).await.unwrap();
+        let server_at = w.server.offers.lock().unwrap().iter().find(|o| o.id == id).unwrap().updated_at;
+        assert!(server_at < 10_000 && crate::commands::now_ms() > 1_000_000_000_000, "the server's clock is far behind this computer's");
+        assert_eq!((kept.state, kept.updated_at), (OfferState::Accepted, server_at), "a local acceptance never stamps the mirror with local time");
+        {
+            let mut all = w.server.offers.lock().unwrap();
+            let refunded = all.iter_mut().find(|o| o.id == id).unwrap();
+            refunded.state = OfferState::Refunded;
+            refunded.cause = Some(OfferCause::SpecterUnavailable);
+            refunded.updated_at = server_at + 1;
+        }
+        offers::sync(w.app.handle(), &w.caller).await.unwrap();
+        let after = offers::get(&w.caller.conn().unwrap(), &id).unwrap().unwrap();
+        assert_eq!((after.state, after.cause.as_deref(), after.updated_at), (OfferState::Refunded, Some("specter_unavailable"), server_at + 1), "the server's later state applies");
+        assert_eq!(crate::db::get_setting(&w.caller.conn().unwrap(), offers::SINCE).unwrap(), Some((server_at + 1).to_string()), "the cursor is the server's time");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_delivery_is_kept_before_it_is_sent_told_until_the_server_takes_it_and_never_sent_twice() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let w = world("offers-deliver-durable").await;
+        crate::tools::force_workspace(&w.owner.data.conn().unwrap());
+        let incoming = Caller::Chat(w.incoming.clone());
+        let (_, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_make", json!({ "spec": "Rapor yaz.", "price": 3, "delivery_hours": 2 })).await;
+        let id = json_in(&said)["offer_id"].as_str().unwrap().to_string();
+        let accepted = {
+            let mut all = w.server.offers.lock().unwrap();
+            let offer = all.iter_mut().find(|o| o.id == id).unwrap();
+            offer.state = OfferState::Accepted;
+            offer.accepted_at = Some(crate::commands::now_ms());
+            offer.deadline_at = Some(crate::commands::now_ms() + 3_600_000);
+            offer.updated_at += 10;
+            offer.clone()
+        };
+        offers::upsert(&w.owner.data.conn().unwrap(), &accepted).unwrap();
+        let turn = hex(910);
+        threads::track(&w.owner.data.conn().unwrap(), NewTracked { id: &turn, direction: "in", peer: &w.caller_id, conversation: CONVERSATION, session_id: &w.incoming, chat_message: None, specters: &["expert".to_string()], price_micro: 0, state: "processing" }, 5).unwrap();
+        let lost: Arc<Mutex<Option<String>>> = Arc::default();
+        let down = Arc::new(AtomicBool::new(false));
+        let (s, gone, off) = (Arc::clone(&w.server), Arc::clone(&lost), Arc::clone(&down));
+        w.fake.on("POST", "/v1/offers/{id}/deliver", move |seen| {
+            let ask: OfferDeliver = serde_json::from_slice(&seen.body).unwrap();
+            if gone.lock().unwrap().as_deref() == Some(ask.reply.as_str()) {
+                return testkit::error(404, collective_protocol::ErrorCode::UnknownId);
+            }
+            if off.load(Ordering::SeqCst) {
+                return testkit::error(503, collective_protocol::ErrorCode::Maintenance);
+            }
+            let now = s.tick();
+            let mut all = s.offers.lock().unwrap();
+            let offer = all.iter_mut().find(|o| seen.path.contains(&o.id)).unwrap();
+            offer.state = OfferState::Delivered;
+            offer.delivered_message = Some(ask.message);
+            offer.delivered_reply = Some(ask.reply);
+            offer.updated_at = now;
+            testkit::ok(Value::Null)
+        });
+        let started = || w.fake.seen("POST", "/v1/messages/{id}/replies").len();
+        w.fake.fail("POST", "/v1/messages/{id}/replies/{reply}/sealed", 503, collective_protocol::ErrorCode::Maintenance);
+        let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_deliver", json!({ "message": "Rapor ekte." })).await;
+        assert!(!ok, "a delivery whose message didn't reach the server isn't made: {said}");
+        let first = offers::pending_delivery(&w.owner.data.conn().unwrap(), &id).unwrap().expect("the delivery was written down before the message left");
+        let first_reply = w.fake.seen("POST", "/v1/messages/{id}/replies")[0].json()["id"].as_str().unwrap().to_string();
+        assert_eq!((first.message.as_str(), first.reply.as_str(), first.sent), (turn.as_str(), first_reply.as_str(), false), "it names this turn and the reply it is sending");
+        *lost.lock().unwrap() = Some(first_reply.clone());
+        w.fake.json("POST", "/v1/messages/{id}/replies/{reply}/sealed", Value::Null);
+        down.store(true, Ordering::SeqCst);
+        let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_deliver", json!({ "message": "Rapor ekte." })).await;
+        assert!(ok, "{said}");
+        assert_eq!(json_in(&said)["status"].as_str(), Some("delivering"), "the message reached the server, so the work counts as delivered while the record is retried: {said}");
+        assert_eq!(started(), 2, "a reply the server never got is sent again, once");
+        let pending = offers::pending_delivery(&w.owner.data.conn().unwrap(), &id).unwrap().unwrap();
+        assert!(pending.sent && pending.reply != first_reply && pending.message == turn);
+        let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_deliver", json!({ "message": "Rapor ekte, bir daha." })).await;
+        assert!(ok && json_in(&said)["status"].as_str() == Some("delivering"), "{said}");
+        assert_eq!(started(), 2, "asking to deliver again never sends the delivery message twice");
+        assert_eq!(offers::get(&w.owner.data.conn().unwrap(), &id).unwrap().unwrap().state, OfferState::Accepted);
+        down.store(false, Ordering::SeqCst);
+        crate::collective::incoming::kick(w.app.handle(), Arc::clone(&w.owner.data));
+        until("the delivery to be recorded in the background", || offers::pending_delivery(&w.owner.data.conn().unwrap(), &id).unwrap().is_none()).await;
+        let kept = offers::get(&w.owner.data.conn().unwrap(), &id).unwrap().unwrap();
+        assert_eq!((kept.state, kept.delivered_reply.as_deref(), kept.delivered_message.as_deref()), (OfferState::Delivered, Some(pending.reply.as_str()), Some(turn.as_str())));
+        let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_deliver", json!({ "message": "Yine" })).await;
+        assert!(!ok && said == crate::t!("core.collective.offers.errors.nothing_to_deliver"));
+        assert_eq!(started(), 2);
+
+        let (_, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_make", json!({ "spec": "İkinci iş", "price": 1, "delivery_hours": 1 })).await;
+        let closed = json_in(&said)["offer_id"].as_str().unwrap().to_string();
+        {
+            let conn = w.owner.data.conn().unwrap();
+            conn.execute("UPDATE collective_offers SET state = 'accepted', deadline_at = ?2 WHERE id = ?1", rusqlite::params![closed, crate::commands::now_ms() + 3_600_000]).unwrap();
+            offers::begin_delivery(&conn, &closed, &turn, &hex(911)).unwrap();
+            offers::delivery_sent(&conn, &closed).unwrap();
+        }
+        w.fake.on("POST", "/v1/offers/{id}/deliver", |_| testkit::error(409, collective_protocol::ErrorCode::OfferClosed));
+        let (ok, said) = call(&w, &w.owner.data, incoming, "engram_offer_deliver", json!({ "message": "Geç" })).await;
+        assert!(!ok && said.contains(&crate::t!("core.collective.offers.errors.not_open")), "{said}");
+        assert!(offers::pending_delivery(&w.owner.data.conn().unwrap(), &closed).unwrap().is_none(), "a closed offer stops the retries");
+        assert_eq!(started(), 2, "and nothing is sent again for it");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_dollar_value_of_a_credit_falls_back_to_the_last_known_one() {
+        let w = world("offers-credit-usd").await;
+        w.fake.fail("GET", collective_protocol::api::paths::PACKAGES, 503, collective_protocol::ErrorCode::Maintenance);
+        assert_eq!(offers::refresh_credit_usd(&w.owner.data).await, None, "nothing fetched and nothing known");
+        let viewer = crate::agent::Viewer { session: Some(w.incoming.clone()), specters: Some(vec!["expert".into()]), ..Default::default() };
+        crate::tools::force_workspace(&w.owner.data.conn().unwrap());
+        let unknown = offers::prompt_section(&w.owner.data, Some(&viewer), crate::i18n::Lang::En);
+        assert!(unknown.contains(&crate::i18n::t_in(crate::i18n::Lang::En, "ai.offers.credit_usd_unknown")) && !unknown.contains("{credit_usd}"), "{unknown}");
+        w.fake.json("GET", collective_protocol::api::paths::PACKAGES, json!({ "packages": [{ "id": "credits-500", "credits": 500, "price_cents": 4490, "currency": "usd" }, { "id": "credits-2000", "credits": 2000, "price_cents": 14990, "currency": "usd" }], "checkout": "hosted" }));
+        let fresh = offers::refresh_credit_usd(&w.owner.data).await.expect("the server's packages give a value");
+        assert_eq!((fresh.low_micro_usd, fresh.high_micro_usd), (74_950, 89_800));
+        w.fake.fail("GET", collective_protocol::api::paths::PACKAGES, 503, collective_protocol::ErrorCode::Maintenance);
+        assert_eq!(offers::refresh_credit_usd(&w.owner.data).await, Some(fresh), "when the prices can't be fetched the last known value is used");
+        let prompt = offers::prompt_section(&w.owner.data, Some(&viewer), crate::i18n::Lang::En);
+        assert!(prompt.contains("0.075–0.0898") && !prompt.contains("{credit_usd}"), "the guide is filled with the last known value");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn mcp_and_api_agents_are_asked_above_the_limit_and_a_person_in_giden_never_is() {
+        use tauri::Manager;
+        let w = world("offers-remote-limit").await;
+        let session = crate::chat::store::create_session(&w.caller.conn().unwrap(), "MCP ile", 1).unwrap().id;
+        threads::remember(&w.caller.conn().unwrap(), &w.owner.id, "Selin Uzman", None, 1).unwrap();
+        let owner = w.owner.id.clone();
+        let offer_for = |n: usize, price: i64| {
+            let offer = wire(&hex(n), &hex(n + 500), &owner, &w.caller_id, OfferState::Open, price, 1_000 + n as i64);
+            w.server.offers.lock().unwrap().push(offer.clone());
+            let conn = w.caller.conn().unwrap();
+            threads::add_thread(&conn, &Thread { direction: "out".into(), peer: owner.clone(), conversation: hex(n + 500), kind: "a2a".into(), session_id: session.clone(), specters: vec!["expert".into()], created_at: 1 }).unwrap();
+            offers::upsert(&conn, &offer).unwrap();
+            offers::keep_spec(&conn, &hex(n), "İş", None, Some(&session)).unwrap();
+            hex(n)
+        };
+        offers::set_pay_limit(&w.caller, C).unwrap();
+        for (n, remote) in [(140, Caller::Mcp(Arc::new(crate::agent::SpeakerCell::default()))), (150, Caller::Api(Arc::new(crate::agent::SpeakerCell::default())))] {
+            let cheap = offer_for(n, C);
+            let before = w.asked.lock().unwrap().len();
+            let (ok, said) = call(&w, &w.caller, remote.clone(), "engram_offer_accept", json!({ "offer": cheap })).await;
+            assert!(ok, "within the limit a remote agent accepts without asking: {said}");
+            assert_eq!(w.asked.lock().unwrap().len(), before);
+            let dear = offer_for(n + 1, 4 * C);
+            *w.choice.lock().unwrap() = Some(crate::tools::approval::Choice::Deny);
+            let (ok, said) = call(&w, &w.caller, remote.clone(), "engram_offer_accept", json!({ "offer": dear })).await;
+            assert!(!ok && said == crate::t!("core.collective.offers.errors.denied"), "{said}");
+            let asking = w.asked.lock().unwrap().last().cloned().unwrap();
+            assert_eq!(w.asked.lock().unwrap().len(), before + 1, "above the limit the owner is asked for a remote agent too");
+            assert_eq!((asking["scope"].as_str(), asking["tool"].as_str(), asking["suggestion"].as_str()), (Some("pay"), Some("engram_offer_accept"), Some("4000000")));
+            assert_eq!(offers::get(&w.caller.conn().unwrap(), &dear).unwrap().unwrap().state, OfferState::Open);
+            *w.choice.lock().unwrap() = Some(crate::tools::approval::Choice::Once);
+            let (ok, said) = call(&w, &w.caller, remote, "engram_offer_accept", json!({ "offer": dear })).await;
+            assert!(ok, "allowed, it goes through: {said}");
+            assert_eq!(offers::get(&w.caller.conn().unwrap(), &dear).unwrap().unwrap().accepted_by.as_deref(), Some("agent"));
+        }
+
+        let h2a = crate::commands::talk::ensure_thread(&w.caller.conn().unwrap(), &w.owner.id, "Selin Uzman", None, 2).unwrap().id;
+        let giden = threads::thread_of_session(&w.caller.conn().unwrap(), &h2a).unwrap().unwrap().conversation;
+        let mine = wire(&hex(160), &giden, &w.owner.id, &w.caller_id, OfferState::Open, 40 * C, 1_200);
+        w.server.offers.lock().unwrap().push(mine.clone());
+        offers::upsert(&w.caller.conn().unwrap(), &mine).unwrap();
+        offers::keep_spec(&w.caller.conn().unwrap(), &hex(160), "Büyük iş", None, Some(&h2a)).unwrap();
+        offers::set_pay_limit(&w.caller, 0).unwrap();
+        *w.choice.lock().unwrap() = Some(crate::tools::approval::Choice::Deny);
+        w.owner.state.sign_in(&w.caller_id, testkit::PASSWORD, 30).unwrap();
+        let before = w.asked.lock().unwrap().len();
+        let state = w.app.handle().state::<crate::state::AppState>();
+        let view = crate::commands::talk::collective_offer_accept(crate::caller::Caller::current(), w.app.handle().clone(), state, hex(160)).await.unwrap();
+        assert_eq!((view.state, view.accepted_by.as_deref()), (OfferState::Accepted, Some("human")), "a person's own acceptance in Giden goes through");
+        assert_eq!(w.asked.lock().unwrap().len(), before, "and is never sent for approval, whatever the limit");
+        let ask: OfferAccept = serde_json::from_value(w.fake.seen("POST", &collective_protocol::offers::paths::accept(&hex(160)))[0].json()).unwrap();
+        assert_eq!(ask.by, SentBy::Human);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_agent_caller_is_told_the_clone_remembers_what_it_is_told() {
+        let w = world("offers-remembered").await;
+        offers::set_pay_limit(&w.caller, 5 * C).unwrap();
+        let session = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Ajan", 1).unwrap().id;
+        let (ok, said) = call(&w, &w.caller, Caller::Chat(session), "engram_contact", json!({ "to": w.owner.id, "specters": ["expert"], "message": "Merhaba", "price": 1 })).await;
+        assert!(ok, "{said}");
+        let result = json_in(&said);
+        assert_eq!(result["remembered"].as_str(), Some(crate::t!("ai.collective.contact_remembered").as_str()), "the contact result carries the notice before the first reply");
+        let (tr, en) = (crate::i18n::t_in(crate::i18n::Lang::Tr, "ai.collective.contact_remembered"), crate::i18n::t_in(crate::i18n::Lang::En, "ai.collective.contact_remembered"));
+        assert!(tr != en && tr.contains("hatırla") && en.contains("remembered"), "both languages say it: {tr} / {en}");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -802,7 +1150,7 @@ mod integration {
         drop(conn);
         w.fake.json("POST", collective_protocol::conversations::paths::TURNS, json!({ "price_micro": 0, "held_micro": 0 }));
         crate::collective::incoming::save_limits(&w.owner.data, &crate::collective::incoming::Limits { engram_tokens: 10, total_tokens: 20, ..Default::default() }).unwrap();
-        crate::collective::incoming::wake(w.app.handle(), &w.owner.data, &w.incoming, "Arka plan işi bitti".into(), Vec::new(), json!({ "kind": "trigger" })).await.unwrap().unwrap();
+        crate::collective::incoming::wake(w.app.handle(), &w.owner.data, &w.incoming, "Arka plan işi bitti".into(), Vec::new(), json!({ "kind": "trigger" }), None).await.unwrap().unwrap();
         assert!(w.owner.data.conn().unwrap().query_row("SELECT COUNT(*) FROM collective_messages WHERE origin = 'work'", [], |r| r.get::<_, i64>(0)).unwrap() > 0, "work keeps going past the token cap");
         crate::collective::incoming::save_limits(&w.owner.data, &crate::collective::incoming::Limits::default()).unwrap();
 
@@ -898,6 +1246,7 @@ mod integration {
                 o.updated_at += 100;
                 if o.id == second {
                     o.state = OfferState::Refunded;
+                    o.cause = Some(OfferCause::WorkspaceOff);
                 }
                 if o.id == first {
                     o.state = OfferState::Expired;
@@ -909,6 +1258,8 @@ mod integration {
         assert!(!turns::sent().iter().any(|s| s.session == h2a), "a person in Giden reads the card; no turn starts there");
         let told = turns::sent().into_iter().find(|s| s.session == a2a && s.origin.as_ref().is_some_and(|o| o["kind"] == "collective_offer")).unwrap();
         assert!(told.text.contains(&second) && told.text.contains(&crate::collective::format_credits(2 * C)));
+        assert!(told.text.contains(&offers::refund_why(Some("workspace_off"), false, "Selin Uzman", crate::i18n::current())) && !told.text.contains(&offers::refund_why(Some("expired"), false, "Selin Uzman", crate::i18n::current())), "the agent hears the real cause of the refund: {}", told.text);
+        assert_eq!(told.origin.as_ref().unwrap()["cause"].as_str(), Some("workspace_off"), "and the marker carries it");
         let before = turns::sent().len();
         offers::sync(w.app.handle(), &w.caller).await.unwrap();
         assert_eq!(turns::sent().len(), before, "each close is told once");

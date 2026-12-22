@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use collective_protocol::conversations::{owner_share, SentBy};
-use collective_protocol::offers::{paths, Offer, OfferAccept, OfferAccepted, OfferDeliver, OfferLetter, OfferMake, OfferState, Offers, FILE_KIND, FILE_MIME, FILE_NAME};
+use collective_protocol::offers::{paths, Offer, OfferAccept, OfferAccepted, OfferCause, OfferDeliver, OfferLetter, OfferMake, OfferState, Offers, FILE_KIND, FILE_MIME, FILE_NAME};
 use reqwest::Method;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -45,6 +45,8 @@ pub struct Kept {
     pub reply: Option<String>,
     pub session_id: Option<String>,
     pub told: Option<String>,
+    pub cause: Option<String>,
+    pub chain: Option<String>,
     pub updated_at: i64,
 }
 
@@ -80,6 +82,38 @@ fn state_of(name: &str) -> OfferState {
     serde_json::from_value(Value::String(name.to_string())).unwrap_or(OfferState::Unknown)
 }
 
+pub fn cause_name(cause: OfferCause) -> &'static str {
+    match cause {
+        OfferCause::Expired => "expired",
+        OfferCause::Superseded => "superseded",
+        OfferCause::Declined => "declined",
+        OfferCause::Withdrawn => "withdrawn",
+        OfferCause::Delivered => "delivered",
+        OfferCause::Cancelled => "cancelled",
+        OfferCause::OwnerDropped => "owner_dropped",
+        OfferCause::Blocked => "blocked",
+        OfferCause::Paused => "paused",
+        OfferCause::BlockedOrPaused => "blocked_or_paused",
+        OfferCause::SpecterUnavailable => "specter_unavailable",
+        OfferCause::CopyDeleted => "copy_deleted",
+        OfferCause::WorkspaceOff => "workspace_off",
+        OfferCause::Unknown => "unknown",
+    }
+}
+
+pub fn refund_reason(cause: Option<&str>) -> &'static str {
+    match cause {
+        Some("expired") => "expired",
+        Some("owner_dropped") => "owner_dropped",
+        Some("blocked") | Some("blocked_or_paused") => "blocked",
+        Some("paused") => "paused",
+        Some("specter_unavailable") => "specter_unavailable",
+        Some("copy_deleted") => "copy_deleted",
+        Some("workspace_off") => "workspace_off",
+        _ => "other",
+    }
+}
+
 fn by_name(by: Option<SentBy>) -> Option<&'static str> {
     match by? {
         SentBy::Human => Some("human"),
@@ -88,7 +122,7 @@ fn by_name(by: Option<SentBy>) -> Option<&'static str> {
     }
 }
 
-const KEPT: &str = "SELECT id, conversation, owner, caller, specters, price_micro, delivery_hours, state, created_at, expires_at, accepted_at, deadline_at, closed_at, accept_message, delivered_message, delivered_reply, accepted_by, declined_by, spec, reply, session_id, told, updated_at FROM collective_offers";
+const KEPT: &str = "SELECT id, conversation, owner, caller, specters, price_micro, delivery_hours, state, created_at, expires_at, accepted_at, deadline_at, closed_at, accept_message, delivered_message, delivered_reply, accepted_by, declined_by, spec, reply, session_id, told, updated_at, cause, chain FROM collective_offers";
 
 fn kept_row(r: &rusqlite::Row) -> rusqlite::Result<Kept> {
     Ok(Kept {
@@ -115,6 +149,8 @@ fn kept_row(r: &rusqlite::Row) -> rusqlite::Result<Kept> {
         session_id: r.get(20)?,
         told: r.get(21)?,
         updated_at: r.get(22)?,
+        cause: r.get(23)?,
+        chain: r.get(24)?,
     })
 }
 
@@ -148,9 +184,9 @@ pub fn upsert(conn: &Connection, offer: &Offer) -> AppResult<Option<OfferState>>
         return Ok(None);
     }
     conn.execute(
-        "INSERT INTO collective_offers (id, conversation, owner, caller, specters, price_micro, delivery_hours, state, created_at, expires_at, accepted_at, deadline_at, closed_at, accept_message, delivered_message, delivered_reply, accepted_by, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
-         ON CONFLICT (id) DO UPDATE SET state = excluded.state, price_micro = excluded.price_micro, delivery_hours = excluded.delivery_hours, expires_at = excluded.expires_at, accepted_at = excluded.accepted_at, deadline_at = excluded.deadline_at, closed_at = excluded.closed_at, accept_message = excluded.accept_message, delivered_message = excluded.delivered_message, delivered_reply = excluded.delivered_reply, accepted_by = COALESCE(excluded.accepted_by, collective_offers.accepted_by), updated_at = excluded.updated_at",
+        "INSERT INTO collective_offers (id, conversation, owner, caller, specters, price_micro, delivery_hours, state, created_at, expires_at, accepted_at, deadline_at, closed_at, accept_message, delivered_message, delivered_reply, accepted_by, updated_at, cause)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+         ON CONFLICT (id) DO UPDATE SET state = excluded.state, price_micro = excluded.price_micro, delivery_hours = excluded.delivery_hours, expires_at = excluded.expires_at, accepted_at = excluded.accepted_at, deadline_at = excluded.deadline_at, closed_at = excluded.closed_at, accept_message = excluded.accept_message, delivered_message = excluded.delivered_message, delivered_reply = excluded.delivered_reply, accepted_by = COALESCE(excluded.accepted_by, collective_offers.accepted_by), updated_at = excluded.updated_at, cause = excluded.cause",
         params![
             offer.id,
             offer.conversation,
@@ -169,7 +205,8 @@ pub fn upsert(conn: &Connection, offer: &Offer) -> AppResult<Option<OfferState>>
             offer.delivered_message,
             offer.delivered_reply,
             by_name(offer.accepted_by),
-            offer.updated_at
+            offer.updated_at,
+            offer.cause.map(cause_name)
         ],
     )?;
     let previous = before.map(|(state, _)| state_of(&state));
@@ -188,6 +225,15 @@ pub fn keep_spec(conn: &Connection, id: &str, spec: &str, reply: Option<&str>, s
 pub fn set_session(conn: &Connection, id: &str, session: &str) -> AppResult<()> {
     conn.execute("UPDATE collective_offers SET session_id = ?2 WHERE id = ?1 AND session_id IS NULL", params![id, session])?;
     Ok(())
+}
+
+pub fn set_chain(conn: &Connection, id: &str, chain: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_offers SET chain = ?2 WHERE id = ?1 AND chain IS NULL", params![id, chain])?;
+    Ok(())
+}
+
+pub fn chain_for(conn: &Connection, kept: &Kept) -> Option<String> {
+    kept.accept_message.as_deref().and_then(|m| super::threads::chain_of(conn, m)).or_else(|| kept.chain.clone())
 }
 
 pub fn set_declined_by(conn: &Connection, id: &str, by: &str) -> AppResult<()> {
@@ -233,6 +279,108 @@ pub async fn deliver_on_server(me: &Me, id: &str, ask: &OfferDeliver) -> Result<
     Client::new()?.signed_raw(&signer(me), Method::POST, &paths::deliver(id), body, true).await.map(|_| ())
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Delivery {
+    pub offer: String,
+    pub message: String,
+    pub reply: String,
+    pub sent: bool,
+}
+
+fn delivery_row(r: &rusqlite::Row) -> rusqlite::Result<Delivery> {
+    Ok(Delivery { offer: r.get(0)?, message: r.get(1)?, reply: r.get(2)?, sent: r.get::<_, i64>(3)? != 0 })
+}
+
+const DELIVERY: &str = "SELECT id, delivery_message, delivery_reply, delivery_sent FROM collective_offers WHERE delivery_message IS NOT NULL AND delivery_reply IS NOT NULL";
+
+pub fn pending_delivery(conn: &Connection, id: &str) -> AppResult<Option<Delivery>> {
+    Ok(conn.query_row(&format!("{DELIVERY} AND id = ?1"), params![id], delivery_row).optional()?)
+}
+
+pub fn pending_deliveries(conn: &Connection) -> AppResult<Vec<Delivery>> {
+    let mut stmt = conn.prepare(&format!("{DELIVERY} ORDER BY id"))?;
+    let rows = stmt.query_map([], delivery_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn begin_delivery(conn: &Connection, id: &str, message: &str, reply: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_offers SET delivery_message = ?2, delivery_reply = ?3, delivery_sent = 0 WHERE id = ?1", params![id, message, reply])?;
+    Ok(())
+}
+
+pub fn delivery_sent(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_offers SET delivery_sent = 1 WHERE id = ?1 AND delivery_reply IS NOT NULL", params![id])?;
+    Ok(())
+}
+
+fn end_delivery(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute("UPDATE collective_offers SET delivery_message = NULL, delivery_reply = NULL, delivery_sent = 0 WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+#[derive(Debug)]
+pub enum Recorded {
+    Done,
+    Waiting,
+    Missing,
+    Closed(AppError),
+}
+
+pub async fn record_delivery(me: &Me, data: &UserData, delivery: &Delivery) -> Recorded {
+    let told = deliver_on_server(me, &delivery.offer, &OfferDeliver { message: delivery.message.clone(), reply: delivery.reply.clone() }).await;
+    let Ok(conn) = data.conn() else { return Recorded::Waiting };
+    match told {
+        Ok(()) => {
+            let _ = conn.execute(
+                "UPDATE collective_offers SET state = 'delivered', delivered_message = ?2, delivered_reply = ?3, closed_at = COALESCE(closed_at, ?4) WHERE id = ?1 AND state = 'accepted'",
+                params![delivery.offer, delivery.message, delivery.reply, crate::commands::now_ms()],
+            );
+            let _ = end_delivery(&conn, &delivery.offer);
+            Recorded::Done
+        }
+        Err(fail) if super::outgoing::retried(&fail) => Recorded::Waiting,
+        Err(fail) => {
+            let _ = end_delivery(&conn, &delivery.offer);
+            match super::talk::code_of(&fail) {
+                Some(collective_protocol::ErrorCode::UnknownId | collective_protocol::ErrorCode::MissingChunks) if !delivery.sent => Recorded::Missing,
+                _ => Recorded::Closed(failure(fail)),
+            }
+        }
+    }
+}
+
+pub fn delivery_lock(offer: &str) -> Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: OnceLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = OnceLock::new();
+    let mut all = LOCKS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    Arc::clone(all.entry(offer.to_string()).or_default())
+}
+
+pub async fn flush_deliveries<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>) -> usize {
+    let waiting = data.conn().ok().and_then(|c| pending_deliveries(&c).ok()).unwrap_or_default();
+    if waiting.is_empty() {
+        return 0;
+    }
+    let Ok(me) = Me::of(state, data) else { return waiting.len() };
+    let mut left = 0;
+    for delivery in &waiting {
+        let lock = delivery_lock(&delivery.offer);
+        let Ok(_guard) = lock.try_lock() else {
+            left += 1;
+            continue;
+        };
+        let current = data.conn().ok().and_then(|c| pending_delivery(&c, &delivery.offer).ok().flatten());
+        let Some(current) = current else { continue };
+        if matches!(record_delivery(&me, data, &current).await, Recorded::Waiting) {
+            left += 1;
+        }
+    }
+    if left < waiting.len() {
+        kick(app, Arc::clone(data));
+        crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
+    }
+    left
+}
+
 pub fn failure(fail: Fail) -> AppError {
     let key = match &fail {
         Fail::Api(body) => match body.code {
@@ -242,6 +390,7 @@ pub fn failure(fail: Fail) -> AppError {
             collective_protocol::ErrorCode::NotPermitted => "core.collective.offers.errors.not_permitted",
             collective_protocol::ErrorCode::OffersUnsupported => "core.collective.offers.errors.caller_old",
             collective_protocol::ErrorCode::OfferClosed => "core.collective.offers.errors.not_open",
+            collective_protocol::ErrorCode::WorkspaceOff => "core.collective.offers.errors.workspace_off",
             collective_protocol::ErrorCode::UnknownId => "core.collective.offers.errors.unknown",
             collective_protocol::ErrorCode::Unreachable | collective_protocol::ErrorCode::CopyDeleted | collective_protocol::ErrorCode::CopyRemoved => "core.collective.talk.unreachable",
             _ => "",
@@ -393,7 +542,7 @@ fn newer_in(conn: &Connection, offer: &Offer) -> bool {
     in_conversation(conn, &offer.conversation).map(|all| all.iter().any(|o| o.id != offer.id && o.created_at > offer.created_at)).unwrap_or(false)
 }
 
-fn to_tell(data: &UserData, offer: &Offer) -> Option<(String, String)> {
+fn to_tell(data: &UserData, offer: &Offer) -> Option<(String, String, Option<String>)> {
     if offer.caller != data.profile_id || !matches!(offer.state, OfferState::Withdrawn | OfferState::Expired | OfferState::Refunded) {
         return None;
     }
@@ -409,7 +558,33 @@ fn to_tell(data: &UserData, offer: &Offer) -> Option<(String, String)> {
     let thread = super::threads::thread(&conn, "out", &offer.owner, &offer.conversation).ok().flatten().filter(|t| t.kind == "a2a")?;
     let name = super::threads::name_of(&conn, &offer.owner).unwrap_or_default();
     set_told(&conn, &offer.id, offer.state).ok()?;
-    Some((thread.session_id, name))
+    Some((thread.session_id, name, chain_for(&conn, &kept)))
+}
+
+pub fn refund_why(cause: Option<&str>, owner: bool, name: &str, lang: crate::i18n::Lang) -> String {
+    let key = match (refund_reason(cause), owner) {
+        ("expired", false) => "ai.offers.refund_why.caller.expired",
+        ("owner_dropped", false) => "ai.offers.refund_why.caller.owner_dropped",
+        ("blocked", false) => "ai.offers.refund_why.caller.blocked",
+        ("paused", false) => "ai.offers.refund_why.caller.paused",
+        ("specter_unavailable", false) => "ai.offers.refund_why.caller.specter_unavailable",
+        ("copy_deleted", false) => "ai.offers.refund_why.caller.copy_deleted",
+        ("workspace_off", false) => "ai.offers.refund_why.caller.workspace_off",
+        (_, false) => "ai.offers.refund_why.caller.other",
+        ("expired", true) => "ai.offers.refund_why.owner.expired",
+        ("owner_dropped", true) => "ai.offers.refund_why.owner.owner_dropped",
+        ("blocked", true) => "ai.offers.refund_why.owner.blocked",
+        ("paused", true) => "ai.offers.refund_why.owner.paused",
+        ("specter_unavailable", true) => "ai.offers.refund_why.owner.specter_unavailable",
+        ("copy_deleted", true) => "ai.offers.refund_why.owner.copy_deleted",
+        ("workspace_off", true) => "ai.offers.refund_why.owner.workspace_off",
+        (_, true) => "ai.offers.refund_why.owner.other",
+    };
+    crate::i18n::t_in(lang, key).replace("{name}", name)
+}
+
+pub fn refund_notice(name: &str, offer: &str, price: &str, cause: Option<&str>) -> String {
+    crate::t!("ai.chat.collective_offer_refunded", name = name, offer = offer, price = price, why = refund_why(cause, false, name, crate::i18n::current()))
 }
 
 fn stop_work(state: &AppState, data: &UserData, offer: &Offer) {
@@ -418,7 +593,7 @@ fn stop_work(state: &AppState, data: &UserData, offer: &Offer) {
     }
     let Ok(conn) = data.conn() else { return };
     let Ok(Some(thread)) = super::threads::thread(&conn, "in", &offer.caller, &offer.conversation) else { return };
-    let working = super::threads::tracked_in(&conn, &thread.session_id).unwrap_or_default().into_iter().any(|t| t.direction == "in" && t.state == "processing" && super::threads::chain_of_session(&conn, &thread.session_id).ok().flatten().is_some_and(|chain| super::threads::chain_ended(&conn, &chain)));
+    let working = super::threads::tracked_in(&conn, &thread.session_id).unwrap_or_default().into_iter().any(|t| t.direction == "in" && t.state == "processing" && super::threads::chain_ended(&conn, &super::threads::chain_of(&conn, &t.id).unwrap_or(t.id)));
     if working {
         state.chat.stop(&thread.session_id);
     }
@@ -426,15 +601,16 @@ fn stop_work(state: &AppState, data: &UserData, offer: &Offer) {
 
 async fn react<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, offer: &Offer, _before: OfferState) {
     stop_work(state, data, offer);
-    let Some((session, name)) = to_tell(data, offer) else { return };
+    let Some((session, name, chain)) = to_tell(data, offer) else { return };
     let price = super::format_credits(offer.price_micro);
+    let cause = offer.cause.map(cause_name);
     let text = match offer.state {
         OfferState::Withdrawn => crate::t!("ai.chat.collective_offer_withdrawn", name = name, offer = offer.id),
         OfferState::Expired => crate::t!("ai.chat.collective_offer_expired", name = name, offer = offer.id),
-        _ => crate::t!("ai.chat.collective_offer_refunded", name = name, offer = offer.id, price = price),
+        _ => refund_notice(&name, &offer.id, &price, cause),
     };
-    let origin = json!({ "kind": "collective_offer", "peer": offer.owner, "name": name, "conversation": offer.conversation, "offer": offer.id, "state": state_name(offer.state) });
-    if super::incoming::wake(app, data, &session, text.clone(), Vec::new(), origin.clone()).await.is_none() {
+    let origin = json!({ "kind": "collective_offer", "peer": offer.owner, "name": name, "conversation": offer.conversation, "offer": offer.id, "state": state_name(offer.state), "cause": cause });
+    if super::incoming::wake(app, data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
         let _ = super::turns::send(app, state, Arc::clone(data), session, text, Vec::new(), Some(origin)).await;
     }
 }
@@ -565,7 +741,7 @@ pub fn status_line(conn: &Connection, conversation: &str, lang: crate::i18n::Lan
         OfferState::Declined => crate::tf_in!(lang, "ai.offers.status.declined", offer = last.id),
         OfferState::Withdrawn => crate::tf_in!(lang, "ai.offers.status.withdrawn", offer = last.id),
         OfferState::Expired => crate::tf_in!(lang, "ai.offers.status.expired", offer = last.id),
-        OfferState::Refunded => crate::tf_in!(lang, "ai.offers.status.refunded", offer = last.id, price = price),
+        OfferState::Refunded => crate::tf_in!(lang, "ai.offers.status.refunded", offer = last.id, price = price, why = refund_why(last.cause.as_deref(), true, &super::threads::name_of(conn, &last.caller).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| last.caller.clone()), lang)),
         OfferState::Abandoned => crate::tf_in!(lang, "ai.offers.status.abandoned", offer = last.id, price = price),
         OfferState::Unknown => crate::i18n::t_in(lang, "ai.offers.status.none"),
     }
@@ -614,6 +790,7 @@ pub struct OfferView {
     pub delivery_chat: Option<String>,
     pub earned_micro: Option<i64>,
     pub refunded_micro: Option<i64>,
+    pub cause: Option<String>,
     pub updated_at: i64,
 }
 
@@ -660,6 +837,7 @@ pub fn view(conn: &Connection, me: &str, kept: Kept) -> OfferView {
         declined_by: kept.declined_by,
         spec: kept.spec,
         session_id: kept.session_id,
+        cause: kept.cause,
         updated_at: kept.updated_at,
     }
 }
@@ -704,9 +882,10 @@ pub async fn accept<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, dat
         super::threads::set_offer(&conn, &accepted.message, ask.id)?;
         if let Some(chain) = ask.chain {
             super::threads::set_chain(&conn, &accepted.message, chain)?;
+            set_chain(&conn, ask.id, chain)?;
         }
         conn.execute(
-            "UPDATE collective_offers SET state = 'accepted', accepted_at = COALESCE(accepted_at, ?2), deadline_at = ?3, accept_message = ?4, accepted_by = ?5, updated_at = MAX(updated_at, ?2) WHERE id = ?1",
+            "UPDATE collective_offers SET state = 'accepted', accepted_at = COALESCE(accepted_at, ?2), deadline_at = ?3, accept_message = ?4, accepted_by = ?5 WHERE id = ?1 AND state = 'open'",
             params![ask.id, now, accepted.deadline_at, accepted.message, by_name(Some(ask.by))],
         )?;
     }
@@ -751,14 +930,25 @@ pub async fn withdraw<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, d
     get(&*data.conn()?, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.offers.errors.unknown")))
 }
 
-pub async fn received<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, letter: &OfferLetter, owner: &str, conversation: &str, reply: &str, session: &str) -> Option<Kept> {
+pub struct Came<'a> {
+    pub owner: &'a str,
+    pub conversation: &'a str,
+    pub reply: &'a str,
+    pub session: &'a str,
+    pub chain: Option<&'a str>,
+}
+
+pub async fn received<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, letter: &OfferLetter, came: Came<'_>) -> Option<Kept> {
     let _ = sync(app, data).await;
     let conn = data.conn().ok()?;
     let offer = get(&conn, &letter.id).ok().flatten()?;
-    if offer.owner != owner || offer.conversation != conversation || offer.caller != data.profile_id {
+    if offer.owner != came.owner || offer.conversation != came.conversation || offer.caller != data.profile_id {
         return None;
     }
-    keep_spec(&conn, &offer.id, &letter.spec, Some(reply), Some(session)).ok()?;
+    keep_spec(&conn, &offer.id, &letter.spec, Some(came.reply), Some(came.session)).ok()?;
+    if let Some(chain) = came.chain {
+        set_chain(&conn, &offer.id, chain).ok()?;
+    }
     get(&conn, &offer.id).ok().flatten()
 }
 

@@ -1330,7 +1330,8 @@
         "not_delivered": "Teslim mesajı arayana gitti ama teslim kaydedilemedi: {reason}",
         "not_here": "Bu teklif bu konuşmada gelmedi; yalnızca bu sohbete gelen teklifleri yanıtlayabilirsin.",
         "budget": "Bu teklifin kabulü ({cost} kredi: fiyat ve cevabın trafiği için ayrılan tutar) bu iş için kalan bütçeyi ({left} kredi) aşıyor; kabul edilmedi. Bütçe, arayanın bu iş için ödediğinin sahibine kalan kısmıdır. İşi kendin yap ya da arayana söyle.",
-        "denied": "Sahibin bu teklifin kabulüne izin vermedi; teklif açık kaldı."
+        "denied": "Sahibin bu teklifin kabulüne izin vermedi; teklif açık kaldı.",
+        "workspace_off": "Sunucu teklifi almadı: bu konuşmadaki Specter'ların hiçbirinin çalışma alanı açık değil. Cevap başına çalışmaya devam et."
       }
     }
   },

@@ -1219,7 +1219,7 @@ mod live_offers {
         assert_eq!(offers::refresh(w.app.handle(), &w.owner, &gone).await.unwrap().unwrap().state, OfferState::Abandoned, "the owner sees the caller walk away");
         let cards = (offers::views_for(&w.caller.conn().unwrap(), &w.caller.profile_id, &h2a).unwrap(), offers::views_for(&w.owner.conn().unwrap(), &w.owner.profile_id, &taken.session).unwrap());
         assert!(cards.0.iter().chain(cards.1.iter()).filter(|v| v.id == gone).all(|v| v.state == OfferState::Abandoned) && cards.0.iter().any(|v| v.id == gone) && cards.1.iter().any(|v| v.id == gone), "both cards read Vazgeçildi");
-        let woken = super::super::incoming::wake(w.app.handle(), &w.owner, &taken.session, "Arka plan işi bitti".into(), Vec::new(), json!({ "kind": "trigger" })).await;
+        let woken = super::super::incoming::wake(w.app.handle(), &w.owner, &taken.session, "Arka plan işi bitti".into(), Vec::new(), json!({ "kind": "trigger" }), None).await;
         assert!(matches!(woken, Some(Ok(()))));
         assert!(!turns::sent().iter().any(|s| s.text == "Arka plan işi bitti"), "no further work turn runs for an abandoned offer");
         let work_turns: i64 = w.owner.conn().unwrap().query_row("SELECT COUNT(*) FROM collective_messages WHERE session_id = ?1 AND origin = 'work'", rusqlite::params![taken.session], |r| r.get(0)).unwrap();

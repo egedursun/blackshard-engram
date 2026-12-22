@@ -49,6 +49,24 @@ describe("conversations with other people", () => {
     }),
   );
 
+  test("before the first message the caller is told the clone remembers what they say, in Turkish and in English", async () => {
+    const notes = new Set<string>();
+    for (const lang of ["tr", "en"] as const) {
+      setDeviceLanguage(lang);
+      const note = T().memoryNote;
+      expect(note.trim().length).toBeGreaterThan(40);
+      notes.add(note);
+      const view = open("out", outgoing.id);
+      expect(await screen.findByText(note)).toBeInTheDocument();
+      view.unmount();
+      const theirs = open("in", incoming.id);
+      expect(await screen.findByText(T().readOnly)).toBeInTheDocument();
+      expect(screen.queryByText(note)).toBeNull();
+      theirs.unmount();
+    }
+    expect(notes.size).toBe(2);
+  });
+
   test("an incoming conversation is read-only", async () => {
     open("in", incoming.id);
     expect(await screen.findByText(T().readOnly)).toBeInTheDocument();
@@ -103,7 +121,7 @@ describe("conversations with other people", () => {
     inLanguages(async () => {
       const O = t.chat.offers;
       const messages = (data[`messages:${outgoing.id}`] as { id: string; role: string; content: Record<string, unknown> }[]).map((m) => (m.role === "assistant" ? { ...m, content: { ...m.content, offer: "f9".repeat(16) } } : m));
-      const offer = { id: "f9".repeat(16), conversation: "c1".repeat(16), direction: "out", peer: "00".repeat(16), peerName: outgoing.title, specters: ["expert"], priceMicro: 120_000_000, deliveryHours: 36, state: "open", createdAt: 1, expiresAt: Date.now() + 86_400_000, acceptedAt: null, deadlineAt: null, closedAt: null, acceptedBy: null, declinedBy: null, spec: "## İş\nÜç döngü.", sessionId: outgoing.id, deliveryChat: null, earnedMicro: null, refundedMicro: null, updatedAt: 1 };
+      const offer = { id: "f9".repeat(16), conversation: "c1".repeat(16), direction: "out", peer: "00".repeat(16), peerName: outgoing.title, specters: ["expert"], priceMicro: 120_000_000, deliveryHours: 36, state: "open", createdAt: 1, expiresAt: Date.now() + 86_400_000, acceptedAt: null, deadlineAt: null, closedAt: null, acceptedBy: null, declinedBy: null, spec: "## İş\nÜç döngü.", sessionId: outgoing.id, deliveryChat: null, earnedMicro: null, refundedMicro: null, cause: null, updatedAt: 1 };
       const view = open("out", outgoing.id, { chat_messages: (a: { sessionId: string }) => (a.sessionId === outgoing.id ? messages : []), collective_offers: [offer], collective_offer_accept: { ...offer, state: "accepted" } });
       const card = await screen.findByRole("region", { name: `${O.title} · ${O.states.open}` });
       expect(await screen.findByRole("button", { name: new RegExp(O.header.show) })).toBeInTheDocument();
@@ -124,7 +142,7 @@ describe("conversations with other people", () => {
       { ...base, id: "i2".repeat(16), seq: 2, role: "user", content: { text: "## İş", attachments: [], origin: { kind: "collective", from: incoming.peer, name: "Ayşe Demir", message: "m2".repeat(16), specters: ["expert"], offer: { id: "f8".repeat(16), price_micro: 120_000_000, deadline_at: at, delivery_hours: 36 } } } },
       { ...base, id: "i3".repeat(16), seq: 3, role: "assistant", content: { blocks: [{ type: "tool", id: "g3", name: "engram_offer_deliver", input: { message: "Bitti." }, status: "done", result: JSON.stringify({ status: "delivered", offer_id: "f8".repeat(16), earned_credits: 96 }) }] } },
     ];
-    const offer = { id: "f8".repeat(16), conversation: "c1".repeat(16), direction: "in", peer: incoming.peer, peerName: "Ayşe Demir", specters: ["expert"], priceMicro: 120_000_000, deliveryHours: 36, state: "delivered", createdAt: 1, expiresAt: 2, acceptedAt: 1, deadlineAt: 3, closedAt: 2, acceptedBy: "human", declinedBy: null, spec: "## İş", sessionId: incoming.id, deliveryChat: null, earnedMicro: 96_000_000, refundedMicro: null, updatedAt: 1 };
+    const offer = { id: "f8".repeat(16), conversation: "c1".repeat(16), direction: "in", peer: incoming.peer, peerName: "Ayşe Demir", specters: ["expert"], priceMicro: 120_000_000, deliveryHours: 36, state: "delivered", createdAt: 1, expiresAt: 2, acceptedAt: 1, deadlineAt: 3, closedAt: 2, acceptedBy: "human", declinedBy: null, spec: "## İş", sessionId: incoming.id, deliveryChat: null, earnedMicro: 96_000_000, refundedMicro: null, cause: "delivered", updatedAt: 1 };
     open("in", incoming.id, { chat_messages: (a: { sessionId: string }) => (a.sessionId === incoming.id ? messages : []), collective_offers: [offer] });
     expect(await screen.findByRole("region", { name: `${O.title} · ${O.states.delivered}` })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: O.marker.accepted("Ayşe Demir") })).toBeInTheDocument();

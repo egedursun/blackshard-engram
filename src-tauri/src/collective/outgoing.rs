@@ -135,8 +135,9 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
             let (letter, offered) = super::offers::take_letter(&letter);
             threads::add_answered(&*data.conn()?, &tracked.id, &letter.head.text)?;
             let mut offer = None;
+            let chain = threads::chain_of(&*data.conn()?, &tracked.id);
             for found in &offered {
-                if let Some(kept) = super::offers::received(app, data, found, &tracked.peer, &tracked.conversation, reply, &tracked.session_id).await {
+                if let Some(kept) = super::offers::received(app, data, found, super::offers::Came { owner: &tracked.peer, conversation: &tracked.conversation, reply, session: &tracked.session_id, chain: chain.as_deref() }).await {
                     offer = Some(kept);
                 }
             }
@@ -167,7 +168,8 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                     DropReason::Balance => crate::t!("ai.chat.collective_no_balance", name = name),
                     _ => crate::t!("ai.chat.collective_dropped", name = name),
                 };
-                if super::incoming::wake(app, data, &thread.session_id, text.clone(), Vec::new(), origin.clone()).await.is_none() {
+                let chain = threads::chain_of(&*data.conn()?, &tracked.id);
+                if super::incoming::wake(app, data, &thread.session_id, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
                     let _ = super::turns::send(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), Some(origin)).await;
                 }
             }
@@ -204,7 +206,8 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
             origin["delivers"] = json!(id);
         }
         let text = if text.trim().is_empty() && files.is_empty() { "…".to_string() } else { text };
-        if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone()).await {
+        let chain = threads::chain_of(&*data.conn()?, &tracked.id);
+        if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone(), chain).await {
             return done;
         }
         super::turns::send(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() && files.is_empty() { "…".into() } else { text }, files, Some(origin)).await?;
@@ -327,7 +330,7 @@ pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()
     threads::set_state(&*data.conn()?, id, "cancelled", Some("cancelled"), crate::commands::now_ms())
 }
 
-fn retried(fail: &super::client::Fail) -> bool {
+pub(super) fn retried(fail: &super::client::Fail) -> bool {
     match fail {
         super::client::Fail::App(_) => true,
         super::client::Fail::Api(body) => matches!(body.code, ErrorCode::Maintenance | ErrorCode::RateLimited | ErrorCode::InsufficientBalance | ErrorCode::CreditKeyRotated | ErrorCode::Unknown),

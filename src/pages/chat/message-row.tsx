@@ -78,7 +78,7 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
     return <AcceptedMarker messageId={message.id} name={people?.get(origin.from)?.name || origin.name} offerId={origin.offer.id} />;
   }
   if (origin?.kind === "collective_offer") {
-    return <OfferStateNote messageId={message.id} name={people?.get(origin.peer)?.name || origin.name} state={origin.state} />;
+    return <OfferStateNote messageId={message.id} name={people?.get(origin.peer)?.name || origin.name} state={origin.state} cause={origin.cause} />;
   }
   if (origin?.kind === "collective" || origin?.kind === "collective_reply") {
     const peer = origin.kind === "collective" ? origin.from : origin.peer;

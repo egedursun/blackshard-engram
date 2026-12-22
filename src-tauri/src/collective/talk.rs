@@ -138,8 +138,11 @@ pub async fn requeue(me: &Me, message: &str) -> Result<(), Fail> {
 }
 
 pub async fn reply(me: &Me, message: &str, caller_key: &str, letter: &Letter) -> Result<String, Fail> {
+    reply_as(me, message, caller_key, letter, new_id()).await
+}
+
+pub async fn reply_as(me: &Me, message: &str, caller_key: &str, letter: &Letter, reply: String) -> Result<String, Fail> {
     let to = letters::verifying_key(caller_key).map_err(|e| Fail::App(AppError::Validation(e)))?;
-    let reply = new_id();
     let plain = letter.signed(&me.key, &reply).encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
     let sealed = letters::seal(&me.key, &to, &reply, &plain).map_err(|e| Fail::App(AppError::Internal(e)))?;
     let client = Client::new()?;

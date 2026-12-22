@@ -520,6 +520,7 @@ mod tests {
             let p = testkit::profile("sync-roundtrip");
             fs::write(p.data.voice_dir.join("reference.wav"), vec![7u8; 300_000]).unwrap();
             p.data.vault.put(&p.data.conn().unwrap(), "openrouter", "sk-gizli").unwrap();
+            crate::specters::set_pricing_guide(&p.data.conn().unwrap(), "expert", Some("Sayfa başına 3 kredi; kod işi yok.")).unwrap();
             assert_eq!(run(&p.state, Arc::clone(&p.data), quiet()).await.unwrap().uploaded, 0, "a profile without Cloud Sync uploads nothing");
             registered(&sim, &p).await;
 
@@ -557,6 +558,7 @@ mod tests {
             let born = p.state.active_data().unwrap();
             assert_eq!(fs::read(born.voice_dir.join("reference.wav")).unwrap(), vec![7u8; 300_000]);
             assert_eq!(born.vault.get(&born.conn().unwrap(), "openrouter").unwrap().unwrap().as_str(), "sk-gizli");
+            assert_eq!(crate::specters::load(&born.conn().unwrap()).unwrap().get("expert").unwrap().pricing_guide.as_deref(), Some("Sayfa başına 3 kredi; kod işi yok."), "the pricing guide comes back with Cloud Sync");
             assert!(!p.state.users_root.join(format!(".collective-download-{}", p.id)).exists(), "the download leaves no work folder behind");
 
             crate::collective::open::open(&p.id, testkit::PASSWORD, false).await.unwrap();

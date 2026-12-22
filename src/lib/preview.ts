@@ -643,6 +643,7 @@ function previewOffer(over: Partial<OfferView> & { id: string; conversation: str
     deliveryChat: state === "delivered" ? (over.direction === "out" ? "od".repeat(16) : null) : null,
     earnedMicro: state === "delivered" && over.direction === "in" ? 96_000_000 : null,
     refundedMicro: state === "refunded" ? 120_000_000 : null,
+    cause: state === "refunded" ? "expired" : null,
     updatedAt: chatNow - 3_600_000,
     ...over,
   };
