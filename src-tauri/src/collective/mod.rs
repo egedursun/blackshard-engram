@@ -409,7 +409,7 @@ pub fn spawn_scheduler<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
                 let local = load(&state, &profile);
                 if local.started {
                     online::ensure(&app, &profile);
-                    if !local.dropped_pending.is_empty() {
+                    if !local.dropped_pending.is_empty() || runtime.data.conn().ok().and_then(|c| offers::pending_deliveries(&c).ok()).is_some_and(|d| !d.is_empty()) {
                         incoming::kick(&app, std::sync::Arc::clone(&runtime.data));
                     }
                     if !offers::synced_once(&profile) || runtime.data.conn().is_ok_and(|c| offers::any_live(&c)) {

@@ -18,7 +18,7 @@ const PRESETS = new Set(["legacy", "bond", "expert", "probe"]);
 
 type Input = { to?: unknown; specters?: unknown; message?: unknown; files?: unknown };
 type Result = { message_id?: string; conversation?: string };
-type Entry = { key: string; side: "sent" | "reply" | "dropped" | "offer"; text: string; at: number; tracked: TalkMessage | null; files: ChatAttachmentRef[]; fileNames: string[]; offer?: string; delivers?: boolean; state?: string };
+type Entry = { key: string; side: "sent" | "reply" | "dropped" | "offer"; text: string; at: number; tracked: TalkMessage | null; files: ChatAttachmentRef[]; fileNames: string[]; offer?: string; delivers?: boolean; state?: string; cause?: string | null };
 
 function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkMessage[]): Entry[] {
   const out: Entry[] = [];
@@ -29,7 +29,7 @@ function entriesOf(messages: ChatMessage[], conversation: string, tracked: TalkM
       continue;
     }
     if (m.role === "user" && origin?.kind === "collective_offer" && origin.conversation === conversation) {
-      out.push({ key: m.id, side: "offer", text: "", at: m.createdAt, tracked: null, files: [], fileNames: [], offer: origin.offer, state: origin.state });
+      out.push({ key: m.id, side: "offer", text: "", at: m.createdAt, tracked: null, files: [], fileNames: [], offer: origin.offer, state: origin.state, cause: origin.cause });
       continue;
     }
     if (m.role === "user" && origin?.kind === "collective_dropped" && origin.conversation === conversation) {
@@ -214,7 +214,7 @@ function ContactDialog({ open, onClose, sessionId, conversation, name, specters,
                   </div>
                 ) : e.side === "offer" ? (
                   <ul key={e.key} className="list-none">
-                    <OfferStateNote messageId={`${e.key}-frame`} name={name} state={e.state ?? ""} />
+                    <OfferStateNote messageId={`${e.key}-frame`} name={name} state={e.state ?? ""} cause={e.cause} />
                   </ul>
                 ) : (
                   <p key={e.key} className="text-center text-[11.5px] text-warning">

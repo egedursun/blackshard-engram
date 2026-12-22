@@ -164,6 +164,7 @@ export interface OfferView {
   deliveryChat: string | null;
   earnedMicro: number | null;
   refundedMicro: number | null;
+  cause: string | null;
   updatedAt: number;
 }
 

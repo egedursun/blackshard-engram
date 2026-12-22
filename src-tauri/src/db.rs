@@ -1643,6 +1643,19 @@ const MIGRATIONS: &[(i64, &str)] = &[
     DELETE FROM settings WHERE key = 'collective.paid_contact';
     ",
 ),
+(
+    56,
+    "
+    ALTER TABLE collective_offers ADD COLUMN cause TEXT;
+    ALTER TABLE collective_offers ADD COLUMN chain TEXT;
+    ALTER TABLE collective_offers ADD COLUMN delivery_message TEXT;
+    ALTER TABLE collective_offers ADD COLUMN delivery_reply TEXT;
+    ALTER TABLE collective_offers ADD COLUMN delivery_sent INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE agent_helper_runs ADD COLUMN chain TEXT;
+    UPDATE collective_offers SET updated_at = 0;
+    DELETE FROM settings WHERE key = 'collective.offers.since';
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

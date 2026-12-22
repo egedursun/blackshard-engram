@@ -247,6 +247,10 @@ pub fn set_chain(conn: &Connection, id: &str, chain: &str) -> AppResult<()> {
 
 const CURRENT: &str = "SELECT id FROM collective_messages WHERE session_id = ?1 AND direction = 'in' AND chain IS NOT NULL ORDER BY (state = 'processing') DESC, created_at DESC LIMIT 1";
 
+pub fn chain_of(conn: &Connection, id: &str) -> Option<String> {
+    conn.query_row("SELECT chain FROM collective_messages WHERE id = ?1", params![id], |r| r.get(0)).optional().ok().flatten().flatten()
+}
+
 pub fn chain_of_session(conn: &Connection, session: &str) -> AppResult<Option<String>> {
     Ok(conn.query_row(&format!("SELECT chain FROM collective_messages WHERE id = ({CURRENT})"), params![session], |r| r.get(0)).optional()?.flatten())
 }
@@ -284,7 +288,12 @@ pub fn chain_budget(conn: &Connection, chain: &str) -> AppResult<(i64, i64)> {
         None => conn.query_row("SELECT price_micro FROM collective_messages WHERE id = ?1", params![chain], |r| r.get(0)).optional()?.unwrap_or(0),
     };
     let spent: i64 = conn.query_row(
-        "SELECT COALESCE(SUM(CASE WHEN state IN ('dropped', 'cancelled') THEN 0 ELSE COALESCE(charged_micro, held_micro) END), 0) FROM collective_messages WHERE direction = 'out' AND chain = ?1",
+        "SELECT COALESCE(SUM(
+            CASE WHEN m.offer IS NULL THEN (CASE WHEN m.state IN ('dropped', 'cancelled') THEN 0 ELSE COALESCE(m.charged_micro, m.held_micro) END)
+            ELSE (CASE WHEN o.state IN ('refunded', 'withdrawn', 'declined', 'expired') THEN 0 ELSE m.price_micro END)
+               + (CASE WHEN m.state IN ('dropped', 'cancelled') THEN 0 ELSE COALESCE(m.charged_micro, MAX(m.held_micro - m.price_micro, 0)) END)
+            END), 0)
+         FROM collective_messages m LEFT JOIN collective_offers o ON o.id = m.offer WHERE m.direction = 'out' AND m.chain = ?1",
         params![chain],
         |r| r.get(0),
     )?;

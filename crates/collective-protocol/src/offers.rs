@@ -55,6 +55,26 @@ impl OfferState {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum OfferCause {
+    Expired,
+    Superseded,
+    Declined,
+    Withdrawn,
+    Delivered,
+    Cancelled,
+    OwnerDropped,
+    Blocked,
+    Paused,
+    BlockedOrPaused,
+    SpecterUnavailable,
+    CopyDeleted,
+    WorkspaceOff,
+    #[serde(other)]
+    Unknown,
+}
+
 pub fn deadline_of(accepted_at: i64, delivery_hours: u32) -> i64 {
     accepted_at + i64::from(delivery_hours) * HOUR_MS * DEADLINE_FACTOR
 }
@@ -103,6 +123,8 @@ pub struct Offer {
     pub delivered_reply: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepted_by: Option<crate::conversations::SentBy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<OfferCause>,
     pub updated_at: i64,
 }
 
@@ -173,12 +195,27 @@ mod tests {
             delivered_message: None,
             delivered_reply: None,
             accepted_by: Some(crate::conversations::SentBy::Human),
+            cause: None,
             updated_at: 2,
         };
         let wire = serde_json::to_value(&offer).unwrap();
         assert_eq!(wire["state"], "accepted");
-        assert!(wire.get("closed_at").is_none());
+        assert!(wire.get("closed_at").is_none() && wire.get("cause").is_none());
         assert_eq!(serde_json::from_value::<Offer>(wire).unwrap(), offer);
+        let refunded = Offer { state: OfferState::Refunded, cause: Some(OfferCause::WorkspaceOff), closed_at: Some(3), ..offer.clone() };
+        let wire = serde_json::to_value(&refunded).unwrap();
+        assert_eq!(wire["cause"], "workspace_off");
+        assert_eq!(serde_json::from_value::<Offer>(wire.clone()).unwrap(), refunded);
+        let mut later = wire.clone();
+        later["cause"] = serde_json::json!("moon_phase");
+        assert_eq!(serde_json::from_value::<Offer>(later).unwrap().cause, Some(OfferCause::Unknown), "a cause this app doesn't know still reads");
+        #[derive(Deserialize)]
+        struct OlderOffer {
+            id: String,
+            state: OfferState,
+        }
+        let older: OlderOffer = serde_json::from_value(wire).unwrap();
+        assert_eq!((older.id.as_str(), older.state), (offer.id.as_str(), OfferState::Refunded), "an older app ignores the cause");
         assert_eq!(serde_json::from_value::<OfferState>(serde_json::json!("haggling")).unwrap(), OfferState::Unknown);
     }
 

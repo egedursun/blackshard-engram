@@ -43,6 +43,7 @@ pub enum ErrorCode {
     EngramLimitReached,
     OffersUnsupported,
     OfferClosed,
+    WorkspaceOff,
     #[serde(other)]
     Unknown,
 }
@@ -129,6 +130,7 @@ mod tests {
             (ErrorCode::EngramLimitReached, "engram_limit_reached"),
             (ErrorCode::OffersUnsupported, "offers_unsupported"),
             (ErrorCode::OfferClosed, "offer_closed"),
+            (ErrorCode::WorkspaceOff, "workspace_off"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
@@ -155,7 +157,7 @@ mod tests {
         struct OlderBody {
             code: OlderCode,
         }
-        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached, ErrorCode::OffersUnsupported, ErrorCode::OfferClosed] {
+        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached, ErrorCode::OffersUnsupported, ErrorCode::OfferClosed, ErrorCode::WorkspaceOff] {
             let wire = serde_json::to_string(&ErrorBody::new(code)).unwrap();
             assert_eq!(serde_json::from_str::<OlderBody>(&wire).unwrap().code, OlderCode::Unknown);
         }

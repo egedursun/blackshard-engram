@@ -142,11 +142,34 @@ pub struct SpecterGate {
     pub incoming: bool,
 }
 
+#[cfg(test)]
+fn forced_workspaces() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static FORCED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
+    FORCED.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+pub fn force_workspace(conn: &rusqlite::Connection) {
+    if let Some(path) = conn.path() {
+        forced_workspaces().lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_string());
+    }
+}
+
+#[cfg(test)]
+fn workspace_forced(conn: &rusqlite::Connection) -> bool {
+    conn.path().is_some_and(|path| forced_workspaces().lock().unwrap_or_else(|e| e.into_inner()).contains(path))
+}
+
+#[cfg(not(test))]
+fn workspace_forced(_: &rusqlite::Connection) -> bool {
+    false
+}
+
 impl SpecterGate {
     pub fn of(conn: &rusqlite::Connection, selection: &[String]) -> AppResult<Self> {
         let book = crate::specters::load(conn)?;
         let chosen: Vec<&crate::specters::Specter> = book.specters.iter().filter(|s| selection.contains(&s.id)).collect();
-        let workspace = chosen.iter().any(|s| s.workspace) && crate::specters::workspace_supported() && computer::room::available();
+        let workspace = chosen.iter().any(|s| s.workspace) && crate::specters::workspace_supported() && (computer::room::available() || workspace_forced(conn));
         Ok(Self { legacy: chosen.iter().any(|s| s.is_legacy()), workspace, incoming: false })
     }
 

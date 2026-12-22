@@ -1330,7 +1330,8 @@
         "not_delivered": "The delivery message reached the caller but the delivery couldn't be recorded: {reason}",
         "not_here": "This offer didn't come in this conversation; you can answer only offers that came to this chat.",
         "budget": "Accepting this offer ({cost} credits: the price and what is held for the reply's traffic) goes over what is left for this job ({left} credits); it wasn't accepted. The budget is the owner's share of what the caller paid for this job. Do the work yourself or tell the caller.",
-        "denied": "Your owner didn't allow accepting this offer; it stays open."
+        "denied": "Your owner didn't allow accepting this offer; it stays open.",
+        "workspace_off": "The server didn't take the offer: none of the Specters in this conversation has its workspace on. Keep working per reply."
       }
     }
   },

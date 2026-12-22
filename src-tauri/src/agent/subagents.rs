@@ -519,8 +519,9 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
         crate::alerts::send(&app, &data.profile_id, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
+    let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &run_id));
     if let Some(wry) = crate::alerts::wry(&app) {
-        if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone()).await.is_some() {
+        if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
             return;
         }
     }
@@ -536,15 +537,20 @@ fn fail(m: impl Into<String>) -> CallToolResult {
     CallToolResult::error(vec![Content::text(m.into())])
 }
 
+pub fn chain_of_run(conn: &rusqlite::Connection, run_id: &str) -> Option<String> {
+    conn.query_row("SELECT chain FROM agent_helper_runs WHERE run_id = ?1 AND chain IS NOT NULL LIMIT 1", params![run_id], |r| r.get(0)).ok()
+}
+
 fn start<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, tasks: Vec<(String, String)>) -> AppResult<(String, Vec<tokio::task::JoinHandle<Outcome>>)> {
     let run_id = crate::chat::store::new_id();
     let now = crate::commands::now_ms();
     {
         let conn = data.conn()?;
+        let chain = crate::collective::threads::thread_of_session(&conn, session)?.filter(|t| t.direction == "in").and_then(|_| crate::collective::threads::chain_of_session(&conn, session).ok().flatten());
         for (index, (title, prompt)) in tasks.iter().enumerate() {
             conn.execute(
-                "INSERT INTO agent_helper_runs (run_id, idx, session_id, title, prompt, status, started_at) VALUES (?1, ?2, ?3, ?4, ?5, 'running', ?6)",
-                params![run_id, index as i64, session, title, prompt, now],
+                "INSERT INTO agent_helper_runs (run_id, idx, session_id, title, prompt, status, started_at, chain) VALUES (?1, ?2, ?3, ?4, ?5, 'running', ?6, ?7)",
+                params![run_id, index as i64, session, title, prompt, now, chain],
             )?;
         }
     }

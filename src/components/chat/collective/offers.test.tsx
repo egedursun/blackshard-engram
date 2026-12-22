@@ -10,7 +10,8 @@ import { fire, inLanguages } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 import { ApprovalBar } from "@/components/chat/approval-bar";
 import { ContactFrame } from "./contact-frame";
-import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferCard, OfferHeaderLine, OfferSlot, OfferStateNote, OffersProvider, ReplyOffer, deadlineFor, latestLive, messageAnchor, offerAnchor, scrollToAnchor } from "./offers";
+import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferCard, OfferHeaderLine, OfferSlot, OfferStateNote, OffersProvider, ReplyOffer, deadlineFor, latestLive, messageAnchor, offerAnchor, refundReason, scrollToAnchor } from "./offers";
+import type { RefundReason } from "./offers";
 
 const user = userEvent.setup({ delay: null });
 const O = () => t.chat.offers;
@@ -43,6 +44,7 @@ function offer(over: Partial<OfferView> = {}): OfferView {
     deliveryChat: null,
     earnedMicro: null,
     refundedMicro: null,
+    cause: null,
     updatedAt: NOW,
     ...over,
   };
@@ -156,7 +158,7 @@ describe("the offer card", () => {
             declined: N.declined,
             withdrawn: N.withdrawn,
             expired: N.expired,
-            refunded: direction === "in" ? N.refundedOwner : N.refundedCaller,
+            refunded: N.refunded[direction === "in" ? "owner" : "caller"].other,
             abandoned: direction === "in" ? N.abandonedOwner : N.abandonedCaller,
             unknown: N.unknown,
           }[state];
@@ -193,6 +195,47 @@ describe("the offer card", () => {
     expect(screen.getByText(O().earned)).toBeInTheDocument();
     expect(screen.getByText(credits(96_000_000))).toBeInTheDocument();
   });
+
+  test(
+    "a refund is told by what really caused it, on the card and in the marker, never all as a missed deadline",
+    inLanguages(() => {
+      const N = O().notes.refunded;
+      const M = O().marker.refunded;
+      const causes: [string | null, RefundReason][] = [
+        ["expired", "expired"],
+        ["owner_dropped", "owner_dropped"],
+        ["blocked", "blocked"],
+        ["blocked_or_paused", "blocked"],
+        ["paused", "paused"],
+        ["specter_unavailable", "specter_unavailable"],
+        ["copy_deleted", "copy_deleted"],
+        ["workspace_off", "workspace_off"],
+        ["moon_phase", "other"],
+        [null, "other"],
+      ];
+      for (const [cause, reason] of causes) {
+        expect(refundReason(cause)).toBe(reason);
+        for (const direction of ["in", "out"] as const) {
+          const view = render(<OfferCard offer={offer({ direction, state: "refunded", cause, refundedMicro: 120_000_000, acceptedAt: NOW - HOUR_MS })} />);
+          expect(screen.getByText(N[direction === "in" ? "owner" : "caller"][reason])).toBeInTheDocument();
+          view.unmount();
+        }
+        const note = render(
+          <ul>
+            <OfferStateNote messageId="m" name="Deniz" state="refunded" cause={cause} />
+          </ul>,
+        );
+        expect(screen.getByText(M[reason]("Deniz"))).toBeInTheDocument();
+        note.unmount();
+      }
+      const reasons: RefundReason[] = ["expired", "owner_dropped", "blocked", "paused", "specter_unavailable", "copy_deleted", "workspace_off", "other"];
+      for (const who of ["owner", "caller"] as const) {
+        expect(new Set(reasons.map((r) => N[who][r])).size).toBe(reasons.length);
+      }
+      expect(new Set(reasons.map((r) => M[r]("Deniz"))).size).toBe(reasons.length);
+      expect(reasons.filter((r) => r !== "expired").every((r) => N.caller[r] !== N.caller.expired && M[r]("Deniz") !== M.expired("Deniz"))).toBe(true);
+    }),
+  );
 
   test("a refund shows its amount to both sides", () => {
     const view = render(<OfferCard offer={offer({ state: "refunded", refundedMicro: 120_000_000 })} />);
@@ -310,7 +353,7 @@ describe("offers in a conversation", () => {
           <AcceptedMarker messageId="m1" name="Ayşe" offerId={ID} />
           <OfferStateNote messageId="m2" name="Deniz" state="withdrawn" />
           <OfferStateNote messageId="m3" name="Deniz" state="expired" />
-          <OfferStateNote messageId="m4" name="Deniz" state="refunded" />
+          <OfferStateNote messageId="m4" name="Deniz" state="refunded" cause="expired" />
           <li>
             <DeliveryChip />
             <DeliveredStamp offerId={ID} earnedCredits={96} />
@@ -321,7 +364,7 @@ describe("offers in a conversation", () => {
       expect(screen.getByText(M.hint)).toBeInTheDocument();
       expect(screen.getByText(M.withdrawn("Deniz"))).toBeInTheDocument();
       expect(screen.getByText(M.expired("Deniz"))).toBeInTheDocument();
-      expect(screen.getByText(M.refunded("Deniz"))).toBeInTheDocument();
+      expect(screen.getByText(M.refunded.expired("Deniz"))).toBeInTheDocument();
       expect(screen.getByText(M.delivery)).toBeInTheDocument();
       expect(screen.getByText(M.deliveredPlain)).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: M.accepted("Ayşe") }));

@@ -674,6 +674,20 @@ async fn offer_make<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args:
     }
 }
 
+fn delivered_result(offer: &crate::collective::offers::Kept) -> CallToolResult {
+    CallToolResult::success(vec![Content::text(json!({ "status": "delivered", "offer_id": offer.id, "earned_credits": credits(collective_protocol::conversations::owner_share(offer.price_micro)), "note": crate::t!("ai.offers.delivered_note") }).to_string())])
+}
+
+fn recorded_result(offer: &crate::collective::offers::Kept, recorded: crate::collective::offers::Recorded) -> Option<CallToolResult> {
+    use crate::collective::offers::Recorded;
+    match recorded {
+        Recorded::Done => Some(delivered_result(offer)),
+        Recorded::Waiting => Some(CallToolResult::success(vec![Content::text(json!({ "status": "delivering", "offer_id": offer.id, "note": crate::t!("ai.offers.delivering_note") }).to_string())])),
+        Recorded::Closed(e) => Some(fail(crate::t!("core.collective.offers.errors.not_delivered", reason = e.to_string()))),
+        Recorded::Missing => None,
+    }
+}
+
 async fn offer_deliver<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args: &Value) -> CallToolResult {
     let Some(thread) = incoming_thread(ctx) else { return fail(crate::t!("core.collective.offers.errors.only_incoming")) };
     let text = args.get("message").and_then(Value::as_str).unwrap_or("").trim().to_string();
@@ -687,6 +701,27 @@ async fn offer_deliver<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, ar
     });
     let now = crate::commands::now_ms();
     let Some(offer) = offer.filter(|o| o.state == collective_protocol::offers::OfferState::Accepted) else { return fail(crate::t!("core.collective.offers.errors.nothing_to_deliver")) };
+    let me = match crate::collective::talk::Me::of(state, ctx.data) {
+        Ok(me) => me,
+        Err(e) => return fail(e.to_string()),
+    };
+    let lock = crate::collective::offers::delivery_lock(&offer.id);
+    let _guard = lock.lock().await;
+    let pending = ctx.data.conn().ok().and_then(|c| crate::collective::offers::pending_delivery(&c, &offer.id).ok().flatten());
+    if let Some(pending) = pending {
+        let recorded = crate::collective::offers::record_delivery(&me, ctx.data, &pending).await;
+        let waiting_unsent = !pending.sent && matches!(recorded, crate::collective::offers::Recorded::Waiting);
+        if let Some(app) = ctx.app {
+            let _ = crate::collective::offers::refresh(app, ctx.data, &offer.id).await;
+            crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
+        }
+        if waiting_unsent {
+            return fail(crate::t!("core.collective.offers.errors.not_delivered", reason = crate::t!("core.collective.talk.unreachable")));
+        }
+        if let Some(result) = recorded_result(&offer, recorded) {
+            return result;
+        }
+    }
     if offer.deadline_at.is_some_and(|d| now > d) {
         return fail(crate::t!("core.collective.offers.errors.too_late"));
     }
@@ -705,15 +740,15 @@ async fn offer_deliver<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, ar
     if letter.files.len() < files.len() {
         return fail(crate::t!("core.collective.tools.contact_missing_files"));
     }
-    let me = match crate::collective::talk::Me::of(state, ctx.data) {
-        Ok(me) => me,
-        Err(e) => return fail(e.to_string()),
-    };
     let key = match crate::collective::talk::profile(&me, &thread.peer).await {
         Ok(p) => p.public_key,
         Err(e) => return fail(crate::collective::talk::failure(e).to_string()),
     };
-    let reply = match crate::collective::talk::reply(&me, &current.id, &key, &letter).await {
+    let reply_id = crate::collective::talk::new_id();
+    if let Err(e) = ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| crate::collective::offers::begin_delivery(&c, &offer.id, &current.id, &reply_id).map_err(|e| e.to_string())) {
+        return fail(e);
+    }
+    let reply = match crate::collective::talk::reply_as(&me, &current.id, &key, &letter, reply_id, Some(&offer.id)).await {
         Ok(reply) => reply,
         Err(e) => {
             return fail(match crate::collective::talk::code_of(&e) {
@@ -723,18 +758,12 @@ async fn offer_deliver<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, ar
         }
     };
     if let Ok(conn) = ctx.data.conn() {
+        let _ = crate::collective::offers::delivery_sent(&conn, &offer.id);
         let _ = crate::collective::threads::add_answered(&conn, &current.id, &letter.head.text);
     }
-    let delivered = crate::collective::offers::deliver_on_server(&me, &offer.id, &collective_protocol::offers::OfferDeliver { message: current.id.clone(), reply: reply.clone() }).await;
-    let result = match delivered {
-        Ok(()) => {
-            if let Ok(conn) = ctx.data.conn() {
-                let _ = conn.execute("UPDATE collective_offers SET state = 'delivered', delivered_message = ?2, delivered_reply = ?3, closed_at = COALESCE(closed_at, ?4) WHERE id = ?1 AND state = 'accepted'", rusqlite::params![offer.id, current.id, reply, now]);
-            }
-            CallToolResult::success(vec![Content::text(json!({ "status": "delivered", "offer_id": offer.id, "earned_credits": credits(collective_protocol::conversations::owner_share(offer.price_micro)), "note": crate::t!("ai.offers.delivered_note") }).to_string())])
-        }
-        Err(e) => fail(crate::t!("core.collective.offers.errors.not_delivered", reason = crate::collective::offers::failure(e).to_string())),
-    };
+    let delivery = crate::collective::offers::Delivery { offer: offer.id.clone(), message: current.id.clone(), reply, sent: true };
+    let recorded = crate::collective::offers::record_delivery(&me, ctx.data, &delivery).await;
+    let result = recorded_result(&offer, recorded).unwrap_or_else(|| fail(crate::t!("core.collective.offers.errors.nothing_to_deliver")));
     if let Some(app) = ctx.app {
         let _ = crate::collective::offers::refresh(app, ctx.data, &offer.id).await;
         crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
