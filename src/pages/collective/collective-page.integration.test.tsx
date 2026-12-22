@@ -145,6 +145,26 @@ describe("the Collective page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  test("the pricing guide is there only while the Specter's workspace is on", { timeout: 30_000 }, async () => {
+    const { user } = await page({}, "sync=on&engrave=done");
+    await user.click(screen.getByRole("tab", { name: /Specters/ }));
+    await user.click(await screen.findByRole("button", { name: "Probe settings" }));
+    const settings = await screen.findByRole("dialog");
+    const label = C().specters.pricing.label("Probe");
+    const workspace = within(settings).getByRole("switch", { name: "Workspace" });
+    if (workspace.getAttribute("aria-checked") === "true") {
+      await user.click(workspace);
+      await waitFor(() => expect(within(settings).getByRole("switch", { name: "Workspace" })).toHaveAttribute("aria-checked", "false"));
+    }
+    expect(within(settings).queryByRole("textbox", { name: label })).toBeNull();
+    expect(within(settings).queryByText(C().specters.pricing.title)).toBeNull();
+    await user.click(within(settings).getByRole("switch", { name: "Workspace" }));
+    expect(await within(settings).findByRole("textbox", { name: label })).toBeInTheDocument();
+    await user.click(within(settings).getByRole("switch", { name: "Workspace" }));
+    await waitFor(() => expect(within(settings).queryByRole("textbox", { name: label })).toBeNull());
+    expect(within(settings).queryByText(C().specters.pricing.title)).toBeNull();
+  });
+
   test("a Custom Specter is made from a template with its own name and description", { timeout: 30_000 }, async () => {
     const { backend, user } = await page({}, "sync=on&engrave=done");
     await user.click(screen.getByRole("tab", { name: /Specters/ }));

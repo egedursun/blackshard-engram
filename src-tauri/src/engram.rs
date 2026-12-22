@@ -1332,6 +1332,7 @@ mod tests {
                 crate::post::save_memory(&conn, &origin, "Ayşe bir sır verdi.", &crate::post::when(None, None, "2026-12-20").unwrap(), 6).unwrap();
                 fs::create_dir_all(crate::agent::dir(&data)).unwrap();
                 fs::write(crate::agent::dir(&data).join("gonderilen.txt"), b"ayse'nin belgesi").unwrap();
+                crate::specters::set_pricing_guide(&conn, "expert", Some("Sayfa başına 3 kredi; kod işi yok.")).unwrap();
             }
             let file_password = &phrase(&["dosya", "şifresi", "7"]);
             let without = dir.join("yalniz-engram.blackshard");
@@ -1347,6 +1348,7 @@ mod tests {
             assert!(!crate::agent::dir(&data).join("gonderilen.txt").exists(), "nor what people sent the clone");
             let answers: i64 = conn.query_row("SELECT COUNT(*) FROM answers", [], |r| r.get(0)).unwrap();
             assert_eq!(answers, 1);
+            assert_eq!(crate::specters::load(&conn).unwrap().get("expert").unwrap().pricing_guide.as_deref(), Some("Sayfa başına 3 kredi; kod işi yok."), "the pricing guide is profile data and travels even without the life after the clone");
             drop(conn);
             state.sign_in(&profile.id, password, 8).unwrap();
             let with = dir.join("hepsi.blackshard");

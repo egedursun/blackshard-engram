@@ -159,6 +159,25 @@ export function StateBadge({ state }: { state: OfferState }) {
   );
 }
 
+export type RefundReason = "expired" | "owner_dropped" | "blocked" | "paused" | "specter_unavailable" | "copy_deleted" | "workspace_off" | "other";
+
+export function refundReason(cause: string | null | undefined): RefundReason {
+  switch (cause) {
+    case "expired":
+    case "owner_dropped":
+    case "blocked":
+    case "paused":
+    case "specter_unavailable":
+    case "copy_deleted":
+    case "workspace_off":
+      return cause;
+    case "blocked_or_paused":
+      return "blocked";
+    default:
+      return "other";
+  }
+}
+
 function note(offer: OfferView): string {
   const N = t.chat.offers.notes;
   const owner = offer.direction === "in";
@@ -176,7 +195,7 @@ function note(offer: OfferView): string {
     case "expired":
       return N.expired;
     case "refunded":
-      return owner ? N.refundedOwner : N.refundedCaller;
+      return N.refunded[owner ? "owner" : "caller"][refundReason(offer.cause)];
     case "abandoned":
       return owner ? N.abandonedOwner : N.abandonedCaller;
     default:
@@ -480,9 +499,9 @@ export function AcceptedMarker({ messageId, name, offerId }: { messageId: string
   );
 }
 
-export function OfferStateNote({ messageId, name, state }: { messageId: string; name: string; state: string }) {
+export function OfferStateNote({ messageId, name, state, cause }: { messageId: string; name: string; state: string; cause?: string | null }) {
   const M = t.chat.offers.marker;
-  const text = state === "withdrawn" ? M.withdrawn(name) : state === "expired" ? M.expired(name) : M.refunded(name);
+  const text = state === "withdrawn" ? M.withdrawn(name) : state === "expired" ? M.expired(name) : M.refunded[refundReason(cause)](name);
   return (
     <li id={messageAnchor(messageId)} className="flex justify-center outline-none">
       <Pill tone={state === "refunded" ? "warning" : "muted"} icon={state === "refunded" ? Wallet : state === "expired" ? CalendarClock : Undo2}>

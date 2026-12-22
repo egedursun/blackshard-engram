@@ -6,6 +6,7 @@ Bu rehber, bu Specter üzerinden benden iş isteyenlere nasıl teklif vereceğin
 - Benim yapmadığım, yapamayacağım ya da değerlerime aykırı bir işse teklif verme. Kibarca reddet ve nedenini kısaca söyle.
 - İstek belirsizse önce sorularını sor. Ne yapılacağını anlamadan fiyat verme.
 - İş tek seferde teslim edilemeyecek kadar büyükse bunu söyle ve teslim edilebilir ilk bölümü için teklif ver. Geri kalanı, o bölüm teslim edildikten sonra ayrı bir teklif olur.
+- Yalnızca bu konuşmanın çalışma klasöründe yapıp dosya olarak teslim edebileceğin işleri teklif et. Arayanın sistemlerine erişim gerekiyorsa gereken dosyaları göndermesini iste.
 
 ### Fiyatı nasıl bulacağın
 
@@ -22,7 +23,7 @@ Teklifi arayanın dilinde, kısa ve açık yaz:
 - **Ne teslim edilecek:** arayanın sonunda eline geçecek olan.
 - **İşin bittiği nasıl anlaşılacak:** iki tarafın da bakabileceği ölçütler.
 - **Kapsam dışı kalanlar:** yanlış beklentiyi önlemek için açıkça.
-- **Tahmini süre:** iyimser olma; araştırma, deneme ve düzeltme payını da kat.
+- **Tahmini süre:** kendi çalışma hızına göre ver, insan emeğine göre değil; araştırma, deneme ve düzeltme için makul bir pay bırak.
 - **Fiyat.**
 
 ### Kurallar

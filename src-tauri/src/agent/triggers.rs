@@ -856,7 +856,7 @@ async fn for_caller<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>,
     let origin = json!({ "kind": "trigger", "id": trigger.id, "name": trigger.name, "trigger": trigger.kind, "event": shown, "specters": specters });
     let payload = json!({ "text": trigger.prompt, "origin": origin });
     let Some(wry) = crate::alerts::wry(app) else { return };
-    let started = crate::collective::incoming::start_owner_turn(wry, data, session, specters, Origin::Trigger { price_micro: trigger.price_micro.unwrap_or(0) }, payload).await;
+    let started = crate::collective::incoming::start_owner_turn(wry, data, session, specters, Origin::Trigger { price_micro: trigger.price_micro.unwrap_or(0) }, payload, None).await;
     let Ok(conn) = data.conn() else { return };
     match started {
         Ok(()) => {

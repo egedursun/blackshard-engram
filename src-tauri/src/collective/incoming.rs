@@ -175,6 +175,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -> bo
         super::outgoing::flush_dropped(&state, data).await;
         super::offers::kick(app, Arc::clone(data));
     }
+    super::offers::flush_deliveries(app, &state, data).await;
     let waiting = talk::inbox(&me).await.unwrap_or_default();
     if waiting.iter().any(|m| m.offer.is_some()) || data.conn().is_ok_and(|c| super::offers::any_live(&c)) {
         super::offers::kick(app, Arc::clone(data));
@@ -286,7 +287,7 @@ async fn run_owner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     threads::set_chat_message(&*data.conn()?, &turn.id, &sent, crate::commands::now_ms())
 }
 
-pub async fn start_owner_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, specters: Vec<String>, origin: Origin, payload: Value) -> Result<(), super::client::Fail> {
+pub async fn start_owner_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, specters: Vec<String>, origin: Origin, payload: Value, chain: Option<String>) -> Result<(), super::client::Fail> {
     let state = app.state::<AppState>();
     let me = Me::of(&state, data)?;
     let thread = threads::thread_of_session(&*data.conn()?, session)?.filter(|t| t.direction == "in").ok_or_else(|| super::client::Fail::App(crate::error::AppError::Validation(crate::t!("core.collective.talk.unreachable"))))?;
@@ -297,7 +298,10 @@ pub async fn start_owner_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<
     };
     let chain = match origin {
         Origin::Trigger { .. } => id.clone(),
-        Origin::Work => threads::chain_of_session(&*data.conn()?, session)?.unwrap_or_else(|| id.clone()),
+        Origin::Work => match chain {
+            Some(chain) => chain,
+            None => threads::chain_of_session(&*data.conn()?, session)?.unwrap_or_else(|| id.clone()),
+        },
     };
     let begun = talk::begin(&me, &Begin { id: id.clone(), conversation: thread.conversation.clone(), caller: thread.peer.clone(), specters: specters.clone(), origin }).await?;
     {
@@ -332,18 +336,21 @@ pub async fn extra<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     Some(sent)
 }
 
-pub async fn wake<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, text: String, files: Vec<String>, origin: Value) -> Option<AppResult<()>> {
+pub async fn wake<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, text: String, files: Vec<String>, origin: Value, chain: Option<String>) -> Option<AppResult<()>> {
     let thread = data.conn().ok().and_then(|c| threads::thread_of_session(&c, session).ok().flatten()).filter(|t| t.direction == "in")?;
     let state = app.state::<AppState>();
-    if data.conn().ok().and_then(|c| threads::chain_of_session(&c, session).ok().flatten().map(|chain| threads::chain_ended(&c, &chain))).unwrap_or(false) {
-        return Some(keep_quietly(app, data, &thread, &text, &files, &origin));
-    }
-    let spent = data.conn().ok().and_then(|c| threads::chain_of_session(&c, session).ok().flatten().filter(|chain| threads::chain_capped(&c, chain)).map(|chain| threads::chain_tokens(&c, &chain).unwrap_or(0))).unwrap_or(0);
-    if spent >= limits(data).engram_tokens {
-        return Some(keep_for_later(app, &state, data, &thread, &text, &files, &origin).await);
+    let chain = chain.filter(|c| !c.is_empty()).or_else(|| data.conn().ok().and_then(|c| threads::chain_of_session(&c, session).ok().flatten()));
+    if let Some(chain) = chain.as_deref() {
+        let (ended, spent) = data.conn().ok().map(|c| (threads::chain_ended(&c, chain), if threads::chain_capped(&c, chain) { threads::chain_tokens(&c, chain).unwrap_or(0) } else { 0 })).unwrap_or((false, 0));
+        if ended {
+            return Some(keep_quietly(app, data, &thread, &text, &files, &origin));
+        }
+        if spent >= limits(data).engram_tokens {
+            return Some(keep_for_later(app, &state, data, &thread, &text, &files, &origin).await);
+        }
     }
     let payload = json!({ "text": text, "files": files, "origin": origin });
-    Some(start_owner_turn(app, data, session, thread.specters.clone(), Origin::Work, payload).await.map_err(talk::failure))
+    Some(start_owner_turn(app, data, session, thread.specters.clone(), Origin::Work, payload, chain).await.map_err(talk::failure))
 }
 
 fn keep_quietly<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, thread: &Thread, text: &str, files: &[String], origin: &Value) -> AppResult<()> {
@@ -555,7 +562,7 @@ async fn deliver<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, tr
     for offer in &offered {
         let _ = super::offers::put_letter(&mut letter, offer);
     }
-    let ended = data.conn().ok().is_some_and(|c| threads::chain_ended(&c, &tracked.id));
+    let ended = data.conn().ok().is_some_and(|c| threads::chain_ended(&c, &threads::chain_of(&c, &tracked.id).unwrap_or_else(|| tracked.id.clone())));
     let silent = ended || (offered.is_empty() && (crate::chat::is_silent(&message.content) || (letter.head.text.trim().is_empty() && letter.files.is_empty())));
     let (voice, face) = with_desk(&data.profile_id, |d| d.asked.remove(&tracked.id)).unwrap_or((false, false));
     if !silent && !letter.head.text.trim().is_empty() && (voice || face) {
@@ -789,7 +796,7 @@ mod tests {
             assert!(!w.fake.seen("POST", "/v1/messages/{id}/replies").is_empty(), "the extra goes to the caller as part of the reply");
             w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [] }));
             w.fake.json("POST", collective_protocol::conversations::paths::TURNS, json!({ "price_micro": 0, "held_micro": 0 }));
-            wake(&handle, &w.owner.data, &session, "Hatırlatma zamanı".into(), Vec::new(), json!({ "kind": "trigger" })).await.unwrap().unwrap();
+            wake(&handle, &w.owner.data, &session, "Hatırlatma zamanı".into(), Vec::new(), json!({ "kind": "trigger" }), None).await.unwrap().unwrap();
             until("the owner's turn", || turns::sent().iter().any(|s| s.text == "Hatırlatma zamanı")).await;
             {
                 let conn = w.owner.data.conn().unwrap();
@@ -799,7 +806,7 @@ mod tests {
             }
             save_limits(&w.owner.data, &Limits { engram_tokens: 1, total_tokens: 2, ..Limits::default() }).unwrap();
             let before = w.fake.seen("POST", collective_protocol::conversations::paths::TURNS).len();
-            wake(&handle, &w.owner.data, &session, "Bir şey daha".into(), Vec::new(), json!({ "kind": "trigger" })).await.unwrap().unwrap();
+            wake(&handle, &w.owner.data, &session, "Bir şey daha".into(), Vec::new(), json!({ "kind": "trigger" }), None).await.unwrap().unwrap();
             assert!(w.fake.seen("POST", collective_protocol::conversations::paths::TURNS).len() > before, "a spent chain still tells the caller why it stopped");
             assert!(!turns::sent().iter().any(|s| s.text == "Bir şey daha"), "no turn runs on a spent chain");
             assert!(crate::chat::store::messages(&w.owner.data.conn().unwrap(), &session).unwrap().iter().any(|m| m.content.to_string().contains("Bir şey daha")), "the owner's words are kept in the chat for later");
