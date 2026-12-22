@@ -748,7 +748,7 @@ async fn offer_deliver<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, ar
     if let Err(e) = ctx.data.conn().map_err(|e| e.to_string()).and_then(|c| crate::collective::offers::begin_delivery(&c, &offer.id, &current.id, &reply_id).map_err(|e| e.to_string())) {
         return fail(e);
     }
-    let reply = match crate::collective::talk::reply_as(&me, &current.id, &key, &letter, reply_id).await {
+    let reply = match crate::collective::talk::reply_as(&me, &current.id, &key, &letter, reply_id, Some(&offer.id)).await {
         Ok(reply) => reply,
         Err(e) => {
             return fail(match crate::collective::talk::code_of(&e) {

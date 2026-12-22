@@ -327,6 +327,12 @@ pub enum Recorded {
 }
 
 pub async fn record_delivery(me: &Me, data: &UserData, delivery: &Delivery) -> Recorded {
+    if let Ok(conn) = data.conn() {
+        if get(&conn, &delivery.offer).ok().flatten().is_some_and(|k| k.state == OfferState::Delivered && k.delivered_reply.as_deref() == Some(delivery.reply.as_str())) {
+            let _ = end_delivery(&conn, &delivery.offer);
+            return Recorded::Done;
+        }
+    }
     let told = deliver_on_server(me, &delivery.offer, &OfferDeliver { message: delivery.message.clone(), reply: delivery.reply.clone() }).await;
     let Ok(conn) = data.conn() else { return Recorded::Waiting };
     match told {

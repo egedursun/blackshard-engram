@@ -176,6 +176,8 @@ pub struct Inbox {
 pub struct ReplyStart {
     pub id: String,
     pub bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivers: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -282,6 +284,24 @@ mod tests {
         let work = serde_json::to_value(Happened::Began { origin: Origin::Work, specters: vec!["bond".into()] }).unwrap();
         assert_eq!((work["kind"].as_str(), work["origin"]["origin"].as_str()), (Some("began"), Some("work")));
         assert_eq!(serde_json::from_value::<DropReason>(serde_json::json!("balance")).unwrap(), DropReason::Balance);
+    }
+
+    #[test]
+    fn a_delivery_reply_names_its_offer_and_older_sides_read_it_as_a_plain_reply() {
+        let plain = ReplyStart { id: "a".repeat(32), bytes: 5, delivers: None };
+        assert_eq!(serde_json::to_value(&plain).unwrap(), serde_json::json!({ "id": "a".repeat(32), "bytes": 5 }), "a plain reply looks as it always did");
+        let delivery = ReplyStart { delivers: Some("b".repeat(32)), ..plain.clone() };
+        let wire = serde_json::to_value(&delivery).unwrap();
+        assert_eq!(wire["delivers"], serde_json::json!("b".repeat(32)));
+        assert_eq!(serde_json::from_value::<ReplyStart>(wire.clone()).unwrap(), delivery);
+        assert_eq!(serde_json::from_value::<ReplyStart>(serde_json::json!({ "id": "a".repeat(32), "bytes": 5 })).unwrap(), plain, "an older app's reply has no offer");
+        #[derive(Deserialize)]
+        struct Older {
+            id: String,
+            bytes: u64,
+        }
+        let older: Older = serde_json::from_value(wire).unwrap();
+        assert_eq!((older.id.len(), older.bytes), (32, 5), "an older server ignores the field");
     }
 
     #[test]

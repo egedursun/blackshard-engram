@@ -138,15 +138,15 @@ pub async fn requeue(me: &Me, message: &str) -> Result<(), Fail> {
 }
 
 pub async fn reply(me: &Me, message: &str, caller_key: &str, letter: &Letter) -> Result<String, Fail> {
-    reply_as(me, message, caller_key, letter, new_id()).await
+    reply_as(me, message, caller_key, letter, new_id(), None).await
 }
 
-pub async fn reply_as(me: &Me, message: &str, caller_key: &str, letter: &Letter, reply: String) -> Result<String, Fail> {
+pub async fn reply_as(me: &Me, message: &str, caller_key: &str, letter: &Letter, reply: String, delivers: Option<&str>) -> Result<String, Fail> {
     let to = letters::verifying_key(caller_key).map_err(|e| Fail::App(AppError::Validation(e)))?;
     let plain = letter.signed(&me.key, &reply).encode().map_err(|e| Fail::App(AppError::Validation(e)))?;
     let sealed = letters::seal(&me.key, &to, &reply, &plain).map_err(|e| Fail::App(AppError::Internal(e)))?;
     let client = Client::new()?;
-    let _: ReplyStarted = client.signed(&me.signer(), Method::POST, &paths::replies(message), Some(&ReplyStart { id: reply.clone(), bytes: sealed.len() as u64 })).await?;
+    let _: ReplyStarted = client.signed(&me.signer(), Method::POST, &paths::replies(message), Some(&ReplyStart { id: reply.clone(), bytes: sealed.len() as u64, delivers: delivers.map(str::to_string) })).await?;
     upload(&client, me, &sealed, |n| paths::reply_part(message, &reply, n)).await?;
     client.signed_raw(&me.signer(), Method::POST, &paths::reply_sealed(message, &reply), Vec::new(), false).await?;
     Ok(reply)
