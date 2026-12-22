@@ -143,6 +143,7 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
     let (width, height) = size(orientation);
     let seed = seed();
     let job = id.clone();
+    let _track = crate::serve::feed::track(&job, &ctx.data.profile_id, ctx.caller.work_session().as_deref(), "draw");
     let handle = app.clone();
     let prompt_owned = prompt.to_string();
     let target = output.clone();

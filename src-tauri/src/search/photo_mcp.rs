@@ -1081,7 +1081,18 @@ impl PhotoTools {
         if name == crate::tools::pages::RESULT_PAGE {
             return crate::tools::pages::call(&arguments, dir.as_deref());
         }
-        crate::tools::pages::page(self.invoke_once(name, arguments).await, dir.as_deref())
+        let hooked = match (self.service.active_data(), self.caller.as_ref()) {
+            (Some(data), Some(caller)) => crate::tools::hook::hub_of(&data.profile_id).map(|hub| (hub, data, caller.clone())),
+            _ => None,
+        };
+        let result = match hooked {
+            Some((hub, data, caller)) => {
+                let shown = arguments.clone();
+                crate::tools::hook::around_any(&hub, &data, &caller, name, &shown, self.invoke_once(name, arguments)).await
+            }
+            None => self.invoke_once(name, arguments).await,
+        };
+        crate::tools::pages::page(result, dir.as_deref())
     }
 
     async fn invoke_once(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {

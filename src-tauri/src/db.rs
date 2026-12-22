@@ -1656,6 +1656,33 @@ const MIGRATIONS: &[(i64, &str)] = &[
     DELETE FROM settings WHERE key = 'collective.offers.since';
     ",
 ),
+(
+    57,
+    "
+    ALTER TABLE agent_helper_runs ADD COLUMN parent TEXT;
+    ALTER TABLE agent_triggers ADD COLUMN key_id TEXT;
+    CREATE TABLE agent_helper_messages (
+        id          TEXT    PRIMARY KEY,
+        run_id      TEXT    NOT NULL,
+        idx         INTEGER NOT NULL,
+        session_id  TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        text        TEXT    NOT NULL,
+        created_at  INTEGER NOT NULL,
+        delivered   INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX idx_agent_helper_messages_run ON agent_helper_messages(run_id, delivered);
+    CREATE INDEX idx_agent_helper_messages_session ON agent_helper_messages(session_id, created_at);
+    CREATE TABLE agent_proactive_runs (
+        id           TEXT    PRIMARY KEY,
+        started_at   INTEGER NOT NULL,
+        finished_at  INTEGER,
+        status       TEXT    NOT NULL CHECK (status IN ('running', 'spoke', 'silent', 'error')),
+        error        TEXT,
+        checks       TEXT    NOT NULL DEFAULT '[]'
+    );
+    CREATE INDEX idx_agent_proactive_runs_started ON agent_proactive_runs(started_at);
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

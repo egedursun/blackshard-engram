@@ -846,10 +846,17 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
             input.history = engine::render_history(&history);
         }
         let mut forgotten: Vec<(String, String)> = Vec::new();
+        let asked_origin: Option<String> = ctx.data.conn().ok().and_then(|c| c.query_row("SELECT CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.kind') END FROM chat_messages WHERE session_id = ?1 AND role = 'user' AND seq < ?2 ORDER BY seq DESC LIMIT 1", rusqlite::params![session, assistant.seq], |r| r.get(0)).ok().flatten());
+        let begin = crate::tools::hook::Begin { scope: format!("chat:{session}"), source: if asked_origin.as_deref() == Some("trigger") { "trigger" } else { "chat" }, key: None, conversation: Some(&session), metadata: None, helper: None, owner: None, run: None };
+        let (hook_note, job) = crate::tools::hook::begin(&ctx.data, begin).await;
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
             Ok(prompt) => {
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: hidden_note(&recalled, &inner.tail, &style) };
+                let mut reminder = hidden_note(&recalled, &inner.tail, &style);
+                if let Some(note) = &hook_note {
+                    reminder = format!("{reminder}\n\n{note}");
+                }
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
@@ -919,6 +926,9 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
             crate::agent::summary::after_turn(&ctx.app, &ctx.data, &session);
         }
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
+        if let Some(job) = job {
+            job.end(&reply, crate::tools::hook::ending(&outcome, ctx.settings.max_turns));
+        }
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::outgoing::after_reply_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::incoming::count_usage(&ctx.data, &session, message.usage.as_ref());

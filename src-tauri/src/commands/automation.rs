@@ -241,6 +241,12 @@ pub async fn proactive_conversations(state: State<'_, AppState>, offset: usize, 
 }
 
 #[crate::command]
+pub async fn proactive_runs(state: State<'_, AppState>, offset: usize, limit: usize) -> AppResult<proactive::RunPage> {
+    let tenant = state.active_data()?;
+    blocking(move || proactive::runs(&tenant, offset, limit)).await
+}
+
+#[crate::command]
 pub async fn proactive_save<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, settings: proactive::Settings) -> AppResult<proactive::View> {
     let tenant = state.active_data()?;
     let view = blocking(move || {

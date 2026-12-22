@@ -1173,6 +1173,7 @@ export const chat = {
     web_fetch: "Sayfayı okudu",
   },
   tools: {
+    hook: { label: "Araç kancası", body: "Açıksa BlackShard her işin başında ve sonunda, her araç çalışmadan önce ve bittiğinde, bir onay beklerken ve karara bağlandığında bu sunucuya haber verir; araç, sunucunun “çalıştır” cevabını bekler ya da sunucu nedenini söyleyerek reddedebilir. Bir oyun dünyası gibi klonu gösteren uygulamalar için. Obsidian Collective'den gelen konuşmalarda hiç haber gitmez.", sees: "Bu sunucu her aracın girdisini ve sonucunu görür. Yalnızca güvendiğin bir uygulama için aç." },
     inSpecters: { label: "Specter konuşmalarında da", body: "Açıksa çalışma alanı açık bir Specter'la konuşanlar da bu sunucunun araçlarını kullanabilir; sunucunun erişebildiği her şey onlara açılır. Çalışma alanı kapalı Specter'larda etkisi yoktur." },
     specterBanner: (name: string) => `${name} seçiliyken soluk görünen araçlar kapalı. Ayarların değişmez; Varsayılan'a dönünce her şey kaldığı yerden çalışır.`,
     payLimit: {

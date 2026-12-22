@@ -308,6 +308,18 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
       )}
 
       {!server.builtin && (
+        <div className="mx-3.5 mb-3 flex items-start gap-3 rounded-lg bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/50">
+          <Plug className="mt-0.5 size-4 shrink-0 text-brand-cyan" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[12.5px] font-medium text-foreground/90">{L.hook.label}</p>
+            <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">{L.hook.body}</p>
+            {server.hook && <p className="mt-1.5 text-[11.5px] leading-4 font-medium text-warning">{L.hook.sees}</p>}
+          </div>
+          <Toggle checked={server.hook} onChange={(on) => void run("hook", () => tools.setHook(server.id, on))} label={L.hook.label} hideLabel disabled={busy !== null} className="mt-0.5" />
+        </div>
+      )}
+
+      {!server.builtin && (
         <div className="flex flex-wrap items-center gap-1 border-t border-border/50 px-2.5 py-1.5">
           {onEdit && (
             <Button variant="ghost" size="sm" onClick={onEdit} disabled={busy !== null}>

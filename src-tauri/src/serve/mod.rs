@@ -1,4 +1,11 @@
 mod files;
+pub mod feed;
+pub mod live;
+pub mod rest;
+pub mod slots;
+pub mod surface;
+#[cfg(test)]
+mod surface_tests;
 pub mod mcp;
 pub mod openai;
 pub mod stdio;
@@ -21,7 +28,7 @@ use axum::Router;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
-use tokio::sync::{mpsc, oneshot, Semaphore};
+use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::engine::TurnEvent;
@@ -35,8 +42,7 @@ use store::{Access, Limiter, McpMode};
 pub use store::{Config, CreatedKey, KeyLimits, KeyView};
 
 pub const STATUS_EVENT: &str = "serve://status";
-const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
-const MAX_CONCURRENT: usize = crate::rules::LOCAL.concurrent_turns as usize;
+const MAX_BODY_BYTES: usize = crate::rules::LOCAL.serve_body_mb as usize * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -94,7 +100,7 @@ struct Ctx<R: tauri::Runtime = tauri::Wry> {
     owner: String,
     stats: Arc<Stats>,
     cancel: CancellationToken,
-    slots: Arc<Semaphore>,
+    slots: Arc<slots::Slots>,
     limiter: Arc<Limiter>,
     port: u16,
 }
@@ -236,7 +242,7 @@ impl Server {
             owner: owner.clone(),
             stats: Arc::clone(&stats),
             cancel: cancel.clone(),
-            slots: Arc::new(Semaphore::new(MAX_CONCURRENT)),
+            slots: slots::Slots::standard(),
             limiter: Arc::clone(&limiter),
             port: config.port,
         };
@@ -317,7 +323,7 @@ impl Server {
 fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) -> Router {
     let mut router = base;
     if config.openai {
-        router = router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/files/{name}", get(files::file::<R>));
+        router = rest::routes(router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/files/{name}", get(files::file::<R>)));
     }
     if config.mcp {
         let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token());
@@ -441,6 +447,7 @@ async fn models<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap
 
 struct Prepared<R: tauri::Runtime = tauri::Wry> {
     spec: crate::chat::api::TurnSpec,
+    job: Option<crate::tools::hook::JobGuard>,
     keep: Option<KeySpeaker<R>>,
     made: Arc<crate::agent::SpeakerCell>,
     data: Arc<crate::user_data::UserData>,
@@ -501,6 +508,7 @@ fn incoming(images: Vec<openai::Image>, audios: Vec<openai::Audio>, files: Vec<o
 
 async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: &str) -> Result<Prepared<R>, RequestError> {
     let state = ctx.app.state::<AppState>();
+    let metadata = parsed.metadata.clone();
     let settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
     if settings.provider != Provider::Api {
         return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
@@ -543,6 +551,15 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     if let Some(keep) = keep.as_mut() {
         keep.sent = received.kept.iter().map(|a| a.id.clone()).collect();
     }
+    let scope = format!("api:{}", crate::chat::store::new_id());
+    speaker.set_job(Some(scope.clone()));
+    let work_session = speaker.work();
+    let begin = crate::tools::hook::Begin { scope, source: "api", key: Some(key), conversation: work_session.as_deref(), metadata, helper: None, owner: None, run: None };
+    let (hook_note, job) = crate::tools::hook::begin(&data, begin).await;
+    let mut reminder = crate::chat::hidden_note(&recalled, &inner.tail, &style);
+    if let Some(note) = &hook_note {
+        reminder = format!("{reminder}\n\n{note}");
+    }
     let spec = crate::chat::api::TurnSpec {
         endpoint,
         model,
@@ -551,13 +568,13 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
         system_prompt,
         history: parsed.history,
         input: crate::chat::TurnInput { text: received.text, images: received.images, history: None },
-        reminder: crate::chat::hidden_note(&recalled, &inner.tail, &style),
+        reminder,
         tools,
         max_turns: settings.max_turns,
         context_tokens: settings.context_tokens,
         options: crate::chat::api::TurnOptions { max_output_tokens: options.max_tokens, sampling: options.sampling },
     };
-    Ok(Prepared { spec, keep, made: speaker, data })
+    Ok(Prepared { spec, job, keep, made: speaker, data })
 }
 
 struct Activity<R: tauri::Runtime = tauri::Wry>(Arc<Stats>, AppHandle<R>);
@@ -583,6 +600,23 @@ impl<R: tauri::Runtime> Drop for Activity<R> {
         }
         crate::alerts::emit_all(&self.1, STATUS_EVENT, ());
     }
+}
+
+fn keep_exchange<R: tauri::Runtime>(app: &AppHandle<R>, data: &crate::user_data::UserData, key: &str, speaker: Option<&str>, asked: &str, reply: &str) {
+    let Ok(conn) = data.conn() else { return };
+    if !store::key_keeps(&conn, key).unwrap_or(false) || asked.trim().is_empty() {
+        return;
+    }
+    let Ok(session) = store::work_session(&conn, key, speaker, now_ms()) else { return };
+    let said = serde_json::json!({ "text": asked });
+    let answered = serde_json::json!({ "blocks": [{ "type": "text", "text": reply }] });
+    let message = |role: &str, content: &Value, provider: Option<&str>| crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &session, role, content, status: "done", parent_session: None, model: None, provider, now: now_ms() });
+    let (Ok(user), Ok(assistant)) = (message("user", &said, None), message("assistant", &answered, Some("api"))) else { return };
+    let _ = crate::chat::store::touch_session(&conn, &session, now_ms());
+    drop(conn);
+    crate::chat::emit(app, &data.profile_id, &user);
+    crate::chat::emit(app, &data.profile_id, &assistant);
+    crate::alerts::emit_for(app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
 }
 
 fn rejects_sampling(error: Option<&str>) -> bool {
@@ -626,7 +660,8 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
     }
     let stream = parsed.stream;
     let include_usage = parsed.include_usage;
-    let Ok(permit) = Arc::clone(&ctx.slots).acquire_owned().await else {
+    let asked = parsed.text.clone();
+    let Some(permit) = slots::Lease::take(&ctx.slots, &key).await else {
         return error_response(&unavailable(crate::t!("core.serve.stopped")));
     };
     let activity = Activity::begin(&ctx.stats, &ctx.app);
@@ -638,11 +673,13 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
     let created = now_ms() / 1000;
     let token = ctx.cancel.child_token();
     prepared.made.set_stop(Some(token.clone()));
+    prepared.made.set_lease(Some(Arc::clone(&permit)));
     let made = Arc::clone(&prepared.made);
     let prepared_data = Arc::clone(&prepared.data);
     if !stream {
         let mut answer: openai::Answer;
         let keep = prepared.keep;
+        let job = prepared.job;
         let mut spec = prepared.spec;
         let outcome = loop {
             answer = openai::Answer::default();
@@ -656,6 +693,10 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
             }
             break outcome;
         };
+        if let Some(job) = &job {
+            job.end(&answer.finish().0, crate::tools::hook::ending(&outcome, spec.max_turns));
+        }
+        drop(job);
         if let Some(keep) = &keep {
             keep.persist();
         }
@@ -665,17 +706,30 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
             return error_response(&failure(outcome.error));
         }
         let (text, _) = answer.finish();
+        keep_exchange(&ctx.app, &prepared_data, &key, made.get().as_deref(), &asked, &text);
         let text = format!("{text}{}", files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written()));
         return json_response(StatusCode::OK, &openai::completion(&id, created, &text, openai::usage(outcome.usage.as_ref())));
     }
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
     let data_event = |v: Value| Event::default().data(v.to_string());
     let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "role": "assistant", "content": "" }), None)));
+    let gone = tx.clone();
+    let stopper = token.clone();
+    let finished = CancellationToken::new();
+    let settled = finished.clone();
     tauri::async_runtime::spawn(async move {
+        tokio::select! {
+            _ = gone.closed() => stopper.cancel(),
+            _ = settled.cancelled() => {}
+        }
+    });
+    tauri::async_runtime::spawn(async move {
+        let _finished = finished.drop_guard();
         let _permit = permit;
         let _activity = activity;
         let mut answer: openai::Answer;
         let keep = prepared.keep;
+        let job = prepared.job;
         let mut spec = prepared.spec;
         let outcome = loop {
             answer = openai::Answer::default();
@@ -698,11 +752,17 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
             }
             break outcome;
         };
+        if let Some(job) = &job {
+            job.end(&answer.finish().0, crate::tools::hook::ending(&outcome, spec.max_turns));
+        }
+        drop(job);
         if let Some(keep) = &keep {
             keep.persist();
         }
         if outcome.ok {
-            if let (_, Some(rest)) = answer.finish() {
+            let (full, rest) = answer.finish();
+            keep_exchange(&ctx.app, &prepared_data, &key, made.get().as_deref(), &asked, &full);
+            if let Some(rest) = rest {
                 let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": rest }), None)));
             }
             let links = files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written());
@@ -719,13 +779,13 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
         let _ = tx.send(Event::default().data("[DONE]"));
     });
     let events = futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|e| (Ok::<Event, Infallible>(e), rx)) });
-    Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(10)).text("keep-alive")).into_response()
+    Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)).text("keep-alive")).into_response()
 }
 
 #[cfg(test)]
 pub(crate) async fn serve_for_test<R: tauri::Runtime>(app: AppHandle<R>, data: &crate::user_data::UserData) -> (String, String) {
     let secret = store::create_key(&data.conn().unwrap(), "Test istemcisi", store::KeyLimits { rate_limit: None, expires_at: None }, now_ms()).unwrap().secret;
-    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: Arc::new(Semaphore::new(MAX_CONCURRENT)), limiter: Arc::default(), port: 7911 };
+    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911 };
     let router = routes(Router::new(), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -813,7 +873,7 @@ S(('127.0.0.1', port), H).serve_forever()
 
         async fn serve(p: testkit::Profile, config: Config) -> Served {
             let app = p.app();
-            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: Arc::new(Semaphore::new(MAX_CONCURRENT)), limiter: Arc::default(), port: 7911 };
+            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911 };
             let router = routes(Router::new(), config, ctx);
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());

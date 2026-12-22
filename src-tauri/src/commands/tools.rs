@@ -52,6 +52,11 @@ pub async fn tools_set_in_specters(state: State<'_, AppState>, id: String, on: b
 }
 
 #[crate::command]
+pub async fn tools_set_hook(state: State<'_, AppState>, id: String, on: bool) -> AppResult<Vec<ServerView>> {
+    change_and_list(&state, move |hub, tenant| hub.set_hook(tenant, &id, on)).await
+}
+
+#[crate::command]
 pub async fn tools_set_tool(state: State<'_, AppState>, id: String, tool: String, enabled: bool) -> AppResult<Vec<ServerView>> {
     change_and_list(&state, move |hub, tenant| hub.set_tool(tenant, &id, &tool, enabled)).await
 }

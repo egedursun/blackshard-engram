@@ -214,7 +214,7 @@ impl Bridge {
                 Ok(response) if matches!(response.status().as_u16(), 404 | 405) => return,
                 _ => {}
             }
-            tokio::time::sleep(Duration::from_secs(2)).await;
+            tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.bridge_retry_seconds as u64)).await;
         }
     }
 }
@@ -231,7 +231,7 @@ pub fn run() -> i32 {
         eprintln!("{}", crate::t!("core.serve.bridge_no_key"));
     }
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return 1 };
-    let Ok(client) = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(5)).build() else { return 1 };
+    let Ok(client) = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(crate::rules::LOCAL.bridge_connect_seconds as u64)).build() else { return 1 };
     let bridge = Arc::new(Bridge { client, url, key, session: Mutex::new(Session::default()), out: Mutex::new(Box::new(std::io::stdout())) });
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
     std::thread::spawn(move || {
@@ -303,7 +303,7 @@ impl Relay {
         self.lines().get(before).cloned()
     }
 
-    fn lines(&self) -> Vec<Value> {
+    pub(crate) fn lines(&self) -> Vec<Value> {
         String::from_utf8_lossy(&self.out.0.lock().unwrap()).lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
     }
 }

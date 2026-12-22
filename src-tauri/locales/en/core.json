@@ -566,7 +566,10 @@
     "server_start_failed": "Couldn't start the tool server: {error}",
     "saved_server_missing": "The saved server couldn't be found.",
     "login_remote_only": "Sign-in is only available for remote servers.",
-    "login_interrupted": "Sign-in didn't finish."
+    "login_interrupted": "Sign-in didn't finish.",
+    "hook": {
+      "refused": "{server}, the app connected to this clone, did not let {tool} run: {reason}. Tell the person or try another way."
+    }
   },
   "registry": {
     "secrets_unreadable": "This server's saved secrets couldn't be read; enter the keys again. Details: {detail}",
@@ -788,7 +791,26 @@
     "file_failed": "The file sent couldn't be taken in: {error}",
     "file_not_found": "File not found.",
     "work_title": "{name} · connection",
-    "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port."
+    "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port.",
+    "surface": {
+      "conversation_missing": "There is no such conversation, or this key may not see it.",
+      "bad_tab": "tab must be own, out, in or all.",
+      "busy": "Your digital clone is still answering in this conversation; wait for the answer, then write again.",
+      "approvals_note": "These wait for the person's decision in BlackShard. They can be seen here but only the person can allow or deny them, in the app.",
+      "question_missing": "There is no such question waiting, or this key may not see it.",
+      "bad_answer": "answers needs one answer per question, each with choices from its options or an other text.",
+      "unknown_kind": "Unknown list: {kind}."
+    },
+    "live": {
+      "events": "Live events",
+      "chats": "Conversations",
+      "read": "Read a conversation",
+      "send": "Write to the clone",
+      "approvals": "Waiting approvals",
+      "questions": "Waiting questions",
+      "answer": "Answer a question",
+      "proactive": "Writing first: status"
+    }
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
@@ -888,7 +910,8 @@
       "stop": "Stop helpers",
       "message": "Message a helper",
       "list": "List helpers",
-      "status": "Helper status"
+      "status": "Helper status",
+      "parent": "Message the clone that started it"
     },
     "no_report": "The helper finished without a report.",
     "stopped": "The helper was stopped.",

@@ -566,7 +566,10 @@
     "server_start_failed": "Araç sunucusu başlatılamadı: {error}",
     "saved_server_missing": "Kaydedilen sunucu bulunamadı.",
     "login_remote_only": "Yalnızca uzak sunucular için giriş yapılabilir.",
-    "login_interrupted": "Giriş yarıda kaldı."
+    "login_interrupted": "Giriş yarıda kaldı.",
+    "hook": {
+      "refused": "Bu klona bağlı uygulama {server}, {tool} aracının çalışmasına izin vermedi: {reason}. Kişiye söyle ya da başka bir yol dene."
+    }
   },
   "registry": {
     "secrets_unreadable": "Bu sunucunun kayıtlı gizli değerleri okunamadı; anahtarları yeniden gir. Ayrıntı: {detail}",
@@ -788,7 +791,26 @@
     "file_failed": "Gönderilen dosya alınamadı: {error}",
     "file_not_found": "Dosya bulunamadı.",
     "work_title": "{name} · bağlantı",
-    "port_taken_by_profile": "{port} numaralı bağlantı noktasını {profile} profili kullanıyor. Farklı bir bağlantı noktası seç."
+    "port_taken_by_profile": "{port} numaralı bağlantı noktasını {profile} profili kullanıyor. Farklı bir bağlantı noktası seç.",
+    "surface": {
+      "conversation_missing": "Böyle bir sohbet yok ya da bu anahtar onu göremiyor.",
+      "bad_tab": "tab own, out, in ya da all olmalı.",
+      "busy": "Dijital klonun bu sohbette hâlâ cevap veriyor; cevabı bekle, sonra yeniden yaz.",
+      "approvals_note": "Bunlar BlackShard'da kişinin kararını bekliyor. Burada görülebilir ama izin vermek ya da reddetmek yalnızca kişinin elinde, uygulamada.",
+      "question_missing": "Bekleyen böyle bir soru yok ya da bu anahtar onu göremiyor.",
+      "bad_answer": "answers her soru için bir cevap ister: seçeneklerinden seçimler ya da bir other metni.",
+      "unknown_kind": "Bilinmeyen liste: {kind}."
+    },
+    "live": {
+      "events": "Canlı olaylar",
+      "chats": "Sohbetler",
+      "read": "Sohbeti oku",
+      "send": "Klona yaz",
+      "approvals": "Bekleyen onaylar",
+      "questions": "Bekleyen sorular",
+      "answer": "Soruyu cevapla",
+      "proactive": "Önce yazma: durum"
+    }
   },
   "engrave": {
     "model_unavailable": "Modele ulaşılamıyor. Bağlantını kontrol edip devam ettir.",
@@ -888,7 +910,8 @@
       "stop": "Yardımcıları durdur",
       "message": "Yardımcıya yaz",
       "list": "Yardımcıları listele",
-      "status": "Yardımcıların durumu"
+      "status": "Yardımcıların durumu",
+      "parent": "Başlatan klona yaz"
     },
     "no_report": "Yardımcı bir rapor bırakmadan bitti.",
     "stopped": "Yardımcı durduruldu.",

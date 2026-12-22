@@ -107,7 +107,7 @@ pub fn allowed(caller: &Caller, name: &str) -> bool {
     match name {
         SENT => true,
         ASK => matches!(caller, Caller::Chat(_)),
-        SILENT => !matches!(caller, Caller::Mcp(_)),
+        SILENT => true,
         PROACTIVE => !matches!(caller, Caller::Agent(..)),
         REACH => true,
         _ => false,

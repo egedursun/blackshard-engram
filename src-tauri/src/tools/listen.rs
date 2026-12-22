@@ -68,7 +68,13 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallTool
     if let Some(record) = kept.as_ref().filter(|r| r.heard.as_deref() == Some("ready")) {
         return CallToolResult::success(vec![Content::text(with_notice(&record.content))]);
     }
-    match hear_file(app, &path).await {
+    let job = crate::chat::store::new_id();
+    let conversation = ctx.caller.work_session();
+    let stage = |name: &str, value: f64| crate::serve::feed::progress(app, &ctx.data.profile_id, conversation.as_deref(), LISTEN, &job, name, value);
+    stage("listening", 0.0);
+    let heard = hear_file(app, &path).await;
+    stage(if heard.is_ok() { "done" } else { "failed" }, 1.0);
+    match heard {
         Ok((text, duration_ms)) => {
             if let (Some(record), Ok(conn)) = (&kept, ctx.data.conn()) {
                 if crate::agent::save_hearing(&conn, &record.id, Some((&text, duration_ms)), crate::commands::now_ms()).is_ok() {

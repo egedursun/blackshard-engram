@@ -144,6 +144,41 @@ export interface ProactiveConversationPage {
   nextOffset: number | null;
 }
 
+export interface ProactiveStep {
+  type: "tool" | "text" | "note";
+  id?: string;
+  name?: string;
+  input?: unknown;
+  status?: "running" | "done" | "error";
+  result?: string;
+  text?: string;
+}
+
+export interface ProactiveCheck {
+  person: string | null;
+  sessionId: string | null;
+  status: "running" | "spoke" | "silent" | "error" | "busy";
+  blocks: ProactiveStep[];
+  text: string | null;
+  reason: string | null;
+  error: string | null;
+}
+
+export interface ProactiveRun {
+  id: string;
+  startedAt: number;
+  finishedAt: number | null;
+  status: "running" | "spoke" | "silent" | "error";
+  error: string | null;
+  checks: ProactiveCheck[];
+}
+
+export interface ProactiveRunPage {
+  items: ProactiveRun[];
+  total: number;
+  nextOffset: number | null;
+}
+
 export interface ProactiveConversation {
   sessionId: string;
   person: string | null;
@@ -349,4 +384,6 @@ export const automationApi = {
   innerDelete: (id: string) => call<ProactiveView>("proactive_inner_delete", { id }),
   onProactiveChanged: (handler: () => void) => subscribe<null>("proactive://changed", handler),
   proactiveConversations: (offset: number, limit: number) => call<ProactiveConversationPage>("proactive_conversations", { offset, limit }),
+  proactiveRuns: (offset: number, limit: number) => call<ProactiveRunPage>("proactive_runs", { offset, limit }),
+  onProactiveRun: (handler: (run: ProactiveRun) => void) => subscribe<ProactiveRun>("proactive://run", handler),
 };

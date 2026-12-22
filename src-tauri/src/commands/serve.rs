@@ -61,6 +61,17 @@ pub async fn serve_key_set_person(app: tauri::AppHandle, state: State<'_, AppSta
 }
 
 #[crate::command]
+pub async fn serve_key_set_keep(app: tauri::AppHandle, state: State<'_, AppState>, id: String, keep: bool) -> AppResult<KeyView> {
+    let data = state.active_data()?;
+    let key = {
+        let conn = data.conn()?;
+        store::set_key_keep(&conn, &id, keep)?
+    };
+    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
+    Ok(key)
+}
+
+#[crate::command]
 pub async fn serve_key_revoke(state: State<'_, AppState>, id: String) -> AppResult<Vec<KeyView>> {
     let data = state.active_data()?;
     let conn = data.conn()?;

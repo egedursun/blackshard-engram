@@ -62,6 +62,7 @@ pub fn shown<R: Runtime>(app: &AppHandle<R>, profile: &str) -> bool {
 
 pub fn emit_shown<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile: &str, event: &str, payload: S) {
     crate::mobile::forward(Some(profile), event, &payload);
+    crate::serve::feed::tap(app, Some(profile), event, &payload);
     if shown(app, profile) {
         use tauri::Emitter;
         let _ = app.emit(event, payload);
@@ -70,6 +71,7 @@ pub fn emit_shown<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile:
 
 pub fn emit_for<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile: &str, event: &str, payload: S) {
     crate::mobile::forward(Some(profile), event, &payload);
+    crate::serve::feed::tap(app, Some(profile), event, &payload);
     use tauri::Emitter;
     let _ = app.emit(event, payload);
 }
@@ -81,6 +83,7 @@ pub fn emit_desktop<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event:
 
 pub fn emit_all<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
     crate::mobile::forward(None, event, &payload);
+    crate::serve::feed::tap(app, None, event, &payload);
     use tauri::Emitter;
     let _ = app.emit(event, payload);
 }

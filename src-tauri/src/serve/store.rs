@@ -7,10 +7,10 @@ use crate::error::{AppError, AppResult};
 
 const CONFIG_KEY: &str = "serve.config";
 const KEYS_KEY: &str = "serve.keys";
-pub const DEFAULT_PORT: u16 = 7731;
+pub const DEFAULT_PORT: u16 = crate::rules::LOCAL.serve_port as u16;
 const KEY_PREFIX: &str = "bsk_";
-const MAX_NAME_CHARS: usize = 60;
-pub const MAX_RATE_LIMIT: u32 = 10_000;
+const MAX_NAME_CHARS: usize = crate::rules::LOCAL.key_name_chars as usize;
+pub const MAX_RATE_LIMIT: u32 = crate::rules::LOCAL.key_rate_limit_max as u32;
 use collective_protocol::rules::MINUTE_MS;
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -64,6 +64,8 @@ struct StoredKey {
     speaker: Option<String>,
     #[serde(default)]
     person: Option<String>,
+    #[serde(default)]
+    keep: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -97,6 +99,7 @@ pub struct KeyView {
     pub rate_limit: Option<u32>,
     pub speaker: Option<String>,
     pub person_id: Option<String>,
+    pub keep: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,7 +125,7 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 }
 
 fn view(k: &StoredKey) -> KeyView {
-    KeyView { id: k.id.clone(), name: k.name.clone(), hint: k.hint.clone(), created_at: k.created_at, last_used_at: k.last_used_at, expires_at: k.expires_at, rate_limit: k.rate_limit, speaker: k.speaker.clone(), person_id: k.person.clone() }
+    KeyView { id: k.id.clone(), name: k.name.clone(), hint: k.hint.clone(), created_at: k.created_at, last_used_at: k.last_used_at, expires_at: k.expires_at, rate_limit: k.rate_limit, speaker: k.speaker.clone(), person_id: k.person.clone(), keep: k.keep }
 }
 
 pub fn load_config(conn: &Connection) -> AppResult<Config> {
@@ -171,7 +174,7 @@ pub fn create_key(conn: &Connection, name: &str, limits: KeyLimits, now: i64) ->
     OsRng.fill_bytes(&mut raw);
     let secret = format!("{KEY_PREFIX}{}", hex::encode(raw));
     let hint = format!("{KEY_PREFIX}…{}", &secret[secret.len() - 4..]);
-    let stored = StoredKey { id: crate::chat::store::new_id(), name, hash: hash(&secret), hint, created_at: now, last_used_at: None, expires_at: limits.expires_at, rate_limit: limits.rate_limit, speaker: None, person: None };
+    let stored = StoredKey { id: crate::chat::store::new_id(), name, hash: hash(&secret), hint, created_at: now, last_used_at: None, expires_at: limits.expires_at, rate_limit: limits.rate_limit, speaker: None, person: None, keep: false };
     keys.push(stored.clone());
     save_keys(conn, &keys)?;
     Ok(CreatedKey { key: view(&stored), secret })
@@ -265,6 +268,19 @@ pub fn scoped_person(conn: &Connection, speaker: &str) -> AppResult<Option<Optio
         let scope = scope_of(&k.id, &k.name);
         speaker.len() > scope.len() && speaker.ends_with(&scope)
     }).map(|k| k.person))
+}
+
+pub fn set_key_keep(conn: &Connection, id: &str, keep: bool) -> AppResult<KeyView> {
+    let mut keys = load_keys(conn)?;
+    let key = keys.iter_mut().find(|k| k.id == id).ok_or_else(|| AppError::Validation(crate::t!("core.serve.key_not_found")))?;
+    key.keep = keep;
+    let updated = view(key);
+    save_keys(conn, &keys)?;
+    Ok(updated)
+}
+
+pub fn key_keeps(conn: &Connection, id: &str) -> AppResult<bool> {
+    Ok(load_keys(conn)?.into_iter().find(|k| k.id == id).is_some_and(|k| k.keep))
 }
 
 pub fn set_key_person(conn: &Connection, id: &str, person: Option<&str>) -> AppResult<KeyView> {

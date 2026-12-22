@@ -4,10 +4,10 @@ use serde_json::{json, Value};
 use crate::chat::engine::TurnEvent;
 
 pub const MODEL_ID: &str = "blackshard";
-pub const MAX_IMAGES: usize = 10;
+pub const MAX_IMAGES: usize = crate::rules::LOCAL.api_max_images as usize;
 pub const AUDIO_FORMATS: [&str; 8] = ["wav", "mp3", "m4a", "aac", "flac", "ogg", "opus", "webm"];
-pub const MAX_FILES: usize = 10;
-const STREAM_AFTER_CHARS: usize = 160;
+pub const MAX_FILES: usize = crate::rules::LOCAL.max_message_files as usize;
+const STREAM_AFTER_CHARS: usize = crate::rules::LOCAL.api_stream_after_chars as usize;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RequestError {
@@ -84,6 +84,7 @@ pub struct Parsed {
     pub files: Vec<File>,
     pub history: Vec<(String, String)>,
     pub user: Option<String>,
+    pub metadata: Option<Value>,
 }
 
 fn content_text(content: &Value) -> Option<String> {
@@ -337,7 +338,8 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
         Some(Value::String(s)) => crate::agent::clean_speaker(s),
         Some(_) => return Err(invalid_param("user")),
     };
-    Ok(Parsed { stream, include_usage, options, text, images, links, audios, files, history, user })
+    let metadata = body.get("metadata").filter(|m| m.is_object()).cloned();
+    Ok(Parsed { stream, include_usage, options, text, images, links, audios, files, history, user, metadata })
 }
 
 pub fn usage(outcome: Option<&Value>) -> Value {

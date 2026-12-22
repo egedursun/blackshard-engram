@@ -102,6 +102,8 @@ pub struct SpeakerCell {
     written: Mutex<Vec<String>>,
     work: Mutex<Option<String>>,
     stop: Mutex<Option<tokio_util::sync::CancellationToken>>,
+    lease: Mutex<Option<Arc<crate::serve::slots::Lease>>>,
+    job: Mutex<Option<String>>,
     scope: Option<String>,
     key: Option<String>,
 }
@@ -118,7 +120,7 @@ impl SpeakerCell {
     fn make(speaker: Option<String>, locked: bool, scope: Option<String>, key: Option<String>) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), scope, key })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), lease: Mutex::new(None), job: Mutex::new(None), scope, key })
     }
 
     pub fn key(&self) -> Option<&str> {
@@ -139,6 +141,18 @@ impl SpeakerCell {
 
     pub fn set_stop(&self, token: Option<tokio_util::sync::CancellationToken>) {
         *crate::state::lock(&self.stop) = token;
+    }
+
+    pub fn set_lease(&self, lease: Option<Arc<crate::serve::slots::Lease>>) {
+        *crate::state::lock(&self.lease) = lease;
+    }
+
+    pub fn set_job(&self, scope: Option<String>) {
+        *crate::state::lock(&self.job) = scope;
+    }
+
+    pub fn job(&self) -> Option<String> {
+        crate::state::lock(&self.job).clone()
     }
 
     pub fn note_written(&self, id: &str) {
@@ -209,6 +223,13 @@ impl Caller {
     pub fn stop_token(&self) -> Option<tokio_util::sync::CancellationToken> {
         match self {
             Caller::Api(cell) | Caller::Mcp(cell) => crate::state::lock(&cell.stop).clone(),
+            _ => None,
+        }
+    }
+
+    pub fn lease(&self) -> Option<Arc<crate::serve::slots::Lease>> {
+        match self {
+            Caller::Api(cell) | Caller::Mcp(cell) => crate::state::lock(&cell.lease).clone(),
             _ => None,
         }
     }

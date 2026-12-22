@@ -116,6 +116,7 @@ impl Approvals {
             crate::alerts::emit_all(app, EVENT, &request);
         } else {
             crate::alerts::emit_shown(app, &owner, EVENT, &request);
+            super::hook::approval(&owner, &request);
         }
         if remote || !on_screen || crate::alerts::unfocused(app) {
             crate::alerts::send(app, &owner, crate::alerts::Kind::Waiting, "BlackShard", &crate::t!("core.approvals.waiting"));
@@ -140,6 +141,7 @@ impl Approvals {
         if owner.is_empty() {
             crate::alerts::emit_all(app, EVENT, settled);
         } else {
+            super::hook::approval(&owner, &settled);
             crate::alerts::emit_shown(app, &owner, EVENT, settled);
         }
         outcome
