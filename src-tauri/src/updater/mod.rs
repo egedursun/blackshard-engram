@@ -301,10 +301,17 @@ pub fn installer_language(lang: crate::i18n::Lang) -> &'static str {
     }
 }
 
+const BUNDLE_CONFIG: &str = include_str!("../../tauri.conf.json");
+
+fn bundled_publisher() -> Option<String> {
+    let config: serde_json::Value = serde_json::from_str(BUNDLE_CONFIG).ok()?;
+    config["bundle"]["publisher"].as_str().filter(|p| !p.is_empty()).map(str::to_string)
+}
+
 fn installer_key<R: Runtime>(app: &AppHandle<R>) -> String {
     let config = app.config();
     let product = config.product_name.clone().unwrap_or_else(|| app.package_info().name.clone());
-    let manufacturer = config.bundle.publisher.clone().unwrap_or_else(|| config.identifier.split('.').nth(1).unwrap_or(&product).to_string());
+    let manufacturer = config.bundle.publisher.clone().or_else(bundled_publisher).unwrap_or_else(|| config.identifier.split('.').nth(1).unwrap_or(&product).to_string());
     format!("HKCU\\Software\\{manufacturer}\\{product}")
 }
 
