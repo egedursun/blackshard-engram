@@ -116,8 +116,12 @@ function seedLedger(profile: string) {
     if (i === 21) entries.unshift({ at: now - i * day, kind: "download", amountMicro: -4_780_000, copy: OTHER_COPY });
     if (i === 12) entries.unshift({ at: now - i * day, kind: "purchase", amountMicro: 500 * MICRO, copy: null });
     if (i === 9) entries.unshift({ at: now - i * day, kind: "refund", amountMicro: 1_200_000, copy: profile });
-    if (i === 6) entries.unshift({ at: now - i * day, kind: "offer", amountMicro: -45 * MICRO, copy: profile, offer: "f7".repeat(16), person: "Deniz Kaya" });
-    if (i === 2) entries.unshift({ at: now - i * day, kind: "offer", amountMicro: 96 * MICRO, copy: profile, offer: "f8".repeat(16), person: "Ayşe Demir" });
+    if (i === 6) entries.unshift({ at: now - i * day, kind: "reservation", amountMicro: -45 * MICRO, copy: profile, offer: "f7".repeat(16), person: "Deniz Kaya" });
+    if (i === 3) {
+      entries.unshift({ at: now - i * day, kind: "reservation", amountMicro: 45 * MICRO, copy: profile, offer: "f7".repeat(16), person: "Deniz Kaya" });
+      entries.unshift({ at: now - i * day + 1, kind: "offer", amountMicro: -45 * MICRO, copy: profile, offer: "f7".repeat(16), person: "Deniz Kaya" });
+    }
+    if (i === 2) entries.unshift({ at: now - i * day, kind: "earning", amountMicro: 96 * MICRO, copy: profile, offer: "f8".repeat(16), person: "Ayşe Demir" });
     if (i % 4 === 2) {
       const price = (20 + (i % 5) * 5) * MICRO;
       entries.unshift({ at: now - i * day - 1_800_000, kind: "earning", amountMicro: price, copy: profile });

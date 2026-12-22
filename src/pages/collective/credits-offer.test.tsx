@@ -41,12 +41,15 @@ describe("offer rows in the credits ledger", () => {
           state={state([
             { at: Date.now() - 1000, kind: "offer", amountMicro: -45 * micro, copy: PROFILE, offer: "f7".repeat(16), person: "Deniz Kaya" },
             { at: Date.now() - 2000, kind: "offer", amountMicro: 96 * micro, copy: PROFILE, offer: null, person: null },
+            { at: Date.now() - 3000, kind: "reservation", amountMicro: -45 * micro, copy: PROFILE, offer: "f7".repeat(16), person: "Ayşe Demir" },
           ])}
           onBuy={noop}
         />,
       );
       expect(markup).toContain(C.offerWith("Deniz Kaya"));
       expect(markup).toContain(`>${C.kinds.offer}<`);
+      expect(markup).toContain(C.offerWith("Ayşe Demir"));
+      expect(markup).toContain(`>${C.reservationHeld}<`);
     });
   }
 });

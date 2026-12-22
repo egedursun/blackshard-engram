@@ -287,12 +287,12 @@ export function PayLimitRule() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <PriceInput id="collective-pay-limit" micro={limit} step={PRICE_STEP_MICRO} label={L.title} disabled={saving} onInvalid={setBad} onCommit={commit} />
+          <PriceInput id="collective-pay-limit" micro={limit} step={PRICE_STEP_MICRO} label={L.title} describedBy={bad ? "collective-pay-limit-hint collective-pay-limit-status" : "collective-pay-limit-hint"} disabled={saving} onInvalid={setBad} onCommit={commit} />
           <span className="text-[12.5px] text-muted-foreground">{L.unit}</span>
         </div>
       </div>
       <p className="text-[11.5px] leading-4 text-muted-foreground">{L.note}</p>
-      <div aria-live="polite" className="min-h-4 text-[11.5px] leading-4">
+      <div id="collective-pay-limit-status" aria-live="polite" className="min-h-4 text-[11.5px] leading-4">
         {bad ? (
           <span className="text-destructive">{L.bad}</span>
         ) : saving ? (

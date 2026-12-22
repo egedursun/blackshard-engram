@@ -129,7 +129,7 @@ describe("conversations with other people", () => {
     expect(await screen.findByRole("region", { name: `${O.title} · ${O.states.delivered}` })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: O.marker.accepted("Ayşe Demir") })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: O.marker.delivered(t.collective.credits("96")) })).toBeInTheDocument();
-    expect(screen.getByText(O.earned(t.collective.credits("96")))).toBeInTheDocument();
+    expect(screen.getByText(O.earned)).toBeInTheDocument();
   });
 });
 

@@ -105,7 +105,7 @@ const STATE_TONE: Record<OfferState, string> = {
   withdrawn: "bg-accent/70 text-muted-foreground ring-border/70",
   expired: "bg-accent/70 text-muted-foreground ring-border/70",
   refunded: "bg-warning/12 text-warning ring-warning/30",
-  abandoned: "bg-destructive/10 text-destructive ring-destructive/25",
+  abandoned: "bg-accent/70 text-muted-foreground ring-border/70",
   unknown: "bg-accent/70 text-muted-foreground ring-border/70",
 };
 
@@ -120,6 +120,10 @@ const STATE_ICON: Record<OfferState, typeof Clock3> = {
   abandoned: Ban,
   unknown: CircleSlash,
 };
+
+function duration(hours: number): string {
+  return hours >= 48 && hours % 24 === 0 ? t.chat.offers.days(hours / 24) : t.chat.offers.hours(hours);
+}
 
 function credits(micro: number): string {
   return t.collective.credits(formatCredits(micro));
@@ -190,7 +194,7 @@ function Spec({ text }: { text: string }) {
   return (
     <div>
       <div ref={box} id={id} className={cn("relative", !open && "max-h-56 overflow-hidden")}>
-        <Markdown text={text} className="text-[13.5px]" />
+        <Markdown text={text} className="text-[13.5px] leading-[1.65] [&_h3]:mt-3.5 [&_h3]:mb-1 [&_h3]:text-[13.5px] [&_h4]:mt-3 [&_h4]:mb-1 [&_h4]:text-[13px] [&_h4]:text-foreground/90 [&_ol]:my-1.5 [&_ul]:my-1.5 [&>*:first-child]:mt-0" />
         {long && !open && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-card to-transparent" />}
       </div>
       {(long || open) && (
@@ -243,7 +247,7 @@ export function AcceptDialog({ offer, open, onOpenChange, onAccepted }: { offer:
           <div className="min-w-0">
             <dt className="text-[11px] text-muted-foreground">{C.deadline}</dt>
             <dd className="text-[13px] font-medium text-foreground tabular-nums">{formatDateTime(deadlineFor(offer.deliveryHours, at))}</dd>
-            <dd className="text-[11px] text-muted-foreground">{C.deadlineHint(O.hours(offer.deliveryHours * RULES.offerDeadlineFactor))}</dd>
+            <dd className="text-[11px] text-muted-foreground">{C.deadlineHint(duration(offer.deliveryHours * RULES.offerDeadlineFactor))}</dd>
           </div>
         </dl>
         <p className="text-[12.5px] leading-5 text-muted-foreground">{C.held}</p>
@@ -308,12 +312,12 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
   const by = acted(offer);
   const facts: { label: string; value: string; tone?: "success" | "warning" }[] = [
     { label: O.price, value: price },
-    { label: O.delivery, value: O.hours(offer.deliveryHours) },
+    { label: O.delivery, value: duration(offer.deliveryHours) },
   ];
   if (offer.state === "open") facts.push({ label: O.validUntil, value: formatDateTime(offer.expiresAt) });
   if (offer.state === "accepted" && offer.deadlineAt !== null) facts.push({ label: O.deadline, value: formatDateTime(offer.deadlineAt) });
-  if (offer.state === "delivered" && owner && offer.earnedMicro !== null) facts.push({ label: O.title, value: O.earned(credits(offer.earnedMicro)), tone: "success" });
-  if (offer.state === "refunded" && offer.refundedMicro !== null) facts.push({ label: O.title, value: owner ? O.refunded(credits(offer.refundedMicro)) : O.refundedToYou(credits(offer.refundedMicro)), tone: "warning" });
+  if (offer.state === "delivered" && owner && offer.earnedMicro !== null) facts.push({ label: O.earned, value: credits(offer.earnedMicro), tone: "success" });
+  if (offer.state === "refunded" && offer.refundedMicro !== null) facts.push({ label: owner ? O.refunded : O.refundedToYou, value: credits(offer.refundedMicro), tone: "warning" });
   if (!LIVE.includes(offer.state) && offer.state !== "delivered" && offer.state !== "refunded" && offer.closedAt !== null) facts.push({ label: O.closed, value: formatDateTime(offer.closedAt) });
   return (
     <section id={offerAnchor(offer.id)} aria-label={`${O.title} · ${O.states[offer.state]}`} className={cn("w-full max-w-2xl overflow-hidden rounded-2xl bg-card/70 ring-1 ring-inset ring-brand-violet/25 outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}>
@@ -323,7 +327,7 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block text-[13.5px] font-semibold text-foreground">{O.title}</span>
-          <span className="block truncate text-[11.5px] text-muted-foreground">{owner ? O.mine : O.from(name)}</span>
+          <span className="block truncate text-[11.5px] text-muted-foreground">{owner ? O.mine : name}</span>
         </span>
         <StateBadge state={offer.state} />
       </header>
@@ -334,10 +338,10 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
             <Fact key={f.label + f.value} label={f.label} value={f.value} tone={f.tone} />
           ))}
         </dl>
-        <p className="text-[12px] leading-5 text-muted-foreground">
-          {note(offer)}
-          {by && <span className="ml-1 font-medium text-foreground/80">· {by}</span>}
-        </p>
+        <div className="space-y-0.5 text-[12px] leading-5">
+          <p className="text-muted-foreground">{note(offer)}</p>
+          {by && <p className="font-medium text-foreground/80">{by}</p>}
+        </div>
       </div>
       {(offer.state === "open" || (offer.state === "delivered" && !owner)) && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 px-3.5 py-2.5">
@@ -374,6 +378,19 @@ export function OfferCard({ offer, onChanged, className }: { offer: OfferView; o
       {!owner && <AcceptDialog offer={offer} open={accepting} onOpenChange={setAccepting} onAccepted={() => onChanged?.()} />}
       {owner && <WithdrawDialog offer={offer} open={withdrawing} onOpenChange={setWithdrawing} onDone={onChanged} />}
     </section>
+  );
+}
+
+export function ReplyOffer({ id }: { id: string }) {
+  const O = t.chat.offers;
+  const { offers } = useOfferList();
+  const offer = offers.find((o) => o.id === id);
+  const latest = offer ? [...offers].filter((o) => o.conversation === offer.conversation && o.direction === "out").sort((a, b) => b.createdAt - a.createdAt)[0] : undefined;
+  if (!offer || latest?.id !== id) return <OfferSlot id={id} />;
+  return (
+    <Pill tone="violet" icon={FileSignature} onClick={() => scrollToAnchor(offerAnchor(id))} title={O.header.show}>
+      {`${O.title} · ${O.states[offer.state]}`}
+    </Pill>
   );
 }
 

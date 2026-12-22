@@ -301,11 +301,6 @@ export function SpecterSettings({
 
               <Block title={S.work.title} body={S.work.body}>
                 <Toggle checked={specter.workspace && book.workspaceSupported} disabled={!book.workspaceSupported || saving} onChange={(on) => void patch({ workspace: on })} label={L.workspace.label} description={book.workspaceSupported ? L.workspace.body : L.workspace.unsupported} />
-                {working && (
-                  <div className="mt-3.5 border-t border-border/50 pt-3.5">
-                    <PricingGuideField specterId={specter.id} name={name} disabled={saving} />
-                  </div>
-                )}
                 {working && systemOn === false && (
                   <SystemOff
                     onEnabled={() => setSystemOn(true)}
@@ -318,6 +313,11 @@ export function SpecterSettings({
                       })
                     }
                   />
+                )}
+                {working && (
+                  <div className="mt-3.5 border-t border-border/50 pt-3.5">
+                    <PricingGuideField specterId={specter.id} name={name} disabled={saving} />
+                  </div>
                 )}
               </Block>
 

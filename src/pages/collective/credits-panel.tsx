@@ -72,15 +72,23 @@ function LedgerRow({ item, profileId }: { item: CollectiveLedgerItem; profileId:
   const Icon = style.icon;
   const time = formatTime(item.at);
   const owner = item.copy ? (item.copy === profileId ? C.thisProfile : C.copyOf(shortId(item.copy))) : null;
+  const kind = item.kind === "reservation" ? (item.amountMicro < 0 ? C.reservationHeld : C.reservationReleased) : (C.kinds[item.kind] ?? C.kinds.unknown);
+  const offer = item.offer && item.person ? C.offerWith(item.person) : null;
   return (
     <li className="flex items-center gap-3.5 px-4 py-3">
       <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-inset", style.tone)}>
         <Icon className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-medium text-foreground">{item.kind === "reservation" ? (item.amountMicro < 0 ? C.reservationHeld : C.reservationReleased) : item.kind === "offer" && item.person ? C.offerWith(item.person) : (C.kinds[item.kind] ?? C.kinds.unknown)}</span>
+        <span className="block text-[13.5px] font-medium text-foreground">{offer ?? kind}</span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-muted-foreground tabular-nums">
           {time}
+          {offer && (
+            <>
+              <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />
+              <span>{kind}</span>
+            </>
+          )}
           {owner && (
             <>
               <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/60" />

@@ -16,7 +16,7 @@ import { AgentRunCard } from "@/components/chat/agent-run";
 import { InspectFrame } from "@/components/chat/collective/inspect-frame";
 import { ContactFrame } from "@/components/chat/collective/contact-frame";
 import { SearchFrame } from "@/components/chat/collective/search-frame";
-import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferSlot, OfferStateNote, messageAnchor } from "@/components/chat/collective/offers";
+import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferSlot, OfferStateNote, ReplyOffer, messageAnchor } from "@/components/chat/collective/offers";
 import { DrawingCard } from "@/components/chat/drawing-card";
 import { SongCard } from "@/components/chat/song-card";
 import { PeerMessage, ReceivedFiles } from "./talk/talk-parts";
@@ -87,7 +87,7 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
     const delivers = origin.kind === "collective_reply" ? origin.delivers : undefined;
     return (
       <PeerMessage message={message} peer={peer} name={origin.name} person={people?.get(peer)} specters={ids.map((id) => specterName?.(id) ?? null).filter((n): n is string => Boolean(n))} badge={delivers ? <DeliveryChip /> : undefined}>
-        {offer && <OfferSlot id={offer} />}
+        {offer && <ReplyOffer id={offer} />}
       </PeerMessage>
     );
   }
@@ -350,6 +350,7 @@ export const AssistantMessage = memo(function AssistantMessage({
         )}
       </div>
       <div className={mine ? "flex w-full flex-col items-end gap-3" : "space-y-3 pl-8"} aria-busy={streaming || undefined}>
+        {message.content.delivers && <DeliveryChip />}
         {silent && (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
             <MessageSquareOff className="size-4 shrink-0" /> {t.chat.silent(name)}
@@ -394,7 +395,6 @@ export const AssistantMessage = memo(function AssistantMessage({
             )
           ),
         )}
-        {message.content.delivers && <DeliveryChip />}
         {!silent && (message.content.attachments ?? []).length > 0 && <ReceivedFiles items={message.content.attachments ?? []} at={message.createdAt} autoPlay={playFiles && isLast && Date.now() - message.createdAt < 30_000} />}
         {message.content.offer && <OfferSlot id={message.content.offer} />}
         {streaming && !silent && segments.length === 0 && !message.content.retry && <Thinking />}

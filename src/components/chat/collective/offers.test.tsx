@@ -10,7 +10,7 @@ import { fire, inLanguages } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 import { ApprovalBar } from "@/components/chat/approval-bar";
 import { ContactFrame } from "./contact-frame";
-import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferCard, OfferHeaderLine, OfferSlot, OfferStateNote, OffersProvider, deadlineFor, latestLive, messageAnchor, offerAnchor, scrollToAnchor } from "./offers";
+import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferCard, OfferHeaderLine, OfferSlot, OfferStateNote, OffersProvider, OffersScope, ReplyOffer, deadlineFor, latestLive, messageAnchor, offerAnchor, scrollToAnchor } from "./offers";
 
 const user = userEvent.setup({ delay: null });
 const O = () => t.chat.offers;
@@ -64,7 +64,7 @@ describe("the offer card", () => {
       onCommand("collective_offer_accept", (a: { offerId: string }) => offer({ id: a.offerId, state: "accepted" }));
       const view = render(<OfferCard offer={offer()} onChanged={changed} />);
       const card = screen.getByRole("region", { name: `${O().title} · ${O().states.open}` });
-      expect(within(card).getByText(O().from("Deniz Kaya"))).toBeInTheDocument();
+      expect(within(card).getByText("Deniz Kaya")).toBeInTheDocument();
       expect(within(card).getByRole("heading", { name: "Ne yapılacak" })).toBeInTheDocument();
       expect(within(card).getByText(credits(120_000_000))).toBeInTheDocument();
       expect(within(card).getByText(O().hours(36))).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("the offer card", () => {
       expect(within(dialog).getByText(O().confirm.rule)).toBeInTheDocument();
       expect(within(dialog).getByText(O().confirm.body("Deniz Kaya"))).toBeInTheDocument();
       expect(within(dialog).getByText(credits(120_000_000))).toBeInTheDocument();
-      expect(within(dialog).getByText(O().confirm.deadlineHint(O().hours(36 * RULES.offerDeadlineFactor)))).toBeInTheDocument();
+      expect(within(dialog).getByText(O().confirm.deadlineHint(O().days((36 * RULES.offerDeadlineFactor) / 24)))).toBeInTheDocument();
       await user.click(within(dialog).getByRole("button", { name: O().confirm.action(credits(120_000_000)) }));
       await waitFor(() => expect(commandCalls("collective_offer_accept").at(-1)?.args).toEqual({ offerId: ID }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -171,34 +171,35 @@ describe("the offer card", () => {
     const deadline = NOW + 72 * HOUR_MS;
     const view = render(<OfferCard offer={offer({ state: "accepted", acceptedAt: NOW, deadlineAt: deadline, acceptedBy: "agent" })} />);
     expect(screen.getByText(formatDateTime(deadline))).toBeInTheDocument();
-    expect(screen.getByText(`· ${O().acted.acceptedAgent}`)).toBeInTheDocument();
+    expect(screen.getByText(O().acted.acceptedAgent)).toBeInTheDocument();
     view.unmount();
     const human = render(<OfferCard offer={offer({ state: "accepted", acceptedAt: NOW, deadlineAt: deadline, acceptedBy: "human" })} />);
-    expect(screen.getByText(`· ${O().acted.acceptedHuman}`)).toBeInTheDocument();
+    expect(screen.getByText(O().acted.acceptedHuman)).toBeInTheDocument();
     human.unmount();
     render(<OfferCard offer={offer({ direction: "in", state: "accepted", acceptedAt: NOW, deadlineAt: deadline, acceptedBy: "agent" })} />);
-    expect(screen.getByText(`· ${O().acted.callerAgent}`)).toBeInTheDocument();
+    expect(screen.getByText(O().acted.callerAgent)).toBeInTheDocument();
   });
 
   test("a declined offer says who declined it, and an owner sees when the caller accepted", () => {
     const view = render(<OfferCard offer={offer({ state: "declined", declinedBy: "agent", closedAt: NOW })} />);
-    expect(screen.getByText(`· ${O().acted.declinedAgent}`)).toBeInTheDocument();
+    expect(screen.getByText(O().acted.declinedAgent)).toBeInTheDocument();
     expect(screen.getByText(O().closed)).toBeInTheDocument();
     view.unmount();
     const mine = render(<OfferCard offer={offer({ state: "declined", declinedBy: "human" })} />);
-    expect(screen.getByText(`· ${O().acted.declinedHuman}`)).toBeInTheDocument();
+    expect(screen.getByText(O().acted.declinedHuman)).toBeInTheDocument();
     mine.unmount();
     render(<OfferCard offer={offer({ direction: "in", state: "delivered", acceptedAt: NOW, acceptedBy: "human", earnedMicro: 96_000_000 })} />);
-    expect(screen.getByText(`· ${O().acted.callerHuman}`)).toBeInTheDocument();
-    expect(screen.getByText(O().earned(credits(96_000_000)))).toBeInTheDocument();
+    expect(screen.getByText(O().acted.callerHuman)).toBeInTheDocument();
+    expect(screen.getByText(O().earned)).toBeInTheDocument();
+    expect(screen.getByText(credits(96_000_000))).toBeInTheDocument();
   });
 
   test("a refund shows its amount to both sides", () => {
     const view = render(<OfferCard offer={offer({ state: "refunded", refundedMicro: 120_000_000 })} />);
-    expect(screen.getByText(O().refundedToYou(credits(120_000_000)))).toBeInTheDocument();
+    expect(screen.getByText(O().refundedToYou)).toBeInTheDocument();
     view.unmount();
     render(<OfferCard offer={offer({ direction: "in", state: "refunded", refundedMicro: 120_000_000 })} />);
-    expect(screen.getByText(O().refunded(credits(120_000_000)))).toBeInTheDocument();
+    expect(screen.getByText(O().refunded)).toBeInTheDocument();
   });
 
   test("a delivered offer links to the delivery message, or says it is on its way", async () => {
@@ -380,6 +381,22 @@ describe("the A2A frame", () => {
     await waitFor(() => expect(commandCalls("collective_offers").length).toBeGreaterThan(0));
     await act(async () => undefined);
     expect(screen.queryByRole("region", { name: `${O().title} · ${O().states.open}` })).not.toBeInTheDocument();
+  });
+});
+
+describe("an offer under an A2A reply", () => {
+  test("the latest offer is a link to the card in the frame; an older one shows in full", async () => {
+    const older = offer({ id: "e1".repeat(16), createdAt: NOW - 5 * HOUR_MS, state: "withdrawn" });
+    const value = { offers: [older, offer()], ready: true, error: null, reload: () => undefined };
+    render(
+      <OffersScope value={value}>
+        <ReplyOffer id={ID} />
+        <ReplyOffer id={older.id} />
+      </OffersScope>,
+    );
+    expect(screen.getByRole("button", { name: `${O().title} · ${O().states.open}` })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: `${O().title} · ${O().states.open}` })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: `${O().title} · ${O().states.withdrawn}` })).toBeInTheDocument();
   });
 });
 

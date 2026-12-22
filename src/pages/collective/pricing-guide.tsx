@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/ui/load-error";
 import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 
+const TOKEN = "{credit_usd}";
+
 const DOCUMENT_FALLBACK = ".txt,.md,.rtf,.doc,.docx,.odt,.pdf,.html,.htm,.pages,.epub";
 
 let documentAccept: Promise<string> | null = null;
@@ -166,10 +168,16 @@ export function PricingGuideField({ specterId, name, disabled }: { specterId: st
             flush();
           }
         }}
-        className="min-h-64 font-mono text-[12.5px] leading-6 max-md:min-h-48"
+        className="min-h-64 text-[13.5px] leading-6 max-md:min-h-48"
       />
       <p id={`${id}-usd`} className="text-[11.5px] leading-4 text-muted-foreground">
-        {L.creditUsd}
+        {isDefault ? L.templateNote : L.customNote}{" "}
+        {L.creditUsd.split(TOKEN).map((part, i) => (
+          <span key={i}>
+            {i > 0 && <code className="rounded bg-background/70 px-1 py-px font-mono text-[11px] text-foreground/85 ring-1 ring-inset ring-border/60">{TOKEN}</code>}
+            {part}
+          </span>
+        ))}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <input

@@ -705,7 +705,7 @@ const previewTalk = {
   offers: [
     previewOffer({ id: "f9".repeat(16), conversation: "c1".repeat(16), direction: "out", peer: "00".repeat(16), peerName: "Deniz Kaya", sessionId: outSession }),
     previewOffer({ id: "f8".repeat(16), conversation: "c1".repeat(16), direction: "in", peer: "04".repeat(16), peerName: "Ayşe Demir", sessionId: inSession }),
-    previewOffer({ id: "f7".repeat(16), conversation: "c2".repeat(16), direction: "out", peer: "00".repeat(16), peerName: "Deniz Kaya", sessionId: contactSession, priceMicro: 45_000_000, deliveryHours: 12, createdAt: chatNow - 31 * 60_000 }),
+    previewOffer({ id: "f7".repeat(16), conversation: "c2".repeat(16), direction: "out", peer: "00".repeat(16), peerName: "Deniz Kaya", sessionId: contactSession, priceMicro: 45_000_000, deliveryHours: 12, createdAt: chatNow - 31 * 60_000, ...(["open", "declined", "withdrawn", "expired"].includes(previewOfferState) ? {} : { acceptedBy: "agent" as const }), ...(previewOfferState === "declined" ? { declinedBy: "agent" as const } : {}), ...(previewOfferState === "refunded" ? { refundedMicro: 45_000_000 } : {}) }),
   ] as OfferView[],
 };
 const proactiveSession = "pr".repeat(16);
@@ -1785,6 +1785,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "pick_folder":
       return "/Users/elif/Documents/Yeni klasör";
     case "tools_approvals":
+      if (new URLSearchParams(window.location.search).get("approval") === "offer") return [{ id: "ap".repeat(16), sessionId: contactSession, scope: "pay", tool: "engram_offer_accept", detail: new URLSearchParams(window.location.search).get("lang") === "en" ? "Accept Deniz Kaya's offer: 45 credits, delivery time 12 hours" : "Deniz Kaya adlı kişinin teklifini kabul etmek: 45 kredi, teslim süresi 12 saat", cwd: null, agent: null, suggestion: "45000000", createdAt: Date.now(), status: "pending" }];
       if (new URLSearchParams(window.location.search).get("approval") === "pay") return [{ id: "ap".repeat(16), sessionId: contactSession, scope: "pay", tool: "engram_contact", detail: "Deniz Kaya adlı kişinin Specter'larına yazmak: cevap başına 2 kredi", cwd: null, agent: null, suggestion: "2000000", createdAt: Date.now(), status: "pending" }];
       return previewApprovals;
     case "tools_approval_decide":
