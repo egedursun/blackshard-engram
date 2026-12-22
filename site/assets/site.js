@@ -350,10 +350,14 @@
       })
       .catch(function () {});
   }
-  var orderForm = document.querySelector("[data-order]");
-  var orderSent = document.querySelector("[data-order-sent]");
-  var order = i18n.order;
-  if (orderForm && orderSent && order) {
+  all("[data-order]").forEach(function (orderForm) {
+    var form = orderForm.getAttribute("data-order");
+    var orderSent = document.querySelector('[data-order-sent="' + form + '"]');
+    var order = i18n.orders && i18n.orders[form];
+    if (orderSent && order) setupOrder(orderForm, orderSent, order);
+  });
+
+  function setupOrder(orderForm, orderSent, order) {
     var orderText = "";
     var orderUrl = "";
     var copyLabel = orderSent.querySelector("[data-order-copy-label]");
@@ -363,7 +367,9 @@
       all("[data-field]", orderForm).forEach(function (el) {
         var value = el.value.trim();
         if (!value) return;
-        var label = order.fields[el.getAttribute("data-field")];
+        var key = el.getAttribute("data-field");
+        var label = order.fields[key];
+        if (el.tagName === "SELECT" && order.options[key]) value = order.options[key][value] || value;
         if (el.tagName === "TEXTAREA") lines.push(label + ":", value, "");
         else lines.push(label + ": " + value);
       });

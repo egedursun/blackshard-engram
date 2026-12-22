@@ -74,14 +74,24 @@ const PRINCIPLES = ["local", "yours", "lasting"];
 const FREE_POINTS = ["account", "subscription", "tier", "ads"];
 const FACTS = ["people", "years", "file", "free"];
 const PLATFORMS = ["mac", "windows", "linux"];
-const NAV = ["story", "keeps", "app", "connect", "free", "memento", "collective", "faq"];
+const NAV = ["story", "keeps", "app", "connect", "free", "interview", "memento", "collective", "faq"];
 const MEMENTO_POINTS = [["drive", "usb"], ["box", "box"], ["heirloom", "gem"]];
+const INTERVIEW_POINTS = [["interviewer", "experiences"], ["qa", "search"], ["private", "lock"]];
 const ORDER_FIELDS = [
   { key: "name", type: "text", autocomplete: "name", required: true, max: 120 },
   { key: "email", type: "email", autocomplete: "email", required: true, max: 160 },
   { key: "phone", type: "tel", autocomplete: "tel", required: false, max: 40 },
   { key: "country", type: "text", autocomplete: "country-name", required: true, max: 80 },
   { key: "address", type: "textarea", autocomplete: "street-address", required: true, max: 320, rows: 3, wide: true },
+  { key: "message", type: "textarea", autocomplete: "off", required: false, max: 400, rows: 3, wide: true },
+];
+const INTERVIEW_FIELDS = [
+  { key: "name", type: "text", autocomplete: "name", required: true, max: 120 },
+  { key: "email", type: "email", autocomplete: "email", required: true, max: 160 },
+  { key: "phone", type: "tel", autocomplete: "tel", required: false, max: 40 },
+  { key: "country", type: "text", autocomplete: "country-name", required: true, max: 80 },
+  { key: "hours", type: "number", autocomplete: "off", required: true, min: 1, maxValue: 2000 },
+  { key: "language", type: "select", autocomplete: "off", required: true },
   { key: "message", type: "textarea", autocomplete: "off", required: false, max: 400, rows: 3, wide: true },
 ];
 const CONNECT = [["api", "code"], ["mcp", "plug"]];
@@ -397,13 +407,20 @@ function free(d) {
   </section>`;
 }
 
-function orderField(s, f) {
+function orderField(s, f, form = "memento") {
   const label = s.fields[f.key];
+  const id = `order-${form}-${f.key}`;
   const placeholder = s.placeholders[f.key] ? ` placeholder="${esc(s.placeholders[f.key])}"` : "";
-  const common = `id="order-${f.key}" name="${esc(label)}" data-field="${f.key}" autocomplete="${f.autocomplete}" maxlength="${f.max}"${f.required ? " required" : ""}${placeholder}`;
-  const control = f.type === "textarea" ? `<textarea ${common} rows="${f.rows}"></textarea>` : `<input ${common} type="${f.type}"${f.type === "email" ? ' spellcheck="false"' : ""} />`;
+  const limit = f.type === "number" ? ` min="${f.min}" max="${f.maxValue}" step="1" inputmode="numeric"` : f.max ? ` maxlength="${f.max}"` : "";
+  const common = `id="${id}" name="${esc(label)}" data-field="${f.key}" autocomplete="${f.autocomplete}"${limit}${f.required ? " required" : ""}`;
+  const control =
+    f.type === "textarea"
+      ? `<textarea ${common}${placeholder} rows="${f.rows}"></textarea>`
+      : f.type === "select"
+        ? `<select ${common}>${Object.entries(s.options[f.key]).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`
+        : `<input ${common}${placeholder} type="${f.type}"${f.type === "email" ? ' spellcheck="false"' : ""} />`;
   return `<div class="field${f.wide ? " wide" : ""}">
-    <label for="order-${f.key}">${esc(label)}${f.required ? "" : ` <span class="field-opt">${esc(s.optional)}</span>`}</label>
+    <label for="${id}">${esc(label)}${f.required ? "" : ` <span class="field-opt">${esc(s.optional)}</span>`}</label>
     ${control}
   </div>`;
 }
@@ -442,12 +459,20 @@ function memento(d) {
             <h3 class="h3">${esc(o.title)}</h3>
             <p class="order-price"><span class="order-price-v">${esc(o.price)}</span><span class="order-price-l">${esc(o.priceLabel)}</span></p>
           </div>
-          <form class="order-form" data-order action="mailto:${EMAIL}?subject=${encodeURIComponent(o.mail.subject)}" method="post" enctype="text/plain">
-            <div class="fields">${ORDER_FIELDS.map((f) => orderField(o, f)).join("")}</div>
+          <form class="order-form" data-order="memento" action="mailto:${EMAIL}?subject=${encodeURIComponent(o.mail.subject)}" method="post" enctype="text/plain">
+            <div class="fields">${ORDER_FIELDS.map((f) => orderField(o, f, "memento")).join("")}</div>
             <button type="submit" class="btn btn-primary btn-lg order-submit">${icon("mail")}<span>${esc(o.submit)}</span></button>
             <p class="order-privacy">${icon("lock")}<span>${esc(o.privacy)}</span></p>
           </form>
-          <div class="order-sent" data-order-sent role="status" tabindex="-1" hidden>
+          ${orderSent(o, "memento")}
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function orderSent(o, form) {
+  return `<div class="order-sent" data-order-sent="${form}" role="status" tabindex="-1" hidden>
             <span class="check">${icon("check")}</span>
             <h4 class="h4">${esc(o.sent.title)}</h4>
             <p>${esc(o.sent.body)} <a href="mailto:${EMAIL}" data-order-mail>${EMAIL}</a></p>
@@ -455,7 +480,44 @@ function memento(d) {
               <button type="button" class="btn btn-ghost btn-sm" data-order-copy>${icon("copy")}<span data-order-copy-label>${esc(o.sent.copy)}</span></button>
               <button type="button" class="btn btn-ghost btn-sm" data-order-again>${icon("mail")}<span>${esc(o.sent.again)}</span></button>
             </div>
+          </div>`;
+}
+
+function interview(d) {
+  const s = d.interview;
+  const o = s.order;
+  return `<section class="section" id="interview" aria-labelledby="interview-title">
+    <div class="wrap">
+      ${sectionHead(s.kicker, s.title, s.body, "interview-title")}
+      <div class="memento">
+        <div class="memento-info">
+          <ul class="memento-points">
+            ${INTERVIEW_POINTS.map(
+              ([k, ic], i) => `<li class="memento-point reveal" data-hue="${HUES[i % 3]}">
+                ${badge(ic, HUES[i % 3])}
+                <div>
+                  <h3 class="h4">${esc(s.points[k].title)}</h3>
+                  <p>${esc(s.points[k].body)}</p>
+                </div>
+              </li>`,
+            ).join("")}
+          </ul>
+          <aside class="free-note reveal">
+            <h3 class="h4">${icon("info")}<span>${esc(s.noteTitle)}</span></h3>
+            <p>${esc(s.note)}</p>
+          </aside>
+        </div>
+        <div class="order reveal" id="interview-order">
+          <div class="order-head">
+            <h3 class="h3">${esc(o.title)}</h3>
+            <p class="order-price"><span class="order-price-v">${esc(o.price)}</span><span class="order-price-l">${esc(o.priceLabel)}</span></p>
           </div>
+          <form class="order-form" data-order="interview" action="mailto:${EMAIL}?subject=${encodeURIComponent(o.mail.subject)}" method="post" enctype="text/plain">
+            <div class="fields">${INTERVIEW_FIELDS.map((f) => orderField(o, f, "interview")).join("")}</div>
+            <button type="submit" class="btn btn-primary btn-lg order-submit">${icon("mail")}<span>${esc(o.submit)}</span></button>
+            <p class="order-privacy">${icon("lock")}<span>${esc(o.privacy)}</span></p>
+          </form>
+          ${orderSent(o, "interview")}
         </div>
       </div>
     </div>
@@ -620,15 +682,29 @@ export function renderPage(d, languages) {
     forOs: d.download.forOs,
     version: d.download.version,
     os: Object.fromEntries(PLATFORMS.map((k) => [k, d.download.platforms[k].name])),
-    order: {
-      email: EMAIL,
-      subject: d.memento.order.mail.subject,
-      greeting: d.memento.order.mail.greeting,
-      priceLabel: d.memento.order.mail.price,
-      price: d.memento.order.price,
-      fields: d.memento.order.fields,
-      copy: d.memento.order.sent.copy,
-      copied: d.memento.order.sent.copied,
+    orders: {
+      memento: {
+        email: EMAIL,
+        subject: d.memento.order.mail.subject,
+        greeting: d.memento.order.mail.greeting,
+        priceLabel: d.memento.order.mail.price,
+        price: d.memento.order.price,
+        fields: d.memento.order.fields,
+        options: {},
+        copy: d.memento.order.sent.copy,
+        copied: d.memento.order.sent.copied,
+      },
+      interview: {
+        email: EMAIL,
+        subject: d.interview.order.mail.subject,
+        greeting: d.interview.order.mail.greeting,
+        priceLabel: d.interview.order.mail.price,
+        price: d.interview.order.mail.priceValue,
+        fields: d.interview.order.fields,
+        options: d.interview.order.options,
+        copy: d.interview.order.sent.copy,
+        copied: d.interview.order.sent.copied,
+      },
     },
   };
   return `<!doctype html>
@@ -690,6 +766,7 @@ export function renderPage(d, languages) {
       ${audience(d)}
       ${principles(d)}
       ${free(d)}
+      ${interview(d)}
       ${memento(d)}
       ${collective(d)}
       ${download(d)}
