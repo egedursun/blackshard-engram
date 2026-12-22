@@ -142,6 +142,10 @@ impl Jobs {
         Some((shown, next, next < total, Self::snapshot(&job)))
     }
 
+    pub fn pid(&self, id: &str) -> Option<u32> {
+        self.get(id).and_then(|j| j.pid)
+    }
+
     pub fn handle(&self, id: &str) -> Option<JobHandle> {
         self.get(id).map(JobHandle)
     }

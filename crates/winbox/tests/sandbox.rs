@@ -129,6 +129,8 @@ fn a_conversation_runs_as_its_own_user_sees_only_its_room_and_reaches_only_the_p
     assert_ne!(out.trim(), "open", "other localhost services are closed");
     let (_, out) = sandboxed(&store, &a, &tcp("::1", other_port));
     assert_ne!(out.trim(), "open", "IPv6 localhost is closed");
+    let (_, out) = sandboxed(&store, &a, &format!("$l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0); $l.Start(); $own = $l.LocalEndpoint.Port; {}", tcp("127.0.0.1", 0).replace(", 0)", ", $own)")));
+    assert_ne!(out.trim(), "open", "even the room's own listener is closed to direct connections; the app's proxy carries those after checking who listens");
     let (_, out) = sandboxed(&store, &a, &tcp("1.1.1.1", 443));
     assert_ne!(out.trim(), "open", "nothing goes out except through the proxy");
     let (_, out) = sandboxed(&store, &a, &tcp("192.168.64.1", 22));

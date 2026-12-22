@@ -81,12 +81,21 @@ pub async fn open(data: &UserData, session: &str) -> Result<Room, String> {
     }
     #[cfg(target_os = "linux")]
     let (proxy, socket) = (RELAY_PORT, Some(super::proxy::socket().await?));
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    let (proxy, socket) = (super::proxy::room_port(&base)?, None);
+    #[cfg(windows)]
     let (proxy, socket) = (super::proxy::port().await?, None);
     let limit_gb = data.conn().ok().and_then(|c| limits(&c).ok()).unwrap_or_default().work_disk_gb;
     let root = root(data);
     let full = tokio::task::spawn_blocking(move || size(&root)).await.unwrap_or(0) >= limit_gb as u64 * GB;
     Ok(Room { work: super::real_path(&work), tmp: super::real_path(&tmp), proxy, socket, full, limit_gb })
+}
+
+pub fn adopt(room: &Room, pid: u32) {
+    #[cfg(target_os = "macos")]
+    super::ports::adopt(room.proxy, pid);
+    #[cfg(not(target_os = "macos"))]
+    let _ = (room, pid);
 }
 
 pub fn holds(data: &UserData, caller: &crate::agent::Caller, path: &Path) -> bool {
@@ -205,9 +214,22 @@ pub mod windows {
         super::super::bundled_program("blackshard-winbox")
     }
 
+    #[cfg(windows)]
     pub fn port() -> Option<u16> {
         let text = std::fs::read_to_string(store()?.join("config")).ok()?;
         text.lines().find_map(|l| l.strip_prefix("port=")).and_then(|p| p.trim().parse().ok())
+    }
+
+    #[cfg(windows)]
+    pub fn users() -> Vec<String> {
+        let Some(text) = store().and_then(|s| std::fs::read_to_string(s.join("config")).ok()) else { return Vec::new() };
+        text.lines().find_map(|l| l.strip_prefix("users=")).map(|u| u.split(',').map(str::trim).filter(|u| !u.is_empty()).map(str::to_string).collect()).unwrap_or_default()
+    }
+
+    #[cfg(windows)]
+    pub fn granted(user: &str) -> Vec<PathBuf> {
+        let Some(store) = store() else { return Vec::new() };
+        std::fs::read_to_string(store.join("grants").join(user)).map(|t| t.lines().filter(|l| !l.trim().is_empty()).map(PathBuf::from).collect()).unwrap_or_default()
     }
 
     fn status() -> bool {

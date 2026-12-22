@@ -357,6 +357,7 @@
   },
   "workspace": {
     "blocked_local": "This address is blocked: local network. The workspace reaches the internet but not the home network or local services on this computer.",
+    "blocked_port": "This port is blocked: no program in this workspace is listening on it. The workspace can connect only to local servers it started itself, not to other services on this computer.",
     "unresolved": "This address could not be resolved.",
     "unsupported": "This protocol is not supported. The workspace reaches the internet only over HTTP and HTTPS; git over SSH and direct database connections don't work.",
     "unreachable": "This address could not be reached.",

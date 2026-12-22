@@ -1,15 +1,23 @@
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+#[cfg(not(target_os = "linux"))]
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+#[cfg(not(target_os = "linux"))]
+use tokio::net::TcpListener;
+use tokio::net::TcpStream;
+#[cfg(not(target_os = "macos"))]
 use tokio::sync::OnceCell;
 
 const MAX_HEAD: usize = 64 * 1024;
 const HEAD_WAIT: Duration = Duration::from_secs(30);
 const RESOLVE_WAIT: Duration = Duration::from_secs(8);
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
+#[cfg(not(target_os = "linux"))]
+const ACCEPT_WAIT: Duration = Duration::from_secs(3);
 
+#[cfg(windows)]
 static PORT: OnceCell<u16> = OnceCell::const_new();
 #[cfg(target_os = "linux")]
 static SOCKET: OnceCell<std::path::PathBuf> = OnceCell::const_new();
@@ -37,54 +45,96 @@ fn runtime() -> Result<&'static tokio::runtime::Handle, String> {
         .map_err(Clone::clone)
 }
 
+#[cfg(windows)]
 pub async fn port() -> Result<u16, String> {
     PORT.get_or_try_init(|| async {
         let handle = runtime()?;
-        let wanted = if cfg!(windows) { super::room::windows::port().ok_or_else(|| crate::i18n::t("ai.workspace.unavailable"))? } else { 0 };
-        let std_listener = std::net::TcpListener::bind(("127.0.0.1", wanted)).map_err(|e| if cfg!(windows) { crate::t!("ai.workspace.proxy_port", port = wanted, error = e.to_string()) } else { e.to_string() })?;
-        std_listener.set_nonblocking(true).map_err(|e| e.to_string())?;
-        let port = std_listener.local_addr().map_err(|e| e.to_string())?.port();
-        handle.spawn(async move {
-            match TcpListener::from_std(std_listener) {
-                Ok(listener) => keep_tcp(listener, port).await,
-                Err(_) => keep_tcp_from(port).await,
-            }
-        });
-        Ok(port)
+        let wanted = super::room::windows::port().ok_or_else(|| crate::i18n::t("ai.workspace.unavailable"))?;
+        let std_listener = std::net::TcpListener::bind(("127.0.0.1", wanted)).map_err(|e| crate::t!("ai.workspace.proxy_port", port = wanted, error = e.to_string()))?;
+        serve(handle, std_listener, Door::Shared)
     })
     .await
     .copied()
 }
 
-async fn keep_tcp_from(port: u16) {
+#[cfg(target_os = "macos")]
+pub fn room_port(base: &std::path::Path) -> Result<u16, String> {
+    static ROOMS: std::sync::Mutex<Option<std::collections::HashMap<std::path::PathBuf, u16>>> = std::sync::Mutex::new(None);
+    let handle = runtime()?;
+    let mut rooms = ROOMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let rooms = rooms.get_or_insert_with(Default::default);
+    if let Some(port) = rooms.get(base) {
+        return Ok(*port);
+    }
+    let std_listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+    let port = std_listener.local_addr().map_err(|e| e.to_string())?.port();
+    serve(handle, std_listener, Door::Room(super::ports::Tenant::Port(port)))?;
+    rooms.insert(base.to_path_buf(), port);
+    Ok(port)
+}
+
+#[cfg(not(target_os = "linux"))]
+#[derive(Debug, Clone)]
+enum Door {
+    #[cfg(windows)]
+    Shared,
+    #[cfg(target_os = "macos")]
+    Room(super::ports::Tenant),
+}
+
+#[cfg(not(target_os = "linux"))]
+impl Door {
+    fn origin(&self, stream: &TcpStream, peer: SocketAddr) -> super::ports::Origin {
+        match self {
+            #[cfg(target_os = "macos")]
+            Door::Room(tenant) => {
+                let _ = (stream, peer);
+                super::ports::Origin::Room(tenant.clone())
+            }
+            #[cfg(windows)]
+            Door::Shared => match stream.local_addr() {
+                Ok(local) => super::ports::Origin::Peer { peer, local },
+                Err(_) => super::ports::Origin::Anonymous,
+            },
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn serve(handle: &tokio::runtime::Handle, std_listener: std::net::TcpListener, door: Door) -> Result<u16, String> {
+    std_listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let port = std_listener.local_addr().map_err(|e| e.to_string())?.port();
+    handle.spawn(async move {
+        match TcpListener::from_std(std_listener) {
+            Ok(listener) => keep_tcp(listener, door).await,
+            Err(_) => keep_tcp_from(port, door).await,
+        }
+    });
+    Ok(port)
+}
+
+#[cfg(not(target_os = "linux"))]
+async fn keep_tcp_from(port: u16, door: Door) {
     loop {
         if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)).await {
-            return keep_tcp(listener, port).await;
+            return keep_tcp(listener, door).await;
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
 }
 
-async fn keep_tcp(first: TcpListener, port: u16) {
-    let mut listener = Some(first);
+#[cfg(not(target_os = "linux"))]
+async fn keep_tcp(listener: TcpListener, door: Door) {
+    let listener = Arc::new(listener);
     loop {
-        let current = match listener.take() {
-            Some(l) => l,
-            None => match TcpListener::bind(("127.0.0.1", port)).await {
-                Ok(l) => l,
-                Err(_) => {
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-                    continue;
-                }
-            },
-        };
+        let (current, door) = (Arc::clone(&listener), door.clone());
         let _ = tokio::spawn(async move {
             loop {
                 match current.accept().await {
-                    Ok((stream, _)) => {
-                        tokio::spawn(handle(stream));
+                    Ok((stream, peer)) => {
+                        let origin = door.origin(&stream, peer);
+                        tokio::spawn(handle(stream, origin));
                     }
-                    Err(e) if fatal(&e) => return,
                     Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
                 }
             }
@@ -178,7 +228,7 @@ async fn keep_unix(first: tokio::net::UnixListener, path: std::path::PathBuf) {
             loop {
                 match current.accept().await {
                     Ok((stream, _)) => {
-                        tokio::spawn(handle(stream));
+                        tokio::spawn(handle(stream, super::ports::Origin::Anonymous));
                     }
                     Err(e) if fatal(&e) => return,
                     Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
@@ -190,12 +240,14 @@ async fn keep_unix(first: tokio::net::UnixListener, path: std::path::PathBuf) {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn fatal(e: &std::io::Error) -> bool {
     !matches!(e.kind(), std::io::ErrorKind::ConnectionAborted | std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock)
 }
 
 pub enum Refusal {
     LocalNetwork,
+    Port,
     Unresolved,
     Protocol,
     Unreachable,
@@ -205,6 +257,7 @@ impl Refusal {
     fn status(&self) -> &'static str {
         match self {
             Refusal::LocalNetwork => "403 This address is blocked: local network",
+            Refusal::Port => "403 This port is blocked: no program in this workspace is listening on it",
             Refusal::Unresolved => "502 This address could not be resolved",
             Refusal::Protocol => "400 This protocol is not supported",
             Refusal::Unreachable => "502 This address could not be reached",
@@ -214,6 +267,7 @@ impl Refusal {
     pub fn text(&self) -> String {
         crate::i18n::t(match self {
             Refusal::LocalNetwork => "ai.workspace.blocked_local",
+            Refusal::Port => "ai.workspace.blocked_port",
             Refusal::Unresolved => "ai.workspace.unresolved",
             Refusal::Protocol => "ai.workspace.unsupported",
             Refusal::Unreachable => "ai.workspace.unreachable",
@@ -302,6 +356,47 @@ pub async fn resolve(host: &str, port: u16) -> Result<SocketAddr, Refusal> {
     Ok(addrs[0])
 }
 
+pub fn loopback(host: &str) -> Option<Vec<IpAddr>> {
+    let lower = host.to_ascii_lowercase();
+    if lower == "localhost" || lower.ends_with(".localhost") {
+        return Some(vec![IpAddr::V4(Ipv4Addr::LOCALHOST), IpAddr::V6(Ipv6Addr::LOCALHOST)]);
+    }
+    let ip = host.parse::<IpAddr>().ok()?.to_canonical();
+    ip.is_loopback().then(|| vec![ip])
+}
+
+#[cfg(target_os = "linux")]
+async fn own(origin: super::ports::Origin, ips: Vec<IpAddr>, port: u16) -> Result<TcpStream, Refusal> {
+    let _ = (origin, ips, port);
+    Err(Refusal::LocalNetwork)
+}
+
+#[cfg(not(target_os = "linux"))]
+async fn own(origin: super::ports::Origin, ips: Vec<IpAddr>, port: u16) -> Result<TcpStream, Refusal> {
+    let found = tokio::task::spawn_blocking(move || {
+        let Some(tenant) = origin.tenant() else { return Err(Refusal::LocalNetwork) };
+        let held = super::ports::sockets(&tenant);
+        let dst = ips.into_iter().find(|ip| super::ports::listens(&held, port, *ip)).ok_or(Refusal::Port)?;
+        Ok((tenant, SocketAddr::new(dst, port)))
+    })
+    .await
+    .map_err(|_| Refusal::Port)?;
+    let (tenant, addr) = found?;
+    let Ok(Ok(server)) = tokio::time::timeout(CONNECT_WAIT, TcpStream::connect(addr)).await else { return Err(Refusal::Unreachable) };
+    let ours = server.local_addr().map_err(|_| Refusal::Unreachable)?;
+    let deadline = tokio::time::Instant::now() + ACCEPT_WAIT;
+    loop {
+        let tenant = tenant.clone();
+        if tokio::task::spawn_blocking(move || super::ports::accepted(&tenant, addr, ours)).await.unwrap_or(false) {
+            return Ok(server);
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Err(Refusal::Port);
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+}
+
 async fn read_head<S: AsyncRead + Unpin>(client: &mut S) -> Option<(Vec<u8>, Vec<u8>)> {
     let mut buf = Vec::with_capacity(4096);
     let mut chunk = [0u8; 4096];
@@ -324,7 +419,7 @@ async fn read_head<S: AsyncRead + Unpin>(client: &mut S) -> Option<(Vec<u8>, Vec
     tokio::time::timeout(HEAD_WAIT, read).await.ok().flatten()
 }
 
-async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut client: S) {
+async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut client: S, origin: super::ports::Origin) {
     let Some((head, rest)) = read_head(&mut client).await else {
         refuse(&mut client, Refusal::Protocol).await;
         return;
@@ -333,12 +428,21 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut client: S) {
         Ok(r) => r,
         Err(why) => return refuse(&mut client, why).await,
     };
-    let addr = match resolve(&request.host, request.port).await {
-        Ok(a) => a,
-        Err(why) => return refuse(&mut client, why).await,
-    };
-    let Ok(Ok(mut server)) = tokio::time::timeout(CONNECT_WAIT, TcpStream::connect(addr)).await else {
-        return refuse(&mut client, Refusal::Unreachable).await;
+    let mut server = match loopback(&request.host) {
+        Some(ips) => match own(origin, ips, request.port).await {
+            Ok(server) => server,
+            Err(why) => return refuse(&mut client, why).await,
+        },
+        None => {
+            let addr = match resolve(&request.host, request.port).await {
+                Ok(a) => a,
+                Err(why) => return refuse(&mut client, why).await,
+            };
+            let Ok(Ok(server)) = tokio::time::timeout(CONNECT_WAIT, TcpStream::connect(addr)).await else {
+                return refuse(&mut client, Refusal::Unreachable).await;
+            };
+            server
+        }
     };
     if request.tunnel {
         if client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await.is_err() {
@@ -356,8 +460,11 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(mut client: S) {
 pub fn env(port: u16) -> Vec<(&'static str, String)> {
     let url = format!("http://127.0.0.1:{port}");
     let mut out: Vec<(&'static str, String)> = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy", "npm_config_proxy", "npm_config_https_proxy"].into_iter().map(|k| (k, url.clone())).collect();
-    for key in ["NO_PROXY", "no_proxy"] {
-        out.push((key, "localhost,127.0.0.1,::1".into()));
+    out.push(("NODE_USE_ENV_PROXY", "1".into()));
+    if cfg!(target_os = "linux") {
+        for key in ["NO_PROXY", "no_proxy"] {
+            out.push((key, "localhost,127.0.0.1,::1".into()));
+        }
     }
     out
 }

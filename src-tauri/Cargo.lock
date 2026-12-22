@@ -943,6 +943,7 @@ dependencies = [
  "image",
  "kamadak-exif",
  "keyring",
+ "libc",
  "libp2p",
  "libp2p-webrtc",
  "libp2p-webrtc-utils",

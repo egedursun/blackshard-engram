@@ -206,6 +206,9 @@ async fn watch_command(data: &UserData, id: &str, command: &str, token: &Cancell
     let pid = child.id();
     if let Some(pid) = pid {
         crate::procs::register(pid);
+        if let Some(room) = &settings.room {
+            crate::tools::computer::room::adopt(room, pid);
+        }
     }
     if let Some(mut stdin) = child.stdin().take() {
         let _ = stdin.write_all(command.as_bytes()).await;
