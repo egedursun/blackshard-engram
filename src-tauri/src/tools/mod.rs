@@ -1087,6 +1087,10 @@ impl Toolbox {
         Self { memory, scope: None }
     }
 
+    pub fn may_stay_quiet(&self) -> bool {
+        self.scope.as_ref().is_some_and(|s| matches!(&s.caller, Caller::Agent(_, lane) if lane == crate::agent::conversation::REACH_LANE))
+    }
+
     pub fn pages_dir(&self) -> Option<PathBuf> {
         match &self.scope {
             Some(scope) => Some(pages::dir(&scope.data)),

@@ -625,7 +625,8 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     let when = Local::now().format("%A %Y-%m-%d %H:%M").to_string();
     let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder: crate::chat::hidden_note("", &super::inner::tail(inner), &style) };
     let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
-    let send = if tool_on(crate::agent::conversation::REACH) { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
+    let reaches = tool_on(crate::agent::conversation::REACH);
+    let send = if reaches { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
     let quiet = if tool_on(crate::agent::conversation::SILENT) { crate::t!("ai.proactive.quiet_tool") } else { crate::t!("ai.proactive.quiet_text") };
     let person = person.map(|name| crate::t!("ai.proactive.person", name = name)).unwrap_or_else(|| crate::t!("ai.proactive.person_anonymous"));
     let mut input = TurnInput { text: crate::t!("ai.proactive.prompt", now = when, person = person, last = last, talks = talks, send = send, quiet = quiet, earlier = recent), images: Vec::new(), history: None };
@@ -663,7 +664,7 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     }
     let text = match sent {
         Some(message) => message,
-        None if silent => String::new(),
+        None if silent || reaches => String::new(),
         None => {
             let joined = words.join("\n\n").trim().to_string();
             match written_call(&joined) {
@@ -823,7 +824,7 @@ mod tests {
             async fn a_check_waits_for_memory_by_the_clock_and_a_written_reply_reaches_the_owner() {
                 let t = TestApp::new("proactive-run");
                 let data = t.data();
-                let model = MockModel::start(&t.profile, vec![MockModel::text(&["Bugün seni düşündüm."])], "Başlık").await;
+                let model = MockModel::start(&t.profile, vec![MockModel::tool("r1", crate::agent::conversation::REACH, json!({ "message": "Bugün seni düşündüm." })), MockModel::text(&[])], "Başlık").await;
                 test_memory::ready_after(&t.profile, 3);
                 let clock = crate::clock::Fake::new();
                 clock.run(run(t.handle(), &data)).await;
@@ -855,6 +856,19 @@ mod tests {
                 assert_eq!((stored.last_reasons[0].person.as_deref(), stored.last_reasons[0].reason.as_str()), (None, "Daha yeni konuştuk"));
                 assert!(stored.session_id.is_none(), "a conversation the clone stayed silent in is removed again");
                 assert!(store::list_sessions(&data.conn().unwrap()).unwrap().is_empty());
+            }
+
+            #[tokio::test(flavor = "multi_thread")]
+            async fn with_reach_out_on_text_outside_it_is_never_sent() {
+                let t = TestApp::new("proactive-thinking");
+                let data = t.data();
+                let _model = MockModel::start(&t.profile, vec![MockModel::text(&["Bu kişiye şimdi yazmam. Tanımıyorum."])], "Başlık").await;
+                test_memory::ready_after(&t.profile, 0);
+                let clock = crate::clock::Fake::new();
+                clock.run(run(t.handle(), &data)).await;
+                let stored = load(&data).unwrap();
+                assert_eq!((stored.checks, stored.reached), (1, 0), "only reach_out sends; what the clone writes outside it is its own thinking");
+                assert!(stored.session_id.is_none() && store::list_sessions(&data.conn().unwrap()).unwrap().is_empty());
             }
 
             fn conversation_silent() -> &'static str {
@@ -916,7 +930,8 @@ mod tests {
             async fn the_periodic_tick_schedules_waits_for_memory_keeps_quiet_hours_and_runs_when_due() {
                 let t = TestApp::new("proactive-tick");
                 let data = t.data();
-                let _model = MockModel::start(&t.profile, Vec::new(), "Günün nasıl geçti?").await;
+                let reach = |id: &str| MockModel::tool(id, crate::agent::conversation::REACH, json!({ "message": "Günün nasıl geçti?" }));
+                let _model = MockModel::start(&t.profile, vec![reach("r1"), MockModel::text(&[]), reach("r2"), MockModel::text(&[])], "Günün nasıl geçti?").await;
                 test_memory::ready_after(&t.profile, 0);
                 tick(t.handle(), &data, at(14), true);
                 assert!(load(&data).unwrap().next_at.is_none(), "nothing is scheduled while check-ins are off");

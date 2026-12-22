@@ -162,6 +162,7 @@ struct Step {
     retryable: bool,
     finished: bool,
     cut: bool,
+    reason: String,
     input_tokens: u64,
     cached_tokens: u64,
     output_tokens: u64,
@@ -196,6 +197,13 @@ impl Step {
         }
         if let Some(reason) = event.pointer("/choices/0/finish_reason").filter(|f| !f.is_null()) {
             self.finished = true;
+            let native = event.pointer("/choices/0/native_finish_reason").and_then(Value::as_str).filter(|n| !n.is_empty());
+            self.reason = match (reason.as_str(), native) {
+                (Some(r), Some(n)) if r != n => format!("{r} / {n}"),
+                (Some(r), _) => r.to_string(),
+                (None, Some(n)) => n.to_string(),
+                (None, None) => reason.to_string(),
+            };
             if reason.as_str() == Some("length") {
                 self.cut = true;
             }
@@ -314,6 +322,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let mut warmups = 0u32;
     let mut retries = 0usize;
     let mut carried = String::new();
+    let mut acted = false;
     let ours = spec.options.max_output_tokens.is_none_or(|m| m > MAX_OUTPUT_TOKENS);
     loop {
         if steps >= spec.max_turns {
@@ -377,7 +386,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         };
         let mut stream = response.bytes_stream();
         let mut buffer: Vec<u8> = Vec::new();
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, reason: String::new(), input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         'read: loop {
             let chunk = tokio::select! {
                 _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
@@ -429,6 +438,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         if !outcome.stopped && step.error.is_none() && !step.finished {
             step.error = Some(crate::t!("core.chat.api.response_cut"));
+            step.retryable = true;
+        }
+        if !acted && carried.is_empty() && !spec.tools.may_stay_quiet() && !outcome.stopped && step.error.is_none() && step.finished && !step.cut && step.text.trim().is_empty() && step.calls.values().all(|c| c.name.is_empty()) {
+            step.error = Some(crate::t!("core.chat.api.empty_reply", reason = if step.reason.is_empty() { "-" } else { step.reason.as_str() }));
             step.retryable = true;
         }
         if let Some(message) = step.error.as_deref().filter(|_| !outcome.stopped) {
@@ -495,6 +508,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             "content": if piece.is_empty() { Value::Null } else { json!(piece) },
             "tool_calls": ordered.iter().map(|(_, c)| json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": if c.arguments.trim().is_empty() { "{}".to_string() } else { c.arguments.clone() } } })).collect::<Vec<_>>(),
         }));
+        acted = true;
         let mut seen_images: Vec<(Vec<u8>, String)> = Vec::new();
         let mut silenced = false;
         for (_, call) in &ordered {
@@ -612,7 +626,7 @@ mod tests {
         assert!(take_lines(&mut buffer).is_empty());
         buffer.extend_from_slice(&bytes[split..]);
         let lines = take_lines(&mut buffer);
-        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
+        let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, reason: String::new(), input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         let mut noop = |_e: TurnEvent| {};
         step.handle(&lines[0], &mut noop);
         assert_eq!(step.text, "ş");
@@ -791,6 +805,23 @@ mod tests {
             assert!(outcome.error.unwrap_or_default().contains("son hata"));
             assert_eq!(RETRY_WAITS.iter().scan(0, |total, w| { *total += w; Some(*total) }).collect::<Vec<_>>(), vec![2, 6, 18]);
             assert!(transient(502) && transient(529) && transient(429) && !transient(400) && !transient(401) && !transient(404));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_empty_reply_is_tried_again_and_then_named_instead_of_saved_blank() {
+            let empty = [json!({ "choices": [{ "delta": {}, "finish_reason": "stop", "native_finish_reason": "content_filter" }], "usage": { "prompt_tokens": 74806, "completion_tokens": 0 } })];
+            let answer = [json!({ "choices": [{ "delta": { "content": "Buradayım." } }] }), json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] })];
+            let (base, served) = gateway(vec![stream(&empty, true), stream(&answer, true)]).await;
+            let clock = crate::clock::Fake::new();
+            let (outcome, events) = clock.run(run(base)).await;
+            assert!(outcome.ok && served.load(std::sync::atomic::Ordering::SeqCst) == 2, "{:?}", outcome.error);
+            assert!(events.iter().any(|e| matches!(e, TurnEvent::TextBlock(t) if t == "Buradayım.")));
+
+            let (base, served) = gateway(vec![stream(&empty, true), stream(&empty, true), stream(&empty, true), stream(&empty, true)]).await;
+            let clock = crate::clock::Fake::new();
+            let (outcome, _) = clock.run(run(base)).await;
+            assert!(!outcome.ok && served.load(std::sync::atomic::Ordering::SeqCst) == 4);
+            assert!(outcome.error.unwrap_or_default().contains("stop / content_filter"), "the reason the model gave is shown");
         }
     }
 }
