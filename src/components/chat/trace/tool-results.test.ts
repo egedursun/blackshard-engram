@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 
 import { setDeviceLanguage, t } from "@/i18n";
 import type { ChatToolBlock } from "@/lib/api";
-import { agentHits, fetched, host, imageHits, inputQueries, parseJson, passages, photoHits, readableUrl, searchHits, webHits } from "./tool-results";
+import { agentHits, fetched, host, imageHits, inputQueries, parseJson, passages, photoHits, readableUrl, searchHits, webHits, withoutMisnamed } from "./tool-results";
 
 const tool = (name: string, result: unknown, input: unknown = {}): ChatToolBlock => ({ type: "tool", id: "t1", name, input, status: "done", result: typeof result === "string" ? result : JSON.stringify(result) });
 
@@ -83,5 +83,17 @@ describe("tool results", () => {
     expect(host("not a url")).toBe("not a url");
     expect(readableUrl("https://tr.wikipedia.org/wiki/Kapadokya%C4%B1")).toBe("https://tr.wikipedia.org/wiki/Kapadokyaı");
     expect(readableUrl("https://x.org/%E0%A4%A")).toBe("https://x.org/%E0%A4%A");
+  });
+
+  test("a call under a wrong tool name that the model put right at once is left out, any other failure stays", () => {
+    const wrong = { ...tool("find_people", "<tool_use_error>Error: No such tool available: find_people</tool_use_error>"), id: "a", status: "error" as const };
+    const right = { ...tool("mcp__memory__find_people", { count: 0 }), id: "b" };
+    expect(withoutMisnamed([wrong, right]).map((b) => b.id)).toEqual(["b"]);
+    const prefixed = { ...wrong, name: "mcp__memory__memory_store", result: "No such tool available: mcp__memory__memory_store" };
+    expect(withoutMisnamed([prefixed, { ...right, name: "mcp__tools__memory_store" }]).map((b) => b.id)).toEqual(["b"]);
+    expect(withoutMisnamed([wrong]).map((b) => b.id)).toEqual(["a"]);
+    const real = { ...wrong, result: "permission denied" };
+    expect(withoutMisnamed([real, right]).map((b) => b.id)).toEqual(["a", "b"]);
+    expect(withoutMisnamed([right, wrong]).map((b) => b.id)).toEqual(["b", "a"]);
   });
 });

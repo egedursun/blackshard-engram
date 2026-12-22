@@ -951,6 +951,10 @@ impl PhotoTools {
         tool.with_annotations(hints)
     }
 
+    pub fn names() -> Vec<String> {
+        Self::tool_router().list_all().into_iter().map(|t| t.name.to_string()).collect()
+    }
+
     pub fn definitions() -> Vec<Tool> {
         Self::tool_router().list_all().into_iter().filter(|t| PHOTO_TOOLS.contains(&t.name.as_ref())).map(Self::read_only).collect()
     }

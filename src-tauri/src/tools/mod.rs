@@ -1540,6 +1540,14 @@ mod tests {
             let hub = Hub::default();
             let names = |caller: Caller| hub.catalog_for(&data, &caller).into_iter().map(|e| e.tool.name.to_string()).collect::<Vec<_>>();
             let chat = names(Caller::Chat(session.clone()));
+            let memory = crate::search::photo_mcp::PhotoTools::names();
+            assert!(memory.iter().all(|m| !chat.contains(m)), "no tool name is on both servers, so a name has one full name");
+            let full = crate::chat::names::ToolNames::new(memory, chat.clone());
+            let prompt = crate::chat::extra_tools(&data, false);
+            let qualified = full.qualify(&prompt, crate::chat::names::Style::Mcp);
+            assert!(qualified.contains("`mcp__tools__"), "the tool guide names tools the way Claude Code and Codex show them");
+            assert_eq!(full.full("find_people", crate::chat::names::Style::Mcp).as_deref(), Some("mcp__memory__find_people"));
+            assert_eq!(full.full("stay_silent", crate::chat::names::Style::Grok).as_deref(), Some("tools__stay_silent"));
             for tool in ["shell_run", "file_view", "file_create", "file_str_replace", "file_insert", "computer", "task_create", "trigger_create", "agent_run"] {
                 assert!(chat.contains(&tool.to_string()), "chat lacks {tool}");
             }

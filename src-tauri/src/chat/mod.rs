@@ -6,6 +6,7 @@ pub mod codex;
 pub mod engine;
 pub mod files;
 pub mod grok;
+pub mod names;
 pub mod sent;
 mod prompt;
 pub mod store;
@@ -593,9 +594,9 @@ impl Live {
 pub type Keep = Option<Arc<crate::search::specter_scope::SpecterScope>>;
 
 pub enum Backend {
-    Claude { exe: PathBuf, mcp_url: String, tools_url: Option<String>, home: engine::Home, _keep: Keep },
-    Codex { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home, _keep: Keep },
-    Grok { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home, _keep: Keep },
+    Claude { exe: PathBuf, mcp_url: String, tools_url: Option<String>, home: engine::Home, names: names::ToolNames, _keep: Keep },
+    Codex { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home, names: names::ToolNames, _keep: Keep },
+    Grok { exe: PathBuf, mcp_url: String, tools_url: Option<String>, model: String, effort: String, home: engine::Home, names: names::ToolNames, _keep: Keep },
     Api { endpoint: api::Endpoint, model: String, info: Option<api::ApiModel>, tools: Arc<crate::tools::Toolbox>, _keep: Keep },
 }
 
@@ -679,8 +680,9 @@ pub(crate) struct RunContext<'a> {
 
 pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
     match backend {
-        Backend::Claude { exe, mcp_url, tools_url, home, .. } => {
-            if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
+        Backend::Claude { exe, mcp_url, tools_url, home, names, .. } => {
+            let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Mcp);
+            if let Err(e) = std::fs::write(rc.prompt_path, names.qualify(rc.prompt, names::Style::Mcp)) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
             let spec = claude::TurnSpec {
@@ -696,12 +698,13 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 max_turns: rc.max_turns,
                 parent,
                 input,
-                reminder: rc.reminder.clone(),
+                reminder,
             };
             claude::run_turn(spec, rc.token.clone(), on_event).await
         }
-        Backend::Codex { exe, mcp_url, tools_url, model, effort, home, .. } => {
-            if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
+        Backend::Codex { exe, mcp_url, tools_url, model, effort, home, names, .. } => {
+            let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Mcp);
+            if let Err(e) = std::fs::write(rc.prompt_path, names.qualify(rc.prompt, names::Style::Mcp)) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
             let spec = codex::TurnSpec {
@@ -716,12 +719,13 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 max_turns: rc.max_turns,
                 parent,
                 input,
-                reminder: rc.reminder.clone(),
+                reminder,
             };
             codex::run_turn(spec, rc.token.clone(), on_event).await
         }
-        Backend::Grok { exe, mcp_url, tools_url, model, effort, home, .. } => {
-            if let Err(e) = std::fs::write(rc.prompt_path, rc.prompt) {
+        Backend::Grok { exe, mcp_url, tools_url, model, effort, home, names, .. } => {
+            let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Grok);
+            if let Err(e) = std::fs::write(rc.prompt_path, names.qualify(rc.prompt, names::Style::Grok)) {
                 return TurnOutcome { error: Some(e.to_string()), ..Default::default() };
             }
             let mut input = input;
@@ -739,7 +743,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 effort: effort.clone(),
                 max_turns: rc.max_turns,
                 input,
-                reminder: rc.reminder.clone(),
+                reminder,
             };
             grok::run_turn(spec, rc.token.clone(), on_event).await
         }
