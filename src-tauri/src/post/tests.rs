@@ -330,8 +330,10 @@ fn a_collective_caller_is_kept_under_their_name_and_seen_by_their_engram_id() {
     assert!(capture::transcript(&conn, &id).unwrap().contains("Ege Dogan Dursun: Merhaba"), "the caller's lines carry their name");
     assert!(!capture::transcript(&conn, &id).unwrap().contains(caller));
     assert!(lived.visible_to(&specter(Some(caller))), "the caller still reaches it by their engram id");
-    assert!(!lived.visible_to(&viewer(Some("Ege Dogan Dursun"))), "typing their name is not being them");
-    assert!(!lived.visible_to(&viewer(None)), "the owner's own chat does not see it");
+    assert!(lived.visible_to(&viewer(Some("Ege Dogan Dursun"))), "a chat in the app knows it, whoever it is with");
+    assert!(!lived.visible_to(&specter(Some("Ege Dogan Dursun"))), "but inside the Collective typing their name is not being them");
+    assert!(lived.visible_to(&viewer(None)), "the owner's own chat knows what the clone lived with a Collective caller");
+    assert!(!lived.visible_to(&specter(Some(&"c".repeat(32)))), "another caller's Specter conversation never sees it");
     let viewer = Viewer { speaker: Some(caller.into()), specters: Some(vec!["legacy".into()]), ..Viewer::default() };
     let kept = save_memory(&conn, &Origin::raw(&conn, Some(session.clone()), None, viewer.speaker.clone(), "collective", "clone"), "Ege bir teklif hazırlıyor.", &day("2026-12-17"), 4).unwrap();
     assert_eq!((kept.speaker.as_deref(), kept.speaker_key.as_deref()), (Some("Ege Dogan Dursun"), Some(caller)));

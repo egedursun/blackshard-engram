@@ -1557,7 +1557,7 @@ mod own_face_tests {
             let tools = PhotoTools::new(Arc::new(Signed(data.arc())));
             assert_eq!(tools.sight(), crate::search::sight::engram(), "a caller nobody named (Engrave, a helper) reads only the engram");
             let hers = tools.clone().with_caller(crate::agent::Caller::Chat(session.clone()));
-            assert!(hers.sight().to_string().contains("\"speaker\":\"ayse\""), "{}", hers.sight());
+            assert_ne!(hers.sight(), crate::search::sight::engram(), "a chat in the app reads the clone's life after the snapshot too: {}", hers.sight());
             crate::tools::registry::set_enabled(&data, crate::tools::registry::MEMORY, false).unwrap();
             assert_eq!(hers.sight(), crate::search::sight::engram(), "with memory turned off only the engram is read");
         }

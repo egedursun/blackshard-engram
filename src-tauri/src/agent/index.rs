@@ -520,7 +520,7 @@ mod tests {
         assert_eq!(filters(&owner, &q).len(), 4);
         assert_eq!(filters(&specter, &q)[1], json!({ "term": { "speaker": speaker_key_of("Ayşe") } }));
         assert_eq!(filters(&stranger, &q)[1], json!({ "match_none": {} }), "a Specter caller without a name sees nothing");
-        assert!(filters(&ayse, &q)[1]["bool"]["should"].is_array());
+        assert_eq!(filters(&ayse, &q)[1], json!({ "match_all": {} }), "outside the Collective a chat sees everything the clone lived");
         let only_from = Query { from: Some(1), to: None, record: None, ..q };
         assert_eq!(filters(&owner, &only_from)[2], json!({ "range": { "when": { "gte": 1 } } }));
     }

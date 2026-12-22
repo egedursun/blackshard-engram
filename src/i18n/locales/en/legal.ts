@@ -70,6 +70,7 @@ const terms: LegalDoc = {
         "The engram's content belongs to its owner. BlackShard claims no rights in it.",
         "An owner who opens a Specter allows the lines of the Specter's card and the content the Specter can see to be kept in the Discovery Index and used in search for as long as the Specter stays open. This permission is non-exclusive, free of charge, limited to providing search, and ends together with the records when the Specter is closed or deleted, or the copy leaves Collective.",
         "What a Specter produces in a conversation (replies, files, code, images, songs) is delivered to the caller. Unless the owner and the caller agree otherwise, the owner is deemed to grant the caller a non-exclusive, perpetual right to use, change and share it for personal or commercial purposes. Third parties' rights are reserved.",
+        "What a caller tells or sends a Specter is remembered by the clone on the owner's computer. The clone may also know it in the owner's conversations outside the Collective and decides itself what to pass on; it never carries it into another caller's Specter conversation. The caller sees this before their first message.",
       ],
     },
     {
@@ -329,6 +330,7 @@ const privacy: LegalDoc = {
       body: [
         "BlackShard is a local app. Profiles, the engram, models and all computation stay on your computer and don't reach us. The only data that reaches us is what is listed below, when you use Collective. BlackShard processes no personal data of someone who never uses Collective.",
         "The model providers you connect to the app (for example Claude, Codex or Grok Build) and other external services are separate controllers you chose; data sent to them is subject to their terms.",
+        "When you talk with a Specter, what you say reaches its owner's computer and is remembered by the owner's clone, which may also know it in the owner's conversations outside the Collective. This processing is done by the Specter's owner on their own computer; we can't read the content of conversations.",
       ],
     },
     {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportButton } from "@/pages/chat/talk/report-dialog";
-import { ArrowDown, History, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
+import { ArrowDown, History, Info, Library, Link2, MessageSquarePlus, MoreHorizontal, Settings2, UserPlus, Volume2, VolumeOff } from "lucide-react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 
 import { t } from "@/i18n";
@@ -507,6 +507,10 @@ export function ChatPage({
             {threadKind === "h2a" && thread && thread.specters?.length !== 0 && (
               <div className={cn("shrink-0 border-b px-5 py-2 transition-colors", thread.chosen.length === 0 && thread.specters ? "border-brand-violet/30 bg-brand-violet/[0.07]" : "border-border/60 bg-background/30")}>
                 <SpecterPicker specters={thread.specters} chosen={thread.chosen} onChoose={thread.choose} />
+                <p className="mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-4 text-muted-foreground">
+                  <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t.chat.talk.memoryNote}</span>
+                </p>
               </div>
             )}
 

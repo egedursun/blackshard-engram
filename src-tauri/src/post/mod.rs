@@ -162,7 +162,7 @@ impl Entry {
     pub fn visible_to(&self, viewer: &Viewer) -> bool {
         match self.speaker_key.as_deref() {
             None => !viewer.as_specter(),
-            Some(key) => viewer.key().as_deref() == Some(key) || (!viewer.as_specter() && !crate::agent::is_engram_id(key)),
+            Some(key) => !viewer.as_specter() || viewer.key().as_deref() == Some(key),
         }
     }
 
