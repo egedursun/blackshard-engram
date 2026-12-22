@@ -999,6 +999,7 @@ mod integration {
         assert!(ok, "{said}");
         assert_eq!(json_in(&said)["status"].as_str(), Some("delivering"), "the message reached the server, so the work counts as delivered while the record is retried: {said}");
         assert_eq!(started(), 2, "a reply the server never got is sent again, once");
+        assert!(w.fake.seen("POST", "/v1/messages/{id}/replies").iter().all(|r| r.json()["delivers"].as_str() == Some(id.as_str())), "the delivery reply names the offer it delivers, so the server settles it when the reply is sealed");
         let pending = offers::pending_delivery(&w.owner.data.conn().unwrap(), &id).unwrap().unwrap();
         assert!(pending.sent && pending.reply != first_reply && pending.message == turn);
         let (ok, said) = call(&w, &w.owner.data, incoming.clone(), "engram_offer_deliver", json!({ "message": "Rapor ekte, bir daha." })).await;
@@ -1172,7 +1173,9 @@ mod integration {
         let message = crate::chat::store::get_message(&w.owner.data.conn().unwrap(), &sent.reply).unwrap().unwrap();
         crate::collective::incoming::after_turn(w.app.handle(), &w.owner.data, &message);
         until("the reply", || !w.fake.seen("POST", &collective_protocol::conversations::paths::finish(&accept_message)).is_empty()).await;
-        let reply_id = w.fake.seen("POST", "/v1/messages/{id}/replies").last().unwrap().json()["id"].as_str().unwrap().to_string();
+        let started = w.fake.seen("POST", "/v1/messages/{id}/replies").last().unwrap().json();
+        assert!(started.get("delivers").is_none(), "an ordinary reply names no offer");
+        let reply_id = started["id"].as_str().unwrap().to_string();
         let caller_me = crate::collective::talk::Me::of(&w.owner.state, &w.caller).unwrap();
         let owner_key = hex::encode(crate::collective::talk::Me::of(&w.owner.state, &w.owner.data).unwrap().key.verifying_key().to_bytes());
         let back = crate::collective::talk::read_reply(&caller_me, &accept_message, &reply_id, 1, &owner_key).await.unwrap();
