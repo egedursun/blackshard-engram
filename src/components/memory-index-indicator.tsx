@@ -23,7 +23,7 @@ export function MemoryIndexIndicator({ onOpen, disabled }: { onOpen: () => void;
   const offset = view.percent === null ? CIRCUMFERENCE * 0.72 : CIRCUMFERENCE * (1 - view.percent / 100);
 
   return (
-    <div className="group relative md:mt-3.5 md:mb-3">
+    <div className="group relative md:mt-4 md:-mb-0.5">
       <button
         type="button"
         onClick={onOpen}
