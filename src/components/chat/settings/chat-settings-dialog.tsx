@@ -209,7 +209,7 @@ export function ChatSettingsDialog({
                     role="tab"
                     aria-selected={active}
                     className={cn(
-                      "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:h-10 max-md:gap-2 max-md:rounded-full max-md:px-3.5 max-md:text-[14px] max-md:ring-1 max-md:ring-inset",
+                      "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:h-11 max-md:gap-2 max-md:rounded-full max-md:px-3.5 max-md:text-[14px] max-md:ring-1 max-md:ring-inset",
                       active ? "bg-accent font-medium text-foreground max-md:bg-brand-violet/15 max-md:ring-brand-violet/40" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground max-md:ring-border/70",
                     )}
                   >

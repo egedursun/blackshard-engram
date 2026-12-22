@@ -56,6 +56,11 @@ describe("rating replies", () => {
     expect(await screen.findByText("Rating window closed")).toBeInTheDocument();
   });
 
+  test("on a phone every star is a 44 px target", () => {
+    render(<RatingPicker message={message()} side="caller" />);
+    for (const n of [1, 2, 3, 4, 5]) expect(screen.getByRole("button", { name: t.chat.talk.rating.star(n) })).toHaveClass("max-md:size-11");
+  });
+
   test("a closed rating can't be changed and the strip says who rated", async () => {
     render(<RatingStrip message={message({ rating: 9, ratingBy: "agent", ratingState: "sent" })} />);
     expect(screen.getByText(t.chat.talk.rating.stripAgent(9))).toBeInTheDocument();

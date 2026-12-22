@@ -32,7 +32,7 @@ export function Mark({ mark }: { mark: NavMark }) {
 
 export function PhoneTopBar({ aboutSeen, aboutOpen, onAbout, disabled, brain, trailing }: { aboutSeen: boolean; aboutOpen: boolean; onAbout: () => void; disabled: boolean; brain: ReactNode; trailing: ReactNode }) {
   return (
-    <header className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border/50 bg-background px-4 pt-[max(var(--safe-top),calc(var(--titlebar-inset,0px)+0.25rem),0.625rem)] pb-2.5 md:hidden">
+    <header className="relative z-20 flex shrink-0 items-center gap-3 border-b border-border/50 bg-background px-4 pt-[max(var(--safe-head),calc(var(--titlebar-inset,0px)+0.25rem),0.625rem)] pb-2.5 md:hidden">
       <Beacon strength={aboutSeen ? "soft" : "strong"} label={t.shell.whatIs} onClick={onAbout} disabled={disabled} className={cn("size-11 rounded-xl bg-background/60 ring-1 ring-inset", aboutOpen ? "ring-brand-violet/50" : "ring-white/10")}>
         <ShardMark className="h-7 w-auto" />
       </Beacon>

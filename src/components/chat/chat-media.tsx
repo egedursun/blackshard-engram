@@ -398,7 +398,7 @@ function ChatLightbox({ entries, index, onIndex, onClose }: { entries: ChatMedia
                   setSize({ ratio: img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 4 / 3, width: vector || !img.naturalWidth ? 1400 : img.naturalWidth });
                 }}
                 onError={() => setBroken(true)}
-                style={size ? { width: `min(${size.width}px, 1400px, calc(100vw - var(--stage-pad)), calc((100dvh - var(--safe-top) - var(--safe-bottom) - 11rem) * ${size.ratio}))`, aspectRatio: String(size.ratio) } : undefined}
+                style={size ? { width: `min(${size.width}px, 1400px, calc(100vw - var(--stage-pad)), calc((100dvh - var(--safe-head) - var(--safe-bottom) - 11rem) * ${size.ratio}))`, aspectRatio: String(size.ratio) } : undefined}
                 className={cn("block h-auto rounded-xl object-contain shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-inset ring-border/70 transition-opacity duration-300", loaded ? "opacity-100" : "size-40 opacity-0")}
               />
             </div>

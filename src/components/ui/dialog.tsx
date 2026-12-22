@@ -39,7 +39,7 @@ function DialogContent({
             onEscapeKeyDown?.(event);
           }}
           className={cn(
-            "relative flex max-h-[min(88vh,56rem)] w-[min(94vw,48rem)] flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl outline-none data-[state=open]:animate-dialog-in max-md:max-h-[calc(100dvh-max(var(--safe-top),1rem)-0.5rem)] max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[var(--safe-bottom)] max-md:data-[state=open]:animate-sheet-in",
+            "relative flex max-h-[min(88vh,56rem)] w-[min(94vw,48rem)] flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl outline-none data-[state=open]:animate-dialog-in max-md:max-h-[calc(100dvh-max(var(--safe-head),1rem)-0.5rem)] max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[var(--safe-bottom)] max-md:data-[state=open]:animate-sheet-in",
             className,
           )}
           {...props}
@@ -49,7 +49,7 @@ function DialogContent({
               <span aria-hidden="true" className="h-1 w-10 rounded-full bg-border" />
               <DialogPrimitive.Close
                 aria-label={t.common.close}
-                className="absolute top-1.5 right-2.5 grid size-9 cursor-pointer place-items-center rounded-full bg-accent/60 text-foreground/85 ring-1 ring-inset ring-border/60 outline-none transition-colors active:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute top-1.5 right-2.5 grid size-9 cursor-pointer place-items-center rounded-full bg-accent/60 text-foreground/85 ring-1 ring-inset ring-border/60 outline-none transition-colors after:absolute after:-inset-1 after:content-[''] active:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-4" />
               </DialogPrimitive.Close>

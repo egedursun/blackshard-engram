@@ -902,6 +902,7 @@ export const chat = {
       money: "Fiyat ve trafik gönderirken ayrılır; cevap gelmezse ya da iptal edersen geri döner.",
     },
     talkInPerson: "Bizzat konuş",
+    memoryToggle: "Bu konuşmada ne hatırlanır?",
     memoryNote: "Bu Specter'la konuştukların, onun sahibinin klonu tarafından hatırlanır ve klon bunları sahibinin diğer konuşmalarında da bilebilir; ne anlatacağına kendi karar verir.",
     talkInPersonHint: "Bu kişiyle ajan değil sen konuşursun; Giden'de bir konuşma açılır.",
   },

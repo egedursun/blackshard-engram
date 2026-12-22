@@ -78,7 +78,7 @@ export function Scanner({ onCode, onCancel, message }: { onCode: (text: string) 
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
         <div className="size-[min(72vw,300px)] rounded-[28px] shadow-[0_0_0_200vmax_rgba(0,0,0,.55)] ring-2 ring-white/85" />
       </div>
-      <div className="relative flex items-center justify-between px-5 pt-[max(var(--safe-top),1.25rem)]">
+      <div className="relative flex items-center justify-between px-5 pt-[max(var(--safe-head),1.25rem)]">
         <p className="text-[15px] font-semibold text-white">{P.scannerTitle}</p>
         <Button variant="ghost" size="icon" aria-label={P.cancel} onClick={onCancel} className="text-white hover:bg-white/10 hover:text-white">
           <X />

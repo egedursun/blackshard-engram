@@ -432,6 +432,7 @@ fn basics(lang: Lang, projection: &Projection) -> String {
     }
     text.push_str(&crate::i18n::t_in(lang, "ai.specter.basics_language"));
     text.push_str(&crate::i18n::t_in(lang, if projection.named() && projection.gendered() { "ai.specter.basics_age_note" } else { "ai.specter.basics_hidden" }));
+    text.push_str(&crate::i18n::t_in(lang, "ai.specter.basics_private"));
     text.push('\n');
     text.replace("{name}", "{{name}}").replace("{birth_date}", "{{birth_date}}").replace("{age}", "{{age}}").replace("{gender}", "{{gender}}").replace("{language}", "{{language}}")
 }
