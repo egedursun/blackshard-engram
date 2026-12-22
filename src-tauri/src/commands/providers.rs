@@ -1,7 +1,7 @@
 use tauri::State;
 
 use super::common::{blocking, now_ms, Busy};
-use crate::chat::{api, claude, codex};
+use crate::chat::{api, claude, codex, grok};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
@@ -77,6 +77,47 @@ pub async fn codex_logout(state: State<'_, AppState>) -> AppResult<codex::CodexS
 pub async fn codex_models(state: State<'_, AppState>) -> AppResult<Vec<codex::CodexModel>> {
     let exe = codex::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.codex_missing")))?;
     codex::models(&exe, &home(&state)?).await
+}
+
+#[crate::command]
+pub async fn grok_status(state: State<'_, AppState>) -> AppResult<grok::GrokStatus> {
+    Ok(grok::status(&home(&state)?).await)
+}
+
+#[crate::command]
+pub async fn grok_install(state: State<'_, AppState>) -> AppResult<grok::GrokStatus> {
+    let _busy = Busy::acquire(&state.chat.grok_installing, || AppError::Validation(crate::t!("core.commands.chat.grok_installing")))?;
+    grok::install(&state.models_dir.join("grok-install.log")).await?;
+    state.chat.forget_grok_catalog().await;
+    Ok(grok::status(&home(&state)?).await)
+}
+
+#[crate::command]
+pub async fn grok_login(state: State<'_, AppState>) -> AppResult<Option<String>> {
+    let exe = grok::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.grok_install_first")))?;
+    state.chat.forget_grok_catalog().await;
+    state.chat.grok_login.start("Grok Build", &exe, grok::LOGIN_ARGS, &home(&state)?).await
+}
+
+#[crate::command]
+pub async fn grok_login_cancel(state: State<'_, AppState>) -> AppResult<()> {
+    state.chat.grok_login.cancel();
+    Ok(())
+}
+
+#[crate::command]
+pub async fn grok_logout(state: State<'_, AppState>) -> AppResult<grok::GrokStatus> {
+    let exe = grok::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.grok_missing")))?;
+    let home = home(&state)?;
+    grok::logout(&exe, &home).await?;
+    state.chat.forget_grok_catalog().await;
+    Ok(grok::status(&home).await)
+}
+
+#[crate::command]
+pub async fn grok_models(state: State<'_, AppState>) -> AppResult<Vec<grok::GrokModel>> {
+    let exe = grok::locate().await.ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.grok_missing")))?;
+    grok::models(&exe, &home(&state)?).await
 }
 
 #[crate::command]

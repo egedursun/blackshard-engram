@@ -266,7 +266,7 @@
       },
       "mcp": {
         "title": "MCP sunucusu",
-        "body": "Claude, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracını engramına bağla. Dilersen senin kendin olur ve senin ağzından konuşur; dilersen kendisi kalır ve hayatını senin hafızana sadık kalarak anlatır."
+        "body": "Claude, Cursor, VS Code, Codex ya da Grok Build gibi bir yapay zekâ aracını engramına bağla. Dilersen senin kendin olur ve senin ağzından konuşur; dilersen kendisi kalır ve hayatını senin hafızana sadık kalarak anlatır."
       }
     },
     "note": "Her bağlantı senin oluşturduğun bir anahtar ister. Bir anahtarın ne kadar süre geçerli kalacağına, ne sıklıkla kullanılabileceğine ve ne zaman iptal edileceğine sen karar verirsin. Bağlantılar engramını değiştiremez ve engramın sen izin vermedikçe bilgisayarından çıkmaz; bağlanan bir aracın bilgisayarında yapacağı her şey onayını bekler."
@@ -503,7 +503,7 @@
       },
       "connect": {
         "q": "Klonumu başka uygulamalarda ya da yapay zekâ araçlarında kullanabilir miyim?",
-        "a": "Evet. OpenAI uyumlu API ile klonun Open WebUI, LibreChat ya da kendi programlarında kendi modeliyle cevap verir. MCP ile Claude, Cursor, VS Code ya da Codex gibi bir yapay zekâ aracı engramına bağlanır; ister senin kendin olur, ister hayatını hafızana dayanarak anlatır. İkisini de uygulamanın sohbet ayarlarından açarsın."
+        "a": "Evet. OpenAI uyumlu API ile klonun Open WebUI, LibreChat ya da kendi programlarında kendi modeliyle cevap verir. MCP ile Claude, Cursor, VS Code, Codex ya da Grok Build gibi bir yapay zekâ aracı engramına bağlanır; ister senin kendin olur, ister hayatını hafızana dayanarak anlatır. İkisini de uygulamanın sohbet ayarlarından açarsın."
       },
       "connectSafe": {
         "q": "Bu bağlantılar güvenli mi?",

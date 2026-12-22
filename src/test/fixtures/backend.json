@@ -126,6 +126,7 @@
   "provider": "claude",
   "model": "claude-haiku-5-5",
   "codexModel": "",
+  "grokModel": "",
   "apiModel": "",
   "effort": "medium",
   "contextTokens": 250000,
@@ -5374,5 +5375,43 @@
   "deferred": false,
   "waiting": null,
   "installWhenReady": false
- }
+ },
+ "grok_status": {
+  "installed": true,
+  "path": "/Users/elif/.grok/bin/grok",
+  "version": "2.0.25",
+  "loggedIn": true,
+  "authMethod": null,
+  "account": "elif@example.com",
+  "usage": {
+   "plan": "Premium",
+   "period": "weekly",
+   "usedPercent": 12.0,
+   "resetsAt": "2026-12-29T18:40:20Z",
+   "extra": "limited",
+   "extraUsedCents": 40,
+   "extraLimitCents": 500
+  },
+  "error": null
+ },
+ "grok_models": [
+  {
+   "id": "grok-4.7",
+   "name": "grok-4.7",
+   "default": true,
+   "included": true
+  },
+  {
+   "id": "composer-2.5",
+   "name": "composer-2.5",
+   "default": false,
+   "included": true
+  },
+  {
+   "id": "claude-opus-5-5",
+   "name": "claude-opus-5-5",
+   "default": false,
+   "included": false
+  }
+ ]
 }

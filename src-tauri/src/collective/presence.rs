@@ -53,6 +53,7 @@ pub fn model_of(settings: &crate::chat::ChatSettings) -> Option<String> {
     let model = match settings.provider {
         crate::chat::engine::Provider::Claude => &settings.model,
         crate::chat::engine::Provider::Codex => &settings.codex_model,
+        crate::chat::engine::Provider::Grok => &settings.grok_model,
         crate::chat::engine::Provider::Api => &settings.api_model,
     };
     let label = model.trim();

@@ -29,7 +29,7 @@ com.blackshard.desktop/
 │       ├── chat/              Agent memory files, including every file sent to the clone with the originals of documents and images (chat/memory), each artifact as a real file (chat/artifacts), every drawing as a PNG (chat/drawings), every song as an MP3 (chat/songs), the Lighthouse search features of recordings people sent (chat/memory-features), attachments not sent yet (chat/staging) and the subscription providers' working folders
 │       ├── sync/              Cloud Sync state for this user (see Cloud Sync files)
 │       ├── specter-work/      A room for each conversation with a Specter whose workspace is on: files/ and tmp/; never synced or exported, deleted with the conversation
-│       ├── engines/           This user's own Claude Code and Codex homes (engines/claude, engines/codex) with their sign-ins; never exported
+│       ├── engines/           This user's own Claude Code, Codex and Grok Build homes (engines/claude, engines/codex, engines/grok) with their sign-ins; never exported
 │       └── bifrost/           The API gateway's configuration for this user
 ├── models/                    Downloaded models and runtimes, shared by all users
 │   ├── ggml-large-v3-turbo-q5_0.bin   Speech recognition

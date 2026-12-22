@@ -47,6 +47,10 @@ pub async fn model_ok(data: &UserData) -> bool {
             let status = crate::chat::codex::status(&home).await;
             status.installed && status.logged_in
         }
+        crate::chat::engine::Provider::Grok => {
+            let status = crate::chat::grok::status(&home).await;
+            status.installed && status.logged_in
+        }
         crate::chat::engine::Provider::Api => crate::chat::api::list_connections(data).is_ok_and(|c| !c.is_empty()),
     }
 }

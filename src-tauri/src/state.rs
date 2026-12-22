@@ -484,6 +484,7 @@ impl Inner {
         self.chat.stop_all();
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
+        self.chat.grok_login.cancel();
         self.search.shutdown();
     }
 
@@ -499,6 +500,7 @@ impl Inner {
     fn leave_screen(&self) {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
+        self.chat.grok_login.cancel();
         *lock(&self.media_pick) = None;
         *lock(&self.vcard_import) = None;
     }

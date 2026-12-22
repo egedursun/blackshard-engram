@@ -118,7 +118,7 @@ const terms: LegalDoc = {
     {
       heading: "Model bağlantıları",
       body: [
-        "Kullanıcının bağladığı modellerin ve hizmetlerin (Claude, Codex ve diğerleri) kendi kullanım koşullarına uymak kullanıcının sorumluluğundadır. Bu yükümlülük, Specter'larını bu bağlantıyla çalıştıran sahip için de geçerlidir.",
+        "Kullanıcının bağladığı modellerin ve hizmetlerin (Claude, Codex, Grok Build ve diğerleri) kendi kullanım koşullarına uymak kullanıcının sorumluluğundadır. Bu yükümlülük, Specter'larını bu bağlantıyla çalıştıran sahip için de geçerlidir.",
         "Uygulamanın kullanıcının isteğiyle indirip bilgisayarında çalıştırdığı açık modeller ve araçlar kendi lisanslarına tabidir (Lisanslar bölümü). Lisansı ticari olmayan kullanımla sınırlı bir bileşenle çalışan özellik yalnızca o lisansın izin verdiği amaçla kullanılabilir.",
       ],
     },
@@ -347,7 +347,7 @@ const privacy: LegalDoc = {
       heading: "Kapsam: bilgisayarında kalanlar",
       body: [
         "BlackShard yerel bir uygulamadır. Profillerin, engramın, modellerin ve bütün hesaplama senin bilgisayarında durur ve bize gelmez. Bize gelen tek veri, Collective'i kullandığında aşağıda sayılanlardır. Collective'i hiç kullanmayan birinin kişisel verisi BlackShard tarafından işlenmez.",
-        "Uygulamaya bağladığın model sağlayıcıları (örneğin Claude ya da Codex) ve diğer dış hizmetler senin seçtiğin ayrı veri sorumlularıdır; onlara giden veriler onların koşullarına tabidir.",
+        "Uygulamaya bağladığın model sağlayıcıları (örneğin Claude, Codex ya da Grok Build) ve diğer dış hizmetler senin seçtiğin ayrı veri sorumlularıdır; onlara giden veriler onların koşullarına tabidir.",
       ],
     },
     {

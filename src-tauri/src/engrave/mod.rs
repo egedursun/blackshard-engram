@@ -292,7 +292,7 @@ fn specters_missing(conn: &rusqlite::Connection) -> AppResult<bool> {
 
 pub fn concurrency(provider: Provider) -> usize {
     match provider {
-        Provider::Claude | Provider::Codex => 4,
+        Provider::Claude | Provider::Codex | Provider::Grok => 4,
         Provider::Api => 8,
     }
 }

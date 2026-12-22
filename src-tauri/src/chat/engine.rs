@@ -21,6 +21,7 @@ pub enum Provider {
     #[default]
     Claude,
     Codex,
+    Grok,
     Api,
 }
 
@@ -29,6 +30,7 @@ impl Provider {
         match self {
             Provider::Claude => "claude",
             Provider::Codex => "codex",
+            Provider::Grok => "grok",
             Provider::Api => "api",
         }
     }
@@ -277,6 +279,7 @@ pub async fn shell_lookup(base: &str) -> Option<PathBuf> {
 pub struct Home {
     claude: PathBuf,
     codex: PathBuf,
+    grok: PathBuf,
     managed: bool,
 }
 
@@ -286,13 +289,13 @@ impl Home {
     }
 
     pub fn at(dir: PathBuf) -> Self {
-        Self { claude: dir.join("claude"), codex: dir.join("codex"), managed: true }
+        Self { claude: dir.join("claude"), codex: dir.join("codex"), grok: dir.join("grok"), managed: true }
     }
 
     #[cfg(test)]
     pub fn system() -> Self {
         let home = self::home().unwrap_or_default();
-        Self { claude: home.join(".claude"), codex: home.join(".codex"), managed: false }
+        Self { claude: home.join(".claude"), codex: home.join(".codex"), grok: home.join(".grok"), managed: false }
     }
 
     pub fn claude(&self) -> PathBuf {
@@ -303,11 +306,24 @@ impl Home {
         self.codex.clone()
     }
 
+    pub fn grok(&self) -> PathBuf {
+        self.grok.clone()
+    }
+
     fn prepare(&self) {
         if !self.managed {
             return;
         }
         let _ = std::fs::create_dir_all(self.claude());
+        let grok = self.grok();
+        if std::fs::create_dir_all(&grok).is_ok() {
+            let config = grok.join("config.toml");
+            let current = std::fs::read_to_string(&config).unwrap_or_default();
+            let wanted = super::grok::configured(&current);
+            if wanted != current {
+                let _ = std::fs::write(&config, wanted);
+            }
+        }
         let codex = self.codex();
         if std::fs::create_dir_all(&codex).is_err() {
             return;
@@ -321,7 +337,7 @@ impl Home {
 
     pub fn apply(&self, command: &mut Command) {
         self.prepare();
-        command.env("CLAUDE_CONFIG_DIR", self.claude()).env("CODEX_HOME", self.codex());
+        command.env("CLAUDE_CONFIG_DIR", self.claude()).env("CODEX_HOME", self.codex()).env("GROK_HOME", self.grok());
     }
 }
 
@@ -496,6 +512,7 @@ fn safe_id(id: &str) -> bool {
 
 pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>, home: Home) {
     let mut codex_ids = Vec::new();
+    let mut grok_ids = Vec::new();
     for (provider, id) in sessions {
         if !safe_id(&id) {
             continue;
@@ -508,7 +525,15 @@ pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>, hom
                 }
             }
             "codex" => codex_ids.push(id),
+            "grok" => grok_ids.push(id),
             _ => {}
+        }
+    }
+    if !grok_ids.is_empty() {
+        if let Some(exe) = super::grok::locate().await {
+            for id in &grok_ids {
+                super::grok::forget(&exe, &home, id).await;
+            }
         }
     }
     if codex_ids.is_empty() {

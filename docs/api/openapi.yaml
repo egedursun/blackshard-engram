@@ -5559,6 +5559,126 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/grok_install":
+    post:
+      tags:
+        - Chat
+      operationId: grok_install
+      summary: Grok install
+      x-client-method: api.grokInstall
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/grok_login":
+    post:
+      tags:
+        - Chat
+      operationId: grok_login
+      summary: Grok login
+      x-client-method: api.grokLogin
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type:
+                  - string
+                  - "null"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/grok_login_cancel":
+    post:
+      tags:
+        - Chat
+      operationId: grok_login_cancel
+      summary: Grok login cancel
+      x-client-method: api.grokLoginCancel
+      responses:
+        "200":
+          description: Done. The command returns no value (null).
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/grok_logout":
+    post:
+      tags:
+        - Chat
+      operationId: grok_logout
+      summary: Grok logout
+      x-client-method: api.grokLogout
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/grok_models":
+    post:
+      tags:
+        - Chat
+      operationId: grok_models
+      summary: Grok models
+      x-client-method: api.grokModels
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GrokModel"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/grok_status":
+    post:
+      tags:
+        - Chat
+      operationId: grok_status
+      summary: Grok status
+      x-client-method: api.grokStatus
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ClaudeStatus"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/artifact_delete":
     post:
       tags:
@@ -13804,9 +13924,12 @@ components:
             - api
             - claude
             - codex
+            - grok
         model:
           type: string
         codexModel:
+          type: string
+        grokModel:
           type: string
         apiModel:
           type: string
@@ -13844,6 +13967,7 @@ components:
         - provider
         - model
         - codexModel
+        - grokModel
         - apiModel
         - effort
         - contextTokens
@@ -13947,6 +14071,10 @@ components:
           type:
             - string
             - "null"
+        usage:
+          oneOf:
+            - $ref: "#/components/schemas/GrokUsage"
+            - type: "null"
         error:
           type:
             - string
@@ -15732,6 +15860,59 @@ components:
         - imageEnabled
         - music
         - musicEnabled
+    GrokModel:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        default:
+          type: boolean
+        included:
+          type: boolean
+      required:
+        - id
+        - name
+        - default
+        - included
+    GrokUsage:
+      type: object
+      properties:
+        plan:
+          type: string
+        period:
+          type:
+            - string
+            - "null"
+        usedPercent:
+          type:
+            - number
+            - "null"
+        resetsAt:
+          type:
+            - string
+            - "null"
+        extra:
+          type:
+            - string
+            - "null"
+        extraUsedCents:
+          type:
+            - number
+            - "null"
+        extraLimitCents:
+          type:
+            - number
+            - "null"
+      required:
+        - plan
+        - period
+        - usedPercent
+        - resetsAt
+        - extra
+        - extraUsedCents
+        - extraLimitCents
     HelperBlock:
       type: object
       properties:
@@ -15889,14 +16070,17 @@ components:
             - feeling
             - intent
             - curiosity
+            - action
         text:
           type: string
-        once:
-          type: boolean
+        wakes:
+          type:
+            - number
+            - "null"
       required:
         - kind
         - text
-        - once
+        - wakes
     InnerState:
       type: object
       properties:
@@ -15909,10 +16093,13 @@ components:
             - feeling
             - intent
             - curiosity
+            - action
         text:
           type: string
-        once:
-          type: boolean
+        wakes:
+          type:
+            - number
+            - "null"
         createdAt:
           type: number
         updatedAt:
@@ -15921,7 +16108,7 @@ components:
         - id
         - kind
         - text
-        - once
+        - wakes
         - createdAt
         - updatedAt
     MediaCandidate:
@@ -18783,6 +18970,7 @@ components:
             - clone
             - import
             - generation
+            - sync
         installWhenReady:
           type: boolean
       required:

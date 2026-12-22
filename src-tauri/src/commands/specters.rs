@@ -227,7 +227,7 @@ pub async fn specters_set_on<R: tauri::Runtime>(app: AppHandle<R>, state: State<
 }
 
 async fn connection_problem(tenant: &Arc<UserData>) -> Option<String> {
-    use crate::chat::{api, claude, codex, Provider};
+    use crate::chat::{api, claude, codex, grok, Provider};
     let data = Arc::clone(tenant);
     let (settings, connections) = match blocking(move || Ok((crate::chat::load_settings(&data)?, api::list_connections(&data)?))).await {
         Ok(v) => v,
@@ -242,6 +242,10 @@ async fn connection_problem(tenant: &Arc<UserData>) -> Option<String> {
         Provider::Codex => {
             let status = codex::status(&home).await;
             ("Codex", status.installed && status.logged_in)
+        }
+        Provider::Grok => {
+            let status = grok::status(&home).await;
+            ("Grok Build", status.installed && status.logged_in)
         }
         Provider::Api if settings.api_model.is_empty() => return Some(crate::t!("core.commands.chat.api_model_first")),
         Provider::Api => ("API", !connections.is_empty()),

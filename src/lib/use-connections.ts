@@ -4,7 +4,7 @@ import { LANGUAGES, messagesFor, t } from "@/i18n";
 import { api, toBackendError, type ApiConnection, type ApiModel, type ApiProviderInfo, type ChatProvider, type GatewayStatus, type SubscriptionStatus } from "@/lib/api";
 import { useAction } from "@/lib/use-action";
 
-type SubscriptionKind = "claude" | "codex";
+type SubscriptionKind = "claude" | "codex" | "grok";
 type SubscriptionTask = "idle" | "installing" | "login" | "logout";
 
 export interface SubscriptionConnection {
@@ -23,6 +23,7 @@ export interface SubscriptionConnection {
 const CALLS = {
   claude: { status: api.claudeStatus, install: api.claudeInstall, login: api.claudeLogin, cancel: api.claudeLoginCancel, logout: api.claudeLogout },
   codex: { status: api.codexStatus, install: api.codexInstall, login: api.codexLogin, cancel: api.codexLoginCancel, logout: api.codexLogout },
+  grok: { status: api.grokStatus, install: api.grokInstall, login: api.grokLogin, cancel: api.grokLoginCancel, logout: api.grokLogout },
 } as const;
 
 function useSubscription(kind: SubscriptionKind): SubscriptionConnection {
@@ -228,6 +229,7 @@ function useApiConnections(): ApiConnections {
 export interface ChatConnections {
   claude: SubscriptionConnection;
   codex: SubscriptionConnection;
+  grok: SubscriptionConnection;
   apis: ApiConnections;
   ready: boolean;
   isConnected: (provider: ChatProvider) => boolean;
@@ -238,17 +240,18 @@ export interface ChatConnections {
 export function useChatConnections(): ChatConnections {
   const claude = useSubscription("claude");
   const codex = useSubscription("codex");
+  const grok = useSubscription("grok");
   const apis = useApiConnections();
-  const ready = claude.status !== null && codex.status !== null && (apis.connections !== null || apis.loadError !== null);
+  const ready = claude.status !== null && codex.status !== null && grok.status !== null && (apis.connections !== null || apis.loadError !== null);
   return useMemo(() => {
-    const isConnected = (p: ChatProvider) => (p === "claude" ? claude.connected : p === "codex" ? codex.connected : apis.connected);
-    const order: ChatProvider[] = ["claude", "codex", "api"];
+    const isConnected = (p: ChatProvider) => (p === "claude" ? claude.connected : p === "codex" ? codex.connected : p === "grok" ? grok.connected : apis.connected);
+    const order: ChatProvider[] = ["claude", "codex", "grok", "api"];
     const firstConnected = order.find(isConnected) ?? null;
-    return { claude, codex, apis, ready, isConnected, anyConnected: firstConnected !== null, firstConnected };
-  }, [claude, codex, apis, ready]);
+    return { claude, codex, grok, apis, ready, isConnected, anyConnected: firstConnected !== null, firstConnected };
+  }, [claude, codex, grok, apis, ready]);
 }
 
-export const PROVIDER_LABEL: Record<ChatProvider, string> = { claude: "Claude Code", codex: "Codex", api: "API" };
+export const PROVIDER_LABEL: Record<ChatProvider, string> = { claude: "Claude Code", codex: "Codex", grok: "Grok Build", api: "API" };
 
 export function sessionTitle(title: string): string {
   return LANGUAGES.some((l) => messagesFor(l.code).chat.page.newChat === title) ? t.chat.page.newChat : title;
@@ -258,13 +261,14 @@ export function providerLabel(kind: string, label: string): string {
   return kind === "compatible" ? t.chat.connections.compatibleProvider : label;
 }
 
-export function shortModelName(provider: ChatProvider, settings: { model: string; codexModel: string; apiModel: string }, apiModels?: ApiModel[] | null, codexName?: string | null): string {
+export function shortModelName(provider: ChatProvider, settings: { model: string; codexModel: string; grokModel?: string; apiModel: string }, apiModels?: ApiModel[] | null, codexName?: string | null, grokDefault?: string | null): string {
   if (provider === "claude") {
     const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(settings.model);
     if (!m) return settings.model;
     return `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ""}`;
   }
   if (provider === "codex") return codexName ?? (settings.codexModel || "Codex");
+  if (provider === "grok") return settings.grokModel || grokDefault || "Grok";
   const found = apiModels?.find((x) => x.id === settings.apiModel);
   if (found) return found.name;
   return settings.apiModel ? (settings.apiModel.split("/").pop() ?? settings.apiModel) : t.chat.connections.noModel;

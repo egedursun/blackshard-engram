@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link2, Plus } from "lucide-react";
 
 import { t } from "@/i18n";
-import type { ChatProvider, ChatSettings, CodexModel } from "@/lib/api";
+import type { ChatProvider, ChatSettings, CodexModel, GrokModel } from "@/lib/api";
 import { PROVIDER_LABEL, type ChatConnections } from "@/lib/use-connections";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ export const CLAUDE_MODELS = [
 
 type Effort = ChatSettings["effort"];
 const ORDER: Effort[] = ["low", "medium", "high", "xhigh", "max"];
-const PROVIDERS: ChatProvider[] = ["claude", "codex", "api"];
+const PROVIDERS: ChatProvider[] = ["claude", "codex", "grok", "api"];
 
 function mappedEffort(requested: Effort, supported: string[]): Effort | null {
   const list = ORDER.filter((e) => supported.includes(e));
@@ -39,6 +39,8 @@ export function ModelTab({
   connections,
   codexModels,
   codexError,
+  grokModels,
+  grokError,
   onConnect,
 }: {
   draft: ChatSettings;
@@ -48,15 +50,17 @@ export function ModelTab({
   connections: ChatConnections;
   codexModels: CodexModel[] | null;
   codexError: string | null;
+  grokModels: GrokModel[] | null;
+  grokError: string | null;
   onConnect: () => void;
 }) {
   const L = t.chat.settings;
-  const { codex, apis } = connections;
+  const { codex, grok, apis } = connections;
   const providerReady = connections.isConnected(draft.provider);
   const efforts = ORDER.map((value) => ({ value, ...L.efforts[value] }));
 
   const supportedEfforts: string[] | null = useMemo(() => {
-    if (draft.provider === "claude") return ORDER;
+    if (draft.provider === "claude" || draft.provider === "grok") return ORDER;
     if (draft.provider === "codex") {
       const model = codexModels?.find((m) => m.id === draft.codexModel) ?? codexModels?.[0];
       return model && model.efforts.length ? model.efforts : ORDER;
@@ -71,14 +75,16 @@ export function ModelTab({
       ? L.effortUnsupported
       : draft.provider === "api" && !supportedEfforts
         ? L.effortPickModel
-        : effective && effective !== draft.effort
+        : draft.provider === "grok"
+          ? L.grokEffortNote
+          : effective && effective !== draft.effort
           ? L.effortMapped(label(draft.effort), label(effective))
           : (efforts.find((e) => e.value === draft.effort)?.note ?? "");
 
   return (
     <div className="space-y-7">
       <Field title={L.provider} description={L.providerHint}>
-        <div className="grid grid-cols-3 gap-2 max-md:grid-cols-1">
+        <div className="grid grid-cols-4 gap-2 max-lg:grid-cols-2 max-md:grid-cols-1">
           {PROVIDERS.map((key) => {
             const connected = connections.isConnected(key);
             const selected = draft.provider === key;
@@ -164,6 +170,43 @@ export function ModelTab({
                   meta={formatContext(m.contextWindow) && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{formatContext(m.contextWindow)}</span>}
                 />
               ))}
+            </div>
+          )}
+        </Field>
+      )}
+
+      {draft.provider === "grok" && (
+        <Field title={L.grokModel} description={L.grokModelHint}>
+          {!grok.connected ? (
+            <p className="text-[12.5px] text-muted-foreground">{L.grokConnectFirst}</p>
+          ) : grokError ? (
+            <LoadNotice title={t.ui.loadError.section} detail={grokError} />
+          ) : !grokModels ? (
+            <Delayed>
+              <ListSkeleton rows={3} lines={2} className="-mx-3.5" />
+            </Delayed>
+          ) : (
+            <div className="space-y-4" role="listbox" aria-label={L.grokModelsLabel}>
+              {[true, false].map((included) => {
+                const group = grokModels.filter((m) => m.included === included);
+                if (group.length === 0) return null;
+                return (
+                  <div key={String(included)} className="space-y-2">
+                    <p className="text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">{included ? L.grokIncluded : L.grokBilled}</p>
+                    <div className="grid gap-2">
+                      {group.map((m) => (
+                        <Choice
+                          key={m.id}
+                          selected={draft.grokModel === m.id || (!draft.grokModel && m.default)}
+                          onSelect={() => patch({ grokModel: m.id })}
+                          title={m.name}
+                          note={m.default ? L.grokDefaultNote : included ? L.grokIncludedNote : L.grokBilledNote}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </Field>

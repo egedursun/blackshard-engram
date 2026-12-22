@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Blocks, Brain, Check, Clapperboard, Ghost, Link2, Loader2, Network, RotateCcw, Search, Sparkles } from "lucide-react";
 
 import { locale, t } from "@/i18n";
-import { api, toBackendError, type ChatSettings, type CodexModel } from "@/lib/api";
+import { api, toBackendError, type ChatSettings, type CodexModel, type GrokModel, type GrokUsage } from "@/lib/api";
 import type { ChatConnections } from "@/lib/use-connections";
 import type { ServeState } from "@/lib/use-serve";
 import type { ChatSpecters } from "@/lib/use-chat-specters";
@@ -23,7 +23,7 @@ import { SpecterTab } from "./specter-tab";
 
 const CONTEXT_MIN = 200_000;
 const CONTEXT_MAX = 1_000_000;
-const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: "" };
+const DEFAULT_SETTINGS: ChatSettings = { provider: "claude", model: "claude-haiku-5-5", codexModel: "", grokModel: "", apiModel: "", effort: "medium", contextTokens: 250000, maxTurns: 24, queryCount: 5, retrievalSize: 10, association: true, associationSize: 5, autoSpeak: false, talkingFace: null, summaryEvery: 5, specter: "" };
 
 export type SettingsTab = "connection" | "model" | "specter" | "tools" | "generation" | "research" | "media" | "server";
 
@@ -39,6 +39,17 @@ const TABS: { key: SettingsTab; icon: typeof Link2; group: TabGroup }[] = [
   { key: "generation", icon: Sparkles, group: "abilities" },
   { key: "server", icon: Network, group: "sharing" },
 ];
+
+function grokPlan(usage: GrokUsage | null): string {
+  const L = t.chat.settings.grokCard;
+  if (!usage) return L.plan;
+  const parts = [L.planName(usage.plan)];
+  if (usage.usedPercent !== null) parts.push(L.used(Math.round(usage.usedPercent), usage.period));
+  const money = (cents: number) => new Intl.NumberFormat(locale(), { style: "currency", currency: "USD" }).format(cents / 100);
+  if (usage.extra === "limited" && usage.extraLimitCents !== null) parts.push(L.extraLimited(money(usage.extraUsedCents ?? 0), money(usage.extraLimitCents)));
+  else if (usage.extra === "unlimited") parts.push(L.extraUnlimited(money(usage.extraUsedCents ?? 0)));
+  return parts.join(" · ");
+}
 
 function same(a: ChatSettings, b: ChatSettings): boolean {
   return (Object.keys(DEFAULT_SETTINGS) as (keyof ChatSettings)[]).every((k) => a[k] === b[k]);
@@ -73,6 +84,9 @@ export function ChatSettingsDialog({
   const [codexModels, setCodexModels] = useState<CodexModel[] | null>(null);
   const [codexError, setCodexError] = useState<string | null>(null);
   const codexLoading = useRef(false);
+  const [grokModels, setGrokModels] = useState<GrokModel[] | null>(null);
+  const [grokError, setGrokError] = useState<string | null>(null);
+  const grokLoading = useRef(false);
   const wasOpen = useRef(false);
   const [justSaved, setJustSaved] = useState(false);
   useEffect(() => {
@@ -81,7 +95,7 @@ export function ChatSettingsDialog({
     return () => window.clearTimeout(timer);
   }, [justSaved]);
   const navRef = useRef<HTMLElement>(null);
-  const { claude, codex, apis } = connections;
+  const { claude, codex, grok, apis } = connections;
   const L = t.chat.settings;
 
   useEffect(() => {
@@ -91,6 +105,7 @@ export function ChatSettingsDialog({
       setCustom(!CLAUDE_MODELS.some((m) => m.id === current.model));
       setError(null);
       setCodexError(null);
+      setGrokError(null);
       setJustSaved(false);
       setTab(initialTab ?? (connections.isConnected(current.provider) ? "model" : "connection"));
       void specters.refresh();
@@ -109,6 +124,24 @@ export function ChatSettingsDialog({
         codexLoading.current = false;
       });
   }, [open, codex.connected, codexModels, codexError]);
+
+  const grokAccount = grok.status?.account ?? null;
+  useEffect(() => {
+    setGrokModels(null);
+    setGrokError(null);
+  }, [grok.connected, grokAccount]);
+
+  useEffect(() => {
+    if (!open || !grok.connected || grokModels || grokError || grokLoading.current) return;
+    grokLoading.current = true;
+    api
+      .grokModels()
+      .then(setGrokModels)
+      .catch((err) => setGrokError(toBackendError(err).message))
+      .finally(() => {
+        grokLoading.current = false;
+      });
+  }, [open, grok.connected, grokModels, grokError]);
 
   const { loadModels, models: apiModels, modelsLoading, modelsError, connected: apiConnected } = apis;
   useEffect(() => {
@@ -132,7 +165,7 @@ export function ChatSettingsDialog({
     setSaving(true);
     setError(null);
     try {
-      const saved = await api.saveChatSettings({ ...draft, model: draft.model.trim(), codexModel: draft.codexModel.trim(), apiModel: draft.apiModel.trim() });
+      const saved = await api.saveChatSettings({ ...draft, model: draft.model.trim(), codexModel: draft.codexModel.trim(), grokModel: draft.grokModel.trim(), apiModel: draft.apiModel.trim() });
       onSaved(saved);
       setDraft(saved);
       setJustSaved(true);
@@ -204,6 +237,7 @@ export function ChatSettingsDialog({
                     <div className="grid grid-cols-1 gap-2.5">
                       <SubscriptionCard conn={claude} title="Claude Code" vendor="Claude Code" plan={L.claudeCard.plan} description={L.claudeCard.description} loginLabel={L.claudeCard.login} selected={draft.provider === "claude"} />
                       <SubscriptionCard conn={codex} title="Codex" vendor="Codex" plan={codex.status?.authMethod === "api_key" ? L.codexCard.apiKeyPlan : L.codexCard.plan} description={L.codexCard.description} loginLabel={L.codexCard.login} selected={draft.provider === "codex"} />
+                      <SubscriptionCard conn={grok} title="Grok Build" vendor="Grok Build" plan={grokPlan(grok.status?.usage ?? null)} description={L.grokCard.description} loginLabel={L.grokCard.login} selected={draft.provider === "grok"} />
                     </div>
                   </Field>
                   <Field title={L.apiConnections} description={L.apiConnectionsHint}>
@@ -212,7 +246,7 @@ export function ChatSettingsDialog({
                 </div>
               )}
 
-              {tab === "model" && <ModelTab draft={draft} patch={patch} custom={custom} setCustom={setCustom} connections={connections} codexModels={codexModels} codexError={codexError} onConnect={() => setTab("connection")} />}
+              {tab === "model" && <ModelTab draft={draft} patch={patch} custom={custom} setCustom={setCustom} connections={connections} codexModels={codexModels} codexError={codexError} grokModels={grokModels} grokError={grokError} onConnect={() => setTab("connection")} />}
 
               {tab === "specter" && <SpecterTab value={draft.specter} onChange={(specter) => patch({ specter })} specters={specters} />}
 
@@ -251,7 +285,7 @@ export function ChatSettingsDialog({
                     <Stepper label={L.research.turns.label} hint={L.research.turns.hint} value={draft.maxTurns} min={1} max={100} onChange={(maxTurns) => patch({ maxTurns })} unit="1 – 100" />
                     <Stepper
                       label={L.research.context.label}
-                      hint={draft.provider === "codex" ? L.research.context.codexHint : L.research.context.hint}
+                      hint={draft.provider === "codex" ? L.research.context.codexHint : draft.provider === "grok" ? L.research.context.grokHint : L.research.context.hint}
                       value={draft.contextTokens}
                       min={CONTEXT_MIN}
                       max={CONTEXT_MAX}
@@ -277,7 +311,7 @@ export function ChatSettingsDialog({
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDraft({ ...DEFAULT_SETTINGS, provider: draft.provider, codexModel: draft.codexModel, apiModel: draft.apiModel });
+                    setDraft({ ...DEFAULT_SETTINGS, provider: draft.provider, codexModel: draft.codexModel, grokModel: draft.grokModel, apiModel: draft.apiModel });
                     setCustom(false);
                   }}
                   disabled={saving}

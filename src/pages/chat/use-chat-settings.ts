@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, toBackendError, type ChatSettings } from "@/lib/api";
 
-export function useChatSettings({ codexConnected, onError }: { codexConnected: boolean; onError: (err: unknown) => void }) {
+export function useChatSettings({ codexConnected, grokConnected, onError }: { codexConnected: boolean; grokConnected: boolean; onError: (err: unknown) => void }) {
   const [settings, setSettings] = useState<ChatSettings | null>(null);
   const [codexNames, setCodexNames] = useState<Record<string, string>>({});
+  const [grokDefault, setGrokDefault] = useState<string | null>(null);
+  const grokLoaded = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const codexLoaded = useRef(false);
@@ -44,6 +46,17 @@ export function useChatSettings({ codexConnected, onError }: { codexConnected: b
       });
   }, [provider, codexConnected]);
 
+  useEffect(() => {
+    if (provider !== "grok" || !grokConnected || grokLoaded.current) return;
+    grokLoaded.current = true;
+    api
+      .grokModels()
+      .then((list) => setGrokDefault((list.find((m) => m.default) ?? list[0])?.id ?? null))
+      .catch(() => {
+        grokLoaded.current = false;
+      });
+  }, [provider, grokConnected]);
+
   const update = useCallback(async (patch: Partial<ChatSettings>) => {
     const current = settingsRef.current;
     if (!current) return;
@@ -56,5 +69,5 @@ export function useChatSettings({ codexConnected, onError }: { codexConnected: b
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { settings, setSettings, settingsRef, codexNames, update, loadError, reload };
+  return { settings, setSettings, settingsRef, codexNames, grokDefault, update, loadError, reload };
 }

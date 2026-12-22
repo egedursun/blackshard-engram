@@ -150,6 +150,7 @@ describe("chat page", () => {
     withSessions([]);
     onCommand("claude_status", { ...fixture("claude_status"), loggedIn: false });
     onCommand("codex_status", { ...fixture("codex_status"), loggedIn: false });
+    onCommand("grok_status", { ...fixture("grok_status"), loggedIn: false });
     onCommand("api_connections", []);
     renderPage();
     expect((await screen.findAllByText(t.chat.connectGuide.title("Elif"))).length).toBeGreaterThan(0);

@@ -266,7 +266,7 @@
       },
       "mcp": {
         "title": "MCP server",
-        "body": "Connect an AI tool such as Claude, Cursor, VS Code or Codex to your engram. If you like, it becomes you and speaks in your voice; or it stays itself and tells your life, faithful to your memory."
+        "body": "Connect an AI tool such as Claude, Cursor, VS Code, Codex or Grok Build to your engram. If you like, it becomes you and speaks in your voice; or it stays itself and tells your life, faithful to your memory."
       }
     },
     "note": "Every connection needs a key you create. You decide how long a key stays active, how often it can be used and when it's revoked. Connections can't change your engram, and it never leaves your computer unless you allow it; whatever a connected tool would do on your computer waits for your approval."
@@ -503,7 +503,7 @@
       },
       "connect": {
         "q": "Can I use my clone in other apps or AI tools?",
-        "a": "Yes. With the OpenAI-compatible API, your clone answers with its own model in Open WebUI, LibreChat or your own programs. With MCP, an AI tool such as Claude, Cursor, VS Code or Codex connects to your engram, and either becomes you or tells your life from your memory. You turn both on in the app's chat settings."
+        "a": "Yes. With the OpenAI-compatible API, your clone answers with its own model in Open WebUI, LibreChat or your own programs. With MCP, an AI tool such as Claude, Cursor, VS Code, Codex or Grok Build connects to your engram, and either becomes you or tells your life from your memory. You turn both on in the app's chat settings."
       },
       "connectSafe": {
         "q": "Are these connections safe?",

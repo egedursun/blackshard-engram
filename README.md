@@ -293,7 +293,7 @@ Models and runtimes are downloaded only when you turn the related feature on, an
 4. **Add your life.** Record a memory for a day that matters, import a conversation in **Experiences**, import your contacts and add an anecdote someone tells about you in **People**, add a letter or a poem in **Writings**, and attach photos.
 5. **Create your voice clone.** In **Voice**, set up the voice engine and choose a clean recording of yourself, or read the script aloud.
    Your face and body clones come next, in **Face** and **Body**.
-6. **Connect a chat model.** In **Chat**, open the settings and connect your Claude or ChatGPT subscription, an API key, or a local model.
+6. **Connect a chat model.** In **Chat**, open the settings and connect your Claude, ChatGPT or Grok subscription, an API key, or a local model.
 7. **Talk to your clone.** Ask it about your life. Turn on **Read replies aloud** to hear it in your voice.
 8. **Export your engram.** In **Account**, export your engram and keep copies in more than one safe place.
 
@@ -414,6 +414,7 @@ See and copy your profile ID, add a profile photo and crop it for your avatar, c
 |---|---|
 | Claude subscription | A Claude Pro or Max account; BlackShard uses the official Claude Code client |
 | ChatGPT subscription | A ChatGPT Plus, Pro or Business account; BlackShard uses the official Codex client |
+| Grok subscription | A Grok or X subscription (The X Subscription); BlackShard uses the official Grok Build client. Grok and Composer models count against your plan; other models in Grok Build are billed from your prepaid balance |
 | API key | OpenRouter, OpenAI, Anthropic or Google Gemini |
 | Local model | Ollama, vLLM, SGLang or any OpenAI-compatible server; nothing leaves your computer |
 
@@ -424,7 +425,7 @@ API keys are stored per user and encrypted with that user's password. In the cha
 Turn on the local server in **Chat settings → API & MCP**, create a key, and open your clone in two ways:
 
 - **OpenAI-compatible API:** point Open WebUI, LibreChat, the OpenAI SDKs or your own scripts at `http://127.0.0.1:7731/v1` with the model `blackshard`. The clone answers itself with the same memory, tools and model as the chat. It works with API keys and local models, not with subscriptions, whose terms forbid sharing.
-- **MCP server:** connect Claude Code, Claude Desktop, Cursor, VS Code or Codex to `http://127.0.0.1:7731/mcp`. The connected AI either becomes the person, using the same prompt as the chat, or stays itself and tells about them from their memory. Claude Desktop and Codex use the app itself as a bridge (`blackshard mcp`).
+- **MCP server:** connect Claude Code, Claude Desktop, Cursor, VS Code, Codex or Grok Build to `http://127.0.0.1:7731/mcp`. The connected AI either becomes the person, using the same prompt as the chat, or stays itself and tells about them from their memory. Claude Desktop and Codex use the app itself as a bridge (`blackshard mcp`).
 
 Both get the same tools as the chat in the app, except asking you a question on screen. What a key starts on your computer (commands, file changes, tasks, triggers, helpers) lives in a conversation of its own in the app, under the same permission mode, and anything that needs your approval waits for you there with a notification. Your engram is never changed. Every key can have an active period (7 days to 1 year, or no expiry) and a per-minute request limit. The server listens only on your computer unless you allow your local network. See [OpenAI-compatible API and MCP](docs/en/http-api.md).
 
