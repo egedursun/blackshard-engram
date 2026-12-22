@@ -875,6 +875,7 @@ export const chat: Messages["chat"] = {
       money: "The price and traffic are held when you send; they come back if no reply comes or you cancel.",
     },
     talkInPerson: "Talk in person",
+    memoryToggle: "What is remembered in this conversation?",
     memoryNote: "What you tell this Specter is remembered by its owner's clone, which may also know it in its owner's other conversations; it decides itself what to pass on.",
     talkInPersonHint: "You talk with this person yourself, not the agent; a conversation opens under Outgoing.",
   },

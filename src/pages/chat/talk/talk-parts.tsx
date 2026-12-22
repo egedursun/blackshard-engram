@@ -187,7 +187,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
         </span>
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-          <span className="shrink-0 text-[12px] text-muted-foreground">{T.chooseSpecters}</span>
+          <span className="shrink-0 text-[12px] text-muted-foreground max-md:sr-only">{T.chooseSpecters}</span>
           {picked.slice(0, 2).map((s) => (
             <span key={s.id} className="flex min-w-0 items-center gap-1.5 rounded-lg bg-brand-violet/12 px-2 py-0.5 ring-1 ring-inset ring-brand-violet/40">
               <span className="truncate text-[12px] font-medium text-foreground">{specterTitle(s.kind, s.name)}</span>
@@ -199,7 +199,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
       )}
       <Menu.Root modal={false}>
         <Menu.Trigger asChild>
-          <Button type="button" size="sm" variant={none ? "default" : "outline"} className={cn("h-8 shrink-0 gap-1.5 px-3 text-[12.5px]", none && "max-md:h-10 max-md:flex-1 max-md:text-[13.5px]")}>
+          <Button type="button" size="sm" variant={none ? "default" : "outline"} className={cn("h-8 shrink-0 gap-1.5 px-3 text-[12.5px] max-md:h-11", none && "max-md:flex-1 max-md:text-[13.5px]")}>
             {none ? T.pickButton(specters.length) : T.changeButton}
             <ChevronDown className="size-3.5" />
           </Button>

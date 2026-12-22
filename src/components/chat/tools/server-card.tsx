@@ -207,7 +207,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
               aria-expanded={open}
               aria-label={open ? L.hideTools : L.showTools}
               title={open ? L.hideTools : L.showTools}
-              className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:size-11"
             >
               <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
             </button>

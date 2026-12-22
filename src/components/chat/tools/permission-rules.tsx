@@ -62,7 +62,7 @@ function AddRow({ placeholder, label, mono, onAdd }: { placeholder: string; labe
         aria-label={placeholder}
         spellCheck={false}
         className={cn(
-          "h-8 min-w-0 flex-1 rounded-md bg-background/70 px-2.5 text-[12.5px] text-foreground ring-1 ring-inset ring-border/60 outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          "h-8 min-w-0 flex-1 rounded-md bg-background/70 px-2.5 max-md:h-11 text-[12.5px] text-foreground ring-1 ring-inset ring-border/60 outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
           mono && "font-mono text-[12px]",
         )}
       />
@@ -122,7 +122,7 @@ function RuleCard({
       <p className="px-3.5 pb-2.5 text-[11.5px] leading-5 text-muted-foreground">{hint}</p>
       {items.length > 0 && (
         <div className="px-3 pb-2">
-          <SearchField value={query} onChange={setQuery} placeholder={search} label={search} inputClassName="h-8 text-[12.5px]" />
+          <SearchField value={query} onChange={setQuery} placeholder={search} label={search} inputClassName="h-8 text-[12.5px] max-md:h-11" />
         </div>
       )}
       {items.length === 0 ? (
@@ -145,7 +145,7 @@ function RuleCard({
                   aria-label={`${removeLabel}: ${item.label}`}
                   title={removeLabel}
                   onClick={() => onRemove(item.key)}
-                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-60 outline-none transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-60 max-md:size-11 max-md:opacity-100 outline-none transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="size-3.5" />
                 </button>
