@@ -479,6 +479,7 @@
       "idle_timeout": "Model 5 dakika boyunca yanıt vermedi.",
       "response_unreadable": "Model yanıtı okunamadı: {detail}",
       "response_cut": "Model yanıtı yarıda kesildi; yeniden dene.",
+      "empty_reply": "Model boş bir cevap döndürdü ({reason}); yeniden dene.",
       "retried": "{detail}\n\n({count} kez yeniden denendi.)"
     },
     "run_failed": "{name} çalıştırılamadı: {detail}",

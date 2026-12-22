@@ -479,6 +479,7 @@
       "idle_timeout": "The model didn't respond for 5 minutes.",
       "response_unreadable": "Couldn't read the model's reply: {detail}",
       "response_cut": "The model's reply was cut off. Try again.",
+      "empty_reply": "The model returned an empty reply ({reason}). Try again.",
       "retried": "{detail}\n\n(Retried {count} times.)"
     },
     "run_failed": "Couldn't run {name}: {detail}",

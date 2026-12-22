@@ -636,7 +636,7 @@ for line in sys.stdin:
             place_assets(&crate::imagegen::test_assets(&models));
             ready_runtime(&crate::imagegen::layout(&models), ".runtime.done", &engine.join("requirements.txt"));
             generation::generation_image_set(caller(), d.t.handle().clone(), d.t.state(), true).await.unwrap();
-            let streams = vec![MockModel::tool("d1", "draw", json!({ "prompt": "watercolor tea glasses", "title": "Çay", "orientation": "square" })), MockModel::text(&["Sana bir çay çizdim."])];
+            let streams = vec![MockModel::tool("d1", "draw", json!({ "prompt": "watercolor tea glasses", "title": "Çay", "orientation": "square" })), MockModel::tool("r1", crate::agent::conversation::REACH, json!({ "message": "Sana bir çay çizdim." })), MockModel::text(&[])];
             let _model = MockModel::start(&d.t.profile, streams, "Başlık").await;
             crate::agent::proactive::test_memory::ready_after(&d.t.profile, 0);
             crate::agent::proactive::run(d.t.handle(), &d.data).await;
