@@ -289,6 +289,7 @@ export const chat = {
       haiku: "Hızlı ve hafif; günlük sohbet için ideal.",
       sonnet: "Dengeli; daha zengin ve dikkatli cevaplar.",
       opus: "En derin; uzun ve karmaşık konuşmalar için.",
+      fable: "En yetenekli; en zor ve en uzun işler için.",
     },
     efforts: {
       low: { label: "Düşük", note: "En hızlı cevaplar; kısa sohbetler için yeterli." },

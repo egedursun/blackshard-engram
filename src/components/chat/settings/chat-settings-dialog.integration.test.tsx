@@ -48,10 +48,10 @@ describe("chat settings", () => {
 
   test("choosing another model and saving stores it and says it is saved", async () => {
     const dialog = await openSettings();
-    await userEvent.click(within(dialog).getByRole("option", { name: /Opus 5.5/ }));
+    await userEvent.click(within(dialog).getByRole("option", { name: /^Opus/ }));
     await userEvent.click(within(dialog).getByRole("radio", { name: new RegExp(S().efforts.high.label) }));
     await userEvent.click(within(dialog).getByRole("button", { name: t.common.save }));
-    await waitFor(() => expect(commandCalls("chat_settings_set")[0]?.args).toMatchObject({ settings: { model: "claude-opus-5-5", effort: "high" } }));
+    await waitFor(() => expect(commandCalls("chat_settings_set")[0]?.args).toMatchObject({ settings: { model: "opus", effort: "high" } }));
     expect(await within(dialog).findByRole("button", { name: S().saved })).toBeInTheDocument();
   });
 
@@ -59,7 +59,7 @@ describe("chat settings", () => {
     const dialog = await openSettings();
     await userEvent.click(within(dialog).getByRole("option", { name: new RegExp(S().otherModel) }));
     const input = within(dialog).getByPlaceholderText(S().otherModelPlaceholder);
-    expect(input).toHaveValue("claude-haiku-5-5");
+    expect(input).toHaveValue("haiku");
     await userEvent.clear(input);
     await userEvent.type(input, "   ");
     expect(within(dialog).getByRole("button", { name: t.common.save })).toBeDisabled();
@@ -73,7 +73,7 @@ describe("chat settings", () => {
       throw { code: "io", message: "Ayarlar yazılamadı." };
     });
     const dialog = await openSettings();
-    await userEvent.click(within(dialog).getByRole("option", { name: /Sonnet 5.5/ }));
+    await userEvent.click(within(dialog).getByRole("option", { name: /^Sonnet/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: t.common.save }));
     expect(await within(dialog).findByText("Ayarlar yazılamadı.")).toBeInTheDocument();
   });

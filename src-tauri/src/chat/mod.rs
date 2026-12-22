@@ -76,7 +76,7 @@ impl Default for ChatSettings {
     fn default() -> Self {
         Self {
             provider: Provider::Claude,
-            model: "claude-haiku-5-5".into(),
+            model: "haiku".into(),
             codex_model: String::new(),
             grok_model: String::new(),
             api_model: String::new(),
@@ -147,9 +147,18 @@ pub fn load_settings(data: &UserData) -> AppResult<ChatSettings> {
     load_settings_from(&*data.conn()?)
 }
 
+pub fn claude_alias(model: &str) -> &str {
+    match model {
+        "claude-haiku-5-5" => "haiku",
+        "claude-sonnet-5-5" => "sonnet",
+        "claude-opus-5-5" => "opus",
+        other => other,
+    }
+}
+
 pub fn load_settings_from(conn: &rusqlite::Connection) -> AppResult<ChatSettings> {
     let raw = crate::db::get_setting(conn, SETTINGS_KEY)?;
-    let clamp = |s: ChatSettings| ChatSettings { context_tokens: s.context_tokens.clamp(CONTEXT_MIN, CONTEXT_MAX), ..s };
+    let clamp = |s: ChatSettings| ChatSettings { context_tokens: s.context_tokens.clamp(CONTEXT_MIN, CONTEXT_MAX), model: claude_alias(&s.model).to_string(), ..s };
     let settings: ChatSettings = crate::lenient::settings(raw.as_deref(), |s: &ChatSettings| clamp(s.clone()).validate().is_ok());
     Ok(clamp(settings))
 }
@@ -867,6 +876,9 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
                 },
             )
             .unwrap_or(false);
+            if let Some(model) = outcome.model.as_deref().filter(|_| stored) {
+                let _ = store::set_model(&conn, &message.id, model);
+            }
             if stored {
                 let _ = store::touch_session(&conn, &session, now_ms());
                 if let Ok(old) = store::prune_sessions(&conn, &session) {
@@ -1011,6 +1023,20 @@ pub fn speech_text(content: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn claude_is_chosen_by_alias_and_old_full_names_move_to_theirs() {
+        assert_eq!(ChatSettings::default().model, "haiku", "an alias always means the newest model of that line");
+        for (old, alias) in [("claude-haiku-5-5", "haiku"), ("claude-sonnet-5-5", "sonnet"), ("claude-opus-5-5", "opus"), ("claude-opus-4-1", "claude-opus-4-1"), ("fable", "fable")] {
+            assert_eq!(claude_alias(old), alias);
+        }
+        let data = crate::testing::temp_data("claude-alias");
+        let conn = data.conn().unwrap();
+        crate::db::set_setting(&conn, SETTINGS_KEY, &serde_json::to_string(&ChatSettings { model: "claude-sonnet-5-5".into(), ..ChatSettings::default() }).unwrap()).unwrap();
+        assert_eq!(load_settings_from(&conn).unwrap().model, "sonnet", "a saved list choice follows its line from now on");
+        assert_eq!(store_settings(&conn, ChatSettings { model: "fable".into(), ..ChatSettings::default() }).unwrap().model, "fable");
+    }
+
     use super::*;
 
     #[test]

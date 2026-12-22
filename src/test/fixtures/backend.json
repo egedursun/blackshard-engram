@@ -124,7 +124,7 @@
  "chat_running": [],
  "chat_settings_get": {
   "provider": "claude",
-  "model": "claude-haiku-5-5",
+  "model": "haiku",
   "codexModel": "",
   "grokModel": "",
   "apiModel": "",

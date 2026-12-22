@@ -291,6 +291,7 @@ export const chat: Messages["chat"] = {
       haiku: "Fast and light; ideal for everyday chat.",
       sonnet: "Balanced; richer, more careful answers.",
       opus: "The deepest; for long, complex conversations.",
+      fable: "The most capable; for the hardest and longest work.",
     },
     efforts: {
       low: { label: "Low", note: "Fastest replies; enough for short chats." },
