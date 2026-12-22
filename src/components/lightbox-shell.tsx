@@ -99,7 +99,7 @@ export function LightboxShell({
       }}
     >
       <FloatingLayerContext.Provider value={layer}>
-        <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-top),0.75rem)] max-md:pb-3">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 max-md:px-4 max-md:pt-[max(var(--safe-head),0.75rem)] max-md:pb-3">
           <div className="min-w-0">{leading}</div>
           <div className="flex items-center gap-2">
             {actions}

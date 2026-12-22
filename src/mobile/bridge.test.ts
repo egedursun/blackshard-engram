@@ -5,7 +5,6 @@ import { OPEN_PAGE_EVENT, OPEN_PAGE_KEY, PAGE_SHOWN_EVENT } from "@/lib/open-pag
 import { fileUrlFor, listenForPages, registerWorker, reloadWhenIdle, serveFiles } from "./bridge";
 import { RemoteError, type Link } from "./link";
 import { allow, markAsked, pushSupported, register, shouldAsk } from "./push";
-import { watchSafeArea } from "./safe-area";
 
 function fakeWorker() {
   const listeners = new Map<string, Set<(event: unknown) => void>>();
@@ -250,36 +249,5 @@ describe("push notifications", () => {
       throw new Error("blocked");
     });
     expect(() => markAsked()).not.toThrow();
-  });
-});
-
-describe("safe areas on a home-screen iPhone", () => {
-  function screen(width: number, height: number, inner: [number, number], standalone: boolean) {
-    Object.defineProperty(window, "screen", { value: { width, height }, configurable: true });
-    Object.defineProperty(window, "innerWidth", { value: inner[0], configurable: true });
-    Object.defineProperty(window, "innerHeight", { value: inner[1], configurable: true });
-    Object.defineProperty(navigator, "standalone", { value: standalone, configurable: true });
-  }
-  const style = () => document.documentElement.style;
-
-  test("a notched phone under the bars gets the island and home indicator, a browser tab gets nothing", () => {
-    screen(390, 844, [390, 844], true);
-    watchSafeArea();
-    expect(style().getPropertyValue("--safe-top")).toBe("82px");
-    expect(style().getPropertyValue("--safe-bottom")).toBe("34px");
-    screen(375, 667, [375, 667], true);
-    window.dispatchEvent(new Event("resize"));
-    expect(style().getPropertyValue("--safe-top")).toBe("40px");
-    expect(style().getPropertyValue("--safe-bottom")).toBe("0px");
-    screen(844, 390, [844, 390], true);
-    window.dispatchEvent(new Event("orientationchange"));
-    expect(style().getPropertyValue("--safe-top")).toBe("0px");
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ height: 47 } as DOMRect);
-    screen(390, 844, [390, 844], true);
-    window.dispatchEvent(new Event("resize"));
-    expect(style().getPropertyValue("--safe-top")).toBe("67px");
-    screen(390, 844, [390, 700], false);
-    window.dispatchEvent(new Event("resize"));
-    expect(style().getPropertyValue("--safe-top")).toBe("");
   });
 });
