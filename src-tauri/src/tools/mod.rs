@@ -743,6 +743,9 @@ impl Hub {
         self.0.approvals.forget(session);
         self.0.machine.shells.close(session);
         self.0.machine.jobs.close(session);
+        if let Some(data) = self.bound() {
+            computer::room::close(&data, session);
+        }
         crate::agent::subagents::stop_session(session);
     }
 
@@ -752,6 +755,7 @@ impl Hub {
         self.0.machine.shells.close_all();
         self.0.machine.jobs.close_all();
         if let Some(data) = self.bound() {
+            computer::room::close_all(&data);
             crate::agent::subagents::stop_profile(&data.profile_id);
         }
     }
