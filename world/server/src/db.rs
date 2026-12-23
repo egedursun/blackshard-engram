@@ -186,7 +186,30 @@ DROP TABLE messages_fts;
 CREATE VIRTUAL TABLE messages_fts USING fts5(text, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
 ";
 
-pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, sql: SCHEMA_V1 }, Migration { version: 2, sql: SCHEMA_CHAT }];
+const SCHEMA_LIFE: &str = "
+ALTER TABLE life_activities ADD COLUMN kind TEXT NOT NULL DEFAULT 'life';
+ALTER TABLE life_activities ADD COLUMN item TEXT;
+ALTER TABLE life_activities ADD COLUMN copy TEXT;
+ALTER TABLE life_activities ADD COLUMN source TEXT NOT NULL DEFAULT 'self';
+ALTER TABLE life_activities ADD COLUMN engine INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE life_activities ADD COLUMN cut_by TEXT;
+ALTER TABLE life_activities ADD COLUMN requested_at INTEGER;
+ALTER TABLE life_activities ADD COLUMN noted_at INTEGER;
+ALTER TABLE life_activities ADD COLUMN input TEXT;
+CREATE INDEX life_world ON life_activities(world_id, status);
+CREATE INDEX leftovers_world ON leftovers(world_id, told_at);
+ALTER TABLE activity_log ADD COLUMN life_id INTEGER;
+CREATE UNIQUE INDEX activity_life ON activity_log(life_id) WHERE life_id IS NOT NULL;
+CREATE INDEX activity_kind ON activity_log(world_id, kind, source);
+DROP TABLE activity_fts;
+CREATE VIRTUAL TABLE activity_fts USING fts5(name, input, result, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
+";
+
+pub const MIGRATIONS: &[Migration] = &[
+    Migration { version: 1, sql: SCHEMA_V1 },
+    Migration { version: 2, sql: SCHEMA_CHAT },
+    Migration { version: 3, sql: SCHEMA_LIFE },
+];
 
 #[derive(Debug)]
 pub enum DbError {

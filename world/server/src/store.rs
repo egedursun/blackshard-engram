@@ -174,7 +174,7 @@ pub fn set_show_app_chats(conn: &Connection, world_id: i64, on: bool) -> Sql<()>
 
 pub fn world_is_empty(conn: &Connection, world_id: i64) -> Sql<bool> {
     let used: i64 = conn.query_row(
-        "SELECT (SELECT count(*) FROM world_keys WHERE world_id = ?1) + (SELECT count(*) FROM conversations WHERE world_id = ?1) + (SELECT count(*) FROM jobs WHERE world_id = ?1) + (SELECT count(*) FROM activity_log WHERE world_id = ?1) + (SELECT count(*) FROM worlds WHERE id = ?1 AND person_id IS NOT NULL)",
+        "SELECT (SELECT count(*) FROM world_keys WHERE world_id = ?1) + (SELECT count(*) FROM conversations WHERE world_id = ?1) + (SELECT count(*) FROM jobs WHERE world_id = ?1) + (SELECT count(*) FROM activity_log WHERE world_id = ?1 AND life_id IS NULL) + (SELECT count(*) FROM worlds WHERE id = ?1 AND person_id IS NOT NULL)",
         [world_id],
         |r| r.get(0),
     )?;
@@ -182,6 +182,10 @@ pub fn world_is_empty(conn: &Connection, world_id: i64) -> Sql<bool> {
 }
 
 pub fn delete_world(conn: &Connection, world_id: i64) -> Sql<()> {
+    crate::activity::delete_all(conn, world_id)?;
+    for table in ["needs", "leftovers", "life_activities"] {
+        conn.execute(&format!("DELETE FROM {table} WHERE world_id = ?1"), [world_id])?;
+    }
     conn.execute("DELETE FROM worlds WHERE id = ?1", [world_id]).map(|_| ())
 }
 
@@ -389,6 +393,9 @@ pub fn start_activity(conn: &Connection, a: &NewActivity) -> Sql<bool> {
         "INSERT OR IGNORE INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, status, started_at, ended_at) VALUES (?1, ?2, ?3, 'tool', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![a.world_id, a.job_id, a.call_id, a.name, a.item, a.actor, a.source, pack(a.input), a.status, now, ended],
     )?;
+    if changed == 1 {
+        crate::activity::index(conn, conn.last_insert_rowid(), a.name, a.input, "")?;
+    }
     Ok(changed == 1)
 }
 
@@ -397,6 +404,9 @@ pub fn end_activity(conn: &Connection, job_id: &str, call_id: &str, status: &str
         "UPDATE activity_log SET status = ?3, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
         params![job_id, call_id, status, pack(result), now_ms()],
     )?;
+    if changed == 1 {
+        crate::activity::index_call(conn, job_id, call_id)?;
+    }
     Ok(changed == 1)
 }
 

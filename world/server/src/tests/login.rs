@@ -38,10 +38,26 @@ async fn a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_list
         .await
         .unwrap();
     assert_eq!(settings.status(), 200);
+    let settings = settings.json::<Value>().await.unwrap();
     assert_eq!(
-        settings.json::<Value>().await.unwrap(),
-        json!({ "show_app_chats": false, "walk_mode": "walk", "walk_speed": 2.0, "copies": 4 })
+        (
+            &settings["show_app_chats"],
+            &settings["walk_mode"],
+            &settings["walk_speed"],
+            &settings["copies"]
+        ),
+        (&json!(false), &json!("walk"), &json!(2.0), &json!(4))
     );
+    assert_eq!(
+        (
+            &settings["forced_below"],
+            &settings["leisure"],
+            &settings["leisure_gap_min"],
+            &settings["leisure_gap_max"]
+        ),
+        (&json!(10), &json!(true), &json!(1), &json!(3))
+    );
+    assert_eq!(settings["needs"].as_array().unwrap().len(), 7);
     let anonymous = w.http.get(w.url("/api/settings")).send().await.unwrap();
     assert_eq!(anonymous.status(), 401);
     assert_eq!(anonymous.json::<Value>().await.unwrap()["error"]["code"], "not_signed_in");

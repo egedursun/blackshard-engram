@@ -12,6 +12,9 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
     let Some(screen) = app.attach(&token, tx) else { return };
+    if let Some(session) = app.session(&token) {
+        app.life_tick_world(session.world_id);
+    }
     let writer = tokio::spawn(async move {
         while let Some(line) = rx.recv().await {
             if sink.send(Message::Text(line.into())).await.is_err() {
@@ -33,6 +36,7 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
     }
     if let Some(world) = app.detach(screen) {
         app.body_visibility(world);
+        app.life_tick_world(world);
     }
     writer.abort();
 }

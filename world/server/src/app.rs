@@ -1,6 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -81,6 +81,8 @@ pub struct App {
     pub body: crate::body::Bodies,
     pub chats: crate::chat::Chats,
     pub data_dir: std::path::PathBuf,
+    pub life_ids: Arc<AtomicI64>,
+    pub clock_skew: AtomicI64,
 }
 
 impl App {
@@ -96,6 +98,9 @@ impl App {
             .filter(|p| !p.is_empty())
             .and_then(|p| std::path::Path::new(p).parent().map(std::path::Path::to_path_buf))
             .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
+        crate::activity::recover(&conn).map_err(|e| e.to_string())?;
+        crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
+        let life_ids = crate::activity::next_life_id(&conn).map_err(|e| e.to_string())?;
         let links = store::connections(&conn)
             .map_err(|e| e.to_string())?
             .into_iter()
@@ -133,6 +138,8 @@ impl App {
             body: crate::body::Bodies::default(),
             chats: crate::chat::Chats::default(),
             data_dir,
+            life_ids: Arc::new(AtomicI64::new(life_ids)),
+            clock_skew: AtomicI64::new(0),
         }))
     }
 
@@ -358,8 +365,9 @@ impl App {
         self.world_state(world_id).open
     }
 
-    fn snapshot(&self, world_id: i64, live: Option<&Live>, body: crate::body::View) -> ServerEvent {
+    fn snapshot(&self, world_id: i64, live: Option<&Live>, body: crate::body::View, life: crate::body::LifeView) -> ServerEvent {
         let (actors, items, approvals) = body;
+        let (needs, activity) = life;
         let (connection_id, jobs) = {
             let db = self.db();
             let connection_id = store::world(&db, world_id).ok().flatten().map(|w| w.connection_id).unwrap_or_default();
@@ -387,6 +395,8 @@ impl App {
                 attachments_max: self.rules.attachments_max,
                 attachments_total_bytes: self.rules.attachments_total_bytes,
             },
+            needs,
+            activity: activity.map(Box::new),
         })
     }
 
@@ -439,6 +449,7 @@ impl App {
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
         let stages = self.body.guard();
         let body = crate::body::view_in(&stages, session.world_id);
+        let life = crate::body::life_in(&stages, session.world_id);
         let mut live = lock(&self.live);
         let entry = live.entry(session.world_id).or_default();
         entry.screens.push(Screen {
@@ -448,7 +459,7 @@ impl App {
             visible: true,
         });
         entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry), body));
+        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry), body, life));
         if let Some(screen) = entry.screens.last() {
             let _ = screen.tx.send(line);
         }
@@ -462,7 +473,15 @@ impl App {
             return;
         };
         if let Some(entry) = live.get_mut(&world_id) {
-            let line = Self::envelope(entry.seq, self.snapshot(world_id, Some(entry), crate::body::view_in(&stages, world_id)));
+            let line = Self::envelope(
+                entry.seq,
+                self.snapshot(
+                    world_id,
+                    Some(entry),
+                    crate::body::view_in(&stages, world_id),
+                    crate::body::life_in(&stages, world_id),
+                ),
+            );
             if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
                 let _ = screen.tx.send(line);
             }
@@ -497,6 +516,10 @@ impl App {
         world
     }
 
+    pub fn screened_worlds(&self) -> Vec<i64> {
+        lock(&self.live).keys().copied().collect()
+    }
+
     pub fn screens(&self, world_id: i64) -> (usize, usize) {
         let live = lock(&self.live);
         live.get(&world_id)
@@ -521,6 +544,7 @@ impl App {
         }
         let stages = self.body.guard();
         let body = crate::body::view_in(&stages, to);
+        let life = crate::body::life_in(&stages, to);
         let mut live = lock(&self.live);
         let mut moving = Vec::new();
         for (world, entry) in live.iter_mut().filter(|(w, _)| **w != to) {
@@ -538,7 +562,7 @@ impl App {
         let entry = live.entry(to).or_default();
         entry.screens.extend(moving);
         entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry), body));
+        let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry), body, life));
         for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
             let _ = screen.tx.send(line.clone());
         }

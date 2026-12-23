@@ -175,6 +175,9 @@ impl App {
             self.hook_contact(connection_id, false);
             return CallToolResult::structured(json!({ "protocol": self.rules.hook_protocol }));
         }
+        if let Some(answer) = self.world_tool(connection_id, tool, &args, meta.as_ref()).await {
+            return answer;
+        }
         if !EVENTS.contains(&tool) {
             let job = caller_job(meta.as_ref());
             self.note(
@@ -440,7 +443,9 @@ impl ServerHandler for Mcp {
     }
 
     async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(tools()))
+        let mut all = tools();
+        all.extend(crate::living::tools(&self.app.rules));
+        Ok(ListToolsResult::with_all_items(all))
     }
 
     async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {

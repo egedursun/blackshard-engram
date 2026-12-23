@@ -48,6 +48,13 @@ pub enum Code {
     NoteSummaries,
     Showed,
     ChatRetrying,
+    WorldNotOpen,
+    LiveRobot,
+    LiveBadInput,
+    ActivityBadInput,
+    ActivityNotFound,
+    LiveDescription,
+    ActivityDescription,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -136,6 +143,253 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::NoteSummaries => ("Kişinin öteki sohbetlerinden son özetler:", "The latest summaries from the person's other conversations:"),
         Code::Showed => ("gösterdi", "showed"),
         Code::ChatRetrying => ("BlackShard şu an cevap veremedi, yeniden denenecek.", "BlackShard couldn't answer just now; it will be tried again."),
+        Code::WorldNotOpen => ("Bu kişinin evreni açık değil.", "This person's world is not open."),
+        Code::LiveRobot => (
+            "Robotlar live kullanamaz. Yaşam aktiviteleri yalnızca ajanındır.",
+            "Robots can't use live. Life activities belong to the agent alone.",
+        ),
+        Code::LiveBadInput => (
+            "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag ya da treadmill olur. Yalnızca stop da verilebilir.",
+            "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60) and exercise (1-5), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag or treadmill. stop may also be given alone.",
+        ),
+        Code::ActivityBadInput => (
+            "activity girdisi geçersiz. Zamanlar ISO 8601'dir, kind tool, life ya da leisure, actor agent ya da robot, sort newest, oldest, longest, shortest ya da (query ile) relevance olur, limit en fazla 100'dür.",
+            "The activity input is not valid. Times are ISO 8601, kind is tool, life or leisure, actor is agent or robot, sort is newest, oldest, longest, shortest or (with a query) relevance, and limit is at most 100.",
+        ),
+        Code::ActivityNotFound => ("Bu kayıt yok.", "There is no such record."),
+        Code::LiveDescription => (
+            "Evrendeki bedeninle bir yaşam aktivitesi ya da oyalanma başlatır, sürmekte olan varsa sıraya ekler. stop: true süren aktiviteyi keser ve sırayı boşaltır. İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. Acıktıysan eat, susadıysan drink kullan. minutes yalnızca uykuda (1-60) ve sporda (1-5) geçerlidir. Uyku bu iş bitince başlar.",
+            "Starts a life activity or a pastime with your body in the world, or queues it if one is already going. stop: true cuts the running activity and empties the queue. The ones that meet a need: eat hunger, drink thirst, sleep sleep, shower hygiene, brush oral hygiene, toilet toilet, exercise movement. The ones just for pleasure: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. These change no need. Coffee and wine don't quench thirst, a snack and fruit don't end hunger, dancing doesn't meet the need to move. If you are hungry use eat, if you are thirsty use drink. minutes only applies to sleep (1-60) and exercise (1-5). Sleep starts when this job ends.",
+        ),
+        Code::ActivityDescription => (
+            "Evrendeki aktivite kaydını okur: araçlar, robotlar, ihtiyaç aktiviteleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
+            "Reads the activity record of the world: tools, robots, need activities and pastimes. With id the whole record comes back. A list carries the first 300 characters of the input and the result. Without kind and source the pastimes the engine picked on its own are hidden, and hidden_idle says how many. Times are ISO 8601. Read only.",
+        ),
+    }
+}
+
+pub const NEED_LABELS: [[(&str, &str); 4]; 7] = [
+    [
+        ("Tokum", "I'm full"),
+        ("Pek aç değilim", "I'm not very hungry"),
+        ("Karnım acıktı", "I'm getting hungry"),
+        ("Çok açım", "I'm very hungry"),
+    ],
+    [
+        ("Susamadım", "I'm not thirsty"),
+        ("Biraz su içebilirim", "I could drink some water"),
+        ("Susadım", "I'm thirsty"),
+        ("Çok susadım", "I'm very thirsty"),
+    ],
+    [
+        ("Dinlenmişim", "I'm rested"),
+        ("Biraz yoruldum", "I'm a little tired"),
+        ("Uykum var", "I'm sleepy"),
+        ("Ayakta zor duruyorum", "I can barely stand"),
+    ],
+    [
+        ("Tertemizim", "I'm spotless"),
+        ("Hâlâ temizim", "I'm still clean"),
+        ("Duş almam gerek", "I need a shower"),
+        ("Çok kirlendim", "I'm very dirty"),
+    ],
+    [
+        ("Ağzım tertemiz", "My mouth is fresh"),
+        ("Ağzım fena değil", "My mouth is all right"),
+        ("Dişlerimi fırçalamalıyım", "I should brush my teeth"),
+        ("Ağzım çok kirli", "My mouth is very dirty"),
+    ],
+    [
+        ("Tuvaletim yok", "I don't need the toilet"),
+        ("Az tuvaletim var", "I need the toilet a little"),
+        ("Tuvalete gitmeliyim", "I should go to the toilet"),
+        ("Çok sıkıştım", "I really need to go"),
+    ],
+    [
+        ("Zindeyim", "I'm energetic"),
+        ("Biraz hareketsiz kaldım", "I've been still a little long"),
+        ("Hareket etmem gerek", "I need to move"),
+        ("Hareketsizlikten uyuştum", "I'm numb from sitting still"),
+    ],
+];
+
+pub const NEED_NAMES: [(&str, &str); 7] = [
+    ("Açlık", "Hunger"),
+    ("Susuzluk", "Thirst"),
+    ("Uyku", "Sleep"),
+    ("Temizlik", "Hygiene"),
+    ("Ağız temizliği", "Oral hygiene"),
+    ("Tuvalet", "Toilet"),
+    ("Hareket", "Movement"),
+];
+
+pub struct Phrase {
+    pub kind: &'static str,
+    pub past: (&'static str, &'static str),
+    pub noun: (&'static str, &'static str),
+}
+
+const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&'static str, &'static str)) -> Phrase {
+    Phrase { kind, past, noun }
+}
+
+pub const PHRASES: [Phrase; 36] = [
+    phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
+    phrase("drink", ("su içtim", "drank some water"), ("su içmek", "my drink of water")),
+    phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
+    phrase("shower", ("duş aldım", "took a shower"), ("duş", "my shower")),
+    phrase("brush", ("dişlerimi fırçaladım", "brushed my teeth"), ("diş fırçalama", "brushing my teeth")),
+    phrase("toilet", ("tuvalete gittim", "went to the toilet"), ("tuvalet", "my toilet break")),
+    phrase("exercise", ("spor yaptım", "worked out"), ("spor", "my workout")),
+    phrase("coffee", ("kahve içtim", "had a coffee"), ("kahve", "my coffee")),
+    phrase(
+        "snack",
+        ("buzdolabından bir şey atıştırdım", "had a snack from the fridge"),
+        ("atıştırma", "my snack"),
+    ),
+    phrase(
+        "fruit",
+        ("mutfak adasında meyve yedim", "ate some fruit at the kitchen island"),
+        ("meyve", "my fruit"),
+    ),
+    phrase(
+        "lounge",
+        ("köşe koltukta uzandım", "lounged on the corner sofa"),
+        ("köşe koltukta uzanmak", "lounging on the sofa"),
+    ),
+    phrase(
+        "spin",
+        ("döner koltukta döndüm", "spun around in the swivel chair"),
+        ("döner koltuk", "spinning in the chair"),
+    ),
+    phrase(
+        "puzzle",
+        ("sehpadaki küp bulmacayla oynadım", "played with the cube puzzle on the coffee table"),
+        ("bulmaca", "the puzzle"),
+    ),
+    phrase(
+        "music",
+        ("müzik açıp dans ettim", "put on music and danced"),
+        ("müzik ve dans", "the music and dancing"),
+    ),
+    phrase(
+        "stargaze",
+        ("cam duvardan uzayı izledim", "watched space through the glass wall"),
+        ("uzayı izlemek", "watching space"),
+    ),
+    phrase(
+        "plants",
+        ("bitki duvarını suladım", "watered the plant wall"),
+        ("bitkileri sulamak", "watering the plants"),
+    ),
+    phrase(
+        "handheld",
+        ("tekli koltukta oyun oynadım", "played a handheld game in the armchair"),
+        ("oyun", "my game"),
+    ),
+    phrase("read", ("kitap okudum", "read a book"), ("kitap okumak", "my reading")),
+    phrase("wine", ("şarap içtim", "had a glass of wine"), ("şarap", "my wine")),
+    phrase(
+        "wardrobe",
+        ("gardırobu karıştırdım", "looked through the wardrobe"),
+        ("gardırop", "the wardrobe"),
+    ),
+    phrase("mirror", ("aynada kendime baktım", "looked at myself in the mirror"), ("ayna", "the mirror")),
+    phrase(
+        "aquarium",
+        ("akvaryumdaki balıkları besledim", "fed the fish in the aquarium"),
+        ("akvaryum", "the aquarium"),
+    ),
+    phrase(
+        "swing",
+        ("asılı koltukta sallandım", "swung in the hanging chair"),
+        ("asılı koltuk", "the hanging chair"),
+    ),
+    phrase(
+        "telescope",
+        ("teleskopla uzaya baktım", "looked through the telescope"),
+        ("teleskop", "the telescope"),
+    ),
+    phrase(
+        "laundry",
+        ("dönen çamaşırları izledim", "watched the laundry spin"),
+        ("çamaşır makinesi", "the washing machine"),
+    ),
+    phrase("chess", ("satranç oynadım", "played chess"), ("satranç", "my chess game")),
+    phrase(
+        "planet",
+        ("gezegen maketini çevirdim", "spun the planet model"),
+        ("gezegen maketi", "the planet model"),
+    ),
+    phrase("gallery", ("tablolara baktım", "looked at the paintings"), ("tablolar", "the paintings")),
+    phrase("garden", ("iç bahçede oturdum", "sat in the indoor garden"), ("iç bahçe", "the indoor garden")),
+    phrase(
+        "water_wall",
+        ("su duvarına dokundum", "touched the water wall"),
+        ("su duvarı", "the water wall"),
+    ),
+    phrase("showcase", ("vitrine baktım", "looked into the showcase"), ("vitrin", "the showcase")),
+    phrase(
+        "sculpture",
+        ("heykelin çevresinde dolaştım", "walked around the sculpture"),
+        ("heykel", "the sculpture"),
+    ),
+    phrase(
+        "window_seat",
+        ("seyir koltuğundan uzayı izledim", "watched space from the window seat"),
+        ("seyir koltuğu", "the window seat"),
+    ),
+    phrase("bench", ("koridor bankında oturdum", "sat on a corridor bench"), ("bank", "the bench")),
+    phrase(
+        "console",
+        ("konsoldaki çiçekleri düzelttim", "tidied the flowers on the console"),
+        ("konsol", "the console"),
+    ),
+    phrase("planter", ("saksıları suladım", "watered the planters"), ("saksılar", "the planters")),
+];
+
+pub fn phrase_of(kind: &str) -> Option<&'static Phrase> {
+    PHRASES.iter().find(|p| p.kind == kind)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LifeWords {
+    Done,
+    Forced,
+    Minutes,
+    ForcedMinutes,
+    Cut,
+    Cancelled,
+    Interrupted,
+    Awaited,
+    Leftover,
+    LeftoverEnd,
+    ReasonCut,
+    ReasonCancelled,
+    ReasonClosed,
+}
+
+pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
+    match words {
+        LifeWords::Done => ("{past}.", "I {past}."),
+        LifeWords::Forced => ("Dayanamadım, gidip {past}.", "I couldn't hold out, so I {past}."),
+        LifeWords::Minutes => ("{minutes} dakika {past}.", "I {past} for {minutes} minutes."),
+        LifeWords::ForcedMinutes => (
+            "Dayanamadım, gidip {minutes} dakika {past}.",
+            "I couldn't hold out, so I {past} for {minutes} minutes.",
+        ),
+        LifeWords::Cut => ("{noun} yarıda kaldı.", "{noun} was cut short."),
+        LifeWords::Cancelled => ("Sıradaki {noun} iptal oldu.", "{noun} in the queue was cancelled."),
+        LifeWords::Interrupted => ("Bu iş gelince {noun} yarıda kaldı.", "This job cut {noun} short."),
+        LifeWords::Awaited => (
+            "Bu iş geldiğinde {noun} sürüyordu, önce onu bitirdim.",
+            "When this job came {noun} was under way, so I finished it first.",
+        ),
+        LifeWords::Leftover => ("Yarım kalan: {noun} ({reason}).", "Left unfinished: {noun} ({reason})."),
+        LifeWords::LeftoverEnd => ("Devam edip etmemek sana kalmış.", "Whether to pick them up again is up to you."),
+        LifeWords::ReasonCut => ("bir iş geldi", "a job came in"),
+        LifeWords::ReasonCancelled => ("sırası gelmeden iptal oldu", "cancelled before its turn"),
+        LifeWords::ReasonClosed => ("evren kapandı", "the world closed"),
     }
 }
 
@@ -157,7 +411,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 44] = [
+    const ALL: [Code; 51] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -202,6 +456,13 @@ mod tests {
         Code::NoteSummaries,
         Code::Showed,
         Code::ChatRetrying,
+        Code::WorldNotOpen,
+        Code::LiveRobot,
+        Code::LiveBadInput,
+        Code::ActivityBadInput,
+        Code::ActivityNotFound,
+        Code::LiveDescription,
+        Code::ActivityDescription,
     ];
 
     #[test]
@@ -226,6 +487,41 @@ mod tests {
             assert!(t.tr.contains(&number) && t.en.contains(&number), "{code:?} {number}");
         }
         assert_eq!(for_agent(Code::Showed), "showed / gösterdi");
+    }
+
+    #[test]
+    fn every_need_label_phrase_and_life_template_has_both_languages() {
+        for (need, bands) in NEED_LABELS.iter().enumerate() {
+            for (tr, en) in bands {
+                assert!(!tr.is_empty() && !en.is_empty() && tr != en, "{need}");
+            }
+        }
+        for p in &PHRASES {
+            assert!(p.past.0 != p.past.1 && p.noun.0 != p.noun.1, "{}", p.kind);
+        }
+        for w in [
+            LifeWords::Done,
+            LifeWords::Forced,
+            LifeWords::Minutes,
+            LifeWords::ForcedMinutes,
+            LifeWords::Cut,
+            LifeWords::Cancelled,
+            LifeWords::Interrupted,
+            LifeWords::Awaited,
+            LifeWords::Leftover,
+            LifeWords::LeftoverEnd,
+            LifeWords::ReasonCut,
+            LifeWords::ReasonCancelled,
+            LifeWords::ReasonClosed,
+        ] {
+            let (tr, en) = life_words(w);
+            assert!(!tr.is_empty() && tr != en, "{w:?}");
+        }
+    }
+
+    #[test]
+    fn the_live_description_tells_the_two_groups_apart_word_for_word() {
+        assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. Acıktıysan eat, susadıysan drink kullan."));
     }
 
     #[test]

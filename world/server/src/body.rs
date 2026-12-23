@@ -1,3 +1,5 @@
+pub mod life;
+
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -85,6 +87,7 @@ enum Phase {
 struct Step {
     job: String,
     call_id: String,
+    seq: u64,
     target: Target,
     reply: Option<oneshot::Sender<Reply>>,
     phase: Phase,
@@ -118,6 +121,8 @@ pub struct Stage {
     robots: usize,
     settles: HashMap<String, i64>,
     approvals: HashMap<String, ApprovalView>,
+    seq: u64,
+    pub(crate) life: life::Life,
 }
 
 #[derive(Default)]
@@ -133,6 +138,15 @@ impl Bodies {
     }
 }
 
+pub type LifeView = (Option<crate::protocol::NeedsView>, Option<crate::protocol::ActivityView>);
+
+pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
+    match stages.get(&world) {
+        Some(st) => st.life_snapshot(now_ms()),
+        None => (None, None),
+    }
+}
+
 pub fn view_in(stages: &HashMap<i64, Stage>, world: i64) -> View {
     match stages.get(&world) {
         Some(st) => st.view(now_ms()),
@@ -141,11 +155,12 @@ pub fn view_in(stages: &HashMap<i64, Stage>, world: i64) -> View {
 }
 
 #[derive(Default)]
-struct Out {
+pub(crate) struct Out {
     events: Vec<ServerEvent>,
     replies: Vec<(oneshot::Sender<Reply>, Reply)>,
     kicks: Vec<String>,
     kinds: Vec<&'static str>,
+    life: Vec<life::LifeWrite>,
 }
 
 enum Next {
@@ -238,6 +253,8 @@ impl Stage {
             robots: 0,
             settles: HashMap::new(),
             approvals: HashMap::new(),
+            seq: 0,
+            life: life::Life::default(),
         }
     }
 
@@ -627,6 +644,11 @@ impl Stage {
 
     fn advance(&mut self, aid: &str, now: i64, hold: bool, out: &mut Out) -> Next {
         loop {
+            if aid == AGENT && hold {
+                if let Some(next) = self.life_gate(now, out) {
+                    return next;
+                }
+            }
             let Some(actor) = self.actors.get(aid) else { return Next::Done };
             let wake = Arc::clone(&actor.wake);
             let Some(step) = actor.steps.front() else {
@@ -798,6 +820,7 @@ impl Stage {
     }
 
     fn drop_job(&mut self, aid: &str, job: &str, reply: Reply, anim: Option<&str>, now: i64, out: &mut Out) {
+        let living = aid == AGENT && self.life_living();
         let Some(actor) = self.actors.get_mut(aid) else { return };
         let mut kept = VecDeque::new();
         for mut step in std::mem::take(&mut actor.steps) {
@@ -812,13 +835,16 @@ impl Stage {
         if actor.job.as_deref() == Some(job) {
             actor.last_job = actor.job.take();
         }
-        let walking = actor.walk.as_ref().is_some_and(|w| now < w.start + w.duration);
+        let walking = !living && actor.walk.as_ref().is_some_and(|w| now < w.start + w.duration);
         if walking {
             let here = actor.position(now);
             self.place(aid, here, now, out);
         }
         self.leave_queue(aid, out);
         self.release(aid, out);
+        if living {
+            return;
+        }
         match anim {
             Some(id) => self.play(aid, id, None, None, now, out),
             None => self.stop(aid, now, out),
@@ -837,12 +863,13 @@ impl Stage {
     }
 
     fn agent_job(&mut self, job: &str, now: i64, out: &mut Out) {
+        let living = self.life_living();
         let Some(actor) = self.actors.get_mut(AGENT) else { return };
         if actor.job.as_deref() == Some(job) {
             return;
         }
         actor.job = Some(job.to_string());
-        let thinking = actor.steps.is_empty() && !actor.busy(now);
+        let thinking = actor.steps.is_empty() && !actor.busy(now) && !living;
         if thinking {
             self.play(AGENT, THINK, None, None, now, out);
         }
@@ -870,7 +897,7 @@ impl App {
         crate::store::body_settings(&self.db(), world, &self.rules).unwrap_or_else(|_| Settings::defaults(&self.rules))
     }
 
-    fn with_stage<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Stage, &mut Out) -> R) -> R {
+    pub(crate) fn with_stage<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Stage, &mut Out) -> R) -> R {
         if !lock(&self.body.stages).contains_key(&world) {
             let settings = self.settings_of(world);
             lock(&self.body.stages).entry(world).or_insert_with(|| Stage::new(self.rules, settings));
@@ -879,6 +906,10 @@ impl App {
         let mut stages = lock(&self.body.stages);
         let stage = stages.entry(world).or_insert_with(|| Stage::new(self.rules, Settings::defaults(&self.rules)));
         let result = f(stage, &mut out);
+        let writes = std::mem::take(&mut out.life);
+        if !writes.is_empty() {
+            self.life_apply(world, writes);
+        }
         let mut kinds = std::mem::take(&mut out.kinds);
         kinds.sort();
         kinds.dedup();
@@ -963,10 +994,12 @@ impl App {
             } else if let Some(a) = st.actors.get_mut(&actor) {
                 a.job = Some(job.to_string());
             }
+            let seq = st.next_seq();
             if let Some(a) = st.actors.get_mut(&actor) {
                 a.steps.push_back(Step {
                     job: job.to_string(),
                     call_id: call_id.to_string(),
+                    seq,
                     target,
                     reply: waits.then_some(tx),
                     phase: Phase::Waiting,
@@ -1077,6 +1110,7 @@ impl App {
             if let Some(old) = displaced {
                 st.drop_job(AGENT, old, Reply::Run, None, now, out);
             }
+            st.life_job_came(job, now, out);
             st.agent_job(job, now, out);
             out.kicks.push(AGENT.to_string());
         });
@@ -1100,6 +1134,12 @@ impl App {
     pub fn body_job_ended(self: &Arc<Self>, world: i64, job: &str, status: &str) {
         let anim = if status == "stopped" { STOPPED } else { IDLE };
         self.body_lost(world, job, Reply::Deny(Code::JobGone), Some(anim));
+        if self.has_stage(world) {
+            self.with_stage(world, |st, out| {
+                st.life_job_gone(job, now_ms());
+                out.kicks.push(AGENT.to_string());
+            });
+        }
     }
 
     pub fn body_talk(self: &Arc<Self>, world: i64, job: &str, late: bool) {
@@ -1108,10 +1148,12 @@ impl App {
         }
         self.with_stage(world, |st, out| {
             let now = now_ms();
-            let talking = st.actors.get(AGENT).is_some_and(|a| {
-                let own = a.job.as_deref() == Some(job) || (late && a.job.is_none() && a.last_job.as_deref() == Some(job));
-                own && a.steps.is_empty() && !a.busy(now) && a.playing.as_ref().is_none_or(|p| p.id != TALK)
-            });
+            let living = st.life_living();
+            let talking = !living
+                && st.actors.get(AGENT).is_some_and(|a| {
+                    let own = a.job.as_deref() == Some(job) || (late && a.job.is_none() && a.last_job.as_deref() == Some(job));
+                    own && a.steps.is_empty() && !a.busy(now) && a.playing.as_ref().is_none_or(|p| p.id != TALK)
+                });
             if talking {
                 st.play(AGENT, TALK, None, None, now, out);
             }
@@ -1125,7 +1167,7 @@ impl App {
         self.with_stage(world, |st, out| {
             let now = now_ms();
             let Some(aid) = st.actor_of(job) else { return };
-            if st.actors.get(&aid).is_some_and(|a| a.steps.is_empty() && !a.busy(now)) {
+            if (aid != AGENT || !st.life_living()) && st.actors.get(&aid).is_some_and(|a| a.steps.is_empty() && !a.busy(now)) {
                 st.play(&aid, DENIED, None, None, now, out);
                 out.kicks.push(aid);
             }
@@ -1180,6 +1222,14 @@ impl App {
             }
             tokio::time::sleep(Duration::from_millis((at - now) as u64)).await;
         }
+    }
+
+    pub fn life_worlds(&self) -> Vec<i64> {
+        let mut all: Vec<i64> = lock(&self.body.stages).keys().copied().collect();
+        all.extend(self.screened_worlds());
+        all.sort();
+        all.dedup();
+        all
     }
 
     pub fn body_view(&self, world: i64) -> View {

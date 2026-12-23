@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::ws::WebSocketUpgrade;
-use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::header::{AUTHORIZATION, COOKIE, ORIGIN, SET_COOKIE, WWW_AUTHENTICATE};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
@@ -18,7 +18,7 @@ use crate::app::{App, Session};
 use crate::blackshard::{self, Check};
 use crate::conversations;
 use crate::hooks::{ConnectionId, Mcp};
-use crate::protocol::{ConnectionChoice, ErrorAnswer, LoginAnswer, LoginRequest, PersonSettings, SettingsPatch};
+use crate::protocol::{ActivityQuery, ConnectionChoice, Deleted, ErrorAnswer, LoginAnswer, LoginRequest, PersonSettings, SettingsPatch};
 use crate::rules::{COOKIE as COOKIE_NAME, MCP_PATH};
 use crate::store;
 use crate::text::{text, Code};
@@ -34,7 +34,8 @@ fn status_of(code: Code) -> StatusCode {
         Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile => StatusCode::NOT_FOUND,
         Code::InvalidKey | Code::KeyInvalidated | Code::NotSignedIn | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
         Code::RateLimited => StatusCode::TOO_MANY_REQUESTS,
-        Code::UnknownConnection | Code::UnknownTool => StatusCode::NOT_FOUND,
+        Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
+        Code::ActivityBadInput => StatusCode::BAD_REQUEST,
         Code::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
         Code::OriginRefused => StatusCode::FORBIDDEN,
         Code::AppChatsTaken => StatusCode::CONFLICT,
@@ -168,12 +169,20 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     };
     let world = store::world(&app.db(), session.world_id);
     let body = app.settings_of(session.world_id);
+    let (needs, needs_open, life, life_limits) = app.person_life(session.world_id);
     match world {
         Ok(Some(world)) => Json(PersonSettings {
             show_app_chats: world.show_app_chats,
             walk_mode: body.walk_mode,
             walk_speed: body.speed_mms as f64 / 1000.0,
             copies: body.copies,
+            needs,
+            needs_open,
+            forced_below: life.forced_below,
+            leisure: life.leisure,
+            leisure_gap_min: life.gap_min_ms / 60_000,
+            leisure_gap_max: life.gap_max_ms / 60_000,
+            life_limits,
         })
         .into_response(),
         _ => failure(Code::Storage),
@@ -207,16 +216,85 @@ async fn change_settings(
         }
         body.copies = copies;
     }
+    let life = match crate::living::patch_life(app.life_settings_of(session.world_id), &patch, &app.rules) {
+        Ok(life) => life,
+        Err(code) => return failure(code),
+    };
     if let Some(on) = patch.show_app_chats {
         if let Err(code) = app.show_app_chats(session.world_id, on) {
             return failure(code);
         }
+    }
+    if let Err(code) = app.set_life_settings(session.world_id, life) {
+        return failure(code);
     }
     if store::save_body_settings(&app.db(), session.world_id, &body).is_err() {
         return failure(Code::Storage);
     }
     app.body_settings(session.world_id, body);
     settings(State(app), headers).await
+}
+
+fn query_of(raw: &std::collections::HashMap<String, String>) -> Result<ActivityQuery, Code> {
+    let text = |k: &str| raw.get(k).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    let list = |k: &str| text(k).map(|v| v.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect::<Vec<_>>());
+    let number = |k: &str| -> Result<Option<i64>, Code> { text(k).map(|v| v.parse::<i64>().map_err(|_| Code::ActivityBadInput)).transpose() };
+    let forced = match text("forced").as_deref() {
+        None => None,
+        Some("true") => Some(true),
+        Some("false") => Some(false),
+        Some(_) => return Err(Code::ActivityBadInput),
+    };
+    Ok(ActivityQuery {
+        id: number("id")?,
+        query: text("query"),
+        from: text("from"),
+        to: text("to"),
+        kind: text("kind"),
+        names: list("names"),
+        items: list("items"),
+        actor: text("actor"),
+        source: text("source"),
+        status: text("status"),
+        forced,
+        sort: text("sort"),
+        offset: number("offset")?,
+        limit: number("limit")?,
+    })
+}
+
+async fn activity_list(State(app): State<Arc<App>>, headers: HeaderMap, Query(raw): Query<std::collections::HashMap<String, String>>) -> Response {
+    let (_, session) = match signed_in(&app, &headers) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    let page = query_of(&raw).and_then(|q| app.activity_page(session.world_id, &q));
+    match page {
+        Ok(page) => Json(page).into_response(),
+        Err(code) => failure(code),
+    }
+}
+
+async fn activity_one(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+    let (_, session) = match signed_in(&app, &headers) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    match app.activity_record(session.world_id, id) {
+        Ok(record) => Json(record).into_response(),
+        Err(code) => failure(code),
+    }
+}
+
+async fn activity_clear(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    let (_, session) = match signed_in(&app, &headers) {
+        Ok(found) => found,
+        Err(refused) => return refused,
+    };
+    match app.activity_delete(session.world_id) {
+        Ok(deleted) => Json(Deleted { deleted }).into_response(),
+        Err(code) => failure(code),
+    }
 }
 
 async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
@@ -256,6 +334,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/login", post(login))
         .route("/api/connections", get(connections))
         .route("/api/settings", get(settings).patch(change_settings))
+        .route("/api/activity", get(activity_list).delete(activity_clear))
+        .route("/api/activity/{id}", get(activity_one))
         .route("/ws", get(screen))
         .route("/api/conversations", get(conversations::list).post(conversations::create))
         .route("/api/conversations/{id}", patch(conversations::rename).delete(conversations::remove))
@@ -280,6 +360,7 @@ pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io:
     app.start_watching();
     crate::liveness::maintain(Arc::clone(&app));
     crate::liveness::sweep(Arc::clone(&app));
+    crate::living::clock(Arc::clone(&app));
     let router = router(app);
     tokio::spawn(async move {
         let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;

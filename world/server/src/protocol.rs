@@ -247,6 +247,64 @@ pub struct ActorView {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct NeedView {
+    pub need: String,
+    pub value: f64,
+    pub tr: String,
+    pub en: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct NeedsView {
+    pub open: bool,
+    pub at: i64,
+    pub needs: Vec<NeedView>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum LifeStatus {
+    Planned,
+    Walking,
+    Running,
+    Done,
+    Cancelled,
+    Cut,
+}
+
+impl LifeStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LifeStatus::Planned => "planned",
+            LifeStatus::Walking => "walking",
+            LifeStatus::Running => "running",
+            LifeStatus::Done => "done",
+            LifeStatus::Cancelled => "cancelled",
+            LifeStatus::Cut => "cut",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ActivityView {
+    pub activity_id: i64,
+    pub activity: String,
+    pub variant: Option<String>,
+    pub leisure: bool,
+    pub animation: String,
+    pub status: LifeStatus,
+    pub item: Option<String>,
+    pub stops: Vec<Point>,
+    pub forced: bool,
+    pub engine: bool,
+    pub source: String,
+    pub started_at: Option<i64>,
+    pub ends_at: Option<i64>,
+    pub gained: Option<f64>,
+    pub at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct Snapshot {
     pub world: WorldView,
     pub connection: ConnectionView,
@@ -254,6 +312,8 @@ pub struct Snapshot {
     pub actors: Vec<ActorView>,
     pub items: Vec<ItemState>,
     pub approvals: Vec<ApprovalView>,
+    pub needs: Option<NeedsView>,
+    pub activity: Option<Box<ActivityView>>,
     pub chat: ChatState,
     pub limits: Limits,
 }
@@ -387,6 +447,8 @@ pub enum ServerEvent {
     ChatState(ChatState),
     ConversationGone(ConversationGone),
     Refused(Refusal),
+    Needs(NeedsView),
+    ActivityState(ActivityView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -450,11 +512,40 @@ pub struct ConnectionChoice {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct NeedSetting {
+    pub need: String,
+    pub minutes: u64,
+    pub value: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct NeedMinutes {
+    pub need: String,
+    pub minutes: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct LifeLimits {
+    pub minutes_min: u64,
+    pub minutes_max: u64,
+    pub forced_below_max: u64,
+    pub gap_min: u64,
+    pub gap_max: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct PersonSettings {
     pub show_app_chats: bool,
     pub walk_mode: WalkMode,
     pub walk_speed: f64,
     pub copies: u8,
+    pub needs: Vec<NeedSetting>,
+    pub needs_open: bool,
+    pub forced_below: u64,
+    pub leisure: bool,
+    pub leisure_gap_min: u64,
+    pub leisure_gap_max: u64,
+    pub life_limits: LifeLimits,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -471,6 +562,99 @@ pub struct SettingsPatch {
     #[serde(default)]
     #[ts(optional)]
     pub copies: Option<u8>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub need_minutes: Option<Vec<NeedMinutes>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub forced_below: Option<u64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub leisure: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub leisure_gap_min: Option<u64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub leisure_gap_max: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ActivityRecord {
+    pub id: i64,
+    pub kind: String,
+    pub name: String,
+    pub item: Option<String>,
+    pub actor: String,
+    pub source: String,
+    pub status: String,
+    pub forced: bool,
+    pub job_id: Option<String>,
+    pub started_at: i64,
+    pub ended_at: Option<i64>,
+    pub input: String,
+    pub result: Option<String>,
+    pub shortened: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ActivityPage {
+    pub total: i64,
+    pub offset: i64,
+    pub next_offset: Option<i64>,
+    pub hidden_idle: i64,
+    pub records: Vec<ActivityRecord>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct ActivityQuery {
+    #[serde(default)]
+    #[ts(optional)]
+    pub id: Option<i64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub query: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub from: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub to: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub names: Option<Vec<String>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub items: Option<Vec<String>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub actor: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub source: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub status: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub forced: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub sort: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub offset: Option<i64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub limit: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct Deleted {
+    pub deleted: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -544,6 +728,9 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     ConversationPatch::export_all(&config).map_err(|e| e.to_string())?;
     NewConversation::export_all(&config).map_err(|e| e.to_string())?;
     AttachmentView::export_all(&config).map_err(|e| e.to_string())?;
+    ActivityPage::export_all(&config).map_err(|e| e.to_string())?;
+    ActivityQuery::export_all(&config).map_err(|e| e.to_string())?;
+    Deleted::export_all(&config).map_err(|e| e.to_string())?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())
