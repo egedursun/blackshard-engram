@@ -856,7 +856,12 @@ async fn three_wake_errors_in_a_row_stretch_the_interval_to_thirty_minutes_until
     eventually("the success resets the count", || sc.w.app.wakes.of(sc.world).errors == 0).await;
     let fourth = Instant::now();
     eventually("the usual rhythm is back", || wakes(&sc.fake).len() == 5).await;
-    assert!(fourth.elapsed() < Duration::from_millis(1_200), "{:?}", fourth.elapsed());
+    let backoff = Duration::from_millis(sc.w.app.rules.wake_backoff_ms * sc.w.app.rules.wake_pace_permille / 1000);
+    assert!(
+        fourth.elapsed() < backoff,
+        "the usual rhythm, not the thirty-minute gap: {:?}",
+        fourth.elapsed()
+    );
     let failures = sc.w.logs.all().matches("\"event\":\"wake_error\"").count();
     assert_eq!(failures, 3);
 }
