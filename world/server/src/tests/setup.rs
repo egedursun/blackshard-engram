@@ -1,0 +1,219 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::extract::connect_info::MockConnectInfo;
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+use crate::setup::Listen;
+use crate::testkit::{eventually, start, Fake, TestWorld};
+use crate::vault::digest;
+
+async fn setup_call(w: &TestWorld, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
+    let mut request = w.http.request(method, w.url(path));
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+async fn from_peer(w: &TestWorld, peer: &str, method: &str, path: &str) -> (u16, Value) {
+    let router = crate::http::router(Arc::clone(&w.app))
+        .layer(axum::Extension(Listen(w.addr)))
+        .layer(MockConnectInfo(peer.parse::<SocketAddr>().unwrap()));
+    let request = axum::http::Request::builder()
+        .method(method)
+        .uri(path)
+        .header("content-type", "application/json")
+        .body(Body::from(json!({ "name": "uzak" }).to_string()))
+        .unwrap();
+    let response = router.oneshot(request).await.unwrap();
+    let status = response.status().as_u16();
+    let bytes = axum::body::to_bytes(response.into_body(), 1 << 20).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn server_settings_answer_only_this_computer() {
+    let w = start().await;
+    for (method, path) in [
+        ("GET", "/api/setup"),
+        ("POST", "/api/setup/connections"),
+        ("PATCH", "/api/setup/connections/1"),
+        ("DELETE", "/api/setup/connections/1"),
+        ("POST", "/api/setup/connections/1/secret"),
+        ("GET", "/api/setup/connections/1/checks"),
+    ] {
+        let (status, body) = from_peer(&w, "192.168.1.40:50000", method, path).await;
+        assert_eq!((status, body["error"]["code"].clone()), (403, json!("local_only")), "{method} {path}");
+    }
+    assert!(w.app.links().is_empty(), "nothing was added from another computer");
+    let (status, body) = from_peer(&w, "127.0.0.1:50000", "GET", "/api/setup").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["mcp_url"], format!("http://{}/mcp", w.addr));
+    assert_eq!(body["default_base_url"], "http://127.0.0.1:7731");
+    let (status, _) = from_peer(&w, "[::1]:50000", "GET", "/api/setup").await;
+    assert_eq!(status, 200);
+    let refused = w.http.get(w.url("/api/setup")).header("origin", "http://evil.example").send().await.unwrap();
+    assert_eq!(refused.status(), 403);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_connection_shows_its_secret_once_and_keeps_only_a_hash() {
+    let w = start().await;
+    let fake = Fake::start().await;
+    let (status, added) = setup_call(
+        &w,
+        reqwest::Method::POST,
+        "/api/setup/connections",
+        Some(json!({ "name": "  Ev profili ", "base_url": fake.base_url })),
+    )
+    .await;
+    assert_eq!(status, 201, "{added}");
+    let id = added["connection"]["connection_id"].as_i64().unwrap();
+    assert_eq!(added["connection"]["name"], "Ev profili");
+    assert_eq!(added["mcp_url"], w.mcp());
+    assert_eq!(added["header_name"], "Authorization");
+    let header = added["header_value"].as_str().unwrap().to_string();
+    let token = header.strip_prefix("Bearer ").unwrap().to_string();
+    assert!(token.len() >= 32);
+    let stored: String = w
+        .app
+        .db()
+        .query_row("SELECT mcp_token_hash FROM connections WHERE id = ?1", [id], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stored, digest(&token));
+    assert!(!stored.contains(&token));
+    let (_, overview) = setup_call(&w, reqwest::Method::GET, "/api/setup", None).await;
+    let (_, checks) = setup_call(&w, reqwest::Method::GET, &format!("/api/setup/connections/{id}/checks"), None).await;
+    let (_, listed) = setup_call(&w, reqwest::Method::GET, "/api/connections", None).await;
+    for shown in [&overview, &checks, &listed] {
+        assert!(!shown.to_string().contains(&token), "the secret is never shown again: {shown}");
+    }
+    assert_eq!(overview["connections"][0]["name"], "Ev profili");
+    assert_eq!(listed, json!([{ "connection_id": id, "name": "Ev profili" }]));
+    assert_eq!(
+        (checks["api"].clone(), checks["mcp"].clone(), checks["hooks"].clone(), checks["person"].clone()),
+        (json!("ok"), json!("waiting"), json!("waiting"), json!("waiting"))
+    );
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let (_, checks) = setup_call(&w, reqwest::Method::GET, &format!("/api/setup/connections/{id}/checks"), None).await;
+    assert_eq!(
+        (checks["mcp"].clone(), checks["hooks"].clone(), checks["hook_protocol"].clone()),
+        (json!("ok"), json!("ok"), json!(1))
+    );
+    let (cookie, _) = w.signed_in(id, &fake.key("k1", Some("p1"))).await;
+    assert!(!cookie.is_empty());
+    let world_count: i64 = w
+        .app
+        .db()
+        .query_row("SELECT COUNT(*) FROM worlds WHERE connection_id = ?1", [id], |r| r.get(0))
+        .unwrap();
+    assert_eq!(world_count, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_secret_replaces_the_old_one_and_checks_follow_the_link() {
+    let w = start().await;
+    let (fake, id, old) = w.unhooked("ev").await;
+    fake.connect(&w.mcp(), &old).await.unwrap();
+    let (status, renewed) = setup_call(&w, reqwest::Method::POST, &format!("/api/setup/connections/{id}/secret"), None).await;
+    assert_eq!(status, 200);
+    let token = renewed["header_value"].as_str().unwrap().strip_prefix("Bearer ").unwrap().to_string();
+    assert_ne!(token, old);
+    assert!(w.app.connection_for_token(&old).is_none());
+    assert_eq!(w.app.connection_for_token(&token), Some(id));
+    let again = Fake::start().await;
+    assert!(again.connect(&w.mcp(), &old).await.is_err(), "the old secret is refused");
+    let (status, _) = setup_call(
+        &w,
+        reqwest::Method::PATCH,
+        &format!("/api/setup/connections/{id}"),
+        Some(json!({ "base_url": "http://127.0.0.1:9" })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (_, checks) = setup_call(&w, reqwest::Method::GET, &format!("/api/setup/connections/{id}/checks"), None).await;
+    assert_eq!(checks["api"], "failed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connections_are_edited_and_removed_but_never_with_their_worlds() {
+    let w = start().await;
+    let (fake, used, _) = w.unhooked("ev").await;
+    let (_, spare, _) = w.unhooked("iş").await;
+    let path = |id: i64| format!("/api/setup/connections/{id}");
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path(spare), Some(json!({ "name": "EV" }))).await;
+    assert_eq!((status, body["error"]["code"].clone()), (409, json!("name_taken")));
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path(spare), Some(json!({ "base_url": "127.0.0.1:7731" }))).await;
+    assert_eq!((status, body["error"]["code"].clone()), (400, json!("bad_address")));
+    let (status, body) = setup_call(&w, reqwest::Method::POST, "/api/setup/connections", Some(json!({ "name": " " }))).await;
+    assert_eq!((status, body["error"]["code"].clone()), (400, json!("name_missing")));
+    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path(spare), Some(json!({ "name": "Atölye" }))).await;
+    assert_eq!((status, body["name"].clone()), (200, json!("Atölye")));
+    assert_eq!(w.app.link(spare).unwrap().name, "Atölye");
+    w.signed_in(used, &fake.key("k1", Some("p1"))).await;
+    let (status, body) = setup_call(&w, reqwest::Method::DELETE, &path(used), None).await;
+    assert_eq!((status, body["error"]["code"].clone()), (409, json!("connection_in_use")));
+    let (status, _) = setup_call(&w, reqwest::Method::DELETE, &path(spare), None).await;
+    assert_eq!(status, 204);
+    assert!(w.app.link(spare).is_none());
+    let (status, body) = setup_call(&w, reqwest::Method::DELETE, &path(spare), None).await;
+    assert_eq!((status, body["error"]["code"].clone()), (404, json!("unknown_connection")));
+    eventually("the list to drop it", || w.app.links().len() == 1).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_keeps_preferences_next_to_the_body_settings() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let anonymous = w.http.get(w.url("/api/preferences")).send().await.unwrap();
+    assert_eq!(anonymous.status(), 401);
+    let (cookie, _) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
+    let call = |method: reqwest::Method, path: &str, body: Option<Value>| {
+        let mut request = w.http.request(method, w.url(path)).header("cookie", format!("engram_world={cookie}"));
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        async move {
+            let response = request.send().await.unwrap();
+            (response.status().as_u16(), response.json::<Value>().await.unwrap_or(Value::Null))
+        }
+    };
+    let (status, first) = call(reqwest::Method::GET, "/api/preferences", None).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        (
+            first["wake"].clone(),
+            first["wake_minutes"].clone(),
+            first["quiet_from"].clone(),
+            first["quiet_to"].clone(),
+            first["summary_every"].clone(),
+            first["context_size"].clone(),
+            first["sound"].clone(),
+            first["character"].clone()
+        ),
+        (json!(true), json!(5), json!(22), json!(9), json!(5), json!(200_000), json!(true), Value::Null)
+    );
+    let (status, changed) = call(
+        reqwest::Method::PATCH,
+        "/api/preferences",
+        Some(json!({ "character": "female", "quiet_to": 7, "language": "en" })),
+    )
+    .await;
+    assert_eq!(
+        (status, changed["character"].clone(), changed["quiet_to"].clone(), changed["language"].clone()),
+        (200, json!("female"), json!(7), json!("en"))
+    );
+    let (status, refused) = call(reqwest::Method::PATCH, "/api/preferences", Some(json!({ "context_size": 5 }))).await;
+    assert_eq!((status, refused["error"]["code"].clone()), (400, json!("bad_request")));
+    let (status, _) = call(reqwest::Method::PATCH, "/api/settings", Some(json!({ "walk_speed": 3.5 }))).await;
+    assert_eq!(status, 200);
+    let (_, kept) = call(reqwest::Method::GET, "/api/preferences", None).await;
+    assert_eq!((kept["character"].clone(), kept["quiet_to"].clone()), (json!("female"), json!(7)));
+    let (_, body) = call(reqwest::Method::GET, "/api/settings", None).await;
+    assert_eq!(body["walk_speed"], 3.5);
+}

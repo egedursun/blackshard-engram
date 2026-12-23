@@ -91,6 +91,9 @@ async fn mcp_gate(State(app): State<Arc<App>>, mut request: Request, next: Next)
         .map(str::trim);
     match token.and_then(|t| app.connection_for_token(t)) {
         Some(id) => {
+            if let Some(t) = token {
+                crate::setup::mcp_seen(&crate::vault::digest(t));
+            }
             request.extensions_mut().insert(ConnectionId(id));
             next.run(request).await
         }
@@ -351,7 +354,10 @@ pub fn router(app: Arc<App>) -> Router {
         .layer(DefaultBodyLimit::max(app.rules.attachments_total_bytes))
         .with_state(Arc::clone(&app));
     let health = Router::new().route("/health", get(health)).with_state(Arc::clone(&app));
-    hooks.merge(screens).merge(uploads).merge(health)
+    let local = crate::setup::router(Arc::clone(&app))
+        .merge(crate::prefs::router(Arc::clone(&app)))
+        .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate));
+    hooks.merge(screens).merge(uploads).merge(health).merge(local)
 }
 
 pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io::Result<SocketAddr> {
@@ -361,7 +367,7 @@ pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io:
     crate::liveness::maintain(Arc::clone(&app));
     crate::liveness::sweep(Arc::clone(&app));
     crate::living::clock(Arc::clone(&app));
-    let router = router(app);
+    let router = router(app).layer(axum::Extension(crate::setup::Listen(addr)));
     tokio::spawn(async move {
         let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
     });

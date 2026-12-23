@@ -773,3 +773,26 @@ impl App {
         store::prune_events(&self.db(), now_ms() - self.rules.hook_events_keep_ms).unwrap_or(0)
     }
 }
+
+impl App {
+    pub fn update_link(&self, id: i64, name: &str, base_url: &str) {
+        if let Some(link) = lock(&self.links).get_mut(&id) {
+            link.name = name.to_string();
+            link.base_url = base_url.to_string();
+        }
+        self.broadcast_connection(id);
+    }
+
+    pub fn drop_link(&self, id: i64) {
+        lock(&self.links).remove(&id);
+    }
+
+    pub fn retoken_link(&self, id: i64, token_hash: &str) {
+        if let Some(link) = lock(&self.links).get_mut(&id) {
+            link.token_hash = token_hash.to_string();
+            link.linked = false;
+            link.warning = None;
+        }
+        self.broadcast_connection(id);
+    }
+}

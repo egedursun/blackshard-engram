@@ -731,6 +731,8 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     ActivityPage::export_all(&config).map_err(|e| e.to_string())?;
     ActivityQuery::export_all(&config).map_err(|e| e.to_string())?;
     Deleted::export_all(&config).map_err(|e| e.to_string())?;
+    crate::setup::export(&config)?;
+    crate::prefs::export(&config)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())
