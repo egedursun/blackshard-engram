@@ -391,6 +391,7 @@
     "default_title": "Yeni sohbet",
     "title_openers": "merhaba,merhabalar,selam,selamlar,günaydın,iyi akşamlar,iyi günler,iyi geceler,hoş geldin,hoş geldiniz,tamam,peki,evet,hayır,teşekkürler,teşekkür ederim,sağ ol,iyiyim,üzgünüm,maalesef,harika soru",
     "title_starters": "işte,tabii,tabi,elbette,memnuniyetle",
+    "title_paused_starters": "",
     "title_reply_words": "sana,yardımcı olabilirim,yardımcı olayım,nasılsın,nasılsınız,iyiyim,teşekkür ederim",
     "title_reply_endings": "abilirsin,ebilirsin,abilirsiniz,ebilirsiniz",
     "title_offer_endings": "abilirim,ebilirim",

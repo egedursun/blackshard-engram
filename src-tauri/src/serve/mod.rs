@@ -737,18 +737,43 @@ async fn drive<R: tauri::Runtime>(prepared: Prepared<R>, token: CancellationToke
         before = None;
         let mut sent = false;
         let mut emitted = String::new();
+        let mut waiting: Option<String> = None;
+        let mut quiet = false;
+        let mut settled = false;
         let mut on_event = |event: TurnEvent| {
-            if before.is_some() {
+            if settled {
                 return;
             }
+            let handed = functions.as_ref().is_some_and(|f| f.handed());
             if client_function(functions.as_deref(), &event) {
-                let full = answer.said();
-                let unsent = full.strip_prefix(emitted.as_str()).unwrap_or(full.as_str()).to_string();
-                before = Some((full, unsent));
+                if !quiet {
+                    let full = answer.said();
+                    let unsent = full.strip_prefix(emitted.as_str()).unwrap_or(full.as_str()).to_string();
+                    before = Some((full, unsent));
+                }
+                quiet = true;
+                if handed {
+                    settled = true;
+                    return;
+                }
+                if let TurnEvent::ToolUse { id, .. } = &event {
+                    waiting = Some(id.clone());
+                }
+            } else if handed && waiting.is_some() {
+                settled = true;
                 return;
+            }
+            match &event {
+                TurnEvent::ToolResult { id, .. } => {
+                    quiet = false;
+                    if waiting.as_deref() == Some(id.as_str()) {
+                        waiting = None;
+                    }
+                }
+                TurnEvent::TextDelta(_) | TurnEvent::TextBlock(_) => quiet = false,
+                _ => {}
             }
             let tool = matches!(event, TurnEvent::ToolUse { .. });
-            let handed = functions.as_ref().is_some_and(|f| f.handed());
             if let Some(piece) = answer.push(event) {
                 if !handed {
                     sent = true;
