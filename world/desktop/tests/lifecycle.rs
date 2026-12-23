@@ -1,0 +1,50 @@
+mod common;
+
+use common::{bound, free, place, Fixed};
+use engram_world_desktop::server::Running;
+use engram_world_desktop::shell::{self, MAIN};
+use tauri::test::{mock_builder, mock_context, noop_assets};
+use tauri::{Manager, RunEvent, WebviewUrl};
+
+#[test]
+fn the_app_starts_the_server_and_quitting_stops_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+    let handle = app.handle().clone();
+    let url = shell::launch(&handle, &place(dir.path(), 0, None), &Fixed).unwrap();
+    assert!(matches!(url, WebviewUrl::App(_)));
+    let addr = handle.state::<Running>().addr().unwrap();
+    assert!(bound(addr));
+    shell::on_event(&handle, RunEvent::MainEventsCleared);
+    assert!(bound(addr));
+    shell::on_event(&handle, RunEvent::Exit);
+    assert_eq!(handle.state::<Running>().addr(), None);
+    assert!(free(addr));
+    shell::on_event(&handle, RunEvent::Exit);
+}
+
+#[test]
+fn quitting_without_a_server_is_harmless() {
+    let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+    shell::on_event(app.handle(), RunEvent::Exit);
+    shell::reveal(app.handle());
+}
+
+#[test]
+fn the_main_window_opens_and_can_be_revealed() {
+    let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+    let handle = app.handle().clone();
+    let window = shell::open_window(&handle, WebviewUrl::App("index.html".into())).unwrap();
+    assert_eq!(window.label(), MAIN);
+    assert!(handle.get_webview_window(MAIN).is_some());
+    shell::reveal(&handle);
+}
+
+#[test]
+fn development_takes_the_screen_port_from_the_dev_url() {
+    let mut context = mock_context::<tauri::test::MockRuntime, _>(noop_assets());
+    context.config_mut().build.dev_url = Some("http://127.0.0.1:5400".parse().unwrap());
+    assert_eq!(shell::screen_port(context.config()), Some(5400));
+    context.config_mut().build.dev_url = None;
+    assert_eq!(shell::screen_port(context.config()), None);
+}

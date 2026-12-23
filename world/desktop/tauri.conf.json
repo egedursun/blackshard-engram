@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Engram World",
+  "mainBinaryName": "engram-world-desktop",
+  "version": "../package.json",
+  "identifier": "com.blackshard.world",
+  "build": {
+    "beforeDevCommand": "npm run desktop:vite",
+    "devUrl": "http://127.0.0.1:5400",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Engram World",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1280,
+        "minHeight": 800,
+        "center": true,
+        "visible": false,
+        "create": false,
+        "backgroundColor": "#141a25"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/gen/icon.png",
+      "icons/gen/32x32.png",
+      "icons/gen/128x128.png",
+      "icons/gen/128x128@2x.png",
+      "icons/gen/icon.icns",
+      "icons/gen/icon.ico"
+    ],
+    "category": "Productivity",
+    "shortDescription": "The station where a BlackShard engram lives and works.",
+    "publisher": "Ege Dogan Dursun",
+    "copyright": "Copyright © 2026 Ege Dogan Dursun. Licensed under the Apache License 2.0.",
+    "license": "Apache-2.0",
+    "macOS": {
+      "minimumSystemVersion": "13.4"
+    }
+  }
+}
