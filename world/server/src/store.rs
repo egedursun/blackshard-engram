@@ -537,10 +537,7 @@ pub fn move_conversation(conn: &Connection, id: i64, world_id: i64) -> Sql<()> {
 
 pub fn add_message(conn: &Connection, conversation_id: i64, role: Role, text: &str, status: MessageStatus, job_id: Option<&str>) -> Sql<i64> {
     let now = now_ms();
-    let role = match role {
-        Role::Person => "person",
-        Role::Agent => "agent",
-    };
+    let role = role_name(role);
     conn.execute(
         "INSERT INTO messages (conversation_id, seq, role, text, status, job_id, created_at) VALUES (?1, (SELECT coalesce(max(seq), 0) + 1 FROM messages WHERE conversation_id = ?1), ?2, ?3, ?4, ?5, ?6)",
         params![conversation_id, role, text, status.as_str(), job_id, now],
@@ -549,6 +546,22 @@ pub fn add_message(conn: &Connection, conversation_id: i64, role: Role, text: &s
     conn.execute("UPDATE conversations SET updated_at = ?2 WHERE id = ?1", params![conversation_id, now])?;
     crate::messages::index(conn, id, text)?;
     Ok(id)
+}
+
+pub fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Person => "person",
+        Role::Agent => "agent",
+        Role::Robots => "robots",
+    }
+}
+
+pub fn role_of(text: &str) -> Role {
+    match text {
+        "person" => Role::Person,
+        "robots" => Role::Robots,
+        _ => Role::Agent,
+    }
 }
 
 pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageStatus, usage: Option<&str>) -> Sql<()> {
@@ -580,7 +593,7 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         message_id: r.get(0)?,
         conversation_id: r.get(1)?,
         seq: r.get(6)?,
-        role: if role == "person" { Role::Person } else { Role::Agent },
+        role: role_of(&role),
         text: r.get(3)?,
         status: status_of(&status),
         created_at: r.get(5)?,

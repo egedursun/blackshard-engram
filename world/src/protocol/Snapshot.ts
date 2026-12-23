@@ -8,6 +8,7 @@ import type { ItemState } from "./ItemState";
 import type { JobView } from "./JobView";
 import type { Limits } from "./Limits";
 import type { NeedsView } from "./NeedsView";
+import type { RobotState } from "./RobotState";
 import type { WorldView } from "./WorldView";
 
-export type Snapshot = { world: WorldView, connection: ConnectionView, jobs: Array<JobView>, actors: Array<ActorView>, items: Array<ItemState>, approvals: Array<ApprovalView>, needs: NeedsView | null, activity: ActivityView | null, chat: ChatState, limits: Limits, };
+export type Snapshot = { world: WorldView, connection: ConnectionView, jobs: Array<JobView>, actors: Array<ActorView>, items: Array<ItemState>, approvals: Array<ApprovalView>, docks: Array<RobotState>, needs: NeedsView | null, activity: ActivityView | null, chat: ChatState, limits: Limits, };

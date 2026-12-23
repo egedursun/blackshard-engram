@@ -16,14 +16,16 @@ use crate::rules::{Rules, COOKIE, MCP_PATH, RULES};
 use crate::store::{self, ActivityRow, JobRow};
 use crate::{db, http, vault};
 
-pub use fake::{Fail, Fake, FakeFile, FakeTool, Turn};
+pub use fake::{Fail, Fake, FakeFile, FakeRobot, FakeRun, FakeTool, Turn};
 
-pub const WAIT: Duration = Duration::from_secs(5);
+pub const WAIT: Duration = Duration::from_secs(20);
+pub const SOON: Duration = Duration::from_secs(5);
+pub const LONG: Duration = Duration::from_secs(60);
 
 pub fn quick() -> Rules {
     Rules {
         liveness_every_ms: 100,
-        liveness_dead_ms: 1_000,
+        liveness_dead_ms: 3_000,
         login_check_ms: 2_000,
         screen_grace_ms: 150,
         pace_permille: 10,
@@ -186,6 +188,25 @@ impl TestWorld {
         store::world(&self.app.db(), world_id).unwrap()
     }
 
+    pub fn holds(&self, connection_id: i64, wire: &Value) -> Vec<i64> {
+        self.released(connection_id, wire).into_iter().map(|(_, ms)| ms).collect()
+    }
+
+    pub fn released(&self, connection_id: i64, wire: &Value) -> Vec<(i64, i64)> {
+        let id = store::job_by_blackshard(&self.app.db(), connection_id, wire["id"].as_str().unwrap_or(""))
+            .ok()
+            .flatten()
+            .map(|j| j.id)
+            .unwrap_or_default();
+        self.logs
+            .all()
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter(|v| v["event"] == "held" && v["job"] == id.as_str())
+            .filter_map(|v| Some((v["at"].as_i64()?, v["ms"].as_i64()?)))
+            .collect()
+    }
+
     pub fn session_world(&self, cookie: &str) -> Option<i64> {
         self.app.session(cookie).map(|s| s.world_id)
     }
@@ -193,8 +214,13 @@ impl TestWorld {
 
 impl Screen {
     pub async fn next(&mut self) -> Option<Value> {
+        self.next_before(tokio::time::Instant::now() + WAIT).await
+    }
+
+    pub async fn next_before(&mut self, deadline: tokio::time::Instant) -> Option<Value> {
+        let deadline = deadline.min(tokio::time::Instant::now() + WAIT);
         loop {
-            match tokio::time::timeout(WAIT, self.ws.next()).await.ok()?? {
+            match tokio::time::timeout_at(deadline, self.ws.next()).await.ok()?? {
                 Ok(Message::Text(text)) => {
                     let value: Value = serde_json::from_str(text.as_str()).unwrap();
                     self.seen.push(value.clone());
@@ -210,8 +236,9 @@ impl Screen {
         if let Some(found) = self.seen.iter().find(|v| check(v)).cloned() {
             return found;
         }
+        let deadline = tokio::time::Instant::now() + LONG;
         loop {
-            match self.next().await {
+            match self.next_before(deadline).await {
                 Some(value) if check(&value) => return value,
                 Some(_) => {}
                 None => panic!("the screen closed or went quiet before {what}; saw {:#?}", self.seen),

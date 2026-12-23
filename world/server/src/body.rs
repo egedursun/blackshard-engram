@@ -1,4 +1,5 @@
 pub mod life;
+pub mod robots;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -14,7 +15,7 @@ use crate::path::{distance, length, segment_to_rect, to_segment};
 use crate::protocol::{
     ActorMove, ActorTeleport, ActorView, AnimationStart, AnimationStop, ApprovalState, ApprovalView, CopyView, ItemState, Point, ServerEvent, WalkMode,
 };
-use crate::rules::{Rules, AGENT, AGENT_HOME, ROBOT_HOME, ROBOT_PREFIX};
+use crate::rules::{Rules, AGENT, AGENT_HOME, ROBOT_PREFIX};
 use crate::text::Code;
 use crate::tools::{self, Rule};
 
@@ -109,6 +110,10 @@ struct Actor {
     driving: bool,
     wake: Arc<Notify>,
     home: Point,
+    dock: Option<usize>,
+    leave_at: i64,
+    back: Option<i64>,
+    title: Option<String>,
 }
 
 pub struct Stage {
@@ -118,7 +123,7 @@ pub struct Stage {
     copies: Vec<Copy>,
     queues: HashMap<&'static str, VecDeque<String>>,
     artifacts: HashMap<String, String>,
-    robots: usize,
+    docks: Vec<robots::Dock>,
     settles: HashMap<String, i64>,
     approvals: HashMap<String, ApprovalView>,
     seq: u64,
@@ -130,7 +135,7 @@ pub struct Bodies {
     stages: Mutex<HashMap<i64, Stage>>,
 }
 
-pub type View = (Vec<ActorView>, Vec<ItemState>, Vec<ApprovalView>);
+pub type View = (Vec<ActorView>, Vec<ItemState>, Vec<ApprovalView>, Vec<crate::protocol::RobotState>);
 
 impl Bodies {
     pub fn guard(&self) -> MutexGuard<'_, HashMap<i64, Stage>> {
@@ -150,7 +155,7 @@ pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
 pub fn view_in(stages: &HashMap<i64, Stage>, world: i64) -> View {
     match stages.get(&world) {
         Some(st) => st.view(now_ms()),
-        None => (Vec::new(), Vec::new(), Vec::new()),
+        None => (Vec::new(), Vec::new(), Vec::new(), robots_at_rest()),
     }
 }
 
@@ -179,6 +184,10 @@ pub fn robot_actor(job_id: &str) -> String {
     format!("{ROBOT_PREFIX}{job_id}")
 }
 
+pub fn robots_at_rest() -> Vec<crate::protocol::RobotState> {
+    Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES)).dock_views(0)
+}
+
 fn home_of(kind: &str, n: usize) -> Point {
     let all: Vec<_> = house().copies_of(kind).collect();
     all.get(n % all.len().max(1)).map(|i| point(i.stand)).unwrap_or(Point { x: 0.0, y: 0.0 })
@@ -202,6 +211,18 @@ impl Actor {
             driving: false,
             wake: Arc::new(Notify::new()),
             home,
+            dock: None,
+            leave_at: 0,
+            back: None,
+            title: None,
+        }
+    }
+
+    fn origin(&self, now: i64) -> Point {
+        if now < self.leave_at {
+            self.at
+        } else {
+            self.position(now)
         }
     }
 
@@ -250,7 +271,7 @@ impl Stage {
             copies,
             queues: HashMap::new(),
             artifacts: HashMap::new(),
-            robots: 0,
+            docks: robots::docks(),
             settles: HashMap::new(),
             approvals: HashMap::new(),
             seq: 0,
@@ -300,6 +321,7 @@ impl Stage {
                 teleport: w.jump,
             }),
             animation: a.playing.as_ref().map(|p| self.start_event(id, p)),
+            title: a.title.clone(),
         }
     }
 
@@ -384,6 +406,7 @@ impl Stage {
         };
         let Some(actor) = self.actors.get_mut(aid) else { return now };
         let Some(end) = path.last().copied() else { return now };
+        let now = now.max(actor.leave_at);
         actor.at = end;
         if duration == 0 {
             actor.walk = None;
@@ -420,6 +443,7 @@ impl Stage {
         let from = actor.position(now);
         actor.at = at;
         actor.walk = None;
+        actor.leave_at = 0;
         out.events.push(ServerEvent::ActorTeleport(ActorTeleport {
             actor: aid.to_string(),
             from,
@@ -441,7 +465,7 @@ impl Stage {
 
     fn choose(&self, aid: &str, kind: &str, now: i64) -> Option<(usize, Vec<Point>)> {
         let free = self.free_copies(kind);
-        let here = self.actors.get(aid)?.position(now);
+        let here = self.actors.get(aid)?.origin(now);
         let close = self.rules.at_copy_mm as f64 / 1000.0;
         if let Some(c) = free.iter().copied().find(|c| distance(here, self.copies[*c].stand) <= close) {
             return Some((c, vec![here, self.copies[c].stand]));
@@ -526,7 +550,7 @@ impl Stage {
 
     fn enqueue(&mut self, aid: &str, kind: &'static str, now: i64, out: &mut Out) {
         self.queues.entry(kind).or_default().push_back(aid.to_string());
-        let here = self.actors.get(aid).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
+        let here = self.actors.get(aid).map(|a| a.origin(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let near = (0..self.copies.len())
             .filter(|c| self.copies[*c].kind == kind && self.active(*c))
             .map(|c| self.copies[c].stand)
@@ -579,7 +603,7 @@ impl Stage {
         let stand = self.copies[c].stand;
         self.release(aid, out);
         let spot = self.spot(aid, stand, now);
-        let from = self.actors.get(aid).map(|a| a.position(now)).unwrap_or(stand);
+        let from = self.actors.get(aid).map(|a| a.origin(now)).unwrap_or(stand);
         let path = self.route(from, spot);
         self.walk(aid, path, now, out);
     }
@@ -643,6 +667,9 @@ impl Stage {
     }
 
     fn advance(&mut self, aid: &str, now: i64, hold: bool, out: &mut Out) -> Next {
+        if let Some(next) = self.robot_back(aid, now, out) {
+            return next;
+        }
         loop {
             if aid == AGENT && hold {
                 if let Some(next) = self.life_gate(now, out) {
@@ -724,7 +751,7 @@ impl Stage {
                     }
                     match actor.copy.filter(|c| self.copies[*c].kind == kind) {
                         Some(c) => {
-                            let from = actor.position(now);
+                            let from = actor.origin(now);
                             let path = self.route(from, self.copies[c].stand);
                             let arrive = self.walk(aid, path, now, out);
                             self.set_phase(aid, Phase::Walking { copy: c, arrive });
@@ -851,15 +878,8 @@ impl Stage {
         }
     }
 
-    fn retire(&mut self, aid: &str, now: i64, out: &mut Out) {
-        let Some(actor) = self.actors.get(aid) else { return };
-        let (from, home) = (actor.position(now), actor.home);
-        let path = self.route(from, home);
-        self.walk(aid, path, now, out);
-        self.stop(aid, now, out);
-        if let Some(a) = self.actors.remove(aid) {
-            a.wake.notify_one();
-        }
+    fn retire(&mut self, aid: &str, stopped: bool, visible: bool, now: i64, out: &mut Out) {
+        self.robot_home(aid, stopped, visible, now, out);
     }
 
     fn agent_job(&mut self, job: &str, now: i64, out: &mut Out) {
@@ -882,7 +902,7 @@ impl Stage {
         let items = item_kinds().into_iter().map(|k| self.item_state(k)).collect();
         let mut approvals: Vec<ApprovalView> = self.approvals.values().cloned().collect();
         approvals.sort_by(|a, b| a.job_id.cmp(&b.job_id));
-        (actors, items, approvals)
+        (actors, items, approvals, self.dock_views(now))
     }
 }
 
@@ -973,7 +993,16 @@ impl App {
         self.with_stage(world, |st, _| st.artifacts.clone())
     }
 
-    pub fn body_tool(self: &Arc<Self>, world: i64, actor: &str, job: &str, call_id: &str, rule: &Rule) -> Option<oneshot::Receiver<Reply>> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn body_tool(
+        self: &Arc<Self>,
+        world: i64,
+        actor: &str,
+        job: &str,
+        title: Option<&str>,
+        call_id: &str,
+        rule: &Rule,
+    ) -> Option<oneshot::Receiver<Reply>> {
         let (target, waits) = match rule {
             Rule::Item { kind, anim } => (Target::Item { kind, anim: anim.clone() }, true),
             Rule::Codex { kind, anim } => (Target::Item { kind, anim: anim.clone() }, false),
@@ -982,12 +1011,11 @@ impl App {
         };
         let (tx, rx) = oneshot::channel();
         let actor = actor.to_string();
+        let hold = self.holding(world);
         self.with_stage(world, |st, out| {
             let now = now_ms();
-            if !st.actors.contains_key(&actor) {
-                let home = home_of(ROBOT_HOME, st.robots);
-                st.robots += 1;
-                st.actors.insert(actor.clone(), Actor::new(true, home));
+            if actor != AGENT && st.actors.get(&actor).is_none_or(|a| a.back.is_some()) {
+                st.robot_out(&actor, job, title, now, hold, out);
             }
             if actor == AGENT {
                 st.agent_job(job, now, out);
@@ -1120,12 +1148,16 @@ impl App {
         if !self.has_stage(world) {
             return;
         }
+        let visible = self.screens(world).1 > 0;
         self.with_stage(world, |st, out| {
             let now = now_ms();
             let Some(aid) = st.actor_of(job) else { return };
+            if st.actors.get(&aid).is_some_and(|a| a.back.is_some()) {
+                return;
+            }
             st.drop_job(&aid, job, reply, anim, now, out);
             if aid != AGENT {
-                st.retire(&aid, now, out);
+                st.retire(&aid, anim == Some(STOPPED), visible, now, out);
             }
             st.approvals.retain(|_, v| v.job_id != job);
         });
@@ -1289,6 +1321,7 @@ impl App {
         let mut released = 0;
         let worlds: HashSet<i64> = held.iter().map(|(w, _, _)| *w).collect();
         for world in worlds {
+            let visible = self.screens(world).1 > 0;
             released += self.with_stage(world, |st, out| {
                 let now = now_ms();
                 let keep = now - st.rules.settle_keep_ms;
@@ -1297,7 +1330,9 @@ impl App {
                     .actors
                     .iter()
                     .filter(|(_, a)| {
-                        !a.job.as_ref().is_some_and(|j| living.contains(j)) && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
+                        a.back.is_none()
+                            && !a.job.as_ref().is_some_and(|j| living.contains(j))
+                            && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
                     })
                     .map(|(id, a)| (id.clone(), a.job.clone()))
                     .collect();
@@ -1312,7 +1347,7 @@ impl App {
                         Stage::reply(&mut step, Reply::Deny(Code::JobGone), out);
                     }
                     if aid != AGENT {
-                        st.retire(aid, now, out);
+                        st.retire(aid, false, visible, now, out);
                     }
                 }
                 let alive: HashSet<String> = st.actors.keys().cloned().collect();

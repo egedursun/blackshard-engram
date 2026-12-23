@@ -374,7 +374,7 @@ impl App {
     }
 
     fn snapshot(&self, world_id: i64, live: Option<&Live>, body: crate::body::View, life: crate::body::LifeView) -> ServerEvent {
-        let (actors, items, approvals) = body;
+        let (actors, items, approvals, docks) = body;
         let (needs, activity) = life;
         let (connection_id, jobs) = {
             let db = self.db();
@@ -382,7 +382,7 @@ impl App {
             let jobs = store::running_jobs(&db, world_id).unwrap_or_default();
             (connection_id, jobs)
         };
-        ServerEvent::Snapshot(Snapshot {
+        ServerEvent::Snapshot(Box::new(Snapshot {
             world: self.world_view(world_id, live),
             connection: self.connection_view(connection_id),
             jobs: jobs
@@ -398,6 +398,7 @@ impl App {
             actors,
             items,
             approvals,
+            docks,
             chat: self.chat_state(world_id),
             limits: crate::protocol::Limits {
                 attachments_max: self.rules.attachments_max,
@@ -405,7 +406,7 @@ impl App {
             },
             needs,
             activity: activity.map(Box::new),
-        })
+        }))
     }
 
     fn envelope(seq: u64, event: ServerEvent) -> String {

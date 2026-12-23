@@ -673,6 +673,8 @@ impl Stage {
         if !self.life.open {
             return;
         }
+        let here = self.actors.get(AGENT).and_then(|a| a.job.clone());
+        let holder = holder.or(here.as_deref());
         self.life_progress(now, out);
         if holder.is_some() {
             self.life.leisure_at = None;
@@ -889,6 +891,7 @@ impl Stage {
         self.life.free_at = 0;
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
+        self.robots_close(walk, now, out);
         let Some(home) = self.actors.get(AGENT).map(|a| a.home) else { return };
         let start = if walk {
             let from = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(home);
@@ -1216,8 +1219,16 @@ mod tests {
         );
         assert!(st.life.running.as_ref().unwrap().forced);
         let events = run(&mut st, 2_000, 200_000, 1_000, None);
-        let order: Vec<String> = states(&events).into_iter().filter(|(_, s)| *s == LifeStatus::Done).map(|(a, _)| a).collect();
-        assert_eq!(order, ["drink", "toilet", "shower"]);
+        let order: Vec<String> = states(&events)
+            .into_iter()
+            .filter(|(a, s)| *s == LifeStatus::Done && crate::rules::LIFE_MS.iter().any(|(n, _)| n == a))
+            .map(|(a, _)| a)
+            .collect();
+        assert_eq!(
+            order,
+            ["drink", "toilet", "shower"],
+            "the needs go lowest first, whatever pastime the engine slips in between"
+        );
     }
 
     #[test]

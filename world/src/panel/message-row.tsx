@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import { AlertCircle, FileText, MessageSquareOff, RotateCcw } from "lucide-react";
+import { AlertCircle, Bot, FileText, MessageSquareOff, RotateCcw } from "lucide-react";
 
 import type { MessageView } from "../protocol";
 import { Button } from "../ui/button";
@@ -139,6 +139,17 @@ function PersonMessage({ m }: { m: MessageView }) {
   );
 }
 
+function RobotsLine({ m }: { m: MessageView }) {
+  const tr = useTr();
+  return (
+    <p data-robots className="flex items-center justify-center gap-2 py-1 text-[12px] text-muted-foreground">
+      <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{tr("robotsReported")}</span>
+      <Clock at={m.created_at} />
+    </p>
+  );
+}
+
 function AgentMessage({ m, streaming, name }: { m: MessageView; streaming: boolean; name: string }) {
   const tr = useTr();
   const silent = m.status === "silent";
@@ -185,7 +196,13 @@ export const MessageRow = memo(function MessageRow({ id }: { id: number }) {
   if (!m) return null;
   return (
     <li data-id={id} data-status={m.status} data-role={m.role} className="[contain-intrinsic-size:auto_96px] [content-visibility:auto]">
-      {m.role === "person" ? <PersonMessage m={m} /> : <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} />}
+      {m.role === "person" ? (
+        <PersonMessage m={m} />
+      ) : m.role === "robots" ? (
+        <RobotsLine m={m} />
+      ) : (
+        <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} />
+      )}
     </li>
   );
 });

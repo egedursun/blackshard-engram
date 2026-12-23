@@ -87,7 +87,7 @@ async fn failed_keys_are_limited_to_five_a_minute_per_address() {
     assert_eq!((sixth.status, sixth.body["error"]["code"].clone()), (429, json!("rate_limited")));
     assert_eq!(w.login(c, &key).await.status, 429, "the address waits even with a good key");
     let short = start_with(crate::rules::Rules {
-        login_window_ms: 300,
+        login_window_ms: 3_000,
         ..quick()
     })
     .await;
@@ -97,7 +97,7 @@ async fn failed_keys_are_limited_to_five_a_minute_per_address() {
         assert_eq!(short.login(c, "bsk_wrong").await.status, 401);
     }
     assert_eq!(short.login(c, &key).await.status, 429);
-    tokio::time::sleep(Duration::from_millis(350)).await;
+    tokio::time::sleep(Duration::from_millis(short.app.rules.login_window_ms + 100)).await;
     assert_eq!(short.login(c, &key).await.status, 200, "the window slides");
 }
 

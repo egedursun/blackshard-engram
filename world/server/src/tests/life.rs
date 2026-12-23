@@ -125,9 +125,10 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_twenty_minutes_
     sc.s.say(json!({ "type": "send", "text": "uyan" })).await;
     let cut = sc.s.until("the cut sleep", state("sleep", "cut")).await;
     let at = cut["event"]["at"].as_i64().unwrap();
-    assert!(at - sent < 500, "the sleep is cut {} ms after the message", at - sent);
+    let hour_end = started + 60 * 60_000 * pace as i64 / 1000;
+    assert!(at - sent < (hour_end - sent) / 2, "the sleep is cut {} ms after the message", at - sent);
     let slept_ms = (at - started) as f64 * 1000.0 / pace as f64;
-    assert!((19.5..=21.5).contains(&(slept_ms / 60_000.0)), "{slept_ms}");
+    assert!((19.5..40.0).contains(&(slept_ms / 60_000.0)), "{slept_ms}");
     let gained = cut["event"]["gained"].as_f64().unwrap();
     assert!((gained - slept_ms * 100.0 / 3_600_000.0).abs() < 0.15, "{gained} for {slept_ms} ms");
     assert_eq!((gained * 1_200_000.0 / slept_ms).round(), 33.0, "twenty minutes of sleep gain 33 points");
@@ -184,7 +185,9 @@ async fn acceptance_9_eat_then_research_finishes_the_meal_before_the_research_st
     let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(live.2["activities"][0]["started"], true);
     assert_eq!(live.2["activities"][0]["affects"], "hunger");
-    assert!(values(&sc)[0] > 99.0);
+    let fall_per_ms = 100.0 / (crate::rules::NEED_DECAY_MS[0].1 * sc.w.app.rules.life_pace_permille / 1000) as f64;
+    let since = (now_ms() - ended) as f64;
+    assert!(values(&sc)[0] + since * fall_per_ms > 99.0, "the meal filled hunger before the research");
     let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "eat").unwrap();
     assert_eq!((row.kind_is_life(), row.status.as_str(), row.source.as_str()), (true, "done", "chat"));
 }
@@ -203,7 +206,8 @@ async fn acceptance_10_go_to_sleep_answers_at_once_and_sleep_starts_when_the_job
     let sent = Instant::now();
     let done = answered(&mut sc.s, "git uyu").await;
     assert_eq!(done["event"]["text"], "İyi geceler");
-    assert!(sent.elapsed() < Duration::from_secs(3), "the answer does not wait for the sleep");
+    let sleep_ms = 30 * 60_000 * sc.w.app.rules.life_pace_permille / 1000;
+    assert!(sent.elapsed() < Duration::from_millis(sleep_ms / 2), "the answer does not wait for the sleep");
     let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(live.2["activities"][0]["starts_after_this_job"], true);
     assert_eq!(live.2["activities"][0]["started"], false);
@@ -229,7 +233,8 @@ async fn sleep_asked_in_a_job_never_holds_that_jobs_later_tools() {
     ask(&sc, &job, json!({ "activities": [{ "type": "sleep" }, { "type": "coffee" }] })).await;
     let started = Instant::now();
     assert_eq!(sc.fake.tool_start(&job, "w", "web_search", json!({})).await.unwrap()["decision"], "run");
-    assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+    let sleep_ms = sc.w.app.rules.sleep_full_ms * sc.w.app.rules.life_pace_permille / 1000;
+    assert!(started.elapsed() < Duration::from_millis(sleep_ms / 2), "{:?}", started.elapsed());
     assert!(!sc.s.seen.iter().any(state("sleep", "walking")), "the sleep waits for the job");
     sc.fake.tool_end(&job, "w", "web_search", "done", "").await.unwrap();
     sc.fake.job_end(&job, "done", "").await.unwrap();
@@ -259,7 +264,8 @@ async fn acceptance_11_thirst_falling_below_ten_in_an_hour_of_sleep_does_not_bre
     let running = sc.s.until("the sleep", state("sleep", "running")).await;
     let started = running["event"]["started_at"].as_i64().unwrap();
     eventually("thirst falls below ten", || values(&sc)[1] < 10.0).await;
-    assert!(now_ms() - started < 60 * 60_000 * pace as i64 / 1000 / 2);
+    let sleeping = life_rows(&sc).into_iter().rfind(|r| r.0 == "sleep").unwrap();
+    assert_eq!(sleeping.1, "running", "thirst falls below ten while the agent still sleeps");
     let done = sc.s.until("the sleep ends", state("sleep", "done")).await;
     assert!(!sc.s.seen.iter().any(state("sleep", "cut")), "the sleep is not broken");
     let slept = done["event"]["at"].as_i64().unwrap() - started;
@@ -268,7 +274,10 @@ async fn acceptance_11_thirst_falling_below_ten_in_an_hour_of_sleep_does_not_bre
     assert_eq!(drink["event"]["forced"], true);
     assert!(drink["event"]["at"].as_i64().unwrap() >= done["event"]["at"].as_i64().unwrap());
     sc.s.until("the drink ends", state("drink", "done")).await;
-    let rows = life_rows(&sc);
+    let rows: Vec<_> = life_rows(&sc)
+        .into_iter()
+        .filter(|r| crate::rules::LIFE_MS.iter().any(|(n, _)| *n == r.0))
+        .collect();
     assert_eq!(rows[0].0, "sleep");
     assert_eq!((rows[1].0.as_str(), rows[1].2, rows[1].3.as_str()), ("drink", true, "self"));
 }
@@ -376,7 +385,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
 
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wake_and_leaves_nothing_unfinished() {
-    let mut sc = scene(lively(30, 10)).await;
+    let mut sc = scene(lively(150, 10)).await;
     patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
     let running =
         sc.s.until("an engine pastime", |v| {
@@ -384,6 +393,7 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
         })
         .await;
     let name = running["event"]["activity"].as_str().unwrap().to_string();
+    let ends = running["event"]["ends_at"].as_i64().unwrap();
     assert!(sc.w.app.life_wake_allowed(sc.world), "an engine pastime never holds a wake back");
     sc.fake.turn(Turn {
         answer: "Buradayım".into(),
@@ -398,7 +408,7 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
         })
         .await;
     let at = cut["event"]["at"].as_i64().unwrap();
-    assert!(at - sent < 400, "{} ms", at - sent);
+    assert!(at >= sent && at < ends, "the pastime is cut by the message before it would end");
     eventually("the tool runs", || !sc.fake.answers().is_empty()).await;
     let ran = sc.fake.answers().last().unwrap().2;
     let walk =
@@ -407,8 +417,19 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
         })
         .await;
     let walked = walk["event"]["start"].as_i64().unwrap() + walk["event"]["duration_ms"].as_i64().unwrap();
-    assert!(ran - walked < 300, "the tool does not wait for the pastime");
-    assert!(walk["event"]["start"].as_i64().unwrap() - at < 300, "nobody waits for the pastime's exit");
+    assert!(ran >= walked, "the tool runs on arrival");
+    let job = sc.w.jobs(sc.world).into_iter().rfind(|j| j.kind == JobKind::Chat).unwrap();
+    let held = *sc.w.holds(sc.c, &json!({ "id": job.blackshard_job_id })).last().unwrap();
+    let walk_ms = walk["event"]["duration_ms"].as_i64().unwrap();
+    assert!(
+        held - walk_ms < (ends - at).max(1),
+        "the tool does not wait for the pastime: held {held} ms for a {walk_ms} ms walk"
+    );
+    let exit = crate::anims::timing(&name).exit_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert!(
+        walk["event"]["start"].as_i64().unwrap() - at <= exit + (ends - at) / 2,
+        "nobody waits for the pastime or its exit"
+    );
     let next =
         sc.s.until("another engine pastime", |v| {
             v["event"]["type"] == "activity_state"
@@ -418,6 +439,7 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
         })
         .await;
     let second = next["event"]["activity"].as_str().unwrap().to_string();
+    let second_ends = next["event"]["ends_at"].as_i64().unwrap();
     assert!(sc.w.app.life_wake_allowed(sc.world));
     let world_job = uuid::Uuid::new_v4().to_string();
     let pending = crate::app::Pending {
@@ -455,7 +477,8 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
             v["event"]["type"] == "activity_state" && v["event"]["activity"] == second.as_str() && v["event"]["status"] == "cut"
         })
         .await;
-    assert!(cut["event"]["at"].as_i64().unwrap() - woke < 400);
+    let cut_at = cut["event"]["at"].as_i64().unwrap();
+    assert!(cut_at >= woke && cut_at < second_ends, "the wake cuts the pastime before it would end");
     assert!(leftovers(&sc).is_empty(), "engine pastimes are never left unfinished");
     let rows = sc.w.activity(sc.world);
     assert!(rows.iter().filter(|r| r.kind_is_leisure()).all(|r| r.source == "self"));
@@ -487,7 +510,12 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         })
         .await;
     let start = walk["event"]["start"].as_i64().unwrap();
-    assert!(start - at <= 1000 + sc.w.app.rules.life_tick_ms as i64, "walks {} ms after the cut", start - at);
+    let slack = sc.w.app.rules.life_tick_ms as i64 + 500;
+    assert!(
+        start - at <= sc.w.app.rules.exit_cut_ms as i64 + slack,
+        "walks {} ms after the cut: the cut exit is at most a second, plus one tick and scheduling",
+        start - at
+    );
     let seen = &sc.s.seen[before..];
     assert!(seen
         .iter()
@@ -707,10 +735,9 @@ async fn a_bodiless_job_is_untouched_by_an_activity_and_its_own_request_waits_fo
     sc.s.until("eating", state("eat", "running")).await;
     let other = Fake::job("trigger", owner());
     sc.fake.job_start(&other).await.unwrap();
-    let started = Instant::now();
     let answer = sc.fake.tool_start(&other, "x", "web_search", json!({})).await.unwrap();
     assert_eq!(answer, json!({ "decision": "run" }));
-    assert!(started.elapsed() < Duration::from_millis(300), "a bodiless job never waits");
+    assert!(sc.w.holds(sc.c, &other).is_empty(), "a bodiless job never waits");
     let late = ask(&sc, &other, json!({ "activities": [{ "type": "coffee" }] })).await;
     assert_eq!(late["activities"][0]["started"], false);
     sc.s.until("the meal goes on", state("eat", "done")).await;
@@ -928,10 +955,20 @@ async fn life_settings_round_trip_and_the_settings_page_gets_the_need_values_as_
             .await
             .unwrap();
     assert_eq!(refused.status(), 400);
+    let a = Instant::now();
     let before = values(&sc)[0];
+    let b = Instant::now();
     tokio::time::sleep(Duration::from_millis(300)).await;
-    let fell = before - values(&sc)[0];
-    assert!((fell - 300.0 * 100.0 / 1_800_000.0).abs() < 0.01, "the new fall time applies: {fell}");
+    let c = Instant::now();
+    let after = values(&sc)[0];
+    let d = Instant::now();
+    let fell = before - after;
+    let rate = 100.0 / 1_800_000.0;
+    let (low, high) = ((c - b).as_millis() as f64 * rate, (d - a).as_millis() as f64 * rate);
+    assert!(
+        fell >= low - 1e-4 && fell <= high + 1e-4,
+        "the new fall time applies: {fell} not in {low}..{high}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

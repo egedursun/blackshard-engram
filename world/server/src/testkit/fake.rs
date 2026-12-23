@@ -63,6 +63,30 @@ pub struct FakeFile {
 }
 
 #[derive(Clone, Default)]
+pub struct FakeRobot {
+    pub title: String,
+    pub tools: Vec<FakeTool>,
+    pub tell: Option<String>,
+    pub report: String,
+    pub status: Option<&'static str>,
+    pub go: Option<Arc<Notify>>,
+    pub hold: Option<Arc<Notify>>,
+}
+
+#[derive(Clone, Default)]
+pub struct FakeRun {
+    pub run_id: String,
+    pub robots: Vec<FakeRobot>,
+    pub wait: bool,
+}
+
+#[derive(Clone)]
+struct Helper {
+    job: Value,
+    running: bool,
+}
+
+#[derive(Clone, Default)]
 pub struct Turn {
     pub answer: String,
     pub tools: Vec<FakeTool>,
@@ -75,6 +99,8 @@ pub struct Turn {
     pub ignore_stop: bool,
     pub late_tool: Option<FakeTool>,
     pub prompt_tokens: Option<u64>,
+    pub run: Option<FakeRun>,
+    pub resume: Vec<FakeRobot>,
 }
 
 type Client = RunningService<RoleClient, ()>;
@@ -111,6 +137,8 @@ struct Inner {
     summary_turns: Mutex<VecDeque<Turn>>,
     wake_turns: Mutex<VecDeque<Turn>>,
     asked: Mutex<Vec<(String, Value, Value)>>,
+    helpers: Mutex<HashMap<(String, i64), Helper>>,
+    helper_change: Notify,
 }
 
 #[derive(Clone)]
@@ -300,6 +328,8 @@ impl Fake {
             summary_turns: Mutex::new(VecDeque::new()),
             wake_turns: Mutex::new(VecDeque::new()),
             asked: Mutex::new(Vec::new()),
+            helpers: Mutex::new(HashMap::new()),
+            helper_change: Notify::new(),
         });
         let server = ProfileServer { inner: Arc::clone(&inner) };
         let service = StreamableHttpService::new(
@@ -548,6 +578,129 @@ impl Fake {
         .await
     }
 
+    pub fn robot_job(&self, run_id: &str, index: i64) -> Option<Value> {
+        self.inner.helpers.lock().unwrap().get(&(run_id.to_string(), index)).map(|h| h.job.clone())
+    }
+
+    pub fn robots_running(&self, run_id: &str) -> usize {
+        self.inner.helpers.lock().unwrap().iter().filter(|((r, _), h)| r == run_id && h.running).count()
+    }
+
+    pub async fn until_robots_done(&self, run_id: &str, limit: Duration) {
+        let deadline = tokio::time::Instant::now() + limit;
+        loop {
+            let changed = self.inner.helper_change.notified();
+            tokio::pin!(changed);
+            changed.as_mut().enable();
+            if self.robots_running(run_id) == 0 || tokio::time::Instant::now() >= deadline {
+                return;
+            }
+            let _ = tokio::time::timeout_at(deadline, changed).await;
+        }
+    }
+
+    pub fn spawn_robot(&self, parent: &Value, run_id: &str, index: i64, robot: FakeRobot) -> tokio::task::JoinHandle<()> {
+        self.launch_robot(parent, run_id, index, robot).1
+    }
+
+    fn launch_robot(&self, parent: &Value, run_id: &str, index: i64, robot: FakeRobot) -> (Arc<Notify>, tokio::task::JoinHandle<()>) {
+        let begun = Arc::new(Notify::new());
+        let told = Arc::clone(&begun);
+        let mut job = json!({
+            "id": uuid::Uuid::new_v4().to_string(),
+            "source": "helper",
+            "owner": parent["owner"],
+            "conversation_id": parent["conversation_id"],
+            "helper": { "run_id": run_id, "index": index, "title": robot.title, "parent_job_id": parent["id"] }
+        });
+        if let Some(metadata) = parent.get("metadata") {
+            job["metadata"] = metadata.clone();
+        }
+        self.inner.helpers.lock().unwrap().insert(
+            (run_id.to_string(), index),
+            Helper {
+                job: job.clone(),
+                running: true,
+            },
+        );
+        let fake = self.clone();
+        let key = (run_id.to_string(), index);
+        let handle = tokio::spawn(async move {
+            let _ = fake.job_start(&job).await;
+            told.notify_one();
+            if let Some(go) = &robot.go {
+                go.notified().await;
+            }
+            for (i, tool) in robot.tools.iter().enumerate() {
+                let call_id = format!("robot-{index}-{i}-{}", uuid::Uuid::new_v4().simple());
+                let run = fake
+                    .tool_start(&job, &call_id, &tool.name, tool.input.clone())
+                    .await
+                    .map(|a| a["decision"] == "run")
+                    .unwrap_or(true);
+                if run {
+                    fake.inner.ran.fetch_add(1, Ordering::SeqCst);
+                    let _ = fake.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
+                }
+            }
+            if let Some(tell) = &robot.tell {
+                let call_id = format!("tell-{index}-{}", uuid::Uuid::new_v4().simple());
+                let _ = fake.tool_start(&job, &call_id, crate::tools::PARENT_MESSAGE, json!({ "message": tell })).await;
+                let _ = fake.tool_end(&job, &call_id, crate::tools::PARENT_MESSAGE, "done", "{\"sent\":true}").await;
+            }
+            if let Some(hold) = &robot.hold {
+                hold.notified().await;
+            }
+            let _ = fake.job_end(&job, robot.status.unwrap_or("done"), &robot.report).await;
+            if let Some(h) = fake.inner.helpers.lock().unwrap().get_mut(&key) {
+                h.running = false;
+            }
+            fake.inner.helper_change.notify_waiters();
+        });
+        (begun, handle)
+    }
+
+    async fn agent_run(&self, job: &Value, run: &FakeRun) {
+        let call_id = format!("run-{}", uuid::Uuid::new_v4().simple());
+        let tasks: Vec<Value> = run
+            .robots
+            .iter()
+            .map(|r| json!({ "title": r.title, "prompt": format!("{} için çalış", r.title) }))
+            .collect();
+        let input = json!({ "tasks": tasks, "background": !run.wait });
+        let go = self
+            .tool_start(job, &call_id, crate::robots::AGENT_RUN, input)
+            .await
+            .map(|a| a["decision"] == "run")
+            .unwrap_or(true);
+        if !go {
+            return;
+        }
+        self.inner.ran.fetch_add(1, Ordering::SeqCst);
+        let (begun, handles): (Vec<_>, Vec<_>) = run
+            .robots
+            .iter()
+            .enumerate()
+            .map(|(i, r)| self.launch_robot(job, &run.run_id, i as i64, r.clone()))
+            .unzip();
+        for b in begun {
+            b.notified().await;
+        }
+        let result = if run.wait {
+            futures_util::future::join_all(handles).await;
+            let reports: Vec<Value> = run
+                .robots
+                .iter()
+                .enumerate()
+                .map(|(i, r)| json!({ "index": i, "title": r.title, "status": "done", "ok": true, "report": r.report, "steps": r.tools.len() }))
+                .collect();
+            json!({ "run_id": run.run_id, "reports": reports }).to_string()
+        } else {
+            json!({ "run_id": run.run_id, "background": true }).to_string()
+        };
+        let _ = self.tool_end(job, &call_id, crate::robots::AGENT_RUN, "done", &result).await;
+    }
+
     async fn left(&self, job: &Value, turn: &Turn, hooked: bool) {
         self.inner
             .gone
@@ -589,6 +742,10 @@ impl Fake {
                 _ = tx.closed() => return self.left(&job, &turn, hooked).await,
             }
         }
+        if let (true, Some(run)) = (hooked, &turn.run) {
+            self.agent_run(&job, run).await;
+        }
+        let mut resume = turn.resume.clone().into_iter();
         for (i, tool) in turn.tools.iter().enumerate() {
             if hooked && crate::living::WORLD_TOOLS.contains(&tool.name.as_str()) {
                 self.world_tool(&tool.name, tool.input.clone(), &job).await;
@@ -608,6 +765,18 @@ impl Fake {
             }
             if run {
                 self.inner.ran.fetch_add(1, Ordering::SeqCst);
+                let run_id = tool.input["run_id"].as_str().unwrap_or("").to_string();
+                if tool.name == crate::robots::AGENT_WAIT {
+                    let seconds = tool.input["timeout"].as_u64().unwrap_or(5);
+                    self.until_robots_done(&run_id, Duration::from_secs(seconds)).await;
+                }
+                if tool.name == crate::robots::AGENT_MESSAGE {
+                    let index = tool.input["index"].as_i64().unwrap_or(0);
+                    let finished = self.inner.helpers.lock().unwrap().get(&(run_id.clone(), index)).is_some_and(|h| !h.running);
+                    if let (true, Some(robot)) = (finished, resume.next()) {
+                        self.spawn_robot(&job, &run_id, index, robot);
+                    }
+                }
                 if hooked {
                     let _ = self.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
                 }

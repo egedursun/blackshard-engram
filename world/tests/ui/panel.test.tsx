@@ -129,6 +129,16 @@ describe("the chat panel", () => {
     expect(document.body.textContent).not.toContain("Dosyalar çok büyük.");
   });
 
+  it("shows a robot report as one line and keeps its text out of the panel", async () => {
+    const r = await rig();
+    r.push(snapshot());
+    r.push({ type: "message", ...msg({ message_id: 40, seq: 2, role: "robots", text: "(Your helpers have finished) ### Deniz (done) rapor" }) });
+    const line = row(40)!;
+    expect(line.getAttribute("data-role")).toBe("robots");
+    expect(line.querySelector("[data-robots]")!.textContent).toContain("Robotlar raporladı");
+    expect(line.textContent).not.toContain("Deniz");
+  });
+
   it("never lets the agent's text run as HTML", async () => {
     const r = await rig();
     r.push(snapshot());

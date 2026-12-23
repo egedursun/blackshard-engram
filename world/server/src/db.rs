@@ -219,6 +219,20 @@ CREATE INDEX summary_parts_conversation ON summary_parts(conversation_id, to_seq
 CREATE INDEX conversations_self ON conversations(world_id, self_started);
 ";
 
+const SCHEMA_ROBOTS: &str = "
+ALTER TABLE robot_reports ADD COLUMN world_id INTEGER REFERENCES worlds(id);
+ALTER TABLE robot_reports ADD COLUMN parent_job TEXT;
+ALTER TABLE robot_reports ADD COLUMN kind TEXT NOT NULL DEFAULT 'report';
+ALTER TABLE robot_reports ADD COLUMN title TEXT;
+ALTER TABLE robot_reports ADD COLUMN status TEXT;
+ALTER TABLE robot_reports ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE robot_reports ADD COLUMN ended_at INTEGER;
+CREATE INDEX robot_reports_run ON robot_reports(world_id, run_id);
+CREATE INDEX robot_reports_job ON robot_reports(job_id, kind);
+CREATE INDEX robot_reports_waiting ON robot_reports(world_id, delivered_at, read_at);
+CREATE INDEX jobs_run ON jobs(world_id, run_id) WHERE run_id IS NOT NULL;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -226,6 +240,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 4,
         sql: SCHEMA_CONTINUITY,
+    },
+    Migration {
+        version: 5,
+        sql: SCHEMA_ROBOTS,
     },
 ];
 

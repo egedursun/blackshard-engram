@@ -62,6 +62,11 @@ pub enum Code {
     WakeSettingsNotHere,
     SummaryNoTools,
     SelfStartedTitle,
+    HelpersDone,
+    HelperMessages,
+    ReportWriteFree,
+    ReportWriteQuiet,
+    WakeSettingsRobot,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -197,6 +202,26 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Use no tools for this, not even your memory; write only from the transcript below.",
         ),
         Code::SelfStartedTitle => ("Kendiliğinden", "Reaching out"),
+        Code::HelpersDone => (
+            "(Yardımcıların işini bitirdi; bu mesaj kişinin sözleri değil, onların raporlarını taşıyor. Bunları kullanarak devam et: çıkan sonucu kişiye kendi sözlerinle anlat.)",
+            "(Your helpers have finished; this message carries their reports, not words from the person. Use them to continue: tell the person what came out of it, in your own words.)",
+        ),
+        Code::HelperMessages => (
+            "(Yardımcılarından biri çalışırken sana bir mesaj gönderdi; bu kişiden değil. Hesaba kat ve devam et. Raporu yine işini bitirince gelecek.)",
+            "(One of your helpers sent you a message while it works; this is not from the person. Take it into account and carry on. Its report still comes when it finishes.)",
+        ),
+        Code::ReportWriteFree => (
+            "Bu robotları kendiliğinden uyandığında başlattın. Ona yazmak istersen cevabın olduğu gibi ona gider; istemezsen stay_silent çağır.",
+            "You started these robots when you woke up on your own. If you want to write to the person, your answer reaches them as it is; if you don't, call stay_silent.",
+        ),
+        Code::ReportWriteQuiet => (
+            "Bu robotları kendiliğinden uyandığında başlattın. Şu an sessiz saatler: kişiye yazamazsın. İşin bitince stay_silent çağır.",
+            "You started these robots when you woke up on your own. These are quiet hours: you can't write to the person now. When you are done, call stay_silent.",
+        ),
+        Code::WakeSettingsRobot => (
+            "Robotlar wake_settings kullanamaz. Kendiliğinden yazma ayarları yalnızca ajanındır.",
+            "Robots can't use wake_settings. Writing on your own is set by the agent alone.",
+        ),
     }
 }
 
@@ -605,7 +630,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 58] = [
+    const ALL: [Code; 63] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -664,6 +689,11 @@ mod tests {
         Code::WakeSettingsNotHere,
         Code::SummaryNoTools,
         Code::SelfStartedTitle,
+        Code::HelpersDone,
+        Code::HelperMessages,
+        Code::ReportWriteFree,
+        Code::ReportWriteQuiet,
+        Code::WakeSettingsRobot,
     ];
 
     #[test]

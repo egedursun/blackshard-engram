@@ -172,6 +172,7 @@ fn message_json(m: &crate::protocol::MessageView, title: &str, origin: Option<&s
         "role": match m.role {
             crate::protocol::Role::Person => "person",
             crate::protocol::Role::Agent => "agent",
+            crate::protocol::Role::Robots => "robots",
         },
         "status": m.status.as_str(),
         "text": m.text,

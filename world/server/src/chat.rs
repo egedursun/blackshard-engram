@@ -25,10 +25,12 @@ pub struct Sent {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Queued {
-    person: i64,
-    conversation_id: i64,
-    reuse: Option<i64>,
+pub struct Queued {
+    pub person: i64,
+    pub conversation_id: i64,
+    pub reuse: Option<i64>,
+    pub kind: JobKind,
+    pub hidden: bool,
 }
 
 struct Running {
@@ -51,6 +53,7 @@ pub struct Chats {
     halted: Mutex<HashSet<String>>,
     shown: Mutex<HashMap<i64, String>>,
     ended: Mutex<HashMap<String, Arc<Notify>>>,
+    pumping: Mutex<()>,
 }
 
 impl Chats {
@@ -162,6 +165,8 @@ impl App {
                 person,
                 conversation_id: conversation,
                 reuse: None,
+                kind: JobKind::Chat,
+                hidden: false,
             };
             if now {
                 talk.queue.push_front(queued);
@@ -183,7 +188,7 @@ impl App {
 
     pub fn retry(self: &Arc<Self>, session: &Session, message_id: i64) -> Result<(), Code> {
         let world = session.world_id;
-        let (conversation, person, agent, views) = {
+        let (conversation, person, agent, views, kind) = {
             let db = self.db();
             let (owner, conversation) = messages::world_of_message(&db, message_id)
                 .map_err(|_| Code::Storage)?
@@ -196,13 +201,17 @@ impl App {
                 return Err(Code::UnknownMessage);
             }
             let (person, agent) = match view.role {
-                Role::Person => (message_id, messages::partner(&db, message_id, "agent").map_err(|_| Code::Storage)?),
+                Role::Person | Role::Robots => (message_id, messages::partner(&db, message_id, "agent").map_err(|_| Code::Storage)?),
                 Role::Agent => (
                     messages::partner(&db, message_id, "person")
                         .map_err(|_| Code::Storage)?
                         .ok_or(Code::UnknownMessage)?,
                     Some(message_id),
                 ),
+            };
+            let kind = match store::message(&db, person).map_err(|_| Code::Storage)? {
+                Some(m) if m.role == Role::Robots => JobKind::RobotReport,
+                _ => JobKind::Chat,
             };
             messages::set_status(&db, person, MessageStatus::Queued).map_err(|_| Code::Storage)?;
             messages::set_error(&db, person, None).map_err(|_| Code::Storage)?;
@@ -214,7 +223,7 @@ impl App {
                 .flatten()
                 .filter_map(|id| store::message(&db, id).ok().flatten())
                 .collect();
-            (conversation, person, agent, views)
+            (conversation, person, agent, views, kind)
         };
         for view in views {
             self.emit(world, ServerEvent::Message(view));
@@ -223,6 +232,8 @@ impl App {
             person,
             conversation_id: conversation,
             reuse: agent,
+            kind,
+            hidden: false,
         });
         self.pump(world);
         self.emit_chat(world);
@@ -304,6 +315,16 @@ impl App {
     }
 
     pub fn pump(self: &Arc<Self>, world: i64) {
+        let _pumping = lock(&self.chats.pumping);
+        let idle = {
+            let talks = lock(&self.chats.talks);
+            talks.get(&world).is_none_or(|t| t.running.is_none() && t.queue.is_empty())
+        };
+        if idle {
+            if let Some(due) = self.robots_due(world) {
+                lock(&self.chats.talks).entry(world).or_default().queue.push_back(due);
+            }
+        }
         let next = {
             let mut talks = lock(&self.chats.talks);
             let talk = talks.entry(world).or_default();
@@ -358,7 +379,7 @@ impl App {
                     world_id: world,
                     connection_id,
                     blackshard_job_id: None,
-                    kind: JobKind::Chat,
+                    kind: next.kind,
                     parent_job: None,
                     run_id: None,
                     helper_index: None,
@@ -405,7 +426,7 @@ impl App {
                 world_id: world,
                 key_row,
                 connection_id,
-                kind: JobKind::Chat,
+                kind: next.kind,
                 conversation_id: Some(next.conversation_id),
                 fresh_conversation: person.seq == 1,
                 matched: false,
@@ -425,7 +446,8 @@ impl App {
                 app.note("chat_waited_compaction", &[("job", Field::Id(&world_job))]);
             }
             let body = app.chat_body(world, &world_job, next.conversation_id, person_id);
-            app.answer(world, world_job, link, key, body, next.conversation_id, agent, rx).await
+            app.answer(world, world_job, link, key, body, (next.conversation_id, agent), next.hidden, rx)
+                .await
         });
         Ok(())
     }
@@ -440,6 +462,10 @@ impl App {
             let files = messages::attachments(&db, person_id).unwrap_or_default();
             person.map(|p| (p, earlier, compact, files))
         };
+        let kind = match found.as_ref().map(|f| f.0.role) {
+            Some(Role::Robots) => JobKind::RobotReport,
+            _ => JobKind::Chat,
+        };
         let list = match &found {
             Some((person, earlier, compact, files)) => {
                 let attachments: Vec<_> = files.iter().map(|a| (a, std::fs::read(&a.path).unwrap_or_default())).collect();
@@ -451,7 +477,7 @@ impl App {
             "model": self.rules.model,
             "stream": true,
             "stream_options": { "include_usage": true },
-            "metadata": { "world_job": world_job, "world_kind": JobKind::Chat.as_str() },
+            "metadata": { "world_job": world_job, "world_kind": kind.as_str() },
             "messages": list,
         })
     }
@@ -501,7 +527,7 @@ impl App {
         self.tell(screen, ServerEvent::Message(view));
     }
 
-    fn gate(self: &Arc<Self>, world_job: &str) -> (tokio::sync::mpsc::UnboundedSender<Gated>, tokio::task::JoinHandle<()>) {
+    fn gate(self: &Arc<Self>, world_job: &str, hidden: bool) -> (tokio::sync::mpsc::UnboundedSender<Gated>, tokio::task::JoinHandle<()>) {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Gated>();
         let app = Arc::clone(self);
         let job = world_job.to_string();
@@ -521,6 +547,7 @@ impl App {
                 }
                 let Some(world) = app.world_of_job(&job) else { continue };
                 match event {
+                    ServerEvent::ChatDelta(_) if hidden => {}
                     ServerEvent::ChatDelta(delta) => {
                         if !talked {
                             talked = true;
@@ -563,11 +590,11 @@ impl App {
         link: Link,
         key: String,
         body: Value,
-        conversation: i64,
-        message_id: i64,
+        (conversation, message_id): (i64, i64),
+        hidden: bool,
         mut stop: watch::Receiver<bool>,
     ) {
-        let (gate, gated) = self.gate(&world_job);
+        let (gate, gated) = self.gate(&world_job, hidden);
         let streamed = if body.to_string().len() > self.rules.request_body_bytes {
             Streamed::Refused {
                 status: reqwest::StatusCode::PAYLOAD_TOO_LARGE,
@@ -585,7 +612,7 @@ impl App {
             let mut on = move |piece: Piece<'_>| match piece {
                 Piece::First => app.check_hooks(&job),
                 Piece::Text(text) => {
-                    if !talked {
+                    if !talked && !hidden {
                         talked = true;
                         if let Some(world) = app.world_of_job(&job) {
                             if app.settled_at(&job) <= now_ms() {
@@ -639,7 +666,17 @@ impl App {
         if halted {
             self.halt(self.world_of_job(&world_job).unwrap_or(world), &world_job);
         }
-        let finish = self.classify(&world_job, streamed, &link, &key, message_id).await;
+        let mut finish = self.classify(&world_job, streamed, &link, &key, message_id).await;
+        if hidden && !finish.text.trim().is_empty() {
+            self.note(
+                "quiet_answer",
+                &[("job", Field::Id(&world_job)), ("chars", Field::Num(finish.text.chars().count() as i64))],
+            );
+            finish.text = String::new();
+            if finish.status == MessageStatus::Done {
+                finish.status = MessageStatus::Silent;
+            }
+        }
         if !halted {
             let world = self.world_of_job(&world_job);
             self.settle(world, &world_job).await;
