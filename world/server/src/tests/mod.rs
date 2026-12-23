@@ -1,4 +1,5 @@
 mod acceptance;
+mod chat;
 mod jobs;
 mod liveness;
 mod login;

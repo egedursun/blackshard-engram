@@ -79,6 +79,8 @@ pub struct App {
     next_screen: AtomicU64,
     watching: AtomicBool,
     pub body: crate::body::Bodies,
+    pub chats: crate::chat::Chats,
+    pub data_dir: std::path::PathBuf,
 }
 
 impl App {
@@ -88,6 +90,12 @@ impl App {
         let _ = crate::layout::house();
         let _ = crate::anims::all();
         store::unbody_running(&conn).map_err(|e| e.to_string())?;
+        crate::messages::recover(&conn).map_err(|e| e.to_string())?;
+        let data_dir = conn
+            .path()
+            .filter(|p| !p.is_empty())
+            .and_then(|p| std::path::Path::new(p).parent().map(std::path::Path::to_path_buf))
+            .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
         let links = store::connections(&conn)
             .map_err(|e| e.to_string())?
             .into_iter()
@@ -123,6 +131,8 @@ impl App {
             next_screen: AtomicU64::new(1),
             watching: AtomicBool::new(false),
             body: crate::body::Bodies::default(),
+            chats: crate::chat::Chats::default(),
+            data_dir,
         }))
     }
 
@@ -165,6 +175,13 @@ impl App {
 
     pub fn link(&self, id: i64) -> Option<Link> {
         lock(&self.links).get(&id).cloned()
+    }
+
+    #[cfg(test)]
+    pub fn relink(&self, id: i64, base_url: &str) {
+        if let Some(link) = lock(&self.links).get_mut(&id) {
+            link.base_url = base_url.to_string();
+        }
     }
 
     pub fn connection_for_token(&self, token: &str) -> Option<i64> {
@@ -365,6 +382,11 @@ impl App {
             actors,
             items,
             approvals,
+            chat: self.chat_state(world_id),
+            limits: crate::protocol::Limits {
+                attachments_max: self.rules.attachments_max,
+                attachments_total_bytes: self.rules.attachments_total_bytes,
+            },
         })
     }
 
@@ -383,6 +405,15 @@ impl App {
         entry.seq += 1;
         let line = Self::envelope(entry.seq, event);
         entry.screens.retain(|s| s.tx.send(line.clone()).is_ok());
+    }
+
+    pub fn tell(&self, screen_id: u64, event: ServerEvent) {
+        let live = lock(&self.live);
+        for entry in live.values() {
+            if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
+                let _ = screen.tx.send(Self::envelope(entry.seq, event.clone()));
+            }
+        }
     }
 
     pub fn emit_state(&self, world_id: i64) {
@@ -640,6 +671,9 @@ impl App {
     pub fn embody(&self, db: &Connection, world_id: i64, job_id: &str) -> rusqlite::Result<(Body, Option<String>)> {
         let show = store::world(db, world_id)?.is_some_and(|w| w.show_app_chats);
         let Some(job) = store::job(db, job_id)? else { return Ok((Body::None, None)) };
+        if self.chats.is_halted(job_id) {
+            return Ok((Body::None, None));
+        }
         match crate::mapping::body_of(job.kind, show) {
             Body::Robot => {
                 store::set_embodied(db, job_id, Body::Robot)?;
@@ -675,6 +709,7 @@ impl App {
             }
             (closed, self.pass_body(&db, world_id)?)
         };
+        self.chats.closed(job_id);
         if closed {
             self.body_job_ended(world_id, job_id, status);
         }
@@ -700,7 +735,7 @@ impl App {
         }
         let waiting: Vec<(String, JobKind, i64)> = running
             .into_iter()
-            .filter(|j| crate::mapping::body_of(j.kind, show) == Body::Agent)
+            .filter(|j| crate::mapping::body_of(j.kind, show) == Body::Agent && !self.chats.is_halted(&j.id))
             .map(|j| (j.id, j.kind, j.started_at))
             .collect();
         let Some(next) = crate::mapping::successor(&self.rules, &waiting).map(str::to_string) else {

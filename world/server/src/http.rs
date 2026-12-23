@@ -8,7 +8,7 @@ use axum::http::header::{AUTHORIZATION, COOKIE, ORIGIN, SET_COOKIE, WWW_AUTHENTI
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
@@ -16,6 +16,7 @@ use serde_json::json;
 
 use crate::app::{App, Session};
 use crate::blackshard::{self, Check};
+use crate::conversations;
 use crate::hooks::{ConnectionId, Mcp};
 use crate::protocol::{ConnectionChoice, ErrorAnswer, LoginAnswer, LoginRequest, PersonSettings, SettingsPatch};
 use crate::rules::{COOKIE as COOKIE_NAME, MCP_PATH};
@@ -28,7 +29,9 @@ pub fn refuse(status: StatusCode, code: Code) -> Response {
 
 fn status_of(code: Code) -> StatusCode {
     match code {
-        Code::BadRequest => StatusCode::BAD_REQUEST,
+        Code::BadRequest | Code::TooManyFiles => StatusCode::BAD_REQUEST,
+        Code::FilesTooLarge | Code::RequestTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        Code::UnknownConversation | Code::UnknownMessage | Code::UnknownFile => StatusCode::NOT_FOUND,
         Code::InvalidKey | Code::KeyInvalidated | Code::NotSignedIn | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
         Code::RateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool => StatusCode::NOT_FOUND,
@@ -55,7 +58,7 @@ pub fn cookie_of(headers: &HeaderMap) -> Option<String> {
         })
 }
 
-fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Response> {
+pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Response> {
     let token = cookie_of(headers).ok_or_else(|| failure(Code::NotSignedIn))?;
     match app.session(&token) {
         Some(session) => Ok((token, session)),
@@ -137,6 +140,7 @@ async fn login(
     let world = session.world_id;
     let token = app.new_session(session);
     app.emit_state(world);
+    app.pump(world);
     (
         StatusCode::OK,
         [(SET_COOKIE, format!("{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/"))],
@@ -253,11 +257,21 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/connections", get(connections))
         .route("/api/settings", get(settings).patch(change_settings))
         .route("/ws", get(screen))
+        .route("/api/conversations", get(conversations::list).post(conversations::create))
+        .route("/api/conversations/{id}", patch(conversations::rename).delete(conversations::remove))
+        .route("/api/conversations/{id}/messages", get(conversations::page))
+        .route("/api/messages/{id}/retry", post(conversations::retry))
+        .route("/api/files/{id}", get(conversations::file))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
         .layer(DefaultBodyLimit::max(app.rules.api_body_bytes))
         .with_state(Arc::clone(&app));
+    let uploads = Router::new()
+        .route("/api/attachments", post(conversations::upload))
+        .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
+        .layer(DefaultBodyLimit::max(app.rules.attachments_total_bytes))
+        .with_state(Arc::clone(&app));
     let health = Router::new().route("/health", get(health)).with_state(Arc::clone(&app));
-    hooks.merge(screens).merge(health)
+    hooks.merge(screens).merge(uploads).merge(health)
 }
 
 pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io::Result<SocketAddr> {

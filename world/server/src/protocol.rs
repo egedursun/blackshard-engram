@@ -254,6 +254,14 @@ pub struct Snapshot {
     pub actors: Vec<ActorView>,
     pub items: Vec<ItemState>,
     pub approvals: Vec<ApprovalView>,
+    pub chat: ChatState,
+    pub limits: Limits,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct Limits {
+    pub attachments_max: usize,
+    pub attachments_total_bytes: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -261,17 +269,97 @@ pub struct ConversationView {
     pub conversation_id: i64,
     pub title: String,
     pub self_started: bool,
+    pub created_at: i64,
     pub updated_at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct AttachmentView {
+    pub attachment_id: i64,
+    pub name: String,
+    pub mime: String,
+    pub size: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum FileKind {
+    Image,
+    Audio,
+    Document,
+}
+
+impl FileKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FileKind::Image => "image",
+            FileKind::Audio => "audio",
+            FileKind::Document => "document",
+        }
+    }
+
+    pub fn parse(text: &str) -> FileKind {
+        match text {
+            "image" => FileKind::Image,
+            "audio" => FileKind::Audio,
+            _ => FileKind::Document,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct FileView {
+    pub file_id: String,
+    pub url: String,
+    pub kind: FileKind,
+    pub name: String,
+    pub mime: String,
+    pub size: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct MessageError {
+    pub error: Text,
+    pub detail: Option<String>,
+    pub retry: bool,
+    pub next_try_at: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct MessageView {
     pub message_id: i64,
     pub conversation_id: i64,
+    pub seq: i64,
     pub role: Role,
     pub text: String,
     pub status: MessageStatus,
     pub created_at: i64,
+    pub attachments: Vec<AttachmentView>,
+    pub files: Vec<FileView>,
+    pub error: Option<MessageError>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct Answering {
+    pub conversation_id: i64,
+    pub message_id: i64,
+    pub stopping: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct ChatState {
+    pub answering: Option<Answering>,
+    pub queued: Vec<MessageView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ConversationGone {
+    pub conversation_id: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct Refusal {
+    pub error: Text,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -296,6 +384,9 @@ pub enum ServerEvent {
     AnimationStop(AnimationStop),
     ItemState(ItemState),
     Approval(ApprovalView),
+    ChatState(ChatState),
+    ConversationGone(ConversationGone),
+    Refused(Refusal),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -316,12 +407,18 @@ pub enum ScreenMessage {
         #[serde(default)]
         #[ts(optional)]
         conversation_id: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        attachments: Option<Vec<i64>>,
     },
     SendNow {
         text: String,
         #[serde(default)]
         #[ts(optional)]
         conversation_id: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        attachments: Option<Vec<i64>>,
     },
     Stop {
         #[serde(default)]
@@ -381,6 +478,56 @@ pub struct ErrorAnswer {
     pub error: Text,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Sort {
+    #[default]
+    Newest,
+    Oldest,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct ConversationQuery {
+    #[serde(default)]
+    #[ts(optional)]
+    pub query: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub sort: Option<Sort>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub offset: Option<usize>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub limit: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ConversationPage {
+    pub conversations: Vec<ConversationView>,
+    pub total: i64,
+    pub next_offset: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct MessagePage {
+    pub messages: Vec<MessageView>,
+    pub total: i64,
+    pub next_offset: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct ConversationPatch {
+    pub title: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct NewConversation {
+    #[serde(default)]
+    #[ts(optional)]
+    pub title: Option<String>,
+}
+
 pub fn export(dir: &std::path::Path) -> Result<(), String> {
     let config = ts_rs::Config::new().with_out_dir(dir).with_large_int("number");
     ServerEnvelope::export_all(&config).map_err(|e| e.to_string())?;
@@ -391,6 +538,12 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     PersonSettings::export_all(&config).map_err(|e| e.to_string())?;
     SettingsPatch::export_all(&config).map_err(|e| e.to_string())?;
     ErrorAnswer::export_all(&config).map_err(|e| e.to_string())?;
+    ConversationQuery::export_all(&config).map_err(|e| e.to_string())?;
+    ConversationPage::export_all(&config).map_err(|e| e.to_string())?;
+    MessagePage::export_all(&config).map_err(|e| e.to_string())?;
+    ConversationPatch::export_all(&config).map_err(|e| e.to_string())?;
+    NewConversation::export_all(&config).map_err(|e| e.to_string())?;
+    AttachmentView::export_all(&config).map_err(|e| e.to_string())?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())

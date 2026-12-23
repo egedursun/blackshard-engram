@@ -117,6 +117,9 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
 const focused = opts.focus ? focusView(opts.focus) : null;
 
 window.addEventListener("resize", () => stage.resize());
+void import("./panel").then(({ startPanel }) => {
+  if (startPanel()) window.dispatchEvent(new Event("resize"));
+});
 stage.resize();
 
 const startedAt = performance.now();

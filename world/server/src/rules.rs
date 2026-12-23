@@ -50,6 +50,21 @@ pub struct Rules {
     pub body_sweep_every_ms: u64,
     pub settle_keep_ms: i64,
     pub pace_permille: u64,
+    pub stop_wait_ms: u64,
+    pub job_end_wait_ms: u64,
+    pub retry_after_default_ms: u64,
+    pub retry_after_max_ms: u64,
+    pub unavailable_retry_ms: [u64; 3],
+    pub note_ms: u64,
+    pub note_summaries: usize,
+    pub page_default: usize,
+    pub page_max: usize,
+    pub attachments_max: usize,
+    pub attachments_total_bytes: usize,
+    pub request_body_bytes: usize,
+    pub rename_chars: usize,
+    pub file_fetch_ms: u64,
+    pub file_fetch_bytes: usize,
 }
 
 pub const RULES: Rules = Rules {
@@ -103,6 +118,21 @@ pub const RULES: Rules = Rules {
     body_sweep_every_ms: 60_000,
     settle_keep_ms: 60_000,
     pace_permille: 1000,
+    stop_wait_ms: 5_000,
+    job_end_wait_ms: 2_000,
+    retry_after_default_ms: 1_000,
+    retry_after_max_ms: 120_000,
+    unavailable_retry_ms: [2_000, 5_000, 15_000],
+    note_ms: 1_000,
+    note_summaries: 5,
+    page_default: 20,
+    page_max: 100,
+    attachments_max: 10,
+    attachments_total_bytes: 45 * 1024 * 1024,
+    request_body_bytes: 64 * 1024 * 1024,
+    rename_chars: 200,
+    file_fetch_ms: 30_000,
+    file_fetch_bytes: 64 * 1024 * 1024,
 };
 
 pub const COOKIE: &str = "engram_world";
@@ -123,6 +153,9 @@ pub const PLASMA_CORE: &str = "plasma_core";
 pub const EXTERNAL_MARK: &str = "__";
 pub const CODEX_PREFIX: &str = "codex_";
 pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
+pub const FILES_DIR: &str = "files";
+pub const FILES_ROUTE: &str = "/api/files/";
+pub const BLACKSHARD_FILES: &str = "/v1/files/";
 
 const _: () = {
     assert!(RULES.priority_chat == RULES.priority_robot_report);
@@ -136,4 +169,9 @@ const _: () = {
     assert!(RULES.tool_turn_min_ms < RULES.tool_turn_max_ms);
     assert!(RULES.grid_mm > 0 && RULES.actor_radius_mm > RULES.grid_mm);
     assert!(RULES.mcp_keep_alive_ms > 0 && RULES.pace_permille > 0);
+    assert!(RULES.unavailable_retry_ms[0] < RULES.unavailable_retry_ms[1] && RULES.unavailable_retry_ms[1] < RULES.unavailable_retry_ms[2]);
+    assert!(RULES.attachments_total_bytes / 3 * 4 < RULES.request_body_bytes);
+    assert!(RULES.page_default <= RULES.page_max && RULES.attachments_max > 0);
+    assert!(RULES.note_ms > 0 && RULES.stop_wait_ms > 0 && RULES.retry_after_default_ms <= RULES.retry_after_max_ms);
+    assert!(RULES.title_chars <= RULES.rename_chars);
 };

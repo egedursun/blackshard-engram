@@ -5,11 +5,14 @@ import type { AnimationStart } from "./AnimationStart";
 import type { AnimationStop } from "./AnimationStop";
 import type { ApprovalView } from "./ApprovalView";
 import type { ChatDelta } from "./ChatDelta";
+import type { ChatState } from "./ChatState";
 import type { ConnectionView } from "./ConnectionView";
+import type { ConversationGone } from "./ConversationGone";
 import type { ConversationView } from "./ConversationView";
 import type { ItemState } from "./ItemState";
 import type { MessageView } from "./MessageView";
+import type { Refusal } from "./Refusal";
 import type { Snapshot } from "./Snapshot";
 import type { WorldView } from "./WorldView";
 
-export type ServerEvent = { "type": "snapshot" } & Snapshot | { "type": "connection" } & ConnectionView | { "type": "world_state" } & WorldView | { "type": "conversation" } & ConversationView | { "type": "message" } & MessageView | { "type": "chat_delta" } & ChatDelta | { "type": "actor_move" } & ActorMove | { "type": "actor_teleport" } & ActorTeleport | { "type": "animation_start" } & AnimationStart | { "type": "animation_stop" } & AnimationStop | { "type": "item_state" } & ItemState | { "type": "approval" } & ApprovalView;
+export type ServerEvent = { "type": "snapshot" } & Snapshot | { "type": "connection" } & ConnectionView | { "type": "world_state" } & WorldView | { "type": "conversation" } & ConversationView | { "type": "message" } & MessageView | { "type": "chat_delta" } & ChatDelta | { "type": "actor_move" } & ActorMove | { "type": "actor_teleport" } & ActorTeleport | { "type": "animation_start" } & AnimationStart | { "type": "animation_stop" } & AnimationStop | { "type": "item_state" } & ItemState | { "type": "approval" } & ApprovalView | { "type": "chat_state" } & ChatState | { "type": "conversation_gone" } & ConversationGone | { "type": "refused" } & Refusal;

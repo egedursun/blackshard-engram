@@ -236,7 +236,7 @@ impl App {
         let job = self.ensure_job(connection_id, &envelope.job)?;
         let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
         match tool {
-            JOB_START => Ok(json!({ "note": "" })),
+            JOB_START => Ok(json!({ "note": job.as_ref().map(|j| self.note_for(j)).unwrap_or_default() })),
             TOOL_END => {
                 if let (Some(job), Some(part)) = (&job, &part) {
                     if let Some(call_id) = &part.call_id {
@@ -274,6 +274,24 @@ impl App {
             return Ok(decision(Reply::Run));
         };
         let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        if self.chats.is_halted(&job.id) {
+            store::start_activity(
+                &self.db(),
+                &NewActivity {
+                    world_id: job.world_id,
+                    job_id: &job.id,
+                    call_id: &call_id,
+                    name: &part.name,
+                    item: None,
+                    actor: AGENT,
+                    source: job.kind.as_str(),
+                    input: &part.input.to_string(),
+                    status: "denied",
+                },
+            )?;
+            self.note("late_call_denied", &[("job", Field::Id(&job.id))]);
+            return Ok(decision(Reply::Deny(Code::PersonStopped)));
+        }
         let artifacts = self.body_artifacts(job.world_id);
         let mapped = tools::map(&part.name, &part.input, job.kind, &artifacts);
         if mapped.unknown {
