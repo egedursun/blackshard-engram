@@ -670,7 +670,12 @@ impl App {
         if hidden && !finish.text.trim().is_empty() {
             self.note(
                 "quiet_answer",
-                &[("job", Field::Id(&world_job)), ("chars", Field::Num(finish.text.chars().count() as i64))],
+                &[
+                    ("job", Field::Id(&world_job)),
+                    ("world", Field::Num(world)),
+                    ("chars", Field::Num(finish.text.chars().count() as i64)),
+                    ("text", Field::Text(&finish.text)),
+                ],
             );
             finish.text = String::new();
             if finish.status == MessageStatus::Done {

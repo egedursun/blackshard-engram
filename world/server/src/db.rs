@@ -233,6 +233,17 @@ CREATE INDEX robot_reports_waiting ON robot_reports(world_id, delivered_at, read
 CREATE INDEX jobs_run ON jobs(world_id, run_id) WHERE run_id IS NOT NULL;
 ";
 
+const SCHEMA_AUDIT: &str = "
+ALTER TABLE robot_reports ADD COLUMN end_at INTEGER;
+CREATE TABLE robot_reads (
+    world_id INTEGER NOT NULL REFERENCES worlds(id),
+    run_id TEXT NOT NULL,
+    helper_index INTEGER,
+    read_at INTEGER NOT NULL
+);
+CREATE INDEX robot_reads_run ON robot_reads(world_id, run_id, read_at);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -245,6 +256,7 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 5,
         sql: SCHEMA_ROBOTS,
     },
+    Migration { version: 6, sql: SCHEMA_AUDIT },
 ];
 
 #[derive(Debug)]
@@ -403,6 +415,7 @@ mod tests {
             "hook_events",
             "files",
             "profiles",
+            "robot_reads",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))

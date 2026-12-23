@@ -104,12 +104,24 @@ pub fn report_open(conn: &Connection, job_id: &str) -> Sql<bool> {
     .map(|n| n > 0)
 }
 
-pub fn end_report(conn: &Connection, job_id: &str, status: &str, report: &str) -> Sql<bool> {
+pub fn end_report(conn: &Connection, job_id: &str, status: &str, report: &str, at: i64) -> Sql<bool> {
     let changed = conn.execute(
-        "UPDATE robot_reports SET report = ?2, status = ?3, ended_at = ?4 WHERE job_id = ?1 AND kind = ?5 AND ended_at IS NULL",
-        params![job_id, pack(report), status, now_ms(), REPORT],
+        "UPDATE robot_reports SET report = ?2, status = ?3, ended_at = ?4, end_at = ?6 WHERE job_id = ?1 AND kind = ?5 AND ended_at IS NULL",
+        params![job_id, pack(report), status, now_ms(), REPORT, at],
     )?;
+    if changed > 0 {
+        conn.execute(
+            "UPDATE robot_reports SET read_at = ?3 WHERE job_id = ?1 AND kind = ?2 AND read_at IS NULL AND delivered_at IS NULL
+             AND EXISTS (SELECT 1 FROM robot_reads r WHERE r.world_id = robot_reports.world_id AND r.run_id = robot_reports.run_id
+                 AND (r.helper_index IS NULL OR r.helper_index = robot_reports.helper_index) AND r.read_at >= ?4)",
+            params![job_id, REPORT, now_ms(), at],
+        )?;
+    }
     Ok(changed > 0)
+}
+
+pub fn prune_reads(conn: &Connection, before: i64) -> Sql<usize> {
+    conn.execute("DELETE FROM robot_reads WHERE read_at < ?1", [before])
 }
 
 pub fn add_message(conn: &Connection, job: &JobRow, conversation_id: Option<i64>, message: &str) -> Sql<()> {
@@ -133,11 +145,15 @@ pub fn add_message(conn: &Connection, job: &JobRow, conversation_id: Option<i64>
     .map(|_| ())
 }
 
-pub fn mark_read(conn: &Connection, world: i64, run_id: &str, index: Option<i64>) -> Sql<usize> {
+pub fn mark_read(conn: &Connection, world: i64, run_id: &str, index: Option<i64>, at: i64) -> Sql<usize> {
     let now = now_ms();
+    conn.execute(
+        "INSERT INTO robot_reads (world_id, run_id, helper_index, read_at) VALUES (?1, ?2, ?3, ?4)",
+        params![world, run_id, index, at],
+    )?;
     let reports = conn.execute(
-        "UPDATE robot_reports SET read_at = ?4 WHERE world_id = ?1 AND run_id = ?2 AND kind = ?5 AND ended_at IS NOT NULL AND read_at IS NULL AND delivered_at IS NULL AND (?3 IS NULL OR helper_index = ?3)",
-        params![world, run_id, index, now, REPORT],
+        "UPDATE robot_reports SET read_at = ?4 WHERE world_id = ?1 AND run_id = ?2 AND kind = ?5 AND ended_at IS NOT NULL AND coalesce(end_at, ended_at) <= ?6 AND read_at IS NULL AND delivered_at IS NULL AND (?3 IS NULL OR helper_index = ?3)",
+        params![world, run_id, index, now, REPORT, at],
     )?;
     let messages = conn.execute(
         "UPDATE robot_reports SET read_at = ?3 WHERE world_id = ?1 AND run_id = ?2 AND kind = ?4 AND read_at IS NULL AND delivered_at IS NULL",
@@ -278,11 +294,11 @@ impl App {
         Ok(())
     }
 
-    pub fn robot_ended(self: &Arc<Self>, job: &JobRow, status: &str, final_text: Option<&str>) -> rusqlite::Result<()> {
+    pub fn robot_ended(self: &Arc<Self>, job: &JobRow, status: &str, final_text: Option<&str>, at: i64) -> rusqlite::Result<()> {
         if job.kind != JobKind::Helper {
             return Ok(());
         }
-        let ended = end_report(&self.db(), &job.id, report_status(status), final_text.unwrap_or(""))?;
+        let ended = end_report(&self.db(), &job.id, report_status(status), final_text.unwrap_or(""), at)?;
         if !ended {
             return Ok(());
         }
@@ -330,7 +346,7 @@ impl App {
         }
     }
 
-    pub fn robot_tool_end(self: &Arc<Self>, job: &JobRow, call_id: &str, name: &str, status: &str) -> rusqlite::Result<()> {
+    pub fn robot_tool_end(self: &Arc<Self>, job: &JobRow, call_id: &str, name: &str, status: &str, at: i64) -> rusqlite::Result<()> {
         if status != "done" || ![AGENT_WAIT, AGENT_STATUS, PARENT_MESSAGE].contains(&name) {
             return Ok(());
         }
@@ -362,7 +378,7 @@ impl App {
         } else {
             None
         };
-        mark_read(&self.db(), job.world_id, &run, index)?;
+        mark_read(&self.db(), job.world_id, &run, index, at)?;
         Ok(())
     }
 

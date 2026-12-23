@@ -34,7 +34,15 @@ pub struct ConnectionId(pub i64);
 #[derive(Deserialize)]
 struct Envelope {
     event_id: String,
+    #[serde(default)]
+    at: Option<String>,
     job: WireJob,
+}
+
+pub fn event_ms(at: Option<&str>) -> i64 {
+    at.and_then(|t| chrono::DateTime::parse_from_rfc3339(t.trim()).ok())
+        .map(|d| d.timestamp_millis())
+        .unwrap_or_else(crate::db::now_ms)
 }
 
 #[derive(Deserialize)]
@@ -249,7 +257,7 @@ impl App {
                         store::end_activity(&self.db(), &job.id, call_id, status, result)?;
                         self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
                         self.route_reach(job, call_id, &part.name, status);
-                        self.robot_tool_end(job, call_id, &part.name, status)?;
+                        self.robot_tool_end(job, call_id, &part.name, status, event_ms(envelope.at.as_deref()))?;
                     }
                 }
                 Ok(json!({}))
@@ -269,7 +277,7 @@ impl App {
                     if ended && job.status == "running" {
                         self.route_trigger(job, status, final_text);
                     }
-                    self.robot_ended(job, status, final_text)?;
+                    self.robot_ended(job, status, final_text, event_ms(envelope.at.as_deref()))?;
                 }
                 Ok(json!({}))
             }

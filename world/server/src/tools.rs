@@ -96,6 +96,10 @@ pub const RESULT_PAGE: &str = "result_page";
 pub const EXTERNAL_ANIM: &str = "external_mcp";
 pub const CODEX_ANIM: &str = "codex";
 pub const WORLD_PHONE: [(&str, &str); 2] = [("chat_history", "reach_out_list"), ("wake_settings", "proactive_update")];
+
+pub fn phone_of(tool: &str) -> Option<&'static str> {
+    WORLD_PHONE.iter().find(|(t, _)| *t == tool).map(|(_, anim)| *anim)
+}
 pub const DENIED_IN_WORLD: [(&str, Code); 3] = [
     ("reach_out", Code::DenyReachOut),
     ("reach_out_list", Code::DenyReachOutList),

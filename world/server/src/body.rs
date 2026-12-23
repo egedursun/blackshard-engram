@@ -1356,6 +1356,24 @@ impl App {
         });
     }
 
+    pub fn body_phone(self: &Arc<Self>, world: i64, job: &str, anim: &str) {
+        if !self.has_stage(world) || !self.is_open(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let Some(aid) = st.actor_of(job) else { return };
+            let free = (aid != AGENT || !st.life_living()) && st.actors.get(&aid).is_some_and(|a| a.steps.is_empty() && !a.busy(now));
+            if free {
+                st.play(&aid, anim, None, None, now, out);
+                if let Some(p) = st.actors.get_mut(&aid).and_then(|a| a.playing.as_mut()) {
+                    p.ended = true;
+                }
+                out.kicks.push(aid);
+            }
+        });
+    }
+
     pub fn body_hush(self: &Arc<Self>, world: i64, job: &str) {
         if !self.has_stage(world) {
             return;

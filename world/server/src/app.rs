@@ -888,7 +888,10 @@ impl App {
     }
 
     pub fn prune_events(&self) -> usize {
-        store::prune_events(&self.db(), now_ms() - self.rules.hook_events_keep_ms).unwrap_or(0)
+        let before = now_ms() - self.rules.hook_events_keep_ms;
+        let db = self.db();
+        let _ = crate::robots::prune_reads(&db, before);
+        store::prune_events(&db, before).unwrap_or(0)
     }
 }
 
