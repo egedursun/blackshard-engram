@@ -4,6 +4,8 @@ import { worldJoint } from "../anim/frame";
 import { smooth } from "../anim/sequence";
 import type { Vec3 } from "../character/pose";
 import { fade, fxMat } from "./glow";
+import { CUES } from "../scene/theme";
+import { C } from "../items/kit";
 
 export const CAPSULE = {
   arc: 0.55,
@@ -12,7 +14,7 @@ export const CAPSULE = {
   hover: 0.38,
   spin: 9,
   blue: "#4aa8ff",
-  green: "#47c97e",
+  green: CUES.done,
   speed: 6,
   minFlight: 0.6,
 };
@@ -60,7 +62,7 @@ function pod(color: string): Pod {
   const group = new THREE.Group();
   group.name = "fx.capsule";
   const shell = fxMat(color, 1.3);
-  const band = new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.8, roughness: 0.25 });
+  const band = new THREE.MeshStandardMaterial({ color: C.chrome, metalness: 0.8, roughness: 0.25 });
   const half = new THREE.CapsuleGeometry(0.04, 0.035, 6, 14);
   const left = new THREE.Mesh(half, shell);
   left.rotation.z = Math.PI / 2;
