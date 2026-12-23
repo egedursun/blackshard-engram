@@ -446,7 +446,8 @@ impl App {
                 app.note("chat_waited_compaction", &[("job", Field::Id(&world_job))]);
             }
             let body = app.chat_body(world, &world_job, next.conversation_id, person_id);
-            app.answer(world, world_job, link, key, body, (next.conversation_id, agent), next.hidden, rx).await
+            app.answer(world, world_job, link, key, body, (next.conversation_id, agent), next.hidden, rx)
+                .await
         });
         Ok(())
     }

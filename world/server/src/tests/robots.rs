@@ -50,8 +50,21 @@ fn told(body: &Value) -> String {
     body["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string()
 }
 
+fn say(code: Code) -> String {
+    crate::text::say(code, crate::text::Lang::Tr)
+}
+
 fn header(code: Code) -> String {
-    text(code).en
+    say(code)
+}
+
+fn quiet_hours(sc: &Scene, from: u32, to: u32) {
+    let patch = crate::protocol::WakePatch {
+        quiet_from: Some(from),
+        quiet_to: Some(to),
+        ..Default::default()
+    };
+    sc.w.app.set_wake(sc.world, &patch).unwrap();
 }
 
 async fn later(s: &mut Screen, from: usize, what: &str, check: impl Fn(&Value) -> bool) -> Value {
@@ -648,13 +661,8 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
         );
     }
     let hour = chrono::Local::now().hour();
-    sc.w.app
-        .db()
-        .execute(
-            "UPDATE worlds SET settings = json_set(settings, '$.quiet_from', ?2, '$.quiet_to', ?2) WHERE id = ?1",
-            rusqlite::params![sc.world, (hour + 2) % 24],
-        )
-        .unwrap();
+    let none = (hour + 2) % 24;
+    quiet_hours(&sc, none, none);
     sc.fake.turn(Turn {
         answer: "Uyanınca robot gönderdim, işte sonuç".into(),
         ..Turn::default()
@@ -664,18 +672,13 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
     eventually("the report of the wake's robot", || reports(&sc.fake).len() == 1).await;
     let free = told(&reports(&sc.fake)[0]);
     assert!(
-        free.contains("### Gece (done)\nYıldızlar parlak.") && free.ends_with(&crate::text::for_agent(Code::ReportWriteFree)),
+        free.contains("### Gece (done)\nYıldızlar parlak.") && free.ends_with(&say(Code::ReportWriteFree)),
         "{free}"
     );
     let shown = answer_to_report(&mut sc, from, "Uyanınca robot gönderdim, işte sonuç").await;
     assert_eq!(shown["event"]["conversation_id"], json!(conversation));
-    sc.w.app
-        .db()
-        .execute(
-            "UPDATE worlds SET settings = json_set(settings, '$.quiet_from', ?2, '$.quiet_to', ?3) WHERE id = ?1",
-            rusqlite::params![sc.world, hour, (hour + 1) % 24],
-        )
-        .unwrap();
+    quiet_hours(&sc, hour, (hour + 1) % 24);
+    assert!(sc.w.app.is_quiet_now(sc.world));
     sc.fake.turn(Turn {
         answer: "Bunu kimse görmemeli".into(),
         ..Turn::default()
@@ -684,7 +687,7 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
     sc.fake.spawn_robot(&wakes["quiet"], "r-quiet", 0, robot("Sessiz", "Sabah olmadı."));
     eventually("the quiet report", || reports(&sc.fake).len() == 2).await;
     let quiet = told(&reports(&sc.fake)[1]);
-    assert!(quiet.ends_with(&crate::text::for_agent(Code::ReportWriteQuiet)), "{quiet}");
+    assert!(quiet.ends_with(&say(Code::ReportWriteQuiet)), "{quiet}");
     let hidden = later(&mut sc.s, from, "the hidden answer", |v| {
         v["event"]["type"] == "message"
             && v["event"]["role"] == "agent"
@@ -814,9 +817,12 @@ async fn robots_are_refused_wake_settings_and_live_with_the_world_reason() {
     sc.fake.job_start(&bot).await.unwrap();
     let (failed, shown) = sc.fake.world_tool("wake_settings", json!({}), &bot).await;
     assert!(failed);
-    assert!(shown.as_str().unwrap().contains(&text(Code::WakeSettingsRobot).en));
+    assert_eq!(sc.w.app.lang_of_world(sc.world), crate::text::Lang::Tr);
+    assert!(shown.as_str().unwrap().contains(&say(Code::WakeSettingsRobot)));
     let (failed, shown) = sc.fake.world_tool("live", json!({ "activities": [{ "type": "eat" }] }), &bot).await;
-    assert!(failed && shown.as_str().unwrap().contains(&text(Code::LiveRobot).en));
+    let live = text(Code::LiveRobot);
+    let shown = shown.as_str().unwrap();
+    assert!(failed && (shown.contains(&live.tr) || shown.contains(&live.en)), "{shown}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
