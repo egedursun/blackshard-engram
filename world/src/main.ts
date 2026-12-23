@@ -13,6 +13,7 @@ import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse,
 import { buildBatches } from "./scene/instancer";
 import { occluders, ownerBounds } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
+import { qualityFrom } from "./scene/theme";
 import { demoLabel } from "./hud";
 import { demoScript } from "./anim/demo";
 import { parseView, type Focus } from "./view";
@@ -30,8 +31,9 @@ const ITEM_VIEW_MIN_WIDTH = 2.6;
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
-const stage = buildStage(canvas);
-const building = buildBuilding({ reducedMotion: opts.reducedMotion });
+const quality = qualityFrom(window.location.search);
+const stage = buildStage(canvas, quality);
+const building = buildBuilding({ reducedMotion: opts.reducedMotion, quality });
 stage.scene.add(building.group);
 
 const placed = placements();

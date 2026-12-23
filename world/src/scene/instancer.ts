@@ -59,7 +59,7 @@ export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | n
   if (!c) {
     c = new THREE.MeshStandardMaterial({ color: NEUTRAL.white, roughness: rough, metalness: metal, side: m.side, vertexColors: true, envMapIntensity: std.envMapIntensity });
     if (glow > 0) {
-      c.emissive.setRGB(1, 1, 1);
+      c.emissive.set(NEUTRAL.white);
       c.emissiveIntensity = glow;
       c.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = vColor.rgb * emissive.r;");

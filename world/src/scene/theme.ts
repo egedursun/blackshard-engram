@@ -6,74 +6,142 @@ export const NEUTRAL = {
 };
 
 export const ACCENT = {
-  primary: "#59d6e8",
-  primarySoft: "#a8ecf5",
-  warm: "#ff9b73",
-  warmSoft: "#ffd9a8",
-  amber: "#ffb347",
+  primary: "#2fd0e4",
+  primarySoft: "#a6f1fa",
+  warm: "#ff8a5c",
+  warmSoft: "#ffd2b0",
+  amber: "#ffb03a",
 };
 
 export const STRUCTURE = {
-  wall: "#f4f6f9",
-  panelSeam: "#d5dbe4",
-  cut: "#2b303b",
-  floorGap: "#b9c1cc",
-  slab: "#2b303b",
-  strip: "#dff6ff",
-  frame: "#e9edf2",
+  wall: "#f3f5f8",
+  panelSeam: "#b8c1ce",
+  cut: "#1a2232",
+  floorGap: "#848d9d",
+  slab: "#121925",
+  strip: "#b9f3fb",
+  frame: "#2a3446",
   glass: "#bfe3ff",
   partitionGlass: "#cfeaff",
-  base: "#cfd6df",
-  threshold: "#c9d0da",
-  hull: "#e9edf2",
-  hullDeck: "#d9dfe7",
-  hullTrim: "#9aa6b8",
-  hullLight: "#8fe6f5",
-  door: "#d3dbe6",
-  doorStrip: "#7fdcef",
-  platform: "#e4e9f0",
-  platformGlow: "#8fe0f0",
+  base: "#273143",
+  threshold: "#36425a",
+  hull: "#222b3b",
+  hullDeck: "#2c3648",
+  hullTrim: "#46536b",
+  hullLight: "#3fe0f2",
+  door: "#e3e8ef",
+  doorStrip: "#3fd6ea",
+  platform: "#c3cdd9",
+  platformGlow: "#5fe3f3",
   tile: "#ffffff",
+  ao: "#0d1420",
 };
 
 export const FLOORS: Record<string, string> = {
-  kutuphane: "#e9e9f4",
-  komuta: "#e4ebf2",
-  atolye: "#ecebe6",
-  inceleme: "#e8ebef",
-  robot: "#e3e8ee",
-  salon: "#efebe5",
-  yatak: "#ede8ec",
-  banyo: "#e5eef1",
-  spor: "#e7eeea",
-  gorusme: "#e6e6ea",
-  lab: "#e4eef0",
-  koridor: "#eef0f3",
+  kutuphane: "#aeacc4",
+  komuta: "#9db4c2",
+  atolye: "#c6bba6",
+  inceleme: "#b1b8c4",
+  robot: "#a8b2c0",
+  salon: "#c9b59b",
+  yatak: "#bfb0bc",
+  banyo: "#a2bec3",
+  spor: "#b6bf8e",
+  gorusme: "#b3b2bd",
+  lab: "#a1c1bc",
+  koridor: "#a9b0bc",
+};
+
+export const ROOM_ACCENT: Record<string, string> = {
+  kutuphane: "#9b8cf2",
+  komuta: ACCENT.primary,
+  atolye: ACCENT.amber,
+  inceleme: "#7fb8ff",
+  robot: ACCENT.primary,
+  salon: ACCENT.warm,
+  yatak: "#c98fd0",
+  banyo: "#5fd3e0",
+  spor: "#b7e65a",
+  gorusme: "#7fb8ff",
+  lab: "#4fe3c8",
+  koridor: ACCENT.primary,
 };
 
 export const RUG_TONES = {
-  library: { color: "#b9c1d6", inner: "#cdd4e3" },
-  salon: { color: "#c9b9a6", inner: "#ddd0c0" },
-  bedroom: { color: "#c7b5c4", inner: "#dccdd9" },
-  meeting: { color: "#9da3b1", inner: "#b6bbc6" },
-  runner: { color: "#c9d1dc", inner: "#dde3ea" },
-  typing: { color: "#aab6ca", inner: "#c3ccdb" },
+  library: { color: "#8f8bb4", inner: "#a7a3c8" },
+  salon: { color: "#b28d68", inner: "#c9a882" },
+  bedroom: { color: "#ad91a6", inner: "#c1a9ba" },
+  meeting: { color: "#99a1b1", inner: "#aeb4c1" },
+  runner: { color: "#8994a5", inner: "#9da7b6" },
+  typing: { color: "#d8ccb7", inner: "#e4dbcb" },
 };
 
 export const LIGHTS = {
-  hemiSky: "#ffffff",
-  hemiGround: "#c3ccd8",
-  hemi: 1.35,
-  key: "#fff6ec",
-  keyIntensity: 2.1,
-  fill: "#cfe0ff",
-  fillIntensity: 0.65,
-  environment: 0.32,
+  hemiSky: "#eaf1ff",
+  hemiGround: "#2a3244",
+  hemi: 0.55,
+  key: "#fff1e2",
+  keyIntensity: 3.3,
+  fill: "#c2d3f2",
+  fillIntensity: 0.55,
+  rim: "#9ee9ff",
+  rimIntensity: 0.9,
+  environment: 0.24,
 };
+
+export const RIM_OFFSET: [number, number, number] = [-20, 16, -18];
 
 export const RENDER = {
   toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
   exposure: 1.0,
+  backdrop: ["#2b3547", "#141a25"] as [string, string],
+};
+
+export type Quality = "low" | "medium" | "high";
+
+export function luminance(hex: string): number {
+  const c = new THREE.Color(hex);
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+
+export function contrast(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export const QUALITY_PRESETS: Record<Quality, { pixelRatio: number; shadowMap: number; shadowRadius: number; contact: boolean; wallAo: boolean }> = {
+  low: { pixelRatio: 1, shadowMap: 1024, shadowRadius: 2, contact: false, wallAo: true },
+  medium: { pixelRatio: 1.5, shadowMap: 2048, shadowRadius: 4, contact: true, wallAo: true },
+  high: { pixelRatio: 2, shadowMap: 4096, shadowRadius: 5, contact: true, wallAo: true },
+};
+
+export const QUALITY: Quality = "medium";
+
+export function qualityFrom(search: string): Quality {
+  const q = new URLSearchParams(search).get("quality");
+  return q === "low" || q === "medium" || q === "high" ? q : QUALITY;
+}
+
+export const AO = {
+  wallWidth: 0.42,
+  wallStrength: 0.4,
+  contactPad: 0.16,
+  contactInset: 0.04,
+  contactStrength: 0.3,
+};
+
+export const FLOOR_CHECKER = -0.02;
+
+export const ROOM_LINE = { inset: 0.03, width: 0.03, height: 0.02, doorGap: 0.12 };
+
+export const GLOW = {
+  strip: 1.5,
+  cutStrip: 1.1,
+  hull: 1.6,
+  door: 1.1,
+  platform: 1.0,
+  roomLine: 0.9,
 };
 
 export const ITEM = {
@@ -81,11 +149,11 @@ export const ITEM = {
   white: "#ffffff",
   shade: "#e3e8ef",
   panel: "#eceff4",
-  trim: "#c9d1dc",
-  steel: "#aeb8c6",
+  trim: "#b6c0cd",
+  steel: "#9aa6b7",
   chrome: "#d6dce4",
-  dark: "#3b4250",
-  ink: "#2a2f38",
+  dark: "#2c3546",
+  ink: "#1f2633",
   screen: "#16202e",
   cushion: "#8f9cb4",
   cushionDeep: "#6f7e98",

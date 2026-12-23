@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { room } from "../layout";
-import { LIGHTS, RENDER } from "./theme";
+import { LIGHTS, QUALITY, QUALITY_PRESETS, RENDER, RIM_OFFSET as RIM, type Quality } from "./theme";
 
 export const ISO_DIRECTION = new THREE.Vector3(1, 1, 1).normalize();
 export const ROOM_VIEW_HEIGHT = 12.6;
@@ -10,8 +10,7 @@ export const CLOSE_VIEW_HEIGHT = 1.85;
 export const KEY_OFFSET = new THREE.Vector3(-15, 36, 21);
 export const FILL_OFFSET = new THREE.Vector3(8, 6, 2);
 export const SHADOW_MIN = 10;
-export const MAX_PIXEL_RATIO = 1.5;
-export const SHADOW_MAP = 2048;
+export const RIM_OFFSET = new THREE.Vector3(RIM[0], RIM[1], RIM[2]);
 export const SHADOW_MAX = 34;
 
 export type Stage = {
@@ -25,9 +24,12 @@ export type Stage = {
   frame(target: THREE.Vector3, viewHeight: number, direction?: THREE.Vector3, distance?: number): void;
 };
 
-export function buildStage(canvas: HTMLCanvasElement): Stage {
+export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY): Stage {
+  const preset = QUALITY_PRESETS[quality];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true, stencil: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
+  renderer.setClearColor(RENDER.backdrop[1], 0);
+  document.body.style.background = `radial-gradient(120% 90% at 50% 45%, ${RENDER.backdrop[0]} 0%, ${RENDER.backdrop[1]} 100%)`;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = RENDER.toneMapping;
   renderer.toneMappingExposure = RENDER.exposure;
@@ -48,8 +50,8 @@ export function buildStage(canvas: HTMLCanvasElement): Stage {
   key.position.set(cx - 5, 12, cz + 7);
   key.target.position.set(cx, 0, cz);
   key.castShadow = true;
-  key.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
-  key.shadow.radius = 5;
+  key.shadow.mapSize.set(preset.shadowMap, preset.shadowMap);
+  key.shadow.radius = preset.shadowRadius;
   key.shadow.blurSamples = 16;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
@@ -66,6 +68,11 @@ export function buildStage(canvas: HTMLCanvasElement): Stage {
   fill.position.set(cx + 8, 6, cz + 2);
   fill.target.position.set(cx, 0, cz);
   scene.add(fill, fill.target);
+
+  const rim = new THREE.DirectionalLight(LIGHTS.rim, LIGHTS.rimIntensity);
+  rim.position.set(cx, 0, cz).add(RIM_OFFSET);
+  rim.target.position.set(cx, 0, cz);
+  scene.add(rim, rim.target);
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
   let viewH = ROOM_VIEW_HEIGHT;
@@ -90,6 +97,8 @@ export function buildStage(canvas: HTMLCanvasElement): Stage {
     key.target.position.copy(target);
     fill.position.copy(target).add(FILL_OFFSET);
     fill.target.position.copy(target);
+    rim.position.copy(target).add(RIM_OFFSET);
+    rim.target.position.copy(target);
     if (Math.abs(span - shadowSpan) > 0.25) {
       shadowSpan = span;
       sc.left = -span;
