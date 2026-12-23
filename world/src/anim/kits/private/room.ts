@@ -304,16 +304,16 @@ function aquaFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 function aquaFx(live: Live) {
   const fish = new THREE.Group();
   fish.name = "fx.aquarium.fish";
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), fxMat("#ff9b73", 0.3));
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), fxMat("#f472b6", 0.6));
   body.scale.set(1.5, 0.9, 0.55);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.04, 8), fxMat("#ff9b73", 0.3));
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.05, 8), fxMat("#f472b6", 0.6));
   tail.rotation.z = Math.PI / 2;
-  tail.position.x = -0.065;
+  tail.position.x = -0.088;
   fish.add(body, tail);
   live.overlay.add(fish);
   const flakes: THREE.Mesh[] = [];
   for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.012), fxMat("#ffd45c", 0.6));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.012), fxMat("#fbbf24", 0.6));
     m.name = "fx.aquarium.flake";
     live.overlay.add(m);
     flakes.push(m);

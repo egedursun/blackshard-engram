@@ -228,6 +228,12 @@ function monitor(parent: THREE.Object3D, w: number, h: number, glass: boolean, a
   m.rotation.x = tilt;
   put(m, G.bev(w, h, 0.036, 0.008), panelMat(glass), [0, 0, 0], { name: "panel.housing", shadow: !glass });
   put(m, G.bev(w * 0.46, h * 0.56, 0.018, 0.006), panelMat(glass), [0, -h * 0.04, -0.026], { name: "panel.back", shadow: !glass });
+  if (glass) {
+    const rim = M.dark();
+    for (const sy of [-1, 1]) put(m, G.bev(w + 0.004, 0.018, 0.04, 0.005), rim, [0, sy * (h / 2 - 0.007), 0], { name: "monitor.bezel" });
+    for (const sx of [-1, 1]) put(m, G.bev(0.018, h - 0.03, 0.04, 0.005), rim, [sx * (w / 2 - 0.007), 0, 0], { name: "monitor.bezel" });
+    put(m, G.bev(0.09, 0.1, 0.03, 0.006), rim, [0, -h / 2 + 0.06, -0.03], { name: "monitor.mount" });
+  }
   plane(m, w - 0.032, h - 0.032, screenMat(glass), [0, 0, 0.0195], `screen.${key}`);
   block(m, w * 0.12, 0.003, 0.002, M.glow(C.glow, 1.2), [0, -h / 2 + 0.0065, 0.0185], { name: "glow.led", sharp: true });
   const c = group(m, [0, 0, 0.0205], 0, `content.${key}`);

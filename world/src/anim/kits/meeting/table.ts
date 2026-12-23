@@ -33,11 +33,12 @@ export const TABLE = {
   rippleAt: [0, 0.15] as [number, number],
   rippleMax: 0.5,
   figure: 0.15,
-  violet: "#9b8cf2",
+  violet: "#8b6cff",
   cyan: "#59d6e8",
-  gold: "#ffd45c",
-  green: "#47c97e",
-  red: "#ef5b5b",
+  gold: "#fbbf24",
+  pink: "#f472b6",
+  green: "#34d399",
+  red: "#ff5f7e",
   loops: {
     engram_search: 2.6,
     engram_inspect: 2.8,
@@ -437,7 +438,7 @@ function tableFx(live: Live) {
   const card = new THREE.Group();
   card.name = "fx.card";
   const layers = [0, 1, 2].map((i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.004), fxMat([TABLE.cyan, TABLE.violet, TABLE.gold][i], 0.9, 0.75));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.004), fxMat([TABLE.cyan, TABLE.violet, TABLE.pink][i], 0.9, 0.75));
     m.position.z = -i * 0.012;
     m.name = "fx.card.layer";
     card.add(m);
@@ -445,7 +446,7 @@ function tableFx(live: Live) {
   });
   card.scale.setScalar(TABLE.cardScale);
   root.add(card);
-  const stoneMat = new THREE.MeshStandardMaterial({ color: "#14161b", roughness: 0.25, metalness: 0.3 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: "#14161b", roughness: 0.6, metalness: 0, emissive: "#8b6cff", emissiveIntensity: 0.3 });
   const stone = new THREE.Group();
   stone.name = "fx.stone";
   const halves = [-1, 1].map((sx) => {

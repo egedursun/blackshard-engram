@@ -23,11 +23,11 @@ export const WB = {
   point: 0.1,
   marker: [-Math.PI / 2, 0, 0] as Vec3,
   blue: "#3b6fd8",
-  red: "#e0605e",
-  green: "#2f9e6a",
+  red: "#ff5f7e",
+  green: "#34d399",
   create: { loop: 3.4, erase: 0.3, draw: [0.6, 2.85] as [number, number] },
   stepRate: 2.2,
-  view: { loop: 3.6, follow: 0.6, box: [0.42, 0.28] as [number, number], color: "#ffb347", targets: [[-0.5, CY + 0.24], [0.02, CY + 0.24], [0.02, CY - 0.18], [0.52, CY - 0.18]] as [number, number][] },
+  view: { loop: 3.6, follow: 0.6, box: [0.42, 0.28] as [number, number], color: "#fbbf24", targets: [[-0.5, CY + 0.24], [0.02, CY + 0.24], [0.02, CY - 0.18], [0.52, CY - 0.18]] as [number, number][] },
   replace: { loop: 3.0, strike: [0.35, 0.95] as [number, number], write: [1.35, 2.45] as [number, number], old: [-0.08, CY + 0.27, 0.13] as [number, number, number] },
   insert: { loop: 3.6, write: [0.45, 1.35] as [number, number], stick: 1.85, magnet: 2.45, back: 3.1, card: [0.27, CY + 0.04] as [number, number], press: 0.05, hold: [-0.2, 1.36, 0.3] as Vec3 },
   list: { loop: 3.4, grab: 0.55, push: [0.75, 1.9] as [number, number], release: 2.3, low: WHITEBOARD.bottom + 0.08, gap: 0.1, press: 0.065, bow: 0.35, squat: 0.16, high: WHITEBOARD.bottom + 0.5, hands: 0.32, lift: 0.3, variants: 3 },
@@ -281,7 +281,7 @@ export function whiteboardFx(live: Live) {
   const pointers = WB.view.targets.map(([x, y]) => ink(rect(x, y, WB.view.box[0], WB.view.box[1]), WB.view.color, 0.016, 0.003, 0.8));
   const card = new THREE.Group();
   card.name = "fx.card";
-  const cardFace = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.003), new THREE.MeshStandardMaterial({ color: "#ffe07a", roughness: 0.8 }));
+  const cardFace = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.003), new THREE.MeshStandardMaterial({ color: "#fbbf24", roughness: 0.8 }));
   cardFace.name = "fx.card.face";
   const cardInk = ink(CARDTEXT, WB.blue, 0.006);
   cardInk.group.position.z = 0.002;
@@ -303,7 +303,7 @@ export function whiteboardFx(live: Live) {
     ray.rotation.z = (i / 8) * Math.PI;
     flash.add(ray);
   }
-  const brackets = ink([...[-1, 1].flatMap((sx) => [-1, 1].flatMap((sy): Seg[] => [[sx * 0.78, sy * 0.47 + CY, sx * 0.62, sy * 0.47 + CY], [sx * 0.78, sy * 0.47 + CY, sx * 0.78, sy * 0.33 + CY]]))], "#ffb347", 0.02, 0.003, 1);
+  const brackets = ink([...[-1, 1].flatMap((sx) => [-1, 1].flatMap((sy): Seg[] => [[sx * 0.78, sy * 0.47 + CY, sx * 0.62, sy * 0.47 + CY], [sx * 0.78, sy * 0.47 + CY, sx * 0.78, sy * 0.33 + CY]]))], "#fbbf24", 0.02, 0.003, 1);
   const tmp = new THREE.Vector3();
   layer.add(drawn.group, strike.group, fresh.group, veil, card, brackets.group, ...pointers.map((p) => p.group));
   live.root.add(flash);

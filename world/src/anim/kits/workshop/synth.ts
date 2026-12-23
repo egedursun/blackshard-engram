@@ -159,7 +159,7 @@ export const SYNTH_MOVES: MoveDef[] = [
 
 export function synthFx(live: Live) {
   const leds = Array.from({ length: 16 }, (_, k) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.006, 0.012), fxMat(k % 3 === 0 ? "#ff9b73" : "#59d6e8", 0));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.006, 0.012), fxMat(k % 3 === 0 ? "#f472b6" : "#59d6e8", 0));
     m.name = "fx.led";
     m.position.set(SY.ledX(k), TOP + 0.008, SY.ledZ);
     live.overlay.add(m);
@@ -173,7 +173,7 @@ export function synthFx(live: Live) {
   face.position.set(0, 0.055, 0.013);
   screen.add(face);
   const bars = Array.from({ length: 12 }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 1, 0.002), fxMat("#9be07a", 1.4));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 1, 0.002), fxMat("#34d399", 1.4));
     m.name = "fx.wave";
     m.position.set(-0.095 + i * 0.0172, 0, 0);
     face.add(m);
@@ -185,7 +185,7 @@ export function synthFx(live: Live) {
     face.add(m);
     return m;
   });
-  const tempo = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), fxMat("#ff9b73", 0));
+  const tempo = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), fxMat("#f472b6", 0));
   tempo.name = "fx.tempo";
   tempo.position.set(SY.button[0], SY.button[1] - 0.01, SY.button[2] - 0.06);
   live.overlay.add(tempo);

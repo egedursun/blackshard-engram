@@ -131,15 +131,17 @@ function dnaHelix(s: Size): THREE.Group {
   const strandB = put(g, parts.b, glowMat(C.violet), [0, 0, 0], { name: "helix.strand" });
   const rungs = put(g, parts.rungs, mat(TONES.lab.rungs, { rough: 0.4, glow: 0.35 }), [0, 0, 0], { name: "helix.rung" });
   for (const m of [strandA, strandB, rungs]) m.userData.spin = H.spin;
-  const con = group(g, [0, 0.12, r - 0.08]);
-  block(con, 0.26, 0.6, 0.09, M.shell(), [0, 0, 0], { name: "helix.console" });
-  block(con, 0.2, 0.006, 0.004, glowMat(C.violet), [0, 0.08, 0.0455], { name: "glow.console" });
-  const head = group(con, [0, 0.6, 0.0]);
-  head.rotation.x = -0.55;
-  block(head, 0.3, 0.2, 0.03, M.dark(), [0, 0, 0], { name: "helix.bezel" });
-  put(head, G.plane(0.26, 0.16), screenMat(), [0, 0.1, 0.016], { name: "screen.dna" });
+  const con = group(g, [0, 0.12, r - 0.045]);
+  block(con, 0.2, 0.012, 0.07, M.shade(), [0, 0, 0], { name: "helix.console.foot" });
+  block(con, 0.045, 0.6, 0.045, M.steel(), [0, 0.012, 0], { name: "helix.console" });
+  block(con, 0.006, 0.42, 0.004, glowMat(C.violet), [0, 0.1, 0.0235], { name: "glow.console" });
+  const head = group(con, [0, 0.62, 0.0]);
+  head.rotation.x = -0.4;
+  block(head, 0.3, 0.18, 0.024, clearGlass(), [0, -0.03, 0], { name: "helix.bezel" });
+  for (const y of [-0.03, 0.138]) block(head, 0.3, 0.012, 0.026, M.steel(), [0, y, 0], { name: "helix.bezel" });
+  put(head, G.plane(0.26, 0.13), screenMat(), [0, 0.06, 0.0135], { name: "screen.dna" });
   const bars: Inst[] = [];
-  for (let k = 0; k < 6; k++) bars.push({ p: [-0.09 + k * 0.036, 0.1 + (hash(k + 2) - 0.5) * 0.06, 0.018], s: [1, 0.4 + hash(k) * 0.6, 1] });
+  for (let k = 0; k < 6; k++) bars.push({ p: [-0.09 + k * 0.036, 0.06 + (hash(k + 2) - 0.5) * 0.05, 0.0155], s: [1, 0.4 + hash(k) * 0.6, 1] });
   many(head, G.box(0.02, 0.06, 0.002), glowMat(C.violet), bars, "glow.dna");
   return g;
 }
@@ -223,7 +225,7 @@ function obsidianTable(s: Size): THREE.Group {
   g.name = "obsidian_table";
   const O = OBSIDIAN;
   const r = Math.min(s.w, s.d) / 2 - 0.01;
-  const black = mat(C.obsidian, { rough: 0.12, metal: 0.35 });
+  const black = mat(C.obsidian, { rough: 0.72, metal: 0 });
   const ring = mat(TONES.lab.ring, { rough: 0.3, metal: 0.5 });
   put(g, disc(r, O.top, 0.012, 64), black, [0, DESK_HEIGHT - O.top / 2, 0], { name: "table.top" });
   put(g, band(r - 0.001, 0.008, 0.006, 64), ring, [0, DESK_HEIGHT - O.top / 2, 0], { name: "table.rim" });

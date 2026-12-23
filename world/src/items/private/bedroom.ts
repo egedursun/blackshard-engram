@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, G, M, blades, block, mat, put, type V3 } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { beam, facets, halfShell, strut, type Ring } from "./common";
+import { disc } from "../command/parts";
 import { TONES } from "../../scene/theme";
 
 export const BED_FRAME_H = 0.3;
@@ -328,7 +329,8 @@ function wardrobe(s: Size): THREE.Group {
   }
   block(g, 0.02, doorH * 0.5, 0.011, M.chrome(), [-0.085, 0.12 + doorH * 0.24, s.d / 2 - 0.0245], { name: "wardrobe.handle" });
   block(g, 0.02, doorH * 0.5, 0.016, M.chrome(), [0.085, 0.12 + doorH * 0.24, s.d / 2 + 0.007], { name: "wardrobe.handle" });
-  block(g, s.w - 0.08, 0.01, 0.012, M.glow(C.warm, 0.5), [0, WARDROBE_H - 0.06, s.d / 2 - 0.03], { name: "glow.wardrobe" });
+  block(g, s.w - 2 * wt, WARDROBE_H - wt - 0.12 - doorH + 0.004, 0.02, shell, [0, 0.12 + doorH - 0.002, s.d / 2 - 0.066], { name: "wardrobe.valance" });
+  block(g, s.w - 0.12, 0.006, 0.006, M.glow(TONES.bedroom.throw, 0.9), [0, 0.12 + doorH + 0.012, s.d / 2 - 0.054], { name: "glow.wardrobe" });
   block(g, s.w - 0.02, 0.03, 0.02, M.trim(), [0, WARDROBE_H - 0.12, s.d / 2 - 0.055], { name: "wardrobe.rail" });
   block(g, s.w - 0.04, 0.025, 0.05, M.trim(), [0, 0.09, s.d / 2 - 0.03], { name: "wardrobe.track" });
   return g;
@@ -359,7 +361,16 @@ function standingMirror(s: Size): THREE.Group {
   for (const sy of [-1, 1]) put(pivot, G.bev(mirrorW, rail, fd, 0.006), wood, [0, cy + sy * (fh / 2 - rail / 2), 0], { name: "mirror.frame" });
   for (const sx of [-1, 1]) put(pivot, G.bev(rail, fh - 2 * rail + 0.002, fd, 0.006), wood, [sx * (mirrorW / 2 - rail / 2), cy, 0], { name: "mirror.frame" });
   put(pivot, G.bev(mirrorW - 0.02, fh - 0.02, 0.012, 0.004), M.panel(), [0, cy, -0.012], { name: "mirror.back" });
-  for (const y of [-0.28, 0.28]) put(pivot, G.box(mirrorW - 0.12, 0.006, 0.004), M.trim(), [0, cy + y * fh, -0.0195], { name: "mirror.backseam" });
+  put(pivot, G.plane(mirrorW - 2 * rail, fh - 2 * rail), mat(T.mirror, { rough: 0.06, metal: 0.45 }), [0, cy, -0.0215], { rot: [0, Math.PI, 0], name: "mirror.backglass" });
+  put(pivot, G.box(mirrorW - 2 * rail + 0.004, 0.006, 0.006), M.chrome(), [0, cy - fh / 2 + rail + 0.002, -0.0235], { name: "mirror.lip" });
+  const glint = mat(C.white, { rough: 0.1, glow: 0.3, opacity: 0.35 });
+  for (const [x, y, w, h] of [
+    [-0.08, 0.12, 0.07, 0.62],
+    [0.06, 0.02, 0.03, 0.5],
+  ] as [number, number, number, number][])
+    for (const side of [-1, 1]) put(pivot, G.plane(w, h), glint, [x * side, cy + y, side > 0 ? 0.0095 : -0.023], { rot: [0, side > 0 ? 0 : Math.PI, 0.55], name: "mirror.glint", shadow: false });
+  for (const sy of [-1, 1]) put(pivot, G.bev(mirrorW, rail, 0.012, 0.004), wood, [0, cy + sy * (fh / 2 - rail / 2), -0.025], { name: "mirror.frame" });
+  for (const sx of [-1, 1]) put(pivot, G.bev(rail, fh - 2 * rail + 0.002, 0.012, 0.004), wood, [sx * (mirrorW / 2 - rail / 2), cy, -0.025], { name: "mirror.frame" });
   put(pivot, G.plane(mirrorW - 2 * rail, fh - 2 * rail), mat(T.mirror, { rough: 0.06, metal: 0.45 }), [0, cy, 0.008], { name: "face.mirror" });
   put(pivot, G.box(mirrorW - 2 * rail + 0.004, 0.006, 0.006), M.chrome(), [0, cy - fh / 2 + rail + 0.002, 0.01], { name: "mirror.lip" });
   return g;
@@ -380,7 +391,7 @@ function aquarium(s: Size): THREE.Group {
   block(g, tw, TANK_H, td, mat(TONES.bedroom.tankGlass, { rough: 0.05, opacity: 0.2 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.glass" });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.016, TANK_H, 0.016, M.dark(), [sx * (tw / 2 - 0.006), TANK_BASE + 0.03, sz * (td / 2 - 0.006)], { name: "aquarium.post" });
   block(g, tw - 0.04, TANK_H - 0.08, 0.008, mat(TONES.bedroom.tankBack, { rough: 0.5 }), [0, TANK_BASE + 0.05, -td / 2 + 0.016], { name: "aquarium.backdrop" });
-  block(g, tw - 0.03, TANK_H - 0.09, td - 0.03, mat(T.water, { rough: 0.1, opacity: 0.32 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.water" });
+  block(g, tw - 0.03, TANK_H - 0.09, td - 0.03, mat(T.water, { rough: 0.1, opacity: 0.2 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.water" });
   block(g, tw - 0.03, 0.05, td - 0.03, mat(T.sand, { rough: 0.95 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.gravel" });
   block(g, tw, 0.05, td, M.shell(), [0, TANK_BASE + 0.03 + TANK_H, 0], { name: "aquarium.lid" });
   block(g, tw - 0.1, 0.008, 0.04, M.glow(C.glowSoft, 1.0), [0, TANK_BASE + TANK_H + 0.024, 0], { name: "glow.aquarium" });
@@ -400,17 +411,20 @@ function aquarium(s: Size): THREE.Group {
     [0.37, -0.03, 0.06, 0.08, 0.06, 0.2, TONES.bedroom.rockDark],
   ];
   for (const [x, z, w, h, d, r, col] of rocks) block(g, w, h, d, mat(col, { rough: 0.8 }), [x, floor - 0.004, z], { rot: [0, r, 0], name: "aquarium.rock" });
-  const fish: [number, number, number, string][] = [
-    [-0.2, 0.25, 0.04, C.rose],
-    [0.15, 0.33, -0.06, C.amber],
-    [0.35, 0.18, 0.08, C.glow],
-    [-0.38, 0.38, -0.02, C.rose],
+  const fish: [number, number, number, string, number][] = [
+    [-0.24, 0.2, 0.11, C.rose, 1],
+    [0.16, 0.28, 0.08, C.amber, -1],
+    [0.4, 0.14, 0.13, C.glow, -1],
+    [-0.46, 0.3, 0.06, C.violet, 1],
+    [0.0, 0.1, 0.15, C.rose, 1],
   ];
-  for (const [x, y, z, col] of fish) {
-    const f = mat(col, { rough: 0.4, glow: 0.15 });
-    put(g, G.bev(0.07, 0.034, 0.022, 0.006), f, [x, floor + y, z], { name: "aquarium.fish" });
-    put(g, G.bev(0.026, 0.026, 0.006, 0.003), f, [x - 0.045, floor + y, z], { rot: [0, 0, Math.PI / 4], name: "aquarium.tail" });
-    put(g, G.bev(0.024, 0.012, 0.004, 0.002), f, [x + 0.002, floor + y + 0.021, z], { rot: [0, 0, -0.3], name: "aquarium.fin" });
+  const eye = mat(C.ink, { rough: 0.3 });
+  for (const [x, y, z, col, dir] of fish) {
+    const f = mat(col, { rough: 0.35, glow: 0.8 });
+    put(g, G.bev(0.1, 0.05, 0.03, 0.012), f, [x, floor + y, z], { name: "aquarium.fish" });
+    put(g, G.bev(0.04, 0.04, 0.008, 0.004), f, [x - dir * 0.062, floor + y, z], { rot: [0, 0, Math.PI / 4], name: "aquarium.tail" });
+    put(g, G.bev(0.034, 0.016, 0.006, 0.003), f, [x - dir * 0.005, floor + y + 0.03, z], { rot: [0, 0, dir * -0.35], name: "aquarium.fin" });
+    for (const sz of [-1, 1]) put(g, G.box(0.01, 0.01, 0.004), eye, [x + dir * 0.03, floor + y + 0.008, z + sz * 0.016], { name: "aquarium.eye" });
   }
   return g;
 }
@@ -539,42 +553,59 @@ function telescope(s: Size): THREE.Group {
 function cryoPod(s: Size): THREE.Group {
   const g = new THREE.Group();
   const white = M.shell();
+  const slate = M.dark();
+  const ice = TONES.bedroom.cryoShell;
   const r = Math.min(s.w, s.d) / 2 - 0.005;
-  put(g, G.cyl(r, r, CRYO_PLATFORM, 32), white, [0, CRYO_PLATFORM / 2, 0], { name: "cryo.platform" });
-  put(g, G.torus(r - 0.03, 0.012, 32), M.glow(C.sky, 1.4), [0, CRYO_PLATFORM + 0.002, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.ring" });
-  put(g, G.cyl(CRYO_R + 0.06, CRYO_R + 0.08, 0.1, 32), M.panel(), [0, CRYO_PLATFORM + 0.05, 0], { name: "cryo.base" });
+  put(g, disc(r - 0.004, CRYO_PLATFORM, 0.02, 8), slate, [0, CRYO_PLATFORM / 2, 0], { name: "cryo.platform" });
+  put(g, disc(r - 0.05, 0.012, 0.004, 8), white, [0, CRYO_PLATFORM + 0.006, 0], { name: "cryo.platform" });
+  for (let k = 0; k < 8; k++) {
+    const a = (k + 0.5) * (Math.PI / 4);
+    const d = (r - 0.004) * Math.cos(Math.PI / 8) - 0.002;
+    put(g, G.bev(0.2, 0.014, 0.006, 0.002), M.glow(C.glowSoft, 1.4), [Math.sin(a) * d, CRYO_PLATFORM * 0.5, Math.cos(a) * d], { rot: [0, a, 0], name: "glow.cryo.vent" });
+  }
+  put(g, G.cyl(CRYO_R + 0.07, CRYO_R + 0.09, 0.1, 40), white, [0, CRYO_PLATFORM + 0.05, 0], { name: "cryo.base" });
+  put(g, G.torus(CRYO_R + 0.075, 0.008, 40), M.glow(C.glow, 1.4), [0, CRYO_PLATFORM + 0.1, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.ring" });
   const bodyH = CRYO_H - CRYO_PLATFORM - 0.1 - 0.16;
   const y0 = CRYO_PLATFORM + 0.1;
-  put(g, halfShell(CRYO_R, bodyH, false), mat(TONES.bedroom.cryoShell, { rough: 0.2, opacity: 0.5, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.back" });
-  put(g, halfShell(CRYO_R, bodyH, true), mat(T.frost, { rough: 0.08, opacity: 0.3, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.door" });
-  for (const a of [CRYO_RIB, -CRYO_RIB, Math.PI - 0.75, Math.PI + 0.75, Math.PI]) {
-    const rib = put(g, G.rbox(0.06, bodyH, 0.05, 0.015), white, [Math.sin(a) * (CRYO_R + 0.01), y0 + bodyH / 2, Math.cos(a) * (CRYO_R + 0.01)], { name: "cryo.rib" });
-    rib.rotation.y = a;
+  put(g, halfShell(CRYO_R, bodyH, false), mat(ice, { rough: 0.25, opacity: 0.62, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.back" });
+  put(g, halfShell(CRYO_R, bodyH, true), mat(T.frost, { rough: 0.1, opacity: 0.34, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.door" });
+  for (const a of [Math.PI / 2, -Math.PI / 2]) {
+    const spine = put(g, G.rbox(0.09, bodyH, 0.07, 0.025), white, [Math.sin(a) * (CRYO_R + 0.02), y0 + bodyH / 2, Math.cos(a) * (CRYO_R + 0.02)], { name: "cryo.rib" });
+    spine.rotation.y = a;
+    const strip = put(g, G.box(0.012, bodyH - 0.3, 0.006), M.glow(C.glow, 1.3), [Math.sin(a) * (CRYO_R + 0.056), y0 + bodyH / 2, Math.cos(a) * (CRYO_R + 0.056)], { name: "glow.cryo.spine" });
+    strip.rotation.y = a;
   }
-  for (const y of [y0 + 0.03, y0 + bodyH * 0.55, y0 + bodyH - 0.03]) put(g, G.torus(CRYO_R + 0.012, 0.02, 32), white, [0, y, 0], { rot: [Math.PI / 2, 0, 0], name: "cryo.band" });
-  put(g, G.cyl(CRYO_R + 0.06, CRYO_R + 0.06, 0.1, 32), white, [0, y0 + bodyH + 0.05, 0], { name: "cryo.cap" });
-  const dr = CRYO_R + 0.02;
-  put(g, G.lathe(`cryo.dome:${dr}`, [
-    [0, 0],
-    [dr, 0],
-    [dr, 0.025],
-    [dr - 0.09, 0.07],
-    [0, 0.075],
-  ], 32), white, [0, y0 + bodyH + 0.1, 0], { name: "cryo.dome" });
-  put(g, G.torus(dr - 0.1, 0.006, 32), M.glow(C.sky, 1.0), [0, y0 + bodyH + 0.175, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.dome" });
-  put(g, G.torus(CRYO_R + 0.035, 0.008, 32), M.glow(C.sky, 1.2), [0, y0 + bodyH + 0.005, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.top" });
-  put(g, G.cyl(CRYO_R - 0.06, CRYO_R - 0.06, bodyH - 0.1, 24, true), mat(TONES.bedroom.cryoGlow, { rough: 0.3, glow: 0.45, opacity: 0.25, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "fx.cryo.frost" });
+  for (const y of [y0 + 0.03, y0 + bodyH - 0.03]) put(g, G.torus(CRYO_R + 0.014, 0.022, 40), white, [0, y, 0], { rot: [Math.PI / 2, 0, 0], name: "cryo.band" });
+  const top = y0 + bodyH;
+  put(g, G.cyl(CRYO_R + 0.06, CRYO_R + 0.07, 0.08, 40), white, [0, top + 0.04, 0], { name: "cryo.cap" });
+  put(g, G.torus(CRYO_R + 0.045, 0.008, 40), M.glow(C.glow, 1.2), [0, top + 0.004, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.top" });
+  const dome = put(g, G.hemi(CRYO_R + 0.03), mat(ice, { rough: 0.2, opacity: 0.7 }), [0, top + 0.08, 0], { scale: [1, 0.62, 1], name: "cryo.dome" });
+  dome.castShadow = true;
+  put(g, G.torus(0.12, 0.012, 32), white, [0, top + 0.08 + (CRYO_R + 0.03) * 0.62 - 0.01, 0], { rot: [Math.PI / 2, 0, 0], name: "cryo.dome" });
+  put(g, G.circle(0.11, 32), M.glow(C.glow, 1.0), [0, top + 0.08 + (CRYO_R + 0.03) * 0.62 + 0.003, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.cryo.dome" });
+  put(g, G.cyl(CRYO_R - 0.06, CRYO_R - 0.06, bodyH - 0.1, 28, true), mat(TONES.bedroom.cryoGlow, { rough: 0.3, glow: 0.5, opacity: 0.3, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "fx.cryo.frost" });
   block(g, 0.3, bodyH - 0.5, 0.05, mat(TONES.bedroom.cryoPanel, { rough: 0.6 }), [0, y0 + 0.3, -CRYO_R + 0.09], { r: 0.02, name: "cryo.rest" });
-  for (const a of [-0.9, 0, 0.9]) {
-    const x = Math.sin(Math.PI + a) * (CRYO_R - 0.005);
-    const z = Math.cos(Math.PI + a) * (CRYO_R - 0.005);
-    block(g, 0.02, bodyH - 0.3, 0.02, M.glow(C.glowSoft, 1.1), [x, y0 + 0.15, z], { name: "glow.cryo.strip" });
+  const crystal = mat(ice, { rough: 0.15, glow: 0.35 });
+  for (const [a, d, sz] of [
+    [-2.3, 0.3, 0.06],
+    [-2.0, 0.32, 0.04],
+    [2.3, 0.29, 0.05],
+    [2.6, 0.31, 0.035],
+  ] as [number, number, number][])
+    put(g, G.bev(sz, sz * 1.8, sz, sz * 0.2), crystal, [Math.sin(a) * d, y0 + sz * 0.8, Math.cos(a) * d], { rot: [0.25, a + 0.6, 0.2], name: "cryo.crystal" });
+  for (const sx of [-1, 1]) {
+    const a = Math.PI + sx * 0.42;
+    const px = Math.sin(a) * (CRYO_R + 0.075);
+    const pz = Math.cos(a) * (CRYO_R + 0.075);
+    put(g, G.cyl(0.024, 0.024, top - CRYO_PLATFORM, 16), M.chrome(), [px, CRYO_PLATFORM + (top - CRYO_PLATFORM) / 2, pz], { name: "cryo.pipe" });
+    for (const y of [0.7, 1.3, 1.9]) put(g, G.bev(0.07, 0.05, 0.07, 0.01), mat(ice, { rough: 0.3, glow: 0.3 }), [px, y, pz], { rot: [0, a, 0], name: "cryo.pipe.frost" });
   }
   const px = r - 0.12;
   const pz = r * 0.45;
-  block(g, 0.12, 1.0, 0.1, white, [px, CRYO_PLATFORM, pz], { r: 0.03, name: "cryo.console" });
-  const sc = put(g, G.plane(0.08, 0.12), M.glow(C.sky, 0.9), [px, CRYO_PLATFORM + 0.85, pz + 0.051], { name: "screen.cryo" });
+  block(g, 0.12, 1.0, 0.1, slate, [px, CRYO_PLATFORM, pz], { r: 0.03, name: "cryo.console" });
+  const sc = put(g, G.plane(0.08, 0.12), M.glow(C.glow, 0.9), [px, CRYO_PLATFORM + 0.85, pz + 0.051], { name: "screen.cryo" });
   sc.castShadow = false;
+  for (let k = 0; k < 3; k++) put(g, G.bev(0.05, 0.008, 0.004, 0.001), M.glow(k === 1 ? C.violet : C.glowSoft, 1.2), [px, CRYO_PLATFORM + 0.6 - k * 0.04, pz + 0.051], { name: "glow.cryo.level" });
   return g;
 }
 

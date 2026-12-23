@@ -33,7 +33,7 @@ export type LogoShape = "ring" | "triangle" | "square" | "diamond" | "hex" | "st
 
 export const LOGO_SHAPES: LogoShape[] = ["ring", "triangle", "square", "diamond", "hex", "star"];
 
-export const SERVICE_COLORS = ["#ff7a59", "#47c97e", "#4aa8ff", "#ffcf3a", "#e45bd6", "#2fd3c6", "#ff5d73", "#9b8cf2"];
+export const SERVICE_COLORS = ["#f472b6", "#34d399", "#a5f3fc", "#fbbf24", "#c4b5fd", "#22d3ee", "#ff5f7e", "#8b6cff"];
 
 export const DEFAULT_SERVICE = "mcp";
 

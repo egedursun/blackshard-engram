@@ -147,7 +147,7 @@ export function musicFx(live: Live) {
   const notes = Array.from({ length: MUSIC.notes }, (_, i) => {
     const g = new THREE.Group();
     g.name = "fx.note";
-    const mat = fxMat(i % 2 ? "#ffb347" : "#9b8cf2", 1.3);
+    const mat = fxMat(i % 2 ? "#fbbf24" : "#8b6cff", 1.3);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), mat);
     head.scale.set(1.2, 0.85, 0.6);
     const stem = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.08, 0.006), mat);

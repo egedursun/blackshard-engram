@@ -311,7 +311,7 @@ export function eatFx(live: Live) {
   const food = new THREE.Group();
   food.name = "fx.meal";
   const plateMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.014, 24), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(SALON_PROPS.plate.food, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#ffd45c", roughness: 0.7 }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(SALON_PROPS.plate.food, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#fbbf24", roughness: 0.7 }));
   dome.position.y = 0.008;
   plateMesh.name = "fx.meal.plate";
   dome.name = "fx.meal.food";

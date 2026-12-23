@@ -341,11 +341,14 @@ export function contactBoxes(): Box[] {
   return [...items, ...decor];
 }
 
+export const SIDE_WALL_FILL = 0.5;
+
 export function buildBuilding(options: { reducedMotion?: boolean; quality?: Quality } = {}): Building {
   const quality = options.quality ?? QUALITY;
   const group = new THREE.Group();
   group.name = "building";
   const wallMat = std(COLORS.wall, 0.82);
+  const sideWallMat = std(COLORS.wall, 0.82, { emissive: new THREE.Color(COLORS.wall), emissiveIntensity: SIDE_WALL_FILL });
   const cutMat = std(COLORS.cut, 0.9);
   const seamMat = std(COLORS.panelSeam, 0.9);
   const baseMat = std(COLORS.base, 0.7);
@@ -466,13 +469,31 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
 
   const pieces = wallPieces();
   for (const p of pieces) {
-    if (p.glass) {
-      clear.box(p.kind === "glass-partition" ? partGlass : glassMat, p.box, p.y0, p.y1);
-      const cap = p.kind === "glass-partition" ? 0.012 : 0.008;
-      tops.box(frameMat, p.box, p.y1, p.y1 + cap);
+    if (p.kind === "glass-partition") {
+      const along = horizontal(p.box);
+      const grow = 0.018;
+      const outer: Box = along ? [p.box[0], p.box[1] - grow, p.box[2], p.box[3] + grow] : [p.box[0] - grow, p.box[1], p.box[2] + grow, p.box[3]];
+      const pane: Box = along ? [p.box[0] + 0.05, p.box[1], p.box[2] - 0.05, p.box[3]] : [p.box[0], p.box[1] + 0.05, p.box[2], p.box[3] - 0.05];
+      clear.box(partGlass, pane, 0.06, p.y1 - 0.04);
+      solid.box(wallMat, outer, 0, 0.06);
+      tops.box(wallMat, outer, p.y1 - 0.04, p.y1 + 0.012);
+      const ends: Box[] = along
+        ? [[p.box[0], outer[1], p.box[0] + 0.05, outer[3]], [p.box[2] - 0.05, outer[1], p.box[2], outer[3]]]
+        : [[outer[0], p.box[1], outer[2], p.box[1] + 0.05], [outer[0], p.box[3] - 0.05, outer[2], p.box[3]]];
+      for (const e of ends) solid.box(wallMat, e, 0.06, p.y1 - 0.04);
+      const len = along ? p.box[2] - p.box[0] : p.box[3] - p.box[1];
+      if (len > 0.3) {
+        const line = along ? new THREE.PlaneGeometry(len - 0.08, CUT_STRIP_W) : new THREE.PlaneGeometry(CUT_STRIP_W, len - 0.08);
+        glow.add(cutStripMat, line.rotateX(-Math.PI / 2), (p.box[0] + p.box[2]) / 2, p.y1 + 0.014, (p.box[1] + p.box[3]) / 2);
+      }
       continue;
     }
-    solid.box(wallMat, p.box, p.y0, p.y1);
+    if (p.glass) {
+      clear.box(glassMat, p.box, p.y0, p.y1);
+      tops.box(frameMat, p.box, p.y1, p.y1 + 0.008);
+      continue;
+    }
+    solid.box(p.height === "full" && !horizontal(p.box) ? sideWallMat : wallMat, p.box, p.y0, p.y1);
     const top = p.y1 === (p.height === "full" ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
     if (top) tops.add(cutMat, new THREE.PlaneGeometry(p.box[2] - p.box[0], p.box[3] - p.box[1]).rotateX(-Math.PI / 2), (p.box[0] + p.box[2]) / 2, p.y1 + 0.0015, (p.box[1] + p.box[3]) / 2);
     if (top && p.height === "cut") {
@@ -488,6 +509,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const fullWalls = uniqueWalls().filter((w) => w.height === "full");
   for (const wall of fullWalls) {
     const along = horizontal(wall.box);
+    const skin = along ? wallMat : sideWallMat;
     const face = along ? wall.box[3] : wall.box[2];
     const a0 = along ? wall.box[0] : wall.box[1];
     const a1 = along ? wall.box[2] : wall.box[3];
@@ -515,11 +537,11 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     const panel = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 0.12 || y1 - y0 < 0.08) return;
       const bx: Box = along ? [a, face, b, face + PANELS.depth] : [face, a, face + PANELS.depth, b];
-      solid.bevel(wallMat, bx, y0, y1, 0.006);
+      solid.bevel(skin, bx, y0, y1, 0.006);
     };
     const R = PANELS.reveal / 2;
     strip(s0, s1, PANELS.top + R, PANELS.top + R + 0.004, 0.004, seamMat);
-    strip(s0, s1, PANELS.crown, PANELS.crown + 0.035, 0.026, wallMat);
+    strip(s0, s1, PANELS.crown, PANELS.crown + 0.035, 0.026, skin);
     strip(s0, s1, PANELS.crown - 0.006, PANELS.crown, 0.012, seamMat);
     const edges = [s0];
     for (let a = Math.ceil((s0 + 0.3) / PANELS.bay) * PANELS.bay; a < s1 - 0.3; a += PANELS.bay) edges.push(a);

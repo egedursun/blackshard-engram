@@ -95,7 +95,7 @@ export const OUTFITS: Record<BodyType, Outfit> = {
   },
   female: {
     hair: { style: "long", color: "#5b3626" },
-    top: { color: "#1f6168", light: "#2a737b", joint: "#1a535a", panel: false, inner: "#efe6d8", cropped: true },
+    top: { color: "#1f6168", light: "#2a737b", joint: "#1a535a", panel: false, inner: "#efe6d8", cropped: false },
     bottom: { color: "#3b3350" },
     shoes: { color: "#6a4a3e", sole: "#eef1f5" },
     accents: { color: "#ff8a5c" },

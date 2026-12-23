@@ -26,7 +26,7 @@ export const SLEEP = {
   zLift: 0.72,
   headCenter: 0.13,
   zCycle: 2.4,
-  zColor: "#9b8cf2",
+  zColor: "#8b6cff",
 };
 
 type Geo = { edge: { x: number; y: number; heading: number }; long: { x: number; y: number }; lie: { x: number; y: number; heading: number } };

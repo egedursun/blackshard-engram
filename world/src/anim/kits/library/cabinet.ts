@@ -10,7 +10,7 @@ import { bump, num, ramp, vec } from "../kit";
 import type { FxState, Kit, Live, Spot } from "../types";
 import { effect, modelPoint, palmLocal, reach, tool } from "./common";
 
-export const ORB_TONES = ["#62bdf5", "#a985f5", "#ff9f6b"];
+export const ORB_TONES = ["#22d3ee", "#8b6cff", "#f472b6"];
 
 export const CAB = {
   list: 3.2,
@@ -318,14 +318,14 @@ function cabinetFx(live: Live) {
     edge.name = "fx.ghost.edge";
     const orb = sphere(ORB_TONES[0], CAB.orbGlow);
     orb.position.y = -0.03;
-    const tag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.008), fxMat("#ffd45c", CAB.tagGlow));
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.008), fxMat("#fbbf24", CAB.tagGlow));
     tag.position.set(0, -(g.pitch - 0.06) / 2 - 0.035, 0.14);
     tag.name = "fx.ghost.tag";
     grp.add(box, edge, orb, tag);
     live.overlay.add(grp);
     return { grp, orb, tag };
   });
-  const halo = new THREE.Mesh(new THREE.RingGeometry(ORB_RADIUS * 0.95, ORB_RADIUS * 1.4, 32), fxMat("#ffd45c", 3.2));
+  const halo = new THREE.Mesh(new THREE.RingGeometry(ORB_RADIUS * 0.95, ORB_RADIUS * 1.4, 32), fxMat("#fbbf24", 3.2));
   halo.name = "fx.touch";
   live.overlay.add(halo);
   const digits = live.parts("glow.digits");

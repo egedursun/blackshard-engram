@@ -240,7 +240,7 @@ export function draftingFx(live: Live) {
     return m;
   });
   const pins = [0.25, -0.3].map((x) => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 12), fxMat("#e0605e", 0.3));
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 12), fxMat("#ff5f7e", 0.3));
     p.name = "fx.pin";
     p.position.set(x, 0.008, -0.14);
     top.add(p);
@@ -262,7 +262,7 @@ export function draftingFx(live: Live) {
   const yaw = live.place.yaw;
   const lampPivot = live.part("lamp.shade")?.parent ?? null;
   const lampBase = lampPivot ? lampPivot.rotation.y : 0;
-  const poolMat = fxMat("#ffd27a", 0.9, 0.35);
+  const poolMat = fxMat("#fbbf24", 0.9, 0.35);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40), poolMat);
   pool.name = "fx.pool";
   pool.position.set(-0.15, 0.005, -0.32);

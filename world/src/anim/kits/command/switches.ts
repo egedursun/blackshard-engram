@@ -246,7 +246,7 @@ function panelFx(live: Live) {
   plugLamp.position.set(moduleX(w, 0) - 0.045, y0 - 0.065, z + 0.036);
   const plugLamp2 = overlayMesh(live.overlay, new THREE.SphereGeometry(0.018, 12, 8), fxMat(C.green, 1.6), "fx.lamp.plug");
   plugLamp2.position.set(moduleX(w, 1) - 0.045, y0 - 0.065, z + 0.036);
-  const digitMat = fxMat("#ffd45c", 2.0, 1);
+  const digitMat = fxMat("#fbbf24", 2.0, 1);
   const digits: THREE.Group[] = [];
   let n = 0;
   PANEL.rows.forEach((y, r) => {

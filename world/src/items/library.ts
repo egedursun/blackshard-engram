@@ -171,8 +171,12 @@ function orbBench(s: Size): THREE.Group {
     put(g, G.bev(0.014, 0.14, 0.014, 0.003), M.chrome(), [x - sx * (W / 4 - 0.08), 0.44, front + 0.023], { name: "bench.pull" });
   }
   put(g, G.box(W - 0.06, 0.006, 0.006), M.glow(), [0, BENCH_HEIGHT - 0.056, D / 2 - 0.035], { name: "glow.edge" });
-  put(g, G.bev(W - 0.04, 0.3, 0.03), shell, [0, BENCH_HEIGHT + 0.15, -D / 2 + 0.017], { name: "bench.splash" });
-  put(g, G.box(W - 0.12, 0.006, 0.006), M.glow(C.glowSoft), [0, BENCH_HEIGHT + 0.27, -D / 2 + 0.035], { name: "glow.splash" });
+  const sz = -D / 2 + 0.017;
+  put(g, G.bev(W - 0.04, 0.05, 0.034), shell, [0, BENCH_HEIGHT + 0.025, sz], { name: "bench.splash" });
+  put(g, G.box(W - 0.1, 0.24, 0.012), M.glass(), [0, BENCH_HEIGHT + 0.17, sz], { name: "bench.splash.glass" });
+  put(g, G.bev(W - 0.04, 0.022, 0.03, 0.006), M.chrome(), [0, BENCH_HEIGHT + 0.3, sz], { name: "bench.splash.cap" });
+  for (const sx of [-1, 1]) put(g, G.bev(0.024, 0.27, 0.03, 0.005), M.chrome(), [sx * (W / 2 - 0.032), BENCH_HEIGHT + 0.165, sz], { name: "bench.splash.post" });
+  for (const zz of [sz - 0.018, sz + 0.018]) put(g, G.box(W - 0.12, 0.006, 0.004), M.glow(C.glowSoft), [0, BENCH_HEIGHT + 0.05, zz], { name: "glow.splash" });
   put(g, G.bev(W - 0.3, 0.014, 0.014, 0.003), M.chrome(), [0.1, BENCH_HEIGHT + 0.2, -D / 2 + 0.05], { name: "bench.rail" });
   for (const [x, len] of [[0.25, 0.12], [0.38, 0.16], [0.5, 0.1]] as const) {
     put(g, G.bev(0.012, len, 0.008, 0.002), M.dark(), [x, BENCH_HEIGHT + 0.2 - len / 2, -D / 2 + 0.062], { name: "bench.tool" });
@@ -296,7 +300,7 @@ function lightTable(s: Size): THREE.Group {
   return g;
 }
 
-export const MAIL = { plateX: 0.24, plateLift: 0.13, dialY: 0.43, dialZ: 0.04, slotX: 0.22, slotZ: 0.08, slotPitch: 0.1, slotRow: 0.12, holeY: 0.111, tubeX: -0.24, tubeZ: 0.05, chamberLift: 0.04, chamberH: 0.3, capsuleY: 0.16, pipeR: 0.075 };
+export const MAIL = { plateX: 0.24, plateLift: 0.13, dialY: 0.43, dialZ: 0.04, slotX: 0.22, slotZ: 0.08, slotPitch: 0.1, slotRow: 0.12, holeY: 0.111, tubeX: -0.24, tubeZ: 0.05, chamberLift: 0.04, chamberH: 0.3, capsuleY: 0.16, pipeR: 0.075, bend: 0.13, bend2: 0.1, ceiling: 2.92 };
 
 export const READER = { shift: 0.08, crankX: 0.24, crankArm: 0.11, crankY: 0.16, gateZ: -0.03, lensY: 0.37, lensZ: -0.07, headY: 0.62, headZ: -0.17, headTilt: -0.12, reelX: 0.24 };
 
@@ -362,12 +366,27 @@ function mailTube(s: Size): THREE.Group {
   for (const y of [pipeBottom + 0.02, 1.75, pipeTop - 0.02]) put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, y, tz], { name: "tube.joint" });
   put(g, G.cyl(0.05, 0.05, 0.16, 20), P.tone(2), [tx, 1.98, tz], { name: "tube.capsule" });
   const colZ = -D / 2 + 0.06;
-  put(g, G.rbox(0.16, TUBE_TOP - 0.1 - (H + 0.04), 0.1, 0.03), shell, [tx, (H + 0.04 + TUBE_TOP - 0.1) / 2, colZ], { name: "tube.column" });
-  for (const y of [1.45, 2.05]) put(g, G.bev(0.05, 0.04, tz - colZ, 0.006), shade, [tx, y, (colZ + tz) / 2], { name: "tube.bracket" });
-  put(g, G.bev(0.34, 0.16, 0.4), shell, [tx, TUBE_TOP - 0.08, -0.08], { name: "tube.head" });
-  put(g, G.bev(0.2, 0.06, 0.008, 0.002), M.trim(), [tx, TUBE_TOP - 0.06, 0.122], { name: "tube.headpanel" });
-  put(g, G.box(0.344, 0.012, 0.404), M.glow(), [tx, TUBE_TOP - 0.12, -0.08], { name: "glow.head" });
-  put(g, G.box(0.012, 0.32, 0.012), M.glow(), [tx, 1.7, colZ + 0.051], { name: "glow.column" });
+  put(g, G.rbox(0.16, 1.62 - (H + 0.04), 0.1, 0.03), shell, [tx, (H + 0.04 + 1.62) / 2, colZ], { name: "tube.column" });
+  for (const y of [1.45]) put(g, G.bev(0.05, 0.04, tz - colZ, 0.006), shade, [tx, y, (colZ + tz) / 2], { name: "tube.bracket" });
+  put(g, G.box(0.012, 0.32, 0.012), M.glow(), [tx, 1.3, colZ + 0.051], { name: "glow.column" });
+  const bend = MAIL.bend;
+  const elbow = put(g, G.torus(bend, MAIL.pipeR, 32, Math.PI / 2), M.glass(), [tx, pipeTop, tz - bend], { rot: [0, -Math.PI / 2, 0], name: "tube.elbow" });
+  elbow.castShadow = false;
+  const runY = pipeTop + bend;
+  const runFrom = tz - bend;
+  const bend2 = MAIL.bend2;
+  const rise = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)));
+  const elbow2 = put(g, G.torus(bend2, MAIL.pipeR, 32, Math.PI / 2), M.glass(), [tx, runY + bend2, runFrom], { rot: [rise.x, rise.y, rise.z], name: "tube.elbow" });
+  elbow2.castShadow = false;
+  const riseZ = runFrom - bend2;
+  const riseFrom = runY + bend2;
+  const ceiling = MAIL.ceiling;
+  put(g, G.cyl(MAIL.pipeR, MAIL.pipeR, ceiling - riseFrom, 28), M.glass(), [tx, (riseFrom + ceiling) / 2, riseZ], { name: "tube.run" });
+  put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, runY, runFrom], { rot: [Math.PI / 2, 0, 0], name: "tube.joint" });
+  put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, riseFrom + 0.02, riseZ], { name: "tube.joint" });
+  put(g, G.cyl(0.12, 0.12, 0.03, 32), shell, [tx, ceiling, riseZ], { name: "tube.flange" });
+  put(g, G.torus(0.1, 0.006, 32), M.glow(), [tx, ceiling - 0.016, riseZ], { rot: [Math.PI / 2, 0, 0], name: "glow.flange" });
+  for (const y of [1.2, 1.62, 2.0]) put(g, G.torus(MAIL.pipeR + 0.004, 0.004, 28), M.glow(C.glowSoft, 1.1), [tx, y + 0.04, tz], { rot: [Math.PI / 2, 0, 0], name: "glow.pipe" });
   return g;
 }
 
@@ -459,8 +478,14 @@ function microfilm(s: Size): THREE.Group {
   put(head, G.box(0.5, 0.34, 0.004), s.glass ? P.readerGlass() : P.reader(), [0, 0.01, 0.12], { name: "screen.reader" });
   const lines: Xf[] = [];
   for (let k = 0; k < 7; k++) lines.push({ p: [-0.02 + (k % 3) * 0.015, 0.12 - k * 0.04, 0.123], s: [k === 0 ? 0.3 : 0.38 - (k % 3) * 0.05, 0.008, 0.002] });
-  inst(head, G.box(1, 1, 1), M.dark(), lines, "glow.lines");
-  put(head, G.box(0.5, 0.01, 0.004), M.glow(C.warm), [0, -0.05, 0.124], { name: "glow.cursor" });
+  inst(head, G.box(1, 1, 1), M.glow(C.glowSoft, 0.8), lines, "glow.lines");
+  put(head, G.box(0.5, 0.01, 0.004), M.glow(C.glow, 1.1), [0, -0.05, 0.124], { name: "glow.cursor" });
+  const holes: Xf[] = [];
+  for (const sy of [-1, 1]) {
+    put(head, G.box(0.5, 0.03, 0.003), M.ink(), [0, 0.01 + sy * 0.155, 0.1225], { name: "reader.sprocket" });
+    for (let k = 0; k < 11; k++) holes.push({ p: [-0.225 + k * 0.045, 0.01 + sy * 0.155, 0.1243], s: [0.016, 0.012, 0.002] });
+  }
+  inst(head, G.box(1, 1, 1), M.glow(C.glowSoft, 0.6), holes, "glow.sprocket");
   put(g, G.cyl(0.045, 0.05, 0.12, 20), M.dark(), [0, top + READER.lensY, READER.lensZ + R], { name: "reader.lens" });
   for (let k = 0; k < 3; k++) put(g, G.rbox(0.18, 0.04, 0.18, 0.012), k % 2 ? M.trim() : M.shade(), [-W / 2 + 0.2, top + 0.02 + k * 0.042, -0.15], { name: "reader.filmbox" });
   put(g, G.bev(0.008, 0.008, 0.13, 0.002), shade, [W / 2 - 0.2, top + 0.004, 0.1], { name: "reader.pencil" });
@@ -487,9 +512,22 @@ function editingDesk(s: Size): THREE.Group {
     put(m, G.box(0.572, 0.326, 0.004), screenMat, [0, 0.008, 0.0155], { name: "screen.video" });
     put(m, G.box(0.04, 0.006, 0.002), M.glow(C.glowSoft, 0.8), [0, -0.167, 0.0155], { name: "glow.power" });
     if (sx < 0) {
-      put(m, G.box(0.54, 0.15, 0.002), mat(vDeep, { rough: 0.4, glow: 0.9 }), [0, 0.077, 0.0185], { name: "glow.sky" });
-      put(m, G.box(0.54, 0.1, 0.002), mat(vMid, { rough: 0.4, glow: 0.9 }), [0, -0.048, 0.0185], { name: "glow.ground" });
-      put(m, G.cyl(0.04, 0.04, 0.002, 24), mat(vSun, { rough: 0.4, glow: 1.0 }), [0.12, 0.02, 0.0195], { rot: [Math.PI / 2, 0, 0], name: "glow.sun" });
+      put(m, G.box(0.54, 0.15, 0.002), mat(vDeep, { rough: 0.4, glow: 0.7 }), [0, 0.077, 0.0185], { name: "glow.sky" });
+      put(m, G.cyl(0.045, 0.045, 0.002, 28), mat(vSun, { rough: 0.4, glow: 1.3 }), [0.12, 0.03, 0.0192], { rot: [Math.PI / 2, 0, 0], name: "glow.sun" });
+      const hills: Xf[] = [
+        { p: [-0.14, -0.01, 0.0196], r: [0, 0, Math.PI / 4], s: [0.13, 0.13, 0.002] },
+        { p: [0.04, -0.03, 0.0197], r: [0, 0, Math.PI / 4], s: [0.1, 0.1, 0.002] },
+        { p: [0.2, -0.02, 0.0196], r: [0, 0, Math.PI / 4], s: [0.09, 0.09, 0.002] },
+      ];
+      inst(m, G.box(1, 1, 1), mat(vMid, { rough: 0.4, glow: 1.0 }), hills, "glow.hills");
+      put(m, G.box(0.54, 0.06, 0.002), mat(vDeep, { rough: 0.4, glow: 0.5 }), [0, -0.073, 0.0199], { name: "glow.ground" });
+      const corners: Xf[] = [];
+      for (const sx of [-1, 1])
+        for (const sy of [-1, 1]) {
+          corners.push({ p: [sx * 0.235, sy * 0.115 + 0.01, 0.0202], s: [0.04, 0.005, 0.002] });
+          corners.push({ p: [sx * 0.253, sy * 0.097 + 0.01, 0.0202], s: [0.005, 0.04, 0.002] });
+        }
+      inst(m, G.box(1, 1, 1), M.glow(C.white, 1.0), corners, "glow.frame");
       put(m, G.box(0.54, 0.024, 0.002), M.ink(), [0, -0.123, 0.0185], { name: "monitor.track" });
       const clips: Xf[] = [];
       for (const [x, w] of [[-0.2, 0.12], [-0.06, 0.14], [0.1, 0.1], [0.215, 0.09]] as const) clips.push({ p: [x, -0.123, 0.0198], s: [w, 0.014, 0.002] });

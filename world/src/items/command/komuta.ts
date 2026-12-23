@@ -333,21 +333,23 @@ function switchPanel(s: Size): THREE.Group {
   const fz = frontZ + 0.008 - S.bodyZ;
   const dark = M.dark();
   if (s.glass) {
-    const units: Inst[] = [];
-    const lines: Inst[] = [];
-    const leds: Inst[] = [];
-    const ud = S.bodyD - 0.07;
-    const rz = -0.005 - ud / 2 - 0.0015;
-    for (let k = 0; k < 6; k++) {
-      const y = 0.3 + k * 0.16;
-      units.push({ p: [0, y, -0.005] });
-      lines.push({ p: [-inner * 0.12, y + 0.02, rz] });
-      for (let l = 0; l < 3; l++) if (hash(k * 5 + l) > 0.3) leds.push({ p: [inner * 0.22 + l * 0.04, y + 0.02, rz] });
+    const backZ = -S.bodyD / 2 + 0.03;
+    many(f, G.bev(0.03, S.height - S.floor - 0.24, 0.014, 0.004), M.chrome(), [-1, 1].map((sx) => ({ p: [sx * (inner / 2 - 0.08), S.floor + 0.12 + (S.height - S.floor - 0.24) / 2, backZ + 0.012] as [number, number, number] })), "switch.busbar");
+    const looms: [number, string][] = [
+      [-0.2, C.glow],
+      [-0.07, C.violet],
+      [0.07, C.rose],
+      [0.2, C.glow],
+    ];
+    for (const [x, color] of looms) {
+      const top = 1.12;
+      const z0 = backZ + 0.02;
+      put(f, G.tube(`switch.loom:${x}`, [[x, top, z0 + 0.06], [x, top - 0.2, z0 + 0.02], [x, 0.4, z0 + 0.01], [x * 0.6, S.floor + 0.06, z0 + 0.01]], 0.009, 24), mat(color, { rough: 0.55, glow: 0.25 }), [0, 0, 0], { name: "switch.loom" });
     }
-    many(f, G.bev(inner - 0.05, 0.09, ud, 0.006), dark, units, "switch.unit");
-    many(f, G.bev(0.02, 1.1, 0.02, 0.004), M.trim(), [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ p: [sx * (inner / 2 - 0.012), S.floor + 0.03 + 0.55, -0.005 + sz * (ud / 2 - 0.012)] as [number, number, number] }))), "switch.rail");
-    many(f, G.box(inner * 0.5, 0.006, 0.003), glowMat(C.glow), lines, "glow.unit");
-    many(f, G.box(0.018, 0.012, 0.003), glowMat(TONES.komuta.ok), leds, "glow.unit.led");
+    const ties: Inst[] = [];
+    for (const y of [0.5, 0.75, 0.95]) for (const [x] of looms) ties.push({ p: [x, y, backZ + 0.031] });
+    many(f, G.bev(0.03, 0.012, 0.012, 0.003), M.dark(), ties, "switch.tie");
+    block(f, inner - 0.2, 0.012, 0.004, glowMat(C.glow), [0, S.floor + 0.12, backZ - 0.008], { name: "glow.back" });
   }
 
   block(f, 0.42, 0.2, 0.02, mat(TONES.komuta.bezel, { rough: 0.4 }), [-0.2, 1.32, fz], { name: "switch.bezel" });

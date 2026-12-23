@@ -38,6 +38,7 @@ const P = {
   gemCrown: () => mat(TONES.corridor.gem.crown, { rough: 0.15, metal: 0.1, glow: 0.25 }),
   gemPavilion: () => mat(TONES.corridor.gem.pavilion, { rough: 0.15, metal: 0.1, glow: 0.3 }),
 };
+const GEM_EDGE = TONES.corridor.gem.crown;
 const flowerColors = [() => P.flower(0), () => P.flower(1), () => P.flower(2), M.white];
 
 function gemGeo(r: number, up: number, down: number, part: "crown" | "pavilion"): THREE.BufferGeometry {
@@ -274,10 +275,17 @@ function buildWaterWall(s: Size): THREE.Group {
   const post = 0.14;
   const inner = s.w - post * 2;
   const rim = 0.05;
-  block(g, s.w, WATER_BASIN - 0.06, s.d, shell, [0, 0, 0], { name: "water.basin" });
+  const toe = 0.06;
+  block(g, s.w - 2 * post - 0.04, toe, s.d - 0.08, M.dark(), [0, 0, 0], { name: "water.plinth" });
+  block(g, s.w - 2 * post, WATER_BASIN - 0.06 - toe, s.d, shell, [0, toe, 0], { name: "water.basin" });
+  for (const sx of [-1, 1]) {
+    block(g, post, WATER_BASIN - 0.06, s.d - 0.012, shell, [sx * (s.w / 2 - post / 2), 0, 0], { name: "water.foot" });
+    block(g, post + 0.012, 0.03, s.d, M.trim(), [sx * (s.w / 2 - post / 2), 0, 0], { name: "water.foot" });
+    put(g, G.box(0.05, 0.006, 0.004), P.cyan(), [sx * (s.w / 2 - post / 2), 0.16, s.d / 2 - 0.004], { name: "glow.foot" });
+  }
   for (const sz of [-1, 1]) block(g, s.w, 0.06, rim, shell, [0, WATER_BASIN - 0.06, sz * (s.d / 2 - rim / 2)], { name: "water.basin" });
   for (const sx of [-1, 1]) block(g, rim, 0.06, s.d - 2 * rim, shell, [sx * (s.w / 2 - rim / 2), WATER_BASIN - 0.06, 0], { name: "water.basin" });
-  put(g, G.box(s.w - 0.02, 0.006, 0.006), M.trim(), [0, WATER_BASIN - 0.09, s.d / 2 + 0.001], { name: "water.seam" });
+  put(g, G.box(inner - 0.02, 0.006, 0.006), M.trim(), [0, WATER_BASIN - 0.09, s.d / 2 + 0.001], { name: "water.seam" });
   put(g, G.box(inner - 0.04, 0.01, s.d - 0.12), P.water(), [0, WATER_BASIN - 0.03, 0], { name: "fx.pool" });
   for (const sx of [-1, 1]) block(g, post, WATER_WALL_TOP - WATER_BASIN, s.d - 0.06, shell, [sx * (s.w / 2 - post / 2), WATER_BASIN, 0], { name: "water.post" });
   block(g, s.w, 0.12, s.d - 0.06, shell, [0, WATER_WALL_TOP - 0.12, 0], { name: "water.beam" });
@@ -346,7 +354,13 @@ function buildShowcase(s: Size): THREE.Group {
   }
   block(g, s.w - 0.04, 0.012, s.d - 0.04, M.shade(), [0, SHOWCASE_BASE, 0], { name: "showcase.floor" });
   const gy = SHOWCASE_BASE + 0.012;
-  put(g, G.box(s.w - 0.03, SHOWCASE_GLASS, s.d - 0.03), M.glass(), [0, gy + SHOWCASE_GLASS / 2, 0], { name: "showcase.glass", shadow: false });
+  put(g, G.box(s.w - 0.03, SHOWCASE_GLASS, s.d - 0.03), mat(C.glass, { rough: 0.05, opacity: 0.3 }), [0, gy + SHOWCASE_GLASS / 2, 0], { name: "showcase.glass", shadow: false });
+  const edge = mat(GEM_EDGE, { rough: 0.2, glow: 0.5 });
+  for (const sz of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004]) put(g, G.box(s.w - 0.05, 0.008, 0.008), edge, [0, y, sz * (s.d / 2 - 0.015)], { name: "showcase.edge", shadow: false });
+  for (const sx of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004]) put(g, G.box(0.008, 0.008, s.d - 0.05), edge, [sx * (s.w / 2 - 0.015), y, 0], { name: "showcase.edge", shadow: false });
+  const glint = mat(C.white, { rough: 0.1, glow: 0.4, opacity: 0.4, side: THREE.DoubleSide });
+  for (const [x, w] of [[-0.32, 0.05], [-0.22, 0.022], [0.42, 0.04]] as const) put(g, G.plane(w, SHOWCASE_GLASS * 0.8), glint, [x * s.w, gy + SHOWCASE_GLASS / 2, s.d / 2 - 0.012], { rot: [0, 0, 0.5], name: "showcase.glint", shadow: false });
+  for (const [z, w] of [[-0.1, 0.04], [0.08, 0.02]] as const) put(g, G.plane(w, SHOWCASE_GLASS * 0.8), glint, [s.w / 2 - 0.012, gy + SHOWCASE_GLASS / 2, z], { rot: [0, Math.PI / 2, 0.5], name: "showcase.glint", shadow: false });
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) put(g, G.box(0.024, SHOWCASE_GLASS, 0.024), M.chrome(), [sx * (s.w / 2 - 0.014), gy + SHOWCASE_GLASS / 2, sz * (s.d / 2 - 0.014)], { name: "showcase.post" });
   block(g, s.w, 0.035, s.d, shell, [0, gy + SHOWCASE_GLASS, 0], { r: 0.015, name: "showcase.cap" });
