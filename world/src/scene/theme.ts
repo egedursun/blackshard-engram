@@ -5,12 +5,118 @@ export const NEUTRAL = {
   black: "#000000",
 };
 
+export const BRAND = {
+  violet: "#8b6cff",
+  cyan: "#22d3ee",
+  pink: "#f472b6",
+  lavender: "#c4b5fd",
+  success: "#34d399",
+  warning: "#fbbf24",
+  destructive: "#ff5f7e",
+  background: "#07070b",
+  card: "#0e0e16",
+  border: "#242433",
+  foreground: "#f5f4fb",
+  muted: "#a9a8be",
+};
+
+export const GEM = {
+  ice: "#a5f3fc",
+  cyanDeep: "#06b6d4",
+  sea: "#0891b2",
+  teal: "#0e7490",
+  tealNight: "#155e75",
+  night: "#1e1b4b",
+  indigo: "#312e81",
+  iris: "#5b3fd6",
+  purple: "#7c3aed",
+  abyss: "#120f2b",
+  hotPink: "#ec4899",
+  blush: "#fbcfe8",
+  wine: "#9d174d",
+  mist: "#ede9fe",
+};
+
+export type BrandToken = keyof typeof BRAND | keyof typeof GEM | "white";
+
+export function brandValue(t: BrandToken): string {
+  if (t === "white") return NEUTRAL.white;
+  return (BRAND as Record<string, string>)[t] ?? (GEM as Record<string, string>)[t];
+}
+
+export function mixHex(a: string, b: string, t: number): string {
+  return `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
+}
+
+export const BRAND_MIX = {
+  cyanGlow: ["cyan", "white", 0.12],
+  cyanSoft: ["cyan", "ice", 0.6],
+  violetGlow: ["violet", "lavender", 0.35],
+  pinkGlow: ["pink", "blush", 0.42],
+  periwinkle: ["cyan", "violet", 0.55],
+  aqua: ["cyan", "success", 0.5],
+  mint: ["success", "white", 0.2],
+  amberGlow: ["warning", "white", 0.08],
+  lilac: ["lavender", "pink", 0.3],
+  coralPink: ["pink", "warning", 0.3],
+  screenDeep: ["night", "abyss", 0.35],
+  screenGlow: ["night", "cyan", 0.22],
+  screenLine: ["cyan", "ice", 0.3],
+  red: ["destructive", "pink", 0.15],
+  backdropHigh: ["card", "indigo", 0.15],
+  backdropLow: ["background", "night", 0.1],
+} as const satisfies Record<string, readonly [BrandToken, BrandToken, number]>;
+
+export const DERIVED = Object.fromEntries(Object.entries(BRAND_MIX).map(([k, [a, b, t]]) => [k, mixHex(brandValue(a), brandValue(b), t)])) as Record<keyof typeof BRAND_MIX, string>;
+
 export const ACCENT = {
-  primary: "#2fd0e4",
-  primarySoft: "#a6f1fa",
-  warm: "#ff8a5c",
-  warmSoft: "#ffd2b0",
-  amber: "#ffb03a",
+  primary: BRAND.cyan,
+  primarySoft: GEM.ice,
+  violet: BRAND.violet,
+  lavender: BRAND.lavender,
+  pink: BRAND.pink,
+  warm: DERIVED.pinkGlow,
+  warmSoft: GEM.blush,
+  amber: BRAND.warning,
+};
+
+export const CUES = {
+  lit: DERIVED.cyanGlow,
+  think: BRAND.cyan,
+  question: BRAND.cyan,
+  talk: NEUTRAL.white,
+  queue: BRAND.warning,
+  lock: DERIVED.amberGlow,
+  idea: BRAND.warning,
+  zzz: BRAND.lavender,
+  alert: BRAND.destructive,
+  done: BRAND.success,
+  focus: BRAND.violet,
+};
+
+export const MARK = {
+  facets: [
+    { points: [256, 28, 100, 256, 172, 244], color: GEM.ice },
+    { points: [256, 28, 172, 244, 256, 124], color: GEM.night },
+    { points: [256, 28, 256, 124, 340, 244], color: GEM.iris },
+    { points: [256, 28, 340, 244, 412, 256], color: BRAND.pink },
+    { points: [256, 124, 172, 244, 256, 224], color: BRAND.cyan },
+    { points: [256, 124, 256, 224, 340, 244], color: GEM.blush },
+    { points: [172, 244, 256, 224, 256, 270], color: GEM.sea },
+    { points: [256, 224, 340, 244, 256, 270], color: GEM.hotPink },
+    { points: [172, 244, 256, 270, 256, 340], color: GEM.purple },
+    { points: [256, 270, 340, 244, 256, 340], color: GEM.night },
+    { points: [100, 256, 172, 244, 166, 322], color: GEM.teal },
+    { points: [100, 256, 166, 322, 256, 484], color: GEM.wine },
+    { points: [166, 322, 172, 244, 256, 484], color: GEM.indigo },
+    { points: [412, 256, 340, 244, 346, 322], color: GEM.purple },
+    { points: [412, 256, 346, 322, 256, 484], color: GEM.teal },
+    { points: [346, 322, 340, 244, 256, 484], color: GEM.iris },
+    { points: [172, 244, 256, 340, 256, 484], color: BRAND.pink },
+    { points: [340, 244, 256, 340, 256, 484], color: BRAND.cyan },
+    { points: [340, 244, 412, 256, 344, 290], color: GEM.mist },
+  ],
+  view: [88, 16, 336, 480] as [number, number, number, number],
 };
 
 export const STRUCTURE = {
@@ -19,7 +125,7 @@ export const STRUCTURE = {
   cut: "#1a2232",
   floorGap: "#848d9d",
   slab: "#121925",
-  strip: "#b9f3fb",
+  strip: DERIVED.cyanSoft,
   frame: "#2a3446",
   glass: "#bfe3ff",
   partitionGlass: "#cfeaff",
@@ -28,11 +134,11 @@ export const STRUCTURE = {
   hull: "#222b3b",
   hullDeck: "#2c3648",
   hullTrim: "#46536b",
-  hullLight: "#3fe0f2",
+  hullLight: DERIVED.cyanGlow,
   door: "#e3e8ef",
-  doorStrip: "#3fd6ea",
+  doorStrip: BRAND.cyan,
   platform: "#c3cdd9",
-  platformGlow: "#5fe3f3",
+  platformGlow: DERIVED.cyanGlow,
   tile: "#ffffff",
   ao: "#0d1420",
 };
@@ -53,18 +159,18 @@ export const FLOORS: Record<string, string> = {
 };
 
 export const ROOM_ACCENT: Record<string, string> = {
-  kutuphane: "#9b8cf2",
-  komuta: ACCENT.primary,
-  atolye: ACCENT.amber,
-  inceleme: "#7fb8ff",
-  robot: ACCENT.primary,
-  salon: ACCENT.warm,
-  yatak: "#c98fd0",
-  banyo: "#5fd3e0",
-  spor: "#b7e65a",
-  gorusme: "#7fb8ff",
-  lab: "#4fe3c8",
-  koridor: ACCENT.primary,
+  kutuphane: BRAND.violet,
+  komuta: BRAND.cyan,
+  atolye: BRAND.warning,
+  inceleme: DERIVED.periwinkle,
+  robot: DERIVED.cyanSoft,
+  salon: DERIVED.pinkGlow,
+  yatak: BRAND.lavender,
+  banyo: GEM.ice,
+  spor: BRAND.success,
+  gorusme: DERIVED.lilac,
+  lab: DERIVED.aqua,
+  koridor: BRAND.cyan,
 };
 
 export const RUG_TONES = {
@@ -94,7 +200,7 @@ export const RIM_OFFSET: [number, number, number] = [-20, 16, -18];
 export const RENDER = {
   toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
   exposure: 1.0,
-  backdrop: ["#2b3547", "#141a25"] as [string, string],
+  backdrop: [DERIVED.backdropHigh, DERIVED.backdropLow] as [string, string],
 };
 
 export type Quality = "low" | "medium" | "high";
@@ -133,6 +239,23 @@ export const AO = {
 
 export const FLOOR_CHECKER = -0.02;
 
+export type FloorPattern = { kind: "tile" | "plank" | "weave"; size: number; length?: number; vary?: number };
+
+export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
+  kutuphane: { kind: "weave", size: 1.0, vary: 0.022 },
+  salon: { kind: "plank", size: 0.24, length: 1.44, vary: 0.02 },
+  yatak: { kind: "plank", size: 0.24, length: 1.44, vary: 0.018 },
+  banyo: { kind: "tile", size: 0.5 },
+  lab: { kind: "tile", size: 0.5 },
+  gorusme: { kind: "weave", size: 1.0, vary: 0.016 },
+};
+
+export const PANELS = { bay: 1.2, reveal: 0.026, depth: 0.014, base: 0.1, dado: 1.0, top: 2.66, crown: 2.8 };
+
+export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.6, clear: 0.7 };
+
+export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07 };
+
 export const ROOM_LINE = { inset: 0.03, width: 0.03, height: 0.02, doorGap: 0.12 };
 
 export const GLOW = {
@@ -154,7 +277,7 @@ export const ITEM = {
   chrome: "#d6dce4",
   dark: "#2c3546",
   ink: "#1f2633",
-  screen: "#16202e",
+  screen: DERIVED.screenDeep,
   cushion: "#8f9cb4",
   cushionDeep: "#6f7e98",
   fabric: "#b8c2d3",
@@ -166,18 +289,18 @@ export const ITEM = {
   leafLight: "#8cc5a0",
   soil: "#6b5a4a",
   pot: "#f1f3f6",
-  glow: "#59d6e8",
-  glowSoft: "#a8ecf5",
+  glow: DERIVED.cyanGlow,
+  glowSoft: DERIVED.cyanSoft,
   warm: "#ffd9a8",
-  amber: "#ffb347",
-  coral: "#ff9b73",
-  rose: "#f27e9a",
-  violet: "#9b8cf2",
-  lime: "#9be07a",
-  sky: "#7fb8ff",
-  red: "#ef5b5b",
-  green: "#47c97e",
-  yellow: "#ffd45c",
+  amber: BRAND.warning,
+  coral: DERIVED.coralPink,
+  rose: BRAND.pink,
+  violet: BRAND.violet,
+  lime: DERIVED.mint,
+  sky: DERIVED.periwinkle,
+  red: DERIVED.red,
+  green: BRAND.success,
+  yellow: BRAND.warning,
   glass: "#bfe3ff",
   obsidian: "#15171c",
   stone: "#d7dbe1",

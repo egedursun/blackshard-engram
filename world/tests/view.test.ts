@@ -8,6 +8,7 @@ describe("dev framings", () => {
     expect(parseView("?view=corridor:2", false).focus).toEqual({ kind: "corridor", id: "2" });
     expect(parseView("?view=item:", false).focus).toBeNull();
     expect(parseView("?view=item:tezgah%231", false).focus).toEqual({ kind: "item", id: "tezgah#1" });
+    expect(parseView("?view=area:-2,4,3,9,1.5,-1.1", false).focus).toEqual({ kind: "area", id: "-2,4,3,9,1.5,-1.1" });
     expect(parseView("?view=house", false).view).toBe("house");
     expect(parseView("", false).view).toBe("follow");
   });

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ASIDE, SEAT_HEIGHT, seatExtra, stool } from "./furniture";
-import { C, G, M, block, group, mat, put, shared } from "./kit";
+import { C, G, M, blades, block, blooms, foliage, group, mat, planterPot, put, shared } from "./kit";
 import { toLocal } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 import { TONES } from "../scene/theme";
@@ -41,32 +41,15 @@ function seat(): THREE.Group {
 }
 
 function bush(parent: THREE.Object3D, x: number, z: number, y: number, r: number, seed: number, deep = false): void {
-  const a = M.leaf();
-  const b = M.leafDeep();
-  const light = P.grass();
-  put(parent, G.ico(r, 1), deep ? b : a, [x, y + r * 0.85, z], { name: "plant" });
-  for (let i = 0; i < 4; i++) {
-    const ang = seed * 1.3 + (i / 4) * Math.PI * 2;
-    const rr = r * 0.62;
-    const s = r * (0.55 + 0.08 * Math.sin(seed + i));
-    put(parent, G.ico(s, 1), i % 2 ? b : light, [x + Math.cos(ang) * (r - s) * 0.9, y + s * 0.9 + rr * 0.15, z + Math.sin(ang) * (r - s) * 0.9], { name: "plant" });
-  }
+  foliage(parent, [x, y, z], r * 2, seed + (deep ? 1 : 0));
 }
 
 function grass(parent: THREE.Object3D, x: number, z: number, y: number, h: number, seed: number): void {
-  const m = P.grass();
-  for (let i = 0; i < 5; i++) {
-    const a = seed + (i / 5) * Math.PI * 2;
-    put(parent, G.cone(0.018, h * (0.75 + 0.25 * Math.sin(seed * 3 + i)), 6), m, [x + Math.cos(a) * 0.03, y + h * 0.4, z + Math.sin(a) * 0.03], { rot: [Math.sin(a) * 0.25, 0, Math.cos(a) * 0.25], name: "plant" });
-  }
+  blades(parent, [x, y, z], h, 0.06, seed, { tones: [P.grass(), M.leaf()] });
 }
 
 function flowers(parent: THREE.Object3D, x: number, z: number, y: number, spread: number, seed: number, n = 5): void {
-  for (let i = 0; i < n; i++) {
-    const a = seed * 2.1 + i * 2.4;
-    const r = spread * (0.3 + 0.7 * ((i * 37 + seed * 11) % 10) / 10);
-    put(parent, G.sphere(0.028, 10, 8), flowerColors[(i + seed) % flowerColors.length](), [x + Math.cos(a) * r, y + 0.03 + 0.02 * (i % 2), z + Math.sin(a) * r], { name: "plant.flower" });
-  }
+  blooms(parent, [x, y - 0.1, z], spread, n, seed, flowerColors.map((f) => f()), 0.12);
 }
 
 function buildChess(s: Size): THREE.Group {
@@ -451,44 +434,12 @@ const LEAF_TINTS = TONES.corridor.leaves;
 
 function buildSaksi(s: Size): THREE.Group {
   const g = seat();
-  const R = Math.min(s.w, s.d) / 2 - 0.005;
+  const side = Math.min(s.w, s.d) - 0.01;
   const potH = 0.34;
-  const pot = put(g, G.lathe(`saksi.pot.${R.toFixed(3)}`, [[0, 0], [R * 0.72, 0], [R * 0.86, potH * 0.5], [R * 0.95, potH - 0.03], [R, potH - 0.02], [R, potH], [R * 0.88, potH], [R * 0.88, potH - 0.07], [0, potH - 0.07]], 28), P.tint(), [0, 0, 0], { name: "saksi.pot" });
-  pot.userData.tints = POT_TINTS;
-  put(g, G.cyl(R * 0.87, R * 0.87, 0.01, 24), P.soil(), [0, potH - 0.04, 0], { name: "saksi.soil" });
-  const leaf = P.tint();
-  const top = potH - 0.03;
-  if (s.variant === 0) {
-    const r = R * 0.62;
-    const parts: [number, number, number, number][] = [
-      [0, top + r * 1.1, 0, r * 1.05],
-      [R - r * 0.75 - 0.01, top + r * 0.75, 0, r * 0.75],
-      [-(R - r * 0.75 - 0.01), top + r * 0.8, 0.02, r * 0.75],
-      [0.02, top + r * 0.85, R - r * 0.75 - 0.01, r * 0.75],
-      [-0.01, top + r * 0.75, -(R - r * 0.75 - 0.01), r * 0.75],
-      [0.01, top + r * 1.9, -0.01, r * 0.7],
-    ];
-    parts.forEach(([x, y, z, rr], i) => {
-      const m = put(g, G.ico(rr, 1), leaf, [x, y, z], { name: "plant" });
-      m.userData.tints = i % 2 ? LEAF_TINTS : [...LEAF_TINTS].reverse();
-    });
-  } else {
-    const stem = M.leafDeep();
-    put(g, G.cyl(0.01, 0.014, 0.42, 8), stem, [0, top + 0.21, 0], { name: "plant.stem" });
-    const n = 9;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + i * 0.4;
-      const h = top + 0.16 + (i / n) * 0.42;
-      const tilt = 0.9 - (i / n) * 0.5;
-      const len = Math.min(0.24 - (i / n) * 0.08, (R - 0.03) / Math.sin(tilt));
-      const reach = Math.sin(tilt) * len * 0.5;
-      const m = put(g, G.sphere(1, 12, 8), leaf, [Math.cos(a) * reach, h + Math.cos(tilt) * len * 0.5, Math.sin(a) * reach], { scale: [0.035, len / 2, 0.012], name: "plant.leaf" });
-      m.rotation.order = "YXZ";
-      m.rotation.set(0, Math.PI / 2 - a, 0);
-      m.rotateX(tilt);
-      m.userData.tints = i % 2 ? LEAF_TINTS : [...LEAF_TINTS].reverse();
-    }
-  }
+  const top = planterPot(g, side, potH, side, P.tint(), { name: "saksi.pot", tints: POT_TINTS });
+  const tints = [LEAF_TINTS, [...LEAF_TINTS].reverse()];
+  if (s.variant === 0) foliage(g, [0, top - 0.02, 0], side * 1.02, 2, { tones: [P.tint()], tints });
+  else blades(g, [0, top, 0], 0.5, side * 0.45, 3, { tones: [P.tint()], tints });
   return g;
 }
 

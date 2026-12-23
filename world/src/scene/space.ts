@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { houseBounds, type Side } from "../house";
 import { SKY_PERIOD } from "../layout";
+import { BRAND, GEM } from "./theme";
 
 export const SKY_RADIUS = 60;
 export const PLANET_RADIUS = 2.2;
@@ -17,17 +18,19 @@ export const MOON_AT = new THREE.Vector3(12.5, -6.75, -9);
 export const SUN = new THREE.Vector3(-15, 36, 21).normalize();
 export const OUTSIDE_EDGE = new THREE.Vector2(bounds[0], bounds[1]);
 
+const tone = (hex: string, k: number) => new THREE.Color(hex).multiplyScalar(k);
+
 export const SKY_COLORS = {
-  deep: new THREE.Color(0.005, 0.008, 0.024),
-  high: new THREE.Color(0.014, 0.022, 0.056),
-  nebulaA: new THREE.Color(0.11, 0.06, 0.2),
-  nebulaB: new THREE.Color(0.03, 0.1, 0.16),
-  ocean: new THREE.Color(0.14, 0.33, 0.6),
-  shallow: new THREE.Color(0.52, 0.76, 0.92),
-  cloud: new THREE.Color(0.92, 0.96, 1.0),
-  night: new THREE.Color(0.012, 0.02, 0.05),
-  air: new THREE.Color(0.32, 0.58, 1.0),
-  moon: new THREE.Color(0.62, 0.64, 0.7),
+  deep: new THREE.Color(0.005, 0.007, 0.022),
+  high: new THREE.Color(0.012, 0.016, 0.05),
+  nebulaA: tone(BRAND.violet, 0.16),
+  nebulaB: tone(GEM.sea, 0.5),
+  ocean: tone(GEM.indigo, 1.6).lerp(tone(GEM.teal, 0.9), 0.45),
+  shallow: tone(GEM.sea, 1.0).lerp(tone(GEM.ice, 0.8), 0.25),
+  cloud: new THREE.Color(0.86, 0.9, 0.96),
+  night: new THREE.Color(0.008, 0.012, 0.035),
+  air: tone(BRAND.cyan, 0.85).lerp(tone(BRAND.violet, 0.9), 0.3),
+  moon: new THREE.Color(0.55, 0.56, 0.62),
 };
 
 export type Opening = { side: Side; a: number; b: number; y0: number; y1: number };
@@ -186,8 +189,8 @@ void main() {
   float bands = fbm3(vec3(n.x * 1.6, n.y * 7.0 + warp * 1.4, n.z * 1.6) * 1.3);
   vec3 surf = mix(uOcean, uShallow, smoothstep(0.3, 0.75, bands));
   float clouds = smoothstep(0.55, 0.78, fbm3(n * 4.5 + vec3(2.0, 0.0, 5.0)));
-  surf = mix(surf, uCloud, clouds * 0.75);
-  vec3 col = mix(uNight, surf * (0.08 + 1.0 * clamp(lam, 0.0, 1.0)), day);
+  surf = mix(surf, uCloud, clouds * 0.6);
+  vec3 col = mix(uNight, surf * (0.06 + 0.82 * pow(clamp(lam, 0.0, 1.0), 0.85)), day);
   float facing = clamp(normalize(vView).z, 0.0, 1.0);
   float rim = pow(1.0 - facing, 2.6);
   col += uAir * rim * (0.12 + 0.8 * day);

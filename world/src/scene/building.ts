@@ -5,8 +5,10 @@ import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
 import { LEDGE, buildExterior, type Exterior } from "./exterior";
 import { buildSpace, type Opening, type Space } from "./space";
+import { materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
-import { FLOORS, FLOOR_CHECKER, GLOW, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_TONES, STRUCTURE, type Quality } from "./theme";
+import { G, markGeometry } from "../items/kit";
+import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, type FloorPattern, type Quality } from "./theme";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -22,6 +24,7 @@ export const DOOR_GAP = 0.02;
 export const DOUBLE_DOOR = 1.2;
 export const CUT_STRIP_W = 0.03;
 export const NO_CONTACT = new Set(["glass_wall"]);
+export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
 
 export const INNER: Box = [0, 0, 45.74, 31.32];
 
@@ -233,12 +236,24 @@ class Collector {
     for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal") g.deleteAttribute(name);
     if (rotY) g.rotateY(rotY);
     g.translate(x, y, z);
-    const list = this.lists.get(material) ?? [];
+    const cls = materialClass(material);
+    if (cls) {
+      const c = (material as THREE.MeshStandardMaterial).color;
+      const n = g.attributes.position.count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
+    const key = cls ?? material;
+    const list = this.lists.get(key) ?? [];
     list.push(g);
-    this.lists.set(material, list);
+    this.lists.set(key, list);
   }
   box(material: THREE.Material, b: Box, y0: number, y1: number): void {
     this.add(material, new THREE.BoxGeometry(b[2] - b[0], y1 - y0, b[3] - b[1]), (b[0] + b[2]) / 2, (y0 + y1) / 2, (b[1] + b[3]) / 2);
+  }
+  bevel(material: THREE.Material, b: Box, y0: number, y1: number, r?: number): void {
+    this.add(material, G.bev(b[2] - b[0], y1 - y0, b[3] - b[1], r), (b[0] + b[2]) / 2, (y0 + y1) / 2, (b[1] + b[3]) / 2);
   }
   meshes(name: string, shadow = true): THREE.Mesh[] {
     return [...this.lists.entries()].map(([m, list]) => {
@@ -267,11 +282,13 @@ function roundedRect(w: number, d: number, r: number, depth: number): THREE.Extr
   return g;
 }
 
-type FloorRect = { box: Box; color: string; origin: [number, number] };
+type FloorRect = { box: Box; color: string; origin: [number, number]; pattern: FloorPattern };
+
+const BASE_TILE: FloorPattern = { kind: "tile", size: TILE };
 
 export function floorRects(): FloorRect[] {
-  const rooms = Object.entries(house.rooms).map(([id, r]): FloorRect => ({ box: [r.x, r.y, r.x + r.w, r.y + r.h], color: ROOM_TINTS[id], origin: [r.x, r.y] }));
-  const corridors = corridorRects().map((b): FloorRect => ({ box: b, color: ROOM_TINTS.koridor, origin: [0, 0] }));
+  const rooms = Object.entries(house.rooms).map(([id, r]): FloorRect => ({ box: [r.x, r.y, r.x + r.w, r.y + r.h], color: ROOM_TINTS[id], origin: [r.x, r.y], pattern: FLOOR_PATTERNS[id] ?? BASE_TILE }));
+  const corridors = corridorRects().map((b): FloorRect => ({ box: b, color: ROOM_TINTS.koridor, origin: [0, 0], pattern: BASE_TILE }));
   return [...rooms, ...corridors];
 }
 
@@ -355,6 +372,17 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     return m;
   };
 
+  const sconceMats = new Map<string, THREE.Material>();
+  const sconceMat = (room: string) => {
+    let m = sconceMats.get(room);
+    if (!m) {
+      const color = ROOM_ACCENT[room] ?? COLORS.strip;
+      m = std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: SCONCE.glow });
+      sconceMats.set(room, m);
+    }
+    return m;
+  };
+
   const bounds = houseBounds();
   const hull = hullBox();
   const solid = new Collector();
@@ -370,12 +398,19 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   tops.add(deckMat, roundedRect(hw - 0.08, hd - 0.08, 0.46, 0.05), (hull[0] + hull[2]) / 2, -0.07, (hull[1] + hull[3]) / 2);
   solid.box(slabMat, bounds, -0.07, -0.004);
   const lightStep = 1.6;
-  for (let x = hull[0] + 1.2; x < hull[2] - 1.1; x += lightStep) {
-    glow.box(hullLight, [x - 0.12, hull[3] - 0.004, x + 0.12, hull[3] + 0.008], -0.3, -0.26);
-  }
   for (let z = hull[1] + 1.2; z < hull[3] - 1.1; z += lightStep) {
     glow.box(hullLight, [hull[2] - 0.004, z - 0.12, hull[2] + 0.008, z + 0.12], -0.3, -0.26);
   }
+  const markX = (hull[0] + hull[2]) / 2;
+  for (let x = hull[0] + 1.2; x < hull[2] - 1.1; x += lightStep) {
+    if (Math.abs(x - markX) < HULL_MARK.clear) continue;
+    glow.box(hullLight, [x - 0.12, hull[3] - 0.004, x + 0.12, hull[3] + 0.008], -0.3, -0.26);
+  }
+  const mark = new THREE.Mesh(markGeometry(HULL_MARK.height), new THREE.MeshBasicMaterial({ vertexColors: true }));
+  mark.name = "glow.brand";
+  mark.position.set(markX, HULL_MARK.y, hull[3] + 0.012);
+  group.add(mark);
+  solid.bevel(frameMat, [markX - HULL_MARK.plate / 2, hull[3] - 0.004, markX + HULL_MARK.plate / 2, hull[3] + 0.008], HULL_MARK.y - HULL_MARK.height * 0.62, HULL_MARK.y + HULL_MARK.height * 0.62, 0.004);
   solid.box(trimMat, [hull[0] + 0.5, hull[3] - 0.002, hull[2] - 0.5, hull[3] + 0.006], -0.13, -0.115);
   solid.box(trimMat, [hull[2] - 0.002, hull[1] + 0.5, hull[2] + 0.006, hull[3] - 0.5], -0.13, -0.115);
 
@@ -385,22 +420,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   gap.receiveShadow = true;
   group.add(gap);
 
-  const rects = floorRects();
   const tiles: { x0: number; y0: number; x1: number; y1: number; color: string }[] = [];
-  for (const r of rects) {
-    const ox = r.origin[0];
-    const oy = r.origin[1];
-    const i0 = Math.floor((r.box[0] - ox) / TILE + 1e-6);
-    const j0 = Math.floor((r.box[1] - oy) / TILE + 1e-6);
-    for (let j = j0; oy + j * TILE < r.box[3] - 1e-6; j++)
-      for (let i = i0; ox + i * TILE < r.box[2] - 1e-6; i++) {
-        const x0 = Math.max(ox + i * TILE, r.box[0]);
-        const y0 = Math.max(oy + j * TILE, r.box[1]);
-        const x1 = Math.min(ox + (i + 1) * TILE, r.box[2]);
-        const y1 = Math.min(oy + (j + 1) * TILE, r.box[3]);
-        if (x1 - x0 > 0.02 && y1 - y0 > 0.02) tiles.push({ x0, y0, x1, y1, color: (i + j) % 2 ? r.color : shade(r.color, FLOOR_CHECKER) });
-      }
-  }
+  for (const r of floorRects()) for (const t of floorTiles(r)) tiles.push(t);
   const tileGeo = new THREE.BoxGeometry(1, 0.02, 1);
   tileGeo.translate(0, -0.01, 0);
   const tileMesh = new THREE.InstancedMesh(tileGeo, tileMat, tiles.length);
@@ -472,9 +493,66 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     if (s1 > cur) segs.push([cur, s1]);
     for (const [a, b] of segs) strip(a, b, 0, 0.08, 0.02, baseMat);
     strip(s0 + 0.05, s1 - 0.05, FULL_WALL_HEIGHT - 0.24, FULL_WALL_HEIGHT - 0.215, 0.02, stripMat, glow);
-    for (let a = Math.ceil((s0 + 0.6) / 1.2) * 1.2; a < s1 - 0.1; a += 1.2) {
-      if (inOpen(a)) continue;
-      strip(a - 0.006, a + 0.006, 0.1, FULL_WALL_HEIGHT - 0.3, 0.006, seamMat);
+    const panel = (a: number, b: number, y0: number, y1: number) => {
+      if (b - a < 0.12 || y1 - y0 < 0.08) return;
+      const bx: Box = along ? [a, face, b, face + PANELS.depth] : [face, a, face + PANELS.depth, b];
+      solid.bevel(wallMat, bx, y0, y1, 0.006);
+    };
+    const R = PANELS.reveal / 2;
+    strip(s0, s1, PANELS.top + R, PANELS.top + R + 0.004, 0.004, seamMat);
+    strip(s0, s1, PANELS.crown, PANELS.crown + 0.035, 0.026, wallMat);
+    strip(s0, s1, PANELS.crown - 0.006, PANELS.crown, 0.012, seamMat);
+    const edges = [s0];
+    for (let a = Math.ceil((s0 + 0.3) / PANELS.bay) * PANELS.bay; a < s1 - 0.3; a += PANELS.bay) edges.push(a);
+    edges.push(s1);
+    const sconceAt: number[] = [];
+    for (let k = 0; k + 1 < edges.length; k++) {
+      const a = edges[k] + R;
+      const b = edges[k + 1] - R;
+      const hit = open.filter((o) => o.b > a - 0.05 && o.a < b + 0.05);
+      if (k > 0 && !inOpen(edges[k])) strip(edges[k] - 0.006, edges[k] + 0.006, PANELS.base, PANELS.top, 0.004, seamMat);
+      if (!hit.length) {
+        panel(a, b, PANELS.base + R, PANELS.dado - R);
+        panel(a, b, PANELS.dado + R, PANELS.top - R);
+        strip(a, b, PANELS.dado - 0.005, PANELS.dado + 0.005, 0.004, seamMat);
+        if (k % SCONCE.every === 1) sconceAt.push((a + b) / 2);
+        continue;
+      }
+      let cur = a;
+      for (const o of hit.sort((p, q) => p.a - q.a)) {
+        const oa = Math.max(o.a - 0.06, a);
+        const ob = Math.min(o.b + 0.06, b);
+        if (isGlassWall(o.side, o.a, o.b)) {
+          if (oa - cur > 0.12) {
+            panel(cur, oa, PANELS.base + R, PANELS.dado - R);
+            panel(cur, oa, PANELS.dado + R, PANELS.top - R);
+          }
+        } else {
+          if (oa - cur > 0.12) {
+            panel(cur, oa, PANELS.base + R, PANELS.dado - R);
+            panel(cur, oa, PANELS.dado + R, PANELS.top - R);
+          }
+          panel(oa, ob, PANELS.base + R, WINDOW_SILL - 0.08);
+          panel(oa, ob, WINDOW_HEAD + 0.05, PANELS.top - R);
+        }
+        cur = ob;
+      }
+      if (b - cur > 0.12) {
+        panel(cur, b, PANELS.base + R, PANELS.dado - R);
+        panel(cur, b, PANELS.dado + R, PANELS.top - R);
+      }
+    }
+    for (const a of sconceAt) {
+      const at = along ? { x: a, y: face + 0.3 } : { x: face + 0.3, y: a };
+      const room = roomOf(at.x, at.y);
+      if (room === "koridor" && !ROOM_ACCENT.koridor) continue;
+      const near = house.items.some((i) => (along ? i.box[1] < face + SCONCE.clear && i.box[0] < a + 0.3 && i.box[2] > a - 0.3 : i.box[0] < face + SCONCE.clear && i.box[1] < a + 0.3 && i.box[3] > a - 0.3));
+      if (near) continue;
+      const d = PANELS.depth;
+      const housing: Box = along ? [a - SCONCE.w, face + d, a + SCONCE.w, face + d + SCONCE.depth] : [face + d, a - SCONCE.w, face + d + SCONCE.depth, a + SCONCE.w];
+      solid.bevel(frameMat, housing, SCONCE.y, SCONCE.y + SCONCE.h, 0.008);
+      const lens: Box = along ? [a - SCONCE.w * 0.45, face + d + SCONCE.depth, a + SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004] : [face + d + SCONCE.depth, a - SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004, a + SCONCE.w * 0.45];
+      glow.box(sconceMat(room), lens, SCONCE.y + 0.03, SCONCE.y + SCONCE.h - 0.03);
     }
     const mid3 = along ? (wall.box[1] + wall.box[3]) / 2 : (wall.box[0] + wall.box[2]) / 2;
     for (const o of open) {
@@ -531,8 +609,20 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       flat.add(rugMat(r.color), roundedRect(w - 0.16, d - 0.16, r.radius - 0.08, 0.004), cx, 0.0125, cz);
       continue;
     }
-    flat.add(rugMat(r.color), roundedRect(w, d, r.radius, 0.006), cx, 0.002, cz);
-    flat.add(rugMat(r.inner), roundedRect(w - 0.26, d - 0.26, Math.max(r.radius - 0.1, 0.04), 0.006), cx, 0.0045, cz);
+    const rr = Math.min(r.radius, RUG_STYLE.radius);
+    flat.add(rugMat(r.color), roundedRect(w, d, rr, 0.006), cx, 0.002, cz);
+    flat.add(rugMat(r.inner), roundedRect(w - 0.26, d - 0.26, rr * 0.6, 0.006), cx, 0.0045, cz);
+    const room = roomOf(cx, cz);
+    if (r.kind === "rug") {
+      const iw = w - RUG_STYLE.inlayInset * 2;
+      const id = d - RUG_STYLE.inlayInset * 2;
+      const t = RUG_STYLE.inlay;
+      const line = rugMat(ROOM_ACCENT[room] ?? COLORS.strip);
+      flat.box(line, [cx - iw / 2, cz - id / 2, cx + iw / 2, cz - id / 2 + t], 0.0062, 0.0072);
+      flat.box(line, [cx - iw / 2, cz + id / 2 - t, cx + iw / 2, cz + id / 2], 0.0062, 0.0072);
+      flat.box(line, [cx - iw / 2, cz - id / 2 + t, cx - iw / 2 + t, cz + id / 2 - t], 0.0062, 0.0072);
+      flat.box(line, [cx + iw / 2 - t, cz - id / 2 + t, cx + iw / 2, cz + id / 2 - t], 0.0062, 0.0072);
+    }
   }
 
   const preset = QUALITY_PRESETS[quality];
@@ -545,45 +635,50 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   }
 
   const doorMat = std(COLORS.door, 0.45);
-  const stripMats = new Map<string, THREE.Material>();
-  const accentMat = (room: string, strength: number) => {
-    const color = ROOM_ACCENT[room] ?? COLORS.doorStrip;
-    const key = `${color}|${strength}`;
-    let m = stripMats.get(key);
-    if (!m) {
-      m = std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: strength });
-      stripMats.set(key, m);
-    }
-    return m;
-  };
   const infos = doorInfos();
   const leaves = doorLeaves();
   const open = infos.map(() => 0);
-  const leafMeshes = leaves.map((l) => {
-    const w = l.closed[2] - l.closed[0];
-    const d = l.closed[3] - l.closed[1];
-    const g = new THREE.Group();
-    g.name = "door.leaf";
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(w, CUT_WALL_HEIGHT - 0.03, d), doorMat);
-    panel.position.y = (CUT_WALL_HEIGHT - 0.03) / 2;
-    panel.castShadow = panel.receiveShadow = true;
-    const horizontalLeaf = w > d;
-    const line = new THREE.Mesh(horizontalLeaf ? new THREE.BoxGeometry(w - 0.06, 0.012, d + 0.004) : new THREE.BoxGeometry(w + 0.004, 0.012, d - 0.06), accentMat(infos[l.door].room, GLOW.door));
-    line.position.y = CUT_WALL_HEIGHT - 0.09;
-    g.add(panel, line);
-    g.position.set((l.closed[0] + l.closed[2]) / 2, 0, (l.closed[1] + l.closed[3]) / 2);
-    group.add(g);
-    return g;
-  });
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const white = new Float32Array(unit.attributes.position.count * 3).fill(1);
+  const tinted = unit.clone();
+  tinted.setAttribute("color", new THREE.BufferAttribute(white, 3));
+  const lineProto = std(COLORS.doorStrip, 0.4, { emissive: new THREE.Color(COLORS.doorStrip), emissiveIntensity: GLOW.door });
+  const panels = new THREE.InstancedMesh(unit, doorMat, leaves.length);
+  panels.name = "door.leaf";
+  panels.castShadow = panels.receiveShadow = true;
+  const lines = new THREE.InstancedMesh(tinted, materialClass(lineProto) ?? lineProto, leaves.length * 2);
+  lines.name = "door.line";
+  const leafSize = leaves.map((l) => ({ w: l.closed[2] - l.closed[0], d: l.closed[3] - l.closed[1] }));
+  const tint = new THREE.Color();
+  leaves.forEach((l, k) => lines.setColorAt(k * 2, tint.set(ROOM_ACCENT[infos[l.door].room] ?? COLORS.doorStrip)));
+  leaves.forEach((l, k) => lines.setColorAt(k * 2 + 1, tint.set(ROOM_ACCENT[infos[l.door].room] ?? COLORS.doorStrip)));
+  group.add(panels, lines);
+  const mtx = new THREE.Matrix4();
+  const rot = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const scl = new THREE.Vector3();
+  const H = CUT_WALL_HEIGHT - 0.03;
 
-  const place = () =>
+  const place = () => {
     leaves.forEach((l, k) => {
       const shift = l.dir * l.travel * smoothstep(open[l.door]) * 0.98;
       const cx = (l.closed[0] + l.closed[2]) / 2;
       const cz = (l.closed[1] + l.closed[3]) / 2;
       const hz = infos[l.door].horizontal;
-      leafMeshes[k].position.set(cx + (hz ? shift : 0), 0, cz + (hz ? 0 : shift));
+      const x = cx + (hz ? shift : 0);
+      const z = cz + (hz ? 0 : shift);
+      const { w, d } = leafSize[k];
+      const along = w > d;
+      panels.setMatrixAt(k, mtx.compose(pos.set(x, H / 2, z), rot, scl.set(w, H, d)));
+      panels.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, H + 0.004, z), rot, scl.set(along ? w - 0.012 : d + 0.012, 0.008, along ? d + 0.012 : w - 0.012).set(along ? w - 0.012 : w + 0.012, 0.008, along ? d + 0.012 : d - 0.012)));
+      lines.setMatrixAt(k * 2, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.09, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.012, along ? d + 0.004 : d - 0.06)));
+      lines.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.2, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.004, along ? d + 0.004 : d - 0.06)));
     });
+    panels.instanceMatrix.needsUpdate = true;
+    lines.instanceMatrix.needsUpdate = true;
+    panels.computeBoundingSphere();
+    lines.computeBoundingSphere();
+  };
   place();
 
   return {
@@ -615,4 +710,55 @@ function shade(hex: string, amount: number): string {
   col.getHSL(hsl);
   col.setHSL(hsl.h, hsl.s, Math.min(1, Math.max(0, hsl.l + amount)));
   return `#${col.getHexString()}`;
+}
+
+function hash2(i: number, j: number): number {
+  const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function floorTiles(r: FloorRect): { x0: number; y0: number; x1: number; y1: number; color: string }[] {
+  const out: { x0: number; y0: number; x1: number; y1: number; color: string }[] = [];
+  const [ox, oy] = r.origin;
+  const p = r.pattern;
+  const push = (x0: number, y0: number, x1: number, y1: number, color: string) => {
+    const a = Math.max(x0, r.box[0]);
+    const b = Math.max(y0, r.box[1]);
+    const c = Math.min(x1, r.box[2]);
+    const d = Math.min(y1, r.box[3]);
+    if (c - a > 0.02 && d - b > 0.02) out.push({ x0: a, y0: b, x1: c, y1: d, color });
+  };
+  const i0 = Math.floor((r.box[0] - ox) / p.size + 1e-6);
+  const j0 = Math.floor((r.box[1] - oy) / p.size + 1e-6);
+  if (p.kind === "plank") {
+    const len = p.length ?? p.size * 6;
+    for (let j = j0; oy + j * p.size < r.box[3] - 1e-6; j++) {
+      const shift = ((j * 3) % 5) * (len / 5);
+      for (let i = Math.floor((r.box[0] - ox - shift) / len) - 1; ox + shift + i * len < r.box[2] - 1e-6; i++) {
+        const x0 = ox + shift + i * len;
+        push(x0, oy + j * p.size, x0 + len, oy + (j + 1) * p.size, shade(r.color, ((hash2(i, j) - 0.5) * 2 * (p.vary ?? 0.02))));
+      }
+    }
+    return out;
+  }
+  for (let j = j0; oy + j * p.size < r.box[3] - 1e-6; j++)
+    for (let i = i0; ox + i * p.size < r.box[2] - 1e-6; i++) {
+      const x0 = ox + i * p.size;
+      const y0 = oy + j * p.size;
+      if (p.kind === "weave") {
+        const h = p.size / 2;
+        const flip = (i + j) % 2 === 0;
+        const tone = (k: number) => shade(r.color, (flip ? FLOOR_CHECKER * 1.1 : 0) + (hash2(i * 2 + k, j) - 0.5) * (p.vary ?? 0.02));
+        if (flip) {
+          push(x0, y0, x0 + p.size, y0 + h, tone(0));
+          push(x0, y0 + h, x0 + p.size, y0 + p.size, tone(1));
+        } else {
+          push(x0, y0, x0 + h, y0 + p.size, tone(0));
+          push(x0 + h, y0, x0 + p.size, y0 + p.size, tone(1));
+        }
+        continue;
+      }
+      push(x0, y0, x0 + p.size, y0 + p.size, (i + j) % 2 ? r.color : shade(r.color, FLOOR_CHECKER));
+    }
+  return out;
 }
