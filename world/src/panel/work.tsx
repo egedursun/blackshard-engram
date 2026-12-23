@@ -7,7 +7,7 @@ import { ArtifactCard, artifactOf, type Artifact } from "../ui/chat/artifact";
 import { ChatImage, FileCard } from "../ui/chat/media";
 import { Trace, type TraceStep } from "../ui/chat/trace";
 import { cn } from "../ui/utils";
-import { named, toolName } from "../names";
+import { humanTool } from "../presence/human";
 import { took } from "../life/format";
 import { useController, usePanel } from "./hooks";
 
@@ -104,7 +104,7 @@ export const AgentWork = memo(function AgentWork({ job, live, children }: { job:
       (records ?? []).map((r) => ({
         id: r.id,
         name: r.name,
-        title: named(toolName(r.name), lang, r.name),
+        title: humanTool(r.name, lang),
         status: r.status,
         took: r.ended_at === null ? null : took(r.started_at, r.ended_at, lang),
         input: r.input,

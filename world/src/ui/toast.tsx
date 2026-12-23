@@ -83,8 +83,8 @@ function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) =
 
 export function Toaster({ items, onDismiss, label, className }: { items: ToastItem[]; onDismiss: (id: number) => void; label: string; className?: string }) {
   return (
-    <section aria-label={label} className={cn("pointer-events-none", className)}>
-      <ol role="status" aria-live="polite" className="flex flex-col gap-2">
+    <section aria-label={label} aria-live="polite" className={cn("pointer-events-none", className)}>
+      <ol className="flex flex-col gap-2">
         {items.map((item) => (
           <Toast key={item.id} item={item} onDismiss={onDismiss} />
         ))}

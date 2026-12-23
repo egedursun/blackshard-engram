@@ -65,7 +65,7 @@ export function FileCard({ url, name, size, mime, note, className }: { url?: str
   const Icon = iconOf(name, mime);
   const meta = [extOf(name), size ? formatBytes(size, lang) : null, note].filter(Boolean).join(" · ");
   return (
-    <span data-file-card data-file="document" className={cn("my-2 flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70", className)}>
+    <span data-file-card data-attachment-card data-file="document" className={cn("my-2 flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70", className)}>
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
         <Icon className="size-4" aria-hidden="true" />
       </span>
@@ -167,7 +167,7 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
   const t = useUi();
   const lang = useLang();
   return (
-    <span data-drawing className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
+    <span data-drawing data-attachment-card className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <span className="flex items-center gap-2.5 px-3 py-2">
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-pink/25 to-brand-violet/20 text-brand-pink ring-1 ring-inset ring-brand-pink/25">
           <Brush className="size-3.5" aria-hidden="true" />
@@ -204,7 +204,7 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
   const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
   const title = name.replace(/\.[a-z0-9]+$/i, "");
   return (
-    <span data-song data-file="audio" className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
+    <span data-song data-attachment-card data-file="audio" className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
       <audio
         ref={ref}
         src={url}

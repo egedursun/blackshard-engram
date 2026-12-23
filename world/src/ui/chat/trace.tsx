@@ -61,7 +61,7 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
   const body = full ?? { input: step.input, result: step.result };
   const Icon = step.icon ?? Wrench;
   return (
-    <li data-trace-step={step.name} data-state={step.status} className="relative">
+    <li data-trace-step={step.name} data-tool={step.name} data-tool-status={step.status} data-state={step.status} className="relative">
       <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
         <button
           type="button"
@@ -74,7 +74,6 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
           </span>
           <span className="min-w-0 flex-1 truncate text-foreground/85">
             {step.title}
-            <code className="ml-1.5 font-mono text-[11px] text-muted-foreground">{step.name}</code>
           </span>
           {step.took && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{step.took}</span>}
           {running ? (
@@ -106,7 +105,7 @@ export function Trace({ steps, live, load, error }: { steps: TraceStep[]; live: 
   const title = running ? running.title : live ? t.trace.working : t.trace.worked;
   const detail = [t.trace.steps(steps.length), failed ? t.trace.errors(failed) : null].filter(Boolean).join(" · ");
   return (
-    <div data-trace className="rounded-xl bg-background/25 ring-1 ring-inset ring-border/60">
+    <div data-trace data-tool-trace className="rounded-xl bg-background/25 ring-1 ring-inset ring-border/60">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -122,8 +121,8 @@ export function Trace({ steps, live, load, error }: { steps: TraceStep[]; live: 
         </span>
         <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
       </button>
-      {open && steps.length > 0 && (
-        <ol className="relative space-y-2 border-t border-border/50 px-3 py-3">
+      {steps.length > 0 && (
+        <ol hidden={!open} className="relative space-y-2 border-t border-border/50 px-3 py-3">
           {steps.map((s) => (
             <Step key={s.id} step={s} load={load} />
           ))}

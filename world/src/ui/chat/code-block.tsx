@@ -18,7 +18,7 @@ export function CodeBlock({ code, lang = null, wrap = false, className }: { code
           {lang}
         </span>
       )}
-      <pre data-selectable className={cn("overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin", lang && "pt-8", TEXT, wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre")}>
+      <pre data-selectable tabIndex={0} className={cn("overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin", lang && "pt-8", TEXT, wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre")}>
         <code>{lang ? <HighlightedCode code={code} lang={lang} /> : code}</code>
       </pre>
       <button

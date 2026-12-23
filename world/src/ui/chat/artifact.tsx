@@ -203,7 +203,7 @@ export function ArtifactCard({ artifact, running, loading }: { artifact: Artifac
         type="button"
         data-artifact={artifact.kind}
         onClick={() => setOpen(true)}
-        aria-label={t.artifacts.open(artifact.title)}
+        title={t.artifacts.open(artifact.title)}
         className="group flex w-full max-w-md cursor-pointer items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 text-left ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/40 hover:ring-brand-violet/35 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <KindIcon kind={artifact.kind} className="size-9" />

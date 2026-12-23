@@ -65,7 +65,8 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     render(<Trace live={false} load={load} steps={[{ id: 7, name: "web_search", title: "Web araması", status: "done", took: "3 s", input: '{"query":"ku', result: "kısa", shortened: true }]} />);
     const head = screen.getByRole("button", { name: /Worked · 1 step/ });
     expect(head.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText("Web araması")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Web araması/ })).toBeNull();
+    expect(document.querySelector('[data-tool="web_search"]')!.getAttribute("data-tool-status")).toBe("done");
     fireEvent.click(head);
     fireEvent.click(screen.getByRole("button", { name: /Web araması/ }));
     await act(async () => await Promise.resolve());
@@ -79,11 +80,11 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     expect(artifactOf("{bozuk")).toBeNull();
     expect(rowsOf('a,b\n"x, y",2')).toEqual([["a", "b"], ["x, y", "2"]]);
     const { rerender } = render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar\nCam,4200", language: null }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Open Bütçe" }));
+    fireEvent.click(screen.getByRole("button", { name: /Bütçe/ }));
     expect(screen.getByRole("dialog").querySelector("tbody td")!.textContent).toBe("Cam");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     rerender(<ArtifactCard artifact={{ title: "Sayfa", kind: "html", content: "<script>alert(1)</script><h1>x</h1>", language: null }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Open Sayfa" }));
+    fireEvent.click(screen.getByRole("button", { name: /Sayfa/ }));
     expect(document.querySelector("[data-html-preview]")!.getAttribute("sandbox")).toBe("");
   });
 });

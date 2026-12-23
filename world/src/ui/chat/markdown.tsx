@@ -37,6 +37,11 @@ function FileLink({ href, label, image }: { href: string; label: string; image: 
   return <FileCard url={file.url} name={file.name} size={file.size || undefined} mime={file.mime} note={label && label !== file.name && label.toUpperCase() !== (file.name.split(".").pop() ?? "").toUpperCase() ? label : undefined} />;
 }
 
+function TaskBox({ checked }: { checked: boolean }) {
+  const t = useUi();
+  return <input type="checkbox" checked={checked} readOnly disabled aria-label={checked ? t.markdown.done : t.markdown.todo} className="mr-1.5 size-3.5 translate-y-px accent-[var(--brand-violet)]" />;
+}
+
 function languageOf(node: ReactNode): string | null {
   const child = Children.toArray(node).find((c) => isValidElement<{ className?: string }>(c));
   const className = isValidElement<{ className?: string }>(child) ? (child.props.className ?? "") : "";
@@ -81,7 +86,7 @@ const components: Components = {
   ),
   th: ({ children }) => <th className="border-b border-border px-2 py-1.5 text-left font-medium text-foreground">{children}</th>,
   td: ({ children }) => <td className="border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,
-  input: ({ checked, type }) => (type === "checkbox" ? <input type="checkbox" checked={Boolean(checked)} readOnly disabled className="mr-1.5 size-3.5 translate-y-px accent-[var(--brand-violet)]" /> : null),
+  input: ({ checked, type }) => (type === "checkbox" ? <TaskBox checked={Boolean(checked)} /> : null),
 };
 
 const NO_FILES: readonly FileRef[] = [];
