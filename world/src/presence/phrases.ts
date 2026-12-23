@@ -129,7 +129,8 @@ export const STATES = {
   writing: { tr: "Cevap yazıyor", en: "Writing an answer" },
   approval: ACTIVITY_PHRASES.approval,
   robotsWait: { tr: "Robotlardan rapor bekliyor", en: "Waiting for the robots to report" },
-  closed: { tr: "Evren kapalı", en: "The world is closed" },
+  closed: { tr: "Kriyo kapsülünde, evren kapalı", en: "In the cryo pod while the world is closed" },
+  connecting: { tr: "Bağlanıyor…", en: "Connecting…" },
   working: { tr: "Çalışıyor", en: "Working" },
 } satisfies Record<string, Phrase>;
 

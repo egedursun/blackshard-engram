@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { Bot, ChevronDown, Footprints, GlassWater, Hand, Lock, Moon, MousePointer2, ShowerHead, Smile, Toilet, Utensils, X, type LucideIcon } from "lucide-react";
+import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, Moon, Mouse, Smile, Utensils, X, type LucideIcon } from "lucide-react";
 
 import { ShardAvatar } from "./icons";
 import { cn } from "./utils";
@@ -8,28 +8,37 @@ import { Tip } from "./tip";
 
 export const NEED_ORDER = ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] as const;
 
-const NEED_ICON: Record<string, LucideIcon> = { hunger: Utensils, thirst: GlassWater, sleep: Moon, hygiene: ShowerHead, oral: Smile, toilet: Toilet, movement: Footprints };
+const NEED_ICON: Record<string, LucideIcon | "WC"> = { hunger: Utensils, thirst: GlassWater, sleep: Moon, hygiene: Droplets, oral: Smile, toilet: "WC", movement: Footprints };
 
 export const LOW = 25;
 
 export type NeedMeter = { need: string; label: string; sentence: string; value: number };
 
-function NeedIcon({ need, value, size = "sm" }: { need: string; value: number; size?: "sm" | "md" }) {
+function Glyph({ need, className }: { need: string; className?: string }) {
   const Icon = NEED_ICON[need] ?? Smile;
+  if (Icon === "WC") return <span aria-hidden="true" className={cn("text-[9.5px] leading-none font-bold tracking-tight", className)}>WC</span>;
+  return <Icon className={className} aria-hidden="true" />;
+}
+
+function NeedIcon({ need, value, size = "sm" }: { need: string; value: number; size?: "sm" | "md" }) {
   const pct = Math.max(0, Math.min(100, value));
   const low = value < LOW;
   return (
-    <span
-      data-need={need}
-      data-low={low || undefined}
-      className={cn(
-        "relative grid shrink-0 place-items-center overflow-hidden rounded-lg bg-foreground/[0.06] ring-1 ring-inset transition-[box-shadow] duration-500",
-        size === "sm" ? "size-[26px]" : "size-8",
-        low ? "ring-brand-pink/60 shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand-pink)_16%,transparent)]" : "ring-border/80",
+    <span data-need={need} data-low={low || undefined} className="flex shrink-0 flex-col items-center gap-1">
+      <span
+        className={cn(
+          "grid place-items-center rounded-lg ring-1 ring-inset transition-[box-shadow,background-color] duration-500",
+          size === "sm" ? "size-[26px]" : "size-8",
+          low ? "bg-brand-pink/15 text-foreground ring-brand-pink/55 shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand-pink)_14%,transparent)]" : "bg-foreground/[0.06] text-foreground/90 ring-border/80",
+        )}
+      >
+        <Glyph need={need} className={size === "sm" ? "size-3.5" : "size-4"} />
+      </span>
+      {size === "sm" && (
+        <span aria-hidden="true" className="h-1 w-[22px] overflow-hidden rounded-full bg-foreground/10">
+          <span className={cn("block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none", low ? "bg-brand-pink" : "bg-gradient-to-r from-brand-violet to-brand-cyan")} style={{ width: `${pct}%` }} />
+        </span>
       )}
-    >
-      <span aria-hidden="true" className={cn("absolute inset-x-0 bottom-0 transition-[height] duration-700 ease-out motion-reduce:transition-none", low ? "bg-gradient-to-t from-brand-pink/55 to-brand-pink/25" : "bg-gradient-to-t from-brand-violet/55 to-brand-cyan/30")} style={{ height: `${pct}%` }} />
-      <Icon className={cn("relative", size === "sm" ? "size-3.5" : "size-4", low ? "text-foreground" : "text-foreground/90")} aria-hidden="true" />
     </span>
   );
 }
@@ -45,7 +54,6 @@ export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMet
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        aria-label={open ? hideLabel : showLabel}
         onClick={() => {
           if (pinned) {
             setPinned(false);
@@ -54,6 +62,7 @@ export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMet
         }}
         className="flex w-full cursor-pointer items-center gap-1.5 rounded-xl p-1 outline-none transition-colors hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring"
       >
+        <span className="sr-only">{open ? hideLabel : showLabel}</span>
         {meters.map((m) => (
           <NeedIcon key={m.need} need={m.need} value={m.value} />
         ))}
@@ -104,9 +113,9 @@ export function StatusCard({ name, doing, tone = "calm", waitingIcon = "lock", r
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13.5px] leading-5 font-semibold text-foreground">{name}</p>
-          <p role="status" aria-live="polite" className="flex min-w-0 items-start gap-1.5 text-[12.5px] leading-5 text-foreground/80">
-            {tone === "waiting" && (waitingIcon === "bot" ? <Bot className="mt-1 size-3 shrink-0 text-brand-cyan" aria-hidden="true" /> : <Lock className="mt-1 size-3 shrink-0 text-warning" aria-hidden="true" />)}
-            <span data-doing className="line-clamp-2">{doing}</span>
+          <p role="status" aria-live="polite" title={doing} className="flex min-w-0 items-center gap-1.5 text-[12.5px] leading-5 text-foreground/80">
+            {tone === "waiting" && (waitingIcon === "bot" ? <Bot className="size-3 shrink-0 text-brand-cyan" aria-hidden="true" /> : <Lock className="size-3 shrink-0 text-warning" aria-hidden="true" />)}
+            <span data-doing className="truncate">{doing}</span>
           </p>
         </div>
       </div>
@@ -126,7 +135,7 @@ export function StatusCard({ name, doing, tone = "calm", waitingIcon = "lock", r
 }
 
 export function Coachmark({ title, items, dismiss, onDismiss, className }: { title: string; items: { icon: "drag" | "wheel" | "double"; label: string }[]; dismiss: string; onDismiss: () => void; className?: string }) {
-  const ICON = { drag: Hand, wheel: MousePointer2, double: MousePointer2 };
+  const ICON = { drag: Hand, wheel: Mouse, double: LocateFixed };
   return (
     <section data-coachmark role="dialog" aria-label={title} className={cn("pointer-events-auto w-[300px] animate-result-in rounded-2xl bg-popover/95 p-3.5 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.95)] ring-1 ring-inset ring-brand-violet/35 backdrop-blur-xl motion-reduce:animate-none", className)}>
       <div className="flex items-start gap-2">

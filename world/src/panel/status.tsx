@@ -19,6 +19,7 @@ export function usePresence(): Presence {
 }
 
 export function doingOf(p: Presence, lang: Lang): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean } {
+  if (!p.ready) return { text: STATES.connecting[lang], tone: "quiet" };
   if (!p.open) return { text: STATES.closed[lang], tone: "quiet" };
   if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
@@ -92,19 +93,17 @@ export function StatusLayer() {
   const name = presence.name || c.state.world?.name || "Engram";
   return createPortal(
     <>
-      {presence.ready && (
-        <div className="pointer-events-none fixed top-4 left-4 z-[5]">
-          <StatusCard
-            name={name}
-            doing={doing.text}
-            tone={doing.tone}
-            waitingIcon={doing.robots ? "bot" : "lock"}
-            robots={presence.robots.length ? robotsLine(presence.robots.length, lang) : null}
-            robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
-            needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}
-          />
-        </div>
-      )}
+      <div className="pointer-events-none fixed top-4 left-4 z-[5]">
+        <StatusCard
+          name={name}
+          doing={doing.text}
+          tone={doing.tone}
+          waitingIcon={doing.robots ? "bot" : "lock"}
+          robots={presence.robots.length ? robotsLine(presence.robots.length, lang) : null}
+          robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
+          needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}
+        />
+      </div>
       {coach.show && (
         <div className="pointer-events-none fixed bottom-4 left-4 z-[5]">
           <Coachmark
