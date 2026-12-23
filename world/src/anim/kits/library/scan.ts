@@ -181,7 +181,7 @@ function scanFx(live: Live) {
   const face = new THREE.Group();
   face.name = "fx.screen.face";
   face.position.set(sx, SCAN.screen.y, sz);
-  const ink = fxMat("#9be07a", 2.2);
+  const ink = fxMat("#34d399", 2.2);
   const outline = new THREE.Mesh(new THREE.RingGeometry(0.036, 0.044, 28), ink);
   const eyes = [-1, 1].map((k) => {
     const e = new THREE.Mesh(new THREE.CircleGeometry(0.006, 12), ink);

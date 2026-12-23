@@ -74,7 +74,7 @@ export const CORE: Record<string, PropBuild> = {
   handheld: () => {
     const o = g("handheld");
     put(o, G.rbox(0.18, 0.02, 0.08, 0.025), mat(C.dark, { rough: 0.4 }), [0, 0.01, 0]);
-    put(o, G.plane(0.08, 0.05), mat("#9be07a", { rough: 0.3, glow: 1 }), [0, 0.021, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.screen" });
+    put(o, G.plane(0.08, 0.05), mat("#34d399", { rough: 0.3, glow: 1 }), [0, 0.021, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.screen" });
     put(o, G.cyl(0.01, 0.01, 0.008, 10), mat(C.red), [0.065, 0.022, 0.005]);
     put(o, G.cyl(0.01, 0.01, 0.008, 10), mat(C.sky), [-0.065, 0.022, 0.005]);
     return o;
@@ -119,7 +119,7 @@ export const CORE: Record<string, PropBuild> = {
   },
   orb: () => {
     const o = g("orb");
-    put(o, G.sphere(0.075, 22, 16), mat("#62bdf5", { rough: 0.25, glow: 1.2 }), [0, 0.075, 0]);
+    put(o, G.sphere(0.075, 22, 16), mat("#22d3ee", { rough: 0.25, glow: 1.2 }), [0, 0.075, 0]);
     return o;
   },
 };

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { BAR_HEIGHT, BAR_Z, BENCH_PAD_Y, BAG_LENGTH, BAG_R, BAG_TOP, TREAD_DECK } from "../../../items/private/gym";
+import { BAR_HEIGHT, BAR_Z, BENCH_PAD_Y, BAG_LENGTH, BAG_R, BAG_TOP, BAG_Z, TREAD_DECK } from "../../../items/private/gym";
 import { blend, frame, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
 import { calmBody, nudge, walkBody } from "../../stance";
@@ -494,7 +494,7 @@ export function bagSwing(t: number): number {
 
 function bagGeo(ctx: Ctx) {
   const s = spotOf(ctx);
-  const c = s.model(0, BAG.center, 0.02);
+  const c = s.model(0, BAG.center, BAG_Z);
   return { s, c };
 }
 
@@ -557,7 +557,7 @@ function bagFx(live: Live) {
   const body = live.parts("bag.");
   const swing = body.filter((o) => /^bag\.(body|band|cap|chain)$/.test(o.name));
   const pivot = new THREE.Group();
-  pivot.position.set(0, BAG.pivot, 0.02);
+  pivot.position.set(0, BAG.pivot, BAG_Z);
   live.model.add(pivot);
   for (const o of swing) {
     o.position.sub(pivot.position);

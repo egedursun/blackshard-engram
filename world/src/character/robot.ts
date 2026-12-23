@@ -8,7 +8,7 @@ export const ROBOT_PALETTE = {
   visor: "#1b2431",
   eye: "#59d6e8",
   eyeOff: "#24384a",
-  alert: "#ff4d4d",
+  alert: "#ff5f7e",
   core: "#59d6e8",
 };
 
@@ -27,6 +27,7 @@ export const ROBOT_BLOCK = {
   arm: { w: 0.072, d: 0.074 },
   joint: { s: 0.08 },
   hand: { w: 0.074, h: 0.085, d: 0.05 },
+  wrist: { w: 0.064, h: 0.05, d: 0.064 },
   leg: { w: 0.11, d: 0.115 },
   knee: { s: 0.11 },
   foot: { w: 0.12, h: 0.07, d: 0.23, y: -0.028, z: 0.04 },
@@ -87,7 +88,8 @@ export function buildRobotRig(): RobotRig {
     put(j[`upperArm.${side}`], R.pad.w, R.pad.h, R.pad.d, shade, 0, 0.0, 0, "robot.pad", 0.025);
     put(j[`upperArm.${side}`], R.arm.w, DIM.upperArm - 0.06, R.arm.d, plate, 0, -DIM.upperArm / 2 - 0.01, 0, "robot.upperArm");
     put(j[`forearm.${side}`], R.joint.s, R.joint.s, R.joint.s, joint, 0, 0, 0, "robot.elbow", 0.02);
-    put(j[`forearm.${side}`], R.arm.w, DIM.forearm - 0.06, R.arm.d, plate, 0, -DIM.forearm / 2, 0, "robot.forearm");
+    put(j[`forearm.${side}`], R.arm.w, DIM.forearm - 0.035, R.arm.d, plate, 0, -(DIM.forearm - 0.035) / 2 - 0.02, 0, "robot.forearm");
+    put(j[`hand.${side}`], R.wrist.w, R.wrist.h, R.wrist.d, joint, 0, 0, 0, "robot.wrist", 0.014);
     put(j[`hand.${side}`], R.hand.w, R.hand.h, R.hand.d, joint, 0, -0.045, 0.004, "robot.hand", 0.014);
     put(j[`thigh.${side}`], R.leg.w, DIM.thigh - 0.05, R.leg.d, plate, 0, -DIM.thigh / 2, 0, "robot.thigh");
     put(j[`shin.${side}`], R.knee.s, R.knee.s * 0.8, R.knee.s, joint, 0, 0, 0, "robot.knee", 0.022);

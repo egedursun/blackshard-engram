@@ -331,7 +331,7 @@ function mailFx(live: Live) {
     if (o.name === "tube.capsule" && (o as THREE.InstancedMesh).isInstancedMesh) slotMesh = o as THREE.InstancedMesh;
   });
   const slotBase = slotMesh ? matrices(slotMesh) : [];
-  const capMat = slotMesh ? ((slotMesh as THREE.InstancedMesh).material as THREE.Material) : fxMat("#9be07a", 1);
+  const capMat = slotMesh ? ((slotMesh as THREE.InstancedMesh).material as THREE.Material) : fxMat("#34d399", 1);
   const capGeo = new THREE.CapsuleGeometry(0.028, 0.06, 4, 12);
   const slotCaps = Array.from({ length: 8 }, (_, i) => {
     const m = new THREE.Mesh(capGeo, capMat);
@@ -344,7 +344,7 @@ function mailFx(live: Live) {
   });
   const ringGeo = new THREE.RingGeometry(0.034, 0.044, 24);
   const rings = Array.from({ length: 8 }, (_, i) => {
-    const m = new THREE.Mesh(ringGeo, fxMat("#ffd45c", 1.6, 0.9));
+    const m = new THREE.Mesh(ringGeo, fxMat("#fbbf24", 1.6, 0.9));
     const [x, z] = slotLocal(i);
     m.position.set(x, HOLE_Y + 0.002, z);
     m.rotation.x = -Math.PI / 2;
@@ -355,7 +355,7 @@ function mailFx(live: Live) {
   });
   const pipeGeo = new THREE.CapsuleGeometry(0.045, 0.1, 4, 12);
   const pipeCaps = Array.from({ length: MAIL_MOVES.pipeCaps + 1 }, () => {
-    const m = new THREE.Mesh(pipeGeo, fxMat("#9be07a", 1.2));
+    const m = new THREE.Mesh(pipeGeo, fxMat("#34d399", 1.2));
     m.name = "fx.pipecap";
     m.visible = false;
     live.overlay.add(m);

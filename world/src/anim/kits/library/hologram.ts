@@ -30,9 +30,9 @@ export const HOLO = {
   fill: { from: 0.92, to: 1.56 },
   chest: { y: 1.08, z: 0.13 },
   personScale: 1.55,
-  fillColor: "#ff9f6b",
-  chipColor: "#ffd45c",
-  frameColors: ["#62bdf5", "#a985f5", "#ff9f6b", "#9be07a", "#ffd45c", "#7fb8ff"],
+  fillColor: "#f472b6",
+  chipColor: "#fbbf24",
+  frameColors: ["#22d3ee", "#8b6cff", "#f472b6", "#34d399", "#fbbf24", "#c4b5fd"],
 };
 
 function m(s: Spot, x: number, y: number, z: number): Vec3 {
@@ -176,7 +176,7 @@ function person(): THREE.Group {
 function hologramFx(live: Live) {
   const faces = live.part("fx.faces");
   const small = ["fx.torso", "fx.shoulders", "fx.neck", "fx.head"].map((n) => live.part(n)).filter((o): o is THREE.Object3D => !!o);
-  const highlight = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.15), holoMat("#ffd45c", 2.2, 0.55));
+  const highlight = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.15), holoMat("#fbbf24", 2.2, 0.55));
   highlight.name = "fx.face.pick";
   live.overlay.add(highlight);
   const full = person();

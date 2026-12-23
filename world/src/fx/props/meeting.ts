@@ -6,7 +6,7 @@ export const MEETING_PROPS = {
   green: "#47c97e",
   blue: "#4aa8ff",
   holo: "#59d6e8",
-  violet: "#9b8cf2",
+  violet: "#8b6cff",
   balloon: { w: 0.11, h: 0.05 },
   clock: 0.1,
   panel: { w: 0.36, h: 0.24 },
@@ -50,7 +50,7 @@ export const PROPS: Record<string, PropBuild> = {
   },
   obsidian_stone: () => {
     const o = g("obsidian_stone");
-    put(o, G.sphere(0.045, 16, 10), mat(C.obsidian, { rough: 0.25, metal: 0.3 }), [0, 0.02, 0], { scale: [1.15, 0.5, 0.9] });
+    put(o, G.sphere(0.045, 16, 10), mat(C.obsidian, { rough: 0.6, metal: 0, glow: 0.3, emissive: C.violet }), [0, 0.02, 0], { scale: [1.15, 0.5, 0.9] });
     return o;
   },
   msg_balloon: balloon("#ffffff", C.ink),

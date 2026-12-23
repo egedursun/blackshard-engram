@@ -23,7 +23,7 @@ export const PROPS: Record<string, PropBuild> = {
   photo: () => {
     const o = g("photo");
     put(o, G.box(PHOTO.w, 0.003, PHOTO.d), mat("#fbfaf4", { rough: 0.7 }), [0, 0, 0]);
-    put(o, G.plane(PHOTO.image[0], PHOTO.image[1]), mat("#a985f5", { rough: 0.3, glow: 0.6 }), [0, 0.0021, -0.004], { rot: [-Math.PI / 2, 0, 0] });
+    put(o, G.plane(PHOTO.image[0], PHOTO.image[1]), mat("#8b6cff", { rough: 0.3, glow: 0.6 }), [0, 0.0021, -0.004], { rot: [-Math.PI / 2, 0, 0] });
     put(o, G.circle(0.016, 16), M.white(), [0.035, 0.0024, -0.03], { rot: [-Math.PI / 2, 0, 0] });
     return o;
   },

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { house, overlaps, type Box, type HouseObstacle } from "../house";
 import { BAR_SEAT_HEIGHT, DINING_BACK, STAND_CLEAR, diningChair, stool } from "./furniture";
-import { C, G, M, blooms, block, foliage, group, mat, planterPot, put } from "./kit";
+import { C, G, M, blooms, block, foliage, group, mat, planterPot, put, type V3 } from "./kit";
 import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
 import { TONES } from "../scene/theme";
@@ -22,6 +22,7 @@ export const STOOL_OUT = -0.02;
 export const FRIDGE_H = 1.98;
 export const SYNTH_H = 1.78;
 export const SHELF_H = 2.0;
+export const SHELF_LOW = 0.92;
 export const PLANT_WALL_H = 2.05;
 export const GLASS_WALL_H = 2.78;
 export const LAMP_H = 1.62;
@@ -411,9 +412,19 @@ function diningTable(s: { w: number; d: number }): THREE.Group {
     [0, 0.21],
   ], 24), P.vase(), [0, TABLE_H + 0.003, 0], { name: "table.vase" });
   blooms(g, [0, TABLE_H + 0.2, 0], 0.045, 7, 3, P.bloom(), 0.14);
-  for (const dx of [-0.45, 0.45]) {
-    put(g, G.cyl(0.11, 0.1, 0.012, 28), M.white(), [dx, TABLE_H + 0.006, 0.18], { name: "table.plate" });
-    put(g, G.cyl(0.11, 0.1, 0.012, 28), M.white(), [dx, TABLE_H + 0.006, -0.18], { name: "table.plate" });
+  const settings: [number, number, number][] = [
+    [-0.45, 0.18, 0],
+    [0.45, 0.18, 0],
+    [-0.45, -0.18, Math.PI],
+    [0.45, -0.18, Math.PI],
+    [-s.w / 2 + 0.14, 0, -Math.PI / 2],
+    [s.w / 2 - 0.14, 0, Math.PI / 2],
+  ];
+  const chrome = M.chrome();
+  for (const [x, z, a] of settings) {
+    put(g, G.cyl(0.11, 0.1, 0.012, 28), M.white(), [x, TABLE_H + 0.006, z], { name: "table.plate" });
+    const side = (u: number, v: number): V3 => [x + Math.cos(a) * u + Math.sin(a) * v, TABLE_H + 0.003, z - Math.sin(a) * u + Math.cos(a) * v];
+    for (const u of [-0.14, 0.14]) put(g, G.box(0.012, 0.004, 0.15), chrome, side(u, 0), { rot: [0, a, 0], name: "table.cutlery" });
   }
   return g;
 }
@@ -453,11 +464,27 @@ function sofaPiece(s: { w: number; d: number }, ends: SofaEnds): THREE.Group {
   const z0 = -d / 2 + SOFA_BACK_T;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.bev(0.04, legH, 0.04, 0.005), legMat, [sx * (w / 2 - 0.08), legH / 2, sz * (d / 2 - 0.08)], { name: "sofa.leg" });
   block(g, w, 0.2, d, frame, [0, legH, 0], { name: "sofa.base" });
-  block(g, w, SOFA_BACK_H - legH, SOFA_BACK_T, frame, [0, legH, -d / 2 + SOFA_BACK_T / 2], { name: "sofa.back" });
+  block(g, w, SOFA_BACK_H - legH - 0.07, SOFA_BACK_T, frame, [0, legH, -d / 2 + SOFA_BACK_T / 2], { name: "sofa.back" });
+  const roll = M.fabric();
+  const welt = mat(C.cushionDeep, { rough: 0.85 });
+  block(g, w, 0.09, SOFA_BACK_T + 0.012, roll, [0, SOFA_BACK_H - 0.09, -d / 2 + SOFA_BACK_T / 2], { r: 0.035, name: "sofa.roll" });
+  block(g, w - 0.04, 0.012, 0.006, welt, [0, legH + 0.2, -d / 2 - 0.002], { name: "sofa.welt", sharp: true });
+  const panels = Math.max(2, Math.round(w / 0.5));
+  for (let k = 1; k < panels; k++) block(g, 0.01, SOFA_BACK_H - legH - 0.36, 0.006, welt, [-w / 2 + (w * k) / panels, legH + 0.24, -d / 2 - 0.002], { name: "sofa.channel", sharp: true });
   for (const side of ["left", "right"] as const) {
     const sx = side === "left" ? -1 : 1;
-    if (ends.arm === side) block(g, SOFA_ARM_T, SOFA_ARM_H - legH, d - SOFA_BACK_T + 0.02, frame, [sx * (w / 2 - SOFA_ARM_T / 2), legH, (d / 2 + z0) / 2 - 0.01 + 0.01], { name: "sofa.arm" });
-    if (ends.back === side) block(g, SOFA_BACK_T, SOFA_BACK_H - legH, d - SOFA_BACK_T, frame, [sx * (w / 2 - SOFA_BACK_T / 2), legH, (d / 2 + z0) / 2], { name: "sofa.endback" });
+    if (ends.arm === side) {
+      block(g, SOFA_ARM_T, SOFA_ARM_H - legH - 0.06, d - SOFA_BACK_T + 0.02, frame, [sx * (w / 2 - SOFA_ARM_T / 2), legH, (d / 2 + z0) / 2 - 0.01 + 0.01], { name: "sofa.arm" });
+      block(g, SOFA_ARM_T + 0.012, 0.08, d - SOFA_BACK_T + 0.02, roll, [sx * (w / 2 - SOFA_ARM_T / 2), SOFA_ARM_H - 0.08, (d / 2 + z0) / 2], { r: 0.03, name: "sofa.roll" });
+    }
+    if (ends.back === side) {
+      const len = d - SOFA_BACK_T;
+      block(g, SOFA_BACK_T, SOFA_BACK_H - legH - 0.07, len, frame, [sx * (w / 2 - SOFA_BACK_T / 2), legH, (d / 2 + z0) / 2], { name: "sofa.endback" });
+      block(g, SOFA_BACK_T + 0.012, 0.09, len + 0.012, roll, [sx * (w / 2 - SOFA_BACK_T / 2), SOFA_BACK_H - 0.09, (d / 2 + z0) / 2 - 0.006], { r: 0.035, name: "sofa.roll" });
+      block(g, 0.006, 0.012, len - 0.04, welt, [sx * (w / 2 + 0.002), legH + 0.2, (d / 2 + z0) / 2], { name: "sofa.welt", sharp: true });
+      const n = Math.max(2, Math.round(len / 0.5));
+      for (let k = 1; k < n; k++) block(g, 0.006, SOFA_BACK_H - legH - 0.36, 0.01, welt, [sx * (w / 2 + 0.002), legH + 0.24, z0 + (len * k) / n], { name: "sofa.channel", sharp: true });
+    }
   }
   const seatW = x1 - x0;
   const n = Math.max(1, Math.round(seatW / 0.9));
@@ -767,16 +794,39 @@ function bookshelf(s: { w: number; d: number; glass: boolean }): THREE.Group {
   const board = 0.03;
   const inner = s.w - 2 * side;
   const bay = (inner - (bays - 1) * side) / bays;
+  const low = bays - 1;
+  const lowH = SHELF_LOW;
+  const heightOf = (b: number) => (b === low ? lowH : SHELF_H);
   for (let k = 0; k <= bays; k++) {
     const x = -s.w / 2 + side / 2 + k * (bay + side);
-    block(g, side, SHELF_H, s.d, white, [x, 0, 0], { name: "shelf.side" });
+    block(g, side, k === bays ? lowH : SHELF_H, s.d, white, [x, 0, 0], { name: "shelf.side" });
   }
   block(g, inner, 0.08, s.d - 0.02, white, [0, 0, 0.01 - 0.01], { name: "shelf.plinth" });
   block(g, inner, 0.05, s.d - 0.1, P.frame(), [0, 0, -0.03], { name: "shelf.kick", sharp: true });
-  block(g, s.w, board, s.d, white, [0, SHELF_H - board, 0], { name: "shelf.top" });
-  for (const y of levels.slice(1)) block(g, inner, board, s.d - 0.02, wood, [0, y - board, 0], { name: "shelf.board" });
+  const split = -s.w / 2 + low * (bay + side) + side;
+  const tallW = split + s.w / 2;
+  block(g, tallW, board, s.d, white, [-s.w / 2 + tallW / 2, SHELF_H - board, 0], { name: "shelf.top" });
+  block(g, s.w - tallW + side, board, s.d, white, [split - side + (s.w - tallW + side) / 2, lowH - board, 0], { name: "shelf.top" });
+  block(g, s.w - tallW - 0.04, 0.008, 0.008, P.glow(), [split + (s.w - tallW) / 2, lowH - board - 0.012, s.d / 2 - 0.006], { name: "glow.shelf" });
   const panel = s.glass ? P.boardGlass() : M.shade();
-  put(g, G.box(inner, SHELF_H - 0.08 - board, 0.012), panel, [0, (0.08 + SHELF_H - board) / 2, -s.d / 2 + 0.006], { name: "panel.back" });
+  for (let b = 0; b < bays; b++) {
+    const bx = -s.w / 2 + side + b * (bay + side) + bay / 2;
+    for (const y of levels.slice(1)) if (y < heightOf(b) - 0.2) block(g, bay, board, s.d - 0.02, wood, [bx, y - board, 0], { name: "shelf.board" });
+    put(g, G.box(bay, heightOf(b) - 0.08 - board, 0.012), panel, [bx, (0.08 + heightOf(b) - board) / 2, -s.d / 2 + 0.006], { name: "panel.back" });
+  }
+  const topX = split + (s.w - tallW) / 2;
+  put(g, G.lathe("salon.shelfVase", [
+    [0, 0],
+    [0.05, 0],
+    [0.065, 0.08],
+    [0.04, 0.17],
+    [0.045, 0.19],
+    [0, 0.185],
+  ], 20), P.vase(), [topX + 0.22, lowH, 0], { name: "shelf.vase" });
+  blooms(g, [topX + 0.22, lowH + 0.18, 0], 0.03, 5, 2, P.bloom(), 0.12);
+  const topPot = group(g, [topX - 0.2, lowH, 0], 0, "shelf.plant");
+  foliage(topPot, [0, planterPot(topPot, 0.14, 0.12, 0.14, P.pot(), { name: "shelf.pot" }), 0], 0.2, 7);
+  for (let k = 0; k < 3; k++) block(g, 0.2 - k * 0.02, 0.03, 0.15, P.book(k * 3 + 1), [topX + 0.01, lowH + k * 0.03, 0.02], { rot: [0, k * 0.12 - 0.1, 0], name: "shelf.stack" });
   const bookMats = SALON.books.map((_, k) => P.book(k));
   const meshes = bookMats.map((m) => new THREE.InstancedMesh(G.box(1, 1, 1), m, 80));
   const counts = bookMats.map(() => 0);
@@ -792,6 +842,7 @@ function bookshelf(s: { w: number; d: number; glass: boolean }): THREE.Group {
     const bx0 = -s.w / 2 + side + b * (bay + side);
     for (let l = 0; l < levels.length; l++) {
       const y = levels[l];
+      if (y > heightOf(b) - 0.3) continue;
       const isDecor = decor.some(([db, dl]) => db === b && dl === l);
       let x = bx0 + 0.02;
       const limit = bx0 + bay - (isDecor ? bay * 0.55 : 0.03);
@@ -850,14 +901,10 @@ function floorLamp(s: { w: number; d: number }): THREE.Group {
   const sh = Math.min(0.34, r * 1.8);
   const sy = LAMP_H - 0.3;
   put(g, G.bev(r * 1.5, 0.03, r * 1.5, 0.008), frame, [0, 0.015, 0], { name: "lamp.base" });
-  put(g, G.bev(0.024, sy - 0.03, 0.024, 0.004), frame, [0, 0.03 + (sy - 0.03) / 2, 0], { name: "lamp.pole" });
-  put(g, G.bev(sh, 0.3, sh, 0.006), P.shade(), [0, sy + 0.15, 0], { name: "lamp.shade" });
-  for (const y of [sy + 0.006, LAMP_H - 0.006])
-    for (const k of [-1, 1]) {
-      put(g, G.bev(sh + 0.012, 0.012, 0.012, 0.002), frame, [0, y, k * (sh / 2 + 0.0005)], { name: "lamp.rim" });
-      put(g, G.bev(0.012, 0.012, sh + 0.012, 0.002), frame, [k * (sh / 2 + 0.0005), y, 0], { name: "lamp.rim" });
-    }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.bev(0.012, 0.3, 0.012, 0.002), frame, [sx * (sh / 2 + 0.0005), sy + 0.15, sz * (sh / 2 + 0.0005)], { name: "lamp.post" });
+  put(g, G.bev(0.024, sy - 0.03, 0.024, 0.004), M.chrome(), [0, 0.03 + (sy - 0.03) / 2, 0], { name: "lamp.pole" });
+  put(g, G.bev(sh, 0.3, sh, 0.03), P.shade(), [0, sy + 0.15, 0], { name: "lamp.shade" });
+  put(g, G.bev(sh + 0.008, 0.014, sh + 0.008, 0.005), M.chrome(), [0, sy + 0.004, 0], { name: "lamp.rim" });
+  put(g, G.bev(sh * 0.5, 0.01, sh * 0.5, 0.004), M.glow(C.warm, 1.4), [0, sy - 0.004, 0], { name: "glow.lamp.diffuser" });
   return g;
 }
 

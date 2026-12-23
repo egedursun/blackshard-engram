@@ -11,6 +11,7 @@ export const RACK_HEIGHT = 1.18;
 export const BAG_TOP = 1.86;
 export const BAG_LENGTH = 0.62;
 export const BAG_R = 0.17;
+export const BAG_Z = 0.09;
 export const TREAD_DECK = 0.14;
 export const MAT_R = 0.68;
 export const BENCH_BAR = { half: 0.84 };
@@ -95,26 +96,31 @@ function jumpRope(): THREE.Group {
   for (const sx of [-1, 1]) block(g, 0.012, 0.003, 2 * inset - 0.012, glow, [sx * inset, 0.008, 0], { sharp: true, name: "rug.jump.ring" });
   block(g, 0.1, 0.012, 0.1, M.shell(), [0, 0.008, 0], { name: "jump.marker" });
   block(g, 0.05, 0.003, 0.05, M.glow(C.glow, 1.2), [0, 0.02, 0], { name: "glow.jump.marker" });
+  const handles: [number, number, number][] = [
+    [-0.47, 0.4, 0.5],
+    [-0.26, 0.46, -0.3],
+  ];
+  const ends = handles.map(([x, z, a]) => [x - Math.sin(a) * 0.082, z - Math.cos(a) * 0.082, a] as [number, number, number]);
+  const lead = ([x, z, a]: [number, number, number], k: number): [number, number, number] => [x - Math.sin(a) * k, 0.015, z - Math.cos(a) * k];
   put(
     g,
-    G.tube("jump.rope", [
-      [-0.42, 0.015, 0.3],
+    G.tube("jump.rope.ends", [
+      [ends[0][0], 0.024, ends[0][1]],
+      lead(ends[0], 0.05),
       [-0.5, 0.015, 0.05],
       [-0.36, 0.015, -0.22],
       [-0.05, 0.015, -0.32],
       [0.18, 0.015, -0.18],
-      [0.05, 0.015, 0.02],
-      [-0.2, 0.015, 0.14],
-      [-0.2, 0.015, 0.36],
-    ], 0.007, 64),
+      [0.12, 0.015, 0.1],
+      [-0.12, 0.015, 0.2],
+      lead(ends[1], 0.05),
+      [ends[1][0], 0.024, ends[1][1]],
+    ], 0.007, 72),
     mat(C.sky, { rough: 0.6 }),
     [0, 0, 0],
     { name: "rug.jump.rope" },
   );
-  for (const [x, z, a] of [
-    [-0.47, 0.4, 0.5],
-    [-0.26, 0.46, -0.3],
-  ] as [number, number, number][]) {
+  for (const [x, z, a] of handles) {
     const h = put(g, G.bev(0.032, 0.032, 0.13, 0.007), mat(C.rose, { rough: 0.5 }), [x, 0.024, z], { rot: [0, a, 0], name: "rug.jump.handle" });
     h.castShadow = true;
     put(g, G.bev(0.036, 0.036, 0.02, 0.006), M.dark(), [x - Math.sin(a) * 0.072, 0.026, z - Math.cos(a) * 0.072], { rot: [0, a, 0], name: "rug.jump.handle" });
@@ -128,14 +134,14 @@ function punchBag(s: Size): THREE.Group {
   const rubber = mat(T.rubber, { rough: 0.8 });
   block(g, s.w, 0.06, s.d, rubber, [0, 0, 0], { name: "bag.base" });
   block(g, s.w - 0.08, 0.02, s.d - 0.08, frame, [0, 0.06, 0], { name: "bag.basetop" });
-  const cz = -s.d / 2 + 0.06;
-  block(g, 0.07, 2.2 - 0.08, 0.07, frame, [0, 0.08, cz], { name: "bag.column" });
+  const cz = -s.d / 2 + 0.03;
+  block(g, 0.055, 2.2 - 0.08, 0.055, frame, [0, 0.08, cz], { name: "bag.column" });
   beam(g, [0, 0.4, cz + 0.03], [0, 0.08, cz + 0.24], 0.05, 0.03, frame, "bag.gusset", [1, 0, 0]);
-  block(g, 0.06, 0.06, -cz + 0.06, frame, [0, 2.14, (cz + 0.06) / 2], { name: "bag.arm" });
-  beam(g, [0, 1.94, cz + 0.035], [0, 2.14, cz + 0.24], 0.04, 0.04, frame, "bag.arm", [1, 0, 0]);
-  block(g, 0.064, 0.012, 0.064, M.glow(C.glow, 1.0), [0, 2.2, cz], { name: "glow.bag.cap" });
-  put(g, G.cyl(0.025, 0.025, 0.05, 12), M.chrome(), [0, 2.1, 0.02], { name: "bag.swivel" });
-  for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) strut(g, [0, 2.08, 0.02], [Math.sin(a) * 0.12, BAG_TOP + 0.02, 0.02 + Math.cos(a) * 0.12], 0.004, M.dark(), "bag.chain");
+  block(g, 0.06, 0.06, BAG_Z - cz + 0.06, frame, [0, 2.14, (cz + BAG_Z + 0.06) / 2], { name: "bag.arm" });
+  beam(g, [0, 1.94, cz + 0.03], [0, 2.14, cz + 0.24], 0.04, 0.04, frame, "bag.arm", [1, 0, 0]);
+  block(g, 0.052, 0.012, 0.052, M.glow(C.glow, 1.0), [0, 2.2, cz], { name: "glow.bag.cap" });
+  put(g, G.cyl(0.025, 0.025, 0.05, 12), M.chrome(), [0, 2.1, BAG_Z], { name: "bag.swivel" });
+  for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) strut(g, [0, 2.08, BAG_Z], [Math.sin(a) * 0.12, BAG_TOP + 0.02, BAG_Z + Math.cos(a) * 0.12], 0.004, M.dark(), "bag.chain");
   const len = BAG_LENGTH + 2 * BAG_R;
   const R = BAG_R;
   const ch = 0.03;
@@ -150,12 +156,12 @@ function punchBag(s: Size): THREE.Group {
       [0, len],
     ], 24),
     mat(T.bag, { rough: 0.55 }),
-    [0, BAG_TOP - len, 0.02],
+    [0, BAG_TOP - len, BAG_Z],
     { name: "bag.body" },
   );
   const band = mat(T.bagBand, { rough: 0.6 });
-  for (const y of [BAG_TOP - 0.13, BAG_TOP - len + 0.08]) put(g, G.cyl(R + 0.003, R + 0.003, 0.05, 24), band, [0, y, 0.02], { name: "bag.band" });
-  put(g, G.cyl(0.13, 0.13, 0.02, 24), band, [0, BAG_TOP + 0.01, 0.02], { name: "bag.cap" });
+  for (const y of [BAG_TOP - 0.13, BAG_TOP - len + 0.08]) put(g, G.cyl(R + 0.003, R + 0.003, 0.05, 24), band, [0, y, BAG_Z], { name: "bag.band" });
+  put(g, G.cyl(0.13, 0.13, 0.02, 24), band, [0, BAG_TOP + 0.01, BAG_Z], { name: "bag.cap" });
   return g;
 }
 

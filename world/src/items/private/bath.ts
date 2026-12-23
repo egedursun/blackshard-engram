@@ -254,16 +254,18 @@ function washingMachine(s: Size): THREE.Group {
   block(g, 0.008, 0.03, 0.006, M.dark(), [s.w / 2 - 0.1, WASHER_H - 0.1, fz + 0.005], { name: "washer.dial" });
   block(g, s.w - 0.08, 0.06, 0.006, M.panel(), [0, 0.05, fz - 0.003], { name: "washer.kick" });
   const dy = 0.38;
-  put(g, G.torus(0.19, 0.028, 32), M.chrome(), [0, dy, fz - 0.028], { name: "washer.ring" });
-  put(g, G.circle(0.19, 32), mat(TONES.bath.drum, { rough: 0.2 }), [0, dy, fz - 0.03], { name: "washer.drum" });
-  put(g, G.circle(0.17, 32), mat(TONES.bath.drumGlass, { rough: 0.05, opacity: 0.45 }), [0, dy, fz - 0.012], { name: "washer.glass" });
+  const face = fz - 0.012;
+  put(g, G.cyl(0.215, 0.215, 0.006, 40), M.trim(), [0, dy, face + 0.003], { rot: [Math.PI / 2, 0, 0], name: "washer.gasket" });
+  put(g, G.cyl(0.19, 0.19, 0.004, 40), mat(TONES.bath.drum, { rough: 0.35 }), [0, dy, face + 0.008], { rot: [Math.PI / 2, 0, 0], name: "washer.drum" });
   for (const [x, y, r, col] of [
     [-0.05, -0.08, 0.06, TONES.bath.towels[2]],
     [0.06, -0.1, 0.05, C.violet],
     [0.01, -0.03, 0.045, TONES.bath.towels[0]],
   ] as [number, number, number, string][])
-    put(g, G.circle(r, 16), mat(col, { rough: 0.9 }), [x, dy + y, fz - 0.026], { name: "washer.laundry" });
-  block(g, 0.04, 0.08, 0.02, M.trim(), [0.21, dy - 0.04, fz - 0.012], { name: "washer.latch" });
+    put(g, G.circle(r, 20), mat(col, { rough: 0.9 }), [x, dy + y, face + 0.014], { name: "washer.laundry" });
+  put(g, G.cyl(0.172, 0.172, 0.006, 40), mat(TONES.bath.drumGlass, { rough: 0.05, opacity: 0.32 }), [0, dy, face + 0.024], { rot: [Math.PI / 2, 0, 0], name: "washer.glass" });
+  put(g, G.torus(0.19, 0.024, 40), M.chrome(), [0, dy, face + 0.026], { name: "washer.ring" });
+  block(g, 0.04, 0.08, 0.02, M.trim(), [0.215, dy - 0.04, face + 0.02], { name: "washer.latch" });
   return g;
 }
 

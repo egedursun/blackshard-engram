@@ -360,14 +360,14 @@ function readerFx(live: Live) {
   overlay.name = "fx.reader";
   if (head) head.add(overlay);
   const header = Array.from({ length: 4 }, (_, k) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.002), fxMat("#ffb347", 1.6));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.002), fxMat("#fbbf24", 1.6));
     m.position.set(-0.12, 0.13 - k * 0.075, 0.127);
     m.name = "fx.header";
     overlay.add(m);
     return m;
   });
   const rows = Array.from({ length: 9 }, (_, k) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.008, 0.002), new THREE.MeshStandardMaterial({ color: "#3b4250", roughness: 0.5, transparent: true }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.008, 0.002), new THREE.MeshStandardMaterial({ color: "#bfefff", emissive: "#59d6e8", emissiveIntensity: 0.6, roughness: 0.5, transparent: true }));
     m.position.set(0, 0.14 - k * 0.04, 0.126);
     m.name = "fx.row";
     overlay.add(m);
@@ -455,7 +455,7 @@ function editFx(live: Live) {
   const film = new THREE.Group();
   film.name = "fx.film";
   if (left) left.add(film);
-  const tones = ["#7fb8ff", "#ff9b73", "#9be07a", "#9b8cf2", "#ffd45c", "#59d6e8"];
+  const tones = ["#c4b5fd", "#f472b6", "#34d399", "#8b6cff", "#fbbf24", "#59d6e8"];
   const frames = tones.map((c, i) => {
     const g = new THREE.Group();
     const bg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.2, 0.002), fxMat(c, 0.9));
@@ -486,7 +486,7 @@ function editFx(live: Live) {
   const strips = new THREE.Group();
   strips.name = "fx.strips";
   live.overlay.add(strips);
-  const stripTones = ["#59d6e8", "#ff9b73", "#9b8cf2", "#9be07a"];
+  const stripTones = ["#59d6e8", "#f472b6", "#8b6cff", "#34d399"];
   const A = DESK_MOVES.audio;
   const stripMeshes = stripTones.map((c) => {
     const g = new THREE.Group();

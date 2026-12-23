@@ -28,8 +28,8 @@ export const DNA = {
   drugRungs: [15, 18],
   lookupRungs: [7, 16, 23],
   screen: { y: 0.814, z: 0.321, tilt: 0.55 },
-  yellow: "#ffd45c",
-  red: "#ef5b5b",
+  yellow: "#fbbf24",
+  red: "#ff5f7e",
   rungGlow: 2.6,
   icon: [-0.34, 0.08, -0.12] as Vec3,
   iconScale: 2.6,
@@ -323,7 +323,7 @@ function rungGeometry(k: number): THREE.BufferGeometry {
 function icon(kind: "eye" | "ruler"): THREE.Group {
   const g = new THREE.Group();
   g.name = "fx.trait";
-  const mat = fxMat("#ffd45c", 2.2);
+  const mat = fxMat("#fbbf24", 2.2);
   if (kind === "eye") {
     const lid = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.006, 8, 28), mat);
     lid.scale.set(1, 0.55, 1);
@@ -386,15 +386,15 @@ function dnaFx(live: Live) {
   });
   const pipette = new THREE.Group();
   pipette.name = "fx.pipette";
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: "#ef5b5b", roughness: 0.5 }));
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: "#ff5f7e", roughness: 0.5 }));
   bulb.position.y = 0.15;
   bulb.scale.set(1, 1.3, 1);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.004, 0.2, 12), fxMat("#9be07a", 0.9, 0.85));
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.004, 0.2, 12), fxMat("#34d399", 0.9, 0.85));
   tube.position.y = 0.04;
   for (const o of [bulb, tube]) o.name = "fx.pipette";
   pipette.add(bulb, tube);
   live.overlay.add(pipette);
-  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 8), fxMat("#9be07a", 2.4));
+  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 8), fxMat("#34d399", 2.4));
   drop.name = "fx.drop";
   live.overlay.add(drop);
   const keys = new THREE.Group();
@@ -437,8 +437,8 @@ function dnaFx(live: Live) {
       if (st.move === "dna_traits") {
         const rung = pick(DNA.traitRungs, st.cycle);
         const shown = st.phase === "loop" ? ramp(t, 0.65, 1.0) * (1 - ramp(t, 2.7, DNA.traits)) : 0;
-        light(rung, "#ffd45c", on * shown);
-        band(0, rung, "#ffd45c", on * shown);
+        light(rung, "#fbbf24", on * shown);
+        band(0, rung, "#fbbf24", on * shown);
         const ic = st.cycle % 2 === 0 ? eye : ruler;
         if (shown > 0) {
           ic.visible = true;
@@ -498,8 +498,8 @@ function dnaFx(live: Live) {
           const react = st.cycle % 2 === 0;
           const spread = ramp(t, 1.4, 2.4) * (1 - ramp(t, 2.6, DNA.drug));
           if (react) {
-            for (let k = rung - 3; k <= rung + 3; k++) if (k >= 0 && k < HELIX.steps) light(k, "#9be07a", on * Math.max(0, spread * 4 - Math.abs(k - rung)));
-            band(0, rung, "#9be07a", on * spread);
+            for (let k = rung - 3; k <= rung + 3; k++) if (k >= 0 && k < HELIX.steps) light(k, "#34d399", on * Math.max(0, spread * 4 - Math.abs(k - rung)));
+            band(0, rung, "#34d399", on * spread);
           } else light(rung, "#8a93a3", on * spread * 0.6);
         }
       }
@@ -509,7 +509,7 @@ function dnaFx(live: Live) {
         fade(keys, on);
         if (st.phase === "loop") {
           extra = lookupSpin(t);
-          light(rung, "#ffd45c", on * ramp(t, 2.3, 2.6) * (1 - ramp(t, 2.95, DNA.lookup)));
+          light(rung, "#fbbf24", on * ramp(t, 2.3, 2.6) * (1 - ramp(t, 2.95, DNA.lookup)));
         }
       }
     }
