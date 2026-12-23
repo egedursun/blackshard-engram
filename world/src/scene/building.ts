@@ -3,21 +3,21 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { DOOR_SIDE, house, houseBounds, overlaps, type Box, type HouseWall, type Side } from "../house";
 import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
-import { spaceMaterial } from "./space";
+import { LEDGE, buildExterior, type Exterior } from "./exterior";
+import { buildSpace, type Opening, type Space } from "./space";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
 export const GLASS_WALL_HEAD = 2.78;
 export const WALL_T = 0.16;
-export const HULL_MARGIN = 0.55;
-export const HULL_DEPTH = 0.5;
+export const HULL_MARGIN = LEDGE;
+export const HULL_DEPTH = 2.0;
 export const TILE = 1.0;
 export const DOOR_TRIGGER = 1.7;
 export const DOOR_RATE = 7;
 export const DOOR_LEAF_T = 0.05;
 export const DOOR_GAP = 0.02;
 export const DOUBLE_DOOR = 1.2;
-export const BACKDROP_DROP = 0.1;
 
 export const INNER: Box = [0, 0, 45.74, 31.32];
 
@@ -152,6 +152,15 @@ export function wallPieces(): WallPiece[] {
     out.push({ box: o.box, y0: 0, y1: CUT_WALL_HEIGHT, glass: kind === "glass", kind: kind === "glass" ? "glass-partition" : "partition", outer: null, height: "cut" });
   }
   return out.filter((p) => p.box[2] - p.box[0] > 1e-3 && p.box[3] - p.box[1] > 1e-3);
+}
+
+export function skyOpenings(): Opening[] {
+  return house.windows
+    .filter((o) => uniqueWalls().some((w) => w.height === "full" && w.outer === o.side))
+    .map((o) => {
+      const glass = isGlassWall(o.side, o.a, o.b);
+      return { side: o.side, a: o.a, b: o.b, y0: glass ? 0 : WINDOW_SILL, y1: glass ? GLASS_WALL_HEAD : WINDOW_HEAD };
+    });
 }
 
 export function doorInfos(): DoorInfo[] {
@@ -297,11 +306,13 @@ export function floorRects(): FloorRect[] {
 
 export type Building = {
   group: THREE.Group;
+  space: Space;
+  exterior: Exterior;
   update(time: number, dt: number, actors: Point[]): void;
   doorOpen(): number[];
 };
 
-export function buildBuilding(): Building {
+export function buildBuilding(options: { reducedMotion?: boolean } = {}): Building {
   const group = new THREE.Group();
   group.name = "building";
   const wallMat = std(COLORS.wall, 0.82);
@@ -457,25 +468,10 @@ export function buildBuilding(): Building {
     }
   }
 
-  const spaces: THREE.ShaderMaterial[] = [];
-  for (const o of house.windows) {
-    const wall = fullWalls.find((w) => w.outer === o.side);
-    if (!wall) continue;
-    const along = o.side === "top";
-    const full = isGlassWall(o.side, o.a, o.b);
-    const backW = o.b - o.a + 1.4;
-    const y0 = full ? -0.02 : WINDOW_SILL - 0.5;
-    const backH = Math.min((full ? GLASS_WALL_HEAD : WINDOW_HEAD) + 0.3, FULL_WALL_HEIGHT - BACKDROP_DROP) - y0;
-    const mat = spaceMaterial(backW, backH);
-    spaces.push(mat);
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(backW, backH), mat);
-    back.name = "space";
-    const behind = -WALL_T - 0.12;
-    const centre = o.a - 0.7 + backW / 2;
-    back.position.set(along ? centre : behind, y0 + backH / 2, along ? behind : centre);
-    if (!along) back.rotation.y = Math.PI / 2;
-    group.add(back);
-  }
+  const space = buildSpace(skyOpenings(), WALL_T, options.reducedMotion ?? false);
+  group.add(space.group);
+  const exterior = buildExterior(options.reducedMotion ?? false);
+  group.add(exterior.group);
 
   const x0 = Math.min(...typewriters.map((t) => t.box[0])) - 0.3;
   const x1 = Math.max(...typewriters.map((t) => t.box[2])) + 0.3;
@@ -546,8 +542,11 @@ export function buildBuilding(): Building {
 
   return {
     group,
+    space,
+    exterior,
     update(time, dt, actors) {
-      for (const s of spaces) s.uniforms.uTime.value = time;
+      space.update(time);
+      exterior.update(time);
       infos.forEach((d, k) => {
         const target = doorOpenTarget(d, actors);
         open[k] += (target - open[k]) * Math.min(1, dt * DOOR_RATE);
