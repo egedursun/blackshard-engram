@@ -194,7 +194,33 @@ describe("the server stream drives the world", () => {
     expect(pos(r, S0 + 20).move).toBe(LIVE.cryo);
   });
 
-  it("a closed world without a body animation keeps the agent in the capsule", () => {
+  it("BlackShard back while the agent walks into cryo: the walk halts where it is and the pod is never entered", () => {
+    const r = rig();
+    const pod = spot("cryo_pod_1");
+    r.feed([snapshot([agent({ at: B })])], S0);
+    r.feed(
+      [
+        { type: "actor_move", actor: FEED.agent, path: [B, pod.stand], start: S0 + 100, duration_ms: 8000, teleport: false },
+        { type: "animation_start", actor: FEED.agent, animation: LIVE.cryo, item: null, start: S0 + 8100, first_cycle_ms: 8400 },
+      ],
+      S0 + 100,
+    );
+    const mid = pos(r, S0 + 4000);
+    r.feed(
+      [
+        { type: "animation_stop", actor: FEED.agent, animation: LIVE.cryo, at: S0 + 4000, cut: false },
+        { type: "actor_teleport", actor: FEED.agent, from: { x: mid.x, y: mid.y }, at: { x: mid.x, y: mid.y }, start: S0 + 4000, duration_ms: 0 },
+        { type: "animation_start", actor: FEED.agent, animation: "think", item: null, start: S0 + 4000, first_cycle_ms: 0 },
+      ],
+      S0 + 4000,
+    );
+    const later = pos(r, S0 + 12_000);
+    expect(later.move).toBe("think");
+    expect(near(later, mid, 0.1)).toBe(true);
+    expect(pos(r, S0 + 4100).opacity).toBeGreaterThan(0.99);
+  });
+
+    it("a closed world without a body animation keeps the agent in the capsule", () => {
     const r = rig();
     r.feed([snapshot([agent({ at: B })], { world: { world_id: 1, name: "Ev", open: false, reason: null } })], S0);
     expect(pos(r, S0 + 10).move).toBe(LIVE.cryo);

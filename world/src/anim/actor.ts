@@ -78,6 +78,14 @@ export class Actor {
   }
 
   push(e: ActorEvent): void {
+    if (e.type === "animation_stop") {
+      const ahead = this.events.findIndex((x) => x.type === "animation_start" && x.animation === e.animation && x.start > e.at);
+      if (ahead >= 0) {
+        this.events.splice(ahead, 1);
+        this.memo.clear();
+        return;
+      }
+    }
     this.events.push(e);
     this.events.sort((a, b) => eventTime(a) - eventTime(b));
     this.memo.clear();

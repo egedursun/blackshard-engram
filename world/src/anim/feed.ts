@@ -55,6 +55,10 @@ export class Feed {
     return (ms - this.epoch) / 1000;
   }
 
+  residentOf(dock: string): string | null {
+    return this.resident.get(dock) ?? null;
+  }
+
   visible(t: number): FeedCast[] {
     return [...this.cast.values()].filter((c) => c.since <= t && (c.until === null || t < c.until));
   }
@@ -245,7 +249,11 @@ export class Feed {
 
   private shifted(q: Timed, lag: number): ActorEvent {
     if (q.type === "actor_move") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: q.e.path, teleport: q.e.teleport };
-    if (q.type === "actor_teleport") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true };
+    if (q.type === "actor_teleport") {
+      const halt = q.e.duration_ms === 0 && Math.hypot(q.e.at.x - q.e.from.x, q.e.at.y - q.e.from.y) < FEED.pathMatch;
+      if (halt) return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: 0, path: [q.e.at] };
+      return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true };
+    }
     if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item };
     return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation, cut: !!q.e.cut };
   }

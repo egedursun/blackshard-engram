@@ -32,8 +32,11 @@ import { WorldViewModel } from "./live/view";
 import { watchVisibility } from "./live/visibility";
 import { liveMode } from "./live/mode";
 import { share } from "./live/shared";
+import { boardLayer } from "./fx/board";
+import { followStep } from "./live/follow";
 
-import { probeOf, type WorldProbe } from "./probe";
+import { probeOf, probing, type WorldProbe } from "./probe";
+import { sceneOf } from "./live/scene";
 
 declare global {
   interface Window {
@@ -59,6 +62,7 @@ const bodyNow = () => opts.body ?? character.get();
 const demo = opts.demo ? demoScript(opts.demo, bodyNow()) : null;
 const bus = new Bus({ dial: webSocketDial(socketUrl(window.location)) });
 const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow()) : null;
+const probe = probing(window.location.search);
 const scripted = !demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = buildBatches(itemPieces);
@@ -87,6 +91,8 @@ character.subscribe(() => {
 
 const world = demo || live ? buildWorld(items) : null;
 if (world) stage.scene.add(world.group);
+const board = live ? boardLayer() : null;
+if (board) stage.scene.add(board.group);
 if (demo && world) {
   for (const c of demo.cast) world.add(c.name, c.actor);
   world.flights.push(...demo.flights);
@@ -230,6 +236,7 @@ function render(): void {
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   if (live && world) {
     const frames = live.frame(world);
+    board?.update(live.lights());
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
     building.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
@@ -237,11 +244,7 @@ function render(): void {
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) stage.frameWidth(focused.target, focused.width);
     else {
-      if (controls.follow && lead) {
-        const goal = groundTarget(charPos.set(lead.x, 0, lead.y), FOLLOW_HEIGHT);
-        if (frameCountSoFar() === 0) controls.view.target.copy(goal);
-        else controls.view.target.lerp(goal, Math.min(1, dt * FOLLOW_EASE));
-      }
+      if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0);
       stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
     }
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
@@ -322,6 +325,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null)
     hook.actors = Object.fromEntries([...cast].map(([name, f]) => [name, { x: f.x, y: f.y, rootY: f.rootY, heading: f.heading, phase: f.phase, move: f.move, opacity: f.opacity }]));
     hook.lit = [...world.lives.keys()];
     hook.flights = world.flights.length;
+    if (probe) hook.scene = sceneOf(live, cast, live.time());
   }
 }
 

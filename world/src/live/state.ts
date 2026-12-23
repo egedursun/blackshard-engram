@@ -3,7 +3,7 @@ import { BAYS } from "../anim/bays";
 import { Feed, FEED } from "../anim/feed";
 import { copiesOf } from "../anim/spots";
 import type { BodyType } from "../character/outfit";
-import type { ActorView, ItemState, RobotState, ServerEnvelope, ServerEvent, Snapshot, WorldView } from "../protocol";
+import type { ActorView, DockLight, ItemState, RobotState, ServerEnvelope, ServerEvent, Snapshot, WorldView } from "../protocol";
 import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
@@ -35,6 +35,8 @@ export class LiveState {
   readonly epoch: number;
   private readonly items = new Map<string, { lit: boolean; lock: boolean }>();
   private readonly queues = new Map<string, string[]>();
+  readonly copies = new Map<string, { kind: string; lit: boolean; lock: boolean }>();
+  readonly docks = new Map<string, { robots: string[]; light: string }>();
   private lost: number | null = null;
   private live = false;
 
@@ -78,8 +80,11 @@ export class LiveState {
       case "actor_teleport":
       case "animation_start":
       case "animation_stop":
-      case "robot_state":
       case "capsule":
+        if (this.live) this.feed.event(e);
+        break;
+      case "robot_state":
+        this.docks.set(e.dock, { robots: [...e.robots], light: e.light });
         if (this.live) this.feed.event(e);
         break;
       default:
@@ -99,7 +104,17 @@ export class LiveState {
     this.world = null;
     this.items.clear();
     this.queues.clear();
+    this.copies.clear();
+    this.docks.clear();
     this.feed = this.resting();
+  }
+
+  lights(): (DockLight | null)[] {
+    return BAYS.map((id) => (this.docks.get(id)?.light as DockLight | undefined) ?? this.feed.lights.get(id) ?? null);
+  }
+
+  queueOf(kind: string): readonly string[] {
+    return this.queues.get(kind) ?? [];
   }
 
   frame(world: World): Map<string, ActorFrame> {
@@ -120,6 +135,7 @@ export class LiveState {
 
   private item(s: ItemState): void {
     for (const c of s.copies) {
+      this.copies.set(c.item_id, { kind: s.kind, lit: c.lit, lock: c.lock });
       if (c.lit || c.lock) this.items.set(c.item_id, { lit: c.lit, lock: c.lock });
       else this.items.delete(c.item_id);
     }
@@ -130,7 +146,10 @@ export class LiveState {
     const f = new Feed(this.epoch, this.body);
     this.items.clear();
     this.queues.clear();
+    this.copies.clear();
+    this.docks.clear();
     for (const i of s.items) this.item(i);
+    for (const d of s.docks) this.docks.set(d.dock, { robots: [...d.robots], light: d.light });
     const agent = s.actors.find((a) => a.actor === FEED.agent);
     const asleep = !s.world.open && (!agent || (!agent.animation && !agent.walking));
     const actors = asleep ? [...s.actors.filter((a) => a.actor !== FEED.agent), cryoAgent(this.clock.now() - LIVE.asleep)] : s.actors;

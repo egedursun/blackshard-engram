@@ -1,4 +1,5 @@
 import type { ServerEnvelope } from "./protocol";
+import type { Scene } from "./live/scene";
 
 export type ActorProbe = { x: number; y: number; rootY: number; heading: number; phase: string; move: string | null; opacity: number };
 
@@ -18,6 +19,7 @@ export type WorldProbe = {
   actors?: Record<string, ActorProbe>;
   lit?: string[];
   flights?: number;
+  scene?: Scene;
 };
 
 declare global {

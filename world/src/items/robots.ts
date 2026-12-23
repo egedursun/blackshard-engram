@@ -416,6 +416,24 @@ function capsuleTubes(s: Size): THREE.Group {
   return g;
 }
 
+export const BOARD_NAME = "durum panosu";
+export const LAMP = { size: 0.026, lift: 0.0035 };
+
+export function statusLamps(s: Size): [number, number, number][] {
+  const h = BOARD_HIGH - BOARD_LOW;
+  const sw = s.w - 0.1;
+  const sh = h - 0.1;
+  const cols = 5;
+  const gap = 0.04;
+  const cardW = (sw - 0.12 - (cols - 1) * gap) / cols;
+  const cardH = (sh - 0.18 - gap) / 2;
+  return Array.from({ length: 10 }, (_, k) => {
+    const x = -sw / 2 + 0.06 + cardW / 2 + (k % cols) * (cardW + gap);
+    const y = sh / 2 - 0.14 - cardH / 2 - Math.floor(k / cols) * (cardH + gap);
+    return [x + cardW / 2 - 0.04, BOARD_LOW + h / 2 + y + cardH / 2 - 0.04, 0.0115 + 0.0055];
+  });
+}
+
 function statusBoard(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "durum panosu";
