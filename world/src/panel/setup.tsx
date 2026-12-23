@@ -6,7 +6,7 @@ import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
-import { ShardMark } from "../ui/icons";
+import { WorldMark } from "../ui/icons";
 import { InlineError } from "../ui/inline-error";
 import { Input } from "../ui/input";
 import { ShowMoreButton } from "../ui/show-more";
@@ -327,7 +327,7 @@ export function FirstRun() {
           <span className="relative grid size-16 place-items-center">
             <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/45 to-brand-cyan/30 blur-lg" />
             <span className="relative grid size-16 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
-              <ShardMark className="h-10 w-auto" />
+              <WorldMark className="h-10 w-auto" />
             </span>
           </span>
           <h2 className="mt-5 text-[21px] font-semibold tracking-tight text-foreground">{tr("setupTitle")}</h2>

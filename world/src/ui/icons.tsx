@@ -1,10 +1,15 @@
 import { useMemo } from "react";
 
 import gem from "./brand/gem.svg";
+import worldMark from "./brand/world-mark.svg";
 import { cn } from "./utils";
 
 export function ShardMark({ className }: { className?: string }) {
   return <img src={gem} alt="" aria-hidden="true" draggable={false} className={cn("select-none object-contain", className)} />;
+}
+
+export function WorldMark({ className }: { className?: string }) {
+  return <img src={worldMark} alt="" aria-hidden="true" draggable={false} className={cn("select-none object-contain", className)} />;
 }
 
 const TONES: [string, string][] = [
