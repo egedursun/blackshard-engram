@@ -928,8 +928,9 @@ async fn raw_hook_call(w: &TestWorld, token: &str, payload: Value) -> (Value, Ve
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_15_an_eleven_minute_hold_streams_keep_alive_lines_and_does_not_drop() {
     assert_eq!(crate::rules::RULES.mcp_keep_alive_ms, 15_000, "a keep-alive line every 15 s");
-    let keep_alive = 15;
-    let eleven_minutes = Duration::from_millis(11 * 60 * 1000 / 1000);
+    let scale = 100;
+    let keep_alive = crate::rules::RULES.mcp_keep_alive_ms / scale;
+    let eleven_minutes = Duration::from_millis(11 * 60 * 1000 / scale);
     let rules = Rules {
         pace_permille: 1,
         mcp_keep_alive_ms: keep_alive,
@@ -964,12 +965,18 @@ async fn acceptance_15_an_eleven_minute_hold_streams_keep_alive_lines_and_does_n
     let held = started.elapsed();
     assert!(held >= eleven_minutes, "{held:?}");
     assert_eq!(result["structuredContent"], json!({ "decision": "run" }), "{result}");
+    let expected = held.as_millis() / keep_alive as u128;
     assert!(
-        keep_alives.len() as u128 >= eleven_minutes.as_millis() / keep_alive as u128 / 2,
-        "{keep_alives:?}"
+        keep_alives.len() as u128 + 2 >= expected * 2 / 3,
+        "{} keep-alive lines in {held:?}, about {expected} expected: {keep_alives:?}",
+        keep_alives.len()
     );
-    let gaps: Vec<u128> = keep_alives.windows(2).map(|w| w[1] - w[0]).collect();
-    assert!(gaps.iter().all(|g| *g < keep_alive as u128 * 6), "the stream never goes quiet: {gaps:?}");
+    let quiet = keep_alive as u128 * 10;
+    let mut marks = vec![0];
+    marks.extend(keep_alives.iter().copied());
+    marks.push(held.as_millis());
+    let gaps: Vec<u128> = marks.windows(2).map(|w| w[1] - w[0]).collect();
+    assert!(gaps.iter().all(|g| *g < quiet), "the stream never goes quiet from start to end: {gaps:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

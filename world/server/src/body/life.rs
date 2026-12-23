@@ -889,6 +889,7 @@ impl Stage {
         self.life.free_at = 0;
         self.leave_queue(AGENT, out);
         self.release(AGENT, out);
+        self.robots_close(walk, now, out);
         let Some(home) = self.actors.get(AGENT).map(|a| a.home) else { return };
         let start = if walk {
             let from = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(home);

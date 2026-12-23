@@ -46,6 +46,7 @@ export const STRINGS = {
   approvalHint: { tr: "Onay yalnızca BlackShard'da ya da telefonunda verilir.", en: "Approve it only in BlackShard or on its phone." },
   you: { tr: "Siz", en: "You" },
   agent: { tr: "Ajan", en: "Agent" },
+  robotsReported: { tr: "Robotlar raporladı", en: "The robots reported" },
   download: { tr: "İndir", en: "Download" },
   online: { tr: "BlackShard bağlı", en: "BlackShard connected" },
   offline: { tr: "BlackShard cevap vermiyor", en: "BlackShard isn't answering" },

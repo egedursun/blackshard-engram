@@ -185,9 +185,11 @@ pub fn idle(conn: &Connection, world: i64, cutoff: i64, limit: usize) -> Sql<Vec
     rows.collect()
 }
 
+const ROBOTS: (&str, &str) = ("Robotlar", "Robots");
+
 pub fn kept(m: &MessageView) -> bool {
     match (m.role, m.status) {
-        (Role::Person, MessageStatus::Done) => true,
+        (Role::Person | Role::Robots, MessageStatus::Done) => true,
         (Role::Agent, MessageStatus::Done | MessageStatus::Silent) => true,
         (Role::Agent, MessageStatus::Partial) => !m.text.trim().is_empty(),
         _ => false,
@@ -260,6 +262,7 @@ pub fn day_label(ms: i64, lang: Lang) -> String {
 
 pub fn message_body(m: &MessageView, lang: Lang) -> Option<String> {
     match m.role {
+        Role::Robots => (!m.text.trim().is_empty()).then(|| m.text.trim().to_string()),
         Role::Person => {
             let names: Vec<&str> = m.attachments.iter().map(|a| a.name.as_str()).collect();
             let shown = if names.is_empty() {
@@ -290,7 +293,11 @@ pub fn transcript(messages: &[MessageView], person: &str, persona: &str, after: 
         .iter()
         .filter(|m| m.seq > after && m.seq <= upto)
         .filter_map(|m| {
-            let who = if m.role == Role::Person { person } else { persona };
+            let who = match m.role {
+                Role::Person => person,
+                Role::Robots => lang.pick(ROBOTS),
+                Role::Agent => persona,
+            };
             message_body(m, lang).map(|body| format!("[{}] {who}: {body}", local_minute(m.created_at)))
         })
         .collect::<Vec<_>>()

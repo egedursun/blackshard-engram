@@ -26,6 +26,7 @@ pub mod prefs;
 pub mod profile;
 pub mod protocol;
 pub mod request;
+pub mod robots;
 pub mod rules;
 pub mod screen;
 pub mod search;

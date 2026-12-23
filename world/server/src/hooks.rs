@@ -170,6 +170,9 @@ impl App {
             self.hook_contact(connection_id, false);
             return CallToolResult::structured(json!({ "protocol": self.rules.hook_protocol }));
         }
+        if let Some(answer) = self.robot_refusal(connection_id, tool, meta.as_ref()) {
+            return answer;
+        }
         if let Some(answer) = self.world_tool(connection_id, tool, &args, meta.as_ref()).await {
             return answer;
         }
@@ -209,6 +212,9 @@ impl App {
             );
             return serde_json::from_str(&earlier).map_err(|_| Code::Internal);
         }
+        if tool != JOB_END {
+            self.robot_revive(connection_id, &envelope.job).map_err(|_| Code::Storage)?;
+        }
         let answer = if tool == TOOL_START {
             self.tool_start(connection_id, &envelope, args).await
         } else {
@@ -243,6 +249,7 @@ impl App {
                         store::end_activity(&self.db(), &job.id, call_id, status, result)?;
                         self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
                         self.route_reach(job, call_id, &part.name, status);
+                        self.robot_tool_end(job, call_id, &part.name, status)?;
                     }
                 }
                 Ok(json!({}))
@@ -262,6 +269,7 @@ impl App {
                     if ended && job.status == "running" {
                         self.route_trigger(job, status, final_text);
                     }
+                    self.robot_ended(job, status, final_text)?;
                 }
                 Ok(json!({}))
             }
@@ -322,6 +330,7 @@ impl App {
             self.body_shrug(job.world_id, &job.id);
             return Ok(decision(Reply::Deny(code), lang));
         }
+        self.robot_tool_start(&job, &part.name, &part.input);
         let actor = match job.embodied {
             Body::Agent => Some(AGENT.to_string()),
             Body::Robot => Some(robot_actor(&job.id)),
@@ -330,7 +339,7 @@ impl App {
         let Some(actor) = actor.filter(|_| self.is_open(job.world_id)) else {
             return Ok(decision(Reply::Run, lang));
         };
-        let Some(waiting) = self.body_tool(job.world_id, &actor, &job.id, &call_id, &mapped.rule) else {
+        let Some(waiting) = self.body_tool(job.world_id, &actor, &job.id, job.title.as_deref(), &call_id, &mapped.rule) else {
             return Ok(decision(Reply::Run, lang));
         };
         let started = Instant::now();
@@ -418,6 +427,9 @@ impl App {
         drop(db);
         if body == Body::Agent {
             self.body_took(world_id, &id, displaced.as_deref());
+        }
+        if let Some(job) = job.as_ref().filter(|_| body == Body::Robot) {
+            self.robot_started(job)?;
         }
         self.note(
             "job",

@@ -90,6 +90,7 @@ pub enum HookState {
 pub enum Role {
     Person,
     Agent,
+    Robots,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
@@ -244,6 +245,58 @@ pub struct ActorView {
     pub at: Point,
     pub walking: Option<ActorMove>,
     pub animation: Option<AnimationStart>,
+    pub title: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DockLight {
+    Docked,
+    OnDuty,
+    Stopped,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DockMoveKind {
+    Fetch,
+    Exit,
+    Store,
+    Settle,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct DockMove {
+    pub kind: DockMoveKind,
+    pub actor: Option<String>,
+    pub start: i64,
+    pub duration_ms: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct RobotState {
+    pub dock: String,
+    pub index: usize,
+    pub light: DockLight,
+    pub occupied: bool,
+    pub robots: Vec<String>,
+    pub moves: Vec<DockMove>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CapsuleColor {
+    Blue,
+    Green,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct Capsule {
+    pub color: CapsuleColor,
+    pub from: String,
+    pub to: String,
+    pub start: i64,
+    pub tube: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -312,6 +365,7 @@ pub struct Snapshot {
     pub actors: Vec<ActorView>,
     pub items: Vec<ItemState>,
     pub approvals: Vec<ApprovalView>,
+    pub docks: Vec<RobotState>,
     pub needs: Option<NeedsView>,
     pub activity: Option<Box<ActivityView>>,
     pub chat: ChatState,
@@ -432,7 +486,7 @@ pub struct ChatDelta {
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerEvent {
-    Snapshot(Snapshot),
+    Snapshot(Box<Snapshot>),
     Connection(ConnectionView),
     WorldState(WorldView),
     Conversation(ConversationView),
@@ -449,6 +503,8 @@ pub enum ServerEvent {
     Refused(Refusal),
     Needs(NeedsView),
     ActivityState(ActivityView),
+    RobotState(RobotState),
+    Capsule(Capsule),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

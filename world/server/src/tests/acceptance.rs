@@ -378,7 +378,10 @@ async fn acceptance_36_a_robot_or_trigger_with_our_old_world_job_is_not_chat_and
     .await;
     fake.job_end(&helper, "done", "rapor").await.unwrap();
     fake.job_end(&trigger, "done", "").await.unwrap();
-    assert!(store::running_jobs(&w.app.db(), w1).unwrap().is_empty());
+    eventually("the robot's report is answered and nothing runs", || {
+        store::running_jobs(&w.app.db(), w1).unwrap().is_empty()
+    })
+    .await;
     assert_eq!(store::job(&w.app.db(), &robot.id).unwrap().unwrap().final_text.as_deref(), Some("rapor"));
     let later = json!({ "id": uuid::Uuid::new_v4().to_string(), "source": "trigger", "owner": Fake::owner("k1", Some("p1")), "metadata": metadata, "trigger": { "id": "t1", "name": "Sabah özeti" } });
     fake.job_start(&later).await.unwrap();

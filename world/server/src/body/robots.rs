@@ -1,0 +1,408 @@
+use std::sync::Arc;
+
+use super::{Actor, Next, Out, Reply, Stage, Walk};
+use crate::anims::THINK;
+use crate::layout::{house, point};
+use crate::protocol::{ActorMove, DockLight, DockMove, DockMoveKind, Point, RobotState, ServerEvent, WalkMode};
+use crate::rules::ROBOT_HOME;
+
+#[derive(Clone, Debug)]
+pub struct Dock {
+    pub id: &'static str,
+    pub stand: Point,
+    pub out: Point,
+    pub occupied: bool,
+    pub ready_at: i64,
+    pub free_at: i64,
+    pub robots: Vec<String>,
+    pub stopped: bool,
+    pub moves: Vec<DockMove>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Leave {
+    pub dock: usize,
+    pub fetched: bool,
+    pub start: i64,
+    pub leave: i64,
+}
+
+pub fn docks() -> Vec<Dock> {
+    house()
+        .copies_of(ROBOT_HOME)
+        .map(|i| Dock {
+            id: i.id.as_str(),
+            stand: point(i.stand),
+            out: point(i.look),
+            occupied: true,
+            ready_at: 0,
+            free_at: 0,
+            robots: Vec::new(),
+            stopped: false,
+            moves: Vec::new(),
+        })
+        .collect()
+}
+
+impl Stage {
+    fn lift_cost(&self, hold: bool) -> i64 {
+        if !hold || self.settings.walk_mode == WalkMode::Teleport {
+            0
+        } else {
+            self.scaled(self.rules.lift_ms as i64)
+        }
+    }
+
+    fn exit_cost(&self, hold: bool) -> i64 {
+        if hold {
+            self.scaled(self.rules.dock_exit_ms as i64)
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn pick_dock(&self, now: i64) -> Option<(usize, bool)> {
+        if let Some(d) = self.docks.iter().position(|d| d.occupied && d.ready_at <= now) {
+            return Some((d, false));
+        }
+        let soonest = |fetch: bool| {
+            self.docks
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| d.occupied != fetch)
+                .min_by_key(|(n, d)| (d.free_at.max(now), *n))
+                .map(|(n, _)| (n, fetch))
+        };
+        soonest(true).or_else(|| soonest(false))
+    }
+
+    pub(crate) fn dock_light(&self, d: usize) -> DockLight {
+        let dock = &self.docks[d];
+        if dock.robots.iter().any(|r| self.actors.get(r).is_some_and(|a| a.job.is_some())) {
+            DockLight::OnDuty
+        } else if dock.stopped {
+            DockLight::Stopped
+        } else {
+            DockLight::Docked
+        }
+    }
+
+    pub(crate) fn dock_state(&self, d: usize, now: i64) -> RobotState {
+        let dock = &self.docks[d];
+        RobotState {
+            dock: dock.id.to_string(),
+            index: d,
+            light: self.dock_light(d),
+            occupied: dock.occupied && dock.ready_at <= now,
+            robots: dock.robots.clone(),
+            moves: dock.moves.iter().filter(|m| m.start + m.duration_ms >= now).cloned().collect(),
+        }
+    }
+
+    pub(crate) fn dock_views(&self, now: i64) -> Vec<RobotState> {
+        (0..self.docks.len()).map(|d| self.dock_state(d, now)).collect()
+    }
+
+    fn tell_dock(&mut self, d: usize, now: i64, out: &mut Out) {
+        self.docks[d].moves.retain(|m| m.start + m.duration_ms >= now);
+        out.events.push(ServerEvent::RobotState(self.dock_state(d, now)));
+    }
+
+    fn dock_move(&mut self, d: usize, kind: DockMoveKind, actor: Option<&str>, start: i64, duration: i64) {
+        self.docks[d].moves.push(DockMove {
+            kind,
+            actor: actor.map(str::to_string),
+            start,
+            duration_ms: duration,
+        });
+    }
+
+    pub(crate) fn robot_out(&mut self, aid: &str, job: &str, title: Option<&str>, now: i64, hold: bool, out: &mut Out) -> Option<Leave> {
+        if self.actors.get(aid).is_some_and(|a| a.back.is_some()) {
+            self.robot_settle(aid, now, out);
+        }
+        if self.actors.contains_key(aid) {
+            return None;
+        }
+        let (d, fetched) = self.pick_dock(now)?;
+        let start = now.max(self.docks[d].free_at);
+        let lift = if fetched { self.lift_cost(hold) } else { 0 };
+        let exit = self.exit_cost(hold);
+        let leave = start + lift + exit;
+        let (stand, middle) = (self.docks[d].stand, self.docks[d].out);
+        {
+            let dock = &mut self.docks[d];
+            dock.free_at = leave;
+            dock.occupied = false;
+            dock.stopped = false;
+            dock.robots.push(aid.to_string());
+        }
+        if fetched {
+            self.dock_move(d, DockMoveKind::Fetch, Some(aid), start, lift);
+        }
+        self.dock_move(d, DockMoveKind::Exit, Some(aid), start + lift, exit);
+        let mut actor = Actor::new(true, stand);
+        actor.job = Some(job.to_string());
+        actor.dock = Some(d);
+        actor.title = title.map(str::to_string);
+        actor.leave_at = leave;
+        actor.at = middle;
+        actor.walk = (exit > 0).then(|| Walk {
+            path: vec![stand, middle],
+            start: start + lift,
+            duration: exit,
+            jump: false,
+        });
+        self.actors.insert(aid.to_string(), actor);
+        out.events.push(ServerEvent::ActorMove(ActorMove {
+            actor: aid.to_string(),
+            path: vec![stand, middle],
+            start: start + lift,
+            duration_ms: exit,
+            teleport: false,
+        }));
+        self.play(aid, THINK, None, None, leave, out);
+        self.tell_dock(d, now, out);
+        Some(Leave {
+            dock: d,
+            fetched,
+            start,
+            leave,
+        })
+    }
+
+    pub(crate) fn robot_home(&mut self, aid: &str, stopped: bool, visible: bool, now: i64, out: &mut Out) {
+        let Some(actor) = self.actors.get(aid) else { return };
+        if !actor.robot || actor.back.is_some() {
+            return;
+        }
+        let Some(d) = actor.dock else {
+            self.stop(aid, now, out);
+            if let Some(a) = self.actors.remove(aid) {
+                a.wake.notify_one();
+            }
+            return;
+        };
+        let (stand, middle) = (self.docks[d].stand, self.docks[d].out);
+        self.stop(aid, now, out);
+        let arrive = if visible {
+            let from = self.actors.get(aid).map(|a| a.origin(now)).unwrap_or(middle);
+            let mut path = self.route(from, middle);
+            path.push(stand);
+            self.walk(aid, path, now, out)
+        } else {
+            self.place(aid, stand, now, out);
+            now
+        };
+        let start = arrive.max(self.docks[d].free_at);
+        let swap = self.docks[d].occupied;
+        let lift = if swap && visible { self.scaled(self.rules.lift_ms as i64) } else { 0 };
+        if swap {
+            self.dock_move(d, DockMoveKind::Store, None, start, lift);
+        }
+        let settle = start + lift;
+        self.dock_move(d, DockMoveKind::Settle, Some(aid), settle, 0);
+        {
+            let dock = &mut self.docks[d];
+            dock.occupied = true;
+            dock.ready_at = settle;
+            dock.free_at = settle;
+            dock.stopped = dock.stopped || stopped;
+        }
+        if let Some(a) = self.actors.get_mut(aid) {
+            a.job = None;
+            a.back = Some(settle);
+            a.steps.clear();
+        }
+        self.tell_dock(d, now, out);
+        out.kicks.push(aid.to_string());
+    }
+
+    pub(crate) fn robot_settle(&mut self, aid: &str, now: i64, out: &mut Out) {
+        let Some(actor) = self.actors.remove(aid) else { return };
+        actor.wake.notify_one();
+        if let Some(d) = actor.dock {
+            self.docks[d].robots.retain(|r| r != aid);
+            self.tell_dock(d, now, out);
+        }
+    }
+
+    pub(super) fn robot_back(&mut self, aid: &str, now: i64, out: &mut Out) -> Option<Next> {
+        let actor = self.actors.get(aid)?;
+        let at = actor.back?;
+        if now < at {
+            return Some(Next::Sleep(at, Arc::clone(&actor.wake)));
+        }
+        self.robot_settle(aid, now, out);
+        Some(Next::Done)
+    }
+
+    pub(crate) fn robots_close(&mut self, visible: bool, now: i64, out: &mut Out) {
+        let robots: Vec<String> = self
+            .actors
+            .iter()
+            .filter(|(_, a)| a.robot && a.back.is_none())
+            .map(|(id, _)| id.clone())
+            .collect();
+        for aid in robots {
+            let mut steps = std::collections::VecDeque::new();
+            if let Some(a) = self.actors.get_mut(&aid) {
+                steps = std::mem::take(&mut a.steps);
+                a.approval = None;
+            }
+            for mut step in steps {
+                Self::reply(&mut step, Reply::Run, out);
+            }
+            self.leave_queue(&aid, out);
+            self.release(&aid, out);
+            self.robot_home(&aid, false, visible, now, out);
+        }
+    }
+
+    pub(crate) fn has(&self, aid: &str) -> bool {
+        self.actors.contains_key(aid)
+    }
+
+    pub(crate) fn at_station(&self, aid: &str) -> bool {
+        self.actors
+            .get(aid)
+            .and_then(|a| a.copy)
+            .is_some_and(|c| self.copies[c].kind == crate::tools::item_of(crate::robots::AGENT_RUN).unwrap_or(""))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::body::Settings;
+    use crate::rules::{Rules, RULES};
+
+    fn stage(rules: Rules) -> Stage {
+        Stage::new(rules, Settings::defaults(&rules))
+    }
+
+    fn moves(out: &Out, kind: DockMoveKind) -> Vec<(usize, Option<String>, i64, i64)> {
+        out.events
+            .iter()
+            .filter_map(|e| match e {
+                ServerEvent::RobotState(r) => Some(r),
+                _ => None,
+            })
+            .flat_map(|r| {
+                r.moves
+                    .iter()
+                    .filter(|m| m.kind == kind)
+                    .map(move |m| (r.index, m.actor.clone(), m.start, m.duration_ms))
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
+    #[test]
+    fn ten_docks_face_each_other_five_by_five_with_the_way_out_on_the_middle_path() {
+        let st = stage(RULES);
+        assert_eq!(st.docks.len(), 10);
+        let top: Vec<&Dock> = st.docks.iter().filter(|d| d.stand.y < d.out.y).collect();
+        let bottom: Vec<&Dock> = st.docks.iter().filter(|d| d.stand.y > d.out.y).collect();
+        assert_eq!((top.len(), bottom.len()), (5, 5));
+        let middle = st.docks[0].out.y;
+        assert!(st.docks.iter().all(|d| (d.out.y - middle).abs() < 1e-9 && (d.out.x - d.stand.x).abs() < 1e-9));
+        for d in &st.docks {
+            assert!(house().grid.route(d.out, st.docks[9].out).is_some(), "{} reaches the middle path", d.id);
+        }
+        assert!(st.docks.iter().all(|d| d.occupied), "every dock starts with a robot in it");
+    }
+
+    #[test]
+    fn ready_docks_go_first_in_fixed_order_then_the_lifts_take_turns_by_who_frees_first() {
+        let mut st = stage(RULES);
+        let mut out = Out::default();
+        let mut left = Vec::new();
+        for n in 0..25 {
+            left.push(st.robot_out(&format!("robot:{n}"), &format!("j{n}"), None, 0, true, &mut out).unwrap());
+        }
+        let (exit, lift) = (RULES.dock_exit_ms as i64, RULES.lift_ms as i64);
+        for (n, l) in left.iter().enumerate().take(10) {
+            assert_eq!((l.dock, l.fetched, l.start, l.leave), (n, false, 0, exit), "robot {n} leaves its own dock");
+        }
+        for (n, l) in left.iter().enumerate().skip(10).take(10) {
+            assert_eq!(
+                (l.dock, l.fetched, l.start, l.leave),
+                (n - 10, true, exit, exit + lift + exit),
+                "robot {n} comes up a lift"
+            );
+        }
+        for (n, l) in left.iter().enumerate().skip(20) {
+            let second = 2 * exit + lift;
+            assert_eq!(
+                (l.dock, l.fetched, l.start, l.leave),
+                (n - 20, true, second, second + lift + exit),
+                "robot {n} waits its turn on the dock"
+            );
+        }
+        assert_eq!(moves(&out, DockMoveKind::Fetch).len(), 15);
+        assert_eq!(moves(&out, DockMoveKind::Exit).len(), 25);
+        assert!(st.docks.iter().all(|d| !d.occupied));
+        assert_eq!(st.docks.iter().map(|d| d.robots.len()).sum::<usize>(), 25);
+        assert!((0..10).all(|d| st.dock_light(d) == DockLight::OnDuty));
+    }
+
+    #[test]
+    fn a_robot_back_at_a_full_dock_sends_the_one_inside_down_and_the_platform_comes_up_empty_first() {
+        let mut st = stage(RULES);
+        let mut out = Out::default();
+        st.robot_out("robot:a", "a", None, 0, true, &mut out).unwrap();
+        for n in 1..10 {
+            st.robot_out(&format!("robot:{n}"), &format!("j{n}"), None, 0, true, &mut out).unwrap();
+        }
+        let b = st.robot_out("robot:b", "b", None, 0, true, &mut out).unwrap();
+        assert_eq!((b.dock, b.fetched), (0, true));
+        let now = 20_000;
+        let mut out = Out::default();
+        st.robot_home("robot:a", false, true, now, &mut out);
+        let settle_a = st.actors["robot:a"].back.unwrap();
+        assert!(settle_a > now, "it walks back first");
+        assert!(moves(&out, DockMoveKind::Store).is_empty(), "the dock is empty for the first one back");
+        let mut out = Out::default();
+        st.robot_home("robot:b", true, true, now, &mut out);
+        let settle_b = st.actors["robot:b"].back.unwrap();
+        let store = moves(&out, DockMoveKind::Store);
+        assert_eq!(store.len(), 1);
+        let (_, who, start, ms) = store[0].clone();
+        assert_eq!((who, ms), (None, RULES.lift_ms as i64));
+        assert!(start >= settle_a, "the swap waits for the first one to settle");
+        assert_eq!(settle_b, start + ms, "the robot settles once the empty platform is back up");
+        assert_eq!(
+            st.robot_back("robot:a", settle_a, &mut Out::default()).map(|n| matches!(n, Next::Done)),
+            Some(true)
+        );
+        assert_eq!(st.dock_light(0), DockLight::Stopped, "a stopped robot leaves its light on stopped");
+        st.robot_back("robot:b", settle_b, &mut Out::default());
+        assert!(!st.actors.contains_key("robot:a") && !st.actors.contains_key("robot:b"));
+        assert!(st.docks[0].occupied && st.docks[0].robots.is_empty());
+        let next = st.robot_out("robot:c", "c", None, settle_b, true, &mut Out::default()).unwrap();
+        assert_eq!((next.dock, next.fetched), (0, false), "the settled robot is ready again");
+        assert_eq!(st.dock_light(0), DockLight::OnDuty);
+    }
+
+    #[test]
+    fn in_teleport_mode_or_unseen_nothing_waits_for_the_lift() {
+        let mut st = stage(RULES);
+        st.settings.walk_mode = WalkMode::Teleport;
+        let mut out = Out::default();
+        for n in 0..11 {
+            st.robot_out(&format!("robot:{n}"), &format!("j{n}"), None, 0, true, &mut out).unwrap();
+        }
+        let fetched = moves(&out, DockMoveKind::Fetch);
+        assert_eq!(fetched.len(), 1);
+        assert_eq!(fetched[0].3, 0, "the lift is not waited for in teleport mode");
+        let mut st = stage(RULES);
+        let mut out = Out::default();
+        let mut last = None;
+        for n in 0..11 {
+            last = st.robot_out(&format!("robot:{n}"), &format!("j{n}"), None, 0, false, &mut out);
+        }
+        assert_eq!(last.unwrap().leave, 0, "nothing waits when no screen sees it");
+    }
+}

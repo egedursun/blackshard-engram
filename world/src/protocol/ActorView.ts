@@ -3,4 +3,4 @@ import type { ActorMove } from "./ActorMove";
 import type { AnimationStart } from "./AnimationStart";
 import type { Point } from "./Point";
 
-export type ActorView = { actor: string, robot: boolean, job_id: string | null, at: Point, walking: ActorMove | null, animation: AnimationStart | null, };
+export type ActorView = { actor: string, robot: boolean, job_id: string | null, at: Point, walking: ActorMove | null, animation: AnimationStart | null, title: string | null, };
