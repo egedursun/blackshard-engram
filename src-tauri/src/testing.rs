@@ -165,6 +165,8 @@ impl TestApp {
 
 impl Drop for TestApp {
     fn drop(&mut self) {
+        let held = self.state().runtime(&self.profile).map(|r| Arc::downgrade(&r.data));
+        crate::serve::stop_test_servers(&self.profile);
         let state = self.state();
         if let Ok(hub) = state.active_tools() {
             hub.reset();
@@ -174,6 +176,15 @@ impl Drop for TestApp {
         state.tools.detach_test();
         let _ = state.sign_out();
         state.release_files();
+        if let Some(held) = held {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while held.strong_count() > 0 && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if held.strong_count() > 0 && !std::thread::panicking() {
+                panic!("the profile's data is still held {} times after it closed: a task or a value outlives the test and would keep its files open on Windows", held.strong_count());
+            }
+        }
     }
 }
 
@@ -299,7 +310,6 @@ impl Drop for Indices {
 
 pub struct MockModel {
     pub requests: Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
-    profile: String,
 }
 
 impl MockModel {
@@ -347,7 +357,7 @@ impl MockModel {
             }
         });
         crate::commands::chat::test_model::set(profile, Some(base));
-        MockModel { requests, profile: profile.to_string() }
+        MockModel { requests }
     }
 
     pub fn text(events: &[&str]) -> Vec<serde_json::Value> {
@@ -361,12 +371,6 @@ impl MockModel {
             serde_json::json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": id, "function": { "name": name, "arguments": arguments.to_string() } }] } }] }),
             serde_json::json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] }),
         ]
-    }
-}
-
-impl Drop for MockModel {
-    fn drop(&mut self) {
-        crate::commands::chat::test_model::set(&self.profile, None);
     }
 }
 

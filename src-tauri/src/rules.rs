@@ -325,7 +325,7 @@ mod tests {
                 if path.is_dir() {
                     stack.push(path);
                 } else if path.extension().is_some_and(|e| e == extension) {
-                    let name = path.strip_prefix(root()).unwrap().display().to_string();
+                    let name = path.strip_prefix(root()).unwrap().components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/");
                     out.push((name, std::fs::read_to_string(&path).unwrap()));
                 }
             }
@@ -859,6 +859,7 @@ mod tests {
     }
 
     fn engine_technical(name: &str, line: &str) -> bool {
+        let name = name.replace('\\', "/");
         ENGINE_TECHNICAL.iter().any(|(file, constant, _)| name.ends_with(file) && line.contains(&format!("const {constant}:")))
     }
 
@@ -876,6 +877,10 @@ mod tests {
             }
         }
         assert!(found.is_empty(), "a number in chat/, tools/, agent/ or serve/ belongs in LOCAL; a protocol or unit constant goes in ENGINE_TECHNICAL with its reason:\n{}", found.join("\n"));
+        for name in ["src-tauri/src/chat/claude.rs", "src-tauri\\src\\chat\\claude.rs", "src-tauri/src/chat\\claude.rs"] {
+            assert!(engine_technical(name, "const GUARD_SINCE: [u32; 3] = [2, 1, 317];"), "the exemptions hold whatever the path separator: {name}");
+        }
+        assert!(files("src-tauri/src/chat", "rs").iter().all(|(name, _)| !name.contains('\\')), "the scan names files with '/' on every system");
         let scan = [
             "const WAIT: Duration = Duration::from_secs(3);",
             "const SLOW: Duration =",

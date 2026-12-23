@@ -826,14 +826,31 @@ pub(crate) async fn serve_for_test<R: tauri::Runtime>(app: AppHandle<R>, data: &
 }
 
 #[cfg(test)]
+fn test_servers() -> &'static Mutex<HashMap<String, Vec<CancellationToken>>> {
+    static SERVERS: OnceLock<Mutex<HashMap<String, Vec<CancellationToken>>>> = OnceLock::new();
+    SERVERS.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+pub(crate) fn stop_test_servers(profile: &str) {
+    for token in lock(test_servers()).remove(profile).unwrap_or_default() {
+        token.cancel();
+    }
+}
+
+#[cfg(test)]
 pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, data: &crate::user_data::UserData, slots: Arc<slots::Slots>) -> (String, String) {
     let secret = store::create_key(&data.conn().unwrap(), "Test istemcisi", store::KeyLimits { rate_limit: None, expires_at: None }, now_ms()).unwrap().secret;
-    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
+    let cancel = CancellationToken::new();
+    lock(test_servers()).entry(data.profile_id.clone()).or_default().push(cancel.clone());
+    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel, slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
+    let ctx_stop = ctx.cancel.clone();
     let router = routes(Router::new(), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
+    let stop = ctx_stop;
     tokio::spawn(async move {
-        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
+        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move { stop.cancelled().await }).await;
     });
     (base, secret)
 }

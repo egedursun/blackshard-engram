@@ -294,6 +294,7 @@ mod integration {
         let chat_tools = names(&hub.catalog_for(&data, &crate::agent::Caller::Chat(session.clone())).into_iter().map(|e| e.tool).collect::<Vec<_>>());
         assert!(helper_tools.contains(&crate::agent::subagents::PARENT.to_string()) && !chat_tools.contains(&crate::agent::subagents::PARENT.to_string()), "only a helper has a parent to tell");
         client.cancel().await.unwrap();
+        settled_chat(&s.t, &session).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -368,7 +369,7 @@ mod integration {
     async fn background_commands_stream_their_output_and_exit_and_long_tools_report_progress() {
         let s = Served::new("surface-shell").await;
         let data = s.t.data();
-        crate::tools::registry::set_enabled(&data, crate::tools::registry::SYSTEM, true).unwrap();
+        system_on(&data);
         let key = s.key_id();
         let work = crate::serve::store::work_session(&data.conn().unwrap(), &key, None, 1).unwrap();
         let hub = s.t.state().tools_for(&s.profile()).unwrap();
@@ -821,6 +822,20 @@ mod integration {
         next
     }
 
+    async fn settled_chat(t: &TestApp, session: &str) {
+        until("the conversation's turns are over", || {
+            let last = crate::chat::store::messages(&t.data().conn().unwrap(), session).unwrap().into_iter().last();
+            (!t.state().chat.is_running(session) && last.is_none_or(|m| m.status != "streaming")).then_some(())
+        })
+        .await;
+    }
+
+    fn system_on(data: &crate::user_data::UserData) {
+        crate::tools::registry::set_enabled(data, crate::tools::registry::SYSTEM, true).unwrap();
+        let current = crate::tools::computer::load(data).unwrap();
+        crate::tools::computer::save(data, &crate::tools::computer::Settings { workspace: crate::chat::chat_dir(data).join("calisma").to_string_lossy().into_owned(), ..current }).unwrap();
+    }
+
     fn tasks(data: &crate::user_data::UserData) -> i64 {
         data.conn().unwrap().query_row("SELECT COUNT(*) FROM agent_tasks", [], |r| r.get(0)).unwrap()
     }
@@ -1063,7 +1078,7 @@ mod integration {
         let t = TestApp::new("surface-hook-stop");
         let data = t.data();
         let (universe, _, hub) = universe_for(&t).await;
-        crate::tools::registry::set_enabled(&data, crate::tools::registry::SYSTEM, true).unwrap();
+        system_on(&data);
         let state = t.state();
         let session = crate::chat::store::create_session(&data.conn().unwrap(), "Durdur", 1).unwrap().id;
         let dir = crate::testing::TempDir::new("surface-hook-stop-logs");
@@ -1180,7 +1195,7 @@ mod integration {
         let data = s.t.data();
         let (universe, _, hub) = universe_for(&s.t).await;
         api_engine(&data);
-        crate::tools::registry::set_enabled(&data, crate::tools::registry::SYSTEM, true).unwrap();
+        system_on(&data);
         let outside = |n: &str| s.t.root().join("disari").join(n).to_string_lossy().into_owned();
         let create = |n: &str| MockModel::tool(&format!("f-{n}"), crate::tools::computer::files::CREATE, json!({ "path": outside(n), "file_text": "x" }));
         let helper = || MockModel::tool("r", crate::agent::subagents::RUN, json!({ "tasks": [{ "title": "Yardım", "prompt": "Yardım et" }], "background": false }));
@@ -1312,7 +1327,7 @@ mod integration {
         let data = s.t.data();
         let (universe, _, hub) = universe_for(&s.t).await;
         api_engine(&data);
-        crate::tools::registry::set_enabled(&data, crate::tools::registry::SYSTEM, true).unwrap();
+        system_on(&data);
         let key = s.key_id();
         let work = crate::serve::store::work_session(&data.conn().unwrap(), &key, None, 1).unwrap();
         let dir = crate::testing::TempDir::new("surface-hook-leave-logs");
@@ -1441,7 +1456,7 @@ mod integration {
     async fn helpers_and_wakeups_wait_on_their_own_run_not_the_persons_turn() {
         let t = TestApp::new("surface-run-tokens");
         let data = t.data();
-        crate::tools::registry::set_enabled(&data, crate::tools::registry::SYSTEM, true).unwrap();
+        system_on(&data);
         let outside = |name: &str| t.root().join("disari").join(name).to_string_lossy().into_owned();
         let _model = MockModel::start(
             &t.profile,
@@ -1817,10 +1832,10 @@ mod integration {
     #[tokio::test(flavor = "multi_thread")]
     async fn talking_to_the_clone_over_mcp_sends_no_hook_events_and_over_rest_is_the_keys_api_job_in_a_slot() {
         let t = TestApp::new("surface-talk-hooks");
-        let data = t.data();
         let slots = crate::serve::slots::Slots::new(1);
-        let (base, secret) = crate::serve::serve_for_test_with(t.handle().clone(), &data, Arc::clone(&slots)).await;
+        let (base, secret) = crate::serve::serve_for_test_with(t.handle().clone(), &t.data(), Arc::clone(&slots)).await;
         let s = Served { t, base, secret, http: reqwest::Client::new() };
+        let data = s.t.data();
         let (universe, _, _) = universe_for(&s.t).await;
         api_engine(&data);
         let key = s.key_id();
@@ -1878,7 +1893,7 @@ mod integration {
     async fn leaving_a_conversation_stream_never_stops_the_turn_and_stop_does_for_rest_and_mcp() {
         let s = Served::new("surface-talk-stop").await;
         let data = s.t.data();
-        crate::tools::registry::set_enabled(&data, crate::tools::registry::SYSTEM, true).unwrap();
+        system_on(&data);
         api_engine(&data);
         let session = crate::chat::store::create_session(&data.conn().unwrap(), "Uzun", 1).unwrap().id;
         let dir = crate::testing::TempDir::new("surface-talk-stop-logs");
@@ -1933,6 +1948,7 @@ mod integration {
         until("the resumed helper works", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == "Yeniden")).await;
         assert_eq!(crate::agent::subagents::stop(&run_id, Some(0)), 1, "the old task's end removed only its own entry; the resumed helper is still there to stop");
         universe.release();
+        until("the stopped helper retires", || (crate::agent::subagents::stop(&run_id, Some(0)) == 0).then_some(())).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]

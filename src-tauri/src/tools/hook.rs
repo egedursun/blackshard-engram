@@ -713,7 +713,11 @@ pub async fn around<R: tauri::Runtime, F: std::future::Future<Output = CallToolR
         };
         drop(starting);
         if let Some(lease) = &lease {
-            lease.resume().await;
+            tokio::select! {
+                _ = lease.resume() => {}
+                _ = stop.cancelled() => return stopped(),
+                _ = closed.cancelled() => return stopped(),
+            }
         }
         if let Some((server, reason)) = answers.iter().find_map(|(server, r)| decision(r).map(|reason| (server.clone(), reason))) {
             guard.deny();

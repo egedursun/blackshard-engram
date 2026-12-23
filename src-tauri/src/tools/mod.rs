@@ -560,7 +560,21 @@ impl Hub {
         tauri::async_runtime::spawn(async move { hub.connect_cancellable(data, entry, cancelled).await });
     }
 
+    fn closed(&self, profile: &str) -> bool {
+        fn gone<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) -> bool {
+            tauri::Manager::try_state::<crate::state::AppState>(app).is_some_and(|s| s.runtime(profile).is_none())
+        }
+        #[cfg(test)]
+        if let Some(app) = self.test_app() {
+            return gone(&app, profile);
+        }
+        self.0.app.get().is_some_and(|app| gone(app, profile))
+    }
+
     pub fn warm(&self, data: &Arc<UserData>) {
+        if self.closed(&data.profile_id) {
+            return;
+        }
         self.bind(data);
         for entry in registry::load(data).unwrap_or_default() {
             if self.wants_connect(&entry, false) {
@@ -570,6 +584,9 @@ impl Hub {
     }
 
     pub async fn prepare(&self, data: &Arc<UserData>) {
+        if self.closed(&data.profile_id) {
+            return;
+        }
         self.warm(data);
         let deadline = tokio::time::Instant::now() + TURN_WAIT;
         loop {

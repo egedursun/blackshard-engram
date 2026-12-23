@@ -73,6 +73,9 @@ fn load_settings(tenant: &Arc<UserData>) -> impl std::future::Future<Output = Ap
 }
 
 pub(crate) async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: crate::agent::Caller) -> AppResult<Backend> {
+    if state.runtime(&tenant.profile_id).is_none() {
+        return Err(AppError::Validation(crate::t!("core.serve.signed_out")));
+    }
     build_backend(state, tenant, settings, Some(caller), None).await
 }
 
@@ -505,6 +508,9 @@ pub(crate) async fn send_as<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppSt
 pub(crate) async fn send_via<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>, via: chat::Via) -> AppResult<ChatSendResult> {
     let app = app.clone();
     valid_session(&session_id)?;
+    if state.runtime(&tenant.profile_id).is_none() {
+        return Err(AppError::Validation(crate::t!("core.serve.signed_out")));
+    }
     let text = text.trim().to_string();
     if text.is_empty() && attachments.is_empty() {
         return Err(AppError::Validation(crate::t!("core.commands.chat.empty_message")));

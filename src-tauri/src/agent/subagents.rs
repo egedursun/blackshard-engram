@@ -166,6 +166,9 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
     }
     let started = Instant::now();
     loop {
+        if app.try_state::<AppState>().and_then(|s| s.runtime(&data.profile_id)).is_none() {
+            return;
+        }
         let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(&session)).unwrap_or(false);
         if !busy || started.elapsed() > Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64) {
             break;
@@ -188,6 +191,9 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
         }
     }
     for _ in 0..crate::rules::LOCAL.helper_send_retries {
+        if state.runtime(&data.profile_id).is_none() {
+            return;
+        }
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
@@ -412,6 +418,9 @@ pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_
     let (app, data, run) = (app.clone(), Arc::clone(data), run_id.to_string());
     tauri::async_runtime::spawn(async move {
         loop {
+            if app.try_state::<AppState>().and_then(|s| s.runtime(&data.profile_id)).is_none() {
+                return;
+            }
             let running = data.conn().ok().and_then(|c| of_run(&c, &run).ok()).is_some_and(|v| v.iter().any(|h| h.status == "running"));
             if !running {
                 break;
@@ -669,6 +678,9 @@ fn reports_json(views: &[HelperView]) -> Value {
 async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, session: String, run_id: String) {
     let started = Instant::now();
     loop {
+        if app.try_state::<AppState>().and_then(|s| s.runtime(&data.profile_id)).is_none() {
+            return;
+        }
         let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(&session)).unwrap_or(false);
         if !busy || started.elapsed() > Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64) {
             break;
@@ -704,6 +716,9 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         }
     }
     for _ in 0..crate::rules::LOCAL.helper_send_retries {
+        if state.runtime(&data.profile_id).is_none() {
+            return;
+        }
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
