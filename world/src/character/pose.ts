@@ -113,15 +113,17 @@ function seated(): Pose {
   return p;
 }
 
+export const TYPING_ARM = { upper: -0.69, fore: -1.34, wrist: 0.12, inward: 0.26, lean: 0.04 };
+
 function keysPose(p: Pose): void {
-  add(p, "spine", 0.06);
-  add(p, "chest", 0.05);
-  add(p, "head", 0.16);
-  add(p, "neck", 0.08);
+  add(p, "spine", TYPING_ARM.lean);
+  add(p, "chest", TYPING_ARM.lean * 0.8);
+  add(p, "head", 0.16 - TYPING_ARM.lean * 0.5);
+  add(p, "neck", 0.08 - TYPING_ARM.lean * 0.5);
   for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
-    add(p, `upperArm.${side}`, -0.76, -0.26 * sx, -0.06 * sx);
-    add(p, `forearm.${side}`, -0.92, 0.0, 0.0);
-    add(p, `hand.${side}`, 0.42, 0, 0);
+    add(p, `upperArm.${side}`, TYPING_ARM.upper, TYPING_ARM.inward * -sx, -0.06 * sx);
+    add(p, `forearm.${side}`, TYPING_ARM.fore, 0.0, 0.0);
+    add(p, `hand.${side}`, TYPING_ARM.wrist, 0, 0);
   }
 }
 
@@ -129,9 +131,9 @@ function restPose(p: Pose): void {
   add(p, "spine", -0.1);
   add(p, "chest", -0.06);
   for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
-    add(p, `upperArm.${side}`, -0.14, -0.12 * sx, -0.02 * sx);
-    add(p, `forearm.${side}`, -0.82, 0, 0);
-    add(p, `hand.${side}`, 0.25, 0, 0);
+    add(p, `upperArm.${side}`, 0.16, -0.12 * sx, -0.02 * sx);
+    add(p, `forearm.${side}`, -0.86, 0, 0);
+    add(p, `hand.${side}`, 0.15, 0, 0);
   }
 }
 
@@ -154,16 +156,16 @@ export function typingPose(state: SequenceState): Pose {
   const pulse = Number.isFinite(ty.sinceStroke) ? Math.exp(-ty.sinceStroke / 0.028) : 0;
   const col = ty.key >= 0 && ty.key !== SPACE_KEY ? ty.key % KEY_COLUMNS : 5;
   const row = ty.key >= 0 && ty.key !== SPACE_KEY ? Math.floor(ty.key / KEY_COLUMNS) : -1;
-  const reach = (row - 1.5) * 0.05;
+  const reach = Math.max(0, row) * 0.03;
   const t = state.cycleTime;
   for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
     const active = ty.hand === "both" || (ty.hand === "left" ? side === "L" : side === "R");
-    const hover = 0.04 * Math.sin(t * 31 + sx * 1.7);
+    const hover = 0.012 * (Math.sin(t * 31 + sx * 1.7) - 1);
     const dip = active ? pulse : 0;
-    const lateral = active && ty.hand !== "both" ? (col - (side === "L" ? 2.5 : 8)) * -0.03 * sx : 0;
+    const lateral = active && ty.hand !== "both" ? (col - (side === "L" ? 2.5 : 8)) * -0.02 * sx : 0;
     add(p, `upperArm.${side}`, -reach * (active ? 1 : 0.3), lateral, 0);
-    add(p, `forearm.${side}`, 0.1 * dip + hover, 0, 0);
-    add(p, `hand.${side}`, 0.35 * dip + hover * 0.5, 0, 0);
+    add(p, `forearm.${side}`, 0.02 * dip + hover, 0, 0);
+    add(p, `hand.${side}`, 0.25 * dip + hover, 0, 0);
   }
   add(p, "head", 0.03 * Math.sin(t * 9), 0.06 * Math.sin(t * 2.3), 0);
   add(p, "chest", 0.015 * pulse, 0.02 * Math.sin(t * 4.1), 0);
@@ -179,18 +181,33 @@ export function typingPose(state: SequenceState): Pose {
   return p;
 }
 
+function liftPose(): Pose {
+  const p = seated();
+  keysPose(p);
+  for (const side of ["L", "R"] as const) {
+    add(p, `upperArm.${side}`, 0.55);
+    add(p, `forearm.${side}`, -0.85);
+  }
+  return p;
+}
+
+function through(a: Pose, b: Pose, k: number): Pose {
+  const lift = liftPose();
+  return k < 0.5 ? mix(a, lift, smooth(k / 0.5)) : mix(lift, b, smooth((k - 0.5) / 0.5));
+}
+
 export function workingPose(state: SequenceState): Pose {
   const ct = state.cycleTime;
   const look = lookUpPose(ct);
   if (state.beat === "look_up") {
     if (ct >= 0.42) return look;
-    const from = state.cycle === 0 ? restSeated() : typingPose({ ...state, typing: null });
-    return mix(from, look, smooth(ct / 0.42));
+    if (state.cycle === 0) return mix(restSeated(), look, smooth(ct / 0.42));
+    return through(typingPose({ ...state, typing: null }), look, ct / 0.42);
   }
   const type = typingPose(state);
   if (state.beat === "idea") {
-    const f = smooth((ct - beat(TOOL, "idea")) / (beat(TOOL, "type_fast") - beat(TOOL, "idea")));
-    return mix(look, type, f);
+    const k = (ct - beat(TOOL, "idea")) / (beat(TOOL, "type_fast") - beat(TOOL, "idea"));
+    return through(look, type, k);
   }
   return type;
 }

@@ -1,6 +1,6 @@
-export type ViewMode = "room" | "desk" | "close" | "follow" | "behind" | "side";
+export type ViewMode = "room" | "desk" | "close" | "follow" | "behind" | "side" | "parked";
 
-const VIEWS: ViewMode[] = ["room", "desk", "close", "follow", "behind", "side"];
+const VIEWS: ViewMode[] = ["room", "desk", "close", "follow", "behind", "side", "parked"];
 
 export type ViewOptions = {
   frozenAt: number | null;

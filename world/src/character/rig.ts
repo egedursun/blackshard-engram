@@ -251,14 +251,13 @@ export function buildRig(): Rig {
     setOpacity(o: number) {
       if (o === current) return;
       current = o;
-      const transparent = o < 0.999;
+      const fading = o < 0.999;
       for (const m of materials) {
-        if (m.transparent !== transparent) {
-          m.transparent = transparent;
+        if (m.alphaHash !== fading) {
+          m.alphaHash = fading;
           m.needsUpdate = true;
         }
         m.opacity = o;
-        m.depthWrite = !transparent;
       }
       root.visible = o > 0.01;
     },

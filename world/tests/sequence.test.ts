@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TOOL_TURN_MAX, TOOL_TURN_MIN, animation, beat, cycleSeconds } from "../src/anim/animations";
-import { IDLE_HOLD, evaluate, restingSeat, timeline, type Phase } from "../src/anim/sequence";
+import { IDLE_HOLD, PULL_IN, evaluate, restingSeat, timeline, workSeat, type Phase } from "../src/anim/sequence";
 import { TOOL, STROKES_PER_LINE, typingAt } from "../src/anim/typing";
 import { WALK_SPEED, start, typewriter } from "../src/layout";
 
@@ -56,11 +56,16 @@ describe("artifact_create sequence", () => {
     expect(first.seat.y).toBeCloseTo(rest.y, 9);
     expect(angleGap(first.seat.heading, rest.heading)).toBeLessThan(0.001);
     const seated = evaluate(tl.sitEnd - 1e-6, full);
+    const work = workSeat(typewriter);
     expect(seated.sit).toBe(1);
-    expect(seated.x).toBeCloseTo(typewriter.pose.x, 3);
-    expect(seated.y).toBeCloseTo(typewriter.pose.y, 3);
+    expect(seated.x).toBeCloseTo(work.x, 3);
+    expect(seated.y).toBeCloseTo(work.y, 3);
     expect(angleGap(seated.heading, typewriter.pose_look)).toBeLessThan(0.01);
-    expect(seated.seat.x).toBeCloseTo(typewriter.pose.x, 3);
+    expect(seated.seat.x).toBeCloseTo(work.x, 3);
+    expect(Math.hypot(work.x - typewriter.pose.x, work.y - typewriter.pose.y)).toBeCloseTo(PULL_IN, 9);
+    expect(PULL_IN).toBeLessThanOrEqual(0.15);
+    const toward = (work.x - typewriter.pose.x) * Math.sin(typewriter.pose_look) + (work.y - typewriter.pose.y) * Math.cos(typewriter.pose_look);
+    expect(toward).toBeCloseTo(PULL_IN, 9);
   });
 
   it("goes walking, sitting, then loops typing in that order", () => {

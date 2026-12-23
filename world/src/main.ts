@@ -42,8 +42,12 @@ const right = rightOf(typewriter.pose_look);
 const deskTarget = new THREE.Vector3(typewriter.pose.x + 0.1, 0.75, typewriter.pose.y - 0.05);
 const closeTarget = new THREE.Vector3(typewriter.pose.x + fwd.x * 0.36 + 0.02, 0.84, typewriter.pose.y + fwd.y * 0.36);
 const seatTarget = new THREE.Vector3(typewriter.pose.x + fwd.x * 0.2, 0.75, typewriter.pose.y + fwd.y * 0.2);
+const parkedItem = typewriters
+  .filter((t) => t.id !== typewriter.id)
+  .reduce((a, b) => (Math.hypot(b.pose.x - typewriter.pose.x, b.pose.y - typewriter.pose.y) < Math.hypot(a.pose.x - typewriter.pose.x, a.pose.y - typewriter.pose.y) ? b : a));
+const parkedTarget = new THREE.Vector3(parkedItem.pose.x + 0.25, 0.6, parkedItem.pose.y - 0.35);
 const behindDir = new THREE.Vector3(-fwd.x, 0.42, -fwd.y).normalize();
-const sideDir = new THREE.Vector3(right.x, 0.3, right.y).normalize();
+const sideDir = new THREE.Vector3(right.x, 0.12, right.y).normalize();
 const target = new THREE.Vector3();
 const charPos = new THREE.Vector3();
 
@@ -68,6 +72,7 @@ function render(): void {
   else if (opts.view === "side") stage.frame(seatTarget, CLOSE_VIEW_HEIGHT, sideDir, 1.15);
   else if (opts.view === "follow") stage.frame(charPos.set(state.x, 0.85, state.y), CLOSE_VIEW_HEIGHT);
   else if (opts.view === "desk") stage.frame(deskTarget, DESK_VIEW_HEIGHT);
+  else if (opts.view === "parked") stage.frame(parkedTarget, CLOSE_VIEW_HEIGHT + 0.4);
   else if (opts.reducedMotion) stage.frame(roomCenter, ROOM_VIEW_HEIGHT);
   else {
     charPos.set(state.x, 0.6, state.y);

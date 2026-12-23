@@ -1,12 +1,15 @@
 import * as THREE from "three";
 import type { Seat, SequenceState } from "../anim/sequence";
-import { restingSeat, smooth, tuckedSeat } from "../anim/sequence";
+import { CHAIR_BACK, restingSeat, smooth, tuckedSeat } from "../anim/sequence";
 import { KEY_COLUMNS, KEY_ROWS, LINES_PER_PAGE, SPACE_KEY, STROKES_PER_LINE, lineWords } from "../anim/typing";
 import type { Item } from "../layout";
 
-export const DESK_HEIGHT = 0.74;
+export const DESK_HEIGHT = 0.68;
+export const DESK_TOP = 0.035;
+export const LEG_INSET = 0.05;
+export const APRON = 0.05;
 export const SEAT_HEIGHT = 0.38;
-export const CHAIR_BACK_OFFSET = 0.04;
+export const CHAIR_BACK_OFFSET = CHAIR_BACK;
 export const BACK_Z = 0.205;
 export const BACK_RECLINE = 0.1;
 export const BACK_PIVOT = 0.03;
@@ -17,6 +20,8 @@ const TRAVEL = STROKES_PER_LINE * CHAR_W;
 const PAPER_W = 0.205;
 const MAX_WORDS = 10;
 const MACHINE_SCALE = 1.22;
+const KEY_TILT = 0.38;
+const LEVER_SLANT = 0.62;
 
 const COLORS = {
   shell: "#f5f7fa",
@@ -121,7 +126,13 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   const rimMat = std(COLORS.keyRim, 0.28, { metalness: 0.6 });
   const chrome = std("#d6dce4", 0.22, { metalness: 0.85 });
 
-  machine.add(mesh(bodyGeometry(), shell));
+  const body = mesh(bodyGeometry(), shell);
+  body.name = "typewriter.body";
+  body.userData.boxes = [
+    [-0.22, 0, -0.005, 0.22, 0.075, 0.205],
+    [-0.22, 0, -0.205, 0.22, 0.165, -0.005],
+  ];
+  machine.add(body);
   const foot = mesh(roundedBox(0.43, 0.012, 0.36, 0.03), shade, 0, 0, 0);
   machine.add(foot);
   const strip = mesh(new THREE.BoxGeometry(0.4, 0.007, 0.004), lit.accent, 0, 0.026, 0.198);
@@ -129,44 +140,55 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   machine.add(strip);
 
   const keyCount = KEY_ROWS * KEY_COLUMNS;
-  const capGeo = new THREE.CylinderGeometry(0.0125, 0.0125, 0.008, 28);
-  const rimGeo = new THREE.TorusGeometry(0.0128, 0.0019, 8, 28);
+  const capGeo = new THREE.CylinderGeometry(0.0125, 0.0125, 0.006, 28);
+  const rimGeo = new THREE.TorusGeometry(0.0128, 0.0017, 8, 28);
   rimGeo.rotateX(Math.PI / 2);
-  const stemGeo = new THREE.CylinderGeometry(0.0026, 0.0026, 0.04, 6);
+  const leverGeo = new THREE.BoxGeometry(0.0034, 0.0018, 1);
+  leverGeo.translate(0, 0, -0.5);
   const dotGeo = new THREE.CircleGeometry(0.0042, 16);
   dotGeo.rotateX(-Math.PI / 2);
   const caps = new THREE.InstancedMesh(capGeo, keyMat, keyCount);
+  caps.name = "typewriter.keys";
   const rims = new THREE.InstancedMesh(rimGeo, rimMat, keyCount);
-  const stems = new THREE.InstancedMesh(stemGeo, chrome, keyCount);
+  rims.name = "typewriter.rims";
+  const levers = new THREE.InstancedMesh(leverGeo, chrome, keyCount);
+  levers.name = "typewriter.levers";
   const dots = new THREE.InstancedMesh(dotGeo, std("#eef2f7", 0.5), keyCount);
+  dots.name = "typewriter.letters";
   caps.castShadow = true;
   rims.castShadow = false;
   const base: THREE.Vector3[] = [];
-  const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.22, 0, 0));
+  const leverLength: number[] = [];
+  const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(KEY_TILT, 0, 0));
+  const slant = new THREE.Quaternion().setFromEuler(new THREE.Euler(-LEVER_SLANT, 0, 0));
   for (let r = 0; r < KEY_ROWS; r++) {
     for (let c = 0; c < KEY_COLUMNS; c++) {
       const z = 0.152 - r * 0.036;
       const x = (c - (KEY_COLUMNS - 1) / 2) * 0.0322 + (r % 2 ? 0.008 : -0.004) + r * 0.002;
-      const y = deckSurface(z) + 0.024 + r * 0.008;
+      const y = deckSurface(z) + 0.026 + r * 0.011;
       base.push(new THREE.Vector3(x, y, z));
+      let len = 0.03;
+      for (let k = 0; k < 4; k++) len = (y - 0.004 - (deckSurface(z - len * Math.cos(LEVER_SLANT)) - 0.006)) / Math.sin(LEVER_SLANT);
+      leverLength.push(len);
     }
   }
   const m = new THREE.Matrix4();
   const one = new THREE.Vector3(1, 1, 1);
+  const up = (d: number) => new THREE.Vector3(0, d, 0).applyQuaternion(tilt);
   const setKey = (i: number, press: number) => {
     const p = base[i].clone();
     p.y -= press * 0.007;
     m.compose(p, tilt, one);
     caps.setMatrixAt(i, m);
-    m.compose(new THREE.Vector3(p.x, p.y + 0.0035, p.z), tilt, one);
+    m.compose(p.clone().add(up(0.0028)), tilt, one);
     rims.setMatrixAt(i, m);
-    m.compose(new THREE.Vector3(p.x, p.y + 0.0042, p.z + 0.0005), tilt, one);
+    m.compose(p.clone().add(up(0.0032)), tilt, one);
     dots.setMatrixAt(i, m);
-    m.compose(new THREE.Vector3(p.x, p.y - 0.02, p.z + 0.003), new THREE.Quaternion(), one);
-    stems.setMatrixAt(i, m);
+    m.compose(p.clone().add(up(-0.004)), slant, new THREE.Vector3(1, 1, leverLength[i]));
+    levers.setMatrixAt(i, m);
   };
   for (let i = 0; i < keyCount; i++) setKey(i, 0);
-  machine.add(stems, caps, rims, dots);
+  machine.add(levers, caps, rims, dots);
 
   const spaceBar = mesh(new THREE.CapsuleGeometry(0.0095, 0.2, 4, 12), keyMat, 0, deckSurface(0.186) + 0.016, 0.188);
   spaceBar.rotation.z = Math.PI / 2;
@@ -198,6 +220,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   carriage.add(rail);
   const platen = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.44, 32), rubber);
   platen.rotation.z = Math.PI / 2;
+  platen.name = "typewriter.platen";
   platen.position.set(0, 0.012, 0);
   carriage.add(platen);
   for (const sx of [-1, 1]) {
@@ -229,6 +252,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   sheetGeo.translate(0, 0.5, 0);
   const sheetMat = std(COLORS.paper, 0.85, { side: THREE.DoubleSide });
   const sheet = new THREE.Mesh(sheetGeo, sheetMat);
+  sheet.name = "typewriter.paper";
   sheet.scale.set(PAPER_W, 0.1, 1);
   sheet.castShadow = true;
   sheet.receiveShadow = true;
@@ -259,7 +283,8 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
     setKey,
     caps,
     rims,
-    stems,
+    levers,
+    dots,
     spaceBar,
     spaceY,
   };
@@ -270,13 +295,35 @@ function buildDesk(item: Item, accent: THREE.MeshStandardMaterial) {
   const top = std(COLORS.shell, 0.38);
   const leg = std(COLORS.shellShade, 0.5);
   const { w, d } = deskSize(item);
-  desk.add(mesh(roundedBox(w, 0.035, d, 0.03), top, 0, DESK_HEIGHT - 0.035, 0));
+  const slab = mesh(roundedBox(w, DESK_TOP, d, 0.03), top, 0, DESK_HEIGHT - DESK_TOP, 0);
+  slab.name = "desk.top";
+  desk.add(slab);
+  const legH = DESK_HEIGHT - DESK_TOP;
   for (const sx of [-1, 1]) {
-    const panel = mesh(roundedBox(0.04, DESK_HEIGHT - 0.035, d - 0.08, 0.015), leg, sx * (w / 2 - 0.08), 0, 0);
-    desk.add(panel);
+    for (const sz of [-1, 1]) {
+      const legMesh = mesh(new THREE.CylinderGeometry(0.018, 0.014, legH, 16), leg, sx * (w / 2 - LEG_INSET), legH / 2, sz * (d / 2 - LEG_INSET));
+      legMesh.name = "desk.leg";
+      desk.add(legMesh);
+    }
+    const side = mesh(new THREE.BoxGeometry(0.022, APRON, d - 2 * LEG_INSET), leg, sx * (w / 2 - LEG_INSET), legH - APRON / 2, 0);
+    side.name = "desk.apron";
+    desk.add(side);
+    const foot = mesh(new THREE.BoxGeometry(0.03, 0.02, d - 2 * LEG_INSET), leg, sx * (w / 2 - LEG_INSET), 0.07, 0);
+    foot.name = "desk.rail";
+    desk.add(foot);
   }
-  desk.add(mesh(new THREE.BoxGeometry(w - 0.2, 0.22, 0.02), leg, 0, DESK_HEIGHT - 0.3, -d / 2 + 0.07));
+  const back = mesh(new THREE.BoxGeometry(w - 2 * LEG_INSET, APRON, 0.022), leg, 0, legH - APRON / 2, -d / 2 + LEG_INSET);
+  back.name = "desk.apron";
+  desk.add(back);
+  const drawer = mesh(roundedBox(0.36, 0.06, d - 0.16, 0.01), leg, w / 2 - LEG_INSET - 0.2, legH - 0.06, -0.02);
+  drawer.name = "desk.drawer";
+  desk.add(drawer);
+  const pull = mesh(new THREE.BoxGeometry(0.12, 0.008, 0.012), accent, w / 2 - LEG_INSET - 0.2, legH - 0.03, d / 2 - 0.08);
+  pull.name = "desk.pull";
+  pull.castShadow = false;
+  desk.add(pull);
   const edge = mesh(new THREE.BoxGeometry(w - 0.06, 0.006, 0.006), accent, 0, DESK_HEIGHT - 0.03, d / 2 + 0.001);
+  edge.name = "glow.edge";
   edge.castShadow = false;
   desk.add(edge);
 
@@ -307,16 +354,22 @@ function buildLamp(lampGlow: THREE.MeshStandardMaterial) {
   arm2.rotation.x = Math.PI / 2 - 0.25;
   lamp.add(arm2);
   const head = new THREE.Group();
+  head.name = "lamp.head";
   head.position.set(0, 0.385, 0.285);
-  const shade = mesh(new THREE.CylinderGeometry(0.03, 0.065, 0.07, 32, 1, true), std(COLORS.shell, 0.3, { side: THREE.DoubleSide }), 0, 0, 0);
+  const shadeGeo = new THREE.CylinderGeometry(0.03, 0.065, 0.07, 32, 1, true);
+  shadeGeo.rotateX(-Math.PI / 2);
+  const shade = mesh(shadeGeo, std(COLORS.shell, 0.3, { side: THREE.DoubleSide }), 0, 0, 0);
+  shade.name = "lamp.shade";
   head.add(shade);
+  const cap = mesh(new THREE.SphereGeometry(0.03, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std(COLORS.shell, 0.3), 0, 0, -0.035);
+  cap.rotation.x = -Math.PI / 2;
+  head.add(cap);
   const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.056, 32), lampGlow);
-  bulb.rotation.x = Math.PI / 2;
-  bulb.position.y = -0.03;
+  bulb.name = "glow.bulb";
+  bulb.position.z = 0.03;
   head.add(bulb);
-  head.rotation.x = 0.35;
   lamp.add(head);
-  return lamp;
+  return { lamp, head };
 }
 
 function haloMaterial(color: string): THREE.ShaderMaterial {
@@ -394,31 +447,39 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
   tw.machine.scale.setScalar(MACHINE_SCALE);
   group.add(tw.machine);
 
-  const lamp = buildLamp(lampGlow);
+  const { lamp, head: lampHead } = buildLamp(lampGlow);
   lamp.position.set(-w / 2 + 0.22, DESK_HEIGHT, -d / 2 + 0.2);
   lamp.rotation.y = 0.55;
   lamp.scale.setScalar(1.25);
   group.add(lamp);
+  group.updateMatrixWorld(true);
+  const aim = new THREE.Vector3(-0.04, DESK_HEIGHT + 0.12, machineZ - 0.05).applyMatrix4(group.matrixWorld);
+  lampHead.lookAt(aim);
+  group.updateMatrixWorld(true);
+  const lampAt = group.worldToLocal(lampHead.getWorldPosition(new THREE.Vector3()));
 
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.85), haloMaterial(COLORS.lamp));
   halo.rotation.x = -Math.PI / 2;
   halo.position.set(-0.08, DESK_HEIGHT + 0.0015, 0.08);
   halo.renderOrder = 2;
+  halo.name = "glow.desk";
   group.add(halo);
   const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.66), haloMaterial(COLORS.glow));
   underGlow.rotation.x = -Math.PI / 2;
   underGlow.position.set(-0.04, DESK_HEIGHT + 0.002, machineZ - 0.01);
   underGlow.renderOrder = 2;
+  underGlow.name = "glow.under";
   group.add(underGlow);
   const floorHalo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), haloMaterial(COLORS.glow));
   floorHalo.rotation.x = -Math.PI / 2;
   floorHalo.position.set(0, 0.004, 0.25);
   floorHalo.renderOrder = 2;
+  floorHalo.name = "glow.floor";
   group.add(floorHalo);
 
   const spot = active ? new THREE.SpotLight(COLORS.lamp, 0, 2.2, 0.75, 0.6, 1.4) : null;
   if (spot) {
-    spot.position.set(-w / 2 + 0.4, DESK_HEIGHT + 0.44, -d / 2 + 0.45);
+    spot.position.copy(lampAt);
     spot.target.position.set(-0.04, DESK_HEIGHT, machineZ);
     spot.castShadow = false;
     group.add(spot, spot.target);
@@ -455,7 +516,8 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
       lastPressed = pressing;
       tw.caps.instanceMatrix.needsUpdate = true;
       tw.rims.instanceMatrix.needsUpdate = true;
-      tw.stems.instanceMatrix.needsUpdate = true;
+      tw.levers.instanceMatrix.needsUpdate = true;
+      tw.dots.instanceMatrix.needsUpdate = true;
 
       let progress = 0;
       let feed = 0;

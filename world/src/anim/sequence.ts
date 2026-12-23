@@ -1,4 +1,4 @@
-import { SIT_SIDE, TELEPORT_SECONDS, WALK_SPEED, rightOf, route, start, startLook, typewriter, type Item, type Point } from "../layout";
+import { SIT_SIDE, TELEPORT_SECONDS, WALK_SPEED, forwardOf, rightOf, route, start, startLook, typewriter, type Item, type Point } from "../layout";
 import { animation, beat, cycleSeconds } from "./animations";
 import { angleLerp, makePath, sample, walkSeconds, type Path } from "./path";
 import { TOOL, typingAt, type TypingState } from "./typing";
@@ -64,8 +64,29 @@ export function sideHeading(item: Item): number {
   return item.pose_look - Math.PI / 2;
 }
 
+export const TUCK_UNDER = 0.08;
+export const SEAT_HALF_DEPTH = 0.22;
+export const CHAIR_BACK = 0.04;
+
+export function edgeDistance(item: Item): number {
+  const f = forwardOf(item.pose_look);
+  const [x0, y0, x1, y1] = item.box;
+  const tx = Math.abs(f.x) < 1e-9 ? Infinity : f.x > 0 ? (x0 - item.pose.x) / f.x : (x1 - item.pose.x) / f.x;
+  const ty = Math.abs(f.y) < 1e-9 ? Infinity : f.y > 0 ? (y0 - item.pose.y) / f.y : (y1 - item.pose.y) / f.y;
+  return Math.min(tx, ty);
+}
+
+export const PULL_IN = 0.14;
+
+export function workSeat(item: Item): Seat {
+  const f = forwardOf(item.pose_look);
+  return { x: item.pose.x + f.x * PULL_IN, y: item.pose.y + f.y * PULL_IN, heading: item.pose_look };
+}
+
 export function tuckedSeat(item: Item): Seat {
-  return { x: item.pose.x, y: item.pose.y, heading: item.pose_look };
+  const f = forwardOf(item.pose_look);
+  const along = edgeDistance(item) - SEAT_HALF_DEPTH + TUCK_UNDER + CHAIR_BACK;
+  return { x: item.pose.x + f.x * along, y: item.pose.y + f.y * along, heading: item.pose_look };
 }
 
 export function restingSeat(item: Item): Seat {
@@ -167,7 +188,8 @@ export function evaluate(time: number, opts: SequenceOptions, item: Item = typew
       };
     }
     const k = smooth((f - SIT_STEPS.lower) / (1 - SIT_STEPS.lower));
-    const seat = { x: lerp(rest.x, item.pose.x, k), y: lerp(rest.y, item.pose.y, k), heading: angleLerp(side, item.pose_look, k) };
+    const work = workSeat(item);
+    const seat = { x: lerp(rest.x, work.x, k), y: lerp(rest.y, work.y, k), heading: angleLerp(side, item.pose_look, k) };
     return { ...common, x: seat.x, y: seat.y, heading: seat.heading, seat, sit: 1 };
   }
   const pt = t - tl.sitEnd;
@@ -177,9 +199,9 @@ export function evaluate(time: number, opts: SequenceOptions, item: Item = typew
     ...base,
     phase: "working",
     phaseTime: pt,
-    seat: { x: item.pose.x, y: item.pose.y, heading: item.pose_look },
-    x: item.pose.x,
-    y: item.pose.y,
+    seat: workSeat(item),
+    x: workSeat(item).x,
+    y: workSeat(item).y,
     heading: item.pose_look,
     walkDistance: tl.path.length,
     sit: 1,

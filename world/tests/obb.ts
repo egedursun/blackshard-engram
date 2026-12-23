@@ -3,10 +3,12 @@ import * as THREE from "three";
 export type OBB = { center: THREE.Vector3; axes: THREE.Vector3[]; half: number[] };
 
 export function obbOf(mesh: THREE.Mesh): OBB {
-  const g = mesh.geometry;
+  return obbFrom(mesh.geometry, mesh.matrixWorld);
+}
+
+export function obbFrom(g: THREE.BufferGeometry, m: THREE.Matrix4): OBB {
   if (!g.boundingBox) g.computeBoundingBox();
   const bb = g.boundingBox!;
-  const m = mesh.matrixWorld;
   const local = bb.getCenter(new THREE.Vector3());
   const size = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
   const ax = new THREE.Vector3();
@@ -57,6 +59,40 @@ export function meshes(root: THREE.Object3D): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh);
+  });
+  return out;
+}
+
+export type Solid = { name: string; obbs: () => OBB[] };
+
+export function solids(root: THREE.Object3D, skip: (name: string) => boolean = (n) => n.startsWith("glow.")): Solid[] {
+  const out: Solid[] = [];
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || skip(mesh.name)) return;
+    const inst = o as THREE.InstancedMesh;
+    const name = mesh.name || mesh.parent?.name || "mesh";
+    if (inst.isInstancedMesh) {
+      out.push({
+        name,
+        obbs: () => {
+          const list: OBB[] = [];
+          const mi = new THREE.Matrix4();
+          for (let i = 0; i < inst.count; i++) {
+            inst.getMatrixAt(i, mi);
+            list.push(obbFrom(inst.geometry, inst.matrixWorld.clone().multiply(mi)));
+          }
+          return list;
+        },
+      });
+    } else if (Array.isArray(mesh.userData.boxes)) {
+      const boxes = (mesh.userData.boxes as number[][]).map((b) => {
+        const g = new THREE.BufferGeometry();
+        g.boundingBox = new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5]));
+        return g;
+      });
+      out.push({ name, obbs: () => boxes.map((g) => obbFrom(g, mesh.matrixWorld)) });
+    } else out.push({ name, obbs: () => [obbOf(mesh)] });
   });
   return out;
 }

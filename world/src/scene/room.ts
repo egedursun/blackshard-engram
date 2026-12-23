@@ -220,7 +220,9 @@ export function buildRoom(): RoomScene {
         continue;
       }
       const top = p.y1 === (wall.height === "full" ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
-      group.add(boxMesh(p.box, p.y0, p.y1, [wallMat, wallMat, top ? cutMat : wallMat, wallMat, wallMat, wallMat]));
+      const w = boxMesh(p.box, p.y0, p.y1, [wallMat, wallMat, top ? cutMat : wallMat, wallMat, wallMat, wallMat]);
+      w.name = wall.kind === "partition" ? "wall.partition" : "wall";
+      group.add(w);
     }
   }
 
@@ -308,9 +310,15 @@ export function buildRoom(): RoomScene {
   group.add(rug, rugInner);
 
   for (const d of decor) {
-    if (d.name === "saksi") plant(group, d.box);
-    else if (d.name === "puf") pouf(group, d.box);
-    else crates(group, d.box);
+    const g = new THREE.Group();
+    g.name = `decor.${d.name}`;
+    if (d.name === "saksi") plant(g, d.box);
+    else if (d.name === "puf") pouf(g, d.box);
+    else crates(g, d.box);
+    g.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.name = g.name;
+    });
+    group.add(g);
   }
 
   return {
