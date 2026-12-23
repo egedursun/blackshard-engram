@@ -11,7 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/typography";
 
-export const CARDS_PAGE = 10;
+export const CARDS_PAGE = 5;
 export const PEOPLE_PAGE = 3;
 export const COMPACT = "[&_button]:h-7 [&_button]:min-w-7 [&_button]:text-[12px]";
 const TONE = { running: "text-brand-cyan", spoke: "text-success", silent: "text-muted-foreground", error: "text-destructive", busy: "text-muted-foreground" } as const;
