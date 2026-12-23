@@ -878,17 +878,21 @@ mod integration {
         (universe, id, hub)
     }
 
-    async fn restart(universe: &Universe, addr: std::net::SocketAddr) -> Universe {
-        universe.off.cancel();
-        let next = universe.reborn();
+    async fn rebind(addr: std::net::SocketAddr) -> tokio::net::TcpListener {
         let started = std::time::Instant::now();
-        let listener = loop {
+        loop {
             match tokio::net::TcpListener::bind(addr).await {
-                Ok(l) => break l,
+                Ok(l) => return l,
                 Err(_) if started.elapsed() < Duration::from_secs(20) => tokio::time::sleep(Duration::from_millis(50)).await,
                 Err(e) => panic!("the universe comes back on its port: {e}"),
             }
-        };
+        }
+    }
+
+    async fn restart(universe: &Universe, addr: std::net::SocketAddr) -> Universe {
+        universe.off.cancel();
+        let next = universe.reborn();
+        let listener = rebind(addr).await;
         serve_universe(&next, listener).await;
         next
     }
@@ -3167,6 +3171,126 @@ mod integration {
         hub.reconnect(&data, &id).unwrap();
         until("the next connect links again", || hub.hook_link(&id).map(|_| ())).await;
         until("and clears the card", || card(&hub, &data, &id).hook_issue.is_none().then_some(())).await;
+    }
+
+    fn stopped(hub: &crate::tools::Hub, id: &str) -> bool {
+        matches!(hub.readiness(id), crate::tools::links::Readiness::Down(crate::tools::links::Down::Stopped))
+    }
+
+    async fn stopped_hook_link(t: &TestApp) -> (Universe, String, crate::tools::Hub, std::net::SocketAddr) {
+        let data = t.data();
+        let (universe, id, hub, addr) = universe_named(t, "Evren").await;
+        hub.set_relink_window(Duration::from_millis(1000));
+        let (session, job, _turn) = hooked_chat(t).await;
+        universe.off.cancel();
+        hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Sunucusuz" })).await;
+        until("the hook link gives up while the server stays down", || stopped(&hub, &id).then_some(())).await;
+        drop(job);
+        assert!(hub.remote_for_test(&id).is_some_and(|r| r.alive()), "the main connection still counts as alive");
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_stopped").as_str()));
+        (universe, id, hub, addr)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_begun_after_a_stopped_hook_server_is_back_links_it_again_and_is_hooked() {
+        let t = TestApp::new("surface-hook-stopped-back");
+        let data = t.data();
+        let (universe, id, hub, addr) = stopped_hook_link(&t).await;
+        let back = restart(&universe, addr).await;
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(back.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == session.as_str()), "the job links the server again without a manual reconnect: {:?}", hub.readiness(&id));
+        assert!(hub.hook_link(&id).is_some() && card(&hub, &data, &id).hook_issue.is_none(), "{:?}", hub.readiness(&id));
+        *back.answer.lock().unwrap() = json!({ "decision": "deny", "reason": "Sunucu geri döndü, hayır." });
+        let denied = hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Reddedilen" })).await;
+        assert_eq!((denied.is_error, denied.content[0].as_text().map(|t| t.text.as_str())), (Some(true), Some("Sunucu geri döndü, hayır.")), "the deny gate is on again");
+        assert_eq!(tasks(&data), 1, "only the tool run while the server was down");
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_begun_while_a_stopped_hook_server_is_still_down_waits_only_for_one_quick_attempt() {
+        let t = TestApp::new("surface-hook-stopped-down");
+        let data = t.data();
+        let (_universe, id, hub, _) = stopped_hook_link(&t).await;
+        let started = std::time::Instant::now();
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(started.elapsed() < Duration::from_secs(1), "a refused attempt costs no more than the attempt: {:?}", started.elapsed());
+        assert!(stopped(&hub, &id), "the failed attempt goes straight back to stopped, without retrying: {:?}", hub.readiness(&id));
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_stopped").as_str()));
+        assert_ne!(hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Yine sunucusuz" })).await.is_error, Some(true));
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(stopped(&hub, &id) && !hub.relinking(&id), "and no background retry started: {:?}", hub.readiness(&id));
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_revival_attempt_that_gets_no_answer_ends_at_the_job_start_limit_and_the_server_once_fixed_is_linked_by_the_next_job() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        use tokio::io::AsyncReadExt;
+        let t = TestApp::new("surface-hook-stopped-stall");
+        let data = t.data();
+        let (universe, id, hub, addr) = stopped_hook_link(&t).await;
+        let listener = rebind(addr).await;
+        let (accepted, closed) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let stall = {
+            let (accepted, closed) = (Arc::clone(&accepted), Arc::clone(&closed));
+            tokio::spawn(async move {
+                while let Ok((mut socket, _)) = listener.accept().await {
+                    let (accepted, closed) = (Arc::clone(&accepted), Arc::clone(&closed));
+                    tokio::spawn(async move {
+                        let mut read = [0u8; 4096];
+                        let first = socket.read(&mut read).await.unwrap_or(0);
+                        let head = String::from_utf8_lossy(&read[..first]).to_lowercase();
+                        let opened = head.starts_with("post") && !head.contains("mcp-session-id");
+                        if opened {
+                            accepted.fetch_add(1, SeqCst);
+                        }
+                        while matches!(socket.read(&mut read).await, Ok(n) if n > 0) {}
+                        if opened {
+                            closed.fetch_add(1, SeqCst);
+                        }
+                    });
+                }
+            })
+        };
+        let limit = crate::tools::hook::job_start_time();
+        let started = std::time::Instant::now();
+        let (session, job, _turn) = hooked_chat(&t).await;
+        let waited = started.elapsed();
+        assert!(waited + Duration::from_millis(500) >= limit && waited < limit + Duration::from_secs(1), "the job waits for the attempt up to the job_start limit and no longer: {waited:?}");
+        until("the attempt that ran out is cancelled and the link is stopped again", || stopped(&hub, &id).then_some(())).await;
+        assert!(started.elapsed() < limit + Duration::from_secs(1), "it never stays linking: {:?}", hub.readiness(&id));
+        assert!(!universe.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == session.as_str()), "the job starts unhooked");
+        assert!(accepted.load(SeqCst) > 0, "the attempt reached the stalled server");
+        let dropped = std::time::Instant::now();
+        while closed.load(SeqCst) < accepted.load(SeqCst) && dropped.elapsed() < Duration::from_secs(5) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(closed.load(SeqCst), accepted.load(SeqCst), "the attempt's connection is dropped with it");
+        assert!(!hub.relinking(&id) && card(&hub, &data, &id).hook_issue.as_deref() == Some(crate::t!("core.tools.hook.link_stopped").as_str()), "nothing keeps trying: {:?}", hub.readiness(&id));
+        drop(job);
+        stall.abort();
+        let _ = stall.await;
+        let back = restart(&universe, addr).await;
+        let (next, later, _again) = hooked_chat(&t).await;
+        assert!(back.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == next.as_str()), "the next job links the fixed server on its own: {:?}", hub.readiness(&id));
+        assert!(hub.hook_link(&id).is_some());
+        drop(later);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn two_jobs_begun_at_once_on_a_stopped_hook_link_make_one_link_attempt() {
+        let t = TestApp::new("surface-hook-stopped-twice");
+        let data = t.data();
+        let (universe, id, hub, addr) = stopped_hook_link(&t).await;
+        let back = restart(&universe, addr).await;
+        let infos = back.called(INFO).len();
+        let (one, two) = (crate::chat::store::create_session(&data.conn().unwrap(), "Bir", 1).unwrap().id, crate::chat::store::create_session(&data.conn().unwrap(), "İki", 1).unwrap().id);
+        let ((_, first), (_, second)) = tokio::join!(crate::tools::hook::begin(&data, chat_job(&one)), crate::tools::hook::begin(&data, chat_job(&two)));
+        assert_eq!(back.called(INFO).len(), infos + 1, "one link attempt for both jobs: {:?}", hub.readiness(&id));
+        let started: Vec<Value> = back.called(JOB_START);
+        assert!([&one, &two].iter().all(|s| started.iter().any(|j| j["job"]["conversation_id"] == s.as_str())), "both jobs are hooked by that one link: {started:?}");
+        drop((first, second));
     }
 
     #[tokio::test(flavor = "multi_thread")]

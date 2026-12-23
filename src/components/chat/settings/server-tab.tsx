@@ -534,7 +534,10 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
 
   return (
     <div className="space-y-7">
-      <p className="text-[12.5px] leading-5 text-muted-foreground">{L.intro}</p>
+      <div className="space-y-1.5">
+        <p className="text-[12.5px] leading-5 text-muted-foreground">{L.intro}</p>
+        <p className="text-[12.5px] leading-5 text-muted-foreground">{L.subscriptionTerms}</p>
+      </div>
 
       <section className="space-y-3 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
         <div className="flex items-start gap-3 max-md:flex-col-reverse max-md:gap-2">

@@ -7,8 +7,8 @@ use std::time::Duration;
 use rmcp::model::{CallToolRequestParams, CallToolResult, ContentBlock as Content, Tool};
 use rmcp::service::{RoleClient, RunningService};
 use rmcp::transport::auth::{AuthClient, AuthError, AuthorizationManager, AuthorizationRequest, CredentialStore, OAuthState, StoredCredentials};
-use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
-use rmcp::transport::{StreamableHttpClientTransport, TokioChildProcess};
+use rmcp::transport::streamable_http_client::{StreamableHttpClient, StreamableHttpClientTransportConfig, StreamableHttpClientWorker, StreamableHttpError, StreamableHttpPostResponse, StreamableHttpResponseLimits};
+use rmcp::transport::{TokioChildProcess, WorkerTransport};
 use rmcp::ServiceExt;
 use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
@@ -39,6 +39,66 @@ pub fn crypto() {
     ONCE.call_once(|| {
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
+}
+
+#[derive(Clone)]
+struct Stoppable<C> {
+    inner: C,
+    stop: CancellationToken,
+}
+
+impl<C: StreamableHttpClient + Sync> Stoppable<C> {
+    async fn unless_stopped<T>(&self, work: impl std::future::Future<Output = Result<T, StreamableHttpError<C::Error>>>) -> Result<T, StreamableHttpError<C::Error>> {
+        tokio::select! {
+            _ = self.stop.cancelled() => Err(StreamableHttpError::TransportChannelClosed),
+            done = work => done,
+        }
+    }
+
+    fn bounded<S: futures_util::Stream + Send + 'static>(&self, stream: S) -> futures_util::stream::BoxStream<'static, S::Item> {
+        use futures_util::StreamExt;
+        stream.take_until(self.stop.clone().cancelled_owned()).boxed()
+    }
+
+    async fn posted(&self, work: impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<C::Error>>>) -> Result<StreamableHttpPostResponse, StreamableHttpError<C::Error>> {
+        match self.unless_stopped(work).await? {
+            StreamableHttpPostResponse::Sse(stream, session) => Ok(StreamableHttpPostResponse::Sse(self.bounded(stream), session)),
+            other => Ok(other),
+        }
+    }
+}
+
+impl<C: StreamableHttpClient + Sync> StreamableHttpClient for Stoppable<C> {
+    type Error = C::Error;
+
+    fn post_message(&self, uri: Arc<str>, message: rmcp::model::ClientJsonRpcMessage, session_id: Option<Arc<str>>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>) -> impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<Self::Error>>> + Send + '_ {
+        self.posted(self.inner.post_message(uri, message, session_id, auth_header, custom_headers))
+    }
+
+    fn post_message_with_max_sse_event_size(&self, uri: Arc<str>, message: rmcp::model::ClientJsonRpcMessage, session_id: Option<Arc<str>>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>, max_sse_event_size: usize) -> impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<Self::Error>>> + Send + '_ {
+        self.posted(self.inner.post_message_with_max_sse_event_size(uri, message, session_id, auth_header, custom_headers, max_sse_event_size))
+    }
+
+    fn post_message_with_response_limits(&self, uri: Arc<str>, message: rmcp::model::ClientJsonRpcMessage, session_id: Option<Arc<str>>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>, limits: StreamableHttpResponseLimits) -> impl std::future::Future<Output = Result<StreamableHttpPostResponse, StreamableHttpError<Self::Error>>> + Send + '_ {
+        self.posted(self.inner.post_message_with_response_limits(uri, message, session_id, auth_header, custom_headers, limits))
+    }
+
+    fn delete_session(&self, uri: Arc<str>, session_id: Arc<str>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>) -> impl std::future::Future<Output = Result<(), StreamableHttpError<Self::Error>>> + Send + '_ {
+        self.unless_stopped(self.inner.delete_session(uri, session_id, auth_header, custom_headers))
+    }
+
+    async fn get_stream(&self, uri: Arc<str>, session_id: Option<Arc<str>>, last_event_id: Option<String>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>) -> Result<futures_util::stream::BoxStream<'static, Result<sse_stream::Sse, sse_stream::Error>>, StreamableHttpError<Self::Error>> {
+        self.unless_stopped(self.inner.get_stream(uri, session_id, last_event_id, auth_header, custom_headers)).await.map(|stream| self.bounded(stream))
+    }
+
+    async fn get_stream_with_max_sse_event_size(&self, uri: Arc<str>, session_id: Option<Arc<str>>, last_event_id: Option<String>, auth_header: Option<String>, custom_headers: HashMap<http::HeaderName, http::HeaderValue>, max_sse_event_size: usize) -> Result<futures_util::stream::BoxStream<'static, Result<sse_stream::Sse, sse_stream::Error>>, StreamableHttpError<Self::Error>> {
+        self.unless_stopped(self.inner.get_stream_with_max_sse_event_size(uri, session_id, last_event_id, auth_header, custom_headers, max_sse_event_size)).await.map(|stream| self.bounded(stream))
+    }
+}
+
+fn http_transport<C: StreamableHttpClient + Sync>(client: C, config: StreamableHttpClientTransportConfig) -> WorkerTransport<StreamableHttpClientWorker<Stoppable<C>>> {
+    let stop = CancellationToken::new();
+    WorkerTransport::spawn_with_ct(StreamableHttpClientWorker::new(Stoppable { inner: client, stop: stop.clone() }, config), stop)
 }
 
 pub type SharedAuth = AuthClient<reqwest13::Client>;
@@ -458,9 +518,9 @@ async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<Use
                         None => return Err(Failure::NeedsAuth),
                     },
                 };
-                return finish_http(StreamableHttpClientTransport::with_client(client.clone(), config), url, resumes, Some(client)).await;
+                return finish_http(http_transport(client.clone(), config), url, resumes, Some(client)).await;
             }
-            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url, resumes, None).await
+            finish_http(http_transport(reqwest13::Client::new(), config), url, resumes, None).await
         }
     }
 }
