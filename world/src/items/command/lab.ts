@@ -35,8 +35,7 @@ function scanCabin(s: Size): THREE.Group {
   g.name = "scan_cabin";
   const K = CABIN;
   const r = Math.min(s.w, s.d) / 2 - 0.005;
-  block(g, r * 2 - 0.04, 0.016, r * 2 - 0.04, M.dark(), [0, 0, 0], { name: "cabin.toe" });
-  block(g, r * 2, K.base - 0.016, r * 2, M.shell(), [0, 0.016, 0], { name: "cabin.base" });
+  block(g, r * 2, K.base, r * 2, M.shell(), [0, 0, 0], { name: "cabin.base" });
   put(g, G.cyl(r - 0.1, r - 0.1, 0.008, 40), M.shade(), [0, K.base + 0.004, 0], { name: "cabin.pad" });
   put(g, band(r - 0.1, 0.006, 0.014), glowMat(C.glow), [0, K.base + 0.006, 0], { name: "glow.pad" });
   const wallR = r - 0.03;
@@ -76,7 +75,6 @@ function scanCabin(s: Size): THREE.Group {
   put(g, G.circle(wallR - 0.06, 40), glowMat(C.glowSoft), [0, K.height - 0.001, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.top" });
   put(g, band(wallR - 0.05, 0.012, 0.014), glowMat(C.glow), [0, K.ringY, 0], { name: "glow.scan" });
   put(g, band(wallR, 0.03, 0.03), M.steel(), [0, K.height - 0.015, 0], { name: "cabin.rim" });
-  put(g, band(wallR, 0.03, 0.03), M.steel(), [0, K.base + 0.015, 0], { name: "cabin.rim" });
   const sx = s.w / 2 - 0.12;
   const sz = s.d / 2 - 0.08;
   block(g, 0.036, K.screenY - K.base - 0.06, 0.036, M.steel(), [sx + 0.05, K.base, sz - 0.03], { name: "cabin.screen.post" });
@@ -229,16 +227,16 @@ function obsidianTable(s: Size): THREE.Group {
   const ring = mat(TONES.lab.ring, { rough: 0.3, metal: 0.5 });
   put(g, disc(r, O.top, 0.012, 64), black, [0, DESK_HEIGHT - O.top / 2, 0], { name: "table.top" });
   put(g, band(r - 0.001, 0.008, 0.006, 64), ring, [0, DESK_HEIGHT - O.top / 2, 0], { name: "table.rim" });
-  const colH = DESK_HEIGHT - O.top - 0.05;
+  const colH = DESK_HEIGHT - O.top - 0.04;
   const turn: [number, number, number] = [0, Math.PI / 8, 0];
-  put(g, disc(0.13, colH, 0.004, 8), black, [0, 0.05 + colH / 2, 0], { rot: turn, name: "table.column" });
+  put(g, disc(0.13, colH, 0.004, 8), black, [0, 0.04 + colH / 2, 0], { rot: turn, name: "table.column" });
   put(g, disc(0.18, 0.02, 0.004, 8), ring, [0, DESK_HEIGHT - O.top - 0.01, 0], { rot: turn, name: "table.collar" });
-  put(g, disc(0.41, 0.05, 0.01, 8), black, [0, 0.025, 0], { rot: turn, name: "table.foot" });
-  put(g, band(0.36, 0.004, 0.012, 8), glowMat(C.glow), [0, 0.051, 0], { rot: turn, name: "glow.foot" });
+  put(g, G.cyl(0.4, 0.42, 0.04, 32), black, [0, 0.02, 0], { name: "table.foot" });
+  put(g, band(0.35, 0.004, 0.012, 8), glowMat(C.glow), [0, 0.041, 0], { rot: turn, name: "glow.foot" });
   const fins: Inst[] = [];
   for (let k = 0; k < 4; k++) {
     const a = Math.PI / 8 + (k * Math.PI) / 2;
-    fins.push({ p: [Math.sin(a) * 0.2, 0.05 + 0.11, Math.cos(a) * 0.2], r: [0, a, 0] });
+    fins.push({ p: [Math.sin(a) * 0.2, 0.04 + 0.11, Math.cos(a) * 0.2], r: [0, a, 0] });
   }
   many(g, G.bev(0.026, 0.22, 0.16, 0.006), black, fins, "table.fin");
   const slots: Inst[] = [];
