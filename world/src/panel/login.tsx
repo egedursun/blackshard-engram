@@ -5,7 +5,7 @@ import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { PasswordInput } from "../ui/password-input";
 import { Select } from "../ui/select";
-import { ShardMark } from "../ui/icons";
+import { WorldMark } from "../ui/icons";
 import { useController, usePanel, useTr } from "./hooks";
 import { say } from "./strings";
 
@@ -34,7 +34,7 @@ export function Login() {
           <span className="relative grid size-14 place-items-center">
             <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/40 to-brand-cyan/30 blur-lg" />
             <span className="relative grid size-14 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
-              <ShardMark className="h-9 w-auto" />
+              <WorldMark className="h-9 w-auto" />
             </span>
           </span>
           <h2 className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{tr("loginTitle")}</h2>
@@ -82,7 +82,7 @@ export function NoConnections() {
   return (
     <div data-no-connections className="flex min-h-0 flex-1 flex-col items-center px-8 pt-16 text-center">
       <span className="relative grid size-14 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
-        <ShardMark className="h-9 w-auto opacity-80" />
+        <WorldMark className="h-9 w-auto opacity-80" />
       </span>
       <h2 className="mt-5 text-[19px] font-semibold tracking-tight text-foreground">{tr("noConnectionsTitle")}</h2>
       <p className="mt-2 max-w-sm text-[13.5px] leading-6 text-muted-foreground">{tr("noConnectionsRemote")}</p>

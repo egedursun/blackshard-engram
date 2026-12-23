@@ -1,6 +1,6 @@
 import { History, Settings2 } from "lucide-react";
 
-import { ShardMark } from "../ui/icons";
+import { WorldMark } from "../ui/icons";
 import { LanguageSelect } from "../ui/language-select";
 import { HeaderButton } from "../ui/header-button";
 import { cn } from "../ui/utils";
@@ -51,7 +51,7 @@ export function PanelHeader() {
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border/60 px-4">
       <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-background/60 ring-1 ring-inset ring-white/10">
-        <ShardMark className="h-7 w-auto" />
+        <WorldMark className="h-7 w-auto" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] leading-tight font-semibold tracking-[-0.01em] text-foreground">
