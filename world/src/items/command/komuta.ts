@@ -193,11 +193,15 @@ function plasmaCore(s: Size): THREE.Group {
     }
   }
   many(g, G.rbox(0.05, 0.1, 0.1, 0.015), M.dark(), coils, "core.coil");
-  put(g, G.sphere(0.15, 24, 16), mat("#f1ecff", { glow: 3.2, rough: 0.4 }), [0, P.coreY, 0], { name: "glow.core" });
-  const swirl = put(g, G.ico(0.21, 1), mat("#7fe3ff", { glow: 1.8, opacity: 0.55, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.swirl" });
+  put(g, G.sphere(0.15, 24, 16), mat("#ffd6fb", { glow: 1.6, rough: 0.4 }), [0, P.coreY, 0], { name: "glow.core" });
+  const swirl = put(g, G.ico(0.2, 1), mat("#9a3cff", { glow: 0.9, opacity: 0.78, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.swirl" });
   swirl.userData.spin = -0.9;
-  const shell = put(g, G.ico(0.29, 2), mat("#8f7bff", { glow: 1.4, opacity: 0.34, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.shell" });
+  const shell = put(g, G.ico(0.28, 2), mat("#2fc4ff", { glow: 0.8, opacity: 0.32, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.shell" });
   shell.userData.spin = 0.45;
+  for (const [k, tilt] of [0.55, -0.55].entries()) {
+    const arc = put(g, G.torus(0.25, 0.008, 40), mat("#5fe0ff", { glow: 1.2, rough: 0.3 }), [0, P.coreY, 0], { rot: [Math.PI / 2 + tilt, 0, k * 0.8], name: "fx.arc" });
+    arc.userData.spin = k ? 1.3 : -1.1;
+  }
   put(g, G.cyl(0.11, 0.16, 0.3, 24, true), mat("#b9a6ff", { glow: 1.0, opacity: 0.22, rough: 0.3 }), [0, P.baseH + 0.25, 0], { name: "fx.field" });
 
   const con = group(g, [0, P.baseH, r - 0.09]);

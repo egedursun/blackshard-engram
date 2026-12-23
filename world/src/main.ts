@@ -16,7 +16,7 @@ import { parseView, type Focus } from "./view";
 
 declare global {
   interface Window {
-    __world?: { ready: boolean; time: number; phase: string; frames: number; frameMs: number; workMs: number; drawCalls: number; triangles: number; ghosts: string[] };
+    __world?: { ready: boolean; time: number; phase: string; frames: number; frameMs: number; drawCalls: number; triangles: number; ghosts: string[] };
   }
 }
 
@@ -83,8 +83,12 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
   const aspect = stage.aspect();
   if (f.kind === "room" && house.rooms[f.id]) return fitBox(roomBox(f.id), aspect, 2.2, 1.06);
   if (f.kind === "corridor") {
-    const b = corridorBoxes()[Number(f.id) - 1];
-    return b ? fitBox(b, aspect, 2.0, 1.03) : null;
+    const m = /^([12])([we]?)$/.exec(f.id);
+    const b = m ? corridorBoxes()[Number(m[1]) - 1] : undefined;
+    if (!m || !b) return null;
+    const mid = (b[0] + b[2]) / 2;
+    const part: Box = m[2] === "w" ? [b[0], b[1], mid, b[3]] : m[2] === "e" ? [mid, b[1], b[2], b[3]] : b;
+    return fitBox(part, aspect, 2.0, 1.03);
   }
   if (f.kind === "item") {
     const solid = bounds.get(f.id) ?? (f.id === typewriter.id ? new THREE.Box3().setFromObject(active.group) : null);
@@ -108,12 +112,26 @@ const startedAt = performance.now();
 let frames = 0;
 let last = performance.now();
 const deltas: number[] = [];
-const work: number[] = [];
-const probe = new Uint8Array(4);
 const ghosts = new Map<string, THREE.Object3D>();
 
+const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
+const focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
+
+function focusOccluders(): string[] {
+  if (!focusBox) return [];
+  const c = focusBox.getCenter(new THREE.Vector3());
+  const hits = new Set<string>();
+  for (const dx of [-0.5, 0, 0.5])
+    for (const dz of [-0.5, 0, 0.5]) {
+      const x = c.x + dx * (focusBox.max.x - focusBox.min.x);
+      const z = c.z + dz * (focusBox.max.z - focusBox.min.z);
+      for (const id of occluders(bounds, x, z)) if (id !== focusOwner) hits.add(id);
+    }
+  return [...hits];
+}
+
 function updateGhosts(x: number, z: number): void {
-  const now = new Set(opts.focus ? [] : occluders(bounds, x, z));
+  const now = new Set(opts.focus ? focusOccluders() : occluders(bounds, x, z));
   for (const [id, g] of ghosts)
     if (!now.has(id)) {
       stage.scene.remove(g);
@@ -171,18 +189,11 @@ function render(): void {
     stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
   }
   if (hud) hud.textContent = `${label(state)}\n${hint()}`;
-  const workStart = performance.now();
   stage.renderer.render(stage.scene, stage.camera);
-  if (opts.bench) {
-    const gl = stage.renderer.getContext();
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);
-    work.push(performance.now() - workStart);
-    if (work.length > 240) work.shift();
-  }
   frames++;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  window.__world = { ready: true, time, phase: state.phase, frames, frameMs: mean(deltas), workMs: mean(work), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
+  window.__world = { ready: true, time, phase: state.phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
   if (opts.frozenAt === null) requestAnimationFrame(render);
 }
 

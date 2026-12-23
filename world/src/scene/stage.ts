@@ -9,6 +9,8 @@ export const CLOSE_VIEW_HEIGHT = 1.85;
 export const KEY_OFFSET = new THREE.Vector3(-15, 36, 21);
 export const FILL_OFFSET = new THREE.Vector3(8, 6, 2);
 export const SHADOW_MIN = 10;
+export const MAX_PIXEL_RATIO = 1.5;
+export const SHADOW_MAP = 2048;
 export const SHADOW_MAX = 34;
 
 export type Stage = {
@@ -24,7 +26,7 @@ export type Stage = {
 
 export function buildStage(canvas: HTMLCanvasElement): Stage {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -45,7 +47,7 @@ export function buildStage(canvas: HTMLCanvasElement): Stage {
   key.position.set(cx - 5, 12, cz + 7);
   key.target.position.set(cx, 0, cz);
   key.castShadow = true;
-  key.shadow.mapSize.set(4096, 4096);
+  key.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   key.shadow.radius = 5;
   key.shadow.blurSamples = 16;
   key.shadow.bias = -0.0004;

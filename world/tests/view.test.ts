@@ -12,10 +12,9 @@ describe("dev framings", () => {
     expect(parseView("", false).view).toBe("follow");
   });
 
-  it("reads a frozen time, a bench flag and a dev actor position", () => {
-    const o = parseView("?t=12&bench=1&actor=10.5,3.25&hud=0", true);
+  it("reads a frozen time and a dev actor position", () => {
+    const o = parseView("?t=12&actor=10.5,3.25&hud=0", true);
     expect(o.frozenAt).toBe(12);
-    expect(o.bench).toBe(true);
     expect(o.actor).toEqual({ x: 10.5, y: 3.25 });
     expect(o.hud).toBe(false);
     expect(o.reducedMotion).toBe(true);

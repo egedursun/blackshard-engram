@@ -143,7 +143,7 @@ function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>): T
     g = m.clone();
     g.transparent = true;
     g.opacity = Math.min(m.opacity, GHOST_OPACITY);
-    g.depthWrite = false;
+    g.depthWrite = !m.transparent;
     cache.set(m.uuid, g);
   }
   return g;

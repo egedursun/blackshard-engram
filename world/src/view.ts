@@ -10,7 +10,6 @@ export type ViewOptions = {
   focus: Focus | null;
   reducedMotion: boolean;
   hud: boolean;
-  bench: boolean;
   actor: { x: number; y: number } | null;
 };
 
@@ -37,7 +36,6 @@ export function parseView(search: string, prefersReduced: boolean): ViewOptions 
     focus: parseFocus(raw),
     reducedMotion: motion === "reduce" ? true : motion === "full" ? false : prefersReduced,
     hud: q.get("hud") !== "0",
-    bench: q.get("bench") === "1",
     actor: parseActor(q.get("actor")),
   };
 }

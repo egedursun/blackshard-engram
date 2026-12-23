@@ -17,6 +17,7 @@ export const DOOR_RATE = 7;
 export const DOOR_LEAF_T = 0.05;
 export const DOOR_GAP = 0.02;
 export const DOUBLE_DOOR = 1.2;
+export const BACKDROP_DROP = 0.1;
 
 export const INNER: Box = [0, 0, 45.74, 31.32];
 
@@ -464,7 +465,7 @@ export function buildBuilding(): Building {
     const full = isGlassWall(o.side, o.a, o.b);
     const backW = o.b - o.a + 1.4;
     const y0 = full ? -0.02 : WINDOW_SILL - 0.5;
-    const backH = Math.min((full ? GLASS_WALL_HEAD : WINDOW_HEAD) + 0.3, FULL_WALL_HEIGHT - 0.02) - y0;
+    const backH = Math.min((full ? GLASS_WALL_HEAD : WINDOW_HEAD) + 0.3, FULL_WALL_HEIGHT - BACKDROP_DROP) - y0;
     const mat = spaceMaterial(backW, backH);
     spaces.push(mat);
     const back = new THREE.Mesh(new THREE.PlaneGeometry(backW, backH), mat);
