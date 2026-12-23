@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ArtifactCard, artifactOf, rowsOf } from "../../src/ui/chat/artifact";
 import { Markdown } from "../../src/ui/chat/markdown";
-import { MediaProvider } from "../../src/ui/chat/media";
+import { humanTitle, MediaProvider } from "../../src/ui/chat/media";
 import { Trace } from "../../src/ui/chat/trace";
 import { seriousViolations } from "./axe";
 import { msg, rig, settle, snapshot } from "./rig";
@@ -71,8 +71,30 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
     fireEvent.click(screen.getByRole("button", { name: /Web araması/ }));
     await act(async () => await Promise.resolve());
     expect(load).toHaveBeenCalledWith(7);
-    expect(document.body.textContent).toContain('"query": "uzun"');
-    expect(document.body.textContent).toContain("tam sonuç");
+    const detail = document.querySelector('[data-tool="web_search"]')!;
+    expect(detail.querySelector("[data-fields]")!.textContent).toBe("Queryuzun");
+    expect(detail.textContent).toContain("tam sonuç");
+    expect(detail.textContent).not.toContain('"query"');
+  });
+
+  it("shows tool results as a human summary and keeps ids and escapes out of sight", () => {
+    render(<Trace live={false} steps={[{ id: 8, name: "artifact_create", title: "Belge oluşturma", status: "done", took: "2 s", input: JSON.stringify({ title: "Plan", kind: "document", content: "# Plan\n\n## Bir\n- madde" }), result: '{"artifact":{"id":"a1","title":"Plan","version":1}}', shortened: false }]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Worked/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Belge oluşturma/ }));
+    const step = document.querySelector('[data-tool="artifact_create"]')!;
+    expect(step.querySelector("[data-summary]")!.textContent).toBe("Plan · version 1");
+    const shown = [...step.querySelectorAll("[data-fields], [data-summary]")].map((n) => n.textContent).join(" ");
+    expect(shown).not.toContain("a1");
+    expect(shown).not.toContain("\\n");
+    expect(step.querySelector("[data-fields]")!.textContent).toContain("# Plan");
+    expect(screen.getByRole("button", { name: "Raw data" }).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("counts sheets in rows and columns and humanises song titles", () => {
+    render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar,Sahibi\nCam,4200,Mert\nHarç,1850,Sen", language: null }} />);
+    expect(screen.getByRole("button", { name: /Bütçe/ }).textContent).toContain("Sheet · 2 rows · 3 columns");
+    expect(humanTitle("lighthouse-at-dusk.mp3")).toBe("Lighthouse at dusk");
+    expect(humanTitle("Deniz Feneri.mp3")).toBe("Deniz Feneri");
   });
 
   it("reads artifacts from artifact_create and previews documents, sheets, web pages and vector images safely", () => {
@@ -108,6 +130,16 @@ describe("the panel wires media, steps and drafts", () => {
     const sent = r.$("[data-sent]")!;
     expect(sent.textContent).toContain("teklif.pdf");
     expect(sent.textContent).toContain("PDF · 2 KB");
+    expect(sent.querySelector("a[download]")!.getAttribute("href")).toBe("/api/attachments/5");
+  });
+
+  it("shows images the person sent as thumbnails that open in the lightbox", async () => {
+    const r = await rig({ messages: [msg({ message_id: 4, role: "person", text: "foto", attachments: [{ attachment_id: 6, name: "deniz.jpg", mime: "image/jpeg", size: 4096 }] })] });
+    r.push(snapshot());
+    const img = r.$('[data-sent-file="image"] img')!;
+    expect(img.getAttribute("src")).toBe("/api/attachments/6");
+    fireEvent.click(screen.getByRole("button", { name: "deniz.jpg büyüt" }));
+    expect(screen.getByRole("dialog", { name: "Görsel görüntüleyici" })).toBeTruthy();
   });
 
   it("keeps a draft for each conversation", async () => {

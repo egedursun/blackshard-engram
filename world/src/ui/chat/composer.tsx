@@ -3,6 +3,7 @@ import { ArrowUp, FileText, ListPlus, Loader2, Paperclip, Square, X, Zap } from 
 
 import { cn } from "../utils";
 import { Keys } from "../kbd";
+import { ChatImage } from "./media";
 import { Tip } from "../tip";
 
 const iconButton =
@@ -33,7 +34,7 @@ function Chip({ file, labels, onRemove }: { file: ComposerFile; labels: Composer
   return (
     <li data-chip className="group relative flex max-w-[240px] animate-result-in items-center gap-2.5 rounded-xl bg-background/60 py-1.5 pr-1.5 pl-1.5 ring-1 ring-inset ring-border/70 motion-reduce:animate-none" title={file.name}>
       {file.preview ? (
-        <img data-chip-preview src={file.preview} alt="" className="size-10 shrink-0 rounded-lg bg-muted object-cover ring-1 ring-inset ring-white/10" />
+        <ChatImage id={`pending-${file.key}`} url={file.preview} name={file.name} className="size-10 shrink-0 rounded-lg" imageClassName="size-10 object-cover" />
       ) : (
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/20">
           <FileText className="size-4" aria-hidden="true" />

@@ -3,6 +3,7 @@ import { AlertCircle, Check, ChevronDown, Loader2, Sparkles, Wrench, type Lucide
 
 import { useUi } from "../i18n";
 import { cn } from "../utils";
+import { Disclosure } from "../disclosure";
 import { CodeBlock } from "./code-block";
 
 export type TraceStep = {
@@ -31,12 +32,107 @@ export function pretty(text: string): { code: string; lang: string | null } {
   return { code: text, lang: null };
 }
 
-function Body({ label, text, empty }: { label: string; text: string | null; empty: string }) {
-  const shown = text === null || text.trim() === "" ? null : pretty(text);
+const HIDDEN = /(^|_)(id|ids|uuid|call|job|seq|sig|hash|token)$/i;
+const LONG = 280;
+
+function parsed(text: string | null): unknown {
+  if (text === null) return null;
+  const trimmed = text.trim();
+  if (!/^[[{]/.test(trimmed)) return text;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return text;
+  }
+}
+
+function humanKey(key: string): string {
+  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words.charAt(0).toLocaleUpperCase() + words.slice(1);
+}
+
+function Clamp({ text }: { text: string }) {
+  const t = useUi();
+  const [full, setFull] = useState(false);
+  const long = text.length > LONG || text.split("\n").length > 5;
   return (
-    <div className="space-y-1">
+    <span className="block min-w-0">
+      <span data-selectable className={cn("block text-[12.5px] leading-5 whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]", long && !full && "line-clamp-4")}>
+        {text}
+      </span>
+      {long && (
+        <button type="button" onClick={() => setFull((v) => !v)} className="mt-0.5 cursor-pointer rounded text-[11.5px] font-medium text-brand-lavender outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          {full ? t.trace.less : t.trace.more}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function ValueOf({ value }: { value: unknown }) {
+  const t = useUi();
+  if (value === null || value === undefined || value === "") return <span className="text-[12.5px] text-muted-foreground italic">{t.trace.empty}</span>;
+  if (typeof value === "string") return <Clamp text={value} />;
+  if (typeof value === "number" || typeof value === "boolean") return <span className="text-[12.5px] text-foreground/85 tabular-nums">{String(value)}</span>;
+  if (Array.isArray(value)) {
+    if (value.every((v) => v === null || typeof v !== "object")) return <Clamp text={value.map(String).join(", ")} />;
+    return <span className="text-[12.5px] text-foreground/85">{t.trace.items(value.length)}</span>;
+  }
+  return <Fields data={value as Record<string, unknown>} nested />;
+}
+
+function Fields({ data, nested = false }: { data: Record<string, unknown>; nested?: boolean }) {
+  const rows = Object.entries(data).filter(([k, v]) => !HIDDEN.test(k) && v !== null && v !== undefined && !(nested && typeof v === "object"));
+  if (!rows.length) return null;
+  return (
+    <dl data-fields className={cn("grid grid-cols-[minmax(72px,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5", nested && "rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50")}>
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="pt-px text-[11.5px] text-muted-foreground">{humanKey(k)}</dt>
+          <dd className="min-w-0">
+            <ValueOf value={v} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function summaryOf(value: unknown, version: (n: number) => string): string | null {
+  if (typeof value === "string") return value.trim() || null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const inner = (v.artifact ?? v.drawing ?? v.song ?? v.file ?? v.saved) as Record<string, unknown> | undefined;
+  const target = inner && typeof inner === "object" ? inner : v;
+  const title = typeof target.title === "string" ? target.title : typeof target.name === "string" ? target.name : null;
+  if (!title) return null;
+  return typeof target.version === "number" ? `${title} · ${version(target.version)}` : title;
+}
+
+function readableRaw(text: string): string {
+  const v = parsed(text);
+  if (typeof v === "string") return v;
+  return JSON.stringify(v, null, 2).replace(/\\n/g, "\n").replace(/\\"/g, '"');
+}
+
+function Section({ label, text, empty, result }: { label: string; text: string | null; empty: string; result?: boolean }) {
+  const t = useUi();
+  const value = parsed(text);
+  const summary = result ? summaryOf(value, t.trace.version) : null;
+  return (
+    <div className="space-y-1.5">
       <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
-      {shown ? <CodeBlock code={shown.code} lang={shown.lang} wrap className="[&_pre]:max-h-60 [&_pre]:text-[11.5px] [&_pre]:leading-[18px]" /> : <p className="text-[12px] text-muted-foreground italic">{empty}</p>}
+      {value === null || value === "" ? (
+        <p className="text-[12px] text-muted-foreground italic">{empty}</p>
+      ) : summary ? (
+        <p data-summary className="text-[12.5px] font-medium text-foreground/90">
+          {summary}
+        </p>
+      ) : typeof value === "object" && !Array.isArray(value) ? (
+        <Fields data={value as Record<string, unknown>} />
+      ) : (
+        <ValueOf value={value} />
+      )}
     </div>
   );
 }
@@ -87,8 +183,11 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
         </button>
         {open && (
           <div className="space-y-3 border-t border-border/50 px-3 py-3">
-            <Body label={t.trace.input} text={body.input} empty="—" />
-            <Body label={t.trace.result} text={body.result} empty={running ? t.trace.noResult : "—"} />
+            <Section label={t.trace.input} text={body.input} empty="—" />
+            <Section label={t.trace.result} text={body.result} empty={running ? t.trace.noResult : "—"} result />
+            <Disclosure label={t.trace.raw} tone="muted">
+              <CodeBlock code={[body.input, body.result].filter((x): x is string => !!x && x.trim() !== "").map(readableRaw).join("\n\n")} wrap className="[&_pre]:max-h-60 [&_pre]:text-[11.5px] [&_pre]:leading-[18px]" />
+            </Disclosure>
           </div>
         )}
       </div>

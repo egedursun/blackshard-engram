@@ -43,6 +43,16 @@ function lineCount(text: string): number {
   return text ? text.split("\n").length : 0;
 }
 
+export function measure(a: Artifact, t: ReturnType<typeof useUi>): string {
+  if (a.kind === "document") return t.artifacts.words(a.content.split(/\s+/).filter(Boolean).length);
+  if (a.kind === "slides") return t.artifacts.slides(a.content.split(/\n\s*---+\s*\n/).filter((s) => s.trim()).length);
+  if (a.kind === "sheet") {
+    const rows = rowsOf(a.content).filter((r) => r.some((c) => c.trim()));
+    return `${t.artifacts.rows(Math.max(0, rows.length - 1))} · ${t.artifacts.columns(Math.max(0, ...rows.map((r) => r.length)))}`;
+  }
+  return t.artifacts.lines(lineCount(a.content));
+}
+
 export function rowsOf(content: string): string[][] {
   const text = content.trim();
   if (text.startsWith("[")) {
@@ -162,7 +172,7 @@ export function ArtifactViewer({ artifact, open, onClose }: { artifact: Artifact
             <KindIcon kind={artifact.kind} className="size-9" />
             <div className="min-w-0 flex-1">
               <DialogTitle className="truncate text-[15px]">{artifact.title}</DialogTitle>
-              <DialogDescription className="text-[12px]">{[t.artifacts.kinds[artifact.kind], artifact.language, t.artifacts.lines(lineCount(artifact.content))].filter(Boolean).join(" · ")}</DialogDescription>
+              <DialogDescription className="text-[12px]">{[t.artifacts.kinds[artifact.kind], artifact.language, measure(artifact, t)].filter(Boolean).join(" · ")}</DialogDescription>
             </div>
             {!sourceOnly && (
               <Segmented<"preview" | "source">
@@ -196,7 +206,7 @@ export function ArtifactCard({ artifact, running, loading }: { artifact: Artifac
       </div>
     ) : null;
   }
-  const meta = [t.artifacts.kinds[artifact.kind], artifact.kind === "code" ? artifact.language : null, t.artifacts.lines(lineCount(artifact.content))].filter(Boolean).join(" · ");
+  const meta = [t.artifacts.kinds[artifact.kind], artifact.kind === "code" ? artifact.language : null, measure(artifact, t)].filter(Boolean).join(" · ");
   return (
     <>
       <button

@@ -371,6 +371,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/conversations/{id}/messages", get(conversations::page))
         .route("/api/messages/{id}/retry", post(conversations::retry))
         .route("/api/files/{id}", get(conversations::file))
+        .route("/api/attachments/{id}", get(conversations::attachment))
         .route_layer(from_fn_with_state(Arc::clone(&app), origin_gate))
         .layer(DefaultBodyLimit::max(app.rules.api_body_bytes))
         .with_state(Arc::clone(&app));

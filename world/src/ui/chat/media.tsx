@@ -21,6 +21,13 @@ export function formatClock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+export function humanTitle(name: string): string {
+  const base = name.replace(/\.[a-z0-9]{1,5}$/i, "");
+  if (/\s/.test(base) || !/[-_]/.test(base)) return base;
+  const words = base.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toLocaleUpperCase() + words.slice(1);
+}
+
 export function extOf(name: string): string | null {
   const at = name.lastIndexOf(".");
   return at > 0 && at < name.length - 1 ? name.slice(at + 1).toUpperCase() : null;
@@ -202,7 +209,7 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
     else el.pause();
   };
   const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
-  const title = name.replace(/\.[a-z0-9]+$/i, "");
+  const title = humanTitle(name);
   return (
     <span data-song data-attachment-card data-file="audio" className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
       <audio

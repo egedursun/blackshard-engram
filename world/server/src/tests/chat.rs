@@ -467,6 +467,22 @@ async fn new_files_go_as_base64_parts_and_old_ones_as_showed_lines() {
     let (status, image) = upload(&sc.w, &sc.cookie, "deniz.png", "image/png", png.clone()).await;
     assert_eq!(status, 201, "{image}");
     let (_, doc) = upload(&sc.w, &sc.cookie, "kira.pdf", "application/pdf", b"%PDF-1.4".to_vec()).await;
+    let fetch = |id: &Value, cookie: Option<String>| {
+        let mut request = sc.w.http.get(sc.w.url(&format!("/api/attachments/{id}")));
+        if let Some(c) = cookie {
+            request = request.header("cookie", format!("engram_world={c}"));
+        }
+        request.send()
+    };
+    let shown = fetch(&image["attachment_id"], Some(sc.cookie.clone())).await.unwrap();
+    assert_eq!(shown.status().as_u16(), 200);
+    assert_eq!(shown.headers()["content-type"], "image/png");
+    assert!(shown.headers()["content-disposition"].to_str().unwrap().starts_with("inline"));
+    assert_eq!(shown.bytes().await.unwrap().to_vec(), png);
+    let pdf = fetch(&doc["attachment_id"], Some(sc.cookie.clone())).await.unwrap();
+    assert!(pdf.headers()["content-disposition"].to_str().unwrap().starts_with("attachment"));
+    assert_eq!(fetch(&image["attachment_id"], None).await.unwrap().status().as_u16(), 401);
+    assert_eq!(fetch(&json!(999_999), Some(sc.cookie.clone())).await.unwrap().status().as_u16(), 404);
     let from = sc.s.seen.len();
     sc.s.say(json!({ "type": "send", "text": "bak", "attachments": [image["attachment_id"], doc["attachment_id"]] }))
         .await;

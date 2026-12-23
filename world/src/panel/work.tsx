@@ -29,6 +29,11 @@ export function toolIcon(name: string): LucideIcon | undefined {
 }
 
 const previews = new Map<number, string>();
+const IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
+
+export function attachmentUrl(id: number): string {
+  return `/api/attachments/${id}`;
+}
 
 export function rememberPreview(id: number, url: string): void {
   previews.set(id, url);
@@ -39,10 +44,11 @@ export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
   return (
     <ul data-sent className="flex w-full max-w-[85%] flex-col items-end gap-2">
       {attachments.map((a) => {
-        const preview = previews.get(a.attachment_id);
+        const url = attachmentUrl(a.attachment_id);
+        const image = IMAGE.test(a.mime);
         return (
-          <li key={a.attachment_id} data-sent-file className="w-full max-w-[320px]">
-            {preview ? <ChatImage id={`a${a.attachment_id}`} url={preview} name={a.name} size={a.size} className="ml-auto" imageClassName="max-h-56" /> : <FileCard name={a.name} size={a.size} mime={a.mime} className="my-0" />}
+          <li key={a.attachment_id} data-sent-file={image ? "image" : "file"} className={image ? "max-w-[320px]" : "w-full max-w-[320px]"}>
+            {image ? <ChatImage id={`a${a.attachment_id}`} url={previews.get(a.attachment_id) ?? url} name={a.name} size={a.size} className="ml-auto" imageClassName="max-h-56" /> : <FileCard url={url} name={a.name} size={a.size} mime={a.mime} className="my-0" />}
           </li>
         );
       })}
