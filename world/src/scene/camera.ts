@@ -18,14 +18,14 @@ export function project(p: THREE.Vector3): [number, number] {
   return [p.dot(SCREEN_RIGHT), p.dot(SCREEN_UP)];
 }
 
-export function fitBox(box: Box, aspect: number, top = WALL_TOP, pad = FIT_PAD): View {
+export function fitBox(box: Box, aspect: number, top = WALL_TOP, pad = FIT_PAD, bottom = 0): View {
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
   let y1 = -Infinity;
   for (const x of [box[0], box[2]])
     for (const z of [box[1], box[3]])
-      for (const y of [0, top]) {
+      for (const y of [bottom, top]) {
         const [sx, sy] = project(new THREE.Vector3(x, y, z));
         x0 = Math.min(x0, sx);
         x1 = Math.max(x1, sx);

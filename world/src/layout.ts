@@ -26,6 +26,7 @@ export const ACTOR_RADIUS = house.actor_radius;
 export const GRID_STEP = house.grid;
 export const WINDOW_SILL = 0.95;
 export const WINDOW_HEAD = 2.55;
+export const SKY_PERIOD = 1200;
 export const WALK_SPEED = 2.0;
 export const TELEPORT_SECONDS = 1.0;
 export const SIT_SIDE = 0.5;

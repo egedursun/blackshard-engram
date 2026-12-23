@@ -7,7 +7,8 @@ import { hint, label } from "./hud";
 import { pieces, placements } from "./items/catalog";
 import { buildTypewriter } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
-import { buildBuilding, corridorBoxes, hullBox } from "./scene/building";
+import { buildBuilding, corridorBoxes } from "./scene/building";
+import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { buildBatches } from "./scene/instancer";
 import { occluders, ownerBounds } from "./scene/occlusion";
@@ -30,7 +31,7 @@ const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
 const stage = buildStage(canvas);
-const building = buildBuilding();
+const building = buildBuilding({ reducedMotion: opts.reducedMotion });
 stage.scene.add(building.group);
 
 const placed = placements();
@@ -72,8 +73,8 @@ const sideDir = new THREE.Vector3(right.x, 0.12, right.y).normalize();
 const target = new THREE.Vector3();
 const charPos = new THREE.Vector3();
 
-const hull = hullBox();
-const houseView = () => fitBox(hull, stage.aspect());
+const hull = siteBox();
+const houseView = () => fitBox(hull, stage.aspect(), undefined, undefined, SITE_FLOOR);
 const first = demo ? { x: (demo.focus[0] + demo.focus[2]) / 2, y: (demo.focus[1] + demo.focus[3]) / 2 } : opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
