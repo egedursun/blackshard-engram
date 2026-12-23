@@ -9,6 +9,7 @@ import { LoadNotice } from "../ui/load-error";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { ShardAvatar } from "../ui/icons";
 import { cn } from "../ui/utils";
+import { named, toolName } from "../names";
 import { Composer } from "./composer";
 import { useController, usePanel, useTr } from "./hooks";
 import { MessageRow } from "./message-row";
@@ -165,6 +166,7 @@ function Messages() {
 
 function Approvals() {
   const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
   const approvals = usePanel((p) => p.state.approvals);
   if (!approvals.length) return null;
   return (
@@ -177,9 +179,10 @@ function Approvals() {
           <p className="text-[13.5px] font-semibold text-foreground">{tr("approval")}</p>
           <p className="mt-0.5 flex flex-wrap gap-1.5">
             {approvals.map((a) => (
-              <code key={`${a.job_id}/${a.call_id ?? a.tool}`} className="rounded-md bg-background/60 px-1.5 py-0.5 font-mono text-[11.5px] text-foreground/90 ring-1 ring-inset ring-border/60">
-                {a.tool}
-              </code>
+              <span key={`${a.job_id}/${a.call_id ?? a.tool}`} data-approval-tool className="inline-flex items-center gap-1.5 rounded-md bg-background/60 px-2 py-0.5 text-[12px] text-foreground/90 ring-1 ring-inset ring-border/60">
+                {toolName(a.tool) && <span>{named(toolName(a.tool), lang, a.tool)}</span>}
+                <code className="font-mono text-[11px] text-muted-foreground">{a.tool}</code>
+              </span>
             ))}
           </p>
           <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">{tr("approvalHint")}</p>

@@ -24,7 +24,7 @@ const rec = (id: number, over: Partial<ActivityRecord> = {}): ActivityRecord => 
 
 const pageOf = (records: ActivityRecord[], total = records.length, offset = 0, hidden = 0): ActivityPage => ({ total, offset, next_offset: offset + records.length < total ? offset + records.length : null, hidden_idle: hidden, records });
 
-async function opened(page: ActivityPage = pageOf([rec(1), rec(2, { kind: "life", name: "eat", item: "food_synth", source: "self", forced: true })], 45, 0, 3)) {
+async function opened(page: ActivityPage = pageOf([rec(1), rec(2, { kind: "life", name: "eat", item: "synthesizer_food", source: "self", forced: true })], 45, 0, 3)) {
   const r = await rig();
   r.api.activity.mockResolvedValue(page);
   r.push(snapshot());
@@ -46,6 +46,10 @@ describe("the activity log window", () => {
     expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20 });
     expect([...win.querySelectorAll("[data-record]")].map((e) => e.getAttribute("data-record"))).toEqual(["1", "2"]);
     expect(win.textContent).toContain("1–2 / 45");
+    const first = win.querySelector('[data-record="1"]')!;
+    expect([first.querySelector("[data-title]")!.textContent, first.querySelector("[data-item]")!.textContent, first.querySelector("[data-tool-id]")!.textContent]).toEqual(["Web araması", "Hacker istasyonu", "web_search"]);
+    const life = win.querySelector('[data-record="2"]')!;
+    expect([life.querySelector("[data-title]")!.textContent, life.querySelector("[data-item]")!.textContent, life.querySelector("[data-tool-id]")]).toEqual(["Yemek", "Yemek sentezleyici", null]);
     expect(win.textContent).toContain("45 kayıt");
     expect(win.querySelector("[data-idle]")!.textContent).toContain("3 gizli");
     fireEvent.click(screen.getByRole("button", { name: "Aktivite kaydı" }));
@@ -83,10 +87,12 @@ describe("the activity log window", () => {
     await settle();
     const detail = win.querySelector('[data-detail="1"]') as HTMLElement;
     expect(r.api.record).toHaveBeenCalledWith(1);
-    expect(within(detail).getByRole("heading", { name: "web_search" })).toBeTruthy();
+    expect(within(detail).getByRole("heading", { name: "Web araması" })).toBeTruthy();
+    expect(detail.querySelector("[data-tool-id]")!.textContent).toBe("web_search");
     expect(detail.querySelector("pre code")!.textContent).toBe('{\n  "query": "deniz feneri",\n  "limit": 5\n}');
     expect(detail.querySelector("strong")!.textContent).toBe("üç");
-    expect(detail.textContent).toContain("hacker_station");
+    expect(detail.textContent).toContain("Hacker istasyonu");
+    expect(detail.textContent).not.toContain("hacker_station");
     expect(detail.textContent).toContain("Sohbet");
   });
 

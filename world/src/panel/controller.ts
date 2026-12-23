@@ -1,4 +1,5 @@
 import type { AttachmentView, ConnectionChoice, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
+import { toolName } from "../names";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { apply, fileProblem, fresh, upsertMessage, type State } from "./store";
@@ -330,7 +331,7 @@ export class PanelController {
       if (fx.snapshot) this.say({ type: "snapshot" });
       if (fx.notify) {
         const notify = this.deps.notify ?? systemNotify(this.doc);
-        if (fx.notify.kind === "approval") notify("Engram World", this.tr("notifyApproval", { tool: fx.notify.body }));
+        if (fx.notify.kind === "approval") notify("Engram World", this.tr("notifyApproval", { tool: toolLabel(fx.notify.body, this.ui.lang) }));
         else notify(this.tr("notifyWrote"), fx.notify.body.slice(0, 160));
       }
       if (fx.signOut !== undefined) {
@@ -562,6 +563,11 @@ export class PanelController {
     if (!answering) return;
     this.say({ type: "stop", conversation_id: answering.conversation_id });
   }
+}
+
+export function toolLabel(id: string, lang: Lang): string {
+  const name = toolName(id);
+  return name ? `${name[lang]} (${id})` : id;
 }
 
 export function size(bytes: number): string {

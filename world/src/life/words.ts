@@ -1,3 +1,5 @@
+import { NEEDS } from "../names";
+
 export type Lang = "tr" | "en";
 
 export function pickLang(search: string, navigatorLang: string | undefined): Lang {
@@ -120,15 +122,7 @@ const choices: Record<string, Record<string, Pair>> = {
     shortest: { tr: "En kısa", en: "Shortest" },
     relevance: { tr: "En ilgili", en: "Most relevant" },
   },
-  need: {
-    hunger: { tr: "Açlık", en: "Hunger" },
-    thirst: { tr: "Susuzluk", en: "Thirst" },
-    sleep: { tr: "Uyku", en: "Sleep" },
-    hygiene: { tr: "Temizlik", en: "Hygiene" },
-    oral: { tr: "Ağız temizliği", en: "Oral hygiene" },
-    toilet: { tr: "Tuvalet", en: "Toilet" },
-    movement: { tr: "Hareket", en: "Movement" },
-  },
+  need: NEEDS,
 };
 
 export type Choice = "kind" | "actor" | "source" | "status" | "sort" | "need";

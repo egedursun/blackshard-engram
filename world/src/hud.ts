@@ -1,12 +1,19 @@
 import type { SequenceState } from "./anim/sequence";
 import { room } from "./layout";
+import { itemName, nameOf, toolName, type Name } from "./names";
+
+function working(): Name {
+  const item = itemName("typewriter")!;
+  const tool = toolName("artifact_create")!;
+  return { tr: `${item.tr} · ${tool.tr}`, en: `${item.en} · ${tool.en}` };
+}
 
 const PHASE: Record<SequenceState["phase"], { tr: string; en: string }> = {
   idle: { tr: "Duruyor", en: "Idle" },
   walking: { tr: "Daktiloya yürüyor", en: "Walking to the typewriter" },
   teleporting: { tr: "Daktiloya ışınlanıyor", en: "Teleporting to the typewriter" },
   sitting: { tr: "Masaya oturuyor", en: "Sitting down" },
-  working: { tr: "Belge yazıyor · artifact_create", en: "Writing a document · artifact_create" },
+  working: working(),
 };
 
 export function label(state: SequenceState): string {
@@ -34,7 +41,8 @@ const DEMO_PHASE: Record<string, { tr: string; en: string }> = {
 
 export function demoLabel(id: string, phase: string): string {
   const p = DEMO_PHASE[phase] ?? DEMO_PHASE.idle;
-  return `${id} — ${p.tr} / ${p.en}`;
+  const name = nameOf(id);
+  return `${name ? `${name.tr} / ${name.en}` : id} — ${p.tr} / ${p.en}`;
 }
 
 export function show(hud: HTMLElement | null, text: string): void {

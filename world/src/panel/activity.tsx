@@ -15,6 +15,7 @@ import { LoadError } from "../ui/load-error";
 import { Block, DetailHeader, DetailPending, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, type Picker } from "../ui/master-detail";
 import { Toggle } from "../ui/toggle";
 import { cn } from "../ui/utils";
+import { activityName, itemName, named, toolName } from "../names";
 import { blank, clock, oneLine, PAGE, pageLabel, pretty, queryOf, took, type Filters } from "../life/format";
 import { label, options, say, type Lang } from "../life/words";
 import { ApiError } from "./client";
@@ -61,15 +62,24 @@ function KindTile({ kind, large = false }: { kind: string; large?: boolean }) {
   );
 }
 
+export function recordTitle(r: Pick<ActivityRecord, "kind" | "name">, lang: Lang): { title: string; id: string | null } {
+  const name = r.kind === "tool" ? (toolName(r.name) ?? activityName(r.name)) : (activityName(r.name) ?? toolName(r.name));
+  if (!name) return { title: r.name, id: null };
+  return { title: name[lang], id: r.kind === "tool" ? r.name : null };
+}
+
 const Row = memo(function Row({ r, selected, lang, onPick }: { r: ActivityRecord; selected: boolean; lang: Lang; onPick: (id: number) => void }) {
   const peek = oneLine(r.input, 80);
+  const head = recordTitle(r, lang);
+  const item = itemName(r.item);
   return (
     <ListRow selected={selected} onSelect={() => onPick(r.id)} lead={<KindTile kind={r.kind} />} className="[&>div]:py-2.5">
       <span data-record={r.id} className="min-w-0 flex-1">
         <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-[13.5px] font-medium text-foreground/90">{r.name}</span>
-          {r.item && <span className="truncate text-[11.5px] text-muted-foreground">{r.item}</span>}
+          <span data-title className="truncate text-[13.5px] font-medium text-foreground/90">{head.title}</span>
+          {r.item && <span data-item className="truncate text-[11.5px] text-muted-foreground">{named(item, lang, r.item)}</span>}
         </span>
+        {head.id && <code data-tool-id className="block truncate font-mono text-[11px] text-muted-foreground/80">{head.id}</code>}
         <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11.5px] text-muted-foreground tabular-nums">
           <span className={STATUS_TEXT[r.status] ?? "text-muted-foreground"}>{label("status", r.status, lang)}</span>
           <span aria-hidden="true">·</span>
@@ -92,22 +102,24 @@ function Body({ text, empty }: { text: string | null; empty: string }) {
 }
 
 function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
+  const head = recordTitle(record, lang);
   const facts = [
     { label: say("actor", lang), value: label("actor", record.actor, lang) },
     { label: say("source", lang), value: label("source", record.source, lang) },
     { label: say("started", lang), value: clock(record.started_at, lang) },
     { label: say("ended", lang), value: record.ended_at === null ? say("running", lang) : clock(record.ended_at, lang) },
     { label: say("took", lang), value: took(record.started_at, record.ended_at, lang) },
-    ...(record.item ? [{ label: say("item", lang), value: record.item }] : []),
+    ...(record.item ? [{ label: say("item", lang), value: named(itemName(record.item), lang, record.item) }] : []),
     ...(record.job_id ? [{ label: say("job", lang), value: <code className="font-mono text-[12px]">{record.job_id}</code> }] : []),
   ];
   return (
     <div data-detail={record.id} className="flex min-h-0 flex-1 flex-col">
       <DetailHeader
         icon={<KindTile kind={record.kind} large />}
-        title={record.name}
+        title={head.title}
         meta={
           <>
+            {head.id && <code data-tool-id className="rounded-md bg-background/60 px-1.5 py-0.5 font-mono text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border/60">{head.id}</code>}
             <Badge variant="violet">{label("kind", record.kind, lang)}</Badge>
             <Badge variant={STATUS[record.status] ?? "default"}>{label("status", record.status, lang)}</Badge>
             {record.forced && <Badge variant="warning">{say("forced", lang)}</Badge>}
