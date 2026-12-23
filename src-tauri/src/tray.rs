@@ -55,7 +55,9 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
                     }
                 }
             });
-        if let Some(icon) = app.default_window_icon() {
+        if cfg!(target_os = "macos") {
+            builder = builder.icon_templated(tauri::include_image!("icons/tray.png"));
+        } else if let Some(icon) = app.default_window_icon() {
             builder = builder.icon(icon.clone());
         }
         builder.build(app)
