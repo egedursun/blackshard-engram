@@ -4,6 +4,7 @@ import { CHAIR_BACK, restingSeat, smooth, tuckedSeat } from "../anim/sequence";
 import { KEY_COLUMNS, KEY_ROWS, LINES_PER_PAGE, SPACE_KEY, STROKES_PER_LINE, lineWords } from "../anim/typing";
 import type { Item } from "../layout";
 import { TONES } from "../scene/theme";
+import { G, mat, shared } from "./kit";
 
 export const DESK_HEIGHT = 0.68;
 export const DESK_TOP = 0.035;
@@ -16,6 +17,7 @@ export const BACK_RECLINE = 0.1;
 export const BACK_PIVOT = 0.03;
 export const STACK = { inset: 0.32, z: 0.21 };
 
+const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 const CHAR_W = 0.0068;
 const LINE_STEP = 0.0145;
 const TRAVEL = STROKES_PER_LINE * CHAR_W;
@@ -57,8 +59,23 @@ export function deskSize(item: Item): { w: number; d: number } {
   return Math.abs(Math.sin(itemFacing(item))) < 0.5 ? { w: dx, d: dy } : { w: dy, d: dx };
 }
 
-function std(color: string, roughness = 0.5, extra: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
+type StdOpts = { metal?: number; side?: THREE.Side; glow?: number; own?: boolean };
+
+function std(color: string, roughness = 0.5, o: StdOpts = {}): THREE.MeshStandardMaterial {
+  const m = mat(color, { rough: roughness, metal: o.metal, side: o.side, glow: o.glow });
+  return o.own ? m.clone() : m;
+}
+
+let inkShared: THREE.MeshStandardMaterial | null = null;
+
+function inkMaterial(): THREE.MeshStandardMaterial {
+  if (!inkShared) {
+    inkShared = std(COLORS.ink, 0.8, { own: true });
+    inkShared.polygonOffset = true;
+    inkShared.polygonOffsetFactor = -2;
+    inkShared.polygonOffsetUnits = -2;
+  }
+  return inkShared;
 }
 
 function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
@@ -67,27 +84,6 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
-}
-
-function roundedBox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  const x = -w / 2;
-  const y = -d / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + d - r);
-  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-  s.lineTo(x + r, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  const bevel = Math.min(r * 0.5, h * 0.3);
-  const g = new THREE.ExtrudeGeometry(s, { depth: h - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, bevel, 0);
-  g.computeVertexNormals();
-  return g;
 }
 
 const DECK_FRONT = 0.175;
@@ -111,7 +107,7 @@ function bodyGeometry(): THREE.BufferGeometry {
   s.quadraticCurveTo(-0.19, 0.142, -0.19, 0.11);
   s.lineTo(-0.19, 0);
   s.lineTo(0.19, 0);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 4, curveSegments: 12 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 1, curveSegments: 6 });
   g.rotateY(-Math.PI / 2);
   g.translate(0.21, 0.01, 0);
   g.computeVertexNormals();
@@ -121,34 +117,33 @@ function bodyGeometry(): THREE.BufferGeometry {
 function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   const machine = new THREE.Group();
   machine.name = "typewriter";
-  const shell = std(COLORS.shell, 0.32, { envMapIntensity: 0.9 });
+  const shell = std(COLORS.shell, 0.32);
   const shade = std(COLORS.shellShade, 0.42);
   const rubber = std(COLORS.rubber, 0.75);
   const keyMat = std(COLORS.key, 0.38);
-  const rimMat = std(COLORS.keyRim, 0.28, { metalness: 0.6 });
-  const chrome = std(TONES.typewriter.chrome, 0.22, { metalness: 0.85 });
+  const rimMat = std(COLORS.keyRim, 0.28, { metal: 0.6 });
+  const chrome = std(TONES.typewriter.chrome, 0.22, { metal: 0.85 });
 
-  const body = mesh(bodyGeometry(), shell);
+  const body = mesh(shared("tw.body", bodyGeometry), shell);
   body.name = "typewriter.body";
   body.userData.boxes = [
     [-0.22, 0, -0.005, 0.22, 0.075, 0.205],
     [-0.22, 0, -0.205, 0.22, 0.165, -0.005],
   ];
   machine.add(body);
-  const foot = mesh(roundedBox(0.43, 0.012, 0.36, 0.03), shade, 0, 0, 0);
+  const foot = mesh(G.bev(0.44, 0.012, 0.37, 0.003), shade, 0, 0.006, 0);
+  foot.name = "typewriter.foot";
   machine.add(foot);
-  const strip = mesh(new THREE.BoxGeometry(0.4, 0.007, 0.004), lit.accent, 0, 0.026, 0.198);
+  const strip = mesh(G.box(0.4, 0.007, 0.004), lit.accent, 0, 0.026, 0.199);
+  strip.name = "glow.strip";
   strip.castShadow = false;
   machine.add(strip);
 
   const keyCount = KEY_ROWS * KEY_COLUMNS;
-  const capGeo = new THREE.CylinderGeometry(0.0125, 0.0125, 0.006, 28);
-  const rimGeo = new THREE.TorusGeometry(0.0128, 0.0017, 8, 28);
-  rimGeo.rotateX(Math.PI / 2);
-  const leverGeo = new THREE.BoxGeometry(0.0034, 0.0018, 1);
-  leverGeo.translate(0, 0, -0.5);
-  const dotGeo = new THREE.CircleGeometry(0.0042, 16);
-  dotGeo.rotateX(-Math.PI / 2);
+  const capGeo = G.cyl(0.0125, 0.0125, 0.006, 20);
+  const rimGeo = shared("tw.rim", () => new THREE.TorusGeometry(0.0128, 0.0017, 6, 20).rotateX(Math.PI / 2));
+  const leverGeo = shared("tw.lever", () => new THREE.BoxGeometry(0.0034, 0.0018, 1).translate(0, 0, -0.5));
+  const dotGeo = shared("tw.dot", () => new THREE.CircleGeometry(0.0042, 12).rotateX(-Math.PI / 2));
   const caps = new THREE.InstancedMesh(capGeo, keyMat, keyCount);
   caps.name = "typewriter.keys";
   const rims = new THREE.InstancedMesh(rimGeo, rimMat, keyCount);
@@ -192,17 +187,17 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   for (let i = 0; i < keyCount; i++) setKey(i, 0);
   machine.add(levers, caps, rims, dots);
 
-  const spaceBar = mesh(new THREE.CapsuleGeometry(0.0095, 0.2, 4, 12), keyMat, 0, deckSurface(0.186) + 0.016, 0.188);
-  spaceBar.rotation.z = Math.PI / 2;
+  const spaceBar = mesh(G.bev(0.22, 0.016, 0.02, 0.004), keyMat, 0, deckSurface(0.186) + 0.016, 0.188);
+  spaceBar.name = "typewriter.space";
   machine.add(spaceBar);
   const spaceY = spaceBar.position.y;
-  for (const sx of [-1, 1]) machine.add(mesh(new THREE.BoxGeometry(0.004, 0.02, 0.004), chrome, sx * 0.09, spaceY - 0.012, 0.188));
+  for (const sx of [-1, 1]) machine.add(mesh(G.box(0.004, 0.02, 0.004), chrome, sx * 0.09, spaceY - 0.014, 0.188));
 
-  const basket = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.105, 40, 1, 0, Math.PI), std(COLORS.dark, 0.5, { side: THREE.DoubleSide }));
+  const basket = new THREE.Mesh(shared("tw.basket", () => new THREE.RingGeometry(0.035, 0.105, 24, 1, 0, Math.PI)), std(COLORS.dark, 0.5, { side: THREE.DoubleSide }));
   basket.rotation.x = -1.05;
   basket.position.set(0, 0.112, -0.03);
   machine.add(basket);
-  const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0022, 0.07, 0.0015), chrome, 21);
+  const bars = new THREE.InstancedMesh(G.box(0.0022, 0.07, 0.0015), chrome, 21);
   for (let i = 0; i < 21; i++) {
     const a = (i / 20) * Math.PI;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.05, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, a - Math.PI / 2)));
@@ -211,37 +206,39 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
     bars.setMatrixAt(i, m);
   }
   machine.add(bars);
-  const guide = mesh(new THREE.BoxGeometry(0.03, 0.012, 0.006), chrome, 0, 0.17, -0.07);
+  const guide = mesh(G.bev(0.03, 0.012, 0.006, 0.002), chrome, 0, 0.17, -0.07);
   machine.add(guide);
 
   const carriage = new THREE.Group();
   carriage.name = "carriage";
   carriage.position.set(0, 0.188, -0.105);
   machine.add(carriage);
-  const rail = mesh(roundedBox(0.5, 0.022, 0.05, 0.01), shell, 0, -0.024, -0.025);
+  const rail = mesh(G.bev(0.51, 0.022, 0.06, 0.005), shell, 0, -0.013, -0.025);
+  rail.name = "typewriter.rail";
   carriage.add(rail);
-  const platen = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.44, 32), rubber);
+  const platen = mesh(G.cyl(0.026, 0.026, 0.44, 24), rubber);
   platen.rotation.z = Math.PI / 2;
   platen.name = "typewriter.platen";
   platen.position.set(0, 0.012, 0);
   carriage.add(platen);
   for (const sx of [-1, 1]) {
-    const knob = mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.03, 28), shell, sx * 0.24, 0.012, 0);
+    const knob = mesh(G.cyl(0.024, 0.024, 0.03, 20), shell, sx * 0.24, 0.012, 0);
     knob.rotation.z = Math.PI / 2;
     carriage.add(knob);
-    const cap = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 20), lit.accent, sx * 0.258, 0.012, 0);
+    const cap = mesh(G.cyl(0.013, 0.013, 0.012, 16), lit.accent, sx * 0.258, 0.012, 0);
     cap.rotation.z = Math.PI / 2;
     carriage.add(cap);
   }
-  const bail = mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.42, 8), chrome, 0, 0.03, 0.03);
+  const bail = mesh(G.cyl(0.0025, 0.0025, 0.42, 8), chrome, 0, 0.03, 0.03);
   bail.rotation.z = Math.PI / 2;
   carriage.add(bail);
   const lever = new THREE.Group();
   lever.position.set(-0.235, 0.03, 0.01);
-  const leverArm = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.11, 8), chrome, 0, 0.0, 0.05);
+  const leverArm = mesh(G.bev(0.007, 0.11, 0.007, 0.0015), chrome, 0, 0.0, 0.05);
   leverArm.rotation.x = Math.PI / 2 - 0.35;
   lever.add(leverArm);
-  const leverTip = mesh(new THREE.SphereGeometry(0.009, 16, 10), keyMat, 0, 0.018, 0.103);
+  const leverTip = mesh(G.bev(0.018, 0.016, 0.022, 0.004), keyMat, 0, 0.018, 0.103);
+  leverTip.name = "typewriter.lever.tip";
   lever.add(leverTip);
   lever.rotation.y = -0.35;
   carriage.add(lever);
@@ -251,8 +248,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   paper.position.set(0, 0.035, -0.012);
   paper.rotation.x = -0.2;
   carriage.add(paper);
-  const sheetGeo = new THREE.PlaneGeometry(1, 1);
-  sheetGeo.translate(0, 0.5, 0);
+  const sheetGeo = shared("tw.sheet", () => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0));
   const sheetMat = std(COLORS.paper, 0.85, { side: THREE.DoubleSide });
   const sheet = new THREE.Mesh(sheetGeo, sheetMat);
   sheet.name = "typewriter.paper";
@@ -260,21 +256,14 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   sheet.castShadow = true;
   sheet.receiveShadow = true;
   paper.add(sheet);
-  const inkMat = std(COLORS.ink, 0.8, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const wordGeo = new THREE.PlaneGeometry(1, 1);
-  wordGeo.translate(0.5, 0, 0);
-  const words: THREE.Mesh[][] = [];
-  for (let l = 0; l < LINES_PER_PAGE; l++) {
-    const row: THREE.Mesh[] = [];
-    for (let w = 0; w < MAX_WORDS; w++) {
-      const wm = new THREE.Mesh(wordGeo, inkMat);
-      wm.visible = false;
-      wm.position.z = 0.0006;
-      paper.add(wm);
-      row.push(wm);
-    }
-    words.push(row);
-  }
+  const wordGeo = shared("tw.word", () => new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0));
+  const words = new THREE.InstancedMesh(wordGeo, inkMaterial(), LINES_PER_PAGE * MAX_WORDS);
+  words.name = "typewriter.ink";
+  words.visible = false;
+  words.frustumCulled = false;
+  words.castShadow = false;
+  for (let i = 0; i < words.count; i++) words.setMatrixAt(i, NONE);
+  paper.add(words);
 
   return {
     machine,
@@ -298,34 +287,34 @@ function buildDesk(item: Item, accent: THREE.MeshStandardMaterial) {
   const top = std(COLORS.shell, 0.38);
   const leg = std(COLORS.shellShade, 0.5);
   const { w, d } = deskSize(item);
-  const slab = mesh(roundedBox(w, DESK_TOP, d, 0.03), top, 0, DESK_HEIGHT - DESK_TOP, 0);
+  const slab = mesh(G.bev(w + 0.02, DESK_TOP, d + 0.02, 0.006), top, 0, DESK_HEIGHT - DESK_TOP / 2, 0);
   slab.name = "desk.top";
   desk.add(slab);
   const legH = DESK_HEIGHT - DESK_TOP;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const legMesh = mesh(new THREE.CylinderGeometry(0.018, 0.014, legH, 16), leg, sx * (w / 2 - LEG_INSET), legH / 2, sz * (d / 2 - LEG_INSET));
+      const legMesh = mesh(G.bev(0.034, legH, 0.034, 0.005), leg, sx * (w / 2 - LEG_INSET), legH / 2, sz * (d / 2 - LEG_INSET));
       legMesh.name = "desk.leg";
       desk.add(legMesh);
     }
-    const side = mesh(new THREE.BoxGeometry(0.022, APRON, d - 2 * LEG_INSET), leg, sx * (w / 2 - LEG_INSET), legH - APRON / 2, 0);
+    const side = mesh(G.bev(0.022, APRON, d - 2 * LEG_INSET, 0.004), leg, sx * (w / 2 - LEG_INSET), legH - APRON / 2, 0);
     side.name = "desk.apron";
     desk.add(side);
-    const foot = mesh(new THREE.BoxGeometry(0.03, 0.02, d - 2 * LEG_INSET), leg, sx * (w / 2 - LEG_INSET), 0.07, 0);
+    const foot = mesh(G.bev(0.024, 0.02, d - 2 * LEG_INSET, 0.004), leg, sx * (w / 2 - LEG_INSET), 0.07, 0);
     foot.name = "desk.rail";
     desk.add(foot);
   }
-  const back = mesh(new THREE.BoxGeometry(w - 2 * LEG_INSET, APRON, 0.022), leg, 0, legH - APRON / 2, -d / 2 + LEG_INSET);
+  const back = mesh(G.bev(w - 2 * LEG_INSET, APRON, 0.022, 0.004), leg, 0, legH - APRON / 2, -d / 2 + LEG_INSET);
   back.name = "desk.apron";
   desk.add(back);
-  const drawer = mesh(roundedBox(0.36, 0.06, d - 0.16, 0.01), leg, w / 2 - LEG_INSET - 0.2, legH - 0.06, -0.02);
+  const drawer = mesh(G.bev(0.37, 0.06, d - 0.15, 0.006), leg, w / 2 - LEG_INSET - 0.2, legH - 0.03, -0.02);
   drawer.name = "desk.drawer";
   desk.add(drawer);
-  const pull = mesh(new THREE.BoxGeometry(0.12, 0.008, 0.012), accent, w / 2 - LEG_INSET - 0.2, legH - 0.03, d / 2 - 0.08);
+  const pull = mesh(G.bev(0.12, 0.008, 0.012, 0.002), accent, w / 2 - LEG_INSET - 0.2, legH - 0.03, d / 2 - 0.0865);
   pull.name = "desk.pull";
   pull.castShadow = false;
   desk.add(pull);
-  const edge = mesh(new THREE.BoxGeometry(w - 0.06, 0.006, 0.006), accent, 0, DESK_HEIGHT - 0.03, d / 2 + 0.001);
+  const edge = mesh(G.box(w - 0.06, 0.006, 0.004), accent, 0, DESK_HEIGHT - DESK_TOP / 2, d / 2 + 0.0115);
   edge.name = "glow.edge";
   edge.castShadow = false;
   desk.add(edge);
@@ -334,7 +323,7 @@ function buildDesk(item: Item, accent: THREE.MeshStandardMaterial) {
   const stack = new THREE.Group();
   stack.name = "desk.stack";
   for (let i = 0; i < 6; i++) {
-    const s = mesh(new THREE.BoxGeometry(0.205, 0.0035, 0.29), paperMat, 0, DESK_HEIGHT + 0.002 + i * 0.0036, 0);
+    const s = mesh(G.box(0.205, 0.0035, 0.29), paperMat, 0, DESK_HEIGHT + 0.002 + i * 0.0036, 0);
     s.rotation.y = Math.sin(i * 2.3) * 0.04;
     stack.add(s);
   }
@@ -348,27 +337,35 @@ function buildLamp(lampGlow: THREE.MeshStandardMaterial) {
   const lamp = new THREE.Group();
   const white = std(COLORS.shell, 0.3);
   const dark = std(COLORS.dark, 0.5);
-  lamp.add(mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.018, 32), white, 0, 0.009, 0));
-  const arm1 = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.34, 12), white, 0, 0.17, 0.03);
+  const base = mesh(G.cyl(0.065, 0.072, 0.018, 28), white, 0, 0.009, 0);
+  base.name = "lamp.base";
+  lamp.add(base);
+  const hinge = mesh(G.bev(0.028, 0.024, 0.028, 0.004), dark, 0, 0.03, 0.0);
+  hinge.name = "lamp.joint";
+  lamp.add(hinge);
+  const arm1 = mesh(G.bev(0.015, 0.34, 0.015, 0.003), white, 0, 0.17, 0.03);
+  arm1.name = "lamp.arm";
   arm1.rotation.x = 0.18;
   lamp.add(arm1);
-  const elbow = mesh(new THREE.SphereGeometry(0.016, 16, 10), dark, 0, 0.335, 0.06);
+  const elbow = mesh(G.bev(0.03, 0.03, 0.03, 0.005), dark, 0, 0.335, 0.06);
+  elbow.name = "lamp.joint";
   lamp.add(elbow);
-  const arm2 = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 12), white, 0.0, 0.36, 0.17);
+  const arm2 = mesh(G.bev(0.014, 0.24, 0.014, 0.003), white, 0.0, 0.36, 0.17);
+  arm2.name = "lamp.arm";
   arm2.rotation.x = Math.PI / 2 - 0.25;
   lamp.add(arm2);
   const head = new THREE.Group();
   head.name = "lamp.head";
   head.position.set(0, 0.385, 0.285);
-  const shadeGeo = new THREE.CylinderGeometry(0.03, 0.065, 0.07, 32, 1, true);
-  shadeGeo.rotateX(-Math.PI / 2);
+  const shadeGeo = shared("tw.shade", () => new THREE.CylinderGeometry(0.03, 0.065, 0.07, 28, 1, true).rotateX(-Math.PI / 2));
   const shade = mesh(shadeGeo, std(COLORS.shell, 0.3, { side: THREE.DoubleSide }), 0, 0, 0);
   shade.name = "lamp.shade";
   head.add(shade);
-  const cap = mesh(new THREE.SphereGeometry(0.03, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std(COLORS.shell, 0.3), 0, 0, -0.035);
+  const cap = mesh(G.cyl(0.031, 0.031, 0.022, 24), std(COLORS.shell, 0.3), 0, 0, -0.046);
+  cap.name = "lamp.cap";
   cap.rotation.x = -Math.PI / 2;
   head.add(cap);
-  const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.056, 32), lampGlow);
+  const bulb = new THREE.Mesh(G.circle(0.056, 28), lampGlow);
   bulb.name = "glow.bulb";
   bulb.position.z = 0.03;
   head.add(bulb);
@@ -394,32 +391,47 @@ function buildChair() {
   const shell = std(COLORS.shell, 0.35);
   const cushion = std(COLORS.cushion, 0.75);
   const dark = std(COLORS.dark, 0.45);
-  const seat = mesh(roundedBox(0.46, 0.045, 0.44, 0.08), shell, 0, SEAT_HEIGHT - 0.075, 0);
+  const seat = mesh(G.bev(0.48, 0.045, 0.46, 0.008), shell, 0, SEAT_HEIGHT - 0.0525, 0);
   seat.name = "chair.seat";
-  const pad = mesh(roundedBox(0.42, 0.03, 0.4, 0.07), cushion, 0, SEAT_HEIGHT - 0.03, 0);
+  const pad = mesh(G.bev(0.43, 0.03, 0.41, 0.01), cushion, 0, SEAT_HEIGHT - 0.015, 0);
   pad.name = "chair.cushion";
   chair.add(seat, pad);
   const back = new THREE.Group();
   back.name = "chair.back";
   back.position.set(0, SEAT_HEIGHT + BACK_PIVOT, BACK_Z);
   back.rotation.x = BACK_RECLINE;
-  const panel = mesh(roundedBox(0.44, 0.42, 0.035, 0.02), shell, 0, 0.07, 0);
+  const panel = mesh(G.bev(0.45, 0.42, 0.04, 0.01), shell, 0, 0.28, 0);
   panel.name = "chair.backrest";
-  const backPad = mesh(roundedBox(0.38, 0.3, 0.02, 0.02), cushion, 0, 0.13, -0.0275);
+  const backPad = mesh(G.bev(0.39, 0.3, 0.026, 0.008), cushion, 0, 0.28, -0.0305);
   backPad.name = "chair.backpad";
   back.add(panel, backPad);
   chair.add(back);
   for (const sx of [-1, 1]) {
-    const post = mesh(new THREE.BoxGeometry(0.03, 0.14, 0.03), dark, sx * 0.17, SEAT_HEIGHT + 0.02, BACK_Z + 0.02);
+    const post = mesh(G.bev(0.03, 0.14, 0.03, 0.005), dark, sx * 0.17, SEAT_HEIGHT + 0.02, BACK_Z + 0.02);
+    post.name = "chair.post";
     chair.add(post);
   }
-  chair.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, SEAT_HEIGHT - 0.12, 16), dark, 0, (SEAT_HEIGHT - 0.12) / 2 + 0.05, 0));
+  const column = mesh(G.cyl(0.022, 0.022, SEAT_HEIGHT - 0.12, 16), dark, 0, (SEAT_HEIGHT - 0.12) / 2 + 0.05, 0);
+  column.name = "chair.column";
+  chair.add(column);
+  const hub = mesh(G.bev(0.07, 0.03, 0.07, 0.006), dark, 0, 0.055, 0);
+  hub.name = "chair.hub";
+  chair.add(hub);
+  const rubber = std(TONES.typewriter.rubber, 0.7);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const spoke = mesh(new THREE.BoxGeometry(0.03, 0.022, 0.26), shell, Math.sin(a) * 0.13, 0.055, Math.cos(a) * 0.13);
+    const spoke = mesh(G.bev(0.03, 0.022, 0.26, 0.005), shell, Math.sin(a) * 0.13, 0.055, Math.cos(a) * 0.13);
+    spoke.name = "chair.spoke";
     spoke.rotation.y = a;
     chair.add(spoke);
-    chair.add(mesh(new THREE.SphereGeometry(0.022, 12, 8), dark, Math.sin(a) * 0.25, 0.022, Math.cos(a) * 0.25));
+    const fork = mesh(G.bev(0.028, 0.022, 0.04, 0.004), dark, Math.sin(a) * 0.25, 0.035, Math.cos(a) * 0.25);
+    fork.name = "chair.castor.fork";
+    fork.rotation.y = a;
+    chair.add(fork);
+    const wheel = mesh(G.cyl(0.017, 0.017, 0.018, 16), rubber, Math.sin(a) * 0.25, 0.017, Math.cos(a) * 0.25);
+    wheel.name = "chair.castor";
+    wheel.rotation.set(0, a, Math.PI / 2);
+    chair.add(wheel);
   }
   return chair;
 }
@@ -440,8 +452,8 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
   group.rotation.y = facing;
   const { w, d } = deskSize(item);
 
-  const accent = std(COLORS.glow, 0.4, { emissive: new THREE.Color(COLORS.glow), emissiveIntensity: 0.15 });
-  const lampGlow = std(COLORS.lamp, 0.4, { emissive: new THREE.Color(COLORS.lamp), emissiveIntensity: 0.05, side: THREE.DoubleSide });
+  const accent = std(COLORS.glow, 0.4, { glow: 0.15, own: active });
+  const lampGlow = std(COLORS.lamp, 0.4, { glow: 0.05, side: THREE.DoubleSide, own: active });
 
   const desk = buildDesk(item, accent);
   group.add(desk);
@@ -494,6 +506,10 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
   const rest = active ? restingSeat(item) : tuckedSeat(item);
 
   let lastPressed = -1;
+  const word = new THREE.Matrix4();
+  const wordAt = new THREE.Vector3();
+  const wordSize = new THREE.Vector3();
+  const still = new THREE.Quaternion();
   return {
     group,
     chair,
@@ -523,6 +539,7 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
       tw.levers.instanceMatrix.needsUpdate = true;
       tw.dots.instanceMatrix.needsUpdate = true;
 
+      let inked = false;
       let progress = 0;
       let feed = 0;
       if (ty) {
@@ -542,28 +559,29 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
       tw.sheet.scale.y = height;
       for (let slot = 0; slot < LINES_PER_PAGE; slot++) {
         const line = first + slot;
-        const row = tw.words[slot];
         const visibleLine = cycle >= 0 && slot <= onPage;
         const ws = visibleLine ? lineWords(line) : [];
         const typed = slot < onPage ? Infinity : Math.round(progress * STROKES_PER_LINE);
         const y = 0.022 + (onPage - slot + feed) * LINE_STEP;
         let cursor = 0;
         for (let w = 0; w < MAX_WORDS; w++) {
-          const wm = row[w];
+          const at = slot * MAX_WORDS + w;
           const len = ws[w];
           if (len === undefined || cursor >= typed) {
-            wm.visible = false;
+            tw.words.setMatrixAt(at, NONE);
             cursor += (len ?? 0) + 1;
             continue;
           }
           const shown = Math.min(len, typed - cursor);
-          wm.visible = shown > 0;
-          wm.position.x = -TRAVEL / 2 + cursor * CHAR_W;
-          wm.position.y = y;
-          wm.scale.set(Math.max(shown * CHAR_W - 0.0012, 0.0001), 0.0042, 1);
+          if (shown > 0) {
+            inked = true;
+            tw.words.setMatrixAt(at, word.compose(wordAt.set(-TRAVEL / 2 + cursor * CHAR_W, y, 0.0006), still, wordSize.set(Math.max(shown * CHAR_W - 0.0012, 0.0001), 0.0042, 1)));
+          } else tw.words.setMatrixAt(at, NONE);
           cursor += len + 1;
         }
       }
+      tw.words.visible = inked;
+      tw.words.instanceMatrix.needsUpdate = true;
     },
   };
 }

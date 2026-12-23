@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "../furniture";
-import { C, G, M, block, group, mat, put } from "../kit";
+import { C, G, M, block, brandMark, group, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
-import { GLASS_PANEL, bentBox, bentPlane, glowMat, hash, many, onArc, screenMat, type Inst } from "./parts";
+import { GLASS_PANEL, band, bend, bentPlane, disc, glowMat, hash, many, onArc, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
 
 export const HACKER = {
@@ -65,6 +65,9 @@ function land(u: number, v: number): boolean {
   return CONTINENTS.some(([cx, cy, rx, ry]) => ((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2 < 1);
 }
 
+const bentAt = (w: number, h: number, d: number, r: number, z: number, seg = 32) =>
+  shared(`bentAt:${w}:${h}:${d}:${r}:${z}:${seg}`, () => bend(new THREE.BoxGeometry(w, h, d, seg, 1, 1).translate(0, 0, z), r));
+
 function hackerStation(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "hacker_station";
@@ -75,24 +78,32 @@ function hackerStation(s: Size): THREE.Group {
   const deskR = halfW - H.towerW;
   const deskW = deskR - deskL;
   const deskX = (deskL + deskR) / 2;
-  block(g, deskW, H.top, s.d, M.shell(), [deskX, DESK_HEIGHT - H.top, 0], { r: 0.02, name: "desk.top" });
+  block(g, deskW, H.top, s.d, M.shell(), [deskX, DESK_HEIGHT - H.top, 0], { name: "desk.top" });
   block(g, 0.04, DESK_HEIGHT - H.top, s.d - 0.04, M.shell(), [deskL + 0.02, 0, 0], { name: "desk.leg" });
+  block(g, 0.05, 0.012, s.d - 0.1, M.dark(), [deskL + 0.025, 0, 0], { name: "desk.foot" });
   block(g, deskW - 0.06, 0.12, 0.03, M.shade(), [deskX + 0.01, DESK_HEIGHT - H.top - 0.12, -halfD + 0.05], { name: "desk.rail" });
-  block(g, deskW - 0.08, 0.006, 0.006, glowMat(C.glow), [deskX, DESK_HEIGHT - 0.03, halfD - 0.004], { name: "glow.edge" });
+  block(g, deskW - 0.08, 0.006, 0.004, glowMat(C.glow), [deskX, DESK_HEIGHT - 0.03, halfD + 0.0005], { name: "glow.edge" });
 
   const tx = halfW - H.towerW / 2;
-  block(g, H.towerW, H.towerH, s.d - 0.04, M.shell(), [tx, 0, 0], { r: 0.03, name: "server.case" });
-  block(g, H.towerW - 0.07, H.towerH - 0.2, 0.012, M.dark(), [tx, 0.1, halfD - 0.014], { name: "server.front" });
+  block(g, H.towerW - 0.03, 0.05, s.d - 0.1, M.dark(), [tx, 0, -0.01], { name: "server.plinth" });
+  block(g, H.towerW, H.towerH - 0.05, s.d - 0.04, M.shell(), [tx, 0.05, 0], { name: "server.case" });
+  block(g, H.towerW - 0.06, H.towerH - 0.2, 0.016, M.dark(), [tx, 0.1, halfD - 0.012], { name: "server.front" });
+  block(g, 0.006, H.towerH - 0.24, 0.004, glowMat(C.glow), [tx - H.towerW / 2 + 0.014, 0.12, halfD - 0.019], { name: "glow.seam" });
+  block(g, 0.004, H.towerH - 0.3, s.d - 0.2, M.panel(), [halfW + 0.001, 0.16, 0], { name: "server.side" });
+  block(g, 0.004, 0.012, s.d - 0.3, M.shade(), [halfW + 0.003, 0.3, 0], { name: "server.side.seam", sharp: true });
+  const vents: Inst[] = [];
+  for (let k = 0; k < 4; k++) vents.push({ p: [tx, 0.13 + k * 0.026, halfD - 0.003] });
+  many(g, G.box(H.towerW - 0.11, 0.008, 0.003), M.ink(), vents, "server.grille");
   const lights: Inst[] = [];
   for (let r = 0; r < 9; r++)
-    for (let c = 0; c < 4; c++) if (hash(r * 7 + c) > 0.3) lights.push({ p: [tx - 0.08 + c * 0.05, 0.26 + r * 0.075, halfD - 0.005] });
-  many(g, G.box(0.03, 0.012, 0.006), glowMat(C.glow), lights, "glow.server");
-  many(g, G.box(0.03, 0.012, 0.006), glowMat(C.lime), lights.filter((_, k) => k % 5 === 2).map((l) => ({ p: [l.p[0], l.p[1] + 0.025, l.p[2]] as [number, number, number] })), "glow.server.ok");
+    for (let c = 0; c < 4; c++) if (hash(r * 7 + c) > 0.3) lights.push({ p: [tx - 0.08 + c * 0.05, 0.26 + r * 0.075, halfD - 0.004] });
+  many(g, G.box(0.03, 0.012, 0.005), glowMat(C.glow), lights, "glow.server");
+  many(g, G.box(0.03, 0.012, 0.005), glowMat(TONES.komuta.ok), lights.filter((_, k) => k % 5 === 2).map((l) => ({ p: [l.p[0], l.p[1] + 0.025, l.p[2]] as [number, number, number] })), "glow.server.ok");
   many(
     g,
-    G.box(0.2, 0.022, 0.01),
+    G.bev(0.21, 0.026, 0.008),
     M.trim(),
-    [0, 1, 2].map((k) => ({ p: [tx, 0.95 - k * 0.04, halfD - 0.004] as [number, number, number] })),
+    [0, 1, 2].map((k) => ({ p: [tx, 0.96 - k * 0.034, halfD - 0.003] as [number, number, number] })),
     "server.disk",
   );
   block(g, 0.13, 0.025, 0.13, M.dark(), [tx, H.towerH, H.buttonZ], { r: 0.01, name: "server.button.base" });
@@ -104,9 +115,11 @@ function hackerStation(s: Size): THREE.Group {
   const panelMat = glass ? GLASS_PANEL() : M.shell();
   const scr = glass ? mat(TONES.komuta.screen, { opacity: 0.45, rough: 0.2, emissive: TONES.komuta.screenGlow, glow: 0.5 }) : screenMat();
   const stand = group(g, [H.userX, DESK_HEIGHT, H.screenZ - 0.06]);
-  block(stand, 0.34, 0.015, 0.2, M.shade(), [0, 0, -0.02], { r: 0.01, name: "stand.base" });
-  put(stand, G.cyl(0.024, 0.024, H.upperY + 0.14 - DESK_HEIGHT, 16), M.steel(), [0, (H.upperY + 0.14 - DESK_HEIGHT) / 2, -0.05], { name: "stand.pole" });
-  for (const y of [H.lowerY, H.upperY]) block(stand, 0.12, 0.05, 0.08, M.steel(), [0, y - DESK_HEIGHT - 0.025, -0.02], { name: "stand.arm" });
+  block(stand, 0.34, 0.016, 0.2, M.shade(), [0, 0, -0.02], { name: "stand.base" });
+  block(stand, 0.05, H.upperY + 0.12 - DESK_HEIGHT, 0.04, M.steel(), [0, 0.016, -0.05], { name: "stand.pole" });
+  for (const y of [H.lowerY, H.upperY]) block(stand, 0.12, 0.05, 0.07, M.steel(), [0, y - DESK_HEIGHT - 0.025, -0.025], { name: "stand.arm" });
+  const bezel = glass ? panelMat : mat(TONES.komuta.bezel, { rough: 0.4 });
+  const lip = 0.012;
 
   const code: Inst[] = [];
   const codeHot: Inst[] = [];
@@ -114,8 +127,17 @@ function hackerStation(s: Size): THREE.Group {
   const hits: Inst[] = [];
   for (const [y, upper] of [[H.lowerY, false], [H.upperY, true]] as [number, boolean][]) {
     const sg = group(g, [H.userX, y, H.screenZ]);
-    put(sg, bentBox(H.screenW + 0.05, H.screenH + 0.05, 0.03, H.screenR), panelMat, [0, 0, -0.02], { name: upper ? "panel.upper" : "panel.lower" });
+    put(sg, bentAt(H.screenW + 0.05, H.screenH + 0.036, 0.03, H.screenR, -0.02), panelMat, [0, 0, 0], { name: upper ? "panel.upper" : "panel.lower" });
     put(sg, bentPlane(H.screenW, H.screenH, H.screenR), scr, [0, 0, 0], { name: upper ? "screen.upper" : "screen.lower" });
+    for (const sy of [-1, 1]) put(sg, bentAt(H.screenW + lip * 2, lip, 0.01, H.screenR, -0.001, 20), bezel, [0, sy * (H.screenH / 2 + lip / 2), 0], { name: "screen.bezel" });
+    for (const sx of [-1, 1]) {
+      const e = onArc(sx * (H.screenW / 2 + lip / 2), -0.001, H.screenR);
+      put(sg, G.bev(lip, H.screenH + lip * 2, 0.01, 0.002), bezel, [e.x, 0, e.z], { rot: [0, e.yaw, 0], name: "screen.bezel" });
+    }
+    if (upper) {
+      const m = onArc(H.screenW / 2 - 0.07, 0.002, H.screenR);
+      brandMark(sg, 0.085, [m.x, -H.screenH / 2 + 0.07, m.z], { rot: [0, m.yaw, 0], glow: 0.9 });
+    }
     if (!upper) {
       for (let line = 0; line < 13; line++) {
         const indent = [0, 1, 1, 2, 2, 1, 0, 1, 2, 3, 2, 1, 0][line];
@@ -151,10 +173,10 @@ function hackerStation(s: Size): THREE.Group {
       }
     }
   }
-  many(g, G.box(1, 0.009, 0.002), glowMat(C.glowSoft), code, "glow.code");
-  many(g, G.box(1, 0.009, 0.002), glowMat(C.lime), codeHot, "glow.code.hot");
-  many(g, G.box(0.016, 0.016, 0.002), glowMat(C.sky), dots, "glow.map");
-  many(g, G.box(0.02, 0.02, 0.003), glowMat(C.amber), hits, "glow.map.hit");
+  many(g, G.box(1, 0.009, 0.002), glowMat(TONES.komuta.code), code, "glow.code");
+  many(g, G.box(1, 0.009, 0.002), glowMat(TONES.komuta.hot), codeHot, "glow.code.hot");
+  many(g, G.box(0.016, 0.016, 0.002), glowMat(TONES.komuta.map), dots, "glow.map");
+  many(g, G.box(0.02, 0.02, 0.003), glowMat(TONES.komuta.hit), hits, "glow.map.hit");
 
   block(g, 0.5, 0.022, 0.17, M.shell(), [H.userX, DESK_HEIGHT, 0.17], { r: 0.01, name: "keyboard" });
   const keys: Inst[] = [];
@@ -177,31 +199,32 @@ function plasmaCore(s: Size): THREE.Group {
   g.name = "plasma_core";
   const P = PLASMA;
   const r = Math.min(s.w, s.d) / 2 - 0.02;
-  put(g, G.cyl(r, r, P.baseH, 32), M.shell(), [0, P.baseH / 2, 0], { name: "core.base" });
-  put(g, G.cyl(r - 0.05, r - 0.03, 0.04, 32), M.shade(), [0, P.baseH + 0.02, 0], { name: "core.plate" });
-  put(g, G.torus(r - 0.09, 0.012, 32), glowMat(C.glow), [0, P.baseH + 0.045, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.base" });
-  put(g, G.cyl(0.16, 0.2, 0.06, 28), M.dark(), [0, P.baseH + 0.07, 0], { name: "core.emitter" });
-  put(g, G.circle(0.14, 28), glowMat(C.violet), [0, P.baseH + 0.101, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.emitter" });
+  put(g, disc(r, P.baseH, 0.022, 40), M.shell(), [0, P.baseH / 2, 0], { name: "core.base" });
+  put(g, band(r - 0.004, 0.008, 0.012, 40), M.trim(), [0, P.baseH * 0.42, 0], { name: "core.seam" });
+  put(g, disc(r - 0.05, 0.03, 0.008, 40), M.shade(), [0, P.baseH + 0.015, 0], { name: "core.plate" });
+  put(g, band(r - 0.09, 0.006, 0.014, 40), glowMat(C.glow), [0, P.baseH + 0.031, 0], { name: "glow.base" });
+  put(g, disc(0.2, 0.06, 0.012, 32), M.dark(), [0, P.baseH + 0.06, 0], { name: "core.emitter" });
+  put(g, G.circle(0.15, 32), glowMat(C.violet), [0, P.baseH + 0.0905, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.emitter" });
   const posts: Inst[] = [];
   const caps: Inst[] = [];
+  const sockets: Inst[] = [];
+  const clamps: Inst[] = [];
   for (const a of PLASMA.posts) {
     const x = Math.sin(a) * P.postR;
     const z = Math.cos(a) * P.postR;
-    posts.push({ p: [x, P.baseH + P.postH / 2, z] });
-    caps.push({ p: [x, P.baseH + P.postH + 0.02, z] });
+    posts.push({ p: [x, P.baseH + 0.03 + (P.postH - 0.03) / 2, z], r: [0, a, 0] });
+    caps.push({ p: [x, P.baseH + P.postH + 0.015, z], r: [0, a, 0] });
+    sockets.push({ p: [x, P.baseH + 0.03 + 0.025, z], r: [0, a, 0] });
+    for (const y of [P.ringLow, P.ringHigh]) clamps.push({ p: [x, y, z], r: [0, a, 0] });
   }
-  many(g, G.cyl(0.024, 0.024, P.postH, 14), M.steel(), posts, "core.post");
-  many(g, G.sphere(0.036, 14, 10), M.shell(), caps, "core.cap");
-  const coils: Inst[] = [];
+  many(g, G.bev(0.044, P.postH - 0.03, 0.044, 0.006), M.steel(), posts, "core.post");
+  many(g, G.bev(0.064, 0.03, 0.064, 0.008), M.shell(), caps, "core.cap");
+  many(g, G.bev(0.07, 0.05, 0.07, 0.008), M.dark(), sockets, "core.socket");
+  many(g, G.bev(0.07, 0.066, 0.064, 0.008), M.dark(), clamps, "core.clamp");
   for (const y of [P.ringLow, P.ringHigh]) {
-    put(g, G.torus(P.postR, 0.03, 32), M.shell(), [0, y, 0], { rot: [Math.PI / 2, 0, 0], name: "core.ring" });
-    put(g, G.torus(P.postR - 0.035, 0.008, 32), glowMat(C.glowSoft), [0, y, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.ring" });
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      coils.push({ p: [Math.sin(a) * P.postR, y, Math.cos(a) * P.postR], r: [0, a, 0] });
-    }
+    put(g, band(P.postR, 0.044, 0.028, 48), M.shell(), [0, y, 0], { name: "core.ring" });
+    put(g, band(P.postR - 0.0155, 0.01, 0.003, 48), glowMat(C.glowSoft), [0, y, 0], { name: "glow.ring" });
   }
-  many(g, G.rbox(0.05, 0.1, 0.1, 0.015), M.dark(), coils, "core.coil");
   put(g, G.sphere(0.15, 24, 16), mat(TONES.komuta.core, { glow: 1.6, rough: 0.4 }), [0, P.coreY, 0], { name: "glow.core" });
   const swirl = put(g, G.ico(0.2, 1), mat(TONES.komuta.swirl, { glow: 0.9, opacity: 0.78, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.swirl" });
   swirl.userData.spin = -0.9;
@@ -213,17 +236,19 @@ function plasmaCore(s: Size): THREE.Group {
   }
   put(g, G.cyl(0.11, 0.16, 0.3, 24, true), mat(TONES.komuta.beam, { glow: 1.0, opacity: 0.22, rough: 0.3 }), [0, P.baseH + 0.25, 0], { name: "fx.field" });
 
-  const con = group(g, [0, P.baseH, r - 0.09]);
-  block(con, 0.12, 0.62, 0.07, M.shell(), [0, 0, -0.02], { r: 0.02, name: "core.console" });
+  const con = group(g, [0, P.baseH, r - 0.045]);
+  block(con, 0.12, 0.6, 0.06, M.shell(), [0, 0.03, 0], { name: "core.console" });
+  block(con, 0.16, 0.03, 0.08, M.dark(), [0, 0.0, 0], { name: "core.console.foot" });
   const head = group(con, [0, 0.66, 0.0]);
   head.rotation.x = 0.6;
-  block(head, 0.38, 0.04, 0.2, M.shell(), [0, -0.04, 0], { r: 0.015, name: "core.console.head" });
-  put(head, G.plane(0.32, 0.15), screenMat(), [0, 0.002, 0], { rot: [-Math.PI / 2, 0, 0], name: "core.display" });
+  block(head, 0.38, 0.036, 0.22, M.shell(), [0, -0.04, 0], { name: "core.console.head" });
+  block(head, 0.35, 0.006, 0.19, mat(TONES.komuta.bezel, { rough: 0.4 }), [0, -0.004, 0], { name: "core.console.bezel" });
+  put(head, G.plane(0.32, 0.15), screenMat(), [0, 0.0035, -0.005], { rot: [-Math.PI / 2, 0, 0], name: "core.display" });
   many(
     head,
     G.box(0.06, 0.004, 0.02),
     glowMat(C.violet),
-    [-0.09, 0, 0.09].map((x, k) => ({ p: [x, 0.005, 0.03 - k * 0.015] as [number, number, number] })),
+    [-0.09, 0, 0.09].map((x, k) => ({ p: [x, 0.005, 0.025 - k * 0.015] as [number, number, number] })),
     "glow.display",
   );
   return g;
@@ -235,38 +260,54 @@ function kanban(s: Size): THREE.Group {
   const B = BOARD;
   const halfW = s.w / 2;
   for (const sx of [-1, 1]) {
-    block(g, 0.05, B.footH, s.d, M.shade(), [sx * (halfW - 0.025), 0, 0], { r: 0.012, name: "board.foot" });
+    block(g, 0.05, B.footH, s.d, M.shade(), [sx * (halfW - 0.025), 0, 0], { name: "board.foot" });
+    for (const sz of [-1, 1]) block(g, 0.054, 0.006, 0.05, M.dark(), [sx * (halfW - 0.025), 0, sz * (s.d / 2 - 0.03)], { name: "board.pad" });
     block(g, 0.035, B.top - B.footH + 0.02, 0.035, M.shell(), [sx * (halfW - 0.025), B.footH, 0], { name: "board.post" });
+    block(g, 0.05, 0.03, 0.05, M.dark(), [sx * (halfW - 0.025), B.footH, 0], { name: "board.collar" });
   }
   const bw = s.w - 0.1;
   const bh = B.top - B.bottom;
   const panel = s.glass ? GLASS_PANEL() : M.white();
-  block(g, bw, bh, B.thick, panel, [0, B.bottom, 0], { r: 0.015, name: "panel.board" });
+  block(g, bw, bh, B.thick, panel, [0, B.bottom, 0], { name: "panel.board" });
   const rim = M.trim();
-  block(g, bw + 0.02, 0.025, B.thick + 0.01, rim, [0, B.top, 0], { name: "board.rim" });
-  block(g, bw + 0.02, 0.025, B.thick + 0.01, rim, [0, B.bottom - 0.025, 0], { name: "board.rim" });
+  block(g, bw + 0.02, 0.022, B.thick + 0.01, rim, [0, B.top - 0.002, 0], { name: "board.rim" });
+  block(g, bw + 0.02, 0.022, B.thick + 0.01, rim, [0, B.bottom - 0.02, 0], { name: "board.rim" });
+  for (const sx of [-1, 1]) block(g, 0.012, bh + 0.002, B.thick + 0.01, rim, [sx * (bw / 2 + 0.004), B.bottom - 0.001, 0], { name: "board.rim" });
   const fz = B.thick / 2 + 0.003;
   const cols = 4;
   const cw = (bw - 0.08) / cols;
   const heads = TONES.komuta.heads;
   const notes = TONES.komuta.notes;
   const dividers: Inst[] = [];
+  const labels: Inst[] = [];
+  const lines: Inst[] = [];
   const byColor: Inst[][] = notes.map(() => []);
   for (let c = 0; c < cols; c++) {
     const x = -bw / 2 + 0.04 + cw * (c + 0.5);
-    block(g, cw - 0.04, 0.05, 0.004, mat(heads[c], { rough: 0.5 }), [x, B.top - 0.1, fz], { name: "face.header" });
+    block(g, cw - 0.04, 0.05, 0.004, mat(heads[c], { rough: 0.5 }), [x, B.top - 0.1, fz - 0.001], { name: "face.header", sharp: true });
+    labels.push({ p: [x - (cw - 0.04) / 2 + 0.07, B.top - 0.075, fz + 0.0025], s: [0.08 + hash(c + 1) * 0.05, 1, 1] });
     if (c > 0) dividers.push({ p: [x - cw / 2, B.bottom + bh / 2 - 0.04, fz] });
     const count = [6, 4, 3, 5][c];
     for (let k = 0; k < count; k++) {
       const col = Math.floor(hash(c * 11 + k * 5) * notes.length);
       const cx = x + (k % 2 ? 0.07 : -0.07) * (cw > 0.3 ? 1 : 0.6);
-      byColor[col].push({ p: [cx, B.top - 0.25 - Math.floor(k / 2) * 0.24 - (k % 2) * 0.04, fz] });
+      const cy = B.top - 0.25 - Math.floor(k / 2) * 0.24 - (k % 2) * 0.04;
+      byColor[col].push({ p: [cx, cy, fz + 0.001] });
+      for (let l = 0; l < 2; l++) {
+        const len = 0.055 - l * 0.016 + hash(c * 7 + k + l) * 0.02;
+        lines.push({ p: [cx - 0.04 + len / 2, cy + 0.02 - l * 0.022, fz + 0.0055], s: [len, 1, 1] });
+      }
     }
   }
+  many(g, G.box(1, 0.012, 0.002), M.white(), labels, "face.label");
   many(g, G.box(0.006, bh - 0.18, 0.003), M.trim(), dividers, "face.divider");
   byColor.forEach((list, k) => {
-    if (list.length) many(g, G.box(0.11, 0.11, 0.004), mat(notes[k], { rough: 0.7 }), list, "face.note");
+    if (list.length) many(g, G.box(0.11, 0.11, 0.005), mat(notes[k], { rough: 0.7 }), list, "face.note");
   });
+  many(g, G.box(1, 0.008, 0.002), mat(TONES.atolye.text, { rough: 0.6 }), lines, "face.text");
+  block(g, bw * 0.4, 0.016, 0.06, M.trim(), [bw * 0.2, B.bottom - 0.036, B.thick / 2 + 0.028], { name: "board.tray" });
+  for (const [k, c] of [TONES.atolye.blue, TONES.atolye.red].entries())
+    block(g, 0.11, 0.013, 0.013, mat(c, { rough: 0.45 }), [bw * 0.08 + k * 0.14, B.bottom - 0.02, B.thick / 2 + 0.03], { name: "board.marker" });
   return g;
 }
 
@@ -279,34 +320,57 @@ function switchPanel(s: Size): THREE.Group {
   const panel = s.glass ? GLASS_PANEL() : opaque;
   const side = s.glass ? GLASS_PANEL() : M.shade();
   for (const sx of [-1, 1]) {
-    block(g, 0.05, S.floor, s.d, M.dark(), [sx * (halfW - 0.035), 0, 0], { r: 0.012, name: "switch.foot" });
+    block(g, 0.05, S.floor, s.d, M.dark(), [sx * (halfW - 0.035), 0, 0], { name: "switch.foot" });
     block(g, 0.02, S.height - S.floor, S.bodyD, side, [sx * (halfW - 0.01), S.floor, S.bodyZ], { name: "panel.side" });
   }
   const inner = s.w - 0.04;
-  block(g, inner, 0.03, S.bodyD, panel, [0, S.height - 0.03, S.bodyZ], { name: "panel.top" });
+  block(g, s.w + 0.01, 0.03, S.bodyD + 0.02, panel, [0, S.height - 0.03, S.bodyZ], { name: "panel.top" });
   block(g, inner, 0.03, S.bodyD, panel, [0, S.floor, S.bodyZ], { name: "panel.bottom" });
   block(g, inner, S.height - S.floor - 0.06, 0.02, panel, [0, S.floor + 0.03, S.bodyZ - S.bodyD / 2 + 0.01], { name: "panel.back" });
   const frontZ = S.bodyZ + S.bodyD / 2 - 0.008;
   block(g, inner, S.height - S.floor - 0.06, 0.016, panel, [0, S.floor + 0.03, frontZ], { name: "panel.front" });
-  const fz = frontZ + 0.008;
+  const f = group(g, [0, 0, S.bodyZ], 0, "switch.face");
+  const fz = frontZ + 0.008 - S.bodyZ;
+  const dark = M.dark();
+  if (s.glass) {
+    const units: Inst[] = [];
+    const lines: Inst[] = [];
+    const leds: Inst[] = [];
+    const ud = S.bodyD - 0.07;
+    const rz = -0.005 - ud / 2 - 0.0015;
+    for (let k = 0; k < 6; k++) {
+      const y = 0.3 + k * 0.16;
+      units.push({ p: [0, y, -0.005] });
+      lines.push({ p: [-inner * 0.12, y + 0.02, rz] });
+      for (let l = 0; l < 3; l++) if (hash(k * 5 + l) > 0.3) leds.push({ p: [inner * 0.22 + l * 0.04, y + 0.02, rz] });
+    }
+    many(f, G.bev(inner - 0.05, 0.09, ud, 0.006), dark, units, "switch.unit");
+    many(f, G.bev(0.02, 1.1, 0.02, 0.004), M.trim(), [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ p: [sx * (inner / 2 - 0.012), S.floor + 0.03 + 0.55, -0.005 + sz * (ud / 2 - 0.012)] as [number, number, number] }))), "switch.rail");
+    many(f, G.box(inner * 0.5, 0.006, 0.003), glowMat(C.glow), lines, "glow.unit");
+    many(f, G.box(0.018, 0.012, 0.003), glowMat(TONES.komuta.ok), leds, "glow.unit.led");
+  }
 
-  block(g, 0.4, 0.2, 0.02, M.dark(), [-0.2, 1.32, fz], { r: 0.01, name: "switch.bezel" });
-  put(g, G.plane(0.36, 0.16), screenMat(), [-0.2, 1.42, fz + 0.021], { name: "screen.history" });
+  block(f, 0.42, 0.2, 0.02, mat(TONES.komuta.bezel, { rough: 0.4 }), [-0.2, 1.32, fz], { name: "switch.bezel" });
+  put(f, G.plane(0.38, 0.164), screenMat(), [-0.2, 1.42, fz + 0.0205], { name: "screen.history" });
   const peaks: Inst[] = [];
   const bad: Inst[] = [];
   for (let k = 0; k < 12; k++) {
     const h = 0.03 + hash(k + 9) * 0.09;
-    (hash(k * 3) > 0.78 ? bad : peaks).push({ p: [-0.36 + k * 0.029, 1.36 + h / 2, fz + 0.024], s: [1, h, 1] });
+    (hash(k * 3) > 0.78 ? bad : peaks).push({ p: [-0.36 + k * 0.029, 1.36 + h / 2, fz + 0.0225], s: [1, h, 1] });
   }
-  many(g, G.box(0.016, 1, 0.003), glowMat(C.green), peaks, "glow.history");
-  many(g, G.box(0.016, 1, 0.003), glowMat(C.red), bad, "glow.history.fail");
-  put(g, G.cyl(0.07, 0.075, 0.03, 28), M.shell(), [0.22, 1.42, fz + 0.015], { rot: [Math.PI / 2, 0, 0], name: "switch.main" });
-  put(g, G.torus(0.078, 0.008, 28), glowMat(C.glow), [0.22, 1.42, fz + 0.012], { name: "glow.main" });
-  put(g, G.cyl(0.05, 0.05, 0.012, 24), M.dark(), [0.22, 1.42, fz + 0.034], { rot: [Math.PI / 2, 0, 0], name: "switch.main.cap" });
+  many(f, G.box(0.016, 1, 0.003), glowMat(C.glow), peaks, "glow.history");
+  many(f, G.box(0.016, 1, 0.003), glowMat(C.rose), bad, "glow.history.fail");
+  block(f, 0.2, 0.2, 0.016, dark, [0.22, 1.32, fz], { name: "switch.main.plate" });
+  put(f, G.cyl(0.07, 0.072, 0.024, 32), M.shell(), [0.22, 1.42, fz + 0.028], { rot: [Math.PI / 2, 0, 0], name: "switch.main" });
+  put(f, band(0.08, 0.004, 0.008, 32), glowMat(C.glow), [0.22, 1.42, fz + 0.018], { rot: [Math.PI / 2, 0, 0], name: "glow.main" });
+  put(f, G.cyl(0.05, 0.05, 0.01, 28), dark, [0.22, 1.42, fz + 0.044], { rot: [Math.PI / 2, 0, 0], name: "switch.main.cap" });
+  block(f, 0.016, 0.07, 0.012, M.shell(), [0.22, 1.385, fz + 0.049], { name: "switch.main.grip" });
 
   const modules: Inst[] = [];
+  const plates: Inst[] = [];
+  const labels: Inst[] = [];
   const levers: Inst[] = [];
-  const lights: Record<string, Inst[]> = { [C.green]: [], [C.amber]: [], [C.glow]: [] };
+  const lights: Record<string, Inst[]> = { [C.glow]: [], [C.violet]: [], [C.rose]: [] };
   const off: Inst[] = [];
   const jacks: Inst[] = [];
   const cols = 4;
@@ -316,34 +380,38 @@ function switchPanel(s: Size): THREE.Group {
     for (let c = 0; c < cols; c++) {
       const x = -inner / 2 + 0.06 + mw * (c + 0.5);
       if (r === 2 && c === 3) {
-        block(g, mw - 0.05, 0.2, 0.006, M.trim(), [x, y - 0.1, fz], { name: "switch.socket" });
+        block(f, mw - 0.05, 0.2, 0.006, M.trim(), [x, y - 0.1, fz], { name: "switch.socket" });
         continue;
       }
-      modules.push({ p: [x, y, fz + 0.015] });
-      levers.push({ p: [x, y + 0.035, fz + 0.05], r: [-0.55, 0, 0] });
-      jacks.push({ p: [x + 0.045, y - 0.065, fz + 0.034], r: [Math.PI / 2, 0, 0] });
-      const tone = [C.green, C.amber, C.glow, ""][Math.floor(hash(r * 5 + c) * 4)];
-      const at: Inst = { p: [x - 0.045, y - 0.065, fz + 0.034] };
+      modules.push({ p: [x, y, fz + 0.012] });
+      labels.push({ p: [x, y + 0.08, fz + 0.0255] });
+      plates.push({ p: [x, y + 0.01, fz + 0.027] });
+      levers.push({ p: [x, y + 0.018, fz + 0.05], r: [-0.55, 0, 0] });
+      jacks.push({ p: [x + 0.045, y - 0.055, fz + 0.026], r: [Math.PI / 2, 0, 0] });
+      const tone = [C.glow, C.violet, C.rose, ""][Math.floor(hash(r * 5 + c) * 4)];
+      const at: Inst = { p: [x - 0.045, y - 0.055, fz + 0.026] };
       if (tone) lights[tone].push(at);
       else off.push(at);
     }
   });
-  many(g, G.rbox(mw - 0.05, 0.2, 0.03, 0.02), M.dark(), modules, "switch.module");
-  many(g, G.rbox(0.03, 0.09, 0.03, 0.012), M.chrome(), levers, "switch.toggle");
-  many(g, G.cyl(0.013, 0.013, 0.012, 14), M.ink(), jacks, "switch.jack");
-  for (const [color, list] of Object.entries(lights)) if (list.length) many(g, G.sphere(0.016, 12, 8), glowMat(color), list, "glow.lamp");
-  if (off.length) many(g, G.sphere(0.016, 12, 8), M.trim(), off, "switch.lamp.off");
+  many(f, G.bev(mw - 0.05, 0.2, 0.024, 0.004), dark, modules, "switch.module");
+  many(f, G.box(mw - 0.09, 0.016, 0.003), M.trim(), labels, "switch.label");
+  many(f, G.bev(0.05, 0.05, 0.006, 0.0015), M.ink(), plates, "switch.toggle.base");
+  many(f, G.bev(0.024, 0.08, 0.024, 0.004), M.chrome(), levers, "switch.toggle");
+  many(f, G.cyl(0.013, 0.013, 0.004, 16), M.ink(), jacks, "switch.jack");
+  for (const [color, list] of Object.entries(lights)) if (list.length) many(f, G.bev(0.032, 0.014, 0.006, 0.0015), glowMat(color), list, "glow.lamp");
+  if (off.length) many(f, G.bev(0.032, 0.014, 0.006, 0.0015), M.trim(), off, "switch.lamp.off");
   const a = jacks[0].p;
   const b = jacks[6].p;
   const cable = put(
-    g,
-    G.tube("switch.cable", [[a[0], a[1], a[2] + 0.01], [a[0] + 0.02, a[1] - 0.12, a[2] + 0.06], [(a[0] + b[0]) / 2, b[1] - 0.16, a[2] + 0.08], [b[0], b[1] - 0.06, b[2] + 0.04], [b[0], b[1], b[2] + 0.01]], 0.008, 40),
-    mat(C.coral, { rough: 0.6 }),
+    f,
+    G.tube("switch.cable", [[a[0], a[1], a[2] + 0.004], [a[0] + 0.02, a[1] - 0.12, a[2] + 0.06], [(a[0] + b[0]) / 2, b[1] - 0.16, a[2] + 0.08], [b[0], b[1] - 0.06, b[2] + 0.04], [b[0], b[1], b[2] + 0.004]], 0.008, 40),
+    mat(C.rose, { rough: 0.6 }),
     [0, 0, 0],
     { name: "switch.cable" },
   );
   cable.castShadow = true;
-  block(g, inner - 0.2, 0.012, 0.004, glowMat(C.glow), [0, S.floor + 0.12, fz + 0.002], { name: "glow.strip" });
+  block(f, inner - 0.2, 0.012, 0.004, glowMat(C.glow), [0, S.floor + 0.12, fz + 0.002], { name: "glow.strip" });
   return g;
 }
 
@@ -352,11 +420,14 @@ function planTable(s: Size): THREE.Group {
   g.name = "plan masasi";
   const r = Math.min(s.w, s.d) / 2 - 0.01;
   const top = 0.92;
-  put(g, G.cyl(0.28, 0.3, 0.04, 28), M.shell(), [0, 0.02, 0], { name: "plan.foot" });
-  put(g, G.cyl(0.06, 0.08, top - 0.08, 20), M.shell(), [0, (top - 0.04) / 2 + 0.02, 0], { name: "plan.column" });
-  put(g, G.cyl(r, r - 0.02, 0.05, 32), M.shell(), [0, top - 0.025, 0], { name: "plan.top" });
-  put(g, G.cyl(r - 0.05, r - 0.05, 0.004, 32), screenMat(), [0, top + 0.002, 0], { name: "plan.surface" });
-  put(g, G.torus(r - 0.05, 0.006, 32), glowMat(C.glow), [0, top + 0.004, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.rim" });
+  block(g, 0.46, 0.014, 0.46, M.dark(), [0, 0, 0], { name: "plan.toe" });
+  block(g, 0.5, 0.036, 0.5, M.shell(), [0, 0.014, 0], { name: "plan.foot" });
+  block(g, 0.14, top - 0.124, 0.14, M.shell(), [0, 0.05, 0], { name: "plan.column" });
+  for (const sx of [-1, 1]) block(g, 0.006, top - 0.24, 0.004, glowMat(C.glow), [sx * 0.035, 0.12, 0.0715], { name: "glow.column" });
+  block(g, 0.22, 0.04, 0.22, M.dark(), [0, top - 0.074, 0], { name: "plan.collar" });
+  put(g, disc(r, 0.05, 0.014, 48), M.shell(), [0, top - 0.025, 0], { name: "plan.top" });
+  put(g, G.cyl(r - 0.05, r - 0.05, 0.004, 48), screenMat(), [0, top + 0.002, 0], { name: "plan.surface" });
+  put(g, band(r - 0.05, 0.004, 0.01, 48), glowMat(C.glow), [0, top + 0.003, 0], { name: "glow.rim" });
   const lines: Inst[] = [
     { p: [-0.08, top + 0.006, -0.1], s: [0.36, 1, 1] },
     { p: [-0.08, top + 0.006, 0.12], s: [0.36, 1, 1] },
@@ -372,7 +443,12 @@ function planTable(s: Size): THREE.Group {
     { p: [0.12, top + 0.05, -0.12], s: [0.08, 0.08, 0.1] },
   ];
   many(g, G.box(1, 1, 1), mat(TONES.komuta.grid, { glow: 1.2, opacity: 0.32, rough: 0.2 }), holo, "fx.holo");
-  block(g, 0.2, 0.003, 0.28, mat(C.paper, { rough: 0.9 }), [0.2, top, 0.14], { name: "plan.sheet" });
+  const nubs: Inst[] = [0, 1, 2, 3].map((k) => {
+    const a = Math.PI / 4 + (k * Math.PI) / 2;
+    return { p: [Math.sin(a) * (r - 0.03), top, Math.cos(a) * (r - 0.03)], r: [0, a, 0] };
+  });
+  many(g, G.bev(0.05, 0.014, 0.028, 0.004), M.dark(), nubs, "plan.emitter");
+  block(g, 0.2, 0.003, 0.28, mat(C.paper, { rough: 0.9 }), [0.13, top + 0.004, 0.08], { name: "plan.sheet", sharp: true });
   return g;
 }
 
