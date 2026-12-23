@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ITEM, NEUTRAL } from "../scene/theme";
+import { ITEM, MARK, NEUTRAL } from "../scene/theme";
 
 export const C = ITEM;
 
@@ -72,41 +72,104 @@ export function shared<T extends THREE.BufferGeometry>(key: string, make: () => 
 
 const r3 = (v: number) => Math.round(v * 1e4) / 1e4;
 
-function roundedShape(w: number, d: number, r: number): THREE.Shape {
-  const s = new THREE.Shape();
-  const x = -w / 2;
-  const y = -d / 2;
-  const q = Math.max(1e-4, Math.min(r, w / 2 - 1e-4, d / 2 - 1e-4));
-  s.moveTo(x + q, y);
-  s.lineTo(x + w - q, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + q);
-  s.lineTo(x + w, y + d - q);
-  s.quadraticCurveTo(x + w, y + d, x + w - q, y + d);
-  s.lineTo(x + q, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - q);
-  s.lineTo(x, y + q);
-  s.quadraticCurveTo(x, y, x + q, y);
-  return s;
+export const BEVEL = { max: 0.016, ratio: 0.16, min: 0.0015 };
+
+export function bevelSize(w: number, h: number, d: number, b?: number): number {
+  const lim = Math.min(w, h, d) / 2 - 1e-4;
+  const want = b ?? Math.min(BEVEL.max, Math.min(w, h, d) * BEVEL.ratio);
+  return Math.max(0, Math.min(want, lim));
+}
+
+function chamferBox(w: number, h: number, d: number, b: number): THREE.BufferGeometry {
+  const half = [w / 2, h / 2, d / 2];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const at = (axis: number, sign: number, o: [number, number, number]): [number, number, number] => {
+    const p: [number, number, number] = [0, 0, 0];
+    for (let k = 0; k < 3; k++) p[k] = k === axis ? sign * half[k] : o[k] * (half[k] - b);
+    return p;
+  };
+  const normal = (axis: number, sign: number): [number, number, number] => {
+    const n: [number, number, number] = [0, 0, 0];
+    n[axis] = sign;
+    return n;
+  };
+  const tri = (a: [number, number, number], na: number[], bb: [number, number, number], nb: number[], c: [number, number, number], nc: number[]) => {
+    const u = [bb[0] - a[0], bb[1] - a[1], bb[2] - a[2]];
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const m = [a[0] + bb[0] + c[0], a[1] + bb[1] + c[1], a[2] + bb[2] + c[2]];
+    const flip = cr[0] * m[0] + cr[1] * m[1] + cr[2] * m[2] < 0;
+    const list = flip ? [a, c, bb] : [a, bb, c];
+    const ns = flip ? [na, nc, nb] : [na, nb, nc];
+    list.forEach((p, k) => {
+      pos.push(...p);
+      nor.push(...ns[k]);
+    });
+  };
+  const quad = (p: [number, number, number][], n: number[][]) => {
+    tri(p[0], n[0], p[1], n[1], p[2], n[2]);
+    tri(p[0], n[0], p[2], n[2], p[3], n[3]);
+  };
+  for (let a = 0; a < 3; a++)
+    for (const s of [-1, 1]) {
+      const o1 = (a + 1) % 3;
+      const o2 = (a + 2) % 3;
+      const c = (u: number, v: number): [number, number, number] => {
+        const o: [number, number, number] = [0, 0, 0];
+        o[o1] = u;
+        o[o2] = v;
+        return at(a, s, o);
+      };
+      const n = normal(a, s);
+      quad([c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)], [n, n, n, n]);
+    }
+  if (b > 0) {
+    for (let a = 0; a < 3; a++)
+      for (let c = a + 1; c < 3; c++) {
+        const t = 3 - a - c;
+        for (const sa of [-1, 1])
+          for (const sc of [-1, 1]) {
+            const pa = (st: number): [number, number, number] => {
+              const o: [number, number, number] = [0, 0, 0];
+              o[c] = sc;
+              o[t] = st;
+              return at(a, sa, o);
+            };
+            const pc = (st: number): [number, number, number] => {
+              const o: [number, number, number] = [0, 0, 0];
+              o[a] = sa;
+              o[t] = st;
+              return at(c, sc, o);
+            };
+            const na = normal(a, sa);
+            const nc = normal(c, sc);
+            quad([pa(-1), pa(1), pc(1), pc(-1)], [na, na, nc, nc]);
+          }
+      }
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1])
+        for (const sz of [-1, 1]) {
+          const sg = [sx, sy, sz];
+          const corner = (axis: number): [number, number, number] => at(axis, sg[axis], [sx, sy, sz]);
+          tri(corner(0), normal(0, sx), corner(1), normal(1, sy), corner(2), normal(2, sz));
+        }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
 }
 
 export const G = {
   box: (w: number, h: number, d: number) => shared(`box:${r3(w)}:${r3(h)}:${r3(d)}`, () => new THREE.BoxGeometry(w, h, d)),
-  rbox: (w: number, h: number, d: number, r: number) =>
-    shared(`rbox:${r3(w)}:${r3(h)}:${r3(d)}:${r3(r)}`, () => {
-      const bevel = Math.min(r * 0.5, h * 0.3, w * 0.2, d * 0.2);
-      const g = new THREE.ExtrudeGeometry(roundedShape(w - bevel * 2, d - bevel * 2, Math.max(r - bevel, 1e-3)), {
-        depth: Math.max(h - bevel * 2, 1e-4),
-        bevelEnabled: bevel > 1e-4,
-        bevelThickness: bevel,
-        bevelSize: bevel,
-        bevelSegments: 2,
-        curveSegments: 5,
-      });
-      g.rotateX(-Math.PI / 2);
-      g.translate(0, bevel - h / 2, 0);
-      g.computeVertexNormals();
-      return g;
-    }),
+  bev: (w: number, h: number, d: number, b?: number) => {
+    const q = bevelSize(w, h, d, b);
+    return shared(`bev:${r3(w)}:${r3(h)}:${r3(d)}:${r3(q)}`, () => chamferBox(w, h, d, q));
+  },
+  rbox: (w: number, h: number, d: number, r: number) => G.bev(w, h, d, Math.min(r, BEVEL.max * 1.5)),
   cyl: (rt: number, rb: number, h: number, seg = 24, open = false) =>
     shared(`cyl:${r3(rt)}:${r3(rb)}:${r3(h)}:${seg}:${open}`, () => new THREE.CylinderGeometry(rt, rb, h, seg, 1, open)),
   sphere: (r: number, ws = 20, hs = 14) => shared(`sph:${r3(r)}:${ws}:${hs}`, () => new THREE.SphereGeometry(r, ws, hs)),
@@ -149,8 +212,8 @@ export function put(parent: THREE.Object3D, geo: THREE.BufferGeometry, material:
   return m;
 }
 
-export function block(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, at: V3, o: PutOpts & { r?: number } = {}): THREE.Mesh {
-  const geo = o.r ? G.rbox(w, h, d, o.r) : G.box(w, h, d);
+export function block(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, at: V3, o: PutOpts & { r?: number; sharp?: boolean } = {}): THREE.Mesh {
+  const geo = o.sharp ? G.box(w, h, d) : o.r ? G.rbox(w, h, d, o.r) : G.bev(w, h, d);
   return put(parent, geo, material, [at[0], at[1] + h / 2, at[2]], o);
 }
 
@@ -165,19 +228,123 @@ export function group(parent: THREE.Object3D, at: V3 = [0, 0, 0], rotY = 0, name
 
 export function legs(parent: THREE.Object3D, w: number, d: number, h: number, inset: number, r: number, material: THREE.Material, name = "leg"): void {
   for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) put(parent, G.cyl(r, r * 0.8, h, 14), material, [sx * (w / 2 - inset), h / 2, sz * (d / 2 - inset)], { name });
+    for (const sz of [-1, 1]) put(parent, G.bev(r * 1.8, h, r * 1.8, Math.min(0.006, r * 0.3)), material, [sx * (w / 2 - inset), h / 2, sz * (d / 2 - inset)], { name });
+}
+
+const LEAF_TONES = () => [M.leaf(), M.leafDeep(), mat(C.leafLight, { rough: 0.75 })];
+
+export const hash = (i: number) => {
+  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+export type PlantOpts = { name?: string; tints?: string[][]; tones?: THREE.Material[] };
+
+function leafMesh(parent: THREE.Object3D, geo: THREE.BufferGeometry, k: number, at: V3, o: PlantOpts, rot?: V3): THREE.Mesh {
+  const tones = o.tones ?? LEAF_TONES();
+  const m = put(parent, geo, tones[k % tones.length], at, { name: o.name ?? "plant", rot });
+  if (o.tints) m.userData.tints = o.tints[k % o.tints.length];
+  return m;
+}
+
+export function foliage(parent: THREE.Object3D, at: V3, size: number, seed = 0, o: PlantOpts = {}): void {
+  const cube = (s: number) => G.bev(s, s * 0.86, s, Math.min(0.012, s * 0.09));
+  const core = size * 0.64;
+  leafMesh(parent, cube(core), seed, [at[0], at[1] + core * 0.43, at[2]], o);
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.PI / 4 + (hash(seed) - 0.5) * 0.6;
+    const sz = size * (0.36 + 0.1 * hash(seed * 7 + i));
+    const r = size * 0.3;
+    const y = at[1] + core * (0.12 + 0.42 * hash(seed * 3 + i * 5));
+    leafMesh(parent, cube(sz), i + seed + 1, [at[0] + Math.cos(a) * r, y + sz * 0.43, at[2] + Math.sin(a) * r], o, [0, Math.round((hash(seed + i) - 0.5) * 4) * 0.12, 0]);
+  }
+  const top = size * 0.38;
+  leafMesh(parent, cube(top), seed + 2, [at[0] + size * 0.06, at[1] + core * 0.86 + top * 0.43, at[2] - size * 0.05], o);
+}
+
+export function blades(parent: THREE.Object3D, at: V3, height: number, reach: number, seed = 0, o: PlantOpts = {}): void {
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + seed * 0.7;
+    const h = height * (0.62 + 0.38 * hash(seed * 5 + i));
+    const w = 0.03 + 0.012 * hash(seed + i * 3);
+    const tilt = i === 0 ? 0 : 0.12 + 0.16 * hash(seed * 9 + i);
+    const r = i === 0 ? 0 : reach * 0.45;
+    const blade = leafMesh(parent, G.bev(w, h, w * 0.38, 0.004), i + seed, [at[0] + Math.cos(a) * r, at[1] + (h / 2) * Math.cos(tilt), at[2] + Math.sin(a) * r], o);
+    blade.rotation.order = "YXZ";
+    blade.rotation.set(0, Math.PI / 2 - a, 0);
+    blade.rotateX(tilt);
+  }
+}
+
+export function tree(parent: THREE.Object3D, at: V3, height: number, canopy: number, seed = 0, o: PlantOpts & { trunk?: THREE.Material } = {}): void {
+  const tw = Math.max(0.03, canopy * 0.12);
+  const trunkH = height - canopy * 0.9;
+  put(parent, G.bev(tw, trunkH, tw, 0.004), o.trunk ?? mat(C.woodDeep, { rough: 0.8 }), [at[0], at[1] + trunkH / 2, at[2]], { name: "plant.trunk" });
+  foliage(parent, [at[0], at[1] + trunkH - canopy * 0.08, at[2]], canopy, seed, o);
+}
+
+export function blooms(parent: THREE.Object3D, at: V3, spread: number, n: number, seed: number, colors: THREE.Material[], height = 0.12): void {
+  const stem = M.leafDeep();
+  for (let i = 0; i < n; i++) {
+    const a = seed * 2.1 + i * 2.4;
+    const r = spread * (0.25 + 0.75 * hash(seed * 13 + i));
+    const h = height * (0.6 + 0.4 * hash(seed + i * 7));
+    const x = at[0] + Math.cos(a) * r;
+    const z = at[2] + Math.sin(a) * r;
+    put(parent, G.box(0.006, h, 0.006), stem, [x, at[1] + h / 2, z], { name: "plant.stem" });
+    put(parent, G.bev(0.034, 0.022, 0.034, 0.005), colors[(i + seed) % colors.length], [x, at[1] + h + 0.008, z], { name: "plant.flower", rot: [0, a, 0] });
+  }
+}
+
+export function planterPot(parent: THREE.Object3D, w: number, h: number, d: number, shell: THREE.Material, o: { soil?: THREE.Material; rim?: THREE.Material; name?: string; tints?: string[] } = {}): number {
+  const name = o.name ?? "pot";
+  const rim = Math.min(0.03, h * 0.12);
+  const body = put(parent, G.bev(w * 0.9, h - rim, d * 0.9, 0.008), shell, [0, (h - rim) / 2, 0], { name: `${name}.body` });
+  const lip = put(parent, G.bev(w, rim, d, 0.006), o.rim ?? shell, [0, h - rim / 2, 0], { name: `${name}.rim` });
+  if (o.tints) {
+    body.userData.tints = o.tints;
+    lip.userData.tints = o.tints;
+  }
+  put(parent, G.box(w * 0.8, 0.006, d * 0.8), o.soil ?? mat(C.soil, { rough: 0.95 }), [0, h - 0.012, 0], { name: `${name}.soil` });
+  return h - 0.01;
 }
 
 export function plantBlob(parent: THREE.Object3D, at: V3, size: number, seed = 0): void {
-  const leaf = M.leaf();
-  const deep = M.leafDeep();
-  const n = 5;
-  for (let i = 0; i < n; i++) {
-    const a = seed * 1.7 + (i / n) * Math.PI * 2;
-    const rr = i === 0 ? 0 : size * 0.45;
-    const s = size * (i === 0 ? 0.62 : 0.42 + 0.06 * Math.sin(seed + i * 2.1));
-    put(parent, G.ico(s, 1), i % 2 ? deep : leaf, [at[0] + Math.cos(a) * rr, at[1] + (i === 0 ? size * 0.35 : size * 0.12 * Math.sin(i * 1.3 + seed)), at[2] + Math.sin(a) * rr], { name: "plant" });
+  foliage(parent, [at[0], at[1] - size * 0.3, at[2]], size * 1.2, seed);
+}
+
+export function brandMark(parent: THREE.Object3D, height: number, at: V3, o: { rot?: V3; glow?: number; name?: string } = {}): THREE.Group {
+  const g = new THREE.Group();
+  g.name = o.name ?? "brand.mark";
+  g.position.set(at[0], at[1], at[2]);
+  if (o.rot) g.rotation.set(o.rot[0], o.rot[1], o.rot[2]);
+  const [vx, vy, vw, vh] = MARK.view;
+  const k = height / vh;
+  const cx = vx + vw / 2;
+  const cy = vy + vh / 2;
+  const byColor = new Map<string, number[]>();
+  for (const f of MARK.facets) {
+    const list = byColor.get(f.color) ?? [];
+    const p = f.points;
+    const v = [0, 2, 4].map((i) => [(p[i] - cx) * k, -(p[i + 1] - cy) * k]);
+    const ccw = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0;
+    for (const q of ccw ? v : [v[0], v[2], v[1]]) list.push(q[0], q[1], 0);
+    byColor.set(f.color, list);
   }
+  for (const [color, list] of byColor) {
+    const geo = shared(`mark:${r3(height)}:${color}`, () => {
+      const b = new THREE.BufferGeometry();
+      b.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
+      b.setAttribute("normal", new THREE.Float32BufferAttribute(list.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+      b.computeBoundingBox();
+      return b;
+    });
+    put(g, geo, mat(color, { rough: 0.35, glow: o.glow ?? 0.35 }), [0, 0, 0], { name: "glow.mark", shadow: false });
+  }
+  parent.add(g);
+  return g;
 }
 
 export function fitRotated(boxW: number, boxD: number, angle: number): { w: number; d: number } {

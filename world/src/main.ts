@@ -120,6 +120,11 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
     const part: Box = m[2] === "w" ? [b[0], b[1], mid, b[3]] : m[2] === "e" ? [mid, b[1], b[2], b[3]] : b;
     return fitBox(part, aspect, 2.0, 1.03);
   }
+  if (f.kind === "area") {
+    const n = f.id.split(",").map(Number);
+    if (n.length < 4 || n.some((v) => !Number.isFinite(v))) return null;
+    return fitBox([n[0], n[1], n[2], n[3]], aspect, n[4] ?? 1.2, 1.04, n[5] ?? 0);
+  }
   if (f.kind === "item") {
     const solid = bounds.get(f.id) ?? (f.id === typewriter.id ? new THREE.Box3().setFromObject(active.group) : null);
     if (!solid) return null;
