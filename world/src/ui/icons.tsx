@@ -1,0 +1,40 @@
+import { useMemo } from "react";
+
+import gem from "./brand/gem.svg";
+import { cn } from "./utils";
+
+export function ShardMark({ className }: { className?: string }) {
+  return <img src={gem} alt="" aria-hidden="true" draggable={false} className={cn("select-none object-contain", className)} />;
+}
+
+const TONES: [string, string][] = [
+  ["var(--brand-violet)", "var(--brand-cyan)"],
+  ["var(--brand-pink)", "var(--brand-violet)"],
+  ["var(--brand-cyan)", "var(--success)"],
+  ["var(--warning)", "var(--brand-pink)"],
+  ["var(--success)", "var(--brand-violet)"],
+];
+
+function hash(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export function ShardAvatar({ seed, initial, className }: { seed: string; initial: string; className?: string }) {
+  const h = useMemo(() => hash(seed), [seed]);
+  const [a, b] = TONES[h % TONES.length];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl text-[15px] font-semibold text-white shadow-[0_8px_20px_-10px_rgb(0_0_0/0.8)]",
+        className,
+      )}
+      style={{ backgroundImage: `linear-gradient(135deg, ${a}, ${b})` }}
+    >
+      <span className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent" />
+      <span className="relative drop-shadow-[0_1px_2px_rgb(0_0_0/0.35)]">{initial}</span>
+    </span>
+  );
+}

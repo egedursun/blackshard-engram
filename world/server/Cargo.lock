@@ -607,6 +607,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-tungstenite",
+ "tower",
  "ts-rs",
  "uuid",
  "zstd",

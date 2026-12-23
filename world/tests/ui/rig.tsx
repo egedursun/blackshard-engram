@@ -1,0 +1,134 @@
+import { act } from "react";
+import { vi } from "vitest";
+
+import { ApiError, type Api, type Dial, type SocketState } from "../../src/panel/client";
+import type { PanelController } from "../../src/panel/controller";
+import { mountPanel, type Mounted } from "../../src/panel/index";
+import type { ConversationView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
+
+export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000 };
+export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000 };
+
+export function msg(over: Partial<MessageView>): MessageView {
+  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, ...over };
+}
+
+export const text = (code: string, tr: string): Text => ({ code: code as Text["code"], tr, en: tr });
+
+export const SETUP: SetupView = { listen: "127.0.0.1:7740", mcp_url: "http://127.0.0.1:7740/mcp", default_base_url: "http://127.0.0.1:7731", hook_protocol: 1, connections: [] };
+
+export type Rig = {
+  mounted: Mounted;
+  c: PanelController;
+  api: { [K in keyof Api]: ReturnType<typeof vi.fn> };
+  sent: unknown[];
+  notified: [string, string][];
+  push(event: Record<string, unknown>, seq?: number): void;
+  setSocket(s: SocketState): void;
+  $(sel: string): HTMLElement | null;
+  $$(sel: string): HTMLElement[];
+  frames: (() => void)[];
+  runFrames(): void;
+};
+
+export const settle = async (n = 6) => {
+  for (let i = 0; i < n; i++) await act(async () => await new Promise((r) => setTimeout(r, 0)));
+};
+
+export type Options = {
+  signed?: boolean;
+  messages?: MessageView[];
+  conversations?: ConversationView[];
+  connections?: { connection_id: number; name: string }[];
+  setup?: SetupView | null;
+  session?: () => Promise<boolean>;
+  manualFrames?: boolean;
+};
+
+export async function rig(opts: Options = {}): Promise<Rig> {
+  const sent: unknown[] = [];
+  let onEnvelope: (e: { seq: number; server_time: number; event: ServerEvent }) => void = () => {};
+  let onState: (s: SocketState) => void = () => {};
+  const dial: Dial = (env, state) => {
+    onEnvelope = env;
+    onState = state;
+    state("open");
+    return { send: (m) => sent.push(m), close: () => {} };
+  };
+  const conversations = opts.conversations ?? [C1, C2];
+  let uploads = 100;
+  const api = {
+    session: vi.fn(opts.session ?? (async () => opts.signed ?? true)),
+    connections: vi.fn(async () => opts.connections ?? [{ connection_id: 7, name: "Ev" }]),
+    login: vi.fn(async () => ({ world_id: 1, connection_id: 7 })),
+    conversations: vi.fn(async () => ({ conversations, total: conversations.length, next_offset: null })),
+    rename: vi.fn(async (id: number, title: string) => ({ ...C1, conversation_id: id, title })),
+    remove: vi.fn(async () => undefined),
+    messages: vi.fn(async () => ({ messages: opts.messages ?? [], total: (opts.messages ?? []).length, next_offset: null })),
+    retry: vi.fn(async () => undefined),
+    upload: vi.fn(async (f: File) => ({ attachment_id: uploads++, name: f.name, mime: f.type, size: f.size })),
+    setup: vi.fn(async () => (opts.setup === undefined ? null : opts.setup)),
+    addConnection: vi.fn(),
+    editConnection: vi.fn(),
+    removeConnection: vi.fn(),
+    newSecret: vi.fn(),
+    checks: vi.fn(),
+    settings: vi.fn(async () => ({ show_app_chats: false, walk_mode: "walk", walk_speed: 2, copies: 4 })),
+    changeSettings: vi.fn(async (p: object) => ({ show_app_chats: false, walk_mode: "walk", walk_speed: 2, copies: 4, ...p })),
+    preferences: vi.fn(async () => ({ wake: true, wake_minutes: 5, quiet_from: 22, quiet_to: 9, summary_every: 5, context_size: 200000, sound: true, character: null, language: null, limits: { wake_minutes_min: 1, wake_minutes_max: 999, hour_max: 23, summary_every_min: 1, summary_every_max: 50, context_size_min: 200000, context_size_max: 1000000 } })),
+    changePreferences: vi.fn(async (p: object) => ({ wake: true, wake_minutes: 5, quiet_from: 22, quiet_to: 9, summary_every: 5, context_size: 200000, sound: true, character: null, language: null, limits: { wake_minutes_min: 1, wake_minutes_max: 999, hour_max: 23, summary_every_min: 1, summary_every_max: 50, context_size_min: 200000, context_size_max: 1000000 }, ...p })),
+  };
+  const notified: [string, string][] = [];
+  const frames: (() => void)[] = [];
+  let mounted!: Mounted;
+  await act(async () => {
+    mounted = mountPanel(document.body, {
+      api: api as unknown as Api,
+      dial,
+      doc: document,
+      lang: "tr",
+      notify: (a, b) => notified.push([a, b]),
+      askPermission: () => {},
+      frame: opts.manualFrames ? (run) => frames.push(run) : (run) => run(),
+    });
+  });
+  await settle();
+  let seq = 0;
+  return {
+    mounted,
+    c: mounted.controller,
+    api: api as unknown as Rig["api"],
+    sent,
+    notified,
+    frames,
+    runFrames() {
+      act(() => {
+        for (const f of frames.splice(0)) f();
+      });
+    },
+    push(event, at) {
+      seq = at ?? seq + 1;
+      act(() => onEnvelope({ seq, server_time: Date.now(), event: event as unknown as ServerEvent }));
+    },
+    setSocket: (s) => act(() => onState(s)),
+    $: (sel) => document.querySelector(sel) as HTMLElement | null,
+    $$: (sel) => [...document.querySelectorAll(sel)] as HTMLElement[],
+  };
+}
+
+export function snapshot(over: Record<string, unknown> = {}) {
+  return {
+    type: "snapshot",
+    world: { world_id: 1, name: "", open: true, reason: null },
+    connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null },
+    jobs: [],
+    actors: [],
+    items: [],
+    approvals: [],
+    chat: { answering: null, queued: [] },
+    limits: { attachments_max: 3, attachments_total_bytes: 1000 },
+    ...over,
+  };
+}
+
+export { ApiError };

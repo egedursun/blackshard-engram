@@ -37,4 +37,5 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 http = "1"
 rmcp = { version = "3.12", default-features = false, features = ["client", "transport-streamable-http-client-reqwest"] }
 tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
 tokio-tungstenite = "0.29"
