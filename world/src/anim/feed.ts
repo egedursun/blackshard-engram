@@ -1,0 +1,235 @@
+import type { BodyType } from "../character/outfit";
+import type { Vec3 } from "../character/pose";
+import { flightSeconds, type Flight } from "../fx/capsule";
+import type { ActorMove, ActorTeleport, AnimationStart, AnimationStop, Capsule, DockLight, DockMove, RobotState, ServerEvent, Snapshot } from "../protocol";
+import { Actor, SEGMENT_BLEND, type ActorEvent } from "./actor";
+import { dockedAt } from "./bays";
+import { move } from "./kits";
+import { pathOf, WALK } from "./kits/kit";
+import { nearestOf, spot } from "./spots";
+
+export const FEED = {
+  agent: "agent",
+  robotPrefix: "robot:",
+  residentPrefix: "dock:",
+  station: "robot_station",
+  tube: { up: 1.25, forward: 0.45 },
+  flightY: 1.4,
+  pathMatch: 0.05,
+  moves: { out: "robot_dock_out", into: "robot_dock_in", up: "robot_lift_up", down: "robot_lift_down" },
+};
+
+export type FeedCast = { name: string; actor: Actor; since: number; until: number | null };
+
+type Exit = { dock: string; start: number; duration: number; ready: number; stand: { x: number; y: number } };
+
+type Timed = { type: "actor_move"; e: ActorMove } | { type: "actor_teleport"; e: ActorTeleport } | { type: "animation_start"; e: AnimationStart } | { type: "animation_stop"; e: AnimationStop };
+
+export function isRobot(name: string): boolean {
+  return name.startsWith(FEED.robotPrefix);
+}
+
+export function residentName(dock: string): string {
+  return `${FEED.residentPrefix}${dock}`;
+}
+
+export class Feed {
+  readonly cast = new Map<string, FeedCast>();
+  readonly flights: Flight[] = [];
+  readonly lights = new Map<string, DockLight>();
+  readonly lag = new Map<string, number>();
+  private readonly seen = new Set<string>();
+  private readonly resident = new Map<string, string>();
+  private readonly exits = new Map<string, Exit>();
+  private readonly pending = new Map<string, Timed[]>();
+
+  constructor(
+    readonly epoch: number,
+    readonly body: BodyType = "male",
+  ) {}
+
+  sec(ms: number): number {
+    return (ms - this.epoch) / 1000;
+  }
+
+  visible(t: number): FeedCast[] {
+    return [...this.cast.values()].filter((c) => c.since <= t && (c.until === null || t < c.until));
+  }
+
+  snapshot(s: Snapshot): void {
+    for (const d of s.docks) {
+      this.lights.set(d.dock, d.light);
+      if (d.occupied && !this.resident.has(d.dock)) this.addResident(d.dock, -Infinity);
+    }
+    for (const d of s.docks) for (const m of d.moves) this.dockMove(d.dock, m);
+    for (const a of s.actors) {
+      if (!this.cast.has(a.actor) && !(a.robot && this.exits.has(a.actor))) this.create(a.actor, a.robot, { x: a.at.x, y: a.at.y, heading: 0 }, -Infinity);
+      if (a.walking) this.timed({ type: "actor_move", e: a.walking });
+      if (a.animation) this.timed({ type: "animation_start", e: a.animation });
+    }
+  }
+
+  event(ev: ServerEvent): void {
+    switch (ev.type) {
+      case "snapshot":
+        this.snapshot(ev);
+        break;
+      case "actor_move":
+        this.timed({ type: "actor_move", e: ev });
+        break;
+      case "actor_teleport":
+        this.timed({ type: "actor_teleport", e: ev });
+        break;
+      case "animation_start":
+        this.timed({ type: "animation_start", e: ev });
+        break;
+      case "animation_stop":
+        this.timed({ type: "animation_stop", e: ev });
+        break;
+      case "robot_state":
+        this.robotState(ev);
+        break;
+      case "capsule":
+        this.capsule(ev);
+        break;
+      default:
+        break;
+    }
+  }
+
+  robotState(r: RobotState): void {
+    this.lights.set(r.dock, r.light);
+    for (const m of r.moves) this.dockMove(r.dock, m);
+  }
+
+  private create(name: string, robot: boolean, start: { x: number; y: number; heading: number }, since: number): FeedCast {
+    const c: FeedCast = { name, actor: new Actor({ robot, start, body: this.body }), since, until: null };
+    this.cast.set(name, c);
+    return c;
+  }
+
+  private addResident(dock: string, since: number): FeedCast {
+    const c = this.create(residentName(dock), true, dockedAt(spot(dock)), since);
+    this.resident.set(dock, c.name);
+    return c;
+  }
+
+  private rename(from: string, to: string): FeedCast | null {
+    const c = this.cast.get(from);
+    if (!c) return null;
+    this.cast.delete(from);
+    const next = { ...c, name: to };
+    this.cast.set(to, next);
+    return next;
+  }
+
+  private dockMove(dock: string, m: DockMove): void {
+    const key = `${dock}|${m.kind}|${m.start}|${m.actor ?? ""}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    const s = spot(dock);
+    const t = this.sec(m.start);
+    const d = m.duration_ms / 1000;
+    if (m.kind === "fetch" && m.actor) {
+      const c = this.cast.get(m.actor) ?? this.create(m.actor, true, { x: s.pose.x, y: s.pose.y, heading: s.poseLook }, d > 0 ? t + SEGMENT_BLEND : t);
+      if (d > 0) {
+        const up = move(FEED.moves.up);
+        c.actor.push({ type: "animation_start", start: t, animation: up.id, item: dock });
+        c.actor.push({ type: "animation_stop", at: t + up.loop, animation: up.id });
+        this.exits.set(m.actor, { dock, start: m.start, duration: 0, ready: t + up.loop + up.exit, stand: s.pose });
+      }
+    } else if (m.kind === "exit" && m.actor) {
+      const fetched = this.exits.get(m.actor);
+      let c = this.cast.get(m.actor) ?? null;
+      if (!c) {
+        const r = this.resident.get(dock);
+        this.resident.delete(dock);
+        c = (r ? this.rename(r, m.actor) : null) ?? this.create(m.actor, true, dockedAt(s), t);
+      }
+      let ready = Math.max(t, fetched?.ready ?? t);
+      if (d > 0 && !fetched) {
+        const out = move(FEED.moves.out);
+        c.actor.push({ type: "animation_start", start: t, animation: out.id, item: dock });
+        c.actor.push({ type: "animation_stop", at: t + out.loop, animation: out.id });
+        ready = t + out.loop + out.exit;
+      }
+      this.exits.set(m.actor, { dock, start: m.start, duration: m.duration_ms, ready, stand: s.pose });
+      const queued = this.pending.get(m.actor) ?? [];
+      this.pending.delete(m.actor);
+      for (const q of queued) this.timed(q);
+    } else if (m.kind === "store") {
+      const r = this.resident.get(dock);
+      const c = (r ? this.cast.get(r) : null) ?? this.addResident(dock, -Infinity);
+      this.resident.delete(dock);
+      if (d > 0) {
+        const down = move(FEED.moves.down);
+        c.actor.push({ type: "animation_start", start: t, animation: down.id, item: dock });
+        c.actor.push({ type: "animation_stop", at: t + down.loop, animation: down.id });
+        c.until = t + down.loop + down.exit;
+      } else c.until = t;
+    } else if (m.kind === "settle" && m.actor) {
+      const c = this.cast.get(m.actor);
+      if (!c) {
+        this.addResident(dock, t);
+        return;
+      }
+      const into = move(FEED.moves.into);
+      c.actor.push({ type: "animation_start", start: t + (this.lag.get(m.actor) ?? 0), animation: into.id, item: dock });
+      this.resident.set(dock, m.actor);
+      this.exits.delete(m.actor);
+    }
+  }
+
+  private timed(q: Timed): void {
+    const name = q.e.actor;
+    if (!this.cast.has(name)) {
+      if (isRobot(name)) {
+        const list = this.pending.get(name) ?? [];
+        list.push(q);
+        this.pending.set(name, list);
+        return;
+      }
+      const at = q.type === "actor_move" ? q.e.path[0] : q.type === "actor_teleport" ? q.e.from : null;
+      this.create(name, false, { x: at?.x ?? 0, y: at?.y ?? 0, heading: 0 }, -Infinity);
+    }
+    const c = this.cast.get(name)!;
+    if (q.type === "actor_move" && this.exitWalk(name, q.e, c)) return;
+    const lag = this.lag.get(name) ?? 0;
+    c.actor.push(this.shifted(q, lag));
+  }
+
+  private exitWalk(name: string, e: ActorMove, c: FeedCast): boolean {
+    const x = this.exits.get(name);
+    if (!x || x.duration <= 0 || e.duration_ms <= 0 || e.teleport) return false;
+    const first = e.path[0];
+    if (!first || Math.hypot(first.x - x.stand.x, first.y - x.stand.y) > FEED.pathMatch || e.start < x.start) return false;
+    const natural = pathOf(e.path).length / WALK;
+    const start = Math.max(x.ready, this.sec(e.start));
+    c.actor.push({ type: "actor_move", start, duration: natural, path: e.path });
+    this.lag.set(name, Math.max(0, start + natural - this.sec(e.start + e.duration_ms)));
+    this.exits.set(name, { ...x, duration: 0 });
+    return true;
+  }
+
+  private shifted(q: Timed, lag: number): ActorEvent {
+    if (q.type === "actor_move") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: q.e.path, teleport: q.e.teleport };
+    if (q.type === "actor_teleport") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true };
+    if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item };
+    return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation };
+  }
+
+  capsule(c: Capsule): void {
+    const from = this.cast.get(c.from);
+    const to = this.cast.get(c.to);
+    if (!from || !to) return;
+    const start = this.sec(c.start) + (this.lag.get(c.from) ?? 0);
+    const a = from.actor.frameAt(start);
+    const b = to.actor.frameAt(start);
+    const near = c.color === "blue" ? a : b;
+    const tube = c.tube ? nearestOf(FEED.station, { x: near.x, y: near.y }).front(0, FEED.tube.up, FEED.tube.forward) : null;
+    const pa: Vec3 = c.color === "blue" && tube ? tube : [a.x, FEED.flightY, a.y];
+    const pb: Vec3 = c.color === "green" && tube ? tube : [b.x, FEED.flightY, b.y];
+    const duration = flightSeconds(pa, pb);
+    this.flights.push({ color: c.color, from: c.from, to: c.to, start, duration, tube });
+  }
+}
