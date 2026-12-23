@@ -1,6 +1,5 @@
 export const LIFE_CSS = `
 :root {
-  --ew-panel: 380px;
   --ew-ink: #2f3747;
   --ew-soft: #6b7487;
   --ew-faint: #98a0b1;
@@ -25,7 +24,7 @@ export const LIFE_CSS = `
 .ew-btn[aria-pressed="true"] { background: var(--ew-accent-soft); border-color: rgba(61, 111, 216, 0.4); color: var(--ew-accent); }
 .ew-btn:disabled { opacity: 0.45; cursor: default; }
 .ew-window {
-  position: fixed; top: 18px; bottom: 18px; left: 20px; right: calc(var(--ew-panel) + 20px); z-index: 40;
+  position: fixed; top: 18px; bottom: 18px; left: 20px; right: calc(var(--panel-w, 380px) + 20px); z-index: 40;
   display: flex; flex-direction: column; background: var(--ew-glass); backdrop-filter: blur(10px);
   border: 1px solid var(--ew-line); border-radius: 14px; color: var(--ew-ink);
   box-shadow: 0 2px 6px rgba(20, 30, 50, 0.06), 0 18px 48px rgba(20, 30, 50, 0.14);
