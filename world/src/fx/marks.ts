@@ -1,20 +1,23 @@
 import * as THREE from "three";
 import { worldJoint, type Mark, type Solved } from "../anim/frame";
 import { ISO } from "../scene/camera";
+import { BRAND, CUES } from "../scene/theme";
+import { C } from "../items/kit";
 import { fade, fxMat } from "./glow";
 import { text } from "./glyph";
 
 export const MARK_LIFT = 0.42;
 export const MARK_COLORS = {
-  think: "#59d6e8",
-  talk: "#ffffff",
-  ink: "#2a2f38",
-  queue: "#ffb347",
-  lock: "#ffcf6b",
-  zzz: "#9b8cf2",
-  question: "#59d6e8",
-  idea: "#ffd45c",
-  orb: "#ff4d4d",
+  think: CUES.think,
+  talk: CUES.talk,
+  ink: BRAND.card,
+  queue: CUES.queue,
+  lock: CUES.lock,
+  zzz: CUES.zzz,
+  question: CUES.question,
+  idea: CUES.idea,
+  orb: CUES.alert,
+  metal: C.steel,
 };
 
 function billboard(name: string): THREE.Group {
@@ -72,7 +75,7 @@ function balloonShape(w: number, h: number, r: number): THREE.Shape {
 
 function talk(): Built {
   const group = billboard("talk");
-  const body = mesh(new THREE.ExtrudeGeometry(balloonShape(0.36, 0.22, 0.07), { depth: 0.02, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: MARK_COLORS.talk, roughness: 0.4, emissive: "#ffffff", emissiveIntensity: 0.35 }));
+  const body = mesh(new THREE.ExtrudeGeometry(balloonShape(0.36, 0.22, 0.07), { depth: 0.02, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: MARK_COLORS.talk, roughness: 0.4, emissive: MARK_COLORS.talk, emissiveIntensity: 0.35 }));
   group.add(body);
   const lines = [0.2, 0.15, 0.1].map((w, i) => {
     const l = mesh(new THREE.BoxGeometry(w, 0.022, 0.01), new THREE.MeshStandardMaterial({ color: MARK_COLORS.ink, roughness: 0.5 }), -0.01, 0.05 - i * 0.05, 0.024);
@@ -153,7 +156,7 @@ function idea(): Built {
   const group = billboard("idea");
   const bulb = fxMat(MARK_COLORS.idea, 1.6);
   group.add(mesh(new THREE.SphereGeometry(0.07, 18, 14), bulb, 0, 0.03, 0));
-  group.add(mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 14), new THREE.MeshStandardMaterial({ color: "#aeb8c6", metalness: 0.5, roughness: 0.3 }), 0, -0.05, 0));
+  group.add(mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 14), new THREE.MeshStandardMaterial({ color: MARK_COLORS.metal, metalness: 0.5, roughness: 0.3 }), 0, -0.05, 0));
   const rays = new THREE.Group();
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;

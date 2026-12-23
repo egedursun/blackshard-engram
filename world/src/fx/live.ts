@@ -4,11 +4,12 @@ import type { FxState, FxUpdate, Live } from "../anim/kits/types";
 import { buildModel, extrasOf, placedExtra } from "../items/catalog";
 import type { Placement } from "../items/spec";
 import { cloneMaterials, halo } from "./glow";
+import { CUES } from "../scene/theme";
 
 export const LIT_GAIN = 1.6;
 export const LIT_FLOOR = 0.3;
-export const FLASH_RED = new THREE.Color("#ff3b3b");
-export const LIT_COLOR = "#59d6e8";
+export const FLASH_RED = new THREE.Color(CUES.alert);
+export const LIT_COLOR = CUES.lit;
 export const HALO_PAD = 0.9;
 
 type Glowing = { mat: THREE.MeshStandardMaterial; base: number; color: THREE.Color };
