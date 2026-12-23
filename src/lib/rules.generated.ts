@@ -249,7 +249,6 @@ export const LOCAL_RULES = {
   apiFunctionsMax: 128,
   titleMaxWords: 5,
   titleMaxChars: 80,
-  titleMessagePercent: 200,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

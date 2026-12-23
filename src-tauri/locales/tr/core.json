@@ -389,8 +389,11 @@
   },
   "chat": {
     "default_title": "Yeni sohbet",
-    "title_openers": "merhaba,merhabalar,selam,selamlar,günaydın,iyi akşamlar,iyi günler,iyi geceler,hoş geldin,tabii,tabi,elbette,memnuniyetle,tamam,peki,evet,hayır,teşekkürler,teşekkür ederim,sağ ol,işte,üzgünüm,maalesef",
-    "title_reply_words": "sen,sana,seni,senin,sende,siz,size,sizi,sizin,sizde,nasılsın,nasılsınız,iyiyim,ben,bana,beni,benim,bende,yardımcı olabilirim,yardımcı olayım,ederim,yapabilirim",
+    "title_openers": "merhaba,merhabalar,selam,selamlar,günaydın,iyi akşamlar,iyi günler,iyi geceler,hoş geldin,hoş geldiniz,tamam,peki,evet,hayır,teşekkürler,teşekkür ederim,sağ ol,iyiyim,üzgünüm,maalesef,harika soru",
+    "title_starters": "işte,tabii,tabi,elbette,memnuniyetle",
+    "title_reply_words": "sana,yardımcı olabilirim,yardımcı olayım,nasılsın,nasılsınız,iyiyim,teşekkür ederim",
+    "title_reply_endings": "abilirsin,ebilirsin,abilirsiniz,ebilirsiniz",
+    "title_offer_endings": "abilirim,ebilirim",
     "settings": {
       "model_name": "Model adı yalnızca harf, rakam ve . _ : - / @ karakterlerinden oluşmalı.",
       "api_model": "API modeli sağlayıcı/model biçiminde olmalı (ör. openrouter/x-ai/grok-4.7).",

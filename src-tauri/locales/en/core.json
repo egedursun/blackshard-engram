@@ -389,8 +389,11 @@
   },
   "chat": {
     "default_title": "New chat",
-    "title_openers": "hello,hi,hey,hiya,howdy,good morning,good afternoon,good evening,dear,sure,certainly,absolutely,of course,okay,ok,yes,no,well,thanks,thank you,here is,here's,here are,as an ai,sorry",
-    "title_reply_words": "you,you're,you've,you'll,you'd,your,yours,i,i'm,i'd,i'll,i've,me,my,mine,let's,happy to help,how can i help",
+    "title_openers": "hello,hello there,hi,hi there,hey,hey there,hiya,howdy,greetings,good morning,good afternoon,good evening,good night,dear,sure,certainly,absolutely,of course,okay,ok,yes,no,well,thanks,thank you,great question,sorry",
+    "title_starters": "here is,here's,here are,as an ai",
+    "title_reply_words": "you can,you could,you should,you might,you may,you need,you'll,you're,you've,i can help,i'd be,i'll,i'm,let me,how can i,happy to help,can i help",
+    "title_reply_endings": "",
+    "title_offer_endings": "",
     "settings": {
       "model_name": "Model names can only contain letters, numbers and . _ : - / @",
       "api_model": "The API model must look like provider/model (e.g. openrouter/x-ai/grok-4.7).",

@@ -601,7 +601,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
     let message = quick_complete(exe, cwd, home, model, prompt_file, &super::claude::title_input(first_message), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
-    super::claude::clean_title(&message.text, first_message)
+    super::claude::clean_title(&message.text)
 }
 
 pub async fn forget(exe: &Path, home: &super::engine::Home, id: &str) {
