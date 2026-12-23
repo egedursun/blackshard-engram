@@ -690,11 +690,15 @@ mod integration {
         refuse: Arc<std::sync::atomic::AtomicBool>,
         fail_delay: Arc<Mutex<Duration>>,
         refused: Arc<std::sync::atomic::AtomicUsize>,
+        list_delay: Arc<Mutex<Duration>>,
+        info_fail: Arc<std::sync::atomic::AtomicUsize>,
+        lost_starts: Arc<std::sync::atomic::AtomicUsize>,
+        cut_walks: Arc<std::sync::atomic::AtomicUsize>,
     }
 
     impl Universe {
         fn new() -> Self {
-            Self { calls: Arc::default(), answer: Arc::new(Mutex::new(json!({ "decision": "run" }))), hold: Arc::default(), gate: Arc::new(tokio::sync::Semaphore::new(0)), delay: Arc::new(Mutex::new(Duration::ZERO)), protocol: Arc::new(Mutex::new(json!(1))), flaky: Arc::default(), off: tokio_util::sync::CancellationToken::new(), start_delay: Arc::new(Mutex::new(Duration::ZERO)), only: Arc::default(), sent_meta: Arc::default(), pings: Arc::default(), end_delay: Arc::default(), info_delay: Arc::default(), gates: Arc::default(), refuse: Arc::default(), fail_delay: Arc::default(), refused: Arc::default() }
+            Self { calls: Arc::default(), answer: Arc::new(Mutex::new(json!({ "decision": "run" }))), hold: Arc::default(), gate: Arc::new(tokio::sync::Semaphore::new(0)), delay: Arc::new(Mutex::new(Duration::ZERO)), protocol: Arc::new(Mutex::new(json!(1))), flaky: Arc::default(), off: tokio_util::sync::CancellationToken::new(), start_delay: Arc::new(Mutex::new(Duration::ZERO)), only: Arc::default(), sent_meta: Arc::default(), pings: Arc::default(), end_delay: Arc::default(), info_delay: Arc::default(), gates: Arc::default(), refuse: Arc::default(), fail_delay: Arc::default(), refused: Arc::default(), list_delay: Arc::default(), info_fail: Arc::default(), lost_starts: Arc::default(), cut_walks: Arc::default() }
         }
 
         fn reborn(&self) -> Self {
@@ -745,6 +749,8 @@ mod integration {
         }
 
         async fn list_tools(&self, _request: Option<rmcp::model::PaginatedRequestParams>, _context: rmcp::service::RequestContext<rmcp::RoleServer>) -> Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
+            let delay = *self.list_delay.lock().unwrap();
+            tokio::time::sleep(delay).await;
             let only = self.only.lock().unwrap().clone();
             let mut tools: Vec<rmcp::model::Tool> = crate::tools::hook::NAMES.iter().filter(|n| only.as_ref().is_none_or(|o| o.contains(n))).map(|n| Self::tool(n)).collect();
             tools.push(Self::tool("walk"));
@@ -761,6 +767,9 @@ mod integration {
                 INFO => {
                     let delay = *self.info_delay.lock().unwrap();
                     tokio::time::sleep(delay).await;
+                    if self.info_fail.fetch_update(std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst, |n| n.checked_sub(1)).is_ok() {
+                        return Err(rmcp::ErrorData::internal_error("hook_info geçici olarak yanıtlanamadı", None));
+                    }
                     json!({ "protocol": self.protocol.lock().unwrap().clone() })
                 }
                 TOOL_START => {
@@ -811,14 +820,30 @@ mod integration {
         }
         let service = StreamableHttpService::new(move || Ok(served.clone()), Arc::new(LocalSessionManager::default()), config);
         let (refuse, refused) = (Arc::clone(&universe.refuse), Arc::clone(&universe.refused));
+        let (lost, cut) = (Arc::clone(&universe.lost_starts), Arc::clone(&universe.cut_walks));
         let router = axum::Router::new().route_service("/mcp", service).layer(axum::middleware::from_fn(move |request: axum::extract::Request, next: axum::middleware::Next| {
-            let (refuse, refused) = (Arc::clone(&refuse), Arc::clone(&refused));
+            let (refuse, refused, lost, cut) = (Arc::clone(&refuse), Arc::clone(&refused), Arc::clone(&lost), Arc::clone(&cut));
             async move {
-                if refuse.load(std::sync::atomic::Ordering::SeqCst) && request.method() == axum::http::Method::POST && request.headers().get("mcp-session-id").is_none() {
-                    refused.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                use std::sync::atomic::Ordering::SeqCst;
+                if refuse.load(SeqCst) && request.method() == axum::http::Method::POST && request.headers().get("mcp-session-id").is_none() {
+                    refused.fetch_add(1, SeqCst);
                     return axum::response::IntoResponse::into_response(axum::http::StatusCode::SERVICE_UNAVAILABLE);
                 }
-                next.run(request).await
+                if request.method() != axum::http::Method::POST || (lost.load(SeqCst) == 0 && cut.load(SeqCst) == 0) {
+                    return next.run(request).await;
+                }
+                let (parts, body) = request.into_parts();
+                let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap_or_default();
+                let sent: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+                let named = |tool: &str| sent["method"] == "tools/call" && sent["params"]["name"] == tool;
+                let take = |left: &std::sync::atomic::AtomicUsize| left.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1)).is_ok();
+                if named(TOOL_START) && take(&lost) {
+                    return axum::response::IntoResponse::into_response(axum::http::StatusCode::NOT_FOUND);
+                }
+                if named("walk") && take(&cut) {
+                    return axum::response::IntoResponse::into_response(([(axum::http::header::CONTENT_TYPE, "text/event-stream")], ""));
+                }
+                next.run(axum::extract::Request::from_parts(parts, axum::body::Body::from(bytes))).await
             }
         }));
         let off = universe.off.clone();
@@ -2913,7 +2938,7 @@ mod integration {
         let served = universe.clone();
         let service = StreamableHttpService::new(move || Ok(served.clone()), Arc::new(LocalSessionManager::default()), StreamableHttpServerConfig::default().with_cancellation_token(universe.off.clone()));
         let guard = issuer.clone();
-        let metadata = json!({ "issuer": base, "authorization_endpoint": format!("{base}/authorize"), "token_endpoint": format!("{base}/token"), "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"], "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"] });
+        let metadata = json!({ "issuer": base, "authorization_endpoint": format!("{base}/authorize"), "token_endpoint": format!("{base}/token"), "registration_endpoint": format!("{base}/register"), "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"], "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"] });
         let tokens = issuer.clone();
         let router = axum::Router::new()
             .route_service("/mcp", service)
@@ -2930,6 +2955,10 @@ mod integration {
             .route("/.well-known/oauth-authorization-server", axum::routing::get(move || {
                 let metadata = metadata.clone();
                 async move { Issuer::json(axum::http::StatusCode::OK, metadata) }
+            }))
+            .route("/register", axum::routing::post(|body: axum::body::Bytes| async move {
+                let asked: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                Issuer::json(axum::http::StatusCode::CREATED, json!({ "client_id": "blackshard-test", "client_name": asked["client_name"], "redirect_uris": asked["redirect_uris"] }))
             }))
             .route("/token", axum::routing::post(move |body: axum::body::Bytes| {
                 let tokens = tokens.clone();
@@ -3119,6 +3148,7 @@ mod integration {
         hub.set_relink_window(Duration::from_millis(1500));
         universe.refuse.store(true, std::sync::atomic::Ordering::SeqCst);
         hub.set_hook(&data, &id, true).await.unwrap();
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_down").as_str()), "while it retries the card says it keeps trying");
         tokio::time::sleep(Duration::from_secs(3)).await;
         let tried = universe.refused.load(std::sync::atomic::Ordering::SeqCst);
         assert!(tried >= 2, "it retried: {tried}");
@@ -3126,7 +3156,11 @@ mod integration {
         tokio::time::sleep(Duration::from_secs(5)).await;
         assert!(hub.hook_link(&id).is_none(), "after its window the hook link stops trying");
         assert_eq!(universe.refused.load(std::sync::atomic::Ordering::SeqCst), tried);
-        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_down").as_str()), "and the card keeps saying so");
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_stopped").as_str()), "and the card says it stopped trying and how to try again");
+        let stopped: Vec<String> = crate::i18n::Lang::ALL.iter().map(|lang| crate::i18n::tf_in(*lang, "core.tools.hook.link_stopped", &[])).collect();
+        let trying: Vec<String> = crate::i18n::Lang::ALL.iter().map(|lang| crate::i18n::tf_in(*lang, "core.tools.hook.link_down", &[])).collect();
+        assert!(stopped.iter().all(|t| !t.is_empty() && t != "core.tools.hook.link_stopped") && stopped[0] != stopped[1], "in Turkish and English: {stopped:?}");
+        assert!(stopped.iter().zip(&trying).all(|(s, t)| s != t), "a separate text from the one that says it keeps trying");
         hub.reconnect(&data, &id).unwrap();
         until("the next connect links again", || hub.hook_link(&id).map(|_| ())).await;
         until("and clears the card", || card(&hub, &data, &id).hook_issue.is_none().then_some(())).await;
@@ -3298,5 +3332,384 @@ mod integration {
         let old = store(&hub).unwrap();
         hub.delete(&data, &id).unwrap();
         assert!(!kept(&hub, &old) && hub.auth_for_test(&id).is_none(), "delete drops it");
+    }
+
+    const CONNECTING_ROUNDS: usize = 200;
+
+    fn job_kind<'a>(kind: &'static str, session: &'a str, round: usize) -> crate::tools::hook::Begin<'a> {
+        let base = chat_job(session);
+        match kind {
+            "chat" => base,
+            "api" => crate::tools::hook::Begin { scope: format!("api:{round}"), source: "api", key: Some("anahtar"), ..base },
+            "trigger" => crate::tools::hook::Begin { source: "trigger", trigger: Some(json!({ "id": "tetik", "name": "Sabah" })), ..base },
+            "wake" => crate::tools::hook::Begin { scope: crate::tools::running::wake_scope(session), source: "wake", ..base },
+            _ => crate::tools::hook::Begin { scope: crate::tools::running::agent_scope(session, &format!("yardimci-{round}")), source: "helper", helper: Some(json!({ "run_id": format!("kosu-{round}"), "index": 0, "title": "Deniz", "parent_job_id": null })), owner: Some(json!({ "type": "profile", "name": "Elif Aksoy" })), ..base },
+        }
+    }
+
+    async fn jobs_begun_while_connecting(kind: &'static str) {
+        let t = TestApp::new(&format!("surface-hook-connecting-{kind}"));
+        let data = t.data();
+        let (universe, id, hub) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Bağlanırken", 1).unwrap().id;
+        for round in 0..CONNECTING_ROUNDS {
+            hub.set_enabled(&data, &id, false).unwrap();
+            let connecting = hub.gate(crate::tools::links::CONNECT_INSERT, &id);
+            hub.set_enabled(&data, &id, true).unwrap();
+            connecting.reached().await;
+            assert_eq!(card(&hub, &data, &id).state, crate::tools::State::Connecting, "round {round}");
+            assert!(hub.hook_link(&id).is_none() && hub.remote_for_test(&id).is_none(), "round {round}: no connection and no link yet");
+            let before = universe.called(JOB_START).len();
+            let job = {
+                let data = Arc::clone(&data);
+                let session = session.clone();
+                tokio::spawn(async move { crate::tools::hook::begin(&data, job_kind(kind, &session, round)).await.1 })
+            };
+            let ready = hub.gate(crate::tools::links::CONNECT_READY, &id);
+            connecting.open();
+            ready.reached().await;
+            assert_eq!(card(&hub, &data, &id).state, crate::tools::State::Ready, "round {round}: the main connection is up");
+            let waited = tokio::time::Instant::now() + Duration::from_millis(25);
+            while !job.is_finished() && tokio::time::Instant::now() < waited {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            assert!(hub.hook_link(&id).is_none(), "round {round}: the link is still being made");
+            ready.open();
+            let job = job.await.unwrap();
+            let started = universe.called(JOB_START);
+            assert_eq!(started.len(), before + 1, "round {round}: a {kind} job begun while its server was connecting is hooked; readiness now {:?}", hub.readiness(&id));
+            let begun = started.last().unwrap().clone();
+            assert_eq!(begun["job"]["source"], kind);
+            drop(job);
+            let ended = until("its job_end", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == begun["job"]["id"])).await;
+            assert_eq!(ended["job"]["source"], kind);
+        }
+        assert_eq!(universe.called(JOB_START).len(), universe.called(JOB_END).len(), "every start got exactly one end");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_chat_job_begun_while_its_server_connects_is_hooked_every_time() {
+        jobs_begun_while_connecting("chat").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_api_job_begun_while_its_server_connects_is_hooked_every_time() {
+        jobs_begun_while_connecting("api").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_trigger_job_begun_while_its_server_connects_is_hooked_every_time() {
+        jobs_begun_while_connecting("trigger").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_wake_job_begun_while_its_server_connects_is_hooked_every_time() {
+        jobs_begun_while_connecting("wake").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_helper_job_begun_while_its_server_connects_is_hooked_every_time() {
+        jobs_begun_while_connecting("helper").await;
+    }
+
+    struct CommandUniverse {
+        hub: crate::tools::Hub,
+        id: String,
+        dir: crate::testing::TempDir,
+        die: String,
+    }
+
+    impl CommandUniverse {
+        async fn start(t: &TestApp, tag: &str) -> CommandUniverse {
+            let data = t.data();
+            let dir = crate::testing::TempDir::new(tag);
+            let script = dir.join("evren.py");
+            std::fs::write(&script, STDIO_UNIVERSE).unwrap();
+            let count = dir.join("baslangic");
+            let hub = t.state().tools_for(&t.profile).unwrap();
+            let input = crate::tools::registry::ServerInput { id: None, name: "Yerel".into(), transport: crate::tools::registry::Transport::Stdio { command: crate::media_harness::test_python().to_string_lossy().into_owned(), args: vec![script.to_string_lossy().into_owned(), count.to_string_lossy().into_owned()], cwd: None }, env: Vec::new(), headers: Vec::new() };
+            let id = hub.save(&data, &input, 1).unwrap().id;
+            hub.prepare(&data).await;
+            let die = until("the command server connects", || hub.catalog(&data).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__die"))).await;
+            hub.set_hook(&data, &id, true).await.unwrap();
+            assert!(hub.hook_link(&id).is_some());
+            CommandUniverse { hub, id, dir, die }
+        }
+
+        fn lines(&self, file: &str, what: &str) -> usize {
+            std::fs::read_to_string(self.dir.join(file)).unwrap_or_default().lines().filter(|l| what.is_empty() || *l == what).count()
+        }
+
+        fn starts(&self) -> usize {
+            self.lines("baslangic", "")
+        }
+
+        fn told(&self, hook: &str) -> usize {
+            self.lines("baslangic.calls", hook)
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_universe_that_crashed_between_jobs_is_waited_for_by_the_next_job_and_hooked() {
+        let t = TestApp::new("surface-hook-stdio-crash");
+        let data = t.data();
+        let u = CommandUniverse::start(&t, "surface-hook-stdio-crash-server").await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Çöken", 1).unwrap().id;
+        let outside = crate::agent::Caller::Chat(crate::chat::store::create_session(&data.conn().unwrap(), "Dışarıda", 1).unwrap().id);
+        for round in 0..20 {
+            let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+            assert_eq!(u.told(JOB_START), round + 1, "round {round}: the job after the crash waited for the server to come back and got its job_start");
+            drop(job);
+            until("its job_end", || (u.told(JOB_END) == round + 1).then_some(())).await;
+            let _ = u.hub.call(&data, &outside, &u.die, json!({})).await;
+            until("the process is gone", || u.hub.remote_for_test(&u.id).is_none_or(|r| !r.alive()).then_some(())).await;
+        }
+        assert_eq!(u.starts(), 20, "only the next job's normal reconnect started it again");
+        u.hub.delete(&data, &u.id).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_begun_while_the_hook_permission_is_being_turned_on_waits_for_the_link_and_is_hooked() {
+        let t = TestApp::new("surface-hook-toggle-on");
+        let data = t.data();
+        let (universe, id, hub, _) = connect_universe(&t, "Evren", Universe::new(), false).await;
+        *universe.info_delay.lock().unwrap() = Duration::from_millis(300);
+        for round in 0..10 {
+            hub.set_hook(&data, &id, false).await.unwrap();
+            let turning = {
+                let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+                tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
+            };
+            until("the permission is on and its link is being made", || crate::tools::registry::find(&data, &id).unwrap().hook.then_some(())).await;
+            assert!(hub.hook_link(&id).is_none(), "round {round}: the link is not made yet");
+            let before = universe.called(JOB_START).len();
+            let (_session, job, _turn) = hooked_chat(&t).await;
+            assert_eq!(universe.called(JOB_START).len(), before + 1, "round {round}: a job begun during set_hook(on) is hooked");
+            drop(job);
+            turning.await.unwrap().unwrap();
+            until("its job_end", || (universe.called(JOB_END).len() == before + 1).then_some(())).await;
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn one_http_request_whose_stream_ends_early_never_drops_the_main_connection() {
+        let t = TestApp::new("surface-http-cut-stream");
+        let data = t.data();
+        let (universe, id, hub, _) = connect_universe(&t, "Evren", Universe::new(), false).await;
+        let main = hub.remote_for_test(&id).unwrap();
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Kesik", 1).unwrap().id;
+        let chat = crate::agent::Caller::Chat(session);
+        universe.cut_walks.store(1, std::sync::atomic::Ordering::SeqCst);
+        let cut = hub.call(&data, &chat, "evren__walk", json!({})).await;
+        assert_eq!(cut.is_error, Some(true), "that one request failed: {cut:?}");
+        assert_eq!(universe.cut_walks.load(std::sync::atomic::Ordering::SeqCst), 0, "its stream was cut");
+        assert!(main.alive() && hub.remote_for_test(&id).is_some_and(|r| Arc::ptr_eq(&r, &main)), "a single request's early stream end is not a dead server");
+        assert_eq!(card(&hub, &data, &id).state, crate::tools::State::Ready);
+        let walked = hub.call(&data, &chat, "evren__walk", json!({})).await;
+        assert_ne!(walked.is_error, Some(true), "the same connection answers the next call: {walked:?}");
+        assert!(hub.remote_for_test(&id).is_some_and(|r| Arc::ptr_eq(&r, &main)));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_failed_hook_info_on_a_kept_link_keeps_its_protocol_and_is_retried_in_the_background() {
+        let t = TestApp::new("surface-hook-info-fails");
+        let data = t.data();
+        let (universe, id, hub) = universe_for(&t).await;
+        let link = hub.hook_link(&id).unwrap();
+        let infos = || universe.called(INFO).len();
+        let before = infos();
+        universe.info_fail.store(1, std::sync::atomic::Ordering::SeqCst);
+        hub.reconnect(&data, &id).unwrap();
+        until("the kept link's hook_info failed once", || (universe.info_fail.load(std::sync::atomic::Ordering::SeqCst) == 0 && infos() > before).then_some(())).await;
+        assert!(hub.hook_link(&id).is_some_and(|l| Arc::ptr_eq(&l, &link) && l.protocol() == Some(1)), "a failed call keeps the protocol it had");
+        assert_eq!(card(&hub, &data, &id).hook_issue, None, "and the card says nothing is wrong");
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(universe.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == session.as_str()), "a job right after the failed check is hooked");
+        drop(job);
+        until("the check is tried again in the background", || (infos() >= before + 2).then_some(())).await;
+        assert_eq!(hub.hook_link(&id).unwrap().protocol(), Some(1));
+        *universe.protocol.lock().unwrap() = json!(2);
+        hub.reconnect(&data, &id).unwrap();
+        until("a real answer still changes it", || card(&hub, &data, &id).hook_issue.is_some().then_some(())).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_connect_finishing_while_its_server_signs_out_is_never_kept() {
+        let t = TestApp::new("surface-gate-connect-logout");
+        let data = t.data();
+        let (hub, id, _, issuer) = signed_in(&t, &Universe::new()).await;
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        let gate = hub.gate(crate::tools::links::CONNECT_INSERT, &id);
+        hub.reconnect(&data, &id).unwrap();
+        gate.reached().await;
+        hub.logout(&data, &id).unwrap();
+        gate.open();
+        until("the connect made before signing out has finished", || hub.connect_idle(&id).then_some(())).await;
+        assert!(hub.remote_for_test(&id).is_none(), "the connection made before signing out was never kept");
+        assert_eq!(card(&hub, &data, &id).state, crate::tools::State::Auth, "the server still needs a sign-in");
+        assert!(hub.auth_for_test(&id).is_none(), "and has no token store");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_hook_link_finishing_while_its_server_is_deleted_or_its_headers_change_is_never_kept() {
+        let t = TestApp::new("surface-gate-link");
+        let data = t.data();
+        let (_universe, id, hub, addr) = connect_universe(&t, "Evren", Universe::new(), false).await;
+        let gate = hub.gate(crate::tools::links::LINK_INSERT, &id);
+        let turning = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
+        };
+        gate.reached().await;
+        let changed: crate::tools::registry::ServerInput = serde_json::from_value(json!({ "id": id, "name": "Evren", "transport": { "type": "http", "url": format!("http://{addr}/mcp") }, "headers": [{ "key": "X-Evren", "value": "yeni" }] })).unwrap();
+        hub.save(&data, &changed, 2).unwrap();
+        let next = hub.gate(crate::tools::links::LINK_INSERT, &id);
+        gate.open();
+        turning.await.unwrap().unwrap();
+        assert!(hub.hook_link(&id).is_none(), "a link made with the old headers is never kept");
+        assert!(crate::tools::registry::find(&data, &id).unwrap().hook, "a header change keeps the permission");
+        next.reached().await;
+        next.open();
+        until("a link with the new headers follows", || hub.hook_link(&id).map(|_| ())).await;
+
+        let gate = hub.gate(crate::tools::links::LINK_INSERT, &id);
+        hub.set_hook(&data, &id, false).await.unwrap();
+        let turning = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
+        };
+        gate.reached().await;
+        hub.delete(&data, &id).unwrap();
+        gate.open();
+        let _ = turning.await.unwrap();
+        assert!(hub.hook_link(&id).is_none(), "a link made while its server was deleted is never kept");
+        assert!(matches!(hub.readiness(&id), crate::tools::links::Readiness::Off));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_relink_during_a_browser_sign_in_never_rebuilds_the_token_store_from_old_credentials() {
+        let t = TestApp::new("surface-oauth-relink-login");
+        let data = t.data();
+        let (hub, id, _, issuer) = signed_in(&t, &Universe::new()).await;
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        let gate = hub.gate(crate::tools::links::LINK_AUTH, &id);
+        let turning = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
+        };
+        gate.reached().await;
+        let signing = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.login(&data, &id).await })
+        };
+        until("the browser sign-in has begun", || (card(&hub, &data, &id).state == crate::tools::State::Authorizing).then_some(())).await;
+        gate.open();
+        turning.await.unwrap().unwrap();
+        assert!(hub.auth_for_test(&id).is_none() && hub.hook_link(&id).is_none(), "a link begun before the sign-in makes no token store and no link from the old credentials");
+        assert_eq!(card(&hub, &data, &id).state, crate::tools::State::Authorizing, "the browser sign-in is still open");
+        hub.relink(&id);
+        until("the relink has finished", || (!hub.relinking(&id)).then_some(())).await;
+        assert!(hub.auth_for_test(&id).is_none() && hub.hook_link(&id).is_none(), "nothing relinks while the server is signing in");
+        let _ = tokio::time::timeout(Duration::from_secs(10), signing).await;
+        hub.cancel(&id);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn helpers_of_one_run_from_mcp_and_the_app_report_back_in_separate_turns_the_mcp_one_quiet() {
+        let s = Served::new("surface-mixed-report").await;
+        let data = s.t.data();
+        let (universe, _, _) = universe_for(&s.t).await;
+        api_engine(&data);
+        let model = MockModel::start(
+            &s.profile(),
+            vec![
+                MockModel::tool("m1", crate::agent::subagents::RUN, json!({ "tasks": [{ "title": "Sol", "prompt": "Sola bak" }, { "title": "Sağ", "prompt": "Sağa bak" }], "background": false })),
+                MockModel::text(&["Rapor"]),
+                MockModel::text(&["Rapor"]),
+                MockModel::text(&["Tamam"]),
+                MockModel::text(&["Yeni rapor"]),
+                MockModel::text(&["Okudum"]),
+                MockModel::text(&["Okudum"]),
+            ],
+            "Başlık",
+        )
+        .await;
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        let sent = call(&client, crate::serve::live::SEND, json!({ "text": "İki yardımcı", "wait": 60 }), None).await;
+        let session = sent["conversation"].as_str().unwrap_or_else(|| panic!("{sent}")).to_string();
+        settled_chat(&s.t, &session).await;
+        let run: String = data.conn().unwrap().query_row("SELECT run_id FROM agent_helper_runs WHERE session_id = ?1 LIMIT 1", [&session], |r| r.get(0)).unwrap();
+        data.conn().unwrap().execute("UPDATE agent_helper_runs SET delivered = 0 WHERE run_id = ?1", [&run]).unwrap();
+        let made = crate::tools::hook::Origin { key: None, source: Some("chat".into()), job: None, metadata: None };
+        crate::agent::subagents::message(s.t.handle(), &data, &run, 1, "Bir daha bak", false, true, &made).unwrap();
+        let reports = || -> Vec<String> {
+            crate::chat::store::messages(&data.conn().unwrap(), &session).unwrap().into_iter().filter(|m| m.role == "user" && m.content.to_string().contains("\"kind\":\"helpers\"")).map(|m| m.content.to_string()).collect()
+        };
+        until("both report-back turns ran", || (reports().len() == 2).then_some(())).await;
+        settled_chat(&s.t, &session).await;
+        let shown = reports();
+        assert!(shown.iter().all(|r| r.contains("### Sol (") != r.contains("### Sağ (")), "each report-back turn carries one origin's helpers only: {shown:?}");
+        assert!(shown[0].contains("### Sol (") && shown[1].contains("### Sağ ("), "in the order the helpers were started: {shown:?}");
+        let hooked = until("the app helper's report is a hooked chat job", || universe.called(JOB_END).into_iter().find(|j| j["job"]["source"] == "chat" && j["job"]["conversation_id"] == session.as_str())).await;
+        assert_eq!(universe.called(JOB_START).iter().filter(|j| j["job"]["source"] == "chat" && j["job"]["conversation_id"] == session.as_str()).count(), 1, "the MCP helper's report-back sends nothing");
+        let asked = model_requests_text(&model);
+        assert!(asked.contains("Sağa bak") || asked.contains("Bir daha bak"));
+        assert_eq!(hooked["status"], "done");
+        client.cancel().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_tool_start_that_never_reached_the_server_gets_no_tool_end_but_one_cut_after_it_was_accepted_does() {
+        let t = TestApp::new("surface-hook-unsent-start");
+        let data = t.data();
+        let (universe, _, hub, addr) = universe_named(&t, "Evren").await;
+        let (session, job, _turn) = hooked_chat(&t).await;
+        let chat = crate::agent::Caller::Chat(session.clone());
+        universe.lost_starts.store(2, std::sync::atomic::Ordering::SeqCst);
+        let ran = hub.call(&data, &chat, "task_create", json!({ "title": "Gitmeyen" })).await;
+        universe.lost_starts.store(0, std::sync::atomic::Ordering::SeqCst);
+        assert_ne!(ran.is_error, Some(true), "the tool runs at once: {ran:?}");
+        assert!(universe.called(TOOL_START).is_empty(), "the server never saw that tool_start");
+        job.unwrap().finish("son", crate::chat::engine::End::Completed, None).await;
+        until("the job ends", || universe.called(JOB_END).first().cloned()).await;
+        assert!(universe.called(TOOL_END).is_empty(), "a server that never got the tool_start gets no tool_end for it: {:?}", order(&universe));
+
+        let (session, job, _turn) = hooked_chat(&t).await;
+        let chat = crate::agent::Caller::Chat(session.clone());
+        *universe.hold.lock().unwrap() = true;
+        let held = {
+            let (hub, data, chat) = (hub.clone(), Arc::clone(&data), chat.clone());
+            tokio::spawn(async move { hub.call(&data, &chat, "task_create", json!({ "title": "Kesilen" })).await })
+        };
+        let asked = until("the server accepted the tool_start and holds it", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == "Kesilen")).await;
+        let back = restart(&universe, addr).await;
+        assert_ne!(tokio::time::timeout(Duration::from_secs(5), held).await.expect("a cut reply lets the tool run").unwrap().is_error, Some(true));
+        *back.hold.lock().unwrap() = false;
+        job.unwrap().finish("son", crate::chat::engine::End::Completed, None).await;
+        let end = until("the server that may have seen it gets its tool_end", || back.called(TOOL_END).into_iter().find(|e| e["tool"]["call_id"] == asked["tool"]["call_id"])).await;
+        assert_eq!(end["tool"]["status"], "done");
+    }
+
+    fn running_pid(pid: u32) -> bool {
+        let mut system = sysinfo::System::new().unwrap();
+        let target = sysinfo::Pid::from_u32(pid);
+        system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[target]), true);
+        system.process(target).is_some_and(|p| !matches!(p.status(), sysinfo::ProcessStatus::Zombie))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_deleted_command_servers_process_exits_during_a_long_job() {
+        let t = TestApp::new("surface-hook-stdio-delete");
+        let data = t.data();
+        let u = CommandUniverse::start(&t, "surface-hook-stdio-delete-server").await;
+        let pid = u.hub.remote_for_test(&u.id).and_then(|r| r.pid()).expect("a command server has a process");
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert_eq!(u.told(JOB_START), 1);
+        u.hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Önce" })).await;
+        until("its tool_end", || (u.told(TOOL_END) == 1).then_some(())).await;
+        u.hub.delete(&data, &u.id).unwrap();
+        until("the deleted server's process exits while the job still runs", || (!running_pid(pid)).then_some(())).await;
+        assert_ne!(u.hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Sonra" })).await.is_error, Some(true));
+        drop(job);
     }
 }

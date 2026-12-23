@@ -251,11 +251,14 @@ fn account(home: &super::engine::Home) -> String {
 type Stamp = Option<(Option<std::time::SystemTime>, u64)>;
 type ProgramStamp = (Stamp, Option<String>);
 
+const CODEX_PACKAGE: &str = "@openai/codex";
+
 fn package_version(program: &Path, launcher: &Path) -> Option<String> {
     let beside = launcher.parent().map(|dir| dir.join("node_modules").join("@openai").join("codex").join("package.json"));
-    let found = program.ancestors().skip(1).map(|dir| dir.join("package.json")).chain(beside).find(|p| p.is_file())?;
-    let parsed: Value = serde_json::from_slice(&std::fs::read(found).ok()?).ok()?;
-    parsed.get("version").and_then(Value::as_str).map(str::to_string)
+    beside.into_iter().chain(program.ancestors().skip(1).map(|dir| dir.join("package.json"))).find_map(|path| {
+        let parsed: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+        (parsed.get("name").and_then(Value::as_str) == Some(CODEX_PACKAGE)).then(|| parsed.get("version").and_then(Value::as_str).map(str::to_string)).flatten()
+    })
 }
 
 fn stamp(path: &Path) -> Stamp {
@@ -1041,6 +1044,28 @@ mod tests {
             assert_ne!(after, key);
             assert_eq!(catalog_key(&upgraded.exe, &home).await.unwrap(), after);
             assert_eq!(cli.versions(), 2);
+        }
+
+        #[test]
+        fn the_codex_version_comes_from_its_own_package_beside_the_launcher_not_a_home_package() {
+            let dir = TempDir::new("codex-package-home");
+            let home = dir.join("Users").join("deniz");
+            let npm = home.join("AppData").join("Roaming").join("npm");
+            let package = npm.join("node_modules").join("@openai").join("codex");
+            std::fs::create_dir_all(&package).unwrap();
+            std::fs::write(home.join("package.json"), json!({ "name": "deniz", "private": true }).to_string()).unwrap();
+            std::fs::write(npm.join("package.json"), json!({ "name": "other-tool", "version": "9.9.9" }).to_string()).unwrap();
+            let launcher = npm.join("codex.cmd");
+            std::fs::write(&launcher, "@echo off").unwrap();
+            assert_eq!(package_version(&launcher, &launcher), None, "a launcher with no codex package of its own has no package version");
+            std::fs::write(package.join("package.json"), json!({ "name": "@openai/codex", "version": "0.171.0" }).to_string()).unwrap();
+            assert_eq!(package_version(&launcher, &launcher).as_deref(), Some("0.171.0"), "the package beside the launcher wins over a home package.json and another tool's package");
+            let unix = dir.join("lib").join("node_modules").join("@openai").join("codex");
+            std::fs::create_dir_all(unix.join("bin")).unwrap();
+            std::fs::write(unix.join("package.json"), json!({ "name": "@openai/codex", "version": "0.172.0" }).to_string()).unwrap();
+            let script = unix.join("bin").join("codex.js");
+            std::fs::write(&script, "").unwrap();
+            assert_eq!(package_version(&script, &dir.join("bin").join("codex")).as_deref(), Some("0.172.0"), "a linked launcher finds the package above the program");
         }
 
         #[tokio::test(flavor = "multi_thread")]

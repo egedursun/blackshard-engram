@@ -571,7 +571,8 @@
       "refused": "Bu klona bağlı uygulama {server}, {tool} aracının çalışmasına izin vermedi. Kişiye söyle ya da başka bir yol dene.",
       "protocol_other": "Bu sunucu {found} sürümlü kanca protokolünü konuşuyor; BlackShard {wanted} sürümünü konuşuyor, bu yüzden iş ve araç adımları ona bildirilmiyor.",
       "protocol_missing": "Bu sunucu kanca protokolünü hook_info ile bildirmiyor (BlackShard {wanted} sürümünü konuşuyor), bu yüzden iş ve araç adımları ona bildirilmiyor.",
-      "link_down": "Bu sunucuya iş ve araç adımlarını bildiren bağlantı kurulamadı; adımlar bildirilmiyor ve araçlar beklemeden çalışıyor. BlackShard arka planda yeniden bağlanmayı deniyor."
+      "link_down": "Bu sunucuya iş ve araç adımlarını bildiren bağlantı kurulamadı; adımlar bildirilmiyor ve araçlar beklemeden çalışıyor. BlackShard arka planda yeniden bağlanmayı deniyor.",
+      "link_stopped": "Bu sunucuya iş ve araç adımlarını bildiren bağlantı kurulamadı ve BlackShard yeniden denemeyi bıraktı; adımlar bildirilmiyor ve araçlar beklemeden çalışıyor. Yeniden denemek için sunucuyu yeniden bağlayın ya da \"İş ve araç adımlarını bildir\" iznini kapatıp yeniden açın."
     }
   },
   "registry": {

@@ -11,6 +11,7 @@ pub mod pages;
 pub mod question;
 pub mod registry;
 pub mod hook;
+pub mod links;
 pub mod remote;
 pub mod running;
 pub(crate) mod server;
@@ -237,7 +238,7 @@ impl SpecterGate {
 struct Inner {
     data: RwLock<Option<Arc<UserData>>>,
     remotes: Mutex<HashMap<String, Arc<Remote>>>,
-    hook_links: Mutex<HashMap<String, Arc<Remote>>>,
+    hooks: Mutex<HashMap<String, links::Slot>>,
     live: Mutex<HashMap<String, Live>>,
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     logins: Mutex<HashMap<String, CancellationToken>>,
@@ -251,13 +252,11 @@ struct Inner {
     questions: question::Questions,
     machine: computer::Machine,
     live_changed: tokio::sync::Notify,
-    linking: Mutex<std::collections::HashSet<String>>,
-    link_down: Mutex<std::collections::HashSet<String>>,
     auths: Mutex<HashMap<String, remote::AuthSlot>>,
-    epochs: Mutex<HashMap<String, u64>>,
-    link_changed: tokio::sync::Notify,
     #[cfg(test)]
     relink_window: Mutex<Option<Duration>>,
+    #[cfg(test)]
+    gates: Mutex<HashMap<(&'static str, String), Arc<links::Gate>>>,
     #[cfg(test)]
     test_app: std::sync::Mutex<Option<AppHandle<tauri::test::MockRuntime>>>,
 }
@@ -372,13 +371,15 @@ impl Hub {
                 token.cancel();
             }
         }
+        let links = self.clear_links(profile.as_deref());
         let mut remotes: Vec<Arc<Remote>> = self.0.remotes.lock().map(|mut r| r.drain().map(|(_, v)| v).collect()).unwrap_or_default();
-        remotes.extend(crate::state::lock(&self.0.hook_links).drain().map(|(_, v)| v));
-        crate::state::lock(&self.0.link_down).clear();
         crate::state::lock(&self.0.auths).clear();
         match profile {
-            Some(profile) => hook::retire(profile, remotes),
-            None => drop(remotes),
+            Some(profile) => hook::retire(profile, remotes, links),
+            None => {
+                remotes.extend(links.into_iter().map(|(_, l)| l));
+                drop(remotes);
+            }
         }
         if let Ok(mut live) = self.0.live.lock() {
             live.clear();
@@ -390,39 +391,7 @@ impl Hub {
     }
 
     fn set_live(&self, id: &str, live: Live) {
-        if let Ok(mut map) = self.0.live.lock() {
-            map.insert(id.to_string(), live);
-        }
-        self.0.live_changed.notify_waiters();
-        self.0.link_changed.notify_waiters();
-        self.changed();
-    }
-
-    fn drop_main(&self, id: &str) {
-        let removed = self.0.remotes.lock().ok().and_then(|mut r| r.remove(id));
-        drop(removed);
-    }
-
-    fn drop_remote(&self, id: &str) {
-        self.drop_main(id);
-        *crate::state::lock(&self.0.epochs).entry(id.to_string()).or_default() += 1;
-        let link = crate::state::lock(&self.0.hook_links).remove(id);
-        crate::state::lock(&self.0.link_down).remove(id);
-        let auth = crate::state::lock(&self.0.auths).remove(id);
-        drop((link, auth));
-        self.0.link_changed.notify_waiters();
-    }
-
-    fn epoch(&self, id: &str) -> u64 {
-        crate::state::lock(&self.0.epochs).get(id).copied().unwrap_or(0)
-    }
-
-    pub(crate) fn hook_link(&self, id: &str) -> Option<Arc<Remote>> {
-        crate::state::lock(&self.0.hook_links).get(id).cloned()
-    }
-
-    fn auth_slot(&self, id: &str) -> remote::AuthSlot {
-        Arc::clone(crate::state::lock(&self.0.auths).entry(id.to_string()).or_default())
+        self.book().put_live(id, live);
     }
 
     #[cfg(test)]
@@ -443,93 +412,9 @@ impl Hub {
         Duration::from_secs(crate::rules::LOCAL.hook_reconnect_seconds as u64)
     }
 
-    pub(crate) fn link_changed(&self) -> &tokio::sync::Notify {
-        &self.0.link_changed
-    }
-
-    pub(crate) fn link_pending(&self, id: &str) -> bool {
-        if crate::state::lock(&self.0.linking).contains(id) {
-            return true;
-        }
-        !self.remote(id).is_some_and(|r| r.alive()) && matches!(self.live(id).state, State::Connecting | State::Idle)
-    }
-
-    fn wants_link(&self, data: &UserData, entry: &ServerEntry) -> bool {
-        registry::load(data).ok().and_then(|l| l.into_iter().find(|e| e.id == entry.id)).is_some_and(|e| e.enabled && e.hook && e.transport == entry.transport)
-    }
-
-    async fn link_hooks(&self, data: &Arc<UserData>, entry: &ServerEntry) -> bool {
-        let generation = self.0.generation.load(Ordering::SeqCst);
-        let epoch = self.epoch(&entry.id);
-        let current = |hub: &Hub| hub.0.generation.load(Ordering::SeqCst) == generation && hub.epoch(&entry.id) == epoch && hub.wants_link(data, entry);
-        let link = match entry.transport {
-            Transport::Http { .. } => {
-                let Ok(secrets) = registry::secrets(data, &entry.id) else { return self.link_failed(&entry.id) };
-                let slot = self.auth_slot(&entry.id);
-                match remote::connect_hooks(entry, &secrets, Some(Arc::clone(data)), &Self::log_path(data, &entry.id), Some(slot)).await {
-                    Ok(link) => Arc::new(link),
-                    Err(_) if !current(self) => return true,
-                    Err(_) => return self.link_failed(&entry.id),
-                }
-            }
-            _ => match self.remote(&entry.id).filter(|r| r.alive()) {
-                Some(main) => main,
-                None => return false,
-            },
-        };
-        if !current(self) {
-            return true;
-        }
-        link.check_protocol().await;
-        if !current(self) {
-            return true;
-        }
-        if !matches!(entry.transport, Transport::Http { .. }) && !self.remote(&entry.id).is_some_and(|r| Arc::ptr_eq(&r, &link)) {
-            return false;
-        }
-        crate::state::lock(&self.0.hook_links).insert(entry.id.clone(), link);
-        crate::state::lock(&self.0.link_down).remove(&entry.id);
-        self.0.link_changed.notify_waiters();
-        self.changed();
-        true
-    }
-
-    fn link_failed(&self, id: &str) -> bool {
-        crate::state::lock(&self.0.link_down).insert(id.to_string());
-        self.0.link_changed.notify_waiters();
-        self.changed();
-        false
-    }
-
-    pub(crate) fn relink(&self, id: &str) {
-        if !crate::state::lock(&self.0.linking).insert(id.to_string()) {
-            return;
-        }
-        let (hub, id) = (self.clone(), id.to_string());
-        let generation = self.0.generation.load(Ordering::SeqCst);
-        tauri::async_runtime::spawn(async move {
-            let deadline = Instant::now() + hub.relink_window();
-            let most = Duration::from_millis(crate::rules::LOCAL.hook_retry_max_ms as u64);
-            let mut wait = Duration::from_millis(crate::rules::LOCAL.hook_retry_first_ms as u64);
-            loop {
-                let entry = hub.bound().and_then(|data| registry::load(&data).ok()?.into_iter().find(|e| e.id == id && e.enabled && e.hook).map(|e| (data, e)));
-                let Some((data, entry)) = entry.filter(|_| hub.0.generation.load(Ordering::SeqCst) == generation) else { break };
-                if hub.closed(&data.profile_id) || hub.hook_link(&id).is_some_and(|l| l.alive()) {
-                    break;
-                }
-                let shared = !matches!(entry.transport, Transport::Http { .. });
-                if shared && !hub.remote(&id).is_some_and(|r| r.alive()) {
-                    break;
-                }
-                if hub.link_hooks(&data, &entry).await || Instant::now() + wait > deadline {
-                    break;
-                }
-                tokio::time::sleep(wait).await;
-                wait = (wait * 2).min(most);
-            }
-            crate::state::lock(&hub.0.linking).remove(&id);
-            hub.0.link_changed.notify_waiters();
-        });
+    #[cfg(test)]
+    pub(crate) fn connect_idle(&self, id: &str) -> bool {
+        self.lock_for(id).try_lock().is_ok()
     }
 
     #[cfg(test)]
@@ -550,59 +435,95 @@ impl Hub {
         crate::chat::chat_dir(data).join("tools").join(format!("{id}.log"))
     }
 
-    async fn connect_cancellable(&self, data: Arc<UserData>, entry: ServerEntry, cancelled: CancellationToken) {
+    async fn connect_cancellable(&self, data: Arc<UserData>, entry: ServerEntry, epoch: u64, cancelled: CancellationToken) {
         tokio::select! {
-            _ = self.connect_one(data, entry) => {}
+            _ = self.connect_one(data, entry, epoch) => {}
             _ = cancelled.cancelled() => {}
         }
     }
 
-    async fn connect_one(&self, data: Arc<UserData>, entry: ServerEntry) {
+    async fn connect_one(&self, data: Arc<UserData>, entry: ServerEntry, epoch: u64) {
         let lock = self.lock_for(&entry.id);
         let _guard = lock.lock().await;
-        if self.remote(&entry.id).map(|r| r.alive()).unwrap_or(false) {
+        if let Some(main) = self.remote(&entry.id).filter(|r| r.alive()) {
+            let relink = {
+                let mut book = self.book();
+                if book.epoch(&entry.id) != epoch {
+                    return;
+                }
+                book.put_live(&entry.id, Live { state: State::Ready, error: None, tools: main.tools.clone(), at: Instant::now() });
+                matches!(book.state(&entry.id), links::Readiness::Linking)
+            };
+            if relink {
+                self.relink(&entry.id);
+            }
             return;
         }
-        let generation = self.0.generation.load(Ordering::SeqCst);
-        let epoch = self.epoch(&entry.id);
-        self.set_live(&entry.id, Live::new(State::Connecting));
         let secrets = match registry::secrets(&data, &entry.id) {
             Ok(secrets) => secrets,
             Err(err) => {
-                self.set_live(&entry.id, Live { state: State::Error, error: Some(crate::t!("core.registry.secrets_unreadable", detail = err)), tools: Vec::new(), at: Instant::now() });
+                let mut book = self.book();
+                if book.epoch(&entry.id) == epoch {
+                    book.put_live(&entry.id, Live { state: State::Error, error: Some(crate::t!("core.registry.secrets_unreadable", detail = err)), tools: Vec::new(), at: Instant::now() });
+                }
                 return;
             }
         };
-        let result = remote::connect(&entry, &secrets, Some(Arc::clone(&data)), &Self::log_path(&data, &entry.id), Some(self.auth_slot(&entry.id))).await;
-        if self.0.generation.load(Ordering::SeqCst) != generation || self.epoch(&entry.id) != epoch {
-            return;
-        }
-        let still_enabled = registry::load(&data).ok().and_then(|l| l.into_iter().find(|e| e.id == entry.id)).map(|e| e.enabled && e.transport == entry.transport).unwrap_or(false);
-        if !still_enabled {
-            self.set_live(&entry.id, Live::new(State::Idle));
-            return;
-        }
-        match result {
-            Ok(remote) => {
-                let tools = remote.tools.clone();
-                if let Ok(mut map) = self.0.remotes.lock() {
-                    map.insert(entry.id.clone(), Arc::new(remote));
+        let Some(slot) = self.auth_slot(&entry.id, epoch) else { return };
+        let result = remote::connect(&entry, &secrets, Some(Arc::clone(&data)), &Self::log_path(&data, &entry.id), Some(slot)).await;
+        #[cfg(test)]
+        self.pause(links::CONNECT_INSERT, &entry.id).await;
+        let follow = {
+            let mut book = self.book();
+            if book.epoch(&entry.id) != epoch {
+                return;
+            }
+            let Some(fresh) = registry::find(&data, &entry.id).ok().filter(|e| e.enabled && e.transport == entry.transport) else {
+                book.put_live(&entry.id, Live::new(State::Idle));
+                book.set(&entry.id, links::Readiness::Off);
+                return;
+            };
+            match result {
+                Ok(remote) => {
+                    let remote = Arc::new(remote);
+                    let tools = remote.tools.clone();
+                    let command = remote.is_command();
+                    book.put_main(&entry.id, remote);
+                    book.put_live(&entry.id, Live { state: State::Ready, error: None, tools, at: Instant::now() });
+                    match book.state(&entry.id) {
+                        _ if !fresh.hook => {
+                            book.set(&entry.id, links::Readiness::Off);
+                            None
+                        }
+                        links::Readiness::Linked(link) if !command && link.alive() => Some(true),
+                        _ => {
+                            book.set(&entry.id, links::Readiness::Linking);
+                            Some(false)
+                        }
+                    }
                 }
-                let own = matches!(entry.transport, Transport::Http { .. }) && self.hook_link(&entry.id).is_some_and(|l| l.alive());
-                if !own {
-                    let stale = crate::state::lock(&self.0.hook_links).remove(&entry.id);
-                    drop(stale);
+                Err(Failure::NeedsAuth) => {
+                    book.put_live(&entry.id, Live { state: State::Auth, error: None, tools: Vec::new(), at: Instant::now() });
+                    None
                 }
-                self.set_live(&entry.id, Live { state: State::Ready, error: None, tools, at: Instant::now() });
-                if entry.hook && own {
-                    self.recheck(&entry.id);
-                } else if entry.hook {
-                    self.relink(&entry.id);
+                Err(Failure::AuthUnreadable) => {
+                    book.put_live(&entry.id, Live { state: State::Auth, error: Some(crate::t!("core.remote.credentials_unreadable")), tools: Vec::new(), at: Instant::now() });
+                    None
+                }
+                Err(Failure::Failed(message)) => {
+                    book.put_live(&entry.id, Live { state: State::Error, error: Some(message), tools: Vec::new(), at: Instant::now() });
+                    None
                 }
             }
-            Err(Failure::NeedsAuth) => self.set_live(&entry.id, Live { state: State::Auth, error: None, tools: Vec::new(), at: Instant::now() }),
-            Err(Failure::AuthUnreadable) => self.set_live(&entry.id, Live { state: State::Auth, error: Some(crate::t!("core.remote.credentials_unreadable")), tools: Vec::new(), at: Instant::now() }),
-            Err(Failure::Failed(message)) => self.set_live(&entry.id, Live { state: State::Error, error: Some(message), tools: Vec::new(), at: Instant::now() }),
+        };
+        #[cfg(test)]
+        if follow.is_some() {
+            self.pause(links::CONNECT_READY, &entry.id).await;
+        }
+        match follow {
+            Some(true) => self.recheck(&entry.id),
+            Some(false) => self.relink(&entry.id),
+            None => {}
         }
     }
 
@@ -622,40 +543,6 @@ impl Hub {
         }
     }
 
-    pub(crate) fn rebuild(&self, id: &str, broken: &Arc<Remote>) {
-        if !self.hook_link(id).is_some_and(|r| Arc::ptr_eq(&r, broken)) {
-            return;
-        }
-        let shared = self.remote(id).is_some_and(|r| Arc::ptr_eq(&r, broken));
-        if shared && broken.alive() {
-            return;
-        }
-        let gone = crate::state::lock(&self.0.hook_links).remove(id);
-        self.0.link_changed.notify_waiters();
-        if shared || broken.is_command() {
-            if shared {
-                self.drop_main(id);
-            }
-            if !self.remote(id).is_some_and(|r| r.alive()) {
-                self.set_live(id, Live { state: State::Error, error: Some(crate::t!("core.tools.reconnecting")), tools: Vec::new(), at: Instant::now().checked_sub(RETRY_AFTER).unwrap_or_else(Instant::now) });
-            }
-            drop(gone);
-            return;
-        }
-        drop(gone);
-        self.relink(id);
-    }
-
-    fn recheck(&self, id: &str) {
-        let Some(link) = self.hook_link(id) else { return };
-        let hub = self.clone();
-        tauri::async_runtime::spawn(async move {
-            link.check_protocol().await;
-            hub.0.link_changed.notify_waiters();
-            hub.changed();
-        });
-    }
-
     pub(crate) fn display_name(&self, profile: &str) -> Option<String> {
         fn name_in<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) -> Option<String> {
             let state = tauri::Manager::try_state::<crate::state::AppState>(app)?;
@@ -670,10 +557,17 @@ impl Hub {
     }
 
     fn spawn_connect(&self, data: &Arc<UserData>, entry: ServerEntry) {
+        let epoch = self.book().connecting(data, &entry);
+        if let Some(epoch) = epoch {
+            self.spawn_connected(data, entry, epoch);
+        }
+    }
+
+    fn spawn_connected(&self, data: &Arc<UserData>, entry: ServerEntry, epoch: u64) {
         let hub = self.clone();
         let data = Arc::clone(data);
         let cancelled = self.0.connecting.lock().map(|c| c.clone()).unwrap_or_default();
-        tauri::async_runtime::spawn(async move { hub.connect_cancellable(data, entry, cancelled).await });
+        tauri::async_runtime::spawn(async move { hub.connect_cancellable(data, entry, epoch, cancelled).await });
     }
 
     fn closed(&self, profile: &str) -> bool {
@@ -810,17 +704,6 @@ impl Hub {
             });
         }
         Ok(views)
-    }
-
-    fn hook_issue(&self, entry: &ServerEntry) -> Option<String> {
-        if !entry.hook || !entry.enabled || entry.builtin() || self.remote(&entry.id).is_none() {
-            return None;
-        }
-        match self.hook_link(&entry.id) {
-            Some(link) => hook::protocol_issue(Some(&link)),
-            None if crate::state::lock(&self.0.link_down).contains(&entry.id) => Some(crate::t!("core.tools.hook.link_down")),
-            None => None,
-        }
     }
 
     pub fn catalog(&self, data: &Arc<UserData>) -> Vec<Exposed> {
@@ -1189,8 +1072,7 @@ impl Hub {
                 let mut result = remote.call_with(&exposed.original, arguments, meta).await;
                 result.content.insert(0, Content::text(EXTERNAL_NOTE));
                 if !remote.alive() {
-                    self.drop_main(&id);
-                    self.set_live(&id, Live { state: State::Error, error: Some(crate::t!("core.tools.reconnecting")), tools: Vec::new(), at: Instant::now().checked_sub(RETRY_AFTER).unwrap_or_else(Instant::now) });
+                    self.main_lost(&id, &remote);
                 }
                 result
             }
@@ -1227,13 +1109,18 @@ impl Hub {
 
     pub fn save(&self, data: &Arc<UserData>, input: &ServerInput, now: i64) -> AppResult<ServerView> {
         self.bind(data);
-        let (entry, changed) = registry::upsert(data, input, now)?;
-        if changed {
-            self.drop_remote(&entry.id);
-            self.set_live(&entry.id, Live::new(State::Idle));
-        }
-        if entry.enabled && self.wants_connect(&entry, true) {
-            self.spawn_connect(data, entry.clone());
+        let (entry, epoch) = {
+            let mut book = self.book();
+            let (entry, changed) = registry::upsert(data, input, now)?;
+            if changed {
+                book.forget(&entry.id, links::Readiness::Off);
+                book.put_live(&entry.id, Live::new(State::Idle));
+            }
+            let epoch = if entry.enabled && self.wants_connect(&entry, true) { book.connecting(data, &entry) } else { None };
+            (entry, epoch)
+        };
+        if let Some(epoch) = epoch {
+            self.spawn_connected(data, entry.clone(), epoch);
         }
         self.views(data)?.into_iter().find(|v| v.id == entry.id).ok_or_else(|| AppError::Internal(crate::t!("core.tools.saved_server_missing")))
     }
@@ -1241,10 +1128,11 @@ impl Hub {
     pub fn delete(&self, data: &Arc<UserData>, id: &str) -> AppResult<()> {
         self.bind(data);
         self.cancel_login(id);
-        registry::remove(data, id)?;
-        self.drop_remote(id);
-        if let Ok(mut live) = self.0.live.lock() {
-            live.remove(id);
+        {
+            let mut book = self.book();
+            registry::remove(data, id)?;
+            book.forget(id, links::Readiness::Off);
+            book.remove_live(id);
         }
         let _ = std::fs::remove_file(Self::log_path(data, id));
         self.changed();
@@ -1253,13 +1141,23 @@ impl Hub {
 
     pub fn set_enabled(&self, data: &Arc<UserData>, id: &str, enabled: bool) -> AppResult<()> {
         self.bind(data);
-        let entry = registry::set_enabled(data, id, enabled)?;
         if !enabled {
             self.cancel_login(id);
-            self.drop_remote(id);
-            self.set_live(id, Live::new(State::Idle));
-        } else if self.wants_connect(&entry, true) {
-            self.spawn_connect(data, entry);
+        }
+        let (entry, epoch) = {
+            let mut book = self.book();
+            let entry = registry::set_enabled(data, id, enabled)?;
+            if !enabled {
+                book.forget(id, links::Readiness::Off);
+                book.put_live(id, Live::new(State::Idle));
+                (entry, None)
+            } else {
+                let epoch = if self.wants_connect(&entry, true) { book.connecting(data, &entry) } else { None };
+                (entry, epoch)
+            }
+        };
+        if let Some(epoch) = epoch {
+            self.spawn_connected(data, entry, epoch);
         }
         self.changed();
         Ok(())
@@ -1267,11 +1165,23 @@ impl Hub {
 
     pub async fn set_hook(&self, data: &Arc<UserData>, id: &str, on: bool) -> AppResult<()> {
         self.bind(data);
-        let entry = registry::set_hook(data, id, on)?;
-        let link = crate::state::lock(&self.0.hook_links).remove(id);
-        crate::state::lock(&self.0.link_down).remove(id);
-        drop(link);
-        if on && entry.enabled && !self.link_hooks(data, &entry).await {
+        let linking = {
+            let mut book = self.book();
+            let entry = registry::set_hook(data, id, on)?;
+            if on && entry.enabled && !entry.builtin() {
+                match book.state(id) {
+                    links::Readiness::Linked(link) if link.alive() => false,
+                    _ => {
+                        book.set(id, links::Readiness::Linking);
+                        true
+                    }
+                }
+            } else {
+                book.set(id, links::Readiness::Off);
+                false
+            }
+        };
+        if linking && self.try_link(id).await == links::Tried::Failed {
             self.relink(id);
         }
         self.changed();
@@ -1298,10 +1208,18 @@ impl Hub {
         if entry.builtin() {
             return Ok(());
         }
-        self.drop_main(id);
-        self.set_live(id, Live::new(State::Idle));
-        if entry.enabled {
-            self.spawn_connect(data, entry);
+        let epoch = {
+            let mut book = self.book();
+            book.take_main(id);
+            if entry.enabled {
+                book.connecting(data, &entry)
+            } else {
+                book.put_live(id, Live::new(State::Idle));
+                None
+            }
+        };
+        if let Some(epoch) = epoch {
+            self.spawn_connected(data, entry, epoch);
         }
         Ok(())
     }
@@ -1342,8 +1260,12 @@ impl Hub {
         if let Ok(mut logins) = self.0.logins.lock() {
             logins.insert(id.to_string(), token.clone());
         }
-        self.drop_remote(id);
-        self.set_live(id, Live::new(State::Authorizing));
+        {
+            let mut book = self.book();
+            let held = book.held(id);
+            book.forget(id, held);
+            book.put_live(id, Live::new(State::Authorizing));
+        }
         let started = match remote::login(url, Arc::clone(data), id, token.clone()).await {
             Ok(s) => s,
             Err(e) => {
@@ -1365,10 +1287,21 @@ impl Hub {
             }
             match outcome {
                 Ok(()) => {
-                    hub.set_live(&id, Live::new(State::Idle));
-                    if let Ok(entry) = registry::find(&data, &id) {
+                    let next = {
+                        let mut book = hub.book();
+                        book.bump(&id);
+                        book.take_auth(&id);
+                        match registry::find(&data, &id) {
+                            Ok(entry) => book.connecting(&data, &entry).map(|epoch| (entry, epoch)),
+                            Err(_) => {
+                                book.put_live(&id, Live::new(State::Idle));
+                                None
+                            }
+                        }
+                    };
+                    if let Some((entry, epoch)) = next {
                         let cancelled = hub.0.connecting.lock().map(|c| c.clone()).unwrap_or_default();
-                        hub.connect_cancellable(data, entry, cancelled).await;
+                        hub.connect_cancellable(data, entry, epoch, cancelled).await;
                     }
                 }
                 Err(message) => hub.set_live(&id, Live { state: State::Auth, error: Some(message), tools: Vec::new(), at: Instant::now() }),
@@ -1387,9 +1320,11 @@ impl Hub {
     pub fn logout(&self, data: &Arc<UserData>, id: &str) -> AppResult<()> {
         self.bind(data);
         self.cancel_login(id);
+        let mut book = self.book();
         registry::clear_oauth(data, id)?;
-        self.drop_remote(id);
-        self.set_live(id, Live::new(State::Auth));
+        let held = book.held(id);
+        book.forget(id, held);
+        book.put_live(id, Live::new(State::Auth));
         Ok(())
     }
 }

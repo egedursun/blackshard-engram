@@ -160,34 +160,36 @@ fn delivering() -> &'static Mutex<std::collections::HashSet<String>> {
     DELIVERING.get_or_init(Default::default)
 }
 
-async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, session: String) {
-    if !lock(delivering()).insert(session.clone()) {
-        return;
-    }
+async fn until_idle<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, session: &str) -> bool {
     let started = Instant::now();
     loop {
         if app.try_state::<AppState>().and_then(|s| s.runtime(&data.profile_id)).is_none() {
-            return;
+            return false;
         }
-        let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(&session)).unwrap_or(false);
+        let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(session)).unwrap_or(false);
         if !busy || started.elapsed() > Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64) {
-            break;
+            return true;
         }
         tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64)).await;
     }
-    let taken = data.conn().ok().and_then(|c| take_session_messages(&c, &session).ok()).unwrap_or_default();
-    lock(delivering()).remove(&session);
-    let Some(first) = taken.first() else { return };
+}
+
+fn by_origin<T>(items: Vec<T>, quiet: impl Fn(&T) -> bool) -> Vec<Vec<T>> {
+    let mut groups: Vec<(bool, Vec<T>)> = Vec::new();
+    for item in items {
+        let side = quiet(&item);
+        match groups.iter_mut().find(|(q, _)| *q == side) {
+            Some((_, group)) => group.push(item),
+            None => groups.push((side, vec![item])),
+        }
+    }
+    groups.into_iter().map(|(_, group)| group).collect()
+}
+
+async fn report_back<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, text: String, origin: Value, chain: Option<String>, via: crate::chat::Via) {
     let Some(state) = app.try_state::<AppState>() else { return };
-    let body = taken.iter().map(|m| format!("### {}\n{}", m.title, m.text)).collect::<Vec<_>>().join("\n\n");
-    let text = crate::t!("ai.agent.helper_messages", messages = body);
-    let mut titles: Vec<String> = taken.iter().map(|m| m.title.clone()).collect();
-    titles.dedup();
-    let origin = json!({ "kind": "helpers", "runId": first.run_id, "titles": titles, "messages": true });
-    let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &first.run_id));
-    let via = via_of_helper(&data, &first.run_id, first.index);
-    if let Some(wry) = crate::alerts::wry(&app) {
-        if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
+    if let Some(wry) = crate::alerts::wry(app) {
+        if crate::collective::incoming::wake(wry, data, session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
             return;
         }
     }
@@ -195,18 +197,50 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
         if state.runtime(&data.profile_id).is_none() {
             return;
         }
-        match crate::commands::chat::send_via(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone()), via.clone()).await {
+        match crate::commands::chat::send_via(app, &state, Arc::clone(data), session.to_string(), text.clone(), Vec::new(), None, Some(origin.clone()), via.clone()).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
         }
     }
 }
 
-fn via_of_helper(data: &UserData, run_id: &str, index: usize) -> crate::chat::Via {
+async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, session: String) {
+    if !lock(delivering()).insert(session.clone()) {
+        return;
+    }
+    if !until_idle(&app, &data, &session).await {
+        lock(delivering()).remove(&session);
+        return;
+    }
+    let taken = data.conn().ok().and_then(|c| take_session_messages(&c, &session).ok()).unwrap_or_default();
+    lock(delivering()).remove(&session);
+    let groups = by_origin(taken, |m| quiet_helper(&data, &m.run_id, m.index));
+    for (n, taken) in groups.into_iter().enumerate() {
+        if n > 0 && !until_idle(&app, &data, &session).await {
+            return;
+        }
+        let Some(first) = taken.first() else { continue };
+        let body = taken.iter().map(|m| format!("### {}\n{}", m.title, m.text)).collect::<Vec<_>>().join("\n\n");
+        let text = crate::t!("ai.agent.helper_messages", messages = body);
+        let mut titles: Vec<String> = taken.iter().map(|m| m.title.clone()).collect();
+        titles.dedup();
+        let origin = json!({ "kind": "helpers", "runId": first.run_id, "titles": titles, "messages": true });
+        let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &first.run_id));
+        let via = via_of_helper(&data, &first.run_id, first.index);
+        report_back(&app, &data, &session, text, origin, chain, via).await;
+    }
+}
+
+fn quiet_helper(data: &UserData, run_id: &str, index: usize) -> bool {
     let source: Option<String> = data.conn().ok().and_then(|c| c.query_row("SELECT origin_source FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64], |r| r.get(0)).ok()).flatten();
-    match source.as_deref() {
-        Some(crate::tools::hook::MCP_SOURCE) => crate::chat::Via::Mcp { lease: None },
-        _ => crate::chat::Via::App,
+    source.as_deref() == Some(crate::tools::hook::MCP_SOURCE)
+}
+
+fn via_of_helper(data: &UserData, run_id: &str, index: usize) -> crate::chat::Via {
+    if quiet_helper(data, run_id, index) {
+        crate::chat::Via::Mcp { lease: None }
+    } else {
+        crate::chat::Via::App
     }
 }
 
@@ -689,16 +723,8 @@ fn reports_json(views: &[HelperView]) -> Value {
 }
 
 async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, session: String, run_id: String) {
-    let started = Instant::now();
-    loop {
-        if app.try_state::<AppState>().and_then(|s| s.runtime(&data.profile_id)).is_none() {
-            return;
-        }
-        let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(&session)).unwrap_or(false);
-        if !busy || started.elapsed() > Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64) {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64)).await;
+    if !until_idle(&app, &data, &session).await {
+        return;
     }
     let views = {
         let Ok(conn) = data.conn() else { return };
@@ -710,33 +736,27 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         return;
     }
     let Some(state) = app.try_state::<AppState>() else { return };
-    let titles: Vec<String> = views.iter().map(|h| h.title.clone()).collect();
-    let body = views
-        .iter()
-        .map(|h| format!("### {} ({})\n{}", h.title, h.status, h.report.clone().unwrap_or_default()))
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    let text = crate::t!("ai.agent.helpers_done", reports = body);
-    let origin = json!({ "kind": "helpers", "runId": run_id, "titles": titles });
     if crate::alerts::unfocused(&app) {
         let name = crate::commands::common::persona_of(&state, &data.profile_id).map(|p| p.name).unwrap_or_default();
         crate::alerts::send(&app, &data.profile_id, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
     let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &run_id));
-    let via = via_of_helper(&data, &run_id, views[0].index);
-    if let Some(wry) = crate::alerts::wry(&app) {
-        if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
+    let groups = by_origin(views, |h| quiet_helper(&data, &run_id, h.index));
+    for (n, views) in groups.into_iter().enumerate() {
+        if n > 0 && !until_idle(&app, &data, &session).await {
             return;
         }
-    }
-    for _ in 0..crate::rules::LOCAL.helper_send_retries {
-        if state.runtime(&data.profile_id).is_none() {
-            return;
-        }
-        match crate::commands::chat::send_via(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone()), via.clone()).await {
-            Ok(_) => return,
-            Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
-        }
+        let Some(first) = views.first() else { continue };
+        let titles: Vec<String> = views.iter().map(|h| h.title.clone()).collect();
+        let body = views
+            .iter()
+            .map(|h| format!("### {} ({})\n{}", h.title, h.status, h.report.clone().unwrap_or_default()))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let text = crate::t!("ai.agent.helpers_done", reports = body);
+        let origin = json!({ "kind": "helpers", "runId": run_id, "titles": titles });
+        let via = via_of_helper(&data, &run_id, first.index);
+        report_back(&app, &data, &session, text, origin, chain.clone(), via).await;
     }
 }
 

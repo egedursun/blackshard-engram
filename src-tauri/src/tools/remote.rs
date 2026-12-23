@@ -56,15 +56,24 @@ pub struct Remote {
     resumes: bool,
 }
 
-async fn protocol_of(client: &RunningService<RoleClient, ()>, tools: &[Tool]) -> Option<u64> {
+async fn protocol_of(client: &RunningService<RoleClient, ()>, tools: &[Tool]) -> Result<Option<u64>, ()> {
     if !tools.iter().any(|t| t.name == super::hook::INFO) {
-        return None;
+        return Ok(None);
     }
-    let params: CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": super::hook::INFO, "arguments": {} })).ok()?;
-    let answer = tokio::time::timeout(HTTP_START, client.peer().call_tool(params)).await.ok()?.ok()?;
+    let params: CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": super::hook::INFO, "arguments": {} })).map_err(|_| ())?;
+    let answer = tokio::time::timeout(HTTP_START, client.peer().call_tool(params)).await.map_err(|_| ())?.map_err(|_| ())?;
+    if answer.is_error == Some(true) {
+        return Err(());
+    }
     let text: String = answer.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
-    let value: serde_json::Value = serde_json::from_str(text.trim()).ok().or(answer.structured_content)?;
-    value.get("protocol").and_then(|p| p.as_u64().or_else(|| p.as_f64().map(|f| f.trunc() as u64)).or_else(|| p.as_str().and_then(|s| s.split('.').next()).and_then(|m| m.trim().parse().ok())))
+    let Some(value) = serde_json::from_str::<serde_json::Value>(text.trim()).ok().or(answer.structured_content) else { return Ok(None) };
+    Ok(value.get("protocol").and_then(|p| p.as_u64().or_else(|| p.as_f64().map(|f| f.trunc() as u64)).or_else(|| p.as_str().and_then(|s| s.split('.').next()).and_then(|m| m.trim().parse().ok()))))
+}
+
+#[derive(Debug, Clone)]
+pub struct Miss {
+    pub sent: bool,
+    pub text: String,
 }
 
 #[derive(Debug, Clone)]
@@ -88,9 +97,15 @@ impl Remote {
         *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    pub async fn check_protocol(&self) {
-        let found = protocol_of(&self.client, &self.tools).await;
+    pub async fn check_protocol(&self) -> bool {
+        let Ok(found) = protocol_of(&self.client, &self.tools).await else { return false };
         *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = found;
+        true
+    }
+
+    #[cfg(test)]
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
     }
 
     #[cfg(test)]
@@ -103,7 +118,7 @@ impl Remote {
     }
 
     fn seen<T>(&self, answer: Result<T, rmcp::ServiceError>) -> Result<T, rmcp::ServiceError> {
-        if matches!(answer, Err(rmcp::ServiceError::TransportClosed)) {
+        if self.is_command() && matches!(answer, Err(rmcp::ServiceError::TransportClosed)) {
             self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         }
         answer
@@ -117,9 +132,16 @@ impl Remote {
         serde_json::from_value(body).map_err(|e| Box::new(CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))])))
     }
 
+    pub async fn call_hook(&self, name: &str, arguments: serde_json::Value) -> Result<CallToolResult, Miss> {
+        let params = Self::params(name, arguments, None).map_err(|e| Miss { sent: false, text: text_of(&e) })?;
+        if self.client.is_closed() {
+            return Err(Miss { sent: false, text: rmcp::ServiceError::TransportClosed.to_string() });
+        }
+        self.seen(self.client.peer().call_tool(params).await).map_err(|e| Miss { sent: !matches!(e, rmcp::ServiceError::TransportSend(_)), text: e.to_string() })
+    }
+
     pub async fn call_waiting(&self, name: &str, arguments: serde_json::Value) -> Result<CallToolResult, String> {
-        let params = Self::params(name, arguments, None).map_err(|e| text_of(&e))?;
-        self.seen(self.client.peer().call_tool(params).await).map_err(|e| e.to_string())
+        self.call_hook(name, arguments).await.map_err(|m| m.text)
     }
 
     pub async fn try_call(&self, name: &str, arguments: serde_json::Value) -> Result<CallToolResult, String> {
