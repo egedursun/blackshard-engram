@@ -767,6 +767,7 @@ mod tests {
             let ended = |reason: &str| lines(&[json!({ "type": "text", "data": "yarım" }), json!({ "type": "max_turns_reached" }), json!({ "type": "end", "stopReason": reason, "sessionId": "s" })]);
             let limit = FakeCli::new(&dir, "limit", "grok 2.0.25", &ended("max_turn_requests"), "Error: max turns reached\n", 1, false);
             let (outcome, seen) = turn(&limit, &dir, false).await;
+            assert_eq!(outcome.end, crate::chat::engine::End::StepLimit);
             assert!(!outcome.ok && outcome.error.unwrap().contains('7'), "the turn limit is named");
             assert!(matches!(seen.last(), Some(TurnEvent::TextBlock(t)) if t == "yarım"), "the text written before the limit is kept");
             assert!(!limit.args().iter().any(|a| a == "MCPTool(tools__*)"), "without a tool server only memory is allowed");

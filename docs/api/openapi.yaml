@@ -19479,6 +19479,7 @@ components:
           type: string
           enum:
             - pending
+            - cancelled
             - allowed
             - denied
       required:
@@ -19626,6 +19627,10 @@ components:
           type: boolean
         hook:
           type: boolean
+        hookIssue:
+          type:
+            - string
+            - "null"
         specterOff:
           type: boolean
         specterReason:

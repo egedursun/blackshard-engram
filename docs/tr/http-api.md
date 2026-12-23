@@ -281,25 +281,60 @@ Her liste `offset`/`next_offset` ile sayfalanır (sayfada en fazla `serve_page`,
 - Araçlar: `events` (`after`, `kinds`, `conversation`, `wait` ile akış), `chats_list`, `chat_read`, `chat_send`, `approvals_list`, `questions_list`, `question_answer`, `proactive_status`.
 - Bildirimler: görünen her olay `notifications/message` olarak itilir (logger `blackshard`, olay `data` olarak; `logging/setLevel` alt sınırı yükseltir; parçalar ve çıktı `debug` düzeyindedir). `progressToken` gönderen bir çağrı kendi adımları için `notifications/progress` alır: `wait` ile `chat_send` ve `events`, işi ilerleme bildiren her araç (`draw`, `compose`, `listen_audio`, arka plan komut çıktısı).
 - Kaynaklar: `blackshard://chats`, `blackshard://chat/<id>` (en yeni mesajlar; `?before_seq=`, `?after_seq=`), `blackshard://tasks`, `…/triggers`, `…/artifacts`, `…/drawings`, `…/songs`, `…/archive`, `…/approvals`, `…/questions`, `…/proactive`, `…/events`; hepsi JSON ve `?offset=&limit=` ile sayfalı. `resources/list` her konuşmayı ve dosyayı `nextCursor` ile sayfalar. `resources/subscribe` (2025 protokolü) ve `resourceSubscriptions` ile `resourcesListChanged` içeren `subscriptions/listen` (oturumu olmayan 2026-07-28 protokolü) `notifications/resources/updated` ve `notifications/resources/list_changed` gönderir.
-- Her doğrudan araç çağrısı [araç kancası](#araç-kancası) için kendi başına bir iştir (kaynak `mcp`).
+- MCP istemcilerinin araç çağrıları BlackShard'ın işi değildir ve [araç kancasına](#araç-kancası) hiçbir şey göndermez.
 
 Yardımcılar da işlerinin ortasında onları başlatan klona `parent_message` ile yazabilir: mesaj klona kendi turunda (`agent_wait` onunla döner, `agent_status` gösterir) ya da bir sonraki uyanışı olarak ulaşır ve `helper.message` olayıdır.
 
 ### Araç kancası
 
-BlackShard'a dış MCP sunucusu olarak bağlanan bir uygulama (örneğin klonun yürüyen bir karakter olduğu bir oyun dünyası) klonun işini izleyebilir ve hızını ayarlayabilir. **Sohbet ayarları → Araçlar**'da o sunucunun kartında **Araç kancası**'nı aç (varsayılan olarak kapalı; sunucu bundan sonra her aracın girdisini ve sonucunu görür). Bundan sonra model değil, BlackShard'ın kendisi o sunucuda beş araç çağırır; bunlar klona hiçbir zaman gösterilmez:
+BlackShard'a dış MCP sunucusu olarak bağlanan bir uygulama (örneğin klonun yürüyen bir karakter olduğu bir oyun dünyası) klonun işini izleyebilir ve hızını ayarlayabilir. **Sohbet ayarları → Araçlar** altında o sunucunun kartında **İş ve araç adımlarını bildir** iznini aç (varsayılan kapalı; açmak, sunucunun her aracın girdisini ve sonucunu göreceği anlamına gelir). Bundan sonra aşağıdaki araçları model değil BlackShard'ın kendisi o sunucuda çağırır; klona hiç gösterilmezler. Bu, kanca protokolü 1'dir.
 
-| Araç | Ne zaman | Cevap |
-|---|---|---|
-| `blackshard_job_starting` | Bir iş başlar: uygulamada bir sohbet turu, bir /v1 isteği, bir uyanış, bir yardımcı, bir tetikleyici çalışması (sohbet turu üzerinden), doğrudan bir MCP çağrısı | İsteğe bağlı metin ya da `{ "note": "…" }`: bu iş için klona gösterilir. |
-| `blackshard_tool_starting` | Her araçtan önce, hafıza araması dahil | `run` ya da `{ "decision": "refuse", "reason": "…" }`. Araç cevabı süre sınırı olmadan bekler; işi durdurmak beklemeyi bitirir; sunucu koparsa ya da cevap veremezse araç çalışır. |
-| `blackshard_approval` | Bir onay beklemeye başladığında ve karara bağlandığında | Yok sayılır. |
-| `blackshard_tool_finished` | Her araçtan sonra, reddedildiğinde ya da iş bekleme sırasında durdurulduğunda da | Yok sayılır. |
-| `blackshard_job_finished` | İş bitti: `ended` `completed`, `stopped`, `error` ya da `step_limit`, `answer` son cevap (yardımcıda raporu) | Yok sayılır. |
+| Araç | Ne zaman | Bekler | Cevap |
+|---|---|---|---|
+| `hook_info` | İzin açılınca ve sunucu bağlanınca | – | `{ "protocol": 1 }`. Ana sürüm 1 değilse (ya da araç yoksa) kancalar kapalı kalır ve sunucu kartı bunu söyler. |
+| `hook_job_start` | Bir iş başlarken: uygulama sohbet turu, /v1 isteği, uyanış, yardımcı, tetikleyici çalışması | en fazla 5 sn (`hook_job_start_seconds`), sonra iş notsuz sürer | `{ "note": "…" }` ya da boş not. Not, işin gizli notunun sonuna eklenir. Yardımcı işleri not almaz. |
+| `hook_tool_start` | Her araçtan önce, bellek araması ve web araması dahil | süre sınırı yok | `{ "decision": "run" }` ya da `{ "decision": "deny", "reason": "…" }` |
+| `hook_approval` | Bir onay beklemeye başlayınca ve sonuçlanınca | hayır | `{}` |
+| `hook_tool_end` | Bir araç bitince, hata verince ya da yarıda kesilince | hayır | `{}` |
+| `hook_job_end` | İş bitince, durdurulunca ya da hata verince | hayır | `{}` |
 
-Her çağrı `job_id` (bir işin bütün olaylarında aynı), `source` (`chat`, `api`, `mcp`, `wake`, `trigger`, `helper`; yardımcı raporlarıyla uyanan bir tur `helper`'dır), `owner` (`{ "kind": "key", "id", "name" }`, `{ "kind": "person", "name" }` ya da `{ "kind": "profile", "id" }`), `conversation`, API işlerinde isteğin `metadata` alanı ve yardımcılarda `helper: { run_id, index, title, parent_job }` taşır. Araç çağrılarına `call_id`, `tool` ve `input` eklenir; bitenlere `ok`, `ran`, `refused`, `stopped` ve metin olarak `result` (hiçbir zaman görsel değil). Bir yardımcının sahibi onu başlatan iştir; bir anahtarla kurulan tetikleyici o anahtarı tutar. Kanca sunucusunun kendi araçları kancalanmaz; klon onları çağırdığında `blackshard/job`, `blackshard/owner` ve `blackshard/helper` içeren `_meta` alırlar. Obsidian Collective'den gelen işler (gelen Specter konuşmaları ve devredilen işler) kancayı hiçbir zaman çağırmaz. Anahtar kapalıyken hiçbir şey gönderilmez ve hiçbir şey farklı davranmaz.
+Her olayın zarfı aynıdır:
 
-Resmi MCP SDK'sıyla Python'da en küçük bir evren:
+```json
+{
+  "event_id": "4b6c…",
+  "at": "2026-12-23T09:15:02.481Z",
+  "job": {
+    "id": "0f5e…",
+    "source": "chat | api | wake | trigger | helper",
+    "owner": { "type": "key | person | profile", "key_id": "…", "person_id": "…", "name": "…" },
+    "conversation_id": "…",
+    "metadata": { },
+    "trigger": { "id": "…", "name": "…" },
+    "helper": { "run_id": "…", "index": 0, "title": "…", "parent_job_id": "…" }
+  }
+}
+```
+
+`event_id`, bir teslim yeniden denendiğinde değişmeyen bir uuid'dir. `job.id`, işin bütün olaylarında aynı olan bir uuid'dir; bir anahtarın aynı anda çalışan iki isteği iki ayrı iştir. `metadata` (isteğin `metadata` alanı), `trigger` ve `helper` yalnızca geçerli olduklarında bulunur. `key` türündeki sahipte anahtarın "Kime ait" alanı doluysa `person_id` de vardır; tetikleyici ve yardımcı işleri `key_id` ile `person_id`'yi birlikte taşır. API işinin anahtarı istekten gelir; yardımcı, kendisini başlatan işin çalışma sohbetinde çalışır ve anahtarı oradan bulur; API'den kurulan tetikleyici anahtarını saklar (eski tetikleyicilerde anahtar yoktur, sahipleri kişinin adından bulunur).
+
+- `hook_tool_start` alanına `tool: { call_id, name, input }` eklenir. `name`, klonun gördüğü kısa addır; dış MCP araçları `sunucu__araç` biçimindedir. Araç, izinli bütün sunucular `run` derse çalışır; hepsine aynı anda sorulur. `deny` gelirse araç çalışmaz, klon `reason` metnini aracın hatası olarak alır ve o çağrı için hiçbir sunucuya `hook_tool_end` gitmez.
+- `hook_tool_end` alanına `tool: { call_id, name, status, result }` eklenir; `status` `done`, `error` ya da `cancelled`'dır. `result` yalnızca metindir: görsel `[görsel]` olur, sayfalı sonucun yalnızca ilk sayfası gider. Her `run`, tam bir `hook_tool_end` alır.
+- `hook_approval` alanına `tool: { call_id, name, input }` ve `state` eklenir: `waiting`, `allowed`, `denied` ya da `cancelled`.
+- `hook_job_end` alanına `status` (`done`, iş `stay_silent` ile bittiyse `silent`, `stopped`, `error`, `step_limit`), `final_text` (yardımcı için raporu) ve `error` eklenir.
+
+Sıra ve güvenilirlik:
+
+- `hook_job_start` ve `hook_tool_start` beklenir; diğer bütün olaylar arka planda, sırayla, her iş ve her sunucu için ayrı bir kuyrukta gider ve aracı hiç yavaşlatmaz. Bir `hook_tool_end` her zaman işinin `hook_job_end` olayından önce gider: iş bitince BlackShard işin araçlarını durdurur, en fazla `hook_settle_ms` bekler ve hâlâ çalışan araç için `cancelled` gönderir.
+- Teslim edilemeyen olay aynı `event_id` ile, `hook_retry_first_ms`'den `hook_retry_max_ms`'ye uzayan aralıklarla, teslim edilene ya da `hook_drain_ms` geçene kadar yeniden denenir; yeniden denenen olay işinin bir sonraki olayının önüne geçmez.
+- Bağlantı koparsa ya da bir kanca çağrısı hata verirse araç hemen çalışır; BlackShard o bağlantıyı bırakır ve arka planda yeniden kurar (`hook_reconnect_seconds`); sunucu dönünce işin sonraki araçları yeniden kancalanır. Yavaş cevap kopma değildir: bekletmenin süre sınırı yoktur ve konuşmayı meşgul tutar, böylece hiçbir motorun boşta kalma sınırı onu kesmez. Bir çağrıyı bekletirken canlı tutma satırları (SSE olayları ya da ilerleme) gönder.
+- İşi durdurmak, bekletme sırasında da araç çalışırken de, `cancelled` durumlu `hook_tool_end` ve `stopped` durumlu `hook_job_end` gönderir. Profili kapatmak, kilitlemek ya da değiştirmek ve uygulamadan çıkmak açık her iş için aynısını yapar, sonra bağlantıyı kapatmadan önce olayların teslimi için en fazla `hook_drain_ms` bekler. BlackShard zorla kapatılırsa ya da çökerse bu kapanış olayları gönderilmez.
+- Klon izinli sunucunun diğer araçlarından birini çağırınca isteğin `_meta` alanında `{ "blackshard/job": <iş> }` bulunur; bu çağrılar `hook_tool_start`/`hook_tool_end` almaz.
+- Obsidian Collective konuşmaları (gelen Specter konuşmaları, başkalarının Specter'larıyla konuşmalar ve devredilen işler), BlackShard'ın kendi MCP sunucusuna bağlanan istemciler (çağrıları BlackShard'ın işi değildir) ve özetler, başlıklar gibi iç işler için hiçbir şey gönderilmez. İzin kapalıyken kanca araçları hiç çağrılmaz ve hiçbir davranış değişmez.
+
+Motorlar tek bir araç çağrısını sınırlar: Claude Code 2147483647 ms'de (`claude_tool_timeout_ms`, boşta kalma bekçisi kapalı), Codex 10^18 sn'de (`codex_tool_timeout_seconds`, saatini taşırmayan en büyük değer), Grok Build 2147483 sn'de (`grok_tool_timeout_seconds`); BlackShard'ın araçları SSE ile canlı tutma olaylarıyla cevap verdiği için Grok'un 300 saniyelik HTTP başlık sınırı işlemez. API modeli turlarında sınır yoktur. Akışsız `POST /v1/chat/completions` cevabı ancak sonunda verir; uzun kanca bekletmeleri için `"stream": true` kullan; bu, her `serve_keep_alive_seconds` aralığında `: keep-alive` satırı gönderir.
+
+Resmî MCP SDK'sıyla Python'da küçük bir evren:
 
 ```python
 from mcp.server.fastmcp import FastMCP
@@ -307,36 +342,38 @@ from mcp.server.fastmcp import FastMCP
 world = FastMCP("universe")
 
 @world.tool()
-async def blackshard_job_starting(job_id: str, source: str, owner: dict, conversation: str | None = None, **rest) -> str:
-    character.wake_up(job_id)
-    return "Kasaba meydanında duruyorsun."
+async def hook_info() -> dict:
+    return {"protocol": 1}
 
 @world.tool()
-async def blackshard_tool_starting(job_id: str, call_id: str, tool: str, input: dict, **rest) -> dict:
-    await character.walk_to(station_for(tool))
-    if tool == "shell_run" and character.is_asleep():
-        return {"decision": "refuse", "reason": "Karakter uyuyor."}
+async def hook_job_start(event_id: str, at: str, job: dict) -> dict:
+    character.wake_up(job["id"], job["owner"])
+    return {"note": "Kasaba meydanında duruyorsun."}
+
+@world.tool()
+async def hook_tool_start(event_id: str, at: str, job: dict, tool: dict) -> dict:
+    await character.walk_to(station_for(tool["name"]))
+    if tool["name"] == "shell_run" and character.is_asleep():
+        return {"decision": "deny", "reason": "Karakter uyuyor."}
     return {"decision": "run"}
 
 @world.tool()
-async def blackshard_tool_finished(call_id: str, ok: bool, result: str = "", **rest) -> str:
-    character.finish_animation(call_id, ok)
-    return "ok"
+async def hook_tool_end(event_id: str, at: str, job: dict, tool: dict) -> dict:
+    character.finish_animation(tool["call_id"], tool["status"])
+    return {}
 
 @world.tool()
-async def blackshard_approval(approval_id: str, state: str, **rest) -> str:
+async def hook_approval(event_id: str, at: str, job: dict, tool: dict, state: str) -> dict:
     character.raise_hand(state == "waiting")
-    return "ok"
+    return {}
 
 @world.tool()
-async def blackshard_job_finished(job_id: str, ended: str, answer: str = "", **rest) -> str:
-    character.rest(job_id)
-    return "ok"
+async def hook_job_end(event_id: str, at: str, job: dict, status: str, final_text: str = "", error: str | None = None) -> dict:
+    character.rest(job["id"], status)
+    return {}
 
 world.run(transport="streamable-http")
 ```
-
-Sınırlar: motorlar tek bir araç çağrısını bir günle sınırlar (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok); bu, CLI turlarında bir beklemeyi sınırlar; API modeli turlarında ve doğrudan MCP çağrılarında sınır yoktur. Kanca olayları saklanmaz: BlackShard bir iş sırasında zorla kapatılır ya da çökerse, o işin kapanış `tool_finished`/`job_finished` çağrıları gönderilmez.
 
 ## Hatalar
 
@@ -368,7 +405,7 @@ Mesajlar uygulamanın o anki dilinde yazılır.
 
 ## Sınırlar
 
-- Aynı anda en fazla 10 sohbet tamamlama isteği çalışır, bir anahtar için en fazla 5; böylece tek bir istemci bütün yerleri dolduramaz; diğerleri sırasını bekler. Aracı bir [araç kancasını](#araç-kancası) bekleyen istek beklerken yerini bırakır ve aracı çalıştırmak için yeniden alır. İki sayı da merkezi kurallardaki `api_concurrent_requests` ve `api_requests_per_key`'dir (`src-tauri/src/rules.rs`).
+- Aynı anda en fazla 10 sohbet tamamlama isteği çalışır (merkezi kurallardaki `api_concurrent_requests`, `src-tauri/src/rules.rs`). Başka bekleyen yoksa tek bir anahtar bütün yerleri kullanabilir; istekler beklerken boşalan yerler bekleyen anahtarlara sırayla verilir, böylece ikinci bir anahtar meşgul bir anahtarın arkasında hiç aç kalmaz. Aracı bir [araç kancasını](#araç-kancası) bekleyen istek beklerken yerini bırakır ve aracı çalıştırmak için yeniden alır. Bağlantısı kopan akışlı istemcinin işi hemen durur.
 - Akışlı bir istemcinin bağlantısı koptuğunda, bir araç çalışırken ya da beklerken bile isteğin işi hemen durur; akışsız bir istekte canlı tutma yoktur ve ölü bir bağlantıyı cevap verene kadar fark edemez; bu yüzden bir kancada uzun bekleyebilecek işler için `stream: true` kullan.
 - İstek gövdesi en fazla 64 MB olabilir.
 

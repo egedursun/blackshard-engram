@@ -596,6 +596,7 @@ mod tests {
             let cli = FakeCli::new(&dir, "codex", "codex-cli 1.0.0", &lines(&events), "", 0, false);
             let (outcome, seen) = turn(&cli, &dir, Some("ana"), 10).await;
             assert!(outcome.ok, "{:?}", outcome.error);
+            assert_eq!(outcome.end, crate::chat::engine::End::Completed);
             assert_eq!(outcome.session.as_deref(), Some("iplik-1"));
             assert_eq!((outcome.usage.as_ref().unwrap()["inputTokens"].as_u64(), outcome.usage.as_ref().unwrap()["turns"].as_u64()), (Some(20), Some(2)));
             assert!(seen.iter().any(|e| matches!(e, TurnEvent::ToolUse { name, input, .. } if name == "mcp__memory__memory_search" && input["q"] == "deniz")));
@@ -694,6 +695,7 @@ mod tests {
             let call = |id: &str| json!({ "type": "item.started", "item": { "type": "mcp_tool_call", "id": id, "tool": "t", "arguments": {} } });
             let busy = FakeCli::new(&dir, "busy", "1", &lines(&[call("a"), call("b"), call("c")]), "", 0, true);
             let (outcome, _) = turn(&busy, &dir, None, 2).await;
+            assert_eq!(outcome.end, crate::chat::engine::End::StepLimit);
             assert!(!outcome.ok && outcome.error.unwrap().contains('2'), "the step limit ends the turn");
             let failed = FakeCli::new(&dir, "failed", "1", &lines(&[json!({ "type": "error", "message": "stream disconnected" }), json!({ "type": "turn.failed", "error": { "message": "401 Unauthorized" } })]), "", 1, false);
             assert!(turn(&failed, &dir, None, 5).await.0.needs_login());

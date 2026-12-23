@@ -593,6 +593,7 @@ mod tests {
             assert!(!login.args().contains(&"--plugin-dir".to_string()), "an old CLI gets no guard plugin it can't read");
             let limit = crate::testing::FakeCli::new(&dir, "limit", "2.0.0", &crate::testing::lines(&[json!({ "type": "result", "subtype": "error_max_turns", "is_error": true })]), "", 0, false);
             let (outcome, _) = turn(&limit, &dir, None).await;
+            assert_eq!(outcome.end, crate::chat::engine::End::StepLimit, "the engine names the end, no text is matched");
             assert!(outcome.error.unwrap().contains('7'), "the turn limit is named");
             let model = crate::testing::FakeCli::new(&dir, "model", "2.0.0", &result("error", "model not found: claude-x"), "", 1, false);
             assert_eq!(turn(&model, &dir, None).await.0.issue, Some(Issue::Model));

@@ -1469,6 +1469,8 @@ mod integration {
                 MockModel::tool("a3", crate::agent::triggers::CREATE, json!({ "name": "Sabah limanı", "kind": "cron", "cron": "0 9 * * *", "prompt": "Limana bak" })),
                 MockModel::text(&["Bitti."]),
                 MockModel::text(&["Tetik çalıştı."]),
+                MockModel::tool("w1", crate::agent::conversation::SILENT, json!({ "reason": "Daha yeni konuştuk." })),
+                MockModel::text(&[]),
             ],
             "Başlık",
         )
@@ -1498,6 +1500,10 @@ mod integration {
         drop(conn);
         crate::agent::triggers::fire(s.t.handle(), &s.t.state(), &data, &trigger.id, None, "manual", None).await;
         let fired = until("the trigger's job starts", || universe.called(JOB_START).into_iter().find(|j| j["job"]["source"] == "trigger")).await;
+        crate::agent::proactive::test_memory::ready_after(&s.profile(), 0);
+        crate::agent::proactive::run(s.t.handle(), &data).await;
+        let wake = until("the wake-up's job ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["source"] == "wake")).await;
+        assert_eq!((wake["job"]["owner"]["type"].as_str(), wake["status"].as_str()), (Some("profile"), Some("silent")), "a wake-up that stays silent ends as silent: {wake}");
         assert_eq!((fired["job"]["owner"]["type"].as_str(), fired["job"]["owner"]["key_id"].as_str(), fired["job"]["metadata"]["scene"].as_str(), fired["job"]["trigger"]["id"].as_str(), fired["job"]["trigger"]["name"].as_str()), (Some("key"), Some(key.as_str()), Some("liman"), Some(trigger.id.as_str()), Some("Sabah limanı")), "a trigger set from the API carries the key: {fired}");
     }
 
@@ -1620,6 +1626,24 @@ mod integration {
         universe.release();
         assert_ne!(call.await.unwrap().is_error, Some(true));
         assert!(lease.holds(), "the request takes its slot back to run the tool");
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_codex_built_in_that_cannot_be_turned_off_is_still_reported_to_the_universe() {
+        let t = TestApp::new("surface-hook-builtin");
+        let data = t.data();
+        let (universe, _, _) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Yerleşik", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let scope = crate::tools::running::chat_scope(&session);
+        assert!(crate::chat::codex::is_builtin("codex_list_mcp_resources"));
+        crate::tools::hook::observed_start(&t.profile, Some(&scope), "yerlesik-1", &crate::tools::hook::Seen { tool: "codex_list_mcp_resources".into(), input: json!({}) });
+        crate::tools::hook::observed_end("yerlesik-1", true, "{}");
+        let start = until("the built-in is told", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["name"] == "codex_list_mcp_resources")).await;
+        let end = until("and its end", || universe.called(TOOL_END).into_iter().find(|c| c["tool"]["call_id"] == start["tool"]["call_id"])).await;
+        assert_eq!((end["tool"]["status"].as_str(), end["job"]["id"].clone()), (Some("done"), start["job"]["id"].clone()));
         drop(job);
     }
 }

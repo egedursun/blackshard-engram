@@ -281,23 +281,58 @@ Every list pages with `offset`/`next_offset` (at most `serve_page`, 200, per pag
 - Tools: `events` (the feed with `after`, `kinds`, `conversation`, `wait`), `chats_list`, `chat_read`, `chat_send`, `approvals_list`, `questions_list`, `question_answer`, `proactive_status`.
 - Notifications: every visible event is pushed as `notifications/message` (logger `blackshard`, the event as `data`; `logging/setLevel` raises the floor; deltas and output are `debug`). A call that sends a `progressToken` gets `notifications/progress` for its own steps: `chat_send` and `events` with `wait`, and any tool whose work reports progress (`draw`, `compose`, `listen_audio`, background command output).
 - Resources: `blackshard://chats`, `blackshard://chat/<id>` (newest messages; `?before_seq=`, `?after_seq=`), `blackshard://tasks`, `…/triggers`, `…/artifacts`, `…/drawings`, `…/songs`, `…/archive`, `…/approvals`, `…/questions`, `…/proactive`, `…/events`, all JSON and paged with `?offset=&limit=`. `resources/list` pages through every conversation and file with `nextCursor`. `resources/subscribe` (2025 protocol) and `subscriptions/listen` with `resourceSubscriptions` and `resourcesListChanged` (2026-07-28 protocol, which has no sessions) send `notifications/resources/updated` and `notifications/resources/list_changed`.
-- Every direct tool call is a job of its own (source `mcp`) for the [tool hook](#tool-hook).
+- Tool calls made by MCP clients are not BlackShard's jobs and send nothing to a [tool hook](#tool-hook).
 
 Helpers can also write to the clone that started them in the middle of their work with `parent_message`: the message reaches the clone in its turn (`agent_wait` returns with it, `agent_status` shows it) or as its next wake, and it is the `helper.message` event.
 
 ### Tool hook
 
-An app connected to BlackShard as an outside MCP server (for example a game world where the clone is a walking character) can follow and pace the clone's work. Turn on **Tool hook** on that server's card under **Chat settings → Tools** (off by default; the server then sees every tool's input and result). BlackShard itself, not the model, then calls five tools on that server; they are never shown to the clone:
+An app connected to BlackShard as an outside MCP server (for example a game world where the clone is a walking character) can follow and pace the clone's work. Turn on **Report job and tool steps** on that server's card under **Chat settings → Tools** (off by default; turning it on means the server sees every tool's input and result). BlackShard itself, not the model, then calls the tools below on that server; they are never shown to the clone. This is hook protocol 1.
 
-| Tool | When | Answer |
-|---|---|---|
-| `blackshard_job_starting` | A job starts: an app chat turn, a /v1 request, a wake-up, a helper, a trigger run (through its chat turn), a direct MCP call | Optional text, or `{ "note": "…" }`: shown to the clone for this job. |
-| `blackshard_tool_starting` | Before every tool, memory search included | `run`, or `{ "decision": "refuse", "reason": "…" }`. The tool waits for the answer with no time limit; stopping the job ends the wait; if the server disconnects or can't answer, the tool runs. |
-| `blackshard_approval` | An approval starts waiting and is decided | Ignored. |
-| `blackshard_tool_finished` | After every tool, also when it was refused or the job stopped during the wait | Ignored. |
-| `blackshard_job_finished` | The job ended: `ended` is `completed`, `stopped`, `error` or `step_limit`, `answer` the final answer (a helper's report) | Ignored. |
+| Tool | When | Waits | Answer |
+|---|---|---|---|
+| `hook_info` | When the permission is turned on and when the server connects | – | `{ "protocol": 1 }`. If the major version is not 1 (or the tool is missing), hooks stay off and the server card says so. |
+| `hook_job_start` | A job starts: an app chat turn, a /v1 request, a wake-up, a helper, a trigger run | at most 5 s (`hook_job_start_seconds`), then the job goes on without a note | `{ "note": "…" }` or an empty note. The note is added at the end of the job's hidden note. Helper jobs get no note. |
+| `hook_tool_start` | Before every tool, memory search and web search included | no time limit | `{ "decision": "run" }` or `{ "decision": "deny", "reason": "…" }` |
+| `hook_approval` | An approval starts waiting and when it is settled | no | `{}` |
+| `hook_tool_end` | A tool ends, errors or is cut off | no | `{}` |
+| `hook_job_end` | The job ends, is stopped or errors | no | `{}` |
 
-Every call carries `job_id` (the same for all events of a job), `source` (`chat`, `api`, `mcp`, `wake`, `trigger`, `helper`; a turn woken by helper reports is `helper`), `owner` (`{ "kind": "key", "id", "name" }`, `{ "kind": "person", "name" }` or `{ "kind": "profile", "id" }`), `conversation`, the request's `metadata` for API jobs and, for helpers, `helper: { run_id, index, title, parent_job }`. Tool calls add `call_id`, `tool` and `input`; finished calls add `ok`, `ran`, `refused`, `stopped` and the text `result` (never images). A helper's owner is the job that started it; a trigger made through a key keeps that key. The hook server's own tools are not hooked; when the clone calls them they receive `_meta` with `blackshard/job`, `blackshard/owner` and `blackshard/helper`. Jobs coming from Obsidian Collective (incoming Specter conversations and delegated work) never call the hook. With the switch off nothing is sent and nothing behaves differently.
+Every event has the same envelope:
+
+```json
+{
+  "event_id": "4b6c…",
+  "at": "2026-12-23T09:15:02.481Z",
+  "job": {
+    "id": "0f5e…",
+    "source": "chat | api | wake | trigger | helper",
+    "owner": { "type": "key | person | profile", "key_id": "…", "person_id": "…", "name": "…" },
+    "conversation_id": "…",
+    "metadata": { },
+    "trigger": { "id": "…", "name": "…" },
+    "helper": { "run_id": "…", "index": 0, "title": "…", "parent_job_id": "…" }
+  }
+}
+```
+
+`event_id` is a uuid that stays the same when a delivery is retried. `job.id` is a uuid shared by every event of the job; two requests of one key that run at once are two jobs. `metadata` (the request's `metadata`), `trigger` and `helper` appear only when they apply. An owner of type `key` also has `person_id` when the key's "Belongs to" is set; trigger and helper jobs carry `key_id` and `person_id` together. An API job's key comes from the request; a helper runs in its starting job's work chat and finds the key from it; a trigger set from the API stores its key (older triggers have none and their owner comes from the person's name).
+
+- `hook_tool_start` adds `tool: { call_id, name, input }`. `name` is the short name the clone sees; outside MCP tools are `server__tool`. The tool runs only when every permitted server says `run`; all are asked at once. On `deny` the tool does not run, the clone gets `reason` as the tool's error, and no server gets a `hook_tool_end` for that call.
+- `hook_tool_end` adds `tool: { call_id, name, status, result }` with `status` `done`, `error` or `cancelled`. `result` is text only: an image is `[görsel]`, and a result that comes in pages sends only its first page. Every `run` gets exactly one `hook_tool_end`.
+- `hook_approval` adds `tool: { call_id, name, input }` and `state`: `waiting`, `allowed`, `denied` or `cancelled`.
+- `hook_job_end` adds `status` (`done`, `silent` when the job ended with `stay_silent`, `stopped`, `error`, `step_limit`), `final_text` (a helper's report) and `error`.
+
+Order and reliability:
+
+- `hook_job_start` and `hook_tool_start` are waited for; every other event goes in the background, in order, on a queue of its own for each job and each server, and never slows a tool. A `hook_tool_end` is always sent before its job's `hook_job_end`: when a job ends, BlackShard stops the job's tools, waits for them at most `hook_settle_ms` and sends `cancelled` for any still running.
+- A delivery that fails is retried with the same `event_id`, with a backoff from `hook_retry_first_ms` to `hook_retry_max_ms`, until it is delivered or `hook_drain_ms` has passed; a retried event never overtakes the next one of its job.
+- If the connection drops or a hook call errors, the tool runs at once, and BlackShard drops that connection and builds it again in the background (`hook_reconnect_seconds`); the job's next tools are hooked again once the server is back. A slow answer is not a drop: the hold has no time limit and keeps the conversation busy, so no engine idle limit cuts it. Send keep-alive lines (SSE events or progress) while you hold a call.
+- Stopping the job, during the hold or while the tool runs, sends `hook_tool_end` with `cancelled` and `hook_job_end` with `stopped`. Closing, locking or switching the profile and quitting the app do the same for every open job, then wait at most `hook_drain_ms` for the events to be delivered before the connection is closed. If BlackShard is killed or crashes, these closing events are not sent.
+- When the clone calls one of the permitted server's other tools, the request's `_meta` carries `{ "blackshard/job": <job> }`; those calls get no `hook_tool_start`/`hook_tool_end`.
+- Nothing is sent for Obsidian Collective conversations (incoming Specter conversations, conversations with others' Specters and delegated work), for clients connected to BlackShard's own MCP server (their calls are not BlackShard's jobs), or for internal work such as summaries and titles. With the permission off, the hook tools are never called and nothing behaves differently.
+
+The engines cap a single tool call: Claude Code at 2147483647 ms (`claude_tool_timeout_ms`, its idle watchdog turned off), Codex at 10^18 s (`codex_tool_timeout_seconds`, the largest value that cannot overflow its clock) and Grok Build at 2147483 s (`grok_tool_timeout_seconds`); BlackShard's tools answer over SSE with keep-alive events, so Grok's 300-second HTTP header limit does not apply. API-model turns have no cap. A non-streaming `POST /v1/chat/completions` answers only at the end; for long hook holds use `"stream": true`, which sends `: keep-alive` lines every `serve_keep_alive_seconds`.
 
 A minimal universe in Python with the official MCP SDK:
 
@@ -307,36 +342,38 @@ from mcp.server.fastmcp import FastMCP
 world = FastMCP("universe")
 
 @world.tool()
-async def blackshard_job_starting(job_id: str, source: str, owner: dict, conversation: str | None = None, **rest) -> str:
-    character.wake_up(job_id)
-    return "You are standing in the town square."
+async def hook_info() -> dict:
+    return {"protocol": 1}
 
 @world.tool()
-async def blackshard_tool_starting(job_id: str, call_id: str, tool: str, input: dict, **rest) -> dict:
-    await character.walk_to(station_for(tool))
-    if tool == "shell_run" and character.is_asleep():
-        return {"decision": "refuse", "reason": "The character is asleep."}
+async def hook_job_start(event_id: str, at: str, job: dict) -> dict:
+    character.wake_up(job["id"], job["owner"])
+    return {"note": "You are standing in the town square."}
+
+@world.tool()
+async def hook_tool_start(event_id: str, at: str, job: dict, tool: dict) -> dict:
+    await character.walk_to(station_for(tool["name"]))
+    if tool["name"] == "shell_run" and character.is_asleep():
+        return {"decision": "deny", "reason": "The character is asleep."}
     return {"decision": "run"}
 
 @world.tool()
-async def blackshard_tool_finished(call_id: str, ok: bool, result: str = "", **rest) -> str:
-    character.finish_animation(call_id, ok)
-    return "ok"
+async def hook_tool_end(event_id: str, at: str, job: dict, tool: dict) -> dict:
+    character.finish_animation(tool["call_id"], tool["status"])
+    return {}
 
 @world.tool()
-async def blackshard_approval(approval_id: str, state: str, **rest) -> str:
+async def hook_approval(event_id: str, at: str, job: dict, tool: dict, state: str) -> dict:
     character.raise_hand(state == "waiting")
-    return "ok"
+    return {}
 
 @world.tool()
-async def blackshard_job_finished(job_id: str, ended: str, answer: str = "", **rest) -> str:
-    character.rest(job_id)
-    return "ok"
+async def hook_job_end(event_id: str, at: str, job: dict, status: str, final_text: str = "", error: str | None = None) -> dict:
+    character.rest(job["id"], status)
+    return {}
 
 world.run(transport="streamable-http")
 ```
-
-Limits: the engines cap a single tool call at a day (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok), which bounds a hold in CLI turns; API-model turns and direct MCP calls have no cap. Hook events are not stored: if BlackShard is killed or crashes during a job, the closing `tool_finished`/`job_finished` for it are not sent.
 
 ## Errors
 
@@ -368,7 +405,7 @@ Messages are written in the app's current language.
 
 ## Limits
 
-- Up to 10 chat completions run at the same time, at most 5 for one key, so one client never fills every slot; others wait their turn. A request whose tool waits for a [tool hook](#tool-hook) gives its slot back while it waits and takes one again to run the tool. Both numbers are `api_concurrent_requests` and `api_requests_per_key` in the central rules (`src-tauri/src/rules.rs`).
+- Up to 10 chat completions run at the same time (`api_concurrent_requests` in the central rules, `src-tauri/src/rules.rs`). One key may use every slot when nobody else waits; when requests wait, the free slots go to the waiting keys in turn, so a second key is never starved behind a busy one. A request whose tool waits for a [tool hook](#tool-hook) gives its slot back while it waits and takes one again to run the tool. A streaming client that disconnects stops its job at once.
 - When a streaming client disconnects, the request's job stops at once, even while a tool runs or waits; a non-streaming request has no keep-alive and can't notice a dead connection until it answers, so use `stream: true` for jobs that may wait long on a hook.
 - Request bodies can be up to 64 MB.
 

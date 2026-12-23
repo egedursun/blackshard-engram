@@ -362,6 +362,7 @@ pub enum Sent {
     Resumed,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, report_back: bool, made: &crate::tools::hook::Origin) -> AppResult<Sent> {
     let text = text.trim().to_string();
     if text.is_empty() {

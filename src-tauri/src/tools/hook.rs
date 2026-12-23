@@ -133,13 +133,16 @@ fn settled() -> &'static Notify {
     SETTLED.get_or_init(Notify::new)
 }
 
-fn lanes() -> &'static Mutex<HashMap<(String, String, String), Lane>> {
-    static LANES: OnceLock<Mutex<HashMap<(String, String, String), Lane>>> = OnceLock::new();
+type LaneKey = (String, String, String);
+type Waiting = (Mutex<HashMap<String, usize>>, Condvar, Notify);
+
+fn lanes() -> &'static Mutex<HashMap<LaneKey, Lane>> {
+    static LANES: OnceLock<Mutex<HashMap<LaneKey, Lane>>> = OnceLock::new();
     LANES.get_or_init(Default::default)
 }
 
-fn pending() -> &'static (Mutex<HashMap<String, usize>>, Condvar, Notify) {
-    static PENDING: OnceLock<(Mutex<HashMap<String, usize>>, Condvar, Notify)> = OnceLock::new();
+fn pending() -> &'static Waiting {
+    static PENDING: OnceLock<Waiting> = OnceLock::new();
     PENDING.get_or_init(|| (Mutex::new(HashMap::new()), Condvar::new(), Notify::new()))
 }
 
@@ -268,7 +271,7 @@ fn end_lane(profile: &str, lane: &str) {
 
 fn close_lanes(profile: Option<&str>) {
     let mut all = crate::state::lock(lanes());
-    let gone: Vec<(String, String, String)> = all.keys().filter(|(p, _, _)| profile.is_none_or(|want| p == want)).cloned().collect();
+    let gone: Vec<LaneKey> = all.keys().filter(|(p, _, _)| profile.is_none_or(|want| p == want)).cloned().collect();
     for key in gone {
         if let Some(lane) = all.remove(&key) {
             lane.stop.cancel();

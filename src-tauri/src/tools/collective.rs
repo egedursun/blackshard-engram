@@ -958,6 +958,21 @@ mod tests {
             assert!(!paid, "a stopped job pays nothing");
             assert!(hub.approvals().pending().is_empty(), "no payment is left waiting");
             drop(turn);
+            let turn = state.chat.begin(&session, &t.profile).unwrap();
+            let orphan = {
+                let (handle, data, session) = (t.handle().clone(), Arc::clone(&data), session.clone());
+                tokio::spawn(async move {
+                    let caller = crate::agent::Caller::Chat(session.clone());
+                    let ctx = Ctx { data: &data, caller: &caller, search: None, app: Some(&handle) };
+                    let state = handle.state::<AppState>();
+                    ask_to_pay(&ctx, &state, &session, "collective_contact", "deniz", 1_000_000, false).await
+                })
+            };
+            while hub.approvals().pending().is_empty() {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            drop(turn);
+            assert!(!tokio::time::timeout(std::time::Duration::from_secs(10), orphan).await.expect("a turn that ends leaves no wait behind").unwrap());
         }
     }
 }
