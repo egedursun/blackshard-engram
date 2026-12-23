@@ -310,7 +310,21 @@ export const ITEM = {
 };
 
 export const TONES = {
-  salon: { stone: "#ece8e1", fridgeCavity: "#f7fbff" },
+  salon: {
+    stone: "#ece8e1",
+    fridgeCavity: "#f7fbff",
+    stoneEdge: "#d9d3ca",
+    velvet: mixHex(GEM.iris, "#a3a8b8", 0.72),
+    velvetDeep: mixHex(GEM.indigo, "#7d879c", 0.6),
+    pillow: mixHex(BRAND.lavender, "#e3e8ef", 0.45),
+    pillowDeep: mixHex(GEM.iris, "#7d879c", 0.62),
+    vase: mixHex(BRAND.lavender, "#f5f7fa", 0.55),
+    bloom: [mixHex(BRAND.pink, "#ffffff", 0.35), mixHex(BRAND.lavender, "#ffffff", 0.2), "#ffffff"],
+    books: [mixHex(GEM.indigo, "#8f9cb4", 0.4), "#f1ede6", mixHex(BRAND.lavender, "#b8c2d3", 0.5), "#3a4354", "#d9cbb8", mixHex(GEM.tealNight, "#8f9cb4", 0.5), "#e3e8ef", mixHex(BRAND.violet, "#b8c2d3", 0.6), "#f7f4ef", "#c4b4a0"],
+    fruit: ["#9cc46a", BRAND.warning, mixHex(DERIVED.red, "#b0485a", 0.5)],
+    throw: mixHex(BRAND.lavender, "#d9cbb8", 0.55),
+    walnut: "#7a5c45",
+  },
   robots: {
     plate: "#e6eaf0",
     pad: "#d9dfe7",
