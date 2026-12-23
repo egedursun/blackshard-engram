@@ -5,6 +5,7 @@ import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
 import { LEDGE, buildExterior, type Exterior } from "./exterior";
 import { buildSpace, type Opening, type Space } from "./space";
+import { materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
 import { G, markGeometry } from "../items/kit";
 import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, type FloorPattern, type Quality } from "./theme";
@@ -235,9 +236,18 @@ class Collector {
     for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal") g.deleteAttribute(name);
     if (rotY) g.rotateY(rotY);
     g.translate(x, y, z);
-    const list = this.lists.get(material) ?? [];
+    const cls = materialClass(material);
+    if (cls) {
+      const c = (material as THREE.MeshStandardMaterial).color;
+      const n = g.attributes.position.count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
+    const key = cls ?? material;
+    const list = this.lists.get(key) ?? [];
     list.push(g);
-    this.lists.set(material, list);
+    this.lists.set(key, list);
   }
   box(material: THREE.Material, b: Box, y0: number, y1: number): void {
     this.add(material, new THREE.BoxGeometry(b[2] - b[0], y1 - y0, b[3] - b[1]), (b[0] + b[2]) / 2, (y0 + y1) / 2, (b[1] + b[3]) / 2);

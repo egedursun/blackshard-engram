@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { houseBounds, type Box } from "../house";
 import { G } from "../items/kit";
+import { materialClass } from "./instancer";
 import { BRAND, DERIVED, ITEM } from "./theme";
 
 export const SITE_FRACTION = 0.052;
@@ -96,9 +97,17 @@ class Kit {
     for (const key of Object.keys(clean.attributes)) if (key !== "position" && key !== "normal") clean.deleteAttribute(key);
     clean.computeBoundingBox();
     this.parts.push({ name, band, box: clean.boundingBox!.clone() });
-    const list = this.lists.get(m) ?? [];
+    const cls = materialClass(m);
+    if (cls) {
+      const c = (m as THREE.MeshStandardMaterial).color;
+      const col = new Float32Array(clean.attributes.position.count * 3);
+      for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
+      clean.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
+    const key = cls ?? m;
+    const list = this.lists.get(key) ?? [];
     list.push(clean);
-    this.lists.set(m, list);
+    this.lists.set(key, list);
   }
   box(name: string, band: Band, m: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
     const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
