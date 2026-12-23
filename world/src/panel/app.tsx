@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
+import { ActivityWindow } from "./activity";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { LangContext } from "../ui/i18n";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
@@ -66,7 +67,7 @@ function Chat() {
           <ConversationList onPicked={() => setListOpen(false)} />
         </div>
       )}
-      {!docked && listOpen && <button type="button" aria-label="close" tabIndex={-1} className="absolute inset-0 z-10 cursor-default bg-black/30" onClick={() => setListOpen(false)} />}
+      {!docked && listOpen && <div aria-hidden="true" className="absolute inset-0 z-10 bg-black/40" onClick={() => setListOpen(false)} />}
     </div>
   );
 }
@@ -104,6 +105,7 @@ export function PanelApp({ controller }: { controller: PanelController }) {
         <Body />
         <DeleteDialog />
         <SettingsDialog />
+        <ActivityWindow />
       </Lang>
     </ControllerContext.Provider>
   );

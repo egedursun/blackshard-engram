@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { ApiError, type Api, type Dial, type SocketState } from "../../src/panel/client";
 import type { PanelController } from "../../src/panel/controller";
 import { mountPanel, type Mounted } from "../../src/panel/index";
+import { mounted as mounted_ } from "./setup";
 import type { ConversationView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
 
 export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000 };
@@ -95,6 +96,9 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     }),
     preferences: vi.fn(async () => ({ sound: true, language: null })),
     changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, ...p })),
+    activity: vi.fn(async () => ({ total: 0, offset: 0, next_offset: null, hidden_idle: 0, records: [] })),
+    record: vi.fn(),
+    clearActivity: vi.fn(async () => ({ deleted: 0 })),
   };
   const notified: [string, string][] = [];
   const frames: (() => void)[] = [];
@@ -109,6 +113,12 @@ export async function rig(opts: Options = {}): Promise<Rig> {
       askPermission: () => {},
       frame: opts.manualFrames ? (run) => frames.push(run) : (run) => run(),
     });
+  });
+  mounted_.push({
+    unmount: () => {
+      mounted.controller.dispose();
+      mounted.root.unmount();
+    },
   });
   await settle();
   let seq = 0;

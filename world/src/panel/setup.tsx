@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowRight, Cable, CheckCircle2, ChevronDown, CircleDashed, KeyRound, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Cable, CheckCircle2, CircleDashed, KeyRound, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 
 import type { CheckState, ConnectionSecret, SetupChecks, SetupConnection, Text } from "../protocol";
 import { Alert } from "../ui/alert";
@@ -9,6 +9,7 @@ import { ValueRow } from "../ui/copy-value";
 import { ShardMark } from "../ui/icons";
 import { InlineError } from "../ui/inline-error";
 import { Input } from "../ui/input";
+import { ShowMoreButton } from "../ui/show-more";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { ApiError } from "./client";
@@ -258,10 +259,9 @@ function ConnectionCard({ connection, mcpUrl, fresh, onChanged }: { connection: 
         </div>
       )}
       <div className="border-t border-border/60">
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full cursor-pointer items-center gap-1.5 px-4 py-2.5 text-left text-[12px] font-medium text-brand-lavender outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+        <ShowMoreButton expanded={open} onClick={() => setOpen((v) => !v)} className="px-4 py-2.5">
           {tr("checklist")}
-          <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-        </button>
+        </ShowMoreButton>
         {open && (
           <div className="space-y-5 px-4 pb-4">
             {secret && <SecretCard secret={secret} />}

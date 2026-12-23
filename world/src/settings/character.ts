@@ -68,44 +68,6 @@ export function characterStore(initial: CharacterSettings = { body: null }, prof
   };
 }
 
-export type FieldLang = "tr" | "en" | "both";
-
-function word(t: { tr: string; en: string }, lang: FieldLang): string {
-  return lang === "both" ? `${t.tr} / ${t.en}` : t[lang];
-}
-
-export function characterField(doc: Document, store: CharacterStore, onPatch: (p: CharacterPatch) => void, lang: FieldLang = "both"): HTMLFieldSetElement {
-  const T = CHARACTER_TEXT;
-  const box = doc.createElement("fieldset");
-  box.className = "setting character";
-  const legend = doc.createElement("legend");
-  legend.textContent = word(T.title, lang);
-  box.append(legend);
-  const inputs: HTMLInputElement[] = [];
-  for (const body of BODY_CHOICES) {
-    const label = doc.createElement("label");
-    const input = doc.createElement("input");
-    input.type = "radio";
-    input.name = "character-body";
-    input.value = body;
-    input.checked = store.get() === body;
-    input.addEventListener("change", () => {
-      if (input.checked) onPatch(store.choose(body));
-    });
-    inputs.push(input);
-    label.append(input, ` ${word(T[body], lang)}`);
-    box.append(label);
-  }
-  const hint = doc.createElement("p");
-  hint.className = "hint";
-  hint.textContent = lang === "both" ? `${T.hint.tr}\n${T.hint.en}` : T.hint[lang];
-  box.append(hint);
-  store.subscribe((b) => {
-    for (const i of inputs) i.checked = i.value === b;
-  });
-  return box;
-}
-
 export const character: CharacterStore = characterStore();
 
 export function applyServer(store: CharacterStore, s: ServerCharacter): void {

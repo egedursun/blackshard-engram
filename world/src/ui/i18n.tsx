@@ -27,6 +27,10 @@ const en = {
     clearSearch: "Clear search",
   },
   markdown: { image: "Image", download: "Download" },
+  pagination: { label: "Pages", previous: "Previous page", next: "Next page" },
+  filters: { filters: "Filters", show: "Show filters", hide: "Hide filters", clear: "Clear filters" },
+  password: { show: "Show key", hide: "Hide key", capsLock: "Caps Lock is on." },
+  more: "More options",
   stepper: {
     decrease: (label: string) => `Decrease ${label.toLocaleLowerCase("en-US")}`,
     increase: (label: string) => `Increase ${label.toLocaleLowerCase("en-US")}`,
@@ -53,6 +57,10 @@ const tr: typeof en = {
     clearSearch: "Aramayı temizle",
   },
   markdown: { image: "Görsel", download: "İndir" },
+  pagination: { label: "Sayfalar", previous: "Önceki sayfa", next: "Sonraki sayfa" },
+  filters: { filters: "Filtreler", show: "Filtreleri göster", hide: "Filtreleri gizle", clear: "Filtreleri temizle" },
+  password: { show: "Anahtarı göster", hide: "Anahtarı gizle", capsLock: "Büyük harf kilidi açık." },
+  more: "Diğer seçenekler",
   stepper: {
     decrease: (label: string) => `${label} azalt`,
     increase: (label: string) => `${label} artır`,

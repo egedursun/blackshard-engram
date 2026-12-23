@@ -5,7 +5,7 @@ import { buildRig } from "./character/rig";
 import { lookFor } from "./character/outfit";
 import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
-import { hint, label } from "./hud";
+import { hint, label, show } from "./hud";
 import { pieces, placements } from "./items/catalog";
 import { buildTypewriter } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
@@ -203,7 +203,7 @@ function render(): void {
     if (lead) updateGhosts(lead.x, lead.y);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
-    if (hud) hud.textContent = `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`;
+    show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
     if (opts.frozenAt === null) requestAnimationFrame(render);
@@ -241,7 +241,7 @@ function render(): void {
     }
     stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
   }
-  if (hud) hud.textContent = `${label(state)}\n${hint()}`;
+  show(hud, `${label(state)}\n${hint()}`);
   stage.renderer.render(stage.scene, stage.camera);
   frameCount(state.phase);
   if (opts.frozenAt === null) requestAnimationFrame(render);

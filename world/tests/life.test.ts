@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityPage, PersonSettings } from "../src/protocol";
 import { blank, clock, oneLine, pageLabel, prevOffset, pretty, queryOf, searchOf, span, took } from "../src/life/format";
-import { band, lifePatch } from "../src/life/settings-page";
+import { band, lifePatch } from "../src/life/settings";
 import { label, options, pickLang, say } from "../src/life/words";
 
 const page = (offset: number, n: number, total: number, next: number | null): ActivityPage => ({
@@ -139,6 +139,6 @@ describe("life settings", () => {
   });
 
   it("colours low values", () => {
-    expect([band(80), band(40), band(10)]).toEqual(["", "ew-mid", "ew-low"]);
+    expect([band(80), band(40), band(10)]).toEqual(["ok", "mid", "low"]);
   });
 });

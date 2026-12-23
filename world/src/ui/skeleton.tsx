@@ -46,3 +46,23 @@ export function Delayed({ ms = 150, children }: { ms?: number; children: ReactNo
   }, [ms]);
   return shown ? <>{children}</> : <span role="status" aria-label={t.common.loading} aria-busy="true" className="sr-only" />;
 }
+
+export function DetailSkeleton({ fields = ["w-[240px]", "w-full h-40"], className }: { fields?: string[]; className?: string }) {
+  const t = useUi();
+  return (
+    <div role="status" aria-label={t.common.loading} aria-busy="true" className={cn("max-w-[680px] space-y-6 pt-2", className)}>
+      <div className="space-y-3">
+        <Bar className="h-3 w-28" />
+        <Bar className="h-7 w-2/3" />
+        <Bar className="h-5 w-80 max-w-full" />
+        <Bar className="h-3.5 w-96 max-w-full" />
+      </div>
+      {fields.map((f, i) => (
+        <div key={i} className="space-y-2">
+          <Bar className="h-3 w-20" />
+          <Bar className={cn("h-10", f)} />
+        </div>
+      ))}
+    </div>
+  );
+}

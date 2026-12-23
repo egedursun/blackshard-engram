@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, Check, ChevronUp, Lock, PanelLeftClose, PanelLeftOpen, Pencil, SquarePen, Trash2, X } from "lucide-react";
+import { Check, Lock, PanelLeftClose, PanelLeftOpen, Pencil, SquarePen, Trash2, X } from "lucide-react";
 
 import { Alert } from "../ui/alert";
-import { IconButton } from "../ui/chat/controls";
+import { IconButton, JumpToLatest, OlderButton } from "../ui/chat/controls";
+import { Input } from "../ui/input";
 import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
 import { LoadNotice } from "../ui/load-error";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
@@ -26,7 +27,7 @@ function TitleEdit({ id, title }: { id: number; title: string }) {
         void c.rename(id, draft);
       }}
     >
-      <input
+      <Input
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -39,7 +40,7 @@ function TitleEdit({ id, title }: { id: number; title: string }) {
         }}
         maxLength={200}
         aria-label={tr("rename")}
-        className="h-8 min-w-0 flex-1 rounded-lg bg-input px-2.5 text-[13px] text-foreground outline-none ring-1 ring-inset ring-brand-violet/50"
+        className="h-8 min-w-0 flex-1 px-2.5 text-[13px] ring-brand-violet/50"
       />
       <IconButton label={tr("save")} onClick={() => void c.rename(id, draft)}>
         <Check className="size-4" />
@@ -137,9 +138,7 @@ function Messages() {
         <div ref={scroll.contentRef} className="mx-auto w-full max-w-[760px] px-5 py-6">
           {older && (
             <div className="mb-5 flex justify-center">
-              <button type="button" data-action="older" onClick={() => void c.loadOlder()} className="flex cursor-pointer items-center gap-1.5 rounded-full bg-background/50 px-3 py-1 text-[12px] font-medium text-muted-foreground ring-1 ring-inset ring-border/60 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                <ChevronUp className="size-3.5" /> {tr("older")}
-              </button>
+              <OlderButton label={tr("older")} onClick={() => void c.loadOlder()} />
             </div>
           )}
           {loading && ids.length === 0 ? (
@@ -158,13 +157,7 @@ function Messages() {
         </div>
       </div>
       {!scroll.atBottom && ids.length > 0 && (
-        <button
-          type="button"
-          onClick={scroll.scrollToBottom}
-          className="absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full bg-popover px-3 text-[12px] whitespace-nowrap text-foreground/90 shadow-lg ring-1 ring-inset ring-border outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ArrowDown className="size-3.5" /> {tr("jump")}
-        </button>
+        <JumpToLatest label={tr("jump")} onClick={scroll.scrollToBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2" />
       )}
     </div>
   );

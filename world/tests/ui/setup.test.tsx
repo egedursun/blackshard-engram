@@ -157,26 +157,23 @@ describe("settings", () => {
   });
 
   it("shows the life agent's needs when the server reports them", async () => {
-    const r = await rig();
-    r.api.settings.mockResolvedValue({
-      show_app_chats: false,
-      walk_mode: "walk",
-      walk_speed: 2,
-      copies: 4,
-      needs: [{ need: "hunger", minutes: 480, value: 72 }],
-      needs_open: true,
-      forced_below: 10,
-      leisure: true,
-      leisure_gap_min: 1,
-      leisure_gap_max: 3,
-      life_limits: { minutes_min: 10, minutes_max: 10080, forced_below_max: 24, gap_min: 1, gap_max: 60 },
+    const r = await rig({
+      settings: {
+        needs: [{ need: "hunger", minutes: 480, value: 72 }],
+        needs_open: true,
+        forced_below: 10,
+        leisure: true,
+        leisure_gap_min: 1,
+        leisure_gap_max: 3,
+        life_limits: { minutes_min: 10, minutes_max: 10080, forced_below_max: 24, gap_min: 1, gap_max: 60 },
+      },
     });
     r.push(snapshot());
     act(() => r.c.openSettings("needs"));
     await settle();
     const dialog = screen.getByRole("dialog");
     expect(dialog.querySelector("[data-life-pending]")).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "hunger (dakika) artır" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Açlık (dakika) artır" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ need_minutes: [{ need: "hunger", minutes: 481 }] });

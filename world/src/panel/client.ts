@@ -1,4 +1,9 @@
+import { api as life, type Answer } from "../life/api";
 import type {
+  ActivityPage,
+  ActivityQuery,
+  ActivityRecord,
+  Deleted,
   AttachmentView,
   ConnectionDraft,
   ConnectionSecret,
@@ -54,7 +59,15 @@ export type Api = {
   changeSettings(patch: SettingsPatch): Promise<PersonSettings>;
   preferences(): Promise<Preferences>;
   changePreferences(patch: PreferencesPatch): Promise<Preferences>;
+  activity(q: ActivityQuery): Promise<ActivityPage>;
+  record(id: number): Promise<ActivityRecord>;
+  clearActivity(): Promise<Deleted>;
 };
+
+function unwrap<T>(answer: Answer<T>): T {
+  if (answer.ok) return answer.value;
+  throw new ApiError(answer.status, answer.error?.error ?? null);
+}
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -130,6 +143,9 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "")
     changeSettings: (patch) => call<PersonSettings>("PATCH", "/api/settings", patch),
     preferences: () => call<Preferences>("GET", "/api/preferences"),
     changePreferences: (patch) => call<Preferences>("PATCH", "/api/preferences", patch),
+    activity: async (q) => unwrap(await life.activity(q)),
+    record: async (id) => unwrap(await life.record(id)),
+    clearActivity: async () => unwrap(await life.clear()),
   };
 }
 

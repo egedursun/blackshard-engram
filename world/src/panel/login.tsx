@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Eye, EyeOff, Loader2, LogIn, Settings2 } from "lucide-react";
+import { Loader2, LogIn, Settings2 } from "lucide-react";
 
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { PasswordInput } from "../ui/password-input";
 import { Select } from "../ui/select";
 import { ShardMark } from "../ui/icons";
 import { useController, usePanel, useTr } from "./hooks";
@@ -19,7 +19,6 @@ export function Login() {
   const local = usePanel((p) => p.ui.local);
   const [connection, setConnection] = useState<string>("");
   const [key, setKey] = useState("");
-  const [shown, setShown] = useState(false);
   const chosen = connection || String(connections[0]?.connection_id ?? "");
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-12 pb-8 scrollbar-thin">
@@ -54,12 +53,7 @@ export function Login() {
           </label>
           <label className="block space-y-1.5">
             <span className="block text-[12.5px] font-medium text-foreground/85">{tr("key")}</span>
-            <span className="relative block">
-              <Input id="login-key" type={shown ? "text" : "password"} value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} required autoFocus className="pr-10 font-mono" aria-invalid={error ? true : undefined} />
-              <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? tr("keyHide") : tr("keyShow")} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </button>
-            </span>
+            <PasswordInput id="login-key" value={key} onChange={(e) => setKey(e.target.value)} required autoFocus className="font-mono" invalid={error !== null} />
           </label>
           {error && (
             <Alert tone="destructive" data-login-error className="px-3.5 py-2.5">
