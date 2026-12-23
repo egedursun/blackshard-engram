@@ -59,6 +59,85 @@ export function merged(key: string, make: () => THREE.BufferGeometry[]): THREE.B
   });
 }
 
+function crispLathe(key: string, pts: [number, number][], seg: number): THREE.BufferGeometry {
+  return shared(`crispLathe:${key}:${seg}`, () => {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const v = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    for (let j = 0; j < pts.length - 1; j++) {
+      const [x0, y0] = pts[j];
+      const [x1, y1] = pts[j + 1];
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      if (len < 1e-9) continue;
+      const nx = (y1 - y0) / len;
+      const ny = -(x1 - x0) / len;
+      for (let i = 0; i < seg; i++) {
+        const a0 = (i / seg) * Math.PI * 2;
+        const a1 = ((i + 1) / seg) * Math.PI * 2;
+        const P = (x: number, y: number, a: number): [number, number, number] => [x * Math.sin(a), y, x * Math.cos(a)];
+        const N = (a: number): [number, number, number] => {
+          const f = seg <= 12 ? (a0 + a1) / 2 : a;
+          return [nx * Math.sin(f), ny, nx * Math.cos(f)];
+        };
+        const quad: [[number, number, number], [number, number, number]][] = [
+          [P(x0, y0, a0), N(a0)],
+          [P(x1, y1, a0), N(a0)],
+          [P(x1, y1, a1), N(a1)],
+          [P(x0, y0, a1), N(a1)],
+        ];
+        for (const [ia, ib, ic] of [[0, 1, 2], [0, 2, 3]]) {
+          const [pa, pb, pc] = [quad[ia][0], quad[ib][0], quad[ic][0]];
+          e1.set(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]);
+          e2.set(pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]);
+          if (e1.clone().cross(e2).lengthSq() < 1e-14) continue;
+          const am = (a0 + a1) / 2;
+          v.set(nx * Math.sin(am), ny, nx * Math.cos(am));
+          const order = e1.cross(e2).dot(v) < 0 ? [ia, ic, ib] : [ia, ib, ic];
+          for (const k of order) {
+            pos.push(...quad[k][0]);
+            nor.push(...quad[k][1]);
+          }
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    return g;
+  });
+}
+
+export function disc(r: number, h: number, chamfer = 0.01, seg = 32): THREE.BufferGeometry {
+  const c = Math.min(chamfer, h / 2 - 1e-4, r / 2);
+  return crispLathe(`disc:${r}:${h}:${c}`, [
+    [0, -h / 2],
+    [r - c, -h / 2],
+    [r, -h / 2 + c],
+    [r, h / 2 - c],
+    [r - c, h / 2],
+    [0, h / 2],
+  ], seg);
+}
+
+export function band(r: number, h: number, t: number, seg = 40): THREE.BufferGeometry {
+  const c = Math.min(0.004, t / 4, h / 4) * (t >= 0.012 && h >= 0.012 ? 1 : 0);
+  return crispLathe(`band:${r}:${h}:${t}:${c}`, [
+    [r - t / 2, -h / 2 + c],
+    [r - t / 2 + c, -h / 2],
+    [r + t / 2 - c, -h / 2],
+    [r + t / 2, -h / 2 + c],
+    [r + t / 2, h / 2 - c],
+    [r + t / 2 - c, h / 2],
+    [r - t / 2 + c, h / 2],
+    [r - t / 2, h / 2 - c],
+    [r - t / 2, -h / 2 + c],
+  ], seg);
+}
+
 export const GLASS_PANEL = () => mat(C.glass, { opacity: 0.28, rough: 0.08 });
 export const clearGlass = () => mat(TONES.parts.clearGlass, { opacity: 0.2, rough: 0.05, side: THREE.DoubleSide });
 export const screenMat = () => mat(TONES.parts.screen, { rough: 0.22, emissive: TONES.parts.screenGlow, glow: 0.55 });
