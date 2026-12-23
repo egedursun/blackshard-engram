@@ -116,6 +116,14 @@ impl TestWorld {
         self.url(MCP_PATH)
     }
 
+    pub fn origin(&self) -> String {
+        format!("http://{}", self.addr)
+    }
+
+    pub fn admin(&self) -> String {
+        crate::setup::admin_secret(&self.app.data_dir).unwrap()
+    }
+
     pub async fn profile(&self, name: &str) -> (Fake, i64) {
         let (fake, id, token) = self.unhooked(name).await;
         fake.connect(&self.mcp(), &token).await.unwrap();

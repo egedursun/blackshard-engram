@@ -4,8 +4,9 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use axum::extract::{ConnectInfo, Path, Request, State};
+use axum::http::header::ORIGIN;
 use axum::http::StatusCode;
-use axum::middleware::{from_fn, Next};
+use axum::middleware::{from_fn, from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum::{Extension, Json, Router};
@@ -16,8 +17,9 @@ use ts_rs::TS;
 use crate::app::{lock, App};
 use crate::blackshard::{self, Probe};
 use crate::protocol::HookState;
-use crate::rules::MCP_PATH;
-use crate::vault::{digest, secret};
+use crate::rules::{ADMIN_FILE, ADMIN_HEADER, MCP_PATH};
+use crate::store;
+use crate::vault::{digest, same, secret};
 
 pub const NAME_CHARS: usize = 60;
 pub const CHECK_WAIT_MS: u64 = 3_000;
@@ -35,6 +37,11 @@ pub enum SetupCode {
     ConnectionInUse,
     UnknownConnection,
     Storage,
+    OriginMissing,
+    AdminRequired,
+    KeyNeeded,
+    KeyRefused,
+    Unreachable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -75,6 +82,9 @@ pub struct ConnectionDraft {
     #[serde(default)]
     #[ts(optional)]
     pub base_url: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub api_key: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -123,6 +133,26 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
         ),
         SetupCode::UnknownConnection => ("Bu bağlantı yok.", "There is no such connection."),
         SetupCode::Storage => ("Veritabanına yazılamıyor.", "The database can't be written."),
+        SetupCode::OriginMissing => (
+            "Sunucu ayarları yalnızca Engram World ekranından ya da uygulamasından değişir.",
+            "Server settings can only be changed from the Engram World screen or app.",
+        ),
+        SetupCode::AdminRequired => (
+            "Sunucu ayarları için yönetici anahtarı gerekir. Engram World uygulamasını kullanın.",
+            "Server settings need the admin token. Use the Engram World app.",
+        ),
+        SetupCode::KeyNeeded => (
+            "Bu bağlantıda evrenler var. Adresini değiştirmek için o adresteki BlackShard'ın geçerli bir API anahtarını girin.",
+            "This connection has worlds. To change its address, enter a valid API key of the BlackShard at that address.",
+        ),
+        SetupCode::KeyRefused => (
+            "Anahtar bu bağlantının evrenlerinden birine ait değil ya da yeni adresteki BlackShard onu kabul etmedi.",
+            "The key doesn't belong to a world on this connection, or the BlackShard at the new address didn't accept it.",
+        ),
+        SetupCode::Unreachable => (
+            "Yeni adresteki BlackShard'a ulaşılamıyor.",
+            "The BlackShard at the new address can't be reached.",
+        ),
     }
 }
 
@@ -137,8 +167,9 @@ pub fn setup_text(code: SetupCode) -> SetupText {
 
 fn refuse(code: SetupCode) -> Response {
     let status = match code {
-        SetupCode::LocalOnly => StatusCode::FORBIDDEN,
-        SetupCode::NameMissing | SetupCode::BadAddress => StatusCode::BAD_REQUEST,
+        SetupCode::LocalOnly | SetupCode::OriginMissing | SetupCode::AdminRequired | SetupCode::KeyRefused => StatusCode::FORBIDDEN,
+        SetupCode::NameMissing | SetupCode::BadAddress | SetupCode::KeyNeeded => StatusCode::BAD_REQUEST,
+        SetupCode::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
         SetupCode::NameTaken | SetupCode::ConnectionInUse => StatusCode::CONFLICT,
         SetupCode::UnknownConnection => StatusCode::NOT_FOUND,
         SetupCode::Storage => StatusCode::INTERNAL_SERVER_ERROR,
@@ -163,6 +194,40 @@ pub fn is_local(peer: &SocketAddr) -> bool {
 async fn local_only(ConnectInfo(peer): ConnectInfo<SocketAddr>, request: Request, next: Next) -> Response {
     if !is_local(&peer) {
         return refuse(SetupCode::LocalOnly);
+    }
+    next.run(request).await
+}
+
+pub fn admin_secret(data_dir: &std::path::Path) -> std::io::Result<String> {
+    let path = data_dir.join(ADMIN_FILE);
+    if let Ok(found) = std::fs::read_to_string(&path) {
+        let found = found.trim().to_string();
+        if found.len() == crate::rules::RULES.secret_bytes * 2 && found.chars().all(|c| c.is_ascii_hexdigit()) {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(crate::rules::PRIVATE_FILE_MODE))?;
+            }
+            return Ok(found);
+        }
+        std::fs::remove_file(&path)?;
+    }
+    crate::db::private_dir(data_dir)?;
+    crate::db::private_file(&path)?;
+    let token = secret();
+    std::fs::write(&path, &token)?;
+    Ok(token)
+}
+
+async fn admin_only(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
+    let origin = request.headers().get(ORIGIN).and_then(|v| v.to_str().ok());
+    if origin.is_none() || !app.origin_allowed(origin) {
+        return refuse(SetupCode::OriginMissing);
+    }
+    let presented = request.headers().get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("");
+    if presented.is_empty() || !same(&digest(presented), app.admin_hash()) {
+        app.note("setup_refused", &[]);
+        return refuse(SetupCode::AdminRequired);
     }
     next.run(request).await
 }
@@ -306,6 +371,11 @@ async fn change(State(app): State<Arc<App>>, Path(id): Path<i64>, body: Result<J
     if name_taken(&app, &name, Some(id)) {
         return refuse(SetupCode::NameTaken);
     }
+    if base_url != link.base_url && worlds_on(&app, id) > 0 {
+        if let Err(code) = proven(&app, id, &base_url, draft.api_key.as_deref()).await {
+            return refuse(code);
+        }
+    }
     let saved = app
         .db()
         .execute("UPDATE connections SET name = ?2, base_url = ?3 WHERE id = ?1", params![id, name, base_url]);
@@ -316,6 +386,22 @@ async fn change(State(app): State<Arc<App>>, Path(id): Path<i64>, body: Result<J
     match view_of(&app, id) {
         Some(view) => Json(view).into_response(),
         None => refuse(SetupCode::UnknownConnection),
+    }
+}
+
+async fn proven(app: &App, id: i64, base_url: &str, api_key: Option<&str>) -> Result<(), SetupCode> {
+    let key = api_key.map(str::trim).filter(|k| !k.is_empty()).ok_or(SetupCode::KeyNeeded)?;
+    let known = store::key_by_hash(&app.db(), id, &digest(key))
+        .map_err(|_| SetupCode::Storage)?
+        .is_some_and(|k| k.invalid_at.is_none());
+    if !known {
+        app.note("setup_key_refused", &[]);
+        return Err(SetupCode::KeyRefused);
+    }
+    match blackshard::check_key(&app.http, base_url, key, Duration::from_millis(app.rules.login_check_ms)).await {
+        blackshard::Check::Valid => Ok(()),
+        blackshard::Check::Invalid => Err(SetupCode::KeyRefused),
+        blackshard::Check::Unreachable => Err(SetupCode::Unreachable),
     }
 }
 
@@ -399,6 +485,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/setup/connections/{id}", patch(change).delete(remove))
         .route("/api/setup/connections/{id}/secret", post(new_secret))
         .route("/api/setup/connections/{id}/checks", get(checks))
+        .route_layer(from_fn_with_state(Arc::clone(&app), admin_only))
         .route_layer(from_fn(local_only))
         .with_state(app)
 }

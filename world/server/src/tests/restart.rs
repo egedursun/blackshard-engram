@@ -1,0 +1,134 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::json;
+use tokio::sync::Notify;
+
+use super::answered;
+use super::body::{paced, scene};
+use crate::protocol::{Body, JobKind, MessageStatus};
+use crate::rules::AGENT;
+use crate::store::{self, NewJob};
+use crate::testkit::{eventually, start_on, Fake, FakeTool, Turn, WAIT};
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restart_closes_the_worlds_own_running_jobs_so_later_chats_take_the_body_and_wakes_are_not_blocked() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("world.db");
+    let rules = paced(100);
+    let first = runtime();
+    let w = start_on(rules, path.clone(), &first).await;
+    let fake = Fake::start().await;
+    let (c, token) = w.app.add_connection("ev", &fake.base_url).unwrap();
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut s = w.screen(&cookie).await;
+    answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    fake.turn(Turn {
+        answer: "yarım kalacak".into(),
+        tools: vec![FakeTool {
+            name: "web_search".into(),
+            input: json!({ "query": "uzak" }),
+            result: String::new(),
+        }],
+        ..Turn::default()
+    });
+    s.say(json!({ "type": "send", "text": "araştır" })).await;
+    s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+        .await;
+    let zombie = w
+        .jobs(world)
+        .into_iter()
+        .find(|j| j.kind == JobKind::Chat && j.status == "running")
+        .expect("the chat runs");
+    assert_eq!(zombie.embodied, Body::Agent);
+    assert!(w.activity(world).iter().any(|a| a.job_id.as_deref() == Some(zombie.id.as_str()) && a.status == "running"));
+    tokio::task::spawn_blocking(move || first.shutdown_timeout(Duration::from_millis(100)))
+        .await
+        .unwrap();
+    drop(w);
+    let second = runtime();
+    let w = start_on(rules, path.clone(), &second).await;
+    let old = store::job(&w.app.db(), &zombie.id).unwrap().unwrap();
+    assert_eq!((old.status.as_str(), old.embodied), ("error", Body::None), "the world's own job ends with the server");
+    assert!(old.ended_at.is_some());
+    assert!(w
+        .activity(world)
+        .iter()
+        .filter(|a| a.job_id.as_deref() == Some(zombie.id.as_str()))
+        .all(|a| a.status == "cancelled"));
+    let answer = store::messages(&w.app.db(), zombie.conversation_id.unwrap())
+        .unwrap()
+        .into_iter()
+        .rfind(|m| m.role == crate::protocol::Role::Agent)
+        .unwrap();
+    assert!(matches!(answer.status, MessageStatus::Partial | MessageStatus::Error), "{:?}", answer.status);
+    assert!(w.logs.all().contains("jobs_closed_at_start"));
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let (cookie, again) = w.signed_in(c, &key).await;
+    assert_eq!(again, world);
+    let mut s = w.screen(&cookie).await;
+    let second_answer = answered(&mut s, "ikinci").await;
+    assert_eq!(second_answer["event"]["status"], "done");
+    assert!(
+        w.jobs(world).iter().all(|j| j.status != "running" || j.embodied != Body::Agent),
+        "nobody holds the body once the second chat is over"
+    );
+    assert_ne!(w.app.wake_blocker(world, crate::db::now_ms()), Some("embodied"));
+    let started = Arc::new(Notify::new());
+    let hold = Arc::new(Notify::new());
+    fake.turn(Turn {
+        answer: "üçüncü cevap".into(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    s.say(json!({ "type": "send", "text": "üçüncü" })).await;
+    tokio::time::timeout(WAIT, started.notified()).await.unwrap();
+    eventually("the third chat takes the body", || {
+        w.jobs(world)
+            .iter()
+            .any(|j| j.kind == JobKind::Chat && j.status == "running" && j.embodied == Body::Agent)
+    })
+    .await;
+    hold.notify_one();
+    s.until("the third answer", |v| {
+        v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["text"] == "üçüncü cevap"
+    })
+    .await;
+    assert_eq!(store::job(&w.app.db(), &zombie.id).unwrap().unwrap().status, "error");
+    second.shutdown_background();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_body_never_passes_to_a_world_job_that_nothing_here_is_answering() {
+    let mut sc = scene(paced(20)).await;
+    let c = store::add_conversation(&sc.w.app.db(), sc.world, "eski").unwrap();
+    store::insert_job(
+        &sc.w.app.db(),
+        &NewJob {
+            id: "orphan-chat",
+            world_id: sc.world,
+            connection_id: sc.c,
+            blackshard_job_id: None,
+            kind: JobKind::Chat,
+            parent_job: None,
+            run_id: None,
+            helper_index: None,
+            title: None,
+            conversation_id: Some(c),
+        },
+    )
+    .unwrap();
+    let done = answered(&mut sc.s, "bir daha").await;
+    assert_eq!(done["event"]["status"], "done");
+    let orphan = store::job(&sc.w.app.db(), "orphan-chat").unwrap().unwrap();
+    assert_eq!(orphan.embodied, Body::None, "a world job with no answer in flight is not handed the body");
+    assert_eq!(sc.w.app.pass_body(&sc.w.app.db(), sc.world).unwrap(), None);
+}

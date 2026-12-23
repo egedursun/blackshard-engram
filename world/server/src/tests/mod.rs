@@ -6,6 +6,7 @@ mod liveness;
 mod login;
 mod protocol;
 mod screen;
+mod restart;
 mod setup;
 
 use serde_json::{json, Value};

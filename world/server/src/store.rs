@@ -436,6 +436,21 @@ pub fn unbody_running(conn: &Connection) -> Sql<usize> {
     conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
 }
 
+pub const WORLD_KINDS: [JobKind; 4] = [JobKind::Chat, JobKind::Wake, JobKind::Summary, JobKind::RobotReport];
+
+pub fn close_world_jobs(conn: &Connection) -> Sql<Vec<String>> {
+    let kinds: Vec<&str> = WORLD_KINDS.iter().map(|k| k.as_str()).collect();
+    let mut stmt = conn.prepare("SELECT id FROM jobs WHERE status = 'running' AND kind IN (?1, ?2, ?3, ?4) ORDER BY started_at, rowid")?;
+    let ids = stmt
+        .query_map(rusqlite::params_from_iter(kinds.iter()), |r| r.get::<_, String>(0))?
+        .collect::<Sql<Vec<String>>>()?;
+    for id in &ids {
+        close_job_if_running(conn, id, "error")?;
+        cancel_open_activity(conn, id)?;
+    }
+    Ok(ids)
+}
+
 pub fn body_settings(conn: &Connection, world_id: i64, rules: &Rules) -> Sql<Settings> {
     let text: String = conn.query_row("SELECT settings FROM worlds WHERE id = ?1", [world_id], |r| r.get(0))?;
     let stored: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();

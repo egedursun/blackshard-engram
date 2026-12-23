@@ -19,6 +19,17 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+pub fn origins_for(port: u16, dev_port: u16, dev: bool) -> Vec<String> {
+    let mut ports = vec![port];
+    if dev && dev_port != port {
+        ports.push(dev_port);
+    }
+    ports
+        .into_iter()
+        .flat_map(|p| [format!("http://127.0.0.1:{p}"), format!("http://localhost:{p}")])
+        .collect()
+}
+
 #[derive(Clone, Debug)]
 pub struct Link {
     pub id: i64,
@@ -86,6 +97,7 @@ pub struct App {
     pub profiles: crate::profile::Profiles,
     pub memory: crate::memory::Memory,
     pub wakes: crate::wake::Wakes,
+    admin: String,
 }
 
 impl App {
@@ -95,12 +107,14 @@ impl App {
         let _ = crate::layout::house();
         let _ = crate::anims::all();
         store::unbody_running(&conn).map_err(|e| e.to_string())?;
+        let closed = store::close_world_jobs(&conn).map_err(|e| e.to_string())?;
         crate::messages::recover(&conn).map_err(|e| e.to_string())?;
         let data_dir = conn
             .path()
             .filter(|p| !p.is_empty())
             .and_then(|p| std::path::Path::new(p).parent().map(std::path::Path::to_path_buf))
             .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
+        let admin = crate::setup::admin_secret(&data_dir).map(|t| digest(&t)).unwrap_or_else(|_| digest(&secret()));
         crate::activity::recover(&conn).map_err(|e| e.to_string())?;
         crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
         let life_ids = crate::activity::next_life_id(&conn).map_err(|e| e.to_string())?;
@@ -125,6 +139,9 @@ impl App {
                 )
             })
             .collect();
+        if !closed.is_empty() {
+            log::write(log.as_ref(), "jobs_closed_at_start", &[("count", Field::Num(closed.len() as i64))]);
+        }
         Ok(Arc::new(App {
             rules,
             db: Mutex::new(conn),
@@ -148,7 +165,12 @@ impl App {
             profiles,
             memory: crate::memory::Memory::default(),
             wakes: crate::wake::Wakes::default(),
+            admin,
         }))
+    }
+
+    pub fn admin_hash(&self) -> &str {
+        &self.admin
     }
 
     pub fn db(&self) -> MutexGuard<'_, Connection> {
@@ -220,12 +242,7 @@ impl App {
     }
 
     pub fn set_origins(&self, port: u16) {
-        let mut origins = Vec::new();
-        for p in [port, self.rules.dev_screen_port] {
-            origins.push(format!("http://127.0.0.1:{p}"));
-            origins.push(format!("http://localhost:{p}"));
-        }
-        *lock(&self.origins) = origins;
+        *lock(&self.origins) = origins_for(port, self.rules.dev_screen_port, cfg!(debug_assertions));
     }
 
     pub fn origin_allowed(&self, origin: Option<&str>) -> bool {
@@ -769,6 +786,7 @@ impl App {
         let waiting: Vec<(String, JobKind, i64)> = running
             .into_iter()
             .filter(|j| crate::mapping::body_of(j.kind, show) == Body::Agent && !self.chats.is_halted(&j.id))
+            .filter(|j| !store::WORLD_KINDS.contains(&j.kind) || self.pending(&j.id).is_some())
             .map(|j| (j.id, j.kind, j.started_at))
             .collect();
         let Some(next) = crate::mapping::successor(&self.rules, &waiting).map(str::to_string) else {
@@ -803,5 +821,20 @@ impl App {
             link.warning = None;
         }
         self.broadcast_connection(id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::origins_for;
+
+    #[test]
+    fn the_dev_screen_port_is_an_origin_only_in_dev_builds() {
+        assert_eq!(origins_for(7000, 5390, false), vec!["http://127.0.0.1:7000", "http://localhost:7000"]);
+        assert_eq!(
+            origins_for(7000, 5390, true),
+            vec!["http://127.0.0.1:7000", "http://localhost:7000", "http://127.0.0.1:5390", "http://localhost:5390"]
+        );
+        assert_eq!(origins_for(7000, 7000, true).len(), 2);
     }
 }
