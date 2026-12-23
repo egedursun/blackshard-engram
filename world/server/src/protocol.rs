@@ -142,11 +142,118 @@ pub struct JobView {
     pub started_at: i64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WalkMode {
+    Walk,
+    Teleport,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalState {
+    Waiting,
+    Allowed,
+    Denied,
+    Cancelled,
+}
+
+impl ApprovalState {
+    pub fn parse(text: &str) -> Option<ApprovalState> {
+        match text {
+            "waiting" => Some(ApprovalState::Waiting),
+            "allowed" => Some(ApprovalState::Allowed),
+            "denied" => Some(ApprovalState::Denied),
+            "cancelled" => Some(ApprovalState::Cancelled),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ActorMove {
+    pub actor: String,
+    pub path: Vec<Point>,
+    pub start: i64,
+    pub duration_ms: i64,
+    pub teleport: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ActorTeleport {
+    pub actor: String,
+    pub from: Point,
+    pub at: Point,
+    pub start: i64,
+    pub duration_ms: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct AnimationStart {
+    pub actor: String,
+    pub animation: String,
+    pub item: Option<String>,
+    pub start: i64,
+    pub first_cycle_ms: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct AnimationStop {
+    pub actor: String,
+    pub animation: String,
+    pub at: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct CopyView {
+    pub item_id: String,
+    pub owner: Option<String>,
+    pub lit: bool,
+    pub lock: bool,
+    pub active: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ItemState {
+    pub kind: String,
+    pub copies: Vec<CopyView>,
+    pub queue: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ApprovalView {
+    pub actor: Option<String>,
+    pub job_id: String,
+    pub call_id: Option<String>,
+    pub tool: String,
+    pub state: ApprovalState,
+    pub item: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ActorView {
+    pub actor: String,
+    pub robot: bool,
+    pub job_id: Option<String>,
+    pub at: Point,
+    pub walking: Option<ActorMove>,
+    pub animation: Option<AnimationStart>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct Snapshot {
     pub world: WorldView,
     pub connection: ConnectionView,
     pub jobs: Vec<JobView>,
+    pub actors: Vec<ActorView>,
+    pub items: Vec<ItemState>,
+    pub approvals: Vec<ApprovalView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -183,6 +290,12 @@ pub enum ServerEvent {
     Conversation(ConversationView),
     Message(MessageView),
     ChatDelta(ChatDelta),
+    ActorMove(ActorMove),
+    ActorTeleport(ActorTeleport),
+    AnimationStart(AnimationStart),
+    AnimationStop(AnimationStop),
+    ItemState(ItemState),
+    Approval(ApprovalView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -242,6 +355,9 @@ pub struct ConnectionChoice {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct PersonSettings {
     pub show_app_chats: bool,
+    pub walk_mode: WalkMode,
+    pub walk_speed: f64,
+    pub copies: u8,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -249,6 +365,15 @@ pub struct SettingsPatch {
     #[serde(default)]
     #[ts(optional)]
     pub show_app_chats: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub walk_mode: Option<WalkMode>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub walk_speed: Option<f64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub copies: Option<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

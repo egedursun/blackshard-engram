@@ -1,0 +1,90 @@
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+pub const SOURCE: &str = include_str!("../../assets/animations.json");
+
+pub const IDLE: &str = "idle";
+pub const THINK: &str = "think";
+pub const TALK: &str = "talk";
+pub const QUEUE: &str = "queue";
+pub const APPROVAL: &str = "approval";
+pub const ERROR: &str = "error";
+pub const DENIED: &str = "denied";
+pub const STOPPED: &str = "stopped";
+pub const GENERAL: [&str; 10] = ["idle", "walk", "stretch", THINK, TALK, QUEUE, APPROVAL, ERROR, DENIED, STOPPED];
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Anim {
+    pub id: String,
+    pub group: String,
+    #[serde(default)]
+    pub item: Option<String>,
+    #[serde(default)]
+    pub turn: Option<f64>,
+    #[serde(default)]
+    pub enter: Option<f64>,
+    #[serde(default, rename = "loop")]
+    pub cycle: Option<f64>,
+    #[serde(default)]
+    pub exit: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct List {
+    animations: Vec<Anim>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timing {
+    pub first_ms: i64,
+    pub exit_ms: i64,
+}
+
+pub fn parse(text: &str) -> Result<Vec<Anim>, String> {
+    serde_json::from_str::<List>(text).map(|l| l.animations).map_err(|e| e.to_string())
+}
+
+pub fn all() -> &'static [Anim] {
+    static ALL: OnceLock<Vec<Anim>> = OnceLock::new();
+    ALL.get_or_init(|| parse(SOURCE).unwrap_or_else(|e| panic!("animations.json: {e}")))
+}
+
+pub fn get(id: &str) -> Option<&'static Anim> {
+    all().iter().find(|a| a.id == id)
+}
+
+fn ms(seconds: Option<f64>) -> i64 {
+    (seconds.unwrap_or(0.0) * 1000.0).round() as i64
+}
+
+pub fn timing(id: &str) -> Timing {
+    match get(id) {
+        Some(a) => Timing {
+            first_ms: ms(a.enter) + ms(a.turn.or(a.cycle)),
+            exit_ms: ms(a.exit),
+        },
+        None => Timing { first_ms: 0, exit_ms: 0 },
+    }
+}
+
+pub fn problems(list: &[Anim], turn_min_ms: u64, turn_max_ms: u64) -> Vec<String> {
+    let mut found = Vec::new();
+    for (n, a) in list.iter().enumerate() {
+        if list[..n].iter().any(|b| b.id == a.id) {
+            found.push(format!("duplicate id {}", a.id));
+        }
+        if a.group == "tool" {
+            if a.item.is_none() {
+                found.push(format!("{}: tool animation needs an item", a.id));
+            }
+            match a.turn {
+                Some(turn) if (turn_min_ms as f64..=turn_max_ms as f64).contains(&(turn * 1000.0)) => {}
+                _ => found.push(format!("{}: tool turn outside the allowed range", a.id)),
+            }
+        } else if a.turn.is_none() && a.cycle.is_none() {
+            found.push(format!("{}: needs loop or turn", a.id));
+        }
+    }
+    found
+}

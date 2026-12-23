@@ -78,12 +78,16 @@ pub struct App {
     origins: Mutex<Vec<String>>,
     next_screen: AtomicU64,
     watching: AtomicBool,
+    pub body: crate::body::Bodies,
 }
 
 impl App {
     pub fn new(conn: Connection, vault: &dyn Vault, rules: Rules, log: Arc<dyn Sink>) -> Result<Arc<App>, String> {
         let sealer = Sealer::new(vault)?;
         let now = Instant::now();
+        let _ = crate::layout::house();
+        let _ = crate::anims::all();
+        store::unbody_running(&conn).map_err(|e| e.to_string())?;
         let links = store::connections(&conn)
             .map_err(|e| e.to_string())?
             .into_iter()
@@ -118,6 +122,7 @@ impl App {
             origins: Mutex::new(Vec::new()),
             next_screen: AtomicU64::new(1),
             watching: AtomicBool::new(false),
+            body: crate::body::Bodies::default(),
         }))
     }
 
@@ -336,7 +341,8 @@ impl App {
         self.world_state(world_id).open
     }
 
-    fn snapshot(&self, world_id: i64, live: Option<&Live>) -> ServerEvent {
+    fn snapshot(&self, world_id: i64, live: Option<&Live>, body: crate::body::View) -> ServerEvent {
+        let (actors, items, approvals) = body;
         let (connection_id, jobs) = {
             let db = self.db();
             let connection_id = store::world(&db, world_id).ok().flatten().map(|w| w.connection_id).unwrap_or_default();
@@ -356,6 +362,9 @@ impl App {
                     started_at: j.started_at,
                 })
                 .collect(),
+            actors,
+            items,
+            approvals,
         })
     }
 
@@ -397,6 +406,8 @@ impl App {
     pub fn attach(&self, token: &str, tx: UnboundedSender<String>) -> Option<u64> {
         let session = self.session(token)?;
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
+        let stages = self.body.guard();
+        let body = crate::body::view_in(&stages, session.world_id);
         let mut live = lock(&self.live);
         let entry = live.entry(session.world_id).or_default();
         entry.screens.push(Screen {
@@ -406,7 +417,7 @@ impl App {
             visible: true,
         });
         entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry)));
+        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry), body));
         if let Some(screen) = entry.screens.last() {
             let _ = screen.tx.send(line);
         }
@@ -414,36 +425,45 @@ impl App {
     }
 
     pub fn resend_snapshot(&self, screen_id: u64) {
+        let stages = self.body.guard();
         let mut live = lock(&self.live);
         let Some((world_id, _)) = live.iter().find(|(_, l)| l.screens.iter().any(|s| s.id == screen_id)).map(|(w, _)| (*w, ())) else {
             return;
         };
         if let Some(entry) = live.get_mut(&world_id) {
-            let line = Self::envelope(entry.seq, self.snapshot(world_id, Some(entry)));
+            let line = Self::envelope(entry.seq, self.snapshot(world_id, Some(entry), crate::body::view_in(&stages, world_id)));
             if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
                 let _ = screen.tx.send(line);
             }
         }
     }
 
-    pub fn detach(&self, screen_id: u64) {
+    pub fn detach(&self, screen_id: u64) -> Option<i64> {
         let mut live = lock(&self.live);
-        for entry in live.values_mut() {
+        let mut world = None;
+        for (id, entry) in live.iter_mut() {
             let before = entry.screens.len();
             entry.screens.retain(|s| s.id != screen_id);
-            if before != entry.screens.len() && entry.screens.is_empty() {
-                entry.last_left = Some(Instant::now());
+            if before != entry.screens.len() {
+                world = Some(*id);
+                if entry.screens.is_empty() {
+                    entry.last_left = Some(Instant::now());
+                }
             }
         }
+        world
     }
 
-    pub fn set_visible(&self, screen_id: u64, visible: bool) {
+    pub fn set_visible(&self, screen_id: u64, visible: bool) -> Option<i64> {
         let mut live = lock(&self.live);
-        for entry in live.values_mut() {
+        let mut world = None;
+        for (id, entry) in live.iter_mut() {
             for screen in entry.screens.iter_mut().filter(|s| s.id == screen_id) {
                 screen.visible = visible;
+                world = Some(*id);
             }
         }
+        world
     }
 
     pub fn screens(&self, world_id: i64) -> (usize, usize) {
@@ -468,6 +488,8 @@ impl App {
         if tokens.is_empty() {
             return;
         }
+        let stages = self.body.guard();
+        let body = crate::body::view_in(&stages, to);
         let mut live = lock(&self.live);
         let mut moving = Vec::new();
         for (world, entry) in live.iter_mut().filter(|(w, _)| **w != to) {
@@ -485,7 +507,7 @@ impl App {
         let entry = live.entry(to).or_default();
         entry.screens.extend(moving);
         entry.last_left = None;
-        let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry)));
+        let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry), body));
         for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
             let _ = screen.tx.send(line.clone());
         }
@@ -593,7 +615,7 @@ impl App {
         }
     }
 
-    pub fn check_alive(&self, connection_id: i64) {
+    pub fn check_alive(self: &Arc<Self>, connection_id: i64) {
         let dead = Duration::from_millis(self.rules.liveness_dead_ms);
         let died = {
             let mut links = lock(&self.links);
@@ -606,32 +628,67 @@ impl App {
         };
         if died {
             self.note("blackshard_gone", &[("connection", Field::Num(connection_id))]);
+            self.close_orphans(connection_id);
             self.broadcast_connection(connection_id);
+            let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
+            for world in worlds {
+                self.body_visibility(world);
+            }
         }
     }
 
-    pub fn embody(&self, db: &Connection, world_id: i64, job_id: &str) -> rusqlite::Result<Body> {
+    pub fn embody(&self, db: &Connection, world_id: i64, job_id: &str) -> rusqlite::Result<(Body, Option<String>)> {
         let show = store::world(db, world_id)?.is_some_and(|w| w.show_app_chats);
-        let Some(job) = store::job(db, job_id)? else { return Ok(Body::None) };
+        let Some(job) = store::job(db, job_id)? else { return Ok((Body::None, None)) };
         match crate::mapping::body_of(job.kind, show) {
             Body::Robot => {
                 store::set_embodied(db, job_id, Body::Robot)?;
-                Ok(Body::Robot)
+                Ok((Body::Robot, None))
             }
-            Body::None => Ok(Body::None),
+            Body::None => Ok((Body::None, None)),
             Body::Agent => {
                 let holder = store::running_jobs(db, world_id)?
                     .into_iter()
                     .find(|j| j.embodied == Body::Agent && j.id != job_id);
                 if !crate::mapping::takes_body(&self.rules, holder.as_ref().map(|h| h.kind), job.kind) {
-                    return Ok(Body::None);
+                    return Ok((Body::None, None));
                 }
-                if let Some(holder) = holder {
+                if let Some(holder) = &holder {
                     store::set_embodied(db, &holder.id, Body::None)?;
                 }
                 store::set_embodied(db, job_id, Body::Agent)?;
-                Ok(Body::Agent)
+                Ok((Body::Agent, holder.map(|h| h.id)))
             }
+        }
+    }
+
+    pub fn finish_job(self: &Arc<Self>, world_id: i64, job_id: &str, status: &str, final_text: Option<&str>, only_running: bool) -> rusqlite::Result<bool> {
+        let (closed, next) = {
+            let db = self.db();
+            let closed = if only_running {
+                store::close_job_if_running(&db, job_id, status)?
+            } else {
+                store::end_job(&db, job_id, status, final_text)?
+            };
+            if closed {
+                store::cancel_open_activity(&db, job_id)?;
+            }
+            (closed, self.pass_body(&db, world_id)?)
+        };
+        if closed {
+            self.body_job_ended(world_id, job_id, status);
+        }
+        if let Some(next) = next {
+            self.body_took(world_id, &next, None);
+        }
+        Ok(closed)
+    }
+
+    pub fn close_orphans(self: &Arc<Self>, connection_id: i64) {
+        let orphans = store::running_on(&self.db(), connection_id).unwrap_or_default();
+        for job in orphans.into_iter().filter(|j| self.pending(&j.id).is_none()) {
+            let _ = self.finish_job(job.world_id, &job.id, "error", None, true);
+            self.note("job_orphaned", &[("job", Field::Id(&job.id))]);
         }
     }
 

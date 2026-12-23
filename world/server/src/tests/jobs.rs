@@ -106,7 +106,7 @@ async fn blackshard_chats_show_in_one_world_per_connection_and_only_then_take_th
     };
     let on = patch(cookie1.clone(), true).await;
     assert_eq!(on.status(), 200);
-    assert_eq!(on.json::<Value>().await.unwrap(), json!({ "show_app_chats": true }));
+    assert_eq!(on.json::<Value>().await.unwrap()["show_app_chats"], json!(true));
     let taken = patch(cookie2.clone(), true).await;
     assert_eq!(taken.status(), 409);
     assert_eq!(taken.json::<Value>().await.unwrap()["error"]["code"], "app_chats_taken");
@@ -151,9 +151,11 @@ async fn a_chat_answered_401_drops_the_key_and_closes_the_world() {
     .await;
     assert!(s.closes().await);
     eventually("the world closes", || !w.app.is_open(w1)).await;
-    let failed = store::messages(&w.app.db(), 1).unwrap();
-    assert_eq!(failed.last().unwrap().status, crate::protocol::MessageStatus::Error);
-    assert!(w.jobs(w1).iter().all(|j| j.status != "running"));
+    eventually("the answer fails", || {
+        store::messages(&w.app.db(), 1).unwrap().last().unwrap().status == crate::protocol::MessageStatus::Error
+    })
+    .await;
+    eventually("the job is closed", || w.jobs(w1).iter().all(|j| j.status != "running")).await;
     let key = store::key_by_hash(&w.app.db(), c, &crate::vault::digest(&k1)).unwrap().unwrap();
     assert!(key.invalid_at.is_some());
 }

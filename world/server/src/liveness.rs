@@ -15,7 +15,7 @@ pub fn watch(app: Arc<App>, connection_id: i64) {
             match blackshard::models(&app.http, &link.base_url, key.as_deref(), every).await {
                 Probe::Answered(status) => {
                     app.answered(connection_id);
-                    if let (reqwest::StatusCode::UNAUTHORIZED, Some((row, _))) = (status, &probe) {
+                    if let (reqwest::StatusCode::UNAUTHORIZED, Some((row, _)), true) = (status, &probe, key.is_some()) {
                         app.invalidate_key(*row);
                     }
                 }
@@ -23,6 +23,16 @@ pub fn watch(app: Arc<App>, connection_id: i64) {
             }
             app.check_alive(connection_id);
             tokio::time::sleep(every.saturating_sub(started.elapsed())).await;
+        }
+    });
+}
+
+pub fn sweep(app: Arc<App>) {
+    tokio::spawn(async move {
+        let every = Duration::from_millis(app.rules.body_sweep_every_ms);
+        loop {
+            tokio::time::sleep(every).await;
+            app.body_sweep();
         }
     });
 }

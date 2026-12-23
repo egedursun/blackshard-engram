@@ -7,7 +7,7 @@ describe("animation list", () => {
   });
 
   it("has the general moves and the typewriter artifact_create", () => {
-    expect(animations.map((a) => a.id)).toEqual(["idle", "walk", "artifact_create.typewriter"]);
+    expect(animations.map((a) => a.id).slice(0, 3)).toEqual(["idle", "walk", "artifact_create.typewriter"]);
     const a = animation("artifact_create.typewriter");
     expect(a.item).toBe("typewriter");
     expect(a.group).toBe("tool");

@@ -162,9 +162,14 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
         Ok(found) => found,
         Err(refused) => return refused,
     };
-    match store::world(&app.db(), session.world_id) {
+    let world = store::world(&app.db(), session.world_id);
+    let body = app.settings_of(session.world_id);
+    match world {
         Ok(Some(world)) => Json(PersonSettings {
             show_app_chats: world.show_app_chats,
+            walk_mode: body.walk_mode,
+            walk_speed: body.speed_mms as f64 / 1000.0,
+            copies: body.copies,
         })
         .into_response(),
         _ => failure(Code::Storage),
@@ -181,11 +186,32 @@ async fn change_settings(
         Err(refused) => return refused,
     };
     let Ok(Json(patch)) = body else { return failure(Code::BadRequest) };
+    let mut body = app.settings_of(session.world_id);
+    if let Some(mode) = patch.walk_mode {
+        body.walk_mode = mode;
+    }
+    if let Some(speed) = patch.walk_speed {
+        let mms = (speed * 1000.0).round();
+        if !speed.is_finite() || mms < app.rules.walk_speed_min_mms as f64 || mms > app.rules.walk_speed_max_mms as f64 {
+            return failure(Code::BadRequest);
+        }
+        body.speed_mms = mms as u64;
+    }
+    if let Some(copies) = patch.copies {
+        if !(app.rules.copies_min..=app.rules.copies_max).contains(&copies) {
+            return failure(Code::BadRequest);
+        }
+        body.copies = copies;
+    }
     if let Some(on) = patch.show_app_chats {
         if let Err(code) = app.show_app_chats(session.world_id, on) {
             return failure(code);
         }
     }
+    if store::save_body_settings(&app.db(), session.world_id, &body).is_err() {
+        return failure(Code::Storage);
+    }
+    app.body_settings(session.world_id, body);
     settings(State(app), headers).await
 }
 
@@ -239,6 +265,7 @@ pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io:
     app.set_origins(addr.port());
     app.start_watching();
     crate::liveness::maintain(Arc::clone(&app));
+    crate::liveness::sweep(Arc::clone(&app));
     let router = router(app);
     tokio::spawn(async move {
         let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;

@@ -30,14 +30,20 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
             _ => {}
         }
     }
-    app.detach(screen);
+    if let Some(world) = app.detach(screen) {
+        app.body_visibility(world);
+    }
     writer.abort();
 }
 
 impl App {
     pub fn on_screen(self: &Arc<Self>, token: &str, screen: u64, asked: ScreenMessage) {
         match asked {
-            ScreenMessage::Visibility { visible } => self.set_visible(screen, visible),
+            ScreenMessage::Visibility { visible } => {
+                if let Some(world) = self.set_visible(screen, visible) {
+                    self.body_visibility(world);
+                }
+            }
             ScreenMessage::Snapshot => self.resend_snapshot(screen),
             ScreenMessage::Send { text, conversation_id } | ScreenMessage::SendNow { text, conversation_id } => {
                 if let Some(session) = self.session(token) {

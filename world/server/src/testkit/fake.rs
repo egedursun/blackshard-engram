@@ -44,6 +44,15 @@ pub struct Turn {
 
 type Client = RunningService<RoleClient, ()>;
 
+#[derive(Debug)]
+struct NoResume;
+
+impl rmcp::transport::common::client_side_sse::SseRetryPolicy for NoResume {
+    fn retry(&self, _times: usize) -> Option<Duration> {
+        None
+    }
+}
+
 struct Hooked {
     hooks: Client,
     tools: Client,
@@ -55,6 +64,7 @@ struct Inner {
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
     calls: Mutex<Vec<(String, Value, Value)>>,
+    answers: Mutex<Vec<(String, Value, i64)>>,
     chats: Mutex<Vec<(Value, Value)>>,
     ran: AtomicUsize,
 }
@@ -153,6 +163,7 @@ impl Fake {
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
             calls: Mutex::new(Vec::new()),
+            answers: Mutex::new(Vec::new()),
             chats: Mutex::new(Vec::new()),
             ran: AtomicUsize::new(0),
         });
@@ -205,6 +216,14 @@ impl Fake {
         self.inner.calls.lock().unwrap().clone()
     }
 
+    pub fn answers(&self) -> Vec<(String, Value, i64)> {
+        self.inner.answers.lock().unwrap().clone()
+    }
+
+    pub fn answered_at(&self, call_id: &str) -> Option<i64> {
+        self.answers().into_iter().find(|(c, _, _)| c == call_id).map(|(_, _, at)| at)
+    }
+
     pub fn ran(&self) -> usize {
         self.inner.ran.load(Ordering::SeqCst)
     }
@@ -217,18 +236,27 @@ impl Fake {
         owner
     }
 
+    pub fn helper(owner: Value, parent: &str, index: i64) -> Value {
+        json!({ "id": uuid::Uuid::new_v4().to_string(), "source": "helper", "owner": owner, "conversation_id": "work", "helper": { "run_id": "run-1", "index": index, "title": format!("robot {index}"), "parent_job_id": parent } })
+    }
+
     pub fn job(source: &str, owner: Value) -> Value {
         json!({ "id": uuid::Uuid::new_v4().to_string(), "source": source, "owner": owner, "conversation_id": "app-chat" })
     }
 
     pub async fn connect(&self, url: &str, token: &str) -> Result<u64, String> {
+        self.connect_with(url, token, reqwest::Client::new()).await
+    }
+
+    pub async fn connect_with(&self, url: &str, token: &str, client: reqwest::Client) -> Result<u64, String> {
         let open = || async {
             let mut config = StreamableHttpClientTransportConfig::with_uri(url.to_string());
+            config.retry_config = Arc::new(NoResume);
             config.custom_headers = HashMap::from([(
                 http::header::AUTHORIZATION,
                 http::HeaderValue::from_str(&format!("Bearer {token}")).map_err(|e| e.to_string())?,
             )]);
-            let transport = StreamableHttpClientTransport::with_client(reqwest::Client::new(), config);
+            let transport = StreamableHttpClientTransport::with_client(client.clone(), config);
             ().serve(transport).await.map_err(|e| e.to_string())
         };
         let hooks = open().await?;
@@ -261,6 +289,10 @@ impl Fake {
             return Err(format!("{result:?}"));
         }
         let answer = answer_of(&result);
+        if tool == crate::hooks::TOOL_START {
+            let call = payload["tool"]["call_id"].as_str().unwrap_or("").to_string();
+            self.inner.answers.lock().unwrap().push((call, answer.clone(), crate::db::now_ms()));
+        }
         self.inner.calls.lock().unwrap().push((tool.to_string(), payload, answer.clone()));
         Ok(answer)
     }
