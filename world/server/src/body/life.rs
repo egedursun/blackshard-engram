@@ -673,6 +673,8 @@ impl Stage {
         if !self.life.open {
             return;
         }
+        let here = self.actors.get(AGENT).and_then(|a| a.job.clone());
+        let holder = holder.or(here.as_deref());
         self.life_progress(now, out);
         if holder.is_some() {
             self.life.leisure_at = None;

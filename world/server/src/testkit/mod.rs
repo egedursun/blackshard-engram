@@ -20,6 +20,7 @@ pub use fake::{Fail, Fake, FakeFile, FakeRobot, FakeRun, FakeTool, Turn};
 
 pub const WAIT: Duration = Duration::from_secs(20);
 pub const SOON: Duration = Duration::from_secs(5);
+pub const LONG: Duration = Duration::from_secs(60);
 
 pub fn quick() -> Rules {
     Rules {
@@ -213,8 +214,13 @@ impl TestWorld {
 
 impl Screen {
     pub async fn next(&mut self) -> Option<Value> {
+        self.next_before(tokio::time::Instant::now() + WAIT).await
+    }
+
+    pub async fn next_before(&mut self, deadline: tokio::time::Instant) -> Option<Value> {
+        let deadline = deadline.min(tokio::time::Instant::now() + WAIT);
         loop {
-            match tokio::time::timeout(WAIT, self.ws.next()).await.ok()?? {
+            match tokio::time::timeout_at(deadline, self.ws.next()).await.ok()?? {
                 Ok(Message::Text(text)) => {
                     let value: Value = serde_json::from_str(text.as_str()).unwrap();
                     self.seen.push(value.clone());
@@ -230,8 +236,9 @@ impl Screen {
         if let Some(found) = self.seen.iter().find(|v| check(v)).cloned() {
             return found;
         }
+        let deadline = tokio::time::Instant::now() + LONG;
         loop {
-            match self.next().await {
+            match self.next_before(deadline).await {
                 Some(value) if check(&value) => return value,
                 Some(_) => {}
                 None => panic!("the screen closed or went quiet before {what}; saw {:#?}", self.seen),

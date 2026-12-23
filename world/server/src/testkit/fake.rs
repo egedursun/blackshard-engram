@@ -600,6 +600,12 @@ impl Fake {
     }
 
     pub fn spawn_robot(&self, parent: &Value, run_id: &str, index: i64, robot: FakeRobot) -> tokio::task::JoinHandle<()> {
+        self.launch_robot(parent, run_id, index, robot).1
+    }
+
+    fn launch_robot(&self, parent: &Value, run_id: &str, index: i64, robot: FakeRobot) -> (Arc<Notify>, tokio::task::JoinHandle<()>) {
+        let begun = Arc::new(Notify::new());
+        let told = Arc::clone(&begun);
         let mut job = json!({
             "id": uuid::Uuid::new_v4().to_string(),
             "source": "helper",
@@ -619,8 +625,9 @@ impl Fake {
         );
         let fake = self.clone();
         let key = (run_id.to_string(), index);
-        tokio::spawn(async move {
+        let handle = tokio::spawn(async move {
             let _ = fake.job_start(&job).await;
+            told.notify_one();
             if let Some(go) = &robot.go {
                 go.notified().await;
             }
@@ -649,7 +656,8 @@ impl Fake {
                 h.running = false;
             }
             fake.inner.helper_change.notify_waiters();
-        })
+        });
+        (begun, handle)
     }
 
     async fn agent_run(&self, job: &Value, run: &FakeRun) {
@@ -669,12 +677,15 @@ impl Fake {
             return;
         }
         self.inner.ran.fetch_add(1, Ordering::SeqCst);
-        let handles: Vec<_> = run
+        let (begun, handles): (Vec<_>, Vec<_>) = run
             .robots
             .iter()
             .enumerate()
-            .map(|(i, r)| self.spawn_robot(job, &run.run_id, i as i64, r.clone()))
-            .collect();
+            .map(|(i, r)| self.launch_robot(job, &run.run_id, i as i64, r.clone()))
+            .unzip();
+        for b in begun {
+            b.notified().await;
+        }
         let result = if run.wait {
             futures_util::future::join_all(handles).await;
             let reports: Vec<Value> = run

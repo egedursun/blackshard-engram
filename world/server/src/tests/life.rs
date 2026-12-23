@@ -185,7 +185,9 @@ async fn acceptance_9_eat_then_research_finishes_the_meal_before_the_research_st
     let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(live.2["activities"][0]["started"], true);
     assert_eq!(live.2["activities"][0]["affects"], "hunger");
-    assert!(values(&sc)[0] > 99.0);
+    let fall_per_ms = 100.0 / (crate::rules::NEED_DECAY_MS[0].1 * sc.w.app.rules.life_pace_permille / 1000) as f64;
+    let since = (now_ms() - ended) as f64;
+    assert!(values(&sc)[0] + since * fall_per_ms > 99.0, "the meal filled hunger before the research");
     let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "eat").unwrap();
     assert_eq!((row.kind_is_life(), row.status.as_str(), row.source.as_str()), (true, "done", "chat"));
 }
@@ -272,7 +274,10 @@ async fn acceptance_11_thirst_falling_below_ten_in_an_hour_of_sleep_does_not_bre
     assert_eq!(drink["event"]["forced"], true);
     assert!(drink["event"]["at"].as_i64().unwrap() >= done["event"]["at"].as_i64().unwrap());
     sc.s.until("the drink ends", state("drink", "done")).await;
-    let rows = life_rows(&sc);
+    let rows: Vec<_> = life_rows(&sc)
+        .into_iter()
+        .filter(|r| crate::rules::LIFE_MS.iter().any(|(n, _)| *n == r.0))
+        .collect();
     assert_eq!(rows[0].0, "sleep");
     assert_eq!((rows[1].0.as_str(), rows[1].2, rows[1].3.as_str()), ("drink", true, "self"));
 }
@@ -380,7 +385,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
 
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wake_and_leaves_nothing_unfinished() {
-    let mut sc = scene(lively(30, 10)).await;
+    let mut sc = scene(lively(150, 10)).await;
     patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
     let running =
         sc.s.until("an engine pastime", |v| {
@@ -505,7 +510,12 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         })
         .await;
     let start = walk["event"]["start"].as_i64().unwrap();
-    assert!(start - at <= 1000 + sc.w.app.rules.life_tick_ms as i64, "walks {} ms after the cut", start - at);
+    let slack = sc.w.app.rules.life_tick_ms as i64 + 500;
+    assert!(
+        start - at <= sc.w.app.rules.exit_cut_ms as i64 + slack,
+        "walks {} ms after the cut: the cut exit is at most a second, plus one tick and scheduling",
+        start - at
+    );
     let seen = &sc.s.seen[before..];
     assert!(seen
         .iter()

@@ -25,8 +25,9 @@ async fn later(s: &mut Screen, from: usize, what: &str, check: impl Fn(&Value) -
     if let Some(found) = s.seen.iter().skip(from).find(|v| check(v)).cloned() {
         return found;
     }
+    let deadline = tokio::time::Instant::now() + crate::testkit::LONG;
     loop {
-        match s.next().await {
+        match s.next_before(deadline).await {
             Some(v) if check(&v) => return v,
             Some(_) => {}
             None => panic!("the screen went quiet before {what}; saw {:#?}", &s.seen[from.min(s.seen.len())..]),
@@ -187,7 +188,7 @@ async fn messages_sent_while_an_answer_is_made_wait_in_line_and_go_one_by_one() 
 async fn acceptance_13_send_now_while_walking_closes_the_old_job_within_five_seconds_sends_the_new_message_and_the_old_tool_never_runs() {
     let mut sc = scene(Rules {
         stop_wait_ms: 5_000,
-        ..rules(100)
+        ..rules(1000)
     })
     .await;
     sc.fake.turn(Turn {
@@ -322,7 +323,7 @@ async fn a_stopped_job_that_never_reports_its_end_is_closed_here_after_the_wait_
     })
     .await;
     assert!(stopped.elapsed() >= Duration::from_millis(sc.w.app.rules.stop_wait_ms));
-    assert!(sc.w.logs.all().contains("chat_closed_here"));
+    eventually("the close here is logged", || sc.w.logs.all().contains("chat_closed_here")).await;
     assert!(sc.w.logs.all().contains("late_call_denied"));
     let row =
         sc.w.activity(sc.world)

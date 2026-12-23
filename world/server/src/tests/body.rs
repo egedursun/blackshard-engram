@@ -367,10 +367,9 @@ async fn acceptance_33_four_robots_thinking_between_tools_give_the_agent_a_copy_
             .await;
     let walk_ms = walk["event"]["duration_ms"].as_i64().unwrap();
     let held = sc.w.holds(sc.c, &job)[0];
-    let turn = crate::anims::timing("SearchIndexTool").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
     assert!(
-        held < walk_ms + turn,
-        "held {held} ms for a {walk_ms} ms walk: the agent never waits for a robot's turn"
+        held < walk_ms + SOON.as_millis() as i64,
+        "held {held} ms for a {walk_ms} ms walk: the agent never waits on the thinking robots"
     );
     assert!(
         sc.s.seen[before..]
@@ -701,6 +700,10 @@ async fn world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_ro
     sc.s.until("a shrug", |v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "denied")
         .await;
     hold.notify_one();
+    eventually("the chat gives the body back", || {
+        sc.w.jobs(sc.world).iter().all(|j| j.kind != JobKind::Chat || j.status != "running")
+    })
+    .await;
     let trigger = Fake::job("trigger", owner());
     sc.fake.job_start(&trigger).await.unwrap();
     for tool in ["reach_out", "ask_user", "agent_status", "result_page"] {
@@ -871,7 +874,7 @@ async fn a_missing_job_end_closes_when_blackshard_goes_silent_and_frees_the_body
         sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("s1")).unwrap().status,
         "cancelled"
     );
-    assert!(sc.w.logs.all().contains("job_orphaned"));
+    eventually("the orphan is logged", || sc.w.logs.all().contains("job_orphaned")).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

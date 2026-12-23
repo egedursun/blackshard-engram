@@ -58,8 +58,9 @@ async fn later(s: &mut Screen, from: usize, what: &str, check: impl Fn(&Value) -
     if let Some(found) = s.seen.iter().skip(from).find(|v| check(v)).cloned() {
         return found;
     }
+    let deadline = tokio::time::Instant::now() + crate::testkit::LONG;
     loop {
-        match s.next().await {
+        match s.next_before(deadline).await {
             Some(v) if check(&v) => return v,
             Some(_) => {}
             None => panic!("the screen went quiet before {what}"),
