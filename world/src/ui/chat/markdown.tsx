@@ -1,11 +1,11 @@
 import { Children, createContext, isValidElement, memo, useContext, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AudioLines, Download } from "lucide-react";
 
 import { useUi } from "../i18n";
 import { cn } from "../utils";
 import { CodeBlock } from "./code-block";
+import { DrawingCard, FileCard, SongCard } from "./media";
 import { fileOf, safeLink, type FileRef } from "./files";
 
 const REMARK_PLUGINS = [remarkGfm];
@@ -26,48 +26,21 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
   );
 }
 
-function ImageFile({ file, label }: { file: FileRef; label: string }) {
-  return <img data-file="image" src={file.url} alt={label || file.name} loading="lazy" className="my-3 max-h-80 max-w-full rounded-xl bg-muted object-contain ring-1 ring-inset ring-white/10" />;
-}
-
-function AudioFile({ file, label }: { file: FileRef; label: string }) {
-  return (
-    <span data-file="audio" className="my-2 flex max-w-sm items-center gap-3 rounded-xl bg-background/50 py-2 pr-2 pl-2.5 ring-1 ring-inset ring-border/70">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender">
-        <AudioLines className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12.5px] text-foreground/90">{label || file.name}</span>
-        <audio controls preload="none" src={file.url} className="mt-1 h-8 w-full" />
-      </span>
-    </span>
-  );
-}
-
-function DocumentFile({ file, label }: { file: FileRef; label: string }) {
-  const t = useUi();
-  return (
-    <a
-      data-file="document"
-      href={file.url}
-      download={file.name}
-      title={`${t.markdown.download}: ${file.name}`}
-      className="mx-0.5 inline-flex max-w-[18rem] translate-y-[-1px] cursor-pointer items-center gap-1.5 rounded-full bg-brand-violet/10 px-2.5 py-0.5 align-baseline text-[12.5px] leading-5 font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/30 transition-colors hover:bg-brand-violet/[0.16] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      <Download className="size-3 shrink-0" />
-      <span className="truncate">{label || file.name}</span>
-    </a>
-  );
-}
-
 function FileLink({ href, label, image }: { href: string; label: string; image: boolean }) {
   const files = useContext(Files);
   const file = fileOf(href, files);
   if (!file) return <span>{label}</span>;
   const kind = image && file.kind === "document" ? "image" : file.kind;
-  if (kind === "image") return <ImageFile file={file} label={label} />;
-  if (kind === "audio") return <AudioFile file={file} label={label} />;
-  return <DocumentFile file={file} label={label} />;
+  const name = kind === "document" ? file.name : label && !/^(mp3|wav|png|jpe?g|webp|gif)$/i.test(label) ? label : file.name;
+  if (kind === "image") return <DrawingCard id={file.file_id} url={file.url} name={name} size={file.size || undefined} />;
+  if (kind === "audio") return <SongCard url={file.url} name={name} size={file.size || undefined} />;
+  return <FileCard url={file.url} name={file.name} size={file.size || undefined} mime={file.mime} note={label && label !== file.name && label.toUpperCase() !== (file.name.split(".").pop() ?? "").toUpperCase() ? label : undefined} />;
+}
+
+function languageOf(node: ReactNode): string | null {
+  const child = Children.toArray(node).find((c) => isValidElement<{ className?: string }>(c));
+  const className = isValidElement<{ className?: string }>(child) ? (child.props.className ?? "") : "";
+  return /language-([\w#+.-]+)/.exec(className)?.[1] ?? null;
 }
 
 function Img({ src, alt }: { src?: unknown; alt?: string }) {
@@ -99,7 +72,7 @@ const components: Components = {
   h6: ({ children }) => <h4 className="mt-3 mb-1.5 text-[14.5px] font-semibold text-foreground first:mt-0">{children}</h4>,
   blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-brand-violet/60 pl-3 text-foreground/80">{children}</blockquote>,
   code: ({ children, className }) => <code className={cn("rounded bg-background/70 px-1 py-0.5 font-mono text-[12.5px] ring-1 ring-inset ring-border/60", className)}>{children}</code>,
-  pre: ({ children }) => <CodeBlock code={textOf(children).replace(/\n$/, "")} className="my-3" />,
+  pre: ({ children }) => <CodeBlock code={textOf(children).replace(/\n$/, "")} lang={languageOf(children)} className="my-3" />,
   hr: () => <hr className="my-4 border-border/70" />,
   table: ({ children }) => (
     <div className="my-3 overflow-x-auto scrollbar-thin">
@@ -128,7 +101,38 @@ export function splitBlocks(text: string): string[] {
     if (line.trim() !== "" || current.length) current.push(line);
   }
   if (current.length) blocks.push(current.join("\n"));
-  return blocks;
+  return joinContinued(blocks);
+}
+
+const REFERENCE = /^\s{0,3}\[[^\]\n]+\]:\s*\S/m;
+const BULLET = /^\s{0,3}[-*+]\s/;
+const NUMBERED = /^\s{0,3}\d{1,9}[.)]\s/;
+
+function listOf(line: string): "bullet" | "numbered" | null {
+  return BULLET.test(line) ? "bullet" : NUMBERED.test(line) ? "numbered" : null;
+}
+
+function joinContinued(blocks: string[]): string[] {
+  if (blocks.some((b) => REFERENCE.test(b))) return blocks.length ? [blocks.join("\n\n")] : blocks;
+  const out: string[] = [];
+  for (const block of blocks) {
+    const prev = out[out.length - 1];
+    if (prev !== undefined && !/^\s{0,3}(`{3,}|~{3,})/.test(block)) {
+      const first = block.split("\n", 1)[0];
+      const kind = listOf(first);
+      const prevKind = prev.split("\n").map(listOf).filter(Boolean).pop() ?? null;
+      if (/^(\t| {2,})\S/.test(first) && prevKind !== null) {
+        out[out.length - 1] = `${prev}\n\n${block}`;
+        continue;
+      }
+      if (kind !== null && kind === prevKind && listOf(prev.split("\n", 1)[0]) === kind) {
+        out[out.length - 1] = `${prev}\n\n${block}`;
+        continue;
+      }
+    }
+    out.push(block);
+  }
+  return out;
 }
 
 const Block = memo(function Block({ text }: { text: string }) {

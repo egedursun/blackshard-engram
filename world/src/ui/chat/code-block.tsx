@@ -2,18 +2,24 @@ import { Check, Copy, X } from "lucide-react";
 
 import { useUi } from "../i18n";
 import { cn } from "../utils";
+import { HighlightedCode } from "./highlighted-code";
 import { useCopy } from "./use-copy";
 
 const TEXT = "font-mono text-[12.5px] leading-5";
 
-export function CodeBlock({ code, className }: { code: string; className?: string }) {
+export function CodeBlock({ code, lang = null, wrap = false, className }: { code: string; lang?: string | null; wrap?: boolean; className?: string }) {
   const t = useUi();
   const [copied, copy, failed] = useCopy();
   const label = failed ? t.common.copyFailed : copied ? t.common.copied : t.common.copy;
   return (
     <div className={cn("group/code relative", className)}>
-      <pre data-selectable className={cn("overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 whitespace-pre text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin", TEXT)}>
-        <code>{code}</code>
+      {lang && (
+        <span data-lang className="pointer-events-none absolute top-0 left-0 rounded-tl-lg rounded-br-md bg-foreground/[0.05] px-2 py-0.5 font-mono text-[10.5px] text-muted-foreground ring-1 ring-inset ring-border/60">
+          {lang}
+        </span>
+      )}
+      <pre data-selectable className={cn("overflow-x-auto rounded-lg bg-background/70 p-3 pr-10 text-foreground/90 ring-1 ring-inset ring-border/70 scrollbar-thin", lang && "pt-8", TEXT, wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre")}>
+        <code>{lang ? <HighlightedCode code={code} lang={lang} /> : code}</code>
       </pre>
       <button
         type="button"

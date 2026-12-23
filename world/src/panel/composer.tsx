@@ -1,10 +1,33 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Loader2 } from "lucide-react";
 
 import { Composer as ComposerView, type ComposerHint, type ComposerLabels } from "../ui/chat/composer";
 import { size } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
 import { modKey, shiftKey } from "./keys";
+import { rememberPreview } from "./work";
+
+const drafts = new Map<number | null, string>();
+
+export function draftFor(id: number | null): string {
+  return drafts.get(id) ?? "";
+}
+
+function useDrafts() {
+  const c = useController();
+  const selected = usePanel((p) => p.state.selected);
+  const shown = useRef<number | null>(selected);
+  useEffect(() => {
+    const before = shown.current;
+    if (before === selected) return;
+    shown.current = selected;
+    const text = c.ui.draft;
+    if (text.trim()) drafts.set(before, text);
+    else drafts.delete(before);
+    c.setDraft(drafts.get(selected) ?? "");
+    drafts.delete(selected);
+  }, [c, selected]);
+}
 
 function Status() {
   const tr = useTr();
@@ -41,6 +64,7 @@ export function Composer() {
   const pending = usePanel((p) => p.ui.pending);
   const files = useMemo(() => pending.map((p) => ({ key: p.key, name: p.name, note: size(p.size), ready: p.view !== null, preview: p.preview })), [pending]);
   const running = answering !== null;
+  useDrafts();
   const labels: ComposerLabels = useMemo(
     () => ({
       placeholder: tr("placeholder"),
@@ -76,7 +100,10 @@ export function Composer() {
     <ComposerView
       value={draft}
       onChange={(v) => c.setDraft(v)}
-      onSend={(now) => c.send(now)}
+      onSend={(now) => {
+        for (const p of c.ui.pending) if (p.view && p.preview) rememberPreview(p.view.attachment_id, p.preview);
+        return c.send(now);
+      }}
       onStop={() => c.stop()}
       onFiles={(f) => void c.attach(f)}
       onRemove={(key) => c.unpick(Number(key))}

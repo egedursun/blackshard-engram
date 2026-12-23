@@ -704,7 +704,6 @@ export class PanelController {
     if (s.selected === null) s.waitingFresh = true;
     this.say(message);
     s.notice = null;
-    for (const p of this.ui.pending) revoke(this.doc, p.preview);
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = setTimeout(() => this.doneSending(), SENDING_MS);
     this.patch({ draft: "", pending: [], sending: true });

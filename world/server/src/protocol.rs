@@ -451,6 +451,7 @@ pub struct MessageView {
     pub attachments: Vec<AttachmentView>,
     pub files: Vec<FileView>,
     pub error: Option<MessageError>,
+    pub job_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -834,6 +835,9 @@ pub struct ActivityQuery {
     #[serde(default)]
     #[ts(optional)]
     pub forced: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub job: Option<String>,
     #[serde(default)]
     #[ts(optional)]
     pub sort: Option<String>,

@@ -285,6 +285,7 @@ fn query_of(raw: &std::collections::HashMap<String, String>) -> Result<ActivityQ
         source: text("source"),
         status: text("status"),
         forced,
+        job: text("job"),
         sort: text("sort"),
         offset: number("offset")?,
         limit: number("limit")?,

@@ -725,6 +725,7 @@ mod tests {
             attachments: Vec::new(),
             files: Vec::new(),
             error: None,
+            job_id: None,
         }
     }
 

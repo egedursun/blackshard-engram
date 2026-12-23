@@ -318,6 +318,7 @@ impl App {
             attachments: Vec::new(),
             files: Vec::new(),
             error: None,
+            job_id: None,
         };
         request::messages(
             &earlier,

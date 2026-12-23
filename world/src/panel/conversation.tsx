@@ -4,6 +4,7 @@ import { Check, ChevronDown, Lock, PanelLeftClose, PanelLeftOpen, Paperclip, Pen
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { IconButton, JumpToLatest, OlderButton } from "../ui/chat/controls";
+import { MediaProvider } from "../ui/chat/media";
 import { Suggestions } from "../ui/chat/suggestions";
 import { Input } from "../ui/input";
 import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
@@ -221,9 +222,11 @@ function Messages() {
           ) : selected === null && ids.length === 0 ? (
             <Fresh />
           ) : (
-            <ol>
-              {rows.map((row: Row) => (row.kind === "day" ? <DaySeparator key={`d${row.key}`} at={row.at} /> : <MessageRow key={row.id} id={row.id} head={row.head} tail={row.tail} />))}
-            </ol>
+            <MediaProvider>
+              <ol>
+                {rows.map((row: Row) => (row.kind === "day" ? <DaySeparator key={`d${row.key}`} at={row.at} /> : <MessageRow key={row.id} id={row.id} head={row.head} tail={row.tail} />))}
+              </ol>
+            </MediaProvider>
           )}
         </div>
       </div>

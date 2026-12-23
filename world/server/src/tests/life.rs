@@ -672,6 +672,13 @@ async fn the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whol
     let (_, longest) = list("?sort=longest&kind=life").await;
     assert_eq!(longest["records"].as_array().unwrap().len(), 2);
     let doc = all["records"].as_array().unwrap().iter().find(|r| r["name"] == "doc_read").unwrap().clone();
+    let job_id = doc["job_id"].as_str().unwrap().to_string();
+    assert_eq!(
+        names(&list(&format!("?job={job_id}")).await.1),
+        ["doc_read", "web_search"],
+        "one job's tool steps"
+    );
+    assert_eq!(list("?job=nothing").await.1["total"], 0);
     assert_eq!(doc["input"].as_str().unwrap().chars().count(), 300);
     assert_eq!(doc["shortened"], true);
     let (status, whole) = list(&format!("/{}", doc["id"])).await;

@@ -1,0 +1,366 @@
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AudioLines, Brush, ChevronLeft, ChevronRight, Download, File, FileArchive, FileCode2, FileSpreadsheet, FileText, Film, ImageOff, Loader2, Music, Pause, Play, VolumeX } from "lucide-react";
+
+import { useLang, useUi } from "../i18n";
+import { cn } from "../utils";
+import { Button } from "../button";
+import { LightboxShell } from "../lightbox-shell";
+import { Tip } from "../tip";
+
+const SWIPE_PX = 48;
+
+export function formatBytes(bytes: number, lang: "tr" | "en" = "en"): string {
+  const locale = lang === "tr" ? "tr-TR" : "en-US";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024).toLocaleString(locale)} KB`;
+  return `${(bytes / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`;
+}
+
+export function formatClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export function extOf(name: string): string | null {
+  const at = name.lastIndexOf(".");
+  return at > 0 && at < name.length - 1 ? name.slice(at + 1).toUpperCase() : null;
+}
+
+export function iconOf(name: string, mime = "") {
+  const ext = (extOf(name) ?? "").toLowerCase();
+  if (mime.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a"].includes(ext)) return AudioLines;
+  if (mime.startsWith("video/") || ["mp4", "mov", "webm"].includes(ext)) return Film;
+  if (["xlsx", "xls", "csv", "tsv", "ods"].includes(ext)) return FileSpreadsheet;
+  if (["zip", "gz", "tar", "7z", "rar"].includes(ext)) return FileArchive;
+  if (["js", "ts", "tsx", "py", "rs", "json", "html", "css", "sh", "svg"].includes(ext)) return FileCode2;
+  if (["pdf", "doc", "docx", "md", "txt", "rtf", "pptx", "odt"].includes(ext)) return FileText;
+  return File;
+}
+
+export type MediaEntry = { id: string; url: string; name: string; size?: number };
+
+type Registry = { register: (entry: MediaEntry) => () => void; open: (id: string) => void };
+
+const MediaContext = createContext<Registry | null>(null);
+
+function DownloadAction({ url, name, className }: { url: string; name: string; className?: string }) {
+  const t = useUi();
+  return (
+    <Tip content={t.media.downloadNamed(name)}>
+      <a
+        href={url}
+        download={name}
+        aria-label={t.media.downloadNamed(name)}
+        className={cn("grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
+      >
+        <Download className="size-4" aria-hidden="true" />
+      </a>
+    </Tip>
+  );
+}
+
+export function FileCard({ url, name, size, mime, note, className }: { url?: string | null; name: string; size?: number; mime?: string; note?: string; className?: string }) {
+  const t = useUi();
+  const lang = useLang();
+  const Icon = iconOf(name, mime);
+  const meta = [extOf(name), size ? formatBytes(size, lang) : null, note].filter(Boolean).join(" · ");
+  return (
+    <span data-file-card data-file="document" className={cn("my-2 flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70", className)}>
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+        <Icon className="size-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 text-left">
+        <span data-file-name className="block truncate text-[13.5px] font-medium text-foreground/90" title={name}>
+          {name}
+        </span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums">{meta || t.media.file}</span>
+      </span>
+      {url && <DownloadAction url={url} name={name} />}
+    </span>
+  );
+}
+
+function MissingTile({ name, className }: { name: string; className?: string }) {
+  const t = useUi();
+  return (
+    <span className={cn("flex w-full max-w-sm items-start gap-3 rounded-xl bg-muted/20 px-3.5 py-3 text-left ring-1 ring-inset ring-border/60", className)}>
+      <ImageOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="min-w-0 space-y-0.5">
+        <span className="block truncate text-[13px] font-medium text-foreground/85" title={name}>
+          {name}
+        </span>
+        <span className="block text-[12px] leading-5 text-muted-foreground">{t.media.missingTitle}</span>
+      </span>
+    </span>
+  );
+}
+
+export function MediaProvider({ children }: { children: ReactNode }) {
+  const entries = useRef(new Map<string, MediaEntry>());
+  const root = useRef<HTMLDivElement>(null);
+  const [list, setList] = useState<MediaEntry[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const registry = useMemo<Registry>(
+    () => ({
+      register: (entry) => {
+        entries.current.set(entry.id, entry);
+        return () => {
+          if (entries.current.get(entry.id) === entry) entries.current.delete(entry.id);
+        };
+      },
+      open: (id) => {
+        const order = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-chat-media]") ?? []).map((el) => el.dataset.chatMedia ?? "");
+        const seen = new Set<string>();
+        const ordered = order.filter((key) => !seen.has(key) && seen.add(key)).map((key) => entries.current.get(key)).filter((e): e is MediaEntry => e !== undefined);
+        const at = ordered.findIndex((e) => e.id === id);
+        if (at < 0) return;
+        setList(ordered);
+        setIndex(at);
+      },
+    }),
+    [],
+  );
+  return (
+    <MediaContext.Provider value={registry}>
+      <div ref={root} className="contents">
+        {children}
+      </div>
+      {list && <Lightbox entries={list} index={index} onIndex={setIndex} onClose={() => setList(null)} />}
+    </MediaContext.Provider>
+  );
+}
+
+function useMedia(entry: MediaEntry): { open: () => void; standalone: ReactNode } {
+  const registry = useContext(MediaContext);
+  const [alone, setAlone] = useState(false);
+  const latest = useRef(entry);
+  latest.current = entry;
+  const key = `${entry.id}|${entry.url}|${entry.name}`;
+  useEffect(() => (registry ? registry.register(latest.current) : undefined), [registry, key]);
+  const open = useCallback(() => (registry ? registry.open(latest.current.id) : setAlone(true)), [registry]);
+  return { open, standalone: alone ? <Lightbox entries={[entry]} index={0} onIndex={() => undefined} onClose={() => setAlone(false)} /> : null };
+}
+
+export const ChatImage = memo(function ChatImage({ id, url, name, size, className, imageClassName }: { id: string; url: string; name: string; size?: number; className?: string; imageClassName?: string }) {
+  const t = useUi();
+  const [broken, setBroken] = useState(false);
+  const entry = useMemo(() => ({ id, url, name, size }), [id, url, name, size]);
+  const { open, standalone } = useMedia(entry);
+  if (broken) return <MissingTile name={name} className={className} />;
+  return (
+    <>
+      <button
+        type="button"
+        data-chat-media={id}
+        onClick={open}
+        aria-label={t.media.enlarge(name)}
+        className={cn("group relative block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-background/60 ring-1 ring-inset ring-border/70 outline-none transition-shadow hover:ring-border focus-visible:ring-2 focus-visible:ring-ring", className)}
+      >
+        <img data-file="image" src={url} alt={name} loading="lazy" draggable={false} onError={() => setBroken(true)} className={cn("block max-h-80 max-w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02] motion-reduce:transition-none", imageClassName)} />
+      </button>
+      {standalone}
+    </>
+  );
+});
+
+export function DrawingCard({ id, url, name, size }: { id: string; url: string; name: string; size?: number }) {
+  const t = useUi();
+  const lang = useLang();
+  return (
+    <span data-drawing className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
+      <span className="flex items-center gap-2.5 px-3 py-2">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-pink/25 to-brand-violet/20 text-brand-pink ring-1 ring-inset ring-brand-pink/25">
+          <Brush className="size-3.5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-medium text-foreground/90" title={name}>
+            {name}
+          </span>
+          <span className="block text-[11px] text-muted-foreground tabular-nums">{[t.media.drawing, size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
+        </span>
+        <DownloadAction url={url} name={name} />
+      </span>
+      <ChatImage id={id} url={url} name={name} size={size} className="w-full rounded-none ring-0" imageClassName="w-full max-h-[420px] object-contain bg-background/40" />
+    </span>
+  );
+}
+
+let playing: HTMLAudioElement | null = null;
+
+export function SongCard({ url, name, size }: { url: string; name: string; size?: number }) {
+  const t = useUi();
+  const lang = useLang();
+  const ref = useRef<HTMLAudioElement>(null);
+  const [on, setOn] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const toggle = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.paused) void el.play().catch(() => setFailed(true));
+    else el.pause();
+  };
+  const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
+  const title = name.replace(/\.[a-z0-9]+$/i, "");
+  return (
+    <span data-song data-file="audio" className="my-3 block w-full max-w-md overflow-hidden rounded-2xl bg-gradient-to-br from-brand-violet/[0.08] via-background/40 to-brand-cyan/[0.05] ring-1 ring-inset ring-border/70">
+      <audio
+        ref={ref}
+        src={url}
+        preload="metadata"
+        onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
+        onPlay={(e) => {
+          if (playing && playing !== e.currentTarget) playing.pause();
+          playing = e.currentTarget;
+          setOn(true);
+        }}
+        onPause={() => setOn(false)}
+        onEnded={() => setOn(false)}
+        onError={() => setFailed(true)}
+      />
+      <span className="flex items-center gap-3 px-3.5 pt-3 pb-2">
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={failed}
+          aria-label={on ? t.media.pause(title) : t.media.play(title)}
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white shadow-[0_0_18px_-4px_var(--brand-violet)] outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+        >
+          {failed ? <VolumeX className="size-4" /> : on ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
+        </button>
+        <span className="min-w-0 flex-1 space-y-0.5">
+          <span className="flex items-center gap-2">
+            <Music className="size-3.5 shrink-0 text-brand-lavender" aria-hidden="true" />
+            <span className="min-w-0 truncate text-[13px] font-medium text-foreground/90" title={name}>
+              {title}
+            </span>
+          </span>
+          <span className="block truncate text-[12px] text-muted-foreground tabular-nums">{failed ? t.media.cannotPlay : [t.media.song, extOf(name), size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
+        </span>
+        <DownloadAction url={url} name={name} className="ring-0" />
+      </span>
+      <span className="flex items-center gap-2.5 px-3.5 pb-3">
+        <span className="w-9 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{formatClock(current)}</span>
+        <span className="relative h-4 flex-1">
+          <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-border/60" aria-hidden="true" />
+          <span className="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-gradient-to-r from-brand-violet via-brand-cyan to-brand-pink" style={{ width: `${progress}%` }} aria-hidden="true" />
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={current}
+            disabled={failed || duration <= 0}
+            aria-label={t.media.seek}
+            onChange={(e) => {
+              const next = Number(e.currentTarget.value);
+              setCurrent(next);
+              if (ref.current) ref.current.currentTime = next;
+            }}
+            className="absolute inset-0 w-full cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-default [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-ring"
+          />
+        </span>
+        <span className="w-9 shrink-0 text-[11px] text-muted-foreground tabular-nums">{formatClock(duration)}</span>
+      </span>
+    </span>
+  );
+}
+
+function Lightbox({ entries, index, onIndex, onClose }: { entries: MediaEntry[]; index: number; onIndex: (index: number) => void; onClose: () => void }) {
+  const t = useUi();
+  const lang = useLang();
+  const entry = entries[Math.min(index, entries.length - 1)];
+  const [loaded, setLoaded] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const many = entries.length > 1;
+  const step = useCallback(
+    (delta: -1 | 1) => {
+      const next = index + delta;
+      if (next >= 0 && next < entries.length) onIndex(next);
+    },
+    [entries.length, index, onIndex],
+  );
+  useEffect(() => {
+    setLoaded(false);
+    setBroken(false);
+    for (const n of [entries[index - 1], entries[index + 1]]) if (n) new Image().src = n.url;
+  }, [entries, index]);
+  const position = many ? t.media.position(index + 1, entries.length) : null;
+  return (
+    <LightboxShell
+      label={t.media.viewer}
+      onClose={onClose}
+      onStep={many ? step : undefined}
+      leading={
+        <div className="min-w-0">
+          <p className="truncate text-[14px] font-medium text-foreground" title={entry.name}>
+            {entry.name}
+          </p>
+          <p className="truncate text-[12px] text-muted-foreground tabular-nums">{[entry.size ? formatBytes(entry.size, lang) : null, position].filter(Boolean).join(" · ")}</p>
+        </div>
+      }
+      actions={
+        !broken && (
+          <Button asChild variant="outline" size="sm">
+            <a href={entry.url} download={entry.name} aria-label={t.media.downloadNamed(entry.name)}>
+              <Download /> {t.media.download}
+            </a>
+          </Button>
+        )
+      }
+    >
+      <div
+        className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-20 pb-8 select-none"
+        onPointerDown={(e) => {
+          start.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          const from = start.current;
+          start.current = null;
+          if (!from || !many) return;
+          const dx = e.clientX - from.x;
+          if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(e.clientY - from.y)) step(dx < 0 ? 1 : -1);
+        }}
+      >
+        {many && (
+          <Button variant="ghost" size="icon" className="absolute top-1/2 left-4 -translate-y-1/2" onClick={() => step(-1)} disabled={index === 0} aria-label={t.media.previous}>
+            <ChevronLeft />
+          </Button>
+        )}
+        {broken ? (
+          <div role="status" className="flex max-w-sm flex-col items-center gap-3 rounded-2xl bg-card/60 px-6 py-8 text-center ring-1 ring-inset ring-border/70">
+            <ImageOff className="size-5 text-muted-foreground" aria-hidden="true" />
+            <p className="text-[15px] font-medium text-foreground">{t.media.missingTitle}</p>
+            <p className="text-[13px] leading-5 text-muted-foreground">{t.media.missingBody}</p>
+          </div>
+        ) : (
+          <div className="relative grid max-h-full max-w-full place-items-center">
+            {!loaded && (
+              <span role="status" className="absolute inset-0 grid place-items-center text-muted-foreground">
+                <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+                <span className="sr-only">{t.media.loading}</span>
+              </span>
+            )}
+            <img
+              key={entry.id}
+              src={entry.url}
+              alt={entry.name}
+              draggable={false}
+              onLoad={() => setLoaded(true)}
+              onError={() => setBroken(true)}
+              className={cn("block max-h-[calc(100vh-9rem)] max-w-[min(1400px,calc(100vw-10rem))] rounded-xl object-contain shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] ring-1 ring-inset ring-border/70 transition-opacity duration-300", loaded ? "opacity-100" : "size-40 opacity-0")}
+            />
+          </div>
+        )}
+        {many && (
+          <Button variant="ghost" size="icon" className="absolute top-1/2 right-4 -translate-y-1/2" onClick={() => step(1)} disabled={index === entries.length - 1} aria-label={t.media.next}>
+            <ChevronRight />
+          </Button>
+        )}
+      </div>
+    </LightboxShell>
+  );
+}

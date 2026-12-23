@@ -1,5 +1,5 @@
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { AlertCircle, Bot, FileText, MessageSquareOff, PencilLine, RotateCcw } from "lucide-react";
+import { AlertCircle, Bot, MessageSquareOff, PencilLine, RotateCcw } from "lucide-react";
 
 import type { MessageView } from "../protocol";
 import { Button } from "../ui/button";
@@ -7,9 +7,9 @@ import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { ShardAvatar } from "../ui/icons";
 import { cn } from "../ui/utils";
-import { size } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
 import { say, when } from "./strings";
+import { AgentWork, SentFiles } from "./work";
 
 function Clock({ at }: { at: number }) {
   const c = useController();
@@ -48,25 +48,6 @@ function Thinking() {
       </span>
       {tr("thinking")}
     </div>
-  );
-}
-
-function Sent({ m }: { m: MessageView }) {
-  if (!m.attachments.length) return null;
-  return (
-    <ul className="flex max-w-[85%] flex-wrap justify-end gap-2">
-      {m.attachments.map((a) => (
-        <li key={a.attachment_id} className="flex max-w-[240px] items-center gap-2 rounded-xl bg-background/60 py-1.5 pr-2.5 pl-1.5 ring-1 ring-inset ring-border/70">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender">
-            <FileText className="size-4" />
-          </span>
-          <span className="min-w-0">
-            <span data-chip-name className="block truncate text-[12.5px] text-foreground/90">{a.name}</span>
-            <span className="block text-[11px] text-muted-foreground">{size(a.size)}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -135,7 +116,7 @@ function PersonMessage({ m, head, tail }: { m: MessageView; head: boolean; tail:
   const lang = usePanel((p) => p.ui.lang);
   return (
     <div className="group flex flex-col items-end gap-1.5">
-      <Sent m={m} />
+      <SentFiles attachments={m.attachments} />
       {m.text && (
         <div className="flex max-w-[85%] items-end justify-end gap-1">
           <Actions shown={false} className="mb-0.5 shrink-0">
@@ -209,6 +190,8 @@ function AgentMessage({ m, streaming, name, head, tail }: { m: MessageView; stre
             {tr("partial")}
           </span>
         )}
+        {m.job_id ? (
+          <AgentWork job={m.job_id} live={live}>
         {silent ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
             <MessageSquareOff className="size-4 shrink-0" /> {tr("silent")}
@@ -220,6 +203,22 @@ function AgentMessage({ m, streaming, name, head, tail }: { m: MessageView; stre
         ) : live ? (
           <Thinking />
         ) : null}
+          </AgentWork>
+        ) : (
+          <>
+        {silent ? (
+          <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
+            <MessageSquareOff className="size-4 shrink-0" /> {tr("silent")}
+          </p>
+        ) : m.text ? (
+          <div data-caret={streaming || undefined}>
+            <Markdown text={m.text} files={m.files} className={cn(streaming && "stream-caret")} />
+          </div>
+        ) : live ? (
+          <Thinking />
+        ) : null}
+          </>
+        )}
         {m.error && <ErrorNote m={m} last />}
         {!live && m.text && (
           <Actions shown={tail && !silent} className={tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
