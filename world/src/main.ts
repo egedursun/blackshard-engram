@@ -110,7 +110,7 @@ media.addEventListener?.("change", () => {
 });
 
 const hud = document.getElementById("hud");
-if (hud) hud.hidden = live ? new URLSearchParams(window.location.search).get("debug") !== "1" : !opts.hud;
+if (hud) hud.hidden = !opts.hud;
 
 const roomCenter = new THREE.Vector3(room.x + room.w / 2 - 0.6, 1.0, room.y + room.d / 2 - 0.6);
 const fwd = forwardOf(typewriter.pose_look);
