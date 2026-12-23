@@ -24,6 +24,7 @@ pub const TITLE: &str = "Engram World";
 pub const OPEN: &str = "open";
 pub const QUIT: &str = "quit";
 pub const BLANK: &str = "about:blank";
+pub const SHOWN_EVENT: &str = "engram-window";
 const APP_PLACES: [&str; 2] = ["tauri://localhost", "http://tauri.localhost"];
 
 pub struct Screen {
@@ -342,7 +343,19 @@ fn show<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
     window.unminimize()?;
     window.show()?;
     window.set_focus()?;
+    let _ = window.eval(shown_script(true));
     Ok(window)
+}
+
+pub fn shown_script(visible: bool) -> String {
+    format!("window.dispatchEvent(new CustomEvent('{SHOWN_EVENT}', {{ detail: {{ visible: {visible} }} }}))")
+}
+
+pub fn tell_shown<R: Runtime>(app: &AppHandle<R>) -> Option<bool> {
+    let window = app.get_webview_window(MAIN)?;
+    let shown = window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false);
+    window.eval(shown_script(shown)).ok()?;
+    Some(shown)
 }
 
 pub fn reveal<R: Runtime>(app: &AppHandle<R>) {
@@ -375,6 +388,13 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: RunEvent) {
         } if label == MAIN && tray_installed(app) => {
             api.prevent_close();
             rest(app);
+        }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Resized(_) | WindowEvent::Focused(_),
+            ..
+        } if label == MAIN => {
+            tell_shown(app);
         }
         RunEvent::Exit => stop(app),
         #[cfg(target_os = "macos")]

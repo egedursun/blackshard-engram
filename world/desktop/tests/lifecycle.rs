@@ -48,3 +48,17 @@ fn development_takes_the_screen_port_from_the_dev_url() {
     context.config_mut().build.dev_url = None;
     assert_eq!(shell::screen_port(context.config()), None);
 }
+
+#[test]
+fn the_window_tells_the_screen_when_it_is_shown_hidden_or_minimized() {
+    assert_eq!(
+        shell::shown_script(false),
+        "window.dispatchEvent(new CustomEvent('engram-window', { detail: { visible: false } }))"
+    );
+    assert!(shell::shown_script(true).contains("visible: true"));
+    let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+    let handle = app.handle().clone();
+    assert_eq!(shell::tell_shown(&handle), None);
+    shell::open_window(&handle, WebviewUrl::App("index.html".into())).unwrap();
+    assert!(shell::tell_shown(&handle).is_some());
+}
