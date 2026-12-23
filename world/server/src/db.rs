@@ -608,7 +608,8 @@ mod tests {
                 })
                 .unwrap();
             assert_eq!(kind, "blob", "{text}");
-            assert!(!raw.windows(text.len()).any(|w| w == text.as_bytes()), "{text} is not kept plain");
+            assert!(raw.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]), "{text} is kept as a zstd frame");
+            assert_eq!(unpack(&raw), text);
         }
         let all = crate::store::messages(&conn, conversation).unwrap();
         assert_eq!(

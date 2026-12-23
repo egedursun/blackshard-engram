@@ -771,7 +771,7 @@ async fn a_stream_that_goes_quiet_past_the_idle_limit_ends_as_a_broken_stream_wi
     let answer = ask(&mut sc, "anlat", None).await;
     assert!(started.elapsed() >= Duration::from_millis(400));
     assert_eq!(answer["event"]["status"], "partial");
-    assert_eq!(answer["event"]["text"], "Donan ");
+    assert_eq!(answer["event"]["text"], "Donan ak");
     assert_eq!(answer["event"]["error"]["error"]["code"], "stream_broken");
     assert_eq!(answer["event"]["error"]["retry"], true);
     eventually("the job ends", || chat_job(&sc).is_none()).await;
