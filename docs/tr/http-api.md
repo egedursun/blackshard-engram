@@ -336,7 +336,7 @@ async def blackshard_job_finished(job_id: str, ended: str, answer: str = "", **r
 world.run(transport="streamable-http")
 ```
 
-Sınırlar: motorlar tek bir araç çağrısını 24 saatle sınırlar (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok); bu, CLI turlarında bir beklemeyi sınırlar; API modeli turlarında ve doğrudan MCP çağrılarında sınır yoktur. Kanca olayları saklanmaz: BlackShard bir iş sırasında zorla kapatılır ya da çökerse, o işin kapanış `tool_finished`/`job_finished` çağrıları gönderilmez.
+Sınırlar: motorlar tek bir araç çağrısını bir günle sınırlar (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok); bu, CLI turlarında bir beklemeyi sınırlar; API modeli turlarında ve doğrudan MCP çağrılarında sınır yoktur. Kanca olayları saklanmaz: BlackShard bir iş sırasında zorla kapatılır ya da çökerse, o işin kapanış `tool_finished`/`job_finished` çağrıları gönderilmez.
 
 ## Hatalar
 

@@ -336,7 +336,7 @@ async def blackshard_job_finished(job_id: str, ended: str, answer: str = "", **r
 world.run(transport="streamable-http")
 ```
 
-Limits: the engines cap a single tool call at 24 hours (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok), which bounds a hold in CLI turns; API-model turns and direct MCP calls have no cap. Hook events are not stored: if BlackShard is killed or crashes during a job, the closing `tool_finished`/`job_finished` for it are not sent.
+Limits: the engines cap a single tool call at a day (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok), which bounds a hold in CLI turns; API-model turns and direct MCP calls have no cap. Hook events are not stored: if BlackShard is killed or crashes during a job, the closing `tool_finished`/`job_finished` for it are not sent.
 
 ## Errors
 
