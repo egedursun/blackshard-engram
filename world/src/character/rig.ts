@@ -116,6 +116,8 @@ export const HAIR = {
   tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03 },
 };
 
+export const FLUSH = /^body\.(eye|brow|lash|nose|mouth|ear|top\.inner|jacket\.band|chest\.panel|cuff)/;
+
 export const EYE = { w: 0.036, h: 0.05, x: 0.058, y: 0.006, pw: 0.02, ph: 0.028, brow: 0.05, shiftX: 0.006, shiftY: 0.009, browLift: 0.007 };
 
 export type Rig = {
@@ -292,7 +294,7 @@ export function buildRig(look: Look = lookFor("male")): Rig {
 
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) {
-      o.castShadow = true;
+      o.castShadow = !FLUSH.test(o.name);
       o.receiveShadow = true;
     }
   });
