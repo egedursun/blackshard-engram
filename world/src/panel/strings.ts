@@ -283,6 +283,14 @@ export const STRINGS = {
   activityTitle: { tr: "Aktivite kaydı", en: "Activity log" },
   activityHint: { tr: "Ajanın kullandığı araçlar, ihtiyaçları ve oyalanmaları", en: "The tools, needs and pastimes of your agent" },
   hours: { tr: "{from}.00 – {to}.00", en: "{from}:00 – {to}:00" },
+  needsTitle: { tr: "İhtiyaçlar", en: "Needs" },
+  needsShow: { tr: "İhtiyaçları göster", en: "Show needs" },
+  needsHide: { tr: "İhtiyaçları gizle", en: "Hide needs" },
+  coachTitle: { tr: "Evrende gezinmek için", en: "Getting around the world" },
+  coachDrag: { tr: "Sürükleyerek kaydır", en: "Drag to move around" },
+  coachWheel: { tr: "Tekerlekle yakınlaş", en: "Scroll to zoom" },
+  coachDouble: { tr: "Çift tıklayınca ajanı takip et", en: "Double-click to follow your agent" },
+  coachDismiss: { tr: "Anladım", en: "Got it" },
 } as const;
 
 export type Key = keyof typeof STRINGS;

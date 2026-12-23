@@ -1,0 +1,125 @@
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+
+import { Coachmark, Needs, NEED_ORDER, StatusCard, type NeedMeter } from "../ui/status-card";
+import { needName } from "../names";
+import { phraseOf, robotsLine, STATES } from "../presence/phrases";
+import { EMPTY, PresenceStore, type Presence } from "../presence/store";
+import { useController, usePanel, useTr } from "./hooks";
+import type { Lang } from "./strings";
+
+export const COACH_KEY = "engram-world-coach-seen";
+const WAITING_TOOLS = new Set(["agent_wait", "agent_status"]);
+
+export const PresenceContext = createContext<PresenceStore | null>(null);
+
+export function usePresence(): Presence {
+  const store = useContext(PresenceContext);
+  return useSyncExternalStore(store?.subscribe ?? (() => () => {}), store?.get ?? (() => EMPTY));
+}
+
+export function doingOf(p: Presence, lang: Lang): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean } {
+  if (!p.open) return { text: STATES.closed[lang], tone: "quiet" };
+  if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
+  if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
+  const phrase = phraseOf(p.animation, lang);
+  if (phrase) return { text: phrase, tone: p.animation === "sleep" ? "quiet" : "busy" };
+  if (p.answering) return { text: STATES.writing[lang], tone: "busy" };
+  return { text: STATES.idle[lang], tone: "calm" };
+}
+
+export function metersOf(p: Presence, lang: Lang): NeedMeter[] {
+  if (!p.needs?.length) return [];
+  const by = new Map(p.needs.map((n) => [n.need, n] as const));
+  return NEED_ORDER.flatMap((key) => {
+    const n = by.get(key);
+    if (!n) return [];
+    return [{ need: key, label: needName(key)?.[lang] ?? key, sentence: lang === "tr" ? n.tr : n.en, value: n.value }];
+  });
+}
+
+function seen(doc: Document): boolean {
+  try {
+    return doc.defaultView?.localStorage.getItem(COACH_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+
+function useCoach() {
+  const c = useController();
+  const [show, setShow] = useState(() => !seen(c.doc));
+  useEffect(() => {
+    if (!show) return;
+    const canvas = c.doc.getElementById("world");
+    const done = () => {
+      try {
+        c.doc.defaultView?.localStorage.setItem(COACH_KEY, "1");
+      } catch {
+        void 0;
+      }
+      setShow(false);
+    };
+    const used = () => done();
+    canvas?.addEventListener("pointerdown", used);
+    canvas?.addEventListener("wheel", used, { passive: true });
+    return () => {
+      canvas?.removeEventListener("pointerdown", used);
+      canvas?.removeEventListener("wheel", used);
+    };
+  }, [c, show]);
+  const dismiss = () => {
+    try {
+      c.doc.defaultView?.localStorage.setItem(COACH_KEY, "1");
+    } catch {
+      void 0;
+    }
+    setShow(false);
+  };
+  return { show, dismiss };
+}
+
+export function StatusLayer() {
+  const c = useController();
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const phase = usePanel((p) => p.state.phase);
+  const presence = usePresence();
+  const coach = useCoach();
+  if (phase !== "open") return null;
+  const doing = doingOf(presence, lang);
+  const meters = metersOf(presence, lang);
+  const name = presence.name || c.state.world?.name || "Engram";
+  return createPortal(
+    <>
+      {presence.ready && (
+        <div className="pointer-events-none fixed top-4 left-4 z-[5]">
+          <StatusCard
+            name={name}
+            doing={doing.text}
+            tone={doing.tone}
+            waitingIcon={doing.robots ? "bot" : "lock"}
+            robots={presence.robots.length ? robotsLine(presence.robots.length, lang) : null}
+            robotTitles={presence.robots.map((r) => r.title).filter((t): t is string => !!t)}
+            needs={meters.length ? <Needs meters={meters} title={tr("needsTitle")} showLabel={tr("needsShow")} hideLabel={tr("needsHide")} /> : null}
+          />
+        </div>
+      )}
+      {coach.show && (
+        <div className="pointer-events-none fixed bottom-4 left-4 z-[5]">
+          <Coachmark
+            title={tr("coachTitle")}
+            items={[
+              { icon: "drag", label: tr("coachDrag") },
+              { icon: "wheel", label: tr("coachWheel") },
+              { icon: "double", label: tr("coachDouble") },
+            ]}
+            dismiss={tr("coachDismiss")}
+            onDismiss={coach.dismiss}
+          />
+        </div>
+      )}
+    </>,
+    c.doc.body,
+  );
+}

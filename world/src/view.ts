@@ -12,6 +12,7 @@ export type ViewOptions = {
   focus: Focus | null;
   reducedMotion: boolean;
   hud: boolean;
+  debug: boolean;
   actor: { x: number; y: number } | null;
   demo: Demo | null;
   body: BodyType | null;
@@ -63,7 +64,8 @@ export function parseView(search: string, prefersReduced: boolean): ViewOptions 
     view: VIEWS.find((v) => v === raw) ?? "follow",
     focus: parseFocus(raw),
     reducedMotion: motion === "reduce" ? true : motion === "full" ? false : prefersReduced,
-    hud: q.get("hud") !== "0",
+    hud: q.get("hud") !== "0" && (q.get("debug") === "1" || parseDemo(q) !== null),
+    debug: q.get("debug") === "1",
     actor: parseActor(q.get("actor")),
     demo: parseDemo(q),
     body: q.get("body") ? bodyFor(q.get("body")) : null,

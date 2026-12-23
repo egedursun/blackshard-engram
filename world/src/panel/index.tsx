@@ -5,8 +5,9 @@ import { PanelApp } from "./app";
 import { httpApi, socketUrl, webSocketDial } from "./client";
 import { PanelController, type Deps } from "./controller";
 import { shellFor } from "./desktop";
+import { PresenceStore } from "../presence/store";
 
-export type Mounted = { controller: PanelController; root: Root; host: HTMLElement };
+export type Mounted = { controller: PanelController; root: Root; host: HTMLElement; presence: PresenceStore };
 
 export function wantsPanel(search: string): boolean {
   return new URLSearchParams(search).get("panel") !== "0";
@@ -15,11 +16,19 @@ export function wantsPanel(search: string): boolean {
 export function mountPanel(parent: HTMLElement, deps: Deps): Mounted {
   const doc = deps.doc ?? parent.ownerDocument;
   const host = sidePanel(parent, "Engram World");
-  const controller = new PanelController({ ...deps, doc });
+  const presence = new PresenceStore();
+  const controller = new PanelController({
+    ...deps,
+    doc,
+    onEvent: (e) => {
+      presence.apply(e);
+      deps.onEvent?.(e);
+    },
+  });
   const root = createRoot(host);
-  root.render(<PanelApp controller={controller} />);
+  root.render(<PanelApp controller={controller} presence={presence} />);
   void controller.start();
-  return { controller, root, host };
+  return { controller, root, host, presence };
 }
 
 export function startPanel(doc: Document = document): Mounted | null {

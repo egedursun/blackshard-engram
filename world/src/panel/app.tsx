@@ -13,6 +13,8 @@ import { ControllerContext, useController, usePanel, useTr } from "./hooks";
 import { Login, NoConnections } from "./login";
 import { Offline } from "./offline";
 import { SettingsDialog } from "./settings";
+import { PresenceContext, StatusLayer } from "./status";
+import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
 
 export const DOCK_QUERY = "(min-width: 1800px)";
@@ -97,16 +99,19 @@ function Lang({ children }: { children: ReactNode }) {
   return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
 }
 
-export function PanelApp({ controller }: { controller: PanelController }) {
+export function PanelApp({ controller, presence }: { controller: PanelController; presence?: PresenceStore }) {
   return (
     <ControllerContext.Provider value={controller}>
+      <PresenceContext.Provider value={presence ?? null}>
       <Lang>
         <PanelHeader />
         <Body />
         <DeleteDialog />
         <SettingsDialog />
         <ActivityWindow />
+        <StatusLayer />
       </Lang>
+      </PresenceContext.Provider>
     </ControllerContext.Provider>
   );
 }

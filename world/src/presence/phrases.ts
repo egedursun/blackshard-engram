@@ -1,0 +1,152 @@
+import { ACTIVITIES, TOOLS, baseId } from "../names";
+
+export type Lang = "tr" | "en";
+export type Phrase = { tr: string; en: string };
+
+export const TOOL_GROUPS = {
+  write: { tr: "Bir belge yazıyor", en: "Writing a document" },
+  documents: { tr: "Belgelerine bakıyor", en: "Looking through documents" },
+  web: { tr: "İnternette araştırıyor", en: "Researching on the web" },
+  memory: { tr: "Hafızasında arıyor", en: "Searching its memory" },
+  remember: { tr: "Bir anıyı not ediyor", en: "Noting down a memory" },
+  people: { tr: "Tanıdıklarını hatırlıyor", en: "Thinking about people it knows" },
+  photos: { tr: "Fotoğraflara bakıyor", en: "Looking at photos" },
+  self: { tr: "Kendi görünüşüne bakıyor", en: "Looking at its own appearance" },
+  draw: { tr: "Resim çiziyor", en: "Drawing a picture" },
+  song: { tr: "Şarkı besteliyor", en: "Composing a song" },
+  read: { tr: "Bir dosya okuyor", en: "Reading a file" },
+  listen: { tr: "Bir kaydı dinliyor", en: "Listening to a recording" },
+  files: { tr: "Dosyalar üzerinde çalışıyor", en: "Working on files" },
+  computer: { tr: "Bilgisayarda çalışıyor", en: "Working at the computer" },
+  robots: { tr: "Robotlara iş veriyor", en: "Giving the robots work" },
+  plans: { tr: "Planlarını düzenliyor", en: "Organising its plans" },
+  reach: { tr: "Birine yazıyor", en: "Writing to someone" },
+  ask: { tr: "Sana bir soru soruyor", en: "Asking you a question" },
+  dna: { tr: "DNA'sını inceliyor", en: "Studying its DNA" },
+  quiet: { tr: "Sessizce düşünüyor", en: "Thinking quietly" },
+  history: { tr: "Eski sohbetlere bakıyor", en: "Looking back at old chats" },
+  engrams: { tr: "Başka engramlarla görüşüyor", en: "Talking with other engrams" },
+  service: { tr: "Bir hizmeti kullanıyor", en: "Using an outside service" },
+} satisfies Record<string, Phrase>;
+
+export type ToolGroup = keyof typeof TOOL_GROUPS;
+
+const GROUP_OF: [RegExp, ToolGroup][] = [
+  [/^artifact_(create|insert|str_replace)$/, "write"],
+  [/^artifact_(view|list|export)$/, "documents"],
+  [/^web_/, "web"],
+  [/^(SearchIndexTool|MsearchTool|CountTool|IndexMappingTool|ListIndexTool|life_forget|received_(search|list|read)|result_page)$/, "memory"],
+  [/^(life_save|life_update)$/, "remember"],
+  [/^(find_people|read_person|person_update|speaker_set)$/, "people"],
+  [/^(search_photos|list_photos|view_photos|image_search|image_list|image_view)$/, "photos"],
+  [/^see_own_/, "self"],
+  [/^(draw|drawing_search|drawing_list|drawing_view)$/, "draw"],
+  [/^(compose|song_search|song_list|song_open)$/, "song"],
+  [/^(doc_outline|doc_search|doc_read|file_view|file_open|describe_video|search_video)$/, "read"],
+  [/^(listen_audio|describe_audio|search_audio)$/, "listen"],
+  [/^(file_create|file_str_replace|file_insert|file_move|file_delete|file_send)$/, "files"],
+  [/^(shell_run|shell_output|shell_stop|computer|codex)$/, "computer"],
+  [/^(agent_run|agent_wait|agent_stop|agent_list|agent_status|agent_message|parent_message)$/, "robots"],
+  [/^(task_|trigger_|wake_settings$)/, "plans"],
+  [/^(reach_out|reach_out_list|proactive_update)$/, "reach"],
+  [/^ask_user$/, "ask"],
+  [/^dna_/, "dna"],
+  [/^stay_silent$/, "quiet"],
+  [/^chat_history$/, "history"],
+  [/^engram_/, "engrams"],
+  [/^external_mcp$/, "service"],
+];
+
+export function toolGroup(id: string): ToolGroup | null {
+  const base = baseId(id);
+  for (const [re, group] of GROUP_OF) if (re.test(base)) return group;
+  return null;
+}
+
+export const ACTIVITY_PHRASES: Record<string, Phrase> = {
+  idle: { tr: "Dinleniyor", en: "Taking it easy" },
+  walk: { tr: "Yürüyor", en: "Walking" },
+  stretch: { tr: "Esniyor", en: "Stretching" },
+  think: { tr: "Düşünüyor", en: "Thinking" },
+  talk: { tr: "Konuşuyor", en: "Talking" },
+  queue: { tr: "Sırasını bekliyor", en: "Waiting for its turn" },
+  approval: { tr: "BlackShard'da onay bekliyor", en: "Waiting for approval in BlackShard" },
+  error: { tr: "Bir şeye şaşırdı", en: "Puzzled by something" },
+  denied: { tr: "İzin alamadı", en: "Was told no" },
+  stopped: { tr: "Durduruldu", en: "Was stopped" },
+  eat: { tr: "Yemek yiyor", en: "Having a meal" },
+  drink: { tr: "Su içiyor", en: "Drinking water" },
+  sleep: { tr: "Uyuyor", en: "Sleeping" },
+  shower: { tr: "Duş alıyor", en: "Taking a shower" },
+  brush: { tr: "Dişlerini fırçalıyor", en: "Brushing its teeth" },
+  toilet: { tr: "Tuvalette", en: "In the bathroom" },
+  exercise: { tr: "Spor yapıyor", en: "Working out" },
+  "exercise.pull_up": { tr: "Barfiks çekiyor", en: "Doing pull-ups" },
+  "exercise.weights": { tr: "Ağırlık çalışıyor", en: "Lifting weights" },
+  "exercise.jump_rope": { tr: "İp atlıyor", en: "Jumping rope" },
+  "exercise.punch_bag": { tr: "Kum torbasına vuruyor", en: "Hitting the punching bag" },
+  "exercise.treadmill": { tr: "Koşu bandında koşuyor", en: "Running on the treadmill" },
+  cryo_in: { tr: "Kriyo kapsülüne giriyor", en: "Getting into the cryo pod" },
+  cryo_out: { tr: "Kriyo kapsülünden çıkıyor", en: "Getting out of the cryo pod" },
+  coffee: { tr: "Kahve yapıyor", en: "Making coffee" },
+  snack: { tr: "Bir şeyler atıştırıyor", en: "Having a snack" },
+  fruit: { tr: "Meyve yiyor", en: "Eating some fruit" },
+  lounge: { tr: "Koltukta dinleniyor", en: "Lounging on the sofa" },
+  spin: { tr: "Döner koltukta dönüyor", en: "Spinning in the swivel chair" },
+  puzzle: { tr: "Küp bulmaca çözüyor", en: "Solving a cube puzzle" },
+  music: { tr: "Müzik açıp dans ediyor", en: "Dancing to some music" },
+  stargaze: { tr: "Yıldızları izliyor", en: "Watching the stars" },
+  plants: { tr: "Bitkilere bakıyor", en: "Tending the plants" },
+  handheld: { tr: "El konsolunda oynuyor", en: "Playing a handheld game" },
+  read: { tr: "Kitap okuyor", en: "Reading a book" },
+  wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
+  wardrobe: { tr: "Gardırobunu karıştırıyor", en: "Picking something to wear" },
+  mirror: { tr: "Aynaya bakıyor", en: "Looking in the mirror" },
+  aquarium: { tr: "Akvaryumu izliyor", en: "Watching the aquarium" },
+  swing: { tr: "Asılı koltukta sallanıyor", en: "Swinging in the hanging chair" },
+  telescope: { tr: "Teleskopla gökyüzüne bakıyor", en: "Looking through the telescope" },
+  laundry: { tr: "Çamaşırları izliyor", en: "Watching the laundry spin" },
+  chess: { tr: "Satranç oynuyor", en: "Playing chess" },
+  planet: { tr: "Gezegen maketini inceliyor", en: "Studying the planet model" },
+  gallery: { tr: "Tablolara bakıyor", en: "Looking at the paintings" },
+  garden: { tr: "İç bahçede geziniyor", en: "Strolling in the garden" },
+  water_wall: { tr: "Su duvarını izliyor", en: "Watching the water wall" },
+  showcase: { tr: "Vitrine bakıyor", en: "Browsing the showcase" },
+  sculpture: { tr: "Heykeli inceliyor", en: "Admiring the sculpture" },
+  window_seat: { tr: "Pencereden dışarı bakıyor", en: "Gazing out of the window" },
+  bench: { tr: "Bankta mola veriyor", en: "Taking a break on the bench" },
+  console: { tr: "Konsol masasını düzenliyor", en: "Tidying the console table" },
+  planter: { tr: "Saksıları suluyor", en: "Watering the planters" },
+  robot_dock_out: { tr: "Yuvasından çıkıyor", en: "Leaving its bay" },
+  robot_lift_up: { tr: "Asansörle yukarı çıkıyor", en: "Riding the lift up" },
+  robot_dock_in: { tr: "Yuvasına dönüyor", en: "Going back to its bay" },
+  robot_lift_down: { tr: "Depoya iniyor", en: "Going down to storage" },
+};
+
+export const STATES = {
+  idle: ACTIVITY_PHRASES.idle,
+  thinking: ACTIVITY_PHRASES.think,
+  writing: { tr: "Cevap yazıyor", en: "Writing an answer" },
+  approval: ACTIVITY_PHRASES.approval,
+  robotsWait: { tr: "Robotlardan rapor bekliyor", en: "Waiting for the robots to report" },
+  closed: { tr: "Evren kapalı", en: "The world is closed" },
+  working: { tr: "Çalışıyor", en: "Working" },
+} satisfies Record<string, Phrase>;
+
+export function phraseOf(animation: string | null, lang: Lang): string | null {
+  if (!animation) return null;
+  const exact = ACTIVITY_PHRASES[animation];
+  if (exact) return exact[lang];
+  const base = baseId(animation);
+  const activity = ACTIVITY_PHRASES[base];
+  if (activity) return activity[lang];
+  const group = toolGroup(animation);
+  if (group) return TOOL_GROUPS[group][lang];
+  if (TOOLS[base] || ACTIVITIES[base]) return STATES.working[lang];
+  return null;
+}
+
+export function robotsLine(n: number, lang: Lang): string {
+  if (lang === "tr") return `${n} robot çalışıyor`;
+  return n === 1 ? "1 robot at work" : `${n} robots at work`;
+}

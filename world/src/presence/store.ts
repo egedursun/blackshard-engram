@@ -1,0 +1,110 @@
+import type { ServerEnvelope } from "../protocol";
+
+export const AGENT = "agent";
+const LEAVING = new Set(["robot_dock_in", "robot_lift_down"]);
+
+export type NeedState = { need: string; value: number; tr: string; en: string };
+export type Robot = { id: string; title: string | null };
+
+export type Presence = {
+  ready: boolean;
+  open: boolean;
+  name: string;
+  animation: string | null;
+  answering: boolean;
+  approval: boolean;
+  waiting: string[];
+  needs: NeedState[] | null;
+  robots: Robot[];
+};
+
+export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, answering: false, approval: false, waiting: [], needs: null, robots: [] };
+
+function same(a: Presence, b: Presence): boolean {
+  return (
+    a.ready === b.ready &&
+    a.open === b.open &&
+    a.name === b.name &&
+    a.animation === b.animation &&
+    a.answering === b.answering &&
+    a.approval === b.approval &&
+    a.waiting.join() === b.waiting.join() &&
+    JSON.stringify(a.needs) === JSON.stringify(b.needs) &&
+    a.robots.length === b.robots.length &&
+    a.robots.every((r, i) => r.id === b.robots[i].id && r.title === b.robots[i].title)
+  );
+}
+
+export function reduce(p: Presence, env: ServerEnvelope): Presence {
+  const e = env.event;
+  switch (e.type) {
+    case "snapshot": {
+      const agent = e.actors.find((a) => !a.robot && a.actor === AGENT) ?? e.actors.find((a) => !a.robot);
+      const titles = new Map(e.jobs.map((j) => [j.job_id, j.title] as const));
+      return {
+        ready: true,
+        open: e.world.open,
+        name: e.world.name,
+        animation: agent?.animation?.animation ?? (e.activity && (e.activity.status === "running" || e.activity.status === "walking") ? e.activity.animation : null),
+        answering: e.chat.answering !== null,
+        approval: e.approvals.some((a) => a.state === "waiting"),
+        waiting: e.approvals.filter((a) => a.state === "waiting").map((a) => `${a.job_id}/${a.call_id ?? a.tool}`),
+        needs: e.needs?.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) ?? null,
+        robots: e.actors.filter((a) => a.robot).map((a) => ({ id: a.actor, title: a.title ?? (a.job_id ? (titles.get(a.job_id) ?? null) : null) })),
+      };
+    }
+    case "world_state":
+      return { ...p, open: e.open, name: e.name || p.name };
+    case "chat_state":
+      return { ...p, answering: e.answering !== null };
+    case "approval": {
+      const key = `${e.job_id}/${e.call_id ?? e.tool}`;
+      const rest = p.waiting.filter((k) => k !== key);
+      const waiting = e.state === "waiting" ? [...rest, key] : rest;
+      return { ...p, waiting, approval: waiting.length > 0 };
+    }
+    case "needs":
+      return { ...p, needs: e.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) };
+    case "animation_start": {
+      if (e.actor === AGENT) return { ...p, animation: e.animation };
+      if (!e.actor.startsWith("robot")) return p;
+      if (LEAVING.has(e.animation)) return { ...p, robots: p.robots.filter((r) => r.id !== e.actor) };
+      return p.robots.some((r) => r.id === e.actor) ? p : { ...p, robots: [...p.robots, { id: e.actor, title: null }] };
+    }
+    case "animation_stop":
+      return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null } : p;
+    case "activity_state":
+      if (e.status === "running" || e.status === "walking") return { ...p, animation: e.animation };
+      return p.animation === e.animation ? { ...p, animation: null } : p;
+    default:
+      return p;
+  }
+}
+
+export class PresenceStore {
+  view: Presence = EMPTY;
+  private listeners = new Set<() => void>();
+
+  subscribe = (l: () => void): (() => void) => {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  };
+
+  get = (): Presence => this.view;
+
+  apply(env: ServerEnvelope): void {
+    const next = reduce(this.view, env);
+    if (next === this.view || same(next, this.view)) return;
+    this.view = next;
+    for (const l of [...this.listeners]) l();
+  }
+
+  set(view: Presence): void {
+    this.view = view;
+    for (const l of [...this.listeners]) l();
+  }
+
+  reset(): void {
+    this.set(EMPTY);
+  }
+}
