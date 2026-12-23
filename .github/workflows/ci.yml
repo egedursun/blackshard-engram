@@ -3,7 +3,13 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "world/**"
+      - ".github/workflows/world-*.yml"
   pull_request:
+    paths-ignore:
+      - "world/**"
+      - ".github/workflows/world-*.yml"
   workflow_dispatch:
 
 concurrency:
