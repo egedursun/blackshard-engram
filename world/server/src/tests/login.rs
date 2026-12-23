@@ -1,0 +1,125 @@
+use std::time::Duration;
+
+use serde_json::{json, Value};
+
+use crate::testkit::{of_type, quick, start, start_with};
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed() {
+    let w = start().await;
+    let (fake, c) = w.profile("Ev profili").await;
+    let (_other, d) = w.profile("İş profili").await;
+    let listed: Value = w.http.get(w.url("/api/connections")).send().await.unwrap().json().await.unwrap();
+    assert_eq!(
+        listed,
+        json!([{ "connection_id": c, "name": "Ev profili" }, { "connection_id": d, "name": "İş profili" }])
+    );
+    let key = fake.key("k1", Some("p1"));
+    let login = w.login(c, &key).await;
+    assert_eq!(login.status, 200);
+    let parts: Vec<&str> = login.set_cookie.split(';').map(str::trim).collect();
+    assert!(
+        parts.contains(&"HttpOnly") && parts.contains(&"SameSite=Strict") && parts.contains(&"Path=/"),
+        "{}",
+        login.set_cookie
+    );
+    assert!(
+        !parts.iter().any(|p| p.starts_with("Max-Age") || p.starts_with("Expires")),
+        "the cookie ends with the screen session"
+    );
+    let cookie = login.cookie.unwrap();
+    assert!(!cookie.contains(&key));
+    assert_eq!(login.body["connection_id"], c);
+    let settings = w
+        .http
+        .get(w.url("/api/settings"))
+        .header("cookie", format!("engram_world={cookie}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(settings.status(), 200);
+    assert_eq!(settings.json::<Value>().await.unwrap(), json!({ "show_app_chats": false }));
+    let anonymous = w.http.get(w.url("/api/settings")).send().await.unwrap();
+    assert_eq!(anonymous.status(), 401);
+    assert_eq!(anonymous.json::<Value>().await.unwrap()["error"]["code"], "not_signed_in");
+    let mut screen = w.screen(&cookie).await;
+    let snapshot = screen.until("snapshot", of_type("snapshot")).await;
+    assert_eq!(snapshot["event"]["world"]["world_id"], login.body["world_id"]);
+    assert!(snapshot["event"]["world"]["open"].as_bool().unwrap());
+    let unknown = w.login(9999, &key).await;
+    assert_eq!((unknown.status, unknown.body["error"]["code"].clone()), (404, json!("unknown_connection")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failed_keys_are_limited_to_five_a_minute_per_address() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    assert_eq!(w.login(c, &key).await.status, 200, "good keys are never counted");
+    for attempt in 0..5 {
+        let wrong = w.login(c, &format!("bsk_wrong{attempt}")).await;
+        assert_eq!(
+            (wrong.status, wrong.body["error"]["code"].clone()),
+            (401, json!("invalid_key")),
+            "attempt {attempt}"
+        );
+    }
+    let sixth = w.login(c, "bsk_wrong5").await;
+    assert_eq!((sixth.status, sixth.body["error"]["code"].clone()), (429, json!("rate_limited")));
+    assert_eq!(w.login(c, &key).await.status, 429, "the address waits even with a good key");
+    let short = start_with(crate::rules::Rules {
+        login_window_ms: 300,
+        ..quick()
+    })
+    .await;
+    let (fake, c) = short.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    for _ in 0..5 {
+        assert_eq!(short.login(c, "bsk_wrong").await.status, 401);
+    }
+    assert_eq!(short.login(c, &key).await.status, 429);
+    tokio::time::sleep(Duration::from_millis(350)).await;
+    assert_eq!(short.login(c, &key).await.status, 200, "the window slides");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unreachable_blackshard_is_not_a_failed_key() {
+    let w = start().await;
+    let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", closed.local_addr().unwrap());
+    drop(closed);
+    let (c, _) = w.app.add_connection("kapalı", &base).unwrap();
+    for _ in 0..=crate::rules::RULES.login_failures {
+        let login = w.login(c, "bsk_any").await;
+        assert_eq!((login.status, login.body["error"]["code"].clone()), (503, json!("unreachable")));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_foreign_origin_is_refused_for_http_and_the_screen_socket() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let foreign = w.login_from(c, &key, Some("http://evil.example")).await;
+    assert_eq!((foreign.status, foreign.body["error"]["code"].clone()), (403, json!("origin_refused")));
+    assert!(foreign.cookie.is_none());
+    let own = format!("http://127.0.0.1:{}", w.addr.port());
+    let login = w.login_from(c, &key, Some(&own)).await;
+    assert_eq!(login.status, 200);
+    let dev = w
+        .login_from(c, &key, Some(&format!("http://localhost:{}", crate::rules::RULES.dev_screen_port)))
+        .await;
+    assert_eq!(dev.status, 200);
+    let cookie = login.cookie.unwrap();
+    assert!(w.screen_from(&cookie, Some("http://evil.example")).await.is_err());
+    assert!(w.screen_from(&cookie, Some(&own)).await.is_ok());
+    let mcp_from_browser = w
+        .http
+        .post(w.mcp())
+        .header("origin", own.as_str())
+        .header("authorization", "Bearer nope")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(mcp_from_browser.status(), 401);
+}

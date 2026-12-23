@@ -1,0 +1,27 @@
+mod acceptance;
+mod jobs;
+mod liveness;
+mod login;
+mod protocol;
+
+use serde_json::{json, Value};
+
+use crate::testkit::Screen;
+
+pub async fn answered(screen: &mut Screen, text: &str) -> Value {
+    screen.say(json!({ "type": "send", "text": text })).await;
+    let person = screen
+        .until("the person's message", |v| {
+            v["event"]["type"] == "message" && v["event"]["role"] == "person" && v["event"]["text"] == text
+        })
+        .await;
+    let conversation = person["event"]["conversation_id"].clone();
+    screen
+        .until("the finished answer", |v| {
+            v["event"]["type"] == "message"
+                && v["event"]["role"] == "agent"
+                && v["event"]["conversation_id"] == conversation
+                && v["event"]["status"] != "streaming"
+        })
+        .await
+}

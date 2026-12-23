@@ -1,0 +1,20 @@
+Engram World server
+Copyright 2026 Ege Dogan Dursun
+
+This crate is licensed under the Apache License, Version 2.0 (see LICENSE at
+the root of this repository).
+
+Portions are adapted from BlackShard (src-tauri/src in this repository),
+Copyright 2026 Ege Dogan Dursun, licensed under the Apache License, Version 2.0:
+
+- src/rules.rs: the central rules table, after src-tauri/src/rules.rs.
+- src/app.rs (lock) and src/vault.rs (same): the poison-tolerant lock and the
+  constant-time comparison, after src-tauri/src/state.rs and
+  src-tauri/src/tools/server.rs.
+- src/hooks.rs: the hook names, the event envelope and the protocol answer,
+  after src-tauri/src/tools/hook.rs.
+- src/http.rs: the rmcp Streamable HTTP service behind an axum gate, after
+  src-tauri/src/serve/mod.rs and src-tauri/src/tools/server.rs.
+- src/testkit/fake.rs: the hook client side (two sessions per server, custom
+  Authorization header, hook_info check, answers read from text or structured
+  content), after src-tauri/src/tools/remote.rs and src-tauri/src/tools/hook.rs.

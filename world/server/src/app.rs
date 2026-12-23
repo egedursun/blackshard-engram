@@ -1,0 +1,659 @@
+use std::collections::{HashMap, VecDeque};
+use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use rusqlite::Connection;
+use tokio::sync::mpsc::UnboundedSender;
+
+use crate::db::now_ms;
+use crate::log::{self, Field, Sink};
+use crate::protocol::{Body, ConnectionView, HookState, JobKind, JobView, ServerEnvelope, ServerEvent, Snapshot, WorldView};
+use crate::rules::Rules;
+use crate::store;
+use crate::text::{text, Code};
+use crate::vault::{digest, same, secret, Sealer, Vault};
+
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+#[derive(Clone, Debug)]
+pub struct Link {
+    pub id: i64,
+    pub name: String,
+    pub base_url: String,
+    pub token_hash: String,
+    pub alive: bool,
+    pub last_answer: Instant,
+    pub linked: bool,
+    pub warning: Option<Code>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Pending {
+    pub world_id: i64,
+    pub key_row: i64,
+    pub connection_id: i64,
+    pub kind: JobKind,
+    pub conversation_id: Option<i64>,
+    pub fresh_conversation: bool,
+    pub matched: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Session {
+    pub world_id: i64,
+    pub key_row: i64,
+    pub connection_id: i64,
+}
+
+struct Screen {
+    id: u64,
+    session: String,
+    tx: UnboundedSender<String>,
+    visible: bool,
+}
+
+#[derive(Default)]
+struct Live {
+    seq: u64,
+    screens: Vec<Screen>,
+    last_left: Option<Instant>,
+}
+
+pub struct App {
+    pub rules: Rules,
+    db: Mutex<Connection>,
+    pub sealer: Sealer,
+    pub http: reqwest::Client,
+    pub log: Arc<dyn Sink>,
+    links: Mutex<HashMap<i64, Link>>,
+    pending: Mutex<HashMap<String, Pending>>,
+    sessions: Mutex<HashMap<String, Session>>,
+    live: Mutex<HashMap<i64, Live>>,
+    locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    failures: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
+    origins: Mutex<Vec<String>>,
+    next_screen: AtomicU64,
+    watching: AtomicBool,
+}
+
+impl App {
+    pub fn new(conn: Connection, vault: &dyn Vault, rules: Rules, log: Arc<dyn Sink>) -> Result<Arc<App>, String> {
+        let sealer = Sealer::new(vault)?;
+        let now = Instant::now();
+        let links = store::connections(&conn)
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|c| {
+                (
+                    c.id,
+                    Link {
+                        id: c.id,
+                        name: c.name,
+                        base_url: c.base_url,
+                        token_hash: c.token_hash,
+                        alive: true,
+                        last_answer: now,
+                        linked: false,
+                        warning: None,
+                    },
+                )
+            })
+            .collect();
+        Ok(Arc::new(App {
+            rules,
+            db: Mutex::new(conn),
+            sealer,
+            http: reqwest::Client::new(),
+            log,
+            links: Mutex::new(links),
+            pending: Mutex::new(HashMap::new()),
+            sessions: Mutex::new(HashMap::new()),
+            live: Mutex::new(HashMap::new()),
+            locks: Mutex::new(HashMap::new()),
+            failures: Mutex::new(HashMap::new()),
+            origins: Mutex::new(Vec::new()),
+            next_screen: AtomicU64::new(1),
+            watching: AtomicBool::new(false),
+        }))
+    }
+
+    pub fn db(&self) -> MutexGuard<'_, Connection> {
+        lock(&self.db)
+    }
+
+    pub fn note(&self, event: &'static str, fields: &[(&'static str, Field)]) {
+        log::write(self.log.as_ref(), event, fields);
+    }
+
+    pub fn add_connection(self: &Arc<Self>, name: &str, base_url: &str) -> Result<(i64, String), Code> {
+        let token = secret();
+        let hash = digest(&token);
+        let id = store::add_connection(&self.db(), name, base_url.trim_end_matches('/'), &hash).map_err(|_| Code::Storage)?;
+        lock(&self.links).insert(
+            id,
+            Link {
+                id,
+                name: name.to_string(),
+                base_url: base_url.trim_end_matches('/').to_string(),
+                token_hash: hash,
+                alive: true,
+                last_answer: Instant::now(),
+                linked: false,
+                warning: None,
+            },
+        );
+        if self.watching.load(Ordering::SeqCst) {
+            crate::liveness::watch(Arc::clone(self), id);
+        }
+        Ok((id, token))
+    }
+
+    pub fn links(&self) -> Vec<Link> {
+        let mut all: Vec<Link> = lock(&self.links).values().cloned().collect();
+        all.sort_by_key(|l| l.id);
+        all
+    }
+
+    pub fn link(&self, id: i64) -> Option<Link> {
+        lock(&self.links).get(&id).cloned()
+    }
+
+    pub fn connection_for_token(&self, token: &str) -> Option<i64> {
+        let presented = digest(token);
+        let mut found = None;
+        for link in lock(&self.links).values() {
+            if same(&presented, &link.token_hash) {
+                found = Some(link.id);
+            }
+        }
+        found
+    }
+
+    pub fn start_watching(self: &Arc<Self>) {
+        if self.watching.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        for link in self.links() {
+            crate::liveness::watch(Arc::clone(self), link.id);
+        }
+    }
+
+    pub fn set_origins(&self, port: u16) {
+        let mut origins = Vec::new();
+        for p in [port, self.rules.dev_screen_port] {
+            origins.push(format!("http://127.0.0.1:{p}"));
+            origins.push(format!("http://localhost:{p}"));
+        }
+        *lock(&self.origins) = origins;
+    }
+
+    pub fn origin_allowed(&self, origin: Option<&str>) -> bool {
+        match origin {
+            None => true,
+            Some(origin) => lock(&self.origins).iter().any(|o| o == origin.trim_end_matches('/')),
+        }
+    }
+
+    pub fn limited(&self, ip: IpAddr) -> bool {
+        let window = Duration::from_millis(self.rules.login_window_ms);
+        let mut all = lock(&self.failures);
+        let seen = all.entry(ip).or_default();
+        while seen.front().is_some_and(|t| t.elapsed() >= window) {
+            seen.pop_front();
+        }
+        seen.len() >= self.rules.login_failures
+    }
+
+    pub fn failed(&self, ip: IpAddr) {
+        lock(&self.failures).entry(ip).or_default().push_back(Instant::now());
+    }
+
+    pub fn new_session(&self, session: Session) -> String {
+        let token = secret();
+        lock(&self.sessions).insert(token.clone(), session);
+        token
+    }
+
+    pub fn session(&self, token: &str) -> Option<Session> {
+        lock(&self.sessions).get(token).cloned()
+    }
+
+    pub fn sessions_of_world(&self, world_id: i64) -> usize {
+        lock(&self.sessions).values().filter(|s| s.world_id == world_id).count()
+    }
+
+    pub fn add_pending(&self, world_job: &str, pending: Pending) {
+        lock(&self.pending).insert(world_job.to_string(), pending);
+    }
+
+    pub fn pending(&self, world_job: &str) -> Option<Pending> {
+        lock(&self.pending).get(world_job).cloned()
+    }
+
+    pub fn pending_kind(&self, connection_id: i64, world_job: &str) -> Option<JobKind> {
+        lock(&self.pending).get(world_job).filter(|p| p.connection_id == connection_id).map(|p| p.kind)
+    }
+
+    pub fn mark_matched(&self, world_job: &str) {
+        if let Some(p) = lock(&self.pending).get_mut(world_job) {
+            p.matched = true;
+        }
+    }
+
+    pub fn take_pending(&self, world_job: &str) -> Option<Pending> {
+        lock(&self.pending).remove(world_job)
+    }
+
+    pub fn repoint_pending(&self, key_row: i64, to: i64) -> Vec<(String, Pending)> {
+        let mut all = lock(&self.pending);
+        let mut moved = Vec::new();
+        for (world_job, p) in all.iter_mut().filter(|(_, p)| p.key_row == key_row && p.world_id != to) {
+            moved.push((world_job.clone(), p.clone()));
+            p.world_id = to;
+        }
+        moved
+    }
+
+    pub fn event_lock(&self, event_id: &str) -> Arc<tokio::sync::Mutex<()>> {
+        Arc::clone(lock(&self.locks).entry(event_id.to_string()).or_default())
+    }
+
+    pub fn forget_lock(&self, event_id: &str) {
+        lock(&self.locks).remove(event_id);
+    }
+
+    pub fn hook_state(link: &Link) -> HookState {
+        match link.warning {
+            Some(Code::HooksSetup) => HookState::Setup,
+            Some(_) => HookState::Reconnect,
+            None if link.linked => HookState::Linked,
+            None => HookState::Unknown,
+        }
+    }
+
+    pub fn connection_view(&self, connection_id: i64) -> ConnectionView {
+        match self.link(connection_id) {
+            Some(link) => ConnectionView {
+                connection_id,
+                name: link.name.clone(),
+                alive: link.alive,
+                hooks: Self::hook_state(&link),
+                warning: link.warning.map(text),
+            },
+            None => ConnectionView {
+                connection_id,
+                name: String::new(),
+                alive: false,
+                hooks: HookState::Unknown,
+                warning: None,
+            },
+        }
+    }
+
+    fn world_view(&self, world_id: i64, live: Option<&Live>) -> WorldView {
+        let (row, keys) = {
+            let db = self.db();
+            (store::world(&db, world_id).ok().flatten(), store::valid_keys(&db, world_id).unwrap_or(0))
+        };
+        let Some(row) = row else {
+            return WorldView {
+                world_id,
+                name: String::new(),
+                open: false,
+                reason: None,
+            };
+        };
+        let alive = self.link(row.connection_id).is_some_and(|l| l.alive);
+        let grace = Duration::from_millis(self.rules.screen_grace_ms);
+        let screened = live.is_some_and(|l| !l.screens.is_empty() || l.last_left.is_some_and(|t| t.elapsed() < grace));
+        let reason = if !alive {
+            Some(Code::WorldClosedUnreachable)
+        } else if keys == 0 {
+            Some(Code::WorldClosedNoKey)
+        } else if !screened {
+            Some(Code::WorldClosedNoScreen)
+        } else {
+            None
+        };
+        WorldView {
+            world_id,
+            name: row.name,
+            open: reason.is_none(),
+            reason: reason.map(text),
+        }
+    }
+
+    pub fn world_state(&self, world_id: i64) -> WorldView {
+        let live = lock(&self.live);
+        self.world_view(world_id, live.get(&world_id))
+    }
+
+    pub fn is_open(&self, world_id: i64) -> bool {
+        self.world_state(world_id).open
+    }
+
+    fn snapshot(&self, world_id: i64, live: Option<&Live>) -> ServerEvent {
+        let (connection_id, jobs) = {
+            let db = self.db();
+            let connection_id = store::world(&db, world_id).ok().flatten().map(|w| w.connection_id).unwrap_or_default();
+            let jobs = store::running_jobs(&db, world_id).unwrap_or_default();
+            (connection_id, jobs)
+        };
+        ServerEvent::Snapshot(Snapshot {
+            world: self.world_view(world_id, live),
+            connection: self.connection_view(connection_id),
+            jobs: jobs
+                .into_iter()
+                .map(|j| JobView {
+                    job_id: j.id,
+                    kind: j.kind,
+                    embodied: j.embodied,
+                    title: j.title,
+                    started_at: j.started_at,
+                })
+                .collect(),
+        })
+    }
+
+    fn envelope(seq: u64, event: ServerEvent) -> String {
+        serde_json::to_string(&ServerEnvelope {
+            seq,
+            server_time: now_ms(),
+            event,
+        })
+        .unwrap_or_default()
+    }
+
+    pub fn emit(&self, world_id: i64, event: ServerEvent) {
+        let mut live = lock(&self.live);
+        let entry = live.entry(world_id).or_default();
+        entry.seq += 1;
+        let line = Self::envelope(entry.seq, event);
+        entry.screens.retain(|s| s.tx.send(line.clone()).is_ok());
+    }
+
+    pub fn emit_state(&self, world_id: i64) {
+        let mut live = lock(&self.live);
+        let view = self.world_view(world_id, live.get(&world_id));
+        let entry = live.entry(world_id).or_default();
+        entry.seq += 1;
+        let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
+        entry.screens.retain(|s| s.tx.send(line.clone()).is_ok());
+    }
+
+    pub fn broadcast_connection(&self, connection_id: i64) {
+        let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
+        let view = self.connection_view(connection_id);
+        for world in worlds {
+            self.emit(world, ServerEvent::Connection(view.clone()));
+            self.emit_state(world);
+        }
+    }
+
+    pub fn attach(&self, token: &str, tx: UnboundedSender<String>) -> Option<u64> {
+        let session = self.session(token)?;
+        let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
+        let mut live = lock(&self.live);
+        let entry = live.entry(session.world_id).or_default();
+        entry.screens.push(Screen {
+            id,
+            session: token.to_string(),
+            tx,
+            visible: true,
+        });
+        entry.last_left = None;
+        let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry)));
+        if let Some(screen) = entry.screens.last() {
+            let _ = screen.tx.send(line);
+        }
+        Some(id)
+    }
+
+    pub fn resend_snapshot(&self, screen_id: u64) {
+        let mut live = lock(&self.live);
+        let Some((world_id, _)) = live.iter().find(|(_, l)| l.screens.iter().any(|s| s.id == screen_id)).map(|(w, _)| (*w, ())) else {
+            return;
+        };
+        if let Some(entry) = live.get_mut(&world_id) {
+            let line = Self::envelope(entry.seq, self.snapshot(world_id, Some(entry)));
+            if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
+                let _ = screen.tx.send(line);
+            }
+        }
+    }
+
+    pub fn detach(&self, screen_id: u64) {
+        let mut live = lock(&self.live);
+        for entry in live.values_mut() {
+            let before = entry.screens.len();
+            entry.screens.retain(|s| s.id != screen_id);
+            if before != entry.screens.len() && entry.screens.is_empty() {
+                entry.last_left = Some(Instant::now());
+            }
+        }
+    }
+
+    pub fn set_visible(&self, screen_id: u64, visible: bool) {
+        let mut live = lock(&self.live);
+        for entry in live.values_mut() {
+            for screen in entry.screens.iter_mut().filter(|s| s.id == screen_id) {
+                screen.visible = visible;
+            }
+        }
+    }
+
+    pub fn screens(&self, world_id: i64) -> (usize, usize) {
+        let live = lock(&self.live);
+        live.get(&world_id)
+            .map(|l| (l.screens.len(), l.screens.iter().filter(|s| s.visible).count()))
+            .unwrap_or((0, 0))
+    }
+
+    pub fn rebind_key(&self, key_row: i64, to: i64) {
+        let tokens: Vec<String> = {
+            let mut sessions = lock(&self.sessions);
+            sessions
+                .iter_mut()
+                .filter(|(_, s)| s.key_row == key_row && s.world_id != to)
+                .map(|(t, s)| {
+                    s.world_id = to;
+                    t.clone()
+                })
+                .collect()
+        };
+        if tokens.is_empty() {
+            return;
+        }
+        let mut live = lock(&self.live);
+        let mut moving = Vec::new();
+        for (world, entry) in live.iter_mut().filter(|(w, _)| **w != to) {
+            let before = entry.screens.len();
+            let (go, stay): (Vec<Screen>, Vec<Screen>) = std::mem::take(&mut entry.screens).into_iter().partition(|s| tokens.contains(&s.session));
+            entry.screens = stay;
+            if before > 0 && entry.screens.is_empty() {
+                entry.last_left = Some(Instant::now());
+            }
+            if !go.is_empty() {
+                self.note("screen_moved", &[("from", Field::Num(*world)), ("to", Field::Num(to))]);
+            }
+            moving.extend(go);
+        }
+        let entry = live.entry(to).or_default();
+        entry.screens.extend(moving);
+        entry.last_left = None;
+        let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry)));
+        for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
+            let _ = screen.tx.send(line.clone());
+        }
+    }
+
+    pub fn end_key_sessions(&self, key_row: i64) -> Vec<i64> {
+        let ended: Vec<(String, i64)> = {
+            let mut sessions = lock(&self.sessions);
+            let gone: Vec<(String, i64)> = sessions
+                .iter()
+                .filter(|(_, s)| s.key_row == key_row)
+                .map(|(t, s)| (t.clone(), s.world_id))
+                .collect();
+            for (token, _) in &gone {
+                sessions.remove(token);
+            }
+            gone
+        };
+        let mut worlds: Vec<i64> = ended.iter().map(|(_, w)| *w).collect();
+        worlds.sort();
+        worlds.dedup();
+        let mut live = lock(&self.live);
+        for world in &worlds {
+            if let Some(entry) = live.get_mut(world) {
+                entry.seq += 1;
+                let view = WorldView {
+                    world_id: *world,
+                    name: String::new(),
+                    open: false,
+                    reason: Some(text(Code::KeyInvalidated)),
+                };
+                let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
+                let before = entry.screens.len();
+                entry.screens.retain(|s| {
+                    let leaving = ended.iter().any(|(t, _)| *t == s.session);
+                    if leaving {
+                        let _ = s.tx.send(line.clone());
+                    }
+                    !leaving
+                });
+                if before > 0 && entry.screens.is_empty() {
+                    entry.last_left = Some(Instant::now());
+                }
+            }
+        }
+        worlds
+    }
+
+    pub fn invalidate_key(&self, key_row: i64) {
+        let world = {
+            let db = self.db();
+            let _ = store::invalidate_key(&db, key_row);
+            store::key(&db, key_row).ok().flatten().map(|k| k.world_id)
+        };
+        self.note("key_invalid", &[("key_row", Field::Num(key_row))]);
+        self.end_key_sessions(key_row);
+        if let Some(world) = world {
+            self.emit_state(world);
+        }
+    }
+
+    pub fn hook_contact(&self, connection_id: i64, event: bool) {
+        let changed = {
+            let mut links = lock(&self.links);
+            let Some(link) = links.get_mut(&connection_id) else { return };
+            let was = (link.linked, link.warning);
+            link.linked = true;
+            if event {
+                link.warning = None;
+            }
+            was != (link.linked, link.warning)
+        };
+        if changed {
+            self.broadcast_connection(connection_id);
+        }
+    }
+
+    pub fn missed_hooks(&self, connection_id: i64) {
+        let changed = {
+            let mut links = lock(&self.links);
+            let Some(link) = links.get_mut(&connection_id) else { return };
+            let next = if link.linked { Code::HooksReconnect } else { Code::HooksSetup };
+            let changed = link.warning != Some(next);
+            link.warning = Some(next);
+            changed
+        };
+        self.note("hooks_missed", &[("connection", Field::Num(connection_id))]);
+        if changed {
+            self.broadcast_connection(connection_id);
+        }
+    }
+
+    pub fn answered(&self, connection_id: i64) {
+        let revived = {
+            let mut links = lock(&self.links);
+            let Some(link) = links.get_mut(&connection_id) else { return };
+            link.last_answer = Instant::now();
+            let revived = !link.alive;
+            link.alive = true;
+            revived
+        };
+        if revived {
+            self.note("blackshard_back", &[("connection", Field::Num(connection_id))]);
+            self.broadcast_connection(connection_id);
+        }
+    }
+
+    pub fn check_alive(&self, connection_id: i64) {
+        let dead = Duration::from_millis(self.rules.liveness_dead_ms);
+        let died = {
+            let mut links = lock(&self.links);
+            let Some(link) = links.get_mut(&connection_id) else { return };
+            let died = link.alive && link.last_answer.elapsed() >= dead;
+            if died {
+                link.alive = false;
+            }
+            died
+        };
+        if died {
+            self.note("blackshard_gone", &[("connection", Field::Num(connection_id))]);
+            self.broadcast_connection(connection_id);
+        }
+    }
+
+    pub fn embody(&self, db: &Connection, world_id: i64, job_id: &str) -> rusqlite::Result<Body> {
+        let show = store::world(db, world_id)?.is_some_and(|w| w.show_app_chats);
+        let Some(job) = store::job(db, job_id)? else { return Ok(Body::None) };
+        match crate::mapping::body_of(job.kind, show) {
+            Body::Robot => {
+                store::set_embodied(db, job_id, Body::Robot)?;
+                Ok(Body::Robot)
+            }
+            Body::None => Ok(Body::None),
+            Body::Agent => {
+                let holder = store::running_jobs(db, world_id)?
+                    .into_iter()
+                    .find(|j| j.embodied == Body::Agent && j.id != job_id);
+                if !crate::mapping::takes_body(&self.rules, holder.as_ref().map(|h| h.kind), job.kind) {
+                    return Ok(Body::None);
+                }
+                if let Some(holder) = holder {
+                    store::set_embodied(db, &holder.id, Body::None)?;
+                }
+                store::set_embodied(db, job_id, Body::Agent)?;
+                Ok(Body::Agent)
+            }
+        }
+    }
+
+    pub fn pass_body(&self, db: &Connection, world_id: i64) -> rusqlite::Result<Option<String>> {
+        let show = store::world(db, world_id)?.is_some_and(|w| w.show_app_chats);
+        let running = store::running_jobs(db, world_id)?;
+        if running.iter().any(|j| j.embodied == Body::Agent) {
+            return Ok(None);
+        }
+        let waiting: Vec<(String, JobKind, i64)> = running
+            .into_iter()
+            .filter(|j| crate::mapping::body_of(j.kind, show) == Body::Agent)
+            .map(|j| (j.id, j.kind, j.started_at))
+            .collect();
+        let Some(next) = crate::mapping::successor(&self.rules, &waiting).map(str::to_string) else {
+            return Ok(None);
+        };
+        store::set_embodied(db, &next, Body::Agent)?;
+        Ok(Some(next))
+    }
+
+    pub fn prune_events(&self) -> usize {
+        store::prune_events(&self.db(), now_ms() - self.rules.hook_events_keep_ms).unwrap_or(0)
+    }
+}
