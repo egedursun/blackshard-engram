@@ -8,11 +8,30 @@ import { buildRobotRig, type RobotRig } from "./character/robot";
 import { capsuleLayer, type Flight } from "./fx/capsule";
 import { heldLayer, type HeldLayer } from "./fx/held";
 import { buildLive, emptyFx } from "./fx/live";
-import { markLayer, type MarkLayer } from "./fx/marks";
+import { markLayer, type MarkLayer, type MarkView } from "./fx/marks";
 import { itemPlacements } from "./items/catalog";
 import type { Placement } from "./items/spec";
+import { GEM } from "./scene/theme";
 
 export const LIVE_LINGER = 1.5;
+export const VEIL = { color: GEM.night, flat: 0.85 };
+
+export function veil(rig: Rig | RobotRig, k: number): void {
+  const v = new THREE.Color(VEIL.color);
+  for (const m of rig.materials) {
+    const u = m.userData as { veilColor?: THREE.Color; veilEmissive?: THREE.Color; veilGlow?: number; veil?: number };
+    if (!u.veilColor) {
+      u.veilColor = m.color.clone();
+      u.veilEmissive = m.emissive.clone();
+      u.veilGlow = m.emissiveIntensity;
+    }
+    if (u.veil === k) continue;
+    u.veil = k;
+    m.color.copy(u.veilColor).lerp(v, k).multiplyScalar(1 - VEIL.flat * k);
+    m.emissive.copy(u.veilEmissive!).lerp(v, k);
+    m.emissiveIntensity = u.veilGlow! + (1 - u.veilGlow!) * k;
+  }
+}
 
 type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; last: ActorFrame | null; look: BodyType | null };
 
@@ -26,6 +45,7 @@ export type World = {
   flights: Flight[];
   update(t: number): Map<string, ActorFrame>;
   setBody(body: BodyType): void;
+  frameMarks(view: MarkView): void;
 };
 
 export function buildWorld(hider: Hider | null): World {
@@ -67,6 +87,10 @@ export function buildWorld(hider: Hider | null): World {
       bodies.set(name, b);
       return b;
     },
+    frameMarks(view) {
+      for (const b of bodies.values()) b.marks.frame(view);
+      capsules.frame(view);
+    },
     setBody(body) {
       for (const b of bodies.values()) {
         if (b.actor.robot) continue;
@@ -79,6 +103,7 @@ export function buildWorld(hider: Hider | null): World {
     update(t) {
       const out = new Map<string, ActorFrame>();
       const fx = new Map<string, ItemFx>();
+      const users = new Map<string, Body>();
       for (const b of bodies.values()) {
         const af = b.actor.at(t);
         b.last = af;
@@ -92,13 +117,21 @@ export function buildWorld(hider: Hider | null): World {
         b.marks.update(af, t);
         for (const i of af.items) {
           const prev = fx.get(i.id);
-          if (!prev || (i.actor && !prev.actor)) fx.set(i.id, i);
+          if (!prev || (i.actor && !prev.actor)) {
+            fx.set(i.id, i);
+            if (i.actor) users.set(i.id, b);
+          }
         }
       }
+      const veiled = new Map<Body, number>();
       for (const [id, s] of fx) {
-        liveOf(id).update(s);
+        const l = liveOf(id);
+        l.update(s);
         lastUsed.set(id, t);
+        const u = users.get(id);
+        if (u && l.veil) veiled.set(u, Math.max(veiled.get(u) ?? 0, l.veil));
       }
+      for (const b of bodies.values()) veil(b.rig, veiled.get(b) ?? 0);
       for (const [id, l] of lives) {
         if (fx.has(id)) continue;
         l.update(emptyFx(t));

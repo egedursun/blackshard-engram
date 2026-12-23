@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { CABIN_H, COUNTER_T, CUP, SHOWER_H, SHOWER_TRAY, VANITY_TOP } from "../../../items/private/bath";
-import { fxMat, fade } from "../../../fx/glow";
+import { COUNTER_T, CUP, SHOWER_H, SHOWER_TRAY, VANITY_TOP } from "../../../items/private/bath";
+import { fxMat, haloMaterial } from "../../../fx/glow";
+import { BRAND, TONES } from "../../../scene/theme";
+import { ISO } from "../../../scene/camera";
 import { text } from "../../../fx/glyph";
 import { blend, type Frame, type Held } from "../../frame";
 import { ANKLE } from "../../ik";
@@ -312,14 +314,62 @@ export function showerDoor(st: FxState): number {
   return smooth((k - (m[1] - 0.12)) / 0.12) * (1 - smooth((k - (m[3] + 0.02)) / 0.12));
 }
 
+export const GLASS = {
+  clear: 0.3,
+  frosted: 0.86,
+  occupied: 0.9,
+  tint: "#a9d8f2",
+  frost: "#eef4f8",
+  band: BRAND.cyan,
+  sweep: 1.5,
+  sweepEvery: 2.0,
+  bandH: 0.05,
+  glowH: 0.3,
+  top: 1.95,
+  toe: 0.12,
+  steam: 14,
+  steamColor: "#ffffff",
+  steamEdge: "#c9d9e8",
+  steamFrom: 2.15,
+  steamTop: 3.2,
+};
+
+function insideShower(st: FxState): number {
+  if (st.move !== "shower" || st.phase === "idle") return 0;
+  if (st.phase === "loop") return 1;
+  if (st.phase === "enter") return st.t / SHOWER.enter >= SHOWER.enterMarks[3] ? 1 : 0;
+  if (st.cut) {
+    const outside = st.stopped && st.stopped.phase === "enter" && st.stopped.t / SHOWER.enter < SHOWER.enterMarks[3];
+    return outside ? 0 : 1 - smooth(st.t / SHOWER.exit / SHOWER.cutMarks[1]);
+  }
+  return st.t / SHOWER.exit < SHOWER.exitMarks[2] ? 1 : 0;
+}
+
+export function showerFrost(st: FxState): number {
+  return clamp01(insideShower(st) * (1 - showerDoor(st)));
+}
+
+export function bandAt(t: number): { y: number; k: number } {
+  const u = (((t % GLASS.sweepEvery) + GLASS.sweepEvery) % GLASS.sweepEvery) / GLASS.sweep;
+  const k = u <= 1 ? Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 : 0;
+  return { y: GLASS.top - smooth(Math.min(1, u)) * (GLASS.top - GLASS.toe), k };
+}
+
+function frostPane(color: string, opacity: number): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, transparent: true, opacity, depthWrite: false });
+}
+
 function showerFx(live: Live) {
   const hw = live.place.w / 2;
   const hd = live.place.d / 2;
   const front = live.parts("shower.").filter((o) => (o.name === "shower.glass" || o.name === "shower.frost" || o.name === "shower.handle" || o.name === "shower.doorframe") && o.position.z > hd - 0.1);
   for (const o of front) o.visible = false;
   const p = 0.045;
-  const glass = new THREE.MeshStandardMaterial({ color: "#a9d8f2", roughness: 0.06, transparent: true, opacity: 0.3, depthWrite: false });
-  const frost = new THREE.MeshStandardMaterial({ color: "#eef5fa", roughness: 0.35, transparent: true, opacity: 0.55, depthWrite: false });
+  const glass = frostPane(GLASS.tint, GLASS.clear);
+  const band = live.parts("shower.frost").filter((o) => o.position.z <= hd - 0.1);
+  const panes = live.parts("shower.glass").filter((o) => o.position.z <= hd - 0.1) as THREE.Mesh[];
+  for (const m of panes) m.material = glass;
+  const frost = frostPane(TONES.bath.frost, 0.55);
   const gy = SHOWER_TRAY + 0.01;
   const gh = SHOWER_H - 0.07 - gy;
   const z = hd - p / 2;
@@ -333,6 +383,7 @@ function showerFx(live: Live) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.008), frost);
     b.position.set(at, 0.85 + 0.45, depth - 0.012);
     b.name = "shower.frost";
+    band.push(b);
     g.add(a, b);
   };
   panel(fixed, fixedW, -hw + p + fixedW / 2, z);
@@ -347,34 +398,110 @@ function showerFx(live: Live) {
   door.add(handle);
   live.model.add(door);
   const closedX = SHOWER.doorFrom + doorW / 2;
-  const light = new THREE.Mesh(new THREE.CylinderGeometry(hw - 0.12, hw - 0.12, 0.05, 32), fxMat("#7fb8ff", 1.6, 0.35));
-  light.name = "fx.shower.light";
-  live.overlay.add(light);
+  const ring = new THREE.Group();
+  ring.name = "fx.shower.band";
+  const bandMat = new THREE.MeshBasicMaterial({ color: GLASS.band, transparent: true, depthWrite: false, toneMapped: false });
+  const glowMat = haloStrip(GLASS.band);
+  const out = 0.014;
+  const sides: [number, number, number, number][] = [
+    [0, hd + out, hw * 2 + out * 2, 0],
+    [0, -hd - out, hw * 2 + out * 2, 0],
+    [hw + out, 0, hd * 2 + out * 2, Math.PI / 2],
+    [-hw - out, 0, hd * 2 + out * 2, Math.PI / 2],
+  ];
+  const yaw = live.place.yaw;
+  const facing = (x: number, zz: number) => {
+    const nx = Math.sign(x);
+    const nz = Math.sign(zz);
+    return (nx * Math.cos(yaw) + nz * Math.sin(yaw)) * ISO.x + (-nx * Math.sin(yaw) + nz * Math.cos(yaw)) * ISO.z > 0;
+  };
+  for (const [x, zz, w, r] of sides) {
+    if (!facing(x, zz)) continue;
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(w, GLASS.bandH), bandMat);
+    line.position.set(x, 0, zz);
+    line.rotation.y = r;
+    line.name = "fx.shower.band";
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(w, GLASS.glowH), glowMat);
+    glow.position.set(x, 0, zz + (r ? 0 : Math.sign(zz) * 0.002));
+    if (r) glow.position.x += Math.sign(x) * 0.002;
+    glow.rotation.y = r;
+    glow.name = "fx.shower.glow";
+    for (const o of [line, glow]) {
+      o.renderOrder = 6;
+      ring.add(o);
+    }
+  }
+  live.overlay.add(ring);
+  const rain = live.part("glow.shower.rain") as THREE.Mesh | null;
+  const roofMat = frostPane(GLASS.frost, 0);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 2 * p, 0.012, hd * 2 - 2 * p), roofMat);
+  roof.position.set(0, SHOWER_H - 0.075, 0);
+  roof.name = "shower.roof";
+  live.model.add(roof);
   const steam: THREE.Mesh[] = [];
-  const steamMat = fxMat("#dff1ff", 0.5, 0.5);
-  for (let i = 0; i < 16; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.11 + (i % 3) * 0.04, 10, 8), steamMat.clone());
+  const puff = new THREE.PlaneGeometry(0.46, 0.46);
+  const face = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(ISO, new THREE.Vector3(), new THREE.Vector3(0, 1, 0))));
+  for (let i = 0; i < GLASS.steam; i++) {
+    const m = new THREE.Mesh(puff, steamMaterial());
     m.name = "fx.shower.steam";
+    m.renderOrder = 7;
+    m.quaternion.copy(face);
     live.overlay.add(m);
     steam.push(m);
   }
+  const frosted = new THREE.Color(GLASS.frost);
+  const tint = new THREE.Color(GLASS.tint);
   return (st: FxState) => {
     const open = showerDoor(st);
     door.position.set(closedX - SHOWER.doorSlide * open, 0, z - 0.03 * open);
-    const on = st.move === "shower" && (st.phase === "loop" || (st.phase === "enter" && st.t / SHOWER.enter > 0.85) || (st.phase === "exit" && st.t / SHOWER.exit < 0.15 && !st.cut));
-    const strength = st.phase === "loop" ? 1 : 0.4;
-    light.visible = !!on;
-    const sweep = ((st.phase === "loop" ? st.t : 0) % SHOWER.sweep) / SHOWER.sweep;
-    light.position.set(0, SHOWER_H - 0.25 - sweep * (SHOWER_H - 0.4), 0);
-    fade(light, on ? strength * Math.sin(Math.PI * Math.min(1, sweep * 1.2 + 0.05)) : 0);
+    const f = showerFrost(st);
+    live.veil = f;
+    glass.opacity = GLASS.clear + (GLASS.frosted - GLASS.clear) * f;
+    glass.color.copy(tint).lerp(frosted, f);
+    glass.roughness = 0.06 + 0.5 * f;
+    for (const b of band) b.visible = f < 0.5;
+    roof.visible = f > 0.01;
+    roofMat.opacity = GLASS.frosted * f;
+    const on = st.move === "shower" && st.phase === "loop";
+    const s = bandAt(on ? st.t : 0);
+    ring.visible = on && s.k > 0.01;
+    ring.position.y = s.y;
+    bandMat.opacity = s.k;
+    glowMat.uniforms.uStrength.value = 0.9 * s.k;
+    if (rain) (rain.material as THREE.MeshStandardMaterial).emissiveIntensity = on ? 2.2 : 1.3;
+    const vapour = st.move === "shower" ? Math.max(on ? 1 : 0, f * 0.6) : 0;
     steam.forEach((m, i) => {
-      const u = ((st.time * 0.25 + i / steam.length) % 1 + 1) % 1;
+      const u = (((st.time * 0.22 + i / steam.length) % 1) + 1) % 1;
       const a = i * 2.39;
-      m.position.set(Math.cos(a) * 0.35, 0.3 + u * 1.9, Math.sin(a) * 0.35);
-      m.scale.setScalar(0.6 + u);
-      fade(m, on ? 0.9 * Math.sin(Math.PI * u) : 0);
+      const r = 0.12 + 0.22 * ((i * 0.37) % 1);
+      m.position.set(Math.cos(a) * r + 0.1 * u, GLASS.steamFrom + u * (GLASS.steamTop - GLASS.steamFrom), Math.sin(a) * r - 0.06 * u);
+      m.scale.setScalar(0.6 + u * 1.4);
+      m.visible = vapour > 0.01;
+      (m.material as THREE.ShaderMaterial).uniforms.uStrength.value = vapour * 0.85 * Math.sin(Math.PI * u) ** 1.1;
     });
   };
+}
+
+function steamMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uColor: { value: new THREE.Color(GLASS.steamColor) }, uEdge: { value: new THREE.Color(GLASS.steamEdge) }, uStrength: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "uniform vec3 uColor; uniform vec3 uEdge; uniform float uStrength; varying vec2 vUv; void main(){ float d = length(vUv - 0.5) * 2.0; float a = smoothstep(1.0, 0.35, d); gl_FragColor = vec4(mix(uEdge, uColor, smoothstep(1.0, 0.05, d)), a * uStrength); }",
+  });
+}
+
+function haloStrip(color: string): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "uniform vec3 uColor; uniform float uStrength; varying vec2 vUv; void main(){ float d = abs(vUv.y - 0.5) * 2.0; float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.0); gl_FragColor = vec4(uColor * a * uStrength, 1.0); }",
+  });
 }
 
 export const TOILET = {
@@ -465,6 +592,21 @@ export function toiletDoor(st: FxState): number {
   return smooth((k - (m[1] - 0.12)) / 0.12) * (1 - smooth((k - (m[3] + 0.02)) / 0.1));
 }
 
+function insideToilet(st: FxState): number {
+  if (st.move !== "toilet" || st.phase === "idle") return 0;
+  if (st.phase === "loop") return 1;
+  if (st.phase === "enter") return st.t / TOILET.enter >= TOILET.enterMarks[3] ? 1 : 0;
+  return st.t / TOILET.exit < (st.cut ? TOILET.cutMarks : TOILET.exitMarks)[2] ? 1 : 0;
+}
+
+export function toiletFrost(st: FxState): number {
+  return clamp01(insideToilet(st) * (1 - toiletDoor(st)));
+}
+
+export function toiletBusy(st: FxState): number {
+  return insideToilet(st);
+}
+
 function toiletFx(live: Live) {
   const hd = live.place.d / 2;
   const door = live.parts("wc.").filter((o) => o.name === "wc.door" || o.name === "wc.handle");
@@ -472,12 +614,34 @@ function toiletFx(live: Live) {
   slide.name = "wc.slide";
   live.model.add(slide);
   for (const d of door) slide.add(d);
+  const walls = [...partsNamed(live, "wc.wall"), ...partsNamed(live, "wc.door")] as THREE.Mesh[];
+  const wallMats = [...new Set(walls.map((w) => w.material as THREE.MeshStandardMaterial))].map((m) => ({ m, base: m.opacity }));
   const lights = partsNamed(live, "wc.occupied");
   const lit = lights.map((l) => l.material as THREE.MeshStandardMaterial);
-  const glyphMat = fxMat("#ff5b5b", 0, 1);
-  const sign = text("WC", 0.06, glyphMat, 0.2);
-  sign.position.set(-0.05, CABIN_H - 0.32, hd + 0.01);
-  live.overlay.add(sign);
+  const lampMat = new THREE.MeshBasicMaterial({ color: BRAND.destructive, toneMapped: false });
+  const inkMat = new THREE.MeshBasicMaterial({ color: BRAND.background, toneMapped: false });
+  const glowMat = haloMaterial(BRAND.destructive);
+  glowMat.side = THREE.DoubleSide;
+  const lamps = lights.map((l) => {
+    if (!l.geometry.boundingBox) l.geometry.computeBoundingBox();
+    const size = l.geometry.boundingBox!.getSize(new THREE.Vector3());
+    const side = size.x < size.z;
+    const g = new THREE.Group();
+    g.name = "fx.wc.lamp";
+    g.position.copy(l.position);
+    g.rotation.y = side ? Math.PI / 2 : 0;
+    const w = side ? size.z : size.x;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, size.y), lampMat);
+    face.position.z = (side ? size.x : size.z) / 2 + 0.001;
+    const word = text("DOLU", size.y * 0.62, inkMat, 0.2);
+    word.position.z = face.position.z + 0.002;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(w * 2.6, size.y * 5), glowMat);
+    glow.position.z = face.position.z + 0.004;
+    glow.renderOrder = 6;
+    g.add(face, word, glow);
+    l.parent!.add(g);
+    return g;
+  });
   const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 24), fxMat("#8fd0ea", 1.2, 0.8));
   swirl.rotation.x = Math.PI / 2;
   swirl.name = "fx.wc.flush";
@@ -487,12 +651,13 @@ function toiletFx(live: Live) {
     const open = toiletDoor(st);
     slide.position.set(TOILET.slide * open, 0, 0.035 * Math.min(1, open * 4));
     const busy = st.move === "toilet" && st.phase !== "idle";
-    const inside = busy && (st.phase === "loop" || (st.phase === "enter" && st.t / TOILET.enter > TOILET.enterMarks[3]) || (st.phase === "exit" && st.t / TOILET.exit < (st.cut ? TOILET.cutMarks : TOILET.exitMarks)[2]));
-    for (const m of lit) {
-      m.emissiveIntensity = inside ? 2.4 : 0.35;
-    }
-    glyphMat.emissiveIntensity = inside ? 1.6 : 0;
-    sign.visible = !!inside;
+    const inside = toiletBusy(st);
+    const f = toiletFrost(st);
+    live.veil = f;
+    for (const { m, base } of wallMats) m.opacity = base + (Math.max(base, GLASS.occupied) - base) * f;
+    for (const m of lit) m.emissiveIntensity = inside ? 0.6 : 0.12;
+    for (const l of lamps) l.visible = inside > 0;
+    glowMat.uniforms.uStrength.value = inside ? 0.9 : 0;
     const flushK = st.phase === "exit" && !st.cut ? st.t / TOILET.exit : -1;
     const flushing = busy && flushK > 0.15 && flushK < 0.75;
     swirl.visible = !!flushing;

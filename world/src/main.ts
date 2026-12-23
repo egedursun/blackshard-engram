@@ -13,7 +13,8 @@ import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches } from "./scene/instancer";
-import { occluders, ownerBounds } from "./scene/occlusion";
+import { Ghosting, bodyPoints, framePoints, ownerBounds, ownerParts } from "./scene/occlusion";
+import type { Solved } from "./anim/frame";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
 import { qualityFrom } from "./scene/theme";
 import { detectQuality } from "./scene/gpu";
@@ -48,6 +49,7 @@ const itemPieces = pieces(placed, demo ? new Set() : new Set([typewriter.id]));
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
 const bounds = ownerBounds(itemPieces, items.prototype);
+const ghosting = new Ghosting(ownerParts(itemPieces, items.prototype));
 
 const active = buildTypewriter(typewriter, true);
 if (!demo) stage.scene.add(active.group, active.chair);
@@ -157,21 +159,18 @@ const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
 const focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
 
 function focusOccluders(): string[] {
-  if (!focusBox) return [];
+  if (!focusBox || !focusOwner) return [];
+  const points: THREE.Vector3[] = [];
+  for (const fx of [0.15, 0.5, 0.85])
+    for (const fz of [0.15, 0.5, 0.85])
+      for (const fy of [0.1, 0.5, 0.9]) points.push(new THREE.Vector3(focusBox.min.x + fx * (focusBox.max.x - focusBox.min.x), focusBox.min.y + fy * (focusBox.max.y - focusBox.min.y), focusBox.min.z + fz * (focusBox.max.z - focusBox.min.z)));
   const c = focusBox.getCenter(new THREE.Vector3());
-  const hits = new Set<string>();
-  for (const dx of [-0.5, 0, 0.5])
-    for (const dz of [-0.5, 0, 0.5]) {
-      const x = c.x + dx * (focusBox.max.x - focusBox.min.x);
-      const z = c.z + dz * (focusBox.max.z - focusBox.min.z);
-      for (const id of occluders(bounds, x, z)) if (id !== focusOwner) hits.add(id);
-    }
-  return [...hits];
+  return [...ghosting.update(points, { x: c.x, z: c.z }, 0, new Set([focusOwner]))];
 }
 
-function updateGhosts(x: number, z: number): void {
+function updateGhosts(x: number, z: number, time: number, body: Solved | null = null): void {
   const live = new Set(world ? [...world.lives.values()].flatMap((l) => l.owners) : []);
-  const now = new Set((opts.focus ? focusOccluders() : occluders(bounds, x, z)).filter((id) => !live.has(id)));
+  const now = new Set(opts.focus ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(body ? framePoints(body) : bodyPoints(x, z), { x, z }, time, live));
   for (const [id, g] of ghosts)
     if (!now.has(id)) {
       stage.scene.remove(g);
@@ -201,9 +200,10 @@ function render(): void {
     const lead = frames.get(demo.cast[0].name);
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(opts.reducedMotion ? 0 : time);
-    if (lead) updateGhosts(lead.x, lead.y);
+    if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
+    world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stage.renderer.render(stage.scene, stage.camera);
@@ -220,7 +220,7 @@ function render(): void {
   const animTime = opts.reducedMotion ? 0 : time;
   building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
   items.update(animTime);
-  updateGhosts(state.x, state.y);
+  updateGhosts(state.x, state.y, time);
 
   if (focused) stage.frameWidth(focused.target, focused.width);
   else if (opts.view === "close") stage.frame(closeTarget, CLOSE_VIEW_HEIGHT);

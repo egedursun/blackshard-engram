@@ -4,8 +4,7 @@ import { worldJoint } from "../anim/frame";
 import { smooth } from "../anim/sequence";
 import type { Vec3 } from "../character/pose";
 import { fade, fxMat } from "./glow";
-import { CUES } from "../scene/theme";
-import { C } from "../items/kit";
+import { BRAND, CUES } from "../scene/theme";
 
 export const CAPSULE = {
   arc: 0.55,
@@ -13,8 +12,12 @@ export const CAPSULE = {
   open: 0.7,
   hover: 0.38,
   spin: 9,
-  blue: "#4aa8ff",
+  blue: BRAND.cyan,
   green: CUES.done,
+  radius: 0.055,
+  minPx: 20,
+  trail: 16,
+  trailStep: 0.011,
   speed: 6,
   minFlight: 0.6,
 };
@@ -56,55 +59,104 @@ export function flightAt(f: Flight, frames: Map<string, ActorFrame>, t: number):
   return { visible: true, p, open: 0, spin: dt * CAPSULE.spin * 0.4, arrived: false };
 }
 
-type Pod = { group: THREE.Group; left: THREE.Mesh; right: THREE.Mesh; flash: THREE.Mesh };
+type Pod = { group: THREE.Group; body: THREE.Group; left: THREE.Mesh; right: THREE.Mesh; band: THREE.Mesh; flash: THREE.Mesh; trail: THREE.Mesh[]; color: string };
 
 function pod(color: string): Pod {
   const group = new THREE.Group();
   group.name = "fx.capsule";
-  const shell = fxMat(color, 1.3);
-  const band = new THREE.MeshStandardMaterial({ color: C.chrome, metalness: 0.8, roughness: 0.25 });
-  const half = new THREE.CapsuleGeometry(0.04, 0.035, 6, 14);
+  const body = new THREE.Group();
+  body.name = "fx.capsule.body";
+  const shell = new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(color), emissiveIntensity: 0.65, roughness: 0.3, metalness: 0 });
+  const band = new THREE.MeshStandardMaterial({ color: BRAND.background, roughness: 0.4, metalness: 0.2 });
+  const half = new THREE.CapsuleGeometry(CAPSULE.radius, CAPSULE.radius * 0.9, 6, 16);
   const left = new THREE.Mesh(half, shell);
   left.rotation.z = Math.PI / 2;
-  left.position.x = -0.03;
+  left.name = "fx.capsule.shell";
   const right = new THREE.Mesh(half, shell);
   right.rotation.z = Math.PI / 2;
-  right.position.x = 0.03;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.007, 10, 24), band);
-  ring.rotation.y = Math.PI / 2;
+  right.name = "fx.capsule.shell";
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(CAPSULE.radius * 1.06, CAPSULE.radius * 1.06, CAPSULE.radius * 0.5, 20), band);
+  ring.rotation.z = Math.PI / 2;
+  ring.name = "fx.capsule.band";
   const flash = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), fxMat(color, 2.4, 0.6));
   flash.name = "fx.capsule.flash";
-  group.add(left, right, ring, flash);
-  for (const m of [left, right, ring, flash]) m.castShadow = false;
-  return { group, left, right, flash };
+  body.add(left, right, ring, flash);
+  group.add(body);
+  const dot = new THREE.CircleGeometry(CAPSULE.radius, 16);
+  const trail = Array.from({ length: CAPSULE.trail }, (_, i) => {
+    const m = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, opacity: 0.7 * (1 - i / CAPSULE.trail) }));
+    m.name = "fx.capsule.trail";
+    m.userData.baseOpacity = m.material.opacity;
+    m.renderOrder = 3;
+    group.add(m);
+    return m;
+  });
+  group.traverse((o) => {
+    o.castShadow = false;
+    o.receiveShadow = false;
+  });
+  return { group, body, left, right, band: ring, flash, trail, color };
 }
 
-export function capsuleLayer(): { group: THREE.Group; update(list: Flight[], frames: Map<string, ActorFrame>, t: number): void } {
+export function capsuleSize(perPx: number): number {
+  return Math.max(1, (CAPSULE.minPx * perPx) / (CAPSULE.radius * 4.4));
+}
+
+export function capsuleLayer(): { group: THREE.Group; update(list: Flight[], frames: Map<string, ActorFrame>, t: number): void; frame(view: { quaternion: THREE.Quaternion; perPx: number }): void } {
   const group = new THREE.Group();
   group.name = "capsules";
   const pods: Pod[] = [];
+  let size = 1;
+  const facing = new THREE.Quaternion();
+  const scaled = () => {
+    for (const p of pods) {
+      p.body.scale.setScalar(size);
+      p.trail.forEach((m, i) => {
+        m.quaternion.copy(facing);
+        m.scale.setScalar(size * (1 - (i / CAPSULE.trail) * 0.6));
+      });
+    }
+  };
   return {
     group,
     update(list, frames, t) {
       list.forEach((f, i) => {
-        if (!pods[i]) {
-          pods[i] = pod(f.color === "blue" ? CAPSULE.blue : CAPSULE.green);
+        const color = f.color === "blue" ? CAPSULE.blue : CAPSULE.green;
+        if (!pods[i] || pods[i].color !== color) {
+          if (pods[i]) group.remove(pods[i].group);
+          pods[i] = pod(color);
           group.add(pods[i].group);
         }
         const s = flightAt(f, frames, t);
         const p = pods[i];
         p.group.visible = s.visible;
         if (!s.visible) return;
-        p.group.position.copy(s.p);
-        p.group.rotation.set(0, s.spin, 0.2);
-        p.left.position.x = -0.03 - 0.09 * s.open;
-        p.right.position.x = 0.03 + 0.09 * s.open;
+        p.body.position.copy(s.p);
+        p.body.rotation.set(0, s.spin, 0.2);
+        p.left.position.x = -CAPSULE.radius * 0.95 - 0.09 * s.open;
+        p.right.position.x = CAPSULE.radius * 0.95 + 0.09 * s.open;
         p.flash.scale.setScalar(0.2 + 1.4 * s.open);
         fade(p.flash, s.arrived ? Math.sin(s.open * Math.PI) : 0);
         fade(p.left, 1 - smooth((s.open - 0.5) / 0.5));
         fade(p.right, 1 - smooth((s.open - 0.5) / 0.5));
+        fade(p.band, 1 - smooth(s.open / 0.35));
+        p.trail.forEach((m, k) => {
+          const back = flightAt(f, frames, t - (k + 1) * CAPSULE.trailStep);
+          const on = back.visible && !back.arrived && !s.arrived;
+          m.visible = on;
+          if (on) {
+            m.position.copy(back.p);
+            (m.material as THREE.MeshBasicMaterial).opacity = (m.userData.baseOpacity as number) * (1 - smooth((s.open - 0.1) / 0.4));
+          }
+        });
       });
       for (let i = list.length; i < pods.length; i++) pods[i].group.visible = false;
+      scaled();
+    },
+    frame(view) {
+      size = capsuleSize(view.perPx);
+      facing.copy(view.quaternion);
+      scaled();
     },
   };
 }

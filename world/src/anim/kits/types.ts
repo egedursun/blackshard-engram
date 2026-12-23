@@ -92,6 +92,7 @@ export type Live = {
   part(name: string): THREE.Object3D | null;
   parts(prefix: string): THREE.Object3D[];
   update(s: FxState): void;
+  veil?: number;
 };
 
 export type FxUpdate = (s: FxState) => void;

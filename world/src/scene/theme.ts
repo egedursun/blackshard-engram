@@ -82,11 +82,11 @@ export const ACCENT = {
 
 export const CUES = {
   lit: DERIVED.cyanGlow,
-  think: BRAND.cyan,
+  think: BRAND.violet,
   question: BRAND.cyan,
-  talk: NEUTRAL.white,
+  talk: BRAND.cyan,
   queue: BRAND.warning,
-  lock: DERIVED.amberGlow,
+  lock: BRAND.warning,
   idea: BRAND.warning,
   zzz: BRAND.lavender,
   alert: BRAND.destructive,

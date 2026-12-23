@@ -65,6 +65,7 @@ export function buildLive(place: Placement): Live {
     update: () => {},
   };
   const own: FxUpdate | null = kit?.fx ? kit.fx(live) : null;
+  quietShadows(root, overlay);
   live.update = (s: FxState) => {
     const lit = Math.max(s.lit, 0);
     for (const g of glowing) {
@@ -77,6 +78,24 @@ export function buildLive(place: Placement): Live {
     own?.(s);
   };
   return live;
+}
+
+export function castsNoShadow(o: THREE.Object3D, overlay: THREE.Object3D | null): boolean {
+  const mesh = o as THREE.Mesh;
+  if (!mesh.isMesh || Array.isArray(mesh.material)) return false;
+  if (/^(fx\.|glow\.|holo\.(beam|light|glow|ring)|screen\.)/.test(mesh.name)) return true;
+  for (let p: THREE.Object3D | null = mesh; p; p = p.parent) if (p === overlay) return true;
+  const m = mesh.material as THREE.MeshStandardMaterial;
+  return m.transparent || m.opacity < 1 || !!(m as unknown as THREE.ShaderMaterial).isShaderMaterial;
+}
+
+export function quietShadows(root: THREE.Object3D, overlay: THREE.Object3D | null): void {
+  root.traverse((o) => {
+    if (castsNoShadow(o, overlay)) {
+      o.castShadow = false;
+      o.userData.baseShadow = false;
+    }
+  });
 }
 
 export function applyTints(root: THREE.Object3D, index: number): void {

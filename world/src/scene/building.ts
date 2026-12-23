@@ -25,6 +25,7 @@ export const DOUBLE_DOOR = 1.2;
 export const CUT_STRIP_W = 0.03;
 export const NO_CONTACT = new Set(["glass_wall"]);
 export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
+export const WALKABLE = new Set(["robot_bay", "jump_rope"]);
 export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
 
 export const INNER: Box = [0, 0, 45.74, 31.32];
@@ -336,7 +337,7 @@ export function roomLines(): { room: string; box: Box }[] {
 }
 
 export function contactBoxes(): Box[] {
-  const items = house.items.filter((i) => !NO_CONTACT.has(i.item)).map((i) => i.box);
+  const items = house.items.filter((i) => !NO_CONTACT.has(i.item) && !WALKABLE.has(i.item)).map((i) => i.box);
   const decor = house.obstacles.filter((o) => !PARTITIONS[o.name]).map((o) => o.box);
   return [...items, ...decor];
 }

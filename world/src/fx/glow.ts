@@ -49,6 +49,8 @@ export function fade(m: THREE.Object3D, opacity: number): void {
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const mat = mesh.material as THREE.Material & { userData: { baseOpacity?: number } };
     if (mat.userData.baseOpacity === undefined) mat.userData.baseOpacity = mat.opacity;
+    if (mesh.userData.baseShadow === undefined) mesh.userData.baseShadow = mesh.castShadow;
+    mesh.castShadow = mesh.userData.baseShadow && opacity > 0.98 && mat.userData.baseOpacity >= 1;
     mat.transparent = true;
     mat.opacity = mat.userData.baseOpacity * opacity;
     mat.depthWrite = opacity > 0.98 && mat.userData.baseOpacity >= 1;
