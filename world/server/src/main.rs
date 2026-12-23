@@ -1,30 +1,9 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use engram_world_server::app::App;
-use engram_world_server::rules::{DATA_ENV, DB_FILE, MCP_PATH, RULES};
+use engram_world_server::rules::{DB_FILE, MCP_PATH, RULES};
 use engram_world_server::text::{text, Code};
 use engram_world_server::{db, http, log, vault};
-
-fn data_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os(DATA_ENV) {
-        return PathBuf::from(dir);
-    }
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    if cfg!(target_os = "macos") {
-        home.join("Library").join("Application Support").join("engram-world")
-    } else if cfg!(windows) {
-        std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or(home).join("engram-world")
-    } else {
-        std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".local").join("share"))
-            .join("engram-world")
-    }
-}
 
 fn value_of(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
@@ -40,7 +19,7 @@ fn stop(code: Code, detail: Option<String>) -> ! {
 }
 
 fn open_app() -> Arc<App> {
-    let path = data_dir().join(DB_FILE);
+    let path = db::data_dir().join(DB_FILE);
     let conn = db::open(&path).unwrap_or_else(|e| stop(Code::Storage, Some(e.to_string())));
     App::new(conn, &vault::Keychain, RULES, Arc::new(log::Stderr)).unwrap_or_else(|e| stop(Code::Keychain, Some(e)))
 }

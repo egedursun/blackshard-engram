@@ -386,6 +386,18 @@ pub fn router(app: Arc<App>) -> Router {
 }
 
 pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io::Result<SocketAddr> {
+    serve_until(app, listener, Router::new(), std::future::pending()).await.map(|(addr, _)| addr)
+}
+
+pub async fn serve_until<F>(
+    app: Arc<App>,
+    listener: tokio::net::TcpListener,
+    screen: Router,
+    stop: F,
+) -> std::io::Result<(SocketAddr, tokio::task::JoinHandle<()>)>
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
     let addr = listener.local_addr()?;
     app.set_origins(addr.port());
     app.start_watching();
@@ -395,9 +407,11 @@ pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io:
     crate::memory::sweep(Arc::clone(&app));
     crate::wake::clock(Arc::clone(&app));
     crate::profile::watch(Arc::clone(&app));
-    let router = router(app).layer(axum::Extension(crate::setup::Listen(addr)));
-    tokio::spawn(async move {
-        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
+    let router = router(app).layer(axum::Extension(crate::setup::Listen(addr))).merge(screen);
+    let served = tokio::spawn(async move {
+        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
+            .with_graceful_shutdown(stop)
+            .await;
     });
-    Ok(addr)
+    Ok((addr, served))
 }

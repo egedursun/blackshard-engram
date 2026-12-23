@@ -1,7 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vitest/config";
 
-const SERVER = process.env.ENGRAM_WORLD_SERVER ?? "http://127.0.0.1:7740";
+const SERVER = process.env.ENGRAM_WORLD_SERVER ?? `http://127.0.0.1:${process.env.ENGRAM_WORLD_PORT ?? 7740}`;
 
 export default defineConfig({
   base: "./",

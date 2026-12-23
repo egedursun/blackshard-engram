@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::Connection;
 
-use crate::rules::RULES;
+use crate::rules::{DATA_ENV, RULES};
 
 pub struct Migration {
     pub version: i64,
@@ -282,6 +282,26 @@ pub fn private_file(path: &Path) -> std::io::Result<()> {
         options.mode(crate::rules::PRIVATE_FILE_MODE);
     }
     options.open(path).map(|_| ())
+}
+
+pub fn data_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os(DATA_ENV) {
+        return PathBuf::from(dir);
+    }
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    if cfg!(target_os = "macos") {
+        home.join("Library").join("Application Support").join("engram-world")
+    } else if cfg!(windows) {
+        std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or(home).join("engram-world")
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".local").join("share"))
+            .join("engram-world")
+    }
 }
 
 pub fn open(path: &Path) -> Result<Connection, DbError> {

@@ -12,7 +12,11 @@
     "preview": "vite preview --port 5390 --strictPort",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "check": "tsc -b && vitest run && vite build"
+    "check": "tsc -b && vitest run && vite build",
+    "desktop:icons": "node desktop/icons.mjs",
+    "desktop:vite": "vite --port 5400 --strictPort --host 127.0.0.1",
+    "desktop:dev": "node desktop/run.mjs dev",
+    "desktop:build": "node desktop/run.mjs build"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "1.2.1",
@@ -30,6 +34,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
+    "@tauri-apps/cli": "2.13.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
