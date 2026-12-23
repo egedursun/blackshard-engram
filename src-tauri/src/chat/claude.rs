@@ -49,7 +49,7 @@ async fn guard(exe: &Path) -> Option<PathBuf> {
     let ok = match known {
         Some(ok) => ok,
         None => {
-            let version = capture(exe, &["--version"], Duration::from_secs(15)).await.ok().map(|(_, out, _)| out).unwrap_or_default();
+            let version = capture(exe, &["--version"], Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await.ok().map(|(_, out, _)| out).unwrap_or_default();
             let ok = version_at_least(&version, GUARD_SINCE);
             if let Ok(mut seen) = GUARD_READY.lock() {
                 seen.push((exe.to_path_buf(), ok));
@@ -100,10 +100,10 @@ async fn capture_in(exe: &Path, args: &[&str], home: &super::engine::Home, timeo
 pub async fn status(home: &super::engine::Home) -> ClaudeStatus {
     let Some(exe) = locate().await else { return ClaudeStatus::default() };
     let mut status = ClaudeStatus { installed: true, path: Some(exe.to_string_lossy().into_owned()), ..Default::default() };
-    if let Ok((_, out, _)) = capture(&exe, &["--version"], Duration::from_secs(15)).await {
+    if let Ok((_, out, _)) = capture(&exe, &["--version"], Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await {
         status.version = out.split_whitespace().next().map(str::to_string);
     }
-    match capture_in(&exe, &["auth", "status"], home, Duration::from_secs(15)).await {
+    match capture_in(&exe, &["auth", "status"], home, Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await {
         Ok((_, out, _)) => {
             let parsed: Value = serde_json::from_str(out.trim()).unwrap_or(Value::Null);
             status.logged_in = parsed.get("loggedIn").and_then(Value::as_bool).unwrap_or(false);
@@ -126,7 +126,7 @@ pub async fn install(log: &Path) -> AppResult<()> {
 pub const LOGIN_ARGS: &[&str] = &["auth", "login", "--claudeai"];
 
 pub async fn logout(exe: &Path, home: &super::engine::Home) -> AppResult<()> {
-    let (ok, _, err) = capture_in(exe, &["auth", "logout"], home, Duration::from_secs(20)).await?;
+    let (ok, _, err) = capture_in(exe, &["auth", "logout"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.claude.logout_failed", detail = err.trim())));
     }
@@ -179,7 +179,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
-    let raw = quick_complete(exe, cwd, home, model, &title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
+    let raw = quick_complete(exe, cwd, home, model, &title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     clean_title(&raw.text)
 }
 
@@ -462,7 +462,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let (input, cached, output) = spent.values().fold((0, 0, 0), |(i, c, o), (a, b, d)| (i + a, c + b, o + d));
         outcome.usage = Some(json!({ "inputTokens": input, "cachedTokens": cached, "outputTokens": output }));
     }
-    let stderr_text = tokio::time::timeout(Duration::from_secs(2), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
+    let stderr_text = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_stderr_seconds as u64), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
     if !outcome.ok && !outcome.stopped && outcome.error.is_none() {
         let joined = super::engine::last_lines(&stderr_text, 3, |_| true);
         let (text, login) = friendly(&if joined.is_empty() { crate::t!("core.chat.stopped_unexpectedly", name = LABEL) } else { joined });

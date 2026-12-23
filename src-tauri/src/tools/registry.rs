@@ -26,8 +26,8 @@ pub const WEB: &str = "web";
 pub const CONVERSATION: &str = "conversation";
 pub const COLLECTIVE: &str = "collective";
 pub const BUILTINS: [&str; 18] = [MEMORY, PHOTOS, PEOPLE, DOCUMENTS, AUDIO, PERCEPTION, DNA, DRAWINGS, SONGS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB, COLLECTIVE];
-const MAX_SERVERS: usize = 40;
-const MAX_PAIRS: usize = 32;
+const MAX_SERVERS: usize = crate::rules::LOCAL.max_tool_servers as usize;
+const MAX_PAIRS: usize = crate::rules::LOCAL.max_server_secrets as usize;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase")]

@@ -36,9 +36,9 @@ use registry::{ServerEntry, ServerInput, Transport, AGENTS, ARTIFACTS, AUDIO, CO
 use remote::{Failure, Remote};
 
 pub const CHANGED_EVENT: &str = "tools://changed";
-const NAME_LIMIT: usize = 52;
-const RETRY_AFTER: Duration = Duration::from_secs(45);
-const TURN_WAIT: Duration = Duration::from_secs(15);
+const NAME_LIMIT: usize = crate::rules::LOCAL.tool_name_chars as usize;
+const RETRY_AFTER: Duration = Duration::from_secs(crate::rules::LOCAL.tool_reconnect_seconds as u64);
+const TURN_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.tool_turn_wait_seconds as u64);
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]

@@ -15,9 +15,9 @@ use super::{annotations, fail, ok, schema, Ctx, Mode, Settings};
 use crate::tools::approval::Scope;
 
 pub const NAME: &str = "shell_run";
-const DEFAULT_TIMEOUT: u64 = 120;
-const MAX_TIMEOUT: u64 = 600;
-const KEEP_BYTES: usize = 32 * 1024 * 1024;
+const DEFAULT_TIMEOUT: u64 = crate::rules::LOCAL.shell_default_seconds as u64;
+const MAX_TIMEOUT: u64 = crate::rules::LOCAL.shell_max_seconds as u64;
+const KEEP_BYTES: usize = crate::rules::LOCAL.shell_keep_mb as usize * 1024 * 1024;
 
 pub fn tool() -> Tool {
     Tool::new(
@@ -295,7 +295,7 @@ async fn ended(shell: &mut Shell) -> String {
             }
             break;
         }
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.shell_poll_ms as u64)).await;
     }
     "The shell exited.".into()
 }
@@ -414,7 +414,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args
                     let data = Arc::clone(ctx.data);
                     tokio::spawn(async move {
                         while handle.running() {
-                            tokio::time::sleep(Duration::from_secs(15)).await;
+                            tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.shell_note_seconds as u64)).await;
                             let data = Arc::clone(&data);
                             if tokio::task::spawn_blocking(move || super::room::over(&data, room.limit_gb)).await.unwrap_or(false) {
                                 handle.kill();
@@ -461,7 +461,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args
             let full = async {
                 let Some(room) = room else { return std::future::pending::<()>().await };
                 loop {
-                    tokio::time::sleep(Duration::from_secs(15)).await;
+                    tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.shell_note_seconds as u64)).await;
                     let data = Arc::clone(&data);
                     if tokio::task::spawn_blocking(move || super::room::over(&data, room.limit_gb)).await.unwrap_or(false) {
                         return;

@@ -192,7 +192,7 @@ pub mod windows {
     use std::sync::OnceLock;
 
     #[cfg(windows)]
-    pub const POOL: usize = 8;
+    pub const POOL: usize = crate::rules::LOCAL.room_pool as usize;
     pub const BUSY: i32 = 75;
     #[cfg(windows)]
     pub const KEEP: [&str; 19] = [
@@ -246,7 +246,7 @@ pub mod windows {
             return true;
         }
         let mut checked = CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(crate::rules::LOCAL.room_check_seconds as u64)) {
             return false;
         }
         *checked = Some(std::time::Instant::now());
@@ -380,7 +380,7 @@ pub mod linux {
             return true;
         }
         let mut checked = CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(crate::rules::LOCAL.room_check_seconds as u64)) {
             return false;
         }
         *checked = Some(std::time::Instant::now());

@@ -16,8 +16,8 @@ pub const INSERT: &str = "file_insert";
 pub const MOVE: &str = "file_move";
 pub const DELETE: &str = "file_delete";
 pub const OPEN: &str = "file_open";
-const LIST_DEPTH: usize = 2;
-const IMAGE_EDGE: u32 = 1568;
+const LIST_DEPTH: usize = crate::rules::LOCAL.file_list_depth as usize;
+const IMAGE_EDGE: u32 = crate::rules::LOCAL.image_edge_px as u32;
 const IMAGE_EXTS: [&str; 7] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff"];
 
 pub fn tools() -> Vec<Tool> {

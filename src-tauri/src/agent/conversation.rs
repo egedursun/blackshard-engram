@@ -14,8 +14,8 @@ pub const PROACTIVE: &str = "proactive_update";
 pub const REACH: &str = "reach_out";
 pub const SENT: &str = "reach_out_list";
 pub const REACH_LANE: &str = "proactive";
-const MAX_OPTIONS: usize = 5;
-const MAX_QUESTIONS: usize = 5;
+const MAX_OPTIONS: usize = crate::rules::LOCAL.question_options as usize;
+const MAX_QUESTIONS: usize = crate::rules::LOCAL.questions_at_once as usize;
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())

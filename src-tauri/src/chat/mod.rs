@@ -140,8 +140,8 @@ impl ChatSettings {
     }
 }
 
-pub const CONTEXT_MIN: u32 = 200_000;
-pub const CONTEXT_MAX: u32 = 1_000_000;
+pub const CONTEXT_MIN: u32 = crate::rules::LOCAL.context_min_tokens as u32;
+pub const CONTEXT_MAX: u32 = crate::rules::LOCAL.context_max_tokens as u32;
 
 pub fn load_settings(data: &UserData) -> AppResult<ChatSettings> {
     load_settings_from(&*data.conn()?)
@@ -224,7 +224,7 @@ impl Chat {
     pub async fn codex_catalog(&self, exe: &Path, home: &engine::Home) -> Vec<codex::CodexModel> {
         let mut slot = self.codex_models.lock().await;
         if let Some((owner, at, list)) = slot.as_ref() {
-            if owner == home && at.elapsed() < Duration::from_secs(600) && !list.is_empty() {
+            if owner == home && at.elapsed() < Duration::from_secs(crate::rules::LOCAL.engine_catalog_seconds as u64) && !list.is_empty() {
                 return list.clone();
             }
         }
@@ -238,7 +238,7 @@ impl Chat {
     pub async fn grok_catalog(&self, exe: &Path, home: &engine::Home) -> Vec<grok::GrokModel> {
         let mut slot = self.grok_models.lock().await;
         if let Some((owner, at, list)) = slot.as_ref() {
-            if owner == home && at.elapsed() < Duration::from_secs(600) && !list.is_empty() {
+            if owner == home && at.elapsed() < Duration::from_secs(crate::rules::LOCAL.engine_catalog_seconds as u64) && !list.is_empty() {
                 return list.clone();
             }
         }
@@ -855,13 +855,13 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         }
         let mut message = assistant.clone();
         let mut live = Live::default();
-        let mut last_emit = Instant::now() - Duration::from_secs(1);
+        let mut last_emit = Instant::now() - Duration::from_millis(crate::rules::LOCAL.live_emit_ms as u64);
         let app = ctx.app.clone();
         let profile = ctx.data.profile_id.clone();
         let chat = Arc::clone(&ctx.guard.chat);
         let mut on_event = |event: TurnEvent| {
             let structural = live.apply(event);
-            if structural || last_emit.elapsed() >= Duration::from_millis(80) {
+            if structural || last_emit.elapsed() >= Duration::from_millis(crate::rules::LOCAL.live_emit_ms as u64) {
                 last_emit = Instant::now();
                 live.refresh();
                 message.content = live.content();
@@ -1038,7 +1038,7 @@ pub fn spawn_title<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>, backend: 
     }));
 }
 
-const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
+const COMPLETE_TIMEOUT: Duration = Duration::from_secs(crate::rules::LOCAL.complete_seconds as u64);
 
 pub struct Completed {
     pub text: String,

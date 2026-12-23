@@ -27,9 +27,9 @@ use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
 pub const CHANGED_EVENT: &str = "agent://changed";
-pub const MAX_SPEAKER: usize = 80;
-pub const MAX_NOTE: usize = 4000;
-pub const DIGEST_LIMIT: usize = 5;
+pub const MAX_SPEAKER: usize = crate::rules::LOCAL.speaker_chars as usize;
+pub const MAX_NOTE: usize = crate::rules::LOCAL.note_chars as usize;
+pub const DIGEST_LIMIT: usize = crate::rules::LOCAL.digest_items as usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]

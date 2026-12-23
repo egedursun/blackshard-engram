@@ -25,8 +25,8 @@ pub const PARENT: &str = "parent_message";
 pub const PROGRESS_EVENT: &str = "agents://progress";
 pub const PARENT_EVENT: &str = "agents://message";
 const MAX_PARENT_MESSAGE: usize = crate::rules::LOCAL.helper_message_chars as usize;
-const MAX_HELPERS: usize = 10;
-const MAX_WAIT: u64 = 600;
+const MAX_HELPERS: usize = crate::rules::LOCAL.helpers_at_once as usize;
+const MAX_WAIT: u64 = crate::rules::LOCAL.tool_wait_max_seconds as u64;
 
 fn schema(value: Value) -> Arc<JsonObject> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
@@ -167,10 +167,10 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
     let started = Instant::now();
     loop {
         let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(&session)).unwrap_or(false);
-        if !busy || started.elapsed() > Duration::from_secs(3600) {
+        if !busy || started.elapsed() > Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64) {
             break;
         }
-        tokio::time::sleep(Duration::from_millis(800)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64)).await;
     }
     let taken = data.conn().ok().and_then(|c| take_session_messages(&c, &session).ok()).unwrap_or_default();
     lock(delivering()).remove(&session);
@@ -190,7 +190,7 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
     for _ in 0..20 {
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,
-            Err(_) => tokio::time::sleep(Duration::from_secs(2)).await,
+            Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
         }
     }
 }
@@ -381,7 +381,7 @@ pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_
             if !running {
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(800)).await;
+            tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64)).await;
         }
         deliver(app, data, session, run).await;
     });
@@ -569,7 +569,7 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
             None => crate::chat::turn_reminder(),
         };
         let rc = RunContext { settings: &settings, prompt: &prompt_text, prompt_path: &prompt_path, workdir: &workdir, token: attempt, max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), crate::tools::running::agent_scope(&helper.session, &lane))) };
-        let mut last_emit = Instant::now() - Duration::from_secs(1);
+        let mut last_emit = Instant::now() - Duration::from_millis(crate::rules::LOCAL.progress_every_ms as u64);
         let asked = input.text.clone();
         let mut on_event = |event: TurnEvent| {
             steps.apply(event);
@@ -635,10 +635,10 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
     let started = Instant::now();
     loop {
         let busy = app.try_state::<AppState>().map(|s| s.chat.is_running(&session)).unwrap_or(false);
-        if !busy || started.elapsed() > Duration::from_secs(3600) {
+        if !busy || started.elapsed() > Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64) {
             break;
         }
-        tokio::time::sleep(Duration::from_millis(800)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64)).await;
     }
     let views = {
         let Ok(conn) = data.conn() else { return };
@@ -671,7 +671,7 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
     for _ in 0..20 {
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,
-            Err(_) => tokio::time::sleep(Duration::from_secs(2)).await,
+            Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
         }
     }
 }
@@ -722,7 +722,7 @@ async fn wait_for(data: &UserData, run_id: &str, timeout: Duration, cancel: &Can
         if told || views.iter().all(|h| h.status != "running") || Instant::now() >= deadline || cancel.is_cancelled() {
             return views;
         }
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.helper_wait_poll_ms as u64)).await;
     }
 }
 

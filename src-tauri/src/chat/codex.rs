@@ -61,10 +61,10 @@ async fn capture_in(exe: &Path, args: &[&str], home: &super::engine::Home, timeo
 pub async fn status(home: &super::engine::Home) -> CodexStatus {
     let Some(exe) = locate().await else { return CodexStatus::default() };
     let mut status = CodexStatus { installed: true, path: Some(exe.to_string_lossy().into_owned()), ..Default::default() };
-    if let Ok((_, out, _)) = capture(&exe, &["--version"], Duration::from_secs(15)).await {
+    if let Ok((_, out, _)) = capture(&exe, &["--version"], Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await {
         status.version = out.split_whitespace().next_back().map(str::to_string);
     }
-    match capture_in(&exe, &["login", "status"], home, Duration::from_secs(15)).await {
+    match capture_in(&exe, &["login", "status"], home, Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await {
         Ok((ok, out, err)) => {
             let text = format!("{out}\n{err}");
             let lower = text.to_lowercase();
@@ -87,7 +87,7 @@ pub async fn install(log: &Path) -> AppResult<()> {
 }
 
 pub async fn logout(exe: &Path, home: &super::engine::Home) -> AppResult<()> {
-    let (ok, _, err) = capture_in(exe, &["logout"], home, Duration::from_secs(20)).await?;
+    let (ok, _, err) = capture_in(exe, &["logout"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.codex.logout_failed", detail = err.trim())));
     }
@@ -95,7 +95,7 @@ pub async fn logout(exe: &Path, home: &super::engine::Home) -> AppResult<()> {
 }
 
 pub async fn models(exe: &Path, home: &super::engine::Home) -> AppResult<Vec<CodexModel>> {
-    let (ok, out, err) = capture_in(exe, &["debug", "models"], home, Duration::from_secs(30)).await?;
+    let (ok, out, err) = capture_in(exe, &["debug", "models"], home, Duration::from_secs(crate::rules::LOCAL.engine_models_seconds as u64)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.codex.models_failed", detail = err.trim())));
     }
@@ -215,7 +215,7 @@ async fn catalog_file(exe: &Path, home: &super::engine::Home) -> Option<PathBuf>
     if fresh {
         return Some(path);
     }
-    let (ok, out, _) = capture_in(exe, &["debug", "models"], home, Duration::from_secs(crate::rules::LOCAL.engine_start_seconds as u64 * 2)).await.ok()?;
+    let (ok, out, _) = capture_in(exe, &["debug", "models"], home, Duration::from_secs(crate::rules::LOCAL.engine_models_seconds as u64)).await.ok()?;
     let patched = tool_free(&serde_json::from_str::<Value>(out.trim()).ok().filter(|_| ok)?)?;
     std::fs::create_dir_all(home.codex()).ok()?;
     std::fs::write(&path, serde_json::to_vec(&patched).ok()?).ok()?;
@@ -479,7 +479,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
     }
     super::engine::reap(&mut child, pid).await;
-    let stderr_text = tokio::time::timeout(Duration::from_secs(2), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
+    let stderr_text = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_stderr_seconds as u64), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
     if !outcome.ok && !outcome.stopped && outcome.error.is_none() {
         let joined = super::engine::last_lines(&stderr_text, 3, |l| !l.contains("Reading additional input"));
         let source = last_error.unwrap_or(joined);
@@ -527,7 +527,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
-    let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
+    let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     super::claude::clean_title(&message.text)
 }
 

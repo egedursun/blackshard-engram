@@ -16,12 +16,12 @@ pub const CHANGED_EVENT: &str = "proactive://changed";
 pub const RUN_EVENT: &str = "proactive://run";
 const KEPT_RUNS: i64 = crate::rules::LOCAL.proactive_runs_kept;
 const PUBLISH_EVERY: std::time::Duration = std::time::Duration::from_millis(crate::rules::LOCAL.progress_every_ms as u64);
-pub const MAX_EVERY: u32 = 999;
+pub const MAX_EVERY: u32 = crate::rules::LOCAL.proactive_every_max as u32;
 const LANE: &str = crate::agent::conversation::REACH_LANE;
-const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
-const MEMORY_POLL: std::time::Duration = std::time::Duration::from_secs(1);
-const BUSY_WAIT: std::time::Duration = std::time::Duration::from_secs(3600);
-const BUSY_POLL: std::time::Duration = std::time::Duration::from_millis(800);
+const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(crate::rules::LOCAL.proactive_memory_wait_seconds as u64);
+const MEMORY_POLL: std::time::Duration = std::time::Duration::from_secs(crate::rules::LOCAL.proactive_memory_poll_seconds as u64);
+const BUSY_WAIT: std::time::Duration = std::time::Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64);
+const BUSY_POLL: std::time::Duration = std::time::Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64);
 
 fn running() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static RUNNING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();

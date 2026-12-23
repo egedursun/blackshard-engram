@@ -161,13 +161,13 @@ fn usage_of(text: &str) -> Option<GrokUsage> {
 pub async fn status(home: &super::engine::Home) -> GrokStatus {
     let Some(exe) = locate().await else { return GrokStatus::default() };
     let mut status = GrokStatus { path: Some(exe.to_string_lossy().into_owned()), ..Default::default() };
-    status.version = capture(&exe, &["--version"], Duration::from_secs(15)).await.ok().and_then(|(_, out, _)| version_of(&out));
+    status.version = capture(&exe, &["--version"], Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await.ok().and_then(|(_, out, _)| version_of(&out));
     if !status.version.as_deref().is_some_and(current) {
         status.error = Some(crate::t!("core.chat.grok.outdated", version = status.version.clone().unwrap_or_else(|| "?".into())));
         return status;
     }
     status.installed = true;
-    match capture_in(&exe, &["whoami", "--format", "json"], home, Duration::from_secs(20)).await {
+    match capture_in(&exe, &["whoami", "--format", "json"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await {
         Ok((_, out, _)) => {
             let parsed: Value = serde_json::from_str(out.trim()).unwrap_or(Value::Null);
             status.logged_in = parsed.get("isAuthenticated").and_then(Value::as_bool).unwrap_or(false);
@@ -176,7 +176,7 @@ pub async fn status(home: &super::engine::Home) -> GrokStatus {
         Err(e) => status.error = Some(e.to_string()),
     }
     if status.logged_in {
-        if let Ok((true, out, _)) = capture_in(&exe, &["usage", "--json"], home, Duration::from_secs(20)).await {
+        if let Ok((true, out, _)) = capture_in(&exe, &["usage", "--json"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await {
             status.usage = usage_of(&out);
         }
     }
@@ -192,7 +192,7 @@ pub async fn install(log: &Path) -> AppResult<()> {
 }
 
 pub async fn logout(exe: &Path, home: &super::engine::Home) -> AppResult<()> {
-    let (ok, _, err) = capture_in(exe, &["logout"], home, Duration::from_secs(20)).await?;
+    let (ok, _, err) = capture_in(exe, &["logout"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.grok.logout_failed", detail = err.trim())));
     }
@@ -231,7 +231,7 @@ fn parse_models(text: &str) -> Vec<GrokModel> {
 }
 
 pub async fn models(exe: &Path, home: &super::engine::Home) -> AppResult<Vec<GrokModel>> {
-    let (ok, out, err) = capture_in(exe, &["models"], home, Duration::from_secs(30)).await?;
+    let (ok, out, err) = capture_in(exe, &["models"], home, Duration::from_secs(crate::rules::LOCAL.engine_models_seconds as u64)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.grok.models_failed", detail = super::engine::last_lines(&format!("{err}\n{out}"), 3, |_| true))));
     }
@@ -547,7 +547,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         flush(&mut segment, &mut on_event);
     }
     super::engine::reap(&mut child, pid).await;
-    let stderr_text = tokio::time::timeout(Duration::from_secs(2), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
+    let stderr_text = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_stderr_seconds as u64), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
     if outcome.stopped {
         outcome.fail();
         outcome.end = super::engine::End::Stopped;
@@ -599,7 +599,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
     let excerpt: String = first_message.chars().take(2000).collect();
-    let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
+    let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     super::claude::clean_title(&message.text)
 }
 
@@ -608,7 +608,7 @@ pub async fn forget(exe: &Path, home: &super::engine::Home, id: &str) {
     home.apply(&mut command);
     command.args(["sessions", "delete", id]).env("GROK_DISABLE_AUTOUPDATER", "1").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
     hide(&mut command);
-    let _ = tokio::time::timeout(Duration::from_secs(20), command.status()).await;
+    let _ = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64), command.status()).await;
 }
 
 #[cfg(test)]

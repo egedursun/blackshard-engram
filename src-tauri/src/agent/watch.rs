@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-pub const MIN_GAP: Duration = Duration::from_secs(60);
+pub const MIN_GAP: Duration = Duration::from_secs(crate::rules::LOCAL.watch_min_seconds as u64);
 
 pub fn spec(args: &Value) -> Result<Value, String> {
     let command = args.get("command").and_then(Value::as_str).map(str::trim).filter(|c| !c.is_empty());

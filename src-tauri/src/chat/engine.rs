@@ -24,8 +24,8 @@ pub fn test_idle() -> &'static std::sync::Mutex<Option<Duration>> {
     static IDLE: std::sync::Mutex<Option<Duration>> = std::sync::Mutex::new(None);
     &IDLE
 }
-const LOGIN_LIMIT: Duration = Duration::from_secs(900);
-const STDERR_TAIL: usize = 64 * 1024;
+const LOGIN_LIMIT: Duration = Duration::from_secs(crate::rules::LOCAL.engine_login_seconds as u64);
+const STDERR_TAIL: usize = crate::rules::LOCAL.engine_stderr_kb as usize * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -316,7 +316,7 @@ pub async fn shell_lookup(base: &str) -> Option<PathBuf> {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let mut command = Command::new(shell);
     command.args(["-lc", &format!("command -v {base}")]).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
-    let output = tokio::time::timeout(Duration::from_secs(6), command.output()).await.ok()?.ok()?;
+    let output = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.login_shell_seconds as u64), command.output()).await.ok()?.ok()?;
     let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
     path.is_file().then_some(path)
 }
@@ -419,7 +419,7 @@ pub async fn run_installer(label: &str, unix_url: &str, windows_url: &str, log: 
     };
     command.stdin(Stdio::null()).stdout(Stdio::from(log_file.try_clone()?)).stderr(Stdio::from(log_file)).kill_on_drop(true);
     hide(&mut command);
-    let status = tokio::time::timeout(Duration::from_secs(900), command.status())
+    let status = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_install_seconds as u64), command.status())
         .await
         .map_err(|_| AppError::Model(crate::t!("core.chat.install_timeout", name = label)))?
         .map_err(|e| AppError::Model(crate::t!("core.chat.install_failed", name = label, detail = e)))?;
@@ -464,9 +464,9 @@ pub fn last_lines(text: &str, count: usize, keep: impl Fn(&str) -> bool) -> Stri
 }
 
 pub async fn reap(child: &mut Child, pid: Option<u32>) {
-    if tokio::time::timeout(Duration::from_secs(5), child.wait()).await.is_err() {
+    if tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_reap_seconds as u64), child.wait()).await.is_err() {
         stop(child);
-        let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
+        let _ = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_stderr_seconds as u64), child.wait()).await;
     }
     if let Some(pid) = pid {
         crate::procs::unregister(pid);
@@ -525,7 +525,7 @@ impl Login {
             }
         });
         for _ in 0..40 {
-            tokio::time::sleep(Duration::from_millis(200)).await;
+            tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.engine_login_poll_ms as u64)).await;
             if let Some(u) = self.url.lock().ok().and_then(|u| u.clone()) {
                 return Ok(Some(u));
             }
@@ -594,7 +594,7 @@ pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>, hom
                 home.apply(&mut command);
             }
             hide(&mut command);
-            let _ = tokio::time::timeout(Duration::from_secs(20), command.status()).await;
+            let _ = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64), command.status()).await;
         }
     }
 }

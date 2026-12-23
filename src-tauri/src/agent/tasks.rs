@@ -14,7 +14,7 @@ pub const UPDATE: &str = "task_update";
 pub const LIST: &str = "task_list";
 pub const STATUSES: [&str; 4] = ["open", "in_progress", "done", "cancelled"];
 const ACTIVE: [&str; 2] = ["open", "in_progress"];
-const LIST_PAGE: usize = 100;
+const LIST_PAGE: usize = crate::rules::LOCAL.task_page as usize;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

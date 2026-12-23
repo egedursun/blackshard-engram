@@ -198,7 +198,7 @@ async fn ensure_models<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> AppR
             return Ok(());
         }
         if inner.downloading.swap(true, Ordering::SeqCst) {
-            tokio::time::sleep(Duration::from_secs(1)).await;
+            tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.listen_poll_seconds as u64)).await;
             continue;
         }
         inner.speech_transfer.begin();

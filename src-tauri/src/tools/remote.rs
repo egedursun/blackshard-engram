@@ -16,10 +16,10 @@ use tokio_util::sync::CancellationToken;
 use super::registry::{oauth_name, Secrets, ServerEntry, Transport};
 use crate::user_data::UserData;
 
-const STDIO_START: Duration = Duration::from_secs(90);
-const HTTP_START: Duration = Duration::from_secs(30);
-const CALL_TIMEOUT: Duration = Duration::from_secs(120);
-const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
+const STDIO_START: Duration = Duration::from_secs(crate::rules::LOCAL.remote_stdio_start_seconds as u64);
+const HTTP_START: Duration = Duration::from_secs(crate::rules::LOCAL.remote_http_start_seconds as u64);
+const CALL_TIMEOUT: Duration = Duration::from_secs(crate::rules::LOCAL.remote_call_seconds as u64);
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(crate::rules::LOCAL.remote_login_seconds as u64);
 
 fn text_of(result: &CallToolResult) -> String {
     result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n")
@@ -178,7 +178,7 @@ async fn search_path() -> Option<std::ffi::OsString> {
             let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
             let mut command = tokio::process::Command::new(shell);
             command.args(["-lc", "printf %s \"$PATH\""]).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
-            let login = tokio::time::timeout(Duration::from_secs(6), command.output()).await.ok().and_then(|o| o.ok()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|p| !p.is_empty());
+            let login = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.login_shell_seconds as u64), command.output()).await.ok().and_then(|o| o.ok()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|p| !p.is_empty());
             let mut dirs: Vec<PathBuf> = login.map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
             if let Some(p) = &inherited {
                 dirs.extend(std::env::split_paths(p));
@@ -470,7 +470,7 @@ pub async fn login(url: &str, data: Arc<UserData>, id: &str, cancel: Cancellatio
             _ = cancel.cancelled() => Err(crate::t!("core.remote.login_cancelled")),
             _ = tokio::time::sleep(LOGIN_TIMEOUT) => Err(crate::t!("core.remote.login_timeout")),
         };
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.remote_login_close_ms as u64)).await;
         stop.cancel();
         let (code, csrf) = outcome?;
         let mut state = state;

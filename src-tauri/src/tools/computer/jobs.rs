@@ -50,9 +50,9 @@ fn tail(path: &PathBuf, from: u64) -> (String, u64) {
     };
     (String::from_utf8_lossy(&bytes[..valid]).into_owned(), from + valid as u64)
 }
-const MAX_PER_SESSION: usize = 8;
-const READ_BYTES: u64 = 512 * 1024;
-const MAX_WAIT: u64 = 600;
+const MAX_PER_SESSION: usize = crate::rules::LOCAL.jobs_per_conversation as usize;
+const READ_BYTES: u64 = crate::rules::LOCAL.job_read_kb as u64 * 1024;
+const MAX_WAIT: u64 = crate::rules::LOCAL.tool_wait_max_seconds as u64;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

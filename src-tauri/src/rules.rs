@@ -49,7 +49,6 @@ pub struct LocalRules {
     pub mcp_list_check_seconds: i64,
     pub bridge_connect_seconds: i64,
     pub bridge_retry_seconds: i64,
-    pub api_max_images: i64,
     pub api_stream_after_chars: i64,
     pub key_name_chars: i64,
     pub key_rate_limit_max: i64,
@@ -65,9 +64,131 @@ pub struct LocalRules {
     pub engine_start_seconds: i64,
     pub engine_catalog_seconds: i64,
     pub hook_reconnect_seconds: i64,
+    pub trigger_settle_seconds: i64,
+    pub web_engine_stale_hours: i64,
+    pub context_min_tokens: i64,
+    pub context_max_tokens: i64,
+    pub complete_seconds: i64,
+    pub association_fragment_chars: i64,
+    pub max_image_mb: i64,
+    pub max_media_mb: i64,
+    pub image_edge_px: i64,
+    pub engine_login_seconds: i64,
+    pub engine_stderr_kb: i64,
+    pub api_max_output_tokens: i64,
+    pub api_pending_mb: i64,
+    pub max_tool_servers: i64,
+    pub max_server_secrets: i64,
+    pub remote_stdio_start_seconds: i64,
+    pub remote_http_start_seconds: i64,
+    pub remote_call_seconds: i64,
+    pub remote_login_seconds: i64,
+    pub document_embed_chars: i64,
+    pub document_section_chars: i64,
+    pub document_sections: i64,
+    pub card_page_tokens: i64,
+    pub collective_list_page: i64,
+    pub web_cache_pages: i64,
+    pub web_cache_seconds: i64,
+    pub web_link_chars: i64,
+    pub web_thin_page_chars: i64,
+    pub web_redirects: i64,
+    pub web_space_mb: i64,
+    pub tool_name_chars: i64,
+    pub tool_reconnect_seconds: i64,
+    pub tool_turn_wait_seconds: i64,
+    pub text_context_lines: i64,
+    pub video_page_seconds: i64,
+    pub audio_page: i64,
+    pub perception_matches: i64,
+    pub page_tokens: i64,
+    pub checkpoint_mb: i64,
+    pub proxy_head_kb: i64,
+    pub proxy_head_seconds: i64,
+    pub proxy_resolve_seconds: i64,
+    pub proxy_connect_seconds: i64,
+    pub proxy_accept_seconds: i64,
+    pub shell_default_seconds: i64,
+    pub shell_max_seconds: i64,
+    pub shell_keep_mb: i64,
+    pub screen_max_pixels: i64,
+    pub screen_settle_ms: i64,
+    pub screen_thumb_px: i64,
+    pub file_list_depth: i64,
+    pub room_pool: i64,
+    pub jobs_per_conversation: i64,
+    pub job_read_kb: i64,
+    pub tool_wait_max_seconds: i64,
+    pub proactive_every_max: i64,
+    pub proactive_memory_wait_seconds: i64,
+    pub proactive_memory_poll_seconds: i64,
+    pub busy_wait_seconds: i64,
+    pub busy_poll_ms: i64,
+    pub question_options: i64,
+    pub questions_at_once: i64,
+    pub memory_preview_chars: i64,
+    pub trigger_missed_days: i64,
+    pub trigger_missed_max: i64,
+    pub trigger_tick_seconds: i64,
+    pub task_page: i64,
+    pub helpers_at_once: i64,
+    pub index_bulk_mb: i64,
+    pub speaker_chars: i64,
+    pub note_chars: i64,
+    pub digest_items: i64,
+    pub watch_min_seconds: i64,
+    pub summary_sweep_seconds: i64,
+    pub summary_first_sweep_seconds: i64,
+    pub summary_sweep_batch: i64,
+    pub summary_compact_percent: i64,
+    pub api_retry_first_seconds: i64,
+    pub api_retry_second_seconds: i64,
+    pub api_retry_third_seconds: i64,
+    pub page_window_percent: i64,
+    pub client_tool_pages: i64,
+    pub gateway_stop_seconds: i64,
+    pub gateway_probe_seconds: i64,
+    pub gateway_start_seconds: i64,
+    pub gateway_restart_stop_seconds: i64,
+    pub gateway_poll_ms: i64,
+    pub gateway_list_seconds: i64,
+    pub gateway_ready_seconds: i64,
+    pub gateway_ready_poll_ms: i64,
+    pub gateway_connect_seconds: i64,
+    pub gateway_request_seconds: i64,
+    pub api_connect_seconds: i64,
+    pub api_warmup_pause_seconds: i64,
+    pub api_stream_idle_seconds: i64,
+    pub title_seconds: i64,
+    pub engine_check_seconds: i64,
+    pub engine_command_seconds: i64,
+    pub engine_stderr_seconds: i64,
+    pub engine_models_seconds: i64,
+    pub login_shell_seconds: i64,
+    pub engine_install_seconds: i64,
+    pub engine_reap_seconds: i64,
+    pub engine_login_poll_ms: i64,
+    pub live_emit_ms: i64,
+    pub proxy_rebind_seconds: i64,
+    pub proxy_accept_retry_ms: i64,
+    pub proxy_reopen_ms: i64,
+    pub proxy_port_poll_ms: i64,
+    pub room_check_seconds: i64,
+    pub screen_step_ms: i64,
+    pub screen_frame_ms: i64,
+    pub shell_poll_ms: i64,
+    pub shell_note_seconds: i64,
+    pub listen_poll_seconds: i64,
+    pub remote_login_close_ms: i64,
+    pub web_resolve_seconds: i64,
+    pub web_connect_seconds: i64,
+    pub web_request_seconds: i64,
+    pub web_search_seconds: i64,
+    pub helper_retry_seconds: i64,
+    pub helper_wait_poll_ms: i64,
 }
 
-pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000, inner_state_wakes: 1_000, update_first_minutes: 1, update_every_hours: 6, api_concurrent_requests: 10, feed_events: 20_000, feed_page: 500, feed_text_chars: 8_000, feed_delta_ms: 250, feed_change_ms: 300, serve_page: 200, serve_wait_seconds: 600, resource_page: 100, shell_output_ms: 300, shell_output_kb: 64, proactive_runs_kept: 500, progress_every_ms: 400, helper_message_chars: 4_000, feed_summary_chars: 300, serve_port: 7731, serve_body_mb: 64, serve_keep_alive_seconds: 10, serve_poll_ms: 500, serve_settle_ms: 300, mcp_result_chars: 500_000, mcp_memory_wait_seconds: 20, mcp_list_check_seconds: 2, bridge_connect_seconds: 5, bridge_retry_seconds: 2, api_max_images: 10, api_stream_after_chars: 160, key_name_chars: 60, key_rate_limit_max: 10_000, hook_drain_ms: 5_000, hook_settle_ms: 3_000, hook_job_start_seconds: 5, hook_retry_first_ms: 200, hook_retry_max_ms: 2_000, engine_idle_seconds: 600, claude_tool_timeout_ms: 2_147_483_647, codex_tool_timeout_seconds: 1_000_000_000_000_000_000, grok_tool_timeout_seconds: 2_147_483, engine_start_seconds: 15, engine_catalog_seconds: 600, hook_reconnect_seconds: 60 };
+pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000, inner_state_wakes: 1_000, update_first_minutes: 1, update_every_hours: 6, api_concurrent_requests: 10, feed_events: 20_000, feed_page: 500, feed_text_chars: 8_000, feed_delta_ms: 250, feed_change_ms: 300, serve_page: 200, serve_wait_seconds: 600, resource_page: 100, shell_output_ms: 300, shell_output_kb: 64, proactive_runs_kept: 500, progress_every_ms: 400, helper_message_chars: 4_000, feed_summary_chars: 300, serve_port: 7731, serve_body_mb: 64, serve_keep_alive_seconds: 10, serve_poll_ms: 500, serve_settle_ms: 300, mcp_result_chars: 500_000, mcp_memory_wait_seconds: 20, mcp_list_check_seconds: 2, bridge_connect_seconds: 5, bridge_retry_seconds: 2, api_stream_after_chars: 160, key_name_chars: 60, key_rate_limit_max: 10_000, hook_drain_ms: 5_000, hook_settle_ms: 3_000, hook_job_start_seconds: 5, hook_retry_first_ms: 200, hook_retry_max_ms: 2_000, engine_idle_seconds: 600, claude_tool_timeout_ms: 2_147_483_647, codex_tool_timeout_seconds: 1_000_000_000_000_000_000, grok_tool_timeout_seconds: 2_147_483, engine_start_seconds: 15, engine_catalog_seconds: 600, hook_reconnect_seconds: 60, trigger_settle_seconds: 3, web_engine_stale_hours: 24, context_min_tokens: 200_000, context_max_tokens: 1_000_000, complete_seconds: 600, association_fragment_chars: 220, max_image_mb: 25, max_media_mb: 500, image_edge_px: 1568, engine_login_seconds: 900, engine_stderr_kb: 64, api_max_output_tokens: 8192, api_pending_mb: 8, max_tool_servers: 40, max_server_secrets: 32, remote_stdio_start_seconds: 90, remote_http_start_seconds: 30, remote_call_seconds: 120, remote_login_seconds: 300, document_embed_chars: 30_000, document_section_chars: 6_000, document_sections: 200, card_page_tokens: 6_000, collective_list_page: 10, web_cache_pages: 12, web_cache_seconds: 600, web_link_chars: 2_000, web_thin_page_chars: 300, web_redirects: 6, web_space_mb: 64, tool_name_chars: 52, tool_reconnect_seconds: 45, tool_turn_wait_seconds: 15, text_context_lines: 3, video_page_seconds: 16, audio_page: 10, perception_matches: 10, page_tokens: 20_000, checkpoint_mb: 20, proxy_head_kb: 64, proxy_head_seconds: 30, proxy_resolve_seconds: 8, proxy_connect_seconds: 15, proxy_accept_seconds: 3, shell_default_seconds: 120, shell_max_seconds: 600, shell_keep_mb: 32, screen_max_pixels: 1_150_000, screen_settle_ms: 700, screen_thumb_px: 640, file_list_depth: 2, room_pool: 8, jobs_per_conversation: 8, job_read_kb: 512, tool_wait_max_seconds: 600, proactive_every_max: 999, proactive_memory_wait_seconds: 300, proactive_memory_poll_seconds: 1, busy_wait_seconds: 3600, busy_poll_ms: 800, question_options: 5, questions_at_once: 5, memory_preview_chars: 240, trigger_missed_days: 7, trigger_missed_max: 50, trigger_tick_seconds: 15, task_page: 100, helpers_at_once: 10, index_bulk_mb: 4, speaker_chars: 80, note_chars: 4000, digest_items: 5, watch_min_seconds: 60, summary_sweep_seconds: 120, summary_first_sweep_seconds: 20, summary_sweep_batch: 12, summary_compact_percent: 35, api_retry_first_seconds: 2, api_retry_second_seconds: 4, api_retry_third_seconds: 12, page_window_percent: 80, client_tool_pages: 2, gateway_stop_seconds: 3, gateway_probe_seconds: 3, gateway_start_seconds: 90, gateway_restart_stop_seconds: 2, gateway_poll_ms: 300, gateway_list_seconds: 10, gateway_ready_seconds: 20, gateway_ready_poll_ms: 500, gateway_connect_seconds: 10, gateway_request_seconds: 60, api_connect_seconds: 30, api_warmup_pause_seconds: 1, api_stream_idle_seconds: 300, title_seconds: 60, engine_check_seconds: 15, engine_command_seconds: 20, engine_stderr_seconds: 2, engine_models_seconds: 30, login_shell_seconds: 6, engine_install_seconds: 900, engine_reap_seconds: 5, engine_login_poll_ms: 200, live_emit_ms: 80, proxy_rebind_seconds: 1, proxy_accept_retry_ms: 50, proxy_reopen_ms: 200, proxy_port_poll_ms: 15, room_check_seconds: 60, screen_step_ms: 40, screen_frame_ms: 16, shell_poll_ms: 50, shell_note_seconds: 15, listen_poll_seconds: 1, remote_login_close_ms: 300, web_resolve_seconds: 8, web_connect_seconds: 10, web_request_seconds: 30, web_search_seconds: 45, helper_retry_seconds: 2, helper_wait_poll_ms: 500 };
 
 impl LocalRules {
     pub const fn sync_every_ms(&self) -> i64 {
@@ -528,8 +649,13 @@ mod tests {
 
     fn production_part(text: &str) -> String {
         let lines: Vec<&str> = text.lines().collect();
-        let cut = lines.windows(2).position(|w| w[0].trim() == "#[cfg(test)]" && w[1].trim_start().starts_with("mod ")).unwrap_or(lines.len());
-        lines[..cut].join("\n")
+        let cut = lines.windows(2).position(|w| w[0].trim().starts_with("#[cfg(") && w[0].contains("test") && w[1].trim_start().starts_with("mod ")).unwrap_or(lines.len());
+        let mut kept: Vec<&str> = Vec::new();
+        for (i, line) in lines[..cut].iter().enumerate() {
+            let test_only = i > 0 && lines[i - 1].trim() == "#[cfg(test)]";
+            kept.push(if test_only { "" } else { line });
+        }
+        kept.join("\n")
     }
 
     fn literal_numbers(name: &str, text: &str, rust: bool) -> Vec<String> {
@@ -567,6 +693,66 @@ mod tests {
         for name in ["src/pages/collective/limits.test.tsx", "src/pages/collective/limits.integration.test.ts", "src/lib/api/test/fixtures.ts"] {
             assert!(literal_numbers(name, ts, false).is_empty(), "{name}");
         }
+    }
+
+    const ENGINE_CODE: [&str; 4] = ["src-tauri/src/chat", "src-tauri/src/tools", "src-tauri/src/agent", "src-tauri/src/serve"];
+
+    const ENGINE_TECHNICAL: [(&str, &str, &str); 21] = [
+        ("chat/claude.rs", "GUARD_SINCE", "the Claude Code version from which the guard plugin is needed"),
+        ("chat/grok.rs", "MIN_MAJOR", "the oldest Grok Build major version that speaks this protocol"),
+        ("chat/prompt.rs", "NAMES_FIELD", "a field number of a stored record format"),
+        ("chat/prompt.rs", "GENDER_FIELD", "a field number of a stored record format"),
+        ("tools/hook.rs", "PROTOCOL", "the hook protocol's major version"),
+        ("tools/pages.rs", "NOTE_TOKENS", "room kept for the page note's own text"),
+        ("tools/computer/ports.rs", "SOCKET_INFO", "size of the macOS socket_fdinfo struct"),
+        ("tools/computer/ports.rs", "PSI", "offset inside the macOS socket_fdinfo struct"),
+        ("tools/computer/ports.rs", "KIND", "offset inside the macOS socket_fdinfo struct"),
+        ("tools/computer/ports.rs", "PROTO", "offset inside the macOS socket_fdinfo struct"),
+        ("tools/computer/ports.rs", "SOCKINFO_TCP", "a macOS libproc constant"),
+        ("tools/computer/ports.rs", "TSI_S_LISTEN", "a macOS libproc constant"),
+        ("tools/computer/ports.rs", "INI_IPV6", "a macOS libproc constant"),
+        ("tools/computer/ports.rs", "PROC_PIDFDSOCKETINFO", "a macOS libproc constant"),
+        ("tools/computer/ports.rs", "INSUFFICIENT", "the Windows ERROR_INSUFFICIENT_BUFFER code"),
+        ("tools/computer/proxy.rs", "SOCKET_PATH_MAX", "the longest Unix socket path the OS takes"),
+        ("tools/computer/room.rs", "BUSY", "the EX_TEMPFAIL exit code"),
+        ("tools/computer/room.rs", "RELAY_PORT", "the fixed relay port inside a room's own network"),
+        ("agent/person.rs", "BACKFILL_VERSION", "the version of a one-time data backfill"),
+        ("agent/deck.rs", "WIDTH", "a 16:9 slide's width in EMU, the PowerPoint unit"),
+        ("agent/deck.rs", "HEIGHT", "a 16:9 slide's height in EMU, the PowerPoint unit"),
+    ];
+
+    fn inline_numbers(name: &str, text: &str) -> Vec<String> {
+        if is_test_file(name) {
+            return Vec::new();
+        }
+        let mut found = Vec::new();
+        for (n, line) in production_part(text).lines().enumerate() {
+            for unit in ["from_secs(", "from_millis(", "from_micros(", "from_secs_f64(", "from_secs_f32("] {
+                if line.match_indices(unit).any(|(i, _)| line[i + unit.len()..].trim_start().starts_with(|c: char| c.is_ascii_digit())) {
+                    found.push(format!("{name}:{}: {}", n + 1, line.trim()));
+                }
+            }
+        }
+        found
+    }
+
+    fn engine_technical(name: &str, line: &str) -> bool {
+        ENGINE_TECHNICAL.iter().any(|(file, constant, _)| name.ends_with(file) && line.contains(&format!("const {constant}")))
+    }
+
+    #[test]
+    fn engine_code_takes_its_numbers_from_the_rules() {
+        let mut found = Vec::new();
+        for dir in ENGINE_CODE {
+            for (name, text) in files(dir, "rs") {
+                found.extend(literal_numbers(&name, &text, true).into_iter().filter(|l| !engine_technical(&name, l)));
+                found.extend(inline_numbers(&name, &text));
+            }
+        }
+        assert!(found.is_empty(), "a number in chat/, tools/, agent/ or serve/ belongs in LOCAL; a protocol or unit constant goes in ENGINE_TECHNICAL with its reason:\n{}", found.join("\n"));
+        let scan = "const WAIT: Duration = Duration::from_secs(3);\nfn f() { sleep(Duration::from_millis(80)); sleep(Duration::from_secs(LOCAL.x as u64)); }\n#[cfg(test)]\nconst FAST: u64 = 1;\n#[cfg(all(test, unix))]\nmod tests {\n    fn g() { sleep(Duration::from_secs(9)); }\n}\n";
+        assert_eq!(literal_numbers("src-tauri/src/chat/x.rs", scan, true).len(), 1, "a new const with a number fails");
+        assert_eq!(inline_numbers("src-tauri/src/tools/x.rs", scan).len(), 2, "a new inline duration fails, test code doesn't");
     }
 
     #[test]

@@ -4,7 +4,6 @@ use serde_json::{json, Value};
 use crate::chat::engine::TurnEvent;
 
 pub const MODEL_ID: &str = "blackshard";
-pub const MAX_IMAGES: usize = crate::rules::LOCAL.api_max_images as usize;
 pub const AUDIO_FORMATS: [&str; 8] = ["wav", "mp3", "m4a", "aac", "flac", "ogg", "opus", "webm"];
 pub const MAX_FILES: usize = crate::rules::LOCAL.max_message_files as usize;
 const STREAM_AFTER_CHARS: usize = crate::rules::LOCAL.api_stream_after_chars as usize;
@@ -326,7 +325,7 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     if text.is_empty() && images.is_empty() && links.is_empty() && audios.is_empty() && files.is_empty() {
         return Err(RequestError::invalid("empty_message", crate::t!("core.serve.empty_message")));
     }
-    if images.len() + links.len() > MAX_IMAGES {
+    if images.len() + links.len() > MAX_FILES {
         return Err(RequestError::invalid("too_many_images", crate::t!("core.serve.too_many_images")));
     }
     if files.len() + audios.len() > MAX_FILES {

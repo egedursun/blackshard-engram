@@ -8,6 +8,10 @@ use crate::error::{AppError, AppResult};
 const CONFIG_KEY: &str = "serve.config";
 const KEYS_KEY: &str = "serve.keys";
 pub const DEFAULT_PORT: u16 = crate::rules::LOCAL.serve_port as u16;
+
+pub fn default_url() -> String {
+    format!("http://127.0.0.1:{DEFAULT_PORT}/mcp")
+}
 const KEY_PREFIX: &str = "bsk_";
 const MAX_NAME_CHARS: usize = crate::rules::LOCAL.key_name_chars as usize;
 pub const MAX_RATE_LIMIT: u32 = crate::rules::LOCAL.key_rate_limit_max as u32;

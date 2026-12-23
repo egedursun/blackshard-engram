@@ -14,7 +14,7 @@ use crate::user_data::UserData;
 
 pub const VERSION: u32 = 1;
 const INDEX_SETTING: &str = "search.agent_index";
-const BULK_BYTES: usize = 4 * 1024 * 1024;
+const BULK_BYTES: usize = crate::rules::LOCAL.index_bulk_mb as usize * 1024 * 1024;
 const TEXT_KINDS: [Kind; 6] = [Kind::Note, Kind::Document, Kind::Audio, Kind::Video, Kind::Package, Kind::File];
 
 pub fn alias(profile_id: &str) -> String {

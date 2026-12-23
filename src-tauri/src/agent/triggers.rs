@@ -23,16 +23,16 @@ pub const LIST: &str = "trigger_list";
 pub const DELETE: &str = "trigger_delete";
 pub const UPDATE: &str = "trigger_update";
 pub const HISTORY: &str = "trigger_history";
-const MISSED_DAYS: i64 = 7;
-const MISSED_MAX: usize = 50;
+const MISSED_DAYS: i64 = crate::rules::LOCAL.trigger_missed_days;
+const MISSED_MAX: usize = crate::rules::LOCAL.trigger_missed_max as usize;
 pub const KINDS: [&str; 5] = ["at", "cron", "webhook", "folder", "watch"];
-const TICK: Duration = Duration::from_secs(15);
+const TICK: Duration = Duration::from_secs(crate::rules::LOCAL.trigger_tick_seconds as u64);
 #[cfg(not(test))]
-const SETTLE: Duration = Duration::from_secs(3);
+const SETTLE: Duration = Duration::from_secs(crate::rules::LOCAL.trigger_settle_seconds as u64);
 #[cfg(test)]
 const SETTLE: Duration = Duration::from_millis(20);
-const BUSY_WAIT: Duration = Duration::from_secs(3600);
-const BUSY_POLL: Duration = Duration::from_millis(800);
+const BUSY_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64);
+const BUSY_POLL: Duration = Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

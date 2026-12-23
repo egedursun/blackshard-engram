@@ -13,7 +13,7 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 const MAX_TITLE_CHARS: usize = 200;
-const MAX_ATTACHMENTS: usize = 10;
+const MAX_ATTACHMENTS: usize = crate::rules::LOCAL.max_message_files as usize;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

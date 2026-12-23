@@ -7,7 +7,6 @@ use serde_json::{json, Value};
 pub const COMMAND: &str = "mcp";
 pub const KEY_VAR: &str = "BLACKSHARD_API_KEY";
 pub const URL_VAR: &str = "BLACKSHARD_MCP_URL";
-const DEFAULT_URL: &str = "http://127.0.0.1:7731/mcp";
 const UNREACHABLE: i64 = -32000;
 const PARSE_ERROR: i64 = -32700;
 
@@ -225,7 +224,7 @@ fn in_order(message: &Value) -> bool {
 }
 
 pub fn run() -> i32 {
-    let url = std::env::var(URL_VAR).ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| DEFAULT_URL.to_string());
+    let url = std::env::var(URL_VAR).ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(super::store::default_url);
     let key = std::env::var(KEY_VAR).unwrap_or_default().trim().to_string();
     if key.is_empty() {
         eprintln!("{}", crate::t!("core.serve.bridge_no_key"));

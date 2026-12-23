@@ -10,9 +10,9 @@ use crate::agent::{self, Kind, Record};
 use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 
-const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
-pub const MAX_MEDIA_BYTES: usize = 500 * 1024 * 1024;
-const IMAGE_SIDE: u32 = 1568;
+const MAX_IMAGE_BYTES: usize = crate::rules::LOCAL.max_image_mb as usize * 1024 * 1024;
+pub const MAX_MEDIA_BYTES: usize = crate::rules::LOCAL.max_media_mb as usize * 1024 * 1024;
+const IMAGE_SIDE: u32 = crate::rules::LOCAL.image_edge_px as u32;
 const LEGACY_SETTING: &str = "agent.legacy_attachments";
 const MEDIA_SETTING: &str = "agent.chat_media_adopted";
 const UNMOVED_SETTING: &str = "agent.attachments_unmoved";
