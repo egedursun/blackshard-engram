@@ -490,9 +490,10 @@ async fn acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_characte
     let skew = 10 * 60 * 1000;
     let offset = walk["server_time"].as_i64().unwrap() - (received + skew);
     let path: Vec<crate::protocol::Point> = serde_json::from_value(walk["event"]["path"].clone()).unwrap();
+    let hold = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) * sc.w.app.rules.pace_permille as i64 / 1000;
     let position_on_screen = |at_skewed_clock: i64| {
         let server_now = at_skewed_clock + offset;
-        let t = (server_now - walk["event"]["start"].as_i64().unwrap()) as f64 / walk["event"]["duration_ms"].as_i64().unwrap() as f64;
+        let t = (server_now - walk["event"]["start"].as_i64().unwrap() - hold) as f64 / (walk["event"]["duration_ms"].as_i64().unwrap() - hold) as f64;
         crate::path::along(&path, crate::path::length(&path) * t.clamp(0.0, 1.0))
     };
     tokio::time::sleep(Duration::from_millis(300)).await;
@@ -804,9 +805,12 @@ async fn walk_mode_speed_and_copy_count_come_from_the_persons_settings() {
     let jump =
         sc.s.until("a teleport", |v| v["event"]["type"] == "actor_teleport" && v["event"]["actor"] == AGENT)
             .await;
+    let pace = sc.w.app.rules.pace_permille;
+    let hold = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) as u64 * pace / 1000;
     assert_eq!(
         jump["event"]["duration_ms"],
-        json!(sc.w.app.rules.teleport_ms * sc.w.app.rules.pace_permille / 1000)
+        json!(sc.w.app.rules.teleport_ms * pace / 1000 + hold),
+        "the teleport waits for the cut think to end"
     );
     let state =
         sc.s.until("one active copy", |v| v["event"]["type"] == "item_state" && v["event"]["kind"] == "orb_cabinet")

@@ -9,7 +9,7 @@ use super::body::{events, owner, paced, scene, Scene};
 use crate::body::robot_actor;
 use crate::protocol::{Body, JobKind, MessageStatus, Role};
 use crate::robots::{AGENT_MESSAGE, AGENT_STATUS, AGENT_WAIT};
-use crate::rules::{Rules, AGENT};
+use crate::rules::AGENT;
 use crate::store::{self, NewJob};
 use crate::testkit::{eventually, Fake, FakeRobot, FakeRun, FakeTool, Screen, Turn, SOON, WAIT};
 use crate::text::{text, Code};
@@ -421,11 +421,8 @@ async fn acceptance_29_twenty_five_robots_leave_ten_docks_and_fifteen_lifts_and_
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_the_first_walk() {
-    let rules = Rules {
-        dock_exit_ms: 2_000,
-        ..paced(100)
-    };
+async fn a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_first_walk() {
+    let rules = paced(100);
     let mut sc = scene(rules).await;
     let bot = Fake::helper(owner(), "parent", 0);
     let asked = Instant::now();
@@ -440,12 +437,27 @@ async fn a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_t
     while tokio::time::timeout(Duration::from_millis(100), sc.s.next()).await.is_ok() {}
     let moves: Vec<Value> = events(&sc.s, "actor_move").filter(|v| v["event"]["actor"] == id.as_str()).cloned().collect();
     let (exit, walk) = (&moves[0]["event"], &moves[1]["event"]);
-    assert_eq!(exit["duration_ms"], json!(200), "the exit takes two seconds at this pace");
+    let out = crate::anims::whole_ms(crate::anims::DOCK_OUT);
+    let metres = (exit["path"][1]["y"].as_f64().unwrap() - exit["path"][0]["y"].as_f64().unwrap()).abs();
+    let stride = (metres * 1_000_000.0 / rules.walk_speed_mms as f64).round() as i64;
+    let exit_ms = (out + stride) * 100 / 1000;
+    assert_eq!(out, 2_400, "robot_dock_out plays 2 s and steps off in 0.4 s");
+    assert!(
+        (exit["duration_ms"].as_i64().unwrap() - exit_ms).abs() <= 1,
+        "the exit is the dock animation and the walk to the middle path"
+    );
     assert_eq!(exit["path"].as_array().unwrap().len(), 2);
-    let leave = exit["start"].as_i64().unwrap() + 200;
+    let leave = exit["start"].as_i64().unwrap() + exit["duration_ms"].as_i64().unwrap();
     assert_eq!(walk["start"].as_i64().unwrap(), leave, "the first walk sets off when the exit ends");
     assert!(near(&walk["path"][0], &exit["path"][1]), "from the middle path");
     let walk_ms = walk["duration_ms"].as_i64().unwrap();
+    let cut = crate::anims::cut_ms("think", rules.exit_cut_ms as i64) * 100 / 1000;
+    let stride = crate::path::length(&serde_json::from_value::<Vec<crate::protocol::Point>>(walk["path"].clone()).unwrap());
+    let natural = (stride * 1_000_000.0 / rules.walk_speed_mms as f64).round() as i64 * 100 / 1000;
+    assert!(
+        (walk_ms - cut - natural).abs() <= 1,
+        "the cut think holds the walk: {walk_ms} ms = {cut} + {natural}"
+    );
     let server_held = sc.w.holds(sc.c, &bot)[0];
     assert!(
         held >= walk_ms && server_held >= walk_ms,

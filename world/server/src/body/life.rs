@@ -197,7 +197,7 @@ impl Stage {
     fn exit_of(&self, act: &Act, cut: bool) -> i64 {
         let exit = anims::timing(&life::anim_of(act.kind.name, act.variant)).exit_ms;
         if cut {
-            self.scaled(exit.min(self.rules.exit_cut_ms as i64))
+            self.scaled(anims::cut_ms(&life::anim_of(act.kind.name, act.variant), self.rules.exit_cut_ms as i64))
         } else {
             self.scaled(exit)
         }
@@ -411,12 +411,14 @@ impl Stage {
                 ended: false,
                 failed: false,
                 tool: false,
+                told: false,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
                     actor: AGENT.to_string(),
                     animation: old.id,
                     at,
+                    cut: false,
                 }));
             }
         }
@@ -507,6 +509,7 @@ impl Stage {
                 if let Some(a) = self.actors.get_mut(AGENT) {
                     a.at = Self::stop_at(&act, now);
                 }
+                self.cut(AGENT, now, out);
                 self.play(AGENT, IDLE, None, None, now, out);
                 self.tell_ended(&act, LifeStatus::Cut, now, self.life.free_at, gained, by.map(str::to_string), out);
             }

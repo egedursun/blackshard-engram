@@ -209,6 +209,7 @@ pub struct AnimationStop {
     pub actor: String,
     pub animation: String,
     pub at: i64,
+    pub cut: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -271,6 +272,7 @@ pub struct DockMove {
     pub actor: Option<String>,
     pub start: i64,
     pub duration_ms: i64,
+    pub title: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

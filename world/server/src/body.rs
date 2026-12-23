@@ -57,6 +57,7 @@ struct Walk {
     path: Vec<Point>,
     start: i64,
     duration: i64,
+    hold: i64,
     jump: bool,
 }
 
@@ -72,6 +73,7 @@ struct Playing {
     ended: bool,
     failed: bool,
     tool: bool,
+    told: bool,
 }
 
 enum Target {
@@ -114,6 +116,7 @@ struct Actor {
     leave_at: i64,
     back: Option<i64>,
     title: Option<String>,
+    stopped_until: i64,
 }
 
 pub struct Stage {
@@ -215,6 +218,7 @@ impl Actor {
             leave_at: 0,
             back: None,
             title: None,
+            stopped_until: 0,
         }
     }
 
@@ -232,7 +236,7 @@ impl Actor {
                 if w.jump {
                     w.path[0]
                 } else {
-                    let t = (now - w.start).max(0) as f64 / w.duration.max(1) as f64;
+                    let t = (now - w.start - w.hold).max(0) as f64 / (w.duration - w.hold).max(1) as f64;
                     crate::path::along(&w.path, length(&w.path) * t)
                 }
             }
@@ -339,12 +343,21 @@ impl Stage {
         let timing = anims::timing(id);
         let tool = anims::get(id).is_some_and(|a| a.group == "tool");
         let first = self.scaled(timing.first_ms);
-        let exit = self.scaled(timing.exit_ms.min(self.rules.exit_cut_ms as i64));
+        let cap = self.rules.exit_cut_ms as i64;
+        let exit = self.scaled(if timing.exit_ms > cap { anims::cut_ms(id, cap) } else { timing.exit_ms });
+        let old_exit = self
+            .actors
+            .get(aid)
+            .and_then(|a| a.playing.as_ref())
+            .map_or(0, |p| self.scaled(anims::timing(&p.id).exit_ms));
         let Some(actor) = self.actors.get_mut(aid) else { return };
         if tool {
             actor.group = copy.map(|c| (id.to_string(), c));
         }
         let old = actor.playing.take();
+        if old.is_some() {
+            actor.stopped_until = actor.stopped_until.max(now + old_exit);
+        }
         let playing = Playing {
             id: id.to_string(),
             call_id: call.map(|c| c.1.to_string()),
@@ -356,6 +369,7 @@ impl Stage {
             ended: false,
             failed: false,
             tool,
+            told: false,
         };
         actor.playing = Some(playing.clone());
         if let Some(old) = old {
@@ -363,6 +377,7 @@ impl Stage {
                 actor: aid.to_string(),
                 animation: old.id,
                 at: now,
+                cut: false,
             }));
             if let Some(c) = old.copy.filter(|c| Some(*c) != copy) {
                 self.copies[c].lit = false;
@@ -380,12 +395,34 @@ impl Stage {
     }
 
     fn stop(&mut self, aid: &str, now: i64, out: &mut Out) {
+        self.end_play(aid, false, now, out);
+    }
+
+    fn cut(&mut self, aid: &str, now: i64, out: &mut Out) {
+        self.end_play(aid, true, now, out);
+    }
+
+    fn end_play(&mut self, aid: &str, cut: bool, now: i64, out: &mut Out) {
+        let exit = self
+            .actors
+            .get(aid)
+            .and_then(|a| a.playing.as_ref())
+            .map(|p| {
+                if cut {
+                    self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64))
+                } else {
+                    self.scaled(anims::timing(&p.id).exit_ms)
+                }
+            })
+            .unwrap_or(0);
         let Some(actor) = self.actors.get_mut(aid) else { return };
         if let Some(old) = actor.playing.take() {
+            actor.stopped_until = actor.stopped_until.max(now + exit);
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
                 actor: aid.to_string(),
                 animation: old.id,
                 at: now,
+                cut,
             }));
             if let Some(c) = old.copy {
                 self.copies[c].lit = false;
@@ -394,19 +431,54 @@ impl Stage {
         }
     }
 
+    pub(crate) fn stride_ms(&self, path: &[Point]) -> i64 {
+        self.scaled((length(path) * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
+    }
+
+    fn exit_hold(&self, a: &Actor, now: i64) -> i64 {
+        match &a.playing {
+            Some(p) if anims::general(&p.id) && p.id != IDLE => self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64)),
+            Some(p) if p.id != IDLE => 0,
+            _ => (a.stopped_until - now).max(0),
+        }
+    }
+
+    fn tell_turn_end(&mut self, aid: &str, now: i64, out: &mut Out) {
+        let Some(p) = self.actors.get_mut(aid).and_then(|a| a.playing.as_mut()) else {
+            return;
+        };
+        if !p.tool || p.told || now < p.first_end {
+            return;
+        }
+        p.told = true;
+        let cut = anims::timing(&p.id).exit_ms > self.rules.exit_cut_ms as i64;
+        out.events.push(ServerEvent::AnimationStop(AnimationStop {
+            actor: aid.to_string(),
+            animation: p.id.clone(),
+            at: p.first_end,
+            cut,
+        }));
+    }
+
     fn walk(&mut self, aid: &str, path: Vec<Point>, now: i64, out: &mut Out) -> i64 {
         let teleport = self.settings.walk_mode == WalkMode::Teleport;
         let metres = length(&path);
-        let duration = if metres < 1e-6 {
+        let moving = if metres < 1e-6 {
             0
         } else if teleport {
             self.scaled(self.rules.teleport_ms as i64)
         } else {
-            self.scaled((metres * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
+            self.stride_ms(&path)
         };
+        let Some(a) = self.actors.get(aid) else { return now };
+        let now = now.max(a.leave_at);
+        let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
+        if moving > 0 {
+            self.tell_turn_end(aid, now, out);
+        }
+        let duration = moving + hold;
         let Some(actor) = self.actors.get_mut(aid) else { return now };
         let Some(end) = path.last().copied() else { return now };
-        let now = now.max(actor.leave_at);
         actor.at = end;
         if duration == 0 {
             actor.walk = None;
@@ -416,6 +488,7 @@ impl Stage {
             path: path.clone(),
             start: now,
             duration,
+            hold,
             jump: teleport,
         });
         out.events.push(if teleport {
@@ -872,8 +945,14 @@ impl Stage {
         if living {
             return;
         }
+        let turn = self
+            .actors
+            .get(aid)
+            .and_then(|a| a.playing.as_ref())
+            .filter(|p| p.tool && anim == Some(IDLE))
+            .map_or(now, |p| p.first_end.max(now));
         match anim {
-            Some(id) => self.play(aid, id, None, None, now, out),
+            Some(id) => self.play(aid, id, None, None, turn, out),
             None => self.stop(aid, now, out),
         }
     }

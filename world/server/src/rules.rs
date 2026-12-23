@@ -114,8 +114,6 @@ pub struct Rules {
     pub wake_errors: u32,
     pub wake_backoff_ms: u64,
     pub wake_pace_permille: u64,
-    pub dock_exit_ms: u64,
-    pub lift_ms: u64,
     pub helper_title_chars: usize,
 }
 
@@ -234,8 +232,6 @@ pub const RULES: Rules = Rules {
     wake_errors: 3,
     wake_backoff_ms: 30 * 60 * 1000,
     wake_pace_permille: 1000,
-    dock_exit_ms: 2_000,
-    lift_ms: 3_000,
     helper_title_chars: 120,
 };
 
@@ -348,7 +344,6 @@ const _: () = {
     assert!(RULES.leisure_gap_floor_ms <= RULES.leisure_gap_min_ms && RULES.leisure_gap_min_ms <= RULES.leisure_gap_max_ms);
     assert!(RULES.leisure_gap_max_ms <= RULES.leisure_gap_ceiling_ms);
     assert!(RULES.clock_gap_ms > RULES.life_write_ms && RULES.list_limit <= RULES.list_limit_max);
-    assert!(RULES.dock_exit_ms > 0 && RULES.lift_ms > 0);
     assert!(RULES.sleep_minutes_max * 60 * 1000 == RULES.sleep_full_ms && RULES.exercise_minutes_max * 60 * 1000 == RULES.exercise_full_ms);
     assert!(RULES.summary_every_min <= RULES.summary_every && RULES.summary_every <= RULES.summary_every_max);
     assert!(RULES.context_tokens_min <= RULES.context_tokens && RULES.context_tokens <= RULES.context_tokens_max);
