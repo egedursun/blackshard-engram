@@ -34,7 +34,9 @@ function Status() {
   return (
     <p data-status role="status" aria-live="polite" title={tr(socketKey)} className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-tight text-muted-foreground">
       <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
-      <span className="truncate">{line}</span>
+      <span className="truncate" title={line}>
+        {line}
+      </span>
       <span className="sr-only">{tr(socketKey)}</span>
     </p>
   );

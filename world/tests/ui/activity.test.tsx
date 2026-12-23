@@ -47,7 +47,7 @@ describe("the activity log window", () => {
     expect([...win.querySelectorAll("[data-record]")].map((e) => e.getAttribute("data-record"))).toEqual(["1", "2"]);
     expect(win.textContent).toContain("1–2 / 45");
     const first = win.querySelector('[data-record="1"]')!;
-    expect([first.querySelector("[data-title]")!.textContent, first.querySelector("[data-item]")!.textContent, first.querySelector("[data-tool-id]")!.textContent]).toEqual(["Web araması", "Hacker istasyonu", "web_search"]);
+    expect([first.querySelector("[data-title]")!.textContent, first.querySelector("[data-item]")!.textContent, first.querySelector("[data-tool-id]")]).toEqual(["Web araması", "Hacker istasyonu", null]);
     const life = win.querySelector('[data-record="2"]')!;
     expect([life.querySelector("[data-title]")!.textContent, life.querySelector("[data-item]")!.textContent, life.querySelector("[data-tool-id]")]).toEqual(["Yemek", "Yemek sentezleyici", null]);
     expect(win.textContent).toContain("45 kayıt");
@@ -88,7 +88,9 @@ describe("the activity log window", () => {
     const detail = win.querySelector('[data-detail="1"]') as HTMLElement;
     expect(r.api.record).toHaveBeenCalledWith(1);
     expect(within(detail).getByRole("heading", { name: "Web araması" })).toBeTruthy();
-    expect(detail.querySelector("[data-tool-id]")!.textContent).toBe("web_search");
+    expect(detail.querySelector("[data-tool-id]")).toBeNull();
+    expect(detail.textContent).not.toContain("web_search");
+    expect(detail.textContent).not.toContain("job-1");
     expect(detail.querySelector("pre code")!.textContent).toBe('{\n  "query": "deniz feneri",\n  "limit": 5\n}');
     expect(detail.querySelector("strong")!.textContent).toBe("üç");
     expect(detail.textContent).toContain("Hacker istasyonu");

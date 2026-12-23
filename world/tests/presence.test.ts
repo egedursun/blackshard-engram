@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import { ACTIVITIES, ITEMS, TOOLS } from "../src/names";
+import { ACTIVITY_PHRASES, phraseOf, robotsLine, TOOL_GROUPS, toolGroup } from "../src/presence/phrases";
+import { EMPTY, reduce } from "../src/presence/store";
+import { parseView } from "../src/view";
+import type { ServerEnvelope } from "../src/protocol";
+
+const env = (event: Record<string, unknown>, seq = 1) => ({ seq, server_time: 0, event }) as unknown as ServerEnvelope;
+
+describe("the status card speaks in plain words", () => {
+  it("has a phrase for every tool, activity and pastime in Turkish and English", () => {
+    for (const id of Object.keys(TOOLS)) expect(toolGroup(id), id).not.toBeNull();
+    for (const id of Object.keys(ACTIVITIES)) expect(ACTIVITY_PHRASES[id], id).toBeDefined();
+    for (const p of [...Object.values(TOOL_GROUPS), ...Object.values(ACTIVITY_PHRASES)]) {
+      expect(p.tr.trim()).not.toBe("");
+      expect(p.en.trim()).not.toBe("");
+      expect(p.tr).not.toBe(p.en);
+    }
+    expect(phraseOf("artifact_create.typewriter", "tr")).toBe("Bir belge yazıyor");
+    expect(phraseOf("coffee", "tr")).toBe("Kahve yapıyor");
+    expect(phraseOf("sleep", "en")).toBe("Sleeping");
+    expect(phraseOf("exercise.treadmill", "en")).toBe("Running on the treadmill");
+    expect(robotsLine(3, "tr")).toBe("3 robot çalışıyor");
+    expect(robotsLine(1, "en")).toBe("1 robot at work");
+  });
+
+  it("never lets a tool, activity or item id through", () => {
+    const ids = [...Object.keys(TOOLS), ...Object.keys(ACTIVITIES), ...Object.keys(ITEMS)];
+    for (const id of [...Object.keys(TOOLS), ...Object.keys(ACTIVITIES)]) {
+      for (const lang of ["tr", "en"] as const) {
+        const text = phraseOf(id, lang)!;
+        expect(text, id).not.toMatch(/[_.]|Tool\b/);
+        for (const raw of ids) if (/[_.A-Z]/.test(raw)) expect(text.split(/\s+/), `${id} → ${raw}`).not.toContain(raw);
+      }
+    }
+    expect(phraseOf("mystery_tool_v2", "en")).toBeNull();
+  });
+
+  it("follows the agent, robots, approvals and needs from the server's events", () => {
+    let p = reduce(EMPTY, env({ type: "snapshot", world: { world_id: 1, name: "Lumen", open: true, reason: null }, connection: null, jobs: [{ job_id: "r1", kind: "helper", embodied: "robot", title: "Teklifleri karşılaştır", started_at: 0 }], actors: [{ actor: "agent", robot: false, job_id: null, at: { x: 0, y: 0 }, walking: null, animation: null, title: null }, { actor: "robot-1", robot: true, job_id: "r1", at: { x: 0, y: 0 }, walking: null, animation: null, title: null }], items: [], approvals: [], needs: { open: true, at: 0, needs: [{ need: "sleep", value: 20, tr: "Uykum var", en: "I'm sleepy" }] }, activity: null, chat: { answering: null, queued: [] }, limits: { attachments_max: 1, attachments_total_bytes: 1 } }));
+    expect(p).toMatchObject({ ready: true, name: "Lumen", animation: null, robots: [{ id: "robot-1", title: "Teklifleri karşılaştır" }] });
+    expect(p.needs![0]).toMatchObject({ need: "sleep", value: 20 });
+    p = reduce(p, env({ type: "animation_start", actor: "agent", animation: "coffee", item: "coffee_machine", start: 0, first_cycle_ms: 1 }));
+    expect(p.animation).toBe("coffee");
+    p = reduce(p, env({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null }));
+    expect(p.approval).toBe(true);
+    p = reduce(p, env({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "allowed", item: null }));
+    expect(p.approval).toBe(false);
+    p = reduce(p, env({ type: "animation_start", actor: "robot-1", animation: "robot_lift_down", item: null, start: 0, first_cycle_ms: 1 }));
+    expect(p.robots).toEqual([]);
+    const same = reduce(p, env({ type: "chat_delta", message_id: 1, conversation_id: 1, text: "x" }));
+    expect(same).toBe(p);
+  });
+
+  it("keeps the debug HUD for ?debug=1 and the animation demos only", () => {
+    expect(parseView("", false).hud).toBe(false);
+    expect(parseView("?debug=1", false).hud).toBe(true);
+    expect(parseView("?debug=1&hud=0", false).hud).toBe(false);
+    expect(parseView("?anim=coffee", false).hud).toBe(true);
+  });
+});

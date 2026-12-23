@@ -1,5 +1,5 @@
 import type { AttachmentView, ConnectionChoice, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
-import { toolName } from "../names";
+import { humanTool } from "../presence/human";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { FORGET_KEY_CODES, lastConnection, rememberConnection, type Keys } from "./desktop";
@@ -595,8 +595,7 @@ export class PanelController {
 }
 
 export function toolLabel(id: string, lang: Lang): string {
-  const name = toolName(id);
-  return name ? `${name[lang]} (${id})` : id;
+  return humanTool(id, lang);
 }
 
 export function size(bytes: number): string {
