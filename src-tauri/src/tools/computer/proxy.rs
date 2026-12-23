@@ -247,6 +247,7 @@ fn fatal(e: &std::io::Error) -> bool {
 
 pub enum Refusal {
     LocalNetwork,
+    #[cfg(not(target_os = "linux"))]
     Port,
     Unresolved,
     Protocol,
@@ -257,6 +258,7 @@ impl Refusal {
     fn status(&self) -> &'static str {
         match self {
             Refusal::LocalNetwork => "403 This address is blocked: local network",
+            #[cfg(not(target_os = "linux"))]
             Refusal::Port => "403 This port is blocked: no program in this workspace is listening on it",
             Refusal::Unresolved => "502 This address could not be resolved",
             Refusal::Protocol => "400 This protocol is not supported",
@@ -267,6 +269,7 @@ impl Refusal {
     pub fn text(&self) -> String {
         crate::i18n::t(match self {
             Refusal::LocalNetwork => "ai.workspace.blocked_local",
+            #[cfg(not(target_os = "linux"))]
             Refusal::Port => "ai.workspace.blocked_port",
             Refusal::Unresolved => "ai.workspace.unresolved",
             Refusal::Protocol => "ai.workspace.unsupported",

@@ -128,16 +128,16 @@ fn seatbelt(shape: &Shape) -> String {
     profile
 }
 
-fn command_for(shape: &Shape) -> tokio::process::Command {
+fn command_for(shape: &Shape) -> Result<tokio::process::Command, String> {
     #[cfg(windows)]
     {
         let shell = ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"];
         if let Some(room) = &shape.room {
-            return super::room::windows::command(room, &shell);
+            return Ok(super::room::windows::command(room, &shell));
         }
         let mut cmd = tokio::process::Command::new(shell[0]);
         cmd.args(&shell[1..]);
-        cmd
+        Ok(cmd)
     }
     #[cfg(not(windows))]
     {
@@ -148,12 +148,12 @@ fn command_for(shape: &Shape) -> tokio::process::Command {
         if !shape.sandbox {
             let mut cmd = tokio::process::Command::new(shell[0]);
             cmd.args(&shell[1..]);
-            return cmd;
+            return Ok(cmd);
         }
         if cfg!(target_os = "macos") {
             let mut cmd = tokio::process::Command::new("/usr/bin/sandbox-exec");
             cmd.arg("-p").arg(seatbelt(shape)).args(shell);
-            cmd
+            Ok(cmd)
         } else {
             let mut cmd = tokio::process::Command::new("bwrap");
             cmd.args(super::BWRAP_BASE);
@@ -167,24 +167,25 @@ fn command_for(shape: &Shape) -> tokio::process::Command {
                 cmd.arg("--unshare-net");
             }
             cmd.args(shell);
-            cmd
+            Ok(cmd)
         }
     }
 }
 
 #[cfg(not(windows))]
-fn confined(room: &super::room::Room, shell: &[&str]) -> tokio::process::Command {
-    let mut cmd = if cfg!(target_os = "macos") {
+fn confined(room: &super::room::Room, shell: &[&str]) -> Result<tokio::process::Command, String> {
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
         let mut cmd = tokio::process::Command::new("/usr/bin/sandbox-exec");
         cmd.arg("-p").arg(super::room::seatbelt(room)).args(shell);
         cmd
-    } else {
-        let bwrap = super::room::linux::bwrap().unwrap_or_else(|| PathBuf::from("bwrap"));
-        let relay = super::room::linux::relay().unwrap_or_default();
-        let socket = room.socket.clone().unwrap_or_default();
-        let mut cmd = tokio::process::Command::new(bwrap);
-        cmd.args(super::room::linux::args(room, &socket, &relay)).args(shell);
-        cmd
+    };
+    #[cfg(target_os = "linux")]
+    let mut cmd = super::room::linux::command(room, shell)?;
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let mut cmd: tokio::process::Command = {
+        let _ = (room, shell);
+        return Err(crate::i18n::t("ai.workspace.unavailable"));
     };
     cmd.env_clear();
     for key in ["PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "SHELL"] {
@@ -193,11 +194,11 @@ fn confined(room: &super::room::Room, shell: &[&str]) -> tokio::process::Command
         }
     }
     cmd.envs(super::room::env(room));
-    cmd
+    Ok(cmd)
 }
 
 fn spawn(shape: &Shape, script_dir: &Path, key: &str) -> Result<Shell, String> {
-    let mut cmd = command_for(shape);
+    let mut cmd = command_for(shape).map_err(|e| format!("The shell could not start: {e}"))?;
     if let Some(path) = super::bundled_path() {
         cmd.env("PATH", path);
     }
@@ -360,7 +361,7 @@ pub async fn permit_command<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Sett
 }
 
 pub struct Background {
-    pub command: tokio::process::Command,
+    pub command: Result<tokio::process::Command, String>,
     pub workspace: PathBuf,
     pub sandboxed: bool,
 }
@@ -405,7 +406,11 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, args
             let found = super::made::created(&root, &before);
             super::made::note(&data, app.as_ref(), &origin, &found, "shell");
         });
-        return match ctx.machine.jobs.start(ctx.app, &ctx.data.profile_id, &session, &command, command_for(&shape), shape.workspace.clone(), dir, Some(done)) {
+        let cmd = match command_for(&shape) {
+            Ok(cmd) => cmd,
+            Err(e) => return fail(format!("The command could not start: {e}")),
+        };
+        return match ctx.machine.jobs.start(ctx.app, &ctx.data.profile_id, &session, &command, cmd, shape.workspace.clone(), dir, Some(done)) {
             Ok(job) => {
                 if let (Some(room), Some(pid)) = (settings.room.as_ref(), ctx.machine.jobs.pid(&job.id)) {
                     super::room::adopt(room, pid);
@@ -539,7 +544,7 @@ mod tests {
         assert!(!local_refused("curl: (7) Failed to connect to 127.0.0.1 port 9: Connection refused"));
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[tokio::test(flavor = "multi_thread")]
     #[ignore = "reaches the internet"]
     async fn a_specter_room_reaches_the_internet_and_package_registries_through_the_proxy() {
@@ -548,11 +553,23 @@ mod tests {
         for dir in [&work, &tmp] {
             std::fs::create_dir_all(dir).unwrap();
         }
-        let port = super::super::proxy::room_port(root.path()).unwrap();
-        let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: port, socket: None, full: false, limit_gb: 20 };
+        #[cfg(target_os = "macos")]
+        let (port, socket) = (super::super::proxy::room_port(root.path()).unwrap(), None);
+        #[cfg(target_os = "linux")]
+        let (port, socket) = (super::super::room::RELAY_PORT, Some(super::super::proxy::socket().await.unwrap()));
+        let room = super::super::room::Room { work: super::super::real_path(&work), tmp: super::super::real_path(&tmp), proxy: port, socket, full: false, limit_gb: 20 };
         let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
         let mut shell = spawn(&shape, &room.tmp.join(".shell"), "net").unwrap();
         let cancel = tokio_util::sync::CancellationToken::new();
+        let jobs = super::super::jobs::Jobs::default();
+        let job = jobs.start(None::<&tauri::AppHandle<tauri::test::MockRuntime>>, "p", "s", "curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://example.com/", command_for(&shape).unwrap(), room.work.clone(), room.tmp.join("jobs"), None).unwrap();
+        for _ in 0..300 {
+            if jobs.view(&job.id).is_some_and(|v| v.status != "running") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(std::fs::read_to_string(room.tmp.join("jobs").join(format!("{}.log", job.id))).unwrap().trim(), "200", "a background command reaches the internet through the proxy");
         for (cmd, expect) in [
             ("curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://example.com/", "200"),
             ("curl -s -o /dev/null -w '%{http_code}' --max-time 20 http://example.com/", "200"),
@@ -797,6 +814,99 @@ mod tests {
             if let Some(ip) = lan_ip() {
                 assert!(std::net::TcpStream::connect_timeout(&std::net::SocketAddr::new(ip, wide_port), Duration::from_secs(2)).is_err(), "and to the network");
             }
+
+            let mut second = spawn(&shape(&a), &a.tmp.join(".shell"), "two").unwrap();
+            let sibling = run(&mut second, &status(&port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(sibling.output.trim(), "200", "another shell of the same room reaches it, as a helper's shell does");
+            let six = run(&mut first, &serve("six", "::1"), wait, &cancel).await.unwrap();
+            let six_port = six.output.trim().to_string();
+            assert!(six_port.parse::<u16>().is_ok(), "{}", six.output);
+            let over_six = run(&mut second, &format!("curl -s -o /dev/null -w '%{{http_code}}' --max-time 10 --noproxy '*' 'http://[::1]:{six_port}/'"), wait, &cancel).await.unwrap();
+            assert_eq!(over_six.output.trim(), "200", "and over ::1 too");
+
+            let jobs = super::super::super::jobs::Jobs::default();
+            let logs = a.tmp.join("jobs");
+            let start = |jobs: &super::super::super::jobs::Jobs, command: &str| jobs.start(None::<&tauri::AppHandle<tauri::test::MockRuntime>>, "p", "s", command, command_for(&shape(&a)).unwrap(), a.work.clone(), logs.clone(), None).unwrap();
+            let server = start(&jobs, "python3 -u -m http.server 0 --bind 127.0.0.1");
+            let mut job_port = String::new();
+            for _ in 0..100 {
+                let said = std::fs::read_to_string(logs.join(format!("{}.log", server.id))).unwrap_or_default();
+                if let Some(found) = said.split("port ").nth(1).and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next()).filter(|p| !p.is_empty()) {
+                    job_port = found.to_string();
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            assert!(job_port.parse::<u16>().is_ok(), "the background command starts a server");
+            let from_shell = run(&mut first, &status(&job_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(from_shell.output.trim(), "200", "a server started as a background command is reachable from the room's shell");
+            let from_stranger = run(&mut other, &status(&job_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(from_stranger.output.trim(), "000", "but not from another room");
+            let client = start(&jobs, &status(&port, ""));
+            for _ in 0..200 {
+                if jobs.view(&client.id).is_some_and(|v| v.status != "running") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            assert_eq!(std::fs::read_to_string(logs.join(format!("{}.log", client.id))).unwrap().trim(), "200", "and a background command reaches the shell's server");
+
+            let holder = super::super::super::room::linux::holder_pid(&a.work).expect("the room has one network holder");
+            assert!(unsafe { libc::kill(holder as i32, libc::SIGKILL) } == 0);
+            let mut revived = None;
+            for _ in 0..100 {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                revived = super::super::super::room::linux::holder_pid(&a.work).filter(|p| *p != holder);
+                if revived.is_some() {
+                    break;
+                }
+            }
+            assert!(revived.is_some(), "a holder that dies is started again");
+            let kept = run(&mut first, &status(&job_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(kept.output.trim(), "200", "in the same network, so the room's servers are still there");
+            let carried = run(&mut first, &status(&owner_port, "--noproxy '' --proxy $HTTP_PROXY"), wait, &cancel).await.unwrap();
+            assert_eq!(carried.output.trim(), "403", "and the relay to the proxy works again");
+
+            super::super::super::room::linux::release(&a.work);
+            assert!(super::super::super::room::linux::holder_pid(&a.work).is_none(), "a deleted room's network is let go");
+            assert!(!std::path::Path::new(&format!("/proc/{}", revived.unwrap())).exists(), "and its holder is gone");
+            let mut fresh = spawn(&shape(&a), &a.tmp.join(".shell"), "fresh").unwrap();
+            let after = run(&mut fresh, &status(&job_port, ""), wait, &cancel).await.unwrap();
+            assert_eq!(after.output.trim(), "000", "a room opened again starts with a network of its own");
+            jobs.close_all();
+        }
+
+        #[cfg(target_os = "linux")]
+        #[tokio::test(flavor = "multi_thread")]
+        async fn on_linux_a_room_opened_through_the_app_shares_one_network_and_lets_it_go_when_the_room_is_deleted() {
+            let root = crate::testing::TempDir::new("room-life");
+            let profile = "0123456789abcdef0123456789abcdef";
+            let data = crate::user_data::UserData::open(&root, profile, crate::vault::Vault::for_tests(profile)).unwrap();
+            let room = super::super::super::room::open(&data, "oda-1").await.unwrap();
+            let shape = Shape { workspace: room.work.clone(), sandbox: true, network: true, room: Some(room.clone()) };
+            let mut one = spawn(&shape, &room.tmp.join(".shell"), "one").unwrap();
+            let again = super::super::super::room::open(&data, "oda-1").await.unwrap();
+            let mut two = spawn(&Shape { workspace: again.work.clone(), sandbox: true, network: true, room: Some(again.clone()) }, &again.tmp.join(".shell"), "two").unwrap();
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let wait = Duration::from_secs(60);
+            let net = "readlink /proc/self/ns/net";
+            let (first, second) = (run(&mut one, net, wait, &cancel).await.unwrap().output, run(&mut two, net, wait, &cancel).await.unwrap().output);
+            assert!(first.starts_with("net:[") && first == second, "every command of a room shares its network: {first} {second}");
+            let own = std::fs::read_link("/proc/self/ns/net").unwrap().to_string_lossy().into_owned();
+            assert_ne!(first, own, "and it isn't the computer's");
+            let started = run(&mut one, &serve("own", "127.0.0.1"), wait, &cancel).await.unwrap();
+            let port = started.output.trim().to_string();
+            assert_eq!(run(&mut two, &status(&port, ""), wait, &cancel).await.unwrap().output.trim(), "200");
+            let holder = super::super::super::room::linux::holder_pid(&room.work).unwrap();
+            drop((one, two));
+            super::super::super::room::remove(&data, "oda-1");
+            assert!(super::super::super::room::linux::holder_pid(&room.work).is_none() && !std::path::Path::new(&format!("/proc/{holder}")).exists(), "deleting the conversation stops its network holder");
+            let back = super::super::super::room::open(&data, "oda-1").await.unwrap();
+            let mut three = spawn(&Shape { workspace: back.work.clone(), sandbox: true, network: true, room: Some(back.clone()) }, &back.tmp.join(".shell"), "three").unwrap();
+            assert_ne!(run(&mut three, net, wait, &cancel).await.unwrap().output, first, "a room made again gets a new network");
+            drop(three);
+            super::super::super::room::close_all(&data);
+            assert!(super::super::super::room::linux::holder_pid(&back.work).is_none(), "and closing the profile lets every room's network go");
         }
 
         #[cfg(target_os = "linux")]

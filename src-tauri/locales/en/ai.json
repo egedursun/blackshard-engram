@@ -389,7 +389,8 @@
     "file_send_outside": "{path} is not a file in this conversation's work folder; only files there can be sent.",
     "file_send_done": "It goes to the person you are talking with, attached to your reply.",
     "busy": "Every sandbox user on this computer is busy with other conversations right now, so no command can start here. Try again in a little while.",
-    "proxy_port": "The workspace's network proxy can't use port {port} on this computer ({error}). Close what is using it, or turn the workspace off and on again in the Specter's settings to set it up anew."
+    "proxy_port": "The workspace's network proxy can't use port {port} on this computer ({error}). Close what is using it, or turn the workspace off and on again in the Specter's settings to set it up anew.",
+    "network_failed": "The workspace's network could not be set up ({detail}). Try again; if it keeps happening, turn the workspace off and on again in the Specter's settings."
   },
   "collective": {
     "contact": {
