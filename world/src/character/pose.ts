@@ -1,7 +1,11 @@
 import { beat, cycleSeconds } from "../anim/animations";
 import { smooth, type SequenceState } from "../anim/sequence";
 import { KEY_COLUMNS, SPACE_KEY, TOOL } from "../anim/typing";
-import { JOINTS, type JointName, type Rig } from "./rig";
+import { CHAIR_BACK_OFFSET, SEAT_HEIGHT } from "../items/typewriter";
+import { DIM, JOINTS, type JointName, type Rig } from "./rig";
+
+export const PELVIS_DROP = 0.112;
+export const SEATED_HIPS = SEAT_HEIGHT + PELVIS_DROP + 0.012 - DIM.hipHeight;
 
 export type Vec3 = [number, number, number];
 
@@ -100,13 +104,11 @@ export function walkPose(distance: number, amount: number): Pose {
 
 function seated(): Pose {
   const p = stand();
-  p.hips = [0, -0.43, -0.04];
-  add(p, "thigh.L", -1.5, -0.08);
-  add(p, "thigh.R", -1.5, 0.08);
-  add(p, "shin.L", 1.42);
-  add(p, "shin.R", 1.42);
-  add(p, "foot.L", 0.05);
-  add(p, "foot.R", 0.05);
+  p.hips = [0, SEATED_HIPS, -CHAIR_BACK_OFFSET];
+  add(p, "thigh.L", -Math.PI / 2, -0.07);
+  add(p, "thigh.R", -Math.PI / 2, 0.07);
+  add(p, "shin.L", Math.PI / 2);
+  add(p, "shin.R", Math.PI / 2);
   add(p, "spine", 0.04);
   return p;
 }
@@ -117,8 +119,8 @@ function keysPose(p: Pose): void {
   add(p, "head", 0.16);
   add(p, "neck", 0.08);
   for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
-    add(p, `upperArm.${side}`, -0.62, -0.26 * sx, -0.06 * sx);
-    add(p, `forearm.${side}`, -1.0, 0.0, 0.0);
+    add(p, `upperArm.${side}`, -0.76, -0.26 * sx, -0.06 * sx);
+    add(p, `forearm.${side}`, -0.92, 0.0, 0.0);
     add(p, `hand.${side}`, 0.42, 0, 0);
   }
 }
@@ -127,9 +129,9 @@ function restPose(p: Pose): void {
   add(p, "spine", -0.1);
   add(p, "chest", -0.06);
   for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
-    add(p, `upperArm.${side}`, -0.28, -0.18 * sx, -0.02 * sx);
-    add(p, `forearm.${side}`, -0.95);
-    add(p, `hand.${side}`, 0.3, 0, 0);
+    add(p, `upperArm.${side}`, -0.14, -0.12 * sx, -0.02 * sx);
+    add(p, `forearm.${side}`, -0.82, 0, 0);
+    add(p, `hand.${side}`, 0.25, 0, 0);
   }
 }
 

@@ -1,11 +1,15 @@
 import * as THREE from "three";
-import type { SequenceState } from "../anim/sequence";
-import { smooth } from "../anim/sequence";
+import type { Seat, SequenceState } from "../anim/sequence";
+import { restingSeat, smooth, tuckedSeat } from "../anim/sequence";
 import { KEY_COLUMNS, KEY_ROWS, LINES_PER_PAGE, SPACE_KEY, STROKES_PER_LINE, lineWords } from "../anim/typing";
 import type { Item } from "../layout";
 
 export const DESK_HEIGHT = 0.74;
-export const SEAT_HEIGHT = 0.425;
+export const SEAT_HEIGHT = 0.38;
+export const CHAIR_BACK_OFFSET = 0.04;
+export const BACK_Z = 0.205;
+export const BACK_RECLINE = 0.1;
+export const BACK_PIVOT = 0.03;
 
 const CHAR_W = 0.0068;
 const LINE_STEP = 0.0145;
@@ -31,8 +35,20 @@ const COLORS = {
 
 export type Typewriter = {
   group: THREE.Group;
-  update(state: SequenceState): void;
+  chair: THREE.Group;
+  facing: number;
+  update(state: SequenceState | null): void;
 };
+
+export function itemFacing(item: Item): number {
+  return item.look - Math.PI;
+}
+
+export function deskSize(item: Item): { w: number; d: number } {
+  const dx = item.box[2] - item.box[0];
+  const dy = item.box[3] - item.box[1];
+  return Math.abs(Math.sin(itemFacing(item))) < 0.5 ? { w: dx, d: dy } : { w: dy, d: dx };
+}
 
 function std(color: string, roughness = 0.5, extra: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
@@ -253,8 +269,7 @@ function buildDesk(item: Item, accent: THREE.MeshStandardMaterial) {
   const desk = new THREE.Group();
   const top = std(COLORS.shell, 0.38);
   const leg = std(COLORS.shellShade, 0.5);
-  const w = item.box.w;
-  const d = item.box.d;
+  const { w, d } = deskSize(item);
   desk.add(mesh(roundedBox(w, 0.035, d, 0.03), top, 0, DESK_HEIGHT - 0.035, 0));
   for (const sx of [-1, 1]) {
     const panel = mesh(roundedBox(0.04, DESK_HEIGHT - 0.035, d - 0.08, 0.015), leg, sx * (w / 2 - 0.08), 0, 0);
@@ -272,7 +287,7 @@ function buildDesk(item: Item, accent: THREE.MeshStandardMaterial) {
     s.rotation.y = Math.sin(i * 2.3) * 0.04;
     stack.add(s);
   }
-  stack.position.set(0.42, 0, -0.02);
+  stack.position.set(w / 2 - 0.28, 0, -0.04);
   stack.rotation.y = -0.18;
   desk.add(stack);
   return desk;
@@ -318,20 +333,32 @@ function haloMaterial(color: string): THREE.ShaderMaterial {
 
 function buildChair() {
   const chair = new THREE.Group();
+  chair.name = "chair";
   const shell = std(COLORS.shell, 0.35);
   const cushion = std(COLORS.cushion, 0.75);
   const dark = std(COLORS.dark, 0.45);
-  chair.add(mesh(roundedBox(0.46, 0.045, 0.44, 0.08), shell, 0, SEAT_HEIGHT - 0.07, 0));
-  chair.add(mesh(roundedBox(0.42, 0.03, 0.4, 0.07), cushion, 0, SEAT_HEIGHT - 0.03, 0));
-  const back = mesh(roundedBox(0.44, 0.38, 0.04, 0.02), shell, 0, SEAT_HEIGHT + 0.06, 0.23);
-  back.rotation.x = -0.12;
+  const seat = mesh(roundedBox(0.46, 0.045, 0.44, 0.08), shell, 0, SEAT_HEIGHT - 0.075, 0);
+  seat.name = "chair.seat";
+  const pad = mesh(roundedBox(0.42, 0.03, 0.4, 0.07), cushion, 0, SEAT_HEIGHT - 0.03, 0);
+  pad.name = "chair.cushion";
+  chair.add(seat, pad);
+  const back = new THREE.Group();
+  back.name = "chair.back";
+  back.position.set(0, SEAT_HEIGHT + BACK_PIVOT, BACK_Z);
+  back.rotation.x = BACK_RECLINE;
+  const panel = mesh(roundedBox(0.44, 0.42, 0.035, 0.02), shell, 0, 0.07, 0);
+  panel.name = "chair.backrest";
+  const backPad = mesh(roundedBox(0.38, 0.3, 0.02, 0.02), cushion, 0, 0.13, -0.0275);
+  backPad.name = "chair.backpad";
+  back.add(panel, backPad);
   chair.add(back);
-  const backPad = mesh(roundedBox(0.38, 0.26, 0.02, 0.02), cushion, 0, SEAT_HEIGHT + 0.12, 0.21);
-  backPad.rotation.x = -0.12;
-  chair.add(backPad);
+  for (const sx of [-1, 1]) {
+    const post = mesh(new THREE.BoxGeometry(0.03, 0.14, 0.03), dark, sx * 0.17, SEAT_HEIGHT + 0.02, BACK_Z + 0.02);
+    chair.add(post);
+  }
   chair.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, SEAT_HEIGHT - 0.12, 16), dark, 0, (SEAT_HEIGHT - 0.12) / 2 + 0.05, 0));
   for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.3;
+    const a = (i / 5) * Math.PI * 2;
     const spoke = mesh(new THREE.BoxGeometry(0.03, 0.022, 0.26), shell, Math.sin(a) * 0.13, 0.055, Math.cos(a) * 0.13);
     spoke.rotation.y = a;
     chair.add(spoke);
@@ -340,12 +367,21 @@ function buildChair() {
   return chair;
 }
 
-export function buildTypewriter(item: Item): Typewriter {
+export function placeChair(chair: THREE.Object3D, seat: Seat): void {
+  const yaw = seat.heading - Math.PI;
+  chair.rotation.set(0, yaw, 0);
+  chair.position.set(seat.x + Math.sin(yaw) * CHAIR_BACK_OFFSET, 0, seat.y + Math.cos(yaw) * CHAIR_BACK_OFFSET);
+}
+
+export function buildTypewriter(item: Item, active = true): Typewriter {
   const group = new THREE.Group();
   group.name = item.id;
-  const cx = item.box.x + item.box.w / 2;
-  const cz = item.box.y + item.box.d / 2;
+  const cx = (item.box[0] + item.box[2]) / 2;
+  const cz = (item.box[1] + item.box[3]) / 2;
+  const facing = itemFacing(item);
   group.position.set(cx, 0, cz);
+  group.rotation.y = facing;
+  const { w, d } = deskSize(item);
 
   const accent = std(COLORS.glow, 0.4, { emissive: new THREE.Color(COLORS.glow), emissiveIntensity: 0.15 });
   const lampGlow = std(COLORS.lamp, 0.4, { emissive: new THREE.Color(COLORS.lamp), emissiveIntensity: 0.05, side: THREE.DoubleSide });
@@ -353,13 +389,13 @@ export function buildTypewriter(item: Item): Typewriter {
   const desk = buildDesk(item, accent);
   group.add(desk);
   const tw = buildMachine({ accent });
-  const machineZ = 0.12;
+  const machineZ = d / 2 - 0.012 - 0.19 * MACHINE_SCALE;
   tw.machine.position.set(-0.04, DESK_HEIGHT, machineZ);
   tw.machine.scale.setScalar(MACHINE_SCALE);
   group.add(tw.machine);
 
   const lamp = buildLamp(lampGlow);
-  lamp.position.set(-0.5, DESK_HEIGHT, -0.2);
+  lamp.position.set(-w / 2 + 0.22, DESK_HEIGHT, -d / 2 + 0.2);
   lamp.rotation.y = 0.55;
   lamp.scale.setScalar(1.25);
   group.add(lamp);
@@ -380,36 +416,36 @@ export function buildTypewriter(item: Item): Typewriter {
   floorHalo.renderOrder = 2;
   group.add(floorHalo);
 
-  const spot = new THREE.SpotLight(COLORS.lamp, 0, 2.2, 0.75, 0.6, 1.4);
-  spot.position.set(-0.32, DESK_HEIGHT + 0.44, 0.05);
-  spot.target.position.set(-0.04, DESK_HEIGHT, machineZ);
-  spot.castShadow = false;
-  group.add(spot, spot.target);
+  const spot = active ? new THREE.SpotLight(COLORS.lamp, 0, 2.2, 0.75, 0.6, 1.4) : null;
+  if (spot) {
+    spot.position.set(-w / 2 + 0.4, DESK_HEIGHT + 0.44, -d / 2 + 0.45);
+    spot.target.position.set(-0.04, DESK_HEIGHT, machineZ);
+    spot.castShadow = false;
+    group.add(spot, spot.target);
+  }
 
   const chair = buildChair();
-  group.add(chair);
-  const placeChair = (seat: SequenceState["seat"]) => {
-    const yaw = seat.heading - Math.PI;
-    chair.rotation.y = yaw;
-    chair.position.set(seat.x - cx + Math.sin(yaw) * 0.05, 0, seat.y - cz + Math.cos(yaw) * 0.05);
-  };
+  chair.name = `${item.id}.chair`;
+  const rest = active ? restingSeat(item) : tuckedSeat(item);
 
   let lastPressed = -1;
   return {
     group,
-    update(state: SequenceState) {
-      placeChair(state.seat);
-      const busy = state.beat === "type_fast" ? 1 : 0;
-      const lit = state.lit * (0.88 + 0.12 * busy);
+    chair,
+    facing,
+    update(state: SequenceState | null) {
+      placeChair(chair, state ? state.seat : rest);
+      const busy = state?.beat === "type_fast" ? 1 : 0;
+      const lit = (state?.lit ?? 0) * (0.88 + 0.12 * busy);
       accent.emissiveIntensity = 0.15 + lit * 2.4;
       lampGlow.emissiveIntensity = 0.05 + lit * 2.2;
-      spot.intensity = lit * 2.6;
+      if (spot) spot.intensity = lit * 2.6;
       (halo.material as THREE.ShaderMaterial).uniforms.uStrength.value = lit * 0.5;
       (underGlow.material as THREE.ShaderMaterial).uniforms.uStrength.value = lit * 0.55;
       (floorHalo.material as THREE.ShaderMaterial).uniforms.uStrength.value = lit * 0.22;
 
-      const ty = state.typing;
-      const cycle = state.phase === "working" ? state.cycle : -1;
+      const ty = state?.typing ?? null;
+      const cycle = state?.phase === "working" ? state.cycle : -1;
       const pressing = ty && ty.sinceStroke < 0.07 ? ty.key : -1;
       const press = ty && pressing >= 0 ? smooth(1 - ty.sinceStroke / 0.07) : 0;
       if (lastPressed >= 0 && lastPressed !== SPACE_KEY) tw.setKey(lastPressed, 0);

@@ -3,7 +3,7 @@ import { evaluate } from "./anim/sequence";
 import { applyPose, poseFor } from "./character/pose";
 import { buildRig } from "./character/rig";
 import { buildTypewriter } from "./items/typewriter";
-import { room, typewriter } from "./layout";
+import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildRoom } from "./scene/room";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
 import { parseView } from "./view";
@@ -21,17 +21,29 @@ const opts = parseView(window.location.search, media.matches);
 const stage = buildStage(canvas);
 const roomScene = buildRoom();
 stage.scene.add(roomScene.group);
-const item = buildTypewriter(typewriter);
-stage.scene.add(item.group);
+const copies = typewriters.map((t) => ({ item: t, view: buildTypewriter(t, t.id === typewriter.id) }));
+for (const c of copies) {
+  stage.scene.add(c.view.group, c.view.chair);
+  if (c.item.id !== typewriter.id) {
+    c.view.update(null);
+    if (opts.view === "side") c.view.group.visible = c.view.chair.visible = false;
+  }
+}
+const active = copies.find((c) => c.item.id === typewriter.id)!.view;
 const rig = buildRig();
 stage.scene.add(rig.root);
 
 const hud = document.getElementById("hud");
 if (hud) hud.hidden = !opts.hud;
 
-const roomCenter = new THREE.Vector3(room.w / 2 - 0.35, 1.0, room.d / 2 - 0.35);
+const roomCenter = new THREE.Vector3(room.x + room.w / 2 - 0.6, 1.0, room.y + room.d / 2 - 0.6);
+const fwd = forwardOf(typewriter.pose_look);
+const right = rightOf(typewriter.pose_look);
 const deskTarget = new THREE.Vector3(typewriter.pose.x + 0.1, 0.75, typewriter.pose.y - 0.05);
-const closeTarget = new THREE.Vector3(typewriter.pose.x + 0.02, 0.84, typewriter.pose.y - 0.36);
+const closeTarget = new THREE.Vector3(typewriter.pose.x + fwd.x * 0.36 + 0.02, 0.84, typewriter.pose.y + fwd.y * 0.36);
+const seatTarget = new THREE.Vector3(typewriter.pose.x + fwd.x * 0.2, 0.75, typewriter.pose.y + fwd.y * 0.2);
+const behindDir = new THREE.Vector3(-fwd.x, 0.42, -fwd.y).normalize();
+const sideDir = new THREE.Vector3(right.x, 0.3, right.y).normalize();
 const target = new THREE.Vector3();
 const charPos = new THREE.Vector3();
 
@@ -48,20 +60,18 @@ function render(): void {
   rig.root.rotation.y = state.heading;
   applyPose(rig, poseFor(state));
   rig.setOpacity(state.opacity);
-  item.update(state);
+  active.update(state);
   roomScene.update(opts.reducedMotion ? 0 : time);
 
-  if (opts.view === "close") {
-    stage.frame(closeTarget, CLOSE_VIEW_HEIGHT);
-  } else if (opts.view === "follow") {
-    stage.frame(charPos.set(state.x, 0.85, state.y), CLOSE_VIEW_HEIGHT);
-  } else if (opts.view === "desk") {
-    stage.frame(deskTarget, DESK_VIEW_HEIGHT);
-  } else if (opts.reducedMotion) {
-    stage.frame(roomCenter, ROOM_VIEW_HEIGHT);
-  } else {
+  if (opts.view === "close") stage.frame(closeTarget, CLOSE_VIEW_HEIGHT);
+  else if (opts.view === "behind") stage.frame(seatTarget, CLOSE_VIEW_HEIGHT, behindDir, 2.4);
+  else if (opts.view === "side") stage.frame(seatTarget, CLOSE_VIEW_HEIGHT, sideDir, 1.15);
+  else if (opts.view === "follow") stage.frame(charPos.set(state.x, 0.85, state.y), CLOSE_VIEW_HEIGHT);
+  else if (opts.view === "desk") stage.frame(deskTarget, DESK_VIEW_HEIGHT);
+  else if (opts.reducedMotion) stage.frame(roomCenter, ROOM_VIEW_HEIGHT);
+  else {
     charPos.set(state.x, 0.6, state.y);
-    target.copy(roomCenter).lerp(charPos, 0.12);
+    target.copy(roomCenter).lerp(charPos, 0.1);
     stage.frame(target, ROOM_VIEW_HEIGHT);
   }
   if (hud) hud.textContent = label(state);

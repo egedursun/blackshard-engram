@@ -1,0 +1,6586 @@
+{
+ "unit": "metre",
+ "origin": "kütüphanenin iç sol üst köşesi, x sağa, y aşağı",
+ "rooms": {
+  "salon": {
+   "x": 0,
+   "y": 12.16,
+   "w": 10,
+   "h": 9
+  },
+  "yatak": {
+   "x": 0,
+   "y": 24.32,
+   "w": 8.9,
+   "h": 7
+  },
+  "banyo": {
+   "x": 9.06,
+   "y": 24.32,
+   "w": 4.2,
+   "h": 7
+  },
+  "spor": {
+   "x": 13.42,
+   "y": 24.32,
+   "w": 6,
+   "h": 7
+  },
+  "kutuphane": {
+   "x": 0,
+   "y": 0,
+   "w": 12,
+   "h": 9
+  },
+  "komuta": {
+   "x": 14.87,
+   "y": 0,
+   "w": 14,
+   "h": 9
+  },
+  "atolye": {
+   "x": 31.74,
+   "y": 0,
+   "w": 14,
+   "h": 9
+  },
+  "robot": {
+   "x": 13.72,
+   "y": 12.16,
+   "w": 14.6,
+   "h": 9
+  },
+  "inceleme": {
+   "x": 31.74,
+   "y": 12.16,
+   "w": 14,
+   "h": 9
+  },
+  "gorusme": {
+   "x": 19.58,
+   "y": 24.32,
+   "w": 14,
+   "h": 7
+  },
+  "lab": {
+   "x": 33.74,
+   "y": 24.32,
+   "w": 12,
+   "h": 7
+  }
+ },
+ "doors": [
+  {
+   "room": "salon",
+   "side": "üst",
+   "a": 3.7,
+   "b": 4.8
+  },
+  {
+   "room": "salon",
+   "side": "alt",
+   "a": 5.1,
+   "b": 6.2
+  },
+  {
+   "room": "yatak",
+   "side": "üst",
+   "a": 5.1,
+   "b": 6.1
+  },
+  {
+   "room": "yatak",
+   "side": "sağ",
+   "a": 26.67,
+   "b": 27.62
+  },
+  {
+   "room": "banyo",
+   "side": "sol",
+   "a": 26.67,
+   "b": 27.62
+  },
+  {
+   "room": "spor",
+   "side": "üst",
+   "a": 16.02,
+   "b": 17.02
+  },
+  {
+   "room": "kutuphane",
+   "side": "alt",
+   "a": 5.3,
+   "b": 6.7
+  },
+  {
+   "room": "kutuphane",
+   "side": "sağ",
+   "a": 1,
+   "b": 2.2
+  },
+  {
+   "room": "komuta",
+   "side": "alt",
+   "a": 21.07,
+   "b": 22.47
+  },
+  {
+   "room": "komuta",
+   "side": "sol",
+   "a": 1,
+   "b": 2.2
+  },
+  {
+   "room": "komuta",
+   "side": "sağ",
+   "a": 6.9,
+   "b": 8.1
+  },
+  {
+   "room": "atolye",
+   "side": "alt",
+   "a": 39.54,
+   "b": 40.94
+  },
+  {
+   "room": "atolye",
+   "side": "sol",
+   "a": 6.9,
+   "b": 8.1
+  },
+  {
+   "room": "robot",
+   "side": "üst",
+   "a": 16.62,
+   "b": 17.62
+  },
+  {
+   "room": "robot",
+   "side": "sağ",
+   "a": 15.66,
+   "b": 17.66
+  },
+  {
+   "room": "inceleme",
+   "side": "üst",
+   "a": 33.94,
+   "b": 35.14
+  },
+  {
+   "room": "inceleme",
+   "side": "alt",
+   "a": 33.94,
+   "b": 35.34
+  },
+  {
+   "room": "gorusme",
+   "side": "üst",
+   "a": 25.88,
+   "b": 27.28
+  },
+  {
+   "room": "lab",
+   "side": "üst",
+   "a": 39.54,
+   "b": 40.94
+  }
+ ],
+ "walls": [
+  {
+   "box": [
+    -0.16,
+    12.0,
+    3.7,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    4.8,
+    12.0,
+    10.16,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    21.16,
+    5.1,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    6.2,
+    21.16,
+    10.16,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    12.0,
+    0,
+    21.32
+   ],
+   "outer": "left",
+   "height": "full"
+  },
+  {
+   "box": [
+    10,
+    12.0,
+    10.16,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    24.16,
+    5.1,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    6.1,
+    24.16,
+    9.06,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    31.32,
+    9.06,
+    31.48
+   ],
+   "outer": "bottom",
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    24.16,
+    0,
+    31.48
+   ],
+   "outer": "left",
+   "height": "full"
+  },
+  {
+   "box": [
+    8.9,
+    24.16,
+    9.06,
+    26.67
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    8.9,
+    27.62,
+    9.06,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    8.9,
+    24.16,
+    13.42,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    8.9,
+    31.32,
+    13.42,
+    31.48
+   ],
+   "outer": "bottom",
+   "height": "cut"
+  },
+  {
+   "box": [
+    8.9,
+    24.16,
+    9.06,
+    26.67
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    8.9,
+    27.62,
+    9.06,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    13.26,
+    24.16,
+    13.42,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    13.26,
+    24.16,
+    16.02,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    17.02,
+    24.16,
+    19.58,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    13.26,
+    31.32,
+    19.58,
+    31.48
+   ],
+   "outer": "bottom",
+   "height": "cut"
+  },
+  {
+   "box": [
+    13.26,
+    24.16,
+    13.42,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    19.42,
+    24.16,
+    19.58,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    -0.16,
+    12.16,
+    0
+   ],
+   "outer": "top",
+   "height": "full"
+  },
+  {
+   "box": [
+    -0.16,
+    9,
+    5.3,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    6.7,
+    9,
+    12.16,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    -0.16,
+    0,
+    9.16
+   ],
+   "outer": "left",
+   "height": "full"
+  },
+  {
+   "box": [
+    12,
+    -0.16,
+    12.16,
+    1
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    12,
+    2.2,
+    12.16,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    14.71,
+    -0.16,
+    29.03,
+    0
+   ],
+   "outer": "top",
+   "height": "full"
+  },
+  {
+   "box": [
+    14.71,
+    9,
+    21.07,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    22.47,
+    9,
+    29.03,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    14.71,
+    -0.16,
+    14.87,
+    1
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    14.71,
+    2.2,
+    14.87,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    28.87,
+    -0.16,
+    29.03,
+    6.9
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    28.87,
+    8.1,
+    29.03,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    31.58,
+    -0.16,
+    45.9,
+    0
+   ],
+   "outer": "top",
+   "height": "full"
+  },
+  {
+   "box": [
+    31.58,
+    9,
+    39.54,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    40.94,
+    9,
+    45.9,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    31.58,
+    -0.16,
+    31.74,
+    6.9
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    31.58,
+    8.1,
+    31.74,
+    9.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.74,
+    -0.16,
+    45.9,
+    9.16
+   ],
+   "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    13.56,
+    12.0,
+    16.62,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    17.62,
+    12.0,
+    28.48,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    13.56,
+    21.16,
+    28.48,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    13.56,
+    12.0,
+    13.72,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    28.32,
+    12.0,
+    28.48,
+    15.66
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    28.32,
+    17.66,
+    28.48,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    31.58,
+    12.0,
+    33.94,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    35.14,
+    12.0,
+    45.9,
+    12.16
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    31.58,
+    21.16,
+    33.94,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    35.34,
+    21.16,
+    45.9,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    31.58,
+    12.0,
+    31.74,
+    21.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.74,
+    12.0,
+    45.9,
+    21.32
+   ],
+   "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    19.42,
+    24.16,
+    25.88,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    27.28,
+    24.16,
+    33.74,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    19.42,
+    31.32,
+    33.74,
+    31.48
+   ],
+   "outer": "bottom",
+   "height": "cut"
+  },
+  {
+   "box": [
+    19.42,
+    24.16,
+    19.58,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    33.58,
+    24.16,
+    33.74,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    33.58,
+    24.16,
+    39.54,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    40.94,
+    24.16,
+    45.9,
+    24.32
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    33.58,
+    31.32,
+    45.9,
+    31.48
+   ],
+   "outer": "bottom",
+   "height": "cut"
+  },
+  {
+   "box": [
+    33.58,
+    24.16,
+    33.74,
+    31.48
+   ],
+   "outer": null,
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.74,
+    24.16,
+    45.9,
+    31.48
+   ],
+   "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    -0.16,
+    9,
+    0,
+    12.2
+   ],
+   "outer": "left",
+   "height": "full"
+  },
+  {
+   "box": [
+    -0.16,
+    21.1,
+    0,
+    24.4
+   ],
+   "outer": "left",
+   "height": "full"
+  },
+  {
+   "box": [
+    45.74,
+    9,
+    45.9,
+    12.2
+   ],
+   "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    45.74,
+    21.1,
+    45.9,
+    24.4
+   ],
+   "outer": "right",
+   "height": "cut"
+  },
+  {
+   "box": [
+    12,
+    -0.16,
+    15,
+    0
+   ],
+   "outer": "top",
+   "height": "full"
+  },
+  {
+   "box": [
+    28.8,
+    -0.16,
+    31.8,
+    0
+   ],
+   "outer": "top",
+   "height": "full"
+  }
+ ],
+ "items": [
+  {
+   "item": "coffee_machine",
+   "room": "salon",
+   "box": [
+    8.15,
+    12.21,
+    8.65,
+    12.82
+   ],
+   "stand": [
+    8.4,
+    13.29
+   ],
+   "look": [
+    8.4,
+    12.52
+   ],
+   "name": "kahve makinesi",
+   "pose": [
+    8.4,
+    13.29
+   ],
+   "pose_look": [
+    8.4,
+    12.52
+   ],
+   "id": "coffee_machine_1"
+  },
+  {
+   "item": "synthesizer_food",
+   "room": "salon",
+   "box": [
+    6.6,
+    12.21,
+    7.4,
+    12.82
+   ],
+   "stand": [
+    7,
+    13.29
+   ],
+   "look": [
+    7.0,
+    12.52
+   ],
+   "name": "yemek sentezleyici",
+   "pose": [
+    7,
+    13.29
+   ],
+   "pose_look": [
+    7.0,
+    12.52
+   ],
+   "id": "synthesizer_food_1"
+  },
+  {
+   "item": "fridge",
+   "room": "salon",
+   "box": [
+    5.53,
+    12.21,
+    6.23,
+    12.82
+   ],
+   "stand": [
+    5.88,
+    13.29
+   ],
+   "look": [
+    5.88,
+    12.52
+   ],
+   "name": "buzdolabı",
+   "pose": [
+    5.88,
+    13.29
+   ],
+   "pose_look": [
+    5.88,
+    12.52
+   ],
+   "id": "fridge_1"
+  },
+  {
+   "item": "kitchen_island",
+   "room": "salon",
+   "box": [
+    5.95,
+    13.91,
+    8.25,
+    14.76
+   ],
+   "stand": [
+    7.1,
+    15.21
+   ],
+   "look": [
+    7.1,
+    14.34
+   ],
+   "name": "mutfak adası",
+   "pose": [
+    7.1,
+    15.14
+   ],
+   "pose_look": [
+    7.1,
+    14.34
+   ],
+   "id": "kitchen_island_1"
+  },
+  {
+   "item": "dining_table",
+   "room": "salon",
+   "box": [
+    7.05,
+    17.68,
+    8.95,
+    18.58
+   ],
+   "stand": [
+    8.45,
+    17.26
+   ],
+   "look": [
+    8.0,
+    18.13
+   ],
+   "name": "yemek masası",
+   "pose": [
+    8.45,
+    17.44
+   ],
+   "pose_look": [
+    8.0,
+    18.13
+   ],
+   "id": "dining_table_1"
+  },
+  {
+   "item": "sofa",
+   "room": "salon",
+   "box": [
+    3.85,
+    14.26,
+    4.8,
+    17.46
+   ],
+   "stand": [
+    3.5,
+    15.36
+   ],
+   "look": [
+    4.33,
+    15.86
+   ],
+   "name": "köşe koltuk",
+   "pose": [
+    4.2,
+    15.36
+   ],
+   "pose_look": [
+    2.8,
+    15.36
+   ],
+   "id": "sofa_1"
+  },
+  {
+   "item": "coffee_table",
+   "room": "salon",
+   "box": [
+    2.15,
+    14.86,
+    3.15,
+    15.86
+   ],
+   "stand": [
+    2.7,
+    14.46
+   ],
+   "look": [
+    2.65,
+    15.36
+   ],
+   "name": "sehpa",
+   "pose": [
+    2.7,
+    14.46
+   ],
+   "pose_look": [
+    2.65,
+    15.36
+   ],
+   "id": "coffee_table_1"
+  },
+  {
+   "item": "swivel_chair",
+   "room": "salon",
+   "box": [
+    0.9,
+    13.56,
+    2,
+    14.66
+   ],
+   "stand": [
+    1.7,
+    15.06
+   ],
+   "look": [
+    1.45,
+    14.11
+   ],
+   "name": "döner koltuk",
+   "pose": [
+    1.45,
+    14.11
+   ],
+   "pose_look": [
+    1.95,
+    16.01
+   ],
+   "id": "swivel_chair_1"
+  },
+  {
+   "item": "music_player",
+   "room": "salon",
+   "box": [
+    1.05,
+    12.2,
+    3.4,
+    12.62
+   ],
+   "stand": [
+    2.25,
+    13.07
+   ],
+   "look": [
+    2.23,
+    12.41
+   ],
+   "name": "müzik çalar",
+   "pose": [
+    2.25,
+    13.07
+   ],
+   "pose_look": [
+    2.23,
+    12.41
+   ],
+   "id": "music_player_1"
+  },
+  {
+   "item": "glass_wall",
+   "room": "salon",
+   "box": [
+    0,
+    13.06,
+    0.05,
+    18.86
+   ],
+   "stand": [
+    0.5,
+    16.76
+   ],
+   "look": [
+    0.03,
+    15.96
+   ],
+   "name": "cam duvar",
+   "pose": [
+    0.5,
+    16.76
+   ],
+   "pose_look": [
+    0.03,
+    15.96
+   ],
+   "id": "glass_wall_1"
+  },
+  {
+   "item": "plant_wall",
+   "room": "salon",
+   "box": [
+    6.6,
+    20.78,
+    9.1,
+    21.14
+   ],
+   "stand": [
+    7.85,
+    20.33
+   ],
+   "look": [
+    7.85,
+    20.96
+   ],
+   "name": "bitki duvarı",
+   "pose": [
+    7.85,
+    20.33
+   ],
+   "pose_look": [
+    7.85,
+    20.96
+   ],
+   "id": "plant_wall_1"
+  },
+  {
+   "item": "bookshelf",
+   "room": "salon",
+   "box": [
+    1.8,
+    20.71,
+    4.7,
+    21.13
+   ],
+   "stand": [
+    3.4,
+    20.26
+   ],
+   "look": [
+    3.25,
+    20.92
+   ],
+   "name": "kitaplık",
+   "pose": [
+    3.4,
+    20.26
+   ],
+   "pose_look": [
+    3.25,
+    20.92
+   ],
+   "id": "bookshelf_1"
+  },
+  {
+   "item": "armchair",
+   "room": "salon",
+   "box": [
+    0.4,
+    19.56,
+    1.55,
+    20.66
+   ],
+   "stand": [
+    1.1,
+    19.11
+   ],
+   "look": [
+    0.98,
+    20.11
+   ],
+   "name": "tekli koltuk",
+   "pose": [
+    1,
+    20.11
+   ],
+   "pose_look": [
+    1.2,
+    18.11
+   ],
+   "id": "armchair_1"
+  },
+  {
+   "item": "bed",
+   "room": "yatak",
+   "box": [
+    3.1,
+    29.09,
+    5,
+    31.29
+   ],
+   "stand": [
+    5.45,
+    29.82
+   ],
+   "look": [
+    4.05,
+    30.19
+   ],
+   "name": "yatak",
+   "pose": [
+    4.05,
+    30.12
+   ],
+   "pose_look": [
+    4.05,
+    27.82
+   ],
+   "id": "bed_1"
+  },
+  {
+   "item": "cryo_pod",
+   "room": "yatak",
+   "box": [
+    6.78,
+    29.05,
+    8.02,
+    30.29
+   ],
+   "stand": [
+    7.4,
+    28.57
+   ],
+   "look": [
+    7.4,
+    29.67
+   ],
+   "name": "kriyo kapsülü",
+   "pose": [
+    7.4,
+    29.67
+   ],
+   "pose_look": [
+    7.4,
+    27.47
+   ],
+   "id": "cryo_pod_1"
+  },
+  {
+   "item": "wardrobe",
+   "room": "yatak",
+   "box": [
+    6.55,
+    24.35,
+    8.7,
+    24.95
+   ],
+   "stand": [
+    7.65,
+    25.42
+   ],
+   "look": [
+    7.62,
+    24.65
+   ],
+   "name": "gardırop",
+   "pose": [
+    7.65,
+    25.42
+   ],
+   "pose_look": [
+    7.62,
+    24.65
+   ],
+   "id": "wardrobe_1"
+  },
+  {
+   "item": "mirror",
+   "room": "yatak",
+   "box": [
+    8.76,
+    25.52,
+    8.88,
+    26.47
+   ],
+   "stand": [
+    8.2,
+    26.02
+   ],
+   "look": [
+    8.82,
+    25.99
+   ],
+   "name": "boy aynası",
+   "pose": [
+    8.2,
+    26.02
+   ],
+   "pose_look": [
+    8.82,
+    25.99
+   ],
+   "id": "mirror_1"
+  },
+  {
+   "item": "aquarium",
+   "room": "yatak",
+   "box": [
+    2.85,
+    24.35,
+    4.45,
+    24.87
+   ],
+   "stand": [
+    3.65,
+    25.32
+   ],
+   "look": [
+    3.65,
+    24.61
+   ],
+   "name": "akvaryum",
+   "pose": [
+    3.65,
+    25.32
+   ],
+   "pose_look": [
+    3.65,
+    24.61
+   ],
+   "id": "aquarium_1"
+  },
+  {
+   "item": "hanging_chair",
+   "room": "yatak",
+   "box": [
+    0.3,
+    28.87,
+    1.3,
+    29.87
+   ],
+   "stand": [
+    1.65,
+    29.37
+   ],
+   "look": [
+    0.8,
+    29.37
+   ],
+   "name": "asılı koltuk",
+   "pose": [
+    0.8,
+    29.37
+   ],
+   "pose_look": [
+    2.5,
+    29.37
+   ],
+   "id": "hanging_chair_1"
+  },
+  {
+   "item": "telescope",
+   "room": "yatak",
+   "box": [
+    0.1,
+    27.57,
+    1.15,
+    28.37
+   ],
+   "stand": [
+    1.5,
+    27.97
+   ],
+   "look": [
+    0.62,
+    27.97
+   ],
+   "name": "teleskop",
+   "pose": [
+    1.5,
+    27.97
+   ],
+   "pose_look": [
+    0.62,
+    27.97
+   ],
+   "id": "telescope_1"
+  },
+  {
+   "item": "wine_corner",
+   "room": "yatak",
+   "box": [
+    0.3,
+    24.35,
+    2.25,
+    24.86
+   ],
+   "stand": [
+    1.3,
+    25.32
+   ],
+   "look": [
+    1.27,
+    24.61
+   ],
+   "name": "şarap köşesi",
+   "pose": [
+    1.3,
+    25.32
+   ],
+   "pose_look": [
+    1.27,
+    24.61
+   ],
+   "alt": {
+    "stand": [
+     1.32,
+     25.57
+    ],
+    "pose": [
+     0.6,
+     26.27
+    ],
+    "look": [
+     -1.0,
+     26.27
+    ]
+   },
+   "id": "wine_corner_1"
+  },
+  {
+   "item": "washbasin",
+   "room": "banyo",
+   "box": [
+    9.35,
+    30.74,
+    11.25,
+    31.29
+   ],
+   "stand": [
+    10.3,
+    30.29
+   ],
+   "look": [
+    10.3,
+    31.02
+   ],
+   "name": "aynalı lavabo",
+   "pose": [
+    10.3,
+    30.29
+   ],
+   "pose_look": [
+    10.3,
+    31.02
+   ],
+   "id": "washbasin_1"
+  },
+  {
+   "item": "shower",
+   "room": "banyo",
+   "box": [
+    11.75,
+    29.81,
+    13.23,
+    31.29
+   ],
+   "stand": [
+    12.3,
+    29.42
+   ],
+   "look": [
+    12.49,
+    30.55
+   ],
+   "name": "duş kabini",
+   "pose": [
+    12.49,
+    30.55
+   ],
+   "pose_look": [
+    12.11,
+    28.29
+   ],
+   "id": "shower_1"
+  },
+  {
+   "item": "toilet",
+   "room": "banyo",
+   "box": [
+    11.65,
+    24.35,
+    13.23,
+    25.94
+   ],
+   "stand": [
+    11.2,
+    25.15
+   ],
+   "look": [
+    12.44,
+    25.15
+   ],
+   "name": "tuvalet kabini",
+   "pose": [
+    12.62,
+    25.12
+   ],
+   "pose_look": [
+    9.78,
+    25.18
+   ],
+   "id": "toilet_1"
+  },
+  {
+   "item": "washing_machine",
+   "room": "banyo",
+   "box": [
+    9.25,
+    24.35,
+    9.93,
+    25.0
+   ],
+   "stand": [
+    9.6,
+    25.45
+   ],
+   "look": [
+    9.59,
+    24.68
+   ],
+   "name": "çamaşır makinesi",
+   "pose": [
+    9.6,
+    25.45
+   ],
+   "pose_look": [
+    9.59,
+    24.68
+   ],
+   "id": "washing_machine_1"
+  },
+  {
+   "item": "pull_up_bar",
+   "room": "spor",
+   "box": [
+    18.67,
+    26.94,
+    19.37,
+    28.7
+   ],
+   "stand": [
+    18.17,
+    27.82
+   ],
+   "look": [
+    19.02,
+    27.82
+   ],
+   "name": "barfiks barı",
+   "pose": [
+    18.72,
+    27.82
+   ],
+   "pose_look": [
+    19.02,
+    27.82
+   ],
+   "id": "pull_up_bar_1"
+  },
+  {
+   "item": "weight_bench",
+   "room": "spor",
+   "box": [
+    13.82,
+    26.62,
+    15.52,
+    28.1
+   ],
+   "stand": [
+    14.67,
+    26.17
+   ],
+   "look": [
+    14.67,
+    27.36
+   ],
+   "name": "ağırlık sehpası",
+   "pose": [
+    14.67,
+    27.32
+   ],
+   "pose_look": [
+    14.67,
+    27.36
+   ],
+   "id": "weight_bench_1"
+  },
+  {
+   "item": "jump_rope",
+   "room": "spor",
+   "box": [
+    16.47,
+    27.77,
+    16.57,
+    27.87
+   ],
+   "stand": [
+    16.52,
+    27.82
+   ],
+   "look": [
+    16.52,
+    28.82
+   ],
+   "name": "ip atlama alanı",
+   "pose": [
+    16.52,
+    27.82
+   ],
+   "pose_look": [
+    16.52,
+    28.82
+   ],
+   "id": "jump_rope_1"
+  },
+  {
+   "item": "punch_bag",
+   "room": "spor",
+   "box": [
+    18.05,
+    25.2,
+    18.59,
+    25.74
+   ],
+   "stand": [
+    17.62,
+    25.47
+   ],
+   "look": [
+    18.32,
+    25.47
+   ],
+   "name": "kum torbası",
+   "pose": [
+    17.62,
+    25.47
+   ],
+   "pose_look": [
+    18.32,
+    25.47
+   ],
+   "id": "punch_bag_1"
+  },
+  {
+   "item": "treadmill",
+   "room": "spor",
+   "box": [
+    16.07,
+    29.52,
+    16.82,
+    30.92
+   ],
+   "stand": [
+    16.44,
+    29.07
+   ],
+   "look": [
+    16.45,
+    30.22
+   ],
+   "name": "koşu bandı",
+   "pose": [
+    16.44,
+    30.22
+   ],
+   "pose_look": [
+    16.44,
+    33.0
+   ],
+   "id": "treadmill_1"
+  },
+  {
+   "item": "orb_cabinet",
+   "room": "kutuphane",
+   "box": [
+    0.55,
+    0.04,
+    3.25,
+    0.59
+   ],
+   "stand": [
+    1.9,
+    1.04
+   ],
+   "look": [
+    1.9,
+    0.32
+   ],
+   "name": "anı küresi dolabı",
+   "pose": [
+    1.9,
+    1.04
+   ],
+   "pose_look": [
+    1.9,
+    0.32
+   ],
+   "id": "orb_cabinet_1"
+  },
+  {
+   "item": "orb_cabinet",
+   "room": "kutuphane",
+   "box": [
+    8.75,
+    0.04,
+    11.45,
+    0.59
+   ],
+   "stand": [
+    10.1,
+    1.04
+   ],
+   "look": [
+    10.1,
+    0.32
+   ],
+   "name": "anı küresi dolabı",
+   "pose": [
+    10.1,
+    1.04
+   ],
+   "pose_look": [
+    10.1,
+    0.32
+   ],
+   "id": "orb_cabinet_2"
+  },
+  {
+   "item": "orb_cabinet",
+   "room": "kutuphane",
+   "box": [
+    0.04,
+    2.75,
+    0.59,
+    5.45
+   ],
+   "stand": [
+    1.04,
+    4.1
+   ],
+   "look": [
+    0.32,
+    4.1
+   ],
+   "name": "anı küresi dolabı",
+   "pose": [
+    1.04,
+    4.1
+   ],
+   "pose_look": [
+    0.32,
+    4.1
+   ],
+   "id": "orb_cabinet_3"
+  },
+  {
+   "item": "orb_cabinet",
+   "room": "kutuphane",
+   "box": [
+    11.41,
+    2.75,
+    11.96,
+    5.45
+   ],
+   "stand": [
+    10.96,
+    4.1
+   ],
+   "look": [
+    11.69,
+    4.1
+   ],
+   "name": "anı küresi dolabı",
+   "pose": [
+    10.96,
+    4.1
+   ],
+   "pose_look": [
+    11.69,
+    4.1
+   ],
+   "id": "orb_cabinet_4"
+  },
+  {
+   "item": "light_table",
+   "room": "kutuphane",
+   "box": [
+    1.95,
+    2.55,
+    3.65,
+    3.45
+   ],
+   "stand": [
+    2.8,
+    3.9
+   ],
+   "look": [
+    2.8,
+    3.0
+   ],
+   "name": "ışıklı masa",
+   "pose": [
+    2.8,
+    3.9
+   ],
+   "pose_look": [
+    2.8,
+    3.0
+   ],
+   "id": "light_table_1"
+  },
+  {
+   "item": "light_table",
+   "room": "kutuphane",
+   "box": [
+    1.95,
+    4.8,
+    3.65,
+    5.7
+   ],
+   "stand": [
+    2.8,
+    6.15
+   ],
+   "look": [
+    2.8,
+    5.25
+   ],
+   "name": "ışıklı masa",
+   "pose": [
+    2.8,
+    6.15
+   ],
+   "pose_look": [
+    2.8,
+    5.25
+   ],
+   "id": "light_table_2"
+  },
+  {
+   "item": "light_table",
+   "room": "kutuphane",
+   "box": [
+    8.35,
+    2.55,
+    10.05,
+    3.45
+   ],
+   "stand": [
+    9.2,
+    3.9
+   ],
+   "look": [
+    9.2,
+    3.0
+   ],
+   "name": "ışıklı masa",
+   "pose": [
+    9.2,
+    3.9
+   ],
+   "pose_look": [
+    9.2,
+    3.0
+   ],
+   "id": "light_table_3"
+  },
+  {
+   "item": "light_table",
+   "room": "kutuphane",
+   "box": [
+    8.35,
+    4.8,
+    10.05,
+    5.7
+   ],
+   "stand": [
+    9.2,
+    6.15
+   ],
+   "look": [
+    9.2,
+    5.25
+   ],
+   "name": "ışıklı masa",
+   "pose": [
+    9.2,
+    6.15
+   ],
+   "pose_look": [
+    9.2,
+    5.25
+   ],
+   "id": "light_table_4"
+  },
+  {
+   "item": "hologram",
+   "room": "kutuphane",
+   "box": [
+    4.52,
+    1.77,
+    5.38,
+    2.63
+   ],
+   "stand": [
+    4.95,
+    3.08
+   ],
+   "look": [
+    4.95,
+    2.2
+   ],
+   "name": "hologram kaidesi",
+   "pose": [
+    4.95,
+    3.08
+   ],
+   "pose_look": [
+    4.95,
+    2.2
+   ],
+   "id": "hologram_1"
+  },
+  {
+   "item": "hologram",
+   "room": "kutuphane",
+   "box": [
+    4.52,
+    5.17,
+    5.38,
+    6.03
+   ],
+   "stand": [
+    4.95,
+    6.48
+   ],
+   "look": [
+    4.95,
+    5.6
+   ],
+   "name": "hologram kaidesi",
+   "pose": [
+    4.95,
+    6.48
+   ],
+   "pose_look": [
+    4.95,
+    5.6
+   ],
+   "id": "hologram_2"
+  },
+  {
+   "item": "hologram",
+   "room": "kutuphane",
+   "box": [
+    6.62,
+    1.77,
+    7.48,
+    2.63
+   ],
+   "stand": [
+    7.05,
+    3.08
+   ],
+   "look": [
+    7.05,
+    2.2
+   ],
+   "name": "hologram kaidesi",
+   "pose": [
+    7.05,
+    3.08
+   ],
+   "pose_look": [
+    7.05,
+    2.2
+   ],
+   "id": "hologram_3"
+  },
+  {
+   "item": "hologram",
+   "room": "kutuphane",
+   "box": [
+    6.62,
+    5.17,
+    7.48,
+    6.03
+   ],
+   "stand": [
+    7.05,
+    6.48
+   ],
+   "look": [
+    7.05,
+    5.6
+   ],
+   "name": "hologram kaidesi",
+   "pose": [
+    7.05,
+    6.48
+   ],
+   "pose_look": [
+    7.05,
+    5.6
+   ],
+   "id": "hologram_4"
+  },
+  {
+   "item": "orb_bench",
+   "room": "kutuphane",
+   "box": [
+    0.75,
+    8.38,
+    2.35,
+    8.96
+   ],
+   "stand": [
+    1.55,
+    7.93
+   ],
+   "look": [
+    1.55,
+    8.67
+   ],
+   "name": "anı küresi tezgâhı",
+   "pose": [
+    1.55,
+    7.93
+   ],
+   "pose_look": [
+    1.55,
+    8.67
+   ],
+   "id": "orb_bench_1"
+  },
+  {
+   "item": "orb_bench",
+   "room": "kutuphane",
+   "box": [
+    3.05,
+    8.38,
+    4.65,
+    8.96
+   ],
+   "stand": [
+    3.85,
+    7.93
+   ],
+   "look": [
+    3.85,
+    8.67
+   ],
+   "name": "anı küresi tezgâhı",
+   "pose": [
+    3.85,
+    7.93
+   ],
+   "pose_look": [
+    3.85,
+    8.67
+   ],
+   "id": "orb_bench_2"
+  },
+  {
+   "item": "orb_bench",
+   "room": "kutuphane",
+   "box": [
+    7.35,
+    8.38,
+    8.95,
+    8.96
+   ],
+   "stand": [
+    8.15,
+    7.93
+   ],
+   "look": [
+    8.15,
+    8.67
+   ],
+   "name": "anı küresi tezgâhı",
+   "pose": [
+    8.15,
+    7.93
+   ],
+   "pose_look": [
+    8.15,
+    8.67
+   ],
+   "id": "orb_bench_3"
+  },
+  {
+   "item": "orb_bench",
+   "room": "kutuphane",
+   "box": [
+    9.65,
+    8.38,
+    11.25,
+    8.96
+   ],
+   "stand": [
+    10.45,
+    7.93
+   ],
+   "look": [
+    10.45,
+    8.67
+   ],
+   "name": "anı küresi tezgâhı",
+   "pose": [
+    10.45,
+    7.93
+   ],
+   "pose_look": [
+    10.45,
+    8.67
+   ],
+   "id": "orb_bench_4"
+  },
+  {
+   "item": "hacker_station",
+   "room": "komuta",
+   "box": [
+    16.87,
+    1.65,
+    19.07,
+    2.55
+   ],
+   "stand": [
+    17.82,
+    3.0
+   ],
+   "look": [
+    17.97,
+    2.1
+   ],
+   "name": "hacker istasyonu",
+   "pose": [
+    17.82,
+    3.0
+   ],
+   "pose_look": [
+    17.97,
+    2.1
+   ],
+   "id": "hacker_station_1"
+  },
+  {
+   "item": "hacker_station",
+   "room": "komuta",
+   "box": [
+    16.87,
+    4.35,
+    19.07,
+    5.25
+   ],
+   "stand": [
+    17.82,
+    5.7
+   ],
+   "look": [
+    17.97,
+    4.8
+   ],
+   "name": "hacker istasyonu",
+   "pose": [
+    17.82,
+    5.7
+   ],
+   "pose_look": [
+    17.97,
+    4.8
+   ],
+   "id": "hacker_station_2"
+  },
+  {
+   "item": "hacker_station",
+   "room": "komuta",
+   "box": [
+    21.07,
+    1.65,
+    23.27,
+    2.55
+   ],
+   "stand": [
+    22.02,
+    3.0
+   ],
+   "look": [
+    22.17,
+    2.1
+   ],
+   "name": "hacker istasyonu",
+   "pose": [
+    22.02,
+    3.0
+   ],
+   "pose_look": [
+    22.17,
+    2.1
+   ],
+   "id": "hacker_station_3"
+  },
+  {
+   "item": "hacker_station",
+   "room": "komuta",
+   "box": [
+    21.07,
+    4.35,
+    23.27,
+    5.25
+   ],
+   "stand": [
+    22.02,
+    5.7
+   ],
+   "look": [
+    22.17,
+    4.8
+   ],
+   "name": "hacker istasyonu",
+   "pose": [
+    22.02,
+    5.7
+   ],
+   "pose_look": [
+    22.17,
+    4.8
+   ],
+   "id": "hacker_station_4"
+  },
+  {
+   "item": "plasma_core",
+   "room": "komuta",
+   "box": [
+    25.92,
+    1.05,
+    26.92,
+    2.05
+   ],
+   "stand": [
+    26.42,
+    2.5
+   ],
+   "look": [
+    26.42,
+    1.55
+   ],
+   "name": "plazma çekirdeği",
+   "pose": [
+    26.42,
+    2.5
+   ],
+   "pose_look": [
+    26.42,
+    1.55
+   ],
+   "id": "plasma_core_1"
+  },
+  {
+   "item": "plasma_core",
+   "room": "komuta",
+   "box": [
+    25.92,
+    4.05,
+    26.92,
+    5.05
+   ],
+   "stand": [
+    26.42,
+    5.5
+   ],
+   "look": [
+    26.42,
+    4.55
+   ],
+   "name": "plazma çekirdeği",
+   "pose": [
+    26.42,
+    5.5
+   ],
+   "pose_look": [
+    26.42,
+    4.55
+   ],
+   "id": "plasma_core_2"
+  },
+  {
+   "item": "plasma_core",
+   "room": "komuta",
+   "box": [
+    27.42,
+    1.05,
+    28.42,
+    2.05
+   ],
+   "stand": [
+    27.92,
+    2.5
+   ],
+   "look": [
+    27.92,
+    1.55
+   ],
+   "name": "plazma çekirdeği",
+   "pose": [
+    27.92,
+    2.5
+   ],
+   "pose_look": [
+    27.92,
+    1.55
+   ],
+   "id": "plasma_core_3"
+  },
+  {
+   "item": "plasma_core",
+   "room": "komuta",
+   "box": [
+    27.42,
+    4.05,
+    28.42,
+    5.05
+   ],
+   "stand": [
+    27.92,
+    5.5
+   ],
+   "look": [
+    27.92,
+    4.55
+   ],
+   "name": "plazma çekirdeği",
+   "pose": [
+    27.92,
+    5.5
+   ],
+   "pose_look": [
+    27.92,
+    4.55
+   ],
+   "id": "plasma_core_4"
+  },
+  {
+   "item": "kanban",
+   "room": "komuta",
+   "box": [
+    14.9,
+    3.7,
+    15.12,
+    5.5
+   ],
+   "stand": [
+    15.57,
+    4.6
+   ],
+   "look": [
+    15.01,
+    4.6
+   ],
+   "name": "kanban panosu",
+   "pose": [
+    15.57,
+    4.6
+   ],
+   "pose_look": [
+    15.01,
+    4.6
+   ],
+   "id": "kanban_1"
+  },
+  {
+   "item": "kanban",
+   "room": "komuta",
+   "box": [
+    14.9,
+    5.95,
+    15.12,
+    7.75
+   ],
+   "stand": [
+    15.57,
+    6.85
+   ],
+   "look": [
+    15.01,
+    6.85
+   ],
+   "name": "kanban panosu",
+   "pose": [
+    15.57,
+    6.85
+   ],
+   "pose_look": [
+    15.01,
+    6.85
+   ],
+   "id": "kanban_2"
+  },
+  {
+   "item": "kanban",
+   "room": "komuta",
+   "box": [
+    15.77,
+    8.75,
+    17.57,
+    8.97
+   ],
+   "stand": [
+    16.67,
+    8.3
+   ],
+   "look": [
+    16.67,
+    8.86
+   ],
+   "name": "kanban panosu",
+   "pose": [
+    16.67,
+    8.3
+   ],
+   "pose_look": [
+    16.67,
+    8.86
+   ],
+   "id": "kanban_3"
+  },
+  {
+   "item": "kanban",
+   "room": "komuta",
+   "box": [
+    18.07,
+    8.75,
+    19.87,
+    8.97
+   ],
+   "stand": [
+    18.97,
+    8.3
+   ],
+   "look": [
+    18.97,
+    8.86
+   ],
+   "name": "kanban panosu",
+   "pose": [
+    18.97,
+    8.3
+   ],
+   "pose_look": [
+    18.97,
+    8.86
+   ],
+   "id": "kanban_4"
+  },
+  {
+   "item": "switch_panel",
+   "room": "komuta",
+   "box": [
+    23.42,
+    8.6,
+    24.37,
+    8.97
+   ],
+   "stand": [
+    23.89,
+    8.15
+   ],
+   "look": [
+    23.9,
+    8.79
+   ],
+   "name": "zamanlayıcı şalter panosu",
+   "pose": [
+    23.89,
+    8.15
+   ],
+   "pose_look": [
+    23.9,
+    8.79
+   ],
+   "id": "switch_panel_1"
+  },
+  {
+   "item": "switch_panel",
+   "room": "komuta",
+   "box": [
+    24.82,
+    8.6,
+    25.77,
+    8.97
+   ],
+   "stand": [
+    25.29,
+    8.15
+   ],
+   "look": [
+    25.3,
+    8.79
+   ],
+   "name": "zamanlayıcı şalter panosu",
+   "pose": [
+    25.29,
+    8.15
+   ],
+   "pose_look": [
+    25.3,
+    8.79
+   ],
+   "id": "switch_panel_2"
+  },
+  {
+   "item": "switch_panel",
+   "room": "komuta",
+   "box": [
+    26.22,
+    8.6,
+    27.17,
+    8.97
+   ],
+   "stand": [
+    26.69,
+    8.15
+   ],
+   "look": [
+    26.7,
+    8.79
+   ],
+   "name": "zamanlayıcı şalter panosu",
+   "pose": [
+    26.69,
+    8.15
+   ],
+   "pose_look": [
+    26.7,
+    8.79
+   ],
+   "id": "switch_panel_3"
+  },
+  {
+   "item": "switch_panel",
+   "room": "komuta",
+   "box": [
+    27.62,
+    8.6,
+    28.57,
+    8.97
+   ],
+   "stand": [
+    28.09,
+    8.15
+   ],
+   "look": [
+    28.09,
+    8.79
+   ],
+   "name": "zamanlayıcı şalter panosu",
+   "pose": [
+    28.09,
+    8.15
+   ],
+   "pose_look": [
+    28.09,
+    8.79
+   ],
+   "id": "switch_panel_4"
+  },
+  {
+   "item": "typewriter",
+   "room": "atolye",
+   "box": [
+    32.37,
+    0.35,
+    33.81,
+    1.13
+   ],
+   "stand": [
+    33.09,
+    1.58
+   ],
+   "look": [
+    33.09,
+    0.74
+   ],
+   "name": "daktilo",
+   "pose": [
+    33.09,
+    1.58
+   ],
+   "pose_look": [
+    33.09,
+    0.74
+   ],
+   "id": "typewriter_1"
+  },
+  {
+   "item": "typewriter",
+   "room": "atolye",
+   "box": [
+    34.47,
+    0.35,
+    35.91,
+    1.13
+   ],
+   "stand": [
+    35.19,
+    1.58
+   ],
+   "look": [
+    35.19,
+    0.74
+   ],
+   "name": "daktilo",
+   "pose": [
+    35.19,
+    1.58
+   ],
+   "pose_look": [
+    35.19,
+    0.74
+   ],
+   "id": "typewriter_2"
+  },
+  {
+   "item": "typewriter",
+   "room": "atolye",
+   "box": [
+    36.57,
+    0.35,
+    38.01,
+    1.13
+   ],
+   "stand": [
+    37.29,
+    1.58
+   ],
+   "look": [
+    37.29,
+    0.74
+   ],
+   "name": "daktilo",
+   "pose": [
+    37.29,
+    1.58
+   ],
+   "pose_look": [
+    37.29,
+    0.74
+   ],
+   "id": "typewriter_3"
+  },
+  {
+   "item": "typewriter",
+   "room": "atolye",
+   "box": [
+    38.67,
+    0.35,
+    40.11,
+    1.13
+   ],
+   "stand": [
+    39.39,
+    1.58
+   ],
+   "look": [
+    39.39,
+    0.74
+   ],
+   "name": "daktilo",
+   "pose": [
+    39.39,
+    1.58
+   ],
+   "pose_look": [
+    39.39,
+    0.74
+   ],
+   "id": "typewriter_4"
+  },
+  {
+   "item": "drawing_table",
+   "room": "atolye",
+   "box": [
+    32.84,
+    3.75,
+    34.64,
+    4.85
+   ],
+   "stand": [
+    33.74,
+    5.3
+   ],
+   "look": [
+    33.74,
+    4.3
+   ],
+   "name": "eğimli çizim masası",
+   "pose": [
+    33.74,
+    5.3
+   ],
+   "pose_look": [
+    33.74,
+    4.3
+   ],
+   "id": "drawing_table_1"
+  },
+  {
+   "item": "drawing_table",
+   "room": "atolye",
+   "box": [
+    32.84,
+    6.35,
+    34.64,
+    7.45
+   ],
+   "stand": [
+    33.74,
+    7.9
+   ],
+   "look": [
+    33.74,
+    6.9
+   ],
+   "name": "eğimli çizim masası",
+   "pose": [
+    33.74,
+    7.9
+   ],
+   "pose_look": [
+    33.74,
+    6.9
+   ],
+   "id": "drawing_table_2"
+  },
+  {
+   "item": "drawing_table",
+   "room": "atolye",
+   "box": [
+    37.44,
+    3.75,
+    39.24,
+    4.85
+   ],
+   "stand": [
+    38.34,
+    5.3
+   ],
+   "look": [
+    38.34,
+    4.3
+   ],
+   "name": "eğimli çizim masası",
+   "pose": [
+    38.34,
+    5.3
+   ],
+   "pose_look": [
+    38.34,
+    4.3
+   ],
+   "id": "drawing_table_3"
+  },
+  {
+   "item": "drawing_table",
+   "room": "atolye",
+   "box": [
+    37.44,
+    6.35,
+    39.24,
+    7.45
+   ],
+   "stand": [
+    38.34,
+    7.9
+   ],
+   "look": [
+    38.34,
+    6.9
+   ],
+   "name": "eğimli çizim masası",
+   "pose": [
+    38.34,
+    7.9
+   ],
+   "pose_look": [
+    38.34,
+    6.9
+   ],
+   "id": "drawing_table_4"
+  },
+  {
+   "item": "synthesizer",
+   "room": "atolye",
+   "box": [
+    41.69,
+    0.04,
+    43.29,
+    0.54
+   ],
+   "stand": [
+    42.49,
+    1
+   ],
+   "look": [
+    42.49,
+    0.29
+   ],
+   "name": "synthesizer ve mikrofon",
+   "pose": [
+    42.49,
+    1
+   ],
+   "pose_look": [
+    42.49,
+    0.29
+   ],
+   "id": "synthesizer_1"
+  },
+  {
+   "item": "synthesizer",
+   "room": "atolye",
+   "box": [
+    41.69,
+    4.46,
+    43.29,
+    4.96
+   ],
+   "stand": [
+    42.49,
+    4
+   ],
+   "look": [
+    42.49,
+    4.71
+   ],
+   "name": "synthesizer ve mikrofon",
+   "pose": [
+    42.49,
+    4
+   ],
+   "pose_look": [
+    42.49,
+    4.71
+   ],
+   "id": "synthesizer_2"
+  },
+  {
+   "item": "synthesizer",
+   "room": "atolye",
+   "box": [
+    43.79,
+    0.04,
+    45.39,
+    0.54
+   ],
+   "stand": [
+    44.59,
+    1
+   ],
+   "look": [
+    44.59,
+    0.29
+   ],
+   "name": "synthesizer ve mikrofon",
+   "pose": [
+    44.59,
+    1
+   ],
+   "pose_look": [
+    44.59,
+    0.29
+   ],
+   "id": "synthesizer_3"
+  },
+  {
+   "item": "synthesizer",
+   "room": "atolye",
+   "box": [
+    43.79,
+    4.46,
+    45.39,
+    4.96
+   ],
+   "stand": [
+    44.59,
+    4
+   ],
+   "look": [
+    44.59,
+    4.71
+   ],
+   "name": "synthesizer ve mikrofon",
+   "pose": [
+    44.59,
+    4
+   ],
+   "pose_look": [
+    44.59,
+    4.71
+   ],
+   "id": "synthesizer_4"
+  },
+  {
+   "item": "whiteboard",
+   "room": "atolye",
+   "box": [
+    41.59,
+    5.17,
+    43.39,
+    5.37
+   ],
+   "stand": [
+    42.49,
+    5.85
+   ],
+   "look": [
+    42.49,
+    5.27
+   ],
+   "name": "beyaz tahta",
+   "pose": [
+    42.49,
+    5.85
+   ],
+   "pose_look": [
+    42.49,
+    5.27
+   ],
+   "id": "whiteboard_1"
+  },
+  {
+   "item": "whiteboard",
+   "room": "atolye",
+   "box": [
+    41.59,
+    8.76,
+    43.39,
+    8.96
+   ],
+   "stand": [
+    42.49,
+    8.3
+   ],
+   "look": [
+    42.49,
+    8.86
+   ],
+   "name": "beyaz tahta",
+   "pose": [
+    42.49,
+    8.3
+   ],
+   "pose_look": [
+    42.49,
+    8.86
+   ],
+   "id": "whiteboard_2"
+  },
+  {
+   "item": "whiteboard",
+   "room": "atolye",
+   "box": [
+    43.69,
+    5.17,
+    45.49,
+    5.37
+   ],
+   "stand": [
+    44.59,
+    5.85
+   ],
+   "look": [
+    44.59,
+    5.27
+   ],
+   "name": "beyaz tahta",
+   "pose": [
+    44.59,
+    5.85
+   ],
+   "pose_look": [
+    44.59,
+    5.27
+   ],
+   "id": "whiteboard_3"
+  },
+  {
+   "item": "whiteboard",
+   "room": "atolye",
+   "box": [
+    43.69,
+    8.76,
+    45.49,
+    8.96
+   ],
+   "stand": [
+    44.59,
+    8.3
+   ],
+   "look": [
+    44.59,
+    8.86
+   ],
+   "name": "beyaz tahta",
+   "pose": [
+    44.59,
+    8.3
+   ],
+   "pose_look": [
+    44.59,
+    8.86
+   ],
+   "id": "whiteboard_4"
+  },
+  {
+   "item": "robot_station",
+   "room": "robot",
+   "box": [
+    16.42,
+    16.01,
+    17.12,
+    17.31
+   ],
+   "stand": [
+    15.87,
+    16.66
+   ],
+   "look": [
+    16.77,
+    16.66
+   ],
+   "name": "robot istasyonu",
+   "pose": [
+    15.87,
+    16.66
+   ],
+   "pose_look": [
+    16.77,
+    16.66
+   ],
+   "id": "robot_station_1"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    18.44,
+    12.2,
+    20.0,
+    13.7
+   ],
+   "stand": [
+    19.22,
+    13.08
+   ],
+   "look": [
+    19.22,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    19.22,
+    13.08
+   ],
+   "pose_look": [
+    19.22,
+    16.66
+   ],
+   "id": "robot_bay_1"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    20.39,
+    12.2,
+    21.95,
+    13.7
+   ],
+   "stand": [
+    21.17,
+    13.08
+   ],
+   "look": [
+    21.17,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    21.17,
+    13.08
+   ],
+   "pose_look": [
+    21.17,
+    16.66
+   ],
+   "id": "robot_bay_2"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    22.34,
+    12.2,
+    23.9,
+    13.7
+   ],
+   "stand": [
+    23.12,
+    13.08
+   ],
+   "look": [
+    23.12,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    23.12,
+    13.08
+   ],
+   "pose_look": [
+    23.12,
+    16.66
+   ],
+   "id": "robot_bay_3"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    24.29,
+    12.2,
+    25.85,
+    13.7
+   ],
+   "stand": [
+    25.07,
+    13.08
+   ],
+   "look": [
+    25.07,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    25.07,
+    13.08
+   ],
+   "pose_look": [
+    25.07,
+    16.66
+   ],
+   "id": "robot_bay_4"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    26.24,
+    12.2,
+    27.8,
+    13.7
+   ],
+   "stand": [
+    27.02,
+    13.08
+   ],
+   "look": [
+    27.02,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    27.02,
+    13.08
+   ],
+   "pose_look": [
+    27.02,
+    16.66
+   ],
+   "id": "robot_bay_5"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    18.44,
+    19.62,
+    20.0,
+    21.12
+   ],
+   "stand": [
+    19.22,
+    20.24
+   ],
+   "look": [
+    19.22,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    19.22,
+    20.24
+   ],
+   "pose_look": [
+    19.22,
+    16.66
+   ],
+   "id": "robot_bay_6"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    20.39,
+    19.62,
+    21.95,
+    21.12
+   ],
+   "stand": [
+    21.17,
+    20.24
+   ],
+   "look": [
+    21.17,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    21.17,
+    20.24
+   ],
+   "pose_look": [
+    21.17,
+    16.66
+   ],
+   "id": "robot_bay_7"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    22.34,
+    19.62,
+    23.9,
+    21.12
+   ],
+   "stand": [
+    23.12,
+    20.24
+   ],
+   "look": [
+    23.12,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    23.12,
+    20.24
+   ],
+   "pose_look": [
+    23.12,
+    16.66
+   ],
+   "id": "robot_bay_8"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    24.29,
+    19.62,
+    25.85,
+    21.12
+   ],
+   "stand": [
+    25.07,
+    20.24
+   ],
+   "look": [
+    25.07,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    25.07,
+    20.24
+   ],
+   "pose_look": [
+    25.07,
+    16.66
+   ],
+   "id": "robot_bay_9"
+  },
+  {
+   "item": "robot_bay",
+   "room": "robot",
+   "box": [
+    26.24,
+    19.62,
+    27.8,
+    21.12
+   ],
+   "stand": [
+    27.02,
+    20.24
+   ],
+   "look": [
+    27.02,
+    16.66
+   ],
+   "name": "robot yuvası",
+   "pose": [
+    27.02,
+    20.24
+   ],
+   "pose_look": [
+    27.02,
+    16.66
+   ],
+   "id": "robot_bay_10"
+  },
+  {
+   "item": "mail_tube",
+   "room": "inceleme",
+   "box": [
+    31.78,
+    12.86,
+    32.4,
+    13.86
+   ],
+   "stand": [
+    32.86,
+    13.36
+   ],
+   "look": [
+    32.09,
+    13.36
+   ],
+   "name": "posta borusu",
+   "pose": [
+    32.86,
+    13.36
+   ],
+   "pose_look": [
+    32.09,
+    13.36
+   ],
+   "id": "mail_tube_1"
+  },
+  {
+   "item": "mail_tube",
+   "room": "inceleme",
+   "box": [
+    31.78,
+    14.66,
+    32.4,
+    15.66
+   ],
+   "stand": [
+    32.86,
+    15.16
+   ],
+   "look": [
+    32.09,
+    15.16
+   ],
+   "name": "posta borusu",
+   "pose": [
+    32.86,
+    15.16
+   ],
+   "pose_look": [
+    32.09,
+    15.16
+   ],
+   "id": "mail_tube_2"
+  },
+  {
+   "item": "mail_tube",
+   "room": "inceleme",
+   "box": [
+    31.78,
+    16.46,
+    32.4,
+    17.46
+   ],
+   "stand": [
+    32.86,
+    16.96
+   ],
+   "look": [
+    32.09,
+    16.96
+   ],
+   "name": "posta borusu",
+   "pose": [
+    32.86,
+    16.96
+   ],
+   "pose_look": [
+    32.09,
+    16.96
+   ],
+   "id": "mail_tube_3"
+  },
+  {
+   "item": "mail_tube",
+   "room": "inceleme",
+   "box": [
+    31.78,
+    18.26,
+    32.4,
+    19.26
+   ],
+   "stand": [
+    32.86,
+    18.76
+   ],
+   "look": [
+    32.09,
+    18.76
+   ],
+   "name": "posta borusu",
+   "pose": [
+    32.86,
+    18.76
+   ],
+   "pose_look": [
+    32.09,
+    18.76
+   ],
+   "id": "mail_tube_4"
+  },
+  {
+   "item": "magnet_board",
+   "room": "inceleme",
+   "box": [
+    36.24,
+    12.19,
+    38.19,
+    12.41
+   ],
+   "stand": [
+    37.21,
+    12.91
+   ],
+   "look": [
+    37.22,
+    12.3
+   ],
+   "name": "mıknatıslı pano",
+   "pose": [
+    37.21,
+    12.91
+   ],
+   "pose_look": [
+    37.22,
+    12.3
+   ],
+   "id": "magnet_board_1"
+  },
+  {
+   "item": "magnet_board",
+   "room": "inceleme",
+   "box": [
+    38.44,
+    12.19,
+    40.39,
+    12.41
+   ],
+   "stand": [
+    39.41,
+    12.91
+   ],
+   "look": [
+    39.41,
+    12.3
+   ],
+   "name": "mıknatıslı pano",
+   "pose": [
+    39.41,
+    12.91
+   ],
+   "pose_look": [
+    39.41,
+    12.3
+   ],
+   "id": "magnet_board_2"
+  },
+  {
+   "item": "magnet_board",
+   "room": "inceleme",
+   "box": [
+    40.64,
+    12.19,
+    42.59,
+    12.41
+   ],
+   "stand": [
+    41.61,
+    12.91
+   ],
+   "look": [
+    41.62,
+    12.3
+   ],
+   "name": "mıknatıslı pano",
+   "pose": [
+    41.61,
+    12.91
+   ],
+   "pose_look": [
+    41.62,
+    12.3
+   ],
+   "id": "magnet_board_3"
+  },
+  {
+   "item": "magnet_board",
+   "room": "inceleme",
+   "box": [
+    42.84,
+    12.19,
+    44.79,
+    12.41
+   ],
+   "stand": [
+    43.81,
+    12.91
+   ],
+   "look": [
+    43.81,
+    12.3
+   ],
+   "name": "mıknatıslı pano",
+   "pose": [
+    43.81,
+    12.91
+   ],
+   "pose_look": [
+    43.81,
+    12.3
+   ],
+   "id": "magnet_board_4"
+  },
+  {
+   "item": "microfilm",
+   "room": "inceleme",
+   "box": [
+    38.19,
+    14.72,
+    39.69,
+    15.52
+   ],
+   "stand": [
+    38.94,
+    14.26
+   ],
+   "look": [
+    38.94,
+    15.12
+   ],
+   "name": "mikrofilm okuyucu",
+   "pose": [
+    38.94,
+    14.26
+   ],
+   "pose_look": [
+    38.94,
+    15.12
+   ],
+   "id": "microfilm_1"
+  },
+  {
+   "item": "microfilm",
+   "room": "inceleme",
+   "box": [
+    38.19,
+    15.56,
+    39.69,
+    16.36
+   ],
+   "stand": [
+    38.94,
+    16.82
+   ],
+   "look": [
+    38.94,
+    15.96
+   ],
+   "name": "mikrofilm okuyucu",
+   "pose": [
+    38.94,
+    16.82
+   ],
+   "pose_look": [
+    38.94,
+    15.96
+   ],
+   "id": "microfilm_2"
+  },
+  {
+   "item": "microfilm",
+   "room": "inceleme",
+   "box": [
+    41.89,
+    14.72,
+    43.39,
+    15.52
+   ],
+   "stand": [
+    42.64,
+    14.26
+   ],
+   "look": [
+    42.64,
+    15.12
+   ],
+   "name": "mikrofilm okuyucu",
+   "pose": [
+    42.64,
+    14.26
+   ],
+   "pose_look": [
+    42.64,
+    15.12
+   ],
+   "id": "microfilm_3"
+  },
+  {
+   "item": "microfilm",
+   "room": "inceleme",
+   "box": [
+    41.89,
+    15.56,
+    43.39,
+    16.36
+   ],
+   "stand": [
+    42.64,
+    16.82
+   ],
+   "look": [
+    42.64,
+    15.96
+   ],
+   "name": "mikrofilm okuyucu",
+   "pose": [
+    42.64,
+    16.82
+   ],
+   "pose_look": [
+    42.64,
+    15.96
+   ],
+   "id": "microfilm_4"
+  },
+  {
+   "item": "editing_desk",
+   "room": "inceleme",
+   "box": [
+    37.69,
+    20.3,
+    39.29,
+    21.12
+   ],
+   "stand": [
+    38.49,
+    19.85
+   ],
+   "look": [
+    38.49,
+    20.71
+   ],
+   "name": "kurgu masası",
+   "pose": [
+    38.49,
+    19.85
+   ],
+   "pose_look": [
+    38.49,
+    20.71
+   ],
+   "id": "editing_desk_1"
+  },
+  {
+   "item": "editing_desk",
+   "room": "inceleme",
+   "box": [
+    39.69,
+    20.3,
+    41.29,
+    21.12
+   ],
+   "stand": [
+    40.49,
+    19.85
+   ],
+   "look": [
+    40.49,
+    20.71
+   ],
+   "name": "kurgu masası",
+   "pose": [
+    40.49,
+    19.85
+   ],
+   "pose_look": [
+    40.49,
+    20.71
+   ],
+   "id": "editing_desk_2"
+  },
+  {
+   "item": "editing_desk",
+   "room": "inceleme",
+   "box": [
+    41.69,
+    20.3,
+    43.29,
+    21.12
+   ],
+   "stand": [
+    42.49,
+    19.85
+   ],
+   "look": [
+    42.49,
+    20.71
+   ],
+   "name": "kurgu masası",
+   "pose": [
+    42.49,
+    19.85
+   ],
+   "pose_look": [
+    42.49,
+    20.71
+   ],
+   "id": "editing_desk_3"
+  },
+  {
+   "item": "editing_desk",
+   "room": "inceleme",
+   "box": [
+    43.69,
+    20.3,
+    45.29,
+    21.12
+   ],
+   "stand": [
+    44.49,
+    19.85
+   ],
+   "look": [
+    44.49,
+    20.71
+   ],
+   "name": "kurgu masası",
+   "pose": [
+    44.49,
+    19.85
+   ],
+   "pose_look": [
+    44.49,
+    20.71
+   ],
+   "id": "editing_desk_4"
+  },
+  {
+   "item": "obsidian_table",
+   "room": "gorusme",
+   "box": [
+    20.61,
+    28.5,
+    22.05,
+    29.94
+   ],
+   "stand": [
+    21.33,
+    28.12
+   ],
+   "look": [
+    21.33,
+    29.22
+   ],
+   "name": "obsidyen yuvarlak masa",
+   "pose": [
+    21.33,
+    28.12
+   ],
+   "pose_look": [
+    21.33,
+    29.22
+   ],
+   "id": "obsidian_table_1"
+  },
+  {
+   "item": "obsidian_table",
+   "room": "gorusme",
+   "box": [
+    24.11,
+    28.5,
+    25.55,
+    29.94
+   ],
+   "stand": [
+    24.83,
+    28.12
+   ],
+   "look": [
+    24.83,
+    29.22
+   ],
+   "name": "obsidyen yuvarlak masa",
+   "pose": [
+    24.83,
+    28.12
+   ],
+   "pose_look": [
+    24.83,
+    29.22
+   ],
+   "id": "obsidian_table_2"
+  },
+  {
+   "item": "obsidian_table",
+   "room": "gorusme",
+   "box": [
+    27.61,
+    28.5,
+    29.05,
+    29.94
+   ],
+   "stand": [
+    28.33,
+    28.12
+   ],
+   "look": [
+    28.33,
+    29.22
+   ],
+   "name": "obsidyen yuvarlak masa",
+   "pose": [
+    28.33,
+    28.12
+   ],
+   "pose_look": [
+    28.33,
+    29.22
+   ],
+   "id": "obsidian_table_3"
+  },
+  {
+   "item": "obsidian_table",
+   "room": "gorusme",
+   "box": [
+    31.11,
+    28.5,
+    32.55,
+    29.94
+   ],
+   "stand": [
+    31.83,
+    28.12
+   ],
+   "look": [
+    31.83,
+    29.22
+   ],
+   "name": "obsidyen yuvarlak masa",
+   "pose": [
+    31.83,
+    28.12
+   ],
+   "pose_look": [
+    31.83,
+    29.22
+   ],
+   "id": "obsidian_table_4"
+  },
+  {
+   "item": "scan_cabin",
+   "room": "lab",
+   "box": [
+    35.19,
+    30.18,
+    36.29,
+    31.28
+   ],
+   "stand": [
+    35.74,
+    29.72
+   ],
+   "look": [
+    35.74,
+    30.73
+   ],
+   "name": "tarama kabini",
+   "pose": [
+    35.74,
+    30.73
+   ],
+   "pose_look": [
+    35.74,
+    28.71
+   ],
+   "id": "scan_cabin_1"
+  },
+  {
+   "item": "scan_cabin",
+   "room": "lab",
+   "box": [
+    37.79,
+    30.18,
+    38.89,
+    31.28
+   ],
+   "stand": [
+    38.34,
+    29.72
+   ],
+   "look": [
+    38.34,
+    30.73
+   ],
+   "name": "tarama kabini",
+   "pose": [
+    38.34,
+    30.73
+   ],
+   "pose_look": [
+    38.34,
+    28.71
+   ],
+   "id": "scan_cabin_2"
+  },
+  {
+   "item": "scan_cabin",
+   "room": "lab",
+   "box": [
+    40.39,
+    30.18,
+    41.49,
+    31.28
+   ],
+   "stand": [
+    40.94,
+    29.72
+   ],
+   "look": [
+    40.94,
+    30.73
+   ],
+   "name": "tarama kabini",
+   "pose": [
+    40.94,
+    30.73
+   ],
+   "pose_look": [
+    40.94,
+    28.71
+   ],
+   "id": "scan_cabin_3"
+  },
+  {
+   "item": "scan_cabin",
+   "room": "lab",
+   "box": [
+    42.99,
+    30.18,
+    44.09,
+    31.28
+   ],
+   "stand": [
+    43.54,
+    29.72
+   ],
+   "look": [
+    43.54,
+    30.73
+   ],
+   "name": "tarama kabini",
+   "pose": [
+    43.54,
+    30.73
+   ],
+   "pose_look": [
+    43.54,
+    28.71
+   ],
+   "id": "scan_cabin_4"
+  },
+  {
+   "item": "dna_helix",
+   "room": "lab",
+   "box": [
+    37.59,
+    26.87,
+    38.49,
+    27.77
+   ],
+   "stand": [
+    38.04,
+    26.32
+   ],
+   "look": [
+    38.04,
+    27.32
+   ],
+   "name": "DNA sarmalı",
+   "pose": [
+    38.04,
+    26.32
+   ],
+   "pose_look": [
+    38.04,
+    27.32
+   ],
+   "id": "dna_helix_1"
+  },
+  {
+   "item": "dna_helix",
+   "room": "lab",
+   "box": [
+    39.39,
+    26.87,
+    40.29,
+    27.77
+   ],
+   "stand": [
+    39.84,
+    26.32
+   ],
+   "look": [
+    39.84,
+    27.32
+   ],
+   "name": "DNA sarmalı",
+   "pose": [
+    39.84,
+    26.32
+   ],
+   "pose_look": [
+    39.84,
+    27.32
+   ],
+   "id": "dna_helix_2"
+  },
+  {
+   "item": "dna_helix",
+   "room": "lab",
+   "box": [
+    41.19,
+    26.87,
+    42.09,
+    27.77
+   ],
+   "stand": [
+    41.64,
+    26.32
+   ],
+   "look": [
+    41.64,
+    27.32
+   ],
+   "name": "DNA sarmalı",
+   "pose": [
+    41.64,
+    26.32
+   ],
+   "pose_look": [
+    41.64,
+    27.32
+   ],
+   "id": "dna_helix_3"
+  },
+  {
+   "item": "dna_helix",
+   "room": "lab",
+   "box": [
+    42.99,
+    26.87,
+    43.89,
+    27.77
+   ],
+   "stand": [
+    43.44,
+    26.32
+   ],
+   "look": [
+    43.44,
+    27.32
+   ],
+   "name": "DNA sarmalı",
+   "pose": [
+    43.44,
+    26.32
+   ],
+   "pose_look": [
+    43.44,
+    27.32
+   ],
+   "id": "dna_helix_4"
+  },
+  {
+   "item": "chess_table",
+   "room": "koridor",
+   "box": [
+    0.75,
+    22.4,
+    1.45,
+    23.1
+   ],
+   "stand": [
+    1.1,
+    22.02
+   ],
+   "look": [
+    1.1,
+    22.75
+   ],
+   "name": "satranç masası",
+   "pose": [
+    1.1,
+    22.02
+   ],
+   "pose_look": [
+    1.1,
+    22.75
+   ],
+   "alt": {
+    "stand": [
+     1.1,
+     23.45
+    ],
+    "pose": [
+     1.1,
+     23.45
+    ],
+    "look": [
+     1.1,
+     22.75
+    ]
+   },
+   "id": "chess_table_1"
+  },
+  {
+   "item": "planet_model",
+   "room": "koridor",
+   "box": [
+    43.98,
+    9.96,
+    45.22,
+    11.2
+   ],
+   "stand": [
+    43.55,
+    10.58
+   ],
+   "look": [
+    44.6,
+    10.58
+   ],
+   "name": "gezegen maketi",
+   "pose": [
+    43.55,
+    10.58
+   ],
+   "pose_look": [
+    44.6,
+    10.58
+   ],
+   "id": "planet_model_1"
+  },
+  {
+   "item": "gallery",
+   "room": "koridor",
+   "box": [
+    17.3,
+    21.34,
+    18.7,
+    21.44
+   ],
+   "stand": [
+    18,
+    22
+   ],
+   "look": [
+    18.0,
+    21.39
+   ],
+   "name": "tablo galerisi",
+   "pose": [
+    18,
+    22
+   ],
+   "pose_look": [
+    18.0,
+    21.39
+   ],
+   "id": "gallery_1"
+  },
+  {
+   "item": "gallery",
+   "room": "koridor",
+   "box": [
+    19.05,
+    21.34,
+    20.45,
+    21.44
+   ],
+   "stand": [
+    19.75,
+    22
+   ],
+   "look": [
+    19.75,
+    21.39
+   ],
+   "name": "tablo galerisi",
+   "pose": [
+    19.75,
+    22
+   ],
+   "pose_look": [
+    19.75,
+    21.39
+   ],
+   "id": "gallery_2"
+  },
+  {
+   "item": "gallery",
+   "room": "koridor",
+   "box": [
+    20.65,
+    21.34,
+    22.05,
+    21.44
+   ],
+   "stand": [
+    21.35,
+    22
+   ],
+   "look": [
+    21.35,
+    21.39
+   ],
+   "name": "tablo galerisi",
+   "pose": [
+    21.35,
+    22
+   ],
+   "pose_look": [
+    21.35,
+    21.39
+   ],
+   "id": "gallery_3"
+  },
+  {
+   "item": "gallery",
+   "room": "koridor",
+   "box": [
+    23.75,
+    21.34,
+    25.15,
+    21.44
+   ],
+   "stand": [
+    24.45,
+    22
+   ],
+   "look": [
+    24.45,
+    21.39
+   ],
+   "name": "tablo galerisi",
+   "pose": [
+    24.45,
+    22
+   ],
+   "pose_look": [
+    24.45,
+    21.39
+   ],
+   "id": "gallery_4"
+  },
+  {
+   "item": "garden_bench",
+   "room": "koridor",
+   "box": [
+    11.3,
+    16.15,
+    12.42,
+    17.1
+   ],
+   "stand": [
+    10.85,
+    16.62
+   ],
+   "look": [
+    11.86,
+    16.62
+   ],
+   "name": "iç bahçe bankı",
+   "pose": [
+    11.86,
+    16.62
+   ],
+   "pose_look": [
+    9.84,
+    16.62
+   ],
+   "id": "garden_bench_1"
+  },
+  {
+   "item": "water_wall",
+   "room": "koridor",
+   "box": [
+    19.4,
+    11.6,
+    25,
+    11.98
+   ],
+   "stand": [
+    22.2,
+    11.15
+   ],
+   "look": [
+    22.2,
+    11.79
+   ],
+   "name": "su duvarı",
+   "pose": [
+    22.2,
+    11.15
+   ],
+   "pose_look": [
+    22.2,
+    11.79
+   ],
+   "id": "water_wall_1"
+  },
+  {
+   "item": "showcase",
+   "room": "koridor",
+   "box": [
+    15.6,
+    9.2,
+    17.5,
+    9.65
+   ],
+   "stand": [
+    16.55,
+    10.1
+   ],
+   "look": [
+    16.55,
+    9.43
+   ],
+   "name": "vitrin",
+   "pose": [
+    16.55,
+    10.1
+   ],
+   "pose_look": [
+    16.55,
+    9.43
+   ],
+   "id": "showcase_1"
+  },
+  {
+   "item": "showcase",
+   "room": "koridor",
+   "box": [
+    18.2,
+    9.2,
+    20.1,
+    9.65
+   ],
+   "stand": [
+    19.15,
+    10.1
+   ],
+   "look": [
+    19.15,
+    9.43
+   ],
+   "name": "vitrin",
+   "pose": [
+    19.15,
+    10.1
+   ],
+   "pose_look": [
+    19.15,
+    9.43
+   ],
+   "id": "showcase_2"
+  },
+  {
+   "item": "showcase",
+   "room": "koridor",
+   "box": [
+    31.1,
+    12.9,
+    31.55,
+    14.9
+   ],
+   "stand": [
+    30.65,
+    13.9
+   ],
+   "look": [
+    31.33,
+    13.9
+   ],
+   "name": "vitrin",
+   "pose": [
+    30.65,
+    13.9
+   ],
+   "pose_look": [
+    31.33,
+    13.9
+   ],
+   "id": "showcase_3"
+  },
+  {
+   "item": "showcase",
+   "room": "koridor",
+   "box": [
+    31.1,
+    18.4,
+    31.55,
+    20.4
+   ],
+   "stand": [
+    30.65,
+    19.4
+   ],
+   "look": [
+    31.33,
+    19.4
+   ],
+   "name": "vitrin",
+   "pose": [
+    30.65,
+    19.4
+   ],
+   "pose_look": [
+    31.33,
+    19.4
+   ],
+   "id": "showcase_4"
+  },
+  {
+   "item": "showcase",
+   "room": "koridor",
+   "box": [
+    31.1,
+    2.6,
+    31.55,
+    5.4
+   ],
+   "stand": [
+    30.65,
+    4
+   ],
+   "look": [
+    31.33,
+    4.0
+   ],
+   "name": "vitrin",
+   "pose": [
+    30.65,
+    4
+   ],
+   "pose_look": [
+    31.33,
+    4.0
+   ],
+   "id": "showcase_5"
+  },
+  {
+   "item": "showcase",
+   "room": "koridor",
+   "box": [
+    36,
+    11.53,
+    38.6,
+    11.98
+   ],
+   "stand": [
+    37.3,
+    11.08
+   ],
+   "look": [
+    37.3,
+    11.75
+   ],
+   "name": "vitrin",
+   "pose": [
+    37.3,
+    11.08
+   ],
+   "pose_look": [
+    37.3,
+    11.75
+   ],
+   "id": "showcase_6"
+  },
+  {
+   "item": "showcase",
+   "room": "koridor",
+   "box": [
+    40.3,
+    21.36,
+    42.7,
+    21.81
+   ],
+   "stand": [
+    41.5,
+    22.26
+   ],
+   "look": [
+    41.5,
+    21.59
+   ],
+   "name": "vitrin",
+   "pose": [
+    41.5,
+    22.26
+   ],
+   "pose_look": [
+    41.5,
+    21.59
+   ],
+   "id": "showcase_7"
+  },
+  {
+   "item": "sculpture",
+   "room": "koridor",
+   "box": [
+    44.1,
+    22.3,
+    45,
+    23.2
+   ],
+   "stand": [
+    43.65,
+    22.75
+   ],
+   "look": [
+    44.55,
+    22.75
+   ],
+   "name": "heykel",
+   "pose": [
+    43.65,
+    22.75
+   ],
+   "pose_look": [
+    44.55,
+    22.75
+   ],
+   "id": "sculpture_1"
+  },
+  {
+   "item": "window_seat",
+   "room": "koridor",
+   "box": [
+    0.35,
+    10.22,
+    1.15,
+    11.02
+   ],
+   "stand": [
+    0.85,
+    11.45
+   ],
+   "look": [
+    0.75,
+    10.62
+   ],
+   "name": "seyir koltuğu",
+   "pose": [
+    0.75,
+    10.62
+   ],
+   "pose_look": [
+    -1.0,
+    10.62
+   ],
+   "id": "window_seat_1"
+  },
+  {
+   "item": "window_seat",
+   "room": "koridor",
+   "box": [
+    29.2,
+    0.35,
+    30,
+    1.15
+   ],
+   "stand": [
+    29.9,
+    1.6
+   ],
+   "look": [
+    29.6,
+    0.75
+   ],
+   "name": "seyir koltuğu",
+   "pose": [
+    29.6,
+    0.75
+   ],
+   "pose_look": [
+    29.6,
+    -1.0
+   ],
+   "id": "window_seat_2"
+  },
+  {
+   "item": "window_seat",
+   "room": "koridor",
+   "box": [
+    30.6,
+    0.35,
+    31.4,
+    1.15
+   ],
+   "stand": [
+    30.7,
+    1.6
+   ],
+   "look": [
+    31.0,
+    0.75
+   ],
+   "name": "seyir koltuğu",
+   "pose": [
+    31.0,
+    0.75
+   ],
+   "pose_look": [
+    31.0,
+    -1.0
+   ],
+   "id": "window_seat_3"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    1.95,
+    11.56,
+    3.5,
+    11.98
+   ],
+   "stand": [
+    2.72,
+    11.12
+   ],
+   "look": [
+    2.73,
+    11.77
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    2.73,
+    11.77
+   ],
+   "pose_look": [
+    2.71,
+    10.47
+   ],
+   "id": "bench_1"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    8.9,
+    9.22,
+    10.8,
+    9.64
+   ],
+   "stand": [
+    9.85,
+    10.08
+   ],
+   "look": [
+    9.85,
+    9.43
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    9.85,
+    9.43
+   ],
+   "pose_look": [
+    9.85,
+    10.73
+   ],
+   "id": "bench_2"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    36.2,
+    9.22,
+    38.2,
+    9.64
+   ],
+   "stand": [
+    37.2,
+    10.08
+   ],
+   "look": [
+    37.2,
+    9.43
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    37.2,
+    9.43
+   ],
+   "pose_look": [
+    37.2,
+    10.73
+   ],
+   "id": "bench_3"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    8.2,
+    23.7,
+    10.1,
+    24.12
+   ],
+   "stand": [
+    9.15,
+    23.25
+   ],
+   "look": [
+    9.15,
+    23.91
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    9.15,
+    23.91
+   ],
+   "pose_look": [
+    9.15,
+    22.59
+   ],
+   "id": "bench_4"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    21.7,
+    23.7,
+    23.7,
+    24.12
+   ],
+   "stand": [
+    22.7,
+    23.25
+   ],
+   "look": [
+    22.7,
+    23.91
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    22.7,
+    23.91
+   ],
+   "pose_look": [
+    22.7,
+    22.59
+   ],
+   "id": "bench_5"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    41.8,
+    23.7,
+    43.8,
+    24.12
+   ],
+   "stand": [
+    42.8,
+    23.25
+   ],
+   "look": [
+    42.8,
+    23.91
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    42.8,
+    23.91
+   ],
+   "pose_look": [
+    42.8,
+    22.59
+   ],
+   "id": "bench_6"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    12.65,
+    0.12,
+    14.25,
+    0.54
+   ],
+   "stand": [
+    13.45,
+    0.99
+   ],
+   "look": [
+    13.45,
+    0.33
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    13.45,
+    0.33
+   ],
+   "pose_look": [
+    13.45,
+    1.65
+   ],
+   "id": "bench_7"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    12.2,
+    7.3,
+    12.62,
+    8.6
+   ],
+   "stand": [
+    13.07,
+    7.95
+   ],
+   "look": [
+    12.41,
+    7.95
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    12.41,
+    7.95
+   ],
+   "pose_look": [
+    13.73,
+    7.95
+   ],
+   "id": "bench_8"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    1.6,
+    23.7,
+    3.5,
+    24.12
+   ],
+   "stand": [
+    2.55,
+    23.25
+   ],
+   "look": [
+    2.55,
+    23.91
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    2.55,
+    23.91
+   ],
+   "pose_look": [
+    2.55,
+    22.59
+   ],
+   "id": "bench_9"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    29.2,
+    23.35,
+    30,
+    24.1
+   ],
+   "stand": [
+    29.6,
+    22.95
+   ],
+   "look": [
+    29.6,
+    23.73
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    29.6,
+    23.73
+   ],
+   "pose_look": [
+    29.6,
+    22.17
+   ],
+   "id": "bench_10"
+  },
+  {
+   "item": "bench",
+   "room": "koridor",
+   "box": [
+    30.9,
+    23.35,
+    31.7,
+    24.1
+   ],
+   "stand": [
+    31.3,
+    22.95
+   ],
+   "look": [
+    31.3,
+    23.73
+   ],
+   "name": "koridor bankı",
+   "pose": [
+    31.3,
+    23.73
+   ],
+   "pose_look": [
+    31.3,
+    22.17
+   ],
+   "id": "bench_11"
+  },
+  {
+   "item": "console",
+   "room": "koridor",
+   "box": [
+    1.3,
+    9.2,
+    3.3,
+    9.6
+   ],
+   "stand": [
+    2.3,
+    10.05
+   ],
+   "look": [
+    2.3,
+    9.4
+   ],
+   "name": "konsol",
+   "pose": [
+    2.3,
+    10.05
+   ],
+   "pose_look": [
+    2.3,
+    9.4
+   ],
+   "id": "console_1"
+  },
+  {
+   "item": "console",
+   "room": "koridor",
+   "box": [
+    32.4,
+    9.2,
+    34.4,
+    9.6
+   ],
+   "stand": [
+    33.4,
+    10.05
+   ],
+   "look": [
+    33.4,
+    9.4
+   ],
+   "name": "konsol",
+   "pose": [
+    33.4,
+    10.05
+   ],
+   "pose_look": [
+    33.4,
+    9.4
+   ],
+   "id": "console_2"
+  },
+  {
+   "item": "console",
+   "room": "koridor",
+   "box": [
+    1.2,
+    21.36,
+    3.1,
+    21.76
+   ],
+   "stand": [
+    2.6,
+    22.21
+   ],
+   "look": [
+    2.15,
+    21.56
+   ],
+   "name": "konsol",
+   "pose": [
+    2.6,
+    22.21
+   ],
+   "pose_look": [
+    2.15,
+    21.56
+   ],
+   "id": "console_3"
+  },
+  {
+   "item": "console",
+   "room": "koridor",
+   "box": [
+    12.4,
+    23.72,
+    14.4,
+    24.12
+   ],
+   "stand": [
+    13.4,
+    23.27
+   ],
+   "look": [
+    13.4,
+    23.92
+   ],
+   "name": "konsol",
+   "pose": [
+    13.4,
+    23.27
+   ],
+   "pose_look": [
+    13.4,
+    23.92
+   ],
+   "id": "console_4"
+  },
+  {
+   "item": "console",
+   "room": "koridor",
+   "box": [
+    34.6,
+    23.72,
+    36.6,
+    24.12
+   ],
+   "stand": [
+    35.6,
+    23.27
+   ],
+   "look": [
+    35.6,
+    23.92
+   ],
+   "name": "konsol",
+   "pose": [
+    35.6,
+    23.27
+   ],
+   "pose_look": [
+    35.6,
+    23.92
+   ],
+   "id": "console_5"
+  },
+  {
+   "item": "planter",
+   "room": "koridor",
+   "box": [
+    5.4,
+    11.58,
+    9.2,
+    11.98
+   ],
+   "stand": [
+    7.3,
+    11.13
+   ],
+   "look": [
+    7.3,
+    11.78
+   ],
+   "name": "saksılık",
+   "pose": [
+    7.3,
+    11.13
+   ],
+   "pose_look": [
+    7.3,
+    11.78
+   ],
+   "id": "planter_1"
+  },
+  {
+   "item": "planter",
+   "room": "koridor",
+   "box": [
+    39.6,
+    11.58,
+    42.4,
+    11.98
+   ],
+   "stand": [
+    41,
+    11.13
+   ],
+   "look": [
+    41.0,
+    11.78
+   ],
+   "name": "saksılık",
+   "pose": [
+    41,
+    11.13
+   ],
+   "pose_look": [
+    41.0,
+    11.78
+   ],
+   "id": "planter_2"
+  },
+  {
+   "item": "planter",
+   "room": "koridor",
+   "box": [
+    36,
+    21.36,
+    39.4,
+    21.76
+   ],
+   "stand": [
+    37.7,
+    22.21
+   ],
+   "look": [
+    37.7,
+    21.56
+   ],
+   "name": "saksılık",
+   "pose": [
+    37.7,
+    22.21
+   ],
+   "pose_look": [
+    37.7,
+    21.56
+   ],
+   "id": "planter_3"
+  },
+  {
+   "item": "planter",
+   "room": "koridor",
+   "box": [
+    17.7,
+    23.72,
+    20.7,
+    24.12
+   ],
+   "stand": [
+    19.2,
+    23.27
+   ],
+   "look": [
+    19.2,
+    23.92
+   ],
+   "name": "saksılık",
+   "pose": [
+    19.2,
+    23.27
+   ],
+   "pose_look": [
+    19.2,
+    23.92
+   ],
+   "id": "planter_4"
+  },
+  {
+   "item": "planter",
+   "room": "koridor",
+   "box": [
+    12.2,
+    3.2,
+    12.6,
+    6.8
+   ],
+   "stand": [
+    13.05,
+    5
+   ],
+   "look": [
+    12.4,
+    5.0
+   ],
+   "name": "saksılık",
+   "pose": [
+    13.05,
+    5
+   ],
+   "pose_look": [
+    12.4,
+    5.0
+   ],
+   "id": "planter_5"
+  }
+ ],
+ "obstacles": [
+  {
+   "name": "tezgah",
+   "box": [
+    5.5,
+    12.16,
+    10,
+    12.84
+   ]
+  },
+  {
+   "name": "tezgah",
+   "box": [
+    9.32,
+    12.84,
+    10,
+    15.46
+   ]
+  },
+  {
+   "name": "koltuk uzantisi",
+   "box": [
+    1.9,
+    16.51,
+    3.85,
+    17.46
+   ]
+  },
+  {
+   "name": "yan sehpa",
+   "box": [
+    1.62,
+    15.65,
+    2.14,
+    16.17
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    0.27,
+    12.48,
+    0.63,
+    12.84
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    0.27,
+    20.7,
+    0.63,
+    21.06
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    9.4,
+    20.56,
+    9.76,
+    20.92
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    5.42,
+    16.58,
+    5.78,
+    16.94
+   ]
+  },
+  {
+   "name": "lamba",
+   "box": [
+    4.95,
+    13.91,
+    5.35,
+    14.31
+   ]
+  },
+  {
+   "name": "yan sehpa",
+   "box": [
+    1.58,
+    20.01,
+    1.98,
+    20.41
+   ]
+  },
+  {
+   "name": "komodin",
+   "box": [
+    2.48,
+    30.79,
+    3,
+    31.27
+   ]
+  },
+  {
+   "name": "komodin",
+   "box": [
+    5.1,
+    30.79,
+    5.62,
+    31.27
+   ]
+  },
+  {
+   "name": "puf",
+   "box": [
+    3.35,
+    28.47,
+    4.75,
+    28.92
+   ]
+  },
+  {
+   "name": "sarap koltugu",
+   "box": [
+    0.2,
+    25.87,
+    0.97,
+    26.67
+   ]
+  },
+  {
+   "name": "sarap koltugu",
+   "box": [
+    1.67,
+    25.9,
+    2.45,
+    26.72
+   ]
+  },
+  {
+   "name": "sarap masasi",
+   "box": [
+    1.01,
+    25.86,
+    1.63,
+    26.48
+   ]
+  },
+  {
+   "name": "kuvet",
+   "box": [
+    12.33,
+    27.17,
+    13.23,
+    29.02
+   ]
+  },
+  {
+   "name": "havlu",
+   "box": [
+    10.1,
+    24.35,
+    10.95,
+    24.87
+   ]
+  },
+  {
+   "name": "dambil",
+   "box": [
+    13.46,
+    24.82,
+    13.88,
+    26.42
+   ]
+  },
+  {
+   "name": "havlu",
+   "box": [
+    13.47,
+    29.07,
+    13.87,
+    30.17
+   ]
+  },
+  {
+   "name": "cam bolme",
+   "box": [
+    25.17,
+    0,
+    25.25,
+    2.3
+   ]
+  },
+  {
+   "name": "cam bolme",
+   "box": [
+    25.17,
+    4,
+    25.25,
+    6.5
+   ]
+  },
+  {
+   "name": "cam bolme",
+   "box": [
+    25.25,
+    6.42,
+    26.07,
+    6.5
+   ]
+  },
+  {
+   "name": "plan masasi",
+   "box": [
+    16.7,
+    6.68,
+    17.54,
+    7.52
+   ]
+  },
+  {
+   "name": "ses odasi duvari",
+   "box": [
+    41.24,
+    0,
+    41.38,
+    1.7
+   ]
+  },
+  {
+   "name": "ses odasi duvari",
+   "box": [
+    41.24,
+    3.2,
+    41.38,
+    5
+   ]
+  },
+  {
+   "name": "ses odasi duvari",
+   "box": [
+    41.24,
+    5,
+    45.74,
+    5.14
+   ]
+  },
+  {
+   "name": "malzeme",
+   "box": [
+    35.39,
+    5.15,
+    36.69,
+    6.05
+   ]
+  },
+  {
+   "name": "puf",
+   "box": [
+    42.23,
+    6.72,
+    42.75,
+    7.24
+   ]
+  },
+  {
+   "name": "puf",
+   "box": [
+    43.33,
+    6.72,
+    43.85,
+    7.24
+   ]
+  },
+  {
+   "name": "puf",
+   "box": [
+    44.43,
+    6.72,
+    44.95,
+    7.24
+   ]
+  },
+  {
+   "name": "istasyon",
+   "box": [
+    15.52,
+    15.36,
+    17.12,
+    16.01
+   ]
+  },
+  {
+   "name": "istasyon",
+   "box": [
+    15.52,
+    17.31,
+    17.12,
+    17.96
+   ]
+  },
+  {
+   "name": "kapsul borulari",
+   "box": [
+    13.84,
+    12.71,
+    15.6,
+    13.61
+   ]
+  },
+  {
+   "name": "durum panosu",
+   "box": [
+    13.75,
+    15.26,
+    13.95,
+    18.06
+   ]
+  },
+  {
+   "name": "bakim",
+   "box": [
+    13.77,
+    20.36,
+    16.47,
+    21.11
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    18.32,
+    12.2,
+    18.44,
+    13.7
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    20.0,
+    12.2,
+    20.12,
+    13.7
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    18.62,
+    12.2,
+    19.82,
+    12.46
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    20.27,
+    12.2,
+    20.39,
+    13.7
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    21.95,
+    12.2,
+    22.07,
+    13.7
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    20.57,
+    12.2,
+    21.77,
+    12.46
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    22.22,
+    12.2,
+    22.34,
+    13.7
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    23.9,
+    12.2,
+    24.02,
+    13.7
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    22.52,
+    12.2,
+    23.72,
+    12.46
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    24.17,
+    12.2,
+    24.29,
+    13.7
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    25.85,
+    12.2,
+    25.97,
+    13.7
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    24.47,
+    12.2,
+    25.67,
+    12.46
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    26.12,
+    12.2,
+    26.24,
+    13.7
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    27.8,
+    12.2,
+    27.92,
+    13.7
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    26.42,
+    12.2,
+    27.62,
+    12.46
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    18.32,
+    19.62,
+    18.44,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    20.0,
+    19.62,
+    20.12,
+    21.12
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    18.62,
+    20.86,
+    19.82,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    20.27,
+    19.62,
+    20.39,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    21.95,
+    19.62,
+    22.07,
+    21.12
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    20.57,
+    20.86,
+    21.77,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    22.22,
+    19.62,
+    22.34,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    23.9,
+    19.62,
+    24.02,
+    21.12
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    22.52,
+    20.86,
+    23.72,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    24.17,
+    19.62,
+    24.29,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    25.85,
+    19.62,
+    25.97,
+    21.12
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    24.47,
+    20.86,
+    25.67,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    26.12,
+    19.62,
+    26.24,
+    21.12
+   ]
+  },
+  {
+   "name": "yuva bolmesi",
+   "box": [
+    27.8,
+    19.62,
+    27.92,
+    21.12
+   ]
+  },
+  {
+   "name": "sarj",
+   "box": [
+    26.42,
+    20.86,
+    27.62,
+    21.12
+   ]
+  },
+  {
+   "name": "ayirma",
+   "box": [
+    33.99,
+    14.86,
+    34.84,
+    17.26
+   ]
+  },
+  {
+   "name": "kurgu duvari",
+   "box": [
+    37.14,
+    17.91,
+    45.74,
+    18.05
+   ]
+  },
+  {
+   "name": "kurgu duvari",
+   "box": [
+    37.14,
+    18.05,
+    37.28,
+    19.01
+   ]
+  },
+  {
+   "name": "kurgu duvari",
+   "box": [
+    37.14,
+    20.36,
+    37.28,
+    21.16
+   ]
+  },
+  {
+   "name": "bitki bolmesi",
+   "box": [
+    22.91,
+    28.12,
+    23.25,
+    30.32
+   ]
+  },
+  {
+   "name": "bitki bolmesi",
+   "box": [
+    26.41,
+    28.12,
+    26.75,
+    30.32
+   ]
+  },
+  {
+   "name": "bitki bolmesi",
+   "box": [
+    29.91,
+    28.12,
+    30.25,
+    30.32
+   ]
+  },
+  {
+   "name": "kanepe",
+   "box": [
+    21.28,
+    24.36,
+    24.28,
+    25.19
+   ]
+  },
+  {
+   "name": "sehpa",
+   "box": [
+    22.23,
+    25.56,
+    23.33,
+    26.01
+   ]
+  },
+  {
+   "name": "kanepe",
+   "box": [
+    28.88,
+    24.36,
+    31.88,
+    25.19
+   ]
+  },
+  {
+   "name": "sehpa",
+   "box": [
+    29.83,
+    25.56,
+    30.93,
+    26.01
+   ]
+  },
+  {
+   "name": "lab tezgahi",
+   "box": [
+    33.78,
+    25.62,
+    34.4,
+    29.12
+   ]
+  },
+  {
+   "name": "bahce",
+   "box": [
+    11.3,
+    13,
+    12.42,
+    15.9
+   ]
+  },
+  {
+   "name": "bahce",
+   "box": [
+    11.3,
+    17.4,
+    12.42,
+    20.3
+   ]
+  },
+  {
+   "name": "yan sehpa",
+   "box": [
+    0.45,
+    9.55,
+    0.85,
+    9.95
+   ]
+  },
+  {
+   "name": "yan sehpa",
+   "box": [
+    30.21,
+    23.51,
+    30.69,
+    23.99
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    0.34,
+    30.66,
+    0.66,
+    30.98
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    8.29,
+    30.71,
+    8.61,
+    31.03
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    9.29,
+    27.96,
+    9.61,
+    28.28
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    13.71,
+    30.71,
+    14.03,
+    31.03
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    18.76,
+    30.66,
+    19.08,
+    30.98
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    0.29,
+    1.44,
+    0.61,
+    1.76
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    0.26,
+    6.44,
+    0.58,
+    6.76
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    11.42,
+    6.44,
+    11.74,
+    6.76
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    3.44,
+    0.24,
+    3.76,
+    0.56
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    8.24,
+    0.24,
+    8.56,
+    0.56
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    15.13,
+    0.29,
+    15.45,
+    0.61
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    24.36,
+    0.34,
+    24.68,
+    0.66
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    24.46,
+    6.94,
+    24.78,
+    7.26
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    15.11,
+    8.39,
+    15.43,
+    8.71
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    32.0,
+    2.44,
+    32.32,
+    2.76
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    40.53,
+    0.34,
+    40.85,
+    0.66
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    35.88,
+    8.34,
+    36.2,
+    8.66
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    45.13,
+    6.82,
+    45.45,
+    7.14
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    45.18,
+    12.5,
+    45.5,
+    12.82
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    45.08,
+    17.35,
+    45.4,
+    17.67
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    32.03,
+    20.5,
+    32.35,
+    20.82
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    36.43,
+    17.4,
+    36.75,
+    17.72
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    19.92,
+    24.71,
+    20.24,
+    25.03
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    32.92,
+    24.71,
+    33.24,
+    25.03
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    24.87,
+    24.66,
+    25.19,
+    24.98
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    27.97,
+    24.66,
+    28.29,
+    24.98
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    34.03,
+    30.66,
+    34.35,
+    30.98
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    45.13,
+    30.66,
+    45.45,
+    30.98
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    34.03,
+    24.61,
+    34.35,
+    24.93
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    45.13,
+    24.61,
+    45.45,
+    24.93
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    20.44,
+    9.34,
+    20.76,
+    9.66
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    22.79,
+    9.34,
+    23.11,
+    9.66
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    28.24,
+    9.34,
+    28.56,
+    9.66
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    42.84,
+    9.34,
+    43.16,
+    9.66
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    13.94,
+    11.49,
+    14.26,
+    11.81
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    18.54,
+    11.49,
+    18.86,
+    11.81
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    25.54,
+    11.49,
+    25.86,
+    11.81
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    32.04,
+    11.49,
+    32.36,
+    11.81
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    9.64,
+    21.54,
+    9.96,
+    21.86
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    27.44,
+    21.54,
+    27.76,
+    21.86
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    32.04,
+    21.54,
+    32.36,
+    21.86
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    4.24,
+    23.64,
+    4.56,
+    23.96
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    15.24,
+    23.64,
+    15.56,
+    23.96
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    24.74,
+    23.64,
+    25.06,
+    23.96
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    28.44,
+    23.64,
+    28.76,
+    23.96
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    32.14,
+    23.64,
+    32.46,
+    23.96
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    38.74,
+    23.64,
+    39.06,
+    23.96
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    28.74,
+    12.74,
+    29.06,
+    13.06
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    28.74,
+    20.14,
+    29.06,
+    20.46
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    12.29,
+    0.24,
+    12.61,
+    0.56
+   ]
+  },
+  {
+   "name": "saksi",
+   "box": [
+    14.27,
+    0.24,
+    14.59,
+    0.56
+   ]
+  }
+ ],
+ "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları.",
+ "actor_radius": 0.3,
+ "grid": 0.1,
+ "wall_cut_height": 0.35,
+ "windows": [
+  {
+   "side": "top",
+   "a": 3.9,
+   "b": 8.1
+  },
+  {
+   "side": "top",
+   "a": 12.16,
+   "b": 14.71
+  },
+  {
+   "side": "top",
+   "a": 16.57,
+   "b": 23.67
+  },
+  {
+   "side": "top",
+   "a": 29.03,
+   "b": 31.58
+  },
+  {
+   "side": "top",
+   "a": 32.34,
+   "b": 40.44
+  },
+  {
+   "side": "left",
+   "a": 9.16,
+   "b": 12
+  },
+  {
+   "side": "left",
+   "a": 13.06,
+   "b": 18.86
+  },
+  {
+   "side": "left",
+   "a": 21.32,
+   "b": 24.16
+  },
+  {
+   "side": "left",
+   "a": 25.82,
+   "b": 30.22
+  },
+  {
+   "side": "right",
+   "a": 9.16,
+   "b": 12
+  },
+  {
+   "side": "right",
+   "a": 13.06,
+   "b": 17.16
+  },
+  {
+   "side": "right",
+   "a": 21.32,
+   "b": 24.16
+  },
+  {
+   "side": "right",
+   "a": 25.82,
+   "b": 29.82
+  },
+  {
+   "side": "bottom",
+   "a": 14.22,
+   "b": 18.62
+  },
+  {
+   "side": "bottom",
+   "a": 20.18,
+   "b": 32.98
+  }
+ ]
+}

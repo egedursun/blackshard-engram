@@ -1,4 +1,4 @@
-import { TELEPORT_SECONDS, WALK_SPEED, chairRest, route, start, startLook, typewriter, type Item, type Point } from "../layout";
+import { SIT_SIDE, TELEPORT_SECONDS, WALK_SPEED, rightOf, route, start, startLook, typewriter, type Item, type Point } from "../layout";
 import { animation, beat, cycleSeconds } from "./animations";
 import { angleLerp, makePath, sample, walkSeconds, type Path } from "./path";
 import { TOOL, typingAt, type TypingState } from "./typing";
@@ -57,12 +57,20 @@ export function smooth(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
-export const EAST = Math.PI / 2;
 export const SIT_STEPS = { turn: 0.3, lower: 0.85 };
-export const SIT_FRONT = 0.3;
+export const CHAIR_REST_TURN = 0;
+
+export function sideHeading(item: Item): number {
+  return item.pose_look - Math.PI / 2;
+}
+
+export function tuckedSeat(item: Item): Seat {
+  return { x: item.pose.x, y: item.pose.y, heading: item.pose_look };
+}
 
 export function restingSeat(item: Item): Seat {
-  return { x: item.pose.x + chairRest.dx, y: item.pose.y + chairRest.dy, heading: item.pose_look + chairRest.turn };
+  const r = rightOf(item.pose_look);
+  return { x: item.pose.x - r.x * SIT_SIDE, y: item.pose.y - r.y * SIT_SIDE, heading: item.pose_look - CHAIR_REST_TURN };
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -131,7 +139,9 @@ export function evaluate(time: number, opts: SequenceOptions, item: Item = typew
   if (t < tl.sitEnd) {
     const pt = t - tl.walkEnd;
     const f = pt / tl.enter;
-    const front = { x: rest.x + SIT_FRONT, y: rest.y };
+    const side = sideHeading(item);
+    const r = rightOf(item.pose_look);
+    const front = { x: rest.x + r.x * SIT_SIDE, y: rest.y + r.y * SIT_SIDE };
     const common = { ...base, phase: "sitting" as const, phaseTime: pt, walkDistance: tl.path.length, lit };
     if (f < SIT_STEPS.turn) {
       const k = smooth(f / SIT_STEPS.turn);
@@ -139,24 +149,25 @@ export function evaluate(time: number, opts: SequenceOptions, item: Item = typew
         ...common,
         x: lerp(item.stand.x, front.x, k),
         y: lerp(item.stand.y, front.y, k),
-        heading: angleLerp(item.look, EAST, k),
-        seat: { ...rest, heading: angleLerp(rest.heading, EAST, k) },
+        heading: angleLerp(item.look, side, k),
+        seat: { ...rest, heading: angleLerp(rest.heading, side, k) },
         stride: Math.sin(k * Math.PI) * 0.35,
       };
     }
     if (f < SIT_STEPS.lower) {
       const k = smooth((f - SIT_STEPS.turn) / (SIT_STEPS.lower - SIT_STEPS.turn));
+      const glide = smooth((k - 0.15) / 0.85);
       return {
         ...common,
-        x: lerp(front.x, rest.x, k),
-        y: rest.y,
-        heading: EAST,
-        seat: { ...rest, heading: EAST },
+        x: lerp(front.x, rest.x, glide),
+        y: lerp(front.y, rest.y, glide),
+        heading: side,
+        seat: { ...rest, heading: side },
         sit: k,
       };
     }
     const k = smooth((f - SIT_STEPS.lower) / (1 - SIT_STEPS.lower));
-    const seat = { x: lerp(rest.x, item.pose.x, k), y: lerp(rest.y, item.pose.y, k), heading: angleLerp(EAST, item.pose_look, k) };
+    const seat = { x: lerp(rest.x, item.pose.x, k), y: lerp(rest.y, item.pose.y, k), heading: angleLerp(side, item.pose_look, k) };
     return { ...common, x: seat.x, y: seat.y, heading: seat.heading, seat, sit: 1 };
   }
   const pt = t - tl.sitEnd;
