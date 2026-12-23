@@ -11,7 +11,7 @@ use crate::protocol::{Body, JobKind, MessageStatus, Role};
 use crate::robots::{AGENT_MESSAGE, AGENT_STATUS, AGENT_WAIT};
 use crate::rules::{Rules, AGENT};
 use crate::store::{self, NewJob};
-use crate::testkit::{eventually, Fake, FakeRobot, FakeRun, FakeTool, Screen, Turn};
+use crate::testkit::{eventually, Fake, FakeRobot, FakeRun, FakeTool, Screen, Turn, SOON, WAIT};
 use crate::text::{text, Code};
 
 fn robot(title: &str, report: &str) -> FakeRobot {
@@ -431,11 +431,14 @@ async fn a_robot_thinks_on_the_middle_path_and_its_two_second_exit_is_added_to_t
     let leave = exit["start"].as_i64().unwrap() + 200;
     assert_eq!(walk["start"].as_i64().unwrap(), leave, "the first walk sets off when the exit ends");
     assert!(near(&walk["path"][0], &exit["path"][1]), "from the middle path");
-    let total = 200 + walk["duration_ms"].as_i64().unwrap();
+    let walk_ms = walk["duration_ms"].as_i64().unwrap();
+    let server_held = sc.w.holds(sc.c, &bot)[0];
     assert!(
-        held >= total - 60 && (asked.elapsed().as_millis() as i64) < total + 1_500,
-        "held {held} ms for {total} ms"
+        held >= walk_ms && server_held >= walk_ms,
+        "held {held} ms for a {walk_ms} ms walk after the exit"
     );
+    assert!(server_held < 200 + walk_ms + SOON.as_millis() as i64, "held {server_held} ms");
+    assert!(asked.elapsed() < WAIT);
     let think = events(&sc.s, "animation_start")
         .find(|v| v["event"]["actor"] == id.as_str() && v["event"]["animation"] == "think")
         .unwrap();

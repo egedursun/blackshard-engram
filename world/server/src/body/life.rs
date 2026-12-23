@@ -1217,8 +1217,12 @@ mod tests {
         );
         assert!(st.life.running.as_ref().unwrap().forced);
         let events = run(&mut st, 2_000, 200_000, 1_000, None);
-        let order: Vec<String> = states(&events).into_iter().filter(|(_, s)| *s == LifeStatus::Done).map(|(a, _)| a).collect();
-        assert_eq!(order, ["drink", "toilet", "shower"]);
+        let order: Vec<String> = states(&events)
+            .into_iter()
+            .filter(|(a, s)| *s == LifeStatus::Done && crate::rules::LIFE_MS.iter().any(|(n, _)| n == a))
+            .map(|(a, _)| a)
+            .collect();
+        assert_eq!(order, ["drink", "toilet", "shower"], "the needs go lowest first, whatever pastime the engine slips in between");
     }
 
     #[test]

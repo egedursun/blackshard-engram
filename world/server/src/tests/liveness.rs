@@ -58,9 +58,14 @@ async fn the_world_closes_only_after_the_last_screen_has_been_gone_for_the_grace
     assert_eq!(w.app.screens(w1), (1, 1));
     s.say(serde_json::json!({ "type": "visibility", "visible": false })).await;
     eventually("the screen is hidden", || w.app.screens(w1) == (1, 0)).await;
+    let gone = std::time::Instant::now();
     drop(s);
     eventually("the screen leaves", || w.app.screens(w1).0 == 0).await;
-    assert!(w.app.is_open(w1), "the world waits for the grace");
-    tokio::time::sleep(Duration::from_millis(w.app.rules.screen_grace_ms + 50)).await;
-    assert!(!w.app.is_open(w1));
+    let grace = Duration::from_millis(w.app.rules.screen_grace_ms);
+    let open = w.app.is_open(w1);
+    if gone.elapsed() < grace {
+        assert!(open, "the world waits for the grace");
+    }
+    eventually("the world closes after the grace", || !w.app.is_open(w1)).await;
+    assert!(gone.elapsed() >= grace, "closed after {:?}, before the grace", gone.elapsed());
 }

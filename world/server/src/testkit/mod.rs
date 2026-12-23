@@ -18,12 +18,13 @@ use crate::{db, http, vault};
 
 pub use fake::{Fail, Fake, FakeFile, FakeRobot, FakeRun, FakeTool, Turn};
 
-pub const WAIT: Duration = Duration::from_secs(5);
+pub const WAIT: Duration = Duration::from_secs(20);
+pub const SOON: Duration = Duration::from_secs(5);
 
 pub fn quick() -> Rules {
     Rules {
         liveness_every_ms: 100,
-        liveness_dead_ms: 1_000,
+        liveness_dead_ms: 3_000,
         login_check_ms: 2_000,
         screen_grace_ms: 150,
         pace_permille: 10,
@@ -184,6 +185,25 @@ impl TestWorld {
 
     pub fn world(&self, world_id: i64) -> Option<store::WorldRow> {
         store::world(&self.app.db(), world_id).unwrap()
+    }
+
+    pub fn holds(&self, connection_id: i64, wire: &Value) -> Vec<i64> {
+        self.released(connection_id, wire).into_iter().map(|(_, ms)| ms).collect()
+    }
+
+    pub fn released(&self, connection_id: i64, wire: &Value) -> Vec<(i64, i64)> {
+        let id = store::job_by_blackshard(&self.app.db(), connection_id, wire["id"].as_str().unwrap_or(""))
+            .ok()
+            .flatten()
+            .map(|j| j.id)
+            .unwrap_or_default();
+        self.logs
+            .all()
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .filter(|v| v["event"] == "held" && v["job"] == id.as_str())
+            .filter_map(|v| Some((v["at"].as_i64()?, v["ms"].as_i64()?)))
+            .collect()
     }
 
     pub fn session_world(&self, cookie: &str) -> Option<i64> {

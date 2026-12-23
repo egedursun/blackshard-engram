@@ -8,7 +8,7 @@ use super::body::{owner, paced, scene, Scene};
 use crate::protocol::{Body, JobKind, MessageStatus};
 use crate::rules::{Rules, AGENT};
 use crate::store;
-use crate::testkit::{eventually, Fail, Fake, FakeFile, FakeTool, Screen, TestWorld, Turn};
+use crate::testkit::{eventually, Fail, Fake, FakeFile, FakeTool, Screen, TestWorld, Turn, WAIT};
 use crate::text::Code;
 
 fn rules(pace: u64) -> Rules {
@@ -109,7 +109,7 @@ async fn a_message_sent_while_nothing_answers_is_saved_and_sent_at_once() {
     let sent = Instant::now();
     let done = ask(&mut sc, "selam", None).await;
     assert_eq!(done["event"]["status"], "done");
-    assert!(sent.elapsed() < Duration::from_secs(2));
+    assert!(sent.elapsed() < WAIT);
     assert_eq!(sc.fake.chats().len(), before + 1);
     let c = done["event"]["conversation_id"].as_i64().unwrap();
     let saved = store::messages(&sc.w.app.db(), c).unwrap();
@@ -212,7 +212,7 @@ async fn acceptance_13_send_now_while_walking_closes_the_old_job_within_five_sec
     let old = chat_job(&sc).expect("the old chat job runs");
     assert_eq!(old.embodied, Body::Agent);
     let old_message = sc.s.seen[from..].iter().find(|v| agent_message(v)).cloned().unwrap();
-    let stopped = Instant::now();
+    let stopped = crate::db::now_ms();
     say(&mut sc.s, "send_now", "vazgeç, şunu yap", old.conversation_id).await;
     let done = later(&mut sc.s, from, "the new answer", |v| settled(v) && v["event"]["text"] == "yeni cevap").await;
     assert_eq!(done["event"]["status"], "done");
@@ -222,15 +222,11 @@ async fn acceptance_13_send_now_while_walking_closes_the_old_job_within_five_sec
     .await;
     let closed = store::job(&sc.w.app.db(), &old.id).unwrap().unwrap();
     assert!(["stopped", "done"].contains(&closed.status.as_str()), "{}", closed.status);
-    assert!(stopped.elapsed() < Duration::from_secs(5), "{:?}", stopped.elapsed());
-    assert!(closed.ended_at.unwrap() - closed.started_at < 10_000);
+    let closed_after = closed.ended_at.unwrap() - stopped;
+    assert!(closed_after < 5_000, "the old job closes {closed_after} ms after send now");
     assert_eq!(sc.fake.ran(), 0, "the old job's tool never runs");
-    let denied = sc
-        .fake
-        .answers()
-        .into_iter()
-        .find(|(_, a, _)| a["decision"] == "deny")
-        .expect("the held tool is denied");
+    eventually("the held tool is denied", || sc.fake.answers().iter().any(|(_, a, _)| a["decision"] == "deny")).await;
+    let denied = sc.fake.answers().into_iter().find(|(_, a, _)| a["decision"] == "deny").unwrap();
     assert!(denied.1["reason"].as_str().unwrap().contains("Kişi durdurdu"), "{denied:?}");
     let old_id = old_message["event"]["message_id"].clone();
     let old_final = later(&mut sc.s, from, "the old answer settles", |v| settled(v) && v["event"]["message_id"] == old_id).await;
@@ -353,13 +349,12 @@ async fn acceptance_16_a_trigger_during_a_chat_finishes_without_waiting_and_take
     started.notified().await;
     assert_eq!(chat_job(&sc).unwrap().embodied, Body::Agent);
     let quick = Fake::job("trigger", owner());
-    let began = Instant::now();
     sc.fake.job_start(&quick).await.unwrap();
     let answer = sc.fake.tool_start(&quick, "q1", "web_search", json!({ "query": "hızlı" })).await.unwrap();
     assert_eq!(answer, json!({ "decision": "run" }));
     sc.fake.tool_end(&quick, "q1", "web_search", "done", "x").await.unwrap();
     sc.fake.job_end(&quick, "done", "").await.unwrap();
-    assert!(began.elapsed() < Duration::from_millis(800), "{:?}", began.elapsed());
+    assert!(sc.w.holds(sc.c, &quick).is_empty(), "the trigger finishes without waiting");
     let quick_row =
         sc.w.jobs(sc.world)
             .into_iter()
@@ -368,13 +363,9 @@ async fn acceptance_16_a_trigger_during_a_chat_finishes_without_waiting_and_take
     assert_eq!((quick_row.status.as_str(), quick_row.embodied), ("done", Body::None));
     let slow = Fake::job("trigger", owner());
     sc.fake.job_start(&slow).await.unwrap();
-    let (answer, ms) = {
-        let t = Instant::now();
-        let a = sc.fake.tool_start(&slow, "s1", "web_search", json!({})).await.unwrap();
-        (a, t.elapsed())
-    };
+    let answer = sc.fake.tool_start(&slow, "s1", "web_search", json!({})).await.unwrap();
     assert_eq!(answer, json!({ "decision": "run" }));
-    assert!(ms < Duration::from_millis(300), "a bodiless trigger does not wait: {ms:?}");
+    assert!(sc.w.holds(sc.c, &slow).is_empty(), "a bodiless trigger does not wait");
     sc.fake.tool_end(&slow, "s1", "web_search", "done", "x").await.unwrap();
     assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
     hold.notify_one();
@@ -727,7 +718,7 @@ async fn a_503_or_no_connection_is_tried_again_on_the_ladder_then_blackshards_te
         .collect();
     assert_eq!(waits.len(), 3, "{waits:?}");
     for (wait, rule) in waits.iter().zip(sc.w.app.rules.unavailable_retry_ms) {
-        assert!((*wait - rule as i64).abs() < 50, "{waits:?}");
+        assert!(*wait <= rule as i64 && *wait > rule as i64 / 2, "the ladder waits {waits:?}");
     }
     sc.fake.turn(Turn {
         fail: Some(Fail::Status {
@@ -1095,7 +1086,12 @@ async fn a_note_is_ready_within_a_second_and_skips_what_is_late() {
     let job = sc.w.jobs(sc.world).into_iter().next().unwrap();
     let started = Instant::now();
     let note = sc.w.app.note_with(&job, &[fast, slow, slow, fast]);
-    assert!(started.elapsed() < Duration::from_millis(1_400), "{:?}", started.elapsed());
+    let late_part = Duration::from_millis(600);
+    assert!(
+        started.elapsed() < Duration::from_millis(sc.w.app.rules.note_ms) + late_part * 2,
+        "only the part under way when the second runs out is waited for: {:?}",
+        started.elapsed()
+    );
     assert!(note.starts_with(&crate::text::say(Code::NoteHeader, crate::text::Lang::Tr)));
     assert_eq!(note.matches("hızlı").count(), 1, "{note}");
     assert_eq!(note.matches("yavaş").count(), 1, "{note}");

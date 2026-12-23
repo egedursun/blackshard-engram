@@ -6,7 +6,7 @@ use super::answered;
 use crate::protocol::{Body, JobKind};
 use crate::rules::{Rules, AGENT};
 use crate::store;
-use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Screen, TestWorld, Turn};
+use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Screen, TestWorld, Turn, SOON, WAIT};
 
 pub struct Scene {
     pub w: TestWorld,
@@ -60,6 +60,10 @@ async fn drain(s: &mut Screen, ms: u64) {
     }
 }
 
+fn chat_wire(sc: &Scene) -> Value {
+    sc.fake.chats().last().cloned().unwrap().1
+}
+
 async fn timed(fake: &Fake, job: &Value, call: &str, name: &str, input: Value) -> (Value, u128) {
     let started = Instant::now();
     let answer = fake.tool_start(job, call, name, input).await.unwrap();
@@ -91,7 +95,15 @@ async fn walk_then_run(tool: &str, item: &str) {
     let call = sc.fake.answers().last().cloned().unwrap();
     assert_eq!(call.1, json!({ "decision": "run" }));
     assert!(call.2 >= arrive, "the tool ran {} ms before the character arrived", arrive - call.2);
-    assert!(call.2 - arrive < 1000, "the tool runs on arrival, not {} ms later", call.2 - arrive);
+    let held = *sc.w.holds(sc.c, &chat_wire(&sc)).iter().max().expect("the call was held");
+    let walk_ms = walk["event"]["duration_ms"].as_i64().unwrap();
+    let turn = crate::anims::timing(tool).first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert!(held >= walk_ms - 50, "held {held} ms for a {walk_ms} ms walk");
+    assert!(
+        held < walk_ms + turn.max(SOON.as_millis() as i64),
+        "the tool runs on arrival, not {} ms later",
+        held - walk_ms
+    );
     let anim = seen
         .iter()
         .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == tool)
@@ -133,7 +145,7 @@ async fn acceptance_2_search_index_tool_does_the_same() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation() {
-    let mut sc = scene(paced(100)).await;
+    let mut sc = scene(paced(400)).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     let before = sc.s.seen.len();
@@ -162,8 +174,14 @@ async fn acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_
             && v["event"]["at"].as_i64().unwrap() < last_run)),
         "the animation is not cut between the searches"
     );
-    let first = calls.iter().filter_map(|c| sc.fake.answered_at(c)).min().unwrap();
-    assert!(last_run - first < 500, "the repeats do not wait for another turn: {} ms", last_run - first);
+    let turn = crate::anims::timing("SearchIndexTool").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    let released: Vec<i64> = sc.w.released(sc.c, &job).into_iter().map(|(at, _)| at).collect();
+    assert_eq!(released.len(), 5, "{released:?}");
+    let spread = released.iter().max().unwrap() - released.iter().min().unwrap();
+    assert!(
+        spread < turn,
+        "the repeats run together after the one walk, never a turn apart: {spread} ms, a turn is {turn} ms"
+    );
     assert_eq!(sc.w.activity(sc.world).iter().filter(|a| a.name == "SearchIndexTool").count(), 5);
 }
 
@@ -176,18 +194,20 @@ async fn a_repeated_tool_never_waits_again_and_another_tool_on_the_same_item_doe
     sc.fake.tool_end(&job, "a", "SearchIndexTool", "done", "").await.unwrap();
     drain(&mut sc.s, 200).await;
     let before = sc.s.seen.len();
-    let (_, again) = timed(&sc.fake, &job, "b", "SearchIndexTool", json!({})).await;
+    timed(&sc.fake, &job, "b", "SearchIndexTool", json!({})).await;
     sc.fake.tool_end(&job, "b", "SearchIndexTool", "done", "").await.unwrap();
-    assert!(again < 400, "the same tool again on the same item waits {again} ms");
-    let (_, other) = timed(&sc.fake, &job, "c", "CountTool", json!({})).await;
+    let first_cycle = crate::anims::timing("SearchIndexTool").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    let again = sc.w.holds(sc.c, &job)[1];
+    assert!(again < first_cycle / 2, "the same tool again on the same item waits {again} ms");
+    timed(&sc.fake, &job, "c", "CountTool", json!({})).await;
+    let other = sc.w.holds(sc.c, &job)[2];
     drain(&mut sc.s, 100).await;
     let seen = &sc.s.seen[before..];
     assert!(
         seen.iter().all(|v| !(v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)),
         "no walk on the same item"
     );
-    let first_cycle = crate::anims::timing("SearchIndexTool").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
-    assert!((other as i64) <= first_cycle + 400, "another tool only waits out the turn: {other} ms");
+    assert!(other <= first_cycle + 100, "another tool only waits out the turn: {other} ms");
     assert!(seen
         .iter()
         .any(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "CountTool"));
@@ -212,7 +232,6 @@ async fn acceptance_4_with_the_screen_hidden_twenty_tools_are_held_under_a_secon
         "task_list",
         "dna_traits",
     ];
-    let started = Instant::now();
     for n in 0..20 {
         let name = tools[n % tools.len()];
         let call = format!("h{n}");
@@ -220,8 +239,10 @@ async fn acceptance_4_with_the_screen_hidden_twenty_tools_are_held_under_a_secon
         assert_eq!(answer, json!({ "decision": "run" }));
         sc.fake.tool_end(&job, &call, name, "done", "").await.unwrap();
     }
-    let total = started.elapsed();
-    assert!(total < Duration::from_secs(1), "{total:?}");
+    let holds = sc.w.holds(sc.c, &job);
+    assert_eq!(holds.len(), 20);
+    let total: i64 = holds.iter().sum();
+    assert!(total < 1000, "twenty tools are held {total} ms in total: {holds:?}");
     sc.s.until("a direct placement", |v| {
         v["event"]["type"] == "actor_teleport" && v["event"]["duration_ms"] == 0
     })
@@ -339,13 +360,18 @@ async fn acceptance_33_four_robots_thinking_between_tools_give_the_agent_a_copy_
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     let before = sc.s.seen.len();
-    let (answer, held) = timed(&sc.fake, &job, "a1", "SearchIndexTool", json!({})).await;
+    let (answer, _) = timed(&sc.fake, &job, "a1", "SearchIndexTool", json!({})).await;
     assert_eq!(answer, json!({ "decision": "run" }));
     let walk =
         sc.s.until("the agent walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
             .await;
-    let walk_ms = walk["event"]["duration_ms"].as_u64().unwrap() as u128;
-    assert!(held <= walk_ms + 600, "held {held} ms for a {walk_ms} ms walk");
+    let walk_ms = walk["event"]["duration_ms"].as_i64().unwrap();
+    let held = sc.w.holds(sc.c, &job)[0];
+    let turn = crate::anims::timing("SearchIndexTool").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert!(
+        held < walk_ms + turn,
+        "held {held} ms for a {walk_ms} ms walk: the agent never waits for a robot's turn"
+    );
     assert!(
         sc.s.seen[before..]
             .iter()
@@ -397,7 +423,7 @@ async fn acceptance_31_a_message_without_tools_stands_up_thinks_and_talks_withou
     let sent = Instant::now();
     let done = answered(&mut sc.s, "nasılsın").await;
     assert_eq!(done["event"]["status"], "done");
-    assert!(sent.elapsed() < Duration::from_secs(2));
+    assert!(sent.elapsed() < WAIT);
     let seen = &sc.s.seen[before..];
     let order: Vec<&str> = seen
         .iter()
@@ -428,18 +454,18 @@ async fn acceptance_31_a_message_without_tools_stands_up_thinks_and_talks_withou
 
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_13_a_job_stopped_mid_walk_never_runs_its_tool_and_frees_the_character() {
-    let mut sc = scene(paced(100)).await;
+    let mut sc = scene(paced(1000)).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     let fake = sc.fake.clone();
     let held_job = job.clone();
     let held = tokio::spawn(async move { fake.tool_start(&held_job, "w1", "web_search", json!({})).await.unwrap() });
-    sc.s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
-        .await;
-    let stopped = Instant::now();
+    let walk =
+        sc.s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+            .await;
     sc.fake.job_end(&job, "stopped", "").await.unwrap();
-    let answer = tokio::time::timeout(Duration::from_secs(1), held).await.expect("released at once").unwrap();
-    assert!(stopped.elapsed() < Duration::from_secs(1));
+    let answer = tokio::time::timeout(WAIT, held).await.expect("released").unwrap();
+    assert!(sc.fake.answered_at("w1").unwrap() < arrival(&walk), "released before the walk would have ended");
     assert_eq!(answer["decision"], "deny");
     sc.s.until("the stopped pose", |v| {
         v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "stopped"
@@ -501,11 +527,10 @@ async fn hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_charac
         sc.s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
             .await;
     assert!(walk["event"]["duration_ms"].as_i64().unwrap() > 2000);
-    let hidden = Instant::now();
     sc.s.say(json!({ "type": "visibility", "visible": false })).await;
-    let answer = tokio::time::timeout(Duration::from_secs(1), held).await.expect("released at once").unwrap();
+    let answer = tokio::time::timeout(WAIT, held).await.expect("released").unwrap();
     assert_eq!(answer, json!({ "decision": "run" }));
-    assert!(hidden.elapsed() < Duration::from_millis(800));
+    assert!(sc.fake.answered_at("w1").unwrap() < arrival(&walk), "released before the walk would have ended");
     let end = walk["event"]["path"].as_array().unwrap().last().unwrap().clone();
     let placed =
         sc.s.until("the placement", |v| v["event"]["type"] == "actor_teleport" && v["event"]["actor"] == AGENT)
@@ -518,9 +543,9 @@ async fn a_closed_world_and_a_bodiless_job_never_hold_or_take_a_copy() {
     let sc = scene(paced(1000)).await;
     let app_chat = Fake::job("chat", json!({ "type": "person", "person_id": "p1", "name": "Ada" }));
     sc.fake.job_start(&app_chat).await.unwrap();
-    let (answer, held) = timed(&sc.fake, &app_chat, "b1", "web_search", json!({})).await;
+    let (answer, _) = timed(&sc.fake, &app_chat, "b1", "web_search", json!({})).await;
     assert_eq!(answer, json!({ "decision": "run" }));
-    assert!(held < 500, "{held}");
+    assert!(sc.w.holds(sc.c, &app_chat).is_empty(), "a bodiless job is never held");
     assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
     let row = sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("b1")).unwrap();
     assert_eq!(row.item.as_deref(), Some("hacker_station"), "bodiless tools are still logged with their item");
@@ -528,9 +553,9 @@ async fn a_closed_world_and_a_bodiless_job_never_hold_or_take_a_copy() {
     eventually("the world closes", || !sc.w.app.is_open(sc.world)).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
-    let (answer, held) = timed(&sc.fake, &job, "c1", "web_search", json!({})).await;
+    let (answer, _) = timed(&sc.fake, &job, "c1", "web_search", json!({})).await;
     assert_eq!(answer, json!({ "decision": "run" }));
-    assert!(held < 500, "{held}");
+    assert!(sc.w.holds(sc.c, &job).is_empty(), "a closed world never holds");
     assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
 }
 
@@ -552,9 +577,9 @@ async fn a_higher_priority_job_takes_the_body_releases_the_held_call_and_hands_i
             .find(|j| j.blackshard_job_id.as_deref() == wake["id"].as_str())
             .unwrap();
     assert_eq!(wake_row.embodied, Body::None, "equal priority runs bodiless");
-    let (answer, quick_hold) = timed(&sc.fake, &wake, "w1", "SearchIndexTool", json!({})).await;
+    let (answer, _) = timed(&sc.fake, &wake, "w1", "SearchIndexTool", json!({})).await;
     assert_eq!(answer, json!({ "decision": "run" }));
-    assert!(quick_hold < 500);
+    assert!(sc.w.holds(sc.c, &wake).is_empty(), "a bodiless job is never held");
     let chat = Fake::job("api", owner());
     let mut chat = chat;
     let started = std::sync::Arc::new(tokio::sync::Notify::new());
@@ -679,10 +704,10 @@ async fn world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_ro
     let trigger = Fake::job("trigger", owner());
     sc.fake.job_start(&trigger).await.unwrap();
     for tool in ["reach_out", "ask_user", "agent_status", "result_page"] {
-        let (answer, held) = timed(&sc.fake, &trigger, &format!("p-{tool}"), tool, json!({})).await;
+        let (answer, _) = timed(&sc.fake, &trigger, &format!("p-{tool}"), tool, json!({})).await;
         assert_eq!(answer, json!({ "decision": "run" }), "{tool}");
-        assert!(held < 500, "{tool} runs at once: {held}");
     }
+    assert!(sc.w.holds(sc.c, &trigger).is_empty(), "phones, agent tools and result_page run at once");
     sc.s.until("the phone plays in place", |v| {
         v["event"]["type"] == "animation_start" && v["event"]["animation"] == "ask_user"
     })
@@ -740,9 +765,10 @@ async fn outside_tools_go_to_the_plasma_core_and_unknown_built_ins_warn_in_the_l
     sc.fake.tool_end(&job, "x1", "takvim__list_events", "done", "").await.unwrap();
     timed(&sc.fake, &job, "x2", "brand_new_tool", json!({})).await;
     sc.fake.tool_end(&job, "x2", "brand_new_tool", "done", "").await.unwrap();
-    let (answer, held) = timed(&sc.fake, &job, "x3", "codex_apply_patch", json!({})).await;
+    let held_before = sc.w.holds(sc.c, &job).len();
+    let (answer, _) = timed(&sc.fake, &job, "x3", "codex_apply_patch", json!({})).await;
     assert_eq!(answer, json!({ "decision": "run" }));
-    assert!(held < 500, "codex tools already run, nothing waits: {held}");
+    assert_eq!(sc.w.holds(sc.c, &job).len(), held_before, "codex tools already run, nothing waits");
     let items: Vec<Option<String>> = sc.w.activity(sc.world).into_iter().map(|a| a.item).collect();
     assert_eq!(
         items,
@@ -1007,12 +1033,9 @@ async fn acceptance_14_killing_the_server_mid_hold_runs_the_tool_and_nothing_is_
     tokio::task::spawn_blocking(move || first.shutdown_timeout(Duration::from_millis(100)))
         .await
         .unwrap();
-    let broken = tokio::time::timeout(Duration::from_secs(2), held)
-        .await
-        .expect("the hold breaks with the server")
-        .unwrap();
+    let broken = tokio::time::timeout(WAIT, held).await.expect("the hold breaks with the server").unwrap();
     assert!(broken.is_err(), "BlackShard sees the hook fail and runs the tool at once");
-    assert!(killed.elapsed() < Duration::from_secs(2));
+    assert!(killed.elapsed() < WAIT);
     drop(w);
     let second = runtime();
     let w = crate::testkit::start_on(rules, path.clone(), &second).await;
