@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { NEUTRAL } from "./theme";
 
 export type Piece = {
   id: string;
@@ -56,9 +57,9 @@ export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | n
   const key = [rough.toFixed(2), metal.toFixed(2), m.side, std.envMapIntensity.toFixed(2), m.polygonOffset ? m.polygonOffsetFactor : 0, glow].join("|");
   let c = classes.get(key);
   if (!c) {
-    c = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: rough, metalness: metal, side: m.side, vertexColors: true, envMapIntensity: std.envMapIntensity });
+    c = new THREE.MeshStandardMaterial({ color: NEUTRAL.white, roughness: rough, metalness: metal, side: m.side, vertexColors: true, envMapIntensity: std.envMapIntensity });
     if (glow > 0) {
-      c.emissive.setRGB(1, 1, 1);
+      c.emissive.set(NEUTRAL.white);
       c.emissiveIntensity = glow;
       c.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = vColor.rgb * emissive.r;");

@@ -1,0 +1,341 @@
+import * as THREE from "three";
+
+export const NEUTRAL = {
+  white: "#ffffff",
+  black: "#000000",
+};
+
+export const ACCENT = {
+  primary: "#2fd0e4",
+  primarySoft: "#a6f1fa",
+  warm: "#ff8a5c",
+  warmSoft: "#ffd2b0",
+  amber: "#ffb03a",
+};
+
+export const STRUCTURE = {
+  wall: "#f3f5f8",
+  panelSeam: "#b8c1ce",
+  cut: "#1a2232",
+  floorGap: "#848d9d",
+  slab: "#121925",
+  strip: "#b9f3fb",
+  frame: "#2a3446",
+  glass: "#bfe3ff",
+  partitionGlass: "#cfeaff",
+  base: "#273143",
+  threshold: "#36425a",
+  hull: "#222b3b",
+  hullDeck: "#2c3648",
+  hullTrim: "#46536b",
+  hullLight: "#3fe0f2",
+  door: "#e3e8ef",
+  doorStrip: "#3fd6ea",
+  platform: "#c3cdd9",
+  platformGlow: "#5fe3f3",
+  tile: "#ffffff",
+  ao: "#0d1420",
+};
+
+export const FLOORS: Record<string, string> = {
+  kutuphane: "#aeacc4",
+  komuta: "#9db4c2",
+  atolye: "#c6bba6",
+  inceleme: "#b1b8c4",
+  robot: "#a8b2c0",
+  salon: "#c9b59b",
+  yatak: "#bfb0bc",
+  banyo: "#a2bec3",
+  spor: "#b6bf8e",
+  gorusme: "#b3b2bd",
+  lab: "#a1c1bc",
+  koridor: "#a9b0bc",
+};
+
+export const ROOM_ACCENT: Record<string, string> = {
+  kutuphane: "#9b8cf2",
+  komuta: ACCENT.primary,
+  atolye: ACCENT.amber,
+  inceleme: "#7fb8ff",
+  robot: ACCENT.primary,
+  salon: ACCENT.warm,
+  yatak: "#c98fd0",
+  banyo: "#5fd3e0",
+  spor: "#b7e65a",
+  gorusme: "#7fb8ff",
+  lab: "#4fe3c8",
+  koridor: ACCENT.primary,
+};
+
+export const RUG_TONES = {
+  library: { color: "#8f8bb4", inner: "#a7a3c8" },
+  salon: { color: "#b28d68", inner: "#c9a882" },
+  bedroom: { color: "#ad91a6", inner: "#c1a9ba" },
+  meeting: { color: "#99a1b1", inner: "#aeb4c1" },
+  runner: { color: "#8994a5", inner: "#9da7b6" },
+  typing: { color: "#d8ccb7", inner: "#e4dbcb" },
+};
+
+export const LIGHTS = {
+  hemiSky: "#eaf1ff",
+  hemiGround: "#2a3244",
+  hemi: 0.55,
+  key: "#fff1e2",
+  keyIntensity: 3.3,
+  fill: "#c2d3f2",
+  fillIntensity: 0.55,
+  rim: "#9ee9ff",
+  rimIntensity: 0.9,
+  environment: 0.24,
+};
+
+export const RIM_OFFSET: [number, number, number] = [-20, 16, -18];
+
+export const RENDER = {
+  toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
+  exposure: 1.0,
+  backdrop: ["#2b3547", "#141a25"] as [string, string],
+};
+
+export type Quality = "low" | "medium" | "high";
+
+export function luminance(hex: string): number {
+  const c = new THREE.Color(hex);
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+
+export function contrast(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export const QUALITY_PRESETS: Record<Quality, { pixelRatio: number; shadowMap: number; shadowRadius: number; contact: boolean; wallAo: boolean }> = {
+  low: { pixelRatio: 1, shadowMap: 1024, shadowRadius: 2, contact: false, wallAo: true },
+  medium: { pixelRatio: 1.5, shadowMap: 2048, shadowRadius: 4, contact: true, wallAo: true },
+  high: { pixelRatio: 2, shadowMap: 4096, shadowRadius: 5, contact: true, wallAo: true },
+};
+
+export const QUALITY: Quality = "medium";
+
+export function qualityFrom(search: string): Quality {
+  const q = new URLSearchParams(search).get("quality");
+  return q === "low" || q === "medium" || q === "high" ? q : QUALITY;
+}
+
+export const AO = {
+  wallWidth: 0.42,
+  wallStrength: 0.4,
+  contactPad: 0.16,
+  contactInset: 0.04,
+  contactStrength: 0.3,
+};
+
+export const FLOOR_CHECKER = -0.02;
+
+export const ROOM_LINE = { inset: 0.03, width: 0.03, height: 0.02, doorGap: 0.12 };
+
+export const GLOW = {
+  strip: 1.5,
+  cutStrip: 1.1,
+  hull: 1.6,
+  door: 1.1,
+  platform: 1.0,
+  roomLine: 0.9,
+};
+
+export const ITEM = {
+  shell: "#f5f7fa",
+  white: "#ffffff",
+  shade: "#e3e8ef",
+  panel: "#eceff4",
+  trim: "#b6c0cd",
+  steel: "#9aa6b7",
+  chrome: "#d6dce4",
+  dark: "#2c3546",
+  ink: "#1f2633",
+  screen: "#16202e",
+  cushion: "#8f9cb4",
+  cushionDeep: "#6f7e98",
+  fabric: "#b8c2d3",
+  warmFabric: "#d9cbb8",
+  wood: "#c9a27e",
+  woodDeep: "#a57f5d",
+  leaf: "#6fae8c",
+  leafDeep: "#4f8f70",
+  leafLight: "#8cc5a0",
+  soil: "#6b5a4a",
+  pot: "#f1f3f6",
+  glow: "#59d6e8",
+  glowSoft: "#a8ecf5",
+  warm: "#ffd9a8",
+  amber: "#ffb347",
+  coral: "#ff9b73",
+  rose: "#f27e9a",
+  violet: "#9b8cf2",
+  lime: "#9be07a",
+  sky: "#7fb8ff",
+  red: "#ef5b5b",
+  green: "#47c97e",
+  yellow: "#ffd45c",
+  glass: "#bfe3ff",
+  obsidian: "#15171c",
+  stone: "#d7dbe1",
+  water: "#7cc7e8",
+  paper: "#fbfbf7",
+  frosted: "#e8f1f8",
+};
+
+export const TONES = {
+  salon: { stone: "#ece8e1" },
+  robots: {
+    plate: "#e6eaf0",
+    pad: "#d9dfe7",
+    seam: "#9fb0c4",
+    deck: "#202a38",
+    card: "#223147",
+    label: "#c9d6e6",
+    dim: "#5d6f86",
+    hazard: "#ffcf6b",
+    screenGlow: "#1b3350",
+    deckGlow: "#16304a",
+    face: "#e9eef5",
+  },
+  typewriter: {
+    shell: "#f5f7fa",
+    shellShade: "#e3e8ef",
+    trim: "#c9d1dc",
+    key: "#2a2f38",
+    keyRim: "#b9c2ce",
+    rubber: "#262a31",
+    glow: "#59d6e8",
+    lamp: "#ffd9a8",
+    paper: "#fbfbf7",
+    ink: "#3a3f4a",
+    cushion: "#8f9cb4",
+    dark: "#3b4250",
+    chrome: "#d6dce4",
+    dots: "#eef2f7",
+  },
+  bedroom: {
+    linen: "#f4f1ec",
+    duvet: "#efe9e1",
+    throw: "#b3a3c6",
+    head: "#d9d0e2",
+    pillow: "#ffffff",
+    velvet: "#9a5566",
+    velvetDeep: "#7e4352",
+    bottleGreen: "#3f6b55",
+    bottleRed: "#6e2a3a",
+    ottoman: "#bcaecb",
+    rattan: "#d8c3a0",
+    rattanDeep: "#b89b73",
+    frost: "#bfe6ff",
+    water: "#7cc7e8",
+    sand: "#e7d7b4",
+    mirror: "#dfeaf3",
+    headSeam: "#c4b9cf",
+    bookTeal: "#8fc7d8",
+    bookGold: "#f3c06c",
+    tuft: "#a898b8",
+    vanityGlass: "#e8f4fb",
+    tankGlass: "#d9f0fb",
+    rockDark: "#9aa3ad",
+    rockLight: "#b8bec6",
+    eggCushion: "#e8ddcd",
+    tubeLens: "#1f3550",
+    cryoShell: "#cfe9fb",
+    cryoGlow: "#d8f1ff",
+    cryoPanel: "#e4eef6",
+  },
+  bath: {
+    stone: "#e6e9ee",
+    mirror: "#dfeaf3",
+    glass: "#cfe8f5",
+    frost: "#eef5fa",
+    water: "#8fd0ea",
+    towels: ["#cfe0ea", "#ffffff", "#9fc6d6", "#e8eef3", "#b9d3e0"],
+    showerGlass: "#a9d8f2",
+    soap: "#bfe3ef",
+    mirrorGlass: "#eef6fb",
+    showerHead: "#cfe6f5",
+    column: "#cdd9e6",
+    frostPanel: "#eaf2f8",
+    door: "#dfe9f1",
+    drum: "#0f1d2d",
+    drumGlass: "#9fcde6",
+    robe: "#dfe8ee",
+  },
+  gym: {
+    pad: "#3d4656",
+    rubber: "#2b303b",
+    bag: "#d65a5a",
+    bagBand: "#9e3b3b",
+    mat: "#c9d6e3",
+    belt: "#2f3541",
+  },
+  lab: {
+    shell: "#e4eef6",
+    rungs: "#eef3fa",
+    bench: "#e8ecf1",
+    tube: "#e6f3fb",
+    dish: "#d8e9f5",
+    ring: "#4a5263",
+    knob: "#1d2027",
+    fabric: "#9aa5ba",
+    back: "#aab4c7",
+    chair: "#5b6476",
+  },
+  parts: {
+    clearGlass: "#d6ecff",
+    screen: "#14263a",
+    screenGlow: "#1d4466",
+  },
+  komuta: {
+    alarm: "#ffd2d2",
+    screen: "#14263a",
+    screenGlow: "#1d4466",
+    core: "#ffd6fb",
+    swirl: "#9a3cff",
+    shell: "#2fc4ff",
+    arc: "#5fe0ff",
+    beam: "#b9a6ff",
+    heads: ["#8fb8ff", "#ffc36b", "#b49cff", "#7fd6a0"],
+    notes: ["#ffe58a", "#ffb9cc", "#a8d4ff", "#bdeeb2"],
+    grid: "#7fe3ff",
+  },
+  atolye: {
+    blue: "#3b6fd8",
+    red: "#e0605e",
+    text: "#6b7385",
+    graphite: "#2f3a4a",
+    sheet: "#f4efe2",
+    drawing: "#3a4256",
+    ruler: "#bfe6f5",
+    yellow: "#ffd45c",
+    page: "#eef2f7",
+  },
+  library: {
+    covers: ["#62bdf5", "#a985f5", "#ff9f6b"],
+    paper: "#fbfaf4",
+    screenGlow: "#0f2a3a",
+    reader: "#f3ead6",
+    readerGlow: "#f6e8c8",
+    lightbox: "#f2fbff",
+    lightboxGlow: "#d8f4ff",
+    boardGlass: "#ffffff",
+  },
+  corridor: {
+    tint: "#ffffff",
+    art: "#ffffff",
+    frame: "#e2d4bf",
+    paintings: [
+      ["#f2a48a", "#7fb8ff", "#ffd45c", "#3b4250", "#9be07a"],
+      ["#9b8cf2", "#ffb347", "#59d6e8", "#f27e9a", "#3b4250"],
+      ["#47c97e", "#3b4250", "#ff9b73", "#bfe3ff", "#ffd45c"],
+      ["#5b7cc9", "#f2c3a7", "#2a2f38", "#ffd45c", "#ef5b5b"],
+    ],
+    pots: ["#f1f3f6", "#e9e2d8", "#dde6ef", "#f3e4de", "#e4ece3"],
+    leaves: ["#6fae8c", "#5c9d7c", "#82bd94", "#4f8f70", "#76b48a", "#62a383"],
+  },
+};

@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "./furniture";
 import { C, G, M, group, mat, put, shared, type V3 } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
+import { TONES as THEME } from "../scene/theme";
 
 export const CABINET_HEIGHT = 2.0;
 export const CABINET_ROWS = 5;
@@ -18,20 +19,20 @@ export const BOARD_TOP = 1.9;
 export const SORT_TABLE_HEIGHT = 0.88;
 export const DESK_TOP = 0.035;
 
-const TONES = ["#62bdf5", "#a985f5", "#ff9f6b"];
+const TONES = THEME.library.covers;
 
 const P = {
   tone: (k: number) => mat(TONES[k % TONES.length], { rough: 0.3, glow: 0.6 }),
-  paper: (): THREE.MeshStandardMaterial => mat("#fbfaf4", { rough: 0.7 }),
+  paper: (): THREE.MeshStandardMaterial => mat(THEME.library.paper, { rough: 0.7 }),
   red: () => mat(C.red, { rough: 0.4 }),
-  screen: () => mat(C.screen, { rough: 0.25, glow: 0.25, emissive: "#0f2a3a" }),
+  screen: () => mat(C.screen, { rough: 0.25, glow: 0.25, emissive: THEME.library.screenGlow }),
   screenGlass: () => mat(C.screen, { rough: 0.25, opacity: 0.45 }),
-  reader: () => mat("#f3ead6", { rough: 0.35, glow: 0.55, emissive: "#f6e8c8" }),
-  readerGlass: () => mat("#f3ead6", { rough: 0.35, opacity: 0.5 }),
-  lightbox: (): THREE.MeshStandardMaterial => mat("#f2fbff", { rough: 0.25, glow: 0.85, emissive: "#d8f4ff" }),
+  reader: () => mat(THEME.library.reader, { rough: 0.35, glow: 0.55, emissive: THEME.library.readerGlow }),
+  readerGlass: () => mat(THEME.library.reader, { rough: 0.35, opacity: 0.5 }),
+  lightbox: (): THREE.MeshStandardMaterial => mat(THEME.library.lightbox, { rough: 0.25, glow: 0.85, emissive: THEME.library.lightboxGlow }),
   holo: () => mat(C.glow, { glow: 1.4, opacity: 0.42, rough: 0.3, side: THREE.DoubleSide, depthWrite: false }),
   beam: () => mat(C.glowSoft, { glow: 0.9, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
-  boardGlass: () => mat("#ffffff", { opacity: 0.35, rough: 0.3 }),
+  boardGlass: () => mat(THEME.library.boardGlass, { opacity: 0.35, rough: 0.3 }),
 };
 
 const SEGMENTS: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg" };

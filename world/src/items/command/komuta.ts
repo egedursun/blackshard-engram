@@ -3,6 +3,7 @@ import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "../furniture";
 import { C, G, M, block, group, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { GLASS_PANEL, bentBox, bentPlane, glowMat, hash, many, onArc, screenMat, type Inst } from "./parts";
+import { TONES } from "../../scene/theme";
 
 export const HACKER = {
   userX: -0.15,
@@ -87,12 +88,12 @@ function hackerStation(s: Size): THREE.Group {
   );
   block(g, 0.13, 0.025, 0.13, M.dark(), [tx, H.towerH, 0.18], { r: 0.01, name: "server.button.base" });
   put(g, G.cyl(0.04, 0.042, 0.03, 24), mat(C.red, { rough: 0.35, glow: 0.25 }), [tx, H.towerH + 0.04, 0.18], { name: "server.button" });
-  block(g, 0.12, 0.06, 0.12, mat("#ffd2d2", { opacity: 0.38, rough: 0.1 }), [tx, H.towerH + 0.026, 0.18], { name: "server.guard" });
+  block(g, 0.12, 0.06, 0.12, mat(TONES.komuta.alarm, { opacity: 0.38, rough: 0.1 }), [tx, H.towerH + 0.026, 0.18], { name: "server.guard" });
   many(g, G.box(0.22, 0.006, 0.03), M.shade(), [0, 1, 2, 3, 4].map((k) => ({ p: [tx, H.towerH + 0.003, -0.36 + k * 0.07] as [number, number, number] })), "server.vent");
 
   const glass = s.glass;
   const panelMat = glass ? GLASS_PANEL() : M.shell();
-  const scr = glass ? mat("#14263a", { opacity: 0.45, rough: 0.2, emissive: "#1d4466", glow: 0.5 }) : screenMat();
+  const scr = glass ? mat(TONES.komuta.screen, { opacity: 0.45, rough: 0.2, emissive: TONES.komuta.screenGlow, glow: 0.5 }) : screenMat();
   const stand = group(g, [H.userX, DESK_HEIGHT, H.screenZ - 0.06]);
   block(stand, 0.34, 0.015, 0.2, M.shade(), [0, 0, -0.02], { r: 0.01, name: "stand.base" });
   put(stand, G.cyl(0.024, 0.024, H.upperY + 0.14 - DESK_HEIGHT, 16), M.steel(), [0, (H.upperY + 0.14 - DESK_HEIGHT) / 2, -0.05], { name: "stand.pole" });
@@ -193,16 +194,16 @@ function plasmaCore(s: Size): THREE.Group {
     }
   }
   many(g, G.rbox(0.05, 0.1, 0.1, 0.015), M.dark(), coils, "core.coil");
-  put(g, G.sphere(0.15, 24, 16), mat("#ffd6fb", { glow: 1.6, rough: 0.4 }), [0, P.coreY, 0], { name: "glow.core" });
-  const swirl = put(g, G.ico(0.2, 1), mat("#9a3cff", { glow: 0.9, opacity: 0.78, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.swirl" });
+  put(g, G.sphere(0.15, 24, 16), mat(TONES.komuta.core, { glow: 1.6, rough: 0.4 }), [0, P.coreY, 0], { name: "glow.core" });
+  const swirl = put(g, G.ico(0.2, 1), mat(TONES.komuta.swirl, { glow: 0.9, opacity: 0.78, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.swirl" });
   swirl.userData.spin = -0.9;
-  const shell = put(g, G.ico(0.28, 2), mat("#2fc4ff", { glow: 0.8, opacity: 0.32, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.shell" });
+  const shell = put(g, G.ico(0.28, 2), mat(TONES.komuta.shell, { glow: 0.8, opacity: 0.32, rough: 0.3 }), [0, P.coreY, 0], { name: "fx.shell" });
   shell.userData.spin = 0.45;
   for (const [k, tilt] of [0.55, -0.55].entries()) {
-    const arc = put(g, G.torus(0.25, 0.008, 40), mat("#5fe0ff", { glow: 1.2, rough: 0.3 }), [0, P.coreY, 0], { rot: [Math.PI / 2 + tilt, 0, k * 0.8], name: "fx.arc" });
+    const arc = put(g, G.torus(0.25, 0.008, 40), mat(TONES.komuta.arc, { glow: 1.2, rough: 0.3 }), [0, P.coreY, 0], { rot: [Math.PI / 2 + tilt, 0, k * 0.8], name: "fx.arc" });
     arc.userData.spin = k ? 1.3 : -1.1;
   }
-  put(g, G.cyl(0.11, 0.16, 0.3, 24, true), mat("#b9a6ff", { glow: 1.0, opacity: 0.22, rough: 0.3 }), [0, P.baseH + 0.25, 0], { name: "fx.field" });
+  put(g, G.cyl(0.11, 0.16, 0.3, 24, true), mat(TONES.komuta.beam, { glow: 1.0, opacity: 0.22, rough: 0.3 }), [0, P.baseH + 0.25, 0], { name: "fx.field" });
 
   const con = group(g, [0, P.baseH, r - 0.09]);
   block(con, 0.12, 0.62, 0.07, M.shell(), [0, 0, -0.02], { r: 0.02, name: "core.console" });
@@ -239,8 +240,8 @@ function kanban(s: Size): THREE.Group {
   const fz = B.thick / 2 + 0.003;
   const cols = 4;
   const cw = (bw - 0.08) / cols;
-  const heads = ["#8fb8ff", "#ffc36b", "#b49cff", "#7fd6a0"];
-  const notes = ["#ffe58a", "#ffb9cc", "#a8d4ff", "#bdeeb2"];
+  const heads = TONES.komuta.heads;
+  const notes = TONES.komuta.notes;
   const dividers: Inst[] = [];
   const byColor: Inst[][] = notes.map(() => []);
   for (let c = 0; c < cols; c++) {
@@ -362,7 +363,7 @@ function planTable(s: Size): THREE.Group {
     { p: [0.02, top + 0.09, 0.05], s: [0.09, 0.16, 0.09] },
     { p: [0.12, top + 0.05, -0.12], s: [0.08, 0.08, 0.1] },
   ];
-  many(g, G.box(1, 1, 1), mat("#7fe3ff", { glow: 1.2, opacity: 0.32, rough: 0.2 }), holo, "fx.holo");
+  many(g, G.box(1, 1, 1), mat(TONES.komuta.grid, { glow: 1.2, opacity: 0.32, rough: 0.2 }), holo, "fx.holo");
   block(g, 0.2, 0.003, 0.28, mat(C.paper, { rough: 0.9 }), [0.2, top, 0.14], { name: "plan.sheet" });
   return g;
 }

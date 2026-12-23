@@ -5,6 +5,8 @@ import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
 import { LEDGE, buildExterior, type Exterior } from "./exterior";
 import { buildSpace, type Opening, type Space } from "./space";
+import { contactShadows, wallOcclusion } from "./shading";
+import { FLOORS, FLOOR_CHECKER, GLOW, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_TONES, STRUCTURE, type Quality } from "./theme";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -18,45 +20,14 @@ export const DOOR_RATE = 7;
 export const DOOR_LEAF_T = 0.05;
 export const DOOR_GAP = 0.02;
 export const DOUBLE_DOOR = 1.2;
+export const CUT_STRIP_W = 0.03;
+export const NO_CONTACT = new Set(["glass_wall"]);
 
 export const INNER: Box = [0, 0, 45.74, 31.32];
 
-export const COLORS = {
-  wall: "#f4f6f9",
-  panelSeam: "#d5dbe4",
-  cut: "#2b303b",
-  floorGap: "#b9c1cc",
-  slab: "#2b303b",
-  strip: "#dff6ff",
-  frame: "#e9edf2",
-  glass: "#bfe3ff",
-  partitionGlass: "#cfeaff",
-  base: "#cfd6df",
-  threshold: "#c9d0da",
-  hull: "#e9edf2",
-  hullDeck: "#d9dfe7",
-  hullTrim: "#9aa6b8",
-  hullLight: "#8fe6f5",
-  door: "#d3dbe6",
-  doorStrip: "#7fdcef",
-  platform: "#e4e9f0",
-  platformGlow: "#8fe0f0",
-};
+export const COLORS = STRUCTURE;
 
-export const ROOM_TINTS: Record<string, string> = {
-  kutuphane: "#e9e9f4",
-  komuta: "#e4ebf2",
-  atolye: "#ecebe6",
-  inceleme: "#e8ebef",
-  robot: "#e3e8ee",
-  salon: "#efebe5",
-  yatak: "#ede8ec",
-  banyo: "#e5eef1",
-  spor: "#e7eeea",
-  gorusme: "#e6e6ea",
-  lab: "#e4eef0",
-  koridor: "#eef0f3",
-};
+export const ROOM_TINTS: Record<string, string> = FLOORS;
 
 export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   kutuphane: { tr: "Kütüphane", en: "Library" },
@@ -75,16 +46,16 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
 
 export const RUGS: Rug[] = [
-  { box: [1.7, 2.05, 3.9, 6.15], color: "#b9c1d6", inner: "#cdd4e3", radius: 0.2, kind: "rug" },
-  { box: [8.1, 2.05, 10.3, 6.15], color: "#b9c1d6", inner: "#cdd4e3", radius: 0.2, kind: "rug" },
-  { box: [0.9, 13.75, 5.0, 17.15], color: "#c9b9a6", inner: "#ddd0c0", radius: 0.25, kind: "rug" },
-  { box: [2.75, 27.9, 5.35, 29.95], color: "#c7b5c4", inner: "#dccdd9", radius: 0.22, kind: "rug" },
-  { box: [20.38, 28.2, 22.28, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [23.88, 28.2, 25.78, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [27.38, 28.2, 29.28, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [30.88, 28.2, 32.78, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [2.8, 10.2, 43.0, 10.95], color: "#c9d1dc", inner: "#dde3ea", radius: 0.18, kind: "runner" },
-  { box: [3.6, 22.4, 41.2, 23.1], color: "#c9d1dc", inner: "#dde3ea", radius: 0.18, kind: "runner" },
+  { box: [1.7, 2.05, 3.9, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
+  { box: [8.1, 2.05, 10.3, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
+  { box: [0.9, 13.75, 5.0, 17.15], color: RUG_TONES.salon.color, inner: RUG_TONES.salon.inner, radius: 0.25, kind: "rug" },
+  { box: [2.75, 27.9, 5.35, 29.95], color: RUG_TONES.bedroom.color, inner: RUG_TONES.bedroom.inner, radius: 0.22, kind: "rug" },
+  { box: [20.38, 28.2, 22.28, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [23.88, 28.2, 25.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [27.38, 28.2, 29.28, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [30.88, 28.2, 32.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [2.8, 10.2, 43.0, 10.95], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
+  { box: [3.6, 22.4, 41.2, 23.1], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
   { box: [37.15, 26.55, 44.25, 28.05], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
 ];
 
@@ -312,25 +283,77 @@ export type Building = {
   doorOpen(): number[];
 };
 
-export function buildBuilding(options: { reducedMotion?: boolean } = {}): Building {
+export function roomLines(): { room: string; box: Box }[] {
+  const doors = doorInfos();
+  const out: { room: string; box: Box }[] = [];
+  for (const [id, r] of Object.entries(house.rooms)) {
+    const edges: { side: Side; at: number; a0: number; a1: number }[] = [
+      { side: "top", at: r.y, a0: r.x, a1: r.x + r.w },
+      { side: "bottom", at: r.y + r.h, a0: r.x, a1: r.x + r.w },
+      { side: "left", at: r.x, a0: r.y, a1: r.y + r.h },
+      { side: "right", at: r.x + r.w, a0: r.y, a1: r.y + r.h },
+    ];
+    for (const e of edges) {
+      const hz = e.side === "top" || e.side === "bottom";
+      const cuts = doors
+        .filter((d) => d.horizontal === hz && Math.abs(d.line - e.at) < WALL_T)
+        .map((d) => [d.a - ROOM_LINE.doorGap, d.b + ROOM_LINE.doorGap] as [number, number])
+        .sort((p, q) => p[0] - q[0]);
+      const spans: [number, number][] = [];
+      let cur = e.a0 + ROOM_LINE.inset;
+      for (const [s, t] of cuts) {
+        if (s > cur) spans.push([cur, Math.min(s, e.a1 - ROOM_LINE.inset)]);
+        cur = Math.max(cur, t);
+      }
+      if (e.a1 - ROOM_LINE.inset > cur) spans.push([cur, e.a1 - ROOM_LINE.inset]);
+      const sign = e.side === "top" || e.side === "left" ? 1 : -1;
+      const n0 = e.at + sign * ROOM_LINE.inset;
+      const n1 = n0 + sign * ROOM_LINE.width;
+      const lo = Math.min(n0, n1);
+      const hi = Math.max(n0, n1);
+      for (const [s, t] of spans) if (t - s > 0.2) out.push({ room: id, box: hz ? [s, lo, t, hi] : [lo, s, hi, t] });
+    }
+  }
+  return out;
+}
+
+export function contactBoxes(): Box[] {
+  const items = house.items.filter((i) => !NO_CONTACT.has(i.item)).map((i) => i.box);
+  const decor = house.obstacles.filter((o) => !PARTITIONS[o.name]).map((o) => o.box);
+  return [...items, ...decor];
+}
+
+export function buildBuilding(options: { reducedMotion?: boolean; quality?: Quality } = {}): Building {
+  const quality = options.quality ?? QUALITY;
   const group = new THREE.Group();
   group.name = "building";
   const wallMat = std(COLORS.wall, 0.82);
   const cutMat = std(COLORS.cut, 0.9);
   const seamMat = std(COLORS.panelSeam, 0.9);
   const baseMat = std(COLORS.base, 0.7);
-  const stripMat = std(COLORS.strip, 0.4, { emissive: new THREE.Color(COLORS.strip), emissiveIntensity: 1.3 });
+  const stripMat = std(COLORS.strip, 0.4, { emissive: new THREE.Color(COLORS.strip), emissiveIntensity: GLOW.strip });
+  const cutStripMat = std(COLORS.strip, 0.4, { emissive: new THREE.Color(COLORS.strip), emissiveIntensity: GLOW.cutStrip });
   const frameMat = std(COLORS.frame, 0.35, { metalness: 0.2 });
   const glassMat = new THREE.MeshPhysicalMaterial({ color: COLORS.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false });
   const partGlass = new THREE.MeshPhysicalMaterial({ color: COLORS.partitionGlass, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false });
   const gapMat = std(COLORS.floorGap, 0.9);
-  const tileMat = std("#ffffff", 0.55, { envMapIntensity: 0.6 });
+  const tileMat = std(STRUCTURE.tile, 0.55, { envMapIntensity: 0.6 });
   const slabMat = std(COLORS.slab, 0.9);
   const hullMat = std(COLORS.hull, 0.55);
   const deckMat = std(COLORS.hullDeck, 0.7);
   const trimMat = std(COLORS.hullTrim, 0.6);
-  const hullLight = std(COLORS.hullLight, 0.4, { emissive: new THREE.Color(COLORS.hullLight), emissiveIntensity: 1.4 });
+  const hullLight = std(COLORS.hullLight, 0.4, { emissive: new THREE.Color(COLORS.hullLight), emissiveIntensity: GLOW.hull });
   const thresholdMat = std(COLORS.threshold, 0.5);
+  const lineMats = new Map<string, THREE.Material>();
+  const accentLine = (room: string) => {
+    let m = lineMats.get(room);
+    if (!m) {
+      const color = ROOM_ACCENT[room] ?? COLORS.strip;
+      m = std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: GLOW.roomLine });
+      lineMats.set(room, m);
+    }
+    return m;
+  };
 
   const bounds = houseBounds();
   const hull = hullBox();
@@ -375,7 +398,7 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
         const y0 = Math.max(oy + j * TILE, r.box[1]);
         const x1 = Math.min(ox + (i + 1) * TILE, r.box[2]);
         const y1 = Math.min(oy + (j + 1) * TILE, r.box[3]);
-        if (x1 - x0 > 0.02 && y1 - y0 > 0.02) tiles.push({ x0, y0, x1, y1, color: (i + j) % 2 ? r.color : shade(r.color, -0.018) });
+        if (x1 - x0 > 0.02 && y1 - y0 > 0.02) tiles.push({ x0, y0, x1, y1, color: (i + j) % 2 ? r.color : shade(r.color, FLOOR_CHECKER) });
       }
   }
   const tileGeo = new THREE.BoxGeometry(1, 0.02, 1);
@@ -399,6 +422,7 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
     const plate: Box = d.horizontal ? [d.a, d.line - t, d.b, d.line + t] : [d.line - t, d.a, d.line + t, d.b];
     flat.box(thresholdMat, plate, -0.004, 0.004);
   }
+  for (const line of roomLines()) glow.box(accentLine(line.room), line.box, 0.0, ROOM_LINE.height);
 
   const pieces = wallPieces();
   for (const p of pieces) {
@@ -411,6 +435,14 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
     solid.box(wallMat, p.box, p.y0, p.y1);
     const top = p.y1 === (p.height === "full" ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
     if (top) tops.add(cutMat, new THREE.PlaneGeometry(p.box[2] - p.box[0], p.box[3] - p.box[1]).rotateX(-Math.PI / 2), (p.box[0] + p.box[2]) / 2, p.y1 + 0.0015, (p.box[1] + p.box[3]) / 2);
+    if (top && p.height === "cut") {
+      const along = horizontal(p.box);
+      const len = along ? p.box[2] - p.box[0] : p.box[3] - p.box[1];
+      if (len > 0.3) {
+        const line = along ? new THREE.PlaneGeometry(len - 0.08, CUT_STRIP_W) : new THREE.PlaneGeometry(CUT_STRIP_W, len - 0.08);
+        glow.add(cutStripMat, line.rotateX(-Math.PI / 2), (p.box[0] + p.box[2]) / 2, p.y1 + 0.003, (p.box[1] + p.box[3]) / 2);
+      }
+    }
   }
 
   const fullWalls = uniqueWalls().filter((w) => w.height === "full");
@@ -477,13 +509,13 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
   const x1 = Math.max(...typewriters.map((t) => t.box[2])) + 0.3;
   const ty0 = Math.min(...typewriters.map((t) => t.box[1])) - 0.1;
   const ty1 = Math.max(...typewriters.map((t) => t.stand.y)) + 0.75;
-  const rugs: Rug[] = [...RUGS, { box: [x0, ty0, x1, ty1], color: "#aab6ca", inner: "#c3ccdb", radius: 0.22, kind: "rug" }];
+  const rugs: Rug[] = [...RUGS, { box: [x0, ty0, x1, ty1], color: RUG_TONES.typing.color, inner: RUG_TONES.typing.inner, radius: 0.22, kind: "rug" }];
   const rugMats = new Map<string, THREE.Material>();
   const rugMat = (color: string, glowing = false) => {
     const key = `${color}|${glowing}`;
     let m = rugMats.get(key);
     if (!m) {
-      m = glowing ? std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: 0.9 }) : std(color, 0.95);
+      m = glowing ? std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: GLOW.platform }) : std(color, 0.95);
       rugMats.set(key, m);
     }
     return m;
@@ -503,13 +535,27 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
     flat.add(rugMat(r.inner), roundedRect(w - 0.26, d - 0.26, Math.max(r.radius - 0.1, 0.04), 0.006), cx, 0.0045, cz);
   }
 
+  const preset = QUALITY_PRESETS[quality];
+  if (preset.wallAo) group.add(wallOcclusion(pieces.filter((p) => !p.glass && p.y0 === 0).map((p) => p.box)));
+  if (preset.contact) group.add(contactShadows(contactBoxes()));
+
   for (const m of [...solid.meshes("wall"), ...tops.meshes("wall.top", false), ...flat.meshes("rug", false), ...glow.meshes("glow.strip", false), ...clear.meshes("glass", false)]) {
     if (m.material === glassMat || m.material === partGlass) m.renderOrder = 3;
     group.add(m);
   }
 
   const doorMat = std(COLORS.door, 0.45);
-  const doorStrip = std(COLORS.doorStrip, 0.4, { emissive: new THREE.Color(COLORS.doorStrip), emissiveIntensity: 0.9 });
+  const stripMats = new Map<string, THREE.Material>();
+  const accentMat = (room: string, strength: number) => {
+    const color = ROOM_ACCENT[room] ?? COLORS.doorStrip;
+    const key = `${color}|${strength}`;
+    let m = stripMats.get(key);
+    if (!m) {
+      m = std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: strength });
+      stripMats.set(key, m);
+    }
+    return m;
+  };
   const infos = doorInfos();
   const leaves = doorLeaves();
   const open = infos.map(() => 0);
@@ -522,7 +568,7 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
     panel.position.y = (CUT_WALL_HEIGHT - 0.03) / 2;
     panel.castShadow = panel.receiveShadow = true;
     const horizontalLeaf = w > d;
-    const line = new THREE.Mesh(horizontalLeaf ? new THREE.BoxGeometry(w - 0.06, 0.012, d + 0.004) : new THREE.BoxGeometry(w + 0.004, 0.012, d - 0.06), doorStrip);
+    const line = new THREE.Mesh(horizontalLeaf ? new THREE.BoxGeometry(w - 0.06, 0.012, d + 0.004) : new THREE.BoxGeometry(w + 0.004, 0.012, d - 0.06), accentMat(infos[l.door].room, GLOW.door));
     line.position.y = CUT_WALL_HEIGHT - 0.09;
     g.add(panel, line);
     g.position.set((l.closed[0] + l.closed[2]) / 2, 0, (l.closed[1] + l.closed[3]) / 2);

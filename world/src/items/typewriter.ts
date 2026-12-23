@@ -3,6 +3,7 @@ import type { Seat, SequenceState } from "../anim/sequence";
 import { CHAIR_BACK, restingSeat, smooth, tuckedSeat } from "../anim/sequence";
 import { KEY_COLUMNS, KEY_ROWS, LINES_PER_PAGE, SPACE_KEY, STROKES_PER_LINE, lineWords } from "../anim/typing";
 import type { Item } from "../layout";
+import { TONES } from "../scene/theme";
 
 export const DESK_HEIGHT = 0.68;
 export const DESK_TOP = 0.035;
@@ -24,18 +25,18 @@ const KEY_TILT = 0.38;
 const LEVER_SLANT = 0.62;
 
 const COLORS = {
-  shell: "#f5f7fa",
-  shellShade: "#e3e8ef",
-  trim: "#c9d1dc",
-  key: "#2a2f38",
-  keyRim: "#b9c2ce",
-  rubber: "#262a31",
-  glow: "#59d6e8",
-  lamp: "#ffd9a8",
-  paper: "#fbfbf7",
-  ink: "#3a3f4a",
-  cushion: "#8f9cb4",
-  dark: "#3b4250",
+  shell: TONES.typewriter.shell,
+  shellShade: TONES.typewriter.shellShade,
+  trim: TONES.typewriter.trim,
+  key: TONES.typewriter.key,
+  keyRim: TONES.typewriter.keyRim,
+  rubber: TONES.typewriter.rubber,
+  glow: TONES.typewriter.glow,
+  lamp: TONES.typewriter.lamp,
+  paper: TONES.typewriter.paper,
+  ink: TONES.typewriter.ink,
+  cushion: TONES.typewriter.cushion,
+  dark: TONES.typewriter.dark,
 };
 
 export type Typewriter = {
@@ -124,7 +125,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   const rubber = std(COLORS.rubber, 0.75);
   const keyMat = std(COLORS.key, 0.38);
   const rimMat = std(COLORS.keyRim, 0.28, { metalness: 0.6 });
-  const chrome = std("#d6dce4", 0.22, { metalness: 0.85 });
+  const chrome = std(TONES.typewriter.chrome, 0.22, { metalness: 0.85 });
 
   const body = mesh(bodyGeometry(), shell);
   body.name = "typewriter.body";
@@ -153,7 +154,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   rims.name = "typewriter.rims";
   const levers = new THREE.InstancedMesh(leverGeo, chrome, keyCount);
   levers.name = "typewriter.levers";
-  const dots = new THREE.InstancedMesh(dotGeo, std("#eef2f7", 0.5), keyCount);
+  const dots = new THREE.InstancedMesh(dotGeo, std(TONES.typewriter.dots, 0.5), keyCount);
   dots.name = "typewriter.letters";
   caps.castShadow = true;
   rims.castShadow = false;

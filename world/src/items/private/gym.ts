@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, G, M, block, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { strut } from "./common";
+import { TONES } from "../../scene/theme";
 
 export const BAR_HEIGHT = 2.22;
 export const BAR_Z = -0.18;
@@ -14,12 +15,12 @@ export const TREAD_DECK = 0.14;
 export const MAT_R = 0.68;
 
 const T = {
-  pad: "#3d4656",
-  rubber: "#2b303b",
-  bag: "#d65a5a",
-  bagBand: "#9e3b3b",
-  mat: "#c9d6e3",
-  belt: "#2f3541",
+  pad: TONES.gym.pad,
+  rubber: TONES.gym.rubber,
+  bag: TONES.gym.bag,
+  bagBand: TONES.gym.bagBand,
+  mat: TONES.gym.mat,
+  belt: TONES.gym.belt,
   weights: [C.coral, C.yellow, C.lime, C.sky, C.violet],
 };
 

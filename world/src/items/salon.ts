@@ -4,6 +4,7 @@ import { BAR_SEAT_HEIGHT, DINING_BACK, STAND_CLEAR, diningChair, stool } from ".
 import { C, G, M, block, mat, put, shared } from "./kit";
 import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
+import { TONES } from "../scene/theme";
 
 export const COUNTER_H = 0.9;
 export const COUNTER_TOP = 0.04;
@@ -27,7 +28,7 @@ export const LAMP_H = 1.62;
 export const SIDE_TABLE_H = 0.52;
 
 const SALON = {
-  stone: "#ece8e1",
+  stone: TONES.salon.stone,
 };
 
 const P = {
