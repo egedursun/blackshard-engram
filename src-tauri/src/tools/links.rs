@@ -444,8 +444,11 @@ impl Hub {
     }
 
     async fn link_hooks(&self, data: &Arc<UserData>, entry: &ServerEntry, epoch: u64) -> Link {
-        let link = match entry.transport {
-            Transport::Http { .. } => {
+        let link = match &entry.transport {
+            Transport::Http { url } => {
+                if remote::refused(url).await {
+                    return Link::Failed;
+                }
                 let Ok(secrets) = registry::secrets(data, &entry.id) else { return Link::Failed };
                 #[cfg(test)]
                 self.pause(LINK_AUTH, &entry.id).await;

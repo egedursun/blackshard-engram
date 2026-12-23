@@ -3214,7 +3214,7 @@ mod integration {
         let (_universe, id, hub, _) = stopped_hook_link(&t).await;
         let started = std::time::Instant::now();
         let (session, job, _turn) = hooked_chat(&t).await;
-        assert!(started.elapsed() < Duration::from_secs(1), "a refused attempt costs no more than the attempt: {:?}", started.elapsed());
+        assert!(started.elapsed() < Duration::from_secs(1), "a refused attempt costs milliseconds, also where the system retries a refused connect: {:?}", started.elapsed());
         assert!(stopped(&hub, &id), "the failed attempt goes straight back to stopped, without retrying: {:?}", hub.readiness(&id));
         assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_stopped").as_str()));
         assert_ne!(hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Yine sunucusuz" })).await.is_error, Some(true));

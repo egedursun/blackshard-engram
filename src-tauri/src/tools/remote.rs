@@ -101,6 +101,42 @@ fn http_transport<C: StreamableHttpClient + Sync>(client: C, config: StreamableH
     WorkerTransport::spawn_with_ct(StreamableHttpClientWorker::new(Stoppable { inner: client, stop: stop.clone() }, config), stop)
 }
 
+pub async fn refused(url: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(url) else { return false };
+    let (Some(host), Some(port)) = (parsed.host_str(), parsed.port_or_known_default()) else { return false };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let Ok(found) = tokio::net::lookup_host((host, port)).await else { return false };
+    let addrs: Vec<std::net::SocketAddr> = found.collect();
+    if addrs.is_empty() || !addrs.iter().all(|a| a.ip().is_loopback()) {
+        return false;
+    }
+    for addr in addrs {
+        if !refuses(addr).await {
+            return false;
+        }
+    }
+    true
+}
+
+async fn refuses(addr: std::net::SocketAddr) -> bool {
+    let socket = if addr.is_ipv4() { tokio::net::TcpSocket::new_v4() } else { tokio::net::TcpSocket::new_v6() };
+    let Ok(socket) = socket else { return false };
+    #[cfg(windows)]
+    no_syn_retries(&socket);
+    matches!(socket.connect(addr).await, Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused)
+}
+
+#[cfg(windows)]
+fn no_syn_retries(socket: &tokio::net::TcpSocket) {
+    use std::os::windows::io::AsRawSocket;
+    use windows_sys::Win32::Networking::WinSock::{WSAIoctl, SIO_TCP_INITIAL_RTO, TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS, TCP_INITIAL_RTO_PARAMETERS};
+    let params = TCP_INITIAL_RTO_PARAMETERS { Rtt: u16::MAX, MaxSynRetransmissions: TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS as u8 };
+    let mut returned = 0u32;
+    unsafe {
+        WSAIoctl(socket.as_raw_socket() as usize, SIO_TCP_INITIAL_RTO, (&params as *const TCP_INITIAL_RTO_PARAMETERS).cast(), std::mem::size_of::<TCP_INITIAL_RTO_PARAMETERS>() as u32, std::ptr::null_mut(), 0, &mut returned, std::ptr::null_mut(), None);
+    }
+}
+
 pub type SharedAuth = AuthClient<reqwest13::Client>;
 pub type AuthSlot = Arc<tokio::sync::Mutex<Option<SharedAuth>>>;
 
@@ -621,5 +657,24 @@ mod env_tests {
         for key in ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN", "BLACKSHARD_COLLECTIVE_URL", "SSH_AUTH_SOCK"] {
             assert!(!super::kept_env(key), "{key}");
         }
+    }
+}
+
+#[cfg(test)]
+mod refused_tests {
+    #[tokio::test]
+    async fn a_closed_loopback_port_is_refused_at_once_and_an_open_or_remote_one_is_not() {
+        let open = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let open_at = open.local_addr().unwrap();
+        let closed_at = {
+            let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            closed.local_addr().unwrap()
+        };
+        let started = std::time::Instant::now();
+        assert!(super::refused(&format!("http://{closed_at}/mcp")).await, "nothing listens there");
+        assert!(started.elapsed() < std::time::Duration::from_secs(1), "the refusal comes at once, without the system's SYN retries: {:?}", started.elapsed());
+        assert!(!super::refused(&format!("http://{open_at}/mcp")).await, "a listening server is not refused");
+        assert!(!super::refused("http://192.0.2.1:9/mcp").await, "only loopback addresses are probed");
+        assert!(!super::refused("not a url").await);
     }
 }
