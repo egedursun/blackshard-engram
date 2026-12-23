@@ -1,123 +1,437 @@
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde_json::{json, Value};
+use tokio::sync::{oneshot, watch, Notify};
 
-use crate::app::{App, Pending, Session};
+use crate::app::{lock, App, Link, Pending, Session};
 use crate::blackshard::{self, Piece, Streamed};
+use crate::body::Reply;
+use crate::db::now_ms;
 use crate::log::Field;
-use crate::protocol::{ChatDelta, JobKind, MessageStatus, Role, ServerEvent};
+use crate::messages::{self, StoredFile};
+use crate::protocol::{
+    Answering, Body, ChatDelta, ChatState, ConversationGone, FileView, JobKind, MessageError, MessageStatus, MessageView, Role, ServerEvent,
+};
+use crate::request::{self, Sent as Outgoing};
+use crate::rules::FILES_DIR;
 use crate::store::{self, NewJob};
-use crate::text::Code;
+use crate::text::{text, Code};
 
 pub struct Sent {
-    pub world_job: String,
     pub conversation_id: i64,
     pub message_id: i64,
 }
 
-enum Gated {
-    Event(Box<ServerEvent>),
-    Flushed(tokio::sync::oneshot::Sender<()>),
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Queued {
+    person: i64,
+    conversation_id: i64,
+    reuse: Option<i64>,
 }
 
-fn title_of(text: &str, chars: usize) -> String {
+struct Running {
+    world_job: Option<String>,
+    conversation_id: i64,
+    message_id: i64,
+    stop: Option<watch::Sender<bool>>,
+    stopping: bool,
+}
+
+#[derive(Default)]
+struct Talk {
+    running: Option<Running>,
+    queue: VecDeque<Queued>,
+}
+
+#[derive(Default)]
+pub struct Chats {
+    talks: Mutex<HashMap<i64, Talk>>,
+    halted: Mutex<HashSet<String>>,
+    shown: Mutex<HashMap<i64, String>>,
+    ended: Mutex<HashMap<String, Arc<Notify>>>,
+}
+
+impl Chats {
+    pub fn is_halted(&self, job: &str) -> bool {
+        lock(&self.halted).contains(job)
+    }
+
+    pub fn shown(&self, message_id: i64) -> Option<String> {
+        lock(&self.shown).get(&message_id).cloned()
+    }
+
+    fn waiter(&self, job: &str) -> Arc<Notify> {
+        Arc::clone(lock(&self.ended).entry(job.to_string()).or_default())
+    }
+
+    pub fn closed(&self, job: &str) {
+        if let Some(n) = lock(&self.ended).remove(job) {
+            n.notify_waiters();
+        }
+    }
+}
+
+enum Gated {
+    Event(Box<ServerEvent>),
+    Flushed(oneshot::Sender<()>),
+}
+
+struct Finish {
+    text: String,
+    status: MessageStatus,
+    error: Option<(Code, Option<String>, bool)>,
+    job_status: &'static str,
+    usage: Option<Value>,
+    drop_key: bool,
+}
+
+pub fn title_of(text: &str, chars: usize) -> String {
     text.chars().take(chars).collect::<String>().trim().to_string()
 }
 
-fn history(messages: &[crate::protocol::MessageView]) -> Vec<Value> {
-    messages
-        .iter()
-        .filter(|m| matches!(m.status, MessageStatus::Done | MessageStatus::Partial | MessageStatus::Silent))
-        .map(|m| match m.role {
-            Role::Person => json!({ "role": "user", "content": m.text }),
-            Role::Agent => json!({ "role": "assistant", "content": if m.status == MessageStatus::Silent { "" } else { m.text.as_str() } }),
-        })
-        .collect()
+fn retry_wait(rules: &crate::rules::Rules, seconds: Option<u64>) -> u64 {
+    seconds
+        .map(|s| s.saturating_mul(1000))
+        .unwrap_or(rules.retry_after_default_ms)
+        .min(rules.retry_after_max_ms)
 }
 
 impl App {
-    pub fn send(self: &Arc<Self>, session: &Session, text: &str, conversation_id: Option<i64>) -> Result<Sent, Code> {
+    pub fn send(self: &Arc<Self>, session: &Session, text: &str, conversation_id: Option<i64>, attachments: &[i64], now: bool) -> Result<Sent, Code> {
         let text = text.trim();
-        if text.is_empty() {
+        if text.is_empty() && attachments.is_empty() {
             return Err(Code::BadRequest);
         }
-        let link = self.link(session.connection_id).ok_or(Code::UnknownConnection)?;
-        let key = self.key_of(session.key_row).ok_or(Code::KeyInvalidated)?;
-        let world_job = uuid::Uuid::new_v4().to_string();
-        let (conversation, fresh, person, agent, messages, conversation_view) = {
+        if attachments.len() > self.rules.attachments_max {
+            return Err(Code::TooManyFiles);
+        }
+        let world = session.world_id;
+        let (conversation, views) = {
             let db = self.db();
+            let files = messages::free_attachments(&db, world, attachments).map_err(|_| Code::Storage)?;
+            if files.len() != attachments.len() {
+                return Err(Code::UnknownFile);
+            }
+            if files.iter().map(|f| f.size.max(0) as usize).sum::<usize>() > self.rules.attachments_total_bytes {
+                return Err(Code::FilesTooLarge);
+            }
+            let named = if text.is_empty() {
+                files.first().map(|f| f.name.as_str()).unwrap_or("")
+            } else {
+                text
+            };
+            let title = title_of(named, self.rules.title_chars);
             let existing = match conversation_id {
                 Some(id) => store::conversation(&db, id)
                     .map_err(|_| Code::Storage)?
-                    .filter(|(world, _)| *world == session.world_id)
-                    .map(|_| id),
+                    .filter(|(w, _)| *w == world)
+                    .map(|(_, v)| v),
                 None => None,
             };
-            let fresh = existing.is_none();
             let conversation = match existing {
-                Some(id) => id,
-                None => store::add_conversation(&db, session.world_id, &title_of(text, self.rules.title_chars)).map_err(|_| Code::Storage)?,
+                Some(view) => {
+                    if view.title.is_empty() && messages::is_empty(&db, view.conversation_id).map_err(|_| Code::Storage)? {
+                        messages::rename(&db, view.conversation_id, &title).map_err(|_| Code::Storage)?;
+                    }
+                    view.conversation_id
+                }
+                None if conversation_id.is_some() => return Err(Code::UnknownConversation),
+                None => store::add_conversation(&db, world, &title).map_err(|_| Code::Storage)?,
             };
-            let messages = history(&store::messages(&db, conversation).map_err(|_| Code::Storage)?);
+            let person = store::add_message(&db, conversation, Role::Person, text, MessageStatus::Queued, None).map_err(|_| Code::Storage)?;
+            messages::link_attachments(&db, person, attachments).map_err(|_| Code::Storage)?;
+            let views = (
+                store::conversation(&db, conversation).ok().flatten().map(|(_, v)| v),
+                store::message(&db, person).ok().flatten(),
+            );
+            (conversation, (person, views))
+        };
+        let (person, (conversation_view, person_view)) = views;
+        if let Some(view) = conversation_view {
+            self.emit(world, ServerEvent::Conversation(view));
+        }
+        if let Some(view) = person_view {
+            self.emit(world, ServerEvent::Message(view));
+        }
+        {
+            let mut talks = lock(&self.chats.talks);
+            let talk = talks.entry(world).or_default();
+            let queued = Queued {
+                person,
+                conversation_id: conversation,
+                reuse: None,
+            };
+            if now {
+                talk.queue.push_front(queued);
+            } else {
+                talk.queue.push_back(queued);
+            }
+        }
+        self.note("chat_queued", &[("world", Field::Num(world)), ("now", Field::Num(now as i64))]);
+        if now {
+            self.stop(world, None);
+        }
+        self.pump(world);
+        self.emit_chat(world);
+        Ok(Sent {
+            conversation_id: conversation,
+            message_id: person,
+        })
+    }
+
+    pub fn retry(self: &Arc<Self>, session: &Session, message_id: i64) -> Result<(), Code> {
+        let world = session.world_id;
+        let (conversation, person, agent, views) = {
+            let db = self.db();
+            let (owner, conversation) = messages::world_of_message(&db, message_id)
+                .map_err(|_| Code::Storage)?
+                .ok_or(Code::UnknownMessage)?;
+            if owner != world {
+                return Err(Code::UnknownMessage);
+            }
+            let view = store::message(&db, message_id).map_err(|_| Code::Storage)?.ok_or(Code::UnknownMessage)?;
+            if view.status != MessageStatus::Error {
+                return Err(Code::UnknownMessage);
+            }
+            let (person, agent) = match view.role {
+                Role::Person => (message_id, messages::partner(&db, message_id, "agent").map_err(|_| Code::Storage)?),
+                Role::Agent => (
+                    messages::partner(&db, message_id, "person")
+                        .map_err(|_| Code::Storage)?
+                        .ok_or(Code::UnknownMessage)?,
+                    Some(message_id),
+                ),
+            };
+            messages::set_status(&db, person, MessageStatus::Queued).map_err(|_| Code::Storage)?;
+            messages::set_error(&db, person, None).map_err(|_| Code::Storage)?;
+            if let Some(agent) = agent {
+                messages::reset(&db, agent, MessageStatus::Queued).map_err(|_| Code::Storage)?;
+            }
+            let views: Vec<MessageView> = [Some(person), agent]
+                .into_iter()
+                .flatten()
+                .filter_map(|id| store::message(&db, id).ok().flatten())
+                .collect();
+            (conversation, person, agent, views)
+        };
+        for view in views {
+            self.emit(world, ServerEvent::Message(view));
+        }
+        lock(&self.chats.talks).entry(world).or_default().queue.push_back(Queued {
+            person,
+            conversation_id: conversation,
+            reuse: agent,
+        });
+        self.pump(world);
+        self.emit_chat(world);
+        Ok(())
+    }
+
+    pub fn stop(self: &Arc<Self>, world: i64, conversation: Option<i64>) -> bool {
+        let job = {
+            let mut talks = lock(&self.chats.talks);
+            let Some(running) = talks.get_mut(&world).and_then(|t| t.running.as_mut()) else {
+                return false;
+            };
+            if conversation.is_some_and(|c| c != running.conversation_id) {
+                return false;
+            }
+            if running.stopping {
+                return true;
+            }
+            running.stopping = true;
+            if let Some(tx) = &running.stop {
+                tx.send_replace(true);
+            }
+            running.world_job.clone()
+        };
+        if let Some(job) = job {
+            lock(&self.chats.halted).insert(job);
+        }
+        self.emit_chat(world);
+        true
+    }
+
+    fn halt(self: &Arc<Self>, world: i64, job: &str) {
+        lock(&self.chats.halted).insert(job.to_string());
+        let waiter = self.chats.waiter(job);
+        let _ = store::set_embodied(&self.db(), job, Body::None);
+        self.body_lost(world, job, Reply::Deny(Code::PersonStopped), Some(crate::anims::STOPPED));
+        self.note("chat_stopped", &[("job", Field::Id(job))]);
+        let app = Arc::clone(self);
+        let job = job.to_string();
+        tokio::spawn(async move {
+            let ended = waiter.notified();
+            tokio::pin!(ended);
+            ended.as_mut().enable();
+            let running = |app: &App| store::job(&app.db(), &job).ok().flatten().is_some_and(|j| j.status == "running");
+            if running(&app) && tokio::time::timeout(Duration::from_millis(app.rules.stop_wait_ms), ended).await.is_err() && running(&app) {
+                let world = app.world_of_job(&job).unwrap_or(world);
+                let _ = app.finish_job(world, &job, "stopped", None, true);
+                app.note("chat_closed_here", &[("job", Field::Id(&job))]);
+            }
+            app.take_pending(&job);
+        });
+    }
+
+    pub fn chat_state(&self, world: i64) -> ChatState {
+        let (answering, queued) = {
+            let talks = lock(&self.chats.talks);
+            match talks.get(&world) {
+                Some(t) => (
+                    t.running.as_ref().filter(|r| r.message_id != 0).map(|r| Answering {
+                        conversation_id: r.conversation_id,
+                        message_id: r.message_id,
+                        stopping: r.stopping,
+                    }),
+                    t.queue.iter().map(|q| q.person).collect::<Vec<_>>(),
+                ),
+                None => (None, Vec::new()),
+            }
+        };
+        let db = self.db();
+        ChatState {
+            answering,
+            queued: queued.into_iter().filter_map(|id| store::message(&db, id).ok().flatten()).collect(),
+        }
+    }
+
+    pub fn emit_chat(&self, world: i64) {
+        let state = self.chat_state(world);
+        self.emit(world, ServerEvent::ChatState(state));
+    }
+
+    pub fn pump(self: &Arc<Self>, world: i64) {
+        let next = {
+            let mut talks = lock(&self.chats.talks);
+            let talk = talks.entry(world).or_default();
+            if talk.running.is_some() {
+                return;
+            }
+            let Some(next) = talk.queue.pop_front() else { return };
+            talk.running = Some(Running {
+                world_job: None,
+                conversation_id: next.conversation_id,
+                message_id: 0,
+                stop: None,
+                stopping: false,
+            });
+            next
+        };
+        match self.begin(world, next) {
+            Ok(()) => {}
+            Err(keep) => {
+                let mut talks = lock(&self.chats.talks);
+                let talk = talks.entry(world).or_default();
+                talk.running = None;
+                if keep {
+                    talk.queue.push_front(next);
+                }
+            }
+        }
+        self.emit_chat(world);
+    }
+
+    fn begin(self: &Arc<Self>, world: i64, next: Queued) -> Result<(), bool> {
+        let (key_row, connection_id) = {
+            let db = self.db();
+            let key_row = messages::world_key(&db, world).ok().flatten().ok_or(true)?;
+            let row = store::world(&db, world).ok().flatten().ok_or(false)?;
+            (key_row, row.connection_id)
+        };
+        let key = self.key_of(key_row).ok_or(true)?;
+        let link = self.link(connection_id).ok_or(true)?;
+        let world_job = uuid::Uuid::new_v4().to_string();
+        let built = {
+            let db = self.db();
+            let person = store::message(&db, next.person)
+                .ok()
+                .flatten()
+                .filter(|m| m.status == MessageStatus::Queued)
+                .ok_or(false)?;
             store::insert_job(
                 &db,
                 &NewJob {
                     id: &world_job,
-                    world_id: session.world_id,
-                    connection_id: session.connection_id,
+                    world_id: world,
+                    connection_id,
                     blackshard_job_id: None,
                     kind: JobKind::Chat,
                     parent_job: None,
                     run_id: None,
                     helper_index: None,
                     title: None,
-                    conversation_id: Some(conversation),
+                    conversation_id: Some(next.conversation_id),
                 },
             )
-            .map_err(|_| Code::Storage)?;
-            let person = store::add_message(&db, conversation, Role::Person, text, MessageStatus::Done, Some(&world_job)).map_err(|_| Code::Storage)?;
-            let agent = store::add_message(&db, conversation, Role::Agent, "", MessageStatus::Streaming, Some(&world_job)).map_err(|_| Code::Storage)?;
-            let views = (store::message(&db, person).ok().flatten(), store::message(&db, agent).ok().flatten());
-            let conversation_view = store::conversation(&db, conversation).ok().flatten().map(|(_, v)| v);
-            (conversation, fresh, views.0, (agent, views.1), messages, conversation_view)
+            .map_err(|_| false)?;
+            messages::set_status(&db, person.message_id, MessageStatus::Done).map_err(|_| false)?;
+            messages::set_job(&db, person.message_id, &world_job).map_err(|_| false)?;
+            let agent = match next.reuse {
+                Some(id) => {
+                    messages::reset(&db, id, MessageStatus::Streaming).map_err(|_| false)?;
+                    messages::set_job(&db, id, &world_job).map_err(|_| false)?;
+                    id
+                }
+                None => store::add_message(&db, next.conversation_id, Role::Agent, "", MessageStatus::Streaming, Some(&world_job)).map_err(|_| false)?,
+            };
+            let earlier = store::messages(&db, next.conversation_id).map_err(|_| false)?;
+            let compact = messages::compact(&db, next.conversation_id).ok().flatten();
+            let files = messages::attachments(&db, person.message_id).map_err(|_| false)?;
+            let person = store::message(&db, person.message_id).ok().flatten().ok_or(false)?;
+            let agent_view = store::message(&db, agent).ok().flatten();
+            (person, agent, agent_view, earlier, compact, files)
         };
-        self.add_pending(
-            &world_job,
-            Pending {
-                world_id: session.world_id,
-                key_row: session.key_row,
-                connection_id: session.connection_id,
-                kind: JobKind::Chat,
-                conversation_id: Some(conversation),
-                fresh_conversation: fresh,
-                matched: false,
-            },
-        );
-        if let Some(view) = conversation_view {
-            self.emit(session.world_id, ServerEvent::Conversation(view));
-        }
-        for view in [person, agent.1].into_iter().flatten() {
-            self.emit(session.world_id, ServerEvent::Message(view));
-        }
-        let mut all = messages;
-        all.push(json!({ "role": "user", "content": text }));
+        let (person, agent, agent_view, earlier, compact, files) = built;
+        let attachments: Vec<_> = files.iter().map(|a| (a, std::fs::read(&a.path).unwrap_or_default())).collect();
         let body = json!({
             "model": self.rules.model,
             "stream": true,
             "stream_options": { "include_usage": true },
             "metadata": { "world_job": world_job, "world_kind": JobKind::Chat.as_str() },
-            "messages": all,
+            "messages": request::messages(&earlier, compact.as_ref(), &Outgoing { message: &person, attachments }),
         });
-        self.note("chat_sent", &[("job", Field::Id(&world_job)), ("world", Field::Num(session.world_id))]);
+        let (tx, rx) = watch::channel(false);
+        let stopping = {
+            let mut talks = lock(&self.chats.talks);
+            match talks.get_mut(&world).and_then(|t| t.running.as_mut()) {
+                Some(running) => {
+                    running.world_job = Some(world_job.clone());
+                    running.message_id = agent;
+                    if running.stopping {
+                        tx.send_replace(true);
+                    }
+                    running.stop = Some(tx);
+                    running.stopping
+                }
+                None => false,
+            }
+        };
+        self.add_pending(
+            &world_job,
+            Pending {
+                world_id: world,
+                key_row,
+                connection_id,
+                kind: JobKind::Chat,
+                conversation_id: Some(next.conversation_id),
+                fresh_conversation: person.seq == 1,
+                matched: false,
+            },
+        );
+        self.emit(world, ServerEvent::Message(person));
+        if let Some(view) = agent_view {
+            self.emit(world, ServerEvent::Message(view));
+        }
+        if stopping {
+            lock(&self.chats.halted).insert(world_job.clone());
+        }
+        self.note("chat_sent", &[("job", Field::Id(&world_job)), ("world", Field::Num(world))]);
         let app = Arc::clone(self);
-        let job = world_job.clone();
-        let message_id = agent.0;
-        tokio::spawn(async move { app.answer(job, link.base_url, key, body, conversation, message_id).await });
-        Ok(Sent {
-            world_job,
-            conversation_id: conversation,
-            message_id,
-        })
+        tokio::spawn(async move { app.answer(world, world_job, link, key, body, next.conversation_id, agent, rx).await });
+        Ok(())
     }
 
     fn check_hooks(&self, world_job: &str) {
@@ -126,10 +440,36 @@ impl App {
         }
     }
 
-    fn world_of_job(&self, world_job: &str) -> Option<i64> {
+    pub fn world_of_job(&self, world_job: &str) -> Option<i64> {
         self.pending(world_job)
             .map(|p| p.world_id)
             .or_else(|| store::job(&self.db(), world_job).ok().flatten().map(|j| j.world_id))
+    }
+
+    fn reveal(&self, world: i64, message_id: i64, piece: &str, event: ServerEvent) {
+        let mut shown = lock(&self.chats.shown);
+        shown.entry(message_id).or_default().push_str(piece);
+        self.emit(world, event);
+    }
+
+    pub fn conversation_open(&self, screen: u64, world: i64, conversation: i64) {
+        let answering = {
+            let talks = lock(&self.chats.talks);
+            talks
+                .get(&world)
+                .and_then(|t| t.running.as_ref())
+                .filter(|r| r.conversation_id == conversation && r.message_id != 0)
+                .map(|r| r.message_id)
+        };
+        let Some(message_id) = answering else { return };
+        let Some(mut view) = store::message(&self.db(), message_id).ok().flatten() else {
+            return;
+        };
+        let shown = lock(&self.chats.shown);
+        if view.status == MessageStatus::Streaming {
+            view.text = shown.get(&message_id).cloned().unwrap_or_default();
+        }
+        self.tell(screen, ServerEvent::Message(view));
     }
 
     fn gate(self: &Arc<Self>, world_job: &str) -> (tokio::sync::mpsc::UnboundedSender<Gated>, tokio::task::JoinHandle<()>) {
@@ -146,95 +486,343 @@ impl App {
                         continue;
                     }
                 };
-                let world = app.world_of_job(&job);
-                app.settle(world, &job).await;
-                let Some(world) = app.world_of_job(&job) else { continue };
-                if !talked && matches!(event, ServerEvent::ChatDelta(_)) {
-                    talked = true;
-                    app.body_talk(world, &job, false);
+                if !app.chats.is_halted(&job) {
+                    let world = app.world_of_job(&job);
+                    app.settle(world, &job).await;
                 }
-                app.emit(world, event);
+                let Some(world) = app.world_of_job(&job) else { continue };
+                match event {
+                    ServerEvent::ChatDelta(delta) => {
+                        if !talked {
+                            talked = true;
+                            app.body_talk(world, &job, false);
+                        }
+                        let (id, piece) = (delta.message_id, delta.text.clone());
+                        app.reveal(world, id, &piece, ServerEvent::ChatDelta(delta));
+                    }
+                    other => app.emit(world, other),
+                }
             }
         });
         (tx, task)
     }
 
-    async fn answer(self: Arc<Self>, world_job: String, base_url: String, key: String, body: Value, conversation: i64, message_id: i64) {
+    async fn pause(&self, ms: u64, stop: &mut watch::Receiver<bool>) -> bool {
+        tokio::select! {
+            _ = tokio::time::sleep(Duration::from_millis(ms)) => false,
+            _ = stop.wait_for(|s| *s) => true,
+        }
+    }
+
+    fn notice(&self, world: i64, message_id: i64, code: Code, detail: Option<String>, at: i64) {
+        if let Some(mut view) = store::message(&self.db(), message_id).ok().flatten() {
+            view.error = Some(MessageError {
+                error: text(code),
+                detail,
+                retry: false,
+                next_try_at: Some(at),
+            });
+            self.emit(world, ServerEvent::Message(view));
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn answer(
+        self: Arc<Self>,
+        world: i64,
+        world_job: String,
+        link: Link,
+        key: String,
+        body: Value,
+        conversation: i64,
+        message_id: i64,
+        mut stop: watch::Receiver<bool>,
+    ) {
         let (gate, gated) = self.gate(&world_job);
-        let streamed = {
+        let streamed = if body.to_string().len() > self.rules.request_body_bytes {
+            Streamed::Refused {
+                status: reqwest::StatusCode::PAYLOAD_TOO_LARGE,
+                message: None,
+                retry_after: None,
+            }
+        } else {
+            let mut full = String::new();
+            let mut sent = 0;
+            let mut talked = false;
             let app = Arc::clone(&self);
             let job = world_job.clone();
-            let gate = gate.clone();
-            let mut talked = false;
-            blackshard::stream_chat(&self.http, &base_url, &key, &body, move |piece| match piece {
+            let base = link.base_url.clone();
+            let deltas = gate.clone();
+            let mut on = move |piece: Piece<'_>| match piece {
                 Piece::First => app.check_hooks(&job),
                 Piece::Text(text) => {
                     if !talked {
                         talked = true;
                         if let Some(world) = app.world_of_job(&job) {
-                            if app.settled_at(&job) <= crate::db::now_ms() {
+                            if app.settled_at(&job) <= now_ms() {
                                 app.body_talk(world, &job, true);
                             }
                         }
                     }
-                    let _ = gate.send(Gated::Event(Box::new(ServerEvent::ChatDelta(ChatDelta {
-                        message_id,
-                        conversation_id: conversation,
-                        text: text.to_string(),
-                    }))));
-                }
-            })
-            .await
-        };
-        let (text, status, job_status, usage) = match streamed {
-            Streamed::Done { text, usage } => {
-                self.check_hooks(&world_job);
-                let status = if text.is_empty() { MessageStatus::Silent } else { MessageStatus::Done };
-                (text, status, "done", usage)
-            }
-            Streamed::Broken { text } => {
-                self.check_hooks(&world_job);
-                (text, MessageStatus::Partial, "error", None)
-            }
-            Streamed::ModelError { text } => (text, MessageStatus::Error, "error", None),
-            Streamed::Refused { status } => {
-                if status == reqwest::StatusCode::UNAUTHORIZED {
-                    if let Some(pending) = self.pending(&world_job) {
-                        self.invalidate_key(pending.key_row);
+                    full.push_str(text);
+                    let safe = crate::links::safe_len(&full, &base);
+                    if safe > sent {
+                        let piece = full[sent..safe].to_string();
+                        sent = safe;
+                        let _ = deltas.send(Gated::Event(Box::new(ServerEvent::ChatDelta(ChatDelta {
+                            message_id,
+                            conversation_id: conversation,
+                            text: piece,
+                        }))));
                     }
                 }
-                (String::new(), MessageStatus::Error, "error", None)
+            };
+            let mut waited = false;
+            let mut ladder = 0;
+            loop {
+                let streamed = blackshard::stream_chat(&self.http, &link.base_url, &key, &body, stop.clone(), &mut on).await;
+                let wait = match &streamed {
+                    Streamed::Refused { status, retry_after, message } if *status == reqwest::StatusCode::TOO_MANY_REQUESTS && !waited => {
+                        waited = true;
+                        Some((retry_wait(&self.rules, *retry_after), Code::ChatRetrying, message.clone()))
+                    }
+                    Streamed::Refused { status, message, .. }
+                        if *status == reqwest::StatusCode::SERVICE_UNAVAILABLE && ladder < self.rules.unavailable_retry_ms.len() =>
+                    {
+                        ladder += 1;
+                        Some((self.rules.unavailable_retry_ms[ladder - 1], Code::ChatRetrying, message.clone()))
+                    }
+                    Streamed::Unreachable if ladder < self.rules.unavailable_retry_ms.len() => {
+                        ladder += 1;
+                        Some((self.rules.unavailable_retry_ms[ladder - 1], Code::ChatRetrying, None))
+                    }
+                    _ => None,
+                };
+                let Some((ms, code, detail)) = wait else { break streamed };
+                self.note("chat_retry", &[("job", Field::Id(&world_job)), ("ms", Field::Num(ms as i64))]);
+                self.notice(world, message_id, code, detail, now_ms() + ms as i64);
+                if self.pause(ms, &mut stop).await {
+                    break Streamed::Stopped { text: String::new() };
+                }
             }
-            Streamed::Unreachable => (String::new(), MessageStatus::Error, "error", None),
         };
-        let world = self.world_of_job(&world_job);
-        self.settle(world, &world_job).await;
-        let (flushed, wait) = tokio::sync::oneshot::channel();
+        let halted = matches!(streamed, Streamed::Stopped { .. });
+        if halted {
+            self.halt(self.world_of_job(&world_job).unwrap_or(world), &world_job);
+        }
+        let finish = self.classify(&world_job, streamed, &link, &key, message_id).await;
+        if !halted {
+            let world = self.world_of_job(&world_job);
+            self.settle(world, &world_job).await;
+        }
+        let (flushed, wait) = oneshot::channel();
         if gate.send(Gated::Flushed(flushed)).is_ok() {
             let _ = wait.await;
         }
-        let pending = self.take_pending(&world_job);
-        let (world, view) = {
+        let view = {
             let db = self.db();
-            let _ = store::finish_message(&db, message_id, &text, status, usage.as_ref().map(|u| u.to_string()).as_deref());
-            let world = pending
-                .as_ref()
-                .map(|p| p.world_id)
-                .or_else(|| store::job(&db, &world_job).ok().flatten().map(|j| j.world_id));
-            (world, store::message(&db, message_id).ok().flatten())
+            let _ = store::finish_message(
+                &db,
+                message_id,
+                &finish.text,
+                finish.status,
+                finish.usage.as_ref().map(|u| u.to_string()).as_deref(),
+            );
+            let _ = messages::set_error(&db, message_id, finish.error.as_ref().map(|(c, d, r)| (*c, d.as_deref(), *r)));
+            store::message(&db, message_id).ok().flatten()
         };
-        if let Some(world) = world {
-            let _ = self.finish_job(world, &world_job, job_status, None, true);
+        let world_now = self.world_of_job(&world_job).unwrap_or(world);
+        let key_row = self.pending(&world_job).map(|p| p.key_row);
+        if !halted {
+            let _ = self.finish_job(world_now, &world_job, finish.job_status, None, true);
+            self.take_pending(&world_job);
         }
-        self.note("chat_done", &[("job", Field::Id(&world_job)), ("status", Field::Word(status.as_str()))]);
+        self.note("chat_done", &[("job", Field::Id(&world_job)), ("status", Field::Word(finish.status.as_str()))]);
         if let Some(view) = view {
             let _ = gate.send(Gated::Event(Box::new(ServerEvent::Message(view))));
         }
         drop(gate);
         let _ = gated.await;
+        if let (true, Some(row)) = (finish.drop_key, key_row) {
+            self.invalidate_key(row);
+        }
+        lock(&self.chats.shown).remove(&message_id);
         if let Some(world) = self.world_of_job(&world_job) {
             self.body_hush(world, &world_job);
         }
+        let worlds: Vec<i64> = {
+            let mut talks = lock(&self.chats.talks);
+            let mut freed = Vec::new();
+            for (w, talk) in talks.iter_mut() {
+                if talk.running.as_ref().is_some_and(|r| r.message_id == message_id) {
+                    talk.running = None;
+                    freed.push(*w);
+                }
+            }
+            freed
+        };
+        for w in worlds {
+            self.pump(w);
+            self.emit_chat(w);
+        }
+    }
+
+    async fn job_end(&self, world_job: &str) -> Option<String> {
+        let waiter = self.chats.waiter(world_job);
+        let ended = waiter.notified();
+        tokio::pin!(ended);
+        ended.as_mut().enable();
+        let status = |app: &App| store::job(&app.db(), world_job).ok().flatten().map(|j| j.status);
+        if status(self).as_deref() == Some("running") {
+            let _ = tokio::time::timeout(Duration::from_millis(self.rules.job_end_wait_ms), ended).await;
+        }
+        status(self)
+    }
+
+    async fn classify(&self, world_job: &str, streamed: Streamed, link: &Link, key: &str, message_id: i64) -> Finish {
+        let fail = |text: String, code: Code, detail: Option<String>, retry: bool| Finish {
+            text,
+            status: MessageStatus::Error,
+            error: Some((code, detail, retry)),
+            job_status: "error",
+            usage: None,
+            drop_key: false,
+        };
+        match streamed {
+            Streamed::Done { text, usage } => {
+                self.check_hooks(world_job);
+                let text = self.keep_files(world_job, message_id, text, link, key).await;
+                let silent = text.trim().is_empty();
+                Finish {
+                    text,
+                    status: if silent { MessageStatus::Silent } else { MessageStatus::Done },
+                    error: None,
+                    job_status: "done",
+                    usage,
+                    drop_key: false,
+                }
+            }
+            Streamed::Broken { text } => {
+                self.check_hooks(world_job);
+                let status = if text.is_empty() { MessageStatus::Error } else { MessageStatus::Partial };
+                Finish {
+                    text,
+                    status,
+                    error: Some((Code::StreamBroken, None, true)),
+                    job_status: "error",
+                    usage: None,
+                    drop_key: false,
+                }
+            }
+            Streamed::Stopped { text } => Finish {
+                text,
+                status: MessageStatus::Partial,
+                error: Some((Code::PersonStopped, None, false)),
+                job_status: "stopped",
+                usage: None,
+                drop_key: false,
+            },
+            Streamed::ModelError { text, message } => {
+                if self.job_end(world_job).await.as_deref() == Some("step_limit") {
+                    fail(text, Code::StepLimit, message, false)
+                } else {
+                    fail(text, Code::ChatModelError, message, true)
+                }
+            }
+            Streamed::Refused { status, message, .. } => {
+                let code = match status {
+                    reqwest::StatusCode::UNAUTHORIZED => Code::KeyInvalidated,
+                    reqwest::StatusCode::TOO_MANY_REQUESTS => Code::ChatRateLimited,
+                    reqwest::StatusCode::SERVICE_UNAVAILABLE => Code::ChatUnavailable,
+                    reqwest::StatusCode::BAD_GATEWAY => Code::ChatModelError,
+                    reqwest::StatusCode::PAYLOAD_TOO_LARGE => Code::RequestTooLarge,
+                    _ => Code::ChatRefused,
+                };
+                Finish {
+                    drop_key: code == Code::KeyInvalidated,
+                    ..fail(String::new(), code, message, code != Code::RequestTooLarge)
+                }
+            }
+            Streamed::Unreachable => fail(String::new(), Code::Unreachable, None, true),
+        }
+    }
+
+    async fn keep_files(&self, world_job: &str, message_id: i64, mut text: String, link: &Link, key: &str) -> String {
+        let found = crate::links::find(&text, &link.base_url);
+        if found.is_empty() {
+            return text;
+        }
+        let Some(world) = self.world_of_job(world_job) else { return text };
+        let dir = self.data_dir.join(FILES_DIR);
+        if crate::db::private_dir(&dir).is_err() {
+            return text;
+        }
+        for f in found {
+            let Some(fetched) = blackshard::fetch_file(
+                &self.http,
+                &f.url,
+                key,
+                Duration::from_millis(self.rules.file_fetch_ms),
+                self.rules.file_fetch_bytes,
+            )
+            .await
+            else {
+                self.note("file_missed", &[("job", Field::Id(world_job))]);
+                continue;
+            };
+            let id = uuid::Uuid::new_v4().simple().to_string();
+            let path = dir.join(&id);
+            if crate::db::private_file(&path).is_err() || std::fs::write(&path, &fetched.bytes).is_err() {
+                continue;
+            }
+            let label = if f.label.trim().is_empty() { id.clone() } else { f.label.trim().to_string() };
+            let stored = StoredFile {
+                id: id.clone(),
+                world_id: world,
+                message_id: Some(message_id),
+                kind: crate::links::kind_of(&f.ext),
+                name: fetched.name.unwrap_or_else(|| format!("{label}.{}", f.ext)),
+                mime: fetched.mime,
+                size: fetched.bytes.len() as i64,
+                path: path.to_string_lossy().to_string(),
+            };
+            if messages::add_file(&self.db(), &stored).is_ok() {
+                let view: FileView = messages::file_view(&stored);
+                text = text.replace(&f.url, &view.url);
+            }
+        }
+        text
+    }
+
+    pub fn delete_conversation(self: &Arc<Self>, session: &Session, id: i64) -> Result<(), Code> {
+        let world = session.world_id;
+        match store::conversation(&self.db(), id).map_err(|_| Code::Storage)? {
+            Some((owner, _)) if owner == world => {}
+            _ => return Err(Code::UnknownConversation),
+        }
+        self.stop(world, Some(id));
+        lock(&self.chats.talks).entry(world).or_default().queue.retain(|q| q.conversation_id != id);
+        let paths = {
+            let db = self.db();
+            db.execute_batch("BEGIN").map_err(|_| Code::Storage)?;
+            match messages::delete_conversation(&db, id) {
+                Ok(paths) => {
+                    db.execute_batch("COMMIT").map_err(|_| Code::Storage)?;
+                    paths
+                }
+                Err(_) => {
+                    let _ = db.execute_batch("ROLLBACK");
+                    return Err(Code::Storage);
+                }
+            }
+        };
+        for path in paths {
+            let _ = std::fs::remove_file(path);
+        }
+        self.note("conversation_deleted", &[("world", Field::Num(world))]);
+        self.emit(world, ServerEvent::ConversationGone(ConversationGone { conversation_id: id }));
+        self.emit_chat(world);
+        Ok(())
     }
 }
 
@@ -249,23 +837,10 @@ mod tests {
     }
 
     #[test]
-    fn silences_go_back_as_empty_answers_and_failed_turns_stay_out() {
-        let m = |role, text: &str, status| crate::protocol::MessageView {
-            message_id: 1,
-            conversation_id: 1,
-            role,
-            text: text.into(),
-            status,
-            created_at: 0,
-        };
-        let sent = history(&[
-            m(Role::Person, "selam", MessageStatus::Done),
-            m(Role::Agent, "x", MessageStatus::Silent),
-            m(Role::Agent, "y", MessageStatus::Error),
-        ]);
-        assert_eq!(
-            sent,
-            vec![json!({ "role": "user", "content": "selam" }), json!({ "role": "assistant", "content": "" })]
-        );
+    fn retry_after_is_followed_within_bounds() {
+        let rules = crate::rules::RULES;
+        assert_eq!(retry_wait(&rules, Some(3)), 3000);
+        assert_eq!(retry_wait(&rules, None), rules.retry_after_default_ms);
+        assert_eq!(retry_wait(&rules, Some(u64::MAX)), rules.retry_after_max_ms);
     }
 }

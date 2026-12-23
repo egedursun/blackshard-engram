@@ -33,6 +33,29 @@ pub struct FakeTool {
     pub result: String,
 }
 
+#[derive(Clone, Debug)]
+pub enum Fail {
+    Status {
+        status: u16,
+        code: &'static str,
+        message: String,
+        retry_after: Option<u64>,
+    },
+    ModelError {
+        message: String,
+        step_limit: bool,
+    },
+    Break,
+}
+
+#[derive(Clone, Debug)]
+pub struct FakeFile {
+    pub ext: String,
+    pub mime: String,
+    pub label: String,
+    pub bytes: Vec<u8>,
+}
+
 #[derive(Clone, Default)]
 pub struct Turn {
     pub answer: String,
@@ -40,6 +63,11 @@ pub struct Turn {
     pub silent_hooks: bool,
     pub started: Option<Arc<Notify>>,
     pub hold: Option<Arc<Notify>>,
+    pub pause: Option<Arc<Notify>>,
+    pub fail: Option<Fail>,
+    pub files: Vec<FakeFile>,
+    pub ignore_stop: bool,
+    pub late_tool: Option<FakeTool>,
 }
 
 type Client = RunningService<RoleClient, ()>;
@@ -67,6 +95,9 @@ struct Inner {
     answers: Mutex<Vec<(String, Value, i64)>>,
     chats: Mutex<Vec<(Value, Value)>>,
     ran: AtomicUsize,
+    files: Mutex<HashMap<String, (String, Vec<u8>)>>,
+    gone: Mutex<Vec<(String, i64)>>,
+    base: Mutex<String>,
 }
 
 #[derive(Clone)]
@@ -116,6 +147,26 @@ impl Inner {
     }
 }
 
+async fn file(
+    State(inner): State<Arc<Inner>>,
+    headers: HeaderMap,
+    axum::extract::Path(name): axum::extract::Path<String>,
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
+) -> Response {
+    let signed = query.unwrap_or_default().contains("sig=");
+    if !signed && inner.key_of(&headers).is_none() {
+        return unauthorized();
+    }
+    match inner.files.lock().unwrap().get(&name).cloned() {
+        Some((mime, bytes)) => ([("content-type", mime)], bytes).into_response(),
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": { "message": "No such file.", "type": "invalid_request_error", "param": null, "code": "file_not_found" } })),
+        )
+            .into_response(),
+    }
+}
+
 async fn models(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
     if inner.silent_models.load(Ordering::SeqCst) {
         tokio::time::sleep(Duration::from_secs(3600)).await;
@@ -142,6 +193,23 @@ async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(b
         answer: "Merhaba".into(),
         ..Turn::default()
     });
+    if let Some(Fail::Status {
+        status,
+        code,
+        message,
+        retry_after,
+    }) = &turn.fail
+    {
+        let mut response = (
+            StatusCode::from_u16(*status).unwrap(),
+            Json(json!({ "error": { "message": message, "type": "server_error", "param": null, "code": code } })),
+        )
+            .into_response();
+        if let Some(seconds) = retry_after {
+            response.headers_mut().insert("retry-after", seconds.to_string().parse().unwrap());
+        }
+        return response;
+    }
     let (tx, rx) = mpsc::unbounded_channel::<String>();
     let fake = Fake {
         base_url: String::new(),
@@ -166,13 +234,18 @@ impl Fake {
             answers: Mutex::new(Vec::new()),
             chats: Mutex::new(Vec::new()),
             ran: AtomicUsize::new(0),
+            files: Mutex::new(HashMap::new()),
+            gone: Mutex::new(Vec::new()),
+            base: Mutex::new(String::new()),
         });
         let router = Router::new()
             .route("/v1/models", get(models))
             .route("/v1/chat/completions", post(completions))
+            .route("/v1/files/{name}", get(file))
             .with_state(Arc::clone(&inner));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
+        *inner.base.lock().unwrap() = format!("http://{addr}");
         tokio::spawn(async move {
             let _ = axum::serve(listener, router).await;
         });
@@ -222,6 +295,10 @@ impl Fake {
 
     pub fn answered_at(&self, call_id: &str) -> Option<i64> {
         self.answers().into_iter().find(|(c, _, _)| c == call_id).map(|(_, _, at)| at)
+    }
+
+    pub fn gone(&self) -> Vec<(String, i64)> {
+        self.inner.gone.lock().unwrap().clone()
     }
 
     pub fn ran(&self) -> usize {
@@ -343,6 +420,32 @@ impl Fake {
         .await
     }
 
+    async fn left(&self, job: &Value, turn: &Turn, hooked: bool) {
+        self.inner
+            .gone
+            .lock()
+            .unwrap()
+            .push((job["id"].as_str().unwrap_or("").to_string(), crate::db::now_ms()));
+        if !hooked {
+            return;
+        }
+        if turn.ignore_stop {
+            if let Some(late) = &turn.late_tool {
+                let call_id = format!("late-{}", uuid::Uuid::new_v4().simple());
+                let run = self
+                    .tool_start(job, &call_id, &late.name, late.input.clone())
+                    .await
+                    .map(|a| a["decision"] == "run")
+                    .unwrap_or(true);
+                if run {
+                    self.inner.ran.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+            return;
+        }
+        let _ = self.job_end(job, "stopped", "").await;
+    }
+
     async fn play(&self, job: Value, turn: Turn, tx: mpsc::UnboundedSender<String>) {
         let _ = tx.send(": keep-alive\n\n".into());
         let hooked = !turn.silent_hooks && self.hooked().is_some();
@@ -353,7 +456,10 @@ impl Fake {
             started.notify_one();
         }
         if let Some(hold) = &turn.hold {
-            hold.notified().await;
+            tokio::select! {
+                _ = hold.notified() => {}
+                _ = tx.closed() => return self.left(&job, &turn, hooked).await,
+            }
         }
         for (i, tool) in turn.tools.iter().enumerate() {
             let call_id = format!("call-{i}-{}", uuid::Uuid::new_v4().simple());
@@ -365,6 +471,9 @@ impl Fake {
             } else {
                 true
             };
+            if tx.is_closed() {
+                return self.left(&job, &turn, hooked).await;
+            }
             if run {
                 self.inner.ran.fetch_add(1, Ordering::SeqCst);
                 if hooked {
@@ -374,8 +483,62 @@ impl Fake {
         }
         let _ = tx.send(chunk(json!({ "role": "assistant", "content": "" }), Value::Null));
         let middle = turn.answer.char_indices().nth(turn.answer.chars().count() / 2).map(|(i, _)| i).unwrap_or(0);
-        for piece in [&turn.answer[..middle], &turn.answer[middle..]].into_iter().filter(|p| !p.is_empty()) {
-            let _ = tx.send(chunk(json!({ "content": piece }), Value::Null));
+        let (first, second) = (&turn.answer[..middle], &turn.answer[middle..]);
+        if !first.is_empty() {
+            let _ = tx.send(chunk(json!({ "content": first }), Value::Null));
+        }
+        if let Some(pause) = &turn.pause {
+            tokio::select! {
+                _ = pause.notified() => {}
+                _ = tx.closed() => return self.left(&job, &turn, hooked).await,
+            }
+        }
+        match &turn.fail {
+            Some(Fail::Break) => {
+                drop(tx);
+                if hooked {
+                    let _ = self.job_end(&job, "error", "").await;
+                }
+                return;
+            }
+            Some(Fail::ModelError { message, step_limit }) => {
+                let _ = tx.send(format!(
+                    "data: {}\n\n",
+                    json!({ "error": { "message": message, "type": "server_error", "param": null, "code": "model_error" } })
+                ));
+                let _ = tx.send("data: [DONE]\n\n".into());
+                drop(tx);
+                if hooked {
+                    let status = if *step_limit { "step_limit" } else { "error" };
+                    let _ = self
+                        .send(
+                            crate::hooks::JOB_END,
+                            event(&job, json!({ "status": status, "final_text": "", "error": message })),
+                        )
+                        .await;
+                }
+                return;
+            }
+            _ => {}
+        }
+        if !second.is_empty() {
+            let _ = tx.send(chunk(json!({ "content": second }), Value::Null));
+        }
+        if !turn.files.is_empty() {
+            let base = self.inner.base.lock().unwrap().clone();
+            let mut links = String::new();
+            for f in &turn.files {
+                let id = uuid::Uuid::new_v4().simple().to_string();
+                let name = format!("{id}.{}", f.ext);
+                self.inner.files.lock().unwrap().insert(name.clone(), (f.mime.clone(), f.bytes.clone()));
+                let url = format!("{base}/v1/files/{name}?sig=s{id}");
+                links.push_str(&match f.ext.as_str() {
+                    "png" => format!("\n\n![{}]({url})", f.label),
+                    "mp3" => format!("\n\n**{}**: [MP3]({url})", f.label),
+                    other => format!("\n\n**{}**: [{}]({url})", f.label, other.to_uppercase()),
+                });
+            }
+            let _ = tx.send(chunk(json!({ "content": links }), Value::Null));
         }
         let _ = tx.send(chunk(json!({}), json!("stop")));
         let _ = tx.send(format!("data: {}\n\n", json!({ "id": "chatcmpl-fake", "object": "chat.completion.chunk", "choices": [], "usage": { "prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12 } })));

@@ -17,11 +17,32 @@ pub enum Check {
 
 #[derive(Debug, PartialEq)]
 pub enum Streamed {
-    Done { text: String, usage: Option<Value> },
-    Broken { text: String },
-    ModelError { text: String },
-    Refused { status: StatusCode },
+    Done {
+        text: String,
+        usage: Option<Value>,
+    },
+    Broken {
+        text: String,
+    },
+    ModelError {
+        text: String,
+        message: Option<String>,
+    },
+    Refused {
+        status: StatusCode,
+        message: Option<String>,
+        retry_after: Option<u64>,
+    },
+    Stopped {
+        text: String,
+    },
     Unreachable,
+}
+
+pub struct Fetched {
+    pub bytes: Vec<u8>,
+    pub mime: String,
+    pub name: Option<String>,
 }
 
 pub enum Piece<'a> {
@@ -61,8 +82,11 @@ fn read_line(line: &str, text: &mut String, usage: &mut Option<Value>, on: &mut 
         });
     }
     let value: Value = serde_json::from_str(data).ok()?;
-    if value.get("error").is_some() {
-        return Some(Streamed::ModelError { text: std::mem::take(text) });
+    if let Some(error) = value.get("error") {
+        return Some(Streamed::ModelError {
+            text: std::mem::take(text),
+            message: error.get("message").and_then(Value::as_str).map(str::to_string),
+        });
     }
     if let Some(found) = value.get("usage").filter(|u| u.is_object()) {
         *usage = Some(found.clone());
@@ -74,20 +98,53 @@ fn read_line(line: &str, text: &mut String, usage: &mut Option<Value>, on: &mut 
     None
 }
 
-pub async fn stream_chat(http: &reqwest::Client, base_url: &str, key: &str, body: &Value, mut on: impl FnMut(Piece<'_>)) -> Streamed {
-    let response = match http.post(url(base_url, "/v1/chat/completions")).bearer_auth(key).json(body).send().await {
-        Ok(response) => response,
-        Err(_) => return Streamed::Unreachable,
+fn refusal(status: StatusCode, headers: &reqwest::header::HeaderMap, body: &[u8]) -> Streamed {
+    let message = serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|v| v.pointer("/error/message").and_then(Value::as_str).map(str::to_string));
+    let retry_after = headers
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok());
+    Streamed::Refused { status, message, retry_after }
+}
+
+pub async fn stream_chat(
+    http: &reqwest::Client,
+    base_url: &str,
+    key: &str,
+    body: &Value,
+    mut stop: tokio::sync::watch::Receiver<bool>,
+    mut on: impl FnMut(Piece<'_>),
+) -> Streamed {
+    let mut text = String::new();
+    let sending = http.post(url(base_url, "/v1/chat/completions")).bearer_auth(key).json(body).send();
+    let response = tokio::select! {
+        sent = sending => match sent {
+            Ok(response) => response,
+            Err(_) => return Streamed::Unreachable,
+        },
+        _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text },
     };
     if !response.status().is_success() {
-        return Streamed::Refused { status: response.status() };
+        let status = response.status();
+        let headers = response.headers().clone();
+        let body = tokio::select! {
+            body = response.bytes() => body.map(|b| b.to_vec()).unwrap_or_default(),
+            _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text },
+        };
+        return refusal(status, &headers, &body);
     }
     let mut stream = response.bytes_stream();
     let mut buffer: Vec<u8> = Vec::new();
-    let mut text = String::new();
     let mut usage = None;
     let mut first = true;
-    while let Some(chunk) = stream.next().await {
+    loop {
+        let chunk = tokio::select! {
+            chunk = stream.next() => chunk,
+            _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text },
+        };
+        let Some(chunk) = chunk else { break };
         let Ok(chunk) = chunk else { return Streamed::Broken { text } };
         buffer.extend_from_slice(&chunk);
         while let Some(end) = buffer.iter().position(|b| *b == b'\n') {
@@ -103,6 +160,37 @@ pub async fn stream_chat(http: &reqwest::Client, base_url: &str, key: &str, body
         }
     }
     Streamed::Broken { text }
+}
+
+fn file_name(headers: &reqwest::header::HeaderMap) -> Option<String> {
+    let value = headers.get(reqwest::header::CONTENT_DISPOSITION)?.to_str().ok()?;
+    let start = value.find("filename=")? + "filename=".len();
+    let name = value[start..].split(';').next()?.trim().trim_matches('"').to_string();
+    (!name.is_empty()).then_some(name)
+}
+
+pub async fn fetch_file(http: &reqwest::Client, link: &str, key: &str, wait: Duration, most: usize) -> Option<Fetched> {
+    let response = http.get(link).bearer_auth(key).timeout(wait).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let mime = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.split(';').next().unwrap_or("").trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "application/octet-stream".to_string());
+    let name = file_name(response.headers());
+    let mut stream = response.bytes_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        bytes.extend_from_slice(&chunk.ok()?);
+        if bytes.len() > most {
+            return None;
+        }
+    }
+    Some(Fetched { bytes, mime, name })
 }
 
 #[cfg(test)]
@@ -145,7 +233,19 @@ mod tests {
     fn an_error_event_ends_the_stream_as_a_model_error() {
         let mut text = "yarım".to_string();
         let mut usage = None;
-        let end = read_line("data: {\"error\":{\"code\":\"model_error\"}}", &mut text, &mut usage, &mut |_| {}).unwrap();
-        assert_eq!(end, Streamed::ModelError { text: "yarım".into() });
+        let end = read_line(
+            "data: {\"error\":{\"message\":\"Model düştü\",\"type\":\"server_error\",\"param\":null,\"code\":\"model_error\"}}",
+            &mut text,
+            &mut usage,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(
+            end,
+            Streamed::ModelError {
+                text: "yarım".into(),
+                message: Some("Model düştü".into())
+            }
+        );
     }
 }

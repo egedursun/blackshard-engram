@@ -163,7 +163,30 @@ CREATE TABLE hook_events (
 CREATE INDEX hook_events_age ON hook_events(received_at);
 ";
 
-pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, sql: SCHEMA_V1 }];
+const SCHEMA_CHAT: &str = "
+ALTER TABLE conversations ADD COLUMN title_fold TEXT NOT NULL DEFAULT '';
+CREATE INDEX conversations_world ON conversations(world_id, updated_at);
+ALTER TABLE messages ADD COLUMN error TEXT;
+ALTER TABLE attachments ADD COLUMN world_id INTEGER REFERENCES worlds(id);
+ALTER TABLE attachments ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX attachments_message ON attachments(message_id);
+CREATE TABLE files (
+    id TEXT PRIMARY KEY,
+    world_id INTEGER NOT NULL REFERENCES worlds(id),
+    message_id INTEGER REFERENCES messages(id),
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX files_message ON files(message_id);
+DROP TABLE messages_fts;
+CREATE VIRTUAL TABLE messages_fts USING fts5(text, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
+";
+
+pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, sql: SCHEMA_V1 }, Migration { version: 2, sql: SCHEMA_CHAT }];
 
 #[derive(Debug)]
 pub enum DbError {
@@ -299,6 +322,7 @@ mod tests {
             "summary_parts",
             "robot_reports",
             "hook_events",
+            "files",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))
@@ -333,8 +357,9 @@ mod tests {
     fn a_migration_backs_the_old_database_up_first_and_runs_in_order() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("w.db");
-        drop(open(&path).unwrap());
+        private_file(&path).unwrap();
         let conn = Connection::open(&path).unwrap();
+        migrate(&conn, Some(&path), &MIGRATIONS[..1]).unwrap();
         conn.execute(
             "INSERT INTO connections (name, base_url, mcp_token_hash, created_at) VALUES ('kept', 'b', 'c', 1)",
             [],
@@ -371,15 +396,16 @@ mod tests {
     fn a_failed_migration_leaves_the_version_where_it_was() {
         let conn = Connection::open_in_memory().unwrap();
         migrate(&conn, None, MIGRATIONS).unwrap();
+        let latest = MIGRATIONS.last().unwrap().version;
         let broken = [
             Migration { version: 1, sql: SCHEMA_V1 },
             Migration {
-                version: 2,
+                version: latest + 1,
                 sql: "CREATE TABLE x (a); CREATE TABLE x (a);",
             },
         ];
         assert!(migrate(&conn, None, &broken).is_err());
-        assert_eq!(version(&conn).unwrap(), 1);
+        assert_eq!(version(&conn).unwrap(), latest);
         let x: i64 = conn.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'x'", [], |r| r.get(0)).unwrap();
         assert_eq!(x, 0);
     }

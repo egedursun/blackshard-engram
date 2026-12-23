@@ -104,6 +104,7 @@ impl App {
             &[("from", Field::Num(from)), ("to", Field::Num(to)), ("key_row", Field::Num(key_row))],
         );
         self.rebind_key(key_row, to);
+        self.pump(to);
         for (conversation, messages) in conversations {
             self.emit(to, ServerEvent::Conversation(conversation));
             for message in messages {

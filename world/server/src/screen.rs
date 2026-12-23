@@ -5,7 +5,8 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
 
 use crate::app::App;
-use crate::protocol::ScreenMessage;
+use crate::protocol::{Refusal, ScreenMessage, ServerEvent};
+use crate::text::{text, Code};
 
 pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
@@ -45,12 +46,38 @@ impl App {
                 }
             }
             ScreenMessage::Snapshot => self.resend_snapshot(screen),
-            ScreenMessage::Send { text, conversation_id } | ScreenMessage::SendNow { text, conversation_id } => {
+            ScreenMessage::Send {
+                text,
+                conversation_id,
+                attachments,
+            } => self.send_from(token, screen, &text, conversation_id, attachments, false),
+            ScreenMessage::SendNow {
+                text,
+                conversation_id,
+                attachments,
+            } => self.send_from(token, screen, &text, conversation_id, attachments, true),
+            ScreenMessage::Stop { conversation_id } => {
                 if let Some(session) = self.session(token) {
-                    let _ = self.send(&session, &text, conversation_id);
+                    self.stop(session.world_id, conversation_id);
                 }
             }
-            ScreenMessage::Stop { .. } | ScreenMessage::ConversationOpen { .. } => {}
+            ScreenMessage::ConversationOpen { conversation_id } => {
+                if let Some(session) = self.session(token) {
+                    self.conversation_open(screen, session.world_id, conversation_id);
+                }
+            }
+        }
+    }
+}
+
+impl App {
+    fn send_from(self: &Arc<Self>, token: &str, screen: u64, said: &str, conversation_id: Option<i64>, attachments: Option<Vec<i64>>, now: bool) {
+        let result = match self.session(token) {
+            Some(session) => self.send(&session, said, conversation_id, &attachments.unwrap_or_default(), now).map(|_| ()),
+            None => Err(Code::NotSignedIn),
+        };
+        if let Err(code) = result {
+            self.tell(screen, ServerEvent::Refused(Refusal { error: text(code) }));
         }
     }
 }

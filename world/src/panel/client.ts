@@ -1,0 +1,165 @@
+import type {
+  AttachmentView,
+  ConnectionChoice,
+  ConversationPage,
+  ConversationQuery,
+  ConversationView,
+  ErrorAnswer,
+  LoginAnswer,
+  LoginRequest,
+  MessagePage,
+  ScreenMessage,
+  ServerEnvelope,
+  Text,
+} from "../protocol";
+
+export const RECONNECT_MS = [400, 1000, 2500, 5000];
+
+export class ApiError extends Error {
+  status: number;
+  text: Text | null;
+  constructor(status: number, text: Text | null) {
+    super(text?.en ?? `HTTP ${status}`);
+    this.status = status;
+    this.text = text;
+  }
+}
+
+export type Api = {
+  session(): Promise<boolean>;
+  connections(): Promise<ConnectionChoice[]>;
+  login(asked: LoginRequest): Promise<LoginAnswer>;
+  conversations(q: ConversationQuery): Promise<ConversationPage>;
+  rename(id: number, title: string): Promise<ConversationView>;
+  remove(id: number): Promise<void>;
+  messages(id: number, offset: number): Promise<MessagePage>;
+  retry(id: number): Promise<void>;
+  upload(file: File): Promise<AttachmentView>;
+};
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+async function failure(r: Response): Promise<ApiError> {
+  let text: Text | null = null;
+  try {
+    text = ((await r.json()) as ErrorAnswer).error ?? null;
+  } catch {
+    text = null;
+  }
+  return new ApiError(r.status, text);
+}
+
+export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = ""): Api {
+  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const init: RequestInit = { method, credentials: "same-origin", headers: {} };
+    if (body !== undefined) {
+      init.body = JSON.stringify(body);
+      init.headers = { "content-type": "application/json" };
+    }
+    const r = await fetcher(base + path, init);
+    if (!r.ok) throw await failure(r);
+    if (r.status === 204) return undefined as T;
+    return (await r.json()) as T;
+  };
+  return {
+    async session() {
+      const r = await fetcher(base + "/api/settings", { credentials: "same-origin" });
+      if (r.status === 401) return false;
+      if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
+      return true;
+    },
+    async connections() {
+      const r = await fetcher(base + "/api/connections", { credentials: "same-origin" });
+      if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
+      return (await r.json()) as ConnectionChoice[];
+    },
+    login: (asked) => call<LoginAnswer>("POST", "/api/login", asked),
+    conversations(q) {
+      const params = new URLSearchParams();
+      if (q.query) params.set("query", q.query);
+      if (q.sort) params.set("sort", q.sort);
+      if (q.offset !== undefined) params.set("offset", String(q.offset));
+      if (q.limit !== undefined) params.set("limit", String(q.limit));
+      return call<ConversationPage>("GET", `/api/conversations?${params}`);
+    },
+    rename: (id, title) => call<ConversationView>("PATCH", `/api/conversations/${id}`, { title }),
+    remove: (id) => call<void>("DELETE", `/api/conversations/${id}`),
+    messages: (id, offset) => call<MessagePage>("GET", `/api/conversations/${id}/messages?offset=${offset}`),
+    retry: (id) => call<void>("POST", `/api/messages/${id}/retry`),
+    async upload(file) {
+      const r = await fetcher(`${base}/api/attachments?name=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!r.ok) throw await failure(r);
+      return (await r.json()) as AttachmentView;
+    },
+  };
+}
+
+export type SocketState = "connecting" | "open" | "closed";
+
+export type Wire = {
+  send(message: ScreenMessage): void;
+  close(): void;
+};
+
+export type Dial = (onEnvelope: (e: ServerEnvelope) => void, onState: (s: SocketState) => void) => Wire;
+
+type SocketLike = {
+  readyState: number;
+  onopen: ((ev: unknown) => void) | null;
+  onclose: ((ev: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  send(data: string): void;
+  close(): void;
+};
+
+export function webSocketDial(url: string, make: (url: string) => SocketLike = (u) => new WebSocket(u) as unknown as SocketLike): Dial {
+  return (onEnvelope, onState) => {
+    let socket: SocketLike | null = null;
+    let tries = 0;
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const open = () => {
+      onState("connecting");
+      const s = make(url);
+      socket = s;
+      s.onopen = () => {
+        tries = 0;
+        onState("open");
+      };
+      s.onmessage = (ev) => {
+        if (typeof ev.data !== "string") return;
+        try {
+          onEnvelope(JSON.parse(ev.data) as ServerEnvelope);
+        } catch {
+          return;
+        }
+      };
+      s.onclose = () => {
+        socket = null;
+        if (closed) return;
+        onState("closed");
+        timer = setTimeout(open, RECONNECT_MS[Math.min(tries++, RECONNECT_MS.length - 1)]);
+      };
+    };
+    open();
+    return {
+      send(message) {
+        if (socket && socket.readyState === 1) socket.send(JSON.stringify(message));
+      },
+      close() {
+        closed = true;
+        if (timer) clearTimeout(timer);
+        socket?.close();
+      },
+    };
+  };
+}
+
+export function socketUrl(loc: { protocol: string; host: string }): string {
+  return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}/ws`;
+}

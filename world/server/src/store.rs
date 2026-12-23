@@ -482,34 +482,47 @@ pub fn prune_events(conn: &Connection, before: i64) -> Sql<usize> {
 pub fn add_conversation(conn: &Connection, world_id: i64, title: &str) -> Sql<i64> {
     let now = now_ms();
     conn.execute(
-        "INSERT INTO conversations (world_id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)",
-        params![world_id, title, now],
+        "INSERT INTO conversations (world_id, title, title_fold, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+        params![world_id, title, crate::search::fold(title), now],
     )?;
     Ok(conn.last_insert_rowid())
 }
 
+pub const CONVERSATION_COLUMNS: &str = "world_id, id, title, self_started, created_at, updated_at";
+
+pub fn conversation_of(r: &Row) -> Sql<(i64, ConversationView)> {
+    Ok((
+        r.get(0)?,
+        ConversationView {
+            conversation_id: r.get(1)?,
+            title: r.get(2)?,
+            self_started: r.get::<_, i64>(3)? == 1,
+            created_at: r.get(4)?,
+            updated_at: r.get(5)?,
+        },
+    ))
+}
+
 pub fn conversation(conn: &Connection, id: i64) -> Sql<Option<(i64, ConversationView)>> {
     conn.query_row(
-        "SELECT world_id, id, title, self_started, updated_at FROM conversations WHERE id = ?1 AND deleted_at IS NULL",
+        &format!("SELECT {CONVERSATION_COLUMNS} FROM conversations WHERE id = ?1 AND deleted_at IS NULL"),
         [id],
-        |r| {
-            Ok((
-                r.get(0)?,
-                ConversationView {
-                    conversation_id: r.get(1)?,
-                    title: r.get(2)?,
-                    self_started: r.get::<_, i64>(3)? == 1,
-                    updated_at: r.get(4)?,
-                },
-            ))
-        },
+        conversation_of,
     )
     .optional()
 }
 
 pub fn move_conversation(conn: &Connection, id: i64, world_id: i64) -> Sql<()> {
-    conn.execute("UPDATE conversations SET world_id = ?2 WHERE id = ?1", params![id, world_id])
-        .map(|_| ())
+    conn.execute("UPDATE conversations SET world_id = ?2 WHERE id = ?1", params![id, world_id])?;
+    conn.execute(
+        "UPDATE attachments SET world_id = ?2 WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?1)",
+        params![id, world_id],
+    )?;
+    conn.execute(
+        "UPDATE files SET world_id = ?2 WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?1)",
+        params![id, world_id],
+    )
+    .map(|_| ())
 }
 
 pub fn add_message(conn: &Connection, conversation_id: i64, role: Role, text: &str, status: MessageStatus, job_id: Option<&str>) -> Sql<i64> {
@@ -524,6 +537,7 @@ pub fn add_message(conn: &Connection, conversation_id: i64, role: Role, text: &s
     )?;
     let id = conn.last_insert_rowid();
     conn.execute("UPDATE conversations SET updated_at = ?2 WHERE id = ?1", params![conversation_id, now])?;
+    crate::messages::index(conn, id, text)?;
     Ok(id)
 }
 
@@ -531,11 +545,11 @@ pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageSta
     conn.execute(
         "UPDATE messages SET text = ?2, status = ?3, usage = ?4 WHERE id = ?1",
         params![id, text, status.as_str(), usage],
-    )
-    .map(|_| ())
+    )?;
+    crate::messages::index(conn, id, text)
 }
 
-fn status_of(text: &str) -> MessageStatus {
+pub fn status_of(text: &str) -> MessageStatus {
     match text {
         "queued" => MessageStatus::Queued,
         "streaming" => MessageStatus::Streaming,
@@ -546,32 +560,45 @@ fn status_of(text: &str) -> MessageStatus {
     }
 }
 
-fn message_of(r: &Row) -> Sql<MessageView> {
+pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error";
+
+pub fn message_of(r: &Row) -> Sql<MessageView> {
     let role: String = r.get(2)?;
     let status: String = r.get(4)?;
+    let error: Option<String> = r.get(7)?;
     Ok(MessageView {
         message_id: r.get(0)?,
         conversation_id: r.get(1)?,
+        seq: r.get(6)?,
         role: if role == "person" { Role::Person } else { Role::Agent },
         text: r.get(3)?,
         status: status_of(&status),
         created_at: r.get(5)?,
+        attachments: Vec::new(),
+        files: Vec::new(),
+        error: error.as_deref().and_then(crate::messages::error_of),
     })
 }
 
 pub fn message(conn: &Connection, id: i64) -> Sql<Option<MessageView>> {
-    conn.query_row(
-        "SELECT id, conversation_id, role, text, status, created_at FROM messages WHERE id = ?1",
-        [id],
-        message_of,
-    )
-    .optional()
+    let found = conn
+        .query_row(&format!("SELECT {MESSAGE_COLUMNS} FROM messages WHERE id = ?1"), [id], message_of)
+        .optional()?;
+    match found {
+        Some(mut view) => {
+            crate::messages::fill(conn, std::slice::from_mut(&mut view))?;
+            Ok(Some(view))
+        }
+        None => Ok(None),
+    }
 }
 
 pub fn messages(conn: &Connection, conversation_id: i64) -> Sql<Vec<MessageView>> {
-    let mut stmt = conn.prepare("SELECT id, conversation_id, role, text, status, created_at FROM messages WHERE conversation_id = ?1 ORDER BY seq")?;
+    let mut stmt = conn.prepare(&format!("SELECT {MESSAGE_COLUMNS} FROM messages WHERE conversation_id = ?1 ORDER BY seq"))?;
     let rows = stmt.query_map([conversation_id], message_of)?;
-    rows.collect()
+    let mut all = rows.collect::<Sql<Vec<_>>>()?;
+    crate::messages::fill(conn, &mut all)?;
+    Ok(all)
 }
 
 #[cfg(test)]
