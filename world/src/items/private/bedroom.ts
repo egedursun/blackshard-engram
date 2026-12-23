@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, G, M, block, mat, put, shared } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { halfShell, strut } from "./common";
+import { TONES } from "../../scene/theme";
 
 export const BED_FRAME_H = 0.3;
 export const MATTRESS_TOP = 0.52;
@@ -21,22 +22,22 @@ export const EGG_HANG = 1.98;
 export const EGG_Z = 0.04;
 
 const T = {
-  linen: "#f4f1ec",
-  duvet: "#efe9e1",
-  throw: "#b3a3c6",
-  head: "#d9d0e2",
-  pillow: "#ffffff",
-  velvet: "#9a5566",
-  velvetDeep: "#7e4352",
-  bottleGreen: "#3f6b55",
-  bottleRed: "#6e2a3a",
-  ottoman: "#bcaecb",
-  rattan: "#d8c3a0",
-  rattanDeep: "#b89b73",
-  frost: "#bfe6ff",
-  water: "#7cc7e8",
-  sand: "#e7d7b4",
-  mirror: "#dfeaf3",
+  linen: TONES.bedroom.linen,
+  duvet: TONES.bedroom.duvet,
+  throw: TONES.bedroom.throw,
+  head: TONES.bedroom.head,
+  pillow: TONES.bedroom.pillow,
+  velvet: TONES.bedroom.velvet,
+  velvetDeep: TONES.bedroom.velvetDeep,
+  bottleGreen: TONES.bedroom.bottleGreen,
+  bottleRed: TONES.bedroom.bottleRed,
+  ottoman: TONES.bedroom.ottoman,
+  rattan: TONES.bedroom.rattan,
+  rattanDeep: TONES.bedroom.rattanDeep,
+  frost: TONES.bedroom.frost,
+  water: TONES.bedroom.water,
+  sand: TONES.bedroom.sand,
+  mirror: TONES.bedroom.mirror,
 };
 
 function bed(s: Size): THREE.Group {
@@ -49,7 +50,7 @@ function bed(s: Size): THREE.Group {
   block(g, s.w, BED_FRAME_H - 0.1, frameD, shell, [0, 0.1, frameZ], { r: 0.05, name: "bed.frame" });
   block(g, s.w, HEADBOARD_H, HEADBOARD_T, shell, [0, 0, zh + HEADBOARD_T / 2], { r: 0.03, name: "bed.headboard" });
   block(g, s.w - 0.24, 0.5, 0.05, mat(T.head, { rough: 0.9 }), [0, 0.48, zh + HEADBOARD_T + 0.025], { r: 0.04, name: "bed.headpad" });
-  for (const x of [-0.42, 0, 0.42]) block(g, 0.008, 0.46, 0.006, mat("#c4b9cf", { rough: 0.9 }), [x * (s.w / 1.9), 0.5, zh + HEADBOARD_T + 0.052], { name: "bed.tuft" });
+  for (const x of [-0.42, 0, 0.42]) block(g, 0.008, 0.46, 0.006, mat(TONES.bedroom.headSeam, { rough: 0.9 }), [x * (s.w / 1.9), 0.5, zh + HEADBOARD_T + 0.052], { name: "bed.tuft" });
   const mattD = frameD - 0.08;
   block(g, s.w - 0.1, MATTRESS_TOP - BED_FRAME_H, mattD, mat(T.linen, { rough: 0.85 }), [0, BED_FRAME_H, frameZ + 0.02], { r: 0.06, name: "bed.mattress" });
   const duvetStart = zh + HEADBOARD_T + 0.55;
@@ -97,12 +98,12 @@ function pouf(s: Size): THREE.Group {
       [0, 0, 0],
       { name: "pouf.body" },
     );
-    body.userData.tints = ["#8fc7d8", C.coral, "#f3c06c"];
+    body.userData.tints = [TONES.bedroom.bookTeal, C.coral, TONES.bedroom.bookGold];
     return g;
   }
   const fabric = mat(T.ottoman, { rough: 0.92 });
   block(g, s.w, 0.3, s.d, fabric, [0, 0.12, 0], { r: 0.06, name: "ottoman.body" });
-  for (let k = 1; k < 4; k++) block(g, 0.006, 0.01, s.d - 0.1, mat("#a898b8", { rough: 0.9 }), [-s.w / 2 + (s.w * k) / 4, 0.418, 0], { name: "ottoman.seam" });
+  for (let k = 1; k < 4; k++) block(g, 0.006, 0.01, s.d - 0.1, mat(TONES.bedroom.tuft, { rough: 0.9 }), [-s.w / 2 + (s.w * k) / 4, 0.418, 0], { name: "ottoman.seam" });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.cyl(0.018, 0.012, 0.12, 10), M.wood(), [sx * (s.w / 2 - 0.08), 0.06, sz * (s.d / 2 - 0.08)], { name: "ottoman.leg" });
   return g;
 }
@@ -141,7 +142,7 @@ function wineTable(s: Size): THREE.Group {
       [0.032, 0.1],
       [0.036, 0.15],
       [0.034, 0.17],
-    ], 16), mat("#e8f4fb", { rough: 0.05, opacity: 0.55 }), [x, 0.565, z], { name: "wine_table.glass" });
+    ], 16), mat(TONES.bedroom.vanityGlass, { rough: 0.05, opacity: 0.55 }), [x, 0.565, z], { name: "wine_table.glass" });
   }
   return g;
 }
@@ -215,7 +216,7 @@ function wineCorner(s: Size): THREE.Group {
       [0.004, 0.09],
       [0.004, 0.16],
       [0.03, 0.165],
-    ], 16), mat("#e8f4fb", { rough: 0.05, opacity: 0.55 }), [x, 1.2, -0.02], { name: "wine.glass" });
+    ], 16), mat(TONES.bedroom.vanityGlass, { rough: 0.05, opacity: 0.55 }), [x, 1.2, -0.02], { name: "wine.glass" });
   }
   put(g, G.cyl(0.04, 0.04, 0.22, 16), mat(T.bottleRed, { rough: 0.25 }), [nicheX + 0.12, WINE_COUNTER + 0.14, -0.06], { name: "wine.display" });
   put(g, G.cyl(0.012, 0.03, 0.09, 12), mat(T.bottleRed, { rough: 0.25 }), [nicheX + 0.12, WINE_COUNTER + 0.295, -0.06], { name: "wine.display" });
@@ -274,7 +275,7 @@ function aquarium(s: Size): THREE.Group {
   const tw = s.w - 0.02;
   const td = s.d - 0.02;
   block(g, tw, 0.03, td, M.dark(), [0, TANK_BASE, 0], { name: "aquarium.rim" });
-  block(g, tw, TANK_H, td, mat("#d9f0fb", { rough: 0.05, opacity: 0.2 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.glass" });
+  block(g, tw, TANK_H, td, mat(TONES.bedroom.tankGlass, { rough: 0.05, opacity: 0.2 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.glass" });
   block(g, tw - 0.03, TANK_H - 0.09, td - 0.03, mat(T.water, { rough: 0.1, opacity: 0.32 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.water" });
   block(g, tw - 0.03, 0.05, td - 0.03, mat(T.sand, { rough: 0.95 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.gravel" });
   block(g, tw, 0.05, td, M.shell(), [0, TANK_BASE + 0.03 + TANK_H, 0], { r: 0.01, name: "aquarium.lid" });
@@ -291,8 +292,8 @@ function aquarium(s: Size): THREE.Group {
     [0.12, -0.13, 0.22, 1],
   ];
   for (const [x, z, h, k] of plants) put(g, G.cone(0.035, h, 8), k ? weedDeep : weed, [x * (s.w / 1.6), floor + h / 2, z], { name: "aquarium.plant" });
-  put(g, G.ico(0.07, 0), mat("#9aa3ad", { rough: 0.8 }), [-0.15, floor + 0.03, -0.05], { scale: [1.4, 0.8, 1], name: "aquarium.rock" });
-  put(g, G.ico(0.05, 0), mat("#b8bec6", { rough: 0.8 }), [0.28, floor + 0.02, 0.06], { scale: [1.2, 0.7, 1], name: "aquarium.rock" });
+  put(g, G.ico(0.07, 0), mat(TONES.bedroom.rockDark, { rough: 0.8 }), [-0.15, floor + 0.03, -0.05], { scale: [1.4, 0.8, 1], name: "aquarium.rock" });
+  put(g, G.ico(0.05, 0), mat(TONES.bedroom.rockLight, { rough: 0.8 }), [0.28, floor + 0.02, 0.06], { scale: [1.2, 0.7, 1], name: "aquarium.rock" });
   const fish: [number, number, number, string][] = [
     [-0.2, 0.25, 0.04, C.coral],
     [0.15, 0.33, -0.06, C.yellow],
@@ -359,7 +360,7 @@ function hangingChair(s: Size): THREE.Group {
     put(ring, G.torus(ry, 0.009, 28, open ? Math.PI * 2 - 2 * EGG_GAP : Math.PI * 2), deep, [0, 0, 0], { rot: [Math.PI / 2, 0, 0], name: "swing.weave" });
   }
   put(egg, G.cyl(0.3, 0.32, 0.08, 28), mat(C.warmFabric, { rough: 0.9 }), [0, -0.33, 0.02], { name: "swing.cushion" });
-  put(egg, G.rbox(0.42, 0.34, 0.1, 0.08), mat("#e8ddcd", { rough: 0.9 }), [0, -0.08, -0.26], { rot: [0.2, 0, 0], name: "swing.backcushion" });
+  put(egg, G.rbox(0.42, 0.34, 0.1, 0.08), mat(TONES.bedroom.eggCushion, { rough: 0.9 }), [0, -0.08, -0.26], { rot: [0.2, 0, 0], name: "swing.backcushion" });
   return g;
 }
 
@@ -388,7 +389,7 @@ function telescope(s: Size): THREE.Group {
   const along = (z: number): [number, number, number] => [0, 0, z];
   put(tube, G.cyl(0.075, 0.075, L, 28), white, along(-0.05), { rot: [Math.PI / 2, 0, 0], name: "telescope.tube" });
   put(tube, G.cyl(0.088, 0.088, 0.22, 28), white, along(-0.05 - L / 2 + 0.11), { rot: [Math.PI / 2, 0, 0], name: "telescope.dew" });
-  put(tube, G.circle(0.078, 28), mat("#1f3550", { rough: 0.05, metal: 0.4 }), along(-0.05 - L / 2 + 0.04), { rot: [0, Math.PI, 0], name: "telescope.lens" });
+  put(tube, G.circle(0.078, 28), mat(TONES.bedroom.tubeLens, { rough: 0.05, metal: 0.4 }), along(-0.05 - L / 2 + 0.04), { rot: [0, Math.PI, 0], name: "telescope.lens" });
   for (const z of [-0.2, 0.15]) put(tube, G.torus(0.078, 0.008, 28), dark, along(z), { name: "telescope.ring" });
   put(tube, G.cyl(0.03, 0.04, 0.12, 16), dark, along(-0.05 + L / 2 + 0.05), { rot: [Math.PI / 2, 0, 0], name: "telescope.focuser" });
   put(tube, G.cyl(0.016, 0.016, 0.09, 12), dark, [0, 0.04, -0.05 + L / 2 + 0.1], { rot: [-0.52, 0, 0], name: "telescope.eyepiece" });
@@ -407,7 +408,7 @@ function cryoPod(s: Size): THREE.Group {
   put(g, G.cyl(CRYO_R + 0.06, CRYO_R + 0.08, 0.1, 32), M.panel(), [0, CRYO_PLATFORM + 0.05, 0], { name: "cryo.base" });
   const bodyH = CRYO_H - CRYO_PLATFORM - 0.1 - 0.16;
   const y0 = CRYO_PLATFORM + 0.1;
-  put(g, halfShell(CRYO_R, bodyH, false), mat("#cfe9fb", { rough: 0.2, opacity: 0.5, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.back" });
+  put(g, halfShell(CRYO_R, bodyH, false), mat(TONES.bedroom.cryoShell, { rough: 0.2, opacity: 0.5, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.back" });
   put(g, halfShell(CRYO_R, bodyH, true), mat(T.frost, { rough: 0.08, opacity: 0.3, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.door" });
   for (const a of [0.95, -0.95, Math.PI - 0.75, Math.PI + 0.75, Math.PI]) {
     const rib = put(g, G.rbox(0.06, bodyH, 0.05, 0.015), white, [Math.sin(a) * (CRYO_R + 0.01), y0 + bodyH / 2, Math.cos(a) * (CRYO_R + 0.01)], { name: "cryo.rib" });
@@ -417,8 +418,8 @@ function cryoPod(s: Size): THREE.Group {
   put(g, G.cyl(CRYO_R + 0.06, CRYO_R + 0.06, 0.1, 32), white, [0, y0 + bodyH + 0.05, 0], { name: "cryo.cap" });
   put(g, G.hemi(CRYO_R + 0.02), white, [0, y0 + bodyH + 0.1, 0], { scale: [1, 0.3, 1], name: "cryo.dome" });
   put(g, G.torus(CRYO_R + 0.035, 0.008, 32), M.glow(C.sky, 1.2), [0, y0 + bodyH + 0.005, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.top" });
-  put(g, G.cyl(CRYO_R - 0.06, CRYO_R - 0.06, bodyH - 0.1, 24, true), mat("#d8f1ff", { rough: 0.3, glow: 0.45, opacity: 0.25, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "fx.cryo.frost" });
-  block(g, 0.3, bodyH - 0.5, 0.05, mat("#e4eef6", { rough: 0.6 }), [0, y0 + 0.3, -CRYO_R + 0.09], { r: 0.02, name: "cryo.rest" });
+  put(g, G.cyl(CRYO_R - 0.06, CRYO_R - 0.06, bodyH - 0.1, 24, true), mat(TONES.bedroom.cryoGlow, { rough: 0.3, glow: 0.45, opacity: 0.25, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "fx.cryo.frost" });
+  block(g, 0.3, bodyH - 0.5, 0.05, mat(TONES.bedroom.cryoPanel, { rough: 0.6 }), [0, y0 + 0.3, -CRYO_R + 0.09], { r: 0.02, name: "cryo.rest" });
   for (const a of [-0.9, 0, 0.9]) {
     const x = Math.sin(Math.PI + a) * (CRYO_R - 0.005);
     const z = Math.cos(Math.PI + a) * (CRYO_R - 0.005);

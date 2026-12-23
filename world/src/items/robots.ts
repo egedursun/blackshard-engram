@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { DESK_HEIGHT, OFFICE_BACK, clearOffset, officeChair, seatExtra } from "./furniture";
 import { C, G, M, block, group, mat, put } from "./kit";
 import type { ModelSpec, Size } from "./spec";
+import { TONES } from "../scene/theme";
 
 export const BAY_PLATE = 0.025;
 export const BAY_PAD_R = 0.5;
@@ -26,14 +27,14 @@ export const BENCH_H = 0.9;
 export const CHAIR_TUCK_Z = 0.53;
 
 const TONE = {
-  plate: "#e6eaf0",
-  pad: "#d9dfe7",
-  seam: "#9fb0c4",
-  deck: "#202a38",
-  card: "#223147",
-  label: "#c9d6e6",
-  dim: "#5d6f86",
-  hazard: "#ffcf6b",
+  plate: TONES.robots.plate,
+  pad: TONES.robots.pad,
+  seam: TONES.robots.seam,
+  deck: TONES.robots.deck,
+  card: TONES.robots.card,
+  label: TONES.robots.label,
+  dim: TONES.robots.dim,
+  hazard: TONES.robots.hazard,
 };
 
 const STATUS = [C.green, C.glow, C.amber, C.green, TONE.dim, C.glow, C.green, C.amber, C.glow, C.green];
@@ -43,8 +44,8 @@ function panelMat(glass: boolean): THREE.MeshStandardMaterial {
 }
 
 function screenMat(glass: boolean): THREE.MeshStandardMaterial {
-  if (glass) return mat(C.screen, { rough: 0.1, emissive: "#1b3350", glow: 0.8, opacity: 0.34, side: THREE.DoubleSide });
-  return mat(C.screen, { rough: 0.25, emissive: "#1b3350", glow: 1 });
+  if (glass) return mat(C.screen, { rough: 0.1, emissive: TONES.robots.screenGlow, glow: 0.8, opacity: 0.34, side: THREE.DoubleSide });
+  return mat(C.screen, { rough: 0.25, emissive: TONES.robots.screenGlow, glow: 1 });
 }
 
 function faceMat(color: string, glass: boolean, glow = 0.9): THREE.MeshStandardMaterial {
@@ -181,7 +182,7 @@ function robotStation(s: Size): THREE.Group {
   }
   block(g, s.w - 2 * pedW - 0.04, 0.44, 0.03, shade, [0, topY - 0.46, -s.d / 2 + 0.06], { name: "console.modesty" });
   block(g, s.w - 0.1, 0.006, 0.006, M.glow(C.glow, 1.0), [0, DESK_HEIGHT - 0.026, s.d / 2 - 0.001], { name: "glow.edge" });
-  put(g, G.rbox(0.62, 0.012, 0.24, 0.02), mat(TONE.deck, { rough: 0.2, emissive: "#16304a", glow: 1 }), [-0.06, DESK_HEIGHT + 0.006, 0.12], { name: "screen.deck" });
+  put(g, G.rbox(0.62, 0.012, 0.24, 0.02), mat(TONE.deck, { rough: 0.2, emissive: TONES.robots.deckGlow, glow: 1 }), [-0.06, DESK_HEIGHT + 0.006, 0.12], { name: "screen.deck" });
   const keys = faceMat(C.glowSoft, s.glass, 0.9);
   for (let k = 0; k < 10; k++) put(g, G.box(0.034, 0.004, 0.022), keys, [-0.06 - 0.25 + (k % 5) * 0.06, DESK_HEIGHT + 0.0135, 0.075 + Math.floor(k / 5) * 0.05], { name: "glow.key", shadow: false });
   const lx = s.w / 2 - pedW / 2 - 0.02;
@@ -292,7 +293,7 @@ function statusBoard(s: Size): THREE.Group {
   const card = faceMat(TONE.card, s.glass, 0.6);
   const label = faceMat(TONE.label, s.glass, 0.6);
   const eye = faceMat(C.glowSoft, s.glass, 1.4);
-  const head = faceMat("#e9eef5", s.glass, 0.5);
+  const head = faceMat(TONES.robots.face, s.glass, 0.5);
   const dimBar = faceMat(TONE.dim, s.glass, 0.4);
   for (let k = 0; k < 10; k++) {
     const col = k % 5;

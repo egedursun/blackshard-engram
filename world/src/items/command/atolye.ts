@@ -3,6 +3,7 @@ import { BAR_SEAT_HEIGHT, STOOL_REACH, clearOffset, seatExtra, stool } from "../
 import { C, G, M, block, group, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { GLASS_PANEL, glowMat, hash, many, screenMat, type Inst } from "./parts";
+import { TONES } from "../../scene/theme";
 
 export const WHITEBOARD = { bottom: 0.84, top: 1.86, thick: 0.024, footH: 0.07 };
 export const DRAFTING = { tilt: 0.38, frontY: 0.84, frontZ: 0.46, length: 0.98, width: 1.66, thick: 0.03, postX: 0.87, postZ: -0.05, stoolGap: 0.3 };
@@ -71,15 +72,15 @@ function whiteboard(s: Size): THREE.Group {
     ...arrow(0.02, cy + 0.14, 0.02, cy - 0.08),
     ...arrow(0.19, cy - 0.18, 0.37, cy - 0.18),
   ];
-  bars(g, blue, fz, 0.012, mat("#3b6fd8", { rough: 0.5 }), "face.ink", "xy");
+  bars(g, blue, fz, 0.012, mat(TONES.atolye.blue, { rough: 0.5 }), "face.ink", "xy");
   const red: Seg[] = [...arrow(-0.5, cy + 0.14, -0.5, cy - 0.12), ...rect(-0.5, cy - 0.22, 0.26, 0.16)];
-  bars(g, red, fz, 0.01, mat("#e0605e", { rough: 0.5 }), "face.ink.red", "xy");
+  bars(g, red, fz, 0.01, mat(TONES.atolye.red, { rough: 0.5 }), "face.ink.red", "xy");
   const text: Inst[] = [];
   for (const [x, y] of [[-0.5, cy + 0.24], [0.02, cy + 0.24], [0.02, cy - 0.18], [0.52, cy - 0.18], [-0.5, cy - 0.22]] as [number, number][])
     for (let k = 0; k < 2; k++) text.push({ p: [x - 0.02 + (k ? -0.02 : 0), y + 0.03 - k * 0.05, fz], s: [0.18 - k * 0.06 + hash(x * 9 + k) * 0.04, 1, 1] });
-  many(g, G.box(1, 0.012, 0.003), mat("#6b7385", { rough: 0.6 }), text, "face.text");
+  many(g, G.box(1, 0.012, 0.003), mat(TONES.atolye.text, { rough: 0.6 }), text, "face.text");
   block(g, 0.62, 0.018, 0.07, M.chrome(), [0.25, W.bottom - 0.04, W.thick / 2 + 0.03], { name: "board.tray" });
-  const pens: [string, number][] = [["#3b6fd8", 0.08], ["#e0605e", 0.2], ["#2f3a4a", 0.32]];
+  const pens: [string, number][] = [[TONES.atolye.blue, 0.08], [TONES.atolye.red, 0.2], [TONES.atolye.graphite, 0.32]];
   for (const [c, x] of pens) put(g, G.capsule(0.009, 0.1), mat(c, { rough: 0.45 }), [x, W.bottom - 0.012, W.thick / 2 + 0.035], { rot: [0, 0, Math.PI / 2], name: "board.pen" });
   return g;
 }
@@ -107,10 +108,10 @@ function drawingTable(s: Size): THREE.Group {
   surf.rotation.x = D.tilt;
   block(surf, D.width, D.thick, D.length, M.shell(), [0, -D.thick, -D.length / 2], { r: 0.015, name: "drafting.top" });
   block(surf, D.width, 0.05, 0.025, M.chrome(), [0, -D.thick, 0.0125], { name: "drafting.ledge" });
-  for (const [x, c] of [[-0.3, "#2f3a4a"], [-0.22, C.coral]] as [number, string][])
+  for (const [x, c] of [[-0.3, TONES.atolye.graphite], [-0.22, C.coral]] as [number, string][])
     put(surf, G.cyl(0.006, 0.006, 0.16, 10), mat(c, { rough: 0.5 }), [x, 0.012, 0.012], { rot: [0, 0, Math.PI / 2], name: "drafting.pencil" });
   block(surf, 0.86, 0.002, 0.6, mat(C.paper, { rough: 0.9 }), [-0.12, 0, -0.42], { name: "drawing.sheet" });
-  block(surf, 0.42, 0.002, 0.3, mat("#f4efe2", { rough: 0.9 }), [0.52, 0, -0.62], { name: "drawing.sheet" });
+  block(surf, 0.42, 0.002, 0.3, mat(TONES.atolye.sheet, { rough: 0.9 }), [0.52, 0, -0.62], { name: "drawing.sheet" });
   const tri: Seg[] = [
     [-0.38, -0.28, 0.12, -0.28],
     [0.12, -0.28, -0.13, -0.62],
@@ -120,8 +121,8 @@ function drawingTable(s: Size): THREE.Group {
     [0.42, -0.62, 0.58, -0.62],
     [0.42, -0.69, 0.6, -0.69],
   ];
-  bars(surf, tri, 0.004, 0.006, mat("#3a4256", { rough: 0.6 }), "drawing.line", "xz");
-  block(surf, D.width - 0.1, 0.012, 0.045, mat("#bfe6f5", { opacity: 0.75, rough: 0.2 }), [0, 0.002, -0.16], { name: "drafting.rule" });
+  bars(surf, tri, 0.004, 0.006, mat(TONES.atolye.drawing, { rough: 0.6 }), "drawing.line", "xz");
+  block(surf, D.width - 0.1, 0.012, 0.045, mat(TONES.atolye.ruler, { opacity: 0.75, rough: 0.2 }), [0, 0.002, -0.16], { name: "drafting.rule" });
   for (const sx of [-1, 1]) block(surf, 0.03, 0.02, 0.06, M.dark(), [sx * (D.width / 2 - 0.05), 0.002, -0.16], { name: "drafting.rule.clamp" });
 
   const lamp = group(g, [-D.postX, 0.04 + postH + 0.02, D.postZ]);
@@ -203,7 +204,7 @@ function supplyRack(s: Size): THREE.Group {
   many(g, G.box(0.04, 1.5, 0.04), M.steel(), posts, "rack.post");
   const shelves = [0.08, 0.56, 1.04, 1.47];
   for (const y of shelves) block(g, s.w - 0.02, 0.03, s.d - 0.02, M.shell(), [0, y, 0], { r: 0.01, name: "rack.shelf" });
-  const bins = [C.coral, C.sky, C.lime, "#ffd45c", C.violet, C.sky];
+  const bins = [C.coral, C.sky, C.lime, TONES.atolye.yellow, C.violet, C.sky];
   bins.forEach((c, k) => {
     const x = -halfW + 0.24 + (k % 3) * 0.41;
     const z = k < 3 ? halfD - 0.23 : -halfD + 0.23;
@@ -217,7 +218,7 @@ function supplyRack(s: Size): THREE.Group {
   many(g, G.cyl(rollR, rollR, 0.62, 20), mat(C.paper, { rough: 0.85 }), rolls, "rack.roll");
   const pots: Inst[] = [];
   const lids: Record<string, Inst[]> = {};
-  const lidColors = [C.coral, C.sky, "#ffd45c", C.lime, C.violet, C.rose];
+  const lidColors = [C.coral, C.sky, TONES.atolye.yellow, C.lime, C.violet, C.rose];
   for (let k = 0; k < 6; k++) {
     const x = 0.22 + (k % 3) * 0.14;
     const z = k < 3 ? 0.18 : -0.05;
@@ -227,7 +228,7 @@ function supplyRack(s: Size): THREE.Group {
   }
   many(g, G.cyl(0.055, 0.055, 0.12, 20), M.shade(), pots, "rack.pot");
   for (const [c, list] of Object.entries(lids)) many(g, G.cyl(0.058, 0.058, 0.014, 20), mat(c, { rough: 0.5 }), list, "rack.lid");
-  for (let k = 0; k < 5; k++) block(g, 0.42, 0.012, 0.3, mat(k % 2 ? C.paper : "#eef2f7", { rough: 0.9 }), [-0.3, 1.07 + k * 0.012, 0.12], { name: "rack.paper" });
+  for (let k = 0; k < 5; k++) block(g, 0.42, 0.012, 0.3, mat(k % 2 ? C.paper : TONES.atolye.page, { rough: 0.9 }), [-0.3, 1.07 + k * 0.012, 0.12], { name: "rack.paper" });
   block(g, 0.38, 0.16, 0.22, mat(C.coral, { rough: 0.5 }), [0.3, 1.07, -0.12], { r: 0.02, name: "rack.toolbox" });
   block(g, 0.2, 0.025, 0.03, M.dark(), [0.3, 1.24, -0.12], { name: "rack.handle" });
   block(g, 0.3, 0.2, 0.24, M.shade(), [0.25, 1.5, 0.15], { r: 0.015, name: "rack.box" });

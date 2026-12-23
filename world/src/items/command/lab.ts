@@ -3,6 +3,7 @@ import { ASIDE, DESK_HEIGHT, diningChair, seatExtra } from "../furniture";
 import { C, G, M, block, group, mat, plantBlob, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { arcShell, clearGlass, glowMat, hash, many, merged, screenMat, type Inst } from "./parts";
+import { TONES } from "../../scene/theme";
 
 export const CABIN = { height: 2.12, base: 0.08, opening: 0.5, ringY: 1.84, screenY: 1.52 };
 export const HELIX = { from: 0.3, to: 1.86, radius: 0.16, turns: 2.6, steps: 30, spin: 0.35, tubeR: 0.29, capY: 2.0 };
@@ -20,7 +21,7 @@ function scanCabin(s: Size): THREE.Group {
   const wallR = r - 0.03;
   const h = K.height - K.base;
   const y = K.base + h / 2;
-  put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat("#e4eef6", { rough: 0.25, opacity: 0.55, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" });
+  put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat(TONES.lab.shell, { rough: 0.25, opacity: 0.55, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" });
   many(
     g,
     G.box(0.05, h, 0.03),
@@ -96,7 +97,7 @@ function dnaHelix(s: Size): THREE.Group {
   const parts = helixParts();
   const strandA = put(g, parts.a, glowMat(C.glow), [0, 0, 0], { name: "helix.strand" });
   const strandB = put(g, parts.b, glowMat(C.violet), [0, 0, 0], { name: "helix.strand" });
-  const rungs = put(g, parts.rungs, mat("#eef3fa", { rough: 0.4, glow: 0.35 }), [0, 0, 0], { name: "helix.rung" });
+  const rungs = put(g, parts.rungs, mat(TONES.lab.rungs, { rough: 0.4, glow: 0.35 }), [0, 0, 0], { name: "helix.rung" });
   for (const m of [strandA, strandB, rungs]) m.userData.spin = H.spin;
   const con = group(g, [0, 0.12, r - 0.08]);
   block(con, 0.26, 0.6, 0.09, M.shell(), [0, 0, 0], { r: 0.02, name: "helix.console" });
@@ -118,7 +119,7 @@ function labBench(s: Size): THREE.Group {
   const top = 0.9;
   block(g, s.w - 0.06, 0.08, s.d - 0.12, M.dark(), [0, 0, -0.04], { name: "lab.plinth" });
   block(g, s.w, top - 0.12, s.d - 0.04, M.shell(), [0, 0.08, -0.02], { r: 0.01, name: "lab.cabinet" });
-  block(g, s.w, 0.04, s.d, mat("#e8ecf1", { rough: 0.35 }), [0, top - 0.04, 0], { r: 0.012, name: "lab.worktop" });
+  block(g, s.w, 0.04, s.d, mat(TONES.lab.bench, { rough: 0.35 }), [0, top - 0.04, 0], { r: 0.012, name: "lab.worktop" });
   block(g, s.w, 0.14, 0.02, M.shell(), [0, top, -halfD + 0.01], { name: "lab.splash" });
   const doors = Math.round(s.w / 0.58);
   const dw = s.w / doors;
@@ -166,7 +167,7 @@ function labBench(s: Size): THREE.Group {
     tubes.push({ p: [x, top + 0.1, 0.02] });
     (caps[capColors[k]] ??= []).push({ p: [x, top + 0.185, 0.02] });
   }
-  many(g, G.cyl(0.013, 0.013, 0.16, 12), mat("#e6f3fb", { opacity: 0.55, rough: 0.1 }), tubes, "rack.tube");
+  many(g, G.cyl(0.013, 0.013, 0.16, 12), mat(TONES.lab.tube, { opacity: 0.55, rough: 0.1 }), tubes, "rack.tube");
   for (const [c, list] of Object.entries(caps)) many(g, G.cyl(0.015, 0.015, 0.02, 12), mat(c, { rough: 0.4 }), list, "rack.cap");
 
   const sx = halfW - 0.62;
@@ -179,7 +180,7 @@ function labBench(s: Size): THREE.Group {
   many(g, G.box(0.022, 0.06, 0.002), glowMat(C.lime), plot, "glow.plot");
   const cx = halfW - 0.2;
   put(g, G.cyl(0.13, 0.14, 0.16, 28), M.shell(), [cx, top + 0.08, 0.02], { name: "centrifuge.body" });
-  put(g, G.cyl(0.115, 0.115, 0.02, 28), mat("#d8e9f5", { opacity: 0.6, rough: 0.1 }), [cx, top + 0.17, 0.02], { name: "centrifuge.lid" });
+  put(g, G.cyl(0.115, 0.115, 0.02, 28), mat(TONES.lab.dish, { opacity: 0.6, rough: 0.1 }), [cx, top + 0.17, 0.02], { name: "centrifuge.lid" });
   put(g, G.torus(0.13, 0.006, 28), glowMat(C.glow), [cx, top + 0.12, 0.02], { rot: [Math.PI / 2, 0, 0], name: "glow.centrifuge" });
   return g;
 }
@@ -191,7 +192,7 @@ function obsidianTable(s: Size): THREE.Group {
   const r = Math.min(s.w, s.d) / 2 - 0.01;
   const black = mat(C.obsidian, { rough: 0.12, metal: 0.35 });
   put(g, G.cyl(r, r - 0.02, O.top, 32), black, [0, DESK_HEIGHT - O.top / 2, 0], { name: "table.top" });
-  put(g, G.torus(r - 0.005, 0.008, 32), mat("#4a5263", { rough: 0.3, metal: 0.5 }), [0, DESK_HEIGHT - 0.004, 0], { rot: [Math.PI / 2, 0, 0], name: "table.rim" });
+  put(g, G.torus(r - 0.005, 0.008, 32), mat(TONES.lab.ring, { rough: 0.3, metal: 0.5 }), [0, DESK_HEIGHT - 0.004, 0], { rot: [Math.PI / 2, 0, 0], name: "table.rim" });
   put(g, G.cyl(0.13, 0.17, DESK_HEIGHT - O.top - 0.04, 24), black, [0, (DESK_HEIGHT - O.top + 0.04) / 2, 0], { name: "table.column" });
   put(g, G.cyl(0.4, 0.42, 0.04, 32), black, [0, 0.02, 0], { name: "table.foot" });
   put(g, G.torus(0.36, 0.006, 32), glowMat(C.glow), [0, 0.041, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.foot" });
@@ -202,7 +203,7 @@ function obsidianTable(s: Size): THREE.Group {
   }
   many(g, G.box(0.1, 0.003, 0.035), glowMat(C.glow), slots, "glow.slot");
   put(g, G.ring(r - 0.25, r - 0.24, 48), glowMat(C.violet), [0, DESK_HEIGHT + 0.0015, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.ripple" });
-  put(g, G.sphere(0.05, 16, 10), mat("#1d2027", { rough: 0.3, metal: 0.2 }), [0.22, DESK_HEIGHT + 0.022, -0.14], { scale: [1.15, 0.5, 0.9], name: "table.stone" });
+  put(g, G.sphere(0.05, 16, 10), mat(TONES.lab.knob, { rough: 0.3, metal: 0.2 }), [0.22, DESK_HEIGHT + 0.022, -0.14], { scale: [1.15, 0.5, 0.9], name: "table.stone" });
   return g;
 }
 
@@ -218,13 +219,13 @@ function sofa(s: Size): THREE.Group {
   block(g, s.w - 0.02, 0.2, s.d - 0.02, M.shell(), [0, 0.05, 0], { r: 0.04, name: "sofa.base" });
   for (const sx of [-1, 1]) block(g, 0.16, S.arm - 0.05, s.d, M.shell(), [sx * (halfW - 0.08), 0.05, 0], { r: 0.05, name: "sofa.arm" });
   block(g, s.w - 0.32, S.back - 0.25, 0.18, M.shell(), [0, 0.25, -halfD + 0.09], { r: 0.05, name: "sofa.back" });
-  const fabric = mat("#9aa5ba", { rough: 0.9 });
+  const fabric = mat(TONES.lab.fabric, { rough: 0.9 });
   const n = 3;
   const cw = (s.w - 0.34) / n;
   for (let k = 0; k < n; k++) {
     const x = -halfW + 0.17 + cw * (k + 0.5);
     block(g, cw - 0.02, S.seat - 0.25, s.d - 0.24, fabric, [x, 0.25, 0.1], { r: 0.05, name: "sofa.cushion" });
-    block(g, cw - 0.04, 0.38, 0.13, mat("#aab4c7", { rough: 0.9 }), [x, S.seat, -halfD + 0.25], { r: 0.06, name: "sofa.backcushion" });
+    block(g, cw - 0.04, 0.38, 0.13, mat(TONES.lab.back, { rough: 0.9 }), [x, S.seat, -halfD + 0.25], { r: 0.06, name: "sofa.backcushion" });
   }
   return g;
 }
@@ -270,7 +271,7 @@ export const LAB_ITEMS: Record<string, ModelSpec> = {
     build: obsidianTable,
     extras: (p) => {
       const z = p.d / 2 + OBSIDIAN.chairGap;
-      const chair = () => diningChair("#5b6476");
+      const chair = () => diningChair(TONES.lab.chair);
       return [seatExtra(p, "command.chair.obsidian", ASIDE, z, Math.PI, chair), seatExtra(p, "command.chair.obsidian", -ASIDE, -z, 0, chair)];
     },
   },

@@ -5,6 +5,7 @@ import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
 import { LEDGE, buildExterior, type Exterior } from "./exterior";
 import { buildSpace, type Opening, type Space } from "./space";
+import { FLOORS, RUG_TONES, STRUCTURE } from "./theme";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -21,42 +22,9 @@ export const DOUBLE_DOOR = 1.2;
 
 export const INNER: Box = [0, 0, 45.74, 31.32];
 
-export const COLORS = {
-  wall: "#f4f6f9",
-  panelSeam: "#d5dbe4",
-  cut: "#2b303b",
-  floorGap: "#b9c1cc",
-  slab: "#2b303b",
-  strip: "#dff6ff",
-  frame: "#e9edf2",
-  glass: "#bfe3ff",
-  partitionGlass: "#cfeaff",
-  base: "#cfd6df",
-  threshold: "#c9d0da",
-  hull: "#e9edf2",
-  hullDeck: "#d9dfe7",
-  hullTrim: "#9aa6b8",
-  hullLight: "#8fe6f5",
-  door: "#d3dbe6",
-  doorStrip: "#7fdcef",
-  platform: "#e4e9f0",
-  platformGlow: "#8fe0f0",
-};
+export const COLORS = STRUCTURE;
 
-export const ROOM_TINTS: Record<string, string> = {
-  kutuphane: "#e9e9f4",
-  komuta: "#e4ebf2",
-  atolye: "#ecebe6",
-  inceleme: "#e8ebef",
-  robot: "#e3e8ee",
-  salon: "#efebe5",
-  yatak: "#ede8ec",
-  banyo: "#e5eef1",
-  spor: "#e7eeea",
-  gorusme: "#e6e6ea",
-  lab: "#e4eef0",
-  koridor: "#eef0f3",
-};
+export const ROOM_TINTS: Record<string, string> = FLOORS;
 
 export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
   kutuphane: { tr: "Kütüphane", en: "Library" },
@@ -75,16 +43,16 @@ export const ROOM_NAMES: Record<string, { tr: string; en: string }> = {
 export type Rug = { box: Box; color: string; inner: string; radius: number; kind: "rug" | "platform" | "runner" };
 
 export const RUGS: Rug[] = [
-  { box: [1.7, 2.05, 3.9, 6.15], color: "#b9c1d6", inner: "#cdd4e3", radius: 0.2, kind: "rug" },
-  { box: [8.1, 2.05, 10.3, 6.15], color: "#b9c1d6", inner: "#cdd4e3", radius: 0.2, kind: "rug" },
-  { box: [0.9, 13.75, 5.0, 17.15], color: "#c9b9a6", inner: "#ddd0c0", radius: 0.25, kind: "rug" },
-  { box: [2.75, 27.9, 5.35, 29.95], color: "#c7b5c4", inner: "#dccdd9", radius: 0.22, kind: "rug" },
-  { box: [20.38, 28.2, 22.28, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [23.88, 28.2, 25.78, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [27.38, 28.2, 29.28, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [30.88, 28.2, 32.78, 30.3], color: "#9da3b1", inner: "#b6bbc6", radius: 0.12, kind: "rug" },
-  { box: [2.8, 10.2, 43.0, 10.95], color: "#c9d1dc", inner: "#dde3ea", radius: 0.18, kind: "runner" },
-  { box: [3.6, 22.4, 41.2, 23.1], color: "#c9d1dc", inner: "#dde3ea", radius: 0.18, kind: "runner" },
+  { box: [1.7, 2.05, 3.9, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
+  { box: [8.1, 2.05, 10.3, 6.15], color: RUG_TONES.library.color, inner: RUG_TONES.library.inner, radius: 0.2, kind: "rug" },
+  { box: [0.9, 13.75, 5.0, 17.15], color: RUG_TONES.salon.color, inner: RUG_TONES.salon.inner, radius: 0.25, kind: "rug" },
+  { box: [2.75, 27.9, 5.35, 29.95], color: RUG_TONES.bedroom.color, inner: RUG_TONES.bedroom.inner, radius: 0.22, kind: "rug" },
+  { box: [20.38, 28.2, 22.28, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [23.88, 28.2, 25.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [27.38, 28.2, 29.28, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [30.88, 28.2, 32.78, 30.3], color: RUG_TONES.meeting.color, inner: RUG_TONES.meeting.inner, radius: 0.12, kind: "rug" },
+  { box: [2.8, 10.2, 43.0, 10.95], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
+  { box: [3.6, 22.4, 41.2, 23.1], color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" },
   { box: [37.15, 26.55, 44.25, 28.05], color: COLORS.platform, inner: COLORS.platformGlow, radius: 0.3, kind: "platform" },
 ];
 
@@ -324,7 +292,7 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
   const glassMat = new THREE.MeshPhysicalMaterial({ color: COLORS.glass, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false });
   const partGlass = new THREE.MeshPhysicalMaterial({ color: COLORS.partitionGlass, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false });
   const gapMat = std(COLORS.floorGap, 0.9);
-  const tileMat = std("#ffffff", 0.55, { envMapIntensity: 0.6 });
+  const tileMat = std(STRUCTURE.tile, 0.55, { envMapIntensity: 0.6 });
   const slabMat = std(COLORS.slab, 0.9);
   const hullMat = std(COLORS.hull, 0.55);
   const deckMat = std(COLORS.hullDeck, 0.7);
@@ -477,7 +445,7 @@ export function buildBuilding(options: { reducedMotion?: boolean } = {}): Buildi
   const x1 = Math.max(...typewriters.map((t) => t.box[2])) + 0.3;
   const ty0 = Math.min(...typewriters.map((t) => t.box[1])) - 0.1;
   const ty1 = Math.max(...typewriters.map((t) => t.stand.y)) + 0.75;
-  const rugs: Rug[] = [...RUGS, { box: [x0, ty0, x1, ty1], color: "#aab6ca", inner: "#c3ccdb", radius: 0.22, kind: "rug" }];
+  const rugs: Rug[] = [...RUGS, { box: [x0, ty0, x1, ty1], color: RUG_TONES.typing.color, inner: RUG_TONES.typing.inner, radius: 0.22, kind: "rug" }];
   const rugMats = new Map<string, THREE.Material>();
   const rugMat = (color: string, glowing = false) => {
     const key = `${color}|${glowing}`;

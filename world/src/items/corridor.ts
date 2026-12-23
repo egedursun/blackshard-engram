@@ -3,6 +3,7 @@ import { ASIDE, SEAT_HEIGHT, seatExtra, stool } from "./furniture";
 import { C, G, M, block, group, mat, put, shared } from "./kit";
 import { toLocal } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
+import { TONES } from "../scene/theme";
 
 export const CHESS_TOP = 0.68;
 export const CHESS_SQUARE = 0.058;
@@ -20,7 +21,7 @@ export const BED_HEIGHT = 0.46;
 
 const P = {
   soil: () => mat(C.soil, { rough: 0.95 }),
-  tint: () => mat("#ffffff", { rough: 0.65 }),
+  tint: () => mat(TONES.corridor.tint, { rough: 0.65 }),
   water: () => mat(C.water, { rough: 0.05, opacity: 0.5 }),
   glassPanel: () => mat(C.glass, { rough: 0.05, opacity: 0.24 }),
   coral: () => mat(C.coral, { rough: 0.5 }),
@@ -30,7 +31,7 @@ const P = {
   grass: () => mat(C.leafLight, { rough: 0.75 }),
   cyan: () => M.glow(C.glow, 1.0),
   warm: () => M.glow(C.warm, 1.4),
-  art: (side: THREE.Side) => mat("#ffffff", { rough: 0.7, side }),
+  art: (side: THREE.Side) => mat(TONES.corridor.art, { rough: 0.7, side }),
 };
 const flowerColors = [P.coral, P.yellow, P.violet, M.white];
 
@@ -152,7 +153,7 @@ function buildPlanet(s: Size): THREE.Group {
   const spotMesh2 = put(tilt, spot2, P.coral(), [0, 0, 0], { name: "planet.spot" });
   spotMesh2.userData.spin = 0.45;
   const ring = shared("planet.ringdisc", () => new THREE.RingGeometry(PLANET.r + 0.07, PLANET.ring, 48, 1).rotateX(-Math.PI / 2));
-  put(tilt, ring, mat("#e2d4bf", { rough: 0.6, side: THREE.DoubleSide }), [0, 0, 0], { name: "planet.ring" });
+  put(tilt, ring, mat(TONES.corridor.frame, { rough: 0.6, side: THREE.DoubleSide }), [0, 0, 0], { name: "planet.ring" });
   put(tilt, G.torus(PLANET.ring - 0.03, 0.004, 48), M.trim(), [0, 0.002, 0], { rot: [Math.PI / 2, 0, 0], name: "planet.ringline" });
   return g;
 }
@@ -174,12 +175,7 @@ const ART: { kind: "rect" | "disc"; x: number; y: number; w: number; h: number }
   ],
 ];
 
-const PALETTES = [
-  ["#f2a48a", "#7fb8ff", "#ffd45c", "#3b4250", "#9be07a"],
-  ["#9b8cf2", "#ffb347", "#59d6e8", "#f27e9a", "#3b4250"],
-  ["#47c97e", "#3b4250", "#ff9b73", "#bfe3ff", "#ffd45c"],
-  ["#5b7cc9", "#f2c3a7", "#2a2f38", "#ffd45c", "#ef5b5b"],
-];
+const PALETTES = TONES.corridor.paintings;
 
 function buildGallery(s: Size): THREE.Group {
   const g = seat();
@@ -449,8 +445,8 @@ function buildPlanter(s: Size): THREE.Group {
   return g;
 }
 
-const POT_TINTS = ["#f1f3f6", "#e9e2d8", "#dde6ef", "#f3e4de", "#e4ece3"];
-const LEAF_TINTS = ["#6fae8c", "#5c9d7c", "#82bd94", "#4f8f70", "#76b48a", "#62a383"];
+const POT_TINTS = TONES.corridor.pots;
+const LEAF_TINTS = TONES.corridor.leaves;
 
 function buildSaksi(s: Size): THREE.Group {
   const g = seat();
