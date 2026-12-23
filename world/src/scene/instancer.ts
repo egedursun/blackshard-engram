@@ -154,13 +154,19 @@ function merge(parts: Part[]): Part[] {
   }));
 }
 
+export const ghostDepth = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.FrontSide });
+ghostDepth.name = "ghost.depth";
+
 function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>): THREE.Material {
   let g = cache.get(m.uuid);
   if (!g) {
     g = m.clone();
     g.transparent = true;
     g.opacity = Math.min(m.opacity, GHOST_OPACITY);
-    g.depthWrite = !m.transparent;
+    g.depthWrite = false;
+    g.depthFunc = THREE.LessEqualDepth;
+    g.side = THREE.FrontSide;
+    g.polygonOffset = false;
     cache.set(m.uuid, g);
   }
   return g;
@@ -275,12 +281,34 @@ export function buildBatches(pieces: Piece[]): Batches {
         g.name = `ghost.${owner}`;
         for (const piece of pieceByOwner.get(owner) ?? []) {
           const copy = protos.get(piece.key)!.clone(true);
+          const solid: THREE.Mesh[] = [];
           copy.traverse((o) => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
             mesh.castShadow = false;
-            if (!Array.isArray(mesh.material)) mesh.material = ghostMaterial(mesh.material, ghostMats);
+            mesh.receiveShadow = false;
+            if (Array.isArray(mesh.material)) return;
+            const src = mesh.material as THREE.Material;
+            if (!src.transparent && src.opacity >= 1 && !(src as THREE.ShaderMaterial).isShaderMaterial) solid.push(mesh);
+            mesh.material = ghostMaterial(src, ghostMats);
+            mesh.renderOrder = 1;
           });
+          for (const mesh of solid) {
+            const inst = mesh as THREE.InstancedMesh;
+            let d: THREE.Mesh;
+            if (inst.isInstancedMesh) {
+              const di = new THREE.InstancedMesh(inst.geometry, ghostDepth, inst.count);
+              di.instanceMatrix.copy(inst.instanceMatrix);
+              d = di;
+            } else d = new THREE.Mesh(mesh.geometry, ghostDepth);
+            d.name = "ghost.depth";
+            d.renderOrder = 0;
+            d.position.copy(mesh.position);
+            d.quaternion.copy(mesh.quaternion);
+            d.scale.copy(mesh.scale);
+            d.visible = mesh.visible;
+            mesh.parent!.add(d);
+          }
           copy.matrixAutoUpdate = false;
           copy.matrix.copy(piece.matrix);
           g.add(copy);

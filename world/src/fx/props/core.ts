@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
+import { BRAND } from "../../scene/theme";
 
 export type PropBuild = () => THREE.Group;
 
@@ -107,13 +108,13 @@ export const CORE: Record<string, PropBuild> = {
   },
   capsule_blue: () => {
     const o = g("capsule_blue");
-    put(o, G.capsule(0.035, 0.07), mat("#4aa8ff", { rough: 0.3, glow: 1.4 }), [0, 0, 0], { rot: [0, 0, Math.PI / 2] });
+    put(o, G.capsule(0.035, 0.07), mat(BRAND.cyan, { rough: 0.3, glow: 0.8 }), [0, 0, 0], { rot: [0, 0, Math.PI / 2] });
     put(o, G.torus(0.036, 0.006, 20), M.chrome(), [0, 0, 0], { rot: [0, Math.PI / 2, 0] });
     return o;
   },
   capsule_green: () => {
     const o = g("capsule_green");
-    put(o, G.capsule(0.035, 0.07), mat("#47c97e", { rough: 0.3, glow: 1.4 }), [0, 0, 0], { rot: [0, 0, Math.PI / 2] });
+    put(o, G.capsule(0.035, 0.07), mat(BRAND.success, { rough: 0.3, glow: 0.8 }), [0, 0, 0], { rot: [0, 0, Math.PI / 2] });
     put(o, G.torus(0.036, 0.006, 20), M.chrome(), [0, 0, 0], { rot: [0, Math.PI / 2, 0] });
     return o;
   },

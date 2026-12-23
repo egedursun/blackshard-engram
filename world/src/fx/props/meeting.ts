@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import type { PropBuild } from "./core";
+import { BRAND } from "../../scene/theme";
 
 export const MEETING_PROPS = {
-  green: "#47c97e",
-  blue: "#4aa8ff",
+  green: BRAND.success,
+  blue: BRAND.cyan,
   holo: "#59d6e8",
   violet: "#8b6cff",
   balloon: { w: 0.11, h: 0.05 },

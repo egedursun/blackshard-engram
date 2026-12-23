@@ -22,7 +22,6 @@ export const PANEL = {
   socket: { col: 3, row: 2 },
   crouch: { depth: 1.1, lean: 0.5, enter: 1.3, exit: 1.1, gap: 0.04 },
   lean: 0.2,
-  see: 0.32,
   delLean: 0.32,
   lookUp: 0.2,
   leanGap: 0.1,
@@ -263,30 +262,12 @@ function panelFx(live: Live) {
   for (let i = 0; i < PANEL.history.bars; i++) bars.push(overlayMesh(live.overlay, new THREE.BoxGeometry(0.016, 1, 0.003), fxMat(C.green, 1.6), "fx.history"));
   const cover = overlayMesh(live.overlay, new THREE.PlaneGeometry(0.36, 0.16), new THREE.MeshStandardMaterial({ color: "#14263a", emissive: new THREE.Color("#1d4466"), emissiveIntensity: 0.55, roughness: 0.22 }), "fx.history.cover");
   cover.position.set(-0.2, 1.42, z + 0.022);
-  const see: { mat: THREE.Material & { opacity: number }; base: number }[] = [];
-  if (live.place.glass) {
-    const seen = new Set<string>();
-    live.model.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || !/^(switch\.|screen\.|glow\.(lamp|history|main|strip))/.test(m.name)) return;
-      const mat = m.material as THREE.Material & { opacity: number };
-      if (seen.has(mat.uuid)) return;
-      seen.add(mat.uuid);
-      mat.transparent = true;
-      see.push({ mat, base: mat.opacity });
-    });
-  }
   const rotQ = new THREE.Quaternion();
   const axis = new THREE.Vector3(1, 0, 0);
   return (st: FxState) => {
     const loop = st.phase === "loop";
     const id = st.move;
     const t = st.t;
-    const clear = 1 - (1 - PANEL.see) * Math.min(1, st.lit);
-    for (const s of see) {
-      s.mat.opacity = s.base * clear;
-      s.mat.depthWrite = clear > 0.99;
-    }
     newModule.visible = false;
     offLamp.visible = false;
     plug.visible = false;

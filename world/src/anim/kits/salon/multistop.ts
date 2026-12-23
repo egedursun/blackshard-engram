@@ -13,7 +13,7 @@ import { copiesOf, walkRoute } from "../../spots";
 import { add3, body, bump, held, lerp3, pathOf, sitPhase, walkAlong, walkSeconds, type Seat } from "../kit";
 import { chairAt, chairPlan, deskFrame, type ChairPlan } from "../seat";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
-import { ghostLive, screens, show, grip, mouth, seatedOn, sitDown, sm, standAt, stepped } from "./common";
+import { show, grip, mouth, seatedOn, sitDown, sm, standAt, stepped } from "./common";
 
 const synthSpot = () => copiesOf("synthesizer_food")[0];
 const tableSpot = () => copiesOf("dining_table")[0];
@@ -64,7 +64,6 @@ export const READ = {
   hold: { up: 0.37, out: 0.3 },
   carry: { up: 0.98, out: 0.08, side: -0.22 },
   flip: [2.5, 3.7] as [number, number],
-  ghost: 0.1,
   t: { reach: [0.2, 0.8], slide: [0.8, 1.4], lift: [1.4, 1.9], back: [1.7, 2.2] } as Record<string, [number, number]>,
 };
 
@@ -490,14 +489,13 @@ export const read: MoveDef = {
 export function readFx(live: Live) {
   const pick = live.part("shelf.pick");
   return (st: FxState) => {
-    ghostLive(live, st, READ.ghost);
     if (!pick) return;
     const active = st.move === "read" && st.phase !== "idle";
     let out = false;
     if (active && st.phase === "enter") out = st.t >= READ.t.reach[1];
     else if (active && st.phase === "loop") out = true;
     else if (active && st.phase === "exit") out = st.cut ? true : st.t < READ.rise + READ.walk + (READ.pull - READ.t.reach[1]);
-    show(pick, !out || (st.cut && st.phase === "exit"), (screens(live, st) ? READ.ghost : 1) * (st.cut && st.phase === "exit" ? st.k : 1));
+    show(pick, !out || (st.cut && st.phase === "exit"), st.cut && st.phase === "exit" ? st.k : 1);
   };
 }
 

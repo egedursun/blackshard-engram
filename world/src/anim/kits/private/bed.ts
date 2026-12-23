@@ -1,12 +1,8 @@
 import { MATTRESS_TOP } from "../../../items/private/bedroom";
-import * as THREE from "three";
-import { blend, worldJoint, type Frame } from "../../frame";
-import { fade, fxMat } from "../../../fx/glow";
-import { text } from "../../../fx/glyph";
-import { ISO } from "../../../scene/camera";
+import { blend, type Frame } from "../../frame";
 import { nudge, seatBody } from "../../stance";
 import { seated, sitPhase, spotOf } from "../kit";
-import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
+import type { Ctx, FxState, Info, Kit, MoveDef, Phase } from "../types";
 import { clamp01, glide, lying, near, pt, reachTo, seg, smooth, stand } from "./util";
 
 export const SLEEP = {
@@ -23,10 +19,6 @@ export const SLEEP = {
   breath: 4.0,
   frontAt: 0.35,
   headroom: 0.14,
-  zLift: 0.72,
-  headCenter: 0.13,
-  zCycle: 2.4,
-  zColor: "#8b6cff",
 };
 
 type Geo = { edge: { x: number; y: number; heading: number }; long: { x: number; y: number }; lie: { x: number; y: number; heading: number } };
@@ -113,39 +105,24 @@ const sleep: MoveDef = {
   facing: "pose",
   exitBlend: 0.2,
   allow: [{ body: /.*/, part: /^bed\.(mattress|duvet|throw|pillow)$/ }],
-  frame: sleepFrame,
+  frame: (ctx, phase, t, info) => {
+    const f = sleepFrame(ctx, phase, t, info);
+    const k = zzzAt(phase, t);
+    if (k > 0) f.marks = [{ kind: "zzz", k }];
+    return f;
+  },
 };
 
 export function zzzStrength(st: FxState): number {
   if (st.move !== "sleep" || !st.actor) return 0;
-  if (st.phase === "loop") return 1;
-  if (st.phase === "enter") return smooth((st.t / SLEEP.enter - 0.85) / 0.15);
-  if (st.phase === "exit") return 1 - smooth(st.k / 0.25);
+  return zzzAt(st.phase, st.t);
+}
+
+export function zzzAt(phase: Phase | "idle", t: number): number {
+  if (phase === "loop") return 1;
+  if (phase === "enter") return smooth((t / SLEEP.enter - 0.85) / 0.15);
+  if (phase === "exit") return 1 - smooth(t / SLEEP.exit / 0.25);
   return 0;
 }
 
-function bedFx(live: Live) {
-  const mat = fxMat(SLEEP.zColor, 1.2, 0.95);
-  const zs = [0, 1, 2].map((i) => {
-    const z = text("Z", 0.13 + i * 0.05, mat.clone(), 0.24);
-    z.name = "fx.zzz";
-    live.root.add(z);
-    return z;
-  });
-  const look = new THREE.Vector3();
-  return (st: FxState) => {
-    const k = zzzStrength(st);
-    const head = st.actor ? worldJoint(st.actor, "head", [0, SLEEP.headCenter, 0]) : null;
-    zs.forEach((z, i) => {
-      z.visible = k > 0.01 && !!head;
-      if (!head) return;
-      const u = (st.time / SLEEP.zCycle + i / 3) % 1;
-      z.position.set(head.x + 0.06 + u * 0.12, head.y + SLEEP.zLift + u * 0.34, head.z);
-      z.lookAt(look.copy(z.position).add(ISO));
-      z.scale.setScalar((0.6 + u * 0.8) * k);
-      fade(z, k * (1 - smooth((u - 0.7) / 0.3)) * smooth(u / 0.1));
-    });
-  };
-}
-
-export const BED_KITS: Kit[] = [{ kind: "bed", moves: [sleep], fx: bedFx }];
+export const BED_KITS: Kit[] = [{ kind: "bed", moves: [sleep] }];

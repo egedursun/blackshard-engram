@@ -6,7 +6,7 @@ import { dirToWorld, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { add3, body, bump, held, lerp3, spotOf, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
-import { bow, crouchTo, ghostLive, grip, kneelTo, show, sm, stepped } from "./common";
+import { bow, crouchTo, grip, kneelTo, show, sm, stepped } from "./common";
 
 export const MUSIC = {
   enter: 2.2,
@@ -371,7 +371,6 @@ export function plantsFx(live: Live) {
     return m;
   });
   return (st: FxState) => {
-    ghostLive(live, st);
     const active = st.move === "plants" && st.phase !== "idle";
     const inHand = active && (st.phase === "loop" || (st.phase === "enter" && st.t >= 0.9) || (st.phase === "exit" && (st.cut || st.t < 1.0)));
     if (active && st.cut && st.phase === "exit") show(bottle, true, sm(st.k, 0.2, 1));

@@ -12,6 +12,7 @@ export type Proportions = {
   collar: { w: number; h: number; d: number; y: number };
   waist: { w: number; h: number; d: number; y: number };
   belt: { h: number; y: number };
+  jacket: { hem: number; hemY: number; band: number; flare: number; zip: number };
   hips: { w: number; h: number; d: number; y: number };
   shoulder: { s: number };
   upperArm: { w: number; d: number };
@@ -46,8 +47,9 @@ const MALE: Proportions = {
   neck: { w: 0.09, h: 0.1, y: 0.02 },
   chest: { w: 0.34, h: 0.29, d: 0.2, y: 0.115 },
   collar: { w: 0.15, h: 0.035, d: 0.13, y: 0.262 },
-  waist: { w: 0.3, h: 0.13, d: 0.185, y: 0.05 },
+  waist: { w: 0.312, h: 0.19, d: 0.17, y: 0.065 },
   belt: { h: 0.034, y: 0.004 },
+  jacket: { hem: 0.085, hemY: 0.022, band: 0.014, flare: 0.014, zip: 0.012 },
   hips: { w: 0.31, h: 0.15, d: 0.195, y: -0.02 },
   shoulder: { s: 0.11 },
   upperArm: { w: 0.098, d: 0.1 },
@@ -68,7 +70,7 @@ const FEMALE: Proportions = {
   neck: { w: 0.08, h: 0.1, y: 0.02 },
   chest: { w: 0.29, h: 0.27, d: 0.185, y: 0.12 },
   collar: { w: 0.12, h: 0.028, d: 0.115, y: 0.258 },
-  waist: { w: 0.215, h: 0.13, d: 0.16, y: 0.05 },
+  waist: { w: 0.262, h: 0.19, d: 0.155, y: 0.065 },
   hips: { w: 0.28, h: 0.15, d: 0.19, y: -0.02 },
   shoulder: { s: 0.084 },
   upperArm: { w: 0.078, d: 0.084 },

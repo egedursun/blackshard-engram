@@ -10,6 +10,7 @@ import { angleLerp } from "../path";
 import { nudge } from "../stance";
 import { atPose, body, bump, clamp01, hand, lean, look, ramp, rightDir, spotOf, standing, stepBetween } from "./kit";
 import { toRoot } from "../frame";
+import { BRAND } from "../../scene/theme";
 import type { Ctx, FxState, Kit, Live, MoveDef, Origin, Phase, Spot } from "./types";
 
 export const DOCK = {
@@ -23,8 +24,8 @@ export const DOCK = {
   depth: 2.4,
   shaft: 0.46,
   beam: 2.2,
-  charge: "#47c97e",
-  blue: "#4aa8ff",
+  charge: BRAND.success,
+  blue: BRAND.cyan,
   shake: 0.06,
   bow: 0.32,
 };

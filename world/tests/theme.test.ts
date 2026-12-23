@@ -6,7 +6,7 @@ import { PALETTE } from "../src/character/rig";
 import { ROBOT_PALETTE } from "../src/character/robot";
 import { house } from "../src/house";
 import { C } from "../src/items/kit";
-import { COLORS, ROOM_TINTS, RUGS, contactBoxes, roomLines } from "../src/scene/building";
+import { COLORS, ROOM_TINTS, RUGS, WALKABLE, contactBoxes, roomLines } from "../src/scene/building";
 import { ACCENT, FLOORS, ITEM, LIGHTS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, RUG_TONES, STRUCTURE, TONES, contrast, luminance, qualityFrom } from "../src/scene/theme";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -148,9 +148,9 @@ describe("shading and quality", () => {
     expect(qualityFrom("")).toBe(QUALITY);
   });
 
-  it("contact shadows sit under every item except the glass wall", () => {
+  it("contact shadows sit under every item except the glass wall and walkable platforms", () => {
     const boxes = contactBoxes();
-    expect(boxes.length).toBe(house.items.filter((i) => i.item !== "glass_wall").length + house.obstacles.filter((o) => !["ses odasi duvari", "kurgu duvari", "cam bolme"].includes(o.name)).length);
+    expect(boxes.length).toBe(house.items.filter((i) => i.item !== "glass_wall" && !WALKABLE.has(i.item)).length + house.obstacles.filter((o) => !["ses odasi duvari", "kurgu duvari", "cam bolme"].includes(o.name)).length);
   });
 
   it("each room's accent line stays inside the room and leaves its doors clear", () => {

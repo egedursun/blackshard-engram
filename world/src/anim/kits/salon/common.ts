@@ -8,12 +8,10 @@ import { angleLerp } from "../../path";
 import { smooth } from "../../sequence";
 import { nudge, seatBody, seatFeet, seatHips } from "../../stance";
 import { body, clamp01, seated, standing, stepBetween, type Seat } from "../kit";
-import type { FxState, Live, Origin, Spot } from "../types";
+import type { Origin, Spot } from "../types";
 import { fade as fadeObj } from "../../../fx/glow";
-import { GHOST_OPACITY } from "../../../scene/instancer";
 
 export const SHORT_BLEND = 0.15;
-export const SCREEN_MARGIN = 1.2;
 
 export const MOUTH = { y: 0.062, z: 0.145 };
 
@@ -174,15 +172,3 @@ export function show(o: THREE.Object3D, visible: boolean, opacity = 1): void {
   o.visible = visible && opacity > 0.01;
 }
 
-export function screens(live: Live, st: FxState): boolean {
-  const a = st.actor;
-  if (!a || st.phase === "idle") return false;
-  const b = live.place.box;
-  const cx = (b[0] + b[2]) / 2;
-  const reach = (b[2] - b[0]) / 2 + SCREEN_MARGIN;
-  return a.y < b[1] && Math.abs(a.x - cx) < reach;
-}
-
-export function ghostLive(live: Live, st: FxState, opacity = GHOST_OPACITY): void {
-  fadeObj(live.model, screens(live, st) ? opacity : 1);
-}
