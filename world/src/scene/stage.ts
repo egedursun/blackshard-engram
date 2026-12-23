@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { room } from "../layout";
+import { useSmoothShadows } from "./shadows";
+import { spaceBackground } from "./stars";
 import { LIGHTS, QUALITY, QUALITY_PRESETS, RENDER, RIM_OFFSET as RIM, type Quality } from "./theme";
 
 export const ISO_DIRECTION = new THREE.Vector3(1, 1, 1).normalize();
@@ -26,10 +28,11 @@ export type Stage = {
 
 export function buildStage(canvas: HTMLCanvasElement, quality: Quality = QUALITY): Stage {
   const preset = QUALITY_PRESETS[quality];
+  useSmoothShadows();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true, stencil: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
   renderer.setClearColor(RENDER.backdrop[1], 0);
-  document.body.style.background = `radial-gradient(120% 90% at 50% 45%, ${RENDER.backdrop[0]} 0%, ${RENDER.backdrop[1]} 100%)`;
+  document.body.style.background = spaceBackground(`radial-gradient(120% 90% at 50% 45%, ${RENDER.backdrop[0]} 0%, ${RENDER.backdrop[1]} 100%)`, window.devicePixelRatio || 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = RENDER.toneMapping;
   renderer.toneMappingExposure = RENDER.exposure;

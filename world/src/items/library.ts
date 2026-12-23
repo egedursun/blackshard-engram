@@ -136,7 +136,7 @@ function orbCabinet(s: Size): THREE.Group {
       cradles.push({ p: [x, y + 0.0075, oz] });
       tags.push({ p: [x, y - 0.0125, D / 2 - 0.0035] });
     }
-  TONES.forEach((_, k) => inst(g, G.sphere(ORB_RADIUS, 18, 12), P.tone(k), orbs[k], "cabinet.orb"));
+  TONES.forEach((_, k) => inst(g, G.sphere(ORB_RADIUS, 16, 10), P.tone(k), orbs[k], "cabinet.orb"));
   inst(g, G.bev(0.12, 0.015, 0.12, 0.004), P.cradle(), cradles, "cabinet.cradle");
   inst(g, G.bev(0.07, 0.014, 0.006, 0.002), P.paper(), tags, "cabinet.tag");
   const disp = group(g, [0, H, 0.02], 0, "cabinet.counter");

@@ -141,7 +141,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
 
   const keyCount = KEY_ROWS * KEY_COLUMNS;
   const capGeo = G.cyl(0.0125, 0.0125, 0.006, 20);
-  const rimGeo = shared("tw.rim", () => new THREE.TorusGeometry(0.0128, 0.0017, 6, 20).rotateX(Math.PI / 2));
+  const rimGeo = shared("tw.rim", () => new THREE.TorusGeometry(0.0128, 0.0017, 4, 12).rotateX(Math.PI / 2));
   const leverGeo = shared("tw.lever", () => new THREE.BoxGeometry(0.0034, 0.0018, 1).translate(0, 0, -0.5));
   const dotGeo = shared("tw.dot", () => new THREE.CircleGeometry(0.0042, 12).rotateX(-Math.PI / 2));
   const caps = new THREE.InstancedMesh(capGeo, keyMat, keyCount);
