@@ -34,6 +34,7 @@ export function buildLive(place: Placement): Live {
   const extras = custom ? custom.extras : extrasOf(place).map((e, k) => placedExtra(e, `${place.id}.extra${k}`));
   for (const e of extras) root.add(e);
   const mats = cloneMaterials(root);
+  applyTints(root, place.index);
   const glowing: Glowing[] = mats.filter((m) => m.emissiveIntensity > 0 && m.emissive.getHex() !== 0).map((m) => ({ mat: m, base: m.emissiveIntensity, color: m.emissive.clone() }));
   const w = place.box[2] - place.box[0];
   const d = place.box[3] - place.box[1];
@@ -75,4 +76,15 @@ export function buildLive(place: Placement): Live {
     own?.(s);
   };
   return live;
+}
+
+export function applyTints(root: THREE.Object3D, index: number): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const tints = mesh.userData?.tints as string[] | undefined;
+    if (!mesh.isMesh || !Array.isArray(tints) || !tints.length || Array.isArray(mesh.material)) return;
+    const m = (mesh.material as THREE.MeshStandardMaterial).clone();
+    m.color.set(tints[index % tints.length]);
+    mesh.material = m;
+  });
 }

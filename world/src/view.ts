@@ -1,6 +1,8 @@
-export type ViewMode = "room" | "desk" | "close" | "follow" | "behind" | "side" | "parked" | "house";
+import { bodyFor, type BodyType } from "./character/outfit";
 
-const VIEWS: ViewMode[] = ["room", "desk", "close", "follow", "behind", "side", "parked", "house"];
+export type ViewMode = "room" | "desk" | "close" | "follow" | "behind" | "side" | "parked" | "house" | "portrait";
+
+const VIEWS: ViewMode[] = ["room", "desk", "close", "follow", "behind", "side", "parked", "house", "portrait"];
 
 export type Focus = { kind: "room" | "item" | "corridor"; id: string };
 
@@ -12,6 +14,7 @@ export type ViewOptions = {
   hud: boolean;
   actor: { x: number; y: number } | null;
   demo: Demo | null;
+  body: BodyType | null;
 };
 
 export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number; robot: boolean };
@@ -63,5 +66,6 @@ export function parseView(search: string, prefersReduced: boolean): ViewOptions 
     hud: q.get("hud") !== "0",
     actor: parseActor(q.get("actor")),
     demo: parseDemo(q),
+    body: q.get("body") ? bodyFor(q.get("body")) : null,
   };
 }

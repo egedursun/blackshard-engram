@@ -1,4 +1,5 @@
 import type { NeedMinutes, PersonSettings, SettingsPatch } from "../protocol";
+import { applyServer, character, characterField, type CharacterPatch, type ServerCharacter } from "../settings/character";
 import { api } from "./api";
 import { el } from "./dom";
 import { falls } from "./format";
@@ -90,7 +91,10 @@ export function openSettings(lang: Lang, onClose: () => void): SettingsPage {
         message.textContent = answer.error?.error[lang] ?? say("failed", lang);
       }
     });
+    applyServer(character, s as PersonSettings & ServerCharacter);
+    const look = el("div", { class: "ew-card ew-character" }, [characterField(document, character, (p) => void saveCharacter(p), lang)]);
     body.replaceChildren(
+      look,
       el("div", { class: "ew-card" }, [
         el("h3", { text: say("needs", lang) }),
         state,
@@ -117,6 +121,11 @@ export function openSettings(lang: Lang, onClose: () => void): SettingsPage {
       ]),
     );
     drawValues(s);
+  }
+
+  async function saveCharacter(p: CharacterPatch): Promise<void> {
+    const answer = await api.change(p as SettingsPatch);
+    if (answer.ok) current = answer.value;
   }
 
   async function load(full: boolean): Promise<void> {

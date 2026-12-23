@@ -1,3 +1,30 @@
-import type { Kit } from "./types";
+import { fridgeFx, snack } from "./salon/fridge";
+import { coffee, coffeeFx, drink, synthFx } from "./salon/kitchen";
+import { music, musicFx, plants, plantsFx, puzzle, puzzleFx, stargaze, stargazeFx } from "./salon/living";
+import { eat, eatBuild, eatFx, read, readFx } from "./salon/multistop";
+import { fruit, handheld, islandFx, lounge, spin, spinFx } from "./salon/seating";
+import type { FxState, Kit, Live } from "./types";
 
-export const KITS: Kit[] = [];
+function synthAll(live: Live) {
+  const a = synthFx(live);
+  const b = eatFx(live);
+  return (st: FxState) => {
+    a(st);
+    b(st);
+  };
+}
+
+export const KITS: Kit[] = [
+  { kind: "synthesizer_food", moves: [eat, drink], fx: synthAll, build: eatBuild },
+  { kind: "coffee_machine", moves: [coffee], fx: coffeeFx },
+  { kind: "fridge", moves: [snack], fx: fridgeFx },
+  { kind: "kitchen_island", moves: [fruit], fx: islandFx },
+  { kind: "sofa", moves: [lounge] },
+  { kind: "swivel_chair", moves: [spin], fx: spinFx },
+  { kind: "coffee_table", moves: [puzzle], fx: puzzleFx },
+  { kind: "music_player", moves: [music], fx: musicFx },
+  { kind: "glass_wall", moves: [stargaze], fx: stargazeFx },
+  { kind: "plant_wall", moves: [plants], fx: plantsFx },
+  { kind: "armchair", moves: [handheld] },
+  { kind: "bookshelf", moves: [read], fx: readFx },
+];

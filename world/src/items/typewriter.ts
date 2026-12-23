@@ -14,6 +14,7 @@ export const CHAIR_BACK_OFFSET = CHAIR_BACK;
 export const BACK_Z = 0.205;
 export const BACK_RECLINE = 0.1;
 export const BACK_PIVOT = 0.03;
+export const STACK = { inset: 0.32, z: 0.21 };
 
 const CHAR_W = 0.0068;
 const LINE_STEP = 0.0145;
@@ -246,6 +247,7 @@ function buildMachine(lit: { accent: THREE.MeshStandardMaterial }) {
   carriage.add(lever);
 
   const paper = new THREE.Group();
+  paper.name = "typewriter.page";
   paper.position.set(0, 0.035, -0.012);
   paper.rotation.x = -0.2;
   carriage.add(paper);
@@ -330,12 +332,13 @@ function buildDesk(item: Item, accent: THREE.MeshStandardMaterial) {
 
   const paperMat = std(COLORS.paper, 0.9);
   const stack = new THREE.Group();
+  stack.name = "desk.stack";
   for (let i = 0; i < 6; i++) {
     const s = mesh(new THREE.BoxGeometry(0.205, 0.0035, 0.29), paperMat, 0, DESK_HEIGHT + 0.002 + i * 0.0036, 0);
     s.rotation.y = Math.sin(i * 2.3) * 0.04;
     stack.add(s);
   }
-  stack.position.set(w / 2 - 0.28, 0, -0.04);
+  stack.position.set(-w / 2 + STACK.inset, 0, STACK.z);
   stack.rotation.y = -0.18;
   desk.add(stack);
   return desk;

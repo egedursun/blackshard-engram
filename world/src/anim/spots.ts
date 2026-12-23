@@ -97,3 +97,10 @@ export function walkRoute(a: Point, b: Point): Point[] {
   }
   return r;
 }
+
+export const PLATE_TOP = 0.031;
+const raised = house.items.filter((i) => i.item === "robot_bay").map((i) => i.box);
+
+export function floorAt(x: number, y: number): number {
+  return raised.some((b) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) ? PLATE_TOP : 0;
+}

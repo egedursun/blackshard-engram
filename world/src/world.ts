@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Actor, ActorFrame, ItemFx } from "./anim/actor";
 import type { Live } from "./anim/kits/types";
 import { applyPose } from "./character/pose";
+import { lookFor, type BodyType } from "./character/outfit";
 import { buildRig, type Rig } from "./character/rig";
 import { buildRobotRig, type RobotRig } from "./character/robot";
 import { capsuleLayer, type Flight } from "./fx/capsule";
@@ -13,7 +14,7 @@ import type { Placement } from "./items/spec";
 
 export const LIVE_LINGER = 1.5;
 
-type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; last: ActorFrame | null };
+type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; last: ActorFrame | null; look: BodyType | null };
 
 export type Hider = { setHidden(owner: string, hidden: boolean): void };
 
@@ -24,6 +25,7 @@ export type World = {
   add(name: string, actor: Actor): Body;
   flights: Flight[];
   update(t: number): Map<string, ActorFrame>;
+  setBody(body: BodyType): void;
 };
 
 export function buildWorld(hider: Hider | null): World {
@@ -57,13 +59,22 @@ export function buildWorld(hider: Hider | null): World {
     lives,
     flights,
     add(name, actor) {
-      const rig = actor.robot ? buildRobotRig() : buildRig();
+      const rig = actor.robot ? buildRobotRig() : buildRig(lookFor(actor.body));
       const held = heldLayer();
       const marks = markLayer();
       group.add(rig.root, held.group, marks.group);
-      const b: Body = { name, actor, rig, held, marks, last: null };
+      const b: Body = { name, actor, rig, held, marks, last: null, look: null };
       bodies.set(name, b);
       return b;
+    },
+    setBody(body) {
+      for (const b of bodies.values()) {
+        if (b.actor.robot) continue;
+        b.look = body;
+        group.remove(b.rig.root);
+        b.rig = buildRig(lookFor(body));
+        group.add(b.rig.root);
+      }
     },
     update(t) {
       const out = new Map<string, ActorFrame>();

@@ -3,7 +3,7 @@ import { angleGap } from "../../src/items/place";
 import { CAMERA_HEADING } from "../../src/anim/kits/kit";
 import type { Kit, MoveDef } from "../../src/anim/kits/types";
 import { CUT_MAX } from "../../src/anim/play";
-import { itemsFor, runFor, sweep, FACING_TOL } from "./harness";
+import { bodiesFor, itemsFor, runFor, sweep, FACING_TOL } from "./harness";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
@@ -53,9 +53,10 @@ export function sweepSuite(name: string, kits: Kit[]): void {
     for (const m of moves) {
       it(`${m.id} stays clear, continuous, on target and facing right`, () => {
         const problems: string[] = [];
+        for (const body of bodiesFor(m))
         for (const item of itemsFor(m)) {
-          const r = sweep(m, runFor(m, item));
-          problems.push(...fmt(r).map((p) => `${item ?? "in place"}: ${p}`));
+          const r = sweep(m, runFor(m, item, { body }));
+          problems.push(...fmt(r).map((p) => `${body} ${item ?? "in place"}: ${p}`));
           problems.push(...facingProblems(m, r));
           if (m.facing === "pose" && item) {
             const s = r.frames.find((f) => f.phase === "loop");
@@ -71,10 +72,11 @@ export function sweepSuite(name: string, kits: Kit[]): void {
         const item = itemsFor(m)[0];
         const problems: string[] = [];
         const cuts = [m.enter > 0.2 ? m.enter * 0.5 : null, m.enter + m.loop * 0.37, m.enter + m.loop * 1.71].filter((x): x is number => x !== null);
+        for (const body of bodiesFor(m))
         for (const at of cuts) {
-          const run = runFor(m, item, { stop: at, cut: true });
+          const run = runFor(m, item, { stop: at, cut: true, body });
           const r = sweep(m, run);
-          problems.push(...fmt(r).map((p) => `cut ${at.toFixed(2)}: ${p}`));
+          problems.push(...fmt(r).map((p) => `${body} cut ${at.toFixed(2)}: ${p}`));
           const after = r.frames.map((f, i) => ({ f, t: r.times[i] })).filter((x) => x.t >= at);
           const done = after.find((x) => x.f.phase === "done" || x.f.phase === "idle");
           if (!done || done.t - at > CUT_MAX + 1 / 30 + 1e-6) problems.push(`cut ${at.toFixed(2)}: exit took ${done ? (done.t - at).toFixed(2) : "forever"}`);

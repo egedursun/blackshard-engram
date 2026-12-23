@@ -7,6 +7,7 @@ import { headingOf } from "../path";
 import { angleLerp, body, bump, CAMERA_HEADING, mark, num, ramp, standing, vec, WALK, wave } from "./kit";
 import { blend } from "../frame";
 import { nudge, walkBody } from "../stance";
+import { gaitFeet, gaitHips } from "../gait";
 import { smooth } from "../sequence";
 import type { Ctx, Kit, MoveDef, Phase } from "./types";
 
@@ -108,6 +109,8 @@ const walk: MoveDef = {
     const stride = phase === "enter" ? t / e : 1;
     const c = circle(ctx, d);
     const f = frame(c.x, c.y, c.heading, walkBody(d, stride, t));
+    f.feet = gaitFeet(d, stride);
+    f.body.hips = [f.body.hips[0], gaitHips(stride, d), f.body.hips[2]];
     return f;
   },
 };

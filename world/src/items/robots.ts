@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DESK_HEIGHT, OFFICE_BACK, clearOffset, officeChair, seatExtra } from "./furniture";
+import { DESK_HEIGHT } from "./furniture";
 import { C, G, M, block, group, mat, put } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 import { TONES } from "../scene/theme";
@@ -24,7 +24,6 @@ export const PLINTH_H = 0.18;
 export const BOARD_LOW = 0.78;
 export const BOARD_HIGH = 2.06;
 export const BENCH_H = 0.9;
-export const CHAIR_TUCK_Z = 0.53;
 
 const TONE = {
   plate: TONES.robots.plate,
@@ -365,11 +364,7 @@ function bench(s: Size): THREE.Group {
 }
 
 export const ITEMS: Record<string, ModelSpec> = {
-  robot_station: {
-    build: robotStation,
-    board: true,
-    extras: (p) => [seatExtra(p, "robot_station.chair", 0, p.d / 2 + clearOffset(p, CHAIR_TUCK_Z - p.d / 2, OFFICE_BACK), Math.PI, () => officeChair())],
-  },
+  robot_station: { build: robotStation, board: true },
   robot_bay: { build: robotBay },
 };
 

@@ -5,10 +5,30 @@ import type { ModelSpec, Size } from "../spec";
 import { arcShell, clearGlass, glowMat, hash, many, merged, screenMat, type Inst } from "./parts";
 import { TONES } from "../../scene/theme";
 
-export const CABIN = { height: 2.12, base: 0.08, opening: 0.5, ringY: 1.84, screenY: 1.52 };
+export const CABIN = { height: 2.12, base: 0.08, opening: 0.8, ringY: 1.84, screenY: 1.52 };
 export const HELIX = { from: 0.3, to: 1.86, radius: 0.16, turns: 2.6, steps: 30, spin: 0.35, tubeR: 0.29, capY: 2.0 };
 export const OBSIDIAN = { radius: 0.7, top: 0.05, chairGap: 0.17 };
 export const SOFA = { seat: 0.42, back: 0.82, arm: 0.62 };
+
+export const ARC_PROXY = { chord: 0.1, thick: 0.02 };
+
+function arcProxy(r: number, h: number, start: number, length: number): number[][] {
+  const n = Math.max(1, Math.ceil((r * length) / ARC_PROXY.chord));
+  const out: number[][] = [];
+  for (let k = 0; k < n; k++) {
+    const a0 = start + (length * k) / n;
+    const a1 = start + (length * (k + 1)) / n;
+    const xs: number[] = [];
+    const zs: number[] = [];
+    for (const a of [a0, a1])
+      for (const rr of [r - ARC_PROXY.thick / 2, r + ARC_PROXY.thick / 2]) {
+        xs.push(Math.sin(a) * rr);
+        zs.push(Math.cos(a) * rr);
+      }
+    out.push([Math.min(...xs), -h / 2, Math.min(...zs), Math.max(...xs), h / 2, Math.max(...zs)]);
+  }
+  return out;
+}
 
 function scanCabin(s: Size): THREE.Group {
   const g = new THREE.Group();
@@ -21,7 +41,7 @@ function scanCabin(s: Size): THREE.Group {
   const wallR = r - 0.03;
   const h = K.height - K.base;
   const y = K.base + h / 2;
-  put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat(TONES.lab.shell, { rough: 0.25, opacity: 0.55, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" });
+  put(g, arcShell(wallR, h, Math.PI / 2, Math.PI), mat(TONES.lab.shell, { rough: 0.25, opacity: 0.55, side: THREE.DoubleSide }), [0, y, 0], { name: "cabin.shell" }).userData.boxes = arcProxy(wallR, h, Math.PI / 2, Math.PI);
   many(
     g,
     G.box(0.05, h, 0.03),
@@ -34,8 +54,8 @@ function scanCabin(s: Size): THREE.Group {
   );
   put(g, G.cyl(0.018, 0.018, h - 0.3, 10), glowMat(C.glow), [Math.sin(Math.PI) * (wallR - 0.03), y, Math.cos(Math.PI) * (wallR - 0.03)], { name: "glow.strip" });
   const o = K.opening;
-  put(g, arcShell(wallR, h, o, Math.PI / 2 - o), clearGlass(), [0, y, 0], { name: "cabin.glass" });
-  put(g, arcShell(wallR, h, (3 * Math.PI) / 2, Math.PI / 2 - o), clearGlass(), [0, y, 0], { name: "cabin.glass" });
+  put(g, arcShell(wallR, h, o, Math.PI / 2 - o), clearGlass(), [0, y, 0], { name: "cabin.glass" }).userData.boxes = arcProxy(wallR, h, o, Math.PI / 2 - o);
+  put(g, arcShell(wallR, h, (3 * Math.PI) / 2, Math.PI / 2 - o), clearGlass(), [0, y, 0], { name: "cabin.glass" }).userData.boxes = arcProxy(wallR, h, (3 * Math.PI) / 2, Math.PI / 2 - o);
   many(
     g,
     G.cyl(0.024, 0.024, h, 12),
@@ -91,7 +111,7 @@ function dnaHelix(s: Size): THREE.Group {
   put(g, G.cyl(r - 0.02, r, 0.12, 32), M.shell(), [0, 0.06, 0], { name: "helix.base" });
   put(g, G.cyl(H.tubeR + 0.03, H.tubeR + 0.05, 0.05, 32), M.shade(), [0, 0.145, 0], { name: "helix.collar" });
   put(g, G.torus(r - 0.07, 0.009, 32), glowMat(C.glow), [0, 0.122, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.base" });
-  put(g, G.cyl(H.tubeR, H.tubeR, H.capY - 0.17, 32, true), clearGlass(), [0, 0.17 + (H.capY - 0.17) / 2, 0], { name: "helix.glass" });
+  put(g, G.cyl(H.tubeR, H.tubeR, H.capY - 0.17, 32, true), clearGlass(), [0, 0.17 + (H.capY - 0.17) / 2, 0], { name: "helix.glass" }).userData.boxes = arcProxy(H.tubeR, H.capY - 0.17, 0, Math.PI * 2);
   put(g, G.cyl(H.tubeR + 0.03, H.tubeR + 0.03, 0.08, 32), M.shell(), [0, H.capY + 0.04, 0], { name: "helix.cap" });
   put(g, G.circle(H.tubeR - 0.02, 32), glowMat(C.glowSoft), [0, H.capY - 0.001, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cap" });
   const parts = helixParts();

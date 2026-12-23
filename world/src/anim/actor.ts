@@ -1,4 +1,5 @@
 import type { Point } from "../layout";
+import type { BodyType } from "../character/outfit";
 import { blend, solve, type Frame, type Solved } from "./frame";
 import { IN_PLACE } from "./ekb";
 import { move } from "./kits";
@@ -6,10 +7,13 @@ import { pathOf, standing, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Spot } from "./kits/types";
 import { playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
-import { nearestOf, spot } from "./spots";
+import { angleLerp } from "./path";
+import { trapezoid } from "./gait";
+import { floorAt, nearestOf, spot } from "./spots";
 import { standBody } from "./stance";
 
 export const SEGMENT_BLEND = 0.3;
+export const TURN_PER_RAD = 0.18;
 export const TELEPORT_FADE = 0.5;
 export const FLASH_SECONDS = 0.9;
 export const AFTER_LIVE = 1.2;
@@ -41,15 +45,35 @@ export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: 
   return { move: m.id, copy: 0, spot: s, stops, origin, robot };
 }
 
-export type ActorOptions = { robot?: boolean; start?: Origin };
+export const POSTURE_GAP = 0.15;
+
+const postures = new Map<string, number>();
+
+function hipsAt(m: MoveDef, ctx: Ctx): number {
+  const key = `${m.id}|${ctx.spot?.id ?? ""}`;
+  let h = postures.get(key);
+  if (h === undefined) {
+    h = m.frame({ ...ctx, move: m.id }, "loop", 0, { cycle: 0, cut: false, from: null, stopped: null }).body.hips[1];
+    postures.set(key, h);
+  }
+  return h;
+}
+
+export function samePosture(a: MoveDef, b: MoveDef, ctx: Ctx): boolean {
+  return Math.abs(hipsAt(a, ctx) - hipsAt(b, ctx)) < POSTURE_GAP;
+}
+
+export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType };
 
 export class Actor {
   readonly robot: boolean;
+  readonly body: BodyType;
   private events: ActorEvent[] = [];
   private origin: Origin;
 
   constructor(opts: ActorOptions = {}) {
     this.robot = !!opts.robot;
+    this.body = opts.body ?? "male";
     this.origin = opts.start ?? { x: 0, y: 0, heading: 0 };
   }
 
@@ -84,7 +108,7 @@ export class Actor {
         }
         let from = this.memo.get(i);
         if (!from) {
-          from = this.frameOf(segs[segs.length - 1], t0);
+          from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
         const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
@@ -92,7 +116,7 @@ export class Actor {
       } else if (e.type === "animation_start") {
         const prev = segs[segs.length - 1].seg;
         const m = move(e.animation);
-        const same = prev.kind === "play" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null;
+        const same = prev.kind === "play" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         let t0 = e.start;
         if (prev.kind === "play" && !same) {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
@@ -101,7 +125,7 @@ export class Actor {
         }
         let from = this.memo.get(i);
         if (!from) {
-          from = this.frameOf(segs[segs.length - 1], t0);
+          from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
         const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot);
@@ -118,6 +142,11 @@ export class Actor {
   }
 
   private frameOf(entry: { seg: Segment; from: Frame | null }, t: number): Frame {
+    const f = this.rawFrame(entry, t);
+    return f.floor ? f : { ...f, rootY: (f.rootY ?? 0) + floorAt(f.x, f.y), floor: true };
+  }
+
+  private rawFrame(entry: { seg: Segment; from: Frame | null }, t: number): Frame {
     const { seg, from } = entry;
     let f: Frame;
     if (seg.kind === "idle") {
@@ -138,13 +167,24 @@ export class Actor {
       if (k >= 1) {
         const end = walkAlong(path, path.length, t);
         f = standing(end.x, end.y, end.heading, t, standBody(t));
-      } else f = walkAlong(path, k * path.length, t);
+      } else f = walkAlong(path, trapezoid(k, seg.t1 - seg.t0) * path.length, t);
     } else {
       f = playAt(seg.play, t).frame;
     }
+    if (from && seg.kind === "walk" && !seg.teleport) {
+      const gap = Math.abs(Math.atan2(Math.sin(f.heading - from.heading), Math.cos(f.heading - from.heading)));
+      const span = SEGMENT_BLEND + TURN_PER_RAD * gap;
+      if (t - seg.t0 < span) f.heading = angleLerp(from.heading, f.heading, smooth((t - seg.t0) / span));
+    }
     if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport)) {
       const b = from.opacity < 1 ? 1 : smooth((t - seg.t0) / SEGMENT_BLEND);
-      return blend(from, f, b);
+      const out = blend(from, f, b);
+      if (seg.kind === "walk") {
+        out.x = f.x;
+        out.y = f.y;
+        out.heading = f.heading;
+      }
+      return out;
     }
     return f;
   }
@@ -159,6 +199,7 @@ export class Actor {
     const cur = segs[segs.length - 1];
     const f = this.frameOf(cur, t);
     const s = solve(f);
+    if (this.robot && f.eyes === undefined) s.eyes = segs.length > 1 ? 1 : 0;
     const items: ItemFx[] = [];
     let phase: ActorFrame["phase"] = "idle";
     let id: string | null = null;

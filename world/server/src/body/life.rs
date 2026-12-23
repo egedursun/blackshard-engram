@@ -269,7 +269,12 @@ impl Stage {
     }
 
     fn tell(&self, act: &Act, status: LifeStatus, at: i64, gained: Option<f64>, cut_by: Option<String>, out: &mut Out) {
-        let ended = matches!(status, LifeStatus::Done | LifeStatus::Cut | LifeStatus::Cancelled).then_some(at);
+        self.tell_ended(act, status, at, at, gained, cut_by, out);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn tell_ended(&self, act: &Act, status: LifeStatus, at: i64, ended_at: i64, gained: Option<f64>, cut_by: Option<String>, out: &mut Out) {
+        let ended = matches!(status, LifeStatus::Done | LifeStatus::Cut | LifeStatus::Cancelled).then_some(ended_at);
         out.events.push(ServerEvent::ActivityState(self.act_view(act, status, at, gained)));
         out.life.push(LifeWrite::Row(Box::new(self.row(act, status, ended, gained, cut_by))));
     }
@@ -452,7 +457,7 @@ impl Stage {
             a.at = act.stops.last().copied().unwrap_or(a.at);
         }
         self.play(AGENT, IDLE, None, None, end, out);
-        self.tell(&act, LifeStatus::Done, end, gained, None, out);
+        self.tell_ended(&act, LifeStatus::Done, end, self.life.free_at, gained, None, out);
         self.write_needs(end, out);
         if self.life.drain_after {
             self.life.drain_after = false;
@@ -503,7 +508,7 @@ impl Stage {
                     a.at = Self::stop_at(&act, now);
                 }
                 self.play(AGENT, IDLE, None, None, now, out);
-                self.tell(&act, LifeStatus::Cut, now, gained, by.map(str::to_string), out);
+                self.tell_ended(&act, LifeStatus::Cut, now, self.life.free_at, gained, by.map(str::to_string), out);
             }
             _ => {
                 let walking = self
@@ -1072,7 +1077,12 @@ mod tests {
         assert_eq!(o.expected_end, Some(120_000));
         let events = run(&mut st, 0, 121_000, 1_000, Some("j1"));
         assert_eq!(states(&events), [("eat".to_string(), LifeStatus::Done)]);
-        assert_eq!(st.life.free_at, 120_000);
+        assert_eq!(st.life_values(120_000)[0].round(), 100.0, "the need is full when the two minutes are up");
+        assert_eq!(
+            st.life.free_at,
+            120_000 + st.scaled(anims::timing("eat").exit_ms),
+            "the next start waits for the exit"
+        );
         assert_eq!(st.life_values(121_000)[0].round(), 100.0);
         let before = st.life_values(130_000);
         let o = ask(&mut st, "j1", "coffee", None, 130_000);
@@ -1175,7 +1185,12 @@ mod tests {
         let mut out = Out::default();
         st.life_job_came("j2", 10_000, &mut out);
         assert!(st.life.running.is_some(), "the shower goes on");
-        assert_eq!(st.settles.get("j2").copied(), Some(60_000), "the other job's answer waits for the shower");
+        let exit = st.scaled(anims::timing("shower").exit_ms);
+        assert_eq!(
+            st.settles.get("j2").copied(),
+            Some(60_000 + exit),
+            "the other job's answer waits for the shower and its exit"
+        );
         let events = run(&mut st, 10_000, 61_000, 1_000, Some("j2"));
         assert_eq!(
             states(&events),
@@ -1234,7 +1249,7 @@ mod tests {
             for e in &events {
                 if let ServerEvent::ActivityState(a) = e {
                     if a.status == LifeStatus::Done {
-                        ends.push(a.at);
+                        ends.push(a.at + st.scaled(anims::timing(&a.activity).exit_ms));
                     }
                     if a.status == LifeStatus::Walking {
                         begins.push(a.at);
