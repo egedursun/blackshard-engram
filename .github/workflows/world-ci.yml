@@ -1,15 +1,6 @@
 name: World CI
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "world/**"
-      - ".github/workflows/world-ci.yml"
-  pull_request:
-    paths:
-      - "world/**"
-      - ".github/workflows/world-ci.yml"
   workflow_dispatch:
 
 concurrency:
