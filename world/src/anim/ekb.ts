@@ -123,7 +123,7 @@ export const EK_B: EkbLine[] = [
   ...robot.map(([id, item]): EkbLine => ({ id, group: "robot", item, section: "B.2" })),
 ];
 
-export const SHIPPED: Group[] = ["general", "activity"];
+export const SHIPPED: Group[] = ["general", "activity", "idle_time"];
 
 export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
