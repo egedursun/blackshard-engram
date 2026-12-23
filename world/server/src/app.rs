@@ -83,6 +83,9 @@ pub struct App {
     pub data_dir: std::path::PathBuf,
     pub life_ids: Arc<AtomicI64>,
     pub clock_skew: AtomicI64,
+    pub profiles: crate::profile::Profiles,
+    pub memory: crate::memory::Memory,
+    pub wakes: crate::wake::Wakes,
 }
 
 impl App {
@@ -101,6 +104,8 @@ impl App {
         crate::activity::recover(&conn).map_err(|e| e.to_string())?;
         crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
         let life_ids = crate::activity::next_life_id(&conn).map_err(|e| e.to_string())?;
+        let profiles = crate::profile::Profiles::default();
+        profiles.fill(crate::profile::load(&conn).map_err(|e| e.to_string())?);
         let links = store::connections(&conn)
             .map_err(|e| e.to_string())?
             .into_iter()
@@ -140,6 +145,9 @@ impl App {
             data_dir,
             life_ids: Arc::new(AtomicI64::new(life_ids)),
             clock_skew: AtomicI64::new(0),
+            profiles,
+            memory: crate::memory::Memory::default(),
+            wakes: crate::wake::Wakes::default(),
         }))
     }
 

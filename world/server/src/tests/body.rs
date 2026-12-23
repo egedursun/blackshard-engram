@@ -662,14 +662,14 @@ async fn world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_ro
     started.notified().await;
     let (_, chat_job) = sc.fake.chats().last().cloned().unwrap();
     for (tool, word) in [
-        ("reach_out", "answer"),
+        ("reach_out", "cevabını"),
         ("reach_out_list", "chat_history"),
         ("proactive_update", "wake_settings"),
     ] {
         let answer = sc.fake.tool_start(&chat_job, &format!("d-{tool}"), tool, json!({})).await.unwrap();
         assert_eq!(answer["decision"], "deny", "{tool}");
         let reason = answer["reason"].as_str().unwrap();
-        assert!(reason.contains(word) && reason.contains(" / "), "{reason}");
+        assert!(reason.contains(word) && !reason.contains(" / "), "{reason}");
     }
     let denied: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.status == "denied").map(|a| a.name).collect();
     assert_eq!(denied, vec!["reach_out", "reach_out_list", "proactive_update"]);

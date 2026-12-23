@@ -282,8 +282,13 @@ export class PanelController {
     void this.loadList(false);
     void this.deps.api.preferences().then(
       (p) => {
-        if (p?.character !== undefined) character.apply({ body: p.character });
         if (p?.language && p.language !== this.ui.lang && !storedLang(this.doc)) this.setLang(p.language, false);
+      },
+      () => {},
+    );
+    void this.deps.api.settings().then(
+      (s) => {
+        if (s?.body !== undefined) character.apply({ body: s.body }, { gender: s.gender ?? null });
       },
       () => {},
     );

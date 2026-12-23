@@ -377,22 +377,12 @@ impl App {
                 }
                 None => store::add_message(&db, next.conversation_id, Role::Agent, "", MessageStatus::Streaming, Some(&world_job)).map_err(|_| false)?,
             };
-            let earlier = store::messages(&db, next.conversation_id).map_err(|_| false)?;
-            let compact = messages::compact(&db, next.conversation_id).ok().flatten();
-            let files = messages::attachments(&db, person.message_id).map_err(|_| false)?;
             let person = store::message(&db, person.message_id).ok().flatten().ok_or(false)?;
             let agent_view = store::message(&db, agent).ok().flatten();
-            (person, agent, agent_view, earlier, compact, files)
+            (person, agent, agent_view)
         };
-        let (person, agent, agent_view, earlier, compact, files) = built;
-        let attachments: Vec<_> = files.iter().map(|a| (a, std::fs::read(&a.path).unwrap_or_default())).collect();
-        let body = json!({
-            "model": self.rules.model,
-            "stream": true,
-            "stream_options": { "include_usage": true },
-            "metadata": { "world_job": world_job, "world_kind": JobKind::Chat.as_str() },
-            "messages": request::messages(&earlier, compact.as_ref(), &Outgoing { message: &person, attachments }),
-        });
+        let (person, agent, agent_view) = built;
+        let person_id = person.message_id;
         let (tx, rx) = watch::channel(false);
         let stopping = {
             let mut talks = lock(&self.chats.talks);
@@ -430,11 +420,50 @@ impl App {
         }
         self.note("chat_sent", &[("job", Field::Id(&world_job)), ("world", Field::Num(world))]);
         let app = Arc::clone(self);
-        tokio::spawn(async move { app.answer(world, world_job, link, key, body, next.conversation_id, agent, rx).await });
+        tokio::spawn(async move {
+            if app.memory.wait(next.conversation_id).await {
+                app.note("chat_waited_compaction", &[("job", Field::Id(&world_job))]);
+            }
+            let body = app.chat_body(world, &world_job, next.conversation_id, person_id);
+            app.answer(world, world_job, link, key, body, next.conversation_id, agent, rx).await
+        });
         Ok(())
     }
 
-    fn check_hooks(&self, world_job: &str) {
+    fn chat_body(&self, world: i64, world_job: &str, conversation: i64, person_id: i64) -> Value {
+        let lang = self.lang_of_world(world);
+        let found = {
+            let db = self.db();
+            let person = store::message(&db, person_id).ok().flatten();
+            let earlier = store::messages(&db, conversation).unwrap_or_default();
+            let compact = messages::compact(&db, conversation).ok().flatten();
+            let files = messages::attachments(&db, person_id).unwrap_or_default();
+            person.map(|p| (p, earlier, compact, files))
+        };
+        let list = match &found {
+            Some((person, earlier, compact, files)) => {
+                let attachments: Vec<_> = files.iter().map(|a| (a, std::fs::read(&a.path).unwrap_or_default())).collect();
+                request::messages(earlier, compact.as_ref(), &Outgoing { message: person, attachments }, lang)
+            }
+            None => Vec::new(),
+        };
+        json!({
+            "model": self.rules.model,
+            "stream": true,
+            "stream_options": { "include_usage": true },
+            "metadata": { "world_job": world_job, "world_kind": JobKind::Chat.as_str() },
+            "messages": list,
+        })
+    }
+
+    pub fn answering_in(&self, world: i64, conversation: i64) -> bool {
+        lock(&self.chats.talks)
+            .get(&world)
+            .and_then(|t| t.running.as_ref())
+            .is_some_and(|r| r.conversation_id == conversation)
+    }
+
+    pub(crate) fn check_hooks(&self, world_job: &str) {
         if let Some(pending) = self.pending(world_job).filter(|p| !p.matched) {
             self.missed_hooks(pending.connection_id);
         }
@@ -633,6 +662,9 @@ impl App {
         };
         let world_now = self.world_of_job(&world_job).unwrap_or(world);
         let key_row = self.pending(&world_job).map(|p| p.key_row);
+        if matches!(finish.status, MessageStatus::Done | MessageStatus::Silent) {
+            self.measure_share(world_now, &world_job, &body["messages"], finish.usage.as_ref());
+        }
         if !halted {
             let _ = self.finish_job(world_now, &world_job, finish.job_status, None, true);
             self.take_pending(&world_job);
@@ -664,6 +696,9 @@ impl App {
         for w in worlds {
             self.pump(w);
             self.emit_chat(w);
+        }
+        if matches!(finish.status, MessageStatus::Done | MessageStatus::Silent | MessageStatus::Partial) {
+            self.after_turn(conversation);
         }
     }
 

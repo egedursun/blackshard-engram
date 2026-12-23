@@ -95,6 +95,7 @@ pub const PARENT_MESSAGE: &str = "parent_message";
 pub const RESULT_PAGE: &str = "result_page";
 pub const EXTERNAL_ANIM: &str = "external_mcp";
 pub const CODEX_ANIM: &str = "codex";
+pub const WORLD_PHONE: [(&str, &str); 2] = [("chat_history", "reach_out_list"), ("wake_settings", "proactive_update")];
 pub const DENIED_IN_WORLD: [(&str, Code); 3] = [
     ("reach_out", Code::DenyReachOut),
     ("reach_out_list", Code::DenyReachOutList),
@@ -153,6 +154,10 @@ pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, 
     }
     if name == RESULT_PAGE {
         return known(Rule::Continue);
+    }
+    let bare = name.rsplit(EXTERNAL_MARK).next().unwrap_or(name);
+    if let Some((_, anim)) = WORLD_PHONE.iter().find(|(tool, _)| *tool == bare) {
+        return known(Rule::InPlace { anim: anim.to_string() });
     }
     if PHONE_TOOLS.contains(&name) || AGENT_IN_PLACE.contains(&name) || name == PARENT_MESSAGE {
         return known(Rule::InPlace { anim: name.to_string() });
@@ -283,6 +288,29 @@ mod tests {
             assert_eq!(rule(name, json!({}), JobKind::Trigger), Rule::InPlace { anim: name.into() }, "{name}");
         }
         assert_eq!(rule("result_page", json!({ "id": "x" }), JobKind::Chat), Rule::Continue);
+    }
+
+    #[test]
+    fn chat_history_plays_the_phones_reach_out_list_and_wake_settings_its_proactive_update() {
+        for job in [JobKind::Chat, JobKind::Helper, JobKind::Trigger] {
+            for name in ["chat_history", "engram_world__chat_history"] {
+                assert_eq!(rule(name, json!({}), job), Rule::InPlace { anim: "reach_out_list".into() }, "{name}");
+            }
+            for name in ["wake_settings", "evren__wake_settings"] {
+                assert_eq!(
+                    rule(name, json!({}), job),
+                    Rule::InPlace {
+                        anim: "proactive_update".into()
+                    },
+                    "{name}"
+                );
+            }
+        }
+        let mapped = map("world__chat_history", &json!({}), JobKind::Chat, &HashMap::new());
+        assert!(!mapped.unknown && mapped.item().is_none());
+        for (_, anim) in WORLD_PHONE {
+            assert!(crate::anims::get(anim).is_some_and(|a| a.group == "tool"), "{anim}");
+        }
     }
 
     #[test]

@@ -43,6 +43,7 @@ export type Options = {
   setup?: SetupView | null;
   session?: () => Promise<boolean>;
   manualFrames?: boolean;
+  settings?: Record<string, unknown>;
 };
 
 export async function rig(opts: Options = {}): Promise<Rig> {
@@ -57,6 +58,20 @@ export async function rig(opts: Options = {}): Promise<Rig> {
   };
   const conversations = opts.conversations ?? [C1, C2];
   let uploads = 100;
+  const person = {
+    show_app_chats: false,
+    walk_mode: "walk",
+    walk_speed: 2,
+    copies: 4,
+    wake: { enabled: true, every: 5, unit: "minute", quiet_from: 22, quiet_to: 9 },
+    summary_every: 5,
+    context_tokens: 200000,
+    continuity_limits: { summary_every_min: 1, summary_every_max: 50, context_tokens_min: 200000, context_tokens_max: 1000000, wake_every_max: 999, hour_max: 23 },
+    gender: "other",
+    body: null,
+    shown_body: "male",
+    ...opts.settings,
+  };
   const api = {
     session: vi.fn(opts.session ?? (async () => opts.signed ?? true)),
     connections: vi.fn(async () => opts.connections ?? [{ connection_id: 7, name: "Ev" }]),
@@ -73,10 +88,13 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     removeConnection: vi.fn(),
     newSecret: vi.fn(),
     checks: vi.fn(),
-    settings: vi.fn(async () => ({ show_app_chats: false, walk_mode: "walk", walk_speed: 2, copies: 4 })),
-    changeSettings: vi.fn(async (p: object) => ({ show_app_chats: false, walk_mode: "walk", walk_speed: 2, copies: 4, ...p })),
-    preferences: vi.fn(async () => ({ wake: true, wake_minutes: 5, quiet_from: 22, quiet_to: 9, summary_every: 5, context_size: 200000, sound: true, character: null, language: null, limits: { wake_minutes_min: 1, wake_minutes_max: 999, hour_max: 23, summary_every_min: 1, summary_every_max: 50, context_size_min: 200000, context_size_max: 1000000 } })),
-    changePreferences: vi.fn(async (p: object) => ({ wake: true, wake_minutes: 5, quiet_from: 22, quiet_to: 9, summary_every: 5, context_size: 200000, sound: true, character: null, language: null, limits: { wake_minutes_min: 1, wake_minutes_max: 999, hour_max: 23, summary_every_min: 1, summary_every_max: 50, context_size_min: 200000, context_size_max: 1000000 }, ...p })),
+    settings: vi.fn(async () => ({ ...person })),
+    changeSettings: vi.fn(async (p: { wake?: object }) => {
+      Object.assign(person, { ...p, wake: { ...person.wake, ...(p.wake ?? {}) } });
+      return { ...person };
+    }),
+    preferences: vi.fn(async () => ({ sound: true, language: null })),
+    changePreferences: vi.fn(async (p: object) => ({ sound: true, language: null, ...p })),
   };
   const notified: [string, string][] = [];
   const frames: (() => void)[] = [];

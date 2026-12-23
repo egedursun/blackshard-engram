@@ -185,35 +185,37 @@ async fn a_person_keeps_preferences_next_to_the_body_settings() {
     };
     let (status, first) = call(reqwest::Method::GET, "/api/preferences", None).await;
     assert_eq!(status, 200);
+    assert_eq!(first, json!({ "sound": true, "language": null }), "the screen's own choices only");
+    let (status, changed) = call(reqwest::Method::PATCH, "/api/preferences", Some(json!({ "sound": false, "language": "en" }))).await;
     assert_eq!(
-        (
-            first["wake"].clone(),
-            first["wake_minutes"].clone(),
-            first["quiet_from"].clone(),
-            first["quiet_to"].clone(),
-            first["summary_every"].clone(),
-            first["context_size"].clone(),
-            first["sound"].clone(),
-            first["character"].clone()
-        ),
-        (json!(true), json!(5), json!(22), json!(9), json!(5), json!(200_000), json!(true), Value::Null)
+        (status, changed["sound"].clone(), changed["language"].clone()),
+        (200, json!(false), json!("en"))
     );
     let (status, changed) = call(
         reqwest::Method::PATCH,
-        "/api/preferences",
-        Some(json!({ "character": "female", "quiet_to": 7, "language": "en" })),
+        "/api/settings",
+        Some(json!({ "body": "female", "wake": { "quiet_to": 7 }, "summary_every": 9, "context_tokens": 400_000 })),
     )
     .await;
+    assert_eq!(status, 200);
     assert_eq!(
-        (status, changed["character"].clone(), changed["quiet_to"].clone(), changed["language"].clone()),
-        (200, json!("female"), json!(7), json!("en"))
+        (
+            changed["body"].clone(),
+            changed["wake"]["quiet_to"].clone(),
+            changed["summary_every"].clone(),
+            changed["context_tokens"].clone()
+        ),
+        (json!("female"), json!(7), json!(9), json!(400_000))
     );
-    let (status, refused) = call(reqwest::Method::PATCH, "/api/preferences", Some(json!({ "context_size": 5 }))).await;
+    let (status, refused) = call(reqwest::Method::PATCH, "/api/settings", Some(json!({ "context_tokens": 5 }))).await;
     assert_eq!((status, refused["error"]["code"].clone()), (400, json!("bad_request")));
     let (status, _) = call(reqwest::Method::PATCH, "/api/settings", Some(json!({ "walk_speed": 3.5 }))).await;
     assert_eq!(status, 200);
     let (_, kept) = call(reqwest::Method::GET, "/api/preferences", None).await;
-    assert_eq!((kept["character"].clone(), kept["quiet_to"].clone()), (json!("female"), json!(7)));
+    assert_eq!((kept["sound"].clone(), kept["language"].clone()), (json!(false), json!("en")));
     let (_, body) = call(reqwest::Method::GET, "/api/settings", None).await;
-    assert_eq!(body["walk_speed"], 3.5);
+    assert_eq!(
+        (body["walk_speed"].clone(), body["body"].clone(), body["wake"]["quiet_to"].clone()),
+        (json!(3.5), json!("female"), json!(7))
+    );
 }

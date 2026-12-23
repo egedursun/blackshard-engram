@@ -301,7 +301,7 @@ pub fn compact(conn: &Connection, conversation_id: i64) -> Sql<Option<(i64, Stri
 
 pub fn other_summaries(conn: &Connection, world_id: i64, except: Option<i64>, limit: usize) -> Sql<Vec<(String, String)>> {
     let mut stmt = conn.prepare(
-        "SELECT c.title, s.text FROM summary_parts s JOIN conversations c ON c.id = s.conversation_id WHERE c.world_id = ?1 AND c.deleted_at IS NULL AND (?2 IS NULL OR c.id != ?2) ORDER BY s.created_at DESC, s.id DESC LIMIT ?3",
+        "SELECT c.title, s.text FROM summary_parts s JOIN conversations c ON c.id = s.conversation_id WHERE c.world_id = ?1 AND c.deleted_at IS NULL AND s.kind = 'part' AND (?2 IS NULL OR c.id != ?2) ORDER BY s.created_at DESC, s.id DESC LIMIT ?3",
     )?;
     let rows = stmt.query_map(params![world_id, except, limit as i64], |r| {
         let packed: Vec<u8> = r.get(1)?;

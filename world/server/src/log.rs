@@ -34,6 +34,7 @@ pub enum Field<'a> {
     Id(&'a str),
     Num(i64),
     Word(&'static str),
+    Text(&'a str),
 }
 
 pub fn write(sink: &dyn Sink, event: &'static str, fields: &[(&'static str, Field)]) {
@@ -43,6 +44,7 @@ pub fn write(sink: &dyn Sink, event: &'static str, fields: &[(&'static str, Fiel
             Field::Id(id) => Value::from(id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect::<String>()),
             Field::Num(n) => Value::from(*n),
             Field::Word(w) => Value::from(*w),
+            Field::Text(t) => Value::from(*t),
         };
         line.insert((*name).into(), value);
     }

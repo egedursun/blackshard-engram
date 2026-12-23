@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AlarmClock, BookText, Boxes, Cable, Check, Coffee, Footprints, HeartPulse, Languages, Loader2, MessagesSquare, Network, UserRound, Volume2, type LucideIcon } from "lucide-react";
 
-import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch } from "../protocol";
+import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakePatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
@@ -40,6 +40,16 @@ const TABS: { key: Tab; label: Key; icon: LucideIcon; group: "you" | "server" }[
   { key: "connections", label: "connections", icon: Cable, group: "server" },
 ];
 
+const UNITS: [WakeUnit, Key][] = [
+  ["minute", "unitMinute"],
+  ["hour", "unitHour"],
+  ["day", "unitDay"],
+  ["week", "unitWeek"],
+  ["month", "unitMonth"],
+];
+
+const READ_ONLY = ["life_limits", "continuity_limits", "gender", "shown_body"] as const;
+
 function diff<T extends object>(before: T, after: T): Partial<T> {
   const out: Partial<T> = {};
   for (const k of Object.keys(after) as (keyof T)[]) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) out[k] = after[k];
@@ -61,7 +71,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
   const lang = usePanel((p) => p.ui.lang);
   const s = edits.settings;
   const p = edits.prefs;
-  const L = p.limits;
+  const L = s.continuity_limits;
   const setS = (patch: Partial<Person>) => setEdits({ ...edits, settings: { ...s, ...patch } });
   const setP = (patch: Partial<Preferences>) => setEdits({ ...edits, prefs: { ...p, ...patch } });
   switch (tab) {
@@ -112,25 +122,35 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           </div>
         </div>
       );
-    case "wake":
+    case "wake": {
+      const w = s.wake;
+      const setW = (patch: Partial<typeof w>) => setS({ wake: { ...w, ...patch } });
       return (
         <div className="space-y-7">
-          <Toggle checked={p.wake} onChange={(v) => setP({ wake: v })} label={tr("wake")} description={tr("wakeHint")} />
-          <Stepper label={tr("wakeMinutes")} value={p.wake_minutes} min={L.wake_minutes_min} max={L.wake_minutes_max} disabled={!p.wake} onChange={(v) => setP({ wake_minutes: v })} />
+          <Toggle checked={w.enabled} onChange={(v) => setW({ enabled: v })} label={tr("wake")} description={tr("wakeHint")} />
+          <Stepper label={tr("wakeEvery")} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
+          <Field title={tr("wakeUnit")}>
+            <div role="radiogroup" aria-label={tr("wakeUnit")} className="grid grid-cols-5 gap-2.5">
+              {UNITS.map(([unit, label]) => (
+                <Choice key={unit} selected={w.unit === unit} onSelect={() => setW({ unit })} title={tr(label)} />
+              ))}
+            </div>
+          </Field>
           <Field title={tr("quietHours")} description={tr("quietHoursHint")}>
             <div className="grid gap-2.5">
-              <Stepper label={tr("quietFrom")} value={p.quiet_from} min={0} max={L.hour_max} onChange={(v) => setP({ quiet_from: v })} />
-              <Stepper label={tr("quietTo")} value={p.quiet_to} min={0} max={L.hour_max} onChange={(v) => setP({ quiet_to: v })} />
+              <Stepper label={tr("quietFrom")} value={w.quiet_from} min={0} max={L.hour_max} onChange={(v) => setW({ quiet_from: v })} />
+              <Stepper label={tr("quietTo")} value={w.quiet_to} min={0} max={L.hour_max} onChange={(v) => setW({ quiet_to: v })} />
             </div>
-            <p className="text-[12px] text-muted-foreground tabular-nums">{tr("hours", { from: String(p.quiet_from).padStart(2, "0"), to: String(p.quiet_to).padStart(2, "0") })}</p>
+            <p className="text-[12px] text-muted-foreground tabular-nums">{tr("hours", { from: String(w.quiet_from).padStart(2, "0"), to: String(w.quiet_to).padStart(2, "0") })}</p>
           </Field>
         </div>
       );
+    }
     case "memory":
       return (
         <div className="grid gap-2.5">
-          <Stepper label={tr("summaryEvery")} hint={tr("summaryEveryHint")} value={p.summary_every} min={L.summary_every_min} max={L.summary_every_max} onChange={(v) => setP({ summary_every: v })} />
-          <Stepper label={tr("contextSize")} hint={tr("contextSizeHint")} value={p.context_size} min={L.context_size_min} max={L.context_size_max} step={50_000} onChange={(v) => setP({ context_size: v })} />
+          <Stepper label={tr("summaryEvery")} hint={tr("summaryEveryHint")} value={s.summary_every} min={L.summary_every_min} max={L.summary_every_max} onChange={(v) => setS({ summary_every: v })} />
+          <Stepper label={tr("contextSize")} hint={tr("contextSizeHint")} value={s.context_tokens} min={L.context_tokens_min} max={L.context_tokens_max} step={50_000} onChange={(v) => setS({ context_tokens: v })} />
         </div>
       );
     case "chats":
@@ -141,9 +161,9 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
       return (
         <Field title={tr("character")} description={tr("characterHint")}>
           <div role="radiogroup" aria-label={tr("character")} className="grid gap-2.5">
-            <Choice selected={p.character === null} onSelect={() => setP({ character: null })} title={tr("fromProfile")} note={tr("fromProfileNote")} />
-            <Choice selected={p.character === "female"} onSelect={() => setP({ character: "female" })} title={tr("female")} />
-            <Choice selected={p.character === "male"} onSelect={() => setP({ character: "male" })} title={tr("male")} />
+            <Choice selected={s.body === null} onSelect={() => setS({ body: null })} title={tr("fromProfile")} note={tr("fromProfileNote")} />
+            <Choice selected={s.body === "female"} onSelect={() => setS({ body: "female" })} title={tr("female")} />
+            <Choice selected={s.body === "male"} onSelect={() => setS({ body: "male" })} title={tr("male")} />
           </div>
         </Field>
       );
@@ -238,12 +258,11 @@ export function SettingsDialog() {
         delete (sPatch as Life).needs;
         sPatch.need_minutes = life.needs.map(({ need, minutes }) => ({ need, minutes }));
       }
-      delete (sPatch as Life).life_limits;
+      for (const k of READ_ONLY) delete (sPatch as Record<string, unknown>)[k];
+      if (sPatch.wake) sPatch.wake = diff(person.loaded.settings.wake, edits.settings.wake) as WakePatch;
       const settings = Object.keys(sPatch).length ? ((await c.api.changeSettings(sPatch as SettingsPatch)) as Person) : person.loaded.settings;
-      const { limits: _limits, ...rest } = prefsPatch;
-      void _limits;
-      const prefs = Object.keys(rest).length ? await c.api.changePreferences(rest as PreferencesPatch) : person.loaded.prefs;
-      if ("character" in rest) character.apply({ body: prefs.character });
+      const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
+      if ("body" in sPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
       person.setLoaded({ settings, prefs });
       setJustSaved(true);
     } catch (e) {

@@ -17,7 +17,7 @@ use crate::mapping::{self, Who, WireJob};
 use crate::protocol::{ApprovalState, Body, JobKind};
 use crate::rules::{AGENT, META_JOB};
 use crate::store::{self, JobRow, NewActivity, NewJob};
-use crate::text::{text, Code};
+use crate::text::{say, Code, Lang};
 use crate::tools::{self, Rule};
 
 pub const INFO: &str = "hook_info";
@@ -153,19 +153,14 @@ pub fn caller_job(meta: Option<&Value>) -> Option<WireJob> {
     serde_json::from_value(meta?.get(META_JOB)?.clone()).ok()
 }
 
-fn both(code: Code) -> String {
-    let t = text(code);
-    format!("{} / {}", t.en, t.tr)
+pub fn failed(code: Code, lang: Lang) -> CallToolResult {
+    CallToolResult::error(vec![Content::text(say(code, lang))])
 }
 
-fn failed(code: Code) -> CallToolResult {
-    CallToolResult::error(vec![Content::text(both(code))])
-}
-
-fn decision(reply: Reply) -> Value {
+fn decision(reply: Reply, lang: Lang) -> Value {
     match reply {
         Reply::Run => json!({ "decision": "run" }),
-        Reply::Deny(code) => json!({ "decision": "deny", "reason": both(code) }),
+        Reply::Deny(code) => json!({ "decision": "deny", "reason": say(code, lang) }),
     }
 }
 
@@ -187,11 +182,11 @@ impl App {
                     ("job", Field::Id(job.as_ref().map(|j| j.id.as_str()).unwrap_or(""))),
                 ],
             );
-            return failed(Code::UnknownTool);
+            return failed(Code::UnknownTool, self.lang(connection_id));
         }
         match self.hook(connection_id, tool, &args).await {
             Ok(answer) => CallToolResult::structured(answer),
-            Err(code) => failed(code),
+            Err(code) => failed(code, self.lang(connection_id)),
         }
     }
 
@@ -247,6 +242,7 @@ impl App {
                         let result = part.result.as_deref().unwrap_or("");
                         store::end_activity(&self.db(), &job.id, call_id, status, result)?;
                         self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
+                        self.route_reach(job, call_id, &part.name, status);
                     }
                 }
                 Ok(json!({}))
@@ -262,7 +258,10 @@ impl App {
                 if let Some(job) = &job {
                     let status = args.get("status").and_then(Value::as_str).unwrap_or("done");
                     let final_text = args.get("final_text").and_then(Value::as_str);
-                    self.finish_job(job.world_id, &job.id, status, final_text, false)?;
+                    let ended = self.finish_job(job.world_id, &job.id, status, final_text, false)?;
+                    if ended && job.status == "running" {
+                        self.route_trigger(job, status, final_text);
+                    }
                 }
                 Ok(json!({}))
             }
@@ -273,8 +272,9 @@ impl App {
     async fn tool_start(self: &Arc<Self>, connection_id: i64, envelope: &Envelope, args: &Value) -> rusqlite::Result<Value> {
         let job = self.ensure_job(connection_id, &envelope.job)?;
         let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
+        let lang = self.lang(connection_id);
         let (Some(job), Some(part)) = (job, part) else {
-            return Ok(decision(Reply::Run));
+            return Ok(decision(Reply::Run, lang));
         };
         let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         if self.chats.is_halted(&job.id) {
@@ -293,7 +293,7 @@ impl App {
                 },
             )?;
             self.note("late_call_denied", &[("job", Field::Id(&job.id))]);
-            return Ok(decision(Reply::Deny(Code::PersonStopped)));
+            return Ok(decision(Reply::Deny(Code::PersonStopped), lang));
         }
         let artifacts = self.body_artifacts(job.world_id);
         let mapped = tools::map(&part.name, &part.input, job.kind, &artifacts);
@@ -320,7 +320,7 @@ impl App {
         )?;
         if let Some(code) = denied {
             self.body_shrug(job.world_id, &job.id);
-            return Ok(decision(Reply::Deny(code)));
+            return Ok(decision(Reply::Deny(code), lang));
         }
         let actor = match job.embodied {
             Body::Agent => Some(AGENT.to_string()),
@@ -328,10 +328,10 @@ impl App {
             Body::None => None,
         };
         let Some(actor) = actor.filter(|_| self.is_open(job.world_id)) else {
-            return Ok(decision(Reply::Run));
+            return Ok(decision(Reply::Run, lang));
         };
         let Some(waiting) = self.body_tool(job.world_id, &actor, &job.id, &call_id, &mapped.rule) else {
-            return Ok(decision(Reply::Run));
+            return Ok(decision(Reply::Run, lang));
         };
         let started = Instant::now();
         let reply = waiting.await.unwrap_or(Reply::Run);
@@ -343,7 +343,7 @@ impl App {
                 ("ms", Field::Num(started.elapsed().as_millis() as i64)),
             ],
         );
-        Ok(decision(reply))
+        Ok(decision(reply, lang))
     }
 
     pub fn ensure_job(self: &Arc<Self>, connection_id: i64, wire: &WireJob) -> rusqlite::Result<Option<JobRow>> {
@@ -442,9 +442,15 @@ impl ServerHandler for Mcp {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_server_info(Implementation::new("engram-world", env!("CARGO_PKG_VERSION")))
     }
 
-    async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
+    async fn list_tools(&self, _request: Option<PaginatedRequestParams>, context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
+        let lang = context
+            .extensions
+            .get::<axum::http::request::Parts>()
+            .and_then(|p| p.extensions.get::<ConnectionId>())
+            .map(|c| self.app.lang(c.0))
+            .unwrap_or_default();
         let mut all = tools();
-        all.extend(crate::living::tools(&self.app.rules));
+        all.extend(crate::living::tools(&self.app.rules, lang));
         Ok(ListToolsResult::with_all_items(all))
     }
 
@@ -455,7 +461,7 @@ impl ServerHandler for Mcp {
             .and_then(|p| p.extensions.get::<ConnectionId>())
             .copied()
         else {
-            return Ok(failed(Code::McpUnauthorized).into());
+            return Ok(failed(Code::McpUnauthorized, Lang::default()).into());
         };
         let args = Value::Object(request.arguments.clone().unwrap_or_default());
         let meta = request

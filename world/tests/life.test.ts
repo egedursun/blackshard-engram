@@ -111,6 +111,20 @@ describe("life settings", () => {
     leisure_gap_min: 1,
     leisure_gap_max: 3,
     life_limits: { minutes_min: 10, minutes_max: 10080, forced_below_max: 24, gap_min: 1, gap_max: 60 },
+    wake: { enabled: true, every: 5, unit: "minute", quiet_from: 22, quiet_to: 9 },
+    summary_every: 5,
+    context_tokens: 200000,
+    continuity_limits: {
+      summary_every_min: 1,
+      summary_every_max: 50,
+      context_tokens_min: 200000,
+      context_tokens_max: 1000000,
+      wake_every_max: 999,
+      hour_max: 23,
+    },
+    gender: "female",
+    body: null,
+    shown_body: "female",
   };
 
   it("patch only what changed", () => {

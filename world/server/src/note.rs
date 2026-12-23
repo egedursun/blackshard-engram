@@ -4,7 +4,7 @@ use crate::app::App;
 use crate::log::Field;
 use crate::protocol::JobKind;
 use crate::store::JobRow;
-use crate::text::{for_agent, Code};
+use crate::text::{say, Code, Lang};
 
 pub type Part = fn(&App, &JobRow) -> Option<String>;
 
@@ -12,7 +12,10 @@ pub const PARTS: &[Part] = &[life, summaries];
 
 fn life(app: &App, job: &JobRow) -> Option<String> {
     let lines = app.life_note(job.world_id, &job.id, job.kind);
-    let all: Vec<String> = lines.en.iter().zip(lines.tr.iter()).map(|(en, tr)| format!("{en} / {tr}")).collect();
+    let all = match app.lang_of_world(job.world_id) {
+        Lang::Tr => lines.tr,
+        Lang::En => lines.en,
+    };
     (!all.is_empty()).then(|| all.join("\n"))
 }
 
@@ -22,7 +25,7 @@ fn summaries(app: &App, job: &JobRow) -> Option<String> {
         return None;
     }
     let lines: Vec<String> = found.into_iter().map(|(title, text)| format!("- {title}: {}", text.trim())).collect();
-    Some(format!("{}\n{}", for_agent(Code::NoteSummaries), lines.join("\n")))
+    Some(format!("{}\n{}", say(Code::NoteSummaries, app.lang_of_world(job.world_id)), lines.join("\n")))
 }
 
 pub fn wants_note(kind: JobKind) -> bool {
@@ -55,6 +58,6 @@ impl App {
         if found.is_empty() {
             return String::new();
         }
-        format!("{}\n\n{}", for_agent(Code::NoteHeader), found.join("\n\n"))
+        format!("{}\n\n{}", say(Code::NoteHeader, self.lang_of_world(job.world_id)), found.join("\n\n"))
     }
 }
