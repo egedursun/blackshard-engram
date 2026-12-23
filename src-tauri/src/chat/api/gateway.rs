@@ -117,7 +117,7 @@ fn provider_block(spec: &ProviderSpec, record: &Record, has_key: bool) -> Value 
     if let Some(url) = &record.base_url {
         let base = url.trim_end_matches('/');
         let base = base.strip_suffix("/v1").unwrap_or(base);
-        block["network_config"] = json!({ "base_url": base, "stream_idle_timeout_in_seconds": 300, "allow_private_network": spec.local });
+        block["network_config"] = json!({ "base_url": base, "stream_idle_timeout_in_seconds": crate::rules::LOCAL.gateway_stream_idle_seconds, "allow_private_network": spec.local });
         if let Some(field) = match spec.kind {
             "ollama" => Some("ollama_key_config"),
             "sgl" => Some("sgl_key_config"),

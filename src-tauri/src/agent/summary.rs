@@ -285,7 +285,7 @@ pub fn after_turn<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session:
         if enabled(&data) {
             let captured = data.conn().and_then(|c| crate::post::capture::capture(&c, &session, crate::commands::now_ms()));
             if matches!(captured, Ok(Some(_))) {
-                state.search.agent_changed();
+                state.search.agent_changed_for(&data.profile_id);
             }
         }
         let due = enabled(&data) && data.conn().ok().map(|c| due_after_turn(&c, &session, settings.summary_every).unwrap_or(false)).unwrap_or(false);
@@ -416,7 +416,7 @@ fn finish<R: Runtime>(app: &AppHandle<R>, profile: &str, wrote: AppResult<bool>)
     let Some(state) = app.try_state::<AppState>() else { return false };
     match wrote {
         Ok(true) => {
-            state.search.agent_changed();
+            state.search.agent_changed_for(profile);
             crate::alerts::emit_for(app, profile, super::CHANGED_EVENT, ());
             true
         }

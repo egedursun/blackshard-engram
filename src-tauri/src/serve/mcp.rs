@@ -52,6 +52,7 @@ struct Watcher {
 }
 
 type Shared<T> = Arc<std::sync::Mutex<T>>;
+type Known = (Instant, u64, Option<Arc<super::surface::Access>>);
 
 pub struct PersonaServer<R: tauri::Runtime = tauri::Wry> {
     app: AppHandle<R>,
@@ -63,6 +64,7 @@ pub struct PersonaServer<R: tauri::Runtime = tauri::Wry> {
     sinks: Shared<Vec<(Arc<SubscriptionSink>, Option<String>)>>,
     subscribed: Shared<Vec<(Watcher, String)>>,
     levels: Shared<std::collections::HashMap<String, LoggingLevel>>,
+    slots: Arc<super::slots::Slots>,
 }
 
 struct Scope {
@@ -88,13 +90,14 @@ impl<R: tauri::Runtime> Clone for PersonaServer<R> {
             sinks: Arc::clone(&self.sinks),
             subscribed: Arc::clone(&self.subscribed),
             levels: Arc::clone(&self.levels),
+            slots: Arc::clone(&self.slots),
         }
     }
 }
 
 impl<R: tauri::Runtime> PersonaServer<R> {
-    pub(super) fn new(app: AppHandle<R>, owner: String, stats: Arc<Stats>, cancel: tokio_util::sync::CancellationToken) -> Self {
-        let server = Self { app, owner, stats, unclaimed: Arc::default(), peers: Arc::default(), listed: Arc::default(), sinks: Arc::default(), subscribed: Arc::default(), levels: Arc::default() };
+    pub(super) fn new(app: AppHandle<R>, owner: String, stats: Arc<Stats>, cancel: tokio_util::sync::CancellationToken, slots: Arc<super::slots::Slots>) -> Self {
+        let server = Self { app, owner, stats, unclaimed: Arc::default(), peers: Arc::default(), listed: Arc::default(), sinks: Arc::default(), subscribed: Arc::default(), levels: Arc::default(), slots };
         let watcher = server.clone();
         let pushed = cancel.clone();
         tauri::async_runtime::spawn(async move { watcher.announce_changes(cancel).await });
@@ -169,13 +172,20 @@ impl<R: tauri::Runtime> PersonaServer<R> {
     fn sees(access: &super::surface::Access, item: &super::feed::Item) -> bool {
         match &item.conversation {
             Some(session) => access.sees_conversation(session),
-            None => access.owner || matches!(item.kind.as_str(), "resource.changed" | "proactive.started"),
+            None => access.sees_change(item),
         }
+    }
+
+    fn forget_key(&self, key: &str) {
+        let key = Some(key.to_string());
+        crate::state::lock(&self.peers).retain(|w| w.key != key);
+        crate::state::lock(&self.subscribed).retain(|(w, _)| w.key != key);
+        crate::state::lock(&self.sinks).retain(|(_, k)| *k != key);
     }
 
     async fn push_events(&self, cancel: tokio_util::sync::CancellationToken) {
         let mut rx = super::feed::of(&self.owner).subscribe();
-        let mut known: std::collections::HashMap<Option<String>, (Instant, Option<Arc<super::surface::Access>>)> = std::collections::HashMap::new();
+        let mut known: std::collections::HashMap<Option<String>, Known> = std::collections::HashMap::new();
         loop {
             let item = tokio::select! {
                 _ = cancel.cancelled() => return,
@@ -199,13 +209,19 @@ impl<R: tauri::Runtime> PersonaServer<R> {
             if peers.is_empty() && subscribed.is_empty() && sinks.is_empty() {
                 continue;
             }
+            let version = store::keys_version();
             let mut allowed = |key: &Option<String>| -> bool {
-                let fresh = known.get(key).is_some_and(|(at, _)| at.elapsed() < LIST_CHECK);
+                let fresh = known.get(key).is_some_and(|(at, seen, _)| at.elapsed() < LIST_CHECK && *seen == version);
                 if !fresh {
                     let access = self.access_for(key.as_deref()).map(Arc::new);
-                    known.insert(key.clone(), (Instant::now(), access));
+                    if access.is_none() {
+                        if let Some(gone) = key.as_deref() {
+                            self.forget_key(gone);
+                        }
+                    }
+                    known.insert(key.clone(), (Instant::now(), version, access));
                 }
-                known.get(key).and_then(|(_, a)| a.as_ref()).is_some_and(|a| Self::sees(a, &item))
+                known.get(key).and_then(|(_, _, a)| a.as_ref()).is_some_and(|a| Self::sees(a, &item))
             };
             let level = super::live::level_of(&item);
             let wire = super::surface::item_json(&item);
@@ -339,13 +355,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
     }
 
     fn shares(data: &UserData, record: &crate::agent::Record) -> bool {
-        use crate::tools::registry;
-        registry::enabled(data, registry::DOCUMENTS)
-            && match record.kind {
-                crate::agent::Kind::Document => registry::documents_enabled(data),
-                crate::agent::Kind::Image => registry::images_enabled(data),
-                _ => true,
-            }
+        super::surface::shares(data, record)
     }
 
     fn archive_resources(s: &Scope, viewer: &crate::agent::Viewer) -> Result<Vec<Resource>, ErrorData> {
@@ -537,8 +547,18 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
     async fn listen(&self, context: SubscriptionContext) -> Result<(), ErrorData> {
         let sink = Arc::new(context.sink().clone());
         let key = Self::client_key(context.request_context());
-        crate::state::lock(&self.sinks).push((Arc::clone(&sink), key));
-        context.cancelled().await;
+        crate::state::lock(&self.sinks).push((Arc::clone(&sink), key.clone()));
+        let data = self.app.state::<AppState>().runtime(&self.owner).map(|r| Arc::clone(&r.data));
+        let gone = async {
+            match &data {
+                Some(data) => super::surface::revoked(data, key.as_deref()).await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            _ = context.cancelled() => {}
+            _ = gone => {}
+        }
         crate::state::lock(&self.sinks).retain(|(s, _)| !Arc::ptr_eq(s, &sink));
         Ok(())
     }
@@ -609,7 +629,10 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                 let _ = tx.send((super::surface::item_json(item), super::live::summary(item), step, super::live::level_of(item)));
             };
             let forward = super::live::Forward { send: &send };
-            let result = super::live::call(&self.app, &access, &name, &arguments, &forward).await;
+            let result = tokio::select! {
+                result = super::live::call(&self.app, &access, &name, &arguments, &forward, &self.slots) => result,
+                _ = super::surface::revoked(&s.data, access.key.as_deref()) => CallToolResult::error(vec![Content::text(crate::t!("core.serve.invalid_key"))]),
+            };
             drop(send);
             let _ = pump.await;
             return Ok(crate::tools::pages::page(result, Some(&dir)).into());
@@ -687,7 +710,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                     let sent = crate::agent::claim(&conn, &waiting, &name).map_err(internal)?;
                     drop(conn);
                     if drawn + sent > 0 {
-                        self.app.state::<AppState>().search.agent_changed();
+                        self.app.state::<AppState>().search.agent_changed_for(&s.data.profile_id);
                         crate::alerts::emit_for(&self.app, &s.data.profile_id, crate::agent::CHANGED_EVENT, ());
                     }
                 }
@@ -786,7 +809,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                 let access = super::surface::Access::of(Arc::clone(&s.data), Self::client_key(&context).as_deref(), false).map_err(|e| internal(e.message))?;
                 let (path, args) = super::live::split_uri(&uri);
                 let body = if path == super::live::EVENTS_URI {
-                    Ok(super::surface::events(&access, &args).await)
+                    super::surface::events(&access, &args).await
                 } else if let Some(id) = path.strip_prefix(super::live::CHAT_URI) {
                     let mut args = args;
                     if args.get("after_seq").is_none() && args.get("before_seq").is_none() {

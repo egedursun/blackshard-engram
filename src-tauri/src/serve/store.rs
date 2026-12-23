@@ -156,6 +156,27 @@ fn load_keys(conn: &Connection) -> AppResult<Vec<StoredKey>> {
     Ok(crate::lenient::list(raw.as_deref()))
 }
 
+fn changes() -> &'static tokio::sync::watch::Sender<u64> {
+    static CHANGES: std::sync::OnceLock<tokio::sync::watch::Sender<u64>> = std::sync::OnceLock::new();
+    CHANGES.get_or_init(|| tokio::sync::watch::channel(0).0)
+}
+
+pub fn keys_changed() {
+    changes().send_modify(|v| *v += 1);
+}
+
+pub fn watch_keys() -> tokio::sync::watch::Receiver<u64> {
+    changes().subscribe()
+}
+
+pub fn keys_version() -> u64 {
+    *changes().borrow()
+}
+
+pub fn key_live(conn: &Connection, id: &str, now: i64) -> AppResult<bool> {
+    Ok(load_keys(conn)?.iter().any(|k| k.id == id && k.expires_at.is_none_or(|t| now < t)))
+}
+
 fn save_keys(conn: &Connection, keys: &[StoredKey]) -> AppResult<()> {
     crate::db::set_setting(conn, KEYS_KEY, &serde_json::to_string(keys).map_err(|e| AppError::Internal(e.to_string()))?)
 }
@@ -192,6 +213,7 @@ pub fn update_key(conn: &Connection, id: &str, limits: KeyLimits, now: i64) -> A
     key.expires_at = limits.expires_at;
     let updated = view(key);
     save_keys(conn, &keys)?;
+    keys_changed();
     Ok(updated)
 }
 
@@ -203,6 +225,7 @@ pub fn revoke_key(conn: &Connection, id: &str) -> AppResult<Vec<KeyView>> {
         return Err(AppError::Validation(crate::t!("core.serve.key_not_found")));
     }
     save_keys(conn, &keys)?;
+    keys_changed();
     Ok(keys.iter().map(view).collect())
 }
 
@@ -215,6 +238,7 @@ pub fn expire_all(conn: &Connection, now: i64) -> AppResult<usize> {
     }
     if expired > 0 {
         save_keys(conn, &keys)?;
+        keys_changed();
     }
     Ok(expired)
 }
@@ -315,6 +339,7 @@ pub fn set_key_person(conn: &Connection, id: &str, person: Option<&str>) -> AppR
             }
             Ok(())
         })?;
+        keys_changed();
         return Ok(updated);
     }
     Ok(view(key))
@@ -352,6 +377,7 @@ pub fn set_key_speaker(conn: &Connection, id: &str, speaker: Option<&str>) -> Ap
     if key.speaker != wanted {
         key.speaker = wanted;
         save_keys(conn, &keys)?;
+        keys_changed();
     }
     Ok(keys.iter().map(view).collect())
 }

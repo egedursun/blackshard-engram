@@ -291,7 +291,7 @@ fn viewer<R: tauri::Runtime>(ctx: &Ctx<'_, R>) -> Result<Viewer, String> {
 
 fn changed<R: tauri::Runtime>(ctx: &Ctx<'_, R>) {
     if let Some(search) = ctx.search {
-        search.agent_changed();
+        search.agent_changed_for(&ctx.data.profile_id);
     }
 }
 

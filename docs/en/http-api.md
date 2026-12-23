@@ -16,7 +16,7 @@ Every open profile runs its own server on the port in its own settings, so two p
 
 ### Which models can serve the clone
 
-The OpenAI-compatible API works only when the chat model is an **API key** or a **local model** (Chat settings → Model). Claude and ChatGPT **subscriptions** cannot be opened to other apps: their terms allow use only by the subscriber in the official clients. While a subscription is selected, the server stays up but refuses API requests with `409 subscription_provider`, and the tab explains how to fix it. MCP is not affected: there the connected tool's own model writes the answers.
+The OpenAI-compatible API works only when the chat model is an **API key** or a **local model** (Chat settings → Model). Claude and ChatGPT **subscriptions** cannot be opened to other apps: their terms allow use only by the subscriber in the official clients. While a subscription is selected, the server stays up but refuses API requests with `409 subscription_provider`, and the tab explains how to fix it. This applies only to `POST /v1/chat/completions`, which accepts API-key and local models. Talking to the clone in its own chats (`POST /v1/conversations`, `POST /v1/conversations/{id}/messages` and the MCP tool `chat_send`) uses the clone's own engine chosen under Chat settings → Model, whichever it is (Claude, Codex, Grok or an API model), exactly like the person writing in the app. All other MCP tools use no engine of BlackShard's: there the connected tool's own model writes the answers.
 
 ### Settings
 
@@ -238,7 +238,7 @@ The same server shows what happens inside BlackShard while it happens, lets a cl
 
 ### Who sees what
 
-A key that belongs to no one is the owner's own connection: it sees every conversation the app lists outside Obsidian Collective (own chats and the conversations the owner started with other people's Specters). A key that belongs to a person (**Belongs to**) or carries a name (`speaker_set`, `user`) sees only that person's conversations and the conversations it started itself. Conversations other people hold with your Specters (the *Incoming* tab), their questions and anything coming from Collective never appear in the feed, in lists or in hooks.
+A key that belongs to no one is the owner's own connection: it sees every conversation the app lists outside Obsidian Collective, that is the owner's own chats. Collective conversations are never visible to a key, in either direction: neither the conversations the owner started with other people's Specters (the *Outgoing* tab) nor the ones others hold with the owner's Specters, the same rule the tool hooks follow. A key that belongs to a person (**Belongs to**) or carries a name (`speaker_set`, `user`) sees only that person's conversations and the conversations it started itself. Conversations other people hold with your Specters (the *Incoming* tab), their questions and approvals and anything coming from Collective never appear in the feed, in lists or in hooks. A change that belongs to no conversation (`resource.changed` without `conversation`) reaches a key that belongs to someone only when it names nothing, or names a record that key may see. Revoking a key ends its access at once: its MCP sessions and event streams close, pushes stop and every later request gets `401`; changing what a key belongs to or the name it carries changes what its open streams show at once.
 
 ### The event feed
 
@@ -253,8 +253,8 @@ Every event is `{ "cursor", "at", "kind", "conversation", "data" }`. Kinds:
 | Background commands | `shell.started`, `shell.output` (live output), `shell.exited` |
 | Long tools | `tool.progress` (`draw`, `compose`, `listen_audio`) |
 | Approvals and questions | `approval.waiting`, `approval.decided`, `question.asked`, `question.answered`, `question.cancelled` |
-| Changes | `resource.changed` with `resource`: `chats`, `chat`, `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive`, `collective` |
-| Hooks | `hook.refused` |
+| Changes | `resource.changed` with `resource`: `chats`, `chat`, `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive` |
+| Hooks | `hook.denied` (a tool hook answered `deny`) |
 
 The feed keeps the last `feed_events` events (20,000) in memory; a cursor older than that answers `gap: true`. Long texts are cut at `feed_text_chars`; the whole message is always readable with the read endpoints.
 
@@ -268,7 +268,8 @@ The feed keeps the last `feed_events` events (20,000) in memory; a cursor older 
 | `POST /v1/conversations` | `{ "text": "…" }`: start a new conversation and write to the clone (same answer as below). |
 | `GET /v1/conversations/{id}` | One conversation, with `running` and `readOnly`. |
 | `GET /v1/conversations/{id}/messages?after_seq=&before_seq=&limit=` | Raw messages with their blocks (tool steps, notes) and `text`, paged forward or back. |
-| `POST /v1/conversations/{id}/messages` | `{ "text", "stream", "wait", "timeout" }`: write to the clone in this conversation, as the person would in the app. It answers with the app's chosen engine (Claude, Codex, Grok or an API model), memory, history, tasks, helpers and triggers. `stream: true` streams the turn's events and ends with `event: done`; otherwise the answer comes as JSON when the turn ends (`wait: false` returns `202` at once). |
+| `POST /v1/conversations/{id}/messages` | `{ "text", "stream", "wait", "timeout" }`: write to the clone in this conversation, as the person would in the app. It answers with the app's chosen engine (Claude, Codex, Grok or an API model), memory, history, tasks, helpers and triggers. `stream: true` streams the turn's events and ends with `event: done`; otherwise the answer comes as JSON when the turn ends (`wait: false` returns `202` at once). Like the person writing in the app, the turn belongs to the conversation, not to the request: leaving the stream or the wait does not stop it. |
+| `POST /v1/conversations/{id}/stop` | Stop the running turn of a conversation the key may see, like the stop button in the app (`{ "stopped": true }` when a turn was running). |
 | `GET /v1/approvals` | What waits for the person's approval. Read-only: there is no endpoint, tool or parameter that allows or denies; only the person can, in the app. |
 | `GET /v1/questions`, `POST /v1/questions/{id}/answer` | The clone's `ask_user` questions and answering them on the person's behalf: `{ "answers": [{ "choices": ["…"], "other": "…" }] }`. |
 | `GET /v1/proactive?offset=&limit=` | Writing-first settings and the last wake-ups with each step, what was written to whom, or why it stayed silent. |
@@ -278,10 +279,10 @@ Every list pages with `offset`/`next_offset` (at most `serve_page`, 200, per pag
 
 ### MCP
 
-- Tools: `events` (the feed with `after`, `kinds`, `conversation`, `wait`), `chats_list`, `chat_read`, `chat_send`, `approvals_list`, `questions_list`, `question_answer`, `proactive_status`.
+- Tools: `events` (the feed with `after`, `kinds`, `conversation`, `wait`), `chats_list`, `chat_read`, `chat_send`, `chat_stop` (stop a conversation's running turn; leaving `chat_send` early never stops it), `approvals_list`, `questions_list`, `question_answer`, `proactive_status`.
 - Notifications: every visible event is pushed as `notifications/message` (logger `blackshard`, the event as `data`; `logging/setLevel` raises the floor; deltas and output are `debug`). A call that sends a `progressToken` gets `notifications/progress` for its own steps: `chat_send` and `events` with `wait`, and any tool whose work reports progress (`draw`, `compose`, `listen_audio`, background command output).
 - Resources: `blackshard://chats`, `blackshard://chat/<id>` (newest messages; `?before_seq=`, `?after_seq=`), `blackshard://tasks`, `…/triggers`, `…/artifacts`, `…/drawings`, `…/songs`, `…/archive`, `…/approvals`, `…/questions`, `…/proactive`, `…/events`, all JSON and paged with `?offset=&limit=`. `resources/list` pages through every conversation and file with `nextCursor`. `resources/subscribe` (2025 protocol) and `subscriptions/listen` with `resourceSubscriptions` and `resourcesListChanged` (2026-07-28 protocol, which has no sessions) send `notifications/resources/updated` and `notifications/resources/list_changed`.
-- Tool calls made by MCP clients are not BlackShard's jobs and send nothing to a [tool hook](#tool-hook).
+- Tool calls made by MCP clients, and the turns `chat_send` starts, are not BlackShard's jobs and send nothing to a [tool hook](#tool-hook). A turn started through `POST /v1/conversations…` is an API job: its `source` is `api` and its owner is the key (with `person_id` when the key belongs to someone).
 
 Helpers can also write to the clone that started them in the middle of their work with `parent_message`: the message reaches the clone in its turn (`agent_wait` returns with it, `agent_status` shows it) or as its next wake, and it is the `helper.message` event.
 
@@ -292,7 +293,7 @@ An app connected to BlackShard as an outside MCP server (for example a game worl
 | Tool | When | Waits | Answer |
 |---|---|---|---|
 | `hook_info` | When the permission is turned on and when the server connects | – | `{ "protocol": 1 }`. If the major version is not 1 (or the tool is missing), hooks stay off and the server card says so. |
-| `hook_job_start` | A job starts: an app chat turn, a /v1 request, a wake-up, a helper, a trigger run | at most 5 s (`hook_job_start_seconds`), then the job goes on without a note | `{ "note": "…" }` or an empty note. The note is added at the end of the job's hidden note. Helper jobs get no note. |
+| `hook_job_start` | A job starts: an app chat turn, a /v1 request, a wake-up, a helper, a trigger run | at most 5 s (`hook_job_start_seconds`) for each server on its own; a server that is late adds no note, the others' notes are kept | `{ "note": "…" }` or an empty note. The note is added at the end of the job's hidden note. Helper jobs get no note. |
 | `hook_tool_start` | Before every tool, memory search and web search included | no time limit | `{ "decision": "run" }` or `{ "decision": "deny", "reason": "…" }` |
 | `hook_approval` | An approval starts waiting and when it is settled | no | `{}` |
 | `hook_tool_end` | A tool ends, errors or is cut off | no | `{}` |
@@ -326,11 +327,22 @@ Every event has the same envelope:
 Order and reliability:
 
 - `hook_job_start` and `hook_tool_start` are waited for; every other event goes in the background, in order, on a queue of its own for each job and each server, and never slows a tool. A `hook_tool_end` is always sent before its job's `hook_job_end`: when a job ends, BlackShard stops the job's tools, waits for them at most `hook_settle_ms` and sends `cancelled` for any still running.
-- A delivery that fails is retried with the same `event_id`, with a backoff from `hook_retry_first_ms` to `hook_retry_max_ms`, until it is delivered or `hook_drain_ms` has passed; a retried event never overtakes the next one of its job.
-- If the connection drops or a hook call errors, the tool runs at once, and BlackShard drops that connection and builds it again in the background (`hook_reconnect_seconds`); the job's next tools are hooked again once the server is back. A slow answer is not a drop: the hold has no time limit and keeps the conversation busy, so no engine idle limit cuts it. Send keep-alive lines (SSE events or progress) while you hold a call.
+- A delivery that fails is retried with the same `event_id`, with a backoff from `hook_retry_first_ms` to `hook_retry_max_ms`, until it is delivered or `hook_drain_ms` has passed; a retried event never overtakes the next one of its job. Every event of a job, the waited `hook_job_start` and `hook_tool_start` included, goes through the job's queue for that server, so a `hook_tool_start` never overtakes the previous tool's retried `hook_tool_end`.
+- Hook calls go over a connection of their own to each permitted server (for a server started as a local command, the same process). The server's ordinary tools keep their own connection with normal SSE resumption. If the hook connection drops or a hook call errors, the tool runs at once, and BlackShard drops only the hook connection and builds it again in the background (`hook_reconnect_seconds`); the server's ordinary tools are not affected; the job's next tools are hooked again once the server is back. A slow answer is not a drop: the hold has no time limit and keeps the conversation busy, so no engine idle limit cuts it. Send keep-alive lines (SSE events or progress) while you hold a call.
 - Stopping the job, during the hold or while the tool runs, sends `hook_tool_end` with `cancelled` and `hook_job_end` with `stopped`. Closing, locking or switching the profile and quitting the app do the same for every open job, then wait at most `hook_drain_ms` for the events to be delivered before the connection is closed. If BlackShard is killed or crashes, these closing events are not sent.
-- When the clone calls one of the permitted server's other tools, the request's `_meta` carries `{ "blackshard/job": <job> }`; those calls get no `hook_tool_start`/`hook_tool_end`.
-- Nothing is sent for Obsidian Collective conversations (incoming Specter conversations, conversations with others' Specters and delegated work), for clients connected to BlackShard's own MCP server (their calls are not BlackShard's jobs), or for internal work such as summaries and titles. With the permission off, the hook tools are never called and nothing behaves differently.
+- When the clone calls one of the permitted server's other tools during a running job, the request's `_meta` carries `{ "blackshard/job": <job> }`; those calls get no `hook_tool_start`/`hook_tool_end`. A call with no running job (for example a late call after its job ended, or one from an MCP client) carries no `_meta` and sends no hook events; BlackShard never invents a job. `hook_tool_end.result` is the tool's own result: the line BlackShard adds for the model in front of outside results is not part of it.
+- Nothing is sent for Obsidian Collective conversations (incoming Specter conversations, conversations with others' Specters and delegated work), for clients connected to BlackShard's own MCP server (their calls are not BlackShard's jobs), or for internal work such as summaries and titles. With the permission off, the hook tools are never called, the server's `hook_*` tools are listed to the clone like any other tool, and nothing behaves differently. The permission is turned off again whenever the server's address or command changes; it has to be turned on anew, after the confirmation that warns what the server will see.
+
+#### What changed for everyone, with the permission off
+
+A test records the requests, answers, slots and calls of a chat turn, a streaming and a non-streaming `POST /v1/chat/completions` and an MCP client on the previous version and checks that this version gives the same with the permission off. The behaviour changes that do not depend on the permission, all of them fixes, are:
+
+- **Stopping.** The stop button and a client that leaves a streaming `/v1/chat/completions` now also end a tool call the engine is waiting on, instead of letting it run on after the turn ended; stopping a conversation while only a wake-up runs in it stops the wake-up. Helpers and wake-ups wait for approvals on their own run, so stopping the person's turn no longer cancels a helper's waiting approval.
+- **Idle limit.** An engine's idle limit never cuts a turn while its conversation is busy (an approval waiting, a hook hold, a long memory search), even when the turn has no tools address.
+- **Engine tool caps.** A single tool call may now take as long as each engine allows (see below) instead of a day.
+- **API slots.** `api_concurrent_requests` (10) requests run at once with a fair queue between keys, instead of sharing the 4 Collective turns; talking to the clone through the API or MCP takes a slot too.
+- **Events stay with their profile.** Archive, memory, approval and tool-list changes are sent to the profile they belong to, not to the profile on screen.
+- **Codex.** Codex's own built-in tools that BlackShard can't hook or that act outside the app's tools are turned off, and the rest are shown as steps.
 
 The engines cap a single tool call: Claude Code at 2147483647 ms (`claude_tool_timeout_ms`, its idle watchdog turned off), Codex at 10^18 s (`codex_tool_timeout_seconds`, the largest value that cannot overflow its clock) and Grok Build at 2147483 s (`grok_tool_timeout_seconds`); BlackShard's tools answer over SSE with keep-alive events, so Grok's 300-second HTTP header limit does not apply. API-model turns have no cap. A non-streaming `POST /v1/chat/completions` answers only at the end; for long hook holds use `"stream": true`, which sends `: keep-alive` lines every `serve_keep_alive_seconds`.
 
@@ -405,8 +417,8 @@ Messages are written in the app's current language.
 
 ## Limits
 
-- Up to 10 chat completions run at the same time (`api_concurrent_requests` in the central rules, `src-tauri/src/rules.rs`). One key may use every slot when nobody else waits; when requests wait, the free slots go to the waiting keys in turn, so a second key is never starved behind a busy one. A request whose tool waits for a [tool hook](#tool-hook) gives its slot back while it waits and takes one again to run the tool. A streaming client that disconnects stops its job at once.
-- When a streaming client disconnects, the request's job stops at once, even while a tool runs or waits; a non-streaming request has no keep-alive and can't notice a dead connection until it answers, so use `stream: true` for jobs that may wait long on a hook.
+- Up to 10 chat completions run at the same time (`api_concurrent_requests` in the central rules, `src-tauri/src/rules.rs`). One key may use every slot when nobody else waits; when requests wait, the free slots go to the waiting keys in turn, so a second key is never starved behind a busy one. Talking to the clone (`POST /v1/conversations…` and the MCP tool `chat_send`) takes a slot under the same rule for as long as its turn runs. A request or turn whose tool waits for a [tool hook](#tool-hook) gives its slot back while it waits and takes one again to run the tool, so held turns don't count while they are held.
+- When a streaming `POST /v1/chat/completions` client disconnects, the request's job stops at once, even while a tool runs or waits (a conversation turn does not stop with its stream: use `POST /v1/conversations/{id}/stop` or `chat_stop`); a non-streaming request has no keep-alive and can't notice a dead connection until it answers, so use `stream: true` for jobs that may wait long on a hook.
 - Request bodies can be up to 64 MB.
 
 ## Security

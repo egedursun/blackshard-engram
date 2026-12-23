@@ -279,7 +279,7 @@ fn document_block(a: &Attachment, content: &str, documents_tool: bool) -> String
         return format!("<document id=\"{}\" name=\"{name}\" chars=\"{total}\"{}>\n{content}\n</document>\n\n", a.id, if a.truncated { " truncated=\"true\"" } else { "" });
     }
     if documents_tool {
-        let preview: String = content.chars().take(2_000).collect();
+        let preview: String = content.chars().take(crate::rules::LOCAL.document_preview_chars as usize).collect();
         return format!(
             "<document id=\"{}\" name=\"{name}\" chars=\"{total}\" mode=\"tools\">\n{preview}\n[…]\n</document>\n{}\n\n",
             a.id,

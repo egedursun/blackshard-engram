@@ -49,6 +49,7 @@ pub struct Access {
     pub owner: bool,
     pub speaker: Option<String>,
     pub person: Option<String>,
+    pub api: bool,
 }
 
 fn not_found() -> Refusal {
@@ -58,6 +59,11 @@ fn not_found() -> Refusal {
 impl Access {
     pub fn of(data: Arc<UserData>, key: Option<&str>, api: bool) -> Done<Access> {
         let conn = data.conn()?;
+        if let Some(id) = key {
+            if !store::key_live(&conn, id, crate::commands::now_ms())? {
+                return Err(Refusal::new(401, "invalid_api_key", crate::t!("core.serve.invalid_key")));
+            }
+        }
         let (cell, owner, person) = match key {
             Some(id) => {
                 let known = store::key_speaker(&conn, id)?;
@@ -76,7 +82,7 @@ impl Access {
         let caller = if api { Caller::Api(cell) } else { Caller::Mcp(cell) };
         let viewer = caller.viewer(&conn)?;
         drop(conn);
-        Ok(Access { data, key: key.map(str::to_string), viewer, work, owner, speaker, person })
+        Ok(Access { data, key: key.map(str::to_string), viewer, work, owner, speaker, person, api })
     }
 
     pub fn profile(&self) -> &str {
@@ -94,7 +100,7 @@ impl Access {
         }
         let row: Option<(Option<String>, Option<String>)> = conn.query_row("SELECT speaker, speaker_person FROM chat_sessions WHERE id = ?1", [session], |r| Ok((r.get(0)?, r.get(1)?))).ok();
         let Some((speaker, person)) = row else { return false };
-        if crate::collective::threads::thread_of_session(conn, session).ok().flatten().is_some_and(|t| t.direction == "in") {
+        if crate::collective::threads::thread_of_session(conn, session).ok().flatten().is_some() {
             return false;
         }
         if self.owner || self.work.as_deref() == Some(session) || self.owned_by_key(conn, session) {
@@ -115,6 +121,33 @@ impl Access {
         self.data.conn().map(|c| self.sees_session(&c, session)).unwrap_or(false)
     }
 
+    pub fn sees_change(&self, item: &Item) -> bool {
+        match item.kind.as_str() {
+            "resource.changed" => {
+                let resource = item.data.get("resource").and_then(Value::as_str).unwrap_or("");
+                if matches!(resource, "collective" | "approvals" | "questions") {
+                    return false;
+                }
+                let Some(id) = item.data.get("id").and_then(Value::as_str).filter(|i| !i.is_empty()) else { return true };
+                let Ok(conn) = self.data.conn() else { return false };
+                let found: Option<Option<String>> = match resource {
+                    "artifacts" => crate::agent::artifacts::get(&conn, &self.viewer, id).ok().flatten().map(|a| a.session_id),
+                    "drawings" => crate::agent::drawings::get(&conn, &self.viewer, id).ok().flatten().map(|d| d.session_id),
+                    "songs" => crate::agent::songs::get(&conn, &self.viewer, id).ok().flatten().map(|s| s.session_id),
+                    "archive" => crate::agent::get(&conn, &self.viewer, id).ok().flatten().map(|r| r.session_id),
+                    _ => return self.owner,
+                };
+                match found {
+                    Some(Some(session)) => self.sees_session(&conn, &session),
+                    Some(None) => true,
+                    None => false,
+                }
+            }
+            "proactive.started" => true,
+            _ => self.owner,
+        }
+    }
+
     pub fn filter(&self) -> impl Fn(&Item) -> bool + Send + Sync + '_ {
         let cache: std::sync::Mutex<HashMap<String, bool>> = std::sync::Mutex::new(HashMap::new());
         move |item: &Item| match &item.conversation {
@@ -126,7 +159,26 @@ impl Access {
                 crate::state::lock(&cache).insert(session.clone(), seen);
                 seen
             }
-            None => self.owner || matches!(item.kind.as_str(), "resource.changed" | "proactive.started"),
+            None => self.sees_change(item),
+        }
+    }
+}
+
+pub async fn revoked(data: &UserData, key: Option<&str>) {
+    let Some(key) = key else { return std::future::pending().await };
+    let mut changes = store::watch_keys();
+    loop {
+        let live = data.conn().ok().and_then(|c| store::key_live(&c, key, crate::commands::now_ms()).ok()).unwrap_or(false);
+        if !live {
+            return;
+        }
+        tokio::select! {
+            changed = changes.changed() => {
+                if changed.is_err() {
+                    return std::future::pending().await;
+                }
+            }
+            _ = tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.mcp_list_check_seconds as u64)) => {}
         }
     }
 }
@@ -155,7 +207,7 @@ pub fn cursor_of(args: &Value) -> u64 {
     number(args, "after").or_else(|| number(args, "cursor")).unwrap_or(0)
 }
 
-pub async fn events(access: &Access, args: &Value) -> Value {
+pub async fn events(access: &Access, args: &Value) -> Done<Value> {
     let after = cursor_of(args);
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, feed::MAX_PAGE as u64) as usize;
     let kinds = list_of(args, "kinds");
@@ -164,8 +216,11 @@ pub async fn events(access: &Access, args: &Value) -> Value {
     let visible = access.filter();
     let wanted = move |item: &Item| item.wanted(&kinds, conversation.as_deref()) && visible(item);
     let feed = feed::of(access.profile());
-    let page = feed.wait(after, limit, &wanted, wait).await;
-    page_json(&page)
+    let page = tokio::select! {
+        page = feed.wait(after, limit, &wanted, wait) => page,
+        _ = revoked(&access.data, access.key.as_deref()) => return Err(Refusal::new(401, "invalid_api_key", crate::t!("core.serve.invalid_key"))),
+    };
+    Ok(page_json(&page))
 }
 
 pub fn page_json(page: &feed::Page) -> Value {
@@ -196,7 +251,7 @@ pub fn chats(access: &Access, args: &Value) -> Done<Value> {
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, MAX_LIST as u64) as usize;
     let query = text(args, "query");
     let conn = access.data.conn()?;
-    let (items, total, next) = if access.owner && tab.is_some_and(|t| t != "in") {
+    let (items, total, next) = if access.owner && tab == Some("own") {
         let page = chats::sessions_page_in(&conn, tab, query, offset, limit)?;
         (page.items, page.total, page.next_offset)
     } else {
@@ -256,7 +311,7 @@ pub struct Sent {
     pub assistant: chats::Message,
 }
 
-pub async fn send<R: Runtime>(app: &AppHandle<R>, access: &Access, conversation: Option<&str>, words: &str) -> Done<Sent> {
+pub async fn send<R: Runtime>(app: &AppHandle<R>, access: &Access, conversation: Option<&str>, words: &str, slots: &Arc<super::slots::Slots>) -> Done<Sent> {
     let words = words.trim();
     if words.is_empty() {
         return Err(Refusal::new(400, "empty_message", crate::t!("core.commands.chat.empty_message")));
@@ -291,11 +346,29 @@ pub async fn send<R: Runtime>(app: &AppHandle<R>, access: &Access, conversation:
     if state.chat.is_running(&session) {
         return Err(Refusal::new(409, "busy", crate::t!("core.serve.surface.busy")));
     }
-    let result = crate::commands::chat::send_as(app, &state, Arc::clone(&access.data), session.clone(), words.to_string(), Vec::new(), None, None).await.map_err(|e| match e {
+    let line = access.key.clone().unwrap_or_default();
+    let lease = super::slots::Lease::take(slots, &line).await.ok_or_else(|| Refusal::new(503, "unavailable", crate::t!("core.serve.stopped")))?;
+    let via = match (access.api, &access.key) {
+        (true, Some(key)) => crate::chat::Via::Api { key: key.clone(), lease: Some(lease) },
+        _ => crate::chat::Via::Mcp { lease: Some(lease) },
+    };
+    let result = crate::commands::chat::send_via(app, &state, Arc::clone(&access.data), session.clone(), words.to_string(), Vec::new(), None, None, via).await.map_err(|e| match e {
         crate::error::AppError::Validation(m) => Refusal::new(409, "not_sent", m),
         other => Refusal::new(503, "unavailable", other.to_string()),
     })?;
     Ok(Sent { conversation: session, user: result.user, assistant: result.assistant })
+}
+
+pub fn stop<R: Runtime>(app: &AppHandle<R>, access: &Access, id: &str) -> Done<Value> {
+    let conn = access.data.conn()?;
+    if !access.sees_session(&conn, id) {
+        return Err(not_found());
+    }
+    drop(conn);
+    let state = app.try_state::<AppState>().ok_or_else(|| Refusal::new(503, "unavailable", crate::t!("core.serve.not_ready")))?;
+    let running = state.chat.is_running(id);
+    state.chat.stop(id);
+    Ok(json!({ "conversation": id, "stopped": running }))
 }
 
 pub fn sent_json(sent: &Sent) -> Value {
@@ -415,6 +488,16 @@ pub fn proactive(access: &Access, args: &Value) -> Done<Value> {
     }))
 }
 
+pub fn shares(data: &UserData, record: &crate::agent::Record) -> bool {
+    use crate::tools::registry;
+    registry::enabled(data, registry::DOCUMENTS)
+        && match record.kind {
+            crate::agent::Kind::Document => registry::documents_enabled(data),
+            crate::agent::Kind::Image => registry::images_enabled(data),
+            _ => true,
+        }
+}
+
 pub const KINDS: [&str; 10] = ["chats", "tasks", "triggers", "artifacts", "drawings", "songs", "archive", "approvals", "questions", "proactive"];
 
 pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, args: &Value) -> Done<Value> {
@@ -443,7 +526,7 @@ pub fn collection<R: Runtime>(app: &AppHandle<R>, access: &Access, kind: &str, a
         }
         "drawings" => paged(if crate::tools::registry::drawings_enabled(&access.data) { crate::agent::drawings::visible(&*conn()?, viewer)?.iter().map(|d| json!(d)).collect() } else { Vec::new() }),
         "songs" => paged(if crate::tools::registry::songs_enabled(&access.data) { crate::agent::songs::visible(&*conn()?, viewer)?.iter().map(|s| json!(s)).collect() } else { Vec::new() }),
-        "archive" => paged(crate::agent::all(&*conn()?, &crate::agent::Kind::FILES)?.into_iter().filter(|r| viewer.sees(r)).map(|r| json!({ "id": r.id, "kind": r.kind, "title": r.title, "mime": r.mime, "speaker": r.speaker, "created_at": r.created_at, "uri": format!("{}{}", super::mcp::ARCHIVE_URI, r.id) })).collect()),
+        "archive" => paged(crate::agent::all(&*conn()?, &crate::agent::Kind::FILES)?.into_iter().filter(|r| viewer.sees(r) && shares(&access.data, r)).map(|r| json!({ "id": r.id, "kind": r.kind, "title": r.title, "mime": r.mime, "speaker": r.speaker, "created_at": r.created_at, "uri": format!("{}{}", super::mcp::ARCHIVE_URI, r.id) })).collect()),
         "approvals" => approvals(app, access, args)?,
         "questions" => questions(app, access, args)?,
         "proactive" => proactive(access, args)?,

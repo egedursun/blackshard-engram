@@ -18,7 +18,7 @@ const DELTA_EVERY: Duration = Duration::from_millis(crate::rules::LOCAL.feed_del
 const SUMMARY: usize = crate::rules::LOCAL.feed_summary_chars as usize;
 const CHANGE_EVERY: Duration = Duration::from_millis(crate::rules::LOCAL.feed_change_ms as u64);
 
-const WATCHED: [&str; 23] = [
+const WATCHED: [&str; 22] = [
     crate::tools::hook::NOTE_EVENT,
     crate::chat::MESSAGE_EVENT,
     crate::chat::SESSION_EVENT,
@@ -41,7 +41,6 @@ const WATCHED: [&str; 23] = [
     crate::agent::drawings::CHANGED_EVENT,
     crate::agent::songs::CHANGED_EVENT,
     crate::agent::CHANGED_EVENT,
-    crate::collective::incoming::CHANGED_EVENT,
 ];
 
 #[derive(Debug, Clone, Serialize)]
@@ -269,7 +268,6 @@ fn resource_of(event: &str) -> Option<&'static str> {
         crate::chat::SESSIONS_EVENT | crate::chat::SESSION_EVENT => "chats",
         crate::agent::triggers::CHANGED_EVENT => "triggers",
         crate::agent::proactive::CHANGED_EVENT => "proactive",
-        crate::collective::incoming::CHANGED_EVENT => "collective",
         _ => return None,
     })
 }
@@ -281,6 +279,13 @@ fn asked_before(data: &UserData, session: &str, seq: i64) -> Option<(String, Str
         .ok()?;
     let content: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
     Some((id, content.get("text").and_then(Value::as_str).unwrap_or("").to_string(), content.get("origin").cloned().unwrap_or(Value::Null), at))
+}
+
+fn real_result(result: &Value) -> Value {
+    match result.as_str().and_then(|r| r.strip_prefix(crate::tools::EXTERNAL_NOTE)) {
+        Some(rest) => json!(rest.trim_start_matches(['\n', ' '])),
+        None => result.clone(),
+    }
 }
 
 fn tool_names(blocks: &[Value]) -> Vec<String> {
@@ -308,7 +313,7 @@ fn step_of(b: &Value, before: Option<&String>) -> Option<Value> {
                 }
                 return Some(json!({ "action": "tool_started", "id": b["id"], "name": b["name"], "input": b["input"] }));
             }
-            Some(json!({ "action": "tool_finished", "id": b["id"], "name": b["name"], "input": b["input"], "status": status, "result": b["result"] }))
+            Some(json!({ "action": "tool_finished", "id": b["id"], "name": b["name"], "input": b["input"], "status": status, "result": real_result(&b["result"]) }))
         }
         "text" | "note" if before.is_none() => Some(json!({ "action": "text", "text": b["text"] })),
         "steer" if before.is_none() => Some(json!({ "action": "note", "from": b["from"], "text": b["text"] })),
@@ -381,7 +386,7 @@ impl Feed {
     }
 
     fn changed(&self, resource: &str, id: Option<String>, conversation: Option<String>) {
-        let key = format!("{resource}:{}", id.as_deref().unwrap_or(""));
+        let key = format!("{resource}:{}:{}", id.as_deref().unwrap_or(""), conversation.as_deref().unwrap_or(""));
         {
             let mut seen = lock(&self.seen);
             let now = Instant::now();
@@ -396,7 +401,7 @@ impl Feed {
         self.push("resource.changed", conversation, json!({ "resource": resource, "id": id }));
     }
 
-    fn derive(&self, event: &str, v: &Value, data: Option<&UserData>) {
+    pub(crate) fn derive(&self, event: &str, v: &Value, data: Option<&UserData>) {
         match event {
             crate::chat::MESSAGE_EVENT => self.message(v, data),
             crate::agent::subagents::PROGRESS_EVENT => self.helper(v, data),
@@ -432,7 +437,7 @@ impl Feed {
             crate::tools::approval::EVENT => {
                 let kind = if v["status"] == "pending" { "approval.waiting" } else { "approval.decided" };
                 self.push(kind, conversation_of(s(v, "sessionId")), v.clone());
-                self.changed("approvals", None, None);
+                self.changed("approvals", None, conversation_of(s(v, "sessionId")));
             }
             crate::tools::question::EVENT => {
                 let kind = match v["status"].as_str().unwrap_or("") {
@@ -441,7 +446,7 @@ impl Feed {
                     _ => "question.cancelled",
                 };
                 self.push(kind, conversation_of(s(v, "sessionId")), v.clone());
-                self.changed("questions", None, None);
+                self.changed("questions", None, conversation_of(s(v, "sessionId")));
             }
             other => {
                 if let Some(resource) = resource_of(other) {
@@ -503,16 +508,19 @@ impl Feed {
                         "tool" => {
                             let tool_id = s(b, "id").unwrap_or_default();
                             let now = s(b, "status").unwrap_or_else(|| "running".into());
+                            if now == "running" && b.get("inputPending").and_then(Value::as_bool) == Some(true) {
+                                continue;
+                            }
                             match entry.tools.get(&tool_id) {
                                 None => {
                                     out.push(("tool.started", base(json!({ "toolId": tool_id, "name": b["name"], "input": b["input"] }))));
                                     if now != "running" {
-                                        out.push(("tool.finished", base(json!({ "toolId": tool_id, "name": b["name"], "input": b["input"], "status": now, "result": b["result"] }))));
+                                        out.push(("tool.finished", base(json!({ "toolId": tool_id, "name": b["name"], "input": b["input"], "status": now, "result": real_result(&b["result"]) }))));
                                     }
                                     entry.tools.insert(tool_id, now);
                                 }
                                 Some(old) if old == "running" && now != "running" => {
-                                    out.push(("tool.finished", base(json!({ "toolId": tool_id, "name": b["name"], "input": b["input"], "status": now, "result": b["result"] }))));
+                                    out.push(("tool.finished", base(json!({ "toolId": tool_id, "name": b["name"], "input": b["input"], "status": now, "result": real_result(&b["result"]) }))));
                                     entry.tools.insert(tool_id, now);
                                 }
                                 _ => {}

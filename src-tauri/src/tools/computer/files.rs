@@ -137,7 +137,7 @@ async fn off_worker<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> 
 fn read_body(path: &Path) -> Result<Body, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let looks_binary = bytes.iter().take(8000).any(|b| *b == 0);
+    let looks_binary = bytes.iter().take(crate::rules::LOCAL.binary_sniff_bytes as usize).any(|b| *b == 0);
     if !looks_binary {
         if let Ok(text) = crate::extract::decode_text(&bytes) {
             let bom = bytes.starts_with(&[0xEF, 0xBB, 0xBF]);

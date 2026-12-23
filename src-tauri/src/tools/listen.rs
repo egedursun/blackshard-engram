@@ -114,7 +114,7 @@ fn archived(data: &crate::user_data::UserData, path: &Path) -> Option<crate::age
 }
 
 fn announce<R: Runtime>(app: &AppHandle<R>, profile: &str) {
-    app.state::<AppState>().search.agent_changed();
+    app.state::<AppState>().search.agent_changed_for(profile);
     crate::alerts::emit_for(app, profile, crate::agent::CHANGED_EVENT, ());
 }
 

@@ -339,7 +339,7 @@ fn quiet(settings: &Settings, hour: u32) -> bool {
 
 pub fn next_slot(settings: &Settings, from: i64) -> i64 {
     let Some(mut at) = Local.timestamp_millis_opt(from).single() else { return from };
-    for _ in 0..25 {
+    for _ in 0..=collective_protocol::rules::DAY_MS / collective_protocol::rules::HOUR_MS {
         if !quiet(settings, at.hour()) {
             return at.timestamp_millis();
         }
@@ -812,7 +812,7 @@ async fn check_inner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>
     if let Some(note) = &hook_note {
         reminder = format!("{reminder}\n\n{note}");
     }
-    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: run.token(), max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), scope)) };
+    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: run.token(), max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), scope)), busy: Some(session.clone()) };
     let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
     let reaches = tool_on(crate::agent::conversation::REACH);
     let send = if reaches { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };

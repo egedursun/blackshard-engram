@@ -200,7 +200,7 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
         cell.note_made(&drawing.id);
     }
     if let Some(search) = ctx.search {
-        search.agent_changed();
+        search.agent_changed_for(&ctx.data.profile_id);
     }
     crate::alerts::emit_shown(app, &ctx.data.profile_id, drawings::CHANGED_EVENT, json!({ "id": drawing.id, "sessionId": drawing.session_id, "messageId": drawing.message_id }));
     crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::agent::CHANGED_EVENT, ());

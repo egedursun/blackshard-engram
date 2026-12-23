@@ -286,6 +286,8 @@ pub struct TurnSpec {
     pub system_prompt: PathBuf,
     pub mcp_url: String,
     pub tools_url: Option<String>,
+    pub busy: Option<String>,
+    pub idle: Duration,
     pub model: String,
     pub effort: String,
     pub max_turns: u32,
@@ -450,14 +452,14 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 outcome.stop();
                 break;
             }
-            line = tokio::time::timeout(super::engine::idle_limit(), lines.next_line()) => line,
+            line = tokio::time::timeout(spec.idle, lines.next_line()) => line,
         };
         if starting.is_some() && next.is_ok() {
             clear_rules(&grok_home);
             starting = None;
         }
         let line = match next {
-            Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
+            Err(_) if spec.busy.as_deref().is_some_and(crate::tools::approval::is_busy) || spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
                 super::engine::stop(&mut child);
                 outcome.error = Some(crate::t!("core.chat.idle_timeout", name = LABEL));
@@ -598,7 +600,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 }
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
+    let excerpt: String = first_message.chars().take(crate::rules::LOCAL.title_excerpt_chars as usize).collect();
     let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     super::claude::clean_title(&message.text)
 }
@@ -678,6 +680,8 @@ mod tests {
                 system_prompt: dir.join("system.md"),
                 mcp_url: "http://127.0.0.1:1/memory".into(),
                 tools_url: tools.then(|| "http://127.0.0.1:1/s/x/mcp".to_string()),
+                busy: None,
+                idle: crate::chat::engine::idle_limit(),
                 model: "grok-test".into(),
                 effort: "high".into(),
                 max_turns: 7,

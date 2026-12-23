@@ -470,7 +470,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "memory",
@@ -561,7 +562,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "photos",
@@ -625,7 +627,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "people",
@@ -662,7 +665,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "documents",
@@ -744,7 +748,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "audio",
@@ -772,7 +777,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "perception",
@@ -827,7 +833,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "dna",
@@ -900,7 +907,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "drawings",
@@ -946,7 +954,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "songs",
@@ -992,7 +1001,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "artifacts",
@@ -1056,7 +1066,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "tasks",
@@ -1102,7 +1113,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "triggers",
@@ -1166,7 +1178,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "conversation",
@@ -1230,7 +1243,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "agents",
@@ -1303,7 +1317,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "system",
@@ -1412,7 +1427,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "screen",
@@ -1440,7 +1456,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "web",
@@ -1477,7 +1494,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "ffffffffffffffffffffffffffffffff",
@@ -1529,7 +1547,8 @@
     }
    ],
    "signedIn": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   },
   {
    "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
@@ -1548,7 +1567,8 @@
    "signedIn": false,
    "inSpecters": false,
    "specterOff": false,
-   "hook": false
+   "hook": false,
+   "hookIssue": null
   }
  ],
  "codex_models": [

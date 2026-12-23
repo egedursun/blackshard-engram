@@ -228,6 +228,23 @@ export const LOCAL_RULES = {
   webSearchSeconds: 45,
   helperRetrySeconds: 2,
   helperWaitPollMs: 500,
+  roomStartSeconds: 20,
+  roomRetries: 20,
+  roomWatchSeconds: 1,
+  roomPollMs: 100,
+  engineLoginPolls: 40,
+  helperSendRetries: 20,
+  gatewayStreamIdleSeconds: 300,
+  webSearchTimeoutSeconds: 12,
+  titleExcerptChars: 2000,
+  titleMaxTokens: 2000,
+  documentPreviewChars: 2000,
+  dnaPage: 25,
+  pageNoteTokens: 200,
+  screenDragSteps: 12,
+  shellExitPolls: 20,
+  shellTailChars: 2000,
+  binarySniffBytes: 8000,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

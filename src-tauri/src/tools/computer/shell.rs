@@ -289,7 +289,7 @@ impl Capture {
 }
 
 async fn ended(shell: &mut Shell) -> String {
-    for _ in 0..20 {
+    for _ in 0..crate::rules::LOCAL.shell_exit_polls {
         if let Ok(Some(status)) = shell.child.try_wait() {
             if cfg!(windows) && status.code() == Some(super::room::windows::BUSY) {
                 return crate::i18n::t("ai.workspace.busy");
@@ -321,7 +321,7 @@ async fn run(shell: &mut Shell, command: &str, timeout: Duration, cancel: &tokio
             _ = cancel.cancelled() => return Ok(Ran { exit: None, cwd: None, output: capture.text(), timed_out: false, stopped: true }),
         };
         let Some(chunk) = chunk else {
-            let said: String = pending.trim().chars().rev().take(2000).collect::<Vec<_>>().into_iter().rev().collect();
+            let said: String = pending.trim().chars().rev().take(crate::rules::LOCAL.shell_tail_chars as usize).collect::<Vec<_>>().into_iter().rev().collect();
             let reason = ended(shell).await;
             return Err(if said.is_empty() { reason } else { format!("{reason} It said: {said}") });
         };

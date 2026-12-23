@@ -122,7 +122,7 @@ fn birth(ctx: &Ctx<'_, impl tauri::Runtime>) -> Option<String> {
 
 fn changed<R: tauri::Runtime>(ctx: &Ctx<'_, R>) {
     if let Some(search) = ctx.search {
-        search.agent_changed();
+        search.agent_changed_for(&ctx.data.profile_id);
     }
     if let Some(app) = ctx.app {
         crate::alerts::emit_shown(app, &ctx.data.profile_id, super::CHANGED_EVENT, ());

@@ -312,9 +312,10 @@ fn act(action: &str, args: &Value, geometry: Geometry) -> Result<Option<(i64, i6
             };
             enigo.move_mouse(start.0, start.1, Coordinate::Abs).map_err(|e| e.to_string())?;
             enigo.button(Button::Left, Direction::Press).map_err(|e| e.to_string())?;
-            for step in 1..=12 {
-                let x = start.0 + (end.0 - start.0) * step / 12;
-                let y = start.1 + (end.1 - start.1) * step / 12;
+            let steps = crate::rules::LOCAL.screen_drag_steps as i32;
+            for step in 1..=steps {
+                let x = start.0 + (end.0 - start.0) * step / steps;
+                let y = start.1 + (end.1 - start.1) * step / steps;
                 enigo.move_mouse(x, y, Coordinate::Abs).map_err(|e| e.to_string())?;
                 std::thread::sleep(Duration::from_millis(crate::rules::LOCAL.screen_frame_ms as u64));
             }

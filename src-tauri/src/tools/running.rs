@@ -10,6 +10,7 @@ struct Entry {
     id: u64,
     profile: String,
     token: CancellationToken,
+    lease: Option<std::sync::Arc<crate::serve::slots::Lease>>,
 }
 
 fn all() -> &'static Mutex<HashMap<String, Entry>> {
@@ -43,7 +44,7 @@ pub struct Run {
 impl Run {
     pub fn new(profile: &str, scope: String, token: CancellationToken) -> Run {
         let id = next();
-        crate::state::lock(all()).insert(scope.clone(), Entry { id, profile: profile.to_string(), token: token.clone() });
+        crate::state::lock(all()).insert(scope.clone(), Entry { id, profile: profile.to_string(), token: token.clone(), lease: None });
         Run { scope, id, token }
     }
 
@@ -68,6 +69,16 @@ pub fn scope_of(caller: &Caller) -> Option<String> {
         Caller::Agent(session, lane) => Some(agent_scope(session, lane)),
         Caller::Api(cell) | Caller::Mcp(cell) => cell.job(),
     }
+}
+
+pub fn set_lease(scope: &str, lease: Option<std::sync::Arc<crate::serve::slots::Lease>>) {
+    if let Some(entry) = crate::state::lock(all()).get_mut(scope) {
+        entry.lease = lease;
+    }
+}
+
+pub fn lease(scope: &str) -> Option<std::sync::Arc<crate::serve::slots::Lease>> {
+    crate::state::lock(all()).get(scope).and_then(|e| e.lease.clone())
 }
 
 pub fn token(scope: &str) -> Option<CancellationToken> {

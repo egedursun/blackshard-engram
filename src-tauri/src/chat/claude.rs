@@ -178,7 +178,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 }
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
+    let excerpt: String = first_message.chars().take(crate::rules::LOCAL.title_excerpt_chars as usize).collect();
     let raw = quick_complete(exe, cwd, home, model, &title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     clean_title(&raw.text)
 }
@@ -207,6 +207,8 @@ pub struct TurnSpec {
     pub system_prompt: PathBuf,
     pub mcp_url: String,
     pub tools_url: Option<String>,
+    pub busy: Option<String>,
+    pub idle: Duration,
     pub model: String,
     pub effort: String,
     pub context_tokens: u32,
@@ -332,10 +334,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 outcome.stop();
                 break;
             }
-            line = tokio::time::timeout(super::engine::idle_limit(), lines.next_line()) => line,
+            line = tokio::time::timeout(spec.idle, lines.next_line()) => line,
         };
         let line = match next {
-            Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
+            Err(_) if spec.busy.as_deref().is_some_and(crate::tools::approval::is_busy) || spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
                 super::engine::stop(&mut child);
                 outcome.error = Some(crate::t!("core.chat.idle_timeout", name = LABEL));
@@ -500,6 +502,8 @@ mod tests {
                 system_prompt: dir.join("system.md"),
                 mcp_url: "http://127.0.0.1:1/memory".into(),
                 tools_url: tools.map(str::to_string),
+                busy: None,
+                idle: crate::chat::engine::idle_limit(),
                 model: "claude-test".into(),
                 effort: "low".into(),
                 context_tokens: 1,
@@ -513,20 +517,22 @@ mod tests {
         #[tokio::test(flavor = "multi_thread")]
         async fn a_hold_longer_than_the_idle_limit_keeps_a_claude_turn_alive_and_the_tool_cap_is_the_most_claude_takes() {
             let dir = crate::testing::TempDir::new("claude-hold");
-            *crate::state::lock(crate::chat::engine::test_idle()) = Some(Duration::from_millis(600));
             let silent = crate::testing::FakeCli::new(&dir, "silent", "1", "", "", 0, true);
+            let session = crate::chat::store::new_id();
+            let elsewhere = format!("http://127.0.0.1:1/s/{}/mcp", crate::chat::store::new_id());
+            let quick = |busy: Option<String>| TurnSpec { idle: Duration::from_millis(600), busy, ..spec(&silent, &dir, None, Some(&elsewhere)) };
             let started = std::time::Instant::now();
-            let (alone, _) = turn(&silent, &dir, None).await;
+            let alone = run_turn(quick(Some(session.clone())), CancellationToken::new(), |_| {}).await;
             assert!(alone.error.is_some() && started.elapsed() < Duration::from_secs(2), "without a hold the idle limit ends a silent turn");
+            let held = session.clone();
             let hold = tokio::spawn(async move {
-                let _busy = crate::tools::approval::busy("x");
+                let _busy = crate::tools::approval::busy(&held);
                 tokio::time::sleep(Duration::from_secs(3)).await;
             });
             let started = std::time::Instant::now();
-            let _ = turn(&silent, &dir, None).await;
-            assert!(started.elapsed() >= Duration::from_secs(3), "a hold keeps the turn alive past the idle limit");
+            let _ = run_turn(quick(Some(session)), CancellationToken::new(), |_| {}).await;
+            assert!(started.elapsed() >= Duration::from_secs(3), "a hold on the turn's own conversation keeps it alive past the idle limit, whatever its tools address says");
             hold.await.unwrap();
-            *crate::state::lock(crate::chat::engine::test_idle()) = None;
             let args = silent.args();
             let mcp: Value = serde_json::from_str(args.iter().skip_while(|a| *a != "--mcp-config").nth(1).unwrap()).unwrap();
             assert_eq!(mcp["mcpServers"]["tools"]["timeout"], 2_147_483_647i64, "Claude Code clamps tool calls at 2147483647 ms");

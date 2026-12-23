@@ -196,7 +196,7 @@ impl FakeCli {
         let text = |s: &str| serde_json::to_string(s).unwrap();
         let tail = if hang { "time.sleep(30)\n".to_string() } else { format!("sys.exit({exit})\n") };
         let script = format!(
-            "import os, sys, time\nhere = {here}\nname = {name}\nargs = sys.argv[1:]\nif args[:1] == ['--version']:\n    print({version})\n    sys.exit(0)\ndef keep(suffix, data):\n    with open(os.path.join(here, name + suffix), 'wb') as f:\n        f.write(data)\nkeep('.args', ''.join(a + '\\n' for a in args).encode('utf-8'))\nkeep('.env', ''.join(k + '=' + v + '\\n' for k, v in os.environ.items()).encode('utf-8'))\nkeep('.stdin', sys.stdin.buffer.read())\nwith open(os.path.join(here, name + '.out'), 'rb') as f:\n    sys.stdout.buffer.write(f.read())\nsys.stdout.flush()\nwith open(os.path.join(here, name + '.err'), 'rb') as f:\n    sys.stderr.buffer.write(f.read())\nsys.stderr.flush()\n{tail}",
+            "import os, sys, time\nhere = {here}\nname = {name}\nargs = sys.argv[1:]\nif args[:1] == ['--version']:\n    print({version})\n    sys.exit(0)\njoined = ''.join(a + '\\x1f' for a in args)\nwith open(os.path.join(here, name + '.calls'), 'ab') as f:\n    f.write((joined + '\\n').encode('utf-8'))\nkey = os.path.join(here, name + '.reply.args')\nif os.path.exists(key) and open(key, 'rb').read().decode('utf-8') == joined:\n    time.sleep(float(open(os.path.join(here, name + '.reply.wait')).read()))\n    with open(os.path.join(here, name + '.reply.out'), 'rb') as f:\n        sys.stdout.buffer.write(f.read())\n    sys.stdout.flush()\n    sys.exit(0)\ndef keep(suffix, data):\n    with open(os.path.join(here, name + suffix), 'wb') as f:\n        f.write(data)\nkeep('.args', ''.join(a + '\\n' for a in args).encode('utf-8'))\nkeep('.env', ''.join(k + '=' + v + '\\n' for k, v in os.environ.items()).encode('utf-8'))\nkeep('.stdin', sys.stdin.buffer.read())\nwith open(os.path.join(here, name + '.out'), 'rb') as f:\n    sys.stdout.buffer.write(f.read())\nsys.stdout.flush()\nwith open(os.path.join(here, name + '.err'), 'rb') as f:\n    sys.stderr.buffer.write(f.read())\nsys.stderr.flush()\n{tail}",
             here = text(&dir.to_string_lossy()),
             name = text(name),
             version = text(version),
@@ -218,7 +218,7 @@ impl FakeCli {
         let here = dir.to_string_lossy().replace('\'', "'\\''");
         let tail = if hang { "exec sleep 30".to_string() } else { format!("exit {exit}") };
         let script = format!(
-            "#!/bin/sh\nhere='{here}'\nif [ \"$1\" = \"--version\" ]; then echo '{version}'; exit 0; fi\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > \"$here/{name}.args\"\nenv > \"$here/{name}.env\"\ncat > \"$here/{name}.stdin\"\ncat \"$here/{name}.out\"\ncat \"$here/{name}.err\" >&2\n{tail}\n"
+            "#!/bin/sh\nhere='{here}'\nif [ \"$1\" = \"--version\" ]; then echo '{version}'; exit 0; fi\njoined=$(printf '%s\\037' \"$@\")\nprintf '%s\\n' \"$joined\" >> \"$here/{name}.calls\"\nif [ -f \"$here/{name}.reply.args\" ] && [ \"$joined\" = \"$(cat \"$here/{name}.reply.args\")\" ]; then sleep \"$(cat \"$here/{name}.reply.wait\")\"; cat \"$here/{name}.reply.out\"; exit 0; fi\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > \"$here/{name}.args\"\nenv > \"$here/{name}.env\"\ncat > \"$here/{name}.stdin\"\ncat \"$here/{name}.out\"\ncat \"$here/{name}.err\" >&2\n{tail}\n"
         );
         let exe = dir.join(name);
         std::fs::write(&exe, script).unwrap();
@@ -238,6 +238,16 @@ impl FakeCli {
 
     pub fn stdin(&self) -> String {
         std::fs::read_to_string(self.dir.join(format!("{}.stdin", self.name))).unwrap_or_default()
+    }
+
+    pub fn calls(&self) -> Vec<Vec<String>> {
+        std::fs::read_to_string(self.dir.join(format!("{}.calls", self.name))).unwrap_or_default().lines().map(|l| l.split('\u{1f}').filter(|a| !a.is_empty()).map(str::to_string).collect()).collect()
+    }
+
+    pub fn reply(&self, args: &[&str], stdout: &str, wait: std::time::Duration) {
+        std::fs::write(self.dir.join(format!("{}.reply.out", self.name)), stdout).unwrap();
+        std::fs::write(self.dir.join(format!("{}.reply.wait", self.name)), wait.as_secs_f64().to_string()).unwrap();
+        std::fs::write(self.dir.join(format!("{}.reply.args", self.name)), args.iter().map(|a| format!("{a}\u{1f}")).collect::<String>()).unwrap();
     }
 }
 

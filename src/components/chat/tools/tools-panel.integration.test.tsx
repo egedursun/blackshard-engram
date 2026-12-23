@@ -46,6 +46,7 @@ beforeEach(() => {
     tools_set_tool: (a: { id: string; tool: string; enabled: boolean }) => (servers = servers.map((s) => (s.id === a.id ? { ...s, tools: s.tools.map((x) => (x.name === a.tool ? { ...x, enabled: a.enabled } : x)) } : s))),
     tools_delete: (a: { id: string }) => (servers = servers.filter((s) => s.id !== a.id)),
     tools_reconnect: () => servers,
+    tools_set_hook: (a: { id: string; on: boolean }) => (servers = servers.map((s) => (s.id === a.id ? { ...s, hook: a.on } : s))),
     tools_save: (a: { input: ToolServerInput }) => {
       const made = { ...servers[servers.length - 2], id: a.input.id ?? `n${servers.length}`.padEnd(32, "0"), name: a.input.name, builtin: false, state: "ready" } as ToolServer;
       servers = [...servers.filter((s) => s.id !== made.id), made];
@@ -132,6 +133,58 @@ describe("tools", () => {
     await waitFor(() => expect(commandCalls("tools_delete")[0]?.args).toEqual({ id: "f".repeat(32) }));
     await waitFor(() => expect(within(dialog).queryByRole("switch", { name: L().toggleServer("Dosyalar") })).not.toBeInTheDocument());
   });
+
+  test(
+    "turning step reporting on asks first with the warning, and only confirming turns it on",
+    inLanguages(async () => {
+      servers = fixture("tools_list") as ToolServer[];
+      const before = commandCalls("tools_set_hook").length;
+      const dialog = await openTools();
+      const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Notion") }));
+      const hook = within(card).getByRole("switch", { name: L().hook.label });
+      await user.click(hook);
+      const ask = await screen.findByRole("alertdialog");
+      expect(ask).toHaveTextContent(L().hook.confirm.title);
+      expect(ask).toHaveTextContent(L().hook.confirm.body);
+      await user.click(within(ask).getByRole("button", { name: t.common.cancel }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(commandCalls("tools_set_hook")).toHaveLength(before);
+      expect(hook).toHaveAttribute("aria-checked", "false");
+      expect(within(card).queryByText(L().hook.sees)).not.toBeInTheDocument();
+      await user.click(hook);
+      await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: L().hook.confirm.action }));
+      await waitFor(() => expect(commandCalls("tools_set_hook").slice(before)).toEqual([{ cmd: "tools_set_hook", args: { id: "e".repeat(32), on: true } }]));
+      await waitFor(() => expect(hook).toHaveAttribute("aria-checked", "true"));
+      expect(within(card).getByText(L().hook.sees)).toBeInTheDocument();
+      dialog.view.unmount();
+    }),
+  );
+
+  test("turning step reporting off needs no confirmation", async () => {
+    servers = servers.map((s) => (s.id === "e".repeat(32) ? { ...s, hook: true } : s));
+    const dialog = await openTools();
+    const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Notion") }));
+    await user.click(within(card).getByRole("switch", { name: L().hook.label }));
+    await waitFor(() => expect(commandCalls("tools_set_hook")).toEqual([{ cmd: "tools_set_hook", args: { id: "e".repeat(32), on: false } }]));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(within(card).getByRole("switch", { name: L().hook.label })).toHaveAttribute("aria-checked", "false"));
+  });
+
+  test(
+    "a server whose hook_info is missing or mismatched shows why step reporting is off",
+    inLanguages(async () => {
+      const issue = "Sunucu hook_info ile kanca protokolü 1'i bildirmedi; adımlar bildirilmiyor.";
+      servers = (fixture("tools_list") as ToolServer[]).map((s) => (s.id === "e".repeat(32) ? { ...s, hook: true, hookIssue: issue } : s));
+      const dialog = await openTools();
+      const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Notion") }));
+      expect(within(card).getByRole("switch", { name: L().hook.label })).toHaveAttribute("aria-checked", "true");
+      expect(within(card).getByText(L().hook.sees)).toBeInTheDocument();
+      expect(within(card).getByText(issue)).toBeInTheDocument();
+      const other = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Dosyalar") }));
+      expect(within(other).queryByText(issue)).not.toBeInTheDocument();
+      dialog.view.unmount();
+    }),
+  );
 
   test("a failed tool list says why", async () => {
     onCommands({

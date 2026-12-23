@@ -608,8 +608,8 @@ pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option
 }
 
 pub async fn quick_title(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
-    let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Some(2000), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
+    let excerpt: String = first_message.chars().take(crate::rules::LOCAL.title_excerpt_chars as usize).collect();
+    let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Some(crate::rules::LOCAL.title_max_tokens as u32), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     crate::chat::claude::clean_title(&raw.text)
 }
 

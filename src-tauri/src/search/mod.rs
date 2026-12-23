@@ -32,6 +32,7 @@ use crate::error::{AppError, AppResult};
 use crate::user_data::UserData;
 pub use indexer::IndexStats;
 
+pub const BRAIN_EVENT: &str = "brain://changed";
 pub const STATUS_EVENT: &str = "search://status";
 const SYNC_INTERVAL: Duration = Duration::from_secs(90);
 const DEBOUNCE: Duration = Duration::from_millis(700);
@@ -391,6 +392,12 @@ impl Service {
         self.brain_changed();
     }
 
+    pub fn agent_changed_for(&self, profile: &str) {
+        self.0.notify.notify_one();
+        self.0.photo_notify.notify_one();
+        self.brain_changed_for(profile);
+    }
+
     pub async fn sync_agent_for(&self, data: &Arc<UserData>) -> AppResult<()> {
         if self.status().phase != Phase::Ready {
             return Err(AppError::Validation(crate::t!("core.agent.search_starting")));
@@ -404,11 +411,19 @@ impl Service {
     }
 
     pub fn brain_changed(&self) {
-        if let Some(app) = self.0.app.get() {
-            match self.active_profile() {
-                Some(profile) => crate::alerts::emit_for(app, &profile, "brain://changed", ()),
-                None => crate::alerts::emit_desktop(app, "brain://changed", ()),
+        match self.active_profile() {
+            Some(profile) => self.brain_changed_for(&profile),
+            None => {
+                if let Some(app) = self.0.app.get() {
+                    crate::alerts::emit_desktop(app, BRAIN_EVENT, ());
+                }
             }
+        }
+    }
+
+    pub fn brain_changed_for(&self, profile: &str) {
+        if let Some(app) = self.0.app.get() {
+            crate::alerts::emit_for(app, profile, BRAIN_EVENT, ());
         }
     }
 

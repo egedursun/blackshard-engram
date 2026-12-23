@@ -808,6 +808,7 @@
       "chats": "Conversations",
       "read": "Read a conversation",
       "send": "Write to the clone",
+      "stop": "Stop the clone's turn",
       "approvals": "Waiting approvals",
       "questions": "Waiting questions",
       "answer": "Answer a question",

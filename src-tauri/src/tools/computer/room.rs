@@ -524,9 +524,9 @@ pub mod linux {
         use std::time::Duration;
 
         const NS_GET_USERNS: libc::Ioctl = 0xb701;
-        const START_WAIT: Duration = Duration::from_secs(20);
-        const RETRIES: u32 = 20;
-        const WATCH_EVERY: Duration = Duration::from_secs(1);
+        const START_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.room_start_seconds as u64);
+        const RETRIES: u32 = crate::rules::LOCAL.room_retries as u32;
+        const WATCH_EVERY: Duration = Duration::from_secs(crate::rules::LOCAL.room_watch_seconds as u64);
 
         pub struct Namespaces {
             owner: File,
@@ -697,7 +697,7 @@ pub mod linux {
                         Ok((keeper, _)) => self.keeper = keeper,
                         Err(_) if left > 0 => {
                             left -= 1;
-                            std::thread::sleep(Duration::from_millis(100));
+                            std::thread::sleep(Duration::from_millis(crate::rules::LOCAL.room_poll_ms as u64));
                         }
                         Err(e) => return Err(e),
                     }

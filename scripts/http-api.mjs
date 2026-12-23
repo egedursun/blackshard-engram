@@ -14,14 +14,15 @@ export const httpPaths = {
   "/v1/events": { get: op("http_events", "Events after a cursor", { parameters: [q("after", "next_cursor of the previous page."), q("limit", "Up to feed_page (500).", "integer"), q("kinds", "Comma list of kinds or families."), q("conversation", "Only this conversation."), q("wait", "Seconds to wait for something new.", "integer")], responses: json("{ events, next_cursor, more, gap }") }) },
   "/v1/events/stream": { get: op("http_events_stream", "Events as server-sent events", { parameters: [q("after", "Start after this cursor; without it, from now."), q("kinds", "Comma list of kinds or families."), q("conversation", "Only this conversation.")], responses: { 200: { description: "text/event-stream; id is the cursor, event the kind." } } }) },
   "/v1/conversations": {
-    get: op("http_conversations", "Conversations this key may see", { parameters: [q("tab", "own, out or all."), q("query", "Words to look for."), ...page], responses: json("{ conversations, total, next_offset }") }),
+    get: op("http_conversations", "Conversations this key may see", { parameters: [q("tab", "own or all; Collective conversations are never listed to a key."), q("query", "Words to look for."), ...page], responses: json("{ conversations, total, next_offset }") }),
     post: op("http_conversation_start", "Start a conversation and write to the clone", { requestBody: send, responses: json("{ conversation, user_message, assistant_message_id, reply, done }") }),
   },
   "/v1/conversations/{id}": { get: op("http_conversation", "One conversation", { parameters: [id("id")], responses: json("The conversation with running and readOnly.") }) },
   "/v1/conversations/{id}/messages": {
     get: op("http_messages", "Raw messages, paged", { parameters: [id("id"), q("after_seq", "Oldest first after this seq.", "integer"), q("before_seq", "Newest first before this seq.", "integer"), q("limit", "Up to serve_page (200).", "integer")], responses: json("{ conversation, messages, more, next_after_seq | next_before_seq }") }),
-    post: op("http_message_send", "Write to the clone in this conversation", { parameters: [id("id")], requestBody: send, responses: json("{ conversation, user_message, assistant_message_id, reply, done }") }),
+    post: op("http_message_send", "Write to the clone in this conversation; leaving the stream or the wait does not stop the turn", { parameters: [id("id")], requestBody: send, responses: json("{ conversation, user_message, assistant_message_id, reply, done }") }),
   },
+  "/v1/conversations/{id}/stop": { post: op("http_conversation_stop", "Stop the conversation's running turn", { parameters: [id("id")], responses: json("{ conversation, stopped }") }) },
   "/v1/approvals": { get: op("http_approvals", "What waits for the person's approval (read-only)", { parameters: page, responses: json("{ approvals, next_offset, note }") }) },
   "/v1/questions": { get: op("http_questions", "The clone's questions waiting for an answer", { parameters: page, responses: json("{ questions, next_offset }") }) },
   "/v1/questions/{id}/answer": { post: op("http_question_answer", "Answer a question on the person's behalf", { parameters: [id("id")], requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { answers: { type: "array", items: { type: "object", properties: { choices: { type: "array", items: { type: "string" } }, other: { type: "string" } } } } } } } } }, responses: json("{ answered, question, conversation }") }) },

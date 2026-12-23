@@ -11805,7 +11805,7 @@ paths:
         - name: tab
           in: query
           required: false
-          description: own, out or all.
+          description: "own or all; Collective conversations are never listed to a key."
           schema:
             type: string
         - name: query
@@ -11956,7 +11956,7 @@ paths:
       tags:
         - HTTP API
       operationId: http_message_send
-      summary: Write to the clone in this conversation
+      summary: "Write to the clone in this conversation; leaving the stream or the wait does not stop the turn"
       servers:
         - url: "http://127.0.0.1:7731"
           description: "The profile's local API & MCP server (Chat settings → API & MCP)"
@@ -11991,6 +11991,34 @@ paths:
       responses:
         "200":
           description: "{ conversation, user_message, assistant_message_id, reply, done }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/conversations/{id}/stop":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_conversation_stop
+      summary: "Stop the conversation's running turn"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{ conversation, stopped }"
           content:
             "application/json":
               schema:

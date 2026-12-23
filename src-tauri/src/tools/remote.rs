@@ -46,6 +46,8 @@ pub struct Remote {
     pub tools: Vec<Tool>,
     protocol: std::sync::Mutex<Option<u64>>,
     pid: Option<u32>,
+    #[cfg_attr(not(test), allow(dead_code))]
+    resumes: bool,
 }
 
 async fn protocol_of(client: &RunningService<RoleClient, ()>, tools: &[Tool]) -> Option<u64> {
@@ -67,11 +69,6 @@ pub enum Failure {
 }
 
 impl Remote {
-    #[cfg(test)]
-    pub(crate) async fn for_test(client: RunningService<RoleClient, ()>, tools: Vec<Tool>) -> Arc<Remote> {
-        Arc::new(Remote { client, tools, protocol: Default::default(), pid: None })
-    }
-
     pub fn protocol(&self) -> Option<u64> {
         *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -79,6 +76,11 @@ impl Remote {
     pub async fn check_protocol(&self) {
         let found = protocol_of(&self.client, &self.tools).await;
         *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = found;
+    }
+
+    #[cfg(test)]
+    pub fn resumes(&self) -> bool {
+        self.resumes
     }
 
     pub fn alive(&self) -> bool {
@@ -293,7 +295,7 @@ async fn connect_stdio(command: &str, args: &[String], cwd: Option<&str>, secret
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, tools, protocol: Default::default(), pid }),
+        Ok(Ok((client, tools))) => Ok(Remote { client, tools, protocol: Default::default(), pid, resumes: true }),
         Ok(Err(e)) => {
             if let Some(pid) = pid {
                 crate::procs::unregister(pid);
@@ -342,7 +344,7 @@ fn http_failure(url: &str, error: &str) -> Failure {
     Failure::Failed(crate::t!("core.remote.connect_failed", error = error.chars().take(300).collect::<String>()))
 }
 
-async fn finish_http<T>(transport: T, url: &str) -> Result<Remote, Failure>
+async fn finish_http<T>(transport: T, url: &str, resumes: bool) -> Result<Remote, Failure>
 where
     T: rmcp::transport::Transport<RoleClient> + Send + 'static,
 {
@@ -353,7 +355,7 @@ where
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, tools, protocol: Default::default(), pid: None }),
+        Ok(Ok((client, tools))) => Ok(Remote { client, tools, protocol: Default::default(), pid: None, resumes }),
         Ok(Err(e)) => Err(http_failure(url, &e)),
         Err(_) => Err(Failure::Failed(crate::t!("core.remote.handshake_timeout"))),
     }
@@ -372,13 +374,21 @@ async fn oauth_manager(url: &str, store: VaultStore) -> Option<AuthorizationMana
 }
 
 pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path) -> Result<Remote, Failure> {
+    connect_as(entry, secrets, data, log, true).await
+}
+
+pub async fn connect_hooks(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path) -> Result<Remote, Failure> {
+    connect_as(entry, secrets, data, log, false).await
+}
+
+async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, resumes: bool) -> Result<Remote, Failure> {
     crypto();
     match &entry.transport {
         Transport::Builtin => Err(Failure::Failed(crate::t!("core.remote.builtin"))),
         Transport::Stdio { command, args, cwd } => connect_stdio(command, args, cwd.as_deref(), secrets, log).await,
         Transport::Http { url } => {
             let mut config = http_config(url, secrets)?;
-            if entry.hook {
+            if !resumes {
                 config.retry_config = Arc::new(NoResume);
             }
             let has_oauth = data.as_ref().map(|d| super::registry::has_oauth(d, &entry.id)).unwrap_or(false);
@@ -388,11 +398,11 @@ pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<Us
                 }
                 if let Some(manager) = oauth_manager(url, VaultStore::new(data, &entry.id)).await {
                     let client = AuthClient::new(reqwest13::Client::new(), manager);
-                    return finish_http(StreamableHttpClientTransport::with_client(client, config), url).await;
+                    return finish_http(StreamableHttpClientTransport::with_client(client, config), url, resumes).await;
                 }
                 return Err(Failure::NeedsAuth);
             }
-            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url).await
+            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url, resumes).await
         }
     }
 }

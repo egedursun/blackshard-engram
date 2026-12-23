@@ -95,8 +95,12 @@ impl ServerHandler for Handler {
     }
 }
 
+pub(crate) fn http_config() -> StreamableHttpServerConfig {
+    StreamableHttpServerConfig::default().with_json_response(false).with_sse_keep_alive(Some(std::time::Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)))
+}
+
 pub async fn serve(hub: Hub) -> std::io::Result<Running> {
-    let config = StreamableHttpServerConfig::default();
+    let config = http_config();
     let handler = Handler { hub };
     let http = StreamableHttpService::new(move || Ok(handler.clone()), Arc::new(LocalSessionManager::default()), config);
     let master: Arc<[u8; 32]> = {

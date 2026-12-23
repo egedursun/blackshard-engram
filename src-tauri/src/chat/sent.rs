@@ -52,7 +52,7 @@ pub async fn receive<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, owner
         kept.push(attachment);
     }
     if !kept.is_empty() {
-        app.state::<AppState>().search.agent_changed();
+        app.state::<AppState>().search.agent_changed_for(&data.profile_id);
         crate::alerts::emit_for(app, &data.profile_id, agent::CHANGED_EVENT, ());
     }
     if kept.iter().any(heard_kind) {

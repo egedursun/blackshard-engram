@@ -187,7 +187,7 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
             return;
         }
     }
-    for _ in 0..20 {
+    for _ in 0..crate::rules::LOCAL.helper_send_retries {
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
@@ -318,6 +318,40 @@ pub fn title_of(lane: &str) -> Option<String> {
     lock(live()).get(lane).map(|l| l.title.clone())
 }
 
+fn retire(lane: &str, helper: &Arc<Live>) {
+    let mut all = lock(live());
+    if all.get(lane).is_some_and(|l| Arc::ptr_eq(l, helper)) {
+        all.remove(lane);
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod finish_window {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+
+    type Gate = (Arc<tokio::sync::Notify>, Arc<tokio::sync::Semaphore>, Arc<tokio::sync::Notify>);
+
+    fn gates() -> &'static Mutex<HashMap<String, Gate>> {
+        static GATES: OnceLock<Mutex<HashMap<String, Gate>>> = OnceLock::new();
+        GATES.get_or_init(Default::default)
+    }
+
+    pub fn hold(session: &str) -> Gate {
+        let gate = (Arc::new(tokio::sync::Notify::new()), Arc::new(tokio::sync::Semaphore::new(0)), Arc::new(tokio::sync::Notify::new()));
+        super::lock(gates()).insert(session.to_string(), gate.clone());
+        gate
+    }
+
+    pub(super) async fn wait(session: &str) -> Option<Arc<tokio::sync::Notify>> {
+        let gate = super::lock(gates()).remove(session);
+        let (reached, go, retired) = gate?;
+        reached.notify_one();
+        let _ = go.acquire().await.map(|p| p.forget());
+        Some(retired)
+    }
+}
+
 fn find(run_id: &str, index: Option<usize>) -> Vec<Arc<Live>> {
     lock(live()).values().filter(|l| l.run_id == run_id && index.is_none_or(|i| l.index == i)).cloned().collect()
 }
@@ -417,8 +451,8 @@ fn resume<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &
     let start = Start { input, parent: engine, history, steps };
     let (app, data, session) = (app.clone(), Arc::clone(data), view.session_id.clone());
     tokio::spawn(async move {
-        run_one(app, data, helper, start).await;
-        lock(live()).remove(&lane);
+        run_one(app, data, Arc::clone(&helper), start).await;
+        retire(&lane, &helper);
     });
     Ok(session)
 }
@@ -569,7 +603,7 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
             Some(note) => format!("{}\n\n{note}", crate::chat::turn_reminder()),
             None => crate::chat::turn_reminder(),
         };
-        let rc = RunContext { settings: &settings, prompt: &prompt_text, prompt_path: &prompt_path, workdir: &workdir, token: attempt, max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), crate::tools::running::agent_scope(&helper.session, &lane))) };
+        let rc = RunContext { settings: &settings, prompt: &prompt_text, prompt_path: &prompt_path, workdir: &workdir, token: attempt, max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), crate::tools::running::agent_scope(&helper.session, &lane))), busy: Some(helper.session.clone()) };
         let mut last_emit = Instant::now() - Duration::from_millis(crate::rules::LOCAL.progress_every_ms as u64);
         let asked = input.text.clone();
         let mut on_event = |event: TurnEvent| {
@@ -669,7 +703,7 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
             return;
         }
     }
-    for _ in 0..20 {
+    for _ in 0..crate::rules::LOCAL.helper_send_retries {
         match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
@@ -707,8 +741,14 @@ fn start<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &
         let (app, data) = (app.clone(), Arc::clone(data));
         let start = Start { input: TurnInput { text: crate::t!("ai.agent.subagent", title = helper.title, prompt = prompt), images: Vec::new(), history: None }, parent: None, history: Vec::new(), steps: Steps::default() };
         handles.push(tokio::spawn(async move {
-            let outcome = run_one(app, data, helper, start).await;
-            lock(live()).remove(&lane);
+            let outcome = run_one(app, data, Arc::clone(&helper), start).await;
+            #[cfg(test)]
+            let retired = finish_window::wait(&helper.session).await;
+            retire(&lane, &helper);
+            #[cfg(test)]
+            if let Some(retired) = retired {
+                retired.notify_one();
+            }
             outcome
         }));
     }

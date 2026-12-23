@@ -229,6 +229,7 @@ impl Chat {
             }
         }
         let list = codex::models(exe, home).await.unwrap_or_default();
+        codex::warm_catalog(exe, home).await;
         if !list.is_empty() {
             *slot = Some((home.clone(), Instant::now(), list.clone()));
         }
@@ -542,7 +543,7 @@ impl Live {
             }
             TurnEvent::ToolStart { id, name } => {
                 if self.tool_index(&id).is_none() {
-                    self.blocks.push(json!({ "type": "tool", "id": id, "name": short_tool_name(&name), "input": {}, "status": "running" }));
+                    self.blocks.push(json!({ "type": "tool", "id": id, "name": short_tool_name(&name), "input": {}, "status": "running", "inputPending": true }));
                     self.partial.insert(id, (String::new(), false));
                 }
                 true
@@ -561,6 +562,9 @@ impl Live {
                     Some(i) => {
                         self.blocks[i]["name"] = json!(short_tool_name(&name));
                         self.blocks[i]["input"] = input;
+                        if let Some(block) = self.blocks[i].as_object_mut() {
+                            block.remove("inputPending");
+                        }
                         i
                     }
                     None => {
@@ -579,6 +583,9 @@ impl Live {
             }
             TurnEvent::ToolResult { id, text, is_error } => {
                 if let Some(block) = self.blocks.iter_mut().find(|b| b.get("id").and_then(Value::as_str) == Some(id.as_str())) {
+                    if let Some(fields) = block.as_object_mut() {
+                        fields.remove("inputPending");
+                    }
                     block["status"] = json!(if is_error { "error" } else { "done" });
                     block["result"] = json!(text);
                     if !is_error && block.get("name").and_then(Value::as_str).is_some_and(crate::agent::conversation::is_silence) {
@@ -601,6 +608,9 @@ impl Live {
             if block.get("type") == Some(&json!("tool")) && block.get("status") == Some(&json!("running")) {
                 block["status"] = json!("error");
                 block["result"] = json!(reason);
+            }
+            if let Some(block) = block.as_object_mut() {
+                block.remove("inputPending");
             }
         }
     }
@@ -654,6 +664,23 @@ impl Backend {
     }
 }
 
+#[derive(Clone, Default)]
+pub enum Via {
+    #[default]
+    App,
+    Mcp { lease: Option<Arc<crate::serve::slots::Lease>> },
+    Api { key: String, lease: Option<Arc<crate::serve::slots::Lease>> },
+}
+
+impl Via {
+    pub fn lease(&self) -> Option<Arc<crate::serve::slots::Lease>> {
+        match self {
+            Via::App => None,
+            Via::Mcp { lease } | Via::Api { lease, .. } => lease.clone(),
+        }
+    }
+}
+
 pub struct TurnContext<R: Runtime = tauri::Wry> {
     pub app: AppHandle<R>,
     pub data: Arc<UserData>,
@@ -662,6 +689,7 @@ pub struct TurnContext<R: Runtime = tauri::Wry> {
     pub persona: Persona,
     pub guard: TurnGuard,
     pub query: String,
+    pub via: Via,
 }
 
 fn now_ms() -> i64 {
@@ -711,6 +739,35 @@ pub(crate) struct RunContext<'a> {
     pub max_turns: u32,
     pub reminder: String,
     pub observe: Option<(String, String)>,
+    pub busy: Option<String>,
+}
+
+pub(crate) async fn codex_observed(spec: codex::TurnSpec, token: CancellationToken, observe: Option<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
+    let mut seen: HashMap<String, String> = HashMap::new();
+    let mut watched = |event: TurnEvent| {
+        if let Some((profile, scope)) = &observe {
+            match &event {
+                TurnEvent::ToolUse { id, name, input } if codex::is_builtin(name) => {
+                    let call = store::new_id();
+                    crate::tools::hook::observed_start(profile, Some(scope), &call, &crate::tools::hook::Seen { tool: name.clone(), input: input.clone() });
+                    seen.insert(id.clone(), call);
+                }
+                TurnEvent::ToolResult { id, text, is_error } => {
+                    if let Some(call) = seen.remove(id) {
+                        crate::tools::hook::observed_end(&call, if *is_error { "error" } else { "done" }, text);
+                    }
+                }
+                _ => {}
+            }
+        }
+        on_event(event);
+    };
+    let outcome = codex::run_turn(spec, token.clone(), &mut watched).await;
+    let cut = if outcome.stopped || token.is_cancelled() { "cancelled" } else { "error" };
+    for call in seen.into_values() {
+        crate::tools::hook::observed_end(&call, cut, "");
+    }
+    outcome
 }
 
 pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
@@ -727,6 +784,8 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
                 tools_url: tools_url.clone(),
+                busy: rc.busy.clone(),
+                idle: engine::idle_limit(),
                 model: rc.settings.model.clone(),
                 effort: rc.settings.effort.clone(),
                 context_tokens: rc.settings.context_tokens,
@@ -749,6 +808,8 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
                 tools_url: tools_url.clone(),
+                busy: rc.busy.clone(),
+                idle: engine::idle_limit(),
                 model: model.clone(),
                 effort: effort.clone(),
                 max_turns: rc.max_turns,
@@ -756,31 +817,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 input,
                 reminder,
             };
-            let mut seen: HashMap<String, String> = HashMap::new();
-            let observe = rc.observe.clone();
-            let mut watched = |event: TurnEvent| {
-                if let Some((profile, scope)) = &observe {
-                    match &event {
-                        TurnEvent::ToolUse { id, name, input } if codex::is_builtin(name) => {
-                            let call = store::new_id();
-                            crate::tools::hook::observed_start(profile, Some(scope), &call, &crate::tools::hook::Seen { tool: name.clone(), input: input.clone() });
-                            seen.insert(id.clone(), call);
-                        }
-                        TurnEvent::ToolResult { id, text, is_error } => {
-                            if let Some(call) = seen.remove(id) {
-                                crate::tools::hook::observed_end(&call, !is_error, text);
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                on_event(event);
-            };
-            let outcome = codex::run_turn(spec, rc.token.clone(), &mut watched).await;
-            for call in seen.into_values() {
-                crate::tools::hook::observed_end(&call, false, "");
-            }
-            outcome
+            codex_observed(spec, rc.token.clone(), rc.observe.clone(), on_event).await
         }
         Backend::Grok { exe, mcp_url, tools_url, model, effort, home, names, .. } => {
             let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Grok);
@@ -798,6 +835,8 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
                 tools_url: tools_url.clone(),
+                busy: rc.busy.clone(),
+                idle: engine::idle_limit(),
                 model: model.clone(),
                 effort: effort.clone(),
                 max_turns: rc.max_turns,
@@ -884,11 +923,22 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         }
         .unwrap_or_default();
         let scope = crate::tools::running::chat_scope(&session);
-        let begin = crate::tools::hook::Begin { scope: scope.clone(), source: match asked_origin.as_deref() {
-            Some("trigger") => "trigger",
+        let lease = ctx.via.lease();
+        crate::tools::running::set_lease(&scope, lease.clone());
+        let source = match (&ctx.via, asked_origin.as_deref()) {
+            (Via::Api { .. }, _) => "api",
+            (_, Some("trigger")) => "trigger",
             _ => "chat",
-        }, key: made_by.key.as_deref(), conversation: Some(&session), metadata: made_by.metadata.clone(), trigger, helper: None, owner: None, run: None };
-        let (hook_note, job) = crate::tools::hook::begin(&ctx.data, begin).await;
+        };
+        let key = match &ctx.via {
+            Via::Api { key, .. } => Some(key.as_str()),
+            _ => made_by.key.as_deref(),
+        };
+        let begin = crate::tools::hook::Begin { scope: scope.clone(), source, key, conversation: Some(&session), metadata: made_by.metadata.clone(), trigger, helper: None, owner: None, run: None };
+        let (hook_note, job) = match ctx.via {
+            Via::Mcp { .. } => (None, None),
+            _ => crate::tools::hook::begin(&ctx.data, begin).await,
+        };
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
             Ok(prompt) => {
@@ -896,7 +946,7 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
                 if let Some(note) = &hook_note {
                     reminder = format!("{reminder}\n\n{note}");
                 }
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder, observe: Some((ctx.data.profile_id.clone(), scope.clone())) };
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder, observe: Some((ctx.data.profile_id.clone(), scope.clone())), busy: Some(session.clone()) };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
@@ -1096,6 +1146,35 @@ pub fn speech_text(content: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_streamed_tool_call_is_told_to_watchers_once_its_input_is_complete() {
+        use super::{Live, TurnEvent, MESSAGE_EVENT};
+        use serde_json::json;
+        let mut live = Live::default();
+        let feed = crate::serve::feed::Feed::default();
+        let session = "s".repeat(32);
+        let tell = |live: &mut Live, feed: &crate::serve::feed::Feed| {
+            live.refresh();
+            feed.derive(MESSAGE_EVENT, &json!({ "id": "m1", "sessionId": session, "role": "assistant", "status": "streaming", "content": live.content() }), None);
+        };
+        tell(&mut live, &feed);
+        live.apply(TurnEvent::ToolStart { id: "t1".into(), name: "mcp__tools__task_create".into() });
+        tell(&mut live, &feed);
+        live.apply(TurnEvent::ToolInput { id: "t1".into(), delta: r#"{"title":"Hed"#.into() });
+        tell(&mut live, &feed);
+        let started = |feed: &crate::serve::feed::Feed| feed.page(0, 100, &|i| i.kind == "tool.started").events;
+        assert!(started(&feed).is_empty(), "no tool.started while the input still streams in");
+        live.apply(TurnEvent::ToolUse { id: "t1".into(), name: "mcp__tools__task_create".into(), input: json!({ "title": "Hediye al" }) });
+        tell(&mut live, &feed);
+        let told = started(&feed);
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].data["input"], json!({ "title": "Hediye al" }), "watchers get the whole input");
+        assert!(live.content()["blocks"][0].get("inputPending").is_none(), "the finished block carries no marker");
+        live.apply(TurnEvent::ToolResult { id: "t1".into(), text: format!("{}\n\"tamam\"", crate::tools::EXTERNAL_NOTE), is_error: false });
+        tell(&mut live, &feed);
+        let finished = feed.page(0, 100, &|i| i.kind == "tool.finished").events;
+        assert_eq!(finished[0].data["result"], "\"tamam\"", "the feed's result is the tool's own, without BlackShard's note for the model");
+    }
 
     #[test]
     fn claude_is_chosen_by_alias_and_old_full_names_move_to_theirs() {

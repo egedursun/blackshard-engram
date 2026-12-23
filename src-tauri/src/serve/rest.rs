@@ -23,6 +23,7 @@ pub(super) fn routes<R: tauri::Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>
         .route("/v1/conversations", get(conversations::<R>).post(start::<R>))
         .route("/v1/conversations/{id}", get(conversation::<R>))
         .route("/v1/conversations/{id}/messages", get(messages::<R>).post(say::<R>))
+        .route("/v1/conversations/{id}/stop", post(halt::<R>))
         .route("/v1/approvals", get(approvals::<R>))
         .route("/v1/questions", get(questions::<R>))
         .route("/v1/questions/{id}/answer", post(answer::<R>))
@@ -56,7 +57,7 @@ async fn events<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap
         Ok(a) => a,
         Err(r) => return r,
     };
-    json_response(StatusCode::OK, &surface::events(&access, &args(query)).await)
+    answer_with(surface::events(&access, &args(query)).await)
 }
 
 fn sse(item: &super::feed::Item) -> Event {
@@ -81,10 +82,14 @@ async fn stream<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap
     let (tx, out) = mpsc::unbounded_channel::<Event>();
     let cancel = ctx.cancel.clone();
     tauri::async_runtime::spawn(async move {
-        let visible = access.filter();
-        let wanted = |item: &super::feed::Item| item.wanted(&kinds, conversation.as_deref()) && visible(item);
+        let mut access = access;
+        let mut changes = super::store::watch_keys();
         loop {
-            let page = feed.page(after, super::feed::MAX_PAGE, &wanted);
+            let page = {
+                let visible = access.filter();
+                let wanted = |item: &super::feed::Item| item.wanted(&kinds, conversation.as_deref()) && visible(item);
+                feed.page(after, super::feed::MAX_PAGE, &wanted)
+            };
             for item in &page.events {
                 if tx.send(sse(item)).is_err() {
                     return;
@@ -96,29 +101,46 @@ async fn stream<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap
             }
         }
         loop {
-            let item = tokio::select! {
-                _ = cancel.cancelled() => return,
-                _ = tx.closed() => return,
-                got = rx.recv() => got,
-            };
-            match item {
-                Ok(item) if item.cursor > after => {
-                    after = item.cursor;
-                    if wanted(&item) && tx.send(sse(&item)).is_err() {
-                        return;
+            let visible = access.filter();
+            let wanted = |item: &super::feed::Item| item.wanted(&kinds, conversation.as_deref()) && visible(item);
+            let rebind = loop {
+                let item = tokio::select! {
+                    _ = cancel.cancelled() => return,
+                    _ = tx.closed() => return,
+                    changed = changes.changed() => {
+                        if changed.is_err() {
+                            return;
+                        }
+                        break true;
                     }
-                }
-                Ok(_) => {}
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
-                    let page = feed.page(after, super::feed::MAX_PAGE, &wanted);
-                    for item in &page.events {
-                        if tx.send(sse(item)).is_err() {
+                    got = rx.recv() => got,
+                };
+                match item {
+                    Ok(item) if item.cursor > after => {
+                        after = item.cursor;
+                        if wanted(&item) && tx.send(sse(&item)).is_err() {
                             return;
                         }
                     }
-                    after = page.next_cursor;
+                    Ok(_) => {}
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                        let page = feed.page(after, super::feed::MAX_PAGE, &wanted);
+                        for item in &page.events {
+                            if tx.send(sse(item)).is_err() {
+                                return;
+                            }
+                        }
+                        after = page.next_cursor;
+                    }
+                    Err(_) => return,
                 }
-                Err(_) => return,
+            };
+            drop(visible);
+            if rebind {
+                match Access::of(std::sync::Arc::clone(&access.data), access.key.as_deref(), true) {
+                    Ok(fresh) => access = fresh,
+                    Err(_) => return,
+                }
             }
         }
     });
@@ -172,7 +194,7 @@ async fn send<R: tauri::Runtime>(ctx: Ctx<R>, headers: HeaderMap, conversation: 
     let timeout = Duration::from_secs(body.get("timeout").and_then(Value::as_u64).unwrap_or(surface::MAX_WAIT).clamp(1, surface::MAX_WAIT));
     let activity = Activity::begin(&ctx.stats, &ctx.app, &ctx.owner);
     let mut rx = super::feed::of(access.profile()).subscribe();
-    let sent = match surface::send(&ctx.app, &access, conversation.as_deref(), &text).await {
+    let sent = match surface::send(&ctx.app, &access, conversation.as_deref(), &text, &ctx.slots).await {
         Ok(s) => s,
         Err(r) => return refused(r),
     };
@@ -203,6 +225,13 @@ async fn send<R: tauri::Runtime>(ctx: Ctx<R>, headers: HeaderMap, conversation: 
     });
     let events = futures_util::stream::unfold(out, |mut rx| async move { rx.recv().await.map(|e| (Ok::<Event, Infallible>(e), rx)) });
     Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)).text("keep-alive")).into_response()
+}
+
+async fn halt<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    match access(&ctx, &headers, 1).await {
+        Ok(a) => answer_with(surface::stop(&ctx.app, &a, &id)),
+        Err(r) => r,
+    }
 }
 
 async fn approvals<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, Query(query): Query<HashMap<String, String>>) -> Response {

@@ -34,7 +34,7 @@ def usable(r):
     r["href"] = u
     return r
 def run(backend):
-    d = DDGS(timeout=12)
+    d = DDGS(timeout={timeout})
     kw = dict(region=a["region"], timelimit=a.get("timelimit"), max_results=a["max"] + 3, backend=backend)
     found = d.news(a["query"], **kw) if a.get("news") else d.text(a["query"], **kw)
     return [r for r in map(usable, found or []) if r]
@@ -524,7 +524,7 @@ impl Web {
         let input = json!({ "query": query.chars().take(400).collect::<String>(), "region": region, "timelimit": timelimit, "news": news, "max": skip + max + 1 }).to_string();
         let mut command = tokio::process::Command::new(crate::procs::short(&python));
         command
-            .args(["-I", "-c", SEARCH_SCRIPT])
+            .args(["-I", "-c", &SEARCH_SCRIPT.replace("{timeout}", &crate::rules::LOCAL.web_search_timeout_seconds.to_string())])
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUTF8", "1")
             .env_remove("PYTHONPATH")

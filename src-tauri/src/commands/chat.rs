@@ -498,6 +498,11 @@ pub(crate) async fn send<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn send_as<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
+    send_via(app, state, tenant, session_id, text, attachments, artifact, origin, chat::Via::App).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn send_via<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>, via: chat::Via) -> AppResult<ChatSendResult> {
     let app = app.clone();
     valid_session(&session_id)?;
     let text = text.trim().to_string();
@@ -558,15 +563,15 @@ pub(crate) async fn send_as<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppSt
     })
     .await?;
     if attached {
-        state.search.agent_changed();
-        crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
+        state.search.agent_changed_for(&tenant.profile_id);
+        crate::alerts::emit_for(&app, &tenant.profile_id, crate::agent::CHANGED_EVENT, ());
         crate::tools::listen::kick(&app);
     }
     if let Some(provisional) = provisional {
         let source = if title_text.is_empty() { provisional.clone() } else { title_text };
         chat::spawn_title(app.clone(), Arc::clone(&tenant), chat::title_backend(&backend, &settings), session_id.clone(), source, provisional);
     }
-    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query }, session_id, assistant.clone(), input, history);
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query, via }, session_id, assistant.clone(), input, history);
     Ok(ChatSendResult { session, user, assistant })
 }
 
@@ -651,7 +656,7 @@ pub async fn chat_retry<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, A
     })
     .await?;
     state.search.agent_changed();
-    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query }, session_id, assistant.clone(), input, history);
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query, via: chat::Via::App }, session_id, assistant.clone(), input, history);
     Ok(assistant)
 }
 

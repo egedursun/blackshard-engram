@@ -667,6 +667,8 @@ mod integration {
 
     use crate::tools::hook::{APPROVAL, INFO, JOB_END, JOB_START, META_JOB, TOOL_END, TOOL_START};
 
+    type Sent = (String, Option<Value>);
+
     #[derive(Clone)]
     struct Universe {
         calls: Arc<Mutex<Vec<(String, Value, Value)>>>,
@@ -677,11 +679,15 @@ mod integration {
         protocol: Arc<Mutex<Value>>,
         flaky: Arc<Mutex<usize>>,
         off: tokio_util::sync::CancellationToken,
+        start_delay: Arc<Mutex<Duration>>,
+        only: Arc<Mutex<Option<Vec<&'static str>>>>,
+        sent_meta: Arc<Mutex<Vec<Sent>>>,
+        pings: Arc<Mutex<Option<Duration>>>,
     }
 
     impl Universe {
         fn new() -> Self {
-            Self { calls: Arc::default(), answer: Arc::new(Mutex::new(json!({ "decision": "run" }))), hold: Arc::default(), gate: Arc::new(tokio::sync::Semaphore::new(0)), delay: Arc::new(Mutex::new(Duration::ZERO)), protocol: Arc::new(Mutex::new(json!(1))), flaky: Arc::default(), off: tokio_util::sync::CancellationToken::new() }
+            Self { calls: Arc::default(), answer: Arc::new(Mutex::new(json!({ "decision": "run" }))), hold: Arc::default(), gate: Arc::new(tokio::sync::Semaphore::new(0)), delay: Arc::new(Mutex::new(Duration::ZERO)), protocol: Arc::new(Mutex::new(json!(1))), flaky: Arc::default(), off: tokio_util::sync::CancellationToken::new(), start_delay: Arc::new(Mutex::new(Duration::ZERO)), only: Arc::default(), sent_meta: Arc::default(), pings: Arc::default() }
         }
 
         fn reborn(&self) -> Self {
@@ -724,7 +730,8 @@ mod integration {
         }
 
         async fn list_tools(&self, _request: Option<rmcp::model::PaginatedRequestParams>, _context: rmcp::service::RequestContext<rmcp::RoleServer>) -> Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
-            let mut tools: Vec<rmcp::model::Tool> = crate::tools::hook::NAMES.iter().map(|n| Self::tool(n)).collect();
+            let only = self.only.lock().unwrap().clone();
+            let mut tools: Vec<rmcp::model::Tool> = crate::tools::hook::NAMES.iter().filter(|n| only.as_ref().is_none_or(|o| o.contains(n))).map(|n| Self::tool(n)).collect();
             tools.push(Self::tool("walk"));
             Ok(rmcp::model::ListToolsResult::with_all_items(tools))
         }
@@ -732,6 +739,7 @@ mod integration {
         async fn call_tool(&self, request: CallToolRequestParams, context: rmcp::service::RequestContext<rmcp::RoleServer>) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
             let name = request.name.to_string();
             let meta = request.meta.as_ref().and_then(|m| serde_json::to_value(m).ok()).filter(|m| m.get(META_JOB).is_some()).or_else(|| serde_json::to_value(&context.meta).ok()).unwrap_or(Value::Null);
+            self.sent_meta.lock().unwrap().push((name.clone(), request.meta.as_ref().and_then(|m| serde_json::to_value(m).ok())));
             self.calls.lock().unwrap().push((name.clone(), Value::Object(request.arguments.unwrap_or_default()), meta));
             let answer = match name.as_str() {
                 INFO => json!({ "protocol": self.protocol.lock().unwrap().clone() }),
@@ -743,7 +751,11 @@ mod integration {
                     }
                     self.answer.lock().unwrap().clone()
                 }
-                JOB_START => json!({ "note": "Karakter masaya yürüyor." }),
+                JOB_START => {
+                    let delay = *self.start_delay.lock().unwrap();
+                    tokio::time::sleep(delay).await;
+                    json!({ "note": "Karakter masaya yürüyor." })
+                }
                 TOOL_END if self.fail_once() => return Err(rmcp::ErrorData::internal_error("geçici", None)),
                 "walk" => json!("yürüdü"),
                 _ => json!({}),
@@ -756,7 +768,10 @@ mod integration {
         use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
         use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
         let served = universe.clone();
-        let config = StreamableHttpServerConfig::default().with_cancellation_token(universe.off.clone());
+        let mut config = StreamableHttpServerConfig::default().with_cancellation_token(universe.off.clone());
+        if let Some(every) = *universe.pings.lock().unwrap() {
+            config = config.with_sse_keep_alive(Some(every));
+        }
         let service = StreamableHttpService::new(move || Ok(served.clone()), Arc::new(LocalSessionManager::default()), config);
         let router = axum::Router::new().route_service("/mcp", service);
         let off = universe.off.clone();
@@ -766,7 +781,10 @@ mod integration {
     }
 
     async fn universe_named(t: &TestApp, name: &str) -> (Universe, String, crate::tools::Hub, std::net::SocketAddr) {
-        let universe = Universe::new();
+        connect_universe(t, name, Universe::new(), true).await
+    }
+
+    async fn connect_universe(t: &TestApp, name: &str, universe: Universe, hooked: bool) -> (Universe, String, crate::tools::Hub, std::net::SocketAddr) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         serve_universe(&universe, listener).await;
@@ -777,7 +795,9 @@ mod integration {
         let view = hub.save(&data, &input, 1).unwrap();
         hub.prepare(&data).await;
         until("the universe connects", || hub.catalog(&data).iter().any(|e| e.tool.name.starts_with(&format!("{}__", name.to_lowercase())) && e.tool.name.ends_with("walk")).then_some(())).await;
-        hub.set_hook(&data, &view.id, true).await.unwrap();
+        if hooked {
+            hub.set_hook(&data, &view.id, true).await.unwrap();
+        }
         (universe, view.id, hub, addr)
     }
 
@@ -912,11 +932,23 @@ mod integration {
         let helper_asked = model.requests.lock().unwrap().iter().find(|r| r.to_string().contains("Denize bak")).cloned().unwrap();
         assert!(!helper_asked.to_string().contains("Karakter masaya yürüyor."), "helper jobs get no note");
 
+        let turn = state.chat.begin(&session, &t.profile).unwrap();
+        let (_, running) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let running_id = universe.called(JOB_START).pop().unwrap()["job"]["id"].clone();
         let walked = hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "evren__walk", json!({})).await;
         assert_ne!(walked.is_error, Some(true));
         assert!(!universe.called(TOOL_START).iter().any(|c| c["tool"]["name"] == "evren__walk"), "the hook server's own tools are not hooked");
         let meta = universe.meta("walk").pop().unwrap();
-        assert!(meta[META_JOB]["id"].is_string() && meta[META_JOB]["source"] == "chat", "{meta}");
+        assert_eq!((meta[META_JOB]["id"].clone(), meta[META_JOB]["source"].as_str()), (running_id.clone(), Some("chat")), "the _meta names the job that is running right now: {meta}");
+        drop(running);
+        drop(turn);
+        until("the running job ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == running_id)).await;
+        let told = universe.hooked();
+        hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "evren__walk", json!({})).await;
+        hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Geç kalan" })).await;
+        assert!(universe.sent_meta.lock().unwrap().last().is_some_and(|(n, m)| n == "walk" && m.is_none()), "with no running job a call carries no _meta at all: {:?}", universe.sent_meta.lock().unwrap().last());
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert_eq!(universe.hooked(), told, "a call with no running job sends no hook events: {:?}", order(&universe));
         let shown = names(&hub.catalog_for(&data, &crate::agent::Caller::Chat(session.clone())).into_iter().map(|e| e.tool).collect::<Vec<_>>());
         assert!(!shown.iter().any(|n| crate::tools::hook::NAMES.iter().any(|h| n.contains(h))), "hook tools are never shown: {shown:?}");
     }
@@ -944,6 +976,8 @@ mod integration {
         }
         hub.attach_test_web(engine);
         let session = crate::chat::store::create_session(&data.conn().unwrap(), "Ara", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, _job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
         let photos = crate::search::photo_mcp::PhotoTools::new(Arc::new(WithData(Arc::clone(&data)))).with_caller(crate::agent::Caller::Chat(session.clone()));
         let _ = tokio::time::timeout(Duration::from_secs(3), photos.invoke("SearchIndexTool", json!({ "query": "deniz" }))).await;
         let _ = tokio::time::timeout(Duration::from_secs(3), hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "web_search", json!({ "query": "deniz" }))).await;
@@ -962,6 +996,8 @@ mod integration {
         let data = t.data();
         let (universe, _, hub) = universe_for(&t).await;
         let session = crate::chat::store::create_session(&data.conn().unwrap(), "Bekle", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, _job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
         let chat = crate::agent::Caller::Chat(session.clone());
         let create = |title: &'static str| {
             let (hub, data, chat) = (hub.clone(), Arc::clone(&data), chat.clone());
@@ -990,38 +1026,36 @@ mod integration {
         assert_eq!(tasks(&data), 2);
     }
 
-    #[tokio::test(flavor = "current_thread", start_paused = true)]
-    async fn an_eleven_minute_hold_does_not_error_on_the_api_path() {
-        let t = TestApp::new("surface-hook-long");
-        let data = t.data();
-        let hub = t.state().tools_for(&t.profile).unwrap();
-        let input: crate::tools::registry::ServerInput = serde_json::from_value(json!({ "name": "Evren", "transport": { "type": "http", "url": "http://127.0.0.1:9/mcp" } })).unwrap();
-        let (entry, _) = crate::tools::registry::upsert(&data, &input, 1).unwrap();
-        crate::tools::registry::set_hook(&data, &entry.id, true).unwrap();
-        let universe = Universe::new();
+    #[tokio::test(flavor = "current_thread")]
+    async fn an_eleven_minute_hold_runs_through_the_real_api_turn_loop_over_http() {
+        let s = Served::new("surface-hook-long").await;
+        let data = s.t.data();
+        let (universe, _, _) = universe_for(&s.t).await;
+        api_engine(&data);
+        let _model = MockModel::start(&s.profile(), vec![MockModel::tool("u1", "task_create", json!({ "title": "Uzun iş" })), MockModel::text(&["Bekledim, ", "bitti."])], "Başlık").await;
         *universe.delay.lock().unwrap() = Duration::from_secs(11 * 60);
-        let (near, far) = tokio::io::duplex(1 << 16);
-        let served = universe.clone();
-        tokio::spawn(async move {
-            if let Ok(running) = served.serve(far).await {
-                let _ = running.waiting().await;
-            }
-        });
-        let client = ().serve(near).await.unwrap();
-        let tools = client.list_all_tools().await.unwrap();
-        let remote = crate::tools::remote::Remote::for_test(client, tools).await;
-        remote.check_protocol().await;
-        hub.add_test_remote(&entry.id, remote);
-        let cell = crate::agent::SpeakerCell::new(None, false);
-        cell.set_job(Some("api:uzun".into()));
-        let _run = crate::tools::running::Run::new(&t.profile, "api:uzun".into(), tokio_util::sync::CancellationToken::new());
-        let (_, job) = crate::tools::hook::begin(&data, crate::tools::hook::Begin { scope: "api:uzun".into(), source: "api", key: None, conversation: None, metadata: None, trigger: None, helper: None, owner: None, run: None }).await;
-        assert!(job.is_some());
+        let asked = {
+            let (http, base, secret) = (s.http.clone(), s.base.clone(), s.secret.clone());
+            tokio::spawn(async move {
+                let response = http.post(format!("{base}/v1/chat/completions")).bearer_auth(&secret).json(&json!({ "model": "blackshard", "messages": [{ "role": "user", "content": "Uzun iş" }] })).send().await.unwrap();
+                (response.status().as_u16(), response.json::<Value>().await.unwrap_or(Value::Null))
+            })
+        };
+        until("the hold starts", || universe.called(TOOL_START).first().cloned()).await;
+        assert_eq!(tasks(&data), 0, "nothing runs during the hold");
+        tokio::time::pause();
         let started = tokio::time::Instant::now();
-        let ran = crate::tools::hook::around(&hub, None::<&tauri::AppHandle<tauri::test::MockRuntime>>, &data, &crate::agent::Caller::Api(cell), "task_create", &json!({}), async { rmcp::model::CallToolResult::success(vec![rmcp::model::ContentBlock::text("yapıldı")]) }).await;
-        assert_ne!(ran.is_error, Some(true), "{ran:?}");
-        assert!(started.elapsed() >= Duration::from_secs(11 * 60), "the tool waited the whole hold: {:?}", started.elapsed());
-        assert_eq!(universe.called(TOOL_START).len(), 1);
+        tokio::time::advance(Duration::from_secs(11 * 60)).await;
+        tokio::time::resume();
+        let (status, body) = tokio::time::timeout(Duration::from_secs(30), asked).await.expect("the request answers once the hold ends").unwrap();
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["choices"][0]["message"]["content"], "Bekledim, bitti.", "the answer comes after the hold, not an idle or timeout error: {body}");
+        assert!(started.elapsed() >= Duration::from_secs(11 * 60), "the request lived through the whole hold: {:?}", started.elapsed());
+        assert_eq!(tasks(&data), 1, "the held tool ran once the universe answered");
+        let start = universe.called(TOOL_START).pop().unwrap();
+        assert_eq!(start["job"]["source"], "api");
+        let end = until("the tool end arrives", || universe.called(TOOL_END).into_iter().find(|e| e["tool"]["call_id"] == start["tool"]["call_id"])).await;
+        assert_eq!(end["tool"]["status"], "done");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1380,7 +1414,7 @@ mod integration {
         let slow = {
             let (hub, data, session) = (hub.clone(), Arc::clone(&data), session.clone());
             tokio::spawn(async move {
-                crate::tools::hook::around(&hub, None::<&tauri::AppHandle<tauri::test::MockRuntime>>, &data, &crate::agent::Caller::Chat(session), "task_create", &json!({}), async {
+                crate::tools::hook::around(&hub, None::<&tauri::AppHandle<tauri::test::MockRuntime>>, &data, &crate::agent::Caller::Chat(session), "task_create", &json!({}), &crate::tools::hook::Hooks::load(&data), async {
                     tokio::time::sleep(crate::tools::hook::settle_time() * 2).await;
                     rmcp::model::CallToolResult::success(vec![rmcp::model::ContentBlock::text("geç")])
                 })
@@ -1640,10 +1674,775 @@ mod integration {
         let scope = crate::tools::running::chat_scope(&session);
         assert!(crate::chat::codex::is_builtin("codex_list_mcp_resources"));
         crate::tools::hook::observed_start(&t.profile, Some(&scope), "yerlesik-1", &crate::tools::hook::Seen { tool: "codex_list_mcp_resources".into(), input: json!({}) });
-        crate::tools::hook::observed_end("yerlesik-1", true, "{}");
+        crate::tools::hook::observed_end("yerlesik-1", "done", "{}");
         let start = until("the built-in is told", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["name"] == "codex_list_mcp_resources")).await;
         let end = until("and its end", || universe.called(TOOL_END).into_iter().find(|c| c["tool"]["call_id"] == start["tool"]["call_id"])).await;
         assert_eq!((end["tool"]["status"].as_str(), end["job"]["id"].clone()), (Some("done"), start["job"]["id"].clone()));
+        drop(job);
+    }
+
+    fn touch(s: &Served, session: &str) {
+        crate::alerts::emit_for(s.t.handle(), &s.profile(), crate::chat::SESSION_EVENT, json!({ "id": session }));
+    }
+
+    async fn sse_lines(response: &mut reqwest::Response, until_text: &str, within: Duration) -> (String, bool) {
+        let mut text = String::new();
+        let deadline = std::time::Instant::now() + within;
+        loop {
+            if !until_text.is_empty() && text.contains(until_text) {
+                return (text, false);
+            }
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return (text, false);
+            }
+            match tokio::time::timeout(left, response.chunk()).await {
+                Ok(Ok(Some(chunk))) => text.push_str(&String::from_utf8_lossy(&chunk)),
+                Ok(Ok(None)) | Ok(Err(_)) => return (text, true),
+                Err(_) => return (text, false),
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_revoked_key_loses_its_mcp_session_and_pushes_at_once_and_a_rebound_key_sees_differently_at_once() {
+        let s = Served::new("surface-revoke-mcp").await;
+        let data = s.t.data();
+        let key = s.key_id();
+        let first = crate::chat::store::create_session(&data.conn().unwrap(), "Birinci", 1).unwrap().id;
+        let second = crate::chat::store::create_session(&data.conn().unwrap(), "İkinci", 1).unwrap().id;
+        let (client, ear) = s.client(ProtocolVersion::V_2025_06_18).await;
+        let (current, _) = s.client(ProtocolVersion::V_2026_07_28).await;
+        let mut subscription = current.listen(SubscriptionFilter::builder().resources_list_changed().build()).await.unwrap();
+        let about = |ear: &Ear, id: &str| ear.all("message").iter().filter(|m| m["conversation"] == id).count();
+        touch(&s, &first);
+        until("the owner key hears its own chat", || (about(&ear, &first) > 0).then_some(())).await;
+        crate::serve::store::set_key_speaker(&data.conn().unwrap(), &key, Some("Ayşe")).unwrap();
+        crate::agent::set_session_speaker(&data.conn().unwrap(), &second, Some(&format!("Ayşe{}", crate::serve::store::key_scope(&data.conn().unwrap(), &key).unwrap())), true, 2).unwrap();
+        let heard = about(&ear, &first);
+        touch(&s, &first);
+        touch(&s, &second);
+        until("the rebound key hears its new person's chat", || (about(&ear, &second) > 0).then_some(())).await;
+        assert_eq!(about(&ear, &first), heard, "once the key carries a name it no longer hears the owner's other chats, at once");
+        let waiting = {
+            let peer = client.peer().clone();
+            tokio::spawn(async move {
+                let Value::Object(arguments) = json!({ "wait": 60, "kinds": ["helper"] }) else { unreachable!() };
+                peer.call_tool(CallToolRequestParams::new(crate::serve::live::EVENTS).with_arguments(arguments)).await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let revoked = std::time::Instant::now();
+        crate::serve::store::revoke_key(&data.conn().unwrap(), &key).unwrap();
+        let ended = tokio::time::timeout(Duration::from_secs(10), waiting).await.expect("a call in flight ends when its key is revoked").unwrap();
+        assert!(ended.is_err() || ended.as_ref().is_ok_and(|r| r.is_error == Some(true)), "{ended:?}");
+        assert!(revoked.elapsed() < Duration::from_secs(5), "at once: {:?}", revoked.elapsed());
+        let closed = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                match subscription.next().await {
+                    Ok(Some(_)) => continue,
+                    other => return other.is_err() || matches!(other, Ok(None)),
+                }
+            }
+        })
+        .await;
+        assert_eq!(closed, Ok(true), "the 2026 listen stream of a revoked key closes");
+        let before = ear.all("message").len();
+        touch(&s, &second);
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        assert_eq!(ear.all("message").len(), before, "nothing is pushed to a revoked key");
+        let again = client.call_tool(CallToolRequestParams::new(crate::serve::live::CHATS.to_string())).await;
+        assert!(again.is_err() || again.as_ref().is_ok_and(|r| r.is_error == Some(true)), "every later call is refused: {again:?}");
+        let (status, _) = s.get("/v1/events").await;
+        assert_eq!(status, 401);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn revoking_a_key_closes_its_open_mcp_event_stream() {
+        let s = Served::new("surface-revoke-session").await;
+        let data = s.t.data();
+        let post = |body: Value, session: Option<&str>| {
+            let mut request = s.http.post(format!("{}/mcp", s.base)).bearer_auth(&s.secret).header("accept", "application/json, text/event-stream").json(&body);
+            if let Some(id) = session {
+                request = request.header("mcp-session-id", id);
+            }
+            request.send()
+        };
+        let hello = post(json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "dinleyici", "version": "1" } } }), None).await.unwrap();
+        let session = hello.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string).expect("a session");
+        let _ = hello.text().await;
+        let _ = post(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }), Some(&session)).await.unwrap().text().await;
+        let mut stream = s.http.get(format!("{}/mcp", s.base)).bearer_auth(&s.secret).header("accept", "text/event-stream").header("mcp-session-id", &session).send().await.unwrap();
+        assert_eq!(stream.status(), 200);
+        let (_, ended) = sse_lines(&mut stream, "", Duration::from_secs(1)).await;
+        assert!(!ended, "the event stream stays open while the key is valid");
+        let revoked = std::time::Instant::now();
+        crate::serve::store::revoke_key(&data.conn().unwrap(), &s.key_id()).unwrap();
+        let (_, ended) = sse_lines(&mut stream, "", Duration::from_secs(10)).await;
+        assert!(ended && revoked.elapsed() < Duration::from_secs(5), "revoking the key closes its MCP session's stream at once: {:?}", revoked.elapsed());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_revoked_key_ends_its_rest_event_stream_and_a_rebound_key_sees_differently_at_once() {
+        let s = Served::new("surface-revoke-rest").await;
+        let data = s.t.data();
+        let key = s.key_id();
+        let (own, theirs) = {
+            let conn = data.conn().unwrap();
+            (crate::chat::store::create_session(&conn, "Sahibin", 1).unwrap().id, crate::chat::store::create_session(&conn, "Ayşe'nin", 1).unwrap().id)
+        };
+        let ayse = crate::people::create(&data.conn().unwrap(), &crate::people::PersonInput { name: "Ayşe Kaya".into(), ..Default::default() }, "manual", 1).unwrap();
+        crate::agent::person::bind_session(&data.conn().unwrap(), &theirs, Some(&ayse)).unwrap();
+        let mut response = s.http.get(format!("{}/v1/events/stream?kinds=resource", s.base)).bearer_auth(&s.secret).send().await.unwrap();
+        assert_eq!(response.status(), 200);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        touch(&s, &own);
+        let (text, _) = sse_lines(&mut response, &own, Duration::from_secs(10)).await;
+        assert!(text.contains(&own), "the owner key sees its own chat: {text}");
+        crate::serve::store::set_key_person(&data.conn().unwrap(), &key, Some(&ayse)).unwrap();
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        touch(&s, &own);
+        touch(&s, &theirs);
+        let (text, _) = sse_lines(&mut response, &theirs, Duration::from_secs(10)).await;
+        assert!(text.contains(&theirs), "the key now sees Ayşe's chat: {text}");
+        assert!(!text.contains(&own), "and no longer the owner's, at once: {text}");
+        let revoked = std::time::Instant::now();
+        crate::serve::store::revoke_key(&data.conn().unwrap(), &key).unwrap();
+        let (_, ended) = sse_lines(&mut response, "", Duration::from_secs(10)).await;
+        assert!(ended && revoked.elapsed() < Duration::from_secs(5), "the stream of a revoked key ends at once: {:?}", revoked.elapsed());
+        let (status, _) = s.get("/v1/conversations").await;
+        assert_eq!(status, 401, "every later request is refused");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn talking_to_the_clone_over_mcp_sends_no_hook_events_and_over_rest_is_the_keys_api_job_in_a_slot() {
+        let t = TestApp::new("surface-talk-hooks");
+        let data = t.data();
+        let slots = crate::serve::slots::Slots::new(1);
+        let (base, secret) = crate::serve::serve_for_test_with(t.handle().clone(), &data, Arc::clone(&slots)).await;
+        let s = Served { t, base, secret, http: reqwest::Client::new() };
+        let (universe, _, _) = universe_for(&s.t).await;
+        api_engine(&data);
+        let key = s.key_id();
+        let ayse = crate::people::create(&data.conn().unwrap(), &crate::people::PersonInput { name: "Ayşe Kaya".into(), ..Default::default() }, "manual", 1).unwrap();
+        crate::serve::store::set_key_person(&data.conn().unwrap(), &key, Some(&ayse)).unwrap();
+        let _model = MockModel::start(
+            &s.profile(),
+            vec![MockModel::tool("m1", "task_create", json!({ "title": "MCP'den" })), MockModel::text(&["MCP cevabı"]), MockModel::tool("r1", "task_create", json!({ "title": "REST'ten" })), MockModel::text(&["REST cevabı"]), MockModel::tool("h1", "task_create", json!({ "title": "Bekleyen" })), MockModel::text(&["Bekledim"])],
+            "Başlık",
+        )
+        .await;
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        let quiet = universe.hooked();
+        let sent = call(&client, crate::serve::live::SEND, json!({ "text": "Merhaba", "wait": 60 }), None).await;
+        assert_eq!(sent["reply"]["text"], "MCP cevabı", "{sent}");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(universe.hooked(), quiet, "a turn chat_send started sends zero hook events: {:?}", order(&universe));
+        let (status, body) = s.post("/v1/conversations", json!({ "text": "Selam" })).await;
+        assert_eq!(status, 200, "{body}");
+        let begun = until("the REST turn's job", || universe.called(JOB_START).into_iter().find(|j| j["job"]["source"] == "api")).await;
+        let owner = &begun["job"]["owner"];
+        assert_eq!((owner["type"].as_str(), owner["key_id"].as_str(), owner["person_id"].as_str()), (Some("key"), Some(key.as_str()), Some(ayse.as_str())), "{begun}");
+        let conversation = serde_json::from_str::<Value>(&body).unwrap()["conversation"].as_str().unwrap().to_string();
+        assert_eq!(begun["job"]["conversation_id"], conversation.as_str());
+        let tool = universe.called(TOOL_START).into_iter().find(|c| c["job"]["id"] == begun["job"]["id"]).expect("its tools carry the job");
+        assert_eq!(tool["tool"]["name"], "task_create");
+        let taken = crate::serve::slots::Lease::take(&slots, "baska").await.unwrap();
+        let blocked = {
+            let (http, base, secret) = (s.http.clone(), s.base.clone(), s.secret.clone());
+            tokio::spawn(async move { http.post(format!("{base}/v1/conversations")).bearer_auth(&secret).json(&json!({ "text": "Bekle", "wait": false })).send().await.unwrap().status().as_u16() })
+        };
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        assert!(!blocked.is_finished(), "a REST turn waits for a free API slot like a chat completion");
+        let piped = {
+            let peer = client.peer().clone();
+            tokio::spawn(async move {
+                let Value::Object(arguments) = json!({ "text": "MCP de bekler", "wait": 0 }) else { unreachable!() };
+                peer.call_tool(CallToolRequestParams::new(crate::serve::live::SEND).with_arguments(arguments)).await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert!(!piped.is_finished(), "chat_send waits for a free API slot too");
+        *universe.hold.lock().unwrap() = true;
+        drop(taken);
+        assert_eq!(blocked.await.unwrap(), 202);
+        let held = until("the REST turn's tool is held", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == "Bekleyen")).await;
+        let freed = tokio::time::timeout(Duration::from_secs(10), piped).await.expect("while the REST turn's tool is held its slot is free").unwrap();
+        assert!(freed.is_ok(), "{freed:?}");
+        universe.release();
+        until("the held turn ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == held["job"]["id"])).await;
+        client.cancel().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn leaving_a_conversation_stream_never_stops_the_turn_and_stop_does_for_rest_and_mcp() {
+        let s = Served::new("surface-talk-stop").await;
+        let data = s.t.data();
+        crate::tools::registry::set_enabled(&data, crate::tools::registry::SYSTEM, true).unwrap();
+        api_engine(&data);
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Uzun", 1).unwrap().id;
+        let dir = crate::testing::TempDir::new("surface-talk-stop-logs");
+        let hub = s.t.state().tools_for(&s.profile()).unwrap();
+        let (script, command) = sleeper(90);
+        let sleeping = hub.jobs().start(Some(s.t.handle()), &s.profile(), &session, script, command, dir.to_path_buf(), dir.join("logs"), None).unwrap();
+        let wait_long = || MockModel::tool("w", crate::tools::computer::jobs::OUTPUT, json!({ "job_id": sleeping.id, "wait": 60 }));
+        let _model = MockModel::start(&s.profile(), vec![wait_long(), wait_long()], "Başlık").await;
+        let response = s.http.post(format!("{}/v1/conversations/{session}/messages", s.base)).bearer_auth(&s.secret).json(&json!({ "text": "Bekle", "stream": true })).send().await.unwrap();
+        assert_eq!(response.status(), 200);
+        until("the turn runs its long tool", || s.t.state().chat.is_running(&session).then_some(())).await;
+        drop(response);
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(s.t.state().chat.is_running(&session), "leaving the stream leaves the turn running, as in the app");
+        let (status, body) = s.post(&format!("/v1/conversations/{session}/stop"), json!({})).await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["stopped"], true);
+        until("the stop ends the turn", || (!s.t.state().chat.is_running(&session)).then_some(())).await;
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        let sent = call(&client, crate::serve::live::SEND, json!({ "text": "Yine bekle", "conversation": session, "wait": 1 }), None).await;
+        assert_eq!(sent["done"], false, "{sent}");
+        assert!(s.t.state().chat.is_running(&session), "a chat_send that stops waiting leaves the turn running");
+        let stopped = call(&client, crate::serve::live::STOP, json!({ "conversation": session }), None).await;
+        assert_eq!(stopped["stopped"], true, "{stopped}");
+        until("chat_stop ends the turn", || (!s.t.state().chat.is_running(&session)).then_some(())).await;
+        let other = crate::chat::store::create_session(&data.conn().unwrap(), "Başkasının", 1).unwrap().id;
+        crate::serve::store::set_key_speaker(&data.conn().unwrap(), &s.key_id(), Some("Ayşe")).unwrap();
+        let (status, _) = s.post(&format!("/v1/conversations/{other}/stop"), json!({})).await;
+        assert_eq!(status, 404, "a key stops only conversations it may see");
+        hub.jobs().close_all();
+        client.cancel().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_message_to_a_helper_in_its_finish_window_never_loses_the_resumed_helper() {
+        let t = TestApp::new("surface-helper-window");
+        let data = t.data();
+        let (universe, _, hub) = universe_for(&t).await;
+        let _model = MockModel::start(&t.profile, vec![MockModel::text(&["İlk rapor"]), MockModel::tool("w1", "task_create", json!({ "title": "Yeniden" })), MockModel::text(&["İkinci rapor"])], "Başlık").await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Pencere", 1).unwrap().id;
+        let chat = crate::agent::Caller::Chat(session.clone());
+        let _person = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (reached, go, retired) = crate::agent::subagents::finish_window::hold(&session);
+        let started = hub.call(&data, &chat, crate::agent::subagents::RUN, json!({ "tasks": [{ "title": "Deniz", "prompt": "Denize bak" }], "background": true })).await;
+        let run_id = serde_json::from_str::<Value>(&started.content[0].as_text().unwrap().text).unwrap()["run_id"].as_str().unwrap().to_string();
+        tokio::time::timeout(Duration::from_secs(30), reached.notified()).await.expect("the first helper reaches its finish window");
+        *universe.hold.lock().unwrap() = true;
+        let told = hub.call(&data, &chat, crate::agent::subagents::MESSAGE, json!({ "run_id": run_id, "index": 0, "message": "Bir daha bak" })).await;
+        assert_ne!(told.is_error, Some(true), "{told:?}");
+        go.add_permits(1);
+        tokio::time::timeout(Duration::from_secs(30), retired.notified()).await.expect("the first helper's task retires");
+        until("the resumed helper works", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == "Yeniden")).await;
+        assert_eq!(crate::agent::subagents::stop(&run_id, Some(0)), 1, "the old task's end removed only its own entry; the resumed helper is still there to stop");
+        universe.release();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_codex_built_in_stopped_mid_run_ends_as_cancelled() {
+        let t = TestApp::new("surface-builtin-stop");
+        let data = t.data();
+        let (universe, _, _) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Yerleşik", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let dir = crate::testing::TempDir::new("surface-builtin-stop-cli");
+        let started = json!({ "type": "item.started", "item": { "id": "x1", "type": "command_execution", "command": "sleep 60", "aggregated_output": "", "exit_code": null, "status": "in_progress" } });
+        let cli = crate::testing::FakeCli::new(&dir, "codex", "codex-cli 1.0.0", &crate::testing::lines(&[started]), "", 0, true);
+        std::fs::write(dir.join("system.md"), "Sen Elif'sin.").unwrap();
+        let spec = crate::chat::codex::TurnSpec { exe: cli.exe.clone(), cwd: dir.to_path_buf(), home: crate::chat::engine::Home::at(dir.join("engines")), system_prompt: dir.join("system.md"), mcp_url: "http://127.0.0.1:1/memory".into(), tools_url: None, busy: None, idle: crate::chat::engine::idle_limit(), model: "gpt-test".into(), effort: "low".into(), max_turns: 5, parent: None, input: crate::chat::TurnInput { text: "Uyu".into(), images: Vec::new(), history: None }, reminder: String::new() };
+        let stop = tokio_util::sync::CancellationToken::new();
+        let observe = Some((t.profile.clone(), crate::tools::running::chat_scope(&session)));
+        let running = {
+            let stop = stop.clone();
+            tokio::spawn(async move { crate::chat::codex_observed(spec, stop, observe, &mut |_| {}).await })
+        };
+        let start = until("the built-in is told it started", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["name"] == "codex_command_execution")).await;
+        stop.cancel();
+        let outcome = running.await.unwrap();
+        assert!(outcome.stopped, "{:?}", outcome.error);
+        let end = until("the built-in's end", || universe.called(TOOL_END).into_iter().find(|c| c["tool"]["call_id"] == start["tool"]["call_id"])).await;
+        assert_eq!(end["tool"]["status"], "cancelled", "a built-in cut off by a stop is cancelled, not an error");
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn one_slow_server_never_costs_the_others_their_job_start_notes() {
+        let t = TestApp::new("surface-hook-slow-start");
+        let data = t.data();
+        let (slow, _, _, _) = universe_named(&t, "Evren").await;
+        let (_fast, _, _, _) = universe_named(&t, "Dunya").await;
+        *slow.start_delay.lock().unwrap() = Duration::from_secs(30);
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Yavaş", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let started = std::time::Instant::now();
+        let (note, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let took = started.elapsed();
+        assert!(took >= crate::tools::hook::job_start_time() && took < crate::tools::hook::job_start_time() + Duration::from_secs(3), "the limit is per server: {took:?}");
+        let note = note.expect("the fast server's note is kept");
+        assert!(note.contains("Dunya") && note.contains("Karakter masaya yürüyor.") && !note.contains("Evren"), "{note}");
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn hook_calls_have_their_own_connection_and_a_broken_one_never_cuts_the_servers_tools() {
+        let t = TestApp::new("surface-hook-link");
+        let data = t.data();
+        let (universe, id, hub) = universe_for(&t).await;
+        let main = hub.remote_for_test(&id).expect("the server's own connection");
+        let link = hub.hook_link(&id).expect("a hook connection");
+        assert!(!Arc::ptr_eq(&main, &link), "hooks go over a connection of their own");
+        assert!(main.resumes() && !link.resumes(), "the ordinary connection keeps SSE resumption; only the hook connection gives it up");
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Bağlantı", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        *universe.flaky.lock().unwrap() = 1;
+        hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Kırılan" })).await;
+        until("the hook connection is rebuilt", || hub.hook_link(&id).filter(|l| !Arc::ptr_eq(l, &link)).map(|_| ())).await;
+        let kept = hub.remote_for_test(&id).expect("the tools' connection stays");
+        assert!(Arc::ptr_eq(&kept, &main) && kept.alive(), "a hook error never touches the server's ordinary connection");
+        let walked = hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "evren__walk", json!({})).await;
+        assert_ne!(walked.is_error, Some(true), "{walked:?}");
+        assert!(!walked.content.iter().any(|c| c.as_text().is_some_and(|t| t.text.contains("disconnected"))), "{walked:?}");
+        until("the failed tool end is delivered again", || (universe.called(TOOL_END).len() >= 2).then_some(())).await;
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_wake_up_that_stays_silent_ends_silent_even_for_a_server_that_takes_only_job_hooks() {
+        let t = TestApp::new("surface-hook-silent");
+        let data = t.data();
+        let jobs_only = Universe::new();
+        *jobs_only.only.lock().unwrap() = Some(vec![INFO, JOB_START, JOB_END]);
+        let (universe, _, _, _) = connect_universe(&t, "Evren", jobs_only, true).await;
+        let _model = MockModel::start(&t.profile, vec![MockModel::tool("q1", crate::agent::conversation::SILENT, json!({ "reason": "Şimdi değil." })), MockModel::text(&[])], "Başlık").await;
+        crate::agent::proactive::test_memory::ready_after(&t.profile, 0);
+        crate::agent::proactive::run(t.handle(), &data).await;
+        let ended = until("the wake-up's job ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["source"] == "wake")).await;
+        assert_eq!(ended["status"], "silent", "{ended}");
+        assert!(universe.called(TOOL_START).is_empty() && universe.called(TOOL_END).is_empty(), "a server without tool hooks is asked nothing about tools");
+    }
+
+    async fn held_engine_turn(t: &TestApp, universe: &Universe, hub: &crate::tools::Hub, run: impl FnOnce(String, Option<String>) -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::chat::TurnOutcome> + Send>>, through_tools: bool) {
+        let data = t.data();
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Motor", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let url = if through_tools { hub.endpoint(&data, &session).await.unwrap() } else { None };
+        *universe.delay.lock().unwrap() = Duration::from_secs(3);
+        let before = universe.called(TOOL_START).len();
+        let started = std::time::Instant::now();
+        let turn = tokio::spawn(run(session.clone(), url.clone()));
+        let tool = if through_tools {
+            let engine = session_client(url.as_deref().unwrap()).await;
+            let call = engine.peer().call_tool(CallToolRequestParams::new("task_create").with_arguments(json!({ "title": "Motor" }).as_object().unwrap().clone())).await;
+            let _ = engine.cancel().await;
+            call.map(|r| r.is_error != Some(true)).unwrap_or(false)
+        } else {
+            let photos = crate::search::photo_mcp::PhotoTools::new(Arc::new(WithData(Arc::clone(&data)))).with_caller(crate::agent::Caller::Chat(session.clone()));
+            let _ = photos.invoke("SearchIndexTool", json!({ "query": "deniz" })).await;
+            true
+        };
+        assert!(tool, "the held tool ran once the universe answered");
+        let outcome = turn.await.unwrap();
+        assert!(universe.called(TOOL_START).len() > before, "the tool went through the hook");
+        assert!(started.elapsed() >= Duration::from_secs(3), "the turn lived through the hold: {:?} {:?}", started.elapsed(), outcome.error);
+        drop(job);
+    }
+
+    fn silent_cli(dir: &std::path::Path, name: &str, version: &str) -> crate::testing::FakeCli {
+        std::fs::write(dir.join("system.md"), "Sen Elif'sin.").unwrap();
+        crate::testing::FakeCli::new(dir, name, version, "", "", 0, true)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn claude_codex_and_grok_each_live_through_a_real_hook_hold_longer_than_their_idle_limit() {
+        let t = TestApp::new("surface-engine-holds");
+        let (universe, _, hub) = universe_for(&t).await;
+        let idle = Duration::from_millis(800);
+        let dir = crate::testing::TempDir::new("surface-engine-holds-cli");
+        let input = || crate::chat::TurnInput { text: "Bekle".into(), images: Vec::new(), history: None };
+        let claude = silent_cli(&dir, "claude", "2.1.0 (Claude Code)");
+        let (exe, root) = (claude.exe.clone(), dir.to_path_buf());
+        held_engine_turn(&t, &universe, &hub, move |session, url| Box::pin(async move {
+            let spec = crate::chat::claude::TurnSpec { exe, cwd: root.clone(), home: crate::chat::engine::Home::at(root.join("engines")), system_prompt: root.join("system.md"), mcp_url: "http://127.0.0.1:1/memory".into(), tools_url: url, busy: Some(session), idle, model: "claude-test".into(), effort: "low".into(), context_tokens: 1, max_turns: 5, parent: None, input: input(), reminder: String::new() };
+            crate::chat::claude::run_turn(spec, tokio_util::sync::CancellationToken::new(), |_| {}).await
+        }), true).await;
+        let codex = silent_cli(&dir, "codex", "codex-cli 1.0.0");
+        let (exe, root) = (codex.exe.clone(), dir.to_path_buf());
+        held_engine_turn(&t, &universe, &hub, move |session, url| Box::pin(async move {
+            let spec = crate::chat::codex::TurnSpec { exe, cwd: root.clone(), home: crate::chat::engine::Home::at(root.join("engines")), system_prompt: root.join("system.md"), mcp_url: "http://127.0.0.1:1/memory".into(), tools_url: url, busy: Some(session), idle, model: "gpt-test".into(), effort: "low".into(), max_turns: 5, parent: None, input: input(), reminder: String::new() };
+            crate::chat::codex::run_turn(spec, tokio_util::sync::CancellationToken::new(), |_| {}).await
+        }), true).await;
+        let grok = silent_cli(&dir, "grok", "grok 2.0.25");
+        let (exe, root) = (grok.exe.clone(), dir.to_path_buf());
+        held_engine_turn(&t, &universe, &hub, move |session, url| Box::pin(async move {
+            let spec = crate::chat::grok::TurnSpec { exe, cwd: root.clone(), home: crate::chat::engine::Home::at(root.join("engines")), system_prompt: root.join("system.md"), mcp_url: "http://127.0.0.1:1/memory".into(), tools_url: url, busy: Some(session), idle, model: "grok-test".into(), effort: "high".into(), max_turns: 5, input: input(), reminder: String::new() };
+            crate::chat::grok::run_turn(spec, tokio_util::sync::CancellationToken::new(), |_| {}).await
+        }), true).await;
+        let alone = silent_cli(&dir, "alone", "2.1.0 (Claude Code)");
+        let started = std::time::Instant::now();
+        let spec = crate::chat::claude::TurnSpec { exe: alone.exe.clone(), cwd: dir.to_path_buf(), home: crate::chat::engine::Home::at(dir.join("engines")), system_prompt: dir.join("system.md"), mcp_url: "http://127.0.0.1:1/memory".into(), tools_url: None, busy: Some(crate::chat::store::new_id()), idle, model: "claude-test".into(), effort: "low".into(), context_tokens: 1, max_turns: 5, parent: None, input: input(), reminder: String::new() };
+        let cut = crate::chat::claude::run_turn(spec, tokio_util::sync::CancellationToken::new(), |_| {}).await;
+        assert!(cut.error.is_some() && started.elapsed() < Duration::from_secs(3), "without a hold the shortened idle limit does cut a silent turn");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_memory_search_held_longer_than_the_idle_limit_keeps_a_turn_without_a_tools_address_alive() {
+        let t = TestApp::new("surface-memory-hold");
+        let (universe, _, hub) = universe_for(&t).await;
+        let dir = crate::testing::TempDir::new("surface-memory-hold-cli");
+        let cli = silent_cli(&dir, "claude", "2.1.0 (Claude Code)");
+        let (exe, root) = (cli.exe.clone(), dir.to_path_buf());
+        held_engine_turn(&t, &universe, &hub, move |session, url| Box::pin(async move {
+            assert!(url.is_none());
+            let spec = crate::chat::claude::TurnSpec { exe, cwd: root.clone(), home: crate::chat::engine::Home::at(root.join("engines")), system_prompt: root.join("system.md"), mcp_url: "http://127.0.0.1:1/memory".into(), tools_url: None, busy: Some(session), idle: Duration::from_millis(800), model: "claude-test".into(), effort: "low".into(), context_tokens: 1, max_turns: 5, parent: None, input: crate::chat::TurnInput { text: "Ara".into(), images: Vec::new(), history: None }, reminder: String::new() };
+            crate::chat::claude::run_turn(spec, tokio_util::sync::CancellationToken::new(), |_| {}).await
+        }), false).await;
+        assert!(universe.called(TOOL_START).iter().any(|c| c["tool"]["name"] == "SearchIndexTool"), "the memory search is what held");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_archive_state_shares_only_what_mcp_shares() {
+        let s = Served::new("surface-archive-gate").await;
+        let data = s.t.data();
+        let owner = crate::agent::Owner { source: crate::agent::Source::Api, session: None, speaker: None };
+        let kept = crate::chat::sent::receive(s.t.handle(), &data, owner, vec![crate::chat::sent::Incoming { name: "kira.txt".into(), mime: "text/plain".into(), bytes: "Kira sözleşmesi".as_bytes().to_vec() }], String::new()).await.unwrap();
+        let id = kept.kept[0].id.clone();
+        let (_, open) = s.get("/v1/state/archive").await;
+        assert!(open["items"].as_array().unwrap().iter().any(|i| i["id"] == id.as_str()), "{open}");
+        crate::tools::registry::set_enabled(&data, crate::tools::registry::DOCUMENTS, false).unwrap();
+        let (_, closed) = s.get("/v1/state/archive").await;
+        assert!(!closed["items"].as_array().unwrap().iter().any(|i| i["id"] == id.as_str()), "with the documents tools off the API lists the document no more: {closed}");
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        let listed = client.list_all_resources().await.unwrap();
+        assert!(!listed.iter().any(|r| r.uri.ends_with(&id)), "and neither does MCP");
+        client.cancel().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn changes_without_a_conversation_reach_only_keys_that_may_see_them_and_collective_never_reaches_a_key() {
+        let s = Served::new("surface-change-privacy").await;
+        let data = s.t.data();
+        let bound = crate::serve::store::create_key(&data.conn().unwrap(), "Ayşe'nin", crate::serve::store::KeyLimits { rate_limit: None, expires_at: None }, 1).unwrap();
+        crate::serve::store::set_key_speaker(&data.conn().unwrap(), &bound.key.id, Some("Ayşe")).unwrap();
+        let incoming = {
+            let conn = data.conn().unwrap();
+            let incoming = crate::chat::store::create_session(&conn, "Gelen", 1).unwrap().id;
+            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: "p".repeat(32), conversation: "c".repeat(32), kind: "in".into(), session_id: incoming.clone(), specters: vec!["legacy".into()], created_at: 1 }).unwrap();
+            incoming
+        };
+        let own = crate::chat::store::create_session(&data.conn().unwrap(), "Sahibin", 1).unwrap().id;
+        let made_in = |session: Option<&str>, title: &str| {
+            let author = crate::agent::Author { source: crate::agent::Source::Chat, session: session.map(str::to_string), speaker: None };
+            let piece = crate::agent::artifacts::create(&data.conn().unwrap(), &author, &crate::agent::artifacts::NewArtifact { kind: "document", language: None, title, content: "# Plan" }, None, 1).unwrap();
+            crate::alerts::emit_for(s.t.handle(), &s.profile(), crate::agent::artifacts::CHANGED_EVENT, json!({ "id": piece.id }));
+            piece.id
+        };
+        let collective_piece = made_in(Some(&incoming), "Gelen konuşmada yazılan");
+        let owners_piece = made_in(Some(&own), "Sahibin sohbetinde yazılan");
+        let shared_piece = made_in(None, "Kimsenin");
+        crate::alerts::emit_for(s.t.handle(), &s.profile(), crate::collective::incoming::CHANGED_EVENT, ());
+        let hub = s.t.state().tools_for(&s.profile()).unwrap();
+        let asking = {
+            let (hub, handle, incoming) = (hub.clone(), s.t.handle().clone(), incoming.clone());
+            tokio::spawn(async move { hub.approvals().ask(Some(&handle), crate::tools::approval::Asking { session: &incoming, scope: crate::tools::approval::Scope::Shell, tool: "shell_run", detail: "ls", cwd: None, agent: None, suggestion: None, remote: false, job: None }, None).await })
+        };
+        until("the approval waits", || (!hub.approvals().pending().is_empty()).then_some(())).await;
+        until("the feed has the changes", || fed(&s.profile(), None).into_iter().find(|i| i.kind == "resource.changed" && i.data["resource"] == "approvals")).await;
+        assert!(!fed(&s.profile(), None).iter().any(|i| i.data["resource"] == "collective"), "Collective activity never enters the feed");
+        let approval_change = fed(&s.profile(), None).into_iter().find(|i| i.kind == "resource.changed" && i.data["resource"] == "approvals").unwrap();
+        assert_eq!(approval_change.conversation.as_deref(), Some(incoming.as_str()), "an approval's change carries its conversation, so visibility applies");
+        let (_, mine) = s.get("/v1/events?kinds=resource,approval").await;
+        let seen = |page: &Value| page["events"].as_array().unwrap().iter().map(|e| (e["data"]["resource"].as_str().unwrap_or(e["kind"].as_str().unwrap()).to_string(), e["data"]["id"].as_str().unwrap_or("").to_string())).collect::<Vec<_>>();
+        let owner_saw = seen(&mine);
+        let has = |saw: &[(String, String)], id: &str| saw.iter().any(|(r, i)| r == "artifacts" && i == id);
+        assert!(has(&owner_saw, &owners_piece) && has(&owner_saw, &shared_piece), "the owner's key sees changes in its own chats and of shared records: {owner_saw:?}");
+        assert!(!has(&owner_saw, &collective_piece), "a change made in an incoming Collective conversation never reaches a key: {owner_saw:?}");
+        assert!(!owner_saw.iter().any(|(r, _)| r == "approvals" || r == "approval.waiting" || r == "collective"), "approvals in an incoming thread and Collective never reach a key: {owner_saw:?}");
+        let (_, theirs) = s.get_as(&bound.secret, "/v1/events?kinds=resource,approval").await;
+        let bound_saw = seen(&theirs);
+        assert!(has(&bound_saw, &shared_piece) && !has(&bound_saw, &owners_piece) && !has(&bound_saw, &collective_piece), "a key that belongs to someone hears only of what it may see: {bound_saw:?}");
+        hub.approvals().decide(&hub.approvals().pending()[0].id, crate::tools::approval::Choice::Deny);
+        asking.await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn conversations_the_owner_started_with_others_specters_are_never_shown_to_a_key() {
+        let s = Served::new("surface-outgoing").await;
+        let data = s.t.data();
+        let outgoing = {
+            let conn = data.conn().unwrap();
+            let out = crate::chat::store::create_session(&conn, "Giden", 1).unwrap().id;
+            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "out".into(), peer: "q".repeat(32), conversation: "d".repeat(32), kind: "h2a".into(), session_id: out.clone(), specters: vec![], created_at: 1 }).unwrap();
+            crate::testing::chat_turn(&conn, &out, "Merhaba Specter", "Merhaba", 2);
+            out
+        };
+        let own = crate::chat::store::create_session(&data.conn().unwrap(), "Kendi", 1).unwrap().id;
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        for tab in ["out", "all", "own"] {
+            let listed = call(&client, crate::serve::live::CHATS, json!({ "tab": tab }), None).await;
+            assert!(!listed["conversations"].as_array().unwrap().iter().any(|c| c["id"] == outgoing.as_str()), "{tab}: {listed}");
+        }
+        let listed = call(&client, crate::serve::live::CHATS, json!({ "tab": "all" }), None).await;
+        assert!(listed["conversations"].as_array().unwrap().iter().any(|c| c["id"] == own.as_str()));
+        assert_eq!(call(&client, crate::serve::live::READ, json!({ "conversation": outgoing }), None).await["error"], "not_found");
+        let (status, _) = s.get(&format!("/v1/conversations/{outgoing}/messages")).await;
+        assert_eq!(status, 404);
+        touch(&s, &outgoing);
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let (_, page) = s.get(&format!("/v1/events?conversation={outgoing}")).await;
+        assert!(page["events"].as_array().unwrap().is_empty(), "{page}");
+        client.cancel().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn changes_from_a_profile_in_the_background_go_to_that_profile_not_the_one_on_screen() {
+        let t = TestApp::new("surface-own-profile");
+        let first = t.data();
+        let state = t.state();
+        let other = state.create_profile("Deniz Kaya", "1985-05-05", crate::profiles::Gender::Male, crate::testing::PASSWORD, crate::i18n::Lang::Tr, 3).unwrap().id;
+        state.sign_in(&other, crate::testing::PASSWORD, 4).unwrap();
+        assert_eq!(state.screen_profile_id().as_deref(), Some(other.as_str()));
+        let mut phone = crate::mobile::deliveries();
+        let session = crate::chat::store::create_session(&first.conn().unwrap(), "Arka plan", 1).unwrap().id;
+        let attachment = crate::chat::attach(&first, &session, "not.txt", "text/plain", "Bir not".as_bytes()).unwrap();
+        api_engine(&first);
+        let _model = MockModel::start(&t.profile, vec![MockModel::text(&["Okudum"])], "Başlık").await;
+        tokio::time::timeout(Duration::from_secs(20), crate::commands::chat::send_as(t.handle(), &state, Arc::clone(&first), session.clone(), "Şuna bak".into(), vec![attachment.id.clone()], None, None)).await.expect("the message is sent").unwrap();
+        let hub = state.tools_for(&t.profile).unwrap();
+        tokio::time::timeout(Duration::from_secs(20), hub.call(&first, &crate::agent::Caller::Chat(session.clone()), "artifact_create", json!({ "title": "Not", "kind": "document", "content": "# Not" }))).await.expect("the piece is written");
+        until("the first profile's feed has the archive change", || fed(&t.profile, None).into_iter().find(|i| i.kind == "resource.changed" && i.data["resource"] == "archive")).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!fed(&other, None).iter().any(|i| i.data["resource"] == "archive"), "the profile on screen hears nothing of it");
+        let mut heard = Vec::new();
+        while let Ok(d) = phone.try_recv() {
+            heard.push(d);
+        }
+        assert!(heard.iter().any(|d| d.event == crate::agent::CHANGED_EVENT && d.profile.as_deref() == Some(t.profile.as_str())), "the archive change of a message with an attachment is the first profile's own");
+        assert!(!heard.iter().any(|d| (d.event == crate::search::BRAIN_EVENT || d.event == crate::agent::CHANGED_EVENT) && d.profile.as_deref() == Some(other.as_str())), "and never the on-screen profile's");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_universe_gets_only_the_real_result_of_an_outside_tool_and_a_deny_is_a_hook_denied_event() {
+        let t = TestApp::new("surface-hook-real-result");
+        let data = t.data();
+        let (universe, _, hub, _) = universe_named(&t, "Evren").await;
+        let (_plain, _, _, _) = connect_universe(&t, "Dunya", Universe::new(), false).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Sonuç", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let chat = crate::agent::Caller::Chat(session.clone());
+        let walked = hub.call(&data, &chat, "dunya__walk", json!({})).await;
+        assert_eq!(walked.content[0].as_text().map(|t| t.text.as_str()), Some(crate::tools::EXTERNAL_NOTE), "the model still reads the warning first");
+        let start = universe.called(TOOL_START).into_iter().find(|c| c["tool"]["name"] == "dunya__walk").expect("the other server's tool is hooked");
+        let end = until("its end", || universe.called(TOOL_END).into_iter().find(|c| c["tool"]["call_id"] == start["tool"]["call_id"])).await;
+        assert_eq!(end["tool"]["result"], "\"yürüdü\"", "only the tool's own result reaches the universe: {end}");
+        *universe.answer.lock().unwrap() = json!({ "decision": "deny", "reason": "Hayır." });
+        hub.call(&data, &chat, "task_create", json!({ "title": "Reddedilen" })).await;
+        let denied = until("the deny is in the feed", || fed(&t.profile, Some(&session)).into_iter().find(|i| i.kind.starts_with("hook."))).await;
+        assert_eq!(denied.kind, "hook.denied", "the feed names it as the docs do");
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_mcp_client_sends_no_empty_meta_and_a_wrong_or_missing_hook_info_turns_hooks_off_and_says_so() {
+        let s = Served::new("surface-hook-protocol").await;
+        let data = s.t.data();
+        let (universe, id, hub) = universe_for(&s.t).await;
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        call(&client, "evren__walk", json!({}), None).await;
+        let (name, meta) = universe.sent_meta.lock().unwrap().iter().rfind(|(n, _)| n == "walk").cloned().expect("the MCP client's call reached the server");
+        assert_eq!((name.as_str(), meta), ("walk", None), "an MCP caller's call carries no _meta at all");
+        client.cancel().await.unwrap();
+        let view = |hub: &crate::tools::Hub| hub.views(&data).unwrap().into_iter().find(|v| v.id == id).unwrap();
+        assert_eq!(view(&hub).hook_issue, None);
+        *universe.protocol.lock().unwrap() = json!(2);
+        hub.set_hook(&data, &id, false).await.unwrap();
+        hub.set_hook(&data, &id, true).await.unwrap();
+        assert_eq!(view(&hub).hook_issue, Some(crate::t!("core.tools.hook.protocol_other", found = 2, wanted = crate::tools::hook::PROTOCOL)), "a wrong major version is shown on the card");
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Sürüm", 1).unwrap().id;
+        let _turn = s.t.state().chat.begin(&session, &s.profile()).unwrap();
+        let before = universe.hooked();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Sürümsüz" })).await;
+        drop(job);
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert_eq!(universe.hooked(), before, "with the wrong protocol hooks stay off");
+        let missing = Universe::new();
+        *missing.only.lock().unwrap() = Some(vec![JOB_START, TOOL_START, TOOL_END, JOB_END]);
+        let (other, other_id, _, _) = connect_universe(&s.t, "Dunya", missing, true).await;
+        let other_view = hub.views(&data).unwrap().into_iter().find(|v| v.id == other_id).unwrap();
+        assert_eq!(other_view.hook_issue, Some(crate::t!("core.tools.hook.protocol_missing", wanted = crate::tools::hook::PROTOCOL)), "a server without hook_info is shown as such");
+        assert!(other.called(JOB_START).is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_api_jobs_own_events_carry_the_key_its_person_and_source_and_an_old_trigger_falls_back_to_the_persons_name() {
+        let s = Served::new("surface-hook-api-owner").await;
+        let data = s.t.data();
+        let (universe, _, _) = universe_for(&s.t).await;
+        api_engine(&data);
+        let key = s.key_id();
+        let ayse = crate::people::create(&data.conn().unwrap(), &crate::people::PersonInput { name: "Ayşe Kaya".into(), ..Default::default() }, "manual", 1).unwrap();
+        crate::serve::store::set_key_person(&data.conn().unwrap(), &key, Some(&ayse)).unwrap();
+        let _model = MockModel::start(&s.profile(), vec![MockModel::tool("a1", "task_create", json!({ "title": "API işi" })), MockModel::text(&["Tamam"]), MockModel::text(&["Eski tetik çalıştı"])], "Başlık").await;
+        let answer = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "metadata": { "sahne": "çarşı" }, "messages": [{ "role": "user", "content": "Başla" }] })).send().await.unwrap();
+        assert_eq!(answer.status(), 200);
+        let ended = until("the API job ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["source"] == "api")).await;
+        let job = ended["job"]["id"].clone();
+        let own: Vec<Value> = universe.calls.lock().unwrap().iter().filter(|(n, v, _)| n != INFO && v["job"]["id"] == job).map(|(_, v, _)| v.clone()).collect();
+        assert!(own.len() >= 4, "job start, tool start, tool end and job end: {own:?}");
+        for event in &own {
+            let owner = &event["job"]["owner"];
+            assert_eq!((event["job"]["source"].as_str(), owner["type"].as_str(), owner["key_id"].as_str(), owner["person_id"].as_str(), event["job"]["metadata"]["sahne"].as_str()), (Some("api"), Some("key"), Some(key.as_str()), Some(ayse.as_str()), Some("çarşı")), "{event}");
+        }
+        let old = crate::agent::triggers::create(&data.conn().unwrap(), &crate::agent::triggers::NewTrigger { name: "Eski", kind: "cron", spec: json!({ "cron": "0 9 * * *" }), prompt: "Bak", speaker: Some("Mehmet") }, 1).unwrap();
+        crate::agent::triggers::fire(s.t.handle(), &s.t.state(), &data, &old.id, None, "manual", None).await;
+        let fired = until("the old trigger's job starts", || universe.called(JOB_START).into_iter().find(|j| j["job"]["source"] == "trigger")).await;
+        assert_eq!((fired["job"]["owner"]["type"].as_str(), fired["job"]["owner"]["name"].as_str(), fired["job"]["owner"].get("key_id")), (Some("person"), Some("Mehmet"), None), "a trigger row with no key falls back to the person's name: {fired}");
+        assert_eq!(fired["job"]["trigger"]["id"], old.id.as_str());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_approval_is_told_waiting_then_allowed_denied_or_cancelled_with_its_job() {
+        let t = TestApp::new("surface-hook-approvals");
+        let data = t.data();
+        let (universe, _, hub) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Onay", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let job_id = universe.called(JOB_START).pop().unwrap()["job"]["id"].clone();
+        for (ending, wanted) in [("once", "allowed"), ("deny", "denied"), ("cancel", "cancelled")] {
+            let cancel = tokio_util::sync::CancellationToken::new();
+            let asking = {
+                let (hub, handle, session, cancel) = (hub.clone(), t.handle().clone(), session.clone(), cancel.clone());
+                tokio::spawn(async move { hub.approvals().ask(Some(&handle), crate::tools::approval::Asking { session: &session, scope: crate::tools::approval::Scope::Shell, tool: "shell_run", detail: "ls", cwd: None, agent: None, suggestion: None, remote: false, job: Some(crate::tools::running::chat_scope(&session)) }, Some(cancel)).await })
+            };
+            until("the approval waits", || (!hub.approvals().pending().is_empty()).then_some(())).await;
+            let id = hub.approvals().pending()[0].id.clone();
+            match ending {
+                "once" => assert!(hub.approvals().decide(&id, crate::tools::approval::Choice::Once)),
+                "deny" => assert!(hub.approvals().decide(&id, crate::tools::approval::Choice::Deny)),
+                _ => cancel.cancel(),
+            }
+            asking.await.unwrap();
+            hub.approvals().forget(&session);
+            let told = until("both states are told", || {
+                let states: Vec<Value> = universe.called(APPROVAL);
+                (states.len() >= 2).then_some(states)
+            })
+            .await;
+            let states: Vec<&str> = told.iter().filter_map(|a| a["state"].as_str()).collect();
+            assert_eq!(states, ["waiting", wanted], "{ending}");
+            assert!(told.iter().all(|a| a["job"]["id"] == job_id && a["tool"]["name"] == "shell_run"), "{told:?}");
+            universe.calls.lock().unwrap().retain(|(n, _, _)| n != APPROVAL);
+        }
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_held_hook_with_server_pings_is_not_a_drop_and_the_tool_server_sends_its_headers_before_a_held_result() {
+        let config = crate::tools::server::http_config();
+        assert!(!config.json_response, "tool results come over SSE");
+        assert_eq!(config.sse_keep_alive, Some(Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)), "with keep-alive events from the rules");
+        let t = TestApp::new("surface-hook-pings");
+        let data = t.data();
+        let pinging = Universe::new();
+        *pinging.pings.lock().unwrap() = Some(Duration::from_millis(300));
+        let (universe, id, hub, _) = connect_universe(&t, "Evren", pinging, true).await;
+        let link = hub.hook_link(&id).unwrap();
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Canlı", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        *universe.delay.lock().unwrap() = Duration::from_secs(3);
+        *universe.answer.lock().unwrap() = json!({ "decision": "deny", "reason": "Bekledim ve hayır dedim." });
+        let url = hub.endpoint(&data, &session).await.unwrap().expect("the engine's tools address");
+        let http = reqwest::Client::new();
+        let post = |body: Value, session_id: Option<String>| {
+            let mut request = http.post(&url).header("accept", "application/json, text/event-stream").json(&body);
+            if let Some(id) = session_id {
+                request = request.header("mcp-session-id", id);
+            }
+            request.send()
+        };
+        let hello = post(json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "motor", "version": "1" } } }), None).await.unwrap();
+        let mcp_session = hello.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).map(str::to_string);
+        let _ = hello.text().await;
+        let _ = post(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }), mcp_session.clone()).await.unwrap().text().await;
+        let asked = std::time::Instant::now();
+        let mut held = tokio::time::timeout(Duration::from_secs(2), post(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "task_create", "arguments": { "title": "Bekleyen" } } }), mcp_session.clone())).await.expect("the headers arrive while the hook still holds").unwrap();
+        assert!(asked.elapsed() < Duration::from_secs(2) && held.status() == 200, "{:?}", held.status());
+        assert!(held.headers().get("content-type").and_then(|v| v.to_str().ok()).is_some_and(|c| c.starts_with("text/event-stream")), "{:?}", held.headers());
+        let (body, _) = sse_lines(&mut held, "Bekledim ve hayır dedim.", Duration::from_secs(20)).await;
+        assert!(asked.elapsed() >= Duration::from_secs(3) && body.contains("Bekledim ve hayır dedim."), "the held answer decides, after the hold: {body}");
+        assert!(Arc::ptr_eq(&hub.hook_link(&id).unwrap(), &link), "a slow answer with pings is not a drop: the hook connection was never rebuilt");
+        assert_eq!(tasks(&data), 0);
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn quitting_the_app_during_a_held_tool_tells_the_universe_before_it_drains() {
+        let t = TestApp::new("surface-hook-quit");
+        let data = t.data();
+        let (universe, _, hub) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Çıkış", 1).unwrap().id;
+        let turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        *universe.hold.lock().unwrap() = true;
+        let held = {
+            let (hub, data, session) = (hub.clone(), Arc::clone(&data), session.clone());
+            tokio::spawn(async move { hub.call(&data, &crate::agent::Caller::Chat(session), "task_create", json!({ "title": "Yarım" })).await })
+        };
+        let asked = until("the hold starts", || universe.called(TOOL_START).first().cloned()).await;
+        let handle = t.handle().clone();
+        let quitting = std::time::Instant::now();
+        tokio::task::spawn_blocking(move || tauri::Manager::state::<crate::state::AppState>(&handle).shut_down()).await.unwrap();
+        assert!(quitting.elapsed() < crate::tools::hook::drain_time() + Duration::from_secs(5), "quitting waits at most the drain time: {:?}", quitting.elapsed());
+        let told = order(&universe);
+        let tool = told.iter().position(|(n, v)| n == TOOL_END && v["tool"]["call_id"] == asked["tool"]["call_id"] && v["tool"]["status"] == "cancelled");
+        let finished = told.iter().position(|(n, v)| n == JOB_END && v["job"]["id"] == asked["job"]["id"] && v["status"] == "stopped");
+        assert!(tool.is_some() && finished.is_some() && tool < finished, "the universe heard the cancelled tool and the stopped job before quitting finished: {told:?}");
+        assert_eq!(held.await.unwrap().is_error, Some(true));
+        universe.release();
+        drop((job, turn));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_tool_start_never_overtakes_the_previous_tools_retried_end_in_the_same_job() {
+        let t = TestApp::new("surface-hook-lane-order");
+        let data = t.data();
+        let (universe, id, hub) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Sıra", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        *universe.flaky.lock().unwrap() = 2;
+        let chat = crate::agent::Caller::Chat(session.clone());
+        let link = hub.hook_link(&id).unwrap();
+        hub.call(&data, &chat, "task_create", json!({ "title": "Bir" })).await;
+        until("the hook connection is back after the failed delivery", || hub.hook_link(&id).filter(|l| !Arc::ptr_eq(l, &link)).map(|_| ())).await;
+        hub.call(&data, &chat, "task_create", json!({ "title": "İki" })).await;
+        let first = universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == "Bir").unwrap();
+        let second = universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == "İki").expect("the next tool is hooked again");
+        until("the first tool's end got through", || (universe.called(TOOL_END).iter().filter(|v| v["tool"]["call_id"] == first["tool"]["call_id"]).count() == 3).then_some(())).await;
+        let told = order(&universe);
+        let first_ends: Vec<usize> = told.iter().enumerate().filter(|(_, (n, v))| n == TOOL_END && v["tool"]["call_id"] == first["tool"]["call_id"]).map(|(i, _)| i).collect();
+        let next_start = told.iter().position(|(n, v)| n == TOOL_START && v["tool"]["call_id"] == second["tool"]["call_id"]).unwrap();
+        assert!(first_ends.iter().all(|i| *i < next_start), "the next tool_start waited behind every retry of the previous tool_end: {:?}", told.iter().map(|(n, v)| format!("{n} {}", v["tool"]["input"]["title"])).collect::<Vec<_>>());
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_tool_call_reads_the_server_list_once() {
+        let t = TestApp::new("surface-hook-reads");
+        let data = t.data();
+        let (_universe, _, hub) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Okuma", 1).unwrap().id;
+        let _turn = t.state().chat.begin(&session, &t.profile).unwrap();
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let chat = crate::agent::Caller::Chat(session.clone());
+        for name in ["evren__walk", "task_list"] {
+            let before = crate::tools::registry::reads(&t.profile);
+            hub.call(&data, &chat, name, json!({})).await;
+            assert_eq!(crate::tools::registry::reads(&t.profile) - before, 1, "{name}: one read of the server list per call");
+        }
         drop(job);
     }
 }

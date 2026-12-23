@@ -18,7 +18,8 @@ pub const APPROVALS: &str = "approvals_list";
 pub const QUESTIONS: &str = "questions_list";
 pub const ANSWER: &str = "question_answer";
 pub const PROACTIVE: &str = "proactive_status";
-pub const NAMES: [&str; 8] = [EVENTS, CHATS, READ, SEND, APPROVALS, QUESTIONS, ANSWER, PROACTIVE];
+pub const STOP: &str = "chat_stop";
+pub const NAMES: [&str; 9] = [EVENTS, CHATS, READ, SEND, STOP, APPROVALS, QUESTIONS, ANSWER, PROACTIVE];
 
 pub const BASE: &str = "blackshard://";
 pub const CHAT_URI: &str = "blackshard://chat/";
@@ -90,6 +91,9 @@ pub fn tools() -> Vec<Tool> {
         )
         .with_title(crate::t!("core.serve.live.send"))
         .with_annotations(annotations(false)),
+        Tool::new(STOP, crate::t!("ai.mcp.live.stop"), schema(json!({ "type": "object", "properties": { "conversation": { "type": "string" } }, "required": ["conversation"] })))
+            .with_title(crate::t!("core.serve.live.stop"))
+            .with_annotations(annotations(false)),
         Tool::new(APPROVALS, crate::t!("ai.mcp.live.approvals"), schema(json!({ "type": "object", "properties": page(json!({})) })))
             .with_title(crate::t!("core.serve.live.approvals"))
             .with_annotations(annotations(true)),
@@ -154,7 +158,7 @@ pub fn uris_of(item: &Item) -> Vec<String> {
         let resource = item.data.get("resource").and_then(Value::as_str).unwrap_or("");
         match resource {
             "chat" => out.extend(id.map(|i| format!("{CHAT_URI}{i}"))),
-            "chats" | "collective" => {
+            "chats" => {
                 out.push(format!("{BASE}chats"));
                 out.extend(id.map(|i| format!("{CHAT_URI}{i}")));
             }
@@ -189,7 +193,7 @@ pub struct Forward<'a> {
     pub send: &'a (dyn Fn(&Item, f64) + Send + Sync),
 }
 
-pub async fn call<R: tauri::Runtime>(app: &AppHandle<R>, access: &Access, name: &str, args: &Value, forward: &Forward<'_>) -> CallToolResult {
+pub async fn call<R: tauri::Runtime>(app: &AppHandle<R>, access: &Access, name: &str, args: &Value, forward: &Forward<'_>, slots: &Arc<super::slots::Slots>) -> CallToolResult {
     match name {
         EVENTS => {
             let after = surface::cursor_of(args);
@@ -219,7 +223,7 @@ pub async fn call<R: tauri::Runtime>(app: &AppHandle<R>, access: &Access, name: 
             let conversation = args.get("conversation").and_then(Value::as_str).filter(|s| !s.trim().is_empty());
             let wait = Duration::from_secs(args.get("wait").and_then(Value::as_u64).unwrap_or(surface::MAX_WAIT).min(surface::MAX_WAIT));
             let mut rx = super::feed::of(access.profile()).subscribe();
-            let sent = match surface::send(app, access, conversation, text).await {
+            let sent = match surface::send(app, access, conversation, text, slots).await {
                 Ok(s) => s,
                 Err(r) => return refused(r),
             };
@@ -240,6 +244,10 @@ pub async fn call<R: tauri::Runtime>(app: &AppHandle<R>, access: &Access, name: 
                 out["note"] = json!(crate::t!("ai.mcp.live.still_working"));
             }
             ok(out)
+        }
+        STOP => {
+            let id = args.get("conversation").and_then(Value::as_str).unwrap_or("");
+            surface::stop(app, access, id).map(ok).unwrap_or_else(refused)
         }
         APPROVALS => surface::approvals(app, access, args).map(ok).unwrap_or_else(refused),
         QUESTIONS => surface::questions(app, access, args).map(ok).unwrap_or_else(refused),

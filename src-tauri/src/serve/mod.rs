@@ -6,6 +6,8 @@ pub mod slots;
 pub mod surface;
 #[cfg(test)]
 mod surface_tests;
+#[cfg(test)]
+mod hooks_off_golden_tests;
 pub mod mcp;
 pub mod openai;
 pub mod stdio;
@@ -103,11 +105,12 @@ struct Ctx<R: tauri::Runtime = tauri::Wry> {
     slots: Arc<slots::Slots>,
     limiter: Arc<Limiter>,
     port: u16,
+    sessions: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
 }
 
 impl<R: tauri::Runtime> Clone for Ctx<R> {
     fn clone(&self) -> Self {
-        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port }
+        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port, sessions: Arc::clone(&self.sessions) }
     }
 }
 
@@ -245,6 +248,7 @@ impl Server {
             slots: slots::Slots::standard(),
             limiter: Arc::clone(&limiter),
             port: config.port,
+            sessions: Arc::default(),
         };
         let hooks: Router<Ctx<R>> = Router::new().route("/hooks/{token}", post(hook::<R>));
         let router = routes(hooks, config, ctx);
@@ -326,7 +330,7 @@ fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) 
         router = rest::routes(router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/files/{name}", get(files::file::<R>)));
     }
     if config.mcp {
-        let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token());
+        let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token(), Arc::clone(&ctx.slots));
         let mut http = StreamableHttpServerConfig::default()
             .with_legacy_session_mode(true)
             .with_json_response(true)
@@ -334,7 +338,9 @@ fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) 
             .with_max_request_body_bytes(MAX_BODY_BYTES)
             .with_allowed_origins(MCP_ORIGINS);
         http = if config.lan { http.disable_allowed_hosts() } else { http.with_allowed_hosts(MCP_HOSTS) };
-        let service = StreamableHttpService::new(move || Ok(persona.clone()), Arc::new(LocalSessionManager::default()), http);
+        let manager = Arc::new(LocalSessionManager::default());
+        let service = StreamableHttpService::new(move || Ok(persona.clone()), Arc::clone(&manager), http);
+        tauri::async_runtime::spawn(close_revoked(ctx.clone(), manager));
         let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard::<R>));
         router = router.merge(mcp_router);
     }
@@ -370,6 +376,9 @@ async fn mcp_guard<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::
     };
     match authorize(&ctx, &parts.headers, mcp_cost(&bytes)).await {
         Ok((_, key)) => {
+            if let Some(session) = parts.headers.get("mcp-session-id").and_then(|v| v.to_str().ok()) {
+                lock(&ctx.sessions).entry(key.clone()).or_default().insert(session.to_string());
+            }
             parts.extensions.insert(mcp::ClientKey(key));
             let forwarded = ["forwarded", "x-forwarded-for", "x-real-ip", "cf-connecting-ip", "true-client-ip"].iter().any(|h| parts.headers.contains_key(*h));
             let container = parts.headers.get(header::HOST).and_then(|v| v.to_str().ok()).is_some_and(|h| h.split(':').next().is_some_and(|name| name.eq_ignore_ascii_case("host.docker.internal")));
@@ -379,6 +388,34 @@ async fn mcp_guard<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::
         Err(e) => return error_response(&e),
     }
     next.run(axum::extract::Request::from_parts(parts, Body::from(bytes))).await
+}
+
+async fn close_revoked<R: tauri::Runtime>(ctx: Ctx<R>, manager: Arc<LocalSessionManager>) {
+    use rmcp::transport::streamable_http_server::session::SessionManager;
+    let mut changes = store::watch_keys();
+    loop {
+        tokio::select! {
+            _ = ctx.cancel.cancelled() => return,
+            changed = changes.changed() => {
+                if changed.is_err() {
+                    return;
+                }
+            }
+            _ = tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.mcp_list_check_seconds as u64)) => {}
+        }
+        let Some(data) = ctx.app.state::<AppState>().runtime(&ctx.owner).map(|r| Arc::clone(&r.data)) else { continue };
+        let keys: Vec<String> = lock(&ctx.sessions).keys().cloned().collect();
+        for key in keys {
+            let live = data.conn().ok().and_then(|c| store::key_live(&c, &key, now_ms()).ok()).unwrap_or(true);
+            if live {
+                continue;
+            }
+            let ids = lock(&ctx.sessions).remove(&key).unwrap_or_default();
+            for id in ids {
+                let _ = manager.close_session(&Arc::<str>::from(id.as_str())).await;
+            }
+        }
+    }
 }
 
 fn json_response(status: StatusCode, body: &Value) -> Response {
@@ -475,7 +512,7 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
             if let Some(name) = self.cell.get().as_deref() {
                 let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0) | crate::agent::songs::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
                 if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) || drawn {
-                    self.app.state::<AppState>().search.agent_changed();
+                    self.app.state::<AppState>().search.agent_changed_for(&self.data.profile_id);
                     crate::alerts::emit_for(&self.app, &self.data.profile_id, crate::agent::CHANGED_EVENT, ());
                 }
             }
@@ -785,8 +822,13 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
 
 #[cfg(test)]
 pub(crate) async fn serve_for_test<R: tauri::Runtime>(app: AppHandle<R>, data: &crate::user_data::UserData) -> (String, String) {
+    serve_for_test_with(app, data, slots::Slots::standard()).await
+}
+
+#[cfg(test)]
+pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, data: &crate::user_data::UserData, slots: Arc<slots::Slots>) -> (String, String) {
     let secret = store::create_key(&data.conn().unwrap(), "Test istemcisi", store::KeyLimits { rate_limit: None, expires_at: None }, now_ms()).unwrap().secret;
-    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911 };
+    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
     let router = routes(Router::new(), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -874,7 +916,7 @@ S(('127.0.0.1', port), H).serve_forever()
 
         async fn serve(p: testkit::Profile, config: Config) -> Served {
             let app = p.app();
-            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911 };
+            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, sessions: Arc::default() };
             let router = routes(Router::new(), config, ctx);
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());

@@ -47,7 +47,7 @@ impl<R: Runtime> Labeller<'_, R> {
 
     async fn ask(&self, system: &str, tag: &str, text: String) -> (crate::chat::TurnOutcome, String) {
         let prompt_path = self.workdir.join(format!("engrave-{}-style-{tag}.md", self.generation));
-        let rc = RunContext { settings: self.settings, prompt: system, prompt_path: &prompt_path, workdir: &self.workdir, token: self.token.child_token(), max_turns: MAX_TURNS, reminder: String::new(), observe: None };
+        let rc = RunContext { settings: self.settings, prompt: system, prompt_path: &prompt_path, workdir: &self.workdir, token: self.token.child_token(), max_turns: MAX_TURNS, reminder: String::new(), observe: None, busy: None };
         let mut answer = agent::Answer::default();
         let outcome = crate::chat::run_backend(self.backend, &rc, None, TurnInput { text, images: Vec::new(), history: None }, Vec::new(), &mut |event| answer.apply(event)).await;
         let _ = std::fs::remove_file(&prompt_path);

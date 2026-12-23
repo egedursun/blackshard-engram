@@ -12,17 +12,7 @@ use tokio_util::sync::CancellationToken;
 use crate::error::{AppError, AppResult};
 
 pub fn idle_limit() -> Duration {
-    #[cfg(test)]
-    if let Some(limit) = *crate::state::lock(test_idle()) {
-        return limit;
-    }
     Duration::from_secs(crate::rules::LOCAL.engine_idle_seconds as u64)
-}
-
-#[cfg(test)]
-pub fn test_idle() -> &'static std::sync::Mutex<Option<Duration>> {
-    static IDLE: std::sync::Mutex<Option<Duration>> = std::sync::Mutex::new(None);
-    &IDLE
 }
 const LOGIN_LIMIT: Duration = Duration::from_secs(crate::rules::LOCAL.engine_login_seconds as u64);
 const STDERR_TAIL: usize = crate::rules::LOCAL.engine_stderr_kb as usize * 1024;
@@ -524,7 +514,7 @@ impl Login {
                 }
             }
         });
-        for _ in 0..40 {
+        for _ in 0..crate::rules::LOCAL.engine_login_polls {
             tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.engine_login_poll_ms as u64)).await;
             if let Some(u) = self.url.lock().ok().and_then(|u| u.clone()) {
                 return Ok(Some(u));

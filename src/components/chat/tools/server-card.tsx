@@ -12,6 +12,7 @@ import { ErrorNote, Monogram } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { ScreenAccess, SystemSettings } from "@/components/chat/tools/computer-settings";
 import { AppRules, CommandRules, PayLimitRule } from "@/components/chat/tools/permission-rules";
+import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 
 type BuiltinMeta = { icon: typeof FileText; description: string; notReady: string | null; tools: Record<string, { title: string; note: string }> };
 
@@ -124,6 +125,7 @@ function transportSummary(server: ToolServer) {
 export function ServerCard({ server, tools, specterName = null, onEdit }: { server: ToolServer; tools: ToolsState; specterName?: string | null; onEdit?: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [askHook, setAskHook] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loginUrl, setLoginUrl] = useState<string | null>(null);
@@ -316,8 +318,23 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
             {server.hook && <p className="mt-1.5 text-[11.5px] leading-4 font-medium text-warning">{L.hook.sees}</p>}
             {server.hook && server.hookIssue && <p className="mt-1.5 text-[11.5px] leading-4 text-destructive">{server.hookIssue}</p>}
           </div>
-          <Toggle checked={server.hook} onChange={(on) => void run("hook", () => tools.setHook(server.id, on))} label={L.hook.label} hideLabel disabled={busy !== null} className="mt-0.5" />
+          <Toggle checked={server.hook} onChange={(on) => (on ? setAskHook(true) : void run("hook", () => tools.setHook(server.id, false)))} label={L.hook.label} hideLabel disabled={busy !== null} className="mt-0.5" />
         </div>
+      )}
+
+      {!server.builtin && (
+        <ConfirmDeleteDialog
+          open={askHook}
+          title={L.hook.confirm.title}
+          body={L.hook.confirm.body}
+          cancelLabel={t.common.cancel}
+          confirmLabel={L.hook.confirm.action}
+          onCancel={() => setAskHook(false)}
+          onConfirm={() => {
+            setAskHook(false);
+            void run("hook", () => tools.setHook(server.id, true));
+          }}
+        />
       )}
 
       {!server.builtin && (
