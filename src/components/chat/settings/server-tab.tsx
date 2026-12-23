@@ -248,9 +248,10 @@ function LimitFields({ validity, onValidity, rate, onRate, keep, disabled, idPre
   );
 }
 
-function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits, personId: string | null) => Promise<void>; onForgetSpeaker: () => Promise<unknown> }) {
+function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: ServeKey; onRevoke: () => void; onSave: (limits: ServeKeyLimits, personId: string | null) => Promise<void>; onForgetSpeaker: () => Promise<unknown>; onKeep: (keep: boolean) => Promise<unknown> }) {
   const L = t.chat.settings.server;
   const forget = useAction();
+  const keeping = useAction();
   const owner = usePerson(item.personId);
   const [editing, setEditing] = useState(false);
   const [validity, setValidity] = useState<Validity | "keep">("keep");
@@ -314,6 +315,8 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker }: { item: ServeKey; o
           <p className="text-[11.5px] leading-4 text-muted-foreground">
             {L.createdAt(formatRelative(item.createdAt))} · {item.lastUsedAt ? L.lastUsed(formatRelative(item.lastUsedAt)) : L.neverUsed}
           </p>
+          <Toggle checked={item.keep} onChange={(keep) => void keeping.run(() => onKeep(keep))} disabled={keeping.busy} label={L.keepConversations} description={L.keepConversationsHint} className="pt-1" />
+          <InlineError message={keeping.error} />
         </div>
         {!editing && (
           <div className="flex shrink-0 items-center gap-0.5 max-md:-ml-2 max-md:basis-full max-md:pl-7">
@@ -658,7 +661,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
             <div className="overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
               <ul className="divide-y divide-border/60">
                 {keyPages.visible.map((item) => (
-                  <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits, personId) => save(item, limits, personId)} onForgetSpeaker={() => serve.forgetSpeaker(item.id)} />
+                  <KeyRow key={item.id} item={item} onRevoke={() => setRevoking(item)} onSave={(limits, personId) => save(item, limits, personId)} onForgetSpeaker={() => serve.forgetSpeaker(item.id)} onKeep={(keep) => serve.setKeep(item.id, keep)} />
                 ))}
               </ul>
               <ListFooter count={status.keys.length} page={keyPages.page} pageCount={keyPages.pageCount} onPageChange={keyPages.setPage} />

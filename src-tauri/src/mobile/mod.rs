@@ -98,19 +98,34 @@ pub(crate) fn changed() {
 
 pub struct Delivery {
     pub profile: Option<String>,
+    pub everyone: bool,
     pub event: String,
     pub json: String,
 }
 
+impl Delivery {
+    pub fn for_profile(&self, profile: &str) -> bool {
+        self.everyone || self.profile.as_deref() == Some(profile)
+    }
+}
+
 static HUB: OnceLock<tokio::sync::broadcast::Sender<Arc<Delivery>>> = OnceLock::new();
 
-pub fn forward<S: Serialize>(profile: Option<&str>, event: &str, payload: &S) {
+fn send<S: Serialize>(profile: Option<&str>, everyone: bool, event: &str, payload: &S) {
     let Some(hub) = HUB.get() else { return };
     if hub.receiver_count() == 0 {
         return;
     }
     let Ok(json) = serde_json::to_string(payload) else { return };
-    let _ = hub.send(Arc::new(Delivery { profile: profile.map(str::to_string), event: event.to_string(), json }));
+    let _ = hub.send(Arc::new(Delivery { profile: profile.map(str::to_string), everyone, event: event.to_string(), json }));
+}
+
+pub fn forward<S: Serialize>(profile: Option<&str>, event: &str, payload: &S) {
+    send(profile, false, event, payload);
+}
+
+pub fn forward_everyone<S: Serialize>(event: &str, payload: &S) {
+    send(None, true, event, payload);
 }
 
 pub(crate) fn deliveries() -> tokio::sync::broadcast::Receiver<Arc<Delivery>> {

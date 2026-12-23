@@ -19,9 +19,40 @@ pub type Done = Box<dyn FnOnce(i64) + Send + 'static>;
 pub const OUTPUT: &str = "shell_output";
 pub const STOP: &str = "shell_stop";
 pub const EVENT: &str = "shell://job";
-const MAX_PER_SESSION: usize = 8;
-const READ_BYTES: u64 = 512 * 1024;
-const MAX_WAIT: u64 = 600;
+pub const OUTPUT_EVENT: &str = "shell://output";
+const OUTPUT_EVERY: Duration = Duration::from_millis(crate::rules::LOCAL.shell_output_ms as u64);
+const OUTPUT_CHUNK: u64 = crate::rules::LOCAL.shell_output_kb as u64 * 1024;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Output {
+    pub job_id: String,
+    pub session_id: String,
+    pub offset: u64,
+    pub text: String,
+}
+
+fn tail(path: &PathBuf, from: u64) -> (String, u64) {
+    let total = size(path);
+    if total <= from {
+        return (String::new(), from);
+    }
+    let mut bytes = Vec::new();
+    if let Ok(mut file) = std::fs::File::open(path) {
+        if file.seek(SeekFrom::Start(from)).is_ok() {
+            let _ = file.take((total - from).min(OUTPUT_CHUNK)).read_to_end(&mut bytes);
+        }
+    }
+    let valid = match std::str::from_utf8(&bytes) {
+        Ok(_) => bytes.len(),
+        Err(e) if e.error_len().is_none() => e.valid_up_to(),
+        Err(_) => bytes.len(),
+    };
+    (String::from_utf8_lossy(&bytes[..valid]).into_owned(), from + valid as u64)
+}
+const MAX_PER_SESSION: usize = crate::rules::LOCAL.jobs_per_conversation as usize;
+const READ_BYTES: u64 = crate::rules::LOCAL.job_read_kb as u64 * 1024;
+const MAX_WAIT: u64 = crate::rules::LOCAL.tool_wait_max_seconds as u64;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -221,10 +252,32 @@ impl Jobs {
             let _ = stdin.write_all(script.as_bytes()).await;
             let _ = stdin.write_all(b"\n").await;
             drop(stdin);
-            let (status, code) = tokio::select! {
-                done = child.wait() => ("exited", done.ok().and_then(|s| s.code()).map(i64::from)),
-                _ = job.kill.cancelled() => ("stopped", None),
+            let mut shown = 0u64;
+            let mut ticker = tokio::time::interval(OUTPUT_EVERY);
+            let send_output = |shown: &mut u64| {
+                let Some(app) = &app else { return };
+                loop {
+                    let (text, next) = tail(&job.log, *shown);
+                    if text.is_empty() {
+                        return;
+                    }
+                    let output = Output { job_id: id.clone(), session_id: lock(&job.view).session_id.clone(), offset: *shown, text };
+                    *shown = next;
+                    crate::alerts::emit_shown(app, &profile, OUTPUT_EVENT, output);
+                }
             };
+            let (status, code) = {
+                let wait = child.wait();
+                tokio::pin!(wait);
+                loop {
+                    tokio::select! {
+                        done = &mut wait => break ("exited", done.ok().and_then(|s| s.code()).map(i64::from)),
+                        _ = job.kill.cancelled() => break ("stopped", None),
+                        _ = ticker.tick() => send_output(&mut shown),
+                    }
+                }
+            };
+            send_output(&mut shown);
             let (status, code) = if status == "stopped" {
                 let _ = Box::into_pin(child.kill()).await;
                 (status, code)

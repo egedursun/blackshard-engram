@@ -16,10 +16,23 @@ use tokio_util::sync::CancellationToken;
 use super::registry::{oauth_name, Secrets, ServerEntry, Transport};
 use crate::user_data::UserData;
 
-const STDIO_START: Duration = Duration::from_secs(90);
-const HTTP_START: Duration = Duration::from_secs(30);
-const CALL_TIMEOUT: Duration = Duration::from_secs(120);
-const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
+const STDIO_START: Duration = Duration::from_secs(crate::rules::LOCAL.remote_stdio_start_seconds as u64);
+const HTTP_START: Duration = Duration::from_secs(crate::rules::LOCAL.remote_http_start_seconds as u64);
+const CALL_TIMEOUT: Duration = Duration::from_secs(crate::rules::LOCAL.remote_call_seconds as u64);
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(crate::rules::LOCAL.remote_login_seconds as u64);
+
+fn text_of(result: &CallToolResult) -> String {
+    result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n")
+}
+
+#[derive(Debug)]
+struct NoResume;
+
+impl rmcp::transport::common::client_side_sse::SseRetryPolicy for NoResume {
+    fn retry(&self, _times: usize) -> Option<Duration> {
+        None
+    }
+}
 
 pub fn crypto() {
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -28,10 +41,39 @@ pub fn crypto() {
     });
 }
 
+pub type SharedAuth = AuthClient<reqwest13::Client>;
+pub type AuthSlot = Arc<tokio::sync::Mutex<Option<SharedAuth>>>;
+
 pub struct Remote {
     client: RunningService<RoleClient, ()>,
+    closed: std::sync::atomic::AtomicBool,
+    #[cfg_attr(not(test), allow(dead_code))]
+    auth: Option<SharedAuth>,
     pub tools: Vec<Tool>,
+    protocol: std::sync::Mutex<Option<u64>>,
     pid: Option<u32>,
+    #[cfg_attr(not(test), allow(dead_code))]
+    resumes: bool,
+}
+
+async fn protocol_of(client: &RunningService<RoleClient, ()>, tools: &[Tool]) -> Result<Option<u64>, ()> {
+    if !tools.iter().any(|t| t.name == super::hook::INFO) {
+        return Ok(None);
+    }
+    let params: CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": super::hook::INFO, "arguments": {} })).map_err(|_| ())?;
+    let answer = tokio::time::timeout(HTTP_START, client.peer().call_tool(params)).await.map_err(|_| ())?.map_err(|_| ())?;
+    if answer.is_error == Some(true) {
+        return Err(());
+    }
+    let text: String = answer.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect();
+    let Some(value) = serde_json::from_str::<serde_json::Value>(text.trim()).ok().or(answer.structured_content) else { return Ok(None) };
+    Ok(value.get("protocol").and_then(|p| p.as_u64().or_else(|| p.as_f64().map(|f| f.trunc() as u64)).or_else(|| p.as_str().and_then(|s| s.split('.').next()).and_then(|m| m.trim().parse().ok()))))
+}
+
+#[derive(Debug, Clone)]
+pub struct Miss {
+    pub sent: bool,
+    pub text: String,
 }
 
 #[derive(Debug, Clone)]
@@ -42,16 +84,79 @@ pub enum Failure {
 }
 
 impl Remote {
-    pub fn alive(&self) -> bool {
-        !self.client.is_closed()
+    pub fn is_command(&self) -> bool {
+        self.pid.is_some()
     }
 
-    pub async fn call(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
-        let params: CallToolRequestParams = match serde_json::from_value(serde_json::json!({ "name": name, "arguments": if arguments.is_object() { arguments } else { serde_json::json!({}) } })) {
+    #[cfg(test)]
+    pub fn auth(&self) -> Option<SharedAuth> {
+        self.auth.clone()
+    }
+
+    pub fn protocol(&self) -> Option<u64> {
+        *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub async fn check_protocol(&self) -> bool {
+        let Ok(found) = protocol_of(&self.client, &self.tools).await else { return false };
+        *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = found;
+        true
+    }
+
+    #[cfg(test)]
+    pub fn pid(&self) -> Option<u32> {
+        self.pid
+    }
+
+    #[cfg(test)]
+    pub fn resumes(&self) -> bool {
+        self.resumes
+    }
+
+    pub fn alive(&self) -> bool {
+        !self.client.is_closed() && !self.closed.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn seen<T>(&self, answer: Result<T, rmcp::ServiceError>) -> Result<T, rmcp::ServiceError> {
+        if self.is_command() && matches!(answer, Err(rmcp::ServiceError::TransportClosed)) {
+            self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        answer
+    }
+
+    fn params(name: &str, arguments: serde_json::Value, meta: Option<serde_json::Map<String, serde_json::Value>>) -> Result<CallToolRequestParams, Box<CallToolResult>> {
+        let mut body = serde_json::json!({ "name": name, "arguments": if arguments.is_object() { arguments } else { serde_json::json!({}) } });
+        if let Some(meta) = meta {
+            body["_meta"] = serde_json::Value::Object(meta);
+        }
+        serde_json::from_value(body).map_err(|e| Box::new(CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))])))
+    }
+
+    pub async fn call_hook(&self, name: &str, arguments: serde_json::Value) -> Result<CallToolResult, Miss> {
+        let params = Self::params(name, arguments, None).map_err(|e| Miss { sent: false, text: text_of(&e) })?;
+        if self.client.is_closed() {
+            return Err(Miss { sent: false, text: rmcp::ServiceError::TransportClosed.to_string() });
+        }
+        self.seen(self.client.peer().call_tool(params).await).map_err(|e| Miss { sent: !matches!(e, rmcp::ServiceError::TransportSend(_)), text: e.to_string() })
+    }
+
+    pub async fn call_waiting(&self, name: &str, arguments: serde_json::Value) -> Result<CallToolResult, String> {
+        self.call_hook(name, arguments).await.map_err(|m| m.text)
+    }
+
+    pub async fn try_call(&self, name: &str, arguments: serde_json::Value) -> Result<CallToolResult, String> {
+        match tokio::time::timeout(CALL_TIMEOUT, self.call_waiting(name, arguments)).await {
+            Ok(answer) => answer,
+            Err(_) => Err("timed out".into()),
+        }
+    }
+
+    pub async fn call_with(&self, name: &str, arguments: serde_json::Value, meta: Option<serde_json::Map<String, serde_json::Value>>) -> CallToolResult {
+        let params = match Self::params(name, arguments, meta) {
             Ok(p) => p,
-            Err(e) => return CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]),
+            Err(e) => return *e,
         };
-        match tokio::time::timeout(CALL_TIMEOUT, self.client.peer().call_tool(params)).await {
+        match tokio::time::timeout(CALL_TIMEOUT, self.client.peer().call_tool(params)).await.map(|answer| self.seen(answer)) {
             Ok(Ok(result)) => result,
             Ok(Err(e)) => CallToolResult::error(vec![Content::text(format!("The tool failed: {e}"))]),
             Err(_) => CallToolResult::error(vec![Content::text("The tool did not answer within two minutes.")]),
@@ -119,7 +224,7 @@ async fn search_path() -> Option<std::ffi::OsString> {
             let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
             let mut command = tokio::process::Command::new(shell);
             command.args(["-lc", "printf %s \"$PATH\""]).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
-            let login = tokio::time::timeout(Duration::from_secs(6), command.output()).await.ok().and_then(|o| o.ok()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|p| !p.is_empty());
+            let login = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.login_shell_seconds as u64), command.output()).await.ok().and_then(|o| o.ok()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|p| !p.is_empty());
             let mut dirs: Vec<PathBuf> = login.map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
             if let Some(p) = &inherited {
                 dirs.extend(std::env::split_paths(p));
@@ -234,7 +339,7 @@ async fn connect_stdio(command: &str, args: &[String], cwd: Option<&str>, secret
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, tools, pid }),
+        Ok(Ok((client, tools))) => Ok(Remote { client, closed: Default::default(), auth: None, tools, protocol: Default::default(), pid, resumes: true }),
         Ok(Err(e)) => {
             if let Some(pid) = pid {
                 crate::procs::unregister(pid);
@@ -283,7 +388,7 @@ fn http_failure(url: &str, error: &str) -> Failure {
     Failure::Failed(crate::t!("core.remote.connect_failed", error = error.chars().take(300).collect::<String>()))
 }
 
-async fn finish_http<T>(transport: T, url: &str) -> Result<Remote, Failure>
+async fn finish_http<T>(transport: T, url: &str, resumes: bool, auth: Option<SharedAuth>) -> Result<Remote, Failure>
 where
     T: rmcp::transport::Transport<RoleClient> + Send + 'static,
 {
@@ -294,7 +399,7 @@ where
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, tools, pid: None }),
+        Ok(Ok((client, tools))) => Ok(Remote { client, closed: Default::default(), auth, tools, protocol: Default::default(), pid: None, resumes }),
         Ok(Err(e)) => Err(http_failure(url, &e)),
         Err(_) => Err(Failure::Failed(crate::t!("core.remote.handshake_timeout"))),
     }
@@ -312,25 +417,50 @@ async fn oauth_manager(url: &str, store: VaultStore) -> Option<AuthorizationMana
     .flatten()
 }
 
-pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path) -> Result<Remote, Failure> {
+pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, shared: Option<AuthSlot>) -> Result<Remote, Failure> {
+    connect_as(entry, secrets, data, log, true, shared).await
+}
+
+pub async fn connect_hooks(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, shared: Option<AuthSlot>) -> Result<Remote, Failure> {
+    connect_as(entry, secrets, data, log, false, shared).await
+}
+
+async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, resumes: bool, shared: Option<AuthSlot>) -> Result<Remote, Failure> {
     crypto();
     match &entry.transport {
         Transport::Builtin => Err(Failure::Failed(crate::t!("core.remote.builtin"))),
         Transport::Stdio { command, args, cwd } => connect_stdio(command, args, cwd.as_deref(), secrets, log).await,
         Transport::Http { url } => {
-            let config = http_config(url, secrets)?;
+            let mut config = http_config(url, secrets)?;
+            if !resumes {
+                config.retry_config = Arc::new(NoResume);
+            }
             let has_oauth = data.as_ref().map(|d| super::registry::has_oauth(d, &entry.id)).unwrap_or(false);
             if let (true, Some(data)) = (has_oauth, data) {
                 if !credentials_readable(&data, &entry.id) {
                     return Err(Failure::AuthUnreadable);
                 }
-                if let Some(manager) = oauth_manager(url, VaultStore::new(data, &entry.id)).await {
-                    let client = AuthClient::new(reqwest13::Client::new(), manager);
-                    return finish_http(StreamableHttpClientTransport::with_client(client, config), url).await;
-                }
-                return Err(Failure::NeedsAuth);
+                let client = match shared {
+                    Some(slot) => {
+                        let mut held = slot.lock().await;
+                        match held.as_ref() {
+                            Some(client) => client.clone(),
+                            None => {
+                                let Some(manager) = oauth_manager(url, VaultStore::new(data, &entry.id)).await else { return Err(Failure::NeedsAuth) };
+                                let client = AuthClient::new(reqwest13::Client::new(), manager);
+                                *held = Some(client.clone());
+                                client
+                            }
+                        }
+                    }
+                    None => match oauth_manager(url, VaultStore::new(data, &entry.id)).await {
+                        Some(manager) => AuthClient::new(reqwest13::Client::new(), manager),
+                        None => return Err(Failure::NeedsAuth),
+                    },
+                };
+                return finish_http(StreamableHttpClientTransport::with_client(client.clone(), config), url, resumes, Some(client)).await;
             }
-            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url).await
+            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url, resumes, None).await
         }
     }
 }
@@ -408,7 +538,7 @@ pub async fn login(url: &str, data: Arc<UserData>, id: &str, cancel: Cancellatio
             _ = cancel.cancelled() => Err(crate::t!("core.remote.login_cancelled")),
             _ = tokio::time::sleep(LOGIN_TIMEOUT) => Err(crate::t!("core.remote.login_timeout")),
         };
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.remote_login_close_ms as u64)).await;
         stop.cancel();
         let (code, csrf) = outcome?;
         let mut state = state;

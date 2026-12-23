@@ -5,10 +5,10 @@ use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, Too
 use serde_json::{json, Value};
 
 pub const RESULT_PAGE: &str = "result_page";
-pub const PAGE_TOKENS: usize = 20_000;
-pub const WINDOW_TOKENS: usize = PAGE_TOKENS * 4 / 5;
-pub const CLIENT_TOOL_TOKENS: u32 = (PAGE_TOKENS * 2) as u32;
-const NOTE_TOKENS: usize = 200;
+pub const PAGE_TOKENS: usize = crate::rules::LOCAL.page_tokens as usize;
+pub const WINDOW_TOKENS: usize = crate::rules::LOCAL.page_tokens as usize * crate::rules::LOCAL.page_window_percent as usize / 100;
+pub const CLIENT_TOOL_TOKENS: u32 = (crate::rules::LOCAL.page_tokens as usize * crate::rules::LOCAL.client_tool_pages as usize) as u32;
+const NOTE_TOKENS: usize = crate::rules::LOCAL.page_note_tokens as usize;
 
 pub const OFFSET: &str = "Skip this many to see the next ones: pass next_offset from the previous result. Default 0.";
 
@@ -118,6 +118,13 @@ pub fn first_page(text: &str, budget: usize, dir: &Path) -> String {
     let total = pages.len();
     let Some(id) = remember(dir, &pages) else { return text.to_string() };
     format!("{}\n\n{}", pages[0], note(&id, 1, total))
+}
+
+pub fn first_text(text: &str) -> String {
+    if tokens(text) <= PAGE_TOKENS {
+        return text.to_string();
+    }
+    split(text, PAGE_TOKENS - NOTE_TOKENS).into_iter().next().unwrap_or_default()
 }
 
 pub fn page(mut result: CallToolResult, dir: Option<&Path>) -> CallToolResult {

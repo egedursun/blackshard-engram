@@ -17,21 +17,22 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 pub const CHANGED_EVENT: &str = "triggers://changed";
+pub const RUN_EVENT: &str = "triggers://run";
 pub const CREATE: &str = "trigger_create";
 pub const LIST: &str = "trigger_list";
 pub const DELETE: &str = "trigger_delete";
 pub const UPDATE: &str = "trigger_update";
 pub const HISTORY: &str = "trigger_history";
-const MISSED_DAYS: i64 = 7;
-const MISSED_MAX: usize = 50;
+const MISSED_DAYS: i64 = crate::rules::LOCAL.trigger_missed_days;
+const MISSED_MAX: usize = crate::rules::LOCAL.trigger_missed_max as usize;
 pub const KINDS: [&str; 5] = ["at", "cron", "webhook", "folder", "watch"];
-const TICK: Duration = Duration::from_secs(15);
+const TICK: Duration = Duration::from_secs(crate::rules::LOCAL.trigger_tick_seconds as u64);
 #[cfg(not(test))]
-const SETTLE: Duration = Duration::from_secs(3);
+const SETTLE: Duration = Duration::from_secs(crate::rules::LOCAL.trigger_settle_seconds as u64);
 #[cfg(test)]
 const SETTLE: Duration = Duration::from_millis(20);
-const BUSY_WAIT: Duration = Duration::from_secs(3600);
-const BUSY_POLL: Duration = Duration::from_millis(800);
+const BUSY_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64);
+const BUSY_POLL: Duration = Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -503,6 +504,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             }
         }
     }
+    let made = if name == CREATE { crate::tools::hook::origin(ctx.data, ctx.caller) } else { crate::tools::hook::Origin::default() };
     let conn = match ctx.data.conn() {
         Ok(c) => c,
         Err(e) => return fail(e.to_string()),
@@ -532,6 +534,10 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                     .and_then(|t| match (viewer.specters.as_deref(), ctx.caller.work_session()) {
                         (Some(selection), Some(session)) => bind_to_specters(&conn, &t.id, selection, &session).and_then(|_| get(&conn, &t.id)?.ok_or_else(|| AppError::Internal(crate::t!("core.agent.not_saved")))),
                         _ => Ok(t),
+                    })
+                    .and_then(|t| {
+                        conn.execute("UPDATE agent_triggers SET key_id = ?2, origin_source = ?3, parent_job = ?4, origin_metadata = ?5 WHERE id = ?1", params![t.id, made.key, made.source, made.job, made.metadata_text()])?;
+                        Ok(t)
                     })
                     .map_err(|e| e.to_string())
                     .map(|t| {
@@ -605,7 +611,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
         Ok(value) => {
             if name != LIST && name != HISTORY {
                 if let Some(app) = ctx.app {
-                    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+                    crate::alerts::emit_for(app, &ctx.data.profile_id, CHANGED_EVENT, ());
                     if let Some(state) = app.try_state::<AppState>() {
                         state.triggers.wake();
                     }
@@ -777,6 +783,37 @@ fn session_for(conn: &Connection, trigger: &Trigger, now: i64) -> AppResult<Stri
     Ok(session.id)
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunNote {
+    pub trigger_id: String,
+    pub name: String,
+    pub kind: String,
+    pub status: String,
+    pub reason: String,
+    pub error: Option<String>,
+    pub session_id: Option<String>,
+    pub event: Option<String>,
+    pub reply: Option<String>,
+    pub tools: Vec<String>,
+    pub at: i64,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn announce<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, trigger: &Trigger, status: &str, reason: &str, error: Option<&str>, session: Option<&str>, event: Option<&str>, reply: Option<(String, Vec<String>)>) {
+    let preview = event.map(|e| e.chars().take(crate::rules::LOCAL.feed_text_chars as usize).collect::<String>());
+    let (reply, tools) = match reply {
+        Some((r, t)) => (Some(r), t),
+        None => (None, Vec::new()),
+    };
+    let note = RunNote { trigger_id: trigger.id.clone(), name: trigger.name.clone(), kind: trigger.kind.clone(), status: status.to_string(), reason: reason.to_string(), error: error.map(str::to_string), session_id: session.map(str::to_string), event: preview, reply, tools, at: crate::commands::now_ms() };
+    crate::alerts::emit_for(app, &data.profile_id, RUN_EVENT, note);
+}
+
+pub fn origin_of(conn: &Connection, id: &str) -> Option<crate::tools::hook::Origin> {
+    conn.query_row("SELECT key_id, origin_source, parent_job, origin_metadata FROM agent_triggers WHERE id = ?1", params![id], |r| Ok(crate::tools::hook::Origin::read(r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).ok()
+}
+
 pub async fn fire<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, id: &str, event: Option<String>, reason: &str, due_at: Option<i64>) {
     let now = crate::commands::now_ms();
     let prepared = data.conn().and_then(|conn| {
@@ -793,7 +830,8 @@ pub async fn fire<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data:
         if let Ok(conn) = data.conn() {
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&closed), session: Some(&session), due_at }, now);
         }
-        crate::alerts::emit_all(app, CHANGED_EVENT, ());
+        announce(app, data, &trigger, "skipped", reason, Some(&closed), Some(&session), event.as_deref(), None);
+        crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
         return;
     }
     let caller = data.conn().ok().and_then(|c| crate::collective::threads::thread_of_session(&c, &session).ok().flatten()).filter(|t| t.direction == "in");
@@ -810,8 +848,9 @@ pub async fn fire<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data:
             let _ = mark(&conn, &trigger.id, "skipped", Some(&busy));
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&busy), session: Some(&session), due_at }, now);
         }
+        announce(app, data, &trigger, "skipped", reason, Some(&busy), Some(&session), event.as_deref(), None);
         notify(app, data, &trigger.name, &crate::t!("core.triggers.skipped_note", detail = busy));
-        crate::alerts::emit_all(app, CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
         return;
     }
     let shown = event.as_deref().map(|e| {
@@ -827,15 +866,17 @@ pub async fn fire<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data:
         let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
         let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(&session), due_at }, now);
     }
-    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+    announce(app, data, &trigger, "running", reason, None, Some(&session), event.as_deref(), None);
+    crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
     let sent = crate::commands::chat::send_as(app, state, Arc::clone(data), session, trigger.prompt.clone(), Vec::new(), None, Some(origin)).await;
     if let Err(e) = sent {
         if let Ok(conn) = data.conn() {
             let _ = mark(&conn, &trigger.id, "error", Some(&e.to_string()));
             let _ = finish_run(&conn, &trigger.id, "error", Some(&e.to_string()), crate::commands::now_ms());
         }
+        announce(app, data, &trigger, "error", reason, Some(&e.to_string()), None, event.as_deref(), None);
         notify(app, data, &trigger.name, &crate::t!("core.triggers.failed", detail = e));
-        crate::alerts::emit_all(app, CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
     }
 }
 
@@ -862,6 +903,7 @@ async fn for_caller<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>,
         Ok(()) => {
             let _ = conn.execute("UPDATE agent_triggers SET last_run_at = ?2, last_status = CASE WHEN kind = 'watch' AND last_status = 'ended' THEN 'ended' ELSE 'running' END, last_error = NULL, runs = runs + 1 WHERE id = ?1", params![trigger.id, now]);
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "running", error: None, session: Some(session), due_at }, now);
+            announce(app, data, trigger, "running", reason, None, Some(session), event.as_deref(), None);
         }
         Err(fail) => {
             let detail = match crate::collective::talk::code_of(&fail) {
@@ -872,9 +914,10 @@ async fn for_caller<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>,
             };
             let _ = mark(&conn, &trigger.id, "skipped", Some(&detail));
             let _ = record_run(&conn, NewRun { trigger: &trigger.id, event: event.as_deref(), reason, status: "skipped", error: Some(&detail), session: Some(session), due_at }, now);
+            announce(app, data, trigger, "skipped", reason, Some(&detail), Some(session), event.as_deref(), None);
         }
     }
-    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+    crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
 }
 
 pub async fn fire_when_free<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, id: &str, event: String, reason: &str) {
@@ -939,12 +982,23 @@ pub fn after_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, sessio
     let ended = trigger.kind == "watch" && !trigger.enabled && outcome == "done" && trigger.last_status.as_deref() == Some("ended");
     let _ = mark(&conn, &trigger.id, if ended { "ended" } else { outcome }, error.as_deref());
     let _ = finish_run(&conn, &trigger.id, outcome, error.as_deref(), crate::commands::now_ms());
+    let run_reason: String = conn.query_row("SELECT reason FROM agent_trigger_runs WHERE trigger_id = ?1 ORDER BY started_at DESC, rowid DESC LIMIT 1", params![trigger.id], |r| r.get(0)).unwrap_or_default();
+    let used: Vec<String> = crate::chat::store::messages(&conn, session)
+        .ok()
+        .and_then(|all| all.into_iter().rev().find(|m| m.role == "assistant"))
+        .and_then(|m| m.content.get("blocks").and_then(Value::as_array).cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter(|b| b["type"] == "tool")
+        .filter_map(|b| b["name"].as_str().map(str::to_string))
+        .collect();
     drop(conn);
+    announce(app, data, &trigger, outcome, &run_reason, error.as_deref(), Some(session), None, Some((reply.to_string(), used)));
     let preview: String = reply.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
     if outcome == "error" || !preview.is_empty() {
         notify(app, data, &trigger.name, if outcome == "done" { &preview } else { error.as_deref().unwrap_or("") });
     }
-    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+    crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
 }
 
 #[cfg(test)]

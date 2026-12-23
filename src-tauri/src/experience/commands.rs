@@ -82,7 +82,7 @@ fn editable(conn: &rusqlite::Connection, id: &str) -> AppResult<()> {
 }
 
 fn changed<R: tauri::Runtime>(app: &AppHandle<R>, id: &str) {
-    crate::alerts::emit_all(app, CHANGED_EVENT, id);
+    crate::alerts::emit_active(app, CHANGED_EVENT, id);
 }
 
 #[crate::command]

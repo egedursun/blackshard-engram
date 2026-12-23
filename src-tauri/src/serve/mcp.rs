@@ -1,3 +1,5 @@
+#![allow(deprecated)]
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -6,7 +8,7 @@ use rmcp::model::{
     ListPromptsResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage, ReadResourceRequestParams, ReadResourceResponse,
     MetaObject, ReadResourceResult, Resource, ResourceContents, Role, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
-use rmcp::model::SubscriptionFilter;
+use rmcp::model::{LoggingLevel, LoggingMessageNotificationParam, ProgressNotificationParam, ResourceUpdatedNotificationParam, SetLevelRequestParams, SubscribeRequestParams, SubscriptionFilter, UnsubscribeRequestParams};
 use rmcp::service::{NotificationContext, Peer, RequestContext, RoleServer, SubscriptionContext, SubscriptionSink};
 use rmcp::{ErrorData, ServerHandler};
 use serde_json::{json, Value};
@@ -21,15 +23,16 @@ use crate::user_data::UserData;
 
 pub const BECOME: &str = "become_persona";
 pub const INSTRUCTIONS: &str = "read_instructions";
-const RESULT_CHARS: u32 = 500_000;
+const RESULT_CHARS: u32 = crate::rules::LOCAL.mcp_result_chars as u32;
 pub const PROMPT: &str = "persona";
 pub const PERSONA_URI: &str = "blackshard://persona";
 pub const PROFILE_URI: &str = "blackshard://profile";
 #[cfg(not(test))]
-const MEMORY_WAIT: Duration = Duration::from_secs(20);
+const MEMORY_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.mcp_memory_wait_seconds as u64);
 #[cfg(test)]
 const MEMORY_WAIT: Duration = Duration::from_millis(50);
-const LIST_CHECK: Duration = Duration::from_secs(2);
+const LIST_CHECK: Duration = Duration::from_secs(crate::rules::LOCAL.mcp_list_check_seconds as u64);
+const RESOURCE_PAGE: usize = crate::rules::LOCAL.resource_page as usize;
 
 #[derive(Clone)]
 pub struct ClientKey(pub String);
@@ -42,14 +45,26 @@ pub const ARTIFACT_URI: &str = "blackshard://artifact/";
 pub const DRAWING_URI: &str = "blackshard://drawing/";
 pub const SONG_URI: &str = "blackshard://song/";
 
+#[derive(Clone)]
+struct Watcher {
+    peer: Peer<RoleServer>,
+    key: Option<String>,
+}
+
+type Shared<T> = Arc<std::sync::Mutex<T>>;
+type Known = (Instant, u64, Option<Arc<super::surface::Access>>);
+
 pub struct PersonaServer<R: tauri::Runtime = tauri::Wry> {
     app: AppHandle<R>,
     owner: String,
     stats: Arc<Stats>,
-    unclaimed: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<String>>>>,
-    peers: Arc<std::sync::Mutex<Vec<Peer<RoleServer>>>>,
-    listed: Arc<std::sync::Mutex<Option<String>>>,
-    sinks: Arc<std::sync::Mutex<Vec<Arc<SubscriptionSink>>>>,
+    unclaimed: Shared<std::collections::HashMap<String, Vec<String>>>,
+    peers: Shared<Vec<Watcher>>,
+    listed: Shared<Option<String>>,
+    sinks: Shared<Vec<(Arc<SubscriptionSink>, Option<String>)>>,
+    subscribed: Shared<Vec<(Watcher, String)>>,
+    levels: Shared<std::collections::HashMap<String, LoggingLevel>>,
+    slots: Arc<super::slots::Slots>,
 }
 
 struct Scope {
@@ -65,15 +80,29 @@ fn internal(e: impl std::fmt::Display) -> ErrorData {
 
 impl<R: tauri::Runtime> Clone for PersonaServer<R> {
     fn clone(&self) -> Self {
-        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), unclaimed: Arc::clone(&self.unclaimed), peers: Arc::clone(&self.peers), listed: Arc::clone(&self.listed), sinks: Arc::clone(&self.sinks) }
+        Self {
+            app: self.app.clone(),
+            owner: self.owner.clone(),
+            stats: Arc::clone(&self.stats),
+            unclaimed: Arc::clone(&self.unclaimed),
+            peers: Arc::clone(&self.peers),
+            listed: Arc::clone(&self.listed),
+            sinks: Arc::clone(&self.sinks),
+            subscribed: Arc::clone(&self.subscribed),
+            levels: Arc::clone(&self.levels),
+            slots: Arc::clone(&self.slots),
+        }
     }
 }
 
 impl<R: tauri::Runtime> PersonaServer<R> {
-    pub(super) fn new(app: AppHandle<R>, owner: String, stats: Arc<Stats>, cancel: tokio_util::sync::CancellationToken) -> Self {
-        let server = Self { app, owner, stats, unclaimed: Arc::default(), peers: Arc::default(), listed: Arc::default(), sinks: Arc::default() };
+    pub(super) fn new(app: AppHandle<R>, owner: String, stats: Arc<Stats>, cancel: tokio_util::sync::CancellationToken, slots: Arc<super::slots::Slots>) -> Self {
+        let server = Self { app, owner, stats, unclaimed: Arc::default(), peers: Arc::default(), listed: Arc::default(), sinks: Arc::default(), subscribed: Arc::default(), levels: Arc::default(), slots };
         let watcher = server.clone();
+        let pushed = cancel.clone();
         tauri::async_runtime::spawn(async move { watcher.announce_changes(cancel).await });
+        let pusher = server.clone();
+        tauri::async_runtime::spawn(async move { pusher.push_events(pushed).await });
         server
     }
 
@@ -83,9 +112,10 @@ impl<R: tauri::Runtime> PersonaServer<R> {
             tools.push(Self::instructions_tool(&s.persona.name));
         }
         if let Some(memory) = memory {
-            tools.extend(memory.tool_list().into_iter().map(Self::roomy));
+            tools.extend(memory.outside_list().into_iter().map(Self::roomy));
         }
         tools.extend(self.data_tools(&s.data).into_iter().map(Self::roomy));
+        tools.extend(super::live::tools().into_iter().map(Self::roomy));
         tools
     }
 
@@ -103,10 +133,10 @@ impl<R: tauri::Runtime> PersonaServer<R> {
             }
             let peers: Vec<Peer<RoleServer>> = {
                 let mut all = crate::state::lock(&self.peers);
-                all.retain(|p| !p.is_transport_closed());
-                all.clone()
+                all.retain(|p| !p.peer.is_transport_closed());
+                all.iter().map(|w| w.peer.clone()).collect()
             };
-            let sinks: Vec<Arc<SubscriptionSink>> = crate::state::lock(&self.sinks).clone();
+            let sinks: Vec<Arc<SubscriptionSink>> = crate::state::lock(&self.sinks).iter().map(|(s, _)| Arc::clone(s)).collect();
             if peers.is_empty() && sinks.is_empty() {
                 continue;
             }
@@ -127,11 +157,116 @@ impl<R: tauri::Runtime> PersonaServer<R> {
                 }
                 for sink in sinks {
                     if sink.notify_tool_list_changed().await.is_err() {
-                        crate::state::lock(&self.sinks).retain(|s| !Arc::ptr_eq(s, &sink));
+                        crate::state::lock(&self.sinks).retain(|(s, _)| !Arc::ptr_eq(s, &sink));
                     }
                 }
             }
         }
+    }
+
+    fn access_for(&self, key: Option<&str>) -> Option<super::surface::Access> {
+        let data = self.app.state::<AppState>().runtime(&self.owner).map(|r| Arc::clone(&r.data))?;
+        super::surface::Access::of(data, key, false).ok()
+    }
+
+    fn sees(access: &super::surface::Access, item: &super::feed::Item) -> bool {
+        match &item.conversation {
+            Some(session) => access.sees_conversation(session),
+            None => access.sees_change(item),
+        }
+    }
+
+    fn forget_key(&self, key: &str) {
+        let key = Some(key.to_string());
+        crate::state::lock(&self.peers).retain(|w| w.key != key);
+        crate::state::lock(&self.subscribed).retain(|(w, _)| w.key != key);
+        crate::state::lock(&self.sinks).retain(|(_, k)| *k != key);
+    }
+
+    async fn push_events(&self, cancel: tokio_util::sync::CancellationToken) {
+        let mut rx = super::feed::of(&self.owner).subscribe();
+        let mut known: std::collections::HashMap<Option<String>, Known> = std::collections::HashMap::new();
+        loop {
+            let item = tokio::select! {
+                _ = cancel.cancelled() => return,
+                got = rx.recv() => match got {
+                    Ok(item) => item,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => return,
+                },
+            };
+            let peers: Vec<Watcher> = {
+                let mut all = crate::state::lock(&self.peers);
+                all.retain(|p| !p.peer.is_transport_closed());
+                all.clone()
+            };
+            let subscribed: Vec<(Watcher, String)> = {
+                let mut all = crate::state::lock(&self.subscribed);
+                all.retain(|(w, _)| !w.peer.is_transport_closed());
+                all.clone()
+            };
+            let sinks: Vec<(Arc<SubscriptionSink>, Option<String>)> = crate::state::lock(&self.sinks).clone();
+            if peers.is_empty() && subscribed.is_empty() && sinks.is_empty() {
+                continue;
+            }
+            let version = store::keys_version();
+            let mut allowed = |key: &Option<String>| -> bool {
+                let fresh = known.get(key).is_some_and(|(at, seen, _)| at.elapsed() < LIST_CHECK && *seen == version);
+                if !fresh {
+                    let access = self.access_for(key.as_deref()).map(Arc::new);
+                    if access.is_none() {
+                        if let Some(gone) = key.as_deref() {
+                            self.forget_key(gone);
+                        }
+                    }
+                    known.insert(key.clone(), (Instant::now(), version, access));
+                }
+                known.get(key).and_then(|(_, _, a)| a.as_ref()).is_some_and(|a| Self::sees(a, &item))
+            };
+            let level = super::live::level_of(&item);
+            let wire = super::surface::item_json(&item);
+            let uris = super::live::uris_of(&item);
+            let list = super::live::changes_list(&item);
+            for watcher in &peers {
+                if !allowed(&watcher.key) {
+                    continue;
+                }
+                let floor = watcher.key.as_ref().and_then(|k| crate::state::lock(&self.levels).get(k).copied()).unwrap_or(LoggingLevel::Debug);
+                if super::live::rank(level) >= super::live::rank(floor) {
+                    let _ = watcher.peer.notify_logging_message(LoggingMessageNotificationParam::new(level, wire.clone()).with_logger("blackshard")).await;
+                }
+                if list {
+                    let _ = watcher.peer.notify_resource_list_changed().await;
+                }
+            }
+            for (watcher, uri) in &subscribed {
+                if uris.contains(uri) && allowed(&watcher.key) {
+                    let _ = watcher.peer.notify_resource_updated(ResourceUpdatedNotificationParam::new(uri.clone())).await;
+                }
+            }
+            for (sink, key) in &sinks {
+                if !allowed(key) {
+                    continue;
+                }
+                let accepted = sink.accepted().resource_subscriptions.clone().unwrap_or_default();
+                let mut gone = false;
+                for uri in uris.iter().filter(|u| accepted.contains(u)) {
+                    gone |= matches!(sink.notify_resource_updated(uri.clone()).await, Err(rmcp::service::SubscriptionSendError::SubscriptionClosed));
+                }
+                if list && sink.accepted().resources_list_changed == Some(true) {
+                    gone |= matches!(sink.notify_resource_list_changed().await, Err(rmcp::service::SubscriptionSendError::SubscriptionClosed));
+                }
+                if gone {
+                    crate::state::lock(&self.sinks).retain(|(s, _)| !Arc::ptr_eq(s, sink));
+                }
+            }
+        }
+    }
+
+    fn mcp_job(data: &Arc<UserData>, cell: &Arc<crate::agent::SpeakerCell>, stop: &tokio_util::sync::CancellationToken) -> crate::tools::running::Run {
+        let scope = format!("mcp:{}", crate::chat::store::new_id());
+        cell.set_job(Some(scope.clone()));
+        crate::tools::running::Run::new(&data.profile_id, scope, stop.child_token())
     }
 
     fn client_key(context: &RequestContext<RoleServer>) -> Option<String> {
@@ -220,13 +355,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
     }
 
     fn shares(data: &UserData, record: &crate::agent::Record) -> bool {
-        use crate::tools::registry;
-        registry::enabled(data, registry::DOCUMENTS)
-            && match record.kind {
-                crate::agent::Kind::Document => registry::documents_enabled(data),
-                crate::agent::Kind::Image => registry::images_enabled(data),
-                _ => true,
-            }
+        super::surface::shares(data, record)
     }
 
     fn archive_resources(s: &Scope, viewer: &crate::agent::Viewer) -> Result<Vec<Resource>, ErrorData> {
@@ -306,6 +435,12 @@ impl<R: tauri::Runtime> PersonaServer<R> {
         Ok(None)
     }
 
+    fn live_resource(uri: &str) -> bool {
+        let (path, _) = super::live::split_uri(uri);
+        let rest = path.trim_start_matches(super::live::BASE);
+        path == super::live::EVENTS_URI || path.starts_with(super::live::CHAT_URI) || super::surface::KINDS.contains(&rest)
+    }
+
     fn data_tools(&self, data: &Arc<UserData>) -> Vec<Tool> {
         self.app.state::<AppState>().tools_for(&data.profile_id).map(|hub| hub.data_catalog(data)).unwrap_or_default()
     }
@@ -344,7 +479,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
             if Instant::now() >= deadline {
                 return tools;
             }
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.serve_poll_ms as u64)).await;
         }
     }
 
@@ -388,7 +523,7 @@ impl<R: tauri::Runtime> PersonaServer<R> {
 
 impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
     fn get_info(&self) -> ServerConfig {
-        let capabilities = ServerCapabilities::builder().enable_tools().enable_tool_list_changed().enable_prompts().enable_resources().build();
+        let capabilities = ServerCapabilities::builder().enable_logging().enable_prompts().enable_resources().enable_resources_list_changed().enable_resources_subscribe().enable_tools().enable_tool_list_changed().build();
         let mut info = ServerConfig::new(capabilities).with_server_info(Implementation::new("blackshard", crate::VERSION));
         if let Ok(s) = self.scope() {
             info = info.with_server_info(Implementation::new("blackshard", crate::VERSION).with_title(s.persona.name.clone()));
@@ -400,18 +535,55 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
     }
 
     async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
-        crate::state::lock(&self.peers).push(context.peer);
+        let key = context.extensions.get::<http::request::Parts>().and_then(|p| p.extensions.get::<ClientKey>()).map(|k| k.0.clone());
+        crate::state::lock(&self.peers).push(Watcher { peer: context.peer, key });
     }
 
-    fn accepted_subscription_filter(&self, _requested: &SubscriptionFilter) -> Option<SubscriptionFilter> {
-        Some(SubscriptionFilter::builder().tools_list_changed().build())
+    fn accepted_subscription_filter(&self, requested: &SubscriptionFilter) -> Option<SubscriptionFilter> {
+        let uris: Vec<String> = requested.resource_subscriptions.clone().unwrap_or_default().into_iter().filter(|u| u.starts_with(super::live::BASE)).collect();
+        Some(SubscriptionFilter::builder().tools_list_changed().resources_list_changed().resource_subscriptions(uris).build())
     }
 
     async fn listen(&self, context: SubscriptionContext) -> Result<(), ErrorData> {
         let sink = Arc::new(context.sink().clone());
-        crate::state::lock(&self.sinks).push(Arc::clone(&sink));
-        context.cancelled().await;
-        crate::state::lock(&self.sinks).retain(|s| !Arc::ptr_eq(s, &sink));
+        let key = Self::client_key(context.request_context());
+        crate::state::lock(&self.sinks).push((Arc::clone(&sink), key.clone()));
+        let data = self.app.state::<AppState>().runtime(&self.owner).map(|r| Arc::clone(&r.data));
+        let gone = async {
+            match &data {
+                Some(data) => super::surface::revoked(data, key.as_deref()).await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            _ = context.cancelled() => {}
+            _ = gone => {}
+        }
+        crate::state::lock(&self.sinks).retain(|(s, _)| !Arc::ptr_eq(s, &sink));
+        Ok(())
+    }
+
+    async fn set_level(&self, request: SetLevelRequestParams, context: RequestContext<RoleServer>) -> Result<(), ErrorData> {
+        if let Some(key) = Self::client_key(&context) {
+            crate::state::lock(&self.levels).insert(key, request.level);
+        }
+        Ok(())
+    }
+
+    #[allow(deprecated)]
+    async fn subscribe(&self, request: SubscribeRequestParams, context: RequestContext<RoleServer>) -> Result<(), ErrorData> {
+        if !request.uri.starts_with(super::live::BASE) {
+            return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = request.uri), None));
+        }
+        let watcher = Watcher { peer: context.peer.clone(), key: Self::client_key(&context) };
+        crate::state::lock(&self.subscribed).push((watcher, request.uri));
+        Ok(())
+    }
+
+    #[allow(deprecated)]
+    async fn unsubscribe(&self, request: UnsubscribeRequestParams, context: RequestContext<RoleServer>) -> Result<(), ErrorData> {
+        let key = Self::client_key(&context);
+        crate::state::lock(&self.subscribed).retain(|(w, uri)| !(uri == &request.uri && w.key == key));
         Ok(())
     }
 
@@ -425,7 +597,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
 
     async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
-        let _activity = Activity::begin(&self.stats, &self.app);
+        let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
         let s = self.scope()?;
         let dir = crate::tools::pages::dir(&s.data);
         if name == BECOME {
@@ -436,9 +608,46 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             let text = crate::chat::render_mcp_instructions(&s.data, &s.persona, &s.settings, s.mode == McpMode::Narrator).map_err(internal)?;
             return Ok(crate::tools::pages::page(CallToolResult::success(vec![Content::text(text)]), Some(&dir)).into());
         }
+        let token = request.meta.as_ref().and_then(|m| m.get_progress_token()).or_else(|| context.meta.get_progress_token());
+        if super::live::NAMES.contains(&name.as_str()) {
+            let arguments = Value::Object(request.arguments.unwrap_or_default());
+            let access = super::surface::Access::of(Arc::clone(&s.data), Self::client_key(&context).as_deref(), false).map_err(|e| internal(e.message))?;
+            let peer = context.peer.clone();
+            let stateless = peer.peer_info().is_none_or(|i| i.protocol_version >= rmcp::model::ProtocolVersion::V_2026_07_28);
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(Value, String, f64, LoggingLevel)>();
+            let pump = tokio::spawn(async move {
+                while let Some((wire, message, step, level)) = rx.recv().await {
+                    if let Some(token) = &token {
+                        let _ = peer.notify_progress(ProgressNotificationParam::new(token.clone(), step).with_message(message)).await;
+                    }
+                    if stateless {
+                        let _ = peer.notify_logging_message(LoggingMessageNotificationParam::new(level, wire).with_logger("blackshard")).await;
+                    }
+                }
+            });
+            let send = move |item: &super::feed::Item, step: f64| {
+                let _ = tx.send((super::surface::item_json(item), super::live::summary(item), step, super::live::level_of(item)));
+            };
+            let forward = super::live::Forward { send: &send };
+            let result = tokio::select! {
+                result = super::live::call(&self.app, &access, &name, &arguments, &forward, &self.slots) => result,
+                _ = super::surface::revoked(&s.data, access.key.as_deref()) => CallToolResult::error(vec![Content::text(crate::t!("core.serve.invalid_key"))]),
+            };
+            drop(send);
+            let _ = pump.await;
+            return Ok(crate::tools::pages::page(result, Some(&dir)).into());
+        }
         if name == crate::tools::documents::FILE_SEND && self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
-            return Ok(crate::tools::pages::page(self.send_file(&s, &context, &arguments).await, Some(&dir)).into());
+            let cell = self.speaker_cell(&s, &context)?;
+            let job = Self::mcp_job(&s.data, &cell, &context.ct);
+            let caller = crate::agent::Caller::Mcp(cell);
+            let result = match crate::tools::hook::hub_of(&s.data.profile_id) {
+                Some(hub) => Box::pin(crate::tools::hook::around_any(&hub, &s.data, &caller, &name, &arguments, self.send_file(&s, &context, &arguments))).await,
+                None => self.send_file(&s, &context, &arguments).await,
+            };
+            drop(job);
+            return Ok(crate::tools::pages::page(result, Some(&dir)).into());
         }
         if self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
@@ -456,9 +665,35 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             if let Some(id) = &key {
                 let work = store::work_session(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref(), crate::commands::now_ms()).map_err(internal)?;
                 cell.set_work(Some(work));
-                crate::alerts::emit_all(&self.app, crate::chat::SESSIONS_EVENT, ());
+                crate::alerts::emit_for(&self.app, &s.data.profile_id, crate::chat::SESSIONS_EVENT, ());
             }
+            let forwarding = token.clone().map(|token| {
+                let peer = context.peer.clone();
+                let work = cell.work();
+                let mut rx = super::feed::of(&self.owner).subscribe();
+                tokio::spawn(async move {
+                    let mut step = 0.0;
+                    while let Ok(item) = rx.recv().await {
+                        if work.is_some() && item.conversation == work {
+                            step += 1.0;
+                            let progress = item.data.get("progress").and_then(Value::as_f64).filter(|_| item.kind == "tool.progress");
+                            let mut note = ProgressNotificationParam::new(token.clone(), progress.unwrap_or(step)).with_message(super::live::summary(&item));
+                            if progress.is_some() {
+                                note = note.with_total(1.0);
+                            }
+                            if peer.notify_progress(note).await.is_err() {
+                                return;
+                            }
+                        }
+                    }
+                })
+            });
+            let job = Self::mcp_job(&s.data, &cell, &context.ct);
             let result = hub.call(&s.data, &crate::agent::Caller::Mcp(Arc::clone(&cell)), &name, arguments).await;
+            drop(job);
+            if let Some(task) = forwarding {
+                task.abort();
+            }
             if let (Some(id), None) = (&key, &known) {
                 let made = cell.made();
                 if !made.is_empty() {
@@ -467,7 +702,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             }
             if let (Some(id), true) = (&key, cell.plain() != known) {
                 store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.plain().as_deref()).map_err(internal)?;
-                crate::alerts::emit_all(&self.app, super::STATUS_EVENT, ());
+                crate::alerts::emit_for(&self.app, &s.data.profile_id, super::STATUS_EVENT, ());
                 let waiting = crate::state::lock(&self.unclaimed).remove(id).unwrap_or_default();
                 if let Some(name) = cell.get() {
                     let conn = s.data.conn().map_err(internal)?;
@@ -475,8 +710,8 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                     let sent = crate::agent::claim(&conn, &waiting, &name).map_err(internal)?;
                     drop(conn);
                     if drawn + sent > 0 {
-                        self.app.state::<AppState>().search.agent_changed();
-                        crate::alerts::emit_all(&self.app, crate::agent::CHANGED_EVENT, ());
+                        self.app.state::<AppState>().search.agent_changed_for(&s.data.profile_id);
+                        crate::alerts::emit_for(&self.app, &s.data.profile_id, crate::agent::CHANGED_EVENT, ());
                     }
                 }
             }
@@ -485,13 +720,22 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         let Some(memory) = self.memory().await else {
             return Ok(CallToolResult::error(vec![Content::text(crate::t!("core.serve.memory_starting"))]).into());
         };
-        if !memory.tool_list().iter().any(|t| t.name == name) {
+        if !memory.outside_list().iter().any(|t| t.name == name) {
             return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_tool", name = name), None));
         }
-        let memory = memory.with_caller(crate::agent::Caller::Mcp(self.speaker_cell(&s, &context)?));
+        let cell = self.speaker_cell(&s, &context)?;
+        let job = Self::mcp_job(&s.data, &cell, &context.ct);
+        let memory = memory.with_caller(crate::agent::Caller::Mcp(cell));
         let arguments = Value::Object(request.arguments.unwrap_or_default());
-        Ok(memory.invoke(&name, arguments).await.into())
+        let stop = job.token();
+        let result = tokio::select! {
+            result = memory.invoke(&name, arguments) => result,
+            _ = stop.cancelled() => CallToolResult::error(vec![Content::text(crate::t!("core.chat.stopped"))]),
+        };
+        drop(job);
+        Ok(result.into())
     }
+
 
     async fn list_prompts(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListPromptsResult, ErrorData> {
         let s = self.scope()?;
@@ -504,38 +748,85 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         if request.name != PROMPT {
             return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_prompt", name = request.name), None));
         }
-        let _activity = Activity::begin(&self.stats, &self.app);
+        let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
         let s = self.scope()?;
         let text = format!("{}{}", self.persona_text()?, self.style(&s, &context).await?);
         let result = GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).with_description(crate::t!("ai.mcp.prompt_description", name = s.persona.name));
         Ok(result.into())
     }
 
-    async fn list_resources(&self, _request: Option<PaginatedRequestParams>, context: RequestContext<RoleServer>) -> Result<ListResourcesResult, ErrorData> {
+    async fn list_resources(&self, request: Option<PaginatedRequestParams>, context: RequestContext<RoleServer>) -> Result<ListResourcesResult, ErrorData> {
         let s = self.scope()?;
         let name = &s.persona.name;
         let mut resources = vec![
             Resource::new(PERSONA_URI, PROMPT).with_title(crate::t!("ai.mcp.resource_persona", name = name)).with_mime_type("text/markdown"),
             Resource::new(PROFILE_URI, "profile").with_title(crate::t!("ai.mcp.resource_profile", name = name)).with_mime_type("application/json"),
         ];
+        for kind in super::surface::KINDS.iter().chain(std::iter::once(&"events")) {
+            resources.push(Resource::new(format!("{}{kind}", super::live::BASE), *kind).with_title(crate::t!("ai.mcp.collection", kind = kind)).with_mime_type("application/json"));
+        }
         resources.extend(Self::archive_resources(&s, &Self::viewer(&s, &context)?)?);
-        Ok(ListResourcesResult::with_all_items(resources))
+        let access = super::surface::Access::of(Arc::clone(&s.data), Self::client_key(&context).as_deref(), false).map_err(|e| internal(e.message))?;
+        if let Ok(page) = super::surface::chats(&access, &json!({ "tab": "all", "limit": super::surface::MAX_LIST, "offset": 0 })) {
+            let mut offset = 0usize;
+            let mut page = page;
+            loop {
+                for c in page["conversations"].as_array().cloned().unwrap_or_default() {
+                    let id = c["id"].as_str().unwrap_or("").to_string();
+                    resources.push(Resource::new(format!("{}{id}", super::live::CHAT_URI), c["title"].as_str().unwrap_or(&id).to_string()).with_mime_type("application/json").with_description(crate::t!("ai.mcp.chat_resource")));
+                }
+                let Some(next) = page["next_offset"].as_u64() else { break };
+                offset = next as usize;
+                match super::surface::chats(&access, &json!({ "tab": "all", "limit": super::surface::MAX_LIST, "offset": offset })) {
+                    Ok(p) => page = p,
+                    Err(_) => break,
+                }
+            }
+            let _ = offset;
+        }
+        let start: usize = request.as_ref().and_then(|r| r.cursor.as_deref()).and_then(|c| c.parse().ok()).unwrap_or(0);
+        let total = resources.len();
+        let page: Vec<Resource> = resources.into_iter().skip(start).take(RESOURCE_PAGE).collect();
+        let shown = start + page.len();
+        let mut result = ListResourcesResult::with_all_items(page);
+        result.next_cursor = (shown < total).then(|| shown.to_string());
+        Ok(result)
     }
 
     async fn read_resource(&self, request: ReadResourceRequestParams, context: RequestContext<RoleServer>) -> Result<ReadResourceResponse, ErrorData> {
         let uri = request.uri.to_string();
         let contents = match uri.as_str() {
             PERSONA_URI => {
-                let _activity = Activity::begin(&self.stats, &self.app);
+                let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
                 ResourceContents::text(self.persona_text()?, PERSONA_URI).with_mime_type("text/markdown")
             }
             PROFILE_URI => {
                 let s = self.scope()?;
                 ResourceContents::text(serde_json::to_string_pretty(&self.profile(&s)).unwrap_or_default(), PROFILE_URI).with_mime_type("application/json")
             }
+            _ if uri.starts_with(super::live::BASE) && Self::live_resource(&uri) => {
+                let s = self.scope()?;
+                let access = super::surface::Access::of(Arc::clone(&s.data), Self::client_key(&context).as_deref(), false).map_err(|e| internal(e.message))?;
+                let (path, args) = super::live::split_uri(&uri);
+                let body = if path == super::live::EVENTS_URI {
+                    super::surface::events(&access, &args).await
+                } else if let Some(id) = path.strip_prefix(super::live::CHAT_URI) {
+                    let mut args = args;
+                    if args.get("after_seq").is_none() && args.get("before_seq").is_none() {
+                        args["before_seq"] = json!(i64::MAX);
+                    }
+                    super::surface::messages(&self.app, &access, id, &args)
+                } else {
+                    super::surface::collection(&self.app, &access, path.trim_start_matches(super::live::BASE), &args)
+                };
+                match body {
+                    Ok(v) => ResourceContents::text(serde_json::to_string_pretty(&v).unwrap_or_default(), &uri).with_mime_type("application/json"),
+                    Err(_) => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
+                }
+            }
             _ => {
                 let s = self.scope()?;
-                let _activity = Activity::begin(&self.stats, &self.app);
+                let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
                 match Self::read_archive(&s, &Self::viewer(&s, &context)?, &uri).await? {
                     Some(contents) => contents,
                     None => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),

@@ -492,7 +492,6 @@ export const chat: Messages["chat"] = {
       copied: "Copied",
       blockers: {
         signed_out: "You need to be signed in to use the API.",
-        subscription: "The OpenAI-compatible API works only with an API key or a local model; Claude and ChatGPT subscriptions can't be opened to other apps. API requests are refused until you choose an API model on the Model tab. MCP isn't affected.",
         no_api_model: "API requests are refused until you choose an API model on the Model tab. MCP isn't affected.",
       },
       chooseModel: "Choose model",
@@ -548,6 +547,8 @@ export const chat: Messages["chat"] = {
       forgetSpeaker: (name: string) => `Remove ${name} from this key`,
       keyPerson: "Belongs to",
       keyPersonNone: "Not tied to anyone",
+      keepConversations: "Keep conversations",
+      keepConversationsHint: "Saves what is said through this key with the OpenAI-compatible API into its own conversation in the app. Off by default; the request's store field never turns it on.",
       keyPersonHint: "The person in your People this key belongs to. Whatever name the app using it gives, the clone takes whoever uses this key to be this person.",
       keyPersonBadge: (name: string) => `Belongs to ${name}`,
       unlimited: "Unlimited",
@@ -1175,6 +1176,7 @@ export const chat: Messages["chat"] = {
     web_fetch: "Read a page",
   },
   tools: {
+    hook: { label: "Report job and tool steps", body: "When on, BlackShard tells this server when every job starts and ends, before and after every tool runs, and when an approval starts waiting and is settled; a tool waits for the server's “run” answer, or the server can deny it with a reason. The server must report hook protocol 1 with hook_info. For apps that show the clone, such as a game world. Conversations with Obsidian Collective never send anything.", sees: "This server sees every tool's input and result. Turn it on only for an app you trust.", confirm: { title: "Report job and tool steps to this server?", body: "This server will see every tool's input and result, including the files, messages and command output your tools read, and it can hold or deny a tool before it runs. Turn it on only for an app you trust.", action: "Turn on" } },
     inSpecters: { label: "In Specter conversations too", body: "When on, people talking to a Specter whose workspace is on can use this server's tools too, and everything the server can reach opens to them. It has no effect on Specters whose workspace is off." },
     specterBanner: (name: string) => `While ${name} is picked, faded tools are closed. Your settings don't change; switching back to Default brings everything back as it was.`,
     payLimit: {

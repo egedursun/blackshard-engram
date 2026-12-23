@@ -89,7 +89,7 @@ The optional server that offers the digital clone to other apps and AI tools is 
 - It listens on `127.0.0.1` unless the user explicitly allows local network access, which the interface warns about.
 - Every request, to the API and to MCP alike, needs a key. Keys are 192-bit random values; only their SHA-256 fingerprints are stored, and they are compared in constant time. Keys can be revoked at any time, can expire, and can carry a per-minute request limit.
 - Each server serves only its own profile, on its own port; one profile's key doesn't work on another profile's server. It stops when the profile is locked or BlackShard quits.
-- The API refuses to serve Claude or ChatGPT subscriptions, whose terms do not allow sharing.
+- Functions an app sends in `tools` never run inside BlackShard: when the clone calls one, the turn ends and the call goes back to the app, which runs it itself.
 - MCP never changes the engram: its memory search tools are limited to the person's own indices, and the tools that could list other users' indices are never offered. Its other tools (shell, files, screen, tasks, triggers, helpers) run in the key's own conversation in the app under the person's permission mode, and anything that needs approval waits for the person, who is notified; an MCP client can't answer an approval. When the client cancels a call, a waiting approval is withdrawn and a running command is stopped the way the stop button stops it. Browser requests from other sites are refused.
 - Client system messages are ignored, so a client cannot replace the clone's instructions. Requests can turn tools off but never turn on a tool the user has disabled.
 

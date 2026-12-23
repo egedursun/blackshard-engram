@@ -24,6 +24,7 @@ export interface ServeKey extends ServeKeyLimits {
   lastUsedAt: number | null;
   speaker: string | null;
   personId: string | null;
+  keep: boolean;
 }
 
 export interface ServeCreatedKey {
@@ -31,7 +32,7 @@ export interface ServeCreatedKey {
   secret: string;
 }
 
-export type ServeBlocker = "signed_out" | "subscription" | "no_api_model";
+export type ServeBlocker = "signed_out" | "no_api_model";
 
 export interface ServeStatus {
   config: ServeConfig;
@@ -59,5 +60,6 @@ export const serveApi = {
   serveKeyRevoke: (id: string) => call<ServeKey[]>("serve_key_revoke", { id }),
   serveKeyForgetSpeaker: (id: string) => call<ServeKey[]>("serve_key_forget_speaker", { id }),
   serveKeySetPerson: (id: string, personId: string | null) => call<ServeKey>("serve_key_set_person", { id, personId }),
+  serveKeySetKeep: (id: string, keep: boolean) => call<ServeKey>("serve_key_set_keep", { id, keep }),
   onServeStatus: (handler: () => void) => subscribe<unknown>("serve://status", () => handler()),
 };

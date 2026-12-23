@@ -474,7 +474,7 @@ async fn events(state: &AppState, profile: &str, remote: &PeerId, stream: &mut P
             }
             delivery = deliveries.recv() => match delivery {
                 Ok(delivery) => {
-                    let ours = delivery.profile.as_deref().is_none_or(|owner| owner == profile);
+                    let ours = delivery.for_profile(profile);
                     if !ours || !wanted.contains(&delivery.event) || state.runtime(profile).is_none() || !super::is_trusted(profile, remote) {
                         continue;
                     }
@@ -663,18 +663,24 @@ mod tests {
             wire::write_json(&mut link.stream, &serde_json::json!({ "on": "chat://turn" })).await.unwrap();
             wire::write_json(&mut link.stream, &serde_json::json!({ "on": "gone" })).await.unwrap();
             wire::write_json(&mut link.stream, &serde_json::json!({ "off": "gone" })).await.unwrap();
+            wire::write_json(&mut link.stream, &serde_json::json!({ "on": "app://all" })).await.unwrap();
             wire::write_frame(&mut link.stream, b"not json").await.unwrap();
-            let mut seen = None;
+            let mut seen = Vec::new();
             for _ in 0..200 {
                 crate::mobile::forward(Some("someone-else"), "chat://turn", &serde_json::json!({ "n": 0 }));
+                crate::mobile::forward(None, "chat://turn", &serde_json::json!({ "n": 1 }));
                 crate::mobile::forward(None, "gone", &serde_json::json!({ "n": 1 }));
                 crate::mobile::forward(Some(&p.id), "chat://turn", &serde_json::json!({ "n": 2 }));
-                if let Ok(Ok(frame)) = tokio::time::timeout(std::time::Duration::from_millis(20), wire::read_frame(&mut link.stream, wire::CHUNK)).await {
-                    seen = Some(serde_json::from_slice::<serde_json::Value>(&frame).unwrap());
+                crate::mobile::forward_everyone("app://all", &serde_json::json!({ "n": 3 }));
+                while let Ok(Ok(frame)) = tokio::time::timeout(std::time::Duration::from_millis(20), wire::read_frame(&mut link.stream, wire::CHUNK)).await {
+                    seen.push(serde_json::from_slice::<serde_json::Value>(&frame).unwrap());
+                }
+                if seen.len() >= 2 {
                     break;
                 }
             }
-            assert_eq!(seen, Some(serde_json::json!({ "e": "chat://turn", "p": { "n": 2 } })));
+            assert!(seen.contains(&serde_json::json!({ "e": "chat://turn", "p": { "n": 2 } })) && seen.contains(&serde_json::json!({ "e": "app://all", "p": { "n": 3 } })), "{seen:?}");
+            assert!(seen.iter().all(|f| f["p"]["n"] == 2 || f["p"]["n"] == 3), "an event with no profile or another profile never reaches this phone: {seen:?}");
             drop(link.stream);
             let _ = tokio::time::timeout(std::time::Duration::from_secs(5), link.served).await;
         }

@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { httpPaths, httpSecurity, httpTag } from "./http-api.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = join(ROOT, "src/lib/api");
@@ -257,7 +258,9 @@ for (const ev of events.sort((a, b) => a.name.localeCompare(b.name))) {
   };
 }
 
-const components = { schemas: { AppError: errorSchema } };
+for (const [path, entry] of Object.entries(httpPaths)) paths[path] = entry;
+
+const components = { schemas: { AppError: errorSchema }, securitySchemes: httpSecurity };
 for (const [name, schema] of [...schemas.entries()].sort((a, b) => a[0].localeCompare(b[0]))) components.schemas[name] = schema;
 
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -268,11 +271,11 @@ const doc = {
     version: pkg.version,
     summary: "Commands and events between the BlackShard interface and its Rust core.",
     description:
-      "BlackShard has no network API. Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke(\"<command>\", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`.\n\nThis file is generated from the typed client in `src/lib/api` by `npm run docs:api`. Do not edit it by hand.",
+      "Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke(\"<command>\", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`. The paths tagged HTTP API are the local network server's BlackShard endpoints (each with its own `servers` entry and a bearer key), next to the OpenAI-compatible API and MCP described in docs/en/http-api.md.\n\nThis file is generated from the typed client in `src/lib/api` by `npm run docs:api`. Do not edit it by hand.",
     license: { name: "Apache-2.0", identifier: "Apache-2.0" },
   },
   servers: [{ url: "ipc://localhost", description: "Tauri IPC inside the desktop app" }],
-  tags: MODULES.map((m) => ({ name: TAGS[m][0], description: TAGS[m][1] })),
+  tags: [...MODULES.map((m) => ({ name: TAGS[m][0], description: TAGS[m][1] })), httpTag],
   paths,
   webhooks,
   components,

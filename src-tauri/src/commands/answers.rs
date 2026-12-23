@@ -126,8 +126,9 @@ pub async fn transcribe_answer<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
         let inner = state.clone_inner();
         blocking(move || {
             let path = recording_of(&tenant, row.audio_file.as_deref())?;
+            let profile = tenant.profile_id.clone();
             let emit = move |percent: i32| {
-                crate::alerts::emit_all(&app, PROGRESS_EVENT, Progress { question_id: question_id.clone(), percent: percent.clamp(0, 100) as u8 });
+                crate::alerts::emit_for(&app, &profile, PROGRESS_EVENT, Progress { question_id: question_id.clone(), percent: percent.clamp(0, 100) as u8 });
             };
             emit(0);
             let transcript = transcribe_recording(&inner, &path, emit)?;

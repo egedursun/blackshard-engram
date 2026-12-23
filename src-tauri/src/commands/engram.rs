@@ -35,7 +35,7 @@ fn engram_file(path: &str) -> AppResult<PathBuf> {
 
 fn emitter<R: tauri::Runtime>(app: AppHandle<R>) -> impl Fn(Progress) {
     move |p: Progress| {
-        crate::alerts::emit_all(&app, engram::PROGRESS_EVENT, p);
+        crate::alerts::emit_global(&app, engram::PROGRESS_EVENT, p);
     }
 }
 

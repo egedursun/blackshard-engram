@@ -30,9 +30,9 @@ pub fn watch(app: AppHandle) {
                 }
                 state.search.poke();
                 if on_screen.as_deref() == Some(data.profile_id.as_str()) {
-                    crate::alerts::emit_all(&app, EVENT, ());
-                    crate::alerts::emit_all(&app, "brain://changed", ());
-                    crate::alerts::emit_all(&app, "experience://changed", String::new());
+                    crate::alerts::emit_for(&app, &data.profile_id, EVENT, ());
+                    crate::alerts::emit_for(&app, &data.profile_id, "brain://changed", ());
+                    crate::alerts::emit_for(&app, &data.profile_id, "experience://changed", String::new());
                 }
             }
         }

@@ -25,7 +25,12 @@ const RULES_DIR: &str = "rules";
 const RULES_FILE: &str = "blackshard.md";
 const IMAGE_MARK: &str = "[image content will be provided separately]";
 const OWN_TABLES: [&str; 4] = ["mcp_servers.memory", "mcp_servers.tools", "compat.claude", "compat.cursor"];
-const CONFIG: &str = "[mcp_servers.memory]\nurl = \"${BLACKSHARD_MEMORY_URL}\"\nstartup_timeout_sec = 15\ntool_timeout_sec = 86400\n\n[mcp_servers.tools]\nurl = \"${BLACKSHARD_TOOLS_URL}\"\nstartup_timeout_sec = 15\ntool_timeout_sec = 86400\n\n[compat.claude]\nskills = false\nrules = false\nagents = false\nmcps = false\nhooks = false\n\n[compat.cursor]\nskills = false\nrules = false\nagents = false\nmcps = false\nhooks = false\n";
+fn config() -> String {
+    let (start, cap) = (crate::rules::LOCAL.engine_start_seconds, crate::rules::LOCAL.grok_tool_timeout_seconds);
+    format!("[mcp_servers.memory]\nurl = \"${{BLACKSHARD_MEMORY_URL}}\"\nstartup_timeout_sec = {start}\ntool_timeout_sec = {cap}\n\n[mcp_servers.tools]\nurl = \"${{BLACKSHARD_TOOLS_URL}}\"\nstartup_timeout_sec = {start}\ntool_timeout_sec = {cap}\n\n{COMPAT}")
+}
+
+const COMPAT: &str = "[compat.claude]\nskills = false\nrules = false\nagents = false\nmcps = false\nhooks = false\n\n[compat.cursor]\nskills = false\nrules = false\nagents = false\nmcps = false\nhooks = false\n";
 const QUIET: [(&str, &str); 19] = [
     ("GROK_DISABLE_AUTOUPDATER", "1"),
     ("GROK_MEMORY", "0"),
@@ -124,9 +129,9 @@ pub fn configured(current: &str) -> String {
     let head = kept.join("\n");
     let head = head.trim_end();
     if head.is_empty() {
-        CONFIG.to_string()
+        config()
     } else {
-        format!("{head}\n\n{CONFIG}")
+        format!("{head}\n\n{}", config())
     }
 }
 
@@ -156,13 +161,13 @@ fn usage_of(text: &str) -> Option<GrokUsage> {
 pub async fn status(home: &super::engine::Home) -> GrokStatus {
     let Some(exe) = locate().await else { return GrokStatus::default() };
     let mut status = GrokStatus { path: Some(exe.to_string_lossy().into_owned()), ..Default::default() };
-    status.version = capture(&exe, &["--version"], Duration::from_secs(15)).await.ok().and_then(|(_, out, _)| version_of(&out));
+    status.version = capture(&exe, &["--version"], Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await.ok().and_then(|(_, out, _)| version_of(&out));
     if !status.version.as_deref().is_some_and(current) {
         status.error = Some(crate::t!("core.chat.grok.outdated", version = status.version.clone().unwrap_or_else(|| "?".into())));
         return status;
     }
     status.installed = true;
-    match capture_in(&exe, &["whoami", "--format", "json"], home, Duration::from_secs(20)).await {
+    match capture_in(&exe, &["whoami", "--format", "json"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await {
         Ok((_, out, _)) => {
             let parsed: Value = serde_json::from_str(out.trim()).unwrap_or(Value::Null);
             status.logged_in = parsed.get("isAuthenticated").and_then(Value::as_bool).unwrap_or(false);
@@ -171,7 +176,7 @@ pub async fn status(home: &super::engine::Home) -> GrokStatus {
         Err(e) => status.error = Some(e.to_string()),
     }
     if status.logged_in {
-        if let Ok((true, out, _)) = capture_in(&exe, &["usage", "--json"], home, Duration::from_secs(20)).await {
+        if let Ok((true, out, _)) = capture_in(&exe, &["usage", "--json"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await {
             status.usage = usage_of(&out);
         }
     }
@@ -187,7 +192,7 @@ pub async fn install(log: &Path) -> AppResult<()> {
 }
 
 pub async fn logout(exe: &Path, home: &super::engine::Home) -> AppResult<()> {
-    let (ok, _, err) = capture_in(exe, &["logout"], home, Duration::from_secs(20)).await?;
+    let (ok, _, err) = capture_in(exe, &["logout"], home, Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.grok.logout_failed", detail = err.trim())));
     }
@@ -226,7 +231,7 @@ fn parse_models(text: &str) -> Vec<GrokModel> {
 }
 
 pub async fn models(exe: &Path, home: &super::engine::Home) -> AppResult<Vec<GrokModel>> {
-    let (ok, out, err) = capture_in(exe, &["models"], home, Duration::from_secs(30)).await?;
+    let (ok, out, err) = capture_in(exe, &["models"], home, Duration::from_secs(crate::rules::LOCAL.engine_models_seconds as u64)).await?;
     if !ok {
         return Err(AppError::Model(crate::t!("core.chat.grok.models_failed", detail = super::engine::last_lines(&format!("{err}\n{out}"), 3, |_| true))));
     }
@@ -281,6 +286,8 @@ pub struct TurnSpec {
     pub system_prompt: PathBuf,
     pub mcp_url: String,
     pub tools_url: Option<String>,
+    pub busy: Option<String>,
+    pub idle: Duration,
     pub model: String,
     pub effort: String,
     pub max_turns: u32,
@@ -442,17 +449,17 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let next = tokio::select! {
             _ = cancel.cancelled() => {
                 super::engine::stop(&mut child);
-                outcome.stopped = true;
+                outcome.stop();
                 break;
             }
-            line = tokio::time::timeout(super::engine::IDLE_LIMIT, lines.next_line()) => line,
+            line = tokio::time::timeout(spec.idle, lines.next_line()) => line,
         };
         if starting.is_some() && next.is_ok() {
             clear_rules(&grok_home);
             starting = None;
         }
         let line = match next {
-            Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
+            Err(_) if spec.busy.as_deref().is_some_and(crate::tools::approval::is_busy) || spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
             Err(_) => {
                 super::engine::stop(&mut child);
                 outcome.error = Some(crate::t!("core.chat.idle_timeout", name = LABEL));
@@ -507,9 +514,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 }
                 outcome.usage = spent(&event, started).or(outcome.usage.take());
                 match event.get("stopReason").and_then(Value::as_str).unwrap_or("end_turn") {
-                    "end_turn" | "max_tokens" | "refusal" | "stop_sequence" => outcome.ok = outcome.error.is_none(),
-                    "max_turn_requests" => outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns)),
-                    "cancelled" if cancel.is_cancelled() => outcome.stopped = true,
+                    "end_turn" | "max_tokens" | "refusal" | "stop_sequence" if outcome.error.is_none() => outcome.complete(),
+                    "end_turn" | "max_tokens" | "refusal" | "stop_sequence" => {}
+                    "max_turn_requests" => outcome.step_limit(spec.max_turns),
+                    "cancelled" if cancel.is_cancelled() => outcome.stop(),
                     reason => {
                         let detail = event.get("error").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| crate::t!("core.chat.grok.incomplete", reason = reason.replace('_', " ")));
                         let (text, issue) = friendly(&detail);
@@ -529,7 +537,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 let (text, issue) = friendly(if message.trim().is_empty() { "" } else { message });
                 outcome.error = Some(if text.is_empty() { crate::t!("core.chat.stopped_unexpectedly", name = LABEL) } else { text });
                 outcome.issue = issue;
-                outcome.ok = false;
+                outcome.fail();
             }
             _ => {}
         }
@@ -541,9 +549,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         flush(&mut segment, &mut on_event);
     }
     super::engine::reap(&mut child, pid).await;
-    let stderr_text = tokio::time::timeout(Duration::from_secs(2), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
+    let stderr_text = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_stderr_seconds as u64), stderr_task).await.ok().and_then(|r| r.ok()).unwrap_or_default();
     if outcome.stopped {
-        outcome.ok = false;
+        outcome.fail();
+        outcome.end = super::engine::End::Stopped;
         outcome.error = None;
         outcome.issue = None;
     } else if !outcome.ok && outcome.error.is_none() {
@@ -591,8 +600,7 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 }
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
-    let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(60)).await?;
+    let message = quick_complete(exe, cwd, home, model, prompt_file, &super::claude::title_input(first_message), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     super::claude::clean_title(&message.text)
 }
 
@@ -601,7 +609,7 @@ pub async fn forget(exe: &Path, home: &super::engine::Home, id: &str) {
     home.apply(&mut command);
     command.args(["sessions", "delete", id]).env("GROK_DISABLE_AUTOUPDATER", "1").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
     hide(&mut command);
-    let _ = tokio::time::timeout(Duration::from_secs(20), command.status()).await;
+    let _ = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64), command.status()).await;
 }
 
 #[cfg(test)]
@@ -610,13 +618,13 @@ mod tests {
 
     #[test]
     fn the_profile_config_keeps_the_persons_settings_and_owns_only_its_servers_and_compat_tables() {
-        assert_eq!(configured(""), CONFIG);
+        assert_eq!(configured(""), config());
         let theirs = "[cli]\nchannel = \"unified\"\n\n[mcp_servers.memory]\nurl = \"http://eski\"\n\n[mcp_servers.memory.headers]\nx = \"y\"\n\n[mcp_servers.linear]\nurl = \"https://mcp.linear.app/mcp\"\n";
         let once = configured(theirs);
-        assert!(once.starts_with("[cli]\nchannel = \"unified\"\n\n[mcp_servers.linear]") && once.ends_with(CONFIG), "{once}");
+        assert!(once.starts_with("[cli]\nchannel = \"unified\"\n\n[mcp_servers.linear]") && once.ends_with(&config()), "{once}");
         assert!(!once.contains("eski") && !once.contains("x = \"y\""), "an old copy of an owned table is replaced whole");
         assert_eq!(configured(&once), once, "writing it again changes nothing");
-        assert!(CONFIG.contains("${BLACKSHARD_MEMORY_URL}") && CONFIG.contains("${BLACKSHARD_TOOLS_URL}") && CONFIG.contains("mcps = false"));
+        assert!(config().contains("${BLACKSHARD_MEMORY_URL}") && config().contains("${BLACKSHARD_TOOLS_URL}") && config().contains("mcps = false") && config().contains("tool_timeout_sec = 2147483\n"));
         assert_eq!(version_of("grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]").as_deref(), Some("2.0.25"));
         assert!(current("2.0.25") && current("10.1.0") && !current("1.0.45") && !current("x"));
         assert_eq!(version_of("grok"), None);
@@ -671,6 +679,8 @@ mod tests {
                 system_prompt: dir.join("system.md"),
                 mcp_url: "http://127.0.0.1:1/memory".into(),
                 tools_url: tools.then(|| "http://127.0.0.1:1/s/x/mcp".to_string()),
+                busy: None,
+                idle: crate::chat::engine::idle_limit(),
                 model: "grok-test".into(),
                 effort: "high".into(),
                 max_turns: 7,
@@ -749,8 +759,8 @@ mod tests {
             for (key, value) in QUIET {
                 assert!(env.contains(&format!("{key}={value}")), "{key}");
             }
-            let config = std::fs::read_to_string(dir.join("engines").join("grok").join("config.toml")).unwrap();
-            assert!(config.ends_with(CONFIG), "the profile's Grok home names the memory and tool servers");
+            let written = std::fs::read_to_string(dir.join("engines").join("grok").join("config.toml")).unwrap();
+            assert!(written.ends_with(&config()), "the profile's Grok home names the memory and tool servers");
             assert!(cli.stdin().starts_with("önceki konuşma") && cli.stdin().contains("Merhaba") && cli.stdin().ends_with("hatırlatma"));
         }
 
@@ -760,6 +770,7 @@ mod tests {
             let ended = |reason: &str| lines(&[json!({ "type": "text", "data": "yarım" }), json!({ "type": "max_turns_reached" }), json!({ "type": "end", "stopReason": reason, "sessionId": "s" })]);
             let limit = FakeCli::new(&dir, "limit", "grok 2.0.25", &ended("max_turn_requests"), "Error: max turns reached\n", 1, false);
             let (outcome, seen) = turn(&limit, &dir, false).await;
+            assert_eq!(outcome.end, crate::chat::engine::End::StepLimit);
             assert!(!outcome.ok && outcome.error.unwrap().contains('7'), "the turn limit is named");
             assert!(matches!(seen.last(), Some(TurnEvent::TextBlock(t)) if t == "yarım"), "the text written before the limit is kept");
             assert!(!limit.args().iter().any(|a| a == "MCPTool(tools__*)"), "without a tool server only memory is allowed");

@@ -53,8 +53,8 @@ fn ready_engine<R: tauri::Runtime>(app: &AppHandle<R>, inner: &Inner) -> AppResu
     Ok(engine_dir)
 }
 
-fn emit_progress<R: tauri::Runtime>(app: &AppHandle<R>, job: &str, stage: &str, progress: f64) {
-    crate::alerts::emit_all(app, face::PROGRESS_EVENT, face::JobProgress { job: job.into(), stage: stage.into(), progress });
+fn emit_progress<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str, job: &str, stage: &str, progress: f64) {
+    crate::alerts::emit_for(app, profile, face::PROGRESS_EVENT, face::JobProgress { job: job.into(), stage: stage.into(), progress });
 }
 
 #[crate::command]
@@ -139,7 +139,7 @@ pub async fn create_face_clone<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
         inner.face_engine.arm();
         let result = inner
             .face_engine
-            .run(&layout, &engine_dir, &inner.models_dir.join("face-engine.log"), request, |stage, value| emit_progress(&app, "avatar", stage, value));
+            .run(&layout, &engine_dir, &inner.models_dir.join("face-engine.log"), request, |stage, value| emit_progress(&app, &tenant.profile_id, "avatar", stage, value));
         if let Err(err) = result {
             let _ = fs::remove_file(&staging);
             let _ = fs::remove_file(&preview_next);

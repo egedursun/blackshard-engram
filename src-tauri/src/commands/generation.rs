@@ -77,7 +77,7 @@ fn current<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> GenerationStatus
 }
 
 fn announce<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
-    crate::alerts::emit_all(app, CHANGED_EVENT, current(app, state));
+    crate::alerts::emit_active(app, CHANGED_EVENT, current(app, state));
 }
 
 #[crate::command]

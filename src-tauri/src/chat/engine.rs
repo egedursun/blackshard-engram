@@ -11,9 +11,11 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{AppError, AppResult};
 
-pub const IDLE_LIMIT: Duration = Duration::from_secs(600);
-const LOGIN_LIMIT: Duration = Duration::from_secs(900);
-const STDERR_TAIL: usize = 64 * 1024;
+pub fn idle_limit() -> Duration {
+    Duration::from_secs(crate::rules::LOCAL.engine_idle_seconds as u64)
+}
+const LOGIN_LIMIT: Duration = Duration::from_secs(crate::rules::LOCAL.engine_login_seconds as u64);
+const STDERR_TAIL: usize = crate::rules::LOCAL.engine_stderr_kb as usize * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -135,6 +137,16 @@ pub enum Issue {
     Model,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum End {
+    Completed,
+    Stopped,
+    #[default]
+    Error,
+    StepLimit,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TurnOutcome {
     pub session: Option<String>,
@@ -144,9 +156,32 @@ pub struct TurnOutcome {
     pub issue: Option<Issue>,
     pub usage: Option<Value>,
     pub model: Option<String>,
+    pub end: End,
 }
 
 impl TurnOutcome {
+    pub fn complete(&mut self) {
+        self.ok = true;
+        self.end = End::Completed;
+    }
+
+    pub fn stop(&mut self) {
+        self.stopped = true;
+        self.end = End::Stopped;
+    }
+
+    pub fn fail(&mut self) {
+        self.ok = false;
+        if self.end == End::Completed {
+            self.end = End::Error;
+        }
+    }
+
+    pub fn step_limit(&mut self, max_turns: u32) {
+        self.error = Some(crate::t!("core.chat.turn_limit", limit = max_turns));
+        self.end = End::StepLimit;
+    }
+
     pub fn needs_login(&self) -> bool {
         self.issue == Some(Issue::Connection)
     }
@@ -271,7 +306,7 @@ pub async fn shell_lookup(base: &str) -> Option<PathBuf> {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let mut command = Command::new(shell);
     command.args(["-lc", &format!("command -v {base}")]).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
-    let output = tokio::time::timeout(Duration::from_secs(6), command.output()).await.ok()?.ok()?;
+    let output = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.login_shell_seconds as u64), command.output()).await.ok()?.ok()?;
     let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
     path.is_file().then_some(path)
 }
@@ -374,7 +409,7 @@ pub async fn run_installer(label: &str, unix_url: &str, windows_url: &str, log: 
     };
     command.stdin(Stdio::null()).stdout(Stdio::from(log_file.try_clone()?)).stderr(Stdio::from(log_file)).kill_on_drop(true);
     hide(&mut command);
-    let status = tokio::time::timeout(Duration::from_secs(900), command.status())
+    let status = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_install_seconds as u64), command.status())
         .await
         .map_err(|_| AppError::Model(crate::t!("core.chat.install_timeout", name = label)))?
         .map_err(|e| AppError::Model(crate::t!("core.chat.install_failed", name = label, detail = e)))?;
@@ -419,9 +454,9 @@ pub fn last_lines(text: &str, count: usize, keep: impl Fn(&str) -> bool) -> Stri
 }
 
 pub async fn reap(child: &mut Child, pid: Option<u32>) {
-    if tokio::time::timeout(Duration::from_secs(5), child.wait()).await.is_err() {
+    if tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_reap_seconds as u64), child.wait()).await.is_err() {
         stop(child);
-        let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
+        let _ = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_stderr_seconds as u64), child.wait()).await;
     }
     if let Some(pid) = pid {
         crate::procs::unregister(pid);
@@ -479,8 +514,8 @@ impl Login {
                 }
             }
         });
-        for _ in 0..40 {
-            tokio::time::sleep(Duration::from_millis(200)).await;
+        for _ in 0..crate::rules::LOCAL.engine_login_polls {
+            tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.engine_login_poll_ms as u64)).await;
             if let Some(u) = self.url.lock().ok().and_then(|u| u.clone()) {
                 return Ok(Some(u));
             }
@@ -499,12 +534,35 @@ fn sanitized(path: &Path) -> String {
     path.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
 }
 
-pub fn claude_transcripts(home: &Home, workdir: &Path) -> PathBuf {
-    home.claude().join("projects").join(sanitized(workdir))
+fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path.to_path_buf(),
+    }
 }
 
-pub fn legacy_claude_transcripts(workdir: &Path) -> Option<PathBuf> {
-    Some(self::home()?.join(".claude").join("projects").join(sanitized(workdir)))
+fn project_names(workdir: &Path) -> Vec<String> {
+    let mut names = vec![sanitized(workdir)];
+    if let Ok(real) = std::fs::canonicalize(workdir) {
+        let name = sanitized(&plain(&real));
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
+pub fn claude_transcripts(home: &Home, workdir: &Path) -> Vec<PathBuf> {
+    project_names(workdir).into_iter().map(|name| home.claude().join("projects").join(name)).collect()
+}
+
+pub fn legacy_claude_transcripts(workdir: &Path) -> Vec<PathBuf> {
+    let Some(home) = self::home() else { return Vec::new() };
+    project_names(workdir).into_iter().map(|name| home.join(".claude").join("projects").join(name)).collect()
 }
 
 fn safe_id(id: &str) -> bool {
@@ -520,7 +578,7 @@ pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>, hom
         }
         match provider.as_str() {
             "claude" => {
-                for dir in workdirs.iter().map(|w| claude_transcripts(&home, w)).chain(workdirs.iter().filter_map(|w| legacy_claude_transcripts(w))) {
+                for dir in workdirs.iter().flat_map(|w| claude_transcripts(&home, w)).chain(workdirs.iter().flat_map(|w| legacy_claude_transcripts(w))) {
                     let _ = std::fs::remove_file(dir.join(format!("{id}.jsonl")));
                     let _ = std::fs::remove_dir_all(dir.join(&id));
                 }
@@ -549,7 +607,7 @@ pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>, hom
                 home.apply(&mut command);
             }
             hide(&mut command);
-            let _ = tokio::time::timeout(Duration::from_secs(20), command.status()).await;
+            let _ = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.engine_command_seconds as u64), command.status()).await;
         }
     }
 }
@@ -615,6 +673,9 @@ mod helper_tests {
         assert_eq!(find_url("http://plain.example is not offered"), None);
         assert!(safe_id("0b1c-22") && !safe_id("../x") && !safe_id("") && !safe_id(&"a".repeat(81)));
         assert_eq!(sanitized(Path::new("/tmp/a b.c")), "-tmp-a-b-c");
+        assert_eq!(plain(Path::new(r"\\?\C:\Users\elif\chat")), PathBuf::from(r"C:\Users\elif\chat"));
+        assert_eq!(plain(Path::new(r"\\?\UNC\sunucu\pay\chat")), PathBuf::from(r"\\sunucu\pay\chat"));
+        assert_eq!(plain(Path::new("/var/x")), PathBuf::from("/var/x"));
     }
 
     #[test]
@@ -662,7 +723,7 @@ mod helper_tests {
             let dir = crate::testing::TempDir::new("engine-forget");
             let home = Home::at(dir.join("engines"));
             let workdir = dir.join("turns");
-            let transcripts = claude_transcripts(&home, &workdir);
+            let transcripts = claude_transcripts(&home, &workdir)[0].clone();
             std::fs::create_dir_all(transcripts.join("abc-1")).unwrap();
             for name in ["abc-1.jsonl", "keep-2.jsonl"] {
                 std::fs::write(transcripts.join(name), "{}").unwrap();
@@ -671,6 +732,31 @@ mod helper_tests {
             forget(vec![("claude".into(), "abc-1".into()), ("claude".into(), "../../../outside".into()), ("other".into(), "keep-2".into())], vec![workdir], home).await;
             assert!(!transcripts.join("abc-1.jsonl").exists() && !transcripts.join("abc-1").exists());
             assert!(transcripts.join("keep-2.jsonl").exists() && dir.join("outside.jsonl").exists(), "nothing else is touched, and ids that leave the folder are ignored");
+        }
+
+        #[tokio::test]
+        async fn forgetting_finds_the_transcripts_claude_names_after_the_real_path() {
+            let dir = crate::testing::TempDir::new("engine-forget-real");
+            let home = Home::at(dir.join("engines"));
+            let real = dir.join("gercek").join("turns");
+            std::fs::create_dir_all(&real).unwrap();
+            let canonical = plain(&std::fs::canonicalize(&real).unwrap());
+            let named = home.claude().join("projects").join(sanitized(&canonical));
+            #[cfg(unix)]
+            let workdir = {
+                let link = dir.join("baglanti");
+                std::os::unix::fs::symlink(dir.join("gercek"), &link).unwrap();
+                let workdir = link.join("turns");
+                assert_ne!(sanitized(&workdir), sanitized(&canonical), "the folder is reached through a link");
+                workdir
+            };
+            #[cfg(not(unix))]
+            let workdir = real.clone();
+            assert!(claude_transcripts(&home, &workdir).contains(&named), "the real path's folder is among those cleaned");
+            std::fs::create_dir_all(&named).unwrap();
+            std::fs::write(named.join("abc-1.jsonl"), "{}").unwrap();
+            forget(vec![("claude".into(), "abc-1".into())], vec![workdir], home).await;
+            assert!(!named.join("abc-1.jsonl").exists(), "a transcript under the real path is removed too");
         }
     }
 }

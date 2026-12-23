@@ -14,7 +14,7 @@ pub const UPDATE: &str = "task_update";
 pub const LIST: &str = "task_list";
 pub const STATUSES: [&str; 4] = ["open", "in_progress", "done", "cancelled"];
 const ACTIVE: [&str; 2] = ["open", "in_progress"];
-const LIST_PAGE: usize = 100;
+const LIST_PAGE: usize = crate::rules::LOCAL.task_page as usize;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -296,7 +296,18 @@ fn text<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args.get(key).and_then(Value::as_str)
 }
 
+pub fn set_origin(conn: &Connection, id: &str, made: &crate::tools::hook::Origin) -> AppResult<()> {
+    conn.execute("UPDATE agent_tasks SET key_id = ?2, origin_source = ?3, parent_job = ?4, origin_metadata = ?5 WHERE id = ?1", params![id, made.key, made.source, made.job, made.metadata_text()])?;
+    Ok(())
+}
+
+#[cfg(test)]
+pub fn origin_of(conn: &Connection, id: &str) -> Option<crate::tools::hook::Origin> {
+    conn.query_row("SELECT key_id, origin_source, parent_job, origin_metadata FROM agent_tasks WHERE id = ?1", params![id], |r| Ok(crate::tools::hook::Origin::read(r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).ok()
+}
+
 pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str, args: &Value) -> CallToolResult {
+    let made = if name == CREATE { crate::tools::hook::origin(ctx.data, ctx.caller) } else { crate::tools::hook::Origin::default() };
     let conn = match ctx.data.conn() {
         Ok(c) => c,
         Err(e) => return fail(e.to_string()),
@@ -310,7 +321,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
         CREATE => {
             let Some(title) = text(args, "title") else { return fail("title is required.") };
             let new = NewTask { title, details: text(args, "details").unwrap_or(""), due: text(args, "due"), status: text(args, "status") };
-            create(&conn, &Author::of(ctx.caller, &viewer), &new, now).map(|t| json!({ "task": summary(&t), "hint": "It stays on your list in every conversation until you mark it done or cancelled with task_update." }))
+            create(&conn, &Author::of(ctx.caller, &viewer), &new, now).and_then(|t| set_origin(&conn, &t.id, &made).map(|_| t)).map(|t| json!({ "task": summary(&t), "hint": "It stays on your list in every conversation until you mark it done or cancelled with task_update." }))
         }
         UPDATE => {
             let Some(id) = text(args, "id") else { return fail("id is required.") };
@@ -341,7 +352,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
         Ok(value) => {
             if name != LIST {
                 if let Some(app) = ctx.app {
-                    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+                    crate::alerts::emit_for(app, &ctx.data.profile_id, CHANGED_EVENT, ());
                 }
             }
             ok(value)

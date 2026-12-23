@@ -7,7 +7,7 @@ use crate::search::indexer::Client;
 use crate::user_data::UserData;
 
 const ENGRAM_KINDS: [&str; 4] = ["answer", "memory", "writing", "experience"];
-const FRAGMENT: usize = 220;
+const FRAGMENT: usize = crate::rules::LOCAL.association_fragment_chars as usize;
 
 struct Found {
     score: f64,

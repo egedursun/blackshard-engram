@@ -101,7 +101,7 @@ pub fn note<R: tauri::Runtime>(data: &Arc<UserData>, app: Option<&AppHandle<R>>,
         any |= record(&conn, path, how, origin, now).is_ok();
     }
     if let (true, Some(app)) = (any, app) {
-        crate::alerts::emit_all(app, CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
     }
 }
 
@@ -109,7 +109,7 @@ pub fn edited<R: tauri::Runtime>(data: &Arc<UserData>, app: Option<&AppHandle<R>
     let Ok(conn) = data.conn() else { return };
     let any = touch(&conn, path, crate::commands::now_ms()).unwrap_or(false);
     if let (true, Some(app)) = (any, app) {
-        crate::alerts::emit_all(app, CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
     }
 }
 

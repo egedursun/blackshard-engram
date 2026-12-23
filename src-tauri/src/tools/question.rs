@@ -102,7 +102,7 @@ impl Questions {
         let owner = lock(&self.owner).clone();
         let on_screen = owner.is_empty() || crate::alerts::shown(app, &owner);
         if owner.is_empty() {
-            crate::alerts::emit_all(app, EVENT, &question);
+            crate::alerts::emit_desktop(app, EVENT, &question);
         } else {
             crate::alerts::emit_shown(app, &owner, EVENT, &question);
         }
@@ -116,7 +116,7 @@ impl Questions {
         lock(&self.pending).remove(&id);
         let settled = Question { status: if answer.is_some() { "answered" } else { "cancelled" }, ..question };
         if owner.is_empty() {
-            crate::alerts::emit_all(app, EVENT, settled);
+            crate::alerts::emit_desktop(app, EVENT, settled);
         } else {
             crate::alerts::emit_shown(app, &owner, EVENT, settled);
         }

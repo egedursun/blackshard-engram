@@ -9,9 +9,9 @@ use tokio_util::sync::CancellationToken;
 use super::{error_message, ApiModel, Endpoint};
 use crate::chat::engine::{Issue, TurnEvent, TurnInput, TurnOutcome};
 
-const MAX_OUTPUT_TOKENS: u32 = 8192;
-const MAX_PENDING_BYTES: usize = 8 * 1024 * 1024;
-pub const RETRY_WAITS: [u64; 3] = [2, 4, 12];
+const MAX_OUTPUT_TOKENS: u32 = crate::rules::LOCAL.api_max_output_tokens as u32;
+const MAX_PENDING_BYTES: usize = crate::rules::LOCAL.api_pending_mb as usize * 1024 * 1024;
+pub const RETRY_WAITS: [u64; 3] = [crate::rules::LOCAL.api_retry_first_seconds as u64, crate::rules::LOCAL.api_retry_second_seconds as u64, crate::rules::LOCAL.api_retry_third_seconds as u64];
 
 pub fn transient(status: u16) -> bool {
     matches!(status, 408 | 429 | 500 | 502 | 503 | 504 | 529)
@@ -305,7 +305,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let pages_dir = spec.tools.pages_dir();
     let window = spec.model_info.as_ref().and_then(|m| m.context_length).map(|c| (c as usize).saturating_sub(MAX_OUTPUT_TOKENS as usize + 2_000)).unwrap_or(usize::MAX);
     let budget = ((spec.context_tokens as usize).saturating_mul(9) / 10).min(window).max(8_000);
-    let client = match reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(30)).build() {
+    let client = match reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(crate::rules::LOCAL.api_connect_seconds as u64)).build() {
         Ok(c) => c,
         Err(e) => {
             outcome.error = Some(e.to_string());
@@ -326,7 +326,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let ours = spec.options.max_output_tokens.is_none_or(|m| m > MAX_OUTPUT_TOKENS);
     loop {
         if steps >= spec.max_turns {
-            outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns));
+            outcome.step_limit(spec.max_turns);
             break;
         }
         steps += 1;
@@ -347,7 +347,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         let request = client.post(format!("{}/v1/chat/completions", spec.endpoint.base)).header("x-bf-vk", spec.endpoint.vk.as_str()).json(&body).send();
         let response = tokio::select! {
-            _ = cancel.cancelled() => { outcome.stopped = true; break; }
+            _ = cancel.cancelled() => { outcome.stop(); break; }
             r = request => r,
         };
         let failed = match response {
@@ -365,13 +365,13 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 if message.contains("failed to get config for provider") && warmups < 15 {
                     warmups += 1;
                     steps -= 1;
-                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.api_warmup_pause_seconds as u64)).await;
                     continue;
                 }
                 log_failure(&spec.model, status, retries, &message);
                 if status.is_none_or(transient) && retries < RETRY_WAITS.len() {
                     if !pause(&cancel, retries, &mut on_event).await {
-                        outcome.stopped = true;
+                        outcome.stop();
                         break;
                     }
                     retries += 1;
@@ -389,8 +389,8 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, reason: String::new(), input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         'read: loop {
             let chunk = tokio::select! {
-                _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
-                c = tokio::time::timeout(Duration::from_secs(300), stream.next()) => c,
+                _ = cancel.cancelled() => { outcome.stop(); break 'read; }
+                c = tokio::time::timeout(Duration::from_secs(crate::rules::LOCAL.api_stream_idle_seconds as u64), stream.next()) => c,
             };
             match chunk {
                 Err(_) => {
@@ -448,7 +448,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             log_failure(&spec.model, None, retries, message);
             if step.retryable && step.text.is_empty() && step.calls.is_empty() && retries < RETRY_WAITS.len() {
                 if !pause(&cancel, retries, &mut on_event).await {
-                    outcome.stopped = true;
+                    outcome.stop();
                     if !carried.is_empty() {
                         on_event(TurnEvent::TextBlock(std::mem::take(&mut carried)));
                     }
@@ -495,7 +495,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             on_event(TurnEvent::TextBlock(text.clone()));
         }
         if ordered.is_empty() {
-            outcome.ok = true;
+            outcome.complete();
             break;
         }
         for (i, (_, call)) in ordered.iter_mut().enumerate() {
@@ -519,7 +519,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 (crate::t!("ai.chat.api.call_cut"), true, Vec::new())
             } else {
                 tokio::select! {
-                    _ = cancel.cancelled() => { outcome.stopped = true; break; }
+                    _ = cancel.cancelled() => { outcome.stop(); break; }
                     r = invoke_tool(&spec.tools, &call.name, &call.arguments) => r,
                 }
             };
@@ -539,7 +539,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             break;
         }
         if silenced {
-            outcome.ok = true;
+            outcome.complete();
             break;
         }
         if vision && !seen_images.is_empty() {
@@ -608,8 +608,7 @@ pub async fn quick_complete(endpoint: &Endpoint, model: &str, model_info: Option
 }
 
 pub async fn quick_title(endpoint: &Endpoint, model: &str, model_info: Option<&ApiModel>, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(2000).collect();
-    let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::t!("ai.chat.title_input", text = excerpt), Some(2000), Duration::from_secs(60)).await?;
+    let raw = quick_complete(endpoint, model, model_info, &crate::chat::claude::title_prompt(), &crate::chat::claude::title_input(first_message), Some(crate::rules::LOCAL.title_max_tokens as u32), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
     crate::chat::claude::clean_title(&raw.text)
 }
 

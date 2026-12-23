@@ -62,8 +62,8 @@ fn view(state: &AppState, trigger: triggers::Trigger) -> TriggerView {
 }
 
 fn changed<R: tauri::Runtime>(app: &AppHandle<R>, event: &str) {
-    crate::alerts::emit_all(app, event, ());
-    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(app, event, ());
+    crate::alerts::emit_active(app, crate::agent::CHANGED_EVENT, ());
 }
 
 #[crate::command]
@@ -238,6 +238,12 @@ pub async fn proactive_get(state: State<'_, AppState>) -> AppResult<proactive::V
 pub async fn proactive_conversations(state: State<'_, AppState>, offset: usize, limit: usize) -> AppResult<proactive::ReachPage> {
     let tenant = state.active_data()?;
     blocking(move || proactive::conversations(&tenant, offset, limit)).await
+}
+
+#[crate::command]
+pub async fn proactive_runs(state: State<'_, AppState>, offset: usize, limit: usize) -> AppResult<proactive::RunPage> {
+    let tenant = state.active_data()?;
+    blocking(move || proactive::runs(&tenant, offset, limit)).await
 }
 
 #[crate::command]

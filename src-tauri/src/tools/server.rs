@@ -46,6 +46,31 @@ struct Handler {
     hub: Hub,
 }
 
+fn routes() -> &'static std::sync::Mutex<std::collections::HashMap<String, crate::agent::Caller>> {
+    static ROUTES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, crate::agent::Caller>>> = std::sync::OnceLock::new();
+    ROUTES.get_or_init(Default::default)
+}
+
+pub struct Route(String);
+
+impl Route {
+    pub fn id(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Drop for Route {
+    fn drop(&mut self) {
+        crate::state::lock(routes()).remove(&self.0);
+    }
+}
+
+pub fn route(caller: crate::agent::Caller) -> Route {
+    let id = crate::chat::store::new_id();
+    crate::state::lock(routes()).insert(id.clone(), caller);
+    Route(id)
+}
+
 pub(crate) fn caller_of(context: &RequestContext<RoleServer>) -> Option<crate::agent::Caller> {
     let parts = context.extensions.get::<http::request::Parts>()?;
     let segments: Vec<&str> = parts.uri.path().split('/').filter(|s| !s.is_empty()).collect();
@@ -53,6 +78,9 @@ pub(crate) fn caller_of(context: &RequestContext<RoleServer>) -> Option<crate::a
     let id = segments.get(pos + 1)?;
     if !crate::chat::store::is_id(id) {
         return None;
+    }
+    if let Some(routed) = crate::state::lock(routes()).get(*id).cloned() {
+        return (segments.get(pos + 2) == Some(&"mcp")).then_some(routed);
     }
     match (segments.get(pos + 2), segments.get(pos + 3)) {
         (Some(&"a"), Some(lane)) if lane.len() <= 24 && lane.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') => Some(crate::agent::Caller::Agent(id.to_string(), lane.to_string())),
@@ -85,12 +113,22 @@ impl ServerHandler for Handler {
             return Ok(CallToolResult::error(vec![Content::text("No profile is signed in.")]).into());
         };
         let arguments = request.arguments.map(serde_json::Value::Object).unwrap_or_else(|| serde_json::json!({}));
-        Ok(self.hub.call(&data, &caller, &request.name, arguments).await.into())
+        let job = crate::tools::running::token_for(&caller);
+        let result = tokio::select! {
+            result = self.hub.call(&data, &caller, &request.name, arguments) => result,
+            _ = job.cancelled() => CallToolResult::error(vec![Content::text(crate::t!("core.chat.stopped"))]),
+            _ = context.ct.cancelled() => CallToolResult::error(vec![Content::text(crate::t!("core.chat.stopped"))]),
+        };
+        Ok(result.into())
     }
 }
 
+pub(crate) fn http_config() -> StreamableHttpServerConfig {
+    StreamableHttpServerConfig::default().with_json_response(false).with_sse_keep_alive(Some(std::time::Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)))
+}
+
 pub async fn serve(hub: Hub) -> std::io::Result<Running> {
-    let config = StreamableHttpServerConfig::default();
+    let config = http_config();
     let handler = Handler { hub };
     let http = StreamableHttpService::new(move || Ok(handler.clone()), Arc::new(LocalSessionManager::default()), config);
     let master: Arc<[u8; 32]> = {
@@ -124,6 +162,21 @@ pub async fn serve(hub: Hub) -> std::io::Result<Running> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_route_names_its_caller_only_while_it_lives() {
+        let cell = crate::agent::SpeakerCell::new(Some("Ayşe".into()), true);
+        let route = route(crate::agent::Caller::Api(std::sync::Arc::clone(&cell)));
+        assert!(crate::chat::store::is_id(route.id()));
+        let found = crate::state::lock(routes()).get(route.id()).cloned();
+        assert!(matches!(found, Some(crate::agent::Caller::Api(c)) if std::sync::Arc::ptr_eq(&c, &cell)));
+        cell.set_route(Some(route.id().to_string()));
+        assert_eq!(crate::agent::Caller::Api(std::sync::Arc::clone(&cell)).address().as_deref(), Some(route.id()));
+        assert_eq!(crate::agent::Caller::Api(crate::agent::SpeakerCell::new(None, false)).address(), None, "a caller without a route has no address");
+        let id = route.id().to_string();
+        drop(route);
+        assert!(crate::state::lock(routes()).get(&id).is_none(), "the address dies with the request");
+    }
 
     #[test]
     fn each_conversation_has_its_own_address_and_no_other_conversation_can_use_it() {

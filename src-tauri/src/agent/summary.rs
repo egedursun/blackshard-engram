@@ -13,11 +13,11 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 pub const IDLE: Duration = Duration::from_millis(crate::rules::LOCAL.summary_idle_ms() as u64);
-const SWEEP_EVERY: Duration = Duration::from_secs(120);
-const FIRST_SWEEP: Duration = Duration::from_secs(20);
-const SWEEP_BATCH: usize = 12;
+const SWEEP_EVERY: Duration = Duration::from_secs(crate::rules::LOCAL.summary_sweep_seconds as u64);
+const FIRST_SWEEP: Duration = Duration::from_secs(crate::rules::LOCAL.summary_first_sweep_seconds as u64);
+const SWEEP_BATCH: usize = crate::rules::LOCAL.summary_sweep_batch as usize;
 const TRIGGER_PERCENT: usize = crate::rules::LOCAL.compaction_percent as usize;
-const COMPACT_PERCENT: usize = 35;
+const COMPACT_PERCENT: usize = crate::rules::LOCAL.summary_compact_percent as usize;
 
 #[derive(Default)]
 pub struct Summarizer {
@@ -285,7 +285,7 @@ pub fn after_turn<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session:
         if enabled(&data) {
             let captured = data.conn().and_then(|c| crate::post::capture::capture(&c, &session, crate::commands::now_ms()));
             if matches!(captured, Ok(Some(_))) {
-                state.search.agent_changed();
+                state.search.agent_changed_for(&data.profile_id);
             }
         }
         let due = enabled(&data) && data.conn().ok().map(|c| due_after_turn(&c, &session, settings.summary_every).unwrap_or(false)).unwrap_or(false);
@@ -412,12 +412,12 @@ async fn helper(state: &AppState, data: &Arc<UserData>, session: &str) -> Option
     Some((Helper { backend, system, name: persona.name.clone(), with, started: crate::chat::day_label(meta.created_at) }, persona.name))
 }
 
-fn finish<R: Runtime>(app: &AppHandle<R>, wrote: AppResult<bool>) -> bool {
+fn finish<R: Runtime>(app: &AppHandle<R>, profile: &str, wrote: AppResult<bool>) -> bool {
     let Some(state) = app.try_state::<AppState>() else { return false };
     match wrote {
         Ok(true) => {
-            state.search.agent_changed();
-            crate::alerts::emit_all(app, super::CHANGED_EVENT, ());
+            state.search.agent_changed_for(profile);
+            crate::alerts::emit_for(app, profile, super::CHANGED_EVENT, ());
             true
         }
         Ok(false) | Err(_) => false,
@@ -451,7 +451,7 @@ pub async fn summarize<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, ses
         add_part(&c, session, after, upto, &written, now)?;
         sync_memory(&c, session, memory, now)
     });
-    finish(app, wrote)
+    finish(app, &data.profile_id, wrote)
 }
 
 pub async fn compact<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, cut: i64) -> bool {
@@ -480,7 +480,7 @@ pub async fn compact<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, sessi
         sync_memory(&c, session, memory, now)?;
         Ok(true)
     });
-    finish(app, wrote)
+    finish(app, &data.profile_id, wrote)
 }
 
 #[cfg(test)]

@@ -209,7 +209,7 @@ pub mod windows {
     use std::sync::OnceLock;
 
     #[cfg(windows)]
-    pub const POOL: usize = 8;
+    pub const POOL: usize = crate::rules::LOCAL.room_pool as usize;
     pub const BUSY: i32 = 75;
     #[cfg(windows)]
     pub const KEEP: [&str; 19] = [
@@ -263,7 +263,7 @@ pub mod windows {
             return true;
         }
         let mut checked = CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(crate::rules::LOCAL.room_check_seconds as u64)) {
             return false;
         }
         *checked = Some(std::time::Instant::now());
@@ -397,7 +397,7 @@ pub mod linux {
             return true;
         }
         let mut checked = CHECKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+        if checked.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(crate::rules::LOCAL.room_check_seconds as u64)) {
             return false;
         }
         *checked = Some(std::time::Instant::now());
@@ -524,9 +524,9 @@ pub mod linux {
         use std::time::Duration;
 
         const NS_GET_USERNS: libc::Ioctl = 0xb701;
-        const START_WAIT: Duration = Duration::from_secs(20);
-        const RETRIES: u32 = 20;
-        const WATCH_EVERY: Duration = Duration::from_secs(1);
+        const START_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.room_start_seconds as u64);
+        const RETRIES: u32 = crate::rules::LOCAL.room_retries as u32;
+        const WATCH_EVERY: Duration = Duration::from_secs(crate::rules::LOCAL.room_watch_seconds as u64);
 
         pub struct Namespaces {
             owner: File,
@@ -697,7 +697,7 @@ pub mod linux {
                         Ok((keeper, _)) => self.keeper = keeper,
                         Err(_) if left > 0 => {
                             left -= 1;
-                            std::thread::sleep(Duration::from_millis(100));
+                            std::thread::sleep(Duration::from_millis(crate::rules::LOCAL.room_poll_ms as u64));
                         }
                         Err(e) => return Err(e),
                     }

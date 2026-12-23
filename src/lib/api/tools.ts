@@ -30,6 +30,8 @@ export interface ToolServer {
   tools: ToolInfo[];
   signedIn: boolean;
   inSpecters: boolean;
+  hook: boolean;
+  hookIssue?: string | null;
   specterOff: boolean;
   specterReason?: SpecterReason | null;
 }
@@ -62,6 +64,7 @@ export const toolApi = {
   toolsSetEnabled: (id: string, enabled: boolean) => call<ToolServer[]>("tools_set_enabled", { id, enabled }),
   toolsSetTool: (id: string, tool: string, enabled: boolean) => call<ToolServer[]>("tools_set_tool", { id, tool, enabled }),
   toolsSetInSpecters: (id: string, on: boolean) => call<ToolServer[]>("tools_set_in_specters", { id, on }),
+  toolsSetHook: (id: string, on: boolean) => call<ToolServer[]>("tools_set_hook", { id, on }),
   toolsReconnect: (id: string) => call<ToolServer[]>("tools_reconnect", { id }),
   toolsLogin: (id: string) => call<string>("tools_login", { id }),
   toolsLoginCancel: (id: string) => call<ToolServer[]>("tools_login_cancel", { id }),

@@ -326,7 +326,7 @@ pub async fn collective_open_download<R: tauri::Runtime>(app: AppHandle<R>, stat
     let source = id.clone();
     let emitter = app.clone();
     open::download(&state, &id, move |done, total| {
-        crate::alerts::emit_all(&emitter, DOWNLOAD_EVENT, Download { id: source.clone(), done, total });
+        crate::alerts::emit_global(&emitter, DOWNLOAD_EVENT, Download { id: source.clone(), done, total });
     })
     .await
     .map_err(|e| match e {

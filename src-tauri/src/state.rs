@@ -185,7 +185,7 @@ impl Inner {
 
     fn profiles_event(&self) {
         if let Some(app) = self.search.app() {
-            crate::alerts::emit_all(&app, PROFILES_EVENT, ());
+            crate::alerts::emit_global(&app, PROFILES_EVENT, ());
         }
     }
 
@@ -485,6 +485,8 @@ impl Inner {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         self.chat.grok_login.cancel();
+        crate::tools::running::cancel_all();
+        crate::tools::hook::wait_all(crate::tools::hook::drain_time());
         self.search.shutdown();
     }
 
@@ -528,7 +530,7 @@ impl Inner {
             .and_then(|c| crate::chat::store::all_engine_sessions(&c).ok())
             .unwrap_or_default();
         let workdir = user_root.join("chat").join("workspace");
-        if let Some(dir) = crate::chat::engine::legacy_claude_transcripts(&workdir) {
+        for dir in crate::chat::engine::legacy_claude_transcripts(&workdir) {
             let _ = std::fs::remove_dir_all(dir);
         }
         let shared = rusqlite::Connection::open_with_flags(user_root.join("blackshard.db"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)

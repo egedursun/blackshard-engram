@@ -179,7 +179,7 @@ pub async fn specters_delete<R: tauri::Runtime>(app: AppHandle<R>, state: State<
     let gone = id.clone();
     let view = change(&app, &state, tenant, true, move |conn, _| specters::delete(conn, &id)).await?;
     state.search.release_specter_scopes_with(&profile, &gone).await;
-    crate::alerts::emit_all(&app, crate::chat::SETTINGS_EVENT, ());
+    crate::alerts::emit_active(&app, crate::chat::SETTINGS_EVENT, ());
     Ok(view)
 }
 

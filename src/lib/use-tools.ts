@@ -17,6 +17,7 @@ export interface ToolsState {
   setEnabled: (id: string, enabled: boolean) => Promise<void>;
   setTool: (id: string, tool: string, enabled: boolean) => Promise<void>;
   setInSpecters: (id: string, on: boolean) => Promise<void>;
+  setHook: (id: string, on: boolean) => Promise<void>;
   save: (input: ToolServerInput) => Promise<ToolServer>;
   test: (input: ToolServerInput) => Promise<ToolTestResult>;
   remove: (id: string) => Promise<void>;
@@ -119,6 +120,13 @@ export function useTools(): ToolsState {
     },
     [apply],
   );
+  const setHook = useCallback(
+    async (id: string, on: boolean) => {
+      setServers((list) => list?.map((s) => (s.id === id ? { ...s, hook: on } : s)) ?? list);
+      await apply(() => api.toolsSetHook(id, on));
+    },
+    [apply],
+  );
   const save = useCallback(
     async (input: ToolServerInput) => {
       const saved = await api.toolsSave(input);
@@ -164,7 +172,7 @@ export function useTools(): ToolsState {
   const activeCount = useMemo(() => (servers ?? []).filter((s) => s.enabled && (s.builtin || s.state === "ready")).reduce((n, s) => n + s.tools.filter((x) => x.enabled).length, 0), [servers]);
 
   return useMemo(
-    () => ({ servers, error, documentsEnabled, activeCount, setEnabled, setTool, setInSpecters, save, test: api.toolsTest, remove, reconnect, login, cancelLogin, logout, labelFor }),
-    [servers, error, documentsEnabled, activeCount, setEnabled, setTool, setInSpecters, save, remove, reconnect, login, cancelLogin, logout, labelFor],
+    () => ({ servers, error, documentsEnabled, activeCount, setEnabled, setTool, setInSpecters, setHook, save, test: api.toolsTest, remove, reconnect, login, cancelLogin, logout, labelFor }),
+    [servers, error, documentsEnabled, activeCount, setEnabled, setTool, setInSpecters, setHook, save, remove, reconnect, login, cancelLogin, logout, labelFor],
   );
 }

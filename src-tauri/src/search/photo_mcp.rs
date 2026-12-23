@@ -130,6 +130,8 @@ struct Switches {
     people: Option<crate::tools::registry::ServerEntry>,
 }
 
+pub const CLOSED_OUTSIDE: &str = "ListIndexTool";
+
 #[derive(Clone)]
 pub struct PhotoTools {
     service: Arc<dyn PhotoBackend>,
@@ -1063,13 +1065,21 @@ impl PhotoTools {
         format!("{INSTRUCTIONS_HEAD}{photos}{people} {INSTRUCTIONS_TAIL}")
     }
 
+    pub fn outside(&self) -> bool {
+        matches!(self.caller, Some(crate::agent::Caller::Api(_) | crate::agent::Caller::Mcp(_)))
+    }
+
     pub fn tool_list(&self) -> Vec<Tool> {
         let switches = self.switches();
         let mut tools: Vec<Tool> = self.router.list_all().into_iter().filter(|t| Self::on(&switches, &t.name)).map(Self::read_only).collect();
         if let Some(bridge) = self.service.bridge() {
-            tools.extend(bridge.tools().iter().cloned());
+            tools.extend(bridge.tools().iter().filter(|t| !(self.outside() && t.name == CLOSED_OUTSIDE)).cloned());
         }
         tools
+    }
+
+    pub fn outside_list(&self) -> Vec<Tool> {
+        self.tool_list().into_iter().filter(|t| t.name != CLOSED_OUTSIDE).collect()
     }
 
     pub fn pages_dir(&self) -> Option<std::path::PathBuf> {
@@ -1081,7 +1091,21 @@ impl PhotoTools {
         if name == crate::tools::pages::RESULT_PAGE {
             return crate::tools::pages::call(&arguments, dir.as_deref());
         }
-        crate::tools::pages::page(self.invoke_once(name, arguments).await, dir.as_deref())
+        if name == CLOSED_OUTSIDE && self.outside() {
+            return CallToolResult::error(vec![Content::text(format!("Unknown tool: {name}"))]);
+        }
+        let hooked = match (self.service.active_data(), self.caller.as_ref()) {
+            (Some(data), Some(caller)) => crate::tools::hook::hub_of(&data.profile_id).map(|hub| (hub, data, caller.clone())),
+            _ => None,
+        };
+        let result = match hooked {
+            Some((hub, data, caller)) => {
+                let shown = arguments.clone();
+                Box::pin(crate::tools::hook::around_any(&hub, &data, &caller, name, &shown, Box::pin(self.invoke_once(name, arguments)))).await
+            }
+            None => Box::pin(self.invoke_once(name, arguments)).await,
+        };
+        crate::tools::pages::page(result, dir.as_deref())
     }
 
     async fn invoke_once(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
@@ -1201,8 +1225,8 @@ impl Running {
     }
 
     pub fn url_for(&self, caller: &crate::agent::Caller) -> String {
-        let Some(session) = caller.session() else { return self.url() };
-        let base = format!("http://127.0.0.1:{}/{}/s/{session}", self.port, crate::tools::server::token(&self.master, session));
+        let Some(session) = caller.address() else { return self.url() };
+        let base = format!("http://127.0.0.1:{}/{}/s/{session}", self.port, crate::tools::server::token(&self.master, &session));
         match caller.lane() {
             Some(lane) => format!("{base}/a/{lane}/mcp"),
             None => format!("{base}/mcp"),

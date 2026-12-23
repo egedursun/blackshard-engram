@@ -13,7 +13,7 @@ use crate::state::AppState;
 use crate::user_data::UserData;
 
 const MAX_TITLE_CHARS: usize = 200;
-const MAX_ATTACHMENTS: usize = 10;
+const MAX_ATTACHMENTS: usize = crate::rules::LOCAL.max_message_files as usize;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -73,6 +73,9 @@ fn load_settings(tenant: &Arc<UserData>) -> impl std::future::Future<Output = Ap
 }
 
 pub(crate) async fn backend_for(state: &AppState, tenant: &Arc<UserData>, settings: &ChatSettings, caller: crate::agent::Caller) -> AppResult<Backend> {
+    if state.runtime(&tenant.profile_id).is_none() {
+        return Err(AppError::Validation(crate::t!("core.serve.signed_out")));
+    }
     build_backend(state, tenant, settings, Some(caller), None).await
 }
 
@@ -169,7 +172,11 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
         _ => None,
     };
     let specter = specter.or(keep.as_deref());
+    #[cfg(test)]
+    let test_memory = test_model::memory_url(&tenant.profile_id);
     let memory = || match (specter, caller.as_ref()) {
+        #[cfg(test)]
+        _ if test_memory.is_some() => Ok(test_memory.clone().unwrap_or_default()),
         (Some(scope), caller) => Ok(scope.url_for(caller)),
         (None, Some(caller)) => state.search.mcp_url_as(&tenant.profile_id, caller).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
         (None, None) => state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
@@ -295,8 +302,8 @@ pub async fn chat_settings_set<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
     if crate::collective::presence::model_of(&saved) != before {
         let _ = crate::collective::presence::push(&state, &tenant, true, false).await;
     }
-    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
-    crate::alerts::emit_all(&app, chat::SETTINGS_EVENT, ());
+    crate::alerts::emit_active(&app, crate::serve::STATUS_EVENT, ());
+    crate::alerts::emit_active(&app, chat::SETTINGS_EVENT, ());
     Ok(saved)
 }
 
@@ -391,7 +398,7 @@ pub async fn chat_set_speaker<R: tauri::Runtime>(app: AppHandle<R>, state: State
     if changed {
         state.search.agent_changed();
         crate::alerts::emit_for(&app, &owner, chat::SESSION_EVENT, session.clone());
-        crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+        crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
     }
     Ok(session)
 }
@@ -439,7 +446,7 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
     }
     blocking(move || remove_session(&tenant, &session_id)).await?;
     state.search.agent_changed();
-    crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
     Ok(())
 }
 
@@ -498,8 +505,16 @@ pub(crate) async fn send<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn send_as<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>) -> AppResult<ChatSendResult> {
+    send_via(app, state, tenant, session_id, text, attachments, artifact, origin, chat::Via::App).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn send_via<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, tenant: Arc<UserData>, session_id: String, text: String, attachments: Vec<String>, artifact: Option<chat::Focus>, origin: Option<serde_json::Value>, via: chat::Via) -> AppResult<ChatSendResult> {
     let app = app.clone();
     valid_session(&session_id)?;
+    if state.runtime(&tenant.profile_id).is_none() {
+        return Err(AppError::Validation(crate::t!("core.serve.signed_out")));
+    }
     let text = text.trim().to_string();
     if text.is_empty() && attachments.is_empty() {
         return Err(AppError::Validation(crate::t!("core.commands.chat.empty_message")));
@@ -558,15 +573,15 @@ pub(crate) async fn send_as<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppSt
     })
     .await?;
     if attached {
-        state.search.agent_changed();
-        crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+        state.search.agent_changed_for(&tenant.profile_id);
+        crate::alerts::emit_for(&app, &tenant.profile_id, crate::agent::CHANGED_EVENT, ());
         crate::tools::listen::kick(&app);
     }
     if let Some(provisional) = provisional {
         let source = if title_text.is_empty() { provisional.clone() } else { title_text };
         chat::spawn_title(app.clone(), Arc::clone(&tenant), chat::title_backend(&backend, &settings), session_id.clone(), source, provisional);
     }
-    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query }, session_id, assistant.clone(), input, history);
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query, via }, session_id, assistant.clone(), input, history);
     Ok(ChatSendResult { session, user, assistant })
 }
 
@@ -628,19 +643,19 @@ pub async fn chat_retry<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, A
         crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
         let reverted = crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())?;
         for gone in crate::agent::drawings::rollback_messages(&data, &conn, &dropped)? {
-            crate::alerts::emit_all(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
-            crate::alerts::emit_all(&emitter, crate::agent::CHANGED_EVENT, ());
+            crate::alerts::emit_active(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+            crate::alerts::emit_active(&emitter, crate::agent::CHANGED_EVENT, ());
         }
         for gone in crate::agent::songs::rollback_messages(&data, &conn, &dropped)? {
-            crate::alerts::emit_all(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
-            crate::alerts::emit_all(&emitter, crate::agent::CHANGED_EVENT, ());
+            crate::alerts::emit_active(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+            crate::alerts::emit_active(&emitter, crate::agent::CHANGED_EVENT, ());
         }
         if !reverted.is_empty() {
-            crate::alerts::emit_all(&emitter, crate::agent::CHANGED_EVENT, ());
+            crate::alerts::emit_active(&emitter, crate::agent::CHANGED_EVENT, ());
         }
         for change in reverted {
             let _ = crate::agent::artifacts::mirror(&data, &conn, &change.id);
-            crate::alerts::emit_all(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
+            crate::alerts::emit_active(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
         }
         remove_files_in(&audio_dir(&data, &target.session_id)?, audio);
         let empty = serde_json::json!({ "blocks": [] });
@@ -651,7 +666,7 @@ pub async fn chat_retry<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, A
     })
     .await?;
     state.search.agent_changed();
-    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query }, session_id, assistant.clone(), input, history);
+    chat::spawn_turn(chat::TurnContext { app, data: tenant, backend, settings, persona, guard, query, via: chat::Via::App }, session_id, assistant.clone(), input, history);
     Ok(assistant)
 }
 
@@ -725,13 +740,13 @@ pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
             crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
             for change in crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())? {
                 let _ = crate::agent::artifacts::mirror(&tenant, &conn, &change.id);
-                crate::alerts::emit_all(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
+                crate::alerts::emit_active(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
             }
             for gone in crate::agent::drawings::rollback_messages(&tenant, &conn, &dropped)? {
-                crate::alerts::emit_all(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+                crate::alerts::emit_active(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
             }
             for gone in crate::agent::songs::rollback_messages(&tenant, &conn, &dropped)? {
-                crate::alerts::emit_all(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+                crate::alerts::emit_active(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
             }
             remove_files_in(&audio_dir(&tenant, &target.session_id)?, audio);
             if let Ok(Some(session)) = store::get_session(&conn, &target.session_id) {
@@ -743,7 +758,7 @@ pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
     })
     .await?;
     state.search.agent_changed();
-    crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
     Ok(rewound)
 }
 
@@ -1047,6 +1062,17 @@ pub(crate) mod test_model {
     pub fn endpoint(profile: &str) -> Option<crate::chat::api::Endpoint> {
         let base = BASE.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(profile)?.clone();
         Some(crate::chat::api::Endpoint { base, vk: zeroize::Zeroizing::new("vk".to_string()) })
+    }
+
+    static MEMORY: Mutex<Option<HashMap<String, std::sync::Arc<crate::search::photo_mcp::Running>>>> = Mutex::new(None);
+
+    pub async fn serve_memory(profile: &str) {
+        let running = crate::search::photo_mcp::serve(std::sync::Arc::new(NoMemory)).await.expect("the test memory server starts");
+        MEMORY.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(profile.to_string(), std::sync::Arc::new(running));
+    }
+
+    pub fn memory_url(profile: &str) -> Option<String> {
+        MEMORY.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(profile).map(|r| r.url())
     }
 
     pub struct NoMemory;

@@ -26,8 +26,8 @@ pub const WEB: &str = "web";
 pub const CONVERSATION: &str = "conversation";
 pub const COLLECTIVE: &str = "collective";
 pub const BUILTINS: [&str; 18] = [MEMORY, PHOTOS, PEOPLE, DOCUMENTS, AUDIO, PERCEPTION, DNA, DRAWINGS, SONGS, ARTIFACTS, CONVERSATION, TASKS, TRIGGERS, AGENTS, SYSTEM, SCREEN, WEB, COLLECTIVE];
-const MAX_SERVERS: usize = 40;
-const MAX_PAIRS: usize = 32;
+const MAX_SERVERS: usize = crate::rules::LOCAL.max_tool_servers as usize;
+const MAX_PAIRS: usize = crate::rules::LOCAL.max_server_secrets as usize;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -62,6 +62,8 @@ pub struct ServerEntry {
     pub created_at: i64,
     #[serde(default)]
     pub in_specters: bool,
+    #[serde(default)]
+    pub hook: bool,
 }
 
 impl ServerEntry {
@@ -132,10 +134,26 @@ fn builtin_entry(id: &str) -> ServerEntry {
         header_keys: Vec::new(),
         created_at: 0,
         in_specters: false,
+        hook: false,
     }
 }
 
+#[cfg(test)]
+fn read_counts() -> &'static std::sync::Mutex<std::collections::HashMap<String, usize>> {
+    static READS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, usize>>> = std::sync::OnceLock::new();
+    READS.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+pub fn reads(profile: &str) -> usize {
+    crate::state::lock(read_counts()).get(profile).copied().unwrap_or(0)
+}
+
 pub fn load(data: &UserData) -> AppResult<Vec<ServerEntry>> {
+    #[cfg(test)]
+    {
+        *crate::state::lock(read_counts()).entry(data.profile_id.clone()).or_default() += 1;
+    }
     let raw = db::get_setting(&*data.conn()?, SETTING)?;
     let mut entries: Vec<ServerEntry> = crate::lenient::list(raw.as_deref());
     entries.retain(|e| !e.builtin() || BUILTINS.contains(&e.id.as_str()));
@@ -370,6 +388,9 @@ pub fn upsert(data: &UserData, input: &ServerInput, now: i64) -> AppResult<(Serv
                     let _ = clear_oauth(data, id);
                 }
             }
+            if entry.transport != transport {
+                entry.hook = false;
+            }
             entry.name = name;
             entry.transport = transport;
             entry.env_keys = secrets.env.keys().cloned().collect();
@@ -390,6 +411,7 @@ pub fn upsert(data: &UserData, input: &ServerInput, now: i64) -> AppResult<(Serv
                 header_keys: secrets.headers.keys().cloned().collect(),
                 created_at: now,
                 in_specters: false,
+                hook: false,
             };
             entries.push(entry.clone());
             (entry, true)
@@ -430,6 +452,15 @@ pub fn set_in_specters(data: &UserData, id: &str, on: bool) -> AppResult<ServerE
     let mut entries = load(data)?;
     let entry = entries.iter_mut().find(|e| e.id == id && !e.builtin()).ok_or_else(|| AppError::Validation(crate::t!("core.registry.server_not_found")))?;
     entry.in_specters = on;
+    let out = entry.clone();
+    save(data, &entries)?;
+    Ok(out)
+}
+
+pub fn set_hook(data: &UserData, id: &str, on: bool) -> AppResult<ServerEntry> {
+    let mut entries = load(data)?;
+    let entry = entries.iter_mut().find(|e| e.id == id && !e.builtin()).ok_or_else(|| AppError::Validation(crate::t!("core.registry.server_not_found")))?;
+    entry.hook = on;
     let out = entry.clone();
     save(data, &entries)?;
     Ok(out)
@@ -481,6 +512,27 @@ pub fn slug(name: &str, taken: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_address_or_command_turns_the_hook_permission_off_until_it_is_given_again() {
+        let data = crate::testing::temp_data("registry-hook-reset");
+        let input = |id: Option<&str>, name: &str, transport: Transport| ServerInput { id: id.map(str::to_string), name: name.into(), transport, env: Vec::new(), headers: Vec::new() };
+        let (web, _) = upsert(&data, &input(None, "Evren", Transport::Http { url: "http://127.0.0.1:4100/mcp".into() }), 1).unwrap();
+        set_hook(&data, &web.id, true).unwrap();
+        let (renamed, _) = upsert(&data, &input(Some(&web.id), "Evren Dünyası", Transport::Http { url: "http://127.0.0.1:4100/mcp".into() }), 2).unwrap();
+        assert!(renamed.hook, "a new name keeps the permission");
+        let (moved, _) = upsert(&data, &input(Some(&web.id), "Evren Dünyası", Transport::Http { url: "http://127.0.0.1:4200/mcp".into() }), 3).unwrap();
+        assert!(!moved.hook && !load(&data).unwrap().iter().any(|e| e.id == web.id && e.hook), "a new address needs fresh consent");
+        let (local, _) = upsert(&data, &input(None, "Yerel", stdio("npx", &["evren"], None)), 4).unwrap();
+        set_hook(&data, &local.id, true).unwrap();
+        let (same, _) = upsert(&data, &input(Some(&local.id), "Yerel", stdio("npx", &["evren"], None)), 5).unwrap();
+        assert!(same.hook);
+        let (other_args, _) = upsert(&data, &input(Some(&local.id), "Yerel", stdio("npx", &["evren", "--port", "9"], None)), 6).unwrap();
+        assert!(!other_args.hook, "new arguments need fresh consent");
+        set_hook(&data, &local.id, true).unwrap();
+        let (other_command, _) = upsert(&data, &input(Some(&local.id), "Yerel", stdio("node", &["evren", "--port", "9"], None)), 7).unwrap();
+        assert!(!other_command.hook, "a new command needs fresh consent");
+    }
 
     fn stdio(command: &str, args: &[&str], cwd: Option<&str>) -> Transport {
         Transport::Stdio { command: command.into(), args: args.iter().map(|a| a.to_string()).collect(), cwd: cwd.map(str::to_string) }

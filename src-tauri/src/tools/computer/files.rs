@@ -16,8 +16,8 @@ pub const INSERT: &str = "file_insert";
 pub const MOVE: &str = "file_move";
 pub const DELETE: &str = "file_delete";
 pub const OPEN: &str = "file_open";
-const LIST_DEPTH: usize = 2;
-const IMAGE_EDGE: u32 = 1568;
+const LIST_DEPTH: usize = crate::rules::LOCAL.file_list_depth as usize;
+const IMAGE_EDGE: u32 = crate::rules::LOCAL.image_edge_px as u32;
 const IMAGE_EXTS: [&str; 7] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff"];
 
 pub fn tools() -> Vec<Tool> {
@@ -137,7 +137,7 @@ async fn off_worker<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> 
 fn read_body(path: &Path) -> Result<Body, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let looks_binary = bytes.iter().take(8000).any(|b| *b == 0);
+    let looks_binary = bytes.iter().take(crate::rules::LOCAL.binary_sniff_bytes as usize).any(|b| *b == 0);
     if !looks_binary {
         if let Ok(text) = crate::extract::decode_text(&bytes) {
             let bom = bytes.starts_with(&[0xEF, 0xBB, 0xBF]);
@@ -330,7 +330,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, name
                     }
                     if let Some(app) = ctx.app {
                         
-                        crate::alerts::emit_all(app, super::made::CHANGED_EVENT, ());
+                        crate::alerts::emit_for(app, &ctx.data.profile_id, super::made::CHANGED_EVENT, ());
                     }
                     ok(json!({ "moved": from, "to": to, "kind": if to.is_dir() { "folder" } else { "file" } }))
                 }

@@ -143,12 +143,14 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
     let (width, height) = size(orientation);
     let seed = seed();
     let job = id.clone();
+    let _track = crate::serve::feed::track(&job, &ctx.data.profile_id, ctx.caller.work_session().as_deref(), "draw");
     let handle = app.clone();
     let prompt_owned = prompt.to_string();
     let target = output.clone();
+    let profile = ctx.data.profile_id.clone();
     let drawn = tauri::async_runtime::spawn_blocking(move || {
         let state = handle.state::<AppState>();
-        crate::imagegen::draw(&handle, &state.image_engine, &state.models_dir, &job, &crate::imagegen::Request { prompt: &prompt_owned, width, height, seed, output: &target })
+        crate::imagegen::draw(&handle, &profile, &state.image_engine, &state.models_dir, &job, &crate::imagegen::Request { prompt: &prompt_owned, width, height, seed, output: &target })
     })
     .await;
     let drawn = match drawn {
@@ -198,7 +200,7 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
         cell.note_made(&drawing.id);
     }
     if let Some(search) = ctx.search {
-        search.agent_changed();
+        search.agent_changed_for(&ctx.data.profile_id);
     }
     crate::alerts::emit_shown(app, &ctx.data.profile_id, drawings::CHANGED_EVENT, json!({ "id": drawing.id, "sessionId": drawing.session_id, "messageId": drawing.message_id }));
     crate::alerts::emit_shown(app, &ctx.data.profile_id, crate::agent::CHANGED_EVENT, ());

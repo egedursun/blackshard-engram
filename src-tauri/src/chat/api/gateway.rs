@@ -117,7 +117,7 @@ fn provider_block(spec: &ProviderSpec, record: &Record, has_key: bool) -> Value 
     if let Some(url) = &record.base_url {
         let base = url.trim_end_matches('/');
         let base = base.strip_suffix("/v1").unwrap_or(base);
-        block["network_config"] = json!({ "base_url": base, "stream_idle_timeout_in_seconds": 300, "allow_private_network": spec.local });
+        block["network_config"] = json!({ "base_url": base, "stream_idle_timeout_in_seconds": crate::rules::LOCAL.gateway_stream_idle_seconds, "allow_private_network": spec.local });
         if let Some(field) = match spec.kind {
             "ollama" => Some("ollama_key_config"),
             "sgl" => Some("sgl_key_config"),
@@ -187,7 +187,7 @@ impl Gateway {
     pub async fn stop(&self) {
         let old: Vec<Running> = self.running.lock().await.drain().map(|(_, r)| r).collect();
         for r in old {
-            let _ = tauri::async_runtime::spawn_blocking(move || r.process.stop(Duration::from_secs(3))).await;
+            let _ = tauri::async_runtime::spawn_blocking(move || r.process.stop(Duration::from_secs(crate::rules::LOCAL.gateway_stop_seconds as u64))).await;
         }
         self.set_status(|s| s.running = false);
     }
@@ -199,7 +199,7 @@ impl Gateway {
             (old, !running.is_empty())
         };
         if let Some(r) = old {
-            let _ = tauri::async_runtime::spawn_blocking(move || r.process.stop(Duration::from_secs(3))).await;
+            let _ = tauri::async_runtime::spawn_blocking(move || r.process.stop(Duration::from_secs(crate::rules::LOCAL.gateway_stop_seconds as u64))).await;
         }
         self.set_status(|s| s.running = left);
     }
@@ -286,8 +286,8 @@ impl Gateway {
         }
         let mut process = crate::procs::Managed::spawn(&mut command, Some(pid_file)).map_err(|e| AppError::Model(crate::t!("core.chat.api.gateway_start_failed", detail = e)))?;
         let base = format!("http://127.0.0.1:{port}");
-        let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(3)).build()?;
-        let deadline = Instant::now() + Duration::from_secs(90);
+        let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(crate::rules::LOCAL.gateway_probe_seconds as u64)).build()?;
+        let deadline = Instant::now() + Duration::from_secs(crate::rules::LOCAL.gateway_start_seconds as u64);
         loop {
             if !process.alive() {
                 let text = std::fs::read_to_string(&log_path).unwrap_or_default();
@@ -300,16 +300,16 @@ impl Gateway {
                 break;
             }
             if Instant::now() > deadline {
-                let _ = tauri::async_runtime::spawn_blocking(move || process.stop(Duration::from_secs(2))).await;
+                let _ = tauri::async_runtime::spawn_blocking(move || process.stop(Duration::from_secs(crate::rules::LOCAL.gateway_restart_stop_seconds as u64))).await;
                 let message = crate::t!("core.chat.api.gateway_timeout");
                 self.set_status(|s| s.error = Some(message.clone()));
                 return Err(AppError::Model(message));
             }
-            tokio::time::sleep(Duration::from_millis(300)).await;
+            tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.gateway_poll_ms as u64)).await;
         }
         let wanted: Vec<String> = keys.iter().map(|(kind, _)| format!("{kind}/")).collect();
-        let lister = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(10)).build()?;
-        let ready_by = Instant::now() + Duration::from_secs(20);
+        let lister = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(crate::rules::LOCAL.gateway_list_seconds as u64)).build()?;
+        let ready_by = Instant::now() + Duration::from_secs(crate::rules::LOCAL.gateway_ready_seconds as u64);
         while Instant::now() < ready_by {
             let listed = match lister.get(format!("{base}/v1/models")).header("x-bf-vk", vk.as_str()).send().await {
                 Ok(r) if r.status().is_success() => r.json::<Value>().await.unwrap_or(Value::Null),
@@ -319,7 +319,7 @@ impl Gateway {
             if wanted.iter().all(|w| ids.iter().any(|id| id.starts_with(w.as_str()))) {
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.gateway_ready_poll_ms as u64)).await;
         }
         self.set_status(|s| {
             s.running = true;
@@ -335,12 +335,12 @@ impl Gateway {
         {
             let guard = self.running.lock().await;
             if let Some((at, list)) = guard.get(&data.profile_id).and_then(|r| r.models.as_ref()) {
-                if !refresh && at.elapsed() < Duration::from_secs(600) {
+                if !refresh && at.elapsed() < Duration::from_secs(crate::rules::LOCAL.engine_catalog_seconds as u64) {
                     return Ok(list.clone());
                 }
             }
         }
-        let client = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(60)).build()?;
+        let client = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(crate::rules::LOCAL.gateway_connect_seconds as u64)).timeout(Duration::from_secs(crate::rules::LOCAL.gateway_request_seconds as u64)).build()?;
         let response = client.get(format!("{}/v1/models", endpoint.base)).header("x-bf-vk", endpoint.vk.as_str()).send().await.map_err(|e| AppError::Model(crate::t!("core.chat.api.models_failed", detail = e)))?;
         let status = response.status();
         let body: Value = response.json().await.unwrap_or(Value::Null);

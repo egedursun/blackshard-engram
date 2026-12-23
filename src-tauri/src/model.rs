@@ -208,7 +208,7 @@ pub async fn download<R: tauri::Runtime>(app: AppHandle<R>, models_dir: PathBuf,
     let client = crate::fetch::client()?;
     let total = expected_bytes();
     let report = |done: u64| {
-        crate::alerts::emit_all(&app, PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done.min(total), total_bytes: total });
+        crate::alerts::emit_global(&app, PROGRESS_EVENT, DownloadProgress { downloaded_bytes: done.min(total), total_bytes: total });
     };
     let unverified = |e: AppError| match e {
         AppError::Validation(_) => AppError::Model(crate::t!("core.model.download_unverified")),

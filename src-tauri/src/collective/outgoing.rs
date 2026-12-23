@@ -75,8 +75,8 @@ pub fn reason_name(reason: DropReason) -> &'static str {
     }
 }
 
-fn emit<R: tauri::Runtime>(app: &AppHandle<R>) {
-    crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
+fn emit<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
+    crate::alerts::emit_for(app, profile, super::incoming::CHANGED_EVENT, ());
 }
 
 async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
@@ -92,7 +92,7 @@ async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     if data.conn().is_ok_and(|c| super::offers::any_live(&c)) {
         super::offers::kick(app, Arc::clone(data));
     }
-    emit(app);
+    emit(app, &data.profile_id);
 }
 
 async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, me: &Me, event: &Event) -> AppResult<()> {

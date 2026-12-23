@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use crate::state::AppState;
 use crate::user_data::UserData;
 
-pub const MIN_GAP: Duration = Duration::from_secs(60);
+pub const MIN_GAP: Duration = Duration::from_secs(crate::rules::LOCAL.watch_min_seconds as u64);
 
 pub fn spec(args: &Value) -> Result<Value, String> {
     let command = args.get("command").and_then(Value::as_str).map(str::trim).filter(|c| !c.is_empty());
@@ -155,7 +155,7 @@ async fn run<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, id: Stri
     if let Ok(conn) = data.conn() {
         let _ = super::triggers::end_watch(&conn, &id);
     }
-    crate::alerts::emit_all(&app, super::triggers::CHANGED_EVENT, ());
+    crate::alerts::emit_for(&app, &data.profile_id, super::triggers::CHANGED_EVENT, ());
     super::triggers::fire_when_free(&app, &data, &id, text, "watch").await;
 }
 

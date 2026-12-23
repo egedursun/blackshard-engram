@@ -161,10 +161,10 @@ impl TestApp {
     pub fn root(&self) -> &Path {
         self.dir.path()
     }
-}
 
-impl Drop for TestApp {
-    fn drop(&mut self) {
+    fn shut(&self) -> Option<std::sync::Weak<UserData>> {
+        let held = self.state().runtime(&self.profile).map(|r| Arc::downgrade(&r.data));
+        crate::serve::stop_test_servers(&self.profile);
         let state = self.state();
         if let Ok(hub) = state.active_tools() {
             hub.reset();
@@ -174,6 +174,30 @@ impl Drop for TestApp {
         state.tools.detach_test();
         let _ = state.sign_out();
         state.release_files();
+        held
+    }
+
+    pub async fn close(&self) {
+        let Some(held) = self.shut() else { return };
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while held.strong_count() > 0 && std::time::Instant::now() < deadline {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert_eq!(held.strong_count(), 0, "the profile's data is still held after it closed: a task or a value outlives the test and would keep its files open on Windows");
+    }
+}
+
+impl Drop for TestApp {
+    fn drop(&mut self) {
+        if let Some(held) = self.shut() {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while held.strong_count() > 0 && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if held.strong_count() > 0 && !std::thread::panicking() {
+                panic!("the profile's data is still held {} times after it closed: a task or a value outlives the test and would keep its files open on Windows", held.strong_count());
+            }
+        }
     }
 }
 
@@ -196,7 +220,7 @@ impl FakeCli {
         let text = |s: &str| serde_json::to_string(s).unwrap();
         let tail = if hang { "time.sleep(30)\n".to_string() } else { format!("sys.exit({exit})\n") };
         let script = format!(
-            "import os, sys, time\nhere = {here}\nname = {name}\nargs = sys.argv[1:]\nif args[:1] == ['--version']:\n    print({version})\n    sys.exit(0)\ndef keep(suffix, data):\n    with open(os.path.join(here, name + suffix), 'wb') as f:\n        f.write(data)\nkeep('.args', ''.join(a + '\\n' for a in args).encode('utf-8'))\nkeep('.env', ''.join(k + '=' + v + '\\n' for k, v in os.environ.items()).encode('utf-8'))\nkeep('.stdin', sys.stdin.buffer.read())\nwith open(os.path.join(here, name + '.out'), 'rb') as f:\n    sys.stdout.buffer.write(f.read())\nsys.stdout.flush()\nwith open(os.path.join(here, name + '.err'), 'rb') as f:\n    sys.stderr.buffer.write(f.read())\nsys.stderr.flush()\n{tail}",
+            "import os, sys, time\nhere = {here}\nname = {name}\nargs = sys.argv[1:]\nif args[:1] == ['--version']:\n    with open(os.path.join(here, name + '.versions'), 'a') as f:\n        f.write('x\\n')\n    print({version})\n    sys.exit(0)\njoined = ''.join(a + '\\x1f' for a in args)\nwith open(os.path.join(here, name + '.calls'), 'ab') as f:\n    f.write((joined + '\\n').encode('utf-8'))\nkey = os.path.join(here, name + '.reply.args')\nif os.path.exists(key) and open(key, 'rb').read().decode('utf-8') == joined:\n    time.sleep(float(open(os.path.join(here, name + '.reply.wait')).read()))\n    with open(os.path.join(here, name + '.reply.out'), 'rb') as f:\n        sys.stdout.buffer.write(f.read())\n    sys.stdout.flush()\n    sys.exit(0)\ndef keep(suffix, data):\n    with open(os.path.join(here, name + suffix), 'wb') as f:\n        f.write(data)\nkeep('.args', ''.join(a + '\\n' for a in args).encode('utf-8'))\nkeep('.env', ''.join(k + '=' + v + '\\n' for k, v in os.environ.items()).encode('utf-8'))\nkeep('.stdin', sys.stdin.buffer.read())\nwith open(os.path.join(here, name + '.out'), 'rb') as f:\n    sys.stdout.buffer.write(f.read())\nsys.stdout.flush()\nwith open(os.path.join(here, name + '.err'), 'rb') as f:\n    sys.stderr.buffer.write(f.read())\nsys.stderr.flush()\n{tail}",
             here = text(&dir.to_string_lossy()),
             name = text(name),
             version = text(version),
@@ -218,7 +242,7 @@ impl FakeCli {
         let here = dir.to_string_lossy().replace('\'', "'\\''");
         let tail = if hang { "exec sleep 30".to_string() } else { format!("exit {exit}") };
         let script = format!(
-            "#!/bin/sh\nhere='{here}'\nif [ \"$1\" = \"--version\" ]; then echo '{version}'; exit 0; fi\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > \"$here/{name}.args\"\nenv > \"$here/{name}.env\"\ncat > \"$here/{name}.stdin\"\ncat \"$here/{name}.out\"\ncat \"$here/{name}.err\" >&2\n{tail}\n"
+            "#!/bin/sh\nhere='{here}'\nif [ \"$1\" = \"--version\" ]; then echo x >> \"$here/{name}.versions\"; echo '{version}'; exit 0; fi\njoined=$(printf '%s\\037' \"$@\")\nprintf '%s\\n' \"$joined\" >> \"$here/{name}.calls\"\nif [ -f \"$here/{name}.reply.args\" ] && [ \"$joined\" = \"$(cat \"$here/{name}.reply.args\")\" ]; then sleep \"$(cat \"$here/{name}.reply.wait\")\"; cat \"$here/{name}.reply.out\"; exit 0; fi\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > \"$here/{name}.args\"\nenv > \"$here/{name}.env\"\ncat > \"$here/{name}.stdin\"\ncat \"$here/{name}.out\"\ncat \"$here/{name}.err\" >&2\n{tail}\n"
         );
         let exe = dir.join(name);
         std::fs::write(&exe, script).unwrap();
@@ -238,6 +262,62 @@ impl FakeCli {
 
     pub fn stdin(&self) -> String {
         std::fs::read_to_string(self.dir.join(format!("{}.stdin", self.name))).unwrap_or_default()
+    }
+
+    pub fn calls(&self) -> Vec<Vec<String>> {
+        std::fs::read_to_string(self.dir.join(format!("{}.calls", self.name))).unwrap_or_default().lines().map(|l| l.split('\u{1f}').filter(|a| !a.is_empty()).map(str::to_string).collect()).collect()
+    }
+
+    pub fn versions(&self) -> usize {
+        std::fs::read_to_string(self.dir.join(format!("{}.versions", self.name))).unwrap_or_default().lines().count()
+    }
+
+    pub fn result(&self) -> Option<serde_json::Value> {
+        std::fs::read_to_string(self.dir.join(format!("{}.result", self.name))).ok().and_then(|t| serde_json::from_str(&t).ok())
+    }
+
+    pub fn tool_caller(dir: &Path, name: &str, version: &str, stdout: &str, tool: &str, arguments: serde_json::Value) -> FakeCli {
+        Self::tool_caller_after(dir, name, version, "", stdout, tool, arguments)
+    }
+
+    pub fn tool_caller_after(dir: &Path, name: &str, version: &str, before: &str, stdout: &str, tool: &str, arguments: serde_json::Value) -> FakeCli {
+        std::fs::create_dir_all(dir).unwrap();
+        let text = |s: &str| serde_json::to_string(s).unwrap();
+        let call = serde_json::json!({ "name": tool, "arguments": arguments }).to_string();
+        let script = format!(
+            "import json, os, re, sys, urllib.request\nhere = {here}\nname = {name}\nargs = sys.argv[1:]\nif args[:1] == ['--version']:\n    print({version})\n    sys.exit(0)\nsys.stdout.buffer.write({before}.encode('utf-8'))\nsys.stdout.flush()\nblob = '\\n'.join(args + list(os.environ.values()))\nfound = re.findall(r'http://127\\.0\\.0\\.1:[0-9]+/[0-9A-Za-z_-]+/s/[0-9A-Za-z_-]+(?:/a/[^/\\s\\'\"]+)?/mcp', blob)\nif found:\n    url = found[0]\n    session = [None]\n    def post(body, want):\n        headers = {{'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18'}}\n        if session[0]:\n            headers['Mcp-Session-Id'] = session[0]\n        reply = urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(body).encode('utf-8'), headers=headers, method='POST'), timeout=3600)\n        session[0] = reply.headers.get('Mcp-Session-Id') or session[0]\n        if want is None:\n            reply.read()\n            return None\n        if 'json' in (reply.headers.get('Content-Type') or ''):\n            return json.loads(reply.read().decode('utf-8'))\n        for line in reply:\n            line = line.decode('utf-8').strip()\n            if line.startswith('data:') and line[5:].strip():\n                message = json.loads(line[5:].strip())\n                if message.get('id') == want:\n                    return message\n        return None\n    post({{'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {{'protocolVersion': '2025-06-18', 'capabilities': {{}}, 'clientInfo': {{'name': name, 'version': '1'}}}}}}, 1)\n    post({{'jsonrpc': '2.0', 'method': 'notifications/initialized'}}, None)\n    answer = post({{'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': json.loads({call})}}, 2)\n    with open(os.path.join(here, name + '.result'), 'w', encoding='utf-8') as f:\n        f.write(json.dumps(answer))\nsys.stdout.buffer.write({stdout}.encode('utf-8'))\nsys.stdout.flush()\n",
+            here = text(&dir.to_string_lossy()),
+            name = text(name),
+            version = text(version),
+            call = text(&call),
+            stdout = text(stdout),
+            before = text(before),
+        );
+        let program = dir.join(format!("{name}.py"));
+        std::fs::write(&program, script).unwrap();
+        let python = crate::media_harness::test_python();
+        #[cfg(windows)]
+        let exe = {
+            let exe = dir.join(format!("{name}.cmd"));
+            std::fs::write(&exe, format!("@echo off\r\n\"{}\" \"%~dp0{name}.py\" %*\r\nexit /b %ERRORLEVEL%\r\n", python.display())).unwrap();
+            exe
+        };
+        #[cfg(unix)]
+        let exe = {
+            use std::os::unix::fs::PermissionsExt;
+            let exe = dir.join(name);
+            let quote = |p: &Path| p.to_string_lossy().replace('\'', "'\\''");
+            std::fs::write(&exe, format!("#!/bin/sh\nexec '{}' '{}' \"$@\"\n", quote(&python), quote(&program))).unwrap();
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+            exe
+        };
+        FakeCli { exe, dir: dir.to_path_buf(), name: name.to_string() }
+    }
+
+    pub fn reply(&self, args: &[&str], stdout: &str, wait: std::time::Duration) {
+        std::fs::write(self.dir.join(format!("{}.reply.out", self.name)), stdout).unwrap();
+        std::fs::write(self.dir.join(format!("{}.reply.wait", self.name)), wait.as_secs_f64().to_string()).unwrap();
+        std::fs::write(self.dir.join(format!("{}.reply.args", self.name)), args.iter().map(|a| format!("{a}\u{1f}")).collect::<String>()).unwrap();
     }
 }
 
@@ -289,7 +369,6 @@ impl Drop for Indices {
 
 pub struct MockModel {
     pub requests: Arc<std::sync::Mutex<Vec<serde_json::Value>>>,
-    profile: String,
 }
 
 impl MockModel {
@@ -337,7 +416,7 @@ impl MockModel {
             }
         });
         crate::commands::chat::test_model::set(profile, Some(base));
-        MockModel { requests, profile: profile.to_string() }
+        MockModel { requests }
     }
 
     pub fn text(events: &[&str]) -> Vec<serde_json::Value> {
@@ -351,12 +430,6 @@ impl MockModel {
             serde_json::json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": id, "function": { "name": name, "arguments": arguments.to_string() } }] } }] }),
             serde_json::json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] }),
         ]
-    }
-}
-
-impl Drop for MockModel {
-    fn drop(&mut self) {
-        crate::commands::chat::test_model::set(&self.profile, None);
     }
 }
 

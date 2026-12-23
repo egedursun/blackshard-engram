@@ -13,12 +13,15 @@ use crate::user_data::UserData;
 
 pub const SETTING: &str = "proactive";
 pub const CHANGED_EVENT: &str = "proactive://changed";
-pub const MAX_EVERY: u32 = 999;
+pub const RUN_EVENT: &str = "proactive://run";
+const KEPT_RUNS: i64 = crate::rules::LOCAL.proactive_runs_kept;
+const PUBLISH_EVERY: std::time::Duration = std::time::Duration::from_millis(crate::rules::LOCAL.progress_every_ms as u64);
+pub const MAX_EVERY: u32 = crate::rules::LOCAL.proactive_every_max as u32;
 const LANE: &str = crate::agent::conversation::REACH_LANE;
-const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
-const MEMORY_POLL: std::time::Duration = std::time::Duration::from_secs(1);
-const BUSY_WAIT: std::time::Duration = std::time::Duration::from_secs(3600);
-const BUSY_POLL: std::time::Duration = std::time::Duration::from_millis(800);
+const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(crate::rules::LOCAL.proactive_memory_wait_seconds as u64);
+const MEMORY_POLL: std::time::Duration = std::time::Duration::from_secs(crate::rules::LOCAL.proactive_memory_poll_seconds as u64);
+const BUSY_WAIT: std::time::Duration = std::time::Duration::from_secs(crate::rules::LOCAL.busy_wait_seconds as u64);
+const BUSY_POLL: std::time::Duration = std::time::Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64);
 
 fn running() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
     static RUNNING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::OnceLock::new();
@@ -138,6 +141,149 @@ pub struct Reach {
     pub updated_at: i64,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Check {
+    pub person: Option<String>,
+    pub session_id: Option<String>,
+    pub status: String,
+    pub blocks: Vec<Value>,
+    pub text: Option<String>,
+    pub reason: Option<String>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RunView {
+    pub id: String,
+    pub started_at: i64,
+    pub finished_at: Option<i64>,
+    pub status: String,
+    pub error: Option<String>,
+    pub checks: Vec<Check>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunPage {
+    pub items: Vec<RunView>,
+    pub total: usize,
+    pub next_offset: Option<usize>,
+}
+
+fn save_run(data: &UserData, run: &RunView) {
+    let Ok(conn) = data.conn() else { return };
+    let checks = serde_json::to_string(&run.checks).unwrap_or_else(|_| "[]".into());
+    let _ = conn.execute(
+        "INSERT INTO agent_proactive_runs (id, started_at, finished_at, status, error, checks) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(id) DO UPDATE SET finished_at = excluded.finished_at, status = excluded.status, error = excluded.error, checks = excluded.checks",
+        rusqlite::params![run.id, run.started_at, run.finished_at, run.status, run.error, checks],
+    );
+    let _ = conn.execute("DELETE FROM agent_proactive_runs WHERE id NOT IN (SELECT id FROM agent_proactive_runs ORDER BY started_at DESC, id DESC LIMIT ?1)", [KEPT_RUNS]);
+}
+
+pub fn runs(data: &UserData, offset: usize, limit: usize) -> AppResult<RunPage> {
+    let conn = data.conn()?;
+    let limit = limit.clamp(1, crate::rules::LOCAL.resource_page as usize);
+    let total: i64 = conn.query_row("SELECT COUNT(*) FROM agent_proactive_runs", [], |r| r.get(0))?;
+    let mut stmt = conn.prepare("SELECT id, started_at, finished_at, status, error, checks FROM agent_proactive_runs ORDER BY started_at DESC, id DESC LIMIT ?1 OFFSET ?2")?;
+    let items: Vec<RunView> = stmt
+        .query_map(rusqlite::params![limit as i64, offset as i64], |r| {
+            let raw: String = r.get(5)?;
+            Ok(RunView { id: r.get(0)?, started_at: r.get(1)?, finished_at: r.get(2)?, status: r.get(3)?, error: r.get(4)?, checks: serde_json::from_str(&raw).unwrap_or_default() })
+        })?
+        .collect::<Result<_, _>>()?;
+    let total = total as usize;
+    let shown = offset + items.len();
+    Ok(RunPage { items, total, next_offset: (shown < total).then_some(shown) })
+}
+
+struct Recorder {
+    run: std::sync::Mutex<RunView>,
+    emitted: std::sync::Mutex<std::time::Instant>,
+}
+
+impl Recorder {
+    fn new(now: i64) -> Self {
+        let run = RunView { id: crate::chat::store::new_id(), started_at: now, finished_at: None, status: "running".into(), error: None, checks: Vec::new() };
+        Self { run: std::sync::Mutex::new(run), emitted: std::sync::Mutex::new(std::time::Instant::now()) }
+    }
+
+    fn view(&self) -> RunView {
+        crate::state::lock(&self.run).clone()
+    }
+
+    fn publish<R: tauri::Runtime>(&self, app: &AppHandle<R>, data: &UserData, force: bool) {
+        {
+            let mut at = crate::state::lock(&self.emitted);
+            if !force && at.elapsed() < PUBLISH_EVERY {
+                return;
+            }
+            *at = std::time::Instant::now();
+        }
+        let view = self.view();
+        save_run(data, &view);
+        crate::alerts::emit_shown(app, &data.profile_id, RUN_EVENT, view);
+    }
+
+    fn begin(&self, person: Option<&str>, session: &str) -> usize {
+        let mut run = crate::state::lock(&self.run);
+        run.checks.push(Check { person: person.map(str::to_string), session_id: Some(session.to_string()), status: "running".into(), ..Default::default() });
+        run.checks.len() - 1
+    }
+
+    fn apply(&self, at: usize, event: &TurnEvent) {
+        let mut run = crate::state::lock(&self.run);
+        let Some(check) = run.checks.get_mut(at) else { return };
+        let short = |name: &str| name.rsplit("__").next().unwrap_or(name).to_string();
+        match event {
+            TurnEvent::ToolUse { id, name, input } => {
+                for block in check.blocks.iter_mut().rev() {
+                    if block["type"] == "text" {
+                        block["type"] = json!("note");
+                    } else {
+                        break;
+                    }
+                }
+                check.blocks.push(json!({ "type": "tool", "id": id, "name": short(name), "input": input, "status": "running" }));
+            }
+            TurnEvent::ToolResult { id, text, is_error } => {
+                if let Some(block) = check.blocks.iter_mut().rev().find(|b| b["id"] == json!(id)) {
+                    block["status"] = json!(if *is_error { "error" } else { "done" });
+                    block["result"] = json!(text.chars().take(crate::rules::LOCAL.feed_text_chars as usize).collect::<String>());
+                }
+            }
+            TurnEvent::TextBlock(text) if !text.trim().is_empty() => check.blocks.push(json!({ "type": "text", "text": text })),
+            _ => {}
+        }
+    }
+
+    fn end(&self, at: usize, status: &str, text: Option<String>, reason: Option<String>, error: Option<String>) {
+        let mut run = crate::state::lock(&self.run);
+        let Some(check) = run.checks.get_mut(at) else { return };
+        check.status = status.to_string();
+        check.text = text;
+        check.reason = reason;
+        check.error = error;
+        for block in check.blocks.iter_mut() {
+            if block["type"] == "tool" && block["status"] == "running" {
+                block["status"] = json!("error");
+            }
+            if status != "spoke" && block["type"] == "text" {
+                block["type"] = json!("note");
+            }
+        }
+    }
+
+    fn close(&self, status: &str, error: Option<String>) {
+        let mut run = crate::state::lock(&self.run);
+        run.status = status.to_string();
+        run.error = error;
+        run.finished_at = Some(crate::commands::now_ms());
+    }
+}
+
 pub fn load(data: &UserData) -> AppResult<Stored> {
     let raw = crate::db::get_setting(&*data.conn()?, SETTING)?;
     Ok(crate::lenient::settings(raw.as_deref(), |s: &Stored| (1..=MAX_EVERY).contains(&s.settings.every) && s.settings.quiet_from <= 23 && s.settings.quiet_to <= 23))
@@ -193,7 +339,7 @@ fn quiet(settings: &Settings, hour: u32) -> bool {
 
 pub fn next_slot(settings: &Settings, from: i64) -> i64 {
     let Some(mut at) = Local.timestamp_millis_opt(from).single() else { return from };
-    for _ in 0..25 {
+    for _ in 0..=collective_protocol::rules::DAY_MS / collective_protocol::rules::HOUR_MS {
         if !quiet(settings, at.hour()) {
             return at.timestamp_millis();
         }
@@ -441,14 +587,22 @@ pub async fn run<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
         return;
     }
     let _released = Released(data.profile_id.clone());
-    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+    crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
     memory(app, &data.profile_id).await;
     let now = crate::commands::now_ms();
     let mut reasons = Vec::new();
     let since = now - crate::rules::LOCAL.reach_lookback_ms();
     let inner = super::inner::load(data).unwrap_or_default();
     let mut felt = false;
-    let outcome = check(app, data, &inner, since, now, &mut reasons, &mut felt).await;
+    let recorder = Recorder::new(now);
+    recorder.publish(app, data, true);
+    let outcome = check(app, data, &inner, since, now, &mut reasons, &mut felt, &recorder).await;
+    match &outcome {
+        Ok(Some(_)) => recorder.close("spoke", None),
+        Ok(None) => recorder.close("silent", None),
+        Err(e) => recorder.close("error", Some(e.to_string())),
+    }
+    recorder.publish(app, data, true);
     if felt {
         let _ = super::inner::spend(data, &inner);
     }
@@ -473,7 +627,7 @@ pub async fn run<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     }
     let _ = store(data, &stored);
     drop(_released);
-    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+    crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ());
 }
 
 pub fn memory_ready(state: &AppState, profile: &str) -> bool {
@@ -521,14 +675,15 @@ pub(crate) mod test_memory {
     }
 }
 
-async fn check<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], since: i64, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
+#[allow(clippy::too_many_arguments)]
+async fn check<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], since: i64, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool, recorder: &Recorder) -> AppResult<Option<String>> {
     let mut targets: Vec<Option<String>> = vec![None];
     targets.extend(people(&*data.conn()?, since, now)?.into_iter().map(Some));
     let mut spoke = None;
     let mut failure = None;
     let mut fine = false;
     for person in targets {
-        match check_one(app, data, inner, person.as_deref(), now, reasons, felt).await {
+        match check_one(app, data, inner, person.as_deref(), now, reasons, felt, recorder).await {
             Ok(Some(text)) => {
                 fine = true;
                 spoke.get_or_insert(text);
@@ -556,7 +711,7 @@ fn drop_if_empty<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, se
         stored.people.retain(|_, id| id != session);
         let _ = store(data, &stored);
     }
-    crate::alerts::emit_all(app, crate::chat::SESSIONS_EVENT, ());
+    crate::alerts::emit_for(app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
 }
 
 fn written_call(text: &str) -> Option<&str> {
@@ -594,7 +749,27 @@ fn talks(conn: &rusqlite::Connection, person: Option<&str>, own: &str, persona: 
     Ok(format!("\n\n{out}"))
 }
 
-async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool) -> AppResult<Option<String>> {
+#[allow(clippy::too_many_arguments)]
+async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool, recorder: &Recorder) -> AppResult<Option<String>> {
+    let at_check = std::sync::atomic::AtomicUsize::new(usize::MAX);
+    let result = Box::pin(check_inner(app, data, inner, person, now, reasons, felt, recorder, &at_check)).await;
+    if let Some(at) = Some(at_check.load(std::sync::atomic::Ordering::SeqCst)).filter(|a| *a != usize::MAX) {
+        match &result {
+            Ok(Some(text)) => recorder.end(at, "spoke", Some(text.clone()), None, None),
+            Ok(None) => {
+                let reason = reasons.iter().rev().find(|r| r.person.as_deref() == person).map(|r| r.reason.clone());
+                let busy = crate::state::lock(&recorder.run).checks.get(at).is_some_and(|c| c.status == "busy");
+                recorder.end(at, if busy { "busy" } else { "silent" }, None, reason, None);
+            }
+            Err(e) => recorder.end(at, "error", None, None, Some(e.to_string())),
+        }
+        recorder.publish(app, data, true);
+    }
+    result
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn check_inner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool, recorder: &Recorder, at_check: &std::sync::atomic::AtomicUsize) -> AppResult<Option<String>> {
     let target = person.map(str::to_string);
     let state = app.state::<AppState>();
     let session = {
@@ -603,7 +778,13 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
         store(data, &stored)?;
         session
     };
+    let at = recorder.begin(person, &session);
+    at_check.store(at, std::sync::atomic::Ordering::SeqCst);
+    recorder.publish(app, data, true);
     if state.chat.is_running(&session) {
+        if let Some(check) = crate::state::lock(&recorder.run).checks.get_mut(at) {
+            check.status = "busy".into();
+        }
         return Ok(None);
     }
     let recent = earlier(&*data.conn()?, &session);
@@ -623,7 +804,15 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     let workdir = crate::chat::turn_dir(data);
     let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));
     let when = Local::now().format("%A %Y-%m-%d %H:%M").to_string();
-    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder: crate::chat::hidden_note("", &super::inner::tail(inner), &style) };
+    let scope = crate::tools::running::wake_scope(&session);
+    let run = crate::tools::running::Run::new(&data.profile_id, scope.clone(), tokio_util::sync::CancellationToken::new());
+    let begin = crate::tools::hook::Begin { scope: scope.clone(), source: "wake", key: None, conversation: Some(&session), metadata: None, trigger: None, helper: None, owner: None, run: None };
+    let (hook_note, job) = crate::tools::hook::begin(data, begin).await;
+    let mut reminder = crate::chat::hidden_note("", &super::inner::tail(inner), &style);
+    if let Some(note) = &hook_note {
+        reminder = format!("{reminder}\n\n{note}");
+    }
+    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: run.token(), max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), scope)), busy: Some(session.clone()) };
     let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
     let reaches = tool_on(crate::agent::conversation::REACH);
     let send = if reaches { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
@@ -638,7 +827,10 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
     let mut sent: Option<String> = None;
     let mut silent = false;
     let mut why: Option<String> = None;
-    let mut on_event = |event: TurnEvent| match event {
+    let mut on_event = |event: TurnEvent| {
+        recorder.apply(at, &event);
+        recorder.publish(app, data, false);
+        match event {
         TurnEvent::ToolUse { name, input, .. } => {
             if crate::agent::conversation::is_silence(&name) {
                 silent = true;
@@ -651,8 +843,13 @@ async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, 
         }
         TurnEvent::TextBlock(text) if !text.trim().is_empty() => words.push(text),
         _ => {}
+        }
     };
     let outcome = crate::chat::run_backend(&backend, &rc, None, input, history, &mut on_event).await;
+    drop(run);
+    if let Some(job) = job {
+        job.finish(&sent.clone().unwrap_or_else(|| words.join("\n\n")), outcome.end, outcome.error.clone()).await;
+    }
     *felt |= outcome.ok;
     let _ = std::fs::remove_file(&prompt_path);
     if let Ok(hub) = state.tools_for(&data.profile_id) {

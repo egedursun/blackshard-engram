@@ -12,6 +12,7 @@ import { ErrorNote, Monogram } from "@/components/chat/shared";
 import { Toggle } from "@/components/chat/toggle";
 import { ScreenAccess, SystemSettings } from "@/components/chat/tools/computer-settings";
 import { AppRules, CommandRules, PayLimitRule } from "@/components/chat/tools/permission-rules";
+import { ConfirmDeleteDialog } from "@/components/clone/confirm-delete-dialog";
 
 type BuiltinMeta = { icon: typeof FileText; description: string; notReady: string | null; tools: Record<string, { title: string; note: string }> };
 
@@ -124,6 +125,7 @@ function transportSummary(server: ToolServer) {
 export function ServerCard({ server, tools, specterName = null, onEdit }: { server: ToolServer; tools: ToolsState; specterName?: string | null; onEdit?: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [askHook, setAskHook] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loginUrl, setLoginUrl] = useState<string | null>(null);
@@ -305,6 +307,34 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
           </div>
           <Toggle checked={server.inSpecters} onChange={(on) => void run("specters", () => tools.setInSpecters(server.id, on))} label={L.inSpecters.label} hideLabel disabled={busy !== null} className="mt-0.5" />
         </div>
+      )}
+
+      {!server.builtin && (
+        <div className="mx-3.5 mb-3 flex items-start gap-3 rounded-lg bg-background/50 px-3 py-2.5 ring-1 ring-inset ring-border/50">
+          <Plug className="mt-0.5 size-4 shrink-0 text-brand-cyan" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[12.5px] font-medium text-foreground/90">{L.hook.label}</p>
+            <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">{L.hook.body}</p>
+            {server.hook && <p className="mt-1.5 text-[11.5px] leading-4 font-medium text-warning">{L.hook.sees}</p>}
+            {server.hook && server.hookIssue && <p className="mt-1.5 text-[11.5px] leading-4 text-destructive">{server.hookIssue}</p>}
+          </div>
+          <Toggle checked={server.hook} onChange={(on) => (on ? setAskHook(true) : void run("hook", () => tools.setHook(server.id, false)))} label={L.hook.label} hideLabel disabled={busy !== null} className="mt-0.5" />
+        </div>
+      )}
+
+      {!server.builtin && (
+        <ConfirmDeleteDialog
+          open={askHook}
+          title={L.hook.confirm.title}
+          body={L.hook.confirm.body}
+          cancelLabel={t.common.cancel}
+          confirmLabel={L.hook.confirm.action}
+          onCancel={() => setAskHook(false)}
+          onConfirm={() => {
+            setAskHook(false);
+            void run("hook", () => tools.setHook(server.id, true));
+          }}
+        />
       )}
 
       {!server.builtin && (

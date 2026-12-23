@@ -68,11 +68,17 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallTool
     if let Some(record) = kept.as_ref().filter(|r| r.heard.as_deref() == Some("ready")) {
         return CallToolResult::success(vec![Content::text(with_notice(&record.content))]);
     }
-    match hear_file(app, &path).await {
+    let job = crate::chat::store::new_id();
+    let conversation = ctx.caller.work_session();
+    let stage = |name: &str, value: f64| crate::serve::feed::progress(app, &ctx.data.profile_id, conversation.as_deref(), LISTEN, &job, name, value);
+    stage("listening", 0.0);
+    let heard = hear_file(app, &path).await;
+    stage(if heard.is_ok() { "done" } else { "failed" }, 1.0);
+    match heard {
         Ok((text, duration_ms)) => {
             if let (Some(record), Ok(conn)) = (&kept, ctx.data.conn()) {
                 if crate::agent::save_hearing(&conn, &record.id, Some((&text, duration_ms)), crate::commands::now_ms()).is_ok() {
-                    announce(app);
+                    announce(app, &ctx.data.profile_id);
                 }
             }
             CallToolResult::success(vec![Content::text(with_notice(&text))])
@@ -107,9 +113,9 @@ fn archived(data: &crate::user_data::UserData, path: &Path) -> Option<crate::age
     crate::agent::by_file(&*data.conn().ok()?, &name).ok().flatten().filter(|r| r.kind.heard())
 }
 
-fn announce<R: Runtime>(app: &AppHandle<R>) {
-    app.state::<AppState>().search.agent_changed();
-    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
+fn announce<R: Runtime>(app: &AppHandle<R>, profile: &str) {
+    app.state::<AppState>().search.agent_changed_for(profile);
+    crate::alerts::emit_for(app, profile, crate::agent::CHANGED_EVENT, ());
 }
 
 pub fn with_notice(text: &str) -> String {
@@ -181,7 +187,7 @@ async fn work_through_profile<R: Runtime>(app: &AppHandle<R>, data: &Arc<crate::
             data.conn().map_err(|e| e.to_string()).and_then(|c| crate::agent::save_hearing(&c, &record.id, result.as_ref().map(|(t, ms)| (t.as_str(), *ms)), now).map_err(|e| e.to_string()))
         };
         progressed |= saved.is_ok();
-        announce(app);
+        announce(app, &data.profile_id);
     }
 }
 
@@ -192,7 +198,7 @@ async fn ensure_models<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> AppR
             return Ok(());
         }
         if inner.downloading.swap(true, Ordering::SeqCst) {
-            tokio::time::sleep(Duration::from_secs(1)).await;
+            tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.listen_poll_seconds as u64)).await;
             continue;
         }
         inner.speech_transfer.begin();

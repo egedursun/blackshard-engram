@@ -1,4 +1,4 @@
-const CONTEXT_LINES: usize = 3;
+const CONTEXT_LINES: usize = crate::rules::LOCAL.text_context_lines as usize;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum EditError {

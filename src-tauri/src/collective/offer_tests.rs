@@ -807,7 +807,7 @@ mod integration {
         let state = w.app.handle().state::<crate::state::AppState>();
         let (asker, session) = (hub.clone(), w.own.clone());
         let handle = w.app.handle().clone();
-        let waiting = tokio::spawn(async move { asker.approvals().ask(Some(&handle), crate::tools::approval::Asking { session: &session, scope: crate::tools::approval::Scope::Pay, tool: "engram_contact", detail: "x", cwd: None, agent: None, suggestion: Some("3450000".into()), remote: false }, None).await });
+        let waiting = tokio::spawn(async move { asker.approvals().ask(Some(&handle), crate::tools::approval::Asking { session: &session, scope: crate::tools::approval::Scope::Pay, tool: "engram_contact", detail: "x", cwd: None, agent: None, suggestion: Some("3450000".into()), remote: false, job: None }, None).await });
         until("the approval", || !hub.approvals().pending().is_empty()).await;
         let id = hub.approvals().pending()[0].id.clone();
         assert!(crate::commands::tools::tools_approval_decide(crate::caller::Caller::current(), state.clone(), id, crate::tools::approval::Choice::Always, None).await.unwrap());

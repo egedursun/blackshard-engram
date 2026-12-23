@@ -389,6 +389,11 @@
   },
   "chat": {
     "default_title": "New chat",
+    "title_openers": "hello,hello there,hi,hi there,hey,hey there,hiya,howdy,greetings,good morning,good afternoon,good evening,good night,dear,sure,certainly,absolutely,of course,okay,ok,yes,no,well,thanks,thank you,great question,sorry",
+    "title_starters": "here is,here's,here are,as an ai",
+    "title_reply_words": "you can,you could,you should,you might,you may,you need,you'll,you're,you've,i can help,i'd be,i'll,i'm,let me,how can i,happy to help,can i help",
+    "title_reply_endings": "",
+    "title_offer_endings": "",
     "settings": {
       "model_name": "Model names can only contain letters, numbers and . _ : - / @",
       "api_model": "The API model must look like provider/model (e.g. openrouter/x-ai/grok-4.7).",
@@ -566,7 +571,15 @@
     "server_start_failed": "Couldn't start the tool server: {error}",
     "saved_server_missing": "The saved server couldn't be found.",
     "login_remote_only": "Sign-in is only available for remote servers.",
-    "login_interrupted": "Sign-in didn't finish."
+    "login_interrupted": "Sign-in didn't finish.",
+    "hook": {
+      "refused": "{server}, the app connected to this clone, did not let {tool} run. Tell the person or try another way.",
+      "protocol_other": "This server speaks hook protocol {found}; BlackShard speaks {wanted}, so job and tool steps are not reported to it.",
+      "protocol_missing": "This server doesn't report its hook protocol with hook_info (BlackShard speaks {wanted}), so job and tool steps are not reported to it.",
+      "link_down": "The connection for job and tool steps to this server is down, so steps are not reported and tools run without waiting. BlackShard keeps trying to connect again in the background.",
+      "link_stopped": "The connection for job and tool steps to this server is down and BlackShard has stopped trying, so steps are not reported and tools run without waiting. To try again, reconnect the server, or turn \"Report job and tool steps\" off and on again.",
+      "server_down": "Job and tool steps are not reported to this server until it is connected, and signed in if it asks for that. Tools run without waiting meanwhile."
+    }
   },
   "registry": {
     "secrets_unreadable": "This server's saved secrets couldn't be read; enter the keys again. Details: {detail}",
@@ -749,7 +762,6 @@
     "not_found": "This endpoint doesn't exist. BlackShard serves /v1/models and /v1/chat/completions.",
     "signed_out": "The digital clone is unavailable because its owner is signed out of BlackShard.",
     "invalid_key": "Invalid or revoked API key. Create a key in BlackShard under Chat settings → API.",
-    "subscription": "The digital clone can only be served with an API key or a local model. In BlackShard, choose an API model in Chat settings → Model.",
     "model_failed": "The model couldn't produce an answer.",
     "invalid_json": "The request body isn't valid JSON.",
     "stopped": "The API server is stopping.",
@@ -757,14 +769,19 @@
     "image_unreadable": "An image in the request couldn't be read.",
     "image_url_unreachable": "The image at {url} couldn't be fetched: {detail}",
     "image_type": "Images must be JPEG, PNG, WebP or GIF.",
-    "messages_required": "The request needs a messages list that ends with a user message.",
+    "messages_required": "The request needs a messages list that ends with a user message or with the results of the functions the assistant called.",
     "model_invalid": "The model field must be a string.",
     "message_invalid": "Each message needs a role (user or assistant) and text content.",
-    "last_not_user": "The last message must come from the user.",
+    "last_not_user": "The last message must come from the user, or be the results of the functions the assistant called.",
     "empty_message": "The last user message is empty.",
     "too_many_images": "A message can include at most 10 images.",
     "param_invalid": "The {param} parameter has an invalid value.",
     "param_unsupported": "The {param} parameter isn't supported by BlackShard.",
+    "function_name": "Function names in tools must be 1 to {max} letters, digits, _ or -: {name} isn't.",
+    "function_type": "Only tools of type function are supported.",
+    "functions_legacy": "The functions and function_call parameters aren't supported; send tools and tool_choice instead.",
+    "too_many_functions": "A request can give at most {max} functions.",
+    "function_unknown": "tool_choice names {name}, which isn't one of the request's tools.",
     "rate_limit_range": "The request limit must be between 1 and {max} per minute.",
     "expiry_past": "The key's end of validity must be in the future.",
     "expired_key": "This API key has expired. Create a new key in BlackShard.",
@@ -788,7 +805,27 @@
     "file_failed": "The file sent couldn't be taken in: {error}",
     "file_not_found": "File not found.",
     "work_title": "{name} · connection",
-    "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port."
+    "port_taken_by_profile": "Port {port} is used by the {profile} profile. Choose a different port.",
+    "surface": {
+      "conversation_missing": "There is no such conversation, or this key may not see it.",
+      "bad_tab": "tab must be own, out, in or all.",
+      "busy": "Your digital clone is still answering in this conversation; wait for the answer, then write again.",
+      "approvals_note": "These wait for the person's decision in BlackShard. They can be seen here but only the person can allow or deny them, in the app.",
+      "question_missing": "There is no such question waiting, or this key may not see it.",
+      "bad_answer": "answers needs one answer per question, each with choices from its options or an other text.",
+      "unknown_kind": "Unknown list: {kind}."
+    },
+    "live": {
+      "events": "Live events",
+      "chats": "Conversations",
+      "read": "Read a conversation",
+      "send": "Write to the clone",
+      "stop": "Stop the clone's turn",
+      "approvals": "Waiting approvals",
+      "questions": "Waiting questions",
+      "answer": "Answer a question",
+      "proactive": "Writing first: status"
+    }
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
@@ -888,7 +925,8 @@
       "stop": "Stop helpers",
       "message": "Message a helper",
       "list": "List helpers",
-      "status": "Helper status"
+      "status": "Helper status",
+      "parent": "Message the clone that started it"
     },
     "no_report": "The helper finished without a report.",
     "stopped": "The helper was stopped.",

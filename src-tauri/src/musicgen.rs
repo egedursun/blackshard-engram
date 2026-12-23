@@ -391,7 +391,7 @@ pub fn status<R: Runtime>(app: &AppHandle<R>, models_dir: &Path, installing: boo
 }
 
 fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64) {
-    crate::alerts::emit_all(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
+    crate::alerts::emit_global(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
 }
 
 pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {
@@ -489,7 +489,7 @@ pub struct Request<'a> {
     pub output: &'a Path,
 }
 
-pub fn compose<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, job: &str, request: &Request<'_>) -> AppResult<Composed> {
+pub fn compose<R: Runtime>(app: &AppHandle<R>, profile: &str, engine: &Engine, models_dir: &Path, job: &str, request: &Request<'_>) -> AppResult<Composed> {
     if !ready(app, models_dir) {
         return Err(AppError::Validation(crate::t!("core.music.not_installed")));
     }
@@ -513,7 +513,7 @@ pub fn compose<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Pat
     let _ = fs::remove_file(request.output);
     engine.arm();
     let reply = engine.run(&l, &engine_root, &log, body, |stage, value| {
-        crate::alerts::emit_all(app, PROGRESS_EVENT, ComposeProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
+        crate::alerts::emit_for(app, profile, PROGRESS_EVENT, ComposeProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
     })?;
     let bytes = fs::metadata(request.output).map(|m| m.len() as i64).unwrap_or(0);
     if bytes == 0 {
@@ -601,19 +601,19 @@ for line in sys.stdin:
             let engine = Engine::with_clock(&SPEC, std::sync::Arc::new(ManualClock::default()));
             let out = models.join("song.wav");
             let request = |style: &'static str, lyrics: Option<&'static str>, bpm: Option<i64>| Request { style, lyrics, language: Some("en"), duration: Some(30.0), bpm, keyscale: None, timesignature: None, reference: None, seed: 1, output: &out };
-            assert!(matches!(compose(&handle, &engine, models.path(), "j", &request("jazz", None, None)), Err(AppError::Validation(m)) if m == crate::t!("core.music.not_installed")));
+            assert!(matches!(compose(&handle, "profil", &engine, models.path(), "j", &request("jazz", None, None)), Err(AppError::Validation(m)) if m == crate::t!("core.music.not_installed")));
             engine_files(resources.path(), "music-engine", WORKER, &["ace-step/acestep/__init__.py"]);
             fake_uv(tools.path(), false);
             let transfer = std::sync::Arc::new(crate::fetch::Transfer::default());
             direct_install_rejects_tampering(&server, &test_assets(models.path()), &crate::t!("core.music.download_unverified"), || install(handle.clone(), models.path().to_path_buf(), std::sync::Arc::clone(&transfer)));
             let st = status(&handle, models.path(), true);
             assert!(st.ready && st.installing && st.recommended_memory_bytes > 0, "{st:?}");
-            let song = compose(&handle, &engine, models.path(), "j", &request("jazz", None, Some(120))).unwrap();
+            let song = compose(&handle, "profil", &engine, models.path(), "j", &request("jazz", None, Some(120))).unwrap();
             assert_eq!((song.duration_ms, song.bpm, song.keyscale.as_deref(), song.timesignature.as_deref(), song.bytes), (31_250, Some(120), Some("C major"), None, 44));
-            let sung = compose(&handle, &engine, models.path(), "j", &request("pop", Some("la la"), None)).unwrap();
+            let sung = compose(&handle, "profil", &engine, models.path(), "j", &request("pop", Some("la la"), None)).unwrap();
             assert_eq!((sung.duration_ms, sung.bpm), (12_000, None), "a zero tempo is unknown");
-            assert!(matches!(compose(&handle, &engine, models.path(), "j", &request("bad", None, None)), Err(AppError::Validation(m)) if m == crate::t!("core.music.bad_request", detail = "no style")));
-            let Err(AppError::Model(message)) = compose(&handle, &engine, models.path(), "j", &request("broken", None, None)) else { panic!("an engine failure is a model error") };
+            assert!(matches!(compose(&handle, "profil", &engine, models.path(), "j", &request("bad", None, None)), Err(AppError::Validation(m)) if m == crate::t!("core.music.bad_request", detail = "no style")));
+            let Err(AppError::Model(message)) = compose(&handle, "profil", &engine, models.path(), "j", &request("broken", None, None)) else { panic!("an engine failure is a model error") };
             assert!(message.contains("decoder failed") && !message.contains("stack"));
             remove(&engine, models.path()).unwrap();
             assert!(!status(&handle, models.path(), false).models_ready);

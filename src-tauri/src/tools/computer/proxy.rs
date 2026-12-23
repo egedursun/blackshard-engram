@@ -10,12 +10,12 @@ use tokio::net::TcpStream;
 #[cfg(not(target_os = "macos"))]
 use tokio::sync::OnceCell;
 
-const MAX_HEAD: usize = 64 * 1024;
-const HEAD_WAIT: Duration = Duration::from_secs(30);
-const RESOLVE_WAIT: Duration = Duration::from_secs(8);
-const CONNECT_WAIT: Duration = Duration::from_secs(15);
+const MAX_HEAD: usize = crate::rules::LOCAL.proxy_head_kb as usize * 1024;
+const HEAD_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.proxy_head_seconds as u64);
+const RESOLVE_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.proxy_resolve_seconds as u64);
+const CONNECT_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.proxy_connect_seconds as u64);
 #[cfg(not(target_os = "linux"))]
-const ACCEPT_WAIT: Duration = Duration::from_secs(3);
+const ACCEPT_WAIT: Duration = Duration::from_secs(crate::rules::LOCAL.proxy_accept_seconds as u64);
 
 #[cfg(windows)]
 static PORT: OnceCell<u16> = OnceCell::const_new();
@@ -119,7 +119,7 @@ async fn keep_tcp_from(port: u16, door: Door) {
         if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)).await {
             return keep_tcp(listener, door).await;
         }
-        tokio::time::sleep(Duration::from_secs(1)).await;
+        tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.proxy_rebind_seconds as u64)).await;
     }
 }
 
@@ -135,12 +135,12 @@ async fn keep_tcp(listener: TcpListener, door: Door) {
                         let origin = door.origin(&stream, peer);
                         tokio::spawn(handle(stream, origin));
                     }
-                    Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+                    Err(_) => tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.proxy_accept_retry_ms as u64)).await,
                 }
             }
         })
         .await;
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.proxy_reopen_ms as u64)).await;
     }
 }
 
@@ -218,7 +218,7 @@ async fn keep_unix(first: tokio::net::UnixListener, path: std::path::PathBuf) {
                 match tokio::net::UnixListener::bind(&path) {
                     Ok(l) => l,
                     Err(_) => {
-                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.proxy_rebind_seconds as u64)).await;
                         continue;
                     }
                 }
@@ -231,12 +231,12 @@ async fn keep_unix(first: tokio::net::UnixListener, path: std::path::PathBuf) {
                         tokio::spawn(handle(stream, super::ports::Origin::Anonymous));
                     }
                     Err(e) if fatal(&e) => return,
-                    Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+                    Err(_) => tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.proxy_accept_retry_ms as u64)).await,
                 }
             }
         })
         .await;
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.proxy_reopen_ms as u64)).await;
     }
 }
 
@@ -396,7 +396,7 @@ async fn own(origin: super::ports::Origin, ips: Vec<IpAddr>, port: u16) -> Resul
         if tokio::time::Instant::now() >= deadline {
             return Err(Refusal::Port);
         }
-        tokio::time::sleep(Duration::from_millis(15)).await;
+        tokio::time::sleep(Duration::from_millis(crate::rules::LOCAL.proxy_port_poll_ms as u64)).await;
     }
 }
 

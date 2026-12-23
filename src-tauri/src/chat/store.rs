@@ -257,6 +257,19 @@ pub fn messages(conn: &Connection, session_id: &str) -> AppResult<Vec<Message>> 
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+pub fn messages_page(conn: &Connection, session_id: &str, after_seq: Option<i64>, before_seq: Option<i64>, limit: usize) -> AppResult<(Vec<Message>, bool)> {
+    let limit = limit.max(1);
+    let (sql, bound) = match before_seq {
+        Some(before) => (format!("SELECT {MESSAGE_COLUMNS} FROM chat_messages WHERE session_id = ?1 AND seq < ?2 ORDER BY seq DESC LIMIT ?3"), before),
+        None => (format!("SELECT {MESSAGE_COLUMNS} FROM chat_messages WHERE session_id = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3"), after_seq.unwrap_or(i64::MIN)),
+    };
+    let mut stmt = conn.prepare(&sql)?;
+    let mut rows: Vec<Message> = stmt.query_map(params![session_id, bound, (limit + 1) as i64], map_message)?.collect::<Result<_, _>>()?;
+    let more = rows.len() > limit;
+    rows.truncate(limit);
+    Ok((rows, more))
+}
+
 pub fn get_message(conn: &Connection, id: &str) -> AppResult<Option<Message>> {
     let sql = format!("SELECT {MESSAGE_COLUMNS} FROM chat_messages WHERE id = ?1");
     Ok(conn.query_row(&sql, params![id], map_message).optional()?)

@@ -140,8 +140,8 @@ impl ChatSettings {
     }
 }
 
-pub const CONTEXT_MIN: u32 = 200_000;
-pub const CONTEXT_MAX: u32 = 1_000_000;
+pub const CONTEXT_MIN: u32 = crate::rules::LOCAL.context_min_tokens as u32;
+pub const CONTEXT_MAX: u32 = crate::rules::LOCAL.context_max_tokens as u32;
 
 pub fn load_settings(data: &UserData) -> AppResult<ChatSettings> {
     load_settings_from(&*data.conn()?)
@@ -194,10 +194,12 @@ pub struct TurnGuard {
     session: String,
     id: u64,
     pub token: CancellationToken,
+    _run: crate::tools::running::Run,
 }
 
 impl Drop for TurnGuard {
     fn drop(&mut self) {
+        self.token.cancel();
         if let Ok(mut running) = self.chat.running.lock() {
             if running.get(&self.session).map(|(id, _, _)| *id == self.id).unwrap_or(false) {
                 running.remove(&self.session);
@@ -215,13 +217,14 @@ impl Chat {
         let id = self.next_turn.fetch_add(1, Ordering::SeqCst);
         let token = CancellationToken::new();
         running.insert(session.to_string(), (id, token.clone(), profile.to_string()));
-        Ok(TurnGuard { chat: Arc::clone(self), session: session.to_string(), id, token })
+        let run = crate::tools::running::Run::new(profile, crate::tools::running::chat_scope(session), token.clone());
+        Ok(TurnGuard { chat: Arc::clone(self), session: session.to_string(), id, token, _run: run })
     }
 
     pub async fn codex_catalog(&self, exe: &Path, home: &engine::Home) -> Vec<codex::CodexModel> {
         let mut slot = self.codex_models.lock().await;
         if let Some((owner, at, list)) = slot.as_ref() {
-            if owner == home && at.elapsed() < Duration::from_secs(600) && !list.is_empty() {
+            if owner == home && at.elapsed() < Duration::from_secs(crate::rules::LOCAL.engine_catalog_seconds as u64) && !list.is_empty() {
                 return list.clone();
             }
         }
@@ -235,7 +238,7 @@ impl Chat {
     pub async fn grok_catalog(&self, exe: &Path, home: &engine::Home) -> Vec<grok::GrokModel> {
         let mut slot = self.grok_models.lock().await;
         if let Some((owner, at, list)) = slot.as_ref() {
-            if owner == home && at.elapsed() < Duration::from_secs(600) && !list.is_empty() {
+            if owner == home && at.elapsed() < Duration::from_secs(crate::rules::LOCAL.engine_catalog_seconds as u64) && !list.is_empty() {
                 return list.clone();
             }
         }
@@ -274,13 +277,12 @@ impl Chat {
         self.running.lock().map(|r| r.contains_key(session)).unwrap_or(true)
     }
 
-    pub fn token(&self, session: &str) -> Option<CancellationToken> {
-        self.running.lock().ok()?.get(session).map(|(_, token, _)| token.clone())
-    }
-
     pub fn stop(&self, session: &str) {
-        if let Some((_, token, _)) = self.running.lock().ok().and_then(|r| r.get(session).cloned()) {
-            token.cancel();
+        match self.running.lock().ok().and_then(|r| r.get(session).cloned()) {
+            Some((_, token, _)) => token.cancel(),
+            None => {
+                crate::tools::running::cancel(&crate::tools::running::wake_scope(session));
+            }
         }
     }
 
@@ -290,6 +292,7 @@ impl Chat {
                 token.cancel();
             }
         }
+        crate::tools::running::cancel_all();
     }
 
     pub fn stop_profile(&self, profile: &str) {
@@ -300,6 +303,7 @@ impl Chat {
                 }
             }
         }
+        crate::tools::running::cancel_profile(profile);
     }
 }
 
@@ -538,7 +542,7 @@ impl Live {
             }
             TurnEvent::ToolStart { id, name } => {
                 if self.tool_index(&id).is_none() {
-                    self.blocks.push(json!({ "type": "tool", "id": id, "name": short_tool_name(&name), "input": {}, "status": "running" }));
+                    self.blocks.push(json!({ "type": "tool", "id": id, "name": short_tool_name(&name), "input": {}, "status": "running", "inputPending": true }));
                     self.partial.insert(id, (String::new(), false));
                 }
                 true
@@ -557,6 +561,9 @@ impl Live {
                     Some(i) => {
                         self.blocks[i]["name"] = json!(short_tool_name(&name));
                         self.blocks[i]["input"] = input;
+                        if let Some(block) = self.blocks[i].as_object_mut() {
+                            block.remove("inputPending");
+                        }
                         i
                     }
                     None => {
@@ -575,6 +582,9 @@ impl Live {
             }
             TurnEvent::ToolResult { id, text, is_error } => {
                 if let Some(block) = self.blocks.iter_mut().find(|b| b.get("id").and_then(Value::as_str) == Some(id.as_str())) {
+                    if let Some(fields) = block.as_object_mut() {
+                        fields.remove("inputPending");
+                    }
                     block["status"] = json!(if is_error { "error" } else { "done" });
                     block["result"] = json!(text);
                     if !is_error && block.get("name").and_then(Value::as_str).is_some_and(crate::agent::conversation::is_silence) {
@@ -597,6 +607,9 @@ impl Live {
             if block.get("type") == Some(&json!("tool")) && block.get("status") == Some(&json!("running")) {
                 block["status"] = json!("error");
                 block["result"] = json!(reason);
+            }
+            if let Some(block) = block.as_object_mut() {
+                block.remove("inputPending");
             }
         }
     }
@@ -650,6 +663,23 @@ impl Backend {
     }
 }
 
+#[derive(Clone, Default)]
+pub enum Via {
+    #[default]
+    App,
+    Mcp { lease: Option<Arc<crate::serve::slots::Lease>> },
+    Api { key: String, lease: Option<Arc<crate::serve::slots::Lease>> },
+}
+
+impl Via {
+    pub fn lease(&self) -> Option<Arc<crate::serve::slots::Lease>> {
+        match self {
+            Via::App => None,
+            Via::Mcp { lease } | Via::Api { lease, .. } => lease.clone(),
+        }
+    }
+}
+
 pub struct TurnContext<R: Runtime = tauri::Wry> {
     pub app: AppHandle<R>,
     pub data: Arc<UserData>,
@@ -658,6 +688,7 @@ pub struct TurnContext<R: Runtime = tauri::Wry> {
     pub persona: Persona,
     pub guard: TurnGuard,
     pub query: String,
+    pub via: Via,
 }
 
 fn now_ms() -> i64 {
@@ -706,9 +737,43 @@ pub(crate) struct RunContext<'a> {
     pub token: CancellationToken,
     pub max_turns: u32,
     pub reminder: String,
+    pub observe: Option<(String, String)>,
+    pub busy: Option<String>,
+}
+
+pub(crate) async fn codex_observed(spec: codex::TurnSpec, token: CancellationToken, observe: Option<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
+    let mut seen: HashMap<String, String> = HashMap::new();
+    let mut watched = |event: TurnEvent| {
+        if let Some((profile, scope)) = &observe {
+            match &event {
+                TurnEvent::ToolUse { id, name, input } if codex::is_builtin(name) => {
+                    let call = store::new_id();
+                    crate::tools::hook::observed_start(profile, Some(scope), &call, &crate::tools::hook::Seen { tool: name.clone(), input: input.clone() });
+                    seen.insert(id.clone(), call);
+                }
+                TurnEvent::ToolResult { id, text, is_error } => {
+                    if let Some(call) = seen.remove(id) {
+                        crate::tools::hook::observed_end(&call, if *is_error { "error" } else { "done" }, text);
+                    }
+                }
+                _ => {}
+            }
+        }
+        on_event(event);
+    };
+    let outcome = codex::run_turn(spec, token.clone(), &mut watched).await;
+    let cut = if outcome.stopped || token.is_cancelled() { "cancelled" } else { "error" };
+    for call in seen.into_values() {
+        crate::tools::hook::observed_end(&call, cut, "");
+    }
+    outcome
 }
 
 pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
+    run_backend_with(backend, rc, api::TurnOptions::default(), parent, input, history, on_event).await
+}
+
+pub(crate) async fn run_backend_with(backend: &Backend, rc: &RunContext<'_>, options: api::TurnOptions, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
     match backend {
         Backend::Claude { exe, mcp_url, tools_url, home, names, .. } => {
             let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Mcp);
@@ -722,6 +787,8 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
                 tools_url: tools_url.clone(),
+                busy: rc.busy.clone(),
+                idle: engine::idle_limit(),
                 model: rc.settings.model.clone(),
                 effort: rc.settings.effort.clone(),
                 context_tokens: rc.settings.context_tokens,
@@ -744,6 +811,8 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
                 tools_url: tools_url.clone(),
+                busy: rc.busy.clone(),
+                idle: engine::idle_limit(),
                 model: model.clone(),
                 effort: effort.clone(),
                 max_turns: rc.max_turns,
@@ -751,7 +820,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 input,
                 reminder,
             };
-            codex::run_turn(spec, rc.token.clone(), on_event).await
+            codex_observed(spec, rc.token.clone(), rc.observe.clone(), on_event).await
         }
         Backend::Grok { exe, mcp_url, tools_url, model, effort, home, names, .. } => {
             let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Grok);
@@ -769,6 +838,8 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 system_prompt: rc.prompt_path.to_path_buf(),
                 mcp_url: mcp_url.clone(),
                 tools_url: tools_url.clone(),
+                busy: rc.busy.clone(),
+                idle: engine::idle_limit(),
                 model: model.clone(),
                 effort: effort.clone(),
                 max_turns: rc.max_turns,
@@ -790,7 +861,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 tools: Arc::clone(tools),
                 max_turns: rc.max_turns,
                 context_tokens: rc.settings.context_tokens,
-                options: Default::default(),
+                options,
             };
             api::run_turn(spec, rc.token.clone(), on_event).await
         }
@@ -826,13 +897,13 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         }
         let mut message = assistant.clone();
         let mut live = Live::default();
-        let mut last_emit = Instant::now() - Duration::from_secs(1);
+        let mut last_emit = Instant::now() - Duration::from_millis(crate::rules::LOCAL.live_emit_ms as u64);
         let app = ctx.app.clone();
         let profile = ctx.data.profile_id.clone();
         let chat = Arc::clone(&ctx.guard.chat);
         let mut on_event = |event: TurnEvent| {
             let structural = live.apply(event);
-            if structural || last_emit.elapsed() >= Duration::from_millis(80) {
+            if structural || last_emit.elapsed() >= Duration::from_millis(crate::rules::LOCAL.live_emit_ms as u64) {
                 last_emit = Instant::now();
                 live.refresh();
                 message.content = live.content();
@@ -846,10 +917,42 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
             input.history = engine::render_history(&history);
         }
         let mut forgotten: Vec<(String, String)> = Vec::new();
+        let asked: Option<(Option<String>, Option<String>, Option<String>)> = ctx.data.conn().ok().and_then(|c| c.query_row("SELECT CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.kind') END, CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.id') END, CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.name') END FROM chat_messages WHERE session_id = ?1 AND role = 'user' AND seq < ?2 ORDER BY seq DESC LIMIT 1", rusqlite::params![session, assistant.seq], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok());
+        let (asked_origin, asked_id, asked_name) = asked.unwrap_or_default();
+        let trigger = (asked_origin.as_deref() == Some("trigger")).then(|| json!({ "id": asked_id, "name": asked_name }));
+        let made_by = match (asked_origin.as_deref(), asked_id.as_deref()) {
+            (Some("trigger"), Some(id)) => ctx.data.conn().ok().and_then(|c| crate::agent::triggers::origin_of(&c, id)),
+            _ => None,
+        }
+        .unwrap_or_default();
+        let scope = crate::tools::running::chat_scope(&session);
+        let lease = ctx.via.lease();
+        crate::tools::running::set_lease(&scope, lease.clone());
+        let source = match (&ctx.via, asked_origin.as_deref()) {
+            (Via::Api { .. }, _) => "api",
+            (_, Some("trigger")) => "trigger",
+            _ => "chat",
+        };
+        let key = match &ctx.via {
+            Via::Api { key, .. } => Some(key.as_str()),
+            _ => made_by.key.as_deref(),
+        };
+        let begin = crate::tools::hook::Begin { scope: scope.clone(), source, key, conversation: Some(&session), metadata: made_by.metadata.clone(), trigger, helper: None, owner: None, run: None };
+        let (hook_note, job) = match ctx.via {
+            Via::Mcp { .. } => {
+                crate::tools::running::set_quiet(&scope);
+                (None, None)
+            }
+            _ => crate::tools::hook::begin(&ctx.data, begin).await,
+        };
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
             Ok(prompt) => {
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder: hidden_note(&recalled, &inner.tail, &style) };
+                let mut reminder = hidden_note(&recalled, &inner.tail, &style);
+                if let Some(note) = &hook_note {
+                    reminder = format!("{reminder}\n\n{note}");
+                }
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder, observe: Some((ctx.data.profile_id.clone(), scope.clone())), busy: Some(session.clone()) };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
@@ -919,6 +1022,10 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
             crate::agent::summary::after_turn(&ctx.app, &ctx.data, &session);
         }
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
+        token.cancel();
+        if let Some(job) = job {
+            job.finish(&reply, outcome.end, outcome.error.clone()).await;
+        }
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::outgoing::after_reply_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::incoming::count_usage(&ctx.data, &session, message.usage.as_ref());
@@ -987,7 +1094,7 @@ pub fn spawn_title<R: Runtime>(app: AppHandle<R>, data: Arc<UserData>, backend: 
     }));
 }
 
-const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
+const COMPLETE_TIMEOUT: Duration = Duration::from_secs(crate::rules::LOCAL.complete_seconds as u64);
 
 pub struct Completed {
     pub text: String,
@@ -1045,6 +1152,35 @@ pub fn speech_text(content: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_streamed_tool_call_is_told_to_watchers_once_its_input_is_complete() {
+        use super::{Live, TurnEvent, MESSAGE_EVENT};
+        use serde_json::json;
+        let mut live = Live::default();
+        let feed = crate::serve::feed::Feed::default();
+        let session = "s".repeat(32);
+        let tell = |live: &mut Live, feed: &crate::serve::feed::Feed| {
+            live.refresh();
+            feed.derive(MESSAGE_EVENT, &json!({ "id": "m1", "sessionId": session, "role": "assistant", "status": "streaming", "content": live.content() }), None);
+        };
+        tell(&mut live, &feed);
+        live.apply(TurnEvent::ToolStart { id: "t1".into(), name: "mcp__tools__task_create".into() });
+        tell(&mut live, &feed);
+        live.apply(TurnEvent::ToolInput { id: "t1".into(), delta: r#"{"title":"Hed"#.into() });
+        tell(&mut live, &feed);
+        let started = |feed: &crate::serve::feed::Feed| feed.page(0, 100, &|i| i.kind == "tool.started").events;
+        assert!(started(&feed).is_empty(), "no tool.started while the input still streams in");
+        live.apply(TurnEvent::ToolUse { id: "t1".into(), name: "mcp__tools__task_create".into(), input: json!({ "title": "Hediye al" }) });
+        tell(&mut live, &feed);
+        let told = started(&feed);
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].data["input"], json!({ "title": "Hediye al" }), "watchers get the whole input");
+        assert!(live.content()["blocks"][0].get("inputPending").is_none(), "the finished block carries no marker");
+        live.apply(TurnEvent::ToolResult { id: "t1".into(), text: format!("{}\n\"tamam\"", crate::tools::EXTERNAL_NOTE), is_error: false });
+        tell(&mut live, &feed);
+        let finished = feed.page(0, 100, &|i| i.kind == "tool.finished").events;
+        assert_eq!(finished[0].data["result"], "\"tamam\"", "the feed's result is the tool's own, without BlackShard's note for the model");
+    }
 
     #[test]
     fn claude_is_chosen_by_alias_and_old_full_names_move_to_theirs() {

@@ -16,10 +16,10 @@ pub const FRAME_EVENT: &str = "computer://frame";
 const ACTIONS: [&str; 17] = [
     "screenshot", "zoom", "cursor_position", "mouse_move", "left_click", "right_click", "middle_click", "double_click", "triple_click", "left_click_drag", "left_mouse_down", "left_mouse_up", "type", "key", "hold_key", "scroll", "wait",
 ];
-const MAX_EDGE: f64 = 1568.0;
-const MAX_PIXELS: f64 = 1_150_000.0;
-const SETTLE: Duration = Duration::from_millis(700);
-const THUMB_EDGE: u32 = 640;
+const MAX_EDGE: f64 = crate::rules::LOCAL.image_edge_px as f64;
+const MAX_PIXELS: f64 = crate::rules::LOCAL.screen_max_pixels as f64;
+const SETTLE: Duration = Duration::from_millis(crate::rules::LOCAL.screen_settle_ms as u64);
+const THUMB_EDGE: u32 = crate::rules::LOCAL.screen_thumb_px as u32;
 
 pub fn tool() -> Tool {
     Tool::new(
@@ -269,7 +269,7 @@ fn act(action: &str, args: &Value, geometry: Geometry) -> Result<Option<(i64, i6
     let goto = |enigo: &mut Enigo| -> Result<(), String> {
         if let Some((x, y)) = target {
             enigo.move_mouse(x, y, Coordinate::Abs).map_err(|e| e.to_string())?;
-            std::thread::sleep(Duration::from_millis(40));
+            std::thread::sleep(Duration::from_millis(crate::rules::LOCAL.screen_step_ms as u64));
         }
         Ok(())
     };
@@ -312,11 +312,12 @@ fn act(action: &str, args: &Value, geometry: Geometry) -> Result<Option<(i64, i6
             };
             enigo.move_mouse(start.0, start.1, Coordinate::Abs).map_err(|e| e.to_string())?;
             enigo.button(Button::Left, Direction::Press).map_err(|e| e.to_string())?;
-            for step in 1..=12 {
-                let x = start.0 + (end.0 - start.0) * step / 12;
-                let y = start.1 + (end.1 - start.1) * step / 12;
+            let steps = crate::rules::LOCAL.screen_drag_steps as i32;
+            for step in 1..=steps {
+                let x = start.0 + (end.0 - start.0) * step / steps;
+                let y = start.1 + (end.1 - start.1) * step / steps;
                 enigo.move_mouse(x, y, Coordinate::Abs).map_err(|e| e.to_string())?;
-                std::thread::sleep(Duration::from_millis(16));
+                std::thread::sleep(Duration::from_millis(crate::rules::LOCAL.screen_frame_ms as u64));
             }
             enigo.button(Button::Left, Direction::Release).map_err(|e| e.to_string())?;
         }

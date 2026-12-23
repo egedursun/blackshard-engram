@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 
 use crate::error::AppResult;
 
-const MAX_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_BYTES: u64 = crate::rules::LOCAL.checkpoint_mb as u64 * 1024 * 1024;
 
 type Row = (String, bool, Option<Vec<u8>>, Option<String>);
 

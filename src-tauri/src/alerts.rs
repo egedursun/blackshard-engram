@@ -62,6 +62,7 @@ pub fn shown<R: Runtime>(app: &AppHandle<R>, profile: &str) -> bool {
 
 pub fn emit_shown<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile: &str, event: &str, payload: S) {
     crate::mobile::forward(Some(profile), event, &payload);
+    crate::serve::feed::tap(app, Some(profile), event, &payload);
     if shown(app, profile) {
         use tauri::Emitter;
         let _ = app.emit(event, payload);
@@ -70,6 +71,7 @@ pub fn emit_shown<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile:
 
 pub fn emit_for<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, profile: &str, event: &str, payload: S) {
     crate::mobile::forward(Some(profile), event, &payload);
+    crate::serve::feed::tap(app, Some(profile), event, &payload);
     use tauri::Emitter;
     let _ = app.emit(event, payload);
 }
@@ -79,10 +81,18 @@ pub fn emit_desktop<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event:
     let _ = app.emit(event, payload);
 }
 
-pub fn emit_all<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
-    crate::mobile::forward(None, event, &payload);
+pub fn emit_global<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
+    crate::mobile::forward_everyone(event, &payload);
+    crate::serve::feed::tap(app, None, event, &payload);
     use tauri::Emitter;
     let _ = app.emit(event, payload);
+}
+
+pub fn emit_active<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
+    match app.try_state::<AppState>().and_then(|s| s.active_profile_id().ok().flatten()) {
+        Some(profile) => emit_for(app, &profile, event, payload),
+        None => emit_desktop(app, event, payload),
+    }
 }
 
 pub fn send<R: Runtime>(app: &AppHandle<R>, profile: &str, kind: Kind, title: &str, body: &str) {
@@ -114,6 +124,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut stack = vec![root.clone()];
         let mut raw = Vec::new();
+        let mut global = Vec::new();
         while let Some(dir) = stack.pop() {
             for entry in std::fs::read_dir(&dir).unwrap().flatten() {
                 let path = entry.path();
@@ -126,15 +137,25 @@ mod tests {
                     continue;
                 }
                 let text = std::fs::read_to_string(&path).unwrap();
-                for (n, line) in text.lines().enumerate() {
+                let lines: Vec<&str> = text.lines().collect();
+                for (n, line) in lines.iter().enumerate() {
                     if line.contains(".emit(") || line.contains("Emitter::emit(") || line.contains(".emit_to(") {
                         raw.push(format!("{rel}:{}", n + 1));
+                    }
+                    if line.contains("emit_global(") && !line.contains("fn emit_global") {
+                        let call = lines[n..lines.len().min(n + 3)].join(" ");
+                        if !APP_WIDE.iter().any(|event| call.contains(event)) {
+                            global.push(format!("{rel}:{}: {}", n + 1, line.trim()));
+                        }
                     }
                 }
             }
         }
-        assert!(raw.is_empty(), "emit through crate::alerts (emit_all, emit_for, emit_shown or emit_desktop): {raw:?}");
+        assert!(raw.is_empty(), "emit through crate::alerts (emit_for, emit_shown, emit_active, emit_desktop or emit_global): {raw:?}");
+        assert!(global.is_empty(), "only app-wide events with no profile's data leave without a profile; give these one with emit_for: {global:?}");
     }
+
+    const APP_WIDE: [&str; 7] = ["INSTALL_EVENT", "PROFILES_EVENT", "DOWNLOAD_EVENT", "VISION_PROGRESS_EVENT", "DownloadProgress", "engram::PROGRESS_EVENT", "STATUS_EVENT"];
 
     mod integration {
         use super::super::*;
@@ -153,7 +174,7 @@ mod tests {
             emit_shown(t.handle(), "baskasi", "test://alert", "ona");
             emit_for(t.handle(), "baskasi", "test://alert", "herkese");
             emit_desktop(t.handle(), "test://alert", "masaustu");
-            emit_all(t.handle(), "test://alert", "hepsi");
+            emit_global(t.handle(), "test://alert", "hepsi");
             assert_eq!(*heard.lock().unwrap(), ["\"bana\"", "\"herkese\"", "\"masaustu\"", "\"hepsi\""]);
             assert!(unfocused(t.handle()), "without a focused window the person is away");
             let data = t.data();

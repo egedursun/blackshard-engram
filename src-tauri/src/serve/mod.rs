@@ -1,4 +1,14 @@
 mod files;
+pub mod feed;
+pub mod functions;
+pub mod live;
+pub mod rest;
+pub mod slots;
+pub mod surface;
+#[cfg(test)]
+mod surface_tests;
+#[cfg(test)]
+mod hooks_off_golden_tests;
 pub mod mcp;
 pub mod openai;
 pub mod stdio;
@@ -21,7 +31,7 @@ use axum::Router;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
-use tokio::sync::{mpsc, oneshot, Semaphore};
+use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::engine::TurnEvent;
@@ -35,14 +45,12 @@ use store::{Access, Limiter, McpMode};
 pub use store::{Config, CreatedKey, KeyLimits, KeyView};
 
 pub const STATUS_EVENT: &str = "serve://status";
-const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
-const MAX_CONCURRENT: usize = crate::rules::LOCAL.concurrent_turns as usize;
+const MAX_BODY_BYTES: usize = crate::rules::LOCAL.serve_body_mb as usize * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Blocker {
     SignedOut,
-    Subscription,
     NoApiModel,
 }
 
@@ -94,14 +102,15 @@ struct Ctx<R: tauri::Runtime = tauri::Wry> {
     owner: String,
     stats: Arc<Stats>,
     cancel: CancellationToken,
-    slots: Arc<Semaphore>,
+    slots: Arc<slots::Slots>,
     limiter: Arc<Limiter>,
     port: u16,
+    sessions: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
 }
 
 impl<R: tauri::Runtime> Clone for Ctx<R> {
     fn clone(&self) -> Self {
-        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port }
+        Self { app: self.app.clone(), owner: self.owner.clone(), stats: Arc::clone(&self.stats), cancel: self.cancel.clone(), slots: Arc::clone(&self.slots), limiter: Arc::clone(&self.limiter), port: self.port, sessions: Arc::clone(&self.sessions) }
     }
 }
 
@@ -126,7 +135,7 @@ impl Server {
 
     fn notify(&self) {
         if let Some(app) = self.app.get() {
-            crate::alerts::emit_all(app, STATUS_EVENT, ());
+            crate::alerts::emit_global(app, STATUS_EVENT, ());
         }
     }
 
@@ -236,9 +245,10 @@ impl Server {
             owner: owner.clone(),
             stats: Arc::clone(&stats),
             cancel: cancel.clone(),
-            slots: Arc::new(Semaphore::new(MAX_CONCURRENT)),
+            slots: slots::Slots::standard(),
             limiter: Arc::clone(&limiter),
             port: config.port,
+            sessions: Arc::default(),
         };
         let hooks: Router<Ctx<R>> = Router::new().route("/hooks/{token}", post(hook::<R>));
         let router = routes(hooks, config, ctx);
@@ -272,13 +282,7 @@ impl Server {
                 let keys = store::list_keys(&conn)?;
                 drop(conn);
                 let settings = crate::chat::load_settings(&data)?;
-                let blocker = if settings.provider != Provider::Api {
-                    Some(Blocker::Subscription)
-                } else if settings.api_model.trim().is_empty() {
-                    Some(Blocker::NoApiModel)
-                } else {
-                    None
-                };
+                let blocker = (settings.provider == Provider::Api && settings.api_model.trim().is_empty()).then_some(Blocker::NoApiModel);
                 (config, keys, blocker)
             }
             Err(_) => (Config::default(), Vec::new(), Some(Blocker::SignedOut)),
@@ -317,10 +321,10 @@ impl Server {
 fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) -> Router {
     let mut router = base;
     if config.openai {
-        router = router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/files/{name}", get(files::file::<R>));
+        router = rest::routes(router.route("/v1/models", get(models::<R>)).route("/v1/chat/completions", post(completions::<R>)).route("/v1/files/{name}", get(files::file::<R>)));
     }
     if config.mcp {
-        let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token());
+        let persona = mcp::PersonaServer::new(ctx.app.clone(), ctx.owner.clone(), Arc::clone(&ctx.stats), ctx.cancel.child_token(), Arc::clone(&ctx.slots));
         let mut http = StreamableHttpServerConfig::default()
             .with_legacy_session_mode(true)
             .with_json_response(true)
@@ -328,7 +332,9 @@ fn routes<R: tauri::Runtime>(base: Router<Ctx<R>>, config: Config, ctx: Ctx<R>) 
             .with_max_request_body_bytes(MAX_BODY_BYTES)
             .with_allowed_origins(MCP_ORIGINS);
         http = if config.lan { http.disable_allowed_hosts() } else { http.with_allowed_hosts(MCP_HOSTS) };
-        let service = StreamableHttpService::new(move || Ok(persona.clone()), Arc::new(LocalSessionManager::default()), http);
+        let manager = Arc::new(LocalSessionManager::default());
+        let service = StreamableHttpService::new(move || Ok(persona.clone()), Arc::clone(&manager), http);
+        tauri::async_runtime::spawn(close_revoked(ctx.clone(), manager));
         let mcp_router = Router::new().route_service("/mcp", service).route_layer(axum::middleware::from_fn_with_state(ctx.clone(), mcp_guard::<R>));
         router = router.merge(mcp_router);
     }
@@ -364,6 +370,9 @@ async fn mcp_guard<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::
     };
     match authorize(&ctx, &parts.headers, mcp_cost(&bytes)).await {
         Ok((_, key)) => {
+            if let Some(session) = parts.headers.get("mcp-session-id").and_then(|v| v.to_str().ok()) {
+                lock(&ctx.sessions).entry(key.clone()).or_default().insert(session.to_string());
+            }
             parts.extensions.insert(mcp::ClientKey(key));
             let forwarded = ["forwarded", "x-forwarded-for", "x-real-ip", "cf-connecting-ip", "true-client-ip"].iter().any(|h| parts.headers.contains_key(*h));
             let container = parts.headers.get(header::HOST).and_then(|v| v.to_str().ok()).is_some_and(|h| h.split(':').next().is_some_and(|name| name.eq_ignore_ascii_case("host.docker.internal")));
@@ -373,6 +382,34 @@ async fn mcp_guard<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, request: axum::
         Err(e) => return error_response(&e),
     }
     next.run(axum::extract::Request::from_parts(parts, Body::from(bytes))).await
+}
+
+async fn close_revoked<R: tauri::Runtime>(ctx: Ctx<R>, manager: Arc<LocalSessionManager>) {
+    use rmcp::transport::streamable_http_server::session::SessionManager;
+    let mut changes = store::watch_keys();
+    loop {
+        tokio::select! {
+            _ = ctx.cancel.cancelled() => return,
+            changed = changes.changed() => {
+                if changed.is_err() {
+                    return;
+                }
+            }
+            _ = tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.mcp_list_check_seconds as u64)) => {}
+        }
+        let Some(data) = ctx.app.state::<AppState>().runtime(&ctx.owner).map(|r| Arc::clone(&r.data)) else { continue };
+        let keys: Vec<String> = lock(&ctx.sessions).keys().cloned().collect();
+        for key in keys {
+            let live = data.conn().ok().and_then(|c| store::key_live(&c, &key, now_ms()).ok()).unwrap_or(true);
+            if live {
+                continue;
+            }
+            let ids = lock(&ctx.sessions).remove(&key).unwrap_or_default();
+            for id in ids {
+                let _ = manager.close_session(&Arc::<str>::from(id.as_str())).await;
+            }
+        }
+    }
 }
 
 fn json_response(status: StatusCode, body: &Value) -> Response {
@@ -440,10 +477,30 @@ async fn models<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap
 }
 
 struct Prepared<R: tauri::Runtime = tauri::Wry> {
-    spec: crate::chat::api::TurnSpec,
+    backend: Backend,
+    settings: crate::chat::ChatSettings,
+    prompt: String,
+    reminder: String,
+    options: crate::chat::api::TurnOptions,
+    input: crate::chat::TurnInput,
+    history: Vec<(String, String)>,
+    asked: String,
+    format: openai::Format,
+    functions: Option<Arc<functions::Functions>>,
+    job: Option<crate::tools::hook::JobGuard>,
     keep: Option<KeySpeaker<R>>,
     made: Arc<crate::agent::SpeakerCell>,
     data: Arc<crate::user_data::UserData>,
+    scratch: Scratch,
+    route: crate::tools::server::Route,
+}
+
+struct Scratch(std::path::PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 struct KeySpeaker<R: tauri::Runtime = tauri::Wry> {
@@ -463,13 +520,13 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
         }
         if let Ok(conn) = self.data.conn() {
             if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
-                crate::alerts::emit_all(&self.app, STATUS_EVENT, ());
+                crate::alerts::emit_for(&self.app, &self.data.profile_id, STATUS_EVENT, ());
             }
             if let Some(name) = self.cell.get().as_deref() {
                 let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0) | crate::agent::songs::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
                 if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) || drawn {
-                    self.app.state::<AppState>().search.agent_changed();
-                    crate::alerts::emit_all(&self.app, crate::agent::CHANGED_EVENT, ());
+                    self.app.state::<AppState>().search.agent_changed_for(&self.data.profile_id);
+                    crate::alerts::emit_for(&self.app, &self.data.profile_id, crate::agent::CHANGED_EVENT, ());
                 }
             }
         }
@@ -499,11 +556,32 @@ fn incoming(images: Vec<openai::Image>, audios: Vec<openai::Audio>, files: Vec<o
     images.chain(audios).chain(files).collect()
 }
 
-async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: &str) -> Result<Prepared<R>, RequestError> {
+fn instructions(functions: Option<&functions::Functions>, choice: &openai::Choice, format: &openai::Format) -> Vec<String> {
+    let mut notes = Vec::new();
+    if let Some(functions) = functions {
+        let names = functions.names().iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+        notes.push(crate::t!("ai.api.functions", names = names));
+        match choice {
+            openai::Choice::Required => notes.push(crate::t!("ai.api.required", names = names)),
+            openai::Choice::Named(name) => notes.push(crate::t!("ai.api.named", name = name)),
+            openai::Choice::Auto => {}
+        }
+    }
+    match format {
+        openai::Format::Json => notes.push(crate::t!("ai.api.json")),
+        openai::Format::Schema(schema) => notes.push(crate::t!("ai.api.schema", schema = schema)),
+        openai::Format::Text => {}
+    }
+    notes
+}
+
+async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::UserData>, parsed: openai::Parsed, key: &str, token: &CancellationToken) -> Result<Prepared<R>, RequestError> {
     let state = ctx.app.state::<AppState>();
-    let settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
-    if settings.provider != Provider::Api {
-        return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
+    let metadata = parsed.metadata.clone();
+    let options = parsed.options;
+    let mut settings = crate::chat::load_settings(&data).map_err(|e| unavailable(e.to_string()))?;
+    if let Some(effort) = &options.effort {
+        settings.effort = effort.clone();
     }
     let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(|e| unavailable(e.to_string()))?;
     let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(|e| unavailable(e.to_string()))?;
@@ -518,23 +596,28 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
     speaker.set_work(Some(work));
-    crate::alerts::emit_all(&ctx.app, crate::chat::SESSIONS_EVENT, ());
-    let caller = crate::agent::Caller::Api(std::sync::Arc::clone(&speaker));
-    let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
-    let Backend::Api { endpoint, model, info, tools, .. } = backend else {
-        return Err(RequestError::new(409, "invalid_request_error", "subscription_provider", crate::t!("core.serve.subscription")));
-    };
-    let options = parsed.options;
-    let tools = if options.tools_off {
-        let memory = state.search.memory_tools_for(&data.profile_id).ok_or_else(|| unavailable(crate::t!("core.commands.chat.memory_not_ready")))?.with_caller(caller.clone());
-        Arc::new(crate::tools::Toolbox::memory_only(memory))
-    } else {
-        tools
-    };
+    crate::alerts::emit_for(&ctx.app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
+    let functions = (!options.tools_off && !options.functions.is_empty()).then(|| functions::Functions::new(options.functions.clone(), options.parallel, token.clone()));
+    speaker.set_functions(functions.clone());
+    let caller = crate::agent::Caller::Api(Arc::clone(&speaker));
+    let route = crate::tools::server::route(caller.clone());
+    speaker.set_route(Some(route.id().to_string()));
+    let mut backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
+    if options.tools_off {
+        match &mut backend {
+            Backend::Claude { tools_url, .. } | Backend::Codex { tools_url, .. } | Backend::Grok { tools_url, .. } => *tools_url = None,
+            Backend::Api { tools, .. } => {
+                let memory = state.search.memory_tools_for(&data.profile_id).ok_or_else(|| unavailable(crate::t!("core.commands.chat.memory_not_ready")))?.with_caller(caller.clone());
+                *tools = Arc::new(crate::tools::Toolbox::memory_only(memory));
+            }
+        }
+    }
+    let api = matches!(backend, Backend::Api { .. });
     let viewer = data.conn().and_then(|c| caller.viewer(&c)).map_err(|e| unavailable(e.to_string()))?;
     let inner = crate::agent::inner::chat(&data);
-    let system_prompt = format!("{}{}", crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(|e| unavailable(e.to_string()))?, inner.rules);
-    let (recalled, style) = tokio::join!(crate::chat::association::recall(&state.search, &data, &settings, &viewer, &parsed.text), crate::style::for_caller(&state.search, &data, &caller, None));
+    let prompt = format!("{}{}", crate::specters::render_prompt(&state, &data, &persona, &settings, !options.tools_off, &viewer).await.map_err(|e| unavailable(e.to_string()))?, inner.rules);
+    let recalling = if parsed.asked.trim().is_empty() { parsed.text.clone() } else { parsed.asked.clone() };
+    let (recalled, style) = tokio::join!(crate::chat::association::recall(&state.search, &data, &settings, &viewer, &recalling), crate::style::for_caller(&state.search, &data, &caller, None));
     let owner = crate::agent::Owner { source: crate::agent::Source::Api, session: None, speaker: speaker.get() };
     let received = crate::chat::sent::receive(&ctx.app, &data, owner, incoming(parsed.images, parsed.audios, parsed.files), parsed.text).await.map_err(|e| match e {
         AppError::Validation(message) => RequestError::invalid("invalid_file", crate::t!("core.serve.file_failed", error = message)),
@@ -543,32 +626,34 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     if let Some(keep) = keep.as_mut() {
         keep.sent = received.kept.iter().map(|a| a.id.clone()).collect();
     }
-    let spec = crate::chat::api::TurnSpec {
-        endpoint,
-        model,
-        model_info: info,
-        effort: options.effort.unwrap_or_else(|| settings.effort.clone()),
-        system_prompt,
-        history: parsed.history,
-        input: crate::chat::TurnInput { text: received.text, images: received.images, history: None },
-        reminder: crate::chat::hidden_note(&recalled, &inner.tail, &style),
-        tools,
-        max_turns: settings.max_turns,
-        context_tokens: settings.context_tokens,
-        options: crate::chat::api::TurnOptions { max_output_tokens: options.max_tokens, sampling: options.sampling },
-    };
-    Ok(Prepared { spec, keep, made: speaker, data })
+    let job_scope = format!("api:{}", crate::chat::store::new_id());
+    speaker.set_job(Some(job_scope.clone()));
+    let work_session = speaker.work();
+    let begin = crate::tools::hook::Begin { scope: job_scope.clone(), source: "api", key: Some(key), conversation: work_session.as_deref(), metadata, trigger: None, helper: None, owner: None, run: None };
+    let (hook_note, job) = crate::tools::hook::begin(&data, begin).await;
+    let mut reminder = crate::chat::hidden_note(&recalled, &inner.tail, &style);
+    for note in hook_note.into_iter().chain(instructions(functions.as_deref(), &options.choice, &options.format)) {
+        reminder = format!("{reminder}\n\n{note}");
+    }
+    let history = parsed.history;
+    let mut input = crate::chat::TurnInput { text: received.text, images: received.images, history: None };
+    if !api {
+        input.history = crate::chat::engine::render_history(&history);
+    }
+    let options_for = if api { crate::chat::api::TurnOptions { max_output_tokens: options.max_tokens, sampling: options.sampling } } else { crate::chat::api::TurnOptions::default() };
+    let scratch = Scratch(crate::chat::chat_dir(&data).join(format!("system-{}.md", job_scope.replace(':', "-"))));
+    Ok(Prepared { backend, settings, prompt, reminder, options: options_for, input, history, asked: parsed.asked, format: options.format, functions, job, keep, made: speaker, data, scratch, route })
 }
 
-struct Activity<R: tauri::Runtime = tauri::Wry>(Arc<Stats>, AppHandle<R>);
+struct Activity<R: tauri::Runtime = tauri::Wry>(Arc<Stats>, AppHandle<R>, String);
 
 impl<R: tauri::Runtime> Activity<R> {
-    fn begin(stats: &Arc<Stats>, app: &AppHandle<R>) -> Self {
+    fn begin(stats: &Arc<Stats>, app: &AppHandle<R>, profile: &str) -> Self {
         stats.requests.fetch_add(1, Ordering::SeqCst);
         stats.active.fetch_add(1, Ordering::SeqCst);
         stats.last_request_at.store(now_ms(), Ordering::SeqCst);
-        crate::alerts::emit_all(app, STATUS_EVENT, ());
-        Self(Arc::clone(stats), app.clone())
+        crate::alerts::emit_for(app, profile, STATUS_EVENT, ());
+        Self(Arc::clone(stats), app.clone(), profile.to_string())
     }
 }
 
@@ -581,8 +666,25 @@ impl<R: tauri::Runtime> Drop for Activity<R> {
                 Err(actual) => current = actual,
             }
         }
-        crate::alerts::emit_all(&self.1, STATUS_EVENT, ());
+        crate::alerts::emit_for(&self.1, &self.2, STATUS_EVENT, ());
     }
+}
+
+fn keep_exchange<R: tauri::Runtime>(app: &AppHandle<R>, data: &crate::user_data::UserData, key: &str, speaker: Option<&str>, asked: &str, reply: &str) {
+    let Ok(conn) = data.conn() else { return };
+    if !store::key_keeps(&conn, key).unwrap_or(false) || asked.trim().is_empty() {
+        return;
+    }
+    let Ok(session) = store::work_session(&conn, key, speaker, now_ms()) else { return };
+    let said = serde_json::json!({ "text": asked });
+    let answered = serde_json::json!({ "blocks": [{ "type": "text", "text": reply }] });
+    let message = |role: &str, content: &Value, provider: Option<&str>| crate::chat::store::insert_message(&conn, crate::chat::store::NewMessage { session_id: &session, role, content, status: "done", parent_session: None, model: None, provider, now: now_ms() });
+    let (Ok(user), Ok(assistant)) = (message("user", &said, None), message("assistant", &answered, Some("api"))) else { return };
+    let _ = crate::chat::store::touch_session(&conn, &session, now_ms());
+    drop(conn);
+    crate::chat::emit(app, &data.profile_id, &user);
+    crate::chat::emit(app, &data.profile_id, &assistant);
+    crate::alerts::emit_for(app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
 }
 
 fn rejects_sampling(error: Option<&str>) -> bool {
@@ -608,6 +710,97 @@ async fn hook<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, axum::extract::Path(
     }
 }
 
+struct Finished {
+    outcome: crate::chat::TurnOutcome,
+    full: String,
+    rest: Option<String>,
+    calls: Vec<functions::Call>,
+    before: (String, String),
+}
+
+fn client_function(functions: Option<&functions::Functions>, event: &TurnEvent) -> bool {
+    let TurnEvent::ToolUse { name, .. } = event else { return false };
+    let prefix = format!("mcp__{}__", crate::chat::names::TOOLS);
+    let bare = name.strip_prefix(prefix.as_str()).or_else(|| name.strip_prefix(prefix.trim_start_matches("mcp__"))).unwrap_or(name);
+    functions.is_some_and(|f| f.has(bare))
+}
+
+async fn drive<R: tauri::Runtime>(prepared: Prepared<R>, token: CancellationToken, mut emit: impl FnMut(String) -> bool + Send) -> (Finished, Arc<crate::agent::SpeakerCell>, Arc<crate::user_data::UserData>, String, openai::Format) {
+    let Prepared { backend, settings, prompt, reminder, mut options, input, history, asked, format, functions, job, keep, made, data, scratch, route } = prepared;
+    let workdir = crate::chat::turn_dir(&data);
+    let rc = crate::chat::RunContext { settings: &settings, prompt: &prompt, prompt_path: &scratch.0, workdir: &workdir, token: token.clone(), max_turns: settings.max_turns, reminder, observe: made.job().map(|scope| (data.profile_id.clone(), scope)), busy: made.work() };
+    let hold = format != openai::Format::Text;
+    let mut answer: openai::Answer;
+    let mut before: Option<(String, String)>;
+    let outcome = loop {
+        answer = openai::Answer::holding(hold);
+        before = None;
+        let mut sent = false;
+        let mut emitted = String::new();
+        let mut on_event = |event: TurnEvent| {
+            if before.is_some() {
+                return;
+            }
+            if client_function(functions.as_deref(), &event) {
+                let full = answer.said();
+                let unsent = full.strip_prefix(emitted.as_str()).unwrap_or(full.as_str()).to_string();
+                before = Some((full, unsent));
+                return;
+            }
+            let tool = matches!(event, TurnEvent::ToolUse { .. });
+            let handed = functions.as_ref().is_some_and(|f| f.handed());
+            if let Some(piece) = answer.push(event) {
+                if !handed {
+                    sent = true;
+                    emitted.push_str(&piece);
+                    if !emit(piece) {
+                        token.cancel();
+                    }
+                }
+            }
+            if tool {
+                emitted.clear();
+            }
+        };
+        let outcome = crate::chat::run_backend_with(&backend, &rc, options.clone(), None, input.clone(), history.clone(), &mut on_event).await;
+        if !outcome.ok && !outcome.stopped && !sent && !options.sampling.is_empty() && rejects_sampling(outcome.error.as_deref()) {
+            options.sampling.clear();
+            continue;
+        }
+        break outcome;
+    };
+    drop(rc);
+    drop(scratch);
+    drop(route);
+    let calls = functions.as_ref().map(|f| f.calls()).unwrap_or_default();
+    let (full, rest) = answer.finish();
+    if let Some(job) = job {
+        if calls.is_empty() {
+            job.finish(&full, outcome.end, outcome.error.clone()).await;
+        } else {
+            job.finish("", crate::chat::engine::End::Completed, None).await;
+        }
+    }
+    if let Some(keep) = &keep {
+        keep.persist();
+    }
+    if let (false, Some(session)) = (matches!(backend, Backend::Api { .. }), outcome.session.clone()) {
+        let forgotten = vec![(backend.provider().as_str().to_string(), session)];
+        tauri::async_runtime::spawn(crate::chat::engine::forget(forgotten, crate::chat::transcript_dirs(&data), crate::chat::engine::Home::of(&data)));
+    }
+    made.set_functions(None);
+    made.set_route(None);
+    (Finished { outcome, full, rest, calls, before: before.unwrap_or_default() }, made, data, asked, format)
+}
+
+fn shaped(format: &openai::Format, text: String) -> String {
+    if *format == openai::Format::Text {
+        text
+    } else {
+        openai::unfence(&text)
+    }
+}
+
 async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: HeaderMap, body: Bytes) -> Response {
     let (data, key) = match authorize(&ctx, &headers, 1).await {
         Ok(found) => found,
@@ -626,86 +819,89 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
     }
     let stream = parsed.stream;
     let include_usage = parsed.include_usage;
-    let Ok(permit) = Arc::clone(&ctx.slots).acquire_owned().await else {
+    let legacy = parsed.options.legacy;
+    let Some(permit) = slots::Lease::take(&ctx.slots, &key).await else {
         return error_response(&unavailable(crate::t!("core.serve.stopped")));
     };
-    let activity = Activity::begin(&ctx.stats, &ctx.app);
-    let prepared = match prepare(&ctx, data, parsed, &key).await {
+    let activity = Activity::begin(&ctx.stats, &ctx.app, &ctx.owner);
+    let token = ctx.cancel.child_token();
+    let prepared = match prepare(&ctx, data, parsed, &key, &token).await {
         Ok(p) => p,
         Err(e) => return error_response(&e),
     };
     let id = format!("chatcmpl-{}", crate::chat::store::new_id());
     let created = now_ms() / 1000;
-    let token = ctx.cancel.child_token();
     prepared.made.set_stop(Some(token.clone()));
-    let made = Arc::clone(&prepared.made);
-    let prepared_data = Arc::clone(&prepared.data);
+    prepared.made.set_lease(Some(Arc::clone(&permit)));
+    let run = prepared.made.job().map(|scope| crate::tools::running::Run::new(&prepared.data.profile_id, scope, token.clone()));
     if !stream {
-        let mut answer: openai::Answer;
-        let keep = prepared.keep;
-        let mut spec = prepared.spec;
-        let outcome = loop {
-            answer = openai::Answer::default();
-            let outcome = crate::chat::api::run_turn(spec.clone(), token.clone(), |event| {
-                answer.push(event);
-            })
-            .await;
-            if !outcome.ok && !outcome.stopped && !spec.options.sampling.is_empty() && rejects_sampling(outcome.error.as_deref()) {
-                spec.options.sampling.clear();
-                continue;
-            }
-            break outcome;
+        let gone = token.clone().drop_guard();
+        let (tx, rx) = oneshot::channel();
+        let turn = token.clone();
+        tauri::async_runtime::spawn(async move {
+            let finished = drive(prepared, turn, |_| true).await;
+            drop(run);
+            let _ = tx.send(finished);
+        });
+        let Ok((finished, made, prepared_data, asked, format)) = rx.await else {
+            return error_response(&failure(None));
         };
-        if let Some(keep) = &keep {
-            keep.persist();
-        }
+        gone.disarm();
         drop(permit);
         drop(activity);
+        let Finished { outcome, full, calls, before, .. } = finished;
+        let links = files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written());
+        if !calls.is_empty() {
+            return json_response(StatusCode::OK, &openai::handed(&id, created, &format!("{}{links}", before.0), &calls, legacy, openai::usage(outcome.usage.as_ref())));
+        }
         if !outcome.ok {
             return error_response(&failure(outcome.error));
         }
-        let (text, _) = answer.finish();
-        let text = format!("{text}{}", files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written()));
-        return json_response(StatusCode::OK, &openai::completion(&id, created, &text, openai::usage(outcome.usage.as_ref())));
+        let text = shaped(&format, full);
+        keep_exchange(&ctx.app, &prepared_data, &key, made.get().as_deref(), &asked, &text);
+        return json_response(StatusCode::OK, &openai::completion(&id, created, &format!("{text}{links}"), openai::usage(outcome.usage.as_ref())));
     }
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
     let data_event = |v: Value| Event::default().data(v.to_string());
     let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "role": "assistant", "content": "" }), None)));
+    let gone = tx.clone();
+    let stopper = token.clone();
+    let finished = CancellationToken::new();
+    let settled = finished.clone();
     tauri::async_runtime::spawn(async move {
+        tokio::select! {
+            _ = gone.closed() => stopper.cancel(),
+            _ = settled.cancelled() => {}
+        }
+    });
+    tauri::async_runtime::spawn(async move {
+        let _finished = finished.drop_guard();
         let _permit = permit;
         let _activity = activity;
-        let mut answer: openai::Answer;
-        let keep = prepared.keep;
-        let mut spec = prepared.spec;
-        let outcome = loop {
-            answer = openai::Answer::default();
-            let mut sent = false;
-            let watcher = token.clone();
-            let sender = tx.clone();
-            let chunk_id = id.clone();
-            let outcome = crate::chat::api::run_turn(spec.clone(), token.clone(), |event: TurnEvent| {
-                if let Some(piece) = answer.push(event) {
-                    sent = true;
-                    if sender.send(data_event(openai::chunk(&chunk_id, created, serde_json::json!({ "content": piece }), None))).is_err() {
-                        watcher.cancel();
-                    }
-                }
-            })
-            .await;
-            if !outcome.ok && !outcome.stopped && !sent && !spec.options.sampling.is_empty() && rejects_sampling(outcome.error.as_deref()) {
-                spec.options.sampling.clear();
-                continue;
+        let sender = tx.clone();
+        let chunk_id = id.clone();
+        let (done, made, prepared_data, asked, format) = drive(prepared, token, move |piece| sender.send(data_event(openai::chunk(&chunk_id, created, serde_json::json!({ "content": piece }), None))).is_ok()).await;
+        drop(run);
+        let Finished { outcome, full, rest, calls, before } = done;
+        let links = files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written());
+        if !calls.is_empty() {
+            let said = format!("{}{links}", before.1);
+            if !said.is_empty() {
+                let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": said }), None)));
             }
-            break outcome;
-        };
-        if let Some(keep) = &keep {
-            keep.persist();
-        }
-        if outcome.ok {
-            if let (_, Some(rest)) = answer.finish() {
+            let _ = tx.send(data_event(openai::chunk(&id, created, openai::call_deltas(&calls, legacy), None)));
+            let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({}), Some(openai::handed_reason(legacy)))));
+            if include_usage {
+                let _ = tx.send(data_event(openai::usage_chunk(&id, created, openai::usage(outcome.usage.as_ref()))));
+            }
+        } else if outcome.ok {
+            let held = format != openai::Format::Text;
+            let full = shaped(&format, full);
+            keep_exchange(&ctx.app, &prepared_data, &key, made.get().as_deref(), &asked, &full);
+            let rest = if held { Some(full).filter(|t| !t.is_empty()) } else { rest };
+            if let Some(rest) = rest {
                 let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": rest }), None)));
             }
-            let links = files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written());
             if !links.is_empty() {
                 let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": links }), None)));
             }
@@ -719,18 +915,53 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
         let _ = tx.send(Event::default().data("[DONE]"));
     });
     let events = futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|e| (Ok::<Event, Infallible>(e), rx)) });
-    Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(10)).text("keep-alive")).into_response()
+    Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(crate::rules::LOCAL.serve_keep_alive_seconds as u64)).text("keep-alive")).into_response()
 }
 
 #[cfg(test)]
 pub(crate) async fn serve_for_test<R: tauri::Runtime>(app: AppHandle<R>, data: &crate::user_data::UserData) -> (String, String) {
+    serve_for_test_with(app, data, slots::Slots::standard()).await
+}
+
+#[cfg(test)]
+fn test_servers() -> &'static Mutex<HashMap<String, Vec<CancellationToken>>> {
+    static SERVERS: OnceLock<Mutex<HashMap<String, Vec<CancellationToken>>>> = OnceLock::new();
+    SERVERS.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+fn test_stats() -> &'static Mutex<HashMap<String, Arc<Stats>>> {
+    static STATS: OnceLock<Mutex<HashMap<String, Arc<Stats>>>> = OnceLock::new();
+    STATS.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+pub(crate) fn active_for_test(profile: &str) -> u64 {
+    lock(test_stats()).get(profile).map(|s| s.active.load(Ordering::SeqCst)).unwrap_or(0)
+}
+
+#[cfg(test)]
+pub(crate) fn stop_test_servers(profile: &str) {
+    for token in lock(test_servers()).remove(profile).unwrap_or_default() {
+        token.cancel();
+    }
+}
+
+#[cfg(test)]
+pub(crate) async fn serve_for_test_with<R: tauri::Runtime>(app: AppHandle<R>, data: &crate::user_data::UserData, slots: Arc<slots::Slots>) -> (String, String) {
     let secret = store::create_key(&data.conn().unwrap(), "Test istemcisi", store::KeyLimits { rate_limit: None, expires_at: None }, now_ms()).unwrap().secret;
-    let ctx = Ctx { app, owner: data.profile_id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: Arc::new(Semaphore::new(MAX_CONCURRENT)), limiter: Arc::default(), port: 7911 };
+    let cancel = CancellationToken::new();
+    lock(test_servers()).entry(data.profile_id.clone()).or_default().push(cancel.clone());
+    let stats: Arc<Stats> = Arc::default();
+    lock(test_stats()).insert(data.profile_id.clone(), Arc::clone(&stats));
+    let ctx = Ctx { app, owner: data.profile_id.clone(), stats, cancel, slots, limiter: Arc::default(), port: 7911, sessions: Arc::default() };
+    let ctx_stop = ctx.cancel.clone();
     let router = routes(Router::new(), store::Config { enabled: true, ..store::Config::default() }, ctx);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
+    let stop = ctx_stop;
     tokio::spawn(async move {
-        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
+        let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move { stop.cancelled().await }).await;
     });
     (base, secret)
 }
@@ -807,20 +1038,37 @@ S(('127.0.0.1', port), H).serve_forever()
         struct Served {
             base: String,
             http: reqwest::Client,
+            cancel: CancellationToken,
+            held: std::sync::Weak<crate::user_data::UserData>,
+            baseline: usize,
             _app: tauri::App<tauri::test::MockRuntime>,
             _profile: testkit::Profile,
         }
 
+        impl Drop for Served {
+            fn drop(&mut self) {
+                self.cancel.cancel();
+                let deadline = std::time::Instant::now() + Duration::from_secs(10);
+                while self.held.strong_count() > self.baseline && std::time::Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+        }
+
         async fn serve(p: testkit::Profile, config: Config) -> Served {
             let app = p.app();
-            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: Arc::new(Semaphore::new(MAX_CONCURRENT)), limiter: Arc::default(), port: 7911 };
+            let cancel = CancellationToken::new();
+            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: cancel.clone(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, sessions: Arc::default() };
             let router = routes(Router::new(), config, ctx);
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());
+            let stop = cancel.clone();
             tokio::spawn(async move {
-                let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
+                let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move { stop.cancelled().await }).await;
             });
-            Served { base, http: reqwest::Client::new(), _app: app, _profile: p }
+            let held = Arc::downgrade(&p.data);
+            let baseline = Arc::strong_count(&p.data);
+            Served { base, http: reqwest::Client::new(), cancel, held, baseline, _app: app, _profile: p }
         }
 
         fn key(p: &testkit::Profile, limits: KeyLimits) -> String {
@@ -862,10 +1110,12 @@ S(('127.0.0.1', port), H).serve_forever()
             let limited = post(&good, "{}").await.unwrap();
             assert_eq!(limited.status(), 429, "a key with one request a minute is held to it");
             assert!(limited.headers().get("retry-after").is_some());
-            let subscription = post(&old, &json!({ "model": openai::MODEL_ID, "messages": [{ "role": "user", "content": "Merhaba" }] }).to_string()).await.unwrap();
-            assert_eq!(subscription.status(), 409, "the API needs an API-key model provider");
-            let body: serde_json::Value = subscription.json().await.unwrap();
-            assert_eq!(body["error"]["code"], "subscription_provider");
+            crate::chat::engine::test_cli::set("claude", None);
+            let engine = post(&old, &json!({ "model": openai::MODEL_ID, "messages": [{ "role": "user", "content": "Merhaba" }] }).to_string()).await.unwrap();
+            assert_eq!(engine.status(), 503, "a subscription engine is driven like any other, and a missing one says so");
+            let body: serde_json::Value = engine.json().await.unwrap();
+            assert_eq!(body["error"]["code"], "unavailable");
+            assert_eq!(body["error"]["message"], crate::t!("core.commands.chat.claude_missing_hint"));
             let invalid = post(&old, &json!({ "messages": [] }).to_string()).await.unwrap();
             assert_eq!(invalid.status(), 400);
 
@@ -941,7 +1191,7 @@ S(('127.0.0.1', port), H).serve_forever()
             assert!(status.running);
             assert_eq!(status.address, Some(format!("http://127.0.0.1:{port}/v1")));
             assert_eq!(status.mcp_address, Some(format!("http://127.0.0.1:{port}/mcp")));
-            assert_eq!(status.blocker, Some(Blocker::Subscription), "the API needs an API-key model");
+            assert_eq!(status.blocker, None, "every engine the clone can use serves the API");
             let hook = reqwest::Client::new().post(format!("http://127.0.0.1:{port}/hooks/{}", "a".repeat(64))).body("olay").send().await.unwrap();
             assert_eq!(hook.status(), 404, "an unknown webhook is not found");
             let short = reqwest::Client::new().post(format!("http://127.0.0.1:{port}/hooks/abc")).send().await.unwrap();
