@@ -506,7 +506,7 @@ async fn run_one<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, help
     let described = json!({ "run_id": helper.run_id, "index": helper.index, "title": helper.title, "parent_job": parent.as_ref().and_then(|p| p.id.clone()) });
     let begin = crate::tools::hook::Begin { scope: format!("agent:{}:{lane}", helper.session), source: "helper", key: None, conversation: Some(&helper.session), metadata: parent.as_ref().and_then(|p| p.metadata.clone()), helper: Some(described), owner: parent.as_ref().map(|p| p.owner.clone()), run: Some(&helper.run_id) };
     let (note, job) = crate::tools::hook::begin(&data, begin).await;
-    let outcome = run_inner(app, Arc::clone(&data), Arc::clone(&helper), start, note).await;
+    let outcome = Box::pin(run_inner(app, Arc::clone(&data), Arc::clone(&helper), start, note)).await;
     if let Some(job) = &job {
         let row = data.conn().ok().and_then(|c| c.query_row("SELECT status, COALESCE(report, '') FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2", params![helper.run_id, helper.index as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).ok());
         let (status, report) = row.unwrap_or_default();

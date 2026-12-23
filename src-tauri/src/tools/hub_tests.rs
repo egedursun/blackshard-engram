@@ -398,7 +398,7 @@ mod integration {
         assert_ne!(quiet.is_error, Some(true), "inside a proactive check the message is collected, not sent twice");
         assert!(crate::agent::conversation::is_silence("stay_silent") && crate::agent::conversation::is_silence("mcp__tools__stay_silent") && !crate::agent::conversation::is_silence("reach_out"));
         let mcp = Caller::Mcp(std::sync::Arc::new(crate::agent::SpeakerCell::default()));
-        assert!(!crate::agent::conversation::allowed(&mcp, "stay_silent") && !crate::agent::conversation::allowed(&helper, "proactive_update") && !crate::agent::conversation::allowed(&mcp, "ask_user") && !crate::agent::conversation::allowed(&mcp, "nothing"));
+        assert!(crate::agent::conversation::allowed(&mcp, "stay_silent") && !crate::agent::conversation::allowed(&helper, "proactive_update") && !crate::agent::conversation::allowed(&mcp, "ask_user") && !crate::agent::conversation::allowed(&mcp, "nothing"));
     }
 
     #[cfg(unix)]

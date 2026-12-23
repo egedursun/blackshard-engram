@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { Advanced } from "./inner-states";
+import { ProactiveRuns } from "./proactive-runs";
 import { EmptyState } from "./panel";
 import { LoadError, PanelError } from "@/components/ui/load-error";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
@@ -236,6 +237,7 @@ export function ProactivePanel({ name, state, onOpenChat }: { name: string; stat
           </Row>
         </div>
         {!view.running && view.lastOutcome === "silent" && reasons.length > 0 && <Reasons reasons={reasons} />}
+        <ProactiveRuns />
         <Advanced name={name} items={view.inner ?? []} onView={setView} />
         {(error || (view.lastOutcome === "error" && view.lastError)) && <div className="pb-4">{<ErrorNote>{error ?? view.lastError}</ErrorNote>}</div>}
       </div>

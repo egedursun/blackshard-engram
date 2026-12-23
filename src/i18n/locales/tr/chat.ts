@@ -546,6 +546,8 @@ export const chat = {
       forgetSpeaker: (name: string) => `${name} adını bu anahtardan kaldır`,
       keyPerson: "Kime ait",
       keyPersonNone: "Kimseye bağlı değil",
+      keepConversations: "Sohbetleri sakla",
+      keepConversationsHint: "Bu anahtarla OpenAI uyumlu API'den konuşulanları uygulamada kendi sohbetine kaydeder. Varsayılan olarak kapalı; isteğin store alanı bunu hiçbir zaman açmaz.",
       keyPersonHint: "Bu anahtarın ait olduğu, Kişiler'deki kişi. Onu kullanan uygulama hangi adı verirse versin, ikiz bu anahtarı kullananı bu kişi sayar.",
       keyPersonBadge: (name: string) => `Kime ait: ${name}`,
       unlimited: "Sınırsız",

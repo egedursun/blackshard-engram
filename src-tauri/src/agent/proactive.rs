@@ -752,7 +752,7 @@ fn talks(conn: &rusqlite::Connection, person: Option<&str>, own: &str, persona: 
 #[allow(clippy::too_many_arguments)]
 async fn check_one<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inner: &[super::inner::Inner], person: Option<&str>, now: i64, reasons: &mut Vec<Silence>, felt: &mut bool, recorder: &Recorder) -> AppResult<Option<String>> {
     let at_check = std::sync::atomic::AtomicUsize::new(usize::MAX);
-    let result = check_inner(app, data, inner, person, now, reasons, felt, recorder, &at_check).await;
+    let result = Box::pin(check_inner(app, data, inner, person, now, reasons, felt, recorder, &at_check)).await;
     if let Some(at) = Some(at_check.load(std::sync::atomic::Ordering::SeqCst)).filter(|a| *a != usize::MAX) {
         match &result {
             Ok(Some(text)) => recorder.end(at, "spoke", Some(text.clone()), None, None),

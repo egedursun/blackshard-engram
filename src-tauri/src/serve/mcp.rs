@@ -604,7 +604,6 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             };
             let forward = super::live::Forward { send: &send };
             let result = super::live::call(&self.app, &access, &name, &arguments, &forward).await;
-            drop(forward);
             drop(send);
             let _ = pump.await;
             return Ok(crate::tools::pages::page(result, Some(&dir)).into());

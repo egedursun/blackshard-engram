@@ -55,18 +55,18 @@ impl Remote {
         self.call_with(name, arguments, None).await
     }
 
-    fn params(name: &str, arguments: serde_json::Value, meta: Option<serde_json::Map<String, serde_json::Value>>) -> Result<CallToolRequestParams, CallToolResult> {
+    fn params(name: &str, arguments: serde_json::Value, meta: Option<serde_json::Map<String, serde_json::Value>>) -> Result<CallToolRequestParams, Box<CallToolResult>> {
         let mut body = serde_json::json!({ "name": name, "arguments": if arguments.is_object() { arguments } else { serde_json::json!({}) } });
         if let Some(meta) = meta {
             body["_meta"] = serde_json::Value::Object(meta);
         }
-        serde_json::from_value(body).map_err(|e| CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))]))
+        serde_json::from_value(body).map_err(|e| Box::new(CallToolResult::error(vec![Content::text(format!("Invalid arguments: {e}"))])))
     }
 
     pub async fn call_waiting(&self, name: &str, arguments: serde_json::Value) -> CallToolResult {
         let params = match Self::params(name, arguments, None) {
             Ok(p) => p,
-            Err(e) => return e,
+            Err(e) => return *e,
         };
         match self.client.peer().call_tool(params).await {
             Ok(result) => result,
@@ -77,7 +77,7 @@ impl Remote {
     pub async fn call_with(&self, name: &str, arguments: serde_json::Value, meta: Option<serde_json::Map<String, serde_json::Value>>) -> CallToolResult {
         let params = match Self::params(name, arguments, meta) {
             Ok(p) => p,
-            Err(e) => return e,
+            Err(e) => return *e,
         };
         match tokio::time::timeout(CALL_TIMEOUT, self.client.peer().call_tool(params)).await {
             Ok(Ok(result)) => result,

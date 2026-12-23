@@ -178,8 +178,7 @@ mod integration {
         assert_eq!(sent["reply"]["text"], "Selam dünya", "{sent}");
         assert_eq!(sent["reply"]["tools"][0]["name"], crate::agent::conversation::SENT);
         let conversation = sent["conversation"].as_str().unwrap().to_string();
-        let pushed = until("pushed turn steps", || has_all(&ear.kinds(), &["chat.message", "turn.started", "tool.started", "tool.finished", "text.delta", "turn.finished"]).then_some(())).await;
-        let _ = pushed;
+        until("pushed turn steps", || has_all(&ear.kinds(), &["chat.message", "turn.started", "tool.started", "tool.finished", "text.delta", "turn.finished"]).then_some(())).await;
         assert!(!ear.all("progress").is_empty(), "the call in flight reports its progress");
         let polled = call(&client, crate::serve::live::EVENTS, json!({ "conversation": conversation, "kinds": ["turn", "tool"] }), None).await;
         let polled_kinds: Vec<String> = polled["events"].as_array().unwrap().iter().map(|e| e["kind"].as_str().unwrap().to_string()).collect();
@@ -741,7 +740,7 @@ mod integration {
         let sent = crate::commands::chat::send_as(t.handle(), &state, Arc::clone(&data), session.clone(), "Yardımcı başlat".into(), Vec::new(), None, None).await.unwrap();
         crate::testing::reply_done(&t.app, &session, &sent.assistant.id).await;
         let helper = until("the helper's job ends", || universe.called(crate::tools::hook::JOB_FINISHED).into_iter().find(|j| j["source"] == "helper")).await;
-        let parent = universe.called(crate::tools::hook::JOB_STARTING).into_iter().filter(|j| j["source"] == "chat").last().unwrap();
+        let parent = universe.called(crate::tools::hook::JOB_STARTING).into_iter().rfind(|j| j["source"] == "chat").unwrap();
         assert_eq!((helper["helper"]["parent_job"].clone(), helper["owner"].clone()), (parent["job_id"].clone(), parent["owner"].clone()), "a helper's owner is its parent's");
         assert_eq!((helper["ended"].as_str(), helper["answer"].as_str()), (Some("completed"), Some("Rapor: deniz mavi.")), "a helper's answer is its report");
 

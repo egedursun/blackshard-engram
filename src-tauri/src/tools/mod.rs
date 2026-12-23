@@ -875,11 +875,11 @@ impl Hub {
         };
         if let Owner::Remote(id) = &exposed.owner {
             if hook::is_hook_server(data, id) {
-                return self.run_exposed(app, data, caller, exposed, arguments).await;
+                return Box::pin(self.run_exposed(app, data, caller, exposed, arguments)).await;
             }
         }
         let shown = arguments.clone();
-        hook::around(self, app, data, caller, name, &shown, self.run_exposed(app, data, caller, exposed, arguments)).await
+        Box::pin(hook::around(self, app, data, caller, name, &shown, Box::pin(self.run_exposed(app, data, caller, exposed, arguments)))).await
     }
 
     async fn run_exposed<R: tauri::Runtime>(&self, app: Option<&AppHandle<R>>, data: &Arc<UserData>, caller: &Caller, exposed: Exposed, arguments: serde_json::Value) -> CallToolResult {
@@ -1632,7 +1632,7 @@ mod tests {
             assert!(names(Caller::Agent(session.clone(), "proactive".into())).contains(&"reach_out".to_string()));
             assert!(!api.contains(&"ask_user".to_string()) && api.contains(&"stay_silent".to_string()), "API clients get silence, not questions");
             let mcp = names(Caller::Mcp(crate::agent::SpeakerCell::new(None, false)));
-            assert!(!mcp.contains(&"ask_user".to_string()) && !mcp.contains(&"stay_silent".to_string()));
+            assert!(!mcp.contains(&"ask_user".to_string()) && mcp.contains(&"stay_silent".to_string()), "an MCP client can stay silent; questions with choices stay the app clone's own, answered remotely through question_answer");
             assert!(chat.contains(&"listen_audio".to_string()) && helper.contains(&"listen_audio".to_string()), "every conversation in the app can listen");
             assert!(mcp.contains(&"file_send".to_string()) && hub.data_catalog(&data).iter().any(|t| t.name == "file_send"), "an MCP client hands files over the way a chat attaches them");
             assert!([&chat, &helper, &api].iter().all(|c| !c.contains(&"file_send".to_string())), "in the app and the API files come as attachments");

@@ -1006,14 +1006,14 @@ const builtinTools = {
 
 let serveConfig: ServeConfig = { enabled: new URLSearchParams(window.location.search).has("serve"), port: 7731, lan: false, openai: true, mcp: true, mcpMode: "persona" };
 let serveKeys: ServeKey[] = [
-  { id: "k".repeat(32), name: "Open WebUI", hint: "bsk_…9f3a", createdAt: NOW - 6 * DAY, lastUsedAt: NOW - 40 * 60_000, rateLimit: 60, expiresAt: NOW + 84 * DAY, speaker: null, personId: null },
-  { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: "Deniz", personId: null },
-  { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY, speaker: null, personId: null },
+  { id: "k".repeat(32), name: "Open WebUI", hint: "bsk_…9f3a", createdAt: NOW - 6 * DAY, lastUsedAt: NOW - 40 * 60_000, rateLimit: 60, expiresAt: NOW + 84 * DAY, speaker: null, personId: null, keep: false },
+  { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: "Deniz", personId: null, keep: false },
+  { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY, speaker: null, personId: null, keep: false },
 ];
 const previewMany = new URLSearchParams(window.location.search).has("many");
 const manyId = (i: number) => (i + 4096).toString(16).padStart(8, "0").repeat(4);
 if (previewMany) {
-  serveKeys = [...serveKeys, ...Array.from({ length: 997 }, (_, i): ServeKey => ({ id: manyId(i), name: `Anahtar ${i + 4}`, hint: `bsk_…${(i + 4096).toString(16).slice(-4)}`, createdAt: NOW - i * 3_600_000, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: null, personId: null }))];
+  serveKeys = [...serveKeys, ...Array.from({ length: 997 }, (_, i): ServeKey => ({ id: manyId(i), name: `Anahtar ${i + 4}`, hint: `bsk_…${(i + 4096).toString(16).slice(-4)}`, createdAt: NOW - i * 3_600_000, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: null, personId: null, keep: false }))];
 }
 function serveStatus(): ServeStatus {
   const blocker = chatSettings.provider !== "api" ? "subscription" : chatSettings.apiModel ? null : "no_api_model";
@@ -1050,30 +1050,31 @@ let toolServers: ToolServer[] = [
     { name: "engram_list", exposed: "engram_list", title: "Kayıtlı kişileri listele", description: "Lists saved people.", enabled: true, destructive: false, specterOff: false },
     { name: "engram_delete", exposed: "engram_delete", title: "Kişiyi kayıttan çıkar", description: "Removes a saved person.", enabled: true, destructive: true, specterOff: false },
     { name: "engram_block", exposed: "engram_block", title: "Kişiyi engelle", description: "Blocks a person.", enabled: true, destructive: true, specterOff: false },
-  ], signedIn: false, inSpecters: false, specterOff: false },
-  { id: "memory", name: "Ajan hafızası", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.memory, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "photos", name: "Fotoğraflar ve görünüş", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.photos, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "perception", name: "Görüntü ve ses algısı", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: perceptionEnabled ? "ready" : "error", error: perceptionEnabled ? null : "Bu araçları kullanmak için sohbet ayarlarının Medya sekmesinden görüntü ve ses algısını kur.", tools: builtinTools.perception, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "dna", name: "DNA", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.dna, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "songs", name: "Şarkılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.songs, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "tasks", name: "Görevler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.tasks, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "triggers", name: "Tetikleyiciler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.triggers, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "conversation", name: "Sohbet", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.conversation, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "agents", name: "Yardımcılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.agents, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "system", name: "Kabuk ve dosyalar", builtin: true, enabled: !new URLSearchParams(window.location.search).has("systemoff"), transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.system, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "screen", name: "Ekran kontrolü", builtin: true, enabled: false, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.screen, signedIn: false, inSpecters: false, specterOff: false },
-  { id: "web", name: "Web", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.web, signedIn: false, inSpecters: false, specterOff: false },
+  ], signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "memory", name: "Ajan hafızası", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.memory, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "photos", name: "Fotoğraflar ve görünüş", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.photos, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "people", name: "Kişiler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.people, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "documents", name: "Belgeler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.documents, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "audio", name: "Ses ve video", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.audio, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "perception", name: "Görüntü ve ses algısı", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: perceptionEnabled ? "ready" : "error", error: perceptionEnabled ? null : "Bu araçları kullanmak için sohbet ayarlarının Medya sekmesinden görüntü ve ses algısını kur.", tools: builtinTools.perception, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "dna", name: "DNA", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.dna, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "drawings", name: "Çizimler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.drawings, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "songs", name: "Şarkılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.songs, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "artifacts", name: "Yapıtlar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.artifacts, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "tasks", name: "Görevler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.tasks, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "triggers", name: "Tetikleyiciler", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.triggers, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "conversation", name: "Sohbet", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.conversation, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "agents", name: "Yardımcılar", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.agents, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "system", name: "Kabuk ve dosyalar", builtin: true, enabled: !new URLSearchParams(window.location.search).has("systemoff"), transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.system, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "screen", name: "Ekran kontrolü", builtin: true, enabled: false, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.screen, signedIn: false, inSpecters: false, hook: false, specterOff: false },
+  { id: "web", name: "Web", builtin: true, enabled: true, transport: { type: "builtin" }, envKeys: [], headerKeys: [], state: "ready", error: null, tools: builtinTools.web, signedIn: false, inSpecters: false, hook: false, specterOff: false },
   {
     id: "f".repeat(32),
     name: "Dosyalar",
     builtin: false,
     enabled: true,
     inSpecters: false,
+    hook: false,
     specterOff: false,
     transport: { type: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/elif/Belgeler"] },
     envKeys: [],
@@ -1087,7 +1088,7 @@ let toolServers: ToolServer[] = [
     ],
     signedIn: false,
   },
-  { id: "e".repeat(32), name: "Notion", builtin: false, enabled: true, transport: { type: "http", url: "https://mcp.notion.com/mcp" }, envKeys: [], headerKeys: [], state: "auth", error: null, tools: [], signedIn: false, inSpecters: false, specterOff: false },
+  { id: "e".repeat(32), name: "Notion", builtin: false, enabled: true, transport: { type: "http", url: "https://mcp.notion.com/mcp" }, envKeys: [], headerKeys: [], state: "auth", error: null, tools: [], signedIn: false, inSpecters: false, hook: false, specterOff: false },
 ];
 
 function previewToolTest(input: ToolServerInput): ToolTestResult {
@@ -1479,7 +1480,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "serve_key_create": {
       const secret = `bsk_${Array.from({ length: 48 }, (_, i) => "0123456789abcdef"[(i * 7 + 3) % 16]).join("")}`;
       const limits = (args?.limits ?? { rateLimit: null, expiresAt: null }) as ServeKeyLimits;
-      const key: ServeKey = { id: String(Date.now()).padStart(32, "0"), name: String(args?.name ?? "").trim(), hint: `bsk_…${secret.slice(-4)}`, createdAt: Date.now(), lastUsedAt: null, speaker: null, personId: null, ...limits };
+      const key: ServeKey = { id: String(Date.now()).padStart(32, "0"), name: String(args?.name ?? "").trim(), hint: `bsk_…${secret.slice(-4)}`, createdAt: Date.now(), lastUsedAt: null, speaker: null, personId: null, keep: false, ...limits };
       serveKeys = [...serveKeys, key];
       return { key, secret };
     }
@@ -1494,6 +1495,9 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "serve_key_forget_speaker":
       serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, speaker: null } : k));
       return serveKeys;
+    case "serve_key_set_keep":
+      serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, keep: Boolean(args?.keep) } : k));
+      return serveKeys.find((k) => k.id === args?.id);
     case "serve_key_set_person":
       serveKeys = serveKeys.map((k) => (k.id === args?.id ? { ...k, personId: (args?.personId as string | null) ?? null } : k));
       return serveKeys.find((k) => k.id === args?.id);
@@ -1526,6 +1530,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
         builtin: false,
         enabled: true,
         inSpecters: false,
+        hook: false,
         specterOff: false,
         transport: input.transport,
         envKeys: input.env.map((e) => e.key).filter(Boolean),
@@ -1543,6 +1548,9 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return toolServers;
     case "tools_set_enabled":
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, enabled: Boolean(args?.enabled), state: args?.enabled ? (t.builtin ? "ready" : t.tools.length ? "ready" : t.state) : "idle" } : t));
+      return toolServers;
+    case "tools_set_hook":
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, hook: Boolean(args?.on) } : t));
       return toolServers;
     case "tools_set_in_specters":
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, inSpecters: Boolean(args?.on) } : t));
@@ -1748,6 +1756,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return true;
     case "proactive_get":
       return previewProactive;
+    case "proactive_runs":
+      return { items: [], total: 0, nextOffset: null };
     case "proactive_conversations": {
       const offset = Number(args?.offset ?? 0);
       const limit = Number(args?.limit ?? 30);

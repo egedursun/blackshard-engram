@@ -1088,9 +1088,9 @@ impl PhotoTools {
         let result = match hooked {
             Some((hub, data, caller)) => {
                 let shown = arguments.clone();
-                crate::tools::hook::around_any(&hub, &data, &caller, name, &shown, self.invoke_once(name, arguments)).await
+                Box::pin(crate::tools::hook::around_any(&hub, &data, &caller, name, &shown, Box::pin(self.invoke_once(name, arguments)))).await
             }
-            None => self.invoke_once(name, arguments).await,
+            None => Box::pin(self.invoke_once(name, arguments)).await,
         };
         crate::tools::pages::page(result, dir.as_deref())
     }

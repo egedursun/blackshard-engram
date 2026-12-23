@@ -548,6 +548,8 @@ export const chat: Messages["chat"] = {
       forgetSpeaker: (name: string) => `Remove ${name} from this key`,
       keyPerson: "Belongs to",
       keyPersonNone: "Not tied to anyone",
+      keepConversations: "Keep conversations",
+      keepConversationsHint: "Saves what is said through this key with the OpenAI-compatible API into its own conversation in the app. Off by default; the request's store field never turns it on.",
       keyPersonHint: "The person in your People this key belongs to. Whatever name the app using it gives, the clone takes whoever uses this key to be this person.",
       keyPersonBadge: (name: string) => `Belongs to ${name}`,
       unlimited: "Unlimited",
