@@ -635,45 +635,50 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   }
 
   const doorMat = std(COLORS.door, 0.45);
-  const stripMats = new Map<string, THREE.Material>();
-  const accentMat = (room: string, strength: number) => {
-    const color = ROOM_ACCENT[room] ?? COLORS.doorStrip;
-    const key = `${color}|${strength}`;
-    let m = stripMats.get(key);
-    if (!m) {
-      m = std(color, 0.4, { emissive: new THREE.Color(color), emissiveIntensity: strength });
-      stripMats.set(key, m);
-    }
-    return m;
-  };
   const infos = doorInfos();
   const leaves = doorLeaves();
   const open = infos.map(() => 0);
-  const leafMeshes = leaves.map((l) => {
-    const w = l.closed[2] - l.closed[0];
-    const d = l.closed[3] - l.closed[1];
-    const g = new THREE.Group();
-    g.name = "door.leaf";
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(w, CUT_WALL_HEIGHT - 0.03, d), doorMat);
-    panel.position.y = (CUT_WALL_HEIGHT - 0.03) / 2;
-    panel.castShadow = panel.receiveShadow = true;
-    const horizontalLeaf = w > d;
-    const line = new THREE.Mesh(horizontalLeaf ? new THREE.BoxGeometry(w - 0.06, 0.012, d + 0.004) : new THREE.BoxGeometry(w + 0.004, 0.012, d - 0.06), accentMat(infos[l.door].room, GLOW.door));
-    line.position.y = CUT_WALL_HEIGHT - 0.09;
-    g.add(panel, line);
-    g.position.set((l.closed[0] + l.closed[2]) / 2, 0, (l.closed[1] + l.closed[3]) / 2);
-    group.add(g);
-    return g;
-  });
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const white = new Float32Array(unit.attributes.position.count * 3).fill(1);
+  const tinted = unit.clone();
+  tinted.setAttribute("color", new THREE.BufferAttribute(white, 3));
+  const lineProto = std(COLORS.doorStrip, 0.4, { emissive: new THREE.Color(COLORS.doorStrip), emissiveIntensity: GLOW.door });
+  const panels = new THREE.InstancedMesh(unit, doorMat, leaves.length);
+  panels.name = "door.leaf";
+  panels.castShadow = panels.receiveShadow = true;
+  const lines = new THREE.InstancedMesh(tinted, materialClass(lineProto) ?? lineProto, leaves.length * 2);
+  lines.name = "door.line";
+  const leafSize = leaves.map((l) => ({ w: l.closed[2] - l.closed[0], d: l.closed[3] - l.closed[1] }));
+  const tint = new THREE.Color();
+  leaves.forEach((l, k) => lines.setColorAt(k * 2, tint.set(ROOM_ACCENT[infos[l.door].room] ?? COLORS.doorStrip)));
+  leaves.forEach((l, k) => lines.setColorAt(k * 2 + 1, tint.set(ROOM_ACCENT[infos[l.door].room] ?? COLORS.doorStrip)));
+  group.add(panels, lines);
+  const mtx = new THREE.Matrix4();
+  const rot = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const scl = new THREE.Vector3();
+  const H = CUT_WALL_HEIGHT - 0.03;
 
-  const place = () =>
+  const place = () => {
     leaves.forEach((l, k) => {
       const shift = l.dir * l.travel * smoothstep(open[l.door]) * 0.98;
       const cx = (l.closed[0] + l.closed[2]) / 2;
       const cz = (l.closed[1] + l.closed[3]) / 2;
       const hz = infos[l.door].horizontal;
-      leafMeshes[k].position.set(cx + (hz ? shift : 0), 0, cz + (hz ? 0 : shift));
+      const x = cx + (hz ? shift : 0);
+      const z = cz + (hz ? 0 : shift);
+      const { w, d } = leafSize[k];
+      const along = w > d;
+      panels.setMatrixAt(k, mtx.compose(pos.set(x, H / 2, z), rot, scl.set(w, H, d)));
+      panels.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, H + 0.004, z), rot, scl.set(along ? w - 0.012 : d + 0.012, 0.008, along ? d + 0.012 : w - 0.012).set(along ? w - 0.012 : w + 0.012, 0.008, along ? d + 0.012 : d - 0.012)));
+      lines.setMatrixAt(k * 2, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.09, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.012, along ? d + 0.004 : d - 0.06)));
+      lines.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.2, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.004, along ? d + 0.004 : d - 0.06)));
     });
+    panels.instanceMatrix.needsUpdate = true;
+    lines.instanceMatrix.needsUpdate = true;
+    panels.computeBoundingSphere();
+    lines.computeBoundingSphere();
+  };
   place();
 
   return {
