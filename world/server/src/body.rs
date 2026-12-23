@@ -1253,7 +1253,7 @@ impl App {
         }
     }
 
-    pub fn body_talk(self: &Arc<Self>, world: i64, job: &str, late: bool) {
+    pub fn body_talk(self: &Arc<Self>, world: i64, job: &str) {
         if !self.has_stage(world) || !self.is_open(world) {
             return;
         }
@@ -1262,7 +1262,7 @@ impl App {
             let living = st.life_living();
             let talking = !living
                 && st.actors.get(AGENT).is_some_and(|a| {
-                    let own = a.job.as_deref() == Some(job) || (late && a.job.is_none() && a.last_job.as_deref() == Some(job));
+                    let own = a.job.as_deref() == Some(job) || (a.job.is_none() && a.last_job.as_deref() == Some(job));
                     own && a.steps.is_empty() && !a.busy(now) && a.playing.as_ref().is_none_or(|p| p.id != TALK)
                 });
             if talking {
