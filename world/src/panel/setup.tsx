@@ -1,11 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, ArrowRight, Cable, CheckCircle2, CircleDashed, KeyRound, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { AlertTriangle, ArrowRight, Cable, Check, CheckCircle2, CircleDashed, KeyRound, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import type { CheckState, ConnectionSecret, SetupChecks, SetupConnection, Text } from "../protocol";
 import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
+import { Disclosure } from "../ui/disclosure";
 import { WorldMark } from "../ui/icons";
 import { InlineError } from "../ui/inline-error";
 import { Input } from "../ui/input";
@@ -27,7 +28,7 @@ function useSay() {
   return (text: Text | null) => say(lang, text);
 }
 
-function ConnectionForm({ initial, submitLabel, onSubmit, onCancel }: { initial?: { name: string; base_url: string }; submitLabel: string; onSubmit: (name: string, base_url: string) => Promise<void>; onCancel?: () => void }) {
+function ConnectionForm({ initial, submitLabel, onSubmit, onCancel, primary = false }: { initial?: { name: string; base_url: string }; submitLabel: string; onSubmit: (name: string, base_url: string) => Promise<void>; onCancel?: () => void; primary?: boolean }) {
   const tr = useTr();
   const speak = useSay();
   const fallback = usePanel((p) => p.ui.setup?.default_base_url ?? "http://127.0.0.1:7731");
@@ -35,8 +36,10 @@ function ConnectionForm({ initial, submitLabel, onSubmit, onCancel }: { initial?
   const [address, setAddress] = useState(initial?.base_url ?? fallback);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Text | null>(null);
+  const ids = useId();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!name.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -48,24 +51,33 @@ function ConnectionForm({ initial, submitLabel, onSubmit, onCancel }: { initial?
     }
   };
   return (
-    <form data-connection-form onSubmit={(e) => void submit(e)} className="space-y-3 rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60">
-      <label className="block space-y-1.5">
-        <span className="block text-[12px] font-medium text-foreground/85">{tr("connectionName")}</span>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("connectionNamePlaceholder")} maxLength={60} autoFocus={!initial} name="name" />
-      </label>
-      <label className="block space-y-1.5">
-        <span className="block text-[12px] font-medium text-foreground/85">{tr("connectionAddress")}</span>
-        <Input value={address} onChange={(e) => setAddress(e.target.value)} className="font-mono text-[13px]" spellCheck={false} name="address" />
-        <span className="block text-[12px] leading-5 text-muted-foreground">{tr("connectionAddressHint")}</span>
-      </label>
+    <form data-connection-form onSubmit={(e) => void submit(e)} className={cn("space-y-4", primary ? "" : "rounded-xl bg-background/40 p-4 ring-1 ring-inset ring-border/60")}>
+      <div className="space-y-1.5">
+        <label htmlFor={`${ids}-name`} className="block text-[12.5px] font-medium text-foreground/90">
+          {tr("connectionName")}
+        </label>
+        <Input id={`${ids}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("connectionNamePlaceholder")} maxLength={60} autoFocus={!initial} name="name" required aria-describedby={`${ids}-name-hint`} />
+        <p id={`${ids}-name-hint`} className="text-[12px] leading-5 text-muted-foreground">
+          {tr("connectionNameHint")}
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <label htmlFor={`${ids}-address`} className="block text-[12.5px] font-medium text-foreground/90">
+          {tr("connectionAddress")}
+        </label>
+        <Input id={`${ids}-address`} value={address} onChange={(e) => setAddress(e.target.value)} className="font-mono text-[13px]" spellCheck={false} name="address" aria-describedby={`${ids}-address-hint`} />
+        <p id={`${ids}-address-hint`} className="text-[12px] leading-5 text-muted-foreground">
+          {tr("connectionAddressHint")}
+        </p>
+      </div>
       <InlineError message={error ? speak(error) : null} />
-      <div className="flex justify-end gap-2">
+      <div className={cn("flex gap-2", primary ? "flex-col" : "justify-end")}>
         {onCancel && (
           <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
             {tr("cancel")}
           </Button>
         )}
-        <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+        <Button type="submit" size={primary ? "default" : "sm"} className={cn(primary && "h-10 w-full")} disabled={busy || !name.trim()}>
           {busy ? <Loader2 className="animate-spin" /> : initial ? null : <Plus />} {busy && !initial ? tr("adding") : submitLabel}
         </Button>
       </div>
@@ -76,10 +88,15 @@ function ConnectionForm({ initial, submitLabel, onSubmit, onCancel }: { initial?
 export function SecretCard({ secret }: { secret: ConnectionSecret }) {
   const tr = useTr();
   return (
-    <div data-secret className="space-y-3">
-      <div className="flex items-center gap-2">
-        <KeyRound className="size-4 text-brand-lavender" />
-        <h3 className="text-[13.5px] font-semibold text-foreground">{tr("secretTitle")}</h3>
+    <section data-secret className="space-y-3 rounded-2xl bg-card/50 p-4 ring-1 ring-inset ring-border/70">
+      <div className="flex items-start gap-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+          <KeyRound className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-[13.5px] font-semibold text-foreground">{tr("secretTitle")}</h3>
+          <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{tr("secretWhere")}</p>
+        </div>
       </div>
       <div className="space-y-1.5">
         <ValueRow label={tr("mcpAddress")} value={secret.mcp_url} />
@@ -89,80 +106,139 @@ export function SecretCard({ secret }: { secret: ConnectionSecret }) {
       <Alert tone="warning" className="px-3.5 py-2.5">
         {tr("secretOnce")}
       </Alert>
-    </div>
+    </section>
   );
 }
 
-const STATE: Record<CheckState, { key: Key; icon: typeof CheckCircle2; className: string }> = {
-  ok: { key: "stepOk", icon: CheckCircle2, className: "text-success" },
-  waiting: { key: "stepWaiting", icon: CircleDashed, className: "text-muted-foreground" },
-  failed: { key: "stepFailed", icon: AlertTriangle, className: "text-warning" },
+const STATE: Record<CheckState, { key: Key; icon: typeof CheckCircle2; className: string; pill: string }> = {
+  ok: { key: "stepOk", icon: CheckCircle2, className: "text-success", pill: "bg-success/10 text-success ring-success/25" },
+  waiting: { key: "stepWaiting", icon: CircleDashed, className: "text-muted-foreground", pill: "bg-accent text-muted-foreground ring-border" },
+  failed: { key: "stepFailed", icon: AlertTriangle, className: "text-warning", pill: "bg-warning/10 text-warning ring-warning/25" },
 };
 
-function Step({ n, state, title, detail }: { n: number; state: CheckState | null; title: string; detail: string }) {
+function Step({ n, state, title, detail, more }: { n: number; state: CheckState | null; title: string; detail: string; more?: string }) {
   const tr = useTr();
   const look = state ? STATE[state] : null;
   const Icon = look?.icon ?? Loader2;
   return (
-    <li data-step={n} data-state={state ?? "checking"} className="flex items-start gap-3 px-4 py-3">
-      <span className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ring-1 ring-inset", state === "ok" ? "bg-success/10 ring-success/30" : state === "failed" ? "bg-warning/10 ring-warning/30" : "bg-background/60 ring-border")}>
+    <li data-step={n} data-state={state ?? "checking"} className="relative flex items-start gap-3 px-4 py-3.5">
+      <span className={cn("mt-px grid size-6 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors", state === "ok" ? "bg-success/10 ring-success/30" : state === "failed" ? "bg-warning/10 ring-warning/30" : "bg-background/60 ring-border")}>
         <Icon className={cn("size-3.5", look?.className ?? "animate-spin text-muted-foreground")} aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[13px] font-medium text-foreground">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[13px] leading-5 font-medium text-foreground">
             <span className="mr-1.5 text-muted-foreground tabular-nums">{n}.</span>
             {title}
           </p>
-          {look && <span className={cn("shrink-0 text-[11.5px] font-medium", look.className)}>{tr(look.key)}</span>}
+          {look && <span className={cn("shrink-0 rounded-full px-2 py-px text-[11px] font-medium ring-1 ring-inset", look.pill)}>{tr(look.key)}</span>}
         </div>
-        <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{detail}</p>
+        <p data-step-detail className={cn("mt-0.5 text-[12.5px] leading-5 [overflow-wrap:anywhere]", state === "ok" ? "text-muted-foreground" : "text-foreground/85")}>
+          {detail}
+        </p>
+        {more && state !== "ok" && (
+          <Disclosure label={tr("showHow")} openLabel={tr("hideHow")} className="mt-1">
+            <p data-step-more className="rounded-lg bg-background/50 px-3 py-2 text-[12px] leading-5 text-muted-foreground ring-1 ring-inset ring-border/60 [overflow-wrap:anywhere]">
+              {more}
+            </p>
+          </Disclosure>
+        )}
       </div>
     </li>
   );
 }
 
-export function Checklist({ connection, mcpUrl, titled = true }: { connection: SetupConnection; mcpUrl: string; titled?: boolean }) {
-  const c = useController();
+function Ago({ at }: { at: number }) {
   const tr = useTr();
-  const [checks, setChecks] = useState<SetupChecks | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <>{tr("checkedAgo", { n: Math.max(0, Math.round((now - at) / 1000)) })}</>;
+}
+
+export function done(checks: SetupChecks | null): number {
+  if (!checks) return 0;
+  return [checks.api, checks.mcp, checks.hooks, checks.person].filter((s) => s === "ok").length;
+}
+
+export function useChecks(id: number, address: string, enabled = true) {
+  const c = useController();
+  const [checks, setChecks] = useState<SetupChecks | null>(null);
+  const [at, setAt] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const run = async () => {
+      setBusy(true);
       try {
-        const next = await c.api.checks(connection.connection_id);
-        if (live) setChecks(next);
+        const next = await c.api.checks(id);
+        if (!live) return;
+        setChecks(next);
+        setFailed(false);
       } catch {
-        if (live) setChecks(null);
+        if (live) setFailed(true);
       }
-      if (live) timer = setTimeout(() => void run(), CHECK_EVERY_MS);
+      if (!live) return;
+      setBusy(false);
+      setAt(Date.now());
+      timer = setTimeout(() => void run(), CHECK_EVERY_MS);
     };
     void run();
     return () => {
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [c, connection.connection_id, connection.base_url]);
+  }, [c, id, address, round, enabled]);
+  return { checks, at, failed, busy, again: () => setRound((n) => n + 1) };
+}
+
+export function Checklist({ connection, mcpUrl, titled = true, live }: { connection: SetupConnection; mcpUrl: string; titled?: boolean; live?: ReturnType<typeof useChecks> }) {
+  const tr = useTr();
+  const own = useChecks(connection.connection_id, connection.base_url, !live);
+  const { checks, at, failed, busy, again } = live ?? own;
   const url = connection.base_url;
+  const count = done(checks);
   return (
-    <div data-checklist className="space-y-2">
-      <div className="flex items-baseline justify-between gap-3">
-        {titled && <h3 className="text-[13.5px] font-semibold text-foreground">{tr("checklist")}</h3>}
-        <span className="text-[11.5px] text-muted-foreground">{tr("checklistHint")}</span>
+    <section data-checklist className="space-y-3">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          {titled ? <h3 className="text-[13.5px] font-semibold text-foreground">{tr("checklist")}</h3> : <span />}
+          <span data-progress className="text-[12px] font-medium text-foreground/85 tabular-nums">
+            {tr("progress", { n: count })}
+          </span>
+        </div>
+        <div role="progressbar" aria-label={tr("checklist")} aria-valuemin={0} aria-valuemax={4} aria-valuenow={count} className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${(count / 4) * 100}%` }} />
+        </div>
+        <div className="flex items-center justify-between gap-3 text-[11.5px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5" aria-live="polite">
+            <span className={cn("size-1.5 rounded-full", failed ? "bg-warning" : "bg-success animate-pulse motion-reduce:animate-none")} aria-hidden="true" />
+            {failed ? tr("checksFailed") : at ? <Ago at={at} /> : tr("offlineChecking")}
+          </span>
+          <Button type="button" variant="ghost" size="sm" className="-mr-2 h-7 gap-1.5 px-2 text-[12px]" onClick={again} disabled={busy}>
+            <RefreshCw className={cn("size-3.5", busy && "animate-spin")} /> {tr("checkNow")}
+          </Button>
+        </div>
       </div>
       <ol className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
-        <Step n={1} state={checks?.api ?? null} title={tr("stepApi")} detail={checks?.api === "ok" ? tr("stepApiOk", { url }) : tr("stepApiFix", { url })} />
-        <Step n={2} state={checks?.mcp ?? null} title={tr("stepMcp")} detail={checks?.mcp === "ok" ? tr("stepMcpOk") : tr("stepMcpFix", { mcp: mcpUrl })} />
+        <Step n={1} state={checks?.api ?? null} title={tr("stepApi")} detail={checks?.api === "ok" ? tr("stepApiOk", { url }) : tr("stepApiFix")} more={tr("stepApiMore", { url })} />
+        <Step n={2} state={checks?.mcp ?? null} title={tr("stepMcp")} detail={checks?.mcp === "ok" ? tr("stepMcpOk") : tr("stepMcpFix")} more={tr("stepMcpMore", { mcp: mcpUrl })} />
         <Step
           n={3}
           state={checks?.hooks ?? null}
           title={tr("stepHooks")}
           detail={checks?.hooks === "ok" ? tr("stepHooksOk", { n: checks.hook_protocol }) : checks?.hook_state === "reconnect" ? tr("stepHooksReconnect") : tr("stepHooksFix")}
+          more={tr("stepHooksMore")}
         />
-        <Step n={4} state={checks?.person ?? null} title={tr("stepPerson")} detail={checks?.person === "ok" ? tr("stepPersonOk") : (checks?.keys ?? 0) > 0 ? tr("stepPersonWait") : tr("stepPersonFix")} />
+        <Step n={4} state={checks?.person ?? null} title={tr("stepPerson")} detail={checks?.person === "ok" ? tr("stepPersonOk") : (checks?.keys ?? 0) > 0 ? tr("stepPersonWait") : tr("stepPersonFix")} more={tr("stepPersonMore")} />
       </ol>
-    </div>
+    </section>
   );
 }
 
@@ -202,6 +278,7 @@ function ConnectionCard({ connection, mcpUrl, fresh, onChanged }: { connection: 
       const next = await c.api.newSecret(connection.connection_id);
       setSecret(next);
       setOpen(true);
+      c.toast({ tone: "success", title: tr("secretMade") });
     } catch (e) {
       setError(errorText(e));
     }
@@ -210,16 +287,17 @@ function ConnectionCard({ connection, mcpUrl, fresh, onChanged }: { connection: 
     setAsk(null);
     try {
       await c.api.removeConnection(connection.connection_id);
+      c.toast({ tone: "success", title: tr("connectionRemoved"), body: connection.name });
       onChanged();
     } catch (e) {
       setError(errorText(e));
     }
   };
   return (
-    <li data-connection={connection.connection_id} className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/70">
+    <li data-connection={connection.connection_id} className="rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <div className="flex items-start gap-3 px-4 pt-3.5 pb-2">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
-          <Cable className="size-4" />
+          <Cable className="size-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13.5px] font-medium text-foreground">{connection.name}</p>
@@ -231,14 +309,15 @@ function ConnectionCard({ connection, mcpUrl, fresh, onChanged }: { connection: 
         </div>
       </div>
       <div className="flex items-center gap-0.5 pr-3 pb-2.5 pl-[58px]">
-        <Button type="button" variant="ghost" size="sm" className="-ml-2 h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setEditing((v) => !v)}>
+        <Button type="button" variant="ghost" size="sm" className="-ml-2 h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
           <Pencil className="size-3.5" /> {tr("edit")}
         </Button>
         <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setAsk("secret")}>
           <KeyRound className="size-3.5" /> {tr("newSecret")}
         </Button>
+        <span className="flex-1" />
         <Tip content={inUse ? tr("connectionInUse") : tr("remove")}>
-          <Button type="button" variant="ghost" size="sm" aria-label={tr("remove")} className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-destructive" onClick={() => setAsk("remove")} disabled={inUse}>
+          <Button type="button" variant="ghost" size="sm" aria-label={tr("remove")} className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setAsk("remove")} disabled={inUse}>
             <Trash2 className="size-3.5" /> {tr("remove")}
           </Button>
         </Tip>
@@ -253,6 +332,7 @@ function ConnectionCard({ connection, mcpUrl, fresh, onChanged }: { connection: 
             onSubmit={async (name, base_url) => {
               await c.api.editConnection(connection.connection_id, { name, base_url });
               setEditing(false);
+              c.toast({ tone: "success", title: tr("connectionSaved") });
               onChanged();
             }}
           />
@@ -314,6 +394,52 @@ export function Connections() {
   );
 }
 
+const STAGES: Key[] = ["stageAdd", "stageConnect", "stageSignIn"];
+
+function Stages({ at }: { at: number }) {
+  const tr = useTr();
+  return (
+    <ol data-stages aria-label={tr("setupTitle")} className="flex items-center gap-2">
+      {STAGES.map((k, i) => {
+        const state = i < at ? "done" : i === at ? "current" : "next";
+        return (
+          <li key={k} data-stage={state} aria-current={state === "current" ? "step" : undefined} className="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-full text-[11.5px] font-semibold tabular-nums ring-1 ring-inset transition-colors",
+                state === "done" ? "bg-success/15 text-success ring-success/30" : state === "current" ? "bg-brand-violet text-white ring-brand-violet shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_18%,transparent)]" : "bg-background/60 text-muted-foreground ring-border",
+              )}
+            >
+              {state === "done" ? <Check className="size-3.5" strokeWidth={3} aria-hidden="true" /> : i + 1}
+            </span>
+            <span className={cn("min-w-0 truncate text-[12px] font-medium", state === "current" ? "text-foreground" : "text-muted-foreground")}>{tr(k)}</span>
+            {i < STAGES.length - 1 && <span aria-hidden="true" className={cn("h-px min-w-3 flex-1", i < at ? "bg-success/40" : "bg-border")} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Connect({ secret, connection }: { secret: ConnectionSecret; connection: SetupConnection }) {
+  const c = useController();
+  const tr = useTr();
+  const live = useChecks(connection.connection_id, connection.base_url);
+  const ready = live.checks !== null && live.checks.api === "ok" && live.checks.mcp === "ok" && live.checks.hooks === "ok";
+  return (
+    <div className="space-y-6">
+      <SecretCard secret={secret} />
+      <Checklist connection={connection} mcpUrl={secret.mcp_url} live={live} />
+      <div className={cn("space-y-3 rounded-2xl p-4 ring-1 ring-inset", ready ? "bg-success/[0.06] ring-success/25" : "bg-background/30 ring-border/60")}>
+        <p className="text-[12.5px] leading-5 text-foreground/85">{ready ? tr("readyToSign") : tr("notReady")}</p>
+        <Button onClick={() => void c.toLogin(null)} variant={ready ? "default" : "secondary"} className="h-10 w-full">
+          {tr("continueToSignIn")} <ArrowRight />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function FirstRun() {
   const c = useController();
   const tr = useTr();
@@ -321,7 +447,7 @@ export function FirstRun() {
   const [secret, setSecret] = useState<ConnectionSecret | null>(null);
   const connection = secret ? (setup?.connections.find((x) => x.connection_id === secret.connection.connection_id) ?? secret.connection) : null;
   return (
-    <div data-first-run className="min-h-0 flex-1 overflow-y-auto px-6 pt-10 pb-8 scrollbar-thin">
+    <div data-first-run className="min-h-0 flex-1 overflow-y-auto px-6 pt-9 pb-10 scrollbar-thin">
       <div className="mx-auto max-w-[480px]">
         <div className="flex flex-col items-center text-center">
           <span className="relative grid size-16 place-items-center">
@@ -331,28 +457,26 @@ export function FirstRun() {
             </span>
           </span>
           <h2 className="mt-5 text-[21px] font-semibold tracking-tight text-foreground">{tr("setupTitle")}</h2>
-          <p className="mt-2 text-[13.5px] leading-6 text-muted-foreground">{tr("setupBody")}</p>
+          <p className="mt-2 max-w-[400px] text-[13.5px] leading-6 text-muted-foreground text-balance">{tr("setupBody")}</p>
         </div>
-        <div className="mt-8 space-y-6">
+        <div className="mt-7">
+          <Stages at={secret ? 1 : 0} />
+        </div>
+        <div className="mt-6">
           {!secret || !connection ? (
-            <ConnectionForm
-              submitLabel={tr("addConnection")}
-              onSubmit={async (name, base_url) => {
-                const next = await c.api.addConnection({ name, base_url });
-                setSecret(next);
-                void c.loadSetup();
-              }}
-            />
+            <div className="rounded-2xl bg-card/50 p-5 ring-1 ring-inset ring-border/70">
+              <ConnectionForm
+                primary
+                submitLabel={tr("addConnection")}
+                onSubmit={async (name, base_url) => {
+                  const next = await c.api.addConnection({ name, base_url });
+                  setSecret(next);
+                  void c.loadSetup();
+                }}
+              />
+            </div>
           ) : (
-            <>
-              <SecretCard secret={secret} />
-              <Checklist connection={connection} mcpUrl={secret.mcp_url} />
-              <div className="flex justify-end">
-                <Button onClick={() => void c.toLogin(null)}>
-                  {tr("continueToSignIn")} <ArrowRight />
-                </Button>
-              </div>
-            </>
+            <Connect secret={secret} connection={connection} />
           )}
         </div>
       </div>

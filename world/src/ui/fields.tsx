@@ -56,7 +56,7 @@ function parseNumber(text: string, decimals: number, comma: boolean): number {
   return plain === "" || !/^-?\d+(\.\d+)?$/.test(plain) ? Number.NaN : Number(plain);
 }
 
-export function Stepper({ label, hint, value, min, max, step = 1, decimals = 0, unit, top, disabled, onChange }: { label: string; hint?: string; value: number; min: number; max: number; step?: number; decimals?: number; unit?: string; top?: ReactNode; disabled?: boolean; onChange: (value: number) => void }) {
+export function Stepper({ label, hint, value, min, max, step = 1, decimals = 0, unit, top, disabled, invalid, onChange }: { label: string; hint?: string; value: number; min: number; max: number; step?: number; decimals?: number; unit?: string; top?: ReactNode; disabled?: boolean; invalid?: boolean; onChange: (value: number) => void }) {
   const t = useUi();
   const lang = useLang();
   const locale = lang === "tr" ? "tr-TR" : "en-US";
@@ -73,7 +73,7 @@ export function Stepper({ label, hint, value, min, max, step = 1, decimals = 0, 
   };
   const button = "grid size-9 shrink-0 cursor-pointer place-items-center text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent";
   return (
-    <div className={cn("rounded-xl bg-background/40 p-3.5 ring-1 ring-inset ring-border/60", disabled && "opacity-50")}>
+    <div data-stepper data-invalid={invalid || undefined} className={cn("rounded-xl bg-background/40 p-3.5 ring-1 ring-inset transition-shadow", invalid ? "ring-destructive/50" : "ring-border/60", disabled && "opacity-50")}>
       {top && <div className="mb-3.5 border-b border-border/50 pb-3.5">{top}</div>}
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 text-[13px] font-medium text-foreground/90">{label}</span>
@@ -108,12 +108,11 @@ export function Stepper({ label, hint, value, min, max, step = 1, decimals = 0, 
           </button>
         </div>
       </div>
-      {hint && (
-        <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground">
-          {hint}
-          {unit ? ` (${unit})` : ""}
-        </p>
-      )}
+      <p data-range className="mt-2 text-[11.5px] leading-4 text-muted-foreground">
+        {hint ? `${hint} · ` : ""}
+        {t.stepper.range(show(min), show(max))}
+        {unit ? ` ${unit}` : ""}
+      </p>
     </div>
   );
 }

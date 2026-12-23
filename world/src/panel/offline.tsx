@@ -3,6 +3,7 @@ import { RotateCcw, ServerOff } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { CodeBlock } from "../ui/chat/code-block";
+import { Disclosure } from "../ui/disclosure";
 import { useController, usePanel, useTr } from "./hooks";
 
 export const DEV_COMMAND = "cd world/server && cargo run --release -- serve";
@@ -24,27 +25,36 @@ export function Offline() {
   const tr = useTr();
   const retryAt = usePanel((p) => p.ui.retryAt);
   return (
-    <div data-offline className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-8 pt-16 pb-10 text-center scrollbar-thin">
-      <span className="relative grid size-14 place-items-center">
-        <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/40 to-brand-pink/25 blur-lg" />
-        <span className="relative grid size-14 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
-          <ServerOff className="size-6 text-brand-lavender" />
+    <div data-offline className="min-h-0 flex-1 overflow-y-auto px-6 pt-14 pb-10 scrollbar-thin">
+      <div className="mx-auto flex max-w-[420px] flex-col items-center text-center">
+        <span className="relative grid size-14 place-items-center">
+          <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/40 to-brand-pink/25 blur-lg" />
+          <span className="relative grid size-14 place-items-center rounded-2xl bg-card ring-1 ring-inset ring-white/10">
+            <ServerOff className="size-6 text-brand-lavender" aria-hidden="true" />
+          </span>
         </span>
-      </span>
-      <h2 className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{tr("offlineTitle")}</h2>
-      <p className="mt-2 max-w-sm text-[13.5px] leading-6 text-muted-foreground">{tr("offlineBody")}</p>
-      <CodeBlock code={DEV_COMMAND} className="mt-4 w-full max-w-sm text-left" />
-      <p className="mt-2 max-w-sm text-[12px] leading-5 text-muted-foreground">{tr("offlinePort")}</p>
-      <div className="mt-6 flex items-center gap-3 text-[12.5px] text-muted-foreground tabular-nums" role="status" aria-live="polite">
-        <span className="relative flex size-2">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-warning/60" />
-          <span className="relative inline-flex size-2 rounded-full bg-warning" />
-        </span>
-        {retryAt ? <Countdown at={retryAt} /> : tr("offlineChecking")}
+        <h2 className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{tr("offlineTitle")}</h2>
+        <p className="mt-2 text-[13.5px] leading-6 text-muted-foreground text-balance">{tr("offlineBody")}</p>
+        <div className="mt-6 w-full space-y-3 rounded-2xl bg-card/50 p-4 text-left ring-1 ring-inset ring-border/70">
+          <div className="flex items-center gap-3" role="status" aria-live="polite">
+            <span className="relative flex size-2.5 shrink-0">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-warning/60 motion-reduce:animate-none" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-warning" />
+            </span>
+            <span className="min-w-0 flex-1 text-[13px] font-medium text-foreground/90 tabular-nums">{retryAt ? <Countdown at={retryAt} /> : tr("offlineChecking")}</span>
+            <Button size="sm" onClick={() => c.retryNow()}>
+              <RotateCcw /> {tr("tryNow")}
+            </Button>
+          </div>
+          <p className="text-[12px] leading-5 text-muted-foreground">{tr("offlineAuto")}</p>
+        </div>
+        <Disclosure label={tr("forDevelopers")} tone="muted" className="mt-5 w-full text-left">
+          <div className="space-y-2">
+            <p className="text-[12px] leading-5 text-muted-foreground">{tr("offlineDev")}</p>
+            <CodeBlock code={DEV_COMMAND} lang="bash" />
+          </div>
+        </Disclosure>
       </div>
-      <Button variant="secondary" size="sm" className="mt-4" onClick={() => c.retryNow()}>
-        <RotateCcw /> {tr("retry")}
-      </Button>
     </div>
   );
 }

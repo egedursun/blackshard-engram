@@ -43,7 +43,11 @@ describe("first run and setup", () => {
       ["3", "failed"],
       ["4", "waiting"],
     ]);
-    expect(r.$('[data-step="2"]')!.textContent).toContain("http://127.0.0.1:7740/mcp");
+    expect(r.$('[data-step="2"] [data-step-detail]')!.textContent).toBe("Bu evreni BlackShard'a araç sunucusu olarak ekle.");
+    expect(r.$('[data-step="2"] [data-step-more]')).toBeNull();
+    fireEvent.click(within(r.$('[data-step="2"]')!).getByRole("button", { name: /Nasıl yapılır/ }));
+    expect(r.$('[data-step="2"] [data-step-more]')!.textContent).toContain("http://127.0.0.1:7740/mcp");
+    expect(r.$("[data-progress]")!.textContent).toBe("1/4 hazır");
     expect(r.$('[data-step="3"]')!.textContent).toContain("İş ve araç adımlarını bildir");
     expect(r.$('[data-step="4"]')!.textContent).toContain("Kime ait");
     r.api.connections.mockResolvedValue([{ connection_id: 7, name: "Ev profili" }]);
@@ -62,7 +66,7 @@ describe("first run and setup", () => {
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();
     expect(r.$('[data-step="1"]')!.getAttribute("data-state")).toBe("failed");
-    expect(r.$('[data-step="1"]')!.textContent).toContain("API sunucusunu açın");
+    expect(r.$('[data-step="1"]')!.textContent).toContain("API sunucusunu aç.");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_100);
     });
@@ -83,7 +87,10 @@ describe("first run and setup", () => {
     let up = false;
     const r = await rig({ session: async () => (up ? true : Promise.reject(new Error("down"))) });
     const offline = r.$("[data-offline]")!;
-    expect(offline.textContent).toContain("Evren sunucusu çalışmıyor");
+    expect(offline.textContent).toContain("Evren sunucusuna ulaşılamıyor");
+    expect(offline.textContent).toContain("Menü çubuğundaki Engram World simgesinden");
+    expect(offline.textContent).not.toContain(DEV_COMMAND);
+    fireEvent.click(within(offline).getByRole("button", { name: /Geliştiriciler için/ }));
     expect(offline.textContent).toContain(DEV_COMMAND);
     expect(offline.querySelector("[data-countdown]")!.textContent).toMatch(/^[12] sn sonra yeniden denenecek$/);
     await act(async () => {
@@ -93,7 +100,7 @@ describe("first run and setup", () => {
     expect(r.api.session).toHaveBeenCalledTimes(2);
     expect(r.$("[data-offline] [data-countdown]")!.textContent).toMatch(/^[45] sn sonra yeniden denenecek$/);
     up = true;
-    fireEvent.click(screen.getByRole("button", { name: /Yeniden dene/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Şimdi dene/ }));
     await settle();
     expect(r.$("[data-offline]")).toBeNull();
     expect(r.$("[data-composer]")).not.toBeNull();
@@ -134,7 +141,8 @@ describe("settings", () => {
     expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 }, body: "female" });
     expect(r.api.changePreferences).not.toHaveBeenCalled();
     expect(character.setting()).toBe("female");
-    expect(within(dialog).getByRole("button", { name: /Kaydedildi/ })).toBeTruthy();
+    expect(dialog.querySelector("[data-save-state]")!.textContent).toBe("Kaydedildi");
+    expect(document.querySelector("[data-toast]")!.textContent).toContain("Ayarlar kaydedildi");
   });
 
   it("takes the body from the person's settings on opening and keeps wake and memory there", async () => {

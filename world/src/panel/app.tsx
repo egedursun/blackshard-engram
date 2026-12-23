@@ -13,6 +13,7 @@ import { ControllerContext, useController, usePanel, useTr } from "./hooks";
 import { Login, NoConnections } from "./login";
 import { Offline } from "./offline";
 import { SettingsDialog } from "./settings";
+import { useSounds } from "./sound";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
@@ -88,6 +89,7 @@ function Lang({ children }: { children: ReactNode }) {
 }
 
 export function PanelApp({ controller, presence }: { controller: PanelController; presence?: PresenceStore }) {
+  useSounds(controller);
   return (
     <ControllerContext.Provider value={controller}>
       <PresenceContext.Provider value={presence ?? null}>

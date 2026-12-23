@@ -23,7 +23,7 @@ describe("the chat panel", () => {
   it("asks for a connection and a key when there is no session and signs in with them", async () => {
     const r = await rig({ signed: false });
     expect(r.$("[data-login]")).not.toBeNull();
-    expect(r.$$("#login-connection option").map((o) => o.textContent)).toEqual(["Ev"]);
+    expect(r.$("[data-login-connection]")!.textContent).toBe("Ev");
     r.api.login.mockRejectedValueOnce(new ApiError(401, text("invalid_key", "Anahtar geçersiz.")));
     fireEvent.change(r.$("#login-key")!, { target: { value: " bsk_yanlis " } });
     fireEvent.submit(r.$("[data-login]")!);

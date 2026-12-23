@@ -55,7 +55,7 @@ export function SettingsShell<K extends string>({
                 return (
                   <Fragment key={item.key}>
                     {opens && (
-                      <div role="presentation" aria-hidden="true" className={cn("px-2.5 pb-1 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/60 uppercase", index === 0 ? "pt-0" : "pt-4")}>
+                      <div role="presentation" aria-hidden="true" className={cn("px-2.5 pb-1 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/85 uppercase", index === 0 ? "pt-0" : "pt-4")}>
                         {groupLabel(item.group)}
                       </div>
                     )}
