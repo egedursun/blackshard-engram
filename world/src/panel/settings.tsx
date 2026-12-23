@@ -8,6 +8,7 @@ import { ValueRow } from "../ui/copy-value";
 import { Choice, Field, Stepper } from "../ui/fields";
 import { LoadError } from "../ui/load-error";
 import { Delayed, PanelSkeleton } from "../ui/skeleton";
+import { Segmented } from "../ui/segmented";
 import { SettingsShell, type SettingsTab } from "../ui/settings-shell";
 import { Toggle } from "../ui/toggle";
 import { cn } from "../ui/utils";
@@ -158,11 +159,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           <Toggle checked={w.enabled} onChange={(v) => setW({ enabled: v })} label={tr("wake")} description={tr("wakeHint")} />
           <Stepper label={tr("wakeEvery")} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
           <Field title={tr("wakeUnit")}>
-            <div role="radiogroup" aria-label={tr("wakeUnit")} className="grid grid-cols-5 gap-2.5">
-              {UNITS.map(([unit, label]) => (
-                <Choice key={unit} selected={w.unit === unit} onSelect={() => setW({ unit })} title={tr(label)} />
-              ))}
-            </div>
+            <Segmented<WakeUnit> value={w.unit} onChange={(unit) => setW({ unit })} label={tr("wakeUnit")} fill options={UNITS.map(([unit, label]) => ({ value: unit, label: tr(label) }))} />
           </Field>
           <Field title={tr("quietHours")} description={tr("quietHoursHint")}>
             <div className="grid gap-2.5">
