@@ -600,9 +600,8 @@ pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, 
 }
 
 pub async fn quick_title(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, first_message: &str) -> Option<String> {
-    let excerpt: String = first_message.chars().take(crate::rules::LOCAL.title_excerpt_chars as usize).collect();
-    let message = quick_complete(exe, cwd, home, model, prompt_file, &crate::t!("ai.chat.title_input", text = excerpt), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
-    super::claude::clean_title(&message.text)
+    let message = quick_complete(exe, cwd, home, model, prompt_file, &super::claude::title_input(first_message), Duration::from_secs(crate::rules::LOCAL.title_seconds as u64)).await?;
+    super::claude::clean_title(&message.text, first_message)
 }
 
 pub async fn forget(exe: &Path, home: &super::engine::Home, id: &str) {
