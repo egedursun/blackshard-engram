@@ -9,9 +9,11 @@ import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ErrorNote } from "@/components/chat/shared";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ShowMore, useShowMore } from "@/components/ui/show-more";
 import { Text } from "@/components/ui/typography";
 
 const PAGE = 10;
+export const PEOPLE_PAGE = 6;
 const TONE = { running: "text-brand-cyan", spoke: "text-success", silent: "text-muted-foreground", error: "text-destructive", busy: "text-muted-foreground" } as const;
 const NO_PHOTOS = new Map();
 
@@ -45,6 +47,22 @@ function Check({ check, live }: { check: ProactiveCheck; live: boolean }) {
       {check.reason && <p className="text-[12.5px] leading-5 text-muted-foreground italic [overflow-wrap:anywhere]">{check.reason}</p>}
       {check.error && <ErrorNote>{check.error}</ErrorNote>}
     </li>
+  );
+}
+
+function Checks({ run }: { run: ProactiveRun }) {
+  const L = t.automation.proactive;
+  const paged = useShowMore(run.checks, PEOPLE_PAGE);
+  if (run.checks.length === 0) return null;
+  return (
+    <>
+      <ul className="space-y-2">
+        {paged.visible.map((check, i) => (
+          <Check key={`${run.id}-${i}`} check={check} live={run.status === "running"} />
+        ))}
+      </ul>
+      <ShowMore paged={paged} more={L.showMore} less={L.showLess} />
+    </>
   );
 }
 
@@ -101,11 +119,7 @@ export function ProactiveRuns() {
                 {formatDateTime(run.startedAt)}
                 <span className={cn("font-medium", TONE[run.status])}>· {run.status === "running" ? L.runs.running : L.outcomes[run.status]}</span>
               </p>
-              <ul className="space-y-2">
-                {run.checks.map((check, i) => (
-                  <Check key={`${run.id}-${i}`} check={check} live={run.status === "running"} />
-                ))}
-              </ul>
+              <Checks run={run} />
               {run.error && run.checks.length === 0 && <ErrorNote>{run.error}</ErrorNote>}
             </li>
           ))}

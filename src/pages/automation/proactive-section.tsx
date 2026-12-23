@@ -12,11 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { Advanced } from "./inner-states";
-import { ProactiveRuns } from "./proactive-runs";
+import { PEOPLE_PAGE, ProactiveRuns } from "./proactive-runs";
 import { EmptyState } from "./panel";
 import { LoadError, PanelError } from "@/components/ui/load-error";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/ui/avatar";
+import { ShowMore, useShowMore } from "@/components/ui/show-more";
 
 const UNITS: ProactiveUnit[] = ["minute", "hour", "day", "week", "month"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -73,6 +74,7 @@ function Row({ label, hint, children, error, extra }: { label: string; hint?: st
 
 function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
   const L = t.automation.proactive;
+  const paged = useShowMore(reasons, PEOPLE_PAGE);
   return (
     <section aria-label={L.reasonsTitle} className="border-t border-border/50 pt-4 pb-5">
       <div className="mb-3">
@@ -80,7 +82,7 @@ function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
         <Text variant="caption">{L.reasonsHint}</Text>
       </div>
       <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
-        {reasons.map((r, i) => {
+        {paged.visible.map((r, i) => {
           const who = r.person ?? L.you;
           return (
             <li key={`${who}-${i}`} className="flex min-w-0 gap-3 rounded-xl bg-muted/15 px-3.5 py-3 ring-1 ring-inset ring-border/60">
@@ -93,6 +95,7 @@ function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
           );
         })}
       </ul>
+      <ShowMore paged={paged} more={L.showMore} less={L.showLess} className="mt-2" />
     </section>
   );
 }

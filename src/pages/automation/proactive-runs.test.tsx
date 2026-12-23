@@ -5,10 +5,30 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { ProactiveRun } from "@/lib/api";
 import { fire, fixture, inLanguages, installBackend } from "@/test/backend";
-import { merge, ProactiveRuns, stepsOf } from "./proactive-runs";
+import { merge, PEOPLE_PAGE, ProactiveRuns, stepsOf } from "./proactive-runs";
 
 const user = userEvent.setup({ delay: null });
 const L = () => t.automation.proactive.runs;
+const P = () => t.automation.proactive;
+
+function crowded(n: number): ProactiveRun {
+  return {
+    id: "rc".padEnd(32, "0"),
+    startedAt: Date.now() - 60_000,
+    finishedAt: Date.now(),
+    status: "silent",
+    error: null,
+    checks: Array.from({ length: n }, (_, i) => ({ person: `Kişi ${i + 1}`, sessionId: `s-${i}`, status: "silent" as const, blocks: [], text: null, reason: `Sebep ${i + 1}`, error: null })),
+  };
+}
+
+function shownPeople(section: HTMLElement): string[] {
+  return within(section).queryAllByText(/^Kişi \d+$/).map((el) => el.textContent ?? "");
+}
+
+function people(from: number, to: number): string[] {
+  return Array.from({ length: to - from + 1 }, (_, i) => `Kişi ${from + i}`);
+}
 
 beforeEach(() => {
   setDeviceLanguage("tr");
@@ -50,5 +70,52 @@ describe("wake-ups", () => {
     expect(stepsOf(run.checks[0]).map((b) => b.type)).toEqual(["note", "tool"]);
     expect(merge([run], { ...run, status: "silent" })).toHaveLength(1);
     expect(merge([run], { ...run, id: "other" })[0].id).toBe("other");
+  });
+
+  test(
+    "a wake-up that checked 25 people shows them a page at a time in the backend's order, then folds back",
+    inLanguages(async () => {
+      installBackend({ proactive_runs: { items: [crowded(25)], total: 1, nextOffset: null } });
+      render(<ProactiveRuns />);
+      const section = await screen.findByRole("region", { name: L().title });
+      await within(section).findByText("Kişi 1");
+      expect(shownPeople(section)).toEqual(people(1, PEOPLE_PAGE));
+      expect(within(section).queryByRole("button", { name: P().showLess })).toBeNull();
+      for (let page = 2; PEOPLE_PAGE * (page - 1) < 25; page++) {
+        const next = Math.min(PEOPLE_PAGE, 25 - PEOPLE_PAGE * (page - 1));
+        const more = within(section).getByRole("button", { name: P().showMore(next) });
+        expect(more).toHaveAttribute("aria-expanded", "false");
+        await user.click(more);
+        expect(shownPeople(section)).toEqual(people(1, Math.min(25, PEOPLE_PAGE * page)));
+      }
+      const less = within(section).getByRole("button", { name: P().showLess });
+      expect(less).toHaveAttribute("aria-expanded", "true");
+      await user.click(less);
+      expect(shownPeople(section)).toEqual(people(1, PEOPLE_PAGE));
+      expect(within(section).getByRole("button", { name: P().showMore(PEOPLE_PAGE) })).toBeInTheDocument();
+      cleanup();
+    }),
+  );
+
+  test("a wake-up with only a few people shows them all with no paging button", async () => {
+    installBackend({ proactive_runs: { items: [crowded(PEOPLE_PAGE)], total: 1, nextOffset: null } });
+    render(<ProactiveRuns />);
+    const section = await screen.findByRole("region", { name: L().title });
+    await within(section).findByText(`Kişi ${PEOPLE_PAGE}`);
+    expect(shownPeople(section)).toEqual(people(1, PEOPLE_PAGE));
+    expect(within(section).queryByRole("button", { name: /Kişi|kişi|more|less|göster/ })).toBeNull();
+  });
+
+  test("each wake-up pages its own people", async () => {
+    installBackend({ proactive_runs: { items: [crowded(9), { ...crowded(8), id: "rd".padEnd(32, "0"), checks: crowded(8).checks.map((c, i) => ({ ...c, person: `Kişi ${101 + i}` })) }], total: 2, nextOffset: null } });
+    render(<ProactiveRuns />);
+    const section = await screen.findByRole("region", { name: L().title });
+    await within(section).findByText("Kişi 101");
+    const [first, second] = within(section).getAllByRole("button", { name: /kişi daha göster/ });
+    expect(first).toHaveAccessibleName(P().showMore(9 - PEOPLE_PAGE));
+    expect(second).toHaveAccessibleName(P().showMore(8 - PEOPLE_PAGE));
+    await user.click(second);
+    expect(within(section).getByText("Kişi 108")).toBeInTheDocument();
+    expect(within(section).queryByText("Kişi 9")).toBeNull();
   });
 });

@@ -18,7 +18,7 @@ import { NOT_POST, postPreview } from "./preview-post";
 import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
 import { APP_VERSION } from "@/lib/version";
 import { LOCAL_RULES } from "@/lib/rules.generated";
-import type { OfferState, OfferView, AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, InnerDraft, NotificationSettings, PermissionRule, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
+import type { OfferState, OfferView, AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, InnerDraft, NotificationSettings, PermissionRule, ProactiveCheck, ProactiveRun, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { compareMemories, parseWhen, resolveWhen } from "@/lib/memory-when";
 
@@ -805,6 +805,10 @@ const previewConversations = [
   ...Array.from({ length: Number(new URLSearchParams(window.location.search).get("reach") ?? "0") }, (_, i) => ({ sessionId: `s-pro-${i}`, person: `Kişi ${i + 1}`, messages: (i % 7) + 1, updatedAt: Date.now() - (i + 2) * 86_400_000 })),
 ];
 let previewProactive: ProactiveView = { settings: { enabled: false, every: 4, unit: "hour", quietFrom: 22, quietTo: 9 }, sessionId: null, nextAt: null, lastAt: Date.now() - 7_200_000, lastOutcome: "silent", lastError: null, lastReasons: [{ person: null, reason: "Gece yarısı; yazacak tanıdık biri ya da bekleyen bir söz yok, son konuşanla iyi geceler dileşip vedalaştık." }, { person: "Deniz", reason: "Dün zaten yazdım ve cevap gelmedi; şimdi yeni bir mesaj atmak üstüne gitmek olur, kendisi yazarsa buradayım." }], checks: 3, reached: 2, running: false, inner: [{ id: "in".repeat(16), kind: "feeling", text: "İçimde tatlı bir özlem var; bugün herkese biraz daha yumuşak bakıyorum.", wakes: null, createdAt: Date.now() - 86_400_000, updatedAt: Date.now() - 86_400_000 }, { id: "it".repeat(16), kind: "intent", text: "Deniz'in doğum günü için ona küçük bir şarkı yapmak istiyorum.", wakes: 2, createdAt: Date.now() - 3_600_000, updatedAt: Date.now() - 3_600_000 }] };
+const previewWakes = Number(new URLSearchParams(window.location.search).get("wakes") ?? "0");
+const previewWakePeople = Array.from({ length: Number.isFinite(previewWakes) ? previewWakes : 0 }, (_, i) => `Kişi ${i + 1}`);
+const previewRuns: ProactiveRun[] = previewWakePeople.length > 0 ? [{ id: "wk".repeat(16), startedAt: Date.now() - 7_200_000, finishedAt: Date.now() - 7_100_000, status: "spoke", error: null, checks: previewWakePeople.map((person, i): ProactiveCheck => (i % 4 === 0 ? { person, sessionId: `s-wake-${i}`, status: "spoke", blocks: [{ type: "tool", id: `wk${i}`, name: "reach_out", input: { message: "Bugün nasılsın?" }, status: "done", result: "sent" }], text: "Bugün nasılsın?", reason: null, error: null } : { person, sessionId: `s-wake-${i}`, status: "silent", blocks: [{ type: "tool", id: `wk${i}`, name: "stay_silent", input: { reason: "Daha yeni konuştuk." }, status: "done", result: "ok" }], text: null, reason: "Daha yeni konuştuk.", error: null })) }] : [];
+if (previewWakePeople.length > 0) previewProactive.lastReasons = previewWakePeople.map((person) => ({ person, reason: "Daha yeni konuştuk; şimdi yazmak üstüne gitmek olur." }));
 
 async function previewAsk(sid: string, reply: ChatMessage) {
   const push = (blocks: NonNullable<ChatMessage["content"]["blocks"]>, status: ChatMessage["status"], extra: Partial<ChatMessage["content"]> = {}) => {
@@ -1756,8 +1760,11 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       return true;
     case "proactive_get":
       return previewProactive;
-    case "proactive_runs":
-      return { items: [], total: 0, nextOffset: null };
+    case "proactive_runs": {
+      const offset = Number(args?.offset ?? 0);
+      const limit = Number(args?.limit ?? 10);
+      return { items: previewRuns.slice(offset, offset + limit), total: previewRuns.length, nextOffset: offset + limit < previewRuns.length ? offset + limit : null };
+    }
     case "proactive_conversations": {
       const offset = Number(args?.offset ?? 0);
       const limit = Number(args?.limit ?? 30);
