@@ -39,7 +39,8 @@ export function officeChair(tone: string = C.cushion): THREE.Group {
     const a = (i / 5) * Math.PI * 2;
     const spoke = put(g, G.box(0.034, 0.026, 0.26), shell, [Math.sin(a) * 0.13, 0.065, Math.cos(a) * 0.13], { name: "chair.spoke" });
     spoke.rotation.y = a;
-    put(g, G.sphere(0.024, 12, 8), dark, [Math.sin(a) * 0.25, 0.024, Math.cos(a) * 0.25], { name: "chair.castor" });
+    put(g, G.bev(0.03, 0.014, 0.034, 0.003), shell, [Math.sin(a) * 0.25, 0.05, Math.cos(a) * 0.25], { rot: [0, a, 0], name: "chair.castor.fork" });
+    put(g, G.cyl(0.022, 0.022, 0.02, 12), dark, [Math.sin(a) * 0.25, 0.022, Math.cos(a) * 0.25], { rot: [0, a, Math.PI / 2], name: "chair.castor" });
   }
   return g;
 }
@@ -48,11 +49,24 @@ export function stool(height = SEAT_HEIGHT, tone: string = C.cushion): THREE.Gro
   const g = new THREE.Group();
   g.name = "chair.stool";
   const shell = M.shell();
-  put(g, G.cyl(0.19, 0.18, 0.05, 28), shell, [0, height - 0.035, 0], { name: "stool.seat" });
-  put(g, G.cyl(0.17, 0.17, 0.025, 28), mat(tone, { rough: 0.85 }), [0, height - 0.0, 0], { name: "stool.cushion" });
-  put(g, G.cyl(0.028, 0.028, height - 0.09, 14), M.steel(), [0, (height - 0.06) / 2 + 0.01, 0], { name: "stool.column" });
-  put(g, G.cyl(0.17, 0.19, 0.03, 28), shell, [0, 0.015, 0], { name: "stool.base" });
-  if (height > 0.6) put(g, G.torus(0.13, 0.01, 28), M.steel(), [0, 0.3, 0], { rot: [Math.PI / 2, 0, 0], name: "stool.ring" });
+  const frame = M.dark();
+  const top = 0.34;
+  const base = 0.025;
+  const colTop = height - 0.08;
+  put(g, G.bev(top, 0.04, top, 0.008), shell, [0, height - 0.04, 0], { name: "stool.seat" });
+  put(g, G.bev(top - 0.024, 0.032, top - 0.024, 0.01), mat(tone, { rough: 0.85 }), [0, height - 0.0035, 0], { name: "stool.cushion" });
+  put(g, G.bev(0.16, 0.02, 0.16, 0.004), frame, [0, height - 0.07, 0], { name: "stool.seat" });
+  put(g, G.bev(0.05, colTop - base, 0.05, 0.006), frame, [0, base + (colTop - base) / 2, 0], { name: "stool.column" });
+  put(g, G.bev(0.3, base, 0.3, 0.006), frame, [0, base / 2, 0], { name: "stool.base" });
+  if (height > 0.6) {
+    const r = 0.1;
+    for (const k of [-1, 1]) {
+      put(g, G.bev(2 * r + 0.016, 0.016, 0.016, 0.003), frame, [0, 0.28, k * r], { name: "stool.ring" });
+      put(g, G.bev(0.016, 0.016, 2 * r + 0.016, 0.003), frame, [k * r, 0.28, 0], { name: "stool.ring" });
+    }
+    put(g, G.bev(2 * r, 0.012, 0.014, 0.003), frame, [0, 0.28, 0], { name: "stool.ring" });
+    put(g, G.bev(0.014, 0.012, 2 * r, 0.003), frame, [0, 0.28, 0], { name: "stool.ring" });
+  }
   return g;
 }
 
@@ -60,12 +74,19 @@ export function diningChair(tone: string = C.fabric): THREE.Group {
   const g = new THREE.Group();
   g.name = "chair.dining";
   const shell = M.shell();
-  const steel = M.steel();
-  put(g, G.rbox(0.44, 0.05, 0.42, 0.05), shell, [0, SEAT_HEIGHT - 0.025, 0.01], { name: "chair.seat" });
-  put(g, G.rbox(0.4, 0.03, 0.38, 0.05), mat(tone, { rough: 0.85 }), [0, SEAT_HEIGHT + 0.012, 0.015], { name: "chair.cushion" });
-  put(g, G.rbox(0.42, 0.36, 0.035, 0.04), shell, [0, SEAT_HEIGHT + 0.26, -0.2], { rot: [-0.08, 0, 0], name: "chair.back" });
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) put(g, G.cyl(0.014, 0.012, SEAT_HEIGHT - 0.05, 10), steel, [sx * 0.18, (SEAT_HEIGHT - 0.05) / 2, sz * 0.17 + 0.01], { name: "chair.leg" });
+  const frame = M.dark();
+  const pad = mat(tone, { rough: 0.85 });
+  const legH = SEAT_HEIGHT - 0.05;
+  const backTop = SEAT_HEIGHT + 0.44;
+  put(g, G.bev(0.44, 0.05, 0.42, 0.008), shell, [0, SEAT_HEIGHT - 0.025, 0.01], { name: "chair.seat" });
+  put(g, G.bev(0.4, 0.03, 0.38, 0.009), pad, [0, SEAT_HEIGHT + 0.012, 0.015], { name: "chair.cushion" });
+  put(g, G.bev(0.42, 0.34, 0.034, 0.008), shell, [0, backTop - 0.17, -0.19], { name: "chair.back" });
+  put(g, G.bev(0.36, 0.22, 0.012, 0.004), pad, [0, backTop - 0.15, -0.167], { name: "chair.backpad" });
+  for (const sx of [-1, 1]) {
+    put(g, G.bev(0.028, legH, 0.028, 0.004), frame, [sx * 0.18, legH / 2, 0.18], { name: "chair.leg" });
+    put(g, G.bev(0.028, backTop - 0.03, 0.028, 0.004), frame, [sx * 0.18, (backTop - 0.03) / 2, -0.19], { name: "chair.leg" });
+    put(g, G.bev(0.016, 0.016, 0.37, 0.003), frame, [sx * 0.18, 0.16, -0.005], { name: "chair.rail" });
+  }
   return g;
 }
 
