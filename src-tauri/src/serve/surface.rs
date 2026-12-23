@@ -48,6 +48,7 @@ pub struct Access {
     pub work: Option<String>,
     pub owner: bool,
     pub speaker: Option<String>,
+    pub person: Option<String>,
 }
 
 fn not_found() -> Refusal {
@@ -57,14 +58,14 @@ fn not_found() -> Refusal {
 impl Access {
     pub fn of(data: Arc<UserData>, key: Option<&str>, api: bool) -> Done<Access> {
         let conn = data.conn()?;
-        let (cell, owner) = match key {
+        let (cell, owner, person) = match key {
             Some(id) => {
                 let known = store::key_speaker(&conn, id)?;
                 let person = store::key_person(&conn, id)?;
                 let owner = known.is_none() && person.is_none();
-                (SpeakerCell::bound(known, false, store::key_scope(&conn, id)?, id), owner)
+                (SpeakerCell::bound(known, false, store::key_scope(&conn, id)?, id), owner, person)
             }
-            None => (SpeakerCell::new(None, false), true),
+            None => (SpeakerCell::new(None, false), true, None),
         };
         let work = match key {
             Some(id) => crate::db::get_setting(&conn, &format!("serve.work.{id}"))?,
@@ -75,7 +76,7 @@ impl Access {
         let caller = if api { Caller::Api(cell) } else { Caller::Mcp(cell) };
         let viewer = caller.viewer(&conn)?;
         drop(conn);
-        Ok(Access { data, key: key.map(str::to_string), viewer, work, owner, speaker })
+        Ok(Access { data, key: key.map(str::to_string), viewer, work, owner, speaker, person })
     }
 
     pub fn profile(&self) -> &str {
@@ -91,10 +92,18 @@ impl Access {
         if self.viewer.as_specter() {
             return self.viewer.session.as_deref() == Some(session);
         }
-        let speaker: Option<Option<String>> = conn.query_row("SELECT speaker FROM chat_sessions WHERE id = ?1", [session], |r| r.get(0)).ok();
-        let Some(speaker) = speaker else { return false };
+        let row: Option<(Option<String>, Option<String>)> = conn.query_row("SELECT speaker, speaker_person FROM chat_sessions WHERE id = ?1", [session], |r| Ok((r.get(0)?, r.get(1)?))).ok();
+        let Some((speaker, person)) = row else { return false };
+        if crate::collective::threads::thread_of_session(conn, session).ok().flatten().is_some_and(|t| t.direction == "in") {
+            return false;
+        }
         if self.owner || self.work.as_deref() == Some(session) || self.owned_by_key(conn, session) {
             return true;
+        }
+        if let (Some(theirs), Some(mine)) = (&person, &self.person) {
+            if theirs == mine || theirs.strip_prefix("person:") == Some(mine.as_str()) {
+                return true;
+            }
         }
         match (speaker, self.viewer.key()) {
             (Some(s), Some(key)) => crate::agent::speaker_key(&s) == key,
@@ -187,7 +196,7 @@ pub fn chats(access: &Access, args: &Value) -> Done<Value> {
     let limit = number(args, "limit").unwrap_or(PAGE).clamp(1, MAX_LIST as u64) as usize;
     let query = text(args, "query");
     let conn = access.data.conn()?;
-    let (items, total, next) = if access.owner {
+    let (items, total, next) = if access.owner && tab.is_some_and(|t| t != "in") {
         let page = chats::sessions_page_in(&conn, tab, query, offset, limit)?;
         (page.items, page.total, page.next_offset)
     } else {

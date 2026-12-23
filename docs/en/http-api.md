@@ -75,7 +75,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 - `user` and `assistant` messages form the conversation. The last message must come from the user.
 - Content may be a string or an array of parts. Text parts are joined. Image parts are base64 data URLs (`data:image/png;base64,…`) or `http://` and `https://` links, which the app downloads itself; JPEG, PNG, WebP or GIF, at most 10 per message. Audio parts (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) in wav, mp3, m4a, aac, flac, ogg, opus or webm are listened to before the clone answers: it gets what is said, by which speaker and when, and where nobody speaks. A message may be only a recording. File parts (`{"type": "file", "file": {"filename": "lease.pdf", "file_data": "data:application/pdf;base64,…"}}`, base64 with or without the data URL) carry any file, handled like a chat attachment: a document's text joins the message, an image is shown, a recording or video is listened to and anything else is kept with its name; `file_id` is not supported. A message carries at most 10 files and recordings together. Images, recordings and files sent this way are kept in the clone's archive and agent memory, tied to the person the key or the `user` field names.
 - `system`, `developer` and `tool` messages are ignored. The clone always uses its own system prompt and personality.
-- Each request is independent. Conversations held through the API are not saved in the app's chat history.
+- Each request is independent. Conversations held through the API are not saved in the app's chat history, unless the key's own **Keep conversations** switch is on (Chat settings → API & MCP → Keys, off by default): then every finished exchange (the last user message and the answer) is added to the key's work conversation. The request's `store` field never turns it on; it is ignored, as before.
 
 #### Parameters
 
@@ -89,7 +89,8 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 | `max_completion_tokens`, `max_tokens` | Caps the length of each model response, up to the app's limit of 8,192 tokens. |
 | `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2–2), `seed`, `stop` (up to 4), `logit_bias` | Passed to the model. If the model refuses one of them, the request is retried once without them. |
 | `user` | The name of the person talking. Records the clone keeps from the request belong to them, and only records that are theirs or belong to nobody in particular are visible. The name is bound to the key: the clone sees it as "name · key name #id", so the same name sent through another key, or a name the person used in the app, is a different person and its records stay closed. Without it, the name saved with the key is used (see `speaker_set` below); with neither, the request is anonymous. |
-| `tools`, `parallel_tool_calls`, `metadata`, `store` | Ignored. The clone runs its own tools inside BlackShard. |
+| `tools`, `parallel_tool_calls`, `store` | Ignored. The clone runs its own tools inside BlackShard. |
+| `metadata` | Not shown to the clone; carried unchanged to a connected [tool hook](#tool-hook) with the request's job. |
 | `n` other than 1, `logprobs`, `top_logprobs`, `response_format` other than text | Refused with `400 unsupported_parameter`. |
 
 Tools enabled or disabled under **Chat settings → Tools** apply to API requests too. A request can turn tools off, but it can never turn on a tool that is off in the app.
@@ -202,7 +203,7 @@ The clone works the same way as in the app: it searches its memory, may look at 
 | Resources | `blackshard://persona`, `blackshard://profile` | The full identity as Markdown, and basic facts as JSON. |
 | Resources | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>`, `blackshard://song/<id>` | Every file in the archive that the key's person may see, as the original file (text or base64), every piece the clone wrote, as text in its own format, every drawing it made, as PNG (base64), and every song it composed, as MP3 (base64). |
 
-Beyond these, an MCP connection gets every tool the app's chat has except `ask_user` and `stay_silent`: the shell and files (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`, `file_open`), the screen (`computer`), tasks, triggers and watches (`trigger_create` with kind `watch`, `trigger_history`), helpers (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web search and the person's own MCP servers. They work in the key's own conversation in the app, under the permission mode set in **Chat settings → Tools**; anything that needs approval waits for the person in that conversation, and they are always notified. Helpers started over MCP don't report into a chat: get their reports with `agent_wait` or `agent_status`. The engram is read-only; the other tools write only to their own records. The agent memory, photo (`search_photos`, `list_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
+Beyond these, an MCP connection gets every tool the app's chat has except `ask_user` (the clone's own questions are answered with `question_answer`), `stay_silent` included: the shell and files (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`, `file_open`), the screen (`computer`), tasks, triggers and watches (`trigger_create` with kind `watch`, `trigger_history`), helpers (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web search and the person's own MCP servers. They work in the key's own conversation in the app, under the permission mode set in **Chat settings → Tools**; anything that needs approval waits for the person in that conversation, and they are always notified. Helpers started over MCP don't report into a chat: get their reports with `agent_wait` or `agent_status`. The engram is read-only; the other tools write only to their own records. The agent memory, photo (`search_photos`, `list_photos`, `view_photos`, `see_own_face`, `see_own_body`), people (`find_people`, `read_person`), document and artifact tools follow **Chat settings → Tools**; a tool turned off there is neither listed nor callable. While People is off, the people index and the photos of people and anecdotes are closed too. The memory tools that could list other users' indices are not offered.
 
 Every tool that returns a list or search results takes `offset` and answers with `next_offset`: the clone passes it back to get the next page, until `next_offset` is empty. Nothing is out of its reach because a page ended.
 
@@ -230,6 +231,112 @@ The tab shows each example with your address and the person's name filled in.
 | `BLACKSHARD_MCP_URL` | Optional; defaults to `http://127.0.0.1:7731/mcp`. |
 
 The bridge reads JSON-RPC messages from standard input and writes the answers to standard output. BlackShard must be open and signed in. If it isn't, or the key is wrong, every request gets a clear JSON-RPC error.
+
+## Live activity, talking to the clone and state
+
+The same server shows what happens inside BlackShard while it happens, lets a client write to the clone in its own chats, and reads chats, approvals, questions and other state. MCP and the API read one internal event feed (`src-tauri/src/serve/feed.rs`), filled from the very events the app's own screens receive, so the three never tell different stories.
+
+### Who sees what
+
+A key that belongs to no one is the owner's own connection: it sees every conversation the app lists outside Obsidian Collective (own chats and the conversations the owner started with other people's Specters). A key that belongs to a person (**Belongs to**) or carries a name (`speaker_set`, `user`) sees only that person's conversations and the conversations it started itself. Conversations other people hold with your Specters (the *Incoming* tab), their questions and anything coming from Collective never appear in the feed, in lists or in hooks.
+
+### The event feed
+
+Every event is `{ "cursor", "at", "kind", "conversation", "data" }`. Kinds:
+
+| Family | Kinds |
+|---|---|
+| Chat turns | `chat.message`, `turn.started`, `tool.started`, `tool.finished`, `text.delta`, `turn.finished` |
+| Helpers | `helper.started`, `helper.step`, `helper.message` (a helper writing to the clone that started it), `helper.finished` (with the report) |
+| Triggers | `trigger.started`, `trigger.finished` (with the reply and the tools it used), `trigger.failed`, `trigger.skipped` |
+| Writing first | `proactive.started`, `proactive.step`, `proactive.check`, `proactive.finished` (what it wrote and to whom, or why it stayed silent) |
+| Background commands | `shell.started`, `shell.output` (live output), `shell.exited` |
+| Long tools | `tool.progress` (`draw`, `compose`, `listen_audio`) |
+| Approvals and questions | `approval.waiting`, `approval.decided`, `question.asked`, `question.answered`, `question.cancelled` |
+| Changes | `resource.changed` with `resource`: `chats`, `chat`, `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive`, `collective` |
+| Hooks | `hook.refused` |
+
+The feed keeps the last `feed_events` events (20,000) in memory; a cursor older than that answers `gap: true`. Long texts are cut at `feed_text_chars`; the whole message is always readable with the read endpoints.
+
+### API endpoints
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/events?after=&limit=&kinds=&conversation=&wait=` | One page of events after a cursor (`next_cursor`, `more`, `gap`); `kinds` is a comma list of kinds or families; `wait` holds the request up to that many seconds until something new arrives. |
+| `GET /v1/events/stream?after=&kinds=&conversation=` | The same as server-sent events (`id:` is the cursor, so `Last-Event-ID` resumes; `event:` is the kind). Without `after` it starts from now. |
+| `GET /v1/conversations?tab=own\|out\|all&query=&offset=&limit=` | The conversations the key may see, newest first, paged. |
+| `POST /v1/conversations` | `{ "text": "…" }`: start a new conversation and write to the clone (same answer as below). |
+| `GET /v1/conversations/{id}` | One conversation, with `running` and `readOnly`. |
+| `GET /v1/conversations/{id}/messages?after_seq=&before_seq=&limit=` | Raw messages with their blocks (tool steps, notes) and `text`, paged forward or back. |
+| `POST /v1/conversations/{id}/messages` | `{ "text", "stream", "wait", "timeout" }`: write to the clone in this conversation, as the person would in the app. It answers with the app's chosen engine (Claude, Codex, Grok or an API model), memory, history, tasks, helpers and triggers. `stream: true` streams the turn's events and ends with `event: done`; otherwise the answer comes as JSON when the turn ends (`wait: false` returns `202` at once). |
+| `GET /v1/approvals` | What waits for the person's approval. Read-only: there is no endpoint, tool or parameter that allows or denies; only the person can, in the app. |
+| `GET /v1/questions`, `POST /v1/questions/{id}/answer` | The clone's `ask_user` questions and answering them on the person's behalf: `{ "answers": [{ "choices": ["…"], "other": "…" }] }`. |
+| `GET /v1/proactive?offset=&limit=` | Writing-first settings and the last wake-ups with each step, what was written to whom, or why it stayed silent. |
+| `GET /v1/state/{kind}?offset=&limit=` | `chats`, `tasks`, `triggers` (without the webhook secret), `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive`. |
+
+Every list pages with `offset`/`next_offset` (at most `serve_page`, 200, per page; default `resource_page`, 100). Reads don't count against a key's request limit; writes do.
+
+### MCP
+
+- Tools: `events` (the feed with `after`, `kinds`, `conversation`, `wait`), `chats_list`, `chat_read`, `chat_send`, `approvals_list`, `questions_list`, `question_answer`, `proactive_status`.
+- Notifications: every visible event is pushed as `notifications/message` (logger `blackshard`, the event as `data`; `logging/setLevel` raises the floor; deltas and output are `debug`). A call that sends a `progressToken` gets `notifications/progress` for its own steps: `chat_send` and `events` with `wait`, and any tool whose work reports progress (`draw`, `compose`, `listen_audio`, background command output).
+- Resources: `blackshard://chats`, `blackshard://chat/<id>` (newest messages; `?before_seq=`, `?after_seq=`), `blackshard://tasks`, `…/triggers`, `…/artifacts`, `…/drawings`, `…/songs`, `…/archive`, `…/approvals`, `…/questions`, `…/proactive`, `…/events`, all JSON and paged with `?offset=&limit=`. `resources/list` pages through every conversation and file with `nextCursor`. `resources/subscribe` (2025 protocol) and `subscriptions/listen` with `resourceSubscriptions` and `resourcesListChanged` (2026-07-28 protocol, which has no sessions) send `notifications/resources/updated` and `notifications/resources/list_changed`.
+- Every direct tool call is a job of its own (source `mcp`) for the [tool hook](#tool-hook).
+
+Helpers can also write to the clone that started them in the middle of their work with `parent_message`: the message reaches the clone in its turn (`agent_wait` returns with it, `agent_status` shows it) or as its next wake, and it is the `helper.message` event.
+
+### Tool hook
+
+An app connected to BlackShard as an outside MCP server (for example a game world where the clone is a walking character) can follow and pace the clone's work. Turn on **Tool hook** on that server's card under **Chat settings → Tools** (off by default; the server then sees every tool's input and result). BlackShard itself, not the model, then calls five tools on that server; they are never shown to the clone:
+
+| Tool | When | Answer |
+|---|---|---|
+| `blackshard_job_starting` | A job starts: an app chat turn, a /v1 request, a wake-up, a helper, a trigger run (through its chat turn), a direct MCP call | Optional text, or `{ "note": "…" }`: shown to the clone for this job. |
+| `blackshard_tool_starting` | Before every tool, memory search included | `run`, or `{ "decision": "refuse", "reason": "…" }`. The tool waits for the answer with no time limit; stopping the job ends the wait; if the server disconnects or can't answer, the tool runs. |
+| `blackshard_approval` | An approval starts waiting and is decided | Ignored. |
+| `blackshard_tool_finished` | After every tool, also when it was refused or the job stopped during the wait | Ignored. |
+| `blackshard_job_finished` | The job ended: `ended` is `completed`, `stopped`, `error` or `step_limit`, `answer` the final answer (a helper's report) | Ignored. |
+
+Every call carries `job_id` (the same for all events of a job), `source` (`chat`, `api`, `mcp`, `wake`, `trigger`, `helper`; a turn woken by helper reports is `helper`), `owner` (`{ "kind": "key", "id", "name" }`, `{ "kind": "person", "name" }` or `{ "kind": "profile", "id" }`), `conversation`, the request's `metadata` for API jobs and, for helpers, `helper: { run_id, index, title, parent_job }`. Tool calls add `call_id`, `tool` and `input`; finished calls add `ok`, `ran`, `refused`, `stopped` and the text `result` (never images). A helper's owner is the job that started it; a trigger made through a key keeps that key. The hook server's own tools are not hooked; when the clone calls them they receive `_meta` with `blackshard/job`, `blackshard/owner` and `blackshard/helper`. Jobs coming from Obsidian Collective (incoming Specter conversations and delegated work) never call the hook. With the switch off nothing is sent and nothing behaves differently.
+
+A minimal universe in Python with the official MCP SDK:
+
+```python
+from mcp.server.fastmcp import FastMCP
+
+world = FastMCP("universe")
+
+@world.tool()
+async def blackshard_job_starting(job_id: str, source: str, owner: dict, conversation: str | None = None, **rest) -> str:
+    character.wake_up(job_id)
+    return "You are standing in the town square."
+
+@world.tool()
+async def blackshard_tool_starting(job_id: str, call_id: str, tool: str, input: dict, **rest) -> dict:
+    await character.walk_to(station_for(tool))
+    if tool == "shell_run" and character.is_asleep():
+        return {"decision": "refuse", "reason": "The character is asleep."}
+    return {"decision": "run"}
+
+@world.tool()
+async def blackshard_tool_finished(call_id: str, ok: bool, result: str = "", **rest) -> str:
+    character.finish_animation(call_id, ok)
+    return "ok"
+
+@world.tool()
+async def blackshard_approval(approval_id: str, state: str, **rest) -> str:
+    character.raise_hand(state == "waiting")
+    return "ok"
+
+@world.tool()
+async def blackshard_job_finished(job_id: str, ended: str, answer: str = "", **rest) -> str:
+    character.rest(job_id)
+    return "ok"
+
+world.run(transport="streamable-http")
+```
+
+Limits: the engines cap a single tool call at 24 hours (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok), which bounds a hold in CLI turns; API-model turns and direct MCP calls have no cap. Hook events are not stored: if BlackShard is killed or crashes during a job, the closing `tool_finished`/`job_finished` for it are not sent.
 
 ## Errors
 
@@ -261,7 +368,8 @@ Messages are written in the app's current language.
 
 ## Limits
 
-- Up to 4 requests run at the same time; others wait their turn.
+- Up to 10 chat completions run at the same time, at most 5 for one key, so one client never fills every slot; others wait their turn. A request whose tool waits for a [tool hook](#tool-hook) gives its slot back while it waits and takes one again to run the tool. Both numbers are `api_concurrent_requests` and `api_requests_per_key` in the central rules (`src-tauri/src/rules.rs`).
+- When a streaming client disconnects, the request's job stops at once, even while a tool runs or waits; a non-streaming request has no keep-alive and can't notice a dead connection until it answers, so use `stream: true` for jobs that may wait long on a hook.
 - Request bodies can be up to 64 MB.
 
 ## Security

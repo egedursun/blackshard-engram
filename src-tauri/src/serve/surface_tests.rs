@@ -783,7 +783,7 @@ mod integration {
 
         crate::agent::proactive::test_memory::ready_after(&s.profile(), 0);
         crate::agent::proactive::run(s.t.handle(), &data).await;
-        until("the wake-up is told", || universe.called(crate::tools::hook::JOB_FINISHED).into_iter().find(|j| j["source"] == "wakeup")).await;
+        until("the wake-up is told", || universe.called(crate::tools::hook::JOB_FINISHED).into_iter().find(|j| j["source"] == "wake")).await;
 
         let cell = crate::agent::SpeakerCell::bound(None, false, crate::serve::store::key_scope(&data.conn().unwrap(), &key).unwrap(), &key);
         cell.set_work(Some(crate::serve::store::work_session(&data.conn().unwrap(), &key, None, 1).unwrap()));
@@ -1007,5 +1007,51 @@ mod integration {
         let texts: Vec<String> = kept.iter().map(|m| crate::serve::surface::message_json(m)["text"].as_str().unwrap_or("").to_string()).collect();
         assert_eq!(texts, vec!["Bugün ne yaptın?".to_string(), "Merhaba, ben Elif.".to_string()], "the key's own setting keeps the exchange in its conversation");
         until("the kept exchange is in the feed", || fed(&s.profile(), Some(&work)).into_iter().find(|i| i.kind == "chat.message" && i.data["role"] == "assistant")).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_direct_mcp_call_is_its_own_job_and_collective_conversations_stay_out_of_every_surface() {
+        let s = Served::new("surface-mcp-job").await;
+        let data = s.t.data();
+        let (universe, _, _) = universe_for(&s.t).await;
+        let key = s.key_id();
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        call(&client, crate::agent::conversation::SENT, json!({}), None).await;
+        let job = until("the call's job ends", || universe.called(crate::tools::hook::JOB_FINISHED).into_iter().find(|j| j["source"] == "mcp")).await;
+        assert_eq!((job["owner"]["id"].as_str(), job["ended"].as_str()), (Some(key.as_str()), Some("completed")));
+        assert!(universe.called(crate::tools::hook::TOOL_STARTING).iter().any(|c| c["job_id"] == job["job_id"] && c["tool"] == crate::agent::conversation::SENT));
+
+        let incoming = {
+            let conn = data.conn().unwrap();
+            let incoming = crate::chat::store::create_session(&conn, "Gelen", 1).unwrap().id;
+            crate::collective::threads::add_thread(&conn, &crate::collective::threads::Thread { direction: "in".into(), peer: "q".repeat(32), conversation: "d".repeat(32), kind: "in".into(), session_id: incoming.clone(), specters: vec!["legacy".into()], created_at: 1 }).unwrap();
+            crate::testing::chat_turn(&conn, &incoming, "Merhaba Specter", "Merhaba", 2);
+            incoming
+        };
+        for tab in ["all", "in"] {
+            let listed = call(&client, crate::serve::live::CHATS, json!({ "tab": tab }), None).await;
+            assert!(!listed["conversations"].as_array().unwrap().iter().any(|c| c["id"] == incoming.as_str()), "{tab}: {listed}");
+        }
+        let read = call(&client, crate::serve::live::READ, json!({ "conversation": incoming }), None).await;
+        assert_eq!(read["error"], "not_found", "an incoming Specter conversation is never read remotely");
+        let hub = s.t.state().tools_for(&s.profile()).unwrap();
+        let question = crate::tools::question::Question { id: crate::chat::store::new_id(), session_id: incoming.clone(), questions: vec![crate::tools::question::Item { question: "Hangisi?".into(), header: None, options: vec![crate::tools::question::Choice { label: "A".into(), description: None, preview: None }, crate::tools::question::Choice { label: "B".into(), description: None, preview: None }], multi_select: false }], created_at: 1, status: "pending" };
+        let qid = question.id.clone();
+        let waiting = {
+            let hub = hub.clone();
+            let handle = s.t.handle().clone();
+            tokio::spawn(async move { hub.questions().ask(&handle, question, tokio_util::sync::CancellationToken::new()).await })
+        };
+        until("the question waits", || (!hub.questions().pending().is_empty()).then_some(())).await;
+        let listed = call(&client, crate::serve::live::QUESTIONS, json!({}), None).await;
+        assert!(listed["questions"].as_array().unwrap().is_empty(), "{listed}");
+        let refused = call(&client, crate::serve::live::ANSWER, json!({ "id": qid, "answers": [{ "choices": ["A"] }] }), None).await;
+        assert_eq!(refused["error"], "not_found");
+        let events = call(&client, crate::serve::live::EVENTS, json!({ "conversation": incoming }), None).await;
+        assert!(events["events"].as_array().unwrap().is_empty());
+        waiting.abort();
+        let closed = crate::search::photo_mcp::PhotoTools::new(Arc::new(crate::commands::chat::test_model::NoMemory)).with_caller(crate::agent::Caller::Mcp(crate::agent::SpeakerCell::new(None, false))).invoke(crate::search::photo_mcp::CLOSED_OUTSIDE, json!({})).await;
+        assert_eq!(closed.is_error, Some(true), "ListIndexTool stays closed to MCP and API callers");
+        client.cancel().await.unwrap();
     }
 }

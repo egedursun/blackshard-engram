@@ -4,7 +4,7 @@ info:
   version: "0.5.0"
   summary: Commands and events between the BlackShard interface and its Rust core.
   description: |-
-    BlackShard has no network API. Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke("<command>", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`.
+    Its React interface talks to the Rust core through Tauri IPC: every command below is invoked with `invoke("<command>", args)` from `@tauri-apps/api/core`, which Tauri carries as a POST request to `ipc://localhost/<command>` with a JSON body (or raw bytes for uploads). Argument names are camelCase. Results are JSON; failures reject with an `AppError`. Events are pushed from the core with Tauri's event system and are listed under `webhooks`. The paths tagged HTTP API are the local network server's BlackShard endpoints (each with its own `servers` entry and a bearer key), next to the OpenAI-compatible API and MCP described in docs/en/http-api.md.
 
     This file is generated from the typed client in `src/lib/api` by `npm run docs:api`. Do not edit it by hand.
   license:
@@ -72,6 +72,8 @@ tags:
     description: Acceptance of the terms of use and the privacy notice, kept per app version.
   - name: Updates
     description: "The app's own updates: the current state, checking on request, restarting into a downloaded version once no long job is running, and leaving it to install when the app closes."
+  - name: HTTP API
+    description: "The OpenAI-compatible API's BlackShard endpoints: the live event feed, talking to the clone in its chats, approvals (read-only), questions, writing first and state. Described in docs/en/http-api.md."
 paths:
   "/active_profile":
     post:
@@ -7400,6 +7402,40 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/proactive_runs":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_runs
+      summary: Proactive runs
+      x-client-method: api.proactiveRuns
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveRunPage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/proactive_save":
     post:
       tags:
@@ -8157,6 +8193,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/tools_set_hook":
+    post:
+      tags:
+        - Tools
+      operationId: tools_set_hook
+      summary: Tools set hook
+      x-client-method: api.toolsSetHook
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                on:
+                  type: boolean
+              required:
+                - id
+                - "on"
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ToolServer"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/tools_set_in_specters":
     post:
       tags:
@@ -8388,6 +8460,40 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ServeKey"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/serve_key_set_keep":
+    post:
+      tags:
+        - OpenAI-compatible API
+      operationId: serve_key_set_keep
+      summary: Serve key set keep
+      x-client-method: api.serveKeySetKeep
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                keep:
+                  type: boolean
+              required:
+                - id
+                - keep
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ServeKey"
         default:
           description: The command failed.
           content:
@@ -11598,6 +11704,492 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/v1/events":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_events
+      summary: Events after a cursor
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: next_cursor of the previous page.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Up to feed_page (500).
+          schema:
+            type: integer
+        - name: kinds
+          in: query
+          required: false
+          description: Comma list of kinds or families.
+          schema:
+            type: string
+        - name: conversation
+          in: query
+          required: false
+          description: Only this conversation.
+          schema:
+            type: string
+        - name: wait
+          in: query
+          required: false
+          description: Seconds to wait for something new.
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ events, next_cursor, more, gap }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/events/stream":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_events_stream
+      summary: Events as server-sent events
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: "Start after this cursor; without it, from now."
+          schema:
+            type: string
+        - name: kinds
+          in: query
+          required: false
+          description: Comma list of kinds or families.
+          schema:
+            type: string
+        - name: conversation
+          in: query
+          required: false
+          description: Only this conversation.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "text/event-stream; id is the cursor, event the kind."
+  "/v1/conversations":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_conversations
+      summary: Conversations this key may see
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: tab
+          in: query
+          required: false
+          description: own, out or all.
+          schema:
+            type: string
+        - name: query
+          in: query
+          required: false
+          description: Words to look for.
+          schema:
+            type: string
+        - name: offset
+          in: query
+          required: false
+          description: Where the page starts.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: How many items, up to serve_page (200).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ conversations, total, next_offset }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+    post:
+      tags:
+        - HTTP API
+      operationId: http_conversation_start
+      summary: Start a conversation and write to the clone
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+                stream:
+                  type: boolean
+                  description: "Stream the turn's events as server-sent events, ending with event: done."
+                wait:
+                  type: boolean
+                  description: "Default true: answer when the turn ends; false returns 202 at once."
+                timeout:
+                  type: integer
+                  description: Seconds to wait, up to serve_wait_seconds (600).
+      responses:
+        "200":
+          description: "{ conversation, user_message, assistant_message_id, reply, done }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/conversations/{id}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_conversation
+      summary: One conversation
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The conversation with running and readOnly.
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/conversations/{id}/messages":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_messages
+      summary: Raw messages, paged
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: after_seq
+          in: query
+          required: false
+          description: Oldest first after this seq.
+          schema:
+            type: integer
+        - name: before_seq
+          in: query
+          required: false
+          description: Newest first before this seq.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: Up to serve_page (200).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ conversation, messages, more, next_after_seq | next_before_seq }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+    post:
+      tags:
+        - HTTP API
+      operationId: http_message_send
+      summary: Write to the clone in this conversation
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+                stream:
+                  type: boolean
+                  description: "Stream the turn's events as server-sent events, ending with event: done."
+                wait:
+                  type: boolean
+                  description: "Default true: answer when the turn ends; false returns 202 at once."
+                timeout:
+                  type: integer
+                  description: Seconds to wait, up to serve_wait_seconds (600).
+      responses:
+        "200":
+          description: "{ conversation, user_message, assistant_message_id, reply, done }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/approvals":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_approvals
+      summary: "What waits for the person's approval (read-only)"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          description: Where the page starts.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: How many items, up to serve_page (200).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ approvals, next_offset, note }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/questions":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_questions
+      summary: "The clone's questions waiting for an answer"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          description: Where the page starts.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: How many items, up to serve_page (200).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ questions, next_offset }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/questions/{id}/answer":
+    post:
+      tags:
+        - HTTP API
+      operationId: http_question_answer
+      summary: "Answer a question on the person's behalf"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                answers:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      choices:
+                        type: array
+                        items:
+                          type: string
+                      other:
+                        type: string
+      responses:
+        "200":
+          description: "{ answered, question, conversation }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/proactive":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_proactive
+      summary: "Writing first: settings and the last wake-ups"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          description: Where the page starts.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: How many items, up to serve_page (200).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ settings, running, wakeups, total, next_offset }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
+  "/v1/state/{kind}":
+    get:
+      tags:
+        - HTTP API
+      operationId: http_state
+      summary: "A list of state: chats, tasks, triggers, artifacts, drawings, songs, archive, approvals, questions, proactive"
+      servers:
+        - url: "http://127.0.0.1:7731"
+          description: "The profile's local API & MCP server (Chat settings → API & MCP)"
+      security:
+        - bearer: []
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: offset
+          in: query
+          required: false
+          description: Where the page starts.
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: How many items, up to serve_page (200).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "{ kind, items, total, next_offset }"
+          content:
+            "application/json":
+              schema:
+                type: object
+        "401":
+          description: Missing, wrong or expired key.
+        "404":
+          description: Not found, or not visible to this key.
 webhooks:
   "account://signed-in":
     post:
@@ -12243,6 +12835,21 @@ webhooks:
           "application/json":
             schema:
               type: "null"
+      responses:
+        "200":
+          description: Events need no response.
+  "proactive://run":
+    post:
+      tags:
+        - Automation
+      operationId: event_proactive_run
+      summary: Proactive run
+      x-client-method: api.onProactiveRun
+      requestBody:
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ProactiveRun"
       responses:
         "200":
           description: Events need no response.
@@ -13862,6 +14469,10 @@ components:
                       type: string
                     state:
                       type: string
+                    cause:
+                      type:
+                        - string
+                        - "null"
                   required:
                     - kind
                     - peer
@@ -17427,6 +18038,49 @@ components:
         - text
         - custom
         - template
+    ProactiveCheck:
+      type: object
+      properties:
+        person:
+          type:
+            - string
+            - "null"
+        sessionId:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+          enum:
+            - running
+            - error
+            - spoke
+            - silent
+            - busy
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProactiveStep"
+        text:
+          type:
+            - string
+            - "null"
+        reason:
+          type:
+            - string
+            - "null"
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - person
+        - sessionId
+        - status
+        - blocks
+        - text
+        - reason
+        - error
     ProactiveConversation:
       type: object
       properties:
@@ -17462,6 +18116,56 @@ components:
         - items
         - total
         - nextOffset
+    ProactiveRun:
+      type: object
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: number
+        finishedAt:
+          type:
+            - number
+            - "null"
+        status:
+          type: string
+          enum:
+            - running
+            - error
+            - spoke
+            - silent
+        error:
+          type:
+            - string
+            - "null"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProactiveCheck"
+      required:
+        - id
+        - startedAt
+        - finishedAt
+        - status
+        - error
+        - checks
+    ProactiveRunPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProactiveRun"
+        total:
+          type: number
+        nextOffset:
+          type:
+            - number
+            - "null"
+      required:
+        - items
+        - total
+        - nextOffset
     ProactiveSettings:
       type: object
       properties:
@@ -17487,6 +18191,32 @@ components:
         - unit
         - quietFrom
         - quietTo
+    ProactiveStep:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - text
+            - note
+            - tool
+        id:
+          type: string
+        name:
+          type: string
+        input: {}
+        status:
+          type: string
+          enum:
+            - done
+            - running
+            - error
+        result:
+          type: string
+        text:
+          type: string
+      required:
+        - type
     ProactiveView:
       type: object
       properties:
@@ -18039,6 +18769,8 @@ components:
           type:
             - string
             - "null"
+        keep:
+          type: boolean
         rateLimit:
           type:
             - number
@@ -18055,6 +18787,7 @@ components:
         - lastUsedAt
         - speaker
         - personId
+        - keep
         - rateLimit
         - expiresAt
     ServeKeyLimits:
@@ -18891,6 +19624,8 @@ components:
           type: boolean
         inSpecters:
           type: boolean
+        hook:
+          type: boolean
         specterOff:
           type: boolean
         specterReason:
@@ -18918,6 +19653,7 @@ components:
         - tools
         - signedIn
         - inSpecters
+        - hook
         - specterOff
     ToolServerInput:
       type: object
@@ -19558,3 +20294,8 @@ components:
         - sourceKind
         - sourceFormat
         - links
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: "A key created under Chat settings → API & MCP (bsk_…)."

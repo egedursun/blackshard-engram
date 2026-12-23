@@ -166,7 +166,7 @@ fn context(data: &UserData, caller: &Caller) -> Option<Arc<Job>> {
     };
     let source = match caller {
         Caller::Chat(_) => "chat",
-        Caller::Agent(_, lane) if lane == crate::agent::conversation::REACH_LANE => "wakeup",
+        Caller::Agent(_, lane) if lane == crate::agent::conversation::REACH_LANE => "wake",
         Caller::Agent(..) => "helper",
         Caller::Api(_) => "api",
         Caller::Mcp(_) => "mcp",

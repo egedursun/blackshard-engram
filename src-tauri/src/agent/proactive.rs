@@ -804,7 +804,7 @@ async fn check_inner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>
     let workdir = crate::chat::turn_dir(data);
     let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));
     let when = Local::now().format("%A %Y-%m-%d %H:%M").to_string();
-    let begin = crate::tools::hook::Begin { scope: format!("agent:{session}:{LANE}"), source: "wakeup", key: None, conversation: Some(&session), metadata: None, helper: None, owner: None, run: None };
+    let begin = crate::tools::hook::Begin { scope: format!("agent:{session}:{LANE}"), source: "wake", key: None, conversation: Some(&session), metadata: None, helper: None, owner: None, run: None };
     let (hook_note, job) = crate::tools::hook::begin(data, begin).await;
     let mut reminder = crate::chat::hidden_note("", &super::inner::tail(inner), &style);
     if let Some(note) = &hook_note {

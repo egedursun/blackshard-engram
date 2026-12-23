@@ -75,7 +75,7 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 - `user` ve `assistant` mesajları konuşmayı oluşturur. Son mesaj kullanıcıdan gelmelidir.
 - İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) ya da uygulamanın kendisinin indirdiği `http://` ve `https://` bağlantıları olabilir; JPEG, PNG, WebP ya da GIF biçiminde, mesaj başına en fazla 10 tane. Ses parçaları (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) wav, mp3, m4a, aac, flac, ogg, opus ya da webm biçiminde olabilir ve klon cevap vermeden önce dinlenir: ne söylendiğini, hangi konuşmacının ne zaman söylediğini ve kimsenin konuşmadığı yerleri öğrenir. Bir mesaj yalnızca bir kayıttan da oluşabilir. Dosya parçaları (`{"type": "file", "file": {"filename": "kira.pdf", "file_data": "data:application/pdf;base64,…"}}`; base64, veri adresiyle ya da onsuz) her dosyayı taşır ve sohbet eki gibi işlenir: belgenin metni mesaja girer, görsel gösterilir, ses kaydı ya da video dinlenir, diğerleri adıyla saklanır; `file_id` desteklenmez. Bir mesajda dosya ve ses kaydı birlikte en fazla 10 tane olabilir. Bu yolla gönderilen görseller, kayıtlar ve dosyalar, anahtarın ya da `user` alanının adlandırdığı kişiye bağlı olarak klonun arşivinde ve ajan hafızasında saklanır.
 - `system`, `developer` ve `tool` mesajları yok sayılır. İkiz her zaman kendi sistem promptunu ve kişiliğini kullanır.
-- Her istek bağımsızdır. API üzerinden yapılan konuşmalar uygulamanın sohbet geçmişine kaydedilmez.
+- Her istek bağımsızdır. API üzerinden yapılan konuşmalar, anahtarın kendi **Sohbetleri sakla** anahtarı açık değilse (Sohbet ayarları → API ve MCP → Anahtarlar, varsayılan olarak kapalı) uygulamanın sohbet geçmişine kaydedilmez; açıksa biten her alışveriş (son kullanıcı mesajı ve cevap) anahtarın çalışma konuşmasına eklenir. İsteğin `store` alanı bunu hiçbir zaman açmaz; önceden olduğu gibi yok sayılır.
 
 #### Parametreler
 
@@ -89,7 +89,8 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 | `max_completion_tokens`, `max_tokens` | Her model cevabının uzunluğunu, uygulamanın 8.192 belirteçlik sınırına kadar kısıtlar. |
 | `temperature` (0–2), `top_p` (0–1), `presence_penalty` ve `frequency_penalty` (−2–2), `seed`, `stop` (en fazla 4), `logit_bias` | Modele iletilir. Model bunlardan birini reddederse istek bunlar olmadan bir kez daha denenir. |
 | `user` | Konuşan kişinin adı. İkizin istekte tuttuğu kayıtlar ona ait olur; yalnızca ona ait ya da belirli birine ait olmayan kayıtlar görünür. Ad anahtara bağlıdır: ikiz onu "ad · anahtar adı #kimlik" olarak görür; aynı adın başka bir anahtarla gönderilmesi ya da kişinin uygulamada kullandığı ad başka bir kişi sayılır ve kayıtları kapalı kalır. Verilmezse anahtarla birlikte saklanan ad kullanılır (aşağıdaki `speaker_set`); ikisi de yoksa istek anonimdir. |
-| `tools`, `parallel_tool_calls`, `metadata`, `store` | Yok sayılır. İkiz kendi araçlarını BlackShard'ın içinde çalıştırır. |
+| `tools`, `parallel_tool_calls`, `store` | Yok sayılır. İkiz kendi araçlarını BlackShard'ın içinde çalıştırır. |
+| `metadata` | İkize gösterilmez; bağlı bir [araç kancasına](#araç-kancası) isteğin işiyle birlikte olduğu gibi taşınır. |
 | 1'den farklı `n`, `logprobs`, `top_logprobs`, metin dışı `response_format` | `400 unsupported_parameter` hatasıyla reddedilir. |
 
 **Sohbet ayarları → Araçlar** bölümünde açtığın ya da kapattığın araçlar API istekleri için de geçerlidir. Bir istek araçları kapatabilir, ama uygulamada kapalı olan bir aracı asla açamaz.
@@ -202,7 +203,7 @@ Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden
 | Kaynaklar | `blackshard://persona`, `blackshard://profile` | Markdown olarak tam kimlik ve JSON olarak temel bilgiler. |
 | Kaynaklar | `blackshard://archive/<id>`, `blackshard://artifact/<id>`, `blackshard://drawing/<id>`, `blackshard://song/<id>` | Anahtarın kişisinin görebildiği arşivdeki her dosya özgün hâliyle (metin ya da base64), ikizin yazdığı her parça kendi biçiminde metin olarak, yaptığı her çizim PNG (base64) olarak ve bestelediği her şarkı MP3 (base64) olarak. |
 
-Bunların ötesinde bir MCP bağlantısı, `ask_user` ve `stay_silent` dışında uygulama sohbetinin bütün araçlarını alır: kabuk ve dosyalar (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`, `file_open`), ekran (`computer`), görevler, tetikleyiciler ve izlemeler (`watch` türünde `trigger_create`, `trigger_history`), yardımcılar (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web araması ve kişinin kendi MCP sunucuları. Bunlar uygulamada anahtarın kendi konuşmasında, **Sohbet ayarları → Araçlar**'daki izin moduyla çalışır; onay gereken her şey o konuşmada kişiyi bekler ve kişiye her zaman bildirim gider. MCP üzerinden başlatılan yardımcılar bir sohbete rapor vermez: raporlarını `agent_wait` ya da `agent_status` ile al. Engram yalnızca okunur; diğer araçlar yalnızca kendi kayıtlarına yazar. Ajan hafızası, fotoğraf (`search_photos`, `list_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
+Bunların ötesinde bir MCP bağlantısı, `ask_user` dışında (klonun kendi soruları `question_answer` ile cevaplanır), `stay_silent` dahil uygulama sohbetinin bütün araçlarını alır: kabuk ve dosyalar (`shell_run`, `file_view`, `file_create`, `file_str_replace`, `file_insert`, `file_move`, `file_delete`, `file_open`), ekran (`computer`), görevler, tetikleyiciler ve izlemeler (`watch` türünde `trigger_create`, `trigger_history`), yardımcılar (`agent_run`, `agent_wait`, `agent_stop`, `agent_list`, `agent_status`, `agent_message`), `listen_audio`, `artifact_export`, `reach_out`, `reach_out_list`, `proactive_update`, web araması ve kişinin kendi MCP sunucuları. Bunlar uygulamada anahtarın kendi konuşmasında, **Sohbet ayarları → Araçlar**'daki izin moduyla çalışır; onay gereken her şey o konuşmada kişiyi bekler ve kişiye her zaman bildirim gider. MCP üzerinden başlatılan yardımcılar bir sohbete rapor vermez: raporlarını `agent_wait` ya da `agent_status` ile al. Engram yalnızca okunur; diğer araçlar yalnızca kendi kayıtlarına yazar. Ajan hafızası, fotoğraf (`search_photos`, `list_photos`, `view_photos`, `see_own_face`, `see_own_body`), kişiler (`find_people`, `read_person`), belge ve yapıt araçları **Sohbet ayarları → Araçlar** bölümüne uyar; orada kapatılan bir araç ne listelenir ne de çağrılabilir. Kişiler kapalıyken kişiler dizini ile kişi ve anekdot fotoğrafları da kapanır. Diğer kullanıcıların dizinlerini listeleyebilecek hafıza araçları sunulmaz.
 
 Liste ya da arama sonucu döndüren her araç `offset` alır ve `next_offset` ile cevap verir: ikiz bir sonraki sayfayı almak için onu geri verir, `next_offset` boşalana kadar. Bir sayfanın bitmesi yüzünden hiçbir şey ikizin erişiminin dışında kalmaz.
 
@@ -230,6 +231,112 @@ Sekme her örneği senin adresinle ve kişinin adıyla doldurulmuş olarak göst
 | `BLACKSHARD_MCP_URL` | İsteğe bağlı; varsayılanı `http://127.0.0.1:7731/mcp`. |
 
 Köprü JSON-RPC mesajlarını standart girdiden okur ve cevapları standart çıktıya yazar. BlackShard açık ve oturum açık olmalıdır. Değilse ya da anahtar yanlışsa her istek açık bir JSON-RPC hatası alır.
+
+## Canlı etkinlik, klonla konuşmak ve durum
+
+Aynı sunucu, BlackShard'ın içinde olanları olurken gösterir, bir istemcinin klona kendi sohbetlerinde yazmasını sağlar ve sohbetleri, onayları, soruları ve diğer durumu okur. MCP ve API tek bir iç olay akışını okur (`src-tauri/src/serve/feed.rs`); bu akış, uygulamanın kendi ekranlarına giden olayların ta kendisinden beslenir, bu yüzden üçü hiçbir zaman farklı şey anlatmaz.
+
+### Kim neyi görür
+
+Kimseye ait olmayan bir anahtar sahibin kendi bağlantısıdır: uygulamanın Obsidian Collective dışında listelediği her konuşmayı görür (kendi sohbetleri ve sahibin başkalarının Specter'larıyla başlattığı konuşmalar). Bir kişiye ait olan (**Kime ait**) ya da bir ad taşıyan (`speaker_set`, `user`) anahtar yalnızca o kişinin konuşmalarını ve kendi başlattığı konuşmaları görür. Başkalarının Specter'larınla yaptığı konuşmalar (*Gelen* sekmesi), onların soruları ve Collective'den gelen hiçbir şey akışta, listelerde ya da kancalarda görünmez.
+
+### Olay akışı
+
+Her olay `{ "cursor", "at", "kind", "conversation", "data" }` biçimindedir. Türler:
+
+| Aile | Türler |
+|---|---|
+| Sohbet turları | `chat.message`, `turn.started`, `tool.started`, `tool.finished`, `text.delta`, `turn.finished` |
+| Yardımcılar | `helper.started`, `helper.step`, `helper.message` (bir yardımcının onu başlatan klona yazması), `helper.finished` (raporuyla) |
+| Tetikleyiciler | `trigger.started`, `trigger.finished` (cevabı ve kullandığı araçlarla), `trigger.failed`, `trigger.skipped` |
+| Önce yazma | `proactive.started`, `proactive.step`, `proactive.check`, `proactive.finished` (kime ne yazdığı ya da neden sessiz kaldığı) |
+| Arka plan komutları | `shell.started`, `shell.output` (canlı çıktı), `shell.exited` |
+| Uzun araçlar | `tool.progress` (`draw`, `compose`, `listen_audio`) |
+| Onaylar ve sorular | `approval.waiting`, `approval.decided`, `question.asked`, `question.answered`, `question.cancelled` |
+| Değişiklikler | `resource` alanıyla `resource.changed`: `chats`, `chat`, `tasks`, `triggers`, `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive`, `collective` |
+| Kancalar | `hook.refused` |
+
+Akış son `feed_events` olayı (20.000) bellekte tutar; bundan eski bir imleç `gap: true` döndürür. Uzun metinler `feed_text_chars`'ta kesilir; mesajın tamamı okuma uç noktalarıyla her zaman okunabilir.
+
+### API uç noktaları
+
+| Uç nokta | Ne yapar |
+|---|---|
+| `GET /v1/events?after=&limit=&kinds=&conversation=&wait=` | Bir imleçten sonraki olayların bir sayfası (`next_cursor`, `more`, `gap`); `kinds` virgülle ayrılmış türler ya da ailelerdir; `wait`, yeni bir şey gelene kadar isteği en fazla o kadar saniye bekletir. |
+| `GET /v1/events/stream?after=&kinds=&conversation=` | Aynısı, sunucu gönderimli olaylar olarak (`id:` imleçtir, bu yüzden `Last-Event-ID` kaldığı yerden sürdürür; `event:` türdür). `after` olmadan şimdiden başlar. |
+| `GET /v1/conversations?tab=own\|out\|all&query=&offset=&limit=` | Anahtarın görebileceği konuşmalar, en yeniden başlayarak, sayfalı. |
+| `POST /v1/conversations` | `{ "text": "…" }`: yeni bir konuşma başlat ve klona yaz (cevap aşağıdakiyle aynı). |
+| `GET /v1/conversations/{id}` | Bir konuşma, `running` ve `readOnly` ile. |
+| `GET /v1/conversations/{id}/messages?after_seq=&before_seq=&limit=` | Blokları (araç adımları, notlar) ve `text` ile ham mesajlar, ileri ya da geri sayfalı. |
+| `POST /v1/conversations/{id}/messages` | `{ "text", "stream", "wait", "timeout" }`: bu konuşmada klona, kişinin uygulamada yazacağı gibi yaz. Uygulamada seçili motorla (Claude, Codex, Grok ya da bir API modeli), hafızasıyla, geçmişiyle, görevleri, yardımcıları ve tetikleyicileriyle cevap verir. `stream: true` turun olaylarını akıtır ve `event: done` ile biter; yoksa cevap tur bitince JSON olarak gelir (`wait: false` hemen `202` döndürür). |
+| `GET /v1/approvals` | Kişinin onayını bekleyenler. Yalnızca okunur: izin veren ya da reddeden hiçbir uç nokta, araç ya da parametre yoktur; bunu yalnızca kişi, uygulamada yapabilir. |
+| `GET /v1/questions`, `POST /v1/questions/{id}/answer` | Klonun `ask_user` soruları ve kişi adına cevaplamak: `{ "answers": [{ "choices": ["…"], "other": "…" }] }`. |
+| `GET /v1/proactive?offset=&limit=` | Önce yazma ayarları ve son uyanışlar: her adımı, kime ne yazıldığı ya da neden sessiz kalındığı. |
+| `GET /v1/state/{kind}?offset=&limit=` | `chats`, `tasks`, `triggers` (web adresi sırrı olmadan), `artifacts`, `drawings`, `songs`, `archive`, `approvals`, `questions`, `proactive`. |
+
+Her liste `offset`/`next_offset` ile sayfalanır (sayfada en fazla `serve_page`, 200; varsayılan `resource_page`, 100). Okumalar anahtarın istek sınırına sayılmaz; yazmalar sayılır.
+
+### MCP
+
+- Araçlar: `events` (`after`, `kinds`, `conversation`, `wait` ile akış), `chats_list`, `chat_read`, `chat_send`, `approvals_list`, `questions_list`, `question_answer`, `proactive_status`.
+- Bildirimler: görünen her olay `notifications/message` olarak itilir (logger `blackshard`, olay `data` olarak; `logging/setLevel` alt sınırı yükseltir; parçalar ve çıktı `debug` düzeyindedir). `progressToken` gönderen bir çağrı kendi adımları için `notifications/progress` alır: `wait` ile `chat_send` ve `events`, işi ilerleme bildiren her araç (`draw`, `compose`, `listen_audio`, arka plan komut çıktısı).
+- Kaynaklar: `blackshard://chats`, `blackshard://chat/<id>` (en yeni mesajlar; `?before_seq=`, `?after_seq=`), `blackshard://tasks`, `…/triggers`, `…/artifacts`, `…/drawings`, `…/songs`, `…/archive`, `…/approvals`, `…/questions`, `…/proactive`, `…/events`; hepsi JSON ve `?offset=&limit=` ile sayfalı. `resources/list` her konuşmayı ve dosyayı `nextCursor` ile sayfalar. `resources/subscribe` (2025 protokolü) ve `resourceSubscriptions` ile `resourcesListChanged` içeren `subscriptions/listen` (oturumu olmayan 2026-07-28 protokolü) `notifications/resources/updated` ve `notifications/resources/list_changed` gönderir.
+- Her doğrudan araç çağrısı [araç kancası](#araç-kancası) için kendi başına bir iştir (kaynak `mcp`).
+
+Yardımcılar da işlerinin ortasında onları başlatan klona `parent_message` ile yazabilir: mesaj klona kendi turunda (`agent_wait` onunla döner, `agent_status` gösterir) ya da bir sonraki uyanışı olarak ulaşır ve `helper.message` olayıdır.
+
+### Araç kancası
+
+BlackShard'a dış MCP sunucusu olarak bağlanan bir uygulama (örneğin klonun yürüyen bir karakter olduğu bir oyun dünyası) klonun işini izleyebilir ve hızını ayarlayabilir. **Sohbet ayarları → Araçlar**'da o sunucunun kartında **Araç kancası**'nı aç (varsayılan olarak kapalı; sunucu bundan sonra her aracın girdisini ve sonucunu görür). Bundan sonra model değil, BlackShard'ın kendisi o sunucuda beş araç çağırır; bunlar klona hiçbir zaman gösterilmez:
+
+| Araç | Ne zaman | Cevap |
+|---|---|---|
+| `blackshard_job_starting` | Bir iş başlar: uygulamada bir sohbet turu, bir /v1 isteği, bir uyanış, bir yardımcı, bir tetikleyici çalışması (sohbet turu üzerinden), doğrudan bir MCP çağrısı | İsteğe bağlı metin ya da `{ "note": "…" }`: bu iş için klona gösterilir. |
+| `blackshard_tool_starting` | Her araçtan önce, hafıza araması dahil | `run` ya da `{ "decision": "refuse", "reason": "…" }`. Araç cevabı süre sınırı olmadan bekler; işi durdurmak beklemeyi bitirir; sunucu koparsa ya da cevap veremezse araç çalışır. |
+| `blackshard_approval` | Bir onay beklemeye başladığında ve karara bağlandığında | Yok sayılır. |
+| `blackshard_tool_finished` | Her araçtan sonra, reddedildiğinde ya da iş bekleme sırasında durdurulduğunda da | Yok sayılır. |
+| `blackshard_job_finished` | İş bitti: `ended` `completed`, `stopped`, `error` ya da `step_limit`, `answer` son cevap (yardımcıda raporu) | Yok sayılır. |
+
+Her çağrı `job_id` (bir işin bütün olaylarında aynı), `source` (`chat`, `api`, `mcp`, `wake`, `trigger`, `helper`; yardımcı raporlarıyla uyanan bir tur `helper`'dır), `owner` (`{ "kind": "key", "id", "name" }`, `{ "kind": "person", "name" }` ya da `{ "kind": "profile", "id" }`), `conversation`, API işlerinde isteğin `metadata` alanı ve yardımcılarda `helper: { run_id, index, title, parent_job }` taşır. Araç çağrılarına `call_id`, `tool` ve `input` eklenir; bitenlere `ok`, `ran`, `refused`, `stopped` ve metin olarak `result` (hiçbir zaman görsel değil). Bir yardımcının sahibi onu başlatan iştir; bir anahtarla kurulan tetikleyici o anahtarı tutar. Kanca sunucusunun kendi araçları kancalanmaz; klon onları çağırdığında `blackshard/job`, `blackshard/owner` ve `blackshard/helper` içeren `_meta` alırlar. Obsidian Collective'den gelen işler (gelen Specter konuşmaları ve devredilen işler) kancayı hiçbir zaman çağırmaz. Anahtar kapalıyken hiçbir şey gönderilmez ve hiçbir şey farklı davranmaz.
+
+Resmi MCP SDK'sıyla Python'da en küçük bir evren:
+
+```python
+from mcp.server.fastmcp import FastMCP
+
+world = FastMCP("universe")
+
+@world.tool()
+async def blackshard_job_starting(job_id: str, source: str, owner: dict, conversation: str | None = None, **rest) -> str:
+    character.wake_up(job_id)
+    return "Kasaba meydanında duruyorsun."
+
+@world.tool()
+async def blackshard_tool_starting(job_id: str, call_id: str, tool: str, input: dict, **rest) -> dict:
+    await character.walk_to(station_for(tool))
+    if tool == "shell_run" and character.is_asleep():
+        return {"decision": "refuse", "reason": "Karakter uyuyor."}
+    return {"decision": "run"}
+
+@world.tool()
+async def blackshard_tool_finished(call_id: str, ok: bool, result: str = "", **rest) -> str:
+    character.finish_animation(call_id, ok)
+    return "ok"
+
+@world.tool()
+async def blackshard_approval(approval_id: str, state: str, **rest) -> str:
+    character.raise_hand(state == "waiting")
+    return "ok"
+
+@world.tool()
+async def blackshard_job_finished(job_id: str, ended: str, answer: str = "", **rest) -> str:
+    character.rest(job_id)
+    return "ok"
+
+world.run(transport="streamable-http")
+```
+
+Sınırlar: motorlar tek bir araç çağrısını 24 saatle sınırlar (Claude `MCP_TOOL_TIMEOUT`, Codex `tool_timeout_sec`, Grok); bu, CLI turlarında bir beklemeyi sınırlar; API modeli turlarında ve doğrudan MCP çağrılarında sınır yoktur. Kanca olayları saklanmaz: BlackShard bir iş sırasında zorla kapatılır ya da çökerse, o işin kapanış `tool_finished`/`job_finished` çağrıları gönderilmez.
 
 ## Hatalar
 
@@ -261,7 +368,8 @@ Mesajlar uygulamanın o anki dilinde yazılır.
 
 ## Sınırlar
 
-- Aynı anda en fazla 4 istek çalışır; diğerleri sırasını bekler.
+- Aynı anda en fazla 10 sohbet tamamlama isteği çalışır, bir anahtar için en fazla 5; böylece tek bir istemci bütün yerleri dolduramaz; diğerleri sırasını bekler. Aracı bir [araç kancasını](#araç-kancası) bekleyen istek beklerken yerini bırakır ve aracı çalıştırmak için yeniden alır. İki sayı da merkezi kurallardaki `api_concurrent_requests` ve `api_requests_per_key`'dir (`src-tauri/src/rules.rs`).
+- Akışlı bir istemcinin bağlantısı koptuğunda, bir araç çalışırken ya da beklerken bile isteğin işi hemen durur; akışsız bir istekte canlı tutma yoktur ve ölü bir bağlantıyı cevap verene kadar fark edemez; bu yüzden bir kancada uzun bekleyebilecek işler için `stream: true` kullan.
 - İstek gövdesi en fazla 64 MB olabilir.
 
 ## Güvenlik

@@ -847,7 +847,11 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         }
         let mut forgotten: Vec<(String, String)> = Vec::new();
         let asked_origin: Option<String> = ctx.data.conn().ok().and_then(|c| c.query_row("SELECT CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.kind') END FROM chat_messages WHERE session_id = ?1 AND role = 'user' AND seq < ?2 ORDER BY seq DESC LIMIT 1", rusqlite::params![session, assistant.seq], |r| r.get(0)).ok().flatten());
-        let begin = crate::tools::hook::Begin { scope: format!("chat:{session}"), source: if asked_origin.as_deref() == Some("trigger") { "trigger" } else { "chat" }, key: None, conversation: Some(&session), metadata: None, helper: None, owner: None, run: None };
+        let begin = crate::tools::hook::Begin { scope: format!("chat:{session}"), source: match asked_origin.as_deref() {
+            Some("trigger") => "trigger",
+            Some("helpers") => "helper",
+            _ => "chat",
+        }, key: None, conversation: Some(&session), metadata: None, helper: None, owner: None, run: None };
         let (hook_note, job) = crate::tools::hook::begin(&ctx.data, begin).await;
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
@@ -928,6 +932,7 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
         if let Some(job) = job {
             job.end(&reply, crate::tools::hook::ending(&outcome, ctx.settings.max_turns));
+            token.cancel();
         }
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::outgoing::after_reply_turn(&ctx.app, &ctx.data, &session, status, &reply);
