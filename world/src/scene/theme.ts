@@ -152,7 +152,7 @@ export const FLOORS: Record<string, string> = {
   salon: "#c9b59b",
   yatak: "#bfb0bc",
   banyo: "#a2bec3",
-  spor: "#b6bf8e",
+  spor: "#a6bcaa",
   gorusme: "#b3b2bd",
   lab: "#a1c1bc",
   koridor: "#a9b0bc",
