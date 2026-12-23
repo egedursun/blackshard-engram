@@ -1683,6 +1683,22 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX idx_agent_proactive_runs_started ON agent_proactive_runs(started_at);
     ",
 ),
+(
+    58,
+    "
+    ALTER TABLE agent_helper_runs ADD COLUMN key_id TEXT;
+    ALTER TABLE agent_helper_runs ADD COLUMN origin_source TEXT;
+    ALTER TABLE agent_helper_runs ADD COLUMN parent_job TEXT;
+    ALTER TABLE agent_helper_runs ADD COLUMN origin_metadata TEXT;
+    ALTER TABLE agent_tasks ADD COLUMN key_id TEXT;
+    ALTER TABLE agent_tasks ADD COLUMN origin_source TEXT;
+    ALTER TABLE agent_tasks ADD COLUMN parent_job TEXT;
+    ALTER TABLE agent_tasks ADD COLUMN origin_metadata TEXT;
+    ALTER TABLE agent_triggers ADD COLUMN origin_source TEXT;
+    ALTER TABLE agent_triggers ADD COLUMN parent_job TEXT;
+    ALTER TABLE agent_triggers ADD COLUMN origin_metadata TEXT;
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

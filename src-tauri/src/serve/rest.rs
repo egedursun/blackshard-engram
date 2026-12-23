@@ -170,7 +170,7 @@ async fn send<R: tauri::Runtime>(ctx: Ctx<R>, headers: HeaderMap, conversation: 
     let streamed = body.get("stream").and_then(Value::as_bool).unwrap_or(false);
     let wait = body.get("wait").and_then(Value::as_bool).unwrap_or(true);
     let timeout = Duration::from_secs(body.get("timeout").and_then(Value::as_u64).unwrap_or(surface::MAX_WAIT).clamp(1, surface::MAX_WAIT));
-    let activity = Activity::begin(&ctx.stats, &ctx.app);
+    let activity = Activity::begin(&ctx.stats, &ctx.app, &ctx.owner);
     let mut rx = super::feed::of(access.profile()).subscribe();
     let sent = match surface::send(&ctx.app, &access, conversation.as_deref(), &text).await {
         Ok(s) => s,

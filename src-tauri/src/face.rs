@@ -305,7 +305,7 @@ pub fn status<R: Runtime>(app: &AppHandle<R>, models_dir: &Path, installing: boo
 }
 
 fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64, detail: Option<String>) {
-    crate::alerts::emit_all(app, 
+    crate::alerts::emit_global(app,
         INSTALL_EVENT,
         InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total, detail },
     );

@@ -326,7 +326,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let ours = spec.options.max_output_tokens.is_none_or(|m| m > MAX_OUTPUT_TOKENS);
     loop {
         if steps >= spec.max_turns {
-            outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns));
+            outcome.step_limit(spec.max_turns);
             break;
         }
         steps += 1;
@@ -347,7 +347,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         }
         let request = client.post(format!("{}/v1/chat/completions", spec.endpoint.base)).header("x-bf-vk", spec.endpoint.vk.as_str()).json(&body).send();
         let response = tokio::select! {
-            _ = cancel.cancelled() => { outcome.stopped = true; break; }
+            _ = cancel.cancelled() => { outcome.stop(); break; }
             r = request => r,
         };
         let failed = match response {
@@ -371,7 +371,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 log_failure(&spec.model, status, retries, &message);
                 if status.is_none_or(transient) && retries < RETRY_WAITS.len() {
                     if !pause(&cancel, retries, &mut on_event).await {
-                        outcome.stopped = true;
+                        outcome.stop();
                         break;
                     }
                     retries += 1;
@@ -389,7 +389,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let mut step = Step { text: String::new(), calls: HashMap::new(), error: None, retryable: false, finished: false, cut: false, reason: String::new(), input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
         'read: loop {
             let chunk = tokio::select! {
-                _ = cancel.cancelled() => { outcome.stopped = true; break 'read; }
+                _ = cancel.cancelled() => { outcome.stop(); break 'read; }
                 c = tokio::time::timeout(Duration::from_secs(300), stream.next()) => c,
             };
             match chunk {
@@ -448,7 +448,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             log_failure(&spec.model, None, retries, message);
             if step.retryable && step.text.is_empty() && step.calls.is_empty() && retries < RETRY_WAITS.len() {
                 if !pause(&cancel, retries, &mut on_event).await {
-                    outcome.stopped = true;
+                    outcome.stop();
                     if !carried.is_empty() {
                         on_event(TurnEvent::TextBlock(std::mem::take(&mut carried)));
                     }
@@ -495,7 +495,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             on_event(TurnEvent::TextBlock(text.clone()));
         }
         if ordered.is_empty() {
-            outcome.ok = true;
+            outcome.complete();
             break;
         }
         for (i, (_, call)) in ordered.iter_mut().enumerate() {
@@ -519,7 +519,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 (crate::t!("ai.chat.api.call_cut"), true, Vec::new())
             } else {
                 tokio::select! {
-                    _ = cancel.cancelled() => { outcome.stopped = true; break; }
+                    _ = cancel.cancelled() => { outcome.stop(); break; }
                     r = invoke_tool(&spec.tools, &call.name, &call.arguments) => r,
                 }
             };
@@ -539,7 +539,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
             break;
         }
         if silenced {
-            outcome.ok = true;
+            outcome.complete();
             break;
         }
         if vision && !seen_images.is_empty() {

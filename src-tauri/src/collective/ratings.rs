@@ -152,13 +152,13 @@ pub fn spawn_judged<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>,
             judge(&state, &data, &tracked.session_id, side, &asked, &answered).await
         {
             let _ = give(&state, &data, &id, score as i64, by).await;
-            emit(&app);
+            emit(&app, &data.profile_id);
         }
     }));
 }
 
-pub fn emit<R: tauri::Runtime>(app: &AppHandle<R>) {
-    crate::alerts::emit_all(app, super::incoming::CHANGED_EVENT, ());
+pub fn emit<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
+    crate::alerts::emit_for(app, profile, super::incoming::CHANGED_EVENT, ());
 }
 
 pub async fn standing(state: &AppState, data: &UserData) -> AppResult<Standing> {
@@ -267,7 +267,7 @@ mod tests {
             let app = p.app();
             spawn_judged(app.handle(), &p.data, "missingxxxxxxxxxxxxxxxxxxxxxxxxx", Side::Provider, BY_AGENT);
             spawn_judged(app.handle(), &p.data, "sentxxxxxxxxxxxxxxxxxxxxxxxxxxxx", Side::Caller, BY_AGENT);
-            emit(app.handle());
+            emit(app.handle(), &p.data.profile_id);
         }
     }
 }

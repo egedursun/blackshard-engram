@@ -25,7 +25,6 @@ pub struct LocalRules {
     pub update_first_minutes: i64,
     pub update_every_hours: i64,
     pub api_concurrent_requests: i64,
-    pub api_requests_per_key: i64,
     pub feed_events: i64,
     pub feed_page: i64,
     pub feed_text_chars: i64,
@@ -54,9 +53,21 @@ pub struct LocalRules {
     pub api_stream_after_chars: i64,
     pub key_name_chars: i64,
     pub key_rate_limit_max: i64,
+    pub hook_drain_ms: i64,
+    pub hook_settle_ms: i64,
+    pub hook_job_start_seconds: i64,
+    pub hook_retry_first_ms: i64,
+    pub hook_retry_max_ms: i64,
+    pub engine_idle_seconds: i64,
+    pub claude_tool_timeout_ms: i64,
+    pub codex_tool_timeout_seconds: i64,
+    pub grok_tool_timeout_seconds: i64,
+    pub engine_start_seconds: i64,
+    pub engine_catalog_seconds: i64,
+    pub hook_reconnect_seconds: i64,
 }
 
-pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000, inner_state_wakes: 1_000, update_first_minutes: 1, update_every_hours: 6, api_concurrent_requests: 10, api_requests_per_key: 5, feed_events: 20_000, feed_page: 500, feed_text_chars: 8_000, feed_delta_ms: 250, feed_change_ms: 300, serve_page: 200, serve_wait_seconds: 600, resource_page: 100, shell_output_ms: 300, shell_output_kb: 64, proactive_runs_kept: 500, progress_every_ms: 400, helper_message_chars: 4_000, feed_summary_chars: 300, serve_port: 7731, serve_body_mb: 64, serve_keep_alive_seconds: 10, serve_poll_ms: 500, serve_settle_ms: 300, mcp_result_chars: 500_000, mcp_memory_wait_seconds: 20, mcp_list_check_seconds: 2, bridge_connect_seconds: 5, bridge_retry_seconds: 2, api_max_images: 10, api_stream_after_chars: 160, key_name_chars: 60, key_rate_limit_max: 10_000 };
+pub const LOCAL: LocalRules = LocalRules { engram_tokens_per_hour: 1_000_000, total_tokens_per_hour: 3_000_000, concurrent_turns: 4, work_disk_gb: 20, cached_input_divisor: 10, sync_every_minutes: 60, recording_minutes: 15, voice_sample_seconds: 30, experience_audio_hours: 24, summary_idle_minutes: 15, compaction_percent: 80, max_message_files: 10, reach_lookback_days: 7, inner_states: 10, inner_state_chars: 1000, inner_state_wakes: 1_000, update_first_minutes: 1, update_every_hours: 6, api_concurrent_requests: 10, feed_events: 20_000, feed_page: 500, feed_text_chars: 8_000, feed_delta_ms: 250, feed_change_ms: 300, serve_page: 200, serve_wait_seconds: 600, resource_page: 100, shell_output_ms: 300, shell_output_kb: 64, proactive_runs_kept: 500, progress_every_ms: 400, helper_message_chars: 4_000, feed_summary_chars: 300, serve_port: 7731, serve_body_mb: 64, serve_keep_alive_seconds: 10, serve_poll_ms: 500, serve_settle_ms: 300, mcp_result_chars: 500_000, mcp_memory_wait_seconds: 20, mcp_list_check_seconds: 2, bridge_connect_seconds: 5, bridge_retry_seconds: 2, api_max_images: 10, api_stream_after_chars: 160, key_name_chars: 60, key_rate_limit_max: 10_000, hook_drain_ms: 5_000, hook_settle_ms: 3_000, hook_job_start_seconds: 5, hook_retry_first_ms: 200, hook_retry_max_ms: 2_000, engine_idle_seconds: 600, claude_tool_timeout_ms: 2_147_483_647, codex_tool_timeout_seconds: 1_000_000_000_000_000_000, grok_tool_timeout_seconds: 2_147_483, engine_start_seconds: 15, engine_catalog_seconds: 600, hook_reconnect_seconds: 60 };
 
 impl LocalRules {
     pub const fn sync_every_ms(&self) -> i64 {
@@ -118,7 +129,7 @@ const _: () = {
     assert!(LOCAL.concurrent_turns > 0 && LOCAL.work_disk_gb > 0 && LOCAL.cached_input_divisor > 0);
     assert!(LOCAL.sync_every_ms() <= 24 * HOUR_MS);
     assert!(LOCAL.update_first_minutes > 0 && LOCAL.update_every_hours > 0);
-    assert!(LOCAL.api_requests_per_key > 0 && LOCAL.api_requests_per_key < LOCAL.api_concurrent_requests);
+    assert!(LOCAL.api_concurrent_requests > 0);
     assert!(LOCAL.feed_page > 0 && LOCAL.feed_page < LOCAL.feed_events && LOCAL.serve_page > 0 && LOCAL.resource_page > 0);
     assert!(LOCAL.feed_summary_chars > 0 && LOCAL.serve_wait_seconds > 0 && LOCAL.feed_delta_ms > 0 && LOCAL.feed_change_ms > 0 && LOCAL.shell_output_ms > 0 && LOCAL.progress_every_ms > 0);
 };

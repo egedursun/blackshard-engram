@@ -412,12 +412,12 @@ async fn helper(state: &AppState, data: &Arc<UserData>, session: &str) -> Option
     Some((Helper { backend, system, name: persona.name.clone(), with, started: crate::chat::day_label(meta.created_at) }, persona.name))
 }
 
-fn finish<R: Runtime>(app: &AppHandle<R>, wrote: AppResult<bool>) -> bool {
+fn finish<R: Runtime>(app: &AppHandle<R>, profile: &str, wrote: AppResult<bool>) -> bool {
     let Some(state) = app.try_state::<AppState>() else { return false };
     match wrote {
         Ok(true) => {
             state.search.agent_changed();
-            crate::alerts::emit_all(app, super::CHANGED_EVENT, ());
+            crate::alerts::emit_for(app, profile, super::CHANGED_EVENT, ());
             true
         }
         Ok(false) | Err(_) => false,
@@ -451,7 +451,7 @@ pub async fn summarize<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, ses
         add_part(&c, session, after, upto, &written, now)?;
         sync_memory(&c, session, memory, now)
     });
-    finish(app, wrote)
+    finish(app, &data.profile_id, wrote)
 }
 
 pub async fn compact<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, cut: i64) -> bool {
@@ -480,7 +480,7 @@ pub async fn compact<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, sessi
         sync_memory(&c, session, memory, now)?;
         Ok(true)
     });
-    finish(app, wrote)
+    finish(app, &data.profile_id, wrote)
 }
 
 #[cfg(test)]

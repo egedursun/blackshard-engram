@@ -53,7 +53,10 @@ pub async fn tools_set_in_specters(state: State<'_, AppState>, id: String, on: b
 
 #[crate::command]
 pub async fn tools_set_hook(state: State<'_, AppState>, id: String, on: bool) -> AppResult<Vec<ServerView>> {
-    change_and_list(&state, move |hub, tenant| hub.set_hook(tenant, &id, on)).await
+    let tenant = state.active_data()?;
+    let hub = state.active_tools()?;
+    hub.set_hook(&tenant, &id, on).await?;
+    blocking(move || hub.views(&tenant)).await
 }
 
 #[crate::command]
@@ -201,7 +204,7 @@ pub async fn helper_stop(run_id: String, index: Option<usize>) -> usize {
 #[crate::command]
 pub async fn helper_message<R: tauri::Runtime>(app: tauri::AppHandle<R>, state: State<'_, AppState>, run_id: String, index: usize, text: String) -> AppResult<bool> {
     let data = state.active_data()?;
-    crate::agent::subagents::message(&app, &data, &run_id, index, &text, false, true)?;
+    crate::agent::subagents::message(&app, &data, &run_id, index, &text, false, true, &Default::default())?;
     Ok(true)
 }
 
@@ -256,7 +259,7 @@ pub async fn computer_save(app: AppHandle, state: State<'_, AppState>, settings:
         status_of(&tenant)
     })
     .await?;
-    crate::alerts::emit_all(&app, crate::tools::CHANGED_EVENT, ());
+    crate::alerts::emit_active(&app, crate::tools::CHANGED_EVENT, ());
     Ok(status)
 }
 
@@ -377,7 +380,7 @@ mod tests {
                 let hub = hub.clone();
                 let handle = t.handle().clone();
                 let session = session.clone();
-                tokio::spawn(async move { hub.approvals().ask(Some(&handle), Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "git log --oneline", cwd: None, agent: None, suggestion: Some("git log *".into()), remote: false }, None).await })
+                tokio::spawn(async move { hub.approvals().ask(Some(&handle), Asking { session: &session, scope: Scope::Shell, tool: "shell_run", detail: "git log --oneline", cwd: None, agent: None, suggestion: Some("git log *".into()), remote: false, job: None }, None).await })
             };
             asked.notified().await;
             let pending = tools_approvals(caller(), t.state()).await.unwrap();
@@ -390,7 +393,7 @@ mod tests {
                 let hub = hub.clone();
                 let handle = t.handle().clone();
                 let session = session.clone();
-                tokio::spawn(async move { hub.approvals().ask(Some(&handle), Asking { session: &session, scope: Scope::Screen, tool: "computer", detail: "click", cwd: None, agent: None, suggestion: None, remote: false }, None).await })
+                tokio::spawn(async move { hub.approvals().ask(Some(&handle), Asking { session: &session, scope: Scope::Screen, tool: "computer", detail: "click", cwd: None, agent: None, suggestion: None, remote: false, job: None }, None).await })
             };
             asked.notified().await;
             let id = tools_approvals(caller(), t.state()).await.unwrap()[0].id.clone();

@@ -247,19 +247,10 @@ impl<R: tauri::Runtime> PersonaServer<R> {
         }
     }
 
-    async fn mcp_job(data: &Arc<UserData>, cell: &Arc<crate::agent::SpeakerCell>, key: Option<&str>) -> Option<crate::tools::hook::JobGuard> {
+    fn mcp_job(data: &Arc<UserData>, cell: &Arc<crate::agent::SpeakerCell>, stop: &tokio_util::sync::CancellationToken) -> crate::tools::running::Run {
         let scope = format!("mcp:{}", crate::chat::store::new_id());
         cell.set_job(Some(scope.clone()));
-        let work = cell.work();
-        let begin = crate::tools::hook::Begin { scope, source: "mcp", key, conversation: work.as_deref(), metadata: None, helper: None, owner: None, run: None };
-        crate::tools::hook::begin(data, begin).await.1
-    }
-
-    fn end_job(job: Option<crate::tools::hook::JobGuard>, result: &CallToolResult) {
-        if let Some(job) = job {
-            let said: String = result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.clone())).collect::<Vec<_>>().join("\n");
-            job.end(&said, if result.is_error == Some(true) { "error" } else { "completed" });
-        }
+        crate::tools::running::Run::new(&data.profile_id, scope, stop.child_token())
     }
 
     fn client_key(context: &RequestContext<RoleServer>) -> Option<String> {
@@ -586,7 +577,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
 
     async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
-        let _activity = Activity::begin(&self.stats, &self.app);
+        let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
         let s = self.scope()?;
         let dir = crate::tools::pages::dir(&s.data);
         if name == BECOME {
@@ -626,13 +617,13 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         if name == crate::tools::documents::FILE_SEND && self.data_tools(&s.data).iter().any(|t| t.name == name) {
             let arguments = Value::Object(request.arguments.unwrap_or_default());
             let cell = self.speaker_cell(&s, &context)?;
-            let job = Self::mcp_job(&s.data, &cell, Self::client_key(&context).as_deref()).await;
+            let job = Self::mcp_job(&s.data, &cell, &context.ct);
             let caller = crate::agent::Caller::Mcp(cell);
             let result = match crate::tools::hook::hub_of(&s.data.profile_id) {
                 Some(hub) => Box::pin(crate::tools::hook::around_any(&hub, &s.data, &caller, &name, &arguments, self.send_file(&s, &context, &arguments))).await,
                 None => self.send_file(&s, &context, &arguments).await,
             };
-            Self::end_job(job, &result);
+            drop(job);
             return Ok(crate::tools::pages::page(result, Some(&dir)).into());
         }
         if self.data_tools(&s.data).iter().any(|t| t.name == name) {
@@ -651,7 +642,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             if let Some(id) = &key {
                 let work = store::work_session(&*s.data.conn().map_err(internal)?, id, cell.get().as_deref(), crate::commands::now_ms()).map_err(internal)?;
                 cell.set_work(Some(work));
-                crate::alerts::emit_all(&self.app, crate::chat::SESSIONS_EVENT, ());
+                crate::alerts::emit_for(&self.app, &s.data.profile_id, crate::chat::SESSIONS_EVENT, ());
             }
             let forwarding = token.clone().map(|token| {
                 let peer = context.peer.clone();
@@ -674,9 +665,9 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                     }
                 })
             });
-            let job = Self::mcp_job(&s.data, &cell, key.as_deref()).await;
+            let job = Self::mcp_job(&s.data, &cell, &context.ct);
             let result = hub.call(&s.data, &crate::agent::Caller::Mcp(Arc::clone(&cell)), &name, arguments).await;
-            Self::end_job(job, &result);
+            drop(job);
             if let Some(task) = forwarding {
                 task.abort();
             }
@@ -688,7 +679,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             }
             if let (Some(id), true) = (&key, cell.plain() != known) {
                 store::set_key_speaker(&*s.data.conn().map_err(internal)?, id, cell.plain().as_deref()).map_err(internal)?;
-                crate::alerts::emit_all(&self.app, super::STATUS_EVENT, ());
+                crate::alerts::emit_for(&self.app, &s.data.profile_id, super::STATUS_EVENT, ());
                 let waiting = crate::state::lock(&self.unclaimed).remove(id).unwrap_or_default();
                 if let Some(name) = cell.get() {
                     let conn = s.data.conn().map_err(internal)?;
@@ -697,7 +688,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                     drop(conn);
                     if drawn + sent > 0 {
                         self.app.state::<AppState>().search.agent_changed();
-                        crate::alerts::emit_all(&self.app, crate::agent::CHANGED_EVENT, ());
+                        crate::alerts::emit_for(&self.app, &s.data.profile_id, crate::agent::CHANGED_EVENT, ());
                     }
                 }
             }
@@ -710,15 +701,15 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_tool", name = name), None));
         }
         let cell = self.speaker_cell(&s, &context)?;
-        let job = Self::mcp_job(&s.data, &cell, Self::client_key(&context).as_deref()).await;
+        let job = Self::mcp_job(&s.data, &cell, &context.ct);
         let memory = memory.with_caller(crate::agent::Caller::Mcp(cell));
         let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let stop = context.ct.clone();
+        let stop = job.token();
         let result = tokio::select! {
             result = memory.invoke(&name, arguments) => result,
             _ = stop.cancelled() => CallToolResult::error(vec![Content::text(crate::t!("core.chat.stopped"))]),
         };
-        Self::end_job(job, &result);
+        drop(job);
         Ok(result.into())
     }
 
@@ -734,7 +725,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         if request.name != PROMPT {
             return Err(ErrorData::invalid_params(crate::t!("core.serve.unknown_prompt", name = request.name), None));
         }
-        let _activity = Activity::begin(&self.stats, &self.app);
+        let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
         let s = self.scope()?;
         let text = format!("{}{}", self.persona_text()?, self.style(&s, &context).await?);
         let result = GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).with_description(crate::t!("ai.mcp.prompt_description", name = s.persona.name));
@@ -783,7 +774,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
         let uri = request.uri.to_string();
         let contents = match uri.as_str() {
             PERSONA_URI => {
-                let _activity = Activity::begin(&self.stats, &self.app);
+                let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
                 ResourceContents::text(self.persona_text()?, PERSONA_URI).with_mime_type("text/markdown")
             }
             PROFILE_URI => {
@@ -812,7 +803,7 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
             }
             _ => {
                 let s = self.scope()?;
-                let _activity = Activity::begin(&self.stats, &self.app);
+                let _activity = Activity::begin(&self.stats, &self.app, &self.owner);
                 match Self::read_archive(&s, &Self::viewer(&s, &context)?, &uri).await? {
                     Some(contents) => contents,
                     None => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),

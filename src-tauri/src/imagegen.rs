@@ -330,7 +330,7 @@ pub fn uv_path() -> AppResult<PathBuf> {
 }
 
 fn emit_install<R: Runtime>(app: &AppHandle<R>, stage: &str, done: u64, total: u64) {
-    crate::alerts::emit_all(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
+    crate::alerts::emit_global(app, INSTALL_EVENT, InstallProgress { stage: stage.into(), downloaded_bytes: done, total_bytes: total });
 }
 
 pub async fn install<R: Runtime>(app: AppHandle<R>, models_dir: PathBuf, transfer: std::sync::Arc<crate::fetch::Transfer>) -> AppResult<()> {
@@ -422,7 +422,7 @@ pub struct Request<'a> {
     pub output: &'a Path,
 }
 
-pub fn draw<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, job: &str, request: &Request<'_>) -> AppResult<Drawn> {
+pub fn draw<R: Runtime>(app: &AppHandle<R>, profile: &str, engine: &Engine, models_dir: &Path, job: &str, request: &Request<'_>) -> AppResult<Drawn> {
     if !ready(app, models_dir) {
         return Err(AppError::Validation(crate::t!("core.image.not_installed")));
     }
@@ -440,7 +440,7 @@ pub fn draw<R: Runtime>(app: &AppHandle<R>, engine: &Engine, models_dir: &Path, 
     let _ = fs::remove_file(request.output);
     engine.arm();
     let reply = engine.run(&l, &engine_root, &log, body, |stage, value| {
-        crate::alerts::emit_all(app, PROGRESS_EVENT, DrawProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
+        crate::alerts::emit_for(app, profile, PROGRESS_EVENT, DrawProgress { job: job.to_string(), stage: stage.to_string(), progress: value });
     })?;
     let bytes = fs::metadata(request.output).map(|m| m.len() as i64).unwrap_or(0);
     if bytes == 0 {
@@ -522,7 +522,7 @@ for line in sys.stdin:
             let engine = Engine::with_clock(&SPEC, std::sync::Arc::new(ManualClock::default()));
             let out = models.join("a.png");
             let request = |prompt: &'static str| Request { prompt, width: 512, height: 768, seed: 7, output: &out };
-            assert!(matches!(draw(&handle, &engine, models.path(), "j", &request("cat")), Err(AppError::Validation(m)) if m == crate::t!("core.image.not_installed")));
+            assert!(matches!(draw(&handle, "profil", &engine, models.path(), "j", &request("cat")), Err(AppError::Validation(m)) if m == crate::t!("core.image.not_installed")));
             assert!(!status(&handle, models.path(), false).ready);
             assert!(matches!(crate::media_harness::block_on(install(handle.clone(), models.path().to_path_buf(), Default::default())), Err(AppError::Model(m)) if m == crate::t!("core.image.engine_missing")));
             engine_files(resources.path(), "image-engine", WORKER, &[]);
@@ -532,10 +532,10 @@ for line in sys.stdin:
             assert!(uv_calls(tools.path())[0].starts_with("venv --python 3.12"));
             let ready = status(&handle, models.path(), false);
             assert!(ready.ready && ready.runtime_ready && ready.required_bytes == 0, "{ready:?}");
-            let drawn = draw(&handle, &engine, models.path(), "j", &request("a cat on a roof")).unwrap();
+            let drawn = draw(&handle, "profil", &engine, models.path(), "j", &request("a cat on a roof")).unwrap();
             assert_eq!((drawn.width, drawn.height, drawn.steps, drawn.bytes), (512, 768, 8, 64));
-            assert!(matches!(draw(&handle, &engine, models.path(), "j", &request("huge mural")), Err(AppError::Model(m)) if m == crate::t!("core.image.memory")));
-            assert!(matches!(draw(&handle, &engine, models.path(), "j", &request("draw nothing")), Err(AppError::Model(_))), "an old file at the output path does not count as a new drawing");
+            assert!(matches!(draw(&handle, "profil", &engine, models.path(), "j", &request("huge mural")), Err(AppError::Model(m)) if m == crate::t!("core.image.memory")));
+            assert!(matches!(draw(&handle, "profil", &engine, models.path(), "j", &request("draw nothing")), Err(AppError::Model(_))), "an old file at the output path does not count as a new drawing");
             remove(&engine, models.path()).unwrap();
             assert!(!layout(models.path()).base.exists());
             assert!(!status(&handle, models.path(), false).models_ready);

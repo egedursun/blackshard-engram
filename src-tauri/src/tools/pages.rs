@@ -120,6 +120,13 @@ pub fn first_page(text: &str, budget: usize, dir: &Path) -> String {
     format!("{}\n\n{}", pages[0], note(&id, 1, total))
 }
 
+pub fn first_text(text: &str) -> String {
+    if tokens(text) <= PAGE_TOKENS {
+        return text.to_string();
+    }
+    split(text, PAGE_TOKENS - NOTE_TOKENS).into_iter().next().unwrap_or_default()
+}
+
 pub fn page(mut result: CallToolResult, dir: Option<&Path>) -> CallToolResult {
     let Some(dir) = dir else { return result };
     let texts: Vec<&str> = result.content.iter().filter_map(|c| c.as_text().map(|t| t.text.as_str())).collect();

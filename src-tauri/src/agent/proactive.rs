@@ -711,7 +711,7 @@ fn drop_if_empty<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, se
         stored.people.retain(|_, id| id != session);
         let _ = store(data, &stored);
     }
-    crate::alerts::emit_all(app, crate::chat::SESSIONS_EVENT, ());
+    crate::alerts::emit_for(app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
 }
 
 fn written_call(text: &str) -> Option<&str> {
@@ -804,13 +804,15 @@ async fn check_inner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>
     let workdir = crate::chat::turn_dir(data);
     let prompt_path = dir.join(format!("system-proactive-{now}-{}.md", &session[..8]));
     let when = Local::now().format("%A %Y-%m-%d %H:%M").to_string();
-    let begin = crate::tools::hook::Begin { scope: format!("agent:{session}:{LANE}"), source: "wake", key: None, conversation: Some(&session), metadata: None, helper: None, owner: None, run: None };
+    let scope = crate::tools::running::wake_scope(&session);
+    let run = crate::tools::running::Run::new(&data.profile_id, scope.clone(), tokio_util::sync::CancellationToken::new());
+    let begin = crate::tools::hook::Begin { scope: scope.clone(), source: "wake", key: None, conversation: Some(&session), metadata: None, trigger: None, helper: None, owner: None, run: None };
     let (hook_note, job) = crate::tools::hook::begin(data, begin).await;
     let mut reminder = crate::chat::hidden_note("", &super::inner::tail(inner), &style);
     if let Some(note) = &hook_note {
         reminder = format!("{reminder}\n\n{note}");
     }
-    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: tokio_util::sync::CancellationToken::new(), max_turns: settings.max_turns, reminder };
+    let rc = RunContext { settings: &settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: run.token(), max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), scope)) };
     let tool_on = |name: &str| crate::tools::registry::conversation_tool_on(data, name);
     let reaches = tool_on(crate::agent::conversation::REACH);
     let send = if reaches { crate::t!("ai.proactive.send_tool") } else { crate::t!("ai.proactive.send_text") };
@@ -844,8 +846,10 @@ async fn check_inner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>
         }
     };
     let outcome = crate::chat::run_backend(&backend, &rc, None, input, history, &mut on_event).await;
-    let ended = crate::tools::hook::ending(&outcome, settings.max_turns);
-    let job = job.inspect(|j| j.end(&sent.clone().unwrap_or_else(|| words.join("\n\n")), ended));
+    drop(run);
+    if let Some(job) = job {
+        job.finish(&sent.clone().unwrap_or_else(|| words.join("\n\n")), outcome.end, outcome.error.clone()).await;
+    }
     *felt |= outcome.ok;
     let _ = std::fs::remove_file(&prompt_path);
     if let Ok(hub) = state.tools_for(&data.profile_id) {
@@ -907,7 +911,6 @@ async fn check_inner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>
     let preview: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(180).collect();
     crate::alerts::send(app, &data.profile_id, crate::alerts::Kind::Proactive, &persona.name, &preview);
     crate::agent::summary::after_turn(app, data, &session);
-    drop(job);
     Ok(Some(text))
 }
 

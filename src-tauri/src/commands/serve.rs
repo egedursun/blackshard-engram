@@ -45,7 +45,7 @@ pub async fn serve_key_forget_speaker(app: tauri::AppHandle, state: State<'_, Ap
         let conn = data.conn()?;
         store::set_key_speaker(&conn, &id, None)?
     };
-    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
+    crate::alerts::emit_active(&app, crate::serve::STATUS_EVENT, ());
     Ok(keys)
 }
 
@@ -56,7 +56,7 @@ pub async fn serve_key_set_person(app: tauri::AppHandle, state: State<'_, AppSta
         let conn = data.conn()?;
         store::set_key_person(&conn, &id, person_id.as_deref())?
     };
-    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
+    crate::alerts::emit_active(&app, crate::serve::STATUS_EVENT, ());
     Ok(key)
 }
 
@@ -67,7 +67,7 @@ pub async fn serve_key_set_keep(app: tauri::AppHandle, state: State<'_, AppState
         let conn = data.conn()?;
         store::set_key_keep(&conn, &id, keep)?
     };
-    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
+    crate::alerts::emit_active(&app, crate::serve::STATUS_EVENT, ());
     Ok(key)
 }
 

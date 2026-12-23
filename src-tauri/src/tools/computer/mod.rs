@@ -15,7 +15,7 @@ use std::sync::Arc;
 use rmcp::model::{CallToolResult, ContentBlock as Content, JsonObject, Tool, ToolAnnotations};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use tokio_util::sync::CancellationToken;
 
 use super::approval::{Approvals, Asking, Outcome, Scope};
@@ -235,8 +235,7 @@ impl<R: tauri::Runtime> Ctx<'_, R> {
     }
 
     pub fn cancel(&self) -> CancellationToken {
-        let chat = || self.session().zip(self.app).and_then(|(session, app)| app.state::<crate::state::AppState>().chat.token(&session));
-        self.caller.stop_token().or_else(chat).unwrap_or_default()
+        crate::tools::running::token_for(self.caller)
     }
 
     pub async fn permit(&self, scope: Scope, tool: &str, detail: &str, cwd: Option<&Path>) -> Result<(), String> {
@@ -259,7 +258,7 @@ impl<R: tauri::Runtime> Ctx<'_, R> {
         let agent = self.caller.lane().and_then(crate::agent::subagents::title_of);
         let suggestion = kind.and_then(|k| rules::suggest(k, detail));
         let remote = matches!(self.caller, crate::agent::Caller::Api(_) | crate::agent::Caller::Mcp(_));
-        let asking = Asking { session: &session, scope, tool, detail, cwd: cwd.map(|p| p.to_string_lossy().into_owned()), agent, suggestion, remote };
+        let asking = Asking { session: &session, scope, tool, detail, cwd: cwd.map(|p| p.to_string_lossy().into_owned()), agent, suggestion, remote, job: crate::tools::running::scope_of(self.caller) };
         match self.approvals.ask(self.app, asking, Some(self.cancel())).await {
             Outcome::Allowed => Ok(()),
             Outcome::Denied => Err("The person did not allow this. Do not try another way to do the same thing; ask them what they would like instead.".into()),

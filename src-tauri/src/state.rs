@@ -185,7 +185,7 @@ impl Inner {
 
     fn profiles_event(&self) {
         if let Some(app) = self.search.app() {
-            crate::alerts::emit_all(&app, PROFILES_EVENT, ());
+            crate::alerts::emit_global(&app, PROFILES_EVENT, ());
         }
     }
 
@@ -485,6 +485,8 @@ impl Inner {
         self.chat.claude_login.cancel();
         self.chat.codex_login.cancel();
         self.chat.grok_login.cancel();
+        crate::tools::running::cancel_all();
+        crate::tools::hook::wait_all(crate::tools::hook::drain_time());
         self.search.shutdown();
     }
 

@@ -1177,7 +1177,7 @@ export const chat: Messages["chat"] = {
     web_fetch: "Read a page",
   },
   tools: {
-    hook: { label: "Tool hook", body: "When on, BlackShard tells this server when every job starts and ends, before and after every tool runs, and when an approval starts waiting and is decided; a tool waits for the server's “run” answer, or the server can refuse it with a reason. For apps that show the clone, such as a game world. Conversations coming from Obsidian Collective never send anything.", sees: "This server sees every tool's input and result. Turn it on only for an app you trust." },
+    hook: { label: "Report job and tool steps", body: "When on, BlackShard tells this server when every job starts and ends, before and after every tool runs, and when an approval starts waiting and is settled; a tool waits for the server's “run” answer, or the server can deny it with a reason. The server must report hook protocol 1 with hook_info. For apps that show the clone, such as a game world. Conversations with Obsidian Collective never send anything.", sees: "This server sees every tool's input and result. Turn it on only for an app you trust." },
     inSpecters: { label: "In Specter conversations too", body: "When on, people talking to a Specter whose workspace is on can use this server's tools too, and everything the server can reach opens to them. It has no effect on Specters whose workspace is off." },
     specterBanner: (name: string) => `While ${name} is picked, faded tools are closed. Your settings don't change; switching back to Default brings everything back as it was.`,
     payLimit: {

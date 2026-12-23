@@ -53,7 +53,7 @@ pub async fn receive<R: Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, owner
     }
     if !kept.is_empty() {
         app.state::<AppState>().search.agent_changed();
-        crate::alerts::emit_all(app, agent::CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &data.profile_id, agent::CHANGED_EVENT, ());
     }
     if kept.iter().any(heard_kind) {
         crate::tools::listen::kick(app);

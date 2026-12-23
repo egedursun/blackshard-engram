@@ -35,8 +35,8 @@ fn changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, change: Chan
         let _ = artifacts::mirror_id(&data, &change.id);
     }
     state.search.agent_changed();
-    crate::alerts::emit_all(app, artifacts::CHANGED_EVENT, change);
-    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(app, artifacts::CHANGED_EVENT, change);
+    crate::alerts::emit_active(app, crate::agent::CHANGED_EVENT, ());
 }
 
 #[crate::command]

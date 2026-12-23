@@ -244,7 +244,7 @@ pub async fn create_body_clone<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
             "output": output.to_string_lossy(),
         });
         let reply = inner.body_engine.run(&layout, &engine_dir, &inner.models_dir.join("body-engine.log"), request, |stage, value| {
-            crate::alerts::emit_all(&app, body::PROGRESS_EVENT, body::JobProgress { stage: stage.into(), progress: value });
+            crate::alerts::emit_for(&app, &tenant.profile_id, body::PROGRESS_EVENT, body::JobProgress { stage: stage.into(), progress: value });
         });
         let reply = match reply {
             Ok(reply) => reply,

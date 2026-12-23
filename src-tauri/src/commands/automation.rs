@@ -62,8 +62,8 @@ fn view(state: &AppState, trigger: triggers::Trigger) -> TriggerView {
 }
 
 fn changed<R: tauri::Runtime>(app: &AppHandle<R>, event: &str) {
-    crate::alerts::emit_all(app, event, ());
-    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(app, event, ());
+    crate::alerts::emit_active(app, crate::agent::CHANGED_EVENT, ());
 }
 
 #[crate::command]

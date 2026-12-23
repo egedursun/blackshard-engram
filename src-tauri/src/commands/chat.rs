@@ -295,8 +295,8 @@ pub async fn chat_settings_set<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
     if crate::collective::presence::model_of(&saved) != before {
         let _ = crate::collective::presence::push(&state, &tenant, true, false).await;
     }
-    crate::alerts::emit_all(&app, crate::serve::STATUS_EVENT, ());
-    crate::alerts::emit_all(&app, chat::SETTINGS_EVENT, ());
+    crate::alerts::emit_active(&app, crate::serve::STATUS_EVENT, ());
+    crate::alerts::emit_active(&app, chat::SETTINGS_EVENT, ());
     Ok(saved)
 }
 
@@ -391,7 +391,7 @@ pub async fn chat_set_speaker<R: tauri::Runtime>(app: AppHandle<R>, state: State
     if changed {
         state.search.agent_changed();
         crate::alerts::emit_for(&app, &owner, chat::SESSION_EVENT, session.clone());
-        crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+        crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
     }
     Ok(session)
 }
@@ -439,7 +439,7 @@ pub async fn chat_delete_session(app: AppHandle, state: State<'_, AppState>, ses
     }
     blocking(move || remove_session(&tenant, &session_id)).await?;
     state.search.agent_changed();
-    crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
     Ok(())
 }
 
@@ -559,7 +559,7 @@ pub(crate) async fn send_as<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppSt
     .await?;
     if attached {
         state.search.agent_changed();
-        crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+        crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
         crate::tools::listen::kick(&app);
     }
     if let Some(provisional) = provisional {
@@ -628,19 +628,19 @@ pub async fn chat_retry<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, A
         crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
         let reverted = crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())?;
         for gone in crate::agent::drawings::rollback_messages(&data, &conn, &dropped)? {
-            crate::alerts::emit_all(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
-            crate::alerts::emit_all(&emitter, crate::agent::CHANGED_EVENT, ());
+            crate::alerts::emit_active(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+            crate::alerts::emit_active(&emitter, crate::agent::CHANGED_EVENT, ());
         }
         for gone in crate::agent::songs::rollback_messages(&data, &conn, &dropped)? {
-            crate::alerts::emit_all(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
-            crate::alerts::emit_all(&emitter, crate::agent::CHANGED_EVENT, ());
+            crate::alerts::emit_active(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+            crate::alerts::emit_active(&emitter, crate::agent::CHANGED_EVENT, ());
         }
         if !reverted.is_empty() {
-            crate::alerts::emit_all(&emitter, crate::agent::CHANGED_EVENT, ());
+            crate::alerts::emit_active(&emitter, crate::agent::CHANGED_EVENT, ());
         }
         for change in reverted {
             let _ = crate::agent::artifacts::mirror(&data, &conn, &change.id);
-            crate::alerts::emit_all(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
+            crate::alerts::emit_active(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
         }
         remove_files_in(&audio_dir(&data, &target.session_id)?, audio);
         let empty = serde_json::json!({ "blocks": [] });
@@ -725,13 +725,13 @@ pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
             crate::agent::invalidate_summary(&conn, &target.session_id, target.seq)?;
             for change in crate::agent::artifacts::rollback_messages(&conn, &dropped, now_ms())? {
                 let _ = crate::agent::artifacts::mirror(&tenant, &conn, &change.id);
-                crate::alerts::emit_all(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
+                crate::alerts::emit_active(&emitter, crate::agent::artifacts::CHANGED_EVENT, change);
             }
             for gone in crate::agent::drawings::rollback_messages(&tenant, &conn, &dropped)? {
-                crate::alerts::emit_all(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+                crate::alerts::emit_active(&emitter, crate::agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
             }
             for gone in crate::agent::songs::rollback_messages(&tenant, &conn, &dropped)? {
-                crate::alerts::emit_all(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
+                crate::alerts::emit_active(&emitter, crate::agent::songs::CHANGED_EVENT, serde_json::json!({ "id": gone.id, "sessionId": gone.session_id, "messageId": gone.message_id }));
             }
             remove_files_in(&audio_dir(&tenant, &target.session_id)?, audio);
             if let Ok(Some(session)) = store::get_session(&conn, &target.session_id) {
@@ -743,7 +743,7 @@ pub async fn chat_rewind<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
     })
     .await?;
     state.search.agent_changed();
-    crate::alerts::emit_all(&app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(&app, crate::agent::CHANGED_EVENT, ());
     Ok(rewound)
 }
 

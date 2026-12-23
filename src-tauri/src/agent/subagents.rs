@@ -362,7 +362,7 @@ pub enum Sent {
     Resumed,
 }
 
-pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, report_back: bool) -> AppResult<Sent> {
+pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, report_back: bool, made: &crate::tools::hook::Origin) -> AppResult<Sent> {
     let text = text.trim().to_string();
     if text.is_empty() {
         return Err(crate::error::AppError::Validation(crate::t!("core.subagents.empty_message")));
@@ -370,7 +370,7 @@ pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_
     if steer(run_id, index, &text, from_clone) {
         return Ok(Sent::Running);
     }
-    let session = resume(app, data, run_id, index, &text, from_clone)?;
+    let session = resume(app, data, run_id, index, &text, from_clone, made)?;
     if !report_back {
         return Ok(Sent::Resumed);
     }
@@ -388,7 +388,7 @@ pub fn message<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_
     Ok(Sent::Resumed)
 }
 
-fn resume<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool) -> AppResult<String> {
+fn resume<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &str, index: usize, text: &str, from_clone: bool, made: &crate::tools::hook::Origin) -> AppResult<String> {
     let not_found = || crate::error::AppError::Validation(crate::t!("core.subagents.not_found"));
     let (view, blocks, engine) = {
         let conn = data.conn()?;
@@ -399,7 +399,7 @@ fn resume<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &
         if row.0.status == "running" || find(run_id, Some(index)).iter().any(|l| !l.stopped.is_cancelled()) {
             return Err(crate::error::AppError::Validation(crate::t!("core.subagents.still_running")));
         }
-        conn.execute("UPDATE agent_helper_runs SET status = 'running', delivered = 0, finished_at = NULL, tool = NULL WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64])?;
+        conn.execute("UPDATE agent_helper_runs SET status = 'running', delivered = 0, finished_at = NULL, tool = NULL, parent_job = ?3, key_id = COALESCE(?4, key_id), origin_metadata = COALESCE(?5, origin_metadata) WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64, made.job, made.key, made.metadata_text()])?;
         row
     };
     let helper = Arc::new(Live { profile: data.profile_id.clone(), title: view.title.clone(), session: view.session_id.clone(), run_id: run_id.to_string(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
@@ -481,6 +481,7 @@ fn emit<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, helper: &Live) {
 
 struct Outcome {
     ok: bool,
+    end: crate::chat::engine::End,
 }
 
 struct Start {
@@ -500,24 +501,26 @@ fn steering_text(items: &[(String, bool)]) -> String {
     items.iter().map(|(text, from_clone)| crate::i18n::tf(if *from_clone { "ai.agent.steer_clone" } else { "ai.agent.steer" }, &[("text", text as &dyn std::fmt::Display)])).collect::<Vec<_>>().join("\n\n")
 }
 
+fn origin_of_run(conn: &Connection, run_id: &str, index: usize) -> crate::tools::hook::Origin {
+    conn.query_row("SELECT key_id, origin_source, parent_job, origin_metadata FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64], |r| Ok(crate::tools::hook::Origin::read(r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap_or_default()
+}
+
 async fn run_one<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, helper: Arc<Live>, start: Start) -> Outcome {
     let lane = lane_of(&helper.run_id, helper.index);
-    let parent = crate::tools::hook::parent_job(&helper.session);
-    let described = json!({ "run_id": helper.run_id, "index": helper.index, "title": helper.title, "parent_job": parent.as_ref().and_then(|p| p.id.clone()) });
-    let begin = crate::tools::hook::Begin { scope: format!("agent:{}:{lane}", helper.session), source: "helper", key: None, conversation: Some(&helper.session), metadata: parent.as_ref().and_then(|p| p.metadata.clone()), helper: Some(described), owner: parent.as_ref().map(|p| p.owner.clone()), run: Some(&helper.run_id) };
+    let scope = crate::tools::running::agent_scope(&helper.session, &lane);
+    let run = crate::tools::running::Run::new(&data.profile_id, scope.clone(), helper.stopped.clone());
+    let made = data.conn().map(|c| origin_of_run(&c, &helper.run_id, helper.index)).unwrap_or_default();
+    let parent_id = made.job.clone();
+    let owner = crate::tools::hook::owner_of(&data, made.key.as_deref(), Some(&helper.session));
+    let described = json!({ "run_id": helper.run_id, "index": helper.index, "title": helper.title, "parent_job_id": parent_id });
+    let begin = crate::tools::hook::Begin { scope, source: "helper", key: made.key.as_deref(), conversation: Some(&helper.session), metadata: made.metadata.clone(), trigger: None, helper: Some(described), owner: Some(owner), run: Some(&helper.run_id) };
     let (note, job) = crate::tools::hook::begin(&data, begin).await;
     let outcome = Box::pin(run_inner(app, Arc::clone(&data), Arc::clone(&helper), start, note)).await;
-    if let Some(job) = &job {
-        let row = data.conn().ok().and_then(|c| c.query_row("SELECT status, COALESCE(report, '') FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2", params![helper.run_id, helper.index as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).ok());
-        let (status, report) = row.unwrap_or_default();
-        let limit = crate::chat::load_settings(&data).map(|s| crate::t!("core.chat.turn_limit", limit = s.max_turns)).unwrap_or_default();
-        let how = match status.as_str() {
-            "done" => "completed",
-            "stopped" => "stopped",
-            _ if report == limit => "step_limit",
-            _ => "error",
-        };
-        job.end(&report, how);
+    drop(run);
+    if let Some(job) = job {
+        let report: String = data.conn().ok().and_then(|c| c.query_row("SELECT COALESCE(report, '') FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2", params![helper.run_id, helper.index as i64], |r| r.get(0)).ok()).unwrap_or_default();
+        let error = (outcome.end != crate::chat::engine::End::Completed).then(|| report.clone()).filter(|r| !r.is_empty());
+        job.finish(&report, outcome.end, error).await;
     }
     outcome
 }
@@ -526,10 +529,10 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
     let state = app.state::<AppState>();
     let lane = lane_of(&helper.run_id, helper.index);
     let Start { input: first, parent: resumed_from, history: earlier, mut steps } = start;
-    let finish = |steps: &Steps, ok: bool, report: String, status: &str| {
+    let finish = |steps: &Steps, ok: bool, report: String, status: &str, end: crate::chat::engine::End| {
         save(&data, &helper, status, steps, Some(&report), Some(crate::commands::now_ms()));
         emit(&app, &data, &helper);
-        Outcome { ok }
+        Outcome { ok, end }
     };
     let caller = Caller::Agent(helper.session.clone(), lane.clone());
     let prepared = async {
@@ -543,7 +546,7 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
     .await;
     let (settings, backend, prompt_text) = match prepared {
         Ok(v) => v,
-        Err(e) => return finish(&steps, false, e.to_string(), "error"),
+        Err(e) => return finish(&steps, false, e.to_string(), "error", crate::chat::engine::End::Error),
     };
     let dir = crate::chat::chat_dir(&data);
     let workdir = crate::chat::turn_dir(&data);
@@ -556,7 +559,7 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
         input.history = crate::chat::engine::render_history(&history);
     }
     let outcome = loop {
-        let attempt = CancellationToken::new();
+        let attempt = helper.stopped.child_token();
         *lock(&helper.attempt) = attempt.clone();
         if helper.stopped.is_cancelled() {
             break None;
@@ -565,7 +568,7 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
             Some(note) => format!("{}\n\n{note}", crate::chat::turn_reminder()),
             None => crate::chat::turn_reminder(),
         };
-        let rc = RunContext { settings: &settings, prompt: &prompt_text, prompt_path: &prompt_path, workdir: &workdir, token: attempt, max_turns: settings.max_turns, reminder };
+        let rc = RunContext { settings: &settings, prompt: &prompt_text, prompt_path: &prompt_path, workdir: &workdir, token: attempt, max_turns: settings.max_turns, reminder, observe: Some((data.profile_id.clone(), crate::tools::running::agent_scope(&helper.session, &lane))) };
         let mut last_emit = Instant::now() - Duration::from_secs(1);
         let asked = input.text.clone();
         let mut on_event = |event: TurnEvent| {
@@ -613,14 +616,15 @@ async fn run_inner<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, he
         hub.end_lane(&helper.session, &lane);
     }
     let Some(outcome) = outcome.filter(|_| !helper.stopped.is_cancelled()) else {
-        return finish(&steps, false, crate::t!("core.subagents.stopped"), "stopped");
+        return finish(&steps, false, crate::t!("core.subagents.stopped"), "stopped", crate::chat::engine::End::Stopped);
     };
     let report = steps.last_text.trim().to_string();
     if outcome.ok && !report.is_empty() {
-        return finish(&steps, true, report, "done");
+        return finish(&steps, true, report, "done", crate::chat::engine::End::Completed);
     }
     let report = outcome.error.clone().filter(|e| !e.is_empty()).unwrap_or_else(|| if outcome.stopped { crate::t!("core.subagents.stopped") } else { crate::t!("core.subagents.no_report") });
-    finish(&steps, false, report, "error")
+    let end = if outcome.ok { crate::chat::engine::End::Error } else { outcome.end };
+    finish(&steps, false, report, "error", end)
 }
 
 fn reports_json(views: &[HelperView]) -> Value {
@@ -680,7 +684,7 @@ pub fn chain_of_run(conn: &rusqlite::Connection, run_id: &str) -> Option<String>
     conn.query_row("SELECT chain FROM agent_helper_runs WHERE run_id = ?1 AND chain IS NOT NULL LIMIT 1", params![run_id], |r| r.get(0)).ok()
 }
 
-fn start<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, tasks: Vec<(String, String)>, parent: &str) -> AppResult<(String, Vec<tokio::task::JoinHandle<Outcome>>)> {
+fn start<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &str, tasks: Vec<(String, String)>, parent: &str, made: &crate::tools::hook::Origin) -> AppResult<(String, Vec<tokio::task::JoinHandle<Outcome>>)> {
     let run_id = crate::chat::store::new_id();
     let now = crate::commands::now_ms();
     {
@@ -688,8 +692,8 @@ fn start<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, session: &
         let chain = crate::collective::threads::thread_of_session(&conn, session)?.filter(|t| t.direction == "in").and_then(|_| crate::collective::threads::chain_of_session(&conn, session).ok().flatten());
         for (index, (title, prompt)) in tasks.iter().enumerate() {
             conn.execute(
-                "INSERT INTO agent_helper_runs (run_id, idx, session_id, title, prompt, status, started_at, chain, parent) VALUES (?1, ?2, ?3, ?4, ?5, 'running', ?6, ?7, ?8)",
-                params![run_id, index as i64, session, title, prompt, now, chain, parent],
+                "INSERT INTO agent_helper_runs (run_id, idx, session_id, title, prompt, status, started_at, chain, parent, key_id, origin_source, parent_job, origin_metadata) VALUES (?1, ?2, ?3, ?4, ?5, 'running', ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                params![run_id, index as i64, session, title, prompt, now, chain, parent, made.key, made.source, made.job, made.metadata_text()],
             )?;
         }
     }
@@ -729,8 +733,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
     let (Some(app), Some(work)) = (ctx.app, ctx.caller.work_session()) else { return fail("Helpers need a conversation in BlackShard.") };
     let session = &work;
     let in_app = matches!(ctx.caller, Caller::Chat(_));
-    let state = app.state::<AppState>();
-    let cancel = ctx.caller.stop_token().or_else(|| state.chat.token(session)).unwrap_or_default();
+    let cancel = crate::tools::running::token_for(ctx.caller);
     let owned = |run_id: &str| ctx.data.conn().ok().and_then(|c| of_run(&c, run_id).ok()).filter(|v| v.first().is_some_and(|h| &h.session_id == session));
     match name {
         WAIT => {
@@ -758,7 +761,8 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 return fail(format!("index must be one of the helpers of this run, from 0 to {}.", views.len().saturating_sub(1)));
             };
             let text = args.get("message").and_then(Value::as_str).unwrap_or("");
-            match message(app, ctx.data, &run_id, index, text, true, in_app) {
+            let made = crate::tools::hook::origin(ctx.data, ctx.caller);
+            match message(app, ctx.data, &run_id, index, text, true, in_app, &made) {
                 Ok(Sent::Running) => CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "index": index, "sent": "running", "note": "The helper got your message while working and carries on with it in mind." }).to_string())]),
                 Ok(Sent::Resumed) => CallToolResult::success(vec![Content::text(json!({ "run_id": run_id, "index": index, "sent": "resumed", "note": if in_app { "The helper picked up again from where it left off. Its new report will arrive in this conversation when it finishes; call agent_wait if you need it before you answer." } else { "The helper picked up again from where it left off. Get its new report with agent_wait or agent_status." } }).to_string())]),
                 Err(e) => fail(e.to_string()),
@@ -858,7 +862,8 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 Caller::Mcp(_) => "mcp",
                 _ => "chat",
             };
-            let (run_id, handles) = match start(app, ctx.data, session, tasks, parent) {
+            let made = crate::tools::hook::origin(ctx.data, ctx.caller);
+            let (run_id, handles) = match start(app, ctx.data, session, tasks, parent, &made) {
                 Ok(v) => v,
                 Err(e) => return fail(e.to_string()),
             };
@@ -915,7 +920,7 @@ mod run_tests {
             let _model = crate::testing::MockModel::start(&t.profile, vec![], "Deniz mavidir.").await;
             let data = t.data();
             let session = crate::chat::store::create_session(&data.conn().unwrap(), "Ana", 1).unwrap().id;
-            let (run_id, handles) = start(t.handle(), &data, &session, vec![("Deniz".into(), "Denizi anlat".into()), ("Dağ".into(), "Dağı anlat".into())], "chat").unwrap();
+            let (run_id, handles) = start(t.handle(), &data, &session, vec![("Deniz".into(), "Denizi anlat".into()), ("Dağ".into(), "Dağı anlat".into())], "chat", &Default::default()).unwrap();
             for handle in handles {
                 assert!(handle.await.unwrap().ok);
             }

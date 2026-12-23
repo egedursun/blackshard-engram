@@ -136,8 +136,8 @@ fn wake_next_hour<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
     });
 }
 
-fn emit<R: tauri::Runtime>(app: &AppHandle<R>) {
-    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+fn emit<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
+    crate::alerts::emit_for(app, profile, CHANGED_EVENT, ());
 }
 
 async fn recover(me: &Me, data: &UserData) {
@@ -278,7 +278,7 @@ pub(crate) fn serves(data: &UserData, from: &str, selection: &[String]) -> bool 
 async fn run_owner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, turn: &threads::OwnerTurn) -> AppResult<()> {
     let state = app.state::<AppState>();
     threads::set_state(&*data.conn()?, &turn.id, "processing", None, crate::commands::now_ms())?;
-    emit(app);
+    emit(app, &data.profile_id);
     let text = turn.payload.get("text").and_then(Value::as_str).unwrap_or("…").to_string();
     let files: Vec<String> = turn.payload.get("files").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     let origin = turn.payload.get("origin").cloned();
@@ -311,7 +311,7 @@ pub async fn start_owner_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<
         threads::set_owner_turn(&conn, &id, kind, &payload)?;
         threads::set_chain(&conn, &id, &chain)?;
     }
-    emit(app);
+    emit(app, &data.profile_id);
     kick(app, Arc::clone(data));
     Ok(())
 }
@@ -416,7 +416,7 @@ async fn begin_offer<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>
         threads::set_asked(&conn, &incoming.id, &spec)?;
         super::offers::set_session(&conn, offer, &thread.session_id)?;
     }
-    emit(app);
+    emit(app, &data.profile_id);
     with_desk(&data.profile_id, |d| d.asked.insert(incoming.id.clone(), (false, false)));
     super::offers::refresh_credit_usd(data).await;
     let standing = super::ratings::caller(&state, data, &incoming.from).await.flatten();
@@ -455,7 +455,7 @@ async fn begin<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inco
         let thread = session_for(data, incoming, now)?;
         let name = if incoming.name.trim().is_empty() { incoming.from.chars().take(12).collect() } else { incoming.name.clone() };
         super::outgoing::notice_in(app, data, &thread.session_id, &incoming.from, &incoming.id, &crate::t!("core.collective.talk.invalid_message", name = name))?;
-        emit(app);
+        emit(app, &data.profile_id);
         return Ok(());
     }
     threads::keep_letter(&*data.conn()?, &incoming.id, &incoming.id, &incoming.from, &letter, now)?;
@@ -467,7 +467,7 @@ async fn begin<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, inco
         threads::set_state(&conn, &incoming.id, "processing", None, now)?;
         threads::set_asked(&conn, &incoming.id, &letter.head.text)?;
     }
-    emit(app);
+    emit(app, &data.profile_id);
     let files = super::cards::stage(data, &thread.session_id, &letter).await;
     with_desk(&data.profile_id, |d| d.asked.insert(incoming.id.clone(), (letter.head.voice, letter.head.face)));
     let mut text = letter.head.text.clone();
@@ -534,7 +534,7 @@ pub fn after_turn<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, m
     tauri::async_runtime::spawn(async move {
         deliver(&app, &data, &tracked, &message).await;
         with_desk(&data.profile_id, |d| d.running.remove(&tracked.id));
-        emit(&app);
+        emit(&app, &data.profile_id);
         kick(&app, data);
     });
 }

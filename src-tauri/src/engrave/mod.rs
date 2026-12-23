@@ -404,6 +404,7 @@ async fn run_once<R: Runtime>(shared: &Shared<'_, R>, workdir: &std::path::Path,
         token: shared.token.child_token(),
         max_turns: MAX_TURNS,
         reminder: crate::i18n::t_in(shared.lang, "ai.engrave.reminder"),
+        observe: None,
     };
     let mut answer = agent::Answer::default();
     let outcome = crate::chat::run_backend(shared.backend, &rc, None, TurnInput { text, images: Vec::new(), history: None }, Vec::new(), &mut |event| answer.apply(event)).await;
@@ -541,7 +542,7 @@ async fn sort_life<R: Runtime>(launch: &Launch<R>, settings: &ChatSettings, toke
             return;
         }
         let prompt_path = workdir.join(format!("engrave-{generation}-sort-{round}.md"));
-        let rc = RunContext { settings, prompt: &system, prompt_path: &prompt_path, workdir: &workdir, token: token.child_token(), max_turns: 6, reminder: String::new() };
+        let rc = RunContext { settings, prompt: &system, prompt_path: &prompt_path, workdir: &workdir, token: token.child_token(), max_turns: 6, reminder: String::new(), observe: None };
         let mut answer = agent::Answer::default();
         let outcome = crate::chat::run_backend(&backend, &rc, None, TurnInput { text: sort::task(&batch, lang), images: Vec::new(), history: None }, Vec::new(), &mut |event| answer.apply(event)).await;
         let _ = std::fs::remove_file(&prompt_path);

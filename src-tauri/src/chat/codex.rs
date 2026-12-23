@@ -124,27 +124,105 @@ pub async fn models(exe: &Path, home: &super::engine::Home) -> AppResult<Vec<Cod
 
 const DISABLED_FEATURES: &[&str] = &[
     "shell_tool",
+    "unified_exec",
+    "unified_exec_tty",
+    "view_image",
     "apps",
     "plugins",
+    "remote_plugin",
     "browser_use",
+    "browser_use_external",
     "computer_use",
     "image_generation",
     "goals",
     "multi_agent",
+    "multi_agent_v2",
+    "code_mode",
+    "code_mode_only",
+    "memories",
+    "request_permissions_tool",
+    "standalone_web_search",
+    "deferred_executor",
+    "artifact",
     "skill_search",
     "tool_suggest",
     "sleep_tool",
     "hooks",
     "in_app_browser",
+    "in_app_local_automation",
     "shell_snapshot",
     "skill_mcp_dependency_install",
+    "workspace_dependencies",
 ];
+
+const QUIET_TOOLS: &[&str] = &["tools.update_plan.enabled=false", "tools.experimental_request_user_input.enabled=false", "skills.include_instructions=false", "cloud.skills.enabled=false"];
+
+pub const BUILTIN_PREFIX: &str = "codex_";
+const BUILTIN_ITEMS: &[&str] = &["command_execution", "file_change", "web_search", "todo_list", "collab_tool_call", "image_generation", "view_image"];
+
+pub fn is_builtin(name: &str) -> bool {
+    name.strip_prefix(BUILTIN_PREFIX).is_some_and(|kind| BUILTIN_ITEMS.contains(&kind) || RESOURCE_TOOLS.contains(&kind))
+}
+
+fn builtin_input(item: &Value) -> Value {
+    let mut input = item.as_object().cloned().unwrap_or_default();
+    for field in ["id", "type", "status", "aggregated_output", "exit_code", "result", "error"] {
+        input.remove(field);
+    }
+    Value::Object(input)
+}
+
+fn builtin_result(item: &Value) -> (String, bool) {
+    let status = item.get("status").and_then(Value::as_str).unwrap_or("completed");
+    let failed = matches!(status, "failed" | "declined") || item.get("exit_code").and_then(Value::as_i64).is_some_and(|c| c != 0) || item.get("error").is_some_and(|e| !e.is_null());
+    let text = item.get("aggregated_output").and_then(Value::as_str).map(str::to_string)
+        .or_else(|| item.pointer("/error/message").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or_else(|| status.to_string());
+    (text, failed)
+}
 
 fn toml_string(value: &str) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into())
 }
 
-fn base_args(command: &mut Command, model: &str, effort: &str, instructions: Option<&Path>, servers: &[(&str, &str)]) {
+pub const CATALOG_FILE: &str = "blackshard-models.json";
+const RESOURCE_TOOLS: &[&str] = &["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"];
+
+fn tool_free_model(model: &mut Value) {
+    if let Value::Object(fields) = model {
+        for gone in ["tool_mode", "multi_agent_version", "apply_patch_tool_type"] {
+            fields.remove(gone);
+        }
+        fields.insert("supports_search_tool".into(), json!(false));
+        fields.insert("experimental_supported_tools".into(), json!([]));
+    }
+}
+
+pub fn tool_free(listing: &Value) -> Option<Value> {
+    let mut listing = listing.clone();
+    let models = match &mut listing {
+        Value::Array(models) => models,
+        Value::Object(map) => map.get_mut("models")?.as_array_mut()?,
+        _ => return None,
+    };
+    models.iter_mut().for_each(tool_free_model);
+    Some(listing)
+}
+
+async fn catalog_file(exe: &Path, home: &super::engine::Home) -> Option<PathBuf> {
+    let path = home.codex().join(CATALOG_FILE);
+    let fresh = std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age.as_secs() < crate::rules::LOCAL.engine_catalog_seconds as u64);
+    if fresh {
+        return Some(path);
+    }
+    let (ok, out, _) = capture_in(exe, &["debug", "models"], home, Duration::from_secs(crate::rules::LOCAL.engine_start_seconds as u64 * 2)).await.ok()?;
+    let patched = tool_free(&serde_json::from_str::<Value>(out.trim()).ok().filter(|_| ok)?)?;
+    std::fs::create_dir_all(home.codex()).ok()?;
+    std::fs::write(&path, serde_json::to_vec(&patched).ok()?).ok()?;
+    Some(path)
+}
+
+fn base_args(command: &mut Command, model: &str, effort: &str, instructions: Option<&Path>, servers: &[(&str, &str)], catalog: Option<&Path>) {
     command.args(["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules"]);
     for feature in DISABLED_FEATURES {
         command.args(["--disable", feature]);
@@ -161,14 +239,18 @@ fn base_args(command: &mut Command, model: &str, effort: &str, instructions: Opt
         "include_collaboration_mode_instructions=false".into(),
         "project_doc_max_bytes=0".into(),
     ];
+    config.extend(QUIET_TOOLS.iter().map(|c| c.to_string()));
+    if let Some(catalog) = catalog {
+        config.push(format!("model_catalog_json={}", toml_string(&catalog.to_string_lossy())));
+    }
     if let Some(path) = instructions {
         config.push(format!("model_instructions_file={}", toml_string(&path.to_string_lossy())));
     }
     for (name, url) in servers {
         config.push(format!("mcp_servers.{name}.url={}", toml_string(url)));
         config.push(format!("mcp_servers.{name}.default_tools_approval_mode=\"approve\""));
-        config.push(format!("mcp_servers.{name}.tool_timeout_sec=86400"));
-        config.push(format!("mcp_servers.{name}.startup_timeout_sec=15"));
+        config.push(format!("mcp_servers.{name}.tool_timeout_sec={}", crate::rules::LOCAL.codex_tool_timeout_seconds));
+        config.push(format!("mcp_servers.{name}.startup_timeout_sec={}", crate::rules::LOCAL.engine_start_seconds));
     }
     for c in config {
         command.args(["-c", &c]);
@@ -239,7 +321,8 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     if let Some(url) = &spec.tools_url {
         servers.push(("tools", url.as_str()));
     }
-    base_args(&mut command, &spec.model, &spec.effort, Some(&spec.system_prompt), &servers);
+    let catalog = catalog_file(&spec.exe, &spec.home).await;
+    base_args(&mut command, &spec.model, &spec.effort, Some(&spec.system_prompt), &servers, catalog.as_deref());
     command.args(["-c", &format!("tool_output_token_limit={}", crate::tools::pages::CLIENT_TOOL_TOKENS)]);
     for image in &spec.input.images {
         let mut flag = std::ffi::OsString::from("--image=");
@@ -278,15 +361,16 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
     let started = std::time::Instant::now();
     let mut lines = BufReader::new(stdout).lines();
     let mut tool_calls = 0u32;
+    let mut started_builtins: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut last_error: Option<String> = None;
     loop {
         let next = tokio::select! {
             _ = cancel.cancelled() => {
                 super::engine::stop(&mut child);
-                outcome.stopped = true;
+                outcome.stop();
                 break;
             }
-            line = tokio::time::timeout(super::engine::IDLE_LIMIT, lines.next_line()) => line,
+            line = tokio::time::timeout(super::engine::idle_limit(), lines.next_line()) => line,
         };
         let line = match next {
             Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
@@ -316,12 +400,13 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                 tool_calls += 1;
                 if tool_calls > spec.max_turns {
                     super::engine::stop(&mut child);
-                    outcome.error = Some(crate::t!("core.chat.step_limit", limit = spec.max_turns));
+                    outcome.step_limit(spec.max_turns);
                     break;
                 }
                 on_event(TurnEvent::ToolUse {
                     id: item_id,
                     name: match (item.get("server").and_then(Value::as_str), item.get("tool").and_then(Value::as_str).unwrap_or_default()) {
+                        (_, tool) if RESOURCE_TOOLS.contains(&tool) => format!("{BUILTIN_PREFIX}{tool}"),
                         (Some(server), tool) if !server.is_empty() => format!("mcp__{server}__{tool}"),
                         (_, tool) => tool.to_string(),
                     },
@@ -335,6 +420,24 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                     None => result_text(item.get("result").unwrap_or(&Value::Null)),
                 };
                 let is_error = error.is_some() || item.get("status").and_then(Value::as_str) == Some("failed") || item.pointer("/result/isError").and_then(Value::as_bool).unwrap_or(false);
+                on_event(TurnEvent::ToolResult { id: item_id, text, is_error });
+            }
+            Some("item.started") if BUILTIN_ITEMS.contains(&item_type) => {
+                tool_calls += 1;
+                if tool_calls > spec.max_turns {
+                    super::engine::stop(&mut child);
+                    outcome.step_limit(spec.max_turns);
+                    break;
+                }
+                started_builtins.insert(item_id.clone());
+                on_event(TurnEvent::ToolUse { id: item_id, name: format!("{BUILTIN_PREFIX}{item_type}"), input: builtin_input(&item) });
+            }
+            Some("item.completed") if BUILTIN_ITEMS.contains(&item_type) => {
+                if !started_builtins.remove(&item_id) {
+                    tool_calls += 1;
+                    on_event(TurnEvent::ToolUse { id: item_id.clone(), name: format!("{BUILTIN_PREFIX}{item_type}"), input: builtin_input(&item) });
+                }
+                let (text, is_error) = builtin_result(&item);
                 on_event(TurnEvent::ToolResult { id: item_id, text, is_error });
             }
             Some("item.completed") if item_type == "agent_message" => {
@@ -368,7 +471,9 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                     "turns": tool_calls,
                     "durationMs": started.elapsed().as_millis() as u64,
                 }));
-                outcome.ok = outcome.error.is_none();
+                if outcome.error.is_none() {
+                    outcome.complete();
+                }
             }
             _ => {}
         }
@@ -388,7 +493,7 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
 pub async fn quick_complete(exe: &Path, cwd: &Path, home: &super::engine::Home, model: &str, prompt_file: &Path, input: &str, timeout: Duration) -> Option<super::Completed> {
     let mut command = Command::new(exe);
     home.apply(&mut command);
-    base_args(&mut command, model, "low", Some(prompt_file), &[]);
+    base_args(&mut command, model, "low", Some(prompt_file), &[], None);
     command.args(["--ephemeral", "-"]).current_dir(cwd).env_remove("OPENAI_API_KEY").env_remove("CODEX_API_KEY").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     hide(&mut command);
     let mut child = command.spawn().ok()?;
@@ -508,6 +613,79 @@ mod tests {
             let env = cli.env();
             assert!(!env.contains("sk-openai-gizli") && !env.contains("sk-codex-gizli"), "keys in the environment never reach the CLI");
             assert!(cli.stdin().starts_with("Merhaba") && cli.stdin().ends_with("hatırlatma"));
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn only_the_apps_mcp_tools_can_act_and_anything_else_is_shown_as_a_step() {
+            let dir = TempDir::new("codex-builtins");
+            let listing = json!({ "models": [{ "slug": "gpt-a", "tool_mode": "code_mode_only", "multi_agent_version": "v2", "apply_patch_tool_type": "freeform", "supports_search_tool": true, "experimental_supported_tools": ["clock"] }] });
+            let patched = tool_free(&listing).unwrap();
+            let model = &patched["models"][0];
+            assert!(model.get("tool_mode").is_none() && model.get("multi_agent_version").is_none() && model.get("apply_patch_tool_type").is_none(), "{model}");
+            assert_eq!((model["supports_search_tool"].clone(), model["experimental_supported_tools"].clone(), model["slug"].clone()), (json!(false), json!([]), json!("gpt-a")));
+            let catalog_cli = FakeCli::new(&dir, "catalog", "1", &listing.to_string(), "", 0, false);
+            let home = crate::chat::engine::Home::at(dir.join("engines-catalog"));
+            let written = catalog_file(&catalog_cli.exe, &home).await.expect("the tool-free catalog is written");
+            assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&written).unwrap()).unwrap(), patched);
+            assert_eq!(catalog_cli.args(), ["debug", "models"]);
+            let events = [
+                json!({ "type": "item.started", "item": { "id": "x1", "type": "command_execution", "command": "ls", "aggregated_output": "", "exit_code": null, "status": "in_progress" } }),
+                json!({ "type": "item.completed", "item": { "id": "x1", "type": "command_execution", "command": "ls", "aggregated_output": "a\n", "exit_code": 3, "status": "failed" } }),
+                json!({ "type": "item.completed", "item": { "id": "p1", "type": "file_change", "changes": [{ "path": "/x", "kind": "add" }], "status": "completed" } }),
+                json!({ "type": "item.started", "item": { "id": "w1", "type": "web_search", "query": "hava" } }),
+                json!({ "type": "item.completed", "item": { "id": "w1", "type": "web_search", "query": "hava" } }),
+                json!({ "type": "item.started", "item": { "id": "r1", "type": "mcp_tool_call", "server": "codex", "tool": "list_mcp_resources", "arguments": {} } }),
+                json!({ "type": "item.completed", "item": { "id": "r1", "type": "mcp_tool_call", "server": "codex", "tool": "list_mcp_resources", "result": { "content": [{ "type": "text", "text": "{}" }] } } }),
+                json!({ "type": "turn.completed", "usage": {} }),
+            ];
+            let cli = FakeCli::new(&dir, "codex", "1", &lines(&events), "", 0, false);
+            let (outcome, seen) = turn(&cli, &dir, None, 10).await;
+            assert!(outcome.ok, "{:?}", outcome.error);
+            let used: Vec<String> = seen.iter().filter_map(|e| if let TurnEvent::ToolUse { name, .. } = e { Some(name.clone()) } else { None }).collect();
+            assert_eq!(used, ["codex_command_execution", "codex_file_change", "codex_web_search", "codex_list_mcp_resources"]);
+            assert!(used.iter().all(|n| is_builtin(n)) && !is_builtin("mcp__tools__task_create"));
+            assert!(seen.iter().any(|e| matches!(e, TurnEvent::ToolResult { id, is_error: true, text } if id == "x1" && text == "a\n")), "a failed command is shown as a failed step");
+            let args = cli.args();
+            for feature in ["shell_tool", "unified_exec", "view_image", "image_generation", "multi_agent", "multi_agent_v2", "code_mode", "code_mode_only", "apps", "plugins", "browser_use", "computer_use", "memories", "standalone_web_search"] {
+                assert!(args.windows(2).any(|w| w[0] == "--disable" && w[1] == feature), "{feature} stays off");
+            }
+            for setting in ["web_search=\"disabled\"", "tools.update_plan.enabled=false", "tools.experimental_request_user_input.enabled=false", "skills.include_instructions=false", "sandbox_mode=\"read-only\"", "approval_policy=\"never\""] {
+                assert!(args.iter().any(|a| a == setting), "{setting}");
+            }
+            let cap = format!("mcp_servers.tools.tool_timeout_sec={}", crate::rules::LOCAL.codex_tool_timeout_seconds);
+            assert!(args.contains(&cap), "the tool-call cap is the most Codex takes");
+            assert!(!args.iter().any(|a| a.starts_with("model_catalog_json=")), "a listing Codex didn't give is never passed");
+            let fresh = crate::chat::engine::Home::at(dir.join("engines-2"));
+            std::fs::create_dir_all(fresh.codex()).unwrap();
+            std::fs::write(fresh.codex().join(CATALOG_FILE), patched.to_string()).unwrap();
+            let mut with_catalog = spec(&cli, &dir, None, 10);
+            with_catalog.home = fresh.clone();
+            run_turn(with_catalog, CancellationToken::new(), |_| {}).await;
+            let expected = format!("model_catalog_json={}", toml_string(&fresh.codex().join(CATALOG_FILE).to_string_lossy()));
+            assert!(cli.args().contains(&expected), "the tool-free catalog replaces the built-in one");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_hold_longer_than_the_idle_limit_keeps_a_codex_turn_alive() {
+            let dir = TempDir::new("codex-hold");
+            *crate::state::lock(crate::chat::engine::test_idle()) = Some(Duration::from_millis(600));
+            let silent = FakeCli::new(&dir, "silent", "1", "", "", 0, true);
+            let home = crate::chat::engine::Home::at(dir.join("engines"));
+            std::fs::create_dir_all(home.codex()).unwrap();
+            std::fs::write(home.codex().join(CATALOG_FILE), "{\"models\":[]}").unwrap();
+            let started = std::time::Instant::now();
+            let (alone, _) = turn(&silent, &dir, None, 5).await;
+            assert!(alone.error.is_some() && started.elapsed() < Duration::from_secs(2), "without a hold the idle limit ends a silent turn");
+            let session = "x".to_string();
+            let hold = tokio::spawn(async move {
+                let _busy = crate::tools::approval::busy(&session);
+                tokio::time::sleep(Duration::from_secs(3)).await;
+            });
+            let started = std::time::Instant::now();
+            let (held, _) = turn(&silent, &dir, None, 5).await;
+            assert!(started.elapsed() >= Duration::from_secs(3), "a hold keeps the turn alive past the idle limit: {:?} {:?}", started.elapsed(), held.error);
+            hold.await.unwrap();
+            *crate::state::lock(crate::chat::engine::test_idle()) = None;
         }
 
         #[tokio::test(flavor = "multi_thread")]

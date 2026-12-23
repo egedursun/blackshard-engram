@@ -504,6 +504,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             }
         }
     }
+    let made = if name == CREATE { crate::tools::hook::origin(ctx.data, ctx.caller) } else { crate::tools::hook::Origin::default() };
     let conn = match ctx.data.conn() {
         Ok(c) => c,
         Err(e) => return fail(e.to_string()),
@@ -535,11 +536,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                         _ => Ok(t),
                     })
                     .and_then(|t| {
-                        if let crate::agent::Caller::Api(cell) | crate::agent::Caller::Mcp(cell) = ctx.caller {
-                            if let Some(key) = cell.key() {
-                                conn.execute("UPDATE agent_triggers SET key_id = ?2 WHERE id = ?1", params![t.id, key])?;
-                            }
-                        }
+                        conn.execute("UPDATE agent_triggers SET key_id = ?2, origin_source = ?3, parent_job = ?4, origin_metadata = ?5 WHERE id = ?1", params![t.id, made.key, made.source, made.job, made.metadata_text()])?;
                         Ok(t)
                     })
                     .map_err(|e| e.to_string())
@@ -614,7 +611,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
         Ok(value) => {
             if name != LIST && name != HISTORY {
                 if let Some(app) = ctx.app {
-                    crate::alerts::emit_all(app, CHANGED_EVENT, ());
+                    crate::alerts::emit_for(app, &ctx.data.profile_id, CHANGED_EVENT, ());
                     if let Some(state) = app.try_state::<AppState>() {
                         state.triggers.wake();
                     }
@@ -811,6 +808,10 @@ fn announce<R: tauri::Runtime>(app: &AppHandle<R>, data: &UserData, trigger: &Tr
     };
     let note = RunNote { trigger_id: trigger.id.clone(), name: trigger.name.clone(), kind: trigger.kind.clone(), status: status.to_string(), reason: reason.to_string(), error: error.map(str::to_string), session_id: session.map(str::to_string), event: preview, reply, tools, at: crate::commands::now_ms() };
     crate::alerts::emit_for(app, &data.profile_id, RUN_EVENT, note);
+}
+
+pub fn origin_of(conn: &Connection, id: &str) -> Option<crate::tools::hook::Origin> {
+    conn.query_row("SELECT key_id, origin_source, parent_job, origin_metadata FROM agent_triggers WHERE id = ?1", params![id], |r| Ok(crate::tools::hook::Origin::read(r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).ok()
 }
 
 pub async fn fire<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, id: &str, event: Option<String>, reason: &str, due_at: Option<i64>) {

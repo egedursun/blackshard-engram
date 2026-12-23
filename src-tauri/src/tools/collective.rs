@@ -398,7 +398,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, name: &str, args: &Value)
                 }
             };
             if let Some(app) = ctx.app {
-                crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
+                crate::alerts::emit_for(app, &ctx.data.profile_id, crate::collective::incoming::CHANGED_EVENT, ());
             }
             match done {
                 Ok(value) => CallToolResult::success(vec![Content::text(value.to_string())]),
@@ -588,14 +588,14 @@ async fn contact_once<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, arg
         if let Some((budget, before)) = over.filter(|(budget, before)| before + delivered.held_micro > *budget) {
             let _ = crate::collective::outgoing::cancel(state, ctx.data, &delivered.id).await;
             if let Some(app) = ctx.app {
-                crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
+                crate::alerts::emit_for(app, &ctx.data.profile_id, crate::collective::incoming::CHANGED_EVENT, ());
             }
             return fail(crate::t!("core.collective.tools.contact_budget", left = crate::collective::format_credits((budget - before).max(0)), cost = crate::collective::format_credits(delivered.held_micro)));
         }
     }
     drop(guard);
     if let Some(app) = ctx.app {
-        crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &ctx.data.profile_id, crate::collective::incoming::CHANGED_EVENT, ());
     }
     match sent {
         Ok(delivered) => {
@@ -617,8 +617,8 @@ const REMOTE_CONTACT: &str = "remote_contact";
 
 async fn ask_to_pay<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, session: &str, tool: &str, detail: &str, amount_micro: i64, remote: bool) -> bool {
     let Ok(hub) = state.tools_for(&ctx.data.profile_id) else { return false };
-    let asking = crate::tools::approval::Asking { session, scope: crate::tools::approval::Scope::Pay, tool, detail, cwd: None, agent: None, suggestion: Some(amount_micro.to_string()), remote };
-    hub.approvals().ask(ctx.app, asking, None).await == crate::tools::approval::Outcome::Allowed
+    let asking = crate::tools::approval::Asking { session, scope: crate::tools::approval::Scope::Pay, tool, detail, cwd: None, agent: None, suggestion: Some(amount_micro.to_string()), remote, job: crate::tools::running::scope_of(ctx.caller) };
+    hub.approvals().ask(ctx.app, asking, Some(crate::tools::running::token_for(ctx.caller))).await == crate::tools::approval::Outcome::Allowed
 }
 
 fn incoming_thread<R: tauri::Runtime>(ctx: &Ctx<'_, R>) -> Option<crate::collective::threads::Thread> {
@@ -665,7 +665,7 @@ async fn offer_make<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, args:
         crate::collective::offers::get(&conn, &offer.id).map_err(|e| e.to_string())
     });
     if let Some(app) = ctx.app {
-        crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &ctx.data.profile_id, crate::collective::incoming::CHANGED_EVENT, ());
     }
     match kept {
         Ok(Some(kept)) => CallToolResult::success(vec![Content::text(json!({ "status": "made", "offer_id": kept.id, "price_credits": credits(kept.price_micro), "delivery_hours": kept.delivery_hours, "valid_until": crate::chat::iso_time(kept.expires_at), "note": crate::t!("ai.offers.made_note") }).to_string())]),
@@ -713,7 +713,7 @@ async fn offer_deliver<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, ar
         let waiting_unsent = !pending.sent && matches!(recorded, crate::collective::offers::Recorded::Waiting);
         if let Some(app) = ctx.app {
             let _ = crate::collective::offers::refresh(app, ctx.data, &offer.id).await;
-            crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
+            crate::alerts::emit_for(app, &ctx.data.profile_id, crate::collective::incoming::CHANGED_EVENT, ());
         }
         if waiting_unsent {
             return fail(crate::t!("core.collective.offers.errors.not_delivered", reason = crate::t!("core.collective.talk.unreachable")));
@@ -766,7 +766,7 @@ async fn offer_deliver<R: tauri::Runtime>(ctx: &Ctx<'_, R>, state: &AppState, ar
     let result = recorded_result(&offer, recorded).unwrap_or_else(|| fail(crate::t!("core.collective.offers.errors.nothing_to_deliver")));
     if let Some(app) = ctx.app {
         let _ = crate::collective::offers::refresh(app, ctx.data, &offer.id).await;
-        crate::alerts::emit_all(app, crate::collective::incoming::CHANGED_EVENT, ());
+        crate::alerts::emit_for(app, &ctx.data.profile_id, crate::collective::incoming::CHANGED_EVENT, ());
     }
     result
 }
@@ -926,5 +926,38 @@ mod tests {
         assert!(request_of(&json!({ "criteria": [] })).is_err());
         assert!(request_of(&json!({ "criteria": ["rust[nope]"] })).unwrap_err().contains("nope"));
         assert!(request_of(&json!({ "criteria": ["a"], "rank": [{ "text": "(" }] })).is_err());
+    }
+
+    mod integration {
+        use super::*;
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_payment_waiting_for_the_person_ends_with_the_job_that_asked_for_it() {
+            let t = crate::testing::TestApp::new("collective-pay-token");
+            let data = t.data();
+            let session = crate::chat::store::create_session(&data.conn().unwrap(), "Ödeme", 1).unwrap().id;
+            let state = t.state();
+            let hub = state.tools_for(&t.profile).unwrap();
+            let turn = state.chat.begin(&session, &t.profile).unwrap();
+            let asking = {
+                let (handle, data, session) = (t.handle().clone(), Arc::clone(&data), session.clone());
+                tokio::spawn(async move {
+                    let caller = crate::agent::Caller::Chat(session.clone());
+                    let ctx = Ctx { data: &data, caller: &caller, search: None, app: Some(&handle) };
+                    let state = handle.state::<AppState>();
+                    ask_to_pay(&ctx, &state, &session, "collective_contact", "deniz", 1_000_000, false).await
+                })
+            };
+            let started = std::time::Instant::now();
+            while hub.approvals().pending().is_empty() {
+                assert!(started.elapsed() < std::time::Duration::from_secs(30), "the payment asks the person");
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            state.chat.stop(&session);
+            let paid = tokio::time::timeout(std::time::Duration::from_secs(10), asking).await.expect("stopping the job ends the wait").unwrap();
+            assert!(!paid, "a stopped job pays nothing");
+            assert!(hub.approvals().pending().is_empty(), "no payment is left waiting");
+            drop(turn);
+        }
     }
 }

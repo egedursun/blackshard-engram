@@ -261,10 +261,11 @@ fn friendly(error: &str) -> (String, Option<Issue>) {
 }
 
 pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: impl FnMut(TurnEvent)) -> TurnOutcome {
-    let mut servers = json!({ "memory": { "type": "http", "url": spec.mcp_url } });
+    let cap = crate::rules::LOCAL.claude_tool_timeout_ms;
+    let mut servers = json!({ "memory": { "type": "http", "url": spec.mcp_url, "timeout": cap } });
     let mut allowed = vec!["mcp__memory__*"];
     if let Some(url) = &spec.tools_url {
-        servers["tools"] = json!({ "type": "http", "url": url });
+        servers["tools"] = json!({ "type": "http", "url": url, "timeout": cap });
         allowed.push("mcp__tools__*");
     }
     let mcp = json!({ "mcpServers": servers }).to_string();
@@ -290,7 +291,8 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
         .env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1")
         .env("CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING", "1")
-        .env("MCP_TOOL_TIMEOUT", "86400000")
+        .env("MCP_TOOL_TIMEOUT", cap.to_string())
+        .env("CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT", "0")
         .env("MAX_MCP_OUTPUT_TOKENS", crate::tools::pages::CLIENT_TOOL_TOKENS.to_string())
         .env_remove("ANTHROPIC_API_KEY")
         .stdin(Stdio::piped())
@@ -327,10 +329,10 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
         let next = tokio::select! {
             _ = cancel.cancelled() => {
                 super::engine::stop(&mut child);
-                outcome.stopped = true;
+                outcome.stop();
                 break;
             }
-            line = tokio::time::timeout(super::engine::IDLE_LIMIT, lines.next_line()) => line,
+            line = tokio::time::timeout(super::engine::idle_limit(), lines.next_line()) => line,
         };
         let line = match next {
             Err(_) if spec.tools_url.as_deref().is_some_and(crate::tools::approval::busy_url) => continue,
@@ -442,14 +444,14 @@ pub async fn run_turn(spec: TurnSpec, cancel: CancellationToken, mut on_event: i
                     "durationMs": event.get("duration_ms").and_then(Value::as_u64).unwrap_or(0),
                 }));
                 if subtype == "error_max_turns" {
-                    outcome.error = Some(crate::t!("core.chat.turn_limit", limit = spec.max_turns));
+                    outcome.step_limit(spec.max_turns);
                 } else if is_error || subtype != "success" {
                     let message = event.get("result").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| subtype.replace('_', " "));
                     let (text, login) = friendly(&message);
                     outcome.error = Some(text);
                     outcome.issue = login;
                 } else {
-                    outcome.ok = true;
+                    outcome.complete();
                 }
             }
             _ => {}
@@ -506,6 +508,30 @@ mod tests {
                 input: TurnInput { text: "Merhaba".into(), images: Vec::new(), history: Some("önceki konuşma".into()) },
                 reminder: "hatırlatma".into(),
             }
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_hold_longer_than_the_idle_limit_keeps_a_claude_turn_alive_and_the_tool_cap_is_the_most_claude_takes() {
+            let dir = crate::testing::TempDir::new("claude-hold");
+            *crate::state::lock(crate::chat::engine::test_idle()) = Some(Duration::from_millis(600));
+            let silent = crate::testing::FakeCli::new(&dir, "silent", "1", "", "", 0, true);
+            let started = std::time::Instant::now();
+            let (alone, _) = turn(&silent, &dir, None).await;
+            assert!(alone.error.is_some() && started.elapsed() < Duration::from_secs(2), "without a hold the idle limit ends a silent turn");
+            let hold = tokio::spawn(async move {
+                let _busy = crate::tools::approval::busy("x");
+                tokio::time::sleep(Duration::from_secs(3)).await;
+            });
+            let started = std::time::Instant::now();
+            let _ = turn(&silent, &dir, None).await;
+            assert!(started.elapsed() >= Duration::from_secs(3), "a hold keeps the turn alive past the idle limit");
+            hold.await.unwrap();
+            *crate::state::lock(crate::chat::engine::test_idle()) = None;
+            let args = silent.args();
+            let mcp: Value = serde_json::from_str(args.iter().skip_while(|a| *a != "--mcp-config").nth(1).unwrap()).unwrap();
+            assert_eq!(mcp["mcpServers"]["tools"]["timeout"], 2_147_483_647i64, "Claude Code clamps tool calls at 2147483647 ms");
+            let env = silent.env();
+            assert!(env.contains("MCP_TOOL_TIMEOUT=2147483647") && env.contains("CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT=0"), "no idle watchdog cuts a long tool call");
         }
 
         async fn turn(cli: &crate::testing::FakeCli, dir: &Path, parent: Option<&str>) -> (TurnOutcome, Vec<TurnEvent>) {

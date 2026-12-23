@@ -303,7 +303,7 @@ export interface ToolApproval {
   agent: string | null;
   suggestion: string | null;
   createdAt: number;
-  status: "pending" | "allowed" | "denied";
+  status: "pending" | "allowed" | "denied" | "cancelled";
 }
 
 export type ApprovalChoice = "once" | "session" | "always" | "deny";

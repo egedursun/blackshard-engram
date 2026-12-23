@@ -96,7 +96,7 @@ pub async fn agent_memory_page(state: State<'_, AppState>, kind: Option<String>,
 
 fn memory_changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
     state.search.agent_changed();
-    crate::alerts::emit_all(app, agent::CHANGED_EVENT, ());
+    crate::alerts::emit_active(app, agent::CHANGED_EVENT, ());
 }
 
 #[crate::command]
@@ -182,7 +182,7 @@ pub async fn data_clear<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, A
     state.triggers.wake();
     memory_changed(&app, &state);
     for event in [agent::artifacts::CHANGED_EVENT, agent::tasks::CHANGED_EVENT, agent::triggers::CHANGED_EVENT, agent::proactive::CHANGED_EVENT, RESET_EVENT] {
-        crate::alerts::emit_all(&app, event, ());
+        crate::alerts::emit_active(&app, event, ());
     }
     data_stats(crate::caller::Caller::current(), state).await
 }

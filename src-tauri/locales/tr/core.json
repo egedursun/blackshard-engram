@@ -568,7 +568,9 @@
     "login_remote_only": "Yalnızca uzak sunucular için giriş yapılabilir.",
     "login_interrupted": "Giriş yarıda kaldı.",
     "hook": {
-      "refused": "Bu klona bağlı uygulama {server}, {tool} aracının çalışmasına izin vermedi: {reason}. Kişiye söyle ya da başka bir yol dene."
+      "refused": "Bu klona bağlı uygulama {server}, {tool} aracının çalışmasına izin vermedi. Kişiye söyle ya da başka bir yol dene.",
+      "protocol_other": "Bu sunucu {found} sürümlü kanca protokolünü konuşuyor; BlackShard {wanted} sürümünü konuşuyor, bu yüzden iş ve araç adımları ona bildirilmiyor.",
+      "protocol_missing": "Bu sunucu kanca protokolünü hook_info ile bildirmiyor (BlackShard {wanted} sürümünü konuşuyor), bu yüzden iş ve araç adımları ona bildirilmiyor."
     }
   },
   "registry": {

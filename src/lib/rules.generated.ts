@@ -67,7 +67,6 @@ export const LOCAL_RULES = {
   updateFirstMinutes: 1,
   updateEveryHours: 6,
   apiConcurrentRequests: 10,
-  apiRequestsPerKey: 5,
   feedEvents: 20000,
   feedPage: 500,
   feedTextChars: 8000,
@@ -96,6 +95,18 @@ export const LOCAL_RULES = {
   apiStreamAfterChars: 160,
   keyNameChars: 60,
   keyRateLimitMax: 10000,
+  hookDrainMs: 5000,
+  hookSettleMs: 3000,
+  hookJobStartSeconds: 5,
+  hookRetryFirstMs: 200,
+  hookRetryMaxMs: 2000,
+  engineIdleSeconds: 600,
+  claudeToolTimeoutMs: 2147483647,
+  codexToolTimeoutSeconds: 1000000000000000000,
+  grokToolTimeoutSeconds: 2147483,
+  engineStartSeconds: 15,
+  engineCatalogSeconds: 600,
+  hookReconnectSeconds: 60,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

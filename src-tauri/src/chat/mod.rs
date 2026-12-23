@@ -194,10 +194,12 @@ pub struct TurnGuard {
     session: String,
     id: u64,
     pub token: CancellationToken,
+    _run: crate::tools::running::Run,
 }
 
 impl Drop for TurnGuard {
     fn drop(&mut self) {
+        self.token.cancel();
         if let Ok(mut running) = self.chat.running.lock() {
             if running.get(&self.session).map(|(id, _, _)| *id == self.id).unwrap_or(false) {
                 running.remove(&self.session);
@@ -215,7 +217,8 @@ impl Chat {
         let id = self.next_turn.fetch_add(1, Ordering::SeqCst);
         let token = CancellationToken::new();
         running.insert(session.to_string(), (id, token.clone(), profile.to_string()));
-        Ok(TurnGuard { chat: Arc::clone(self), session: session.to_string(), id, token })
+        let run = crate::tools::running::Run::new(profile, crate::tools::running::chat_scope(session), token.clone());
+        Ok(TurnGuard { chat: Arc::clone(self), session: session.to_string(), id, token, _run: run })
     }
 
     pub async fn codex_catalog(&self, exe: &Path, home: &engine::Home) -> Vec<codex::CodexModel> {
@@ -274,13 +277,12 @@ impl Chat {
         self.running.lock().map(|r| r.contains_key(session)).unwrap_or(true)
     }
 
-    pub fn token(&self, session: &str) -> Option<CancellationToken> {
-        self.running.lock().ok()?.get(session).map(|(_, token, _)| token.clone())
-    }
-
     pub fn stop(&self, session: &str) {
-        if let Some((_, token, _)) = self.running.lock().ok().and_then(|r| r.get(session).cloned()) {
-            token.cancel();
+        match self.running.lock().ok().and_then(|r| r.get(session).cloned()) {
+            Some((_, token, _)) => token.cancel(),
+            None => {
+                crate::tools::running::cancel(&crate::tools::running::wake_scope(session));
+            }
         }
     }
 
@@ -290,6 +292,7 @@ impl Chat {
                 token.cancel();
             }
         }
+        crate::tools::running::cancel_all();
     }
 
     pub fn stop_profile(&self, profile: &str) {
@@ -300,6 +303,7 @@ impl Chat {
                 }
             }
         }
+        crate::tools::running::cancel_profile(profile);
     }
 }
 
@@ -706,6 +710,7 @@ pub(crate) struct RunContext<'a> {
     pub token: CancellationToken,
     pub max_turns: u32,
     pub reminder: String,
+    pub observe: Option<(String, String)>,
 }
 
 pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
@@ -751,7 +756,31 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 input,
                 reminder,
             };
-            codex::run_turn(spec, rc.token.clone(), on_event).await
+            let mut seen: HashMap<String, String> = HashMap::new();
+            let observe = rc.observe.clone();
+            let mut watched = |event: TurnEvent| {
+                if let Some((profile, scope)) = &observe {
+                    match &event {
+                        TurnEvent::ToolUse { id, name, input } if codex::is_builtin(name) => {
+                            let call = store::new_id();
+                            crate::tools::hook::observed_start(profile, Some(scope), &call, &crate::tools::hook::Seen { tool: name.clone(), input: input.clone() });
+                            seen.insert(id.clone(), call);
+                        }
+                        TurnEvent::ToolResult { id, text, is_error } => {
+                            if let Some(call) = seen.remove(id) {
+                                crate::tools::hook::observed_end(&call, !is_error, text);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                on_event(event);
+            };
+            let outcome = codex::run_turn(spec, rc.token.clone(), &mut watched).await;
+            for call in seen.into_values() {
+                crate::tools::hook::observed_end(&call, false, "");
+            }
+            outcome
         }
         Backend::Grok { exe, mcp_url, tools_url, model, effort, home, names, .. } => {
             let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Grok);
@@ -846,12 +875,19 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
             input.history = engine::render_history(&history);
         }
         let mut forgotten: Vec<(String, String)> = Vec::new();
-        let asked_origin: Option<String> = ctx.data.conn().ok().and_then(|c| c.query_row("SELECT CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.kind') END FROM chat_messages WHERE session_id = ?1 AND role = 'user' AND seq < ?2 ORDER BY seq DESC LIMIT 1", rusqlite::params![session, assistant.seq], |r| r.get(0)).ok().flatten());
-        let begin = crate::tools::hook::Begin { scope: format!("chat:{session}"), source: match asked_origin.as_deref() {
+        let asked: Option<(Option<String>, Option<String>, Option<String>)> = ctx.data.conn().ok().and_then(|c| c.query_row("SELECT CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.kind') END, CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.id') END, CASE WHEN json_valid(content) THEN json_extract(content, '$.origin.name') END FROM chat_messages WHERE session_id = ?1 AND role = 'user' AND seq < ?2 ORDER BY seq DESC LIMIT 1", rusqlite::params![session, assistant.seq], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok());
+        let (asked_origin, asked_id, asked_name) = asked.unwrap_or_default();
+        let trigger = (asked_origin.as_deref() == Some("trigger")).then(|| json!({ "id": asked_id, "name": asked_name }));
+        let made_by = match (asked_origin.as_deref(), asked_id.as_deref()) {
+            (Some("trigger"), Some(id)) => ctx.data.conn().ok().and_then(|c| crate::agent::triggers::origin_of(&c, id)),
+            _ => None,
+        }
+        .unwrap_or_default();
+        let scope = crate::tools::running::chat_scope(&session);
+        let begin = crate::tools::hook::Begin { scope: scope.clone(), source: match asked_origin.as_deref() {
             Some("trigger") => "trigger",
-            Some("helpers") => "helper",
             _ => "chat",
-        }, key: None, conversation: Some(&session), metadata: None, helper: None, owner: None, run: None };
+        }, key: made_by.key.as_deref(), conversation: Some(&session), metadata: made_by.metadata.clone(), trigger, helper: None, owner: None, run: None };
         let (hook_note, job) = crate::tools::hook::begin(&ctx.data, begin).await;
         let outcome = match rendered {
             Err(e) => TurnOutcome { error: Some(e.to_string()), ..Default::default() },
@@ -860,7 +896,7 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
                 if let Some(note) = &hook_note {
                     reminder = format!("{reminder}\n\n{note}");
                 }
-                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder };
+                let rc = RunContext { settings: &ctx.settings, prompt: &prompt, prompt_path: &prompt_path, workdir: &workdir, token: token.clone(), max_turns: ctx.settings.max_turns, reminder, observe: Some((ctx.data.profile_id.clone(), scope.clone())) };
                 let first = run_backend(&ctx.backend, &rc, parent.clone(), input.clone(), history.clone(), &mut on_event).await;
                 if !first.ok && !first.stopped && parent.is_some() && missing_session(&first) {
                     crate::collective::incoming::count_usage(&ctx.data, &session, first.usage.as_ref());
@@ -930,9 +966,9 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
             crate::agent::summary::after_turn(&ctx.app, &ctx.data, &session);
         }
         let reply = message.content.get("blocks").and_then(Value::as_array).and_then(|b| b.iter().rev().find(|x| x.get("type") == Some(&json!("text")))).and_then(|x| x.get("text")).and_then(Value::as_str).unwrap_or("").to_string();
+        token.cancel();
         if let Some(job) = job {
-            job.end(&reply, crate::tools::hook::ending(&outcome, ctx.settings.max_turns));
-            token.cancel();
+            job.finish(&reply, outcome.end, outcome.error.clone()).await;
         }
         crate::agent::triggers::after_turn(&ctx.app, &ctx.data, &session, status, &reply);
         crate::collective::outgoing::after_reply_turn(&ctx.app, &ctx.data, &session, status, &reply);

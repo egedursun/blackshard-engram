@@ -23,7 +23,7 @@ fn valid_peer(peer: &str) -> AppResult<String> {
 }
 
 fn changed<R: tauri::Runtime>(app: &AppHandle<R>) {
-    crate::alerts::emit_all(app, incoming::CHANGED_EVENT, ());
+    crate::alerts::emit_active(app, incoming::CHANGED_EVENT, ());
 }
 
 #[derive(Serialize)]

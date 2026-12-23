@@ -78,7 +78,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallTool
         Ok((text, duration_ms)) => {
             if let (Some(record), Ok(conn)) = (&kept, ctx.data.conn()) {
                 if crate::agent::save_hearing(&conn, &record.id, Some((&text, duration_ms)), crate::commands::now_ms()).is_ok() {
-                    announce(app);
+                    announce(app, &ctx.data.profile_id);
                 }
             }
             CallToolResult::success(vec![Content::text(with_notice(&text))])
@@ -113,9 +113,9 @@ fn archived(data: &crate::user_data::UserData, path: &Path) -> Option<crate::age
     crate::agent::by_file(&*data.conn().ok()?, &name).ok().flatten().filter(|r| r.kind.heard())
 }
 
-fn announce<R: Runtime>(app: &AppHandle<R>) {
+fn announce<R: Runtime>(app: &AppHandle<R>, profile: &str) {
     app.state::<AppState>().search.agent_changed();
-    crate::alerts::emit_all(app, crate::agent::CHANGED_EVENT, ());
+    crate::alerts::emit_for(app, profile, crate::agent::CHANGED_EVENT, ());
 }
 
 pub fn with_notice(text: &str) -> String {
@@ -187,7 +187,7 @@ async fn work_through_profile<R: Runtime>(app: &AppHandle<R>, data: &Arc<crate::
             data.conn().map_err(|e| e.to_string()).and_then(|c| crate::agent::save_hearing(&c, &record.id, result.as_ref().map(|(t, ms)| (t.as_str(), *ms)), now).map_err(|e| e.to_string()))
         };
         progressed |= saved.is_ok();
-        announce(app);
+        announce(app, &data.profile_id);
     }
 }
 

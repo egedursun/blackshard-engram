@@ -12,6 +12,7 @@ pub mod question;
 pub mod registry;
 pub mod hook;
 pub mod remote;
+pub mod running;
 pub(crate) mod server;
 pub mod text;
 pub mod web;
@@ -93,6 +94,7 @@ pub struct ServerView {
     pub signed_in: bool,
     pub in_specters: bool,
     pub hook: bool,
+    pub hook_issue: Option<String>,
     pub specter_off: bool,
     pub specter_reason: Option<&'static str>,
 }
@@ -247,6 +249,7 @@ struct Inner {
     questions: question::Questions,
     machine: computer::Machine,
     live_changed: tokio::sync::Notify,
+    rebuilding: Mutex<std::collections::HashSet<String>>,
     #[cfg(test)]
     test_app: std::sync::Mutex<Option<AppHandle<tauri::test::MockRuntime>>>,
 }
@@ -321,7 +324,10 @@ impl Hub {
 
     fn changed(&self) {
         if let Some(app) = self.0.app.get() {
-            crate::alerts::emit_all(app, CHANGED_EVENT, ());
+            match self.bound() {
+                Some(data) => crate::alerts::emit_for(app, &data.profile_id, CHANGED_EVENT, ()),
+                None => crate::alerts::emit_desktop(app, CHANGED_EVENT, ()),
+            }
         }
     }
 
@@ -341,6 +347,10 @@ impl Hub {
     }
 
     pub fn reset(&self) {
+        let profile = self.bound().map(|d| d.profile_id.clone());
+        if let Some(profile) = &profile {
+            hook::close_profile(profile, self);
+        }
         self.shutdown();
         self.0.generation.fetch_add(1, Ordering::SeqCst);
         if let Ok(mut connecting) = self.0.connecting.lock() {
@@ -355,7 +365,10 @@ impl Hub {
             }
         }
         let remotes: Vec<Arc<Remote>> = self.0.remotes.lock().map(|mut r| r.drain().map(|(_, v)| v).collect()).unwrap_or_default();
-        drop(remotes);
+        match profile {
+            Some(profile) => hook::retire(profile, remotes),
+            None => drop(remotes),
+        }
         if let Ok(mut live) = self.0.live.lock() {
             live.clear();
         }
@@ -383,6 +396,11 @@ impl Hub {
         if let Ok(mut all) = self.0.remotes.lock() {
             all.insert(id.to_string(), remote);
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn remote_for_test(&self, id: &str) -> Option<Arc<Remote>> {
+        self.remote(id)
     }
 
     fn remote(&self, id: &str) -> Option<Arc<Remote>> {
@@ -432,6 +450,9 @@ impl Hub {
         match result {
             Ok(remote) => {
                 let tools = remote.tools.clone();
+                if entry.hook {
+                    remote.check_protocol().await;
+                }
                 if let Ok(mut map) = self.0.remotes.lock() {
                     map.insert(entry.id.clone(), Arc::new(remote));
                 }
@@ -457,6 +478,46 @@ impl Hub {
             State::Error => force || live.at.elapsed() > RETRY_AFTER,
             State::Connecting | State::Auth | State::Authorizing => false,
         }
+    }
+
+    pub(crate) fn rebuild(&self, id: &str, broken: &Arc<Remote>) {
+        if !self.remote(id).is_some_and(|r| Arc::ptr_eq(&r, broken)) {
+            return;
+        }
+        if !crate::state::lock(&self.0.rebuilding).insert(id.to_string()) {
+            return;
+        }
+        self.drop_remote(id);
+        let (hub, id) = (self.clone(), id.to_string());
+        let generation = self.0.generation.load(Ordering::SeqCst);
+        tauri::async_runtime::spawn(async move {
+            let deadline = Instant::now() + Duration::from_secs(crate::rules::LOCAL.hook_reconnect_seconds as u64);
+            let mut wait = Duration::from_millis(crate::rules::LOCAL.hook_retry_first_ms as u64);
+            loop {
+                let entry = hub.bound().and_then(|data| registry::load(&data).ok()?.into_iter().find(|e| e.id == id && e.enabled).map(|e| (data, e)));
+                let Some((data, entry)) = entry.filter(|_| hub.0.generation.load(Ordering::SeqCst) == generation) else { break };
+                hub.connect_one(data, entry).await;
+                if hub.remote(&id).is_some() || Instant::now() + wait > deadline {
+                    break;
+                }
+                tokio::time::sleep(wait).await;
+                wait = (wait * 2).min(Duration::from_millis(crate::rules::LOCAL.hook_retry_max_ms as u64));
+            }
+            crate::state::lock(&hub.0.rebuilding).remove(&id);
+        });
+    }
+
+    pub(crate) fn display_name(&self, profile: &str) -> Option<String> {
+        fn name_in<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) -> Option<String> {
+            let state = tauri::Manager::try_state::<crate::state::AppState>(app)?;
+            let conn = state.registry_conn().ok()?;
+            crate::profiles::get(&conn, profile).ok().flatten().map(|p| p.display_name)
+        }
+        #[cfg(test)]
+        if let Some(app) = self.test_app() {
+            return name_in(&app, profile);
+        }
+        self.0.app.get().and_then(|app| name_in(app, profile))
     }
 
     fn spawn_connect(&self, data: &Arc<UserData>, entry: ServerEntry) {
@@ -567,6 +628,7 @@ impl Hub {
                 signed_in: matches!(entry.transport, Transport::Http { .. }) && registry::has_oauth(data, &entry.id),
                 in_specters: entry.in_specters,
                 hook: entry.hook,
+                hook_issue: if entry.hook && entry.enabled { hook::protocol_issue(self.remote(&entry.id).as_deref()) } else { None },
                 specter_off: gate.is_some_and(|g| !g.server_open(&entry.id, entry.builtin(), entry.in_specters)),
                 specter_reason: gate.and_then(|g| g.server_reason(&entry.id, entry.builtin(), entry.in_specters)),
                 id: entry.id,
@@ -847,6 +909,11 @@ impl Hub {
     }
 
     #[cfg(test)]
+    pub fn attach_test_web(&self, engine: PathBuf) {
+        self.0.web.set_engine(engine);
+    }
+
+    #[cfg(test)]
     pub fn detach_test(&self) {
         self.0.test_app.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
     }
@@ -1004,9 +1071,15 @@ impl Hub {
         Ok(())
     }
 
-    pub fn set_hook(&self, data: &Arc<UserData>, id: &str, on: bool) -> AppResult<()> {
+    pub async fn set_hook(&self, data: &Arc<UserData>, id: &str, on: bool) -> AppResult<()> {
         self.bind(data);
         registry::set_hook(data, id, on)?;
+        if let Some(entry) = registry::load(data)?.into_iter().find(|e| e.id == id && e.enabled && !e.builtin()) {
+            if self.remote(id).is_some() {
+                self.drop_remote(id);
+                self.connect_one(Arc::clone(data), entry).await;
+            }
+        }
         self.changed();
         Ok(())
     }

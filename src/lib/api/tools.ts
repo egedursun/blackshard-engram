@@ -31,6 +31,7 @@ export interface ToolServer {
   signedIn: boolean;
   inSpecters: boolean;
   hook: boolean;
+  hookIssue?: string | null;
   specterOff: boolean;
   specterReason?: SpecterReason | null;
 }

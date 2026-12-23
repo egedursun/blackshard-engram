@@ -815,8 +815,8 @@ pub async fn archive_drawing_delete<R: tauri::Runtime>(app: AppHandle<R>, state:
     let removed = blocking(move || agent::drawings::remove(&tenant, &*tenant.conn()?, &id)).await?;
     if let Some(d) = removed {
         state.search.agent_changed();
-        crate::alerts::emit_all(&app, agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": d.id, "sessionId": d.session_id, "messageId": d.message_id }));
-        crate::alerts::emit_all(&app, agent::CHANGED_EVENT, ());
+        crate::alerts::emit_active(&app, agent::drawings::CHANGED_EVENT, serde_json::json!({ "id": d.id, "sessionId": d.session_id, "messageId": d.message_id }));
+        crate::alerts::emit_active(&app, agent::CHANGED_EVENT, ());
     }
     Ok(())
 }
@@ -828,8 +828,8 @@ pub async fn archive_song_delete<R: tauri::Runtime>(app: AppHandle<R>, state: St
     let tenant = state.active_data()?;
     let removed = blocking(move || agent::songs::remove(&tenant, &*tenant.conn()?, &id)).await?;
     if let Some(s) = removed {
-        crate::alerts::emit_all(&app, agent::songs::CHANGED_EVENT, serde_json::json!({ "id": s.id, "sessionId": s.session_id, "messageId": s.message_id }));
-        crate::alerts::emit_all(&app, agent::CHANGED_EVENT, ());
+        crate::alerts::emit_active(&app, agent::songs::CHANGED_EVENT, serde_json::json!({ "id": s.id, "sessionId": s.session_id, "messageId": s.message_id }));
+        crate::alerts::emit_active(&app, agent::CHANGED_EVENT, ());
     }
     Ok(())
 }
@@ -863,7 +863,7 @@ pub async fn archive_file_forget<R: tauri::Runtime>(app: AppHandle<R>, state: St
     valid(&id)?;
     let tenant = state.active_data()?;
     if blocking(move || made::forget(&*tenant.conn()?, &id)).await? {
-        crate::alerts::emit_all(&app, made::CHANGED_EVENT, ());
+        crate::alerts::emit_active(&app, made::CHANGED_EVENT, ());
     }
     Ok(())
 }

@@ -330,7 +330,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &Ctx<'_, R>, settings: &Settings, name
                     }
                     if let Some(app) = ctx.app {
                         
-                        crate::alerts::emit_all(app, super::made::CHANGED_EVENT, ());
+                        crate::alerts::emit_for(app, &ctx.data.profile_id, super::made::CHANGED_EVENT, ());
                     }
                     ok(json!({ "moved": from, "to": to, "kind": if to.is_dir() { "folder" } else { "file" } }))
                 }

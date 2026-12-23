@@ -67,7 +67,7 @@ fn item(conn: &rusqlite::Connection, mut entry: Entry, full: bool) -> AppResult<
 
 fn changed<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
     state.search.agent_changed();
-    crate::alerts::emit_all(app, post::CHANGED_EVENT, ());
+    crate::alerts::emit_active(app, post::CHANGED_EVENT, ());
 }
 
 fn resolve(state: &AppState, when: Option<&str>) -> AppResult<crate::memory::When> {
@@ -177,7 +177,7 @@ pub async fn post_remove<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
     })
     .await?;
     if piece.is_some() {
-        crate::alerts::emit_all(&app, crate::agent::artifacts::CHANGED_EVENT, ());
+        crate::alerts::emit_active(&app, crate::agent::artifacts::CHANGED_EVENT, ());
     }
     changed(&app, &state);
     Ok(())

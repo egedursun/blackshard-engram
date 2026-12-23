@@ -314,6 +314,7 @@ export function ServerCard({ server, tools, specterName = null, onEdit }: { serv
             <p className="text-[12.5px] font-medium text-foreground/90">{L.hook.label}</p>
             <p className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">{L.hook.body}</p>
             {server.hook && <p className="mt-1.5 text-[11.5px] leading-4 font-medium text-warning">{L.hook.sees}</p>}
+            {server.hook && server.hookIssue && <p className="mt-1.5 text-[11.5px] leading-4 text-destructive">{server.hookIssue}</p>}
           </div>
           <Toggle checked={server.hook} onChange={(on) => void run("hook", () => tools.setHook(server.id, on))} label={L.hook.label} hideLabel disabled={busy !== null} className="mt-0.5" />
         </div>

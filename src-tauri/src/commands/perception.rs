@@ -24,7 +24,7 @@ fn current<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) -> Status {
 }
 
 fn announce<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) {
-    crate::alerts::emit_all(app, CHANGED_EVENT, current(app, state));
+    crate::alerts::emit_active(app, CHANGED_EVENT, current(app, state));
     state.search.media_changed();
 }
 

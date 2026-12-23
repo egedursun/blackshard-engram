@@ -85,7 +85,13 @@ impl ServerHandler for Handler {
             return Ok(CallToolResult::error(vec![Content::text("No profile is signed in.")]).into());
         };
         let arguments = request.arguments.map(serde_json::Value::Object).unwrap_or_else(|| serde_json::json!({}));
-        Ok(self.hub.call(&data, &caller, &request.name, arguments).await.into())
+        let job = crate::tools::running::token_for(&caller);
+        let result = tokio::select! {
+            result = self.hub.call(&data, &caller, &request.name, arguments) => result,
+            _ = job.cancelled() => CallToolResult::error(vec![Content::text(crate::t!("core.chat.stopped"))]),
+            _ = context.ct.cancelled() => CallToolResult::error(vec![Content::text(crate::t!("core.chat.stopped"))]),
+        };
+        Ok(result.into())
     }
 }
 

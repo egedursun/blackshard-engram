@@ -11,7 +11,19 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{AppError, AppResult};
 
-pub const IDLE_LIMIT: Duration = Duration::from_secs(600);
+pub fn idle_limit() -> Duration {
+    #[cfg(test)]
+    if let Some(limit) = *crate::state::lock(test_idle()) {
+        return limit;
+    }
+    Duration::from_secs(crate::rules::LOCAL.engine_idle_seconds as u64)
+}
+
+#[cfg(test)]
+pub fn test_idle() -> &'static std::sync::Mutex<Option<Duration>> {
+    static IDLE: std::sync::Mutex<Option<Duration>> = std::sync::Mutex::new(None);
+    &IDLE
+}
 const LOGIN_LIMIT: Duration = Duration::from_secs(900);
 const STDERR_TAIL: usize = 64 * 1024;
 
@@ -135,6 +147,16 @@ pub enum Issue {
     Model,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum End {
+    Completed,
+    Stopped,
+    #[default]
+    Error,
+    StepLimit,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TurnOutcome {
     pub session: Option<String>,
@@ -144,9 +166,32 @@ pub struct TurnOutcome {
     pub issue: Option<Issue>,
     pub usage: Option<Value>,
     pub model: Option<String>,
+    pub end: End,
 }
 
 impl TurnOutcome {
+    pub fn complete(&mut self) {
+        self.ok = true;
+        self.end = End::Completed;
+    }
+
+    pub fn stop(&mut self) {
+        self.stopped = true;
+        self.end = End::Stopped;
+    }
+
+    pub fn fail(&mut self) {
+        self.ok = false;
+        if self.end == End::Completed {
+            self.end = End::Error;
+        }
+    }
+
+    pub fn step_limit(&mut self, max_turns: u32) {
+        self.error = Some(crate::t!("core.chat.turn_limit", limit = max_turns));
+        self.end = End::StepLimit;
+    }
+
     pub fn needs_login(&self) -> bool {
         self.issue == Some(Issue::Connection)
     }

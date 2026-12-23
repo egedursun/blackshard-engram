@@ -184,10 +184,12 @@ async fn compose<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolR
     let handle = app.clone();
     let (style_owned, lyrics_owned, language_owned, key_owned, time_owned) = (style.to_string(), lyrics.map(str::to_string), language.clone(), text(args, "key").map(str::to_string), time_signature.map(str::to_string));
     let target = output.clone();
+    let profile = ctx.data.profile_id.clone();
     let composed = tauri::async_runtime::spawn_blocking(move || {
         let state = handle.state::<AppState>();
         crate::musicgen::compose(
             &handle,
+            &profile,
             &state.music_engine,
             &state.models_dir,
             &job,

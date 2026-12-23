@@ -132,7 +132,7 @@ impl Server {
 
     fn notify(&self) {
         if let Some(app) = self.app.get() {
-            crate::alerts::emit_all(app, STATUS_EVENT, ());
+            crate::alerts::emit_global(app, STATUS_EVENT, ());
         }
     }
 
@@ -470,13 +470,13 @@ impl<R: tauri::Runtime> KeySpeaker<R> {
         }
         if let Ok(conn) = self.data.conn() {
             if store::set_key_speaker(&conn, &self.key, now.as_deref()).is_ok() {
-                crate::alerts::emit_all(&self.app, STATUS_EVENT, ());
+                crate::alerts::emit_for(&self.app, &self.data.profile_id, STATUS_EVENT, ());
             }
             if let Some(name) = self.cell.get().as_deref() {
                 let drawn = crate::agent::drawings::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0) | crate::agent::songs::claim(&conn, &self.cell.made(), name).is_ok_and(|n| n > 0);
                 if crate::agent::claim(&conn, &self.sent, name).is_ok_and(|n| n > 0) || drawn {
                     self.app.state::<AppState>().search.agent_changed();
-                    crate::alerts::emit_all(&self.app, crate::agent::CHANGED_EVENT, ());
+                    crate::alerts::emit_for(&self.app, &self.data.profile_id, crate::agent::CHANGED_EVENT, ());
                 }
             }
         }
@@ -526,7 +526,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
     speaker.set_work(Some(work));
-    crate::alerts::emit_all(&ctx.app, crate::chat::SESSIONS_EVENT, ());
+    crate::alerts::emit_for(&ctx.app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
     let caller = crate::agent::Caller::Api(std::sync::Arc::clone(&speaker));
     let backend = crate::commands::chat::backend_for(&state, &data, &settings, caller.clone()).await.map_err(|e| unavailable(e.to_string()))?;
     let Backend::Api { endpoint, model, info, tools, .. } = backend else {
@@ -554,7 +554,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     let scope = format!("api:{}", crate::chat::store::new_id());
     speaker.set_job(Some(scope.clone()));
     let work_session = speaker.work();
-    let begin = crate::tools::hook::Begin { scope, source: "api", key: Some(key), conversation: work_session.as_deref(), metadata, helper: None, owner: None, run: None };
+    let begin = crate::tools::hook::Begin { scope, source: "api", key: Some(key), conversation: work_session.as_deref(), metadata, trigger: None, helper: None, owner: None, run: None };
     let (hook_note, job) = crate::tools::hook::begin(&data, begin).await;
     let mut reminder = crate::chat::hidden_note(&recalled, &inner.tail, &style);
     if let Some(note) = &hook_note {
@@ -577,15 +577,15 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     Ok(Prepared { spec, job, keep, made: speaker, data })
 }
 
-struct Activity<R: tauri::Runtime = tauri::Wry>(Arc<Stats>, AppHandle<R>);
+struct Activity<R: tauri::Runtime = tauri::Wry>(Arc<Stats>, AppHandle<R>, String);
 
 impl<R: tauri::Runtime> Activity<R> {
-    fn begin(stats: &Arc<Stats>, app: &AppHandle<R>) -> Self {
+    fn begin(stats: &Arc<Stats>, app: &AppHandle<R>, profile: &str) -> Self {
         stats.requests.fetch_add(1, Ordering::SeqCst);
         stats.active.fetch_add(1, Ordering::SeqCst);
         stats.last_request_at.store(now_ms(), Ordering::SeqCst);
-        crate::alerts::emit_all(app, STATUS_EVENT, ());
-        Self(Arc::clone(stats), app.clone())
+        crate::alerts::emit_for(app, profile, STATUS_EVENT, ());
+        Self(Arc::clone(stats), app.clone(), profile.to_string())
     }
 }
 
@@ -598,7 +598,7 @@ impl<R: tauri::Runtime> Drop for Activity<R> {
                 Err(actual) => current = actual,
             }
         }
-        crate::alerts::emit_all(&self.1, STATUS_EVENT, ());
+        crate::alerts::emit_for(&self.1, &self.2, STATUS_EVENT, ());
     }
 }
 
@@ -664,7 +664,7 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
     let Some(permit) = slots::Lease::take(&ctx.slots, &key).await else {
         return error_response(&unavailable(crate::t!("core.serve.stopped")));
     };
-    let activity = Activity::begin(&ctx.stats, &ctx.app);
+    let activity = Activity::begin(&ctx.stats, &ctx.app, &ctx.owner);
     let prepared = match prepare(&ctx, data, parsed, &key).await {
         Ok(p) => p,
         Err(e) => return error_response(&e),
@@ -674,6 +674,7 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
     let token = ctx.cancel.child_token();
     prepared.made.set_stop(Some(token.clone()));
     prepared.made.set_lease(Some(Arc::clone(&permit)));
+    let run = prepared.made.job().map(|scope| crate::tools::running::Run::new(&prepared.data.profile_id, scope, token.clone()));
     let made = Arc::clone(&prepared.made);
     let prepared_data = Arc::clone(&prepared.data);
     if !stream {
@@ -693,10 +694,10 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
             }
             break outcome;
         };
-        if let Some(job) = &job {
-            job.end(&answer.finish().0, crate::tools::hook::ending(&outcome, spec.max_turns));
+        drop(run);
+        if let Some(job) = job {
+            job.finish(&answer.finish().0, outcome.end, outcome.error.clone()).await;
         }
-        drop(job);
         if let Some(keep) = &keep {
             keep.persist();
         }
@@ -752,10 +753,10 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
             }
             break outcome;
         };
-        if let Some(job) = &job {
-            job.end(&answer.finish().0, crate::tools::hook::ending(&outcome, spec.max_turns));
+        drop(run);
+        if let Some(job) = job {
+            job.finish(&answer.finish().0, outcome.end, outcome.error.clone()).await;
         }
-        drop(job);
         if let Some(keep) = &keep {
             keep.persist();
         }

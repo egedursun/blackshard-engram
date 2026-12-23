@@ -233,7 +233,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
             match crate::agent::proactive::save(ctx.data, settings, crate::commands::now_ms()) {
                 Ok(saved) => {
                     if let Some(app) = ctx.app {
-                        crate::alerts::emit_all(app, crate::agent::proactive::CHANGED_EVENT, ());
+                        crate::alerts::emit_for(app, &ctx.data.profile_id, crate::agent::proactive::CHANGED_EVENT, ());
                     }
                     CallToolResult::success(vec![Content::text(json!({ "enabled": saved.settings.enabled, "every": saved.settings.every, "unit": saved.settings.unit.key(), "quiet_hours": format!("{:02}:00-{:02}:00", saved.settings.quiet_from, saved.settings.quiet_to) }).to_string())])
                 }
@@ -247,7 +247,7 @@ pub async fn call<R: tauri::Runtime>(ctx: &super::tools::Ctx<'_, R>, name: &str,
                 Err(e) => return fail(e),
             };
             let state = app.state::<AppState>();
-            let cancel = state.chat.token(session).unwrap_or_default();
+            let cancel = crate::tools::running::token_for(ctx.caller);
             let asked: Vec<String> = question.questions.iter().map(|q| q.question.clone()).collect();
             let Ok(hub) = state.tools_for(&ctx.data.profile_id) else { return fail("The profile is locked.") };
             match hub.questions().ask(app, question, cancel).await {

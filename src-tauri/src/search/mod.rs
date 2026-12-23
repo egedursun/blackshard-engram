@@ -405,7 +405,10 @@ impl Service {
 
     pub fn brain_changed(&self) {
         if let Some(app) = self.0.app.get() {
-            crate::alerts::emit_all(app, "brain://changed", ());
+            match self.active_profile() {
+                Some(profile) => crate::alerts::emit_for(app, &profile, "brain://changed", ()),
+                None => crate::alerts::emit_desktop(app, "brain://changed", ()),
+            }
         }
     }
 
@@ -455,7 +458,7 @@ impl Service {
         if let Some(app) = self.0.app.get() {
             match self.active_profile() {
                 Some(profile) => crate::alerts::emit_for(app, &profile, STATUS_EVENT, snapshot),
-                None => crate::alerts::emit_all(app, STATUS_EVENT, snapshot),
+                None => crate::alerts::emit_global(app, STATUS_EVENT, snapshot),
             }
         }
     }

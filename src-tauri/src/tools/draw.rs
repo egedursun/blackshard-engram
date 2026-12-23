@@ -147,9 +147,10 @@ async fn draw<R: tauri::Runtime>(ctx: &Ctx<'_, R>, args: &Value) -> CallToolResu
     let handle = app.clone();
     let prompt_owned = prompt.to_string();
     let target = output.clone();
+    let profile = ctx.data.profile_id.clone();
     let drawn = tauri::async_runtime::spawn_blocking(move || {
         let state = handle.state::<AppState>();
-        crate::imagegen::draw(&handle, &state.image_engine, &state.models_dir, &job, &crate::imagegen::Request { prompt: &prompt_owned, width, height, seed, output: &target })
+        crate::imagegen::draw(&handle, &profile, &state.image_engine, &state.models_dir, &job, &crate::imagegen::Request { prompt: &prompt_owned, width, height, seed, output: &target })
     })
     .await;
     let drawn = match drawn {
