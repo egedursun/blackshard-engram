@@ -4,7 +4,8 @@ import { flightSeconds, type Flight } from "../fx/capsule";
 import type { ActorMove, ActorTeleport, AnimationStart, AnimationStop, Capsule, DockLight, DockMove, RobotState, ServerEvent, Snapshot } from "../protocol";
 import { Actor, SEGMENT_BLEND, type ActorEvent } from "./actor";
 import { dockedAt } from "./bays";
-import { move } from "./kits";
+import { IN_PLACE } from "./ekb";
+import { hasMove, move } from "./kits";
 import { pathOf, WALK } from "./kits/kit";
 import { nearestOf, spot } from "./spots";
 
@@ -13,6 +14,7 @@ export const FEED = {
   robotPrefix: "robot:",
   residentPrefix: "dock:",
   station: "robot_station",
+  idle: "idle",
   tube: { up: 1.25, forward: 0.45 },
   flightY: 1.4,
   pathMatch: 0.05,
@@ -38,6 +40,7 @@ export class Feed {
   readonly flights: Flight[] = [];
   readonly lights = new Map<string, DockLight>();
   readonly lag = new Map<string, number>();
+  readonly titles = new Map<string, string>();
   private readonly seen = new Set<string>();
   private readonly resident = new Map<string, string>();
   private readonly exits = new Map<string, Exit>();
@@ -56,14 +59,16 @@ export class Feed {
     return [...this.cast.values()].filter((c) => c.since <= t && (c.until === null || t < c.until));
   }
 
-  snapshot(s: Snapshot): void {
+  snapshot(s: Pick<Snapshot, "docks" | "actors">): void {
     for (const d of s.docks) {
       this.lights.set(d.dock, d.light);
       if (d.occupied && !this.resident.has(d.dock)) this.addResident(d.dock, -Infinity);
     }
     for (const d of s.docks) for (const m of d.moves) this.dockMove(d.dock, m);
     for (const a of s.actors) {
-      if (!this.cast.has(a.actor) && !(a.robot && this.exits.has(a.actor))) this.create(a.actor, a.robot, { x: a.at.x, y: a.at.y, heading: 0 }, -Infinity);
+      if (a.title) this.titles.set(a.actor, a.title);
+      const from = a.walking?.path[0] ?? a.at;
+      if (!this.cast.has(a.actor) && !(a.robot && this.exits.has(a.actor))) this.create(a.actor, a.robot, { x: from.x, y: from.y, heading: 0 }, -Infinity);
       if (a.walking) this.timed({ type: "actor_move", e: a.walking });
       if (a.animation) this.timed({ type: "animation_start", e: a.animation });
     }
@@ -127,6 +132,7 @@ export class Feed {
     const key = `${dock}|${m.kind}|${m.start}|${m.actor ?? ""}`;
     if (this.seen.has(key)) return;
     this.seen.add(key);
+    if (m.actor && m.title) this.titles.set(m.actor, m.title);
     const s = spot(dock);
     const t = this.sec(m.start);
     const d = m.duration_ms / 1000;
@@ -180,7 +186,29 @@ export class Feed {
     }
   }
 
-  private timed(q: Timed): void {
+  private known(q: Extract<Timed, { type: "animation_start" }>, at: { x: number; y: number }): Timed | null {
+    if (!hasMove(q.e.animation) || q.e.animation === FEED.idle) return null;
+    const m = move(q.e.animation);
+    let item = q.e.item;
+    if (item !== null) {
+      try {
+        spot(item);
+      } catch {
+        item = null;
+      }
+    }
+    if (item === null && m.item !== null && m.item !== IN_PLACE) {
+      try {
+        item = nearestOf(m.item, at).id;
+      } catch {
+        item = null;
+      }
+    }
+    return item === q.e.item ? q : { type: "animation_start", e: { ...q.e, item } };
+  }
+
+  private timed(raw: Timed): void {
+    let q: Timed | null = raw;
     const name = q.e.actor;
     if (!this.cast.has(name)) {
       if (isRobot(name)) {
@@ -193,6 +221,10 @@ export class Feed {
       this.create(name, false, { x: at?.x ?? 0, y: at?.y ?? 0, heading: 0 }, -Infinity);
     }
     const c = this.cast.get(name)!;
+    if (q.type === "animation_start") {
+      q = this.known(q, c.actor.frameAt(this.sec(q.e.start)));
+      if (!q) return;
+    }
     if (q.type === "actor_move" && this.exitWalk(name, q.e, c)) return;
     const lag = this.lag.get(name) ?? 0;
     c.actor.push(this.shifted(q, lag));
@@ -215,7 +247,7 @@ export class Feed {
     if (q.type === "actor_move") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: q.e.path, teleport: q.e.teleport };
     if (q.type === "actor_teleport") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true };
     if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item };
-    return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation };
+    return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation, cut: !!q.e.cut };
   }
 
   capsule(c: Capsule): void {

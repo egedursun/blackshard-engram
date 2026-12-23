@@ -1,0 +1,150 @@
+import type { ActorFrame } from "../anim/actor";
+import { BAYS } from "../anim/bays";
+import { Feed, FEED } from "../anim/feed";
+import { copiesOf } from "../anim/spots";
+import type { BodyType } from "../character/outfit";
+import type { ActorView, ItemState, RobotState, ServerEnvelope, ServerEvent, Snapshot, WorldView } from "../protocol";
+import type { Cues, World } from "../world";
+import type { BusState } from "./bus";
+import type { ServerClock } from "./clock";
+
+export const LIVE = { grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10 };
+
+export function restingDocks(): RobotState[] {
+  return BAYS.map((dock, index) => ({ dock, index, light: "docked", occupied: true, robots: [], moves: [] }));
+}
+
+export function cryoAgent(at: number): ActorView {
+  const pod = copiesOf(LIVE.pod)[0];
+  return {
+    actor: FEED.agent,
+    robot: false,
+    job_id: null,
+    at: pod.stand,
+    walking: null,
+    animation: { actor: FEED.agent, animation: LIVE.cryo, item: pod.id, start: at, first_cycle_ms: 0 },
+    title: null,
+  };
+}
+
+export class LiveState {
+  feed: Feed;
+  world: WorldView | null = null;
+  snapshots = 0;
+  events = 0;
+  readonly epoch: number;
+  private readonly items = new Map<string, { lit: boolean; lock: boolean }>();
+  private readonly queues = new Map<string, string[]>();
+  private lost: number | null = null;
+  private live = false;
+
+  constructor(
+    readonly clock: ServerClock,
+    private body: BodyType = "male",
+  ) {
+    this.epoch = clock.now();
+    this.feed = this.resting();
+  }
+
+  get serving(): boolean {
+    return this.live;
+  }
+
+  time(): number {
+    return (this.clock.now() - this.epoch) / 1000;
+  }
+
+  setBody(body: BodyType): void {
+    this.body = body;
+  }
+
+  apply(batch: readonly ServerEnvelope[]): void {
+    for (const env of batch) this.event(env.event);
+  }
+
+  event(e: ServerEvent): void {
+    this.events++;
+    switch (e.type) {
+      case "snapshot":
+        this.rebuild(e);
+        break;
+      case "item_state":
+        this.item(e);
+        break;
+      case "world_state":
+        this.world = e;
+        break;
+      case "actor_move":
+      case "actor_teleport":
+      case "animation_start":
+      case "animation_stop":
+      case "robot_state":
+      case "capsule":
+        if (this.live) this.feed.event(e);
+        break;
+      default:
+        break;
+    }
+  }
+
+  connection(s: BusState): void {
+    if (s === "open") this.lost = null;
+    else if (s === "idle") this.rest();
+    else if (this.lost === null) this.lost = this.clock.local();
+  }
+
+  rest(): void {
+    this.live = false;
+    this.lost = null;
+    this.world = null;
+    this.items.clear();
+    this.queues.clear();
+    this.feed = this.resting();
+  }
+
+  frame(world: World): Map<string, ActorFrame> {
+    if (this.live && this.lost !== null && this.clock.local() - this.lost > LIVE.grace) this.rest();
+    const t = this.time();
+    const keep = this.feed.flights.filter((f) => t < f.start + f.duration + LIVE.flightKeep);
+    if (keep.length !== this.feed.flights.length) this.feed.flights.splice(0, this.feed.flights.length, ...keep);
+    world.sync(this.feed.visible(t));
+    world.flights.splice(0, world.flights.length, ...this.feed.flights);
+    return world.update(t, this.cues());
+  }
+
+  cues(): Cues {
+    const queue = new Map<string, number>();
+    for (const list of this.queues.values()) list.forEach((actor, i) => queue.set(actor, i + 1));
+    return { items: this.items, queue, titles: this.feed.titles };
+  }
+
+  private item(s: ItemState): void {
+    for (const c of s.copies) {
+      if (c.lit || c.lock) this.items.set(c.item_id, { lit: c.lit, lock: c.lock });
+      else this.items.delete(c.item_id);
+    }
+    this.queues.set(s.kind, [...s.queue]);
+  }
+
+  private rebuild(s: Snapshot): void {
+    const f = new Feed(this.epoch, this.body);
+    this.items.clear();
+    this.queues.clear();
+    for (const i of s.items) this.item(i);
+    const agent = s.actors.find((a) => a.actor === FEED.agent);
+    const asleep = !s.world.open && (!agent || (!agent.animation && !agent.walking));
+    const actors = asleep ? [...s.actors.filter((a) => a.actor !== FEED.agent), cryoAgent(this.clock.now() - LIVE.asleep)] : s.actors;
+    f.snapshot({ docks: s.docks, actors });
+    this.world = s.world;
+    this.feed = f;
+    this.live = true;
+    this.lost = null;
+    this.snapshots++;
+  }
+
+  private resting(): Feed {
+    const f = new Feed(this.epoch, this.body);
+    f.snapshot({ docks: restingDocks(), actors: [cryoAgent(this.clock.now() - LIVE.asleep)] });
+    return f;
+  }
+}
