@@ -534,12 +534,35 @@ fn sanitized(path: &Path) -> String {
     path.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
 }
 
-pub fn claude_transcripts(home: &Home, workdir: &Path) -> PathBuf {
-    home.claude().join("projects").join(sanitized(workdir))
+fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path.to_path_buf(),
+    }
 }
 
-pub fn legacy_claude_transcripts(workdir: &Path) -> Option<PathBuf> {
-    Some(self::home()?.join(".claude").join("projects").join(sanitized(workdir)))
+fn project_names(workdir: &Path) -> Vec<String> {
+    let mut names = vec![sanitized(workdir)];
+    if let Ok(real) = std::fs::canonicalize(workdir) {
+        let name = sanitized(&plain(&real));
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
+pub fn claude_transcripts(home: &Home, workdir: &Path) -> Vec<PathBuf> {
+    project_names(workdir).into_iter().map(|name| home.claude().join("projects").join(name)).collect()
+}
+
+pub fn legacy_claude_transcripts(workdir: &Path) -> Vec<PathBuf> {
+    let Some(home) = self::home() else { return Vec::new() };
+    project_names(workdir).into_iter().map(|name| home.join(".claude").join("projects").join(name)).collect()
 }
 
 fn safe_id(id: &str) -> bool {
@@ -555,7 +578,7 @@ pub async fn forget(sessions: Vec<(String, String)>, workdirs: Vec<PathBuf>, hom
         }
         match provider.as_str() {
             "claude" => {
-                for dir in workdirs.iter().map(|w| claude_transcripts(&home, w)).chain(workdirs.iter().filter_map(|w| legacy_claude_transcripts(w))) {
+                for dir in workdirs.iter().flat_map(|w| claude_transcripts(&home, w)).chain(workdirs.iter().flat_map(|w| legacy_claude_transcripts(w))) {
                     let _ = std::fs::remove_file(dir.join(format!("{id}.jsonl")));
                     let _ = std::fs::remove_dir_all(dir.join(&id));
                 }
@@ -650,6 +673,9 @@ mod helper_tests {
         assert_eq!(find_url("http://plain.example is not offered"), None);
         assert!(safe_id("0b1c-22") && !safe_id("../x") && !safe_id("") && !safe_id(&"a".repeat(81)));
         assert_eq!(sanitized(Path::new("/tmp/a b.c")), "-tmp-a-b-c");
+        assert_eq!(plain(Path::new(r"\\?\C:\Users\elif\chat")), PathBuf::from(r"C:\Users\elif\chat"));
+        assert_eq!(plain(Path::new(r"\\?\UNC\sunucu\pay\chat")), PathBuf::from(r"\\sunucu\pay\chat"));
+        assert_eq!(plain(Path::new("/var/x")), PathBuf::from("/var/x"));
     }
 
     #[test]
@@ -697,7 +723,7 @@ mod helper_tests {
             let dir = crate::testing::TempDir::new("engine-forget");
             let home = Home::at(dir.join("engines"));
             let workdir = dir.join("turns");
-            let transcripts = claude_transcripts(&home, &workdir);
+            let transcripts = claude_transcripts(&home, &workdir)[0].clone();
             std::fs::create_dir_all(transcripts.join("abc-1")).unwrap();
             for name in ["abc-1.jsonl", "keep-2.jsonl"] {
                 std::fs::write(transcripts.join(name), "{}").unwrap();
@@ -706,6 +732,31 @@ mod helper_tests {
             forget(vec![("claude".into(), "abc-1".into()), ("claude".into(), "../../../outside".into()), ("other".into(), "keep-2".into())], vec![workdir], home).await;
             assert!(!transcripts.join("abc-1.jsonl").exists() && !transcripts.join("abc-1").exists());
             assert!(transcripts.join("keep-2.jsonl").exists() && dir.join("outside.jsonl").exists(), "nothing else is touched, and ids that leave the folder are ignored");
+        }
+
+        #[tokio::test]
+        async fn forgetting_finds_the_transcripts_claude_names_after_the_real_path() {
+            let dir = crate::testing::TempDir::new("engine-forget-real");
+            let home = Home::at(dir.join("engines"));
+            let real = dir.join("gercek").join("turns");
+            std::fs::create_dir_all(&real).unwrap();
+            let canonical = plain(&std::fs::canonicalize(&real).unwrap());
+            let named = home.claude().join("projects").join(sanitized(&canonical));
+            #[cfg(unix)]
+            let workdir = {
+                let link = dir.join("baglanti");
+                std::os::unix::fs::symlink(dir.join("gercek"), &link).unwrap();
+                let workdir = link.join("turns");
+                assert_ne!(sanitized(&workdir), sanitized(&canonical), "the folder is reached through a link");
+                workdir
+            };
+            #[cfg(not(unix))]
+            let workdir = real.clone();
+            assert!(claude_transcripts(&home, &workdir).contains(&named), "the real path's folder is among those cleaned");
+            std::fs::create_dir_all(&named).unwrap();
+            std::fs::write(named.join("abc-1.jsonl"), "{}").unwrap();
+            forget(vec![("claude".into(), "abc-1".into())], vec![workdir], home).await;
+            assert!(!named.join("abc-1.jsonl").exists(), "a transcript under the real path is removed too");
         }
     }
 }

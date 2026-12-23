@@ -3717,6 +3717,9 @@ mod integration {
 
     fn cli_engine(data: &crate::user_data::UserData, provider: crate::chat::Provider, name: &str, cli: &crate::testing::FakeCli) {
         crate::chat::engine::test_cli::set(name, Some(cli.exe.clone()));
+        if provider == crate::chat::Provider::Codex {
+            cli.reply(&["debug", "models"], "", Duration::ZERO);
+        }
         let mut settings = crate::chat::load_settings(data).unwrap();
         settings.provider = provider;
         settings.codex_model = "gpt-test".into();
@@ -3786,9 +3789,11 @@ mod integration {
         }
         let kept = crate::testing::FakeCli::new(&dir.join("codex-session"), "codex", "codex-cli 1.0.0", &engine_says(crate::chat::Provider::Codex, "Tamam.", true), "", 0, false);
         cli_engine(&data, crate::chat::Provider::Codex, "codex", &kept);
+        kept.reply(&["delete", "--force", "oturum-x"], "", Duration::ZERO);
         let (status, _) = s.post("/v1/chat/completions", json!({ "model": "blackshard", "messages": [{ "role": "user", "content": "Tek sefer" }] })).await;
         assert_eq!(status, 200);
-        until("the engine's session of a stateless request is forgotten", || kept.calls().into_iter().find(|c| c.first().map(String::as_str) == Some("delete") && c.iter().any(|a| a == "oturum-x"))).await;
+        let deleted = || kept.calls().into_iter().filter(|c| c.first().map(String::as_str) == Some("delete") && c.iter().any(|a| a == "oturum-x")).count();
+        until("the engine's session of a stateless request is forgotten in both homes", || (deleted() == 2).then_some(())).await;
         let left: Vec<String> = std::fs::read_dir(crate::chat::chat_dir(&data)).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("system-api")).collect();
         assert!(left.is_empty(), "every turn's prompt file is removed: {left:?}");
         assert_eq!(crate::serve::active_for_test(&s.profile()), 0);
@@ -3974,5 +3979,52 @@ mod integration {
         drop(job);
         hub.cancel(&id);
         let _ = tokio::time::timeout(Duration::from_secs(10), signing).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_the_engine_wrote_before_a_function_call_comes_with_it_and_the_older_functions_get_their_own_shape() {
+        let s = Served::new("surface-cli-before-call").await;
+        let data = s.t.data();
+        api_engine(&data);
+        let calling = || vec![
+            json!({ "choices": [{ "delta": { "content": "Hemen bakıyorum." } }] }),
+            json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": "w1", "function": { "name": "get_weather", "arguments": "{\"city\":\"İzmir\"}" } }] } }] }),
+            json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] }),
+        ];
+        let ask = |body: Value| s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send();
+        let question = json!([{ "role": "user", "content": "İzmir'de hava nasıl?" }]);
+        let _model = MockModel::start(&s.profile(), vec![calling(), MockModel::text(&["Sonra yazılan"])], "Başlık").await;
+        let plain: Value = ask(json!({ "model": "blackshard", "tools": [weather()], "messages": question })).await.unwrap().json().await.unwrap();
+        assert_eq!((plain["choices"][0]["finish_reason"].as_str(), plain["choices"][0]["message"]["content"].as_str()), (Some("tool_calls"), Some("Hemen bakıyorum.")), "{plain}");
+        assert_eq!(plain["choices"][0]["message"]["tool_calls"][0]["function"]["name"], "get_weather");
+        let _model = MockModel::start(&s.profile(), vec![calling(), MockModel::text(&["Sonra yazılan"])], "Başlık").await;
+        let streamed = ask(json!({ "model": "blackshard", "stream": true, "tools": [weather()], "messages": question })).await.unwrap().text().await.unwrap();
+        let chunks = sse_chunks(&streamed);
+        let said: String = chunks.iter().filter_map(|c| c["choices"][0]["delta"]["content"].as_str()).collect();
+        let call_at = chunks.iter().position(|c| c["choices"][0]["delta"]["tool_calls"].is_array()).expect("the call is streamed");
+        let said_at = chunks.iter().position(|c| c["choices"][0]["delta"]["content"] == "Hemen bakıyorum.").expect("the words before it too");
+        assert!(said == "Hemen bakıyorum." && said_at < call_at && !streamed.contains("Sonra yazılan"), "{streamed}");
+        let old = json!([{ "name": "get_weather", "description": "Bir şehrin havası", "parameters": { "type": "object", "properties": { "city": { "type": "string" } } } }]);
+        let _model = MockModel::start(&s.profile(), vec![calling(), MockModel::text(&["Sonra yazılan"])], "Başlık").await;
+        let legacy: Value = ask(json!({ "model": "blackshard", "functions": old, "function_call": "auto", "messages": question })).await.unwrap().json().await.unwrap();
+        let message = &legacy["choices"][0]["message"];
+        assert_eq!((legacy["choices"][0]["finish_reason"].as_str(), message["function_call"]["name"].as_str(), message.get("tool_calls").is_none(), message["content"].as_str()), (Some("function_call"), Some("get_weather"), true, Some("Hemen bakıyorum.")), "{legacy}");
+        assert_eq!(serde_json::from_str::<Value>(message["function_call"]["arguments"].as_str().unwrap()).unwrap()["city"], "İzmir");
+        let _model = MockModel::start(&s.profile(), vec![calling(), MockModel::text(&["Sonra yazılan"])], "Başlık").await;
+        let legacy_stream = ask(json!({ "model": "blackshard", "stream": true, "functions": old, "messages": question })).await.unwrap().text().await.unwrap();
+        let chunks = sse_chunks(&legacy_stream);
+        assert!(chunks.iter().any(|c| c["choices"][0]["delta"]["function_call"]["name"] == "get_weather") && chunks.iter().any(|c| c["choices"][0]["finish_reason"] == "function_call"), "{legacy_stream}");
+        let _model = MockModel::start(&s.profile(), vec![MockModel::text(&["İzmir'de hava 24 derece."])], "Başlık").await;
+        let answered: Value = ask(json!({ "model": "blackshard", "functions": old, "messages": [question[0].clone(), { "role": "assistant", "content": null, "function_call": message["function_call"].clone() }, { "role": "function", "name": "get_weather", "content": "24 derece" }] })).await.unwrap().json().await.unwrap();
+        assert_eq!(answered["choices"][0]["message"]["content"], "İzmir'de hava 24 derece.", "{answered}");
+
+        crate::commands::chat::test_model::set(&s.profile(), None);
+        crate::commands::chat::test_model::serve_memory(&s.profile()).await;
+        let dir = crate::testing::TempDir::new("surface-cli-before-call-engine");
+        let before = crate::testing::lines(&[json!({ "type": "assistant", "message": { "id": "m1", "model": "claude-test", "content": [{ "type": "text", "text": "Bir bakayım, İzmir için." }, { "type": "tool_use", "id": "t1", "name": "mcp__tools__get_weather", "input": { "city": "İzmir" } }], "usage": { "input_tokens": 1, "output_tokens": 1 } } })]);
+        let claude = crate::testing::FakeCli::tool_caller_after(&dir, "claude", "2.1.0 (Claude Code)", &before, &engine_says(crate::chat::Provider::Claude, "Sonra yazılan", false), "get_weather", json!({ "city": "İzmir" }));
+        cli_engine(&data, crate::chat::Provider::Claude, "claude", &claude);
+        let engine: Value = ask(json!({ "model": "blackshard", "tools": [weather()], "messages": question })).await.unwrap().json().await.unwrap();
+        assert_eq!((engine["choices"][0]["finish_reason"].as_str(), engine["choices"][0]["message"]["content"].as_str()), (Some("tool_calls"), Some("Bir bakayım, İzmir için.")), "a CLI engine's words before the call come along too: {engine}");
     }
 }

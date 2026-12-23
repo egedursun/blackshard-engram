@@ -715,6 +715,14 @@ struct Finished {
     full: String,
     rest: Option<String>,
     calls: Vec<functions::Call>,
+    before: (String, String),
+}
+
+fn client_function(functions: Option<&functions::Functions>, event: &TurnEvent) -> bool {
+    let TurnEvent::ToolUse { name, .. } = event else { return false };
+    let prefix = format!("mcp__{}__", crate::chat::names::TOOLS);
+    let bare = name.strip_prefix(prefix.as_str()).or_else(|| name.strip_prefix(prefix.trim_start_matches("mcp__"))).unwrap_or(name);
+    functions.is_some_and(|f| f.has(bare))
 }
 
 async fn drive<R: tauri::Runtime>(prepared: Prepared<R>, token: CancellationToken, mut emit: impl FnMut(String) -> bool + Send) -> (Finished, Arc<crate::agent::SpeakerCell>, Arc<crate::user_data::UserData>, String, openai::Format) {
@@ -723,18 +731,35 @@ async fn drive<R: tauri::Runtime>(prepared: Prepared<R>, token: CancellationToke
     let rc = crate::chat::RunContext { settings: &settings, prompt: &prompt, prompt_path: &scratch.0, workdir: &workdir, token: token.clone(), max_turns: settings.max_turns, reminder, observe: made.job().map(|scope| (data.profile_id.clone(), scope)), busy: made.work() };
     let hold = format != openai::Format::Text;
     let mut answer: openai::Answer;
+    let mut before: Option<(String, String)>;
     let outcome = loop {
         answer = openai::Answer::holding(hold);
+        before = None;
         let mut sent = false;
+        let mut emitted = String::new();
         let mut on_event = |event: TurnEvent| {
-            if functions.as_ref().is_some_and(|f| f.handed()) {
+            if before.is_some() {
                 return;
             }
+            if client_function(functions.as_deref(), &event) {
+                let full = answer.said();
+                let unsent = full.strip_prefix(emitted.as_str()).unwrap_or(full.as_str()).to_string();
+                before = Some((full, unsent));
+                return;
+            }
+            let tool = matches!(event, TurnEvent::ToolUse { .. });
+            let handed = functions.as_ref().is_some_and(|f| f.handed());
             if let Some(piece) = answer.push(event) {
-                sent = true;
-                if !emit(piece) {
-                    token.cancel();
+                if !handed {
+                    sent = true;
+                    emitted.push_str(&piece);
+                    if !emit(piece) {
+                        token.cancel();
+                    }
                 }
+            }
+            if tool {
+                emitted.clear();
             }
         };
         let outcome = crate::chat::run_backend_with(&backend, &rc, options.clone(), None, input.clone(), history.clone(), &mut on_event).await;
@@ -765,7 +790,7 @@ async fn drive<R: tauri::Runtime>(prepared: Prepared<R>, token: CancellationToke
     }
     made.set_functions(None);
     made.set_route(None);
-    (Finished { outcome, full, rest, calls }, made, data, asked, format)
+    (Finished { outcome, full, rest, calls, before: before.unwrap_or_default() }, made, data, asked, format)
 }
 
 fn shaped(format: &openai::Format, text: String) -> String {
@@ -794,6 +819,7 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
     }
     let stream = parsed.stream;
     let include_usage = parsed.include_usage;
+    let legacy = parsed.options.legacy;
     let Some(permit) = slots::Lease::take(&ctx.slots, &key).await else {
         return error_response(&unavailable(crate::t!("core.serve.stopped")));
     };
@@ -823,10 +849,10 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
         gone.disarm();
         drop(permit);
         drop(activity);
-        let Finished { outcome, full, calls, .. } = finished;
+        let Finished { outcome, full, calls, before, .. } = finished;
         let links = files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written());
         if !calls.is_empty() {
-            return json_response(StatusCode::OK, &openai::handed(&id, created, &links, &calls, openai::usage(outcome.usage.as_ref())));
+            return json_response(StatusCode::OK, &openai::handed(&id, created, &format!("{}{links}", before.0), &calls, legacy, openai::usage(outcome.usage.as_ref())));
         }
         if !outcome.ok {
             return error_response(&failure(outcome.error));
@@ -856,14 +882,15 @@ async fn completions<R: tauri::Runtime>(State(ctx): State<Ctx<R>>, headers: Head
         let chunk_id = id.clone();
         let (done, made, prepared_data, asked, format) = drive(prepared, token, move |piece| sender.send(data_event(openai::chunk(&chunk_id, created, serde_json::json!({ "content": piece }), None))).is_ok()).await;
         drop(run);
-        let Finished { outcome, full, rest, calls } = done;
+        let Finished { outcome, full, rest, calls, before } = done;
         let links = files::appended(&prepared_data, &headers, ctx.port, &made.made(), &made.written());
         if !calls.is_empty() {
-            if !links.is_empty() {
-                let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": links }), None)));
+            let said = format!("{}{links}", before.1);
+            if !said.is_empty() {
+                let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({ "content": said }), None)));
             }
-            let _ = tx.send(data_event(openai::chunk(&id, created, openai::call_deltas(&calls), None)));
-            let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({}), Some("tool_calls"))));
+            let _ = tx.send(data_event(openai::chunk(&id, created, openai::call_deltas(&calls, legacy), None)));
+            let _ = tx.send(data_event(openai::chunk(&id, created, serde_json::json!({}), Some(openai::handed_reason(legacy)))));
             if include_usage {
                 let _ = tx.send(data_event(openai::usage_chunk(&id, created, openai::usage(outcome.usage.as_ref()))));
             }

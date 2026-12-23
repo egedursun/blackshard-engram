@@ -88,6 +88,7 @@ pub struct Options {
     pub functions: Vec<super::functions::Function>,
     pub choice: Choice,
     pub parallel: bool,
+    pub legacy: bool,
     pub format: Format,
 }
 
@@ -243,20 +244,20 @@ fn function_named<'a>(item: &'a Value, kind: &str) -> Option<&'a str> {
 }
 
 fn functions(body: &Value) -> Result<Vec<super::functions::Function>, RequestError> {
-    let present = |name: &str| body.get(name).is_some_and(|v| !v.is_null());
-    if present("functions") || present("function_call") {
-        return Err(RequestError::invalid("unsupported_parameter", crate::t!("core.serve.functions_legacy")));
-    }
-    let items = match body.get("tools") {
-        None | Some(Value::Null) => return Ok(Vec::new()),
-        Some(Value::Array(items)) => items,
-        Some(_) => return Err(invalid_param("tools")),
+    let given = |name: &str| body.get(name).filter(|v| !v.is_null());
+    let items: Vec<Value> = match (given("tools"), given("functions")) {
+        (Some(_), Some(_)) => return Err(invalid_param("functions")),
+        (Some(Value::Array(items)), None) => items.clone(),
+        (Some(_), None) => return Err(invalid_param("tools")),
+        (None, Some(Value::Array(old))) => old.iter().map(|f| json!({ "type": "function", "function": f })).collect(),
+        (None, Some(_)) => return Err(invalid_param("functions")),
+        (None, None) => return Ok(Vec::new()),
     };
     if items.len() > super::functions::MAX {
         return Err(RequestError::invalid("too_many_functions", crate::t!("core.serve.too_many_functions", max = super::functions::MAX)));
     }
     let mut out: Vec<super::functions::Function> = Vec::new();
-    for item in items {
+    for item in &items {
         if item.get("type").and_then(Value::as_str) != Some("function") {
             return Err(RequestError::invalid("unsupported_tool_type", crate::t!("core.serve.function_type")));
         }
@@ -283,10 +284,22 @@ fn functions(body: &Value) -> Result<Vec<super::functions::Function>, RequestErr
     Ok(out)
 }
 
+fn legacy_choice(body: &Value) -> Result<Option<Value>, RequestError> {
+    match body.get("function_call") {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) if body.get("tool_choice").is_some_and(|v| !v.is_null()) => Err(invalid_param("function_call")),
+        Some(Value::String(s)) if s == "none" || s == "auto" => Ok(Some(json!(s))),
+        Some(Value::Object(f)) if f.get("name").and_then(Value::as_str).is_some() => Ok(Some(json!({ "type": "function", "function": { "name": f["name"] } }))),
+        Some(_) => Err(invalid_param("function_call")),
+    }
+}
+
 fn options(body: &Value) -> Result<Options, RequestError> {
-    let mut out = Options { functions: functions(body)?, parallel: true, ..Options::default() };
+    let legacy = body.get("functions").is_some_and(|v| !v.is_null()) || body.get("function_call").is_some_and(|v| !v.is_null());
+    let mut out = Options { functions: functions(body)?, parallel: !legacy, legacy, ..Options::default() };
     let unknown = |name: &str| RequestError::invalid("unknown_function", crate::t!("core.serve.function_unknown", name = name));
-    match body.get("tool_choice") {
+    let mapped = legacy_choice(body)?;
+    match mapped.as_ref().or(body.get("tool_choice")) {
         None | Some(Value::Null) => {}
         Some(Value::String(s)) if s == "none" => out.tools_off = true,
         Some(Value::String(s)) if s == "auto" => {}
@@ -329,7 +342,7 @@ fn options(body: &Value) -> Result<Options, RequestError> {
     }
     match body.get("parallel_tool_calls") {
         None | Some(Value::Null) => {}
-        Some(Value::Bool(b)) => out.parallel = *b,
+        Some(Value::Bool(b)) => out.parallel = *b && !legacy,
         Some(_) => return Err(invalid_param("parallel_tool_calls")),
     }
     match body.get("reasoning_effort") {
@@ -393,7 +406,14 @@ fn options(body: &Value) -> Result<Options, RequestError> {
         out.format = match format.get("type").and_then(Value::as_str) {
             Some("text") => Format::Text,
             Some("json_object") => Format::Json,
-            Some("json_schema") => Format::Schema(format.get("json_schema").and_then(|j| j.get("schema")).filter(|s| s.is_object()).cloned().ok_or_else(|| invalid_param("response_format"))?),
+            Some("json_schema") => match format.get("json_schema") {
+                Some(Value::Object(spec)) => match spec.get("schema") {
+                    None | Some(Value::Null) => Format::Json,
+                    Some(schema @ Value::Object(_)) => Format::Schema(schema.clone()),
+                    Some(_) => return Err(invalid_param("response_format")),
+                },
+                _ => return Err(invalid_param("response_format")),
+            },
             _ => return Err(unsupported_param("response_format")),
         };
     }
@@ -503,20 +523,36 @@ pub fn usage(outcome: Option<&Value>) -> Value {
     json!({ "prompt_tokens": input, "completion_tokens": output, "total_tokens": input + output })
 }
 
-pub fn handed(id: &str, created: i64, text: &str, calls: &[super::functions::Call], usage: Value) -> Value {
+pub fn handed_reason(legacy: bool) -> &'static str {
+    if legacy {
+        "function_call"
+    } else {
+        "tool_calls"
+    }
+}
+
+pub fn handed(id: &str, created: i64, text: &str, calls: &[super::functions::Call], legacy: bool, usage: Value) -> Value {
     let content = if text.is_empty() { Value::Null } else { json!(text) };
+    let mut message = json!({ "role": "assistant", "content": content });
+    match (legacy, calls.first()) {
+        (true, Some(call)) => message["function_call"] = json!({ "name": call.name, "arguments": call.arguments }),
+        _ => message["tool_calls"] = json!(calls.iter().map(super::functions::Call::json).collect::<Vec<_>>()),
+    }
     json!({
         "id": id,
         "object": "chat.completion",
         "created": created,
         "model": MODEL_ID,
-        "choices": [{ "index": 0, "message": { "role": "assistant", "content": content, "tool_calls": calls.iter().map(super::functions::Call::json).collect::<Vec<_>>() }, "logprobs": Value::Null, "finish_reason": "tool_calls" }],
+        "choices": [{ "index": 0, "message": message, "logprobs": Value::Null, "finish_reason": handed_reason(legacy) }],
         "usage": usage,
     })
 }
 
-pub fn call_deltas(calls: &[super::functions::Call]) -> Value {
-    json!({ "tool_calls": calls.iter().enumerate().map(|(i, c)| { let mut call = c.json(); call["index"] = json!(i); call }).collect::<Vec<_>>() })
+pub fn call_deltas(calls: &[super::functions::Call], legacy: bool) -> Value {
+    match (legacy, calls.first()) {
+        (true, Some(call)) => json!({ "function_call": { "name": call.name, "arguments": call.arguments } }),
+        _ => json!({ "tool_calls": calls.iter().enumerate().map(|(i, c)| { let mut call = c.json(); call["index"] = json!(i); call }).collect::<Vec<_>>() }),
+    }
 }
 
 pub fn unfence(text: &str) -> String {
@@ -613,6 +649,13 @@ impl Answer {
         }
     }
 
+    pub fn said(&self) -> String {
+        if self.silent {
+            return String::new();
+        }
+        self.finished_step.clone().unwrap_or_else(|| self.step.clone())
+    }
+
     pub fn finish(&mut self) -> (String, Option<String>) {
         if self.silent {
             return (String::new(), None);
@@ -698,6 +741,8 @@ mod tests {
         assert_eq!(with("response_format", json!({ "type": "json_object" })).unwrap().options.format, Format::Json);
         assert_eq!(with("response_format", json!({ "type": "json_schema", "json_schema": { "name": "k", "schema": { "type": "object" } } })).unwrap().options.format, Format::Schema(json!({ "type": "object" })));
         assert_eq!(with("response_format", json!({ "type": "json_schema" })).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("response_format", json!({ "type": "json_schema", "json_schema": { "name": "k" } })).unwrap().options.format, Format::Json, "a schema is optional in OpenAI's json_schema");
+        assert_eq!(with("response_format", json!({ "type": "json_schema", "json_schema": { "name": "k", "schema": "yok" } })).unwrap_err().code, "invalid_parameter");
         assert_eq!(with("response_format", json!({ "type": "grammar" })).unwrap_err().code, "unsupported_parameter");
         assert_eq!(with("response_format", json!({ "type": "text" })).unwrap().options.format, Format::Text);
         assert_eq!(with("tools", json!([{ "type": "function", "function": { "name": "x" } }])).unwrap().options.functions.len(), 1);
@@ -735,7 +780,13 @@ mod tests {
         assert_eq!(only(json!([clock.clone(), clock.clone()])).unwrap_err().code, "invalid_parameter");
         assert_eq!(only(json!([{ "type": "function", "function": { "name": "x", "parameters": "yok" } }])).unwrap_err().code, "invalid_parameter");
         assert_eq!(only(Value::Array(vec![clock.clone(); super::super::functions::MAX + 1])).unwrap_err().code, "too_many_functions");
-        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": [{ "name": "x" }] })).unwrap_err().code, "unsupported_parameter");
+        let old = parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": [{ "name": "clock", "parameters": { "type": "object", "properties": {} } }], "function_call": { "name": "clock" } })).unwrap().options;
+        assert_eq!((old.functions.len(), old.functions[0].name.as_str(), old.choice.clone(), old.legacy, old.parallel), (1, "clock", Choice::Named("clock".into()), true, false), "the older functions map onto tools, one call at a time");
+        assert!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": [{ "name": "clock" }], "function_call": "none" })).unwrap().options.tools_off);
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": [{ "name": "clock" }], "function_call": { "name": "yok" } })).unwrap_err().code, "unknown_function");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": [{ "name": "clock" }], "tools": [clock.clone()] })).unwrap_err().code, "invalid_parameter");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": [{ "name": "clock" }], "function_call": "auto", "tool_choice": "auto" })).unwrap_err().code, "invalid_parameter");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": "x" })).unwrap_err().code, "invalid_parameter");
         assert!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "tool_choice": "required" })).unwrap().options.choice == Choice::Auto, "required without functions of the client changes nothing");
     }
 
@@ -770,9 +821,16 @@ mod tests {
         assert_eq!(held.push(TurnEvent::TextDelta("x".repeat(400))), None, "a JSON answer is sent whole");
         assert_eq!(held.finish().1.map(|t| t.len()), Some(400));
         let calls = vec![super::super::functions::Call { id: "call_1".into(), name: "clock".into(), arguments: "{}".into() }];
-        let done = handed("chatcmpl-1", 1, "", &calls, usage(None));
+        let done = handed("chatcmpl-1", 1, "", &calls, false, usage(None));
         assert_eq!((done["choices"][0]["finish_reason"].as_str(), done["choices"][0]["message"]["content"].is_null(), done["choices"][0]["message"]["tool_calls"][0]["function"]["name"].as_str()), (Some("tool_calls"), true, Some("clock")));
-        assert_eq!(call_deltas(&calls)["tool_calls"][0]["index"], 0);
+        assert_eq!(call_deltas(&calls, false)["tool_calls"][0]["index"], 0);
+        let old = handed("chatcmpl-1", 1, "Bakıyorum.", &calls, true, usage(None));
+        assert_eq!((old["choices"][0]["finish_reason"].as_str(), old["choices"][0]["message"]["content"].as_str(), old["choices"][0]["message"]["function_call"]["name"].as_str(), old["choices"][0]["message"].get("tool_calls").is_none()), (Some("function_call"), Some("Bakıyorum."), Some("clock"), true));
+        assert_eq!(call_deltas(&calls, true)["function_call"]["arguments"], "{}");
+        let mut before = Answer::default();
+        before.push(TurnEvent::TextDelta("Hemen bakıyorum.".into()));
+        before.push(TurnEvent::TextBlock("Hemen bakıyorum.".into()));
+        assert_eq!(before.said(), "Hemen bakıyorum.", "what the engine wrote before a call");
     }
 
     #[test]
