@@ -6,7 +6,6 @@ const LIVE = "world-live: the Three.js screen is not driven by server events yet
 const AUDIT = "world-audit-server: body_talk skips talk while the denied shrug still plays, so an answer that streams right after a denial is never voiced (spec 4.7); turn on when the server audit fixes land";
 const AUDIT_PHONE = "world-audit-server: the world tools chat_history and wake_settings do not animate the phone on main (spec 12.4); turn on when the server audit PR with phone animations from the world tools lands";
 const AUDIT_ADMIN = "world-audit-server: the setup API is open to any local page on main; turn on when the server audit PR gating it with an admin token lands";
-const UX = "world-ux: BlackShard chat components (tool trace) are not merged yet; turn on when the chat UX PR lands";
 
 test.describe.configure({ mode: "serial" });
 
@@ -109,7 +108,7 @@ test("a chat with two tools on different items: one approved after arrival, one 
   await send(page, "Hafızada Deniz'i ara");
   const person = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" });
   await expect(person).toBeVisible();
-  await expect(person.locator("[data-chip-name]")).toHaveText("not.txt");
+  await expect(person.locator("[data-sent]")).toContainText("not.txt");
 
   await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Hafızada arama");
   await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("BlackShard'da onay bekliyor");
@@ -204,14 +203,20 @@ test.fixme("the 3D item copies light up, show the lock while approval waits, and
   expect(orb.every((id) => !last.items[id]?.lock)).toBe(true);
 });
 
-test.fixme("the agent's answer shows BlackShard's tool trace with each tool's outcome", async () => {
-  test.info().annotations.push({ type: "fixme", description: UX });
+test("the agent's answer shows BlackShard's tool trace with each tool's outcome, and the attachment as a file card", async () => {
   const answer = agentRows(page).filter({ hasText: "Hafızada buldum" }).last();
   const trace = answer.locator("[data-tool-trace]");
+  await expect(trace).toContainText("3 adım");
   await expect(trace.locator('[data-tool="SearchIndexTool"]')).toHaveAttribute("data-tool-status", "done");
-  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "denied");
+  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "cancelled");
   await expect(trace.locator('[data-tool="reach_out"]')).toHaveAttribute("data-tool-status", "denied");
-  await expect(answer.locator("[data-attachment-card]")).toHaveCount(1);
+  await expect(trace).not.toContainText("SearchIndexTool");
+  const sent = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" }).locator("[data-sent]");
+  await expect(sent.locator("a[download]")).toHaveAttribute("href", /^\/api\/attachments\/\d+$/);
+  const href = await sent.locator("a[download]").getAttribute("href");
+  const file = await page.request.get(`${world.world}${href}`);
+  expect(file.ok()).toBe(true);
+  expect(await file.text()).toBe("istasyon notu");
 });
 
 test("a life activity through live: the agent drinks and thirst fills", async () => {

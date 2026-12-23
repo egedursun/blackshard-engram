@@ -1,7 +1,7 @@
 {
  "spec": "ENGRAM-WORLD-SPEC.md",
  "version": "2.6 (23 Aralık 2026)",
- "base": "origin/main 74dd38d4",
+ "base": "origin/main 209e616e",
  "requirements": [
   {
    "id": "R1-01",
@@ -74,7 +74,7 @@
    "text": "The world keeps an activity record.",
    "impl": [
     "server/src/living.rs:538",
-    "server/src/http.rs:294"
+    "server/src/http.rs:295"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -106,7 +106,7 @@
    "quote": "Yapar: ... kendiliğinden uyanma.",
    "text": "The world wakes the agent on its own (self-started wakes).",
    "impl": [
-    "server/src/wake.rs:345"
+    "server/src/wake.rs:346"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation"
@@ -147,7 +147,7 @@
    "quote": "Kapsam dışı: ... mesaj düzenleme ve cevabı yeniden yazdırma",
    "text": "Out of scope: no message editing and no regenerating an answer (only failed messages can be retried).",
    "impl": [
-    "server/src/http.rs:351"
+    "server/src/http.rs:352"
    ],
    "rust": [],
    "vitest": [],
@@ -284,7 +284,7 @@
    "quote": "Ekran (Three.js) --WebSocket/HTTPS--> Evren sunucusu --HTTP API (kişinin anahtarı)--> BlackShard",
    "text": "The screen talks to the world server over WebSocket/HTTP; the server talks to BlackShard's HTTP API with the person's key.",
    "impl": [
-    "server/src/http.rs:351",
+    "server/src/http.rs:352",
     "server/src/blackshard.rs:112"
    ],
    "rust": [
@@ -300,7 +300,7 @@
    "quote": "^------------- MCP (araçlar ve kancalar) ------|",
    "text": "BlackShard reaches the world over MCP for both world tools and hooks.",
    "impl": [
-    "server/src/http.rs:351",
+    "server/src/http.rs:352",
     "server/src/hooks.rs:168"
    ],
    "rust": [
@@ -410,7 +410,7 @@
    "quote": "Evren, profile normal bir dış MCP sunucusu olarak bir kez eklenir.",
    "text": "The world is added once to a profile as an ordinary external MCP server; one /mcp endpoint serves hooks and world tools.",
    "impl": [
-    "server/src/http.rs:351",
+    "server/src/http.rs:352",
     "server/src/hooks.rs:453"
    ],
    "rust": [
@@ -1016,7 +1016,7 @@
    "text": "Wake and memory code is adapted from BlackShard's proactive.rs and summary.rs with the Apache 2.0 notice kept.",
    "impl": [
     "server/NOTICE:1",
-    "server/src/wake.rs:345",
+    "server/src/wake.rs:346",
     "server/src/memory.rs:422"
    ],
    "rust": [],
@@ -1030,7 +1030,7 @@
    "quote": "Ekran: TypeScript ve Three.js.",
    "text": "The screen is TypeScript with Three.js.",
    "impl": [
-    "package.json:35",
+    "package.json:36",
     "src/main.ts:1"
    ],
    "rust": [],
@@ -1045,7 +1045,7 @@
    "quote": "Protokol tipleri Rust'tan üretilir, elle iki kez yazılmaz.",
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
-    "server/src/protocol.rs:908"
+    "server/src/protocol.rs:912"
    ],
    "rust": [
     "server/src/tests/protocol.rs::the_typescript_protocol_in_world_src_is_generated_from_these_types"
@@ -1712,7 +1712,7 @@
    "quote": "Ekran görünürlüğünü tarayıcının görünürlük olayıyla bildirir",
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
-    "src/panel/controller.ts:133",
+    "src/panel/controller.ts:149",
     "server/src/screen.rs:47",
     "server/src/app.rs:516"
    ],
@@ -2026,7 +2026,7 @@
    "quote": "Sunucu bekletirken cevabı akış olarak açık tutar ve 15 saniyede bir canlılık satırı yollar",
    "text": "While holding, the server streams the response and sends a keep-alive line every 15 s so long holds don't drop.",
    "impl": [
-    "server/src/http.rs:354",
+    "server/src/http.rs:355",
     "server/src/rules.rs:137"
    ],
    "rust": [
@@ -2102,8 +2102,8 @@
    "quote": "Panelde \"BlackShard'da onay bekliyor\" ve aracın adı yazar",
    "text": "The panel shows 'Waiting for approval in BlackShard' and the tool name.",
    "impl": [
-    "src/panel/conversation.tsx:173",
-    "src/panel/strings.ts:45"
+    "src/panel/conversation.tsx:244",
+    "src/panel/strings.ts:42"
    ],
    "rust": [],
    "vitest": [
@@ -2135,8 +2135,8 @@
    "quote": "Onay yalnızca BlackShard'da ya da telefonunda verilir",
    "text": "Approval is given only in BlackShard or its phone, never in the world.",
    "impl": [
-    "src/panel/strings.ts:46",
-    "src/panel/conversation.tsx:173"
+    "src/panel/strings.ts:43",
+    "src/panel/conversation.tsx:244"
    ],
    "rust": [],
    "vitest": [],
@@ -2638,7 +2638,7 @@
    "quote": "Durum panosunda her yuvanın bir ışığı vardır (ekranda)",
    "text": "The status board on screen shows each dock's light from robot_state.",
    "impl": [
-    "src/items/robots.ts:413",
+    "src/items/robots.ts:419",
     "src/anim/feed.ts:36"
    ],
    "rust": [],
@@ -2930,7 +2930,7 @@
    "text": "The report message stays in the history; the panel shows only a 'the robots reported' line.",
    "impl": [
     "server/src/robots.rs:425",
-    "src/panel/message-row.tsx:147"
+    "src/panel/message-row.tsx:160"
    ],
    "rust": [
     "server/src/tests/robots.rs::a_report_waits_for_the_answer_being_made_and_its_line_stays_in_the_history"
@@ -5076,7 +5076,7 @@
    "text": "The panel shows why the world is closed.",
    "impl": [
     "server/src/app.rs:349",
-    "src/panel/conversation.tsx:240"
+    "src/panel/conversation.tsx:325"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
@@ -5335,7 +5335,7 @@
    "quote": "Ekranın sağında her zaman açık bir panel vardır, kapatılamaz. Kalan alan evrendir.",
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
-    "src/panel/app.tsx:102"
+    "src/panel/app.tsx:90"
    ],
    "rust": [],
    "vitest": [
@@ -5350,12 +5350,12 @@
    "quote": "Panelde sohbet listesi, seçili sohbet, yazma alanı, durdur düğmesi, sıradaki mesaj, onay uyarısı ve bağlantı durumu bulunur.",
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
-    "src/panel/conversation-list.tsx:71",
-    "src/panel/conversation.tsx:251",
-    "src/ui/chat/composer.tsx:174",
-    "src/panel/conversation.tsx:194",
-    "src/panel/conversation.tsx:167",
-    "src/panel/header.tsx:18"
+    "src/panel/conversation-list.tsx:72",
+    "src/panel/conversation.tsx:359",
+    "src/ui/chat/composer.tsx:199",
+    "src/panel/conversation.tsx:266",
+    "src/panel/conversation.tsx:238",
+    "src/panel/header.tsx:19"
    ],
    "rust": [],
    "vitest": [
@@ -5390,7 +5390,7 @@
    "quote": "Ajanın kendiliğinden yazdıkları ayrı bir sohbette toplanır, kişi oradan cevap verebilir.",
    "text": "What the agent writes on its own is collected in a separate self-started conversation and the person can reply there.",
    "impl": [
-    "server/src/wake.rs:381",
+    "server/src/wake.rs:382",
     "server/src/wake.rs:97"
    ],
    "rust": [
@@ -5425,16 +5425,18 @@
    "quote": "Çizim görsel, şarkı oynatıcı, yazı indirme düğmesi olarak görünür.",
    "text": "Drawings render as images, songs as audio players and documents as download buttons.",
    "impl": [
-    "src/ui/chat/markdown.tsx:29",
-    "src/ui/chat/markdown.tsx:33",
-    "src/ui/chat/markdown.tsx:47",
-    "server/src/links.rs:49"
+    "src/ui/chat/media.tsx:166",
+    "src/ui/chat/media.tsx:214",
+    "src/ui/chat/media.tsx:75"
    ],
    "rust": [
     "server/src/tests/chat.rs::blackshard_drawings_songs_and_documents_are_kept_here_and_their_links_point_here"
    ],
    "vitest": [
-    "tests/ui/markdown.test.tsx::renders drawings as images, songs as players and documents as download chips"
+    "tests/ui/markdown.test.tsx::renders drawings as images, songs as players and documents as download chips",
+    "tests/ui/media.test.tsx::shows drawings in a lightbox that steps with the arrow keys and closes with Escape",
+    "tests/ui/media.test.tsx::plays one song at a time and lets you download it",
+    "tests/ui/media.test.tsx::shows documents as file cards with their type, size and a download"
    ],
    "status": "OK"
   },
@@ -5447,7 +5449,7 @@
     "server/src/chat.rs:822",
     "server/src/links.rs:19",
     "server/src/links.rs:57",
-    "server/src/conversations.rs:276"
+    "server/src/conversations.rs:304"
    ],
    "rust": [
     "server/src/tests/chat.rs::blackshard_drawings_songs_and_documents_are_kept_here_and_their_links_point_here",
@@ -5478,7 +5480,7 @@
    "text": "The activity window offers the same search, filters, sorting and paging as the activity tool.",
    "impl": [
     "src/panel/activity.tsx:154",
-    "server/src/http.rs:294",
+    "server/src/http.rs:295",
     "server/src/living.rs:538"
    ],
    "rust": [
@@ -5530,9 +5532,9 @@
    "quote": "Sohbet listesinde başlık ve mesaj metninde arama, tarihe göre sıralama ve sayfalama vardır.",
    "text": "The conversation list searches titles and message text (Turkish-folded), sorts by date and pages.",
    "impl": [
-    "server/src/messages.rs:215",
+    "server/src/messages.rs:224",
     "server/src/conversations.rs:63",
-    "src/panel/conversation-list.tsx:105"
+    "src/panel/conversation-list.tsx:106"
    ],
    "rust": [
     "server/src/tests/chat.rs::conversations_are_found_by_title_or_message_text_with_turkish_folding_sorted_and_paged"
@@ -5549,16 +5551,16 @@
    "text": "The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).",
    "impl": [
     "server/src/chat.rs:869",
-    "server/src/messages.rs:262",
+    "server/src/messages.rs:271",
     "server/src/living.rs:549",
-    "server/src/activity.rs:519"
+    "server/src/activity.rs:524"
    ],
    "rust": [
     "server/src/tests/chat.rs::a_conversation_is_renamed_and_deleted_for_good_in_its_own_world_only",
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
    ],
    "vitest": [
-    "tests/ui/panel.test.tsx::renames and deletes a conversation after saying the delete is permanent",
+    "tests/ui/panel.test.tsx::renames from the options menu and deletes with an undo instead of a dialog",
     "tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking"
    ],
    "status": "OK"
@@ -5569,16 +5571,16 @@
    "quote": "BlackShard'daki hafızayı etkilemez, arayüz bunu söyler.",
    "text": "The delete confirmations say deletion is permanent and does not affect BlackShard's memory.",
    "impl": [
-    "src/panel/strings.ts:24",
-    "src/life/words.ts:55",
-    "src/panel/app.tsx:35"
+    "src/panel/strings.ts:114",
+    "src/panel/activity.tsx:378",
+    "src/life/words.ts:55"
    ],
    "rust": [],
    "vitest": [
-    "tests/ui/panel.test.tsx::renames and deletes a conversation after saying the delete is permanent",
     "tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking"
    ],
-   "status": "OK"
+   "status": "PARTIAL",
+   "note": "Since #99 a conversation is deleted with an undo toast ('Sohbet silindi') and no longer says the deletion is permanent and leaves BlackShard's memory alone; only the activity log's clear dialog still says so."
   },
   {
    "id": "R9.2-01",
@@ -5623,7 +5625,7 @@
    "impl": [
     "server/src/chat.rs:171",
     "server/src/chat.rs:243",
-    "src/panel/controller.ts:568"
+    "src/panel/controller.ts:689"
    ],
    "rust": [
     "server/src/tests/chat.rs::acceptance_13_send_now_while_walking_closes_the_old_job_within_five_seconds_sends_the_new_message_and_the_old_tool_never_runs"
@@ -5641,7 +5643,7 @@
    "impl": [
     "server/src/chat.rs:243",
     "server/src/chat.rs:789",
-    "src/panel/controller.ts:590"
+    "src/panel/controller.ts:739"
    ],
    "rust": [
     "server/src/tests/chat.rs::stop_keeps_the_text_so_far_as_a_partial_answer_that_goes_back_next_time"
@@ -5885,7 +5887,7 @@
    "text": "The screen refuses files whose total exceeds 45 MB before uploading; the server also refuses (files_too_large / 413).",
    "impl": [
     "src/panel/store.ts:180",
-    "src/panel/controller.ts:538",
+    "src/panel/controller.ts:657",
     "server/src/chat.rs:120",
     "server/src/conversations.rs:224",
     "server/src/rules.rs:183"
@@ -5941,7 +5943,7 @@
    "impl": [
     "server/src/chat.rs:797",
     "server/src/chat.rs:189",
-    "src/panel/message-row.tsx:73"
+    "src/panel/message-row.tsx:54"
    ],
    "rust": [
     "server/src/tests/chat.rs::a_502_shows_the_error_with_a_retry_that_answers_into_the_same_message"
@@ -6059,7 +6061,7 @@
    "text": "After 3 wake errors in a row the interval becomes 30 minutes until a success.",
    "impl": [
     "server/src/wake.rs:68",
-    "server/src/wake.rs:366"
+    "server/src/wake.rs:367"
    ],
    "rust": [
     "server/src/wake.rs::three_errors_in_a_row_stretch_the_gap_to_thirty_minutes_until_a_success",
@@ -6168,7 +6170,7 @@
    "text": "Last, the newest 5 summaries from the person's other conversations (not the current one).",
    "impl": [
     "server/src/note.rs:22",
-    "server/src/messages.rs:302",
+    "server/src/messages.rs:311",
     "server/src/rules.rs:179",
     "server/src/note.rs:11"
    ],
@@ -6352,7 +6354,7 @@
    "text": "The wake request carries the self-started conversation's history followed by the wake message.",
    "impl": [
     "server/src/wake.rs:302",
-    "server/src/wake.rs:337"
+    "server/src/wake.rs:338"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation"
@@ -6381,7 +6383,7 @@
    "quote": "Araçlar ve live: Normal Kullanır, Sessiz saat Kullanır",
    "text": "Wakes keep their tools and live both in normal and quiet hours (no tool_choice none).",
    "impl": [
-    "server/src/wake.rs:345"
+    "server/src/wake.rs:346"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation",
@@ -6424,9 +6426,9 @@
    "quote": "Gelen metin Normal: Sohbete düşer, bildirim gösterilir",
    "text": "In normal hours the wake text lands in the self-started conversation and a notification is shown.",
    "impl": [
-    "server/src/wake.rs:381",
+    "server/src/wake.rs:382",
     "src/panel/store.ts:150",
-    "src/panel/controller.ts:361"
+    "src/panel/controller.ts:417"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation"
@@ -6442,7 +6444,7 @@
    "quote": "telefonun reach_out animasyonu oynar",
    "text": "In normal hours the phone's reach_out animation plays for a delivered wake text.",
    "impl": [
-    "server/src/wake.rs:411",
+    "server/src/wake.rs:412",
     "server/src/body.rs:1209"
    ],
    "rust": [
@@ -6458,7 +6460,7 @@
    "quote": "Gelen metin Sessiz saat: Kişiye gösterilmez, sunucu günlüğüne yazılır",
    "text": "In quiet hours the wake text is never shown or stored; it is written to the server log.",
    "impl": [
-    "server/src/wake.rs:352"
+    "server/src/wake.rs:353"
    ],
    "rust": [
     "server/src/tests/continuity.rs::acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_text_never_reaches_the_person"
@@ -6473,7 +6475,7 @@
    "text": "An empty answer (or a stay_silent call written as text) means silence in both modes.",
    "impl": [
     "server/src/wake.rs:89",
-    "server/src/wake.rs:350"
+    "server/src/wake.rs:351"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation",
@@ -6488,8 +6490,8 @@
    "quote": "Uyanma mesajı ve sessiz kalınan tur sohbet geçmişine yazılmaz, yalnızca ajanın gönderdiği metin yazılır.",
    "text": "Neither the wake prompt nor a silent turn is stored; only the agent's sent text is.",
    "impl": [
-    "server/src/wake.rs:337",
-    "server/src/wake.rs:381"
+    "server/src/wake.rs:338",
+    "server/src/wake.rs:382"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation"
@@ -6518,7 +6520,7 @@
    "text": "Quiet hours use the person's local time and default to 22-09 (wrapping midnight).",
    "impl": [
     "server/src/continuity.rs:136",
-    "server/src/wake.rs:333",
+    "server/src/wake.rs:334",
     "server/src/rules.rs:229"
    ],
    "rust": [
@@ -6559,8 +6561,8 @@
    "quote": "bunların ve robotların reach_out ile yazdıkları ve tetikleyicinin son cevabı kişinin \"kendiliğinden yazdıkları\" sohbetine de konur",
    "text": "When owned by a person in the world, reach_out texts from BlackShard wakes, triggers and robots, and a trigger's final answer, are copied to the self-started conversation.",
    "impl": [
-    "server/src/wake.rs:419",
-    "server/src/wake.rs:442"
+    "server/src/wake.rs:420",
+    "server/src/wake.rs:443"
    ],
    "rust": [
     "server/src/tests/continuity.rs::blackshard_wakes_triggers_and_robots_that_reach_out_and_a_triggers_final_answer_land_in_the_self_started_conversation"
@@ -6926,8 +6928,8 @@
    "quote": "Listeler offset (varsayılan 0) ve limit (varsayılan 20, en fazla 100) alır, total ve next_offset döner.",
    "text": "Lists take offset (default 0) and limit (default 20, max 100) and return total and next_offset.",
    "impl": [
-    "server/src/activity.rs:344",
-    "server/src/activity.rs:465",
+    "server/src/activity.rs:345",
+    "server/src/activity.rs:470",
     "server/src/history.rs:84",
     "server/src/history.rs:127"
    ],
@@ -7164,7 +7166,7 @@
    "text": "With id the whole single record comes back and other inputs are ignored.",
    "impl": [
     "server/src/living.rs:559",
-    "server/src/activity.rs:510"
+    "server/src/activity.rs:515"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7179,7 +7181,7 @@
    "text": "query searches words in name, input and result.",
    "impl": [
     "server/src/activity.rs:36",
-    "server/src/activity.rs:334"
+    "server/src/activity.rs:335"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id",
@@ -7194,7 +7196,7 @@
    "quote": "from, to | Başlangıç zamanı aralığı",
    "text": "from/to filter on start time.",
    "impl": [
-    "server/src/activity.rs:435"
+    "server/src/activity.rs:437"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7210,7 +7212,7 @@
    "text": "kind filter: tool, life, leisure.",
    "impl": [
     "server/src/activity.rs:11",
-    "server/src/activity.rs:441"
+    "server/src/activity.rs:443"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7224,7 +7226,7 @@
    "quote": "names, items | Araç, aktivite ya da oyalanma adları, ev-yerlesimi.json içindeki item değerleri",
    "text": "names and items filter by tool/activity names and layout item ids.",
    "impl": [
-    "server/src/activity.rs:444"
+    "server/src/activity.rs:446"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7239,7 +7241,7 @@
    "text": "actor filter: agent or robot.",
    "impl": [
     "server/src/activity.rs:12",
-    "server/src/activity.rs:450"
+    "server/src/activity.rs:452"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7254,7 +7256,7 @@
    "text": "source filter with the seven sources.",
    "impl": [
     "server/src/activity.rs:13",
-    "server/src/activity.rs:453"
+    "server/src/activity.rs:455"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7269,7 +7271,7 @@
    "text": "status filter with the six statuses.",
    "impl": [
     "server/src/activity.rs:14",
-    "server/src/activity.rs:456"
+    "server/src/activity.rs:458"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7283,7 +7285,7 @@
    "quote": "forced | true ya da false",
    "text": "forced filter true/false.",
    "impl": [
-    "server/src/activity.rs:459"
+    "server/src/activity.rs:461"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7297,8 +7299,8 @@
    "quote": "sort | newest (varsayılan), oldest, longest, shortest; query varsa relevance",
    "text": "sort: newest default, oldest, longest, shortest; relevance with a query.",
    "impl": [
-    "server/src/activity.rs:344",
-    "server/src/activity.rs:486"
+    "server/src/activity.rs:345",
+    "server/src/activity.rs:491"
    ],
    "rust": [
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
@@ -7313,8 +7315,8 @@
    "quote": "kind ve source verilmezse motorun seçtiği oyalanmalar listeye girmez, ... hidden_idle alanında yazar.",
    "text": "Without kind and source engine pastimes are hidden and counted in hidden_idle.",
    "impl": [
-    "server/src/activity.rs:422",
-    "server/src/activity.rs:472"
+    "server/src/activity.rs:424",
+    "server/src/activity.rs:477"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count",
@@ -7329,7 +7331,7 @@
    "quote": "kind: leisure ya da source: self verilince gelirler.",
    "text": "kind: leisure or source: self brings engine pastimes back.",
    "impl": [
-    "server/src/activity.rs:472"
+    "server/src/activity.rs:477"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count"
@@ -7343,7 +7345,7 @@
    "quote": "Zorunlu aktiviteler her zaman gelir.",
    "text": "Forced activities always show.",
    "impl": [
-    "server/src/activity.rs:422"
+    "server/src/activity.rs:424"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count"
@@ -7357,7 +7359,7 @@
    "quote": "Listede girdi ve sonucun ilk 300 karakteri döner, tamamı id ile alınır.",
    "text": "Lists return the first 300 chars of input and result; the whole comes by id.",
    "impl": [
-    "server/src/activity.rs:380",
+    "server/src/activity.rs:382",
     "server/src/rules.rs:212"
    ],
    "rust": [
@@ -7446,8 +7448,8 @@
    "quote": "enabled, every, unit (minute, hour, day, week, month), quiet_from, quiet_to (0-23).",
    "text": "wake_settings fields: enabled, every, unit (minute..month), quiet_from/quiet_to 0-23.",
    "impl": [
-    "server/src/wake.rs:496",
-    "server/src/wake.rs:468",
+    "server/src/wake.rs:497",
+    "server/src/wake.rs:469",
     "server/src/rules.rs:319"
    ],
    "rust": [
@@ -7462,8 +7464,8 @@
    "quote": "Verilmeyen alan değişmez, geçerli ayarı döner.",
    "text": "Fields not given stay; the call returns the current settings.",
    "impl": [
-    "server/src/wake.rs:468",
-    "server/src/wake.rs:455"
+    "server/src/wake.rs:469",
+    "server/src/wake.rs:456"
    ],
    "rust": [
     "server/src/tests/continuity.rs::wake_settings_changes_only_what_it_names_returns_the_settings_and_works_only_in_chats_and_robot_reports"
@@ -7477,7 +7479,7 @@
    "quote": "Yalnızca chat ve robot_report işlerinde çalışır.",
    "text": "wake_settings works only in chat and robot_report jobs.",
    "impl": [
-    "server/src/wake.rs:484",
+    "server/src/wake.rs:485",
     "server/src/robots.rs:369"
    ],
    "rust": [
@@ -7908,7 +7910,7 @@
    "quote": "Giriş, BlackShard'ın API anahtarıdır. Evrende kullanıcı adı ya da parola yoktur.",
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
-    "server/src/protocol.rs:553",
+    "server/src/protocol.rs:554",
     "server/src/http.rs:111"
    ],
    "rust": [
@@ -8277,7 +8279,7 @@
    "quote": "Ajanın yazdığı metin güvenilmez HTML sayılır ve temizlenerek gösterilir.",
    "text": "Agent text is treated as untrusted HTML and shown sanitized.",
    "impl": [
-    "src/ui/chat/markdown.tsx:142",
+    "src/ui/chat/markdown.tsx:151",
     "src/ui/chat/files.ts:14"
    ],
    "rust": [],
@@ -8295,7 +8297,7 @@
    "quote": "WebSocket, JSON.",
    "text": "The screen protocol is JSON over WebSocket.",
    "impl": [
-    "server/src/http.rs:328",
+    "server/src/http.rs:329",
     "server/src/screen.rs:11"
    ],
    "rust": [
@@ -8340,7 +8342,7 @@
    "text": "When the screen sees a skipped seq it asks for a new snapshot, and the server resends one.",
    "impl": [
     "src/panel/store.ts:79",
-    "src/panel/controller.ts:360",
+    "src/panel/controller.ts:416",
     "server/src/app.rs:478"
    ],
    "rust": [
@@ -8542,7 +8544,7 @@
    "quote": "chat_delta",
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
-    "server/src/protocol.rs:480",
+    "server/src/protocol.rs:481",
     "server/src/chat.rs:550",
     "src/panel/store.ts:153"
    ],
@@ -8632,9 +8634,9 @@
    "quote": "Ekrandan: visibility",
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
-    "server/src/protocol.rs:520",
+    "server/src/protocol.rs:521",
     "server/src/screen.rs:47",
-    "src/panel/controller.ts:133"
+    "src/panel/controller.ts:149"
    ],
    "rust": [
     "server/src/tests/body.rs::hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_character_at_the_item",
@@ -8650,9 +8652,9 @@
    "quote": "Ekrandan: send",
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
-    "server/src/protocol.rs:523",
+    "server/src/protocol.rs:524",
     "server/src/screen.rs:53",
-    "src/panel/controller.ts:578"
+    "src/panel/controller.ts:699"
    ],
    "rust": [
     "server/src/tests/chat.rs::messages_sent_while_an_answer_is_made_wait_in_line_and_go_one_by_one"
@@ -8668,9 +8670,9 @@
    "quote": "Ekrandan: send_now",
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
-    "server/src/protocol.rs:532",
+    "server/src/protocol.rs:533",
     "server/src/screen.rs:58",
-    "src/panel/controller.ts:578"
+    "src/panel/controller.ts:699"
    ],
    "rust": [
     "server/src/tests/chat.rs::acceptance_13_send_now_while_walking_closes_the_old_job_within_five_seconds_sends_the_new_message_and_the_old_tool_never_runs"
@@ -8686,9 +8688,9 @@
    "quote": "Ekrandan: stop",
    "text": "Screen message stop.",
    "impl": [
-    "server/src/protocol.rs:541",
+    "server/src/protocol.rs:542",
     "server/src/screen.rs:63",
-    "src/panel/controller.ts:593"
+    "src/panel/controller.ts:742"
    ],
    "rust": [
     "server/src/tests/chat.rs::stop_keeps_the_text_so_far_as_a_partial_answer_that_goes_back_next_time"
@@ -8704,9 +8706,9 @@
    "quote": "Ekrandan: conversation_open",
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
-    "server/src/protocol.rs:546",
+    "server/src/protocol.rs:547",
     "server/src/chat.rs:510",
-    "src/panel/controller.ts:448"
+    "src/panel/controller.ts:507"
    ],
    "rust": [
     "server/src/tests/chat.rs::messages_page_from_the_newest_and_a_streaming_answer_shows_only_what_was_revealed"
@@ -8722,7 +8724,7 @@
    "quote": "snapshot ve her olay sunucu saatini taşır.",
    "text": "The snapshot and every event carry the server time.",
    "impl": [
-    "server/src/protocol.rs:511",
+    "server/src/protocol.rs:512",
     "server/src/app.rs:412"
    ],
    "rust": [
@@ -8738,7 +8740,7 @@
    "text": "The screen computes its clock offset and plays walks and animations on server time.",
    "impl": [
     "src/panel/store.ts:81",
-    "src/panel/controller.ts:159",
+    "src/panel/controller.ts:176",
     "src/anim/feed.ts:51"
    ],
    "rust": [
@@ -8842,7 +8844,7 @@
     "server/src/tests/chat.rs::a_conversation_is_renamed_and_deleted_for_good_in_its_own_world_only"
    ],
    "vitest": [
-    "tests/ui/panel.test.tsx::renames and deletes a conversation after saying the delete is permanent"
+    "tests/ui/panel.test.tsx::renames from the options menu and deletes with an undo instead of a dialog"
    ],
    "status": "OK"
   },
@@ -8900,9 +8902,9 @@
    "text": "GET/DELETE /api/activity and GET /api/activity/{id} serve the activity record with the same filters as the activity tool.",
    "impl": [
     "server/src/http.rs:266",
-    "server/src/http.rs:294",
-    "server/src/http.rs:306",
-    "server/src/http.rs:317",
+    "server/src/http.rs:295",
+    "server/src/http.rs:307",
+    "server/src/http.rs:318",
     "server/src/living.rs:538"
    ],
    "rust": [
@@ -8956,7 +8958,7 @@
    "quote": "GET /api/files/{id} | BlackShard'dan indirilen çizim, şarkı ve belgeler",
    "text": "GET /api/files/{id} serves drawings, songs and documents downloaded from BlackShard.",
    "impl": [
-    "server/src/conversations.rs:276"
+    "server/src/conversations.rs:304"
    ],
    "rust": [
     "server/src/tests/chat.rs::blackshard_drawings_songs_and_documents_are_kept_here_and_their_links_point_here"
@@ -8970,7 +8972,7 @@
    "quote": "GET /health | İzleme (18)",
    "text": "GET /health reports database, hook protocol and per-connection state for monitoring.",
    "impl": [
-    "server/src/http.rs:336"
+    "server/src/http.rs:337"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
@@ -9090,7 +9092,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     "src/character/rig.ts:189",
-    "src/character/robot.ts:45",
+    "src/character/robot.ts:46",
     "src/scene/theme.ts:3"
    ],
    "rust": [],
@@ -9853,7 +9855,7 @@
    "quote": "Kapılar karakter yaklaşınca açılır",
    "text": "Doors open when a character comes near.",
    "impl": [
-    "src/scene/building.ts:707"
+    "src/scene/building.ts:729"
    ],
    "rust": [],
    "vitest": [
@@ -9941,7 +9943,7 @@
    "quote": "Karakterin yeri bunu değiştirmez, duvarlar yükselip alçalmaz",
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
-    "src/scene/building.ts:707"
+    "src/scene/building.ts:729"
    ],
    "rust": [],
    "vitest": [],
@@ -9981,7 +9983,7 @@
    "quote": "İç duvardaki pano, tahta, tablo, ayna ve su duvarı duvara asılı değildir, kendi ince ayakları üstünde durur",
    "text": "Boards, pictures, mirrors and the water wall stand on their own thin legs, not hung on walls.",
    "impl": [
-    "src/items/robots.ts:413"
+    "src/items/robots.ts:419"
    ],
    "rust": [],
    "vitest": [
@@ -10222,7 +10224,7 @@
    "text": "When the agent writes by itself and the screen is hidden, an OS notification shows.",
    "impl": [
     "src/panel/store.ts:150",
-    "src/panel/controller.ts:361",
+    "src/panel/controller.ts:417",
     "src/panel/desktop.ts:48"
    ],
    "rust": [
@@ -10257,7 +10259,7 @@
    "text": "When an approval is waiting and the screen is hidden, an OS notification shows.",
    "impl": [
     "src/panel/store.ts:106",
-    "src/panel/controller.ts:363",
+    "src/panel/controller.ts:419",
     "src/panel/desktop.ts:48"
    ],
    "rust": [
@@ -10275,8 +10277,8 @@
    "quote": "Tarayıcıda izin istenir",
    "text": "The browser asks for notification permission.",
    "impl": [
-    "src/panel/controller.ts:58",
-    "src/panel/controller.ts:573"
+    "src/panel/controller.ts:68",
+    "src/panel/controller.ts:694"
    ],
    "rust": [],
    "vitest": [],
@@ -10306,13 +10308,13 @@
    "text": "The person can rename the conversation.",
    "impl": [
     "server/src/conversations.rs:114",
-    "server/src/messages.rs:254"
+    "server/src/messages.rs:263"
    ],
    "rust": [
     "server/src/tests/chat.rs::a_conversation_is_renamed_and_deleted_for_good_in_its_own_world_only"
    ],
    "vitest": [
-    "tests/ui/panel.test.tsx::renames and deletes a conversation after saying the delete is permanent"
+    "tests/ui/panel.test.tsx::renames from the options menu and deletes with an undo instead of a dialog"
    ],
    "status": "OK"
   },
@@ -10566,7 +10568,7 @@
    "text": "Without hooks (or with permission off) the panel shows the setup warning.",
    "impl": [
     "server/src/app.rs:652",
-    "src/panel/conversation.tsx:238"
+    "src/panel/conversation.tsx:320"
    ],
    "rust": [
     "server/src/tests/acceptance.rs::acceptance_24_blackshard_without_hooks_shows_the_warning_and_chat_still_works"
@@ -10623,7 +10625,7 @@
    "text": "Without a known caller, live, activity, chat_history and wake_settings return errors.",
    "impl": [
     "server/src/living.rs:465",
-    "server/src/wake.rs:482"
+    "server/src/wake.rs:483"
    ],
    "rust": [
     "server/src/tests/life.rs::the_world_tools_need_a_known_caller_and_an_open_world"
@@ -10868,7 +10870,7 @@
    "quote": "/health: veritabanı",
    "text": "/health reports database health.",
    "impl": [
-    "server/src/http.rs:336"
+    "server/src/http.rs:337"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers",
@@ -10883,7 +10885,7 @@
    "quote": "/health: BlackShard API",
    "text": "/health reports whether each connection's BlackShard API answers.",
    "impl": [
-    "server/src/http.rs:338"
+    "server/src/http.rs:339"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
@@ -10897,7 +10899,7 @@
    "quote": "/health: MCP bağlantısı",
    "text": "/health reports each connection's MCP/hook link state.",
    "impl": [
-    "server/src/http.rs:341",
+    "server/src/http.rs:342",
     "server/src/app.rs:306"
    ],
    "rust": [],
@@ -10911,7 +10913,7 @@
    "quote": "/health: kanca sürümü",
    "text": "/health reports the hook version.",
    "impl": [
-    "server/src/http.rs:346"
+    "server/src/http.rs:347"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
@@ -10964,8 +10966,8 @@
    "quote": "Ölçümler: uyanma sonucu",
    "text": "A metric for wake results.",
    "impl": [
-    "server/src/wake.rs:351",
-    "server/src/wake.rs:377"
+    "server/src/wake.rs:352",
+    "server/src/wake.rs:378"
    ],
    "rust": [],
    "vitest": [],
@@ -11373,7 +11375,7 @@
    "quote": "11 dakikalık bekletme hata vermez.",
    "text": "An 11-minute hold does not error (keep-alive lines keep the hook stream open).",
    "impl": [
-    "server/src/http.rs:354",
+    "server/src/http.rs:355",
     "server/src/rules.rs:137"
    ],
    "rust": [
@@ -11406,8 +11408,8 @@
    "quote": "Sessiz saatte uyanma: araç ve live çalışır, metin kişiye gösterilmez.",
    "text": "A wake in quiet hours runs its tools and live, but its text is never shown to the person.",
    "impl": [
-    "server/src/wake.rs:337",
-    "server/src/wake.rs:333"
+    "server/src/wake.rs:338",
+    "server/src/wake.rs:334"
    ],
    "rust": [
     "server/src/tests/continuity.rs::acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_text_never_reaches_the_person"
@@ -11692,7 +11694,7 @@
    "quote": "Motor 24 saat oyalanır: activity varsayılan çağrısı yine araçları ve ihtiyaç aktivitelerini gösterir, gizlenen sayı doğrudur.",
    "text": "After 24 h of engine idling, the default activity call still shows tools and need activities with the right hidden count.",
    "impl": [
-    "server/src/activity.rs:473"
+    "server/src/activity.rs:478"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count"
@@ -11706,7 +11708,7 @@
    "quote": "Saati 10 dakika ileri bir bilgisayarda karakter, sunucudaki konumuyla aynı yerde görünür.",
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
-    "server/src/protocol.rs:513",
+    "server/src/protocol.rs:514",
     "server/src/body.rs:1290"
    ],
    "rust": [
@@ -12554,7 +12556,7 @@
    "quote": "Motorun oyalanmalarının listede gizlenmesi: 12.2",
    "text": "Engine pastimes are hidden from the default activity list.",
    "impl": [
-    "server/src/activity.rs:473"
+    "server/src/activity.rs:478"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count"
@@ -12570,9 +12572,9 @@
    "quote": "Aktivite penceresi, HTTP uçları, çerez, sunucu saati: 9.1, 15",
    "text": "Activity window, HTTP endpoints, cookie and server time follow 9.1 and 15.",
    "impl": [
-    "server/src/http.rs:365",
+    "server/src/http.rs:366",
     "server/src/rules.rs:294",
-    "server/src/protocol.rs:513"
+    "server/src/protocol.rs:514"
    ],
    "rust": [
     "server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed",
@@ -12622,15 +12624,15 @@
    "quote": "Silme: Sohbet ve aktivite silinebilir",
    "text": "Conversations and the activity log can be deleted.",
    "impl": [
-    "server/src/http.rs:365",
-    "server/src/http.rs:369"
+    "server/src/http.rs:366",
+    "server/src/http.rs:370"
    ],
    "rust": [
     "server/src/tests/chat.rs::a_conversation_is_renamed_and_deleted_for_good_in_its_own_world_only",
     "server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id"
    ],
    "vitest": [
-    "tests/ui/panel.test.tsx::renames and deletes a conversation after saying the delete is permanent",
+    "tests/ui/panel.test.tsx::renames from the options menu and deletes with an undo instead of a dialog",
     "tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking"
    ],
    "status": "OK"
@@ -12663,7 +12665,7 @@
    "impl": [
     "src/anim/actor.ts:66",
     "src/anim/actor.ts:202",
-    "src/character/robot.ts:45"
+    "src/character/robot.ts:46"
    ],
    "rust": [],
    "vitest": [
@@ -16124,8 +16126,8 @@
    "impl": [
     "src/anim/ekb.ts:95",
     "assets/animations.json:147",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:98"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:99"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16148,8 +16150,8 @@
    "impl": [
     "src/anim/ekb.ts:96",
     "assets/animations.json:148",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:120"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:121"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16172,8 +16174,8 @@
    "impl": [
     "src/anim/ekb.ts:97",
     "assets/animations.json:149",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:143"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:144"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16196,8 +16198,8 @@
    "impl": [
     "src/anim/ekb.ts:98",
     "assets/animations.json:150",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:166"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:167"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16220,8 +16222,8 @@
    "impl": [
     "src/anim/ekb.ts:99",
     "assets/animations.json:151",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:196"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:197"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16244,8 +16246,8 @@
    "impl": [
     "src/anim/ekb.ts:100",
     "assets/animations.json:152",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:219"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:220"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16268,8 +16270,8 @@
    "impl": [
     "src/anim/ekb.ts:101",
     "assets/animations.json:153",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:232"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:233"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16292,8 +16294,8 @@
    "impl": [
     "src/anim/ekb.ts:102",
     "assets/animations.json:154",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:258"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:259"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16316,8 +16318,8 @@
    "impl": [
     "src/anim/ekb.ts:103",
     "assets/animations.json:155",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:275"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:276"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16340,8 +16342,8 @@
    "impl": [
     "src/anim/ekb.ts:104",
     "assets/animations.json:156",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:289"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:290"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16364,8 +16366,8 @@
    "impl": [
     "src/anim/ekb.ts:105",
     "assets/animations.json:157",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:306"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:307"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -16388,8 +16390,8 @@
    "impl": [
     "src/anim/ekb.ts:106",
     "assets/animations.json:158",
-    "src/anim/kits/meeting/table.ts:396",
-    "src/anim/kits/meeting/table.ts:325"
+    "src/anim/kits/meeting/table.ts:397",
+    "src/anim/kits/meeting/table.ts:326"
    ],
    "rust": [
     "server/src/tools.rs::acceptance_30_every_ek_b_tool_has_a_timed_animation_and_every_item_is_in_the_layout"
@@ -17009,6 +17011,11 @@
    "id": "R9.1-01",
    "owner": "world-gates",
    "note": "No test asserts the panel's placement or that it has no close control; the activity test only checks the window sits outside #panel."
+  },
+  {
+   "id": "R9.1-14",
+   "owner": "world-ux",
+   "note": "Since #99 a conversation is deleted with an undo toast ('Sohbet silindi') and no longer says the deletion is permanent and leaves BlackShard's memory alone; only the activity log's clear dialog still says so."
   },
   {
    "id": "R9.2-07",
