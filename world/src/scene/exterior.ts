@@ -188,6 +188,7 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   const railMat = std(C.rail, 0.35, { metalness: 0.2 });
   const postMat = std(C.post, 0.5, { metalness: 0.2 });
   const lightMat = glowing(C.light, 1.4);
+  const edgeMat = glowing(C.light, 0.9);
   const planterMat = std(C.planter, 0.6);
   const soilMat = std(C.soil, 0.95);
   const leaves = [std(C.leafA, 0.8), std(C.leafB, 0.8), std(C.leafC, 0.8)];
@@ -232,8 +233,8 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   kit.geo("terrace", "deck", deckMat, extrude(low, TERRACE_FLOOR, FAR_TOP));
   kit.box("terrace trim", "deck", seamMat, s0 + R, top - 0.32, s3 - 0.004, s2 - R, top - 0.29, s3 + 0.004);
   kit.box("terrace trim", "deck", seamMat, s2 - 0.004, top - 0.32, s1 + R, s2 + 0.004, top - 0.29, s3 - R);
-  for (let x = s0 + 1.2; x < s2 - 1.0; x += 1.6) kit.box("hull light", "deck", lightMat, x - 0.1, top - 0.6, s3 - 0.004, x + 0.1, top - 0.57, s3 + 0.008);
-  for (let z = s1 + 1.2; z < s3 - 1.0; z += 1.6) kit.box("hull light", "deck", lightMat, s2 - 0.004, top - 0.6, z - 0.1, s2 + 0.008, top - 0.57, z + 0.1);
+  kit.box("hull light", "deck", edgeMat, s0 + R, top - 0.592, s3 - 0.004, s2 - R, top - 0.58, s3 + 0.006);
+  kit.box("hull light", "deck", edgeMat, s2 - 0.004, top - 0.592, s1 + R, s2 + 0.006, top - 0.58, s3 - R);
 
   const frames: Frame[] = [
     { band: "left", level: FAR_TOP, near: false, along: [s1 + R, l3], depth: l0 - s0, at: (a, s) => [l0 - s, a] },
@@ -259,8 +260,8 @@ export function buildExterior(reducedMotion: boolean): Exterior {
         span(f, "post", postMat, a - 0.022, a + 0.022, f.depth - 0.082, f.depth - 0.038, f.level + 0.025, f.level + RAIL_H + 0.02, 0.006);
         span(f, "post", mastDarkMat, a - 0.035, a + 0.035, f.depth - 0.095, f.depth - 0.025, f.level + 0.025, f.level + 0.05, 0.006);
       }
-      span(f, "walk light", lightMat, a + POST_STEP / 2 - 0.05, a + POST_STEP / 2 + 0.05, f.depth - RIM + 0.03, f.depth - RIM + 0.11, f.level + 0.025, f.level + 0.035);
     }
+    span(f, "walk light", edgeMat, a0 + 0.3, a1 - 0.3, f.depth - RIM - 0.022, f.depth - RIM - 0.012, f.level, f.level + 0.004);
     if (f.near) {
       span(f, "rail", railMat, a0 + 0.3, a1 - 0.3, f.depth - 0.075, f.depth - 0.045, f.level + RAIL_H, f.level + RAIL_H + 0.03);
       span(f, "rail", railMat, a0 + 0.3, a1 - 0.3, f.depth - 0.07, f.depth - 0.05, f.level + 0.26, f.level + 0.28);

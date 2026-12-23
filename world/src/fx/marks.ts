@@ -197,21 +197,44 @@ function lock(): Built {
   };
 }
 
+const Z_SHAPE: [number, number][] = [
+  [-0.5, 0.5],
+  [0.5, 0.5],
+  [0.5, 0.27],
+  [-0.1, -0.27],
+  [0.5, -0.27],
+  [0.5, -0.5],
+  [-0.5, -0.5],
+  [-0.5, -0.27],
+  [0.1, 0.27],
+  [-0.5, 0.27],
+];
+
+export function zGeometry(outline = 0): THREE.BufferGeometry {
+  const shape = new THREE.Shape(Z_SHAPE.map(([x, y]) => new THREE.Vector2(x, y)));
+  if (!outline) return new THREE.ShapeGeometry(shape);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const g = new THREE.ShapeGeometry(shape);
+    g.translate(Math.cos(a) * outline, Math.sin(a) * outline, 0);
+    parts.push(g.toNonIndexed());
+  }
+  const pos = parts.flatMap((g) => [...(g.attributes.position.array as Float32Array)]);
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return out;
+}
+
 function zzz(): Built {
   const group = new THREE.Group();
   group.name = "fx.mark.zzz";
-  const z: [number, number][] = [
-    [-0.5, 0.5],
-    [0.5, 0.5],
-    [-0.5, -0.5],
-    [0.5, -0.5],
-  ];
-  const ink = paint(MARK_COLORS.zzz);
-  const edge = paint(MARK_COLORS.plate, MARK_SIZE.plate);
+  const edgeGeo = zGeometry(0.11);
+  const inkGeo = zGeometry();
   const zs = [0, 1, 2].map(() => {
     const g = new THREE.Group();
-    g.add(flat(strokeGeometry(z, 0.5), edge, 0, 0, "fx.mark.plate"));
-    g.add(flat(strokeGeometry(z, 0.24), ink, 0, 0, "fx.mark.glyph"));
+    g.add(flat(edgeGeo, paint(MARK_COLORS.plate), 0, 0, "fx.mark.plate"));
+    g.add(flat(inkGeo, paint(MARK_COLORS.zzz), 0, 0, "fx.mark.glyph"));
     group.add(g);
     return g;
   });
@@ -221,10 +244,12 @@ function zzz(): Built {
     update(_m, time) {
       zs.forEach((g, i) => {
         const k = (time / 2.4 + i / 3) % 1;
-        g.position.set(-0.25 + k * 1.0 + 0.12 * Math.sin(k * Math.PI * 2), -0.5 + k * 2.0, 0);
-        g.scale.setScalar(0.5 + k * 0.4);
+        g.position.set(-0.35 + k * 1.5 + 0.1 * Math.sin(k * Math.PI * 2), -0.55 + k * 2.5, 0);
+        g.scale.setScalar(0.42 + k * 0.42);
         const a = Math.min(1, k / 0.15) * (1 - Math.max(0, (k - 0.75) / 0.25));
-        g.children.forEach((c) => (((c as THREE.Mesh).material as Paint).opacity = ((c as THREE.Mesh).material as Paint).userData.baseOpacity * a * group.userData.alpha));
+        const v = a * group.userData.alpha;
+        ((g.children[0] as THREE.Mesh).material as Paint).opacity = 1 - Math.pow(1 - Math.min(0.999, v), 1 / 12);
+        ((g.children[1] as THREE.Mesh).material as Paint).opacity = v;
       });
     },
   };
