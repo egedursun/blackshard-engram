@@ -1,7 +1,7 @@
 {
  "spec": "ENGRAM-WORLD-SPEC.md",
  "version": "2.6 (23 Aralık 2026)",
- "base": "origin/main 6440a568",
+ "base": "origin/main 74dd38d4",
  "requirements": [
   {
    "id": "R1-01",
@@ -317,7 +317,7 @@
    "text": "The world server is a single process running on the same computer as BlackShard.",
    "impl": [
     "server/src/main.rs:28",
-    "desktop/src/server.rs:64"
+    "desktop/src/server.rs:79"
    ],
    "rust": [],
    "vitest": [],
@@ -1059,9 +1059,9 @@
    "quote": "Masaüstü paketi: Tauri 2. Uygulama sunucuyu ve bu bilgisayardaki ekranı birlikte taşır.",
    "text": "The desktop package is Tauri 2 and carries both the server and this computer's screen.",
    "impl": [
-    "desktop/Cargo.toml:30",
-    "desktop/src/shell.rs:67",
-    "desktop/src/screen.rs:48"
+    "desktop/Cargo.toml:32",
+    "desktop/src/shell.rs:123",
+    "desktop/src/screen.rs:69"
    ],
    "rust": [
     "desktop/tests/lifecycle.rs::the_app_starts_the_server_and_quitting_stops_it",
@@ -1076,13 +1076,16 @@
    "quote": "Pencere kapanınca sunucu simge olarak çalışmayı sürdürür",
    "text": "Closing the window hides it and the server keeps running behind a tray icon.",
    "impl": [
-    "desktop/src/shell.rs:158",
-    "desktop/src/shell.rs:104"
+    "desktop/src/shell.rs:357",
+    "desktop/src/shell.rs:369",
+    "desktop/src/shell.rs:266"
    ],
-   "rust": [],
+   "rust": [
+    "desktop/tests/window.rs::closing_the_window_ends_the_screen_and_open_brings_it_back_while_the_server_runs",
+    "desktop/tests/lifecycle.rs::the_app_starts_the_server_and_quitting_stops_it"
+   ],
    "vitest": [],
-   "status": "UNTESTED",
-   "note": "on_window_event hides the window instead of closing and a tray is installed, but no desktop test exercises CloseRequested or the tray."
+   "status": "OK"
   },
   {
    "id": "R3.3-07",
@@ -1090,8 +1093,8 @@
    "quote": "uygulamadan çıkınca durur.",
    "text": "Quitting the app stops the server.",
    "impl": [
-    "desktop/src/shell.rs:167",
-    "desktop/src/shell.rs:178"
+    "desktop/src/shell.rs:369",
+    "desktop/src/shell.rs:388"
    ],
    "rust": [
     "desktop/tests/lifecycle.rs::the_app_starts_the_server_and_quitting_stops_it"
@@ -1105,7 +1108,7 @@
    "quote": "Öteki kişiler aynı ekranı tarayıcıdan açar.",
    "text": "Other people open the same screen from a browser, served by the server next to its API.",
    "impl": [
-    "desktop/src/screen.rs:48"
+    "desktop/src/screen.rs:69"
    ],
    "rust": [
     "desktop/tests/server.rs::the_screen_is_served_next_to_the_api_with_its_policy"
@@ -1709,7 +1712,7 @@
    "quote": "Ekran görünürlüğünü tarayıcının görünürlük olayıyla bildirir",
    "text": "The screen reports its visibility from the browser's visibilitychange event.",
    "impl": [
-    "src/panel/controller.ts:131",
+    "src/panel/controller.ts:133",
     "server/src/screen.rs:47",
     "server/src/app.rs:516"
    ],
@@ -1997,7 +2000,7 @@
    "text": "The screen draws the walk from the server's path, start and duration.",
    "impl": [
     "src/anim/feed.ts:36",
-    "src/main.ts:208"
+    "src/main.ts:209"
    ],
    "rust": [],
    "vitest": [],
@@ -5073,7 +5076,7 @@
    "text": "The panel shows why the world is closed.",
    "impl": [
     "server/src/app.rs:349",
-    "src/panel/conversation.tsx:241"
+    "src/panel/conversation.tsx:240"
    ],
    "rust": [
     "server/src/tests/liveness.rs::a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_reopen_when_it_answers"
@@ -5332,7 +5335,7 @@
    "quote": "Ekranın sağında her zaman açık bir panel vardır, kapatılamaz. Kalan alan evrendir.",
    "text": "The chat panel is always open on the right side and cannot be closed; the rest of the screen is the world.",
    "impl": [
-    "src/panel/app.tsx:100"
+    "src/panel/app.tsx:102"
    ],
    "rust": [],
    "vitest": [
@@ -5348,9 +5351,9 @@
    "text": "The panel holds the conversation list, selected conversation, composer, stop button, queued message, approval warning and connection state.",
    "impl": [
     "src/panel/conversation-list.tsx:71",
-    "src/panel/conversation.tsx:252",
+    "src/panel/conversation.tsx:251",
     "src/ui/chat/composer.tsx:174",
-    "src/panel/conversation.tsx:195",
+    "src/panel/conversation.tsx:194",
     "src/panel/conversation.tsx:167",
     "src/panel/header.tsx:18"
    ],
@@ -5460,7 +5463,7 @@
    "quote": "Aktivite kaydı evrenin üstünde açılan ayrı bir penceredir, sohbet paneli açık kalır.",
    "text": "The activity log is a separate window over the world; the chat panel stays open.",
    "impl": [
-    "src/panel/activity.tsx:150"
+    "src/panel/activity.tsx:147"
    ],
    "rust": [],
    "vitest": [
@@ -5474,7 +5477,7 @@
    "quote": "12.2'deki arama, filtre, sıralama ve sayfalama burada da vardır.",
    "text": "The activity window offers the same search, filters, sorting and paging as the activity tool.",
    "impl": [
-    "src/panel/activity.tsx:157",
+    "src/panel/activity.tsx:154",
     "server/src/http.rs:294",
     "server/src/living.rs:538"
    ],
@@ -5492,8 +5495,8 @@
    "quote": "Motorun oyalanmaları bir düğmeyle gösterilir.",
    "text": "Engine-chosen pastimes are hidden by default and shown with a toggle.",
    "impl": [
-    "src/panel/activity.tsx:259",
-    "src/panel/activity.tsx:309"
+    "src/panel/activity.tsx:256",
+    "src/panel/activity.tsx:306"
    ],
    "rust": [
     "server/src/tests/life.rs::acceptance_34_a_day_of_engine_idling_leaves_the_default_record_on_tools_and_needs_with_the_right_hidden_count"
@@ -5510,7 +5513,7 @@
    "quote": "Kayda tıklayınca girdi ve sonucun tamamı açılır.",
    "text": "Clicking a record opens its whole input and result.",
    "impl": [
-    "src/panel/activity.tsx:104",
+    "src/panel/activity.tsx:103",
     "server/src/living.rs:543"
    ],
    "rust": [
@@ -5568,7 +5571,7 @@
    "impl": [
     "src/panel/strings.ts:24",
     "src/life/words.ts:55",
-    "src/panel/app.tsx:33"
+    "src/panel/app.tsx:35"
    ],
    "rust": [],
    "vitest": [
@@ -5620,7 +5623,7 @@
    "impl": [
     "server/src/chat.rs:171",
     "server/src/chat.rs:243",
-    "src/panel/controller.ts:539"
+    "src/panel/controller.ts:568"
    ],
    "rust": [
     "server/src/tests/chat.rs::acceptance_13_send_now_while_walking_closes_the_old_job_within_five_seconds_sends_the_new_message_and_the_old_tool_never_runs"
@@ -5638,7 +5641,7 @@
    "impl": [
     "server/src/chat.rs:243",
     "server/src/chat.rs:789",
-    "src/panel/controller.ts:561"
+    "src/panel/controller.ts:590"
    ],
    "rust": [
     "server/src/tests/chat.rs::stop_keeps_the_text_so_far_as_a_partial_answer_that_goes_back_next_time"
@@ -5882,7 +5885,7 @@
    "text": "The screen refuses files whose total exceeds 45 MB before uploading; the server also refuses (files_too_large / 413).",
    "impl": [
     "src/panel/store.ts:180",
-    "src/panel/controller.ts:509",
+    "src/panel/controller.ts:538",
     "server/src/chat.rs:120",
     "server/src/conversations.rs:224",
     "server/src/rules.rs:183"
@@ -6423,7 +6426,7 @@
    "impl": [
     "server/src/wake.rs:381",
     "src/panel/store.ts:150",
-    "src/panel/controller.ts:332"
+    "src/panel/controller.ts:361"
    ],
    "rust": [
     "server/src/tests/continuity.rs::a_wake_comes_one_interval_after_opening_with_the_proactive_message_and_its_text_lands_in_the_self_started_conversation"
@@ -7963,12 +7966,24 @@
    "id": "R14-08",
    "section": "14",
    "quote": "Ekran anahtarı işletim sisteminin anahtar deposunda ... saklar.",
-   "text": "The desktop screen keeps the person's key in the OS keychain.",
-   "impl": [],
-   "rust": [],
-   "vitest": [],
-   "status": "MISSING",
-   "note": "The desktop app stores nothing: the key lives only in an in-memory server session, so every app restart asks for the key again."
+   "text": "The screen keeps the person's key in the OS keychain in the desktop app, and only for the browser session in a browser.",
+   "impl": [
+    "desktop/src/bridge.rs:36",
+    "desktop/src/bridge.rs:182",
+    "src/panel/desktop.ts:27",
+    "src/panel/desktop.ts:39",
+    "src/panel/desktop.ts:87"
+   ],
+   "rust": [
+    "desktop/tests/bridge.rs::the_screen_keeps_the_key_of_each_connection_in_the_keychain",
+    "desktop/tests/bridge.rs::keys_of_different_data_folders_do_not_mix"
+   ],
+   "vitest": [
+    "tests/ui/desktop.test.tsx::keeps the key after a sign-in and uses it on the next start",
+    "tests/ui/desktop.test.tsx::keeps the key only for the browser session and leaves notifications to the browser",
+    "tests/ui/desktop.test.tsx::forgets a kept key the server refuses and says why"
+   ],
+   "status": "OK"
   },
   {
    "id": "R14-09",
@@ -8157,7 +8172,7 @@
    "impl": [
     "server/src/rules.rs:124",
     "server/src/main.rs:56",
-    "desktop/src/server.rs:70"
+    "desktop/src/server.rs:85"
    ],
    "rust": [
     "desktop/tests/server.rs::the_server_binds_its_configured_port_and_releases_it_on_stop"
@@ -8325,7 +8340,7 @@
    "text": "When the screen sees a skipped seq it asks for a new snapshot, and the server resends one.",
    "impl": [
     "src/panel/store.ts:79",
-    "src/panel/controller.ts:331",
+    "src/panel/controller.ts:360",
     "server/src/app.rs:478"
    ],
    "rust": [
@@ -8619,7 +8634,7 @@
    "impl": [
     "server/src/protocol.rs:520",
     "server/src/screen.rs:47",
-    "src/panel/controller.ts:131"
+    "src/panel/controller.ts:133"
    ],
    "rust": [
     "server/src/tests/body.rs::hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_character_at_the_item",
@@ -8637,7 +8652,7 @@
    "impl": [
     "server/src/protocol.rs:523",
     "server/src/screen.rs:53",
-    "src/panel/controller.ts:549"
+    "src/panel/controller.ts:578"
    ],
    "rust": [
     "server/src/tests/chat.rs::messages_sent_while_an_answer_is_made_wait_in_line_and_go_one_by_one"
@@ -8655,7 +8670,7 @@
    "impl": [
     "server/src/protocol.rs:532",
     "server/src/screen.rs:58",
-    "src/panel/controller.ts:549"
+    "src/panel/controller.ts:578"
    ],
    "rust": [
     "server/src/tests/chat.rs::acceptance_13_send_now_while_walking_closes_the_old_job_within_five_seconds_sends_the_new_message_and_the_old_tool_never_runs"
@@ -8673,7 +8688,7 @@
    "impl": [
     "server/src/protocol.rs:541",
     "server/src/screen.rs:63",
-    "src/panel/controller.ts:564"
+    "src/panel/controller.ts:593"
    ],
    "rust": [
     "server/src/tests/chat.rs::stop_keeps_the_text_so_far_as_a_partial_answer_that_goes_back_next_time"
@@ -8691,7 +8706,7 @@
    "impl": [
     "server/src/protocol.rs:546",
     "server/src/chat.rs:510",
-    "src/panel/controller.ts:419"
+    "src/panel/controller.ts:448"
    ],
    "rust": [
     "server/src/tests/chat.rs::messages_page_from_the_newest_and_a_streaming_answer_shows_only_what_was_revealed"
@@ -8723,7 +8738,7 @@
    "text": "The screen computes its clock offset and plays walks and animations on server time.",
    "impl": [
     "src/panel/store.ts:81",
-    "src/panel/controller.ts:157",
+    "src/panel/controller.ts:159",
     "src/anim/feed.ts:51"
    ],
    "rust": [
@@ -8988,12 +9003,15 @@
    "quote": "evrende gösterilmez.",
    "text": "Need values are never shown in the world (3D scene).",
    "impl": [
-    "src/main.ts:1"
+    "src/ui/status-card.tsx:23",
+    "src/ui/status-card.tsx:46"
    ],
    "rust": [],
-   "vitest": [],
-   "status": "UNTESTED",
-   "note": "Nothing in the 3D scene shows needs today, but no test guards against it."
+   "vitest": [
+    "tests/ui/status.test.tsx::shows robots at work as one chip and the needs as meters that open with their sentences"
+   ],
+   "status": "WRONG",
+   "note": "Since #94 the status card over the world shows every need as a meter (bar fill, data-low, aria-valuenow); spec 15 keeps the values to the settings page. Needs an owner decision recorded here, or the meters go."
   },
   {
    "id": "R16-01",
@@ -9015,7 +9033,7 @@
    "quote": "Kamera karakteri takip eder",
    "text": "The camera follows the character.",
    "impl": [
-    "src/main.ts:233"
+    "src/main.ts:234"
    ],
    "rust": [],
    "vitest": [],
@@ -9231,7 +9249,7 @@
    "quote": "Hedef: orta seviye dizüstünde 60 kare",
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
-    "src/main.ts:246"
+    "src/main.ts:248"
    ],
    "rust": [],
    "vitest": [],
@@ -9244,7 +9262,7 @@
    "quote": "Aynı eşyanın kopyaları tek geometriyle çizilir",
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
-    "src/scene/instancer.ts:153"
+    "src/scene/instancer.ts:169"
    ],
    "rust": [],
    "vitest": [
@@ -9260,7 +9278,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     "src/main.ts:32",
-    "src/view.ts:65",
+    "src/view.ts:66",
     "src/anim/sequence.ts:47"
    ],
    "rust": [],
@@ -9513,7 +9531,7 @@
    "quote": "Üç oda sırası arasında 2,8 metrelik iki koridor vardır",
    "text": "Two 2.8 m corridors run between the three room rows.",
    "impl": [
-    "src/scene/building.ts:189"
+    "src/scene/building.ts:190"
    ],
    "rust": [],
    "vitest": [
@@ -9603,7 +9621,7 @@
    "quote": "Halı, sandalye ve duvardaki küçük tablolar yol kapatmadığı için dosyada yoktur, krokiden çizilir",
    "text": "Rugs, chairs and small wall pictures are not in the file; they are drawn from the plan.",
    "impl": [
-    "src/scene/building.ts:51"
+    "src/scene/building.ts:52"
    ],
    "rust": [],
    "vitest": [
@@ -9835,7 +9853,7 @@
    "quote": "Kapılar karakter yaklaşınca açılır",
    "text": "Doors open when a character comes near.",
    "impl": [
-    "src/scene/building.ts:688"
+    "src/scene/building.ts:707"
    ],
    "rust": [],
    "vitest": [
@@ -9879,7 +9897,7 @@
    "quote": "Yalnızca kameraya göre en arkada kalan dış duvarlar tam boy çizilir: evin üst ve sol dış duvarı",
    "text": "Only the farthest outer walls (top and left) are drawn full height.",
    "impl": [
-    "src/scene/building.ts:90"
+    "src/scene/building.ts:91"
    ],
    "rust": [],
    "vitest": [
@@ -9894,7 +9912,7 @@
    "quote": "Bütün iç duvarlar, cam bölmeler, kapı kasaları ve kameraya yakın alt ve sağ dış duvarlar her zaman kesiktir",
    "text": "All interior walls, glass partitions, door frames and the near bottom/right outer walls are always cut.",
    "impl": [
-    "src/scene/building.ts:90"
+    "src/scene/building.ts:91"
    ],
    "rust": [],
    "vitest": [
@@ -9923,7 +9941,7 @@
    "quote": "Karakterin yeri bunu değiştirmez, duvarlar yükselip alçalmaz",
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
-    "src/scene/building.ts:688"
+    "src/scene/building.ts:707"
    ],
    "rust": [],
    "vitest": [],
@@ -9950,7 +9968,7 @@
    "quote": "Duvar kesiği eşyaları kesmez",
    "text": "The wall cut never cuts items.",
    "impl": [
-    "src/scene/building.ts:90"
+    "src/scene/building.ts:91"
    ],
    "rust": [],
    "vitest": [],
@@ -9978,7 +9996,7 @@
    "quote": "Arkası kameraya dönük pano ve ekranlar cam gibi çizilir, üstündekiler arkadan da görünür",
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
-    "src/scene/instancer.ts:153"
+    "src/scene/instancer.ts:169"
    ],
    "rust": [],
    "vitest": [
@@ -10204,11 +10222,15 @@
    "text": "When the agent writes by itself and the screen is hidden, an OS notification shows.",
    "impl": [
     "src/panel/store.ts:150",
-    "src/panel/controller.ts:332"
+    "src/panel/controller.ts:361",
+    "src/panel/desktop.ts:48"
    ],
-   "rust": [],
+   "rust": [
+    "desktop/tests/bridge.rs::notifications_go_through_the_system_and_permission_is_asked_once"
+   ],
    "vitest": [
-    "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden"
+    "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
+    "tests/ui/desktop.test.tsx::routes the hidden screen's notifications through the desktop and asks permission once"
    ],
    "status": "OK"
   },
@@ -10235,11 +10257,15 @@
    "text": "When an approval is waiting and the screen is hidden, an OS notification shows.",
    "impl": [
     "src/panel/store.ts:106",
-    "src/panel/controller.ts:334"
+    "src/panel/controller.ts:363",
+    "src/panel/desktop.ts:48"
    ],
-   "rust": [],
+   "rust": [
+    "desktop/tests/bridge.rs::notifications_go_through_the_system_and_permission_is_asked_once"
+   ],
    "vitest": [
-    "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden"
+    "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
+    "tests/ui/desktop.test.tsx::routes the hidden screen's notifications through the desktop and asks permission once"
    ],
    "status": "OK"
   },
@@ -10249,8 +10275,8 @@
    "quote": "Tarayıcıda izin istenir",
    "text": "The browser asks for notification permission.",
    "impl": [
-    "src/panel/controller.ts:56",
-    "src/panel/controller.ts:544"
+    "src/panel/controller.ts:58",
+    "src/panel/controller.ts:573"
    ],
    "rust": [],
    "vitest": [],
@@ -10318,7 +10344,7 @@
    "impl": [
     "server/src/rules.rs:124",
     "server/src/main.rs:30",
-    "desktop/src/server.rs:70"
+    "desktop/src/server.rs:85"
    ],
    "rust": [
     "desktop/tests/server.rs::the_server_binds_its_configured_port_and_releases_it_on_stop"
@@ -10540,7 +10566,7 @@
    "text": "Without hooks (or with permission off) the panel shows the setup warning.",
    "impl": [
     "server/src/app.rs:652",
-    "src/panel/conversation.tsx:239"
+    "src/panel/conversation.tsx:238"
    ],
    "rust": [
     "server/src/tests/acceptance.rs::acceptance_24_blackshard_without_hooks_shows_the_warning_and_chat_still_works"
@@ -11554,7 +11580,7 @@
    "quote": "Üst ve sol dış duvar dışındaki bütün duvarlar, karakter nerede olursa olsun 0,35 metre yüksekliktedir.",
    "text": "Every wall except the top and left outer walls is 0.35 m high wherever the character is.",
    "impl": [
-    "src/scene/building.ts:90",
+    "src/scene/building.ts:91",
     "src/scene/building.ts:14",
     "layout/ev-yerlesimi.json:6508"
    ],
@@ -12255,15 +12281,15 @@
    "quote": "Pencere kapanınca sunucunun sürmesi: Uygulamadan çıkınca durur",
    "text": "Closing the window keeps the server running; quitting the app stops it.",
    "impl": [
-    "desktop/src/shell.rs:159",
-    "desktop/src/shell.rs:169"
+    "desktop/src/shell.rs:357",
+    "desktop/src/shell.rs:369"
    ],
    "rust": [
+    "desktop/tests/window.rs::closing_the_window_ends_the_screen_and_open_brings_it_back_while_the_server_runs",
     "desktop/tests/lifecycle.rs::the_app_starts_the_server_and_quitting_stops_it"
    ],
    "vitest": [],
-   "status": "PARTIAL",
-   "note": "Quitting stops the server is tested; closing the window (prevent_close + hide, server keeps running) has no test."
+   "status": "OK"
   },
   {
    "id": "A32",
@@ -12272,7 +12298,7 @@
    "text": "Storage is SQLite and the desktop app is Tauri 2.",
    "impl": [
     "server/Cargo.toml:36",
-    "desktop/Cargo.toml:30"
+    "desktop/Cargo.toml:32"
    ],
    "rust": [
     "server/src/db.rs::a_new_database_gets_every_table_and_the_latest_version",
@@ -12407,7 +12433,7 @@
    "text": "0.1 m path grid, doors never make the walk wait, cut walls 0.35 m, see-through boards, translucent occluding items.",
    "impl": [
     "server/src/rules.rs:151",
-    "src/scene/building.ts:180",
+    "src/scene/building.ts:181",
     "src/scene/building.ts:14",
     "src/scene/occlusion.ts:54"
    ],
@@ -16480,11 +16506,6 @@
    "note": "NOTICE lists both adaptations; a licence note cannot be test-guarded."
   },
   {
-   "id": "R3.3-06",
-   "owner": "world-gates",
-   "note": "on_window_event hides the window instead of closing and a tray is installed, but no desktop test exercises CloseRequested or the tray."
-  },
-  {
    "id": "R4.1-10",
    "owner": "world-live",
    "note": "Server emits animation_start with the copy, but the Three.js screen on main plays a fixed sequence and never renders it for real jobs (feed.ts is test-only)."
@@ -17125,11 +17146,6 @@
    "note": "Neither /api/settings nor the settings dialog reports the database or files size."
   },
   {
-   "id": "R14-08",
-   "owner": "world-audit-desktop",
-   "note": "The desktop app stores nothing: the key lives only in an in-memory server session, so every app restart asks for the key again."
-  },
-  {
    "id": "R14-13",
    "owner": "world-gates",
    "note": "Only the mapping decision (Who::Key) is unit-tested; no integration test signs in with a person-less key and checks its jobs land in the key's world."
@@ -17211,8 +17227,8 @@
   },
   {
    "id": "R15-43",
-   "owner": "world-gates",
-   "note": "Nothing in the 3D scene shows needs today, but no test guards against it."
+   "owner": "manual",
+   "note": "Since #94 the status card over the world shows every need as a meter (bar fill, data-low, aria-valuenow); spec 15 keeps the values to the settings page. Needs an owner decision recorded here, or the meters go."
   },
   {
    "id": "R16-02",
@@ -17653,11 +17669,6 @@
    "id": "A30",
    "owner": "world-gates",
    "note": "Order is enforced only by a compile-time const assert in rules.rs; no test exercises app_chat priority against chat or trigger."
-  },
-  {
-   "id": "A31",
-   "owner": "world-audit-desktop",
-   "note": "Quitting stops the server is tested; closing the window (prevent_close + hide, server keeps running) has no test."
   },
   {
    "id": "A33",

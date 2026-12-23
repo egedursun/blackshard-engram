@@ -53,6 +53,16 @@ describe("the status card speaks in plain words", () => {
     expect(same).toBe(p);
   });
 
+  it("drops a robot from the working chip when the server settles it back into its dock", () => {
+    let p = reduce(EMPTY, env({ type: "animation_start", actor: "robot:j1", animation: "web_search", item: "hacker_station", start: 0, first_cycle_ms: 1 }));
+    p = reduce(p, env({ type: "animation_start", actor: "robot:j2", animation: "think", item: null, start: 0, first_cycle_ms: 1 }));
+    expect(p.robots.map((r) => r.id)).toEqual(["robot:j1", "robot:j2"]);
+    const exit = reduce(p, env({ type: "robot_state", dock: "robot_bay_1", index: 0, light: "on_duty", occupied: false, robots: [], moves: [{ kind: "exit", actor: "robot:j1", start: 0, duration_ms: 1 }] }));
+    expect(exit).toBe(p);
+    p = reduce(p, env({ type: "robot_state", dock: "robot_bay_1", index: 0, light: "docked", occupied: true, robots: ["robot:j1"], moves: [{ kind: "store", actor: null, start: 0, duration_ms: 1 }, { kind: "settle", actor: "robot:j1", start: 0, duration_ms: 1 }] }));
+    expect(p.robots.map((r) => r.id)).toEqual(["robot:j2"]);
+  });
+
   it("keeps the debug HUD for ?debug=1 and the animation demos only", () => {
     expect(parseView("", false).hud).toBe(false);
     expect(parseView("?debug=1", false).hud).toBe(true);

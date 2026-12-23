@@ -111,7 +111,8 @@ test("a chat with two tools on different items: one approved after arrival, one 
   await expect(person).toBeVisible();
   await expect(person.locator("[data-chip-name]")).toHaveText("not.txt");
 
-  await expect(page.locator("[data-approval] [data-approval-tool]")).toContainText("SearchIndexTool");
+  await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Hafızada arama");
+  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("BlackShard'da onay bekliyor");
   let all = await feed(page);
   const orb = stands("orb_cabinet");
   const walk = of(all, "actor_move", since).find((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], orb));
@@ -131,7 +132,7 @@ test("a chat with two tools on different items: one approved after arrival, one 
   expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "approval")).toBe(true);
 
   await control.release("allow-search");
-  await expect(page.locator("[data-approval] [data-approval-tool]")).toContainText("web_search");
+  await expect(page.locator("[data-approval] [data-approval-tool]")).toHaveText("Web araması");
   all = await feed(page);
   const station = stands("hacker_station");
   expect(of(all, "actor_move", since).some((m) => m.event.actor === "agent" && near(m.event.path[m.event.path.length - 1], station))).toBe(true);
@@ -227,6 +228,7 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   const first = (live.result.activities as { affects: string; type?: string }[])[0];
   expect(first.affects).toBe("thirst");
   expect(live.result.needs).toBeTruthy();
+  await expect(page.locator("[data-status-card] [data-doing]")).toHaveText("Su içiyor", { timeout: 60_000 });
   await expect
     .poll(async () => (await control.sql<{ status: string }>(`SELECT status FROM life_activities WHERE type = 'drink' AND world_id = ${worldId}`)).map((r) => r.status), { timeout: 60_000 })
     .toEqual(["done"]);
@@ -290,12 +292,14 @@ test("a robot started with agent_run leaves its dock, works, returns and reports
   await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === robot && a.event.animation === "web_search")).toBe(true);
   const helper = await control.sql<{ id: string; status: string; title: string }>(`SELECT id, status, title FROM jobs WHERE kind = 'helper' AND world_id = ${worldId}`);
   expect(helper).toEqual([{ id: helper[0].id, status: "running", title: "Kaynak robotu" }]);
+  await expect(page.locator("[data-status-card] [data-robots-chip]")).toHaveText("1 robot çalışıyor");
 
   await control.release("robot-home");
   await expect.poll(async () => of(await feed(page), "robot_state", since).some((r) => r.event.dock === dock && r.event.light === "docked" && r.event.moves.some((m) => m.kind === "settle"))).toBe(true);
   all = await feed(page);
   expect(of(all, "capsule", since).some((c) => c.event.color === "green" && c.event.from === robot && c.event.to === "agent")).toBe(true);
   await answered(page, "Robot raporu geldi: üç kaynak.");
+  await expect(page.locator("[data-status-card] [data-robots-chip]")).toHaveCount(0);
   await expect(page.locator("[data-robots]")).toBeVisible();
   const report = await control.sql<{ delivered_at: number | null; read_at: number | null }>(`SELECT delivered_at, read_at FROM robot_reports WHERE run_id = 'run-e2e'`);
   expect(report).toHaveLength(1);
@@ -383,7 +387,7 @@ test("a hidden screen holds no tool: the agent is placed at the items and an app
     approvals: [{ tool: names.length - 1, state: "allowed", gate: "hidden-approval" }],
   });
   await send(page, "Arka planda çalış");
-  await expect.poll(async () => page.evaluate(() => ((window as unknown as { __notes: { body: string }[] }).__notes ?? []).map((n) => n.body).join("|"))).toContain("listen_audio");
+  await expect.poll(async () => page.evaluate(() => ((window as unknown as { __notes: { body: string }[] }).__notes ?? []).map((n) => n.body).join("|"))).toContain("Ses dinleme");
   await control.release("hidden-approval");
   await answered(page, "Hepsini gizlice yaptım.");
   const job = await chatJob(marks.hidden);
