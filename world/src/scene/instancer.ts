@@ -12,7 +12,7 @@ export type Piece = {
 };
 
 export const GHOST_OPACITY = 0.26;
-export const ROUGH_STEP = 0.1;
+export const ROUGH_STEP = 0.2;
 export const METAL_STEP = 0.25;
 
 type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null };
