@@ -4,7 +4,7 @@ import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { FORGET_KEY_CODES, lastConnection, rememberConnection, type Keys } from "./desktop";
-import { apply, fileProblem, fresh, upsertMessage, type State } from "./store";
+import { apply, fileProblem, fresh, limitsKnown, upsertMessage, type State } from "./store";
 import { detect, t, type Lang } from "./strings";
 
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -119,6 +119,7 @@ export class PanelController {
   private removals = new Map<number, { timer: ReturnType<typeof setTimeout>; conv: ConversationView }>();
   private sendingTimer: ReturnType<typeof setTimeout> | null = null;
   private composer: HTMLTextAreaElement | null = null;
+  private snapshots = 0;
 
   constructor(deps: Deps) {
     this.deps = deps;
@@ -309,11 +310,55 @@ export class PanelController {
     void this.deps.keys?.clear(connection_id).catch(() => {});
   }
 
+  private forget(): void {
+    const { phase, socket } = this.state;
+    Object.assign(this.state, fresh(), { phase, socket });
+    this.chosen = false;
+    this.snapshots = 0;
+    for (const r of this.removals.values()) clearTimeout(r.timer);
+    this.removals.clear();
+    if (this.sendingTimer) clearTimeout(this.sendingTimer);
+    this.sendingTimer = null;
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false };
+  }
+
+  private moved(): void {
+    const s = this.state;
+    s.conversations = [];
+    s.total = 0;
+    s.nextOffset = null;
+    s.selected = null;
+    s.messages = [];
+    s.olderOffset = null;
+    s.waitingFresh = false;
+    this.chosen = false;
+    for (const r of this.removals.values()) clearTimeout(r.timer);
+    this.removals.clear();
+    this.ui = { ...this.ui, renaming: null, listReady: false, pending: [] };
+  }
+
+  private async resync(): Promise<void> {
+    await this.loadList(false);
+    const id = this.state.selected;
+    if (id === null) return;
+    try {
+      const page = await this.deps.api.messages(id, 0);
+      if (this.state.selected !== id) return;
+      let list = this.state.messages;
+      for (const m of page.messages) list = upsertMessage(list, m);
+      this.state.messages = list;
+      if (this.state.olderOffset === null || (page.next_offset !== null && page.next_offset > this.state.olderOffset)) this.state.olderOffset = page.next_offset;
+      this.emit();
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
   async toLogin(reason: Text | null): Promise<void> {
     this.forgetKey(reason);
-    if (this.ui.activityOpen) this.ui = { ...this.ui, activityOpen: false };
     this.wire?.close();
     this.wire = null;
+    this.forget();
     this.state.phase = "login";
     this.state.loginError = reason;
     this.emit();
@@ -359,6 +404,7 @@ export class PanelController {
     this.state.phase = "open";
     this.state.loginError = null;
     this.chosen = false;
+    this.snapshots = 0;
     this.emit();
     this.wire = this.deps.dial(
       (env) => this.receive(env),
@@ -414,6 +460,8 @@ export class PanelController {
       }
       const fx = apply(this.state, env, this.doc.hidden);
       if (fx.snapshot) this.say({ type: "snapshot" });
+      if (fx.moved) this.moved();
+      if (fx.resync && (fx.moved || ++this.snapshots > 1)) void this.resync();
       if (fx.notify) {
         const notify = this.deps.notify ?? systemNotify(this.doc);
         if (fx.notify.kind === "approval") notify("Engram World", this.tr("notifyApproval", { tool: toolLabel(fx.notify.body, this.ui.lang) }));
@@ -654,8 +702,17 @@ export class PanelController {
     if (draft !== this.ui.draft) this.patch({ draft });
   }
 
+  canAttach(): boolean {
+    return this.state.phase === "open" && limitsKnown(this.state);
+  }
+
   async attach(files: File[]): Promise<void> {
     if (!files.length) return;
+    if (!this.canAttach()) {
+      this.state.notice = { code: "world_not_open", tr: t("tr", "attachWait"), en: t("en", "attachWait") };
+      this.emit();
+      return;
+    }
     const problem = fileProblem(this.state, [...this.ui.pending, ...files.map((f) => ({ size: f.size }))]);
     if (problem) {
       this.state.notice = { code: problem.key === "tooMany" ? "too_many_files" : "files_too_large", tr: t("tr", problem.key, { n: problem.n }), en: t("en", problem.key, { n: problem.n }) };
@@ -683,7 +740,7 @@ export class PanelController {
 
   canSend(): boolean {
     const uploading = this.ui.pending.some((p) => !p.view);
-    return (this.ui.draft.trim().length > 0 || this.ui.pending.length > 0) && !uploading;
+    return this.state.socket === "open" && (this.ui.draft.trim().length > 0 || this.ui.pending.length > 0) && !uploading;
   }
 
   send(now: boolean): boolean {

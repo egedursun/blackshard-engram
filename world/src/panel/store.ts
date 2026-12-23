@@ -55,6 +55,8 @@ export function fresh(): State {
 
 export type Effects = {
   snapshot?: boolean;
+  resync?: boolean;
+  moved?: boolean;
   signOut?: Text | null;
   notify?: { kind: "approval" | "wrote"; body: string };
   changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice">;
@@ -81,6 +83,8 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
   s.offset = env.server_time - Date.now();
   switch (e.type) {
     case "snapshot":
+      fx.resync = true;
+      if (s.world !== null && s.world.world_id !== e.world.world_id) fx.moved = true;
       s.seq = env.seq;
       s.world = e.world;
       s.connection = e.connection;
@@ -175,6 +179,10 @@ export function answeringHere(s: State): boolean {
 
 export function totalBytes(files: { size: number }[]): number {
   return files.reduce((a, f) => a + f.size, 0);
+}
+
+export function limitsKnown(s: State): boolean {
+  return s.limits !== NO_LIMITS && s.limits.attachments_max > 0;
 }
 
 export function fileProblem(s: State, files: { size: number }[]): { key: "tooMany" | "tooLarge"; n: number } | null {

@@ -24,6 +24,7 @@ export const STRINGS = {
   remove: { tr: "Sil", en: "Delete" },
   placeholder: { tr: "Ajana yaz…", en: "Write to the agent…" },
   attach: { tr: "Dosya ekle", en: "Attach files" },
+  attachWait: { tr: "Evrene bağlanınca dosya eklenebilir", en: "Files can be attached once the world is connected" },
   removeFile: { tr: "Dosyayı çıkar", en: "Remove file" },
   send: { tr: "Gönder", en: "Send" },
   enqueue: { tr: "Sıraya ekle", en: "Add to queue" },
