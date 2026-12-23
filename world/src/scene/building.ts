@@ -24,6 +24,7 @@ export const DOOR_GAP = 0.02;
 export const DOUBLE_DOOR = 1.2;
 export const CUT_STRIP_W = 0.03;
 export const NO_CONTACT = new Set(["glass_wall"]);
+export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
 export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
 
 export const INNER: Box = [0, 0, 45.74, 31.32];
@@ -359,7 +360,9 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const hullMat = std(COLORS.hull, 0.55);
   const deckMat = std(COLORS.hullDeck, 0.7);
   const trimMat = std(COLORS.hullTrim, 0.6);
+  const deckSeam = std(COLORS.hullSeam, 0.8);
   const hullLight = std(COLORS.hullLight, 0.4, { emissive: new THREE.Color(COLORS.hullLight), emissiveIntensity: GLOW.hull });
+  const hullBase = std(COLORS.hullBase, 0.4, { emissive: new THREE.Color(COLORS.hullBase), emissiveIntensity: GLOW.hullBase });
   const thresholdMat = std(COLORS.threshold, 0.5);
   const lineMats = new Map<string, THREE.Material>();
   const accentLine = (room: string) => {
@@ -397,15 +400,31 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   solid.add(hullMat, hullGeo, (hull[0] + hull[2]) / 2, -HULL_DEPTH, (hull[1] + hull[3]) / 2);
   tops.add(deckMat, roundedRect(hw - 0.08, hd - 0.08, 0.46, 0.05), (hull[0] + hull[2]) / 2, -0.07, (hull[1] + hull[3]) / 2);
   solid.box(slabMat, bounds, -0.07, -0.004);
-  const lightStep = 1.6;
-  for (let z = hull[1] + 1.2; z < hull[3] - 1.1; z += lightStep) {
-    glow.box(hullLight, [hull[2] - 0.004, z - 0.12, hull[2] + 0.008, z + 0.12], -0.3, -0.26);
-  }
   const markX = (hull[0] + hull[2]) / 2;
-  for (let x = hull[0] + 1.2; x < hull[2] - 1.1; x += lightStep) {
+  const R = HULL_DECK;
+  const faceX = hull[2];
+  const faceZ = hull[3];
+  const runX: [number, number] = [hull[0] + R.corner, hull[2] - R.corner];
+  const runZ: [number, number] = [hull[1] + R.corner, hull[3] - R.corner];
+  glow.box(hullLight, [faceX - 0.004, runZ[0], faceX + R.proud, runZ[1]], R.light[0], R.light[1]);
+  glow.box(hullLight, [runX[0], faceZ - 0.004, runX[1], faceZ + R.proud], R.light[0], R.light[1]);
+  glow.box(hullBase, [faceX - 0.004, runZ[0], faceX + R.proud, runZ[1]], R.base[0], R.base[1]);
+  glow.box(hullBase, [runX[0], faceZ - 0.004, runX[1], faceZ + R.proud], R.base[0], R.base[1]);
+  for (let z = runZ[0] + R.panel; z < runZ[1] - 0.2; z += R.panel) solid.box(trimMat, [faceX - 0.002, z - R.seam / 2, faceX + R.proud, z + R.seam / 2], R.base[1] + 0.03, R.light[0] - 0.03);
+  for (let x = runX[0] + R.panel; x < runX[1] - 0.2; x += R.panel) {
     if (Math.abs(x - markX) < HULL_MARK.clear) continue;
-    glow.box(hullLight, [x - 0.12, hull[3] - 0.004, x + 0.12, hull[3] + 0.008], -0.3, -0.26);
+    solid.box(trimMat, [x - R.seam / 2, faceZ - 0.002, x + R.seam / 2, faceZ + R.proud], R.base[1] + 0.03, R.light[0] - 0.03);
   }
+  solid.box(trimMat, [faceX - 0.002, runZ[0], faceX + R.proud, runZ[1]], R.mid - R.seam / 2, R.mid + R.seam / 2);
+  solid.box(trimMat, [runX[0], faceZ - 0.002, markX - HULL_MARK.clear, faceZ + R.proud], R.mid - R.seam / 2, R.mid + R.seam / 2);
+  solid.box(trimMat, [markX + HULL_MARK.clear, faceZ - 0.002, runX[1], faceZ + R.proud], R.mid - R.seam / 2, R.mid + R.seam / 2);
+  const deckIn = 0.04;
+  for (let z = runZ[0] + R.panel; z < runZ[1] - 0.2; z += R.panel) tops.box(deckSeam, [bounds[2] + deckIn, z - R.seam / 2, hull[2] - deckIn, z + R.seam / 2], -0.02, -0.017);
+  for (let x = runX[0] + R.panel; x < runX[1] - 0.2; x += R.panel) tops.box(deckSeam, [x - R.seam / 2, bounds[3] + deckIn, x + R.seam / 2, hull[3] - deckIn], -0.02, -0.017);
+  for (let z = hull[1] + deckIn; z < hull[3]; z += R.panel) tops.box(deckSeam, [hull[0] + deckIn, z - R.seam / 2, bounds[0] - deckIn, z + R.seam / 2], -0.02, -0.017);
+  for (let x = hull[0] + deckIn + R.panel; x < hull[2]; x += R.panel) tops.box(deckSeam, [x - R.seam / 2, hull[1] + deckIn, x + R.seam / 2, bounds[1] - deckIn], -0.02, -0.017);
+  glow.box(hullLight, [hull[2] - R.lip - 0.03, runZ[0], hull[2] - 0.03, runZ[1]], -0.02, -0.014);
+  glow.box(hullLight, [runX[0], hull[3] - R.lip - 0.03, runX[1], hull[3] - 0.03], -0.02, -0.014);
   const mark = new THREE.Mesh(markGeometry(HULL_MARK.height), new THREE.MeshBasicMaterial({ vertexColors: true }));
   mark.name = "glow.brand";
   mark.position.set(markX, HULL_MARK.y, hull[3] + 0.012);

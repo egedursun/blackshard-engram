@@ -72,12 +72,25 @@ export function shared<T extends THREE.BufferGeometry>(key: string, make: () => 
 
 const r3 = (v: number) => Math.round(v * 1e4) / 1e4;
 
-export const BEVEL = { max: 0.016, ratio: 0.16, min: 0.0015 };
+export const BEVEL = { max: 0.016, ratio: 0.16, min: 0.002 };
 
 export function bevelSize(w: number, h: number, d: number, b?: number): number {
   const lim = Math.min(w, h, d) / 2 - 1e-4;
   const want = b ?? Math.min(BEVEL.max, Math.min(w, h, d) * BEVEL.ratio);
-  return Math.max(0, Math.min(want, lim));
+  const q = Math.max(0, Math.min(want, lim));
+  return q < BEVEL.min ? 0 : q;
+}
+
+export const ROUND = { chord: 0.012, tube: 0.006, min: 8, minTube: 6 };
+
+export function roundSegments(r: number, seg: number): number {
+  const want = Math.ceil((2 * Math.PI * r) / ROUND.chord / 4) * 4;
+  return Math.max(Math.min(ROUND.min, seg), Math.min(seg, want));
+}
+
+function tubeSegments(tube: number, seg: number): number {
+  const want = Math.ceil((2 * Math.PI * tube) / ROUND.tube / 2) * 2;
+  return Math.max(Math.min(ROUND.minTube, seg), Math.min(seg, want));
 }
 
 function chamferBox(w: number, h: number, d: number, b: number): THREE.BufferGeometry {
@@ -171,19 +184,23 @@ export const G = {
   },
   rbox: (w: number, h: number, d: number, r: number) => G.bev(w, h, d, Math.min(r, BEVEL.max * 1.5)),
   cyl: (rt: number, rb: number, h: number, seg = 24, open = false) =>
-    shared(`cyl:${r3(rt)}:${r3(rb)}:${r3(h)}:${seg}:${open}`, () => new THREE.CylinderGeometry(rt, rb, h, seg, 1, open)),
-  sphere: (r: number, ws = 20, hs = 14) => shared(`sph:${r3(r)}:${ws}:${hs}`, () => new THREE.SphereGeometry(r, ws, hs)),
-  hemi: (r: number) => shared(`hemi:${r3(r)}`, () => new THREE.SphereGeometry(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2)),
+    shared(`cyl:${r3(rt)}:${r3(rb)}:${r3(h)}:${seg}:${open}`, () => new THREE.CylinderGeometry(rt, rb, h, roundSegments(Math.max(rt, rb), seg), 1, open)),
+  sphere: (r: number, ws = 20, hs = 14) =>
+    shared(`sph:${r3(r)}:${ws}:${hs}`, () => {
+      const w = roundSegments(r, ws);
+      return new THREE.SphereGeometry(r, w, Math.max(6, Math.min(hs, Math.round((w * 0.7) / 2) * 2)));
+    }),
+  hemi: (r: number) => shared(`hemi:${r3(r)}`, () => new THREE.SphereGeometry(r, roundSegments(r, 20), 8, 0, Math.PI * 2, 0, Math.PI / 2)),
   ico: (r: number, detail = 1) => shared(`ico:${r3(r)}:${detail}`, () => new THREE.IcosahedronGeometry(r, detail)),
   torus: (r: number, tube: number, seg = 32, arc = Math.PI * 2) =>
-    shared(`tor:${r3(r)}:${r3(tube)}:${seg}:${r3(arc)}`, () => new THREE.TorusGeometry(r, tube, 10, seg, arc)),
+    shared(`tor:${r3(r)}:${r3(tube)}:${seg}:${r3(arc)}`, () => new THREE.TorusGeometry(r, tube, tubeSegments(tube, 10), roundSegments((r * arc) / (Math.PI * 2), seg), arc)),
   capsule: (r: number, len: number) => shared(`cap:${r3(r)}:${r3(len)}`, () => new THREE.CapsuleGeometry(r, len, 4, 12)),
   plane: (w: number, h: number) => shared(`pl:${r3(w)}:${r3(h)}`, () => new THREE.PlaneGeometry(w, h)),
-  circle: (r: number, seg = 32) => shared(`ci:${r3(r)}:${seg}`, () => new THREE.CircleGeometry(r, seg)),
-  ring: (ri: number, ro: number, seg = 40) => shared(`ri:${r3(ri)}:${r3(ro)}:${seg}`, () => new THREE.RingGeometry(ri, ro, seg)),
-  cone: (r: number, h: number, seg = 20) => shared(`co:${r3(r)}:${r3(h)}:${seg}`, () => new THREE.ConeGeometry(r, h, seg)),
+  circle: (r: number, seg = 32) => shared(`ci:${r3(r)}:${seg}`, () => new THREE.CircleGeometry(r, roundSegments(r, seg))),
+  ring: (ri: number, ro: number, seg = 40) => shared(`ri:${r3(ri)}:${r3(ro)}:${seg}`, () => new THREE.RingGeometry(ri, ro, roundSegments(ro, seg))),
+  cone: (r: number, h: number, seg = 20) => shared(`co:${r3(r)}:${r3(h)}:${seg}`, () => new THREE.ConeGeometry(r, h, roundSegments(r, seg))),
   lathe: (key: string, pts: [number, number][], seg = 28) =>
-    shared(`la:${key}`, () => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg)),
+    shared(`la:${key}`, () => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), roundSegments(Math.max(...pts.map(([x]) => x)), seg))),
   extrude: (key: string, shape: () => THREE.Shape, depth: number) =>
     shared(`ex:${key}:${r3(depth)}`, () => {
       const g = new THREE.ExtrudeGeometry(shape(), { depth, bevelEnabled: false, curveSegments: 16 });

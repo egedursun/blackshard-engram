@@ -57,7 +57,12 @@ describe("the screen wears BlackShard's design system", () => {
     const html = readFileSync(join(root, "index.html"), "utf8");
     expect(html).not.toMatch(/<style|style="/);
     expect([...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/src/main.ts"]);
-    expect([...html.matchAll(/<link[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/src/ui/world.css"]);
+    expect([...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/src/ui/world.css"]);
+    expect([...html.matchAll(/<link[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/favicon.svg", "/src/ui/world.css"]);
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />');
+    const icon = readFileSync(join(root, "public", "favicon.svg"), "utf8");
+    expect(icon.startsWith("<svg")).toBe(true);
+    for (const c of ["#22d3ee", "#f472b6", "#8b6cff"]) expect(icon.toLowerCase()).toContain(c);
   });
 
   it("copies the BlackShard kit with its Apache 2.0 note", () => {

@@ -132,9 +132,11 @@ export const STRUCTURE = {
   base: "#273143",
   threshold: "#36425a",
   hull: "#222b3b",
-  hullDeck: "#2c3648",
+  hullDeck: "#3a465b",
+  hullSeam: "#232c3c",
   hullTrim: "#46536b",
   hullLight: DERIVED.cyanGlow,
+  hullBase: BRAND.violet,
   door: "#e3e8ef",
   doorStrip: BRAND.cyan,
   platform: "#c3cdd9",
@@ -218,15 +220,15 @@ export function contrast(a: string, b: string): number {
 
 export const QUALITY_PRESETS: Record<Quality, { pixelRatio: number; shadowMap: number; shadowRadius: number; contact: boolean; wallAo: boolean }> = {
   low: { pixelRatio: 1, shadowMap: 1024, shadowRadius: 2, contact: false, wallAo: true },
-  medium: { pixelRatio: 1.5, shadowMap: 2048, shadowRadius: 4, contact: true, wallAo: true },
-  high: { pixelRatio: 2, shadowMap: 4096, shadowRadius: 5, contact: true, wallAo: true },
+  medium: { pixelRatio: 1.5, shadowMap: 2048, shadowRadius: 2.5, contact: true, wallAo: true },
+  high: { pixelRatio: 2, shadowMap: 4096, shadowRadius: 3, contact: true, wallAo: true },
 };
 
-export const QUALITY: Quality = "medium";
+export const QUALITY: Quality = "high";
 
-export function qualityFrom(search: string): Quality {
+export function qualityFrom(search: string, auto: Quality = QUALITY): Quality {
   const q = new URLSearchParams(search).get("quality");
-  return q === "low" || q === "medium" || q === "high" ? q : QUALITY;
+  return q === "low" || q === "medium" || q === "high" ? q : auto;
 }
 
 export const AO = {
@@ -262,6 +264,7 @@ export const GLOW = {
   strip: 1.5,
   cutStrip: 1.1,
   hull: 1.6,
+  hullBase: 0.9,
   door: 1.1,
   platform: 1.0,
   roomLine: 0.9,

@@ -12,10 +12,11 @@ import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
 import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
-import { buildBatches } from "./scene/instancer";
+import { DETAIL, buildBatches } from "./scene/instancer";
 import { occluders, ownerBounds } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
 import { qualityFrom } from "./scene/theme";
+import { detectQuality } from "./scene/gpu";
 import { demoLabel } from "./hud";
 import { demoScript } from "./anim/demo";
 import { parseView, type Focus } from "./view";
@@ -35,7 +36,7 @@ const ITEM_VIEW_MIN_WIDTH = 2.6;
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
-const quality = qualityFrom(window.location.search);
+const quality = qualityFrom(window.location.search, detectQuality());
 const stage = buildStage(canvas, quality);
 const building = buildBuilding({ reducedMotion: opts.reducedMotion, quality });
 stage.scene.add(building.group);
@@ -204,6 +205,7 @@ function render(): void {
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
+    items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stage.renderer.render(stage.scene, stage.camera);
     frameCount(lead?.phase ?? "idle");
     if (opts.frozenAt === null) requestAnimationFrame(render);
@@ -242,6 +244,7 @@ function render(): void {
     stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
   }
   show(hud, `${label(state)}\n${hint()}`);
+  items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
   stage.renderer.render(stage.scene, stage.camera);
   frameCount(state.phase);
   if (opts.frozenAt === null) requestAnimationFrame(render);
