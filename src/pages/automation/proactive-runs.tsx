@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 
 import { t } from "@/i18n";
@@ -8,12 +8,12 @@ import { cn } from "@/lib/utils";
 import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ErrorNote } from "@/components/chat/shared";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { ShowMore, useShowMore } from "@/components/ui/show-more";
+import { Pagination, usePaged } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/typography";
 
-const PAGE = 10;
+export const RUNS_PAGE = 5;
 export const PEOPLE_PAGE = 3;
+export const COMPACT = "[&_button]:h-7 [&_button]:min-w-7 [&_button]:text-[12px]";
 const TONE = { running: "text-brand-cyan", spoke: "text-success", silent: "text-muted-foreground", error: "text-destructive", busy: "text-muted-foreground" } as const;
 const NO_PHOTOS = new Map();
 
@@ -24,11 +24,6 @@ export function stepsOf(check: ProactiveCheck): (ChatToolBlock | ChatNoteBlock)[
   });
 }
 
-export function merge(list: ProactiveRun[], run: ProactiveRun): ProactiveRun[] {
-  const at = list.findIndex((r) => r.id === run.id);
-  if (at >= 0) return list.map((r, i) => (i === at ? run : r));
-  return [run, ...list];
-}
 
 function Check({ check, live }: { check: ProactiveCheck; live: boolean }) {
   const L = t.automation.proactive;
@@ -51,8 +46,7 @@ function Check({ check, live }: { check: ProactiveCheck; live: boolean }) {
 }
 
 function Checks({ run }: { run: ProactiveRun }) {
-  const L = t.automation.proactive;
-  const paged = useShowMore(run.checks, PEOPLE_PAGE);
+  const paged = usePaged(run.checks, PEOPLE_PAGE);
   if (run.checks.length === 0) return null;
   return (
     <>
@@ -61,25 +55,42 @@ function Checks({ run }: { run: ProactiveRun }) {
           <Check key={`${run.id}-${i}`} check={check} live={run.status === "running"} />
         ))}
       </ul>
-      <ShowMore paged={paged} more={L.showMore} less={L.showLess} />
+      <Pagination page={paged.page} pageCount={paged.pageCount} onPageChange={paged.setPage} className={COMPACT} />
     </>
   );
+}
+
+export function onPage(list: ProactiveRun[], run: ProactiveRun, first: boolean): { list: ProactiveRun[]; added: boolean } {
+  if (list.some((r) => r.id === run.id)) return { list: list.map((r) => (r.id === run.id ? run : r)), added: false };
+  if (!first) return { list, added: true };
+  return { list: [run, ...list].slice(0, RUNS_PAGE), added: true };
 }
 
 export function ProactiveRuns() {
   const L = t.automation.proactive;
   const [runs, setRuns] = useState<ProactiveRun[] | null>(null);
-  const [next, setNext] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const pageRef = useRef(1);
 
-  const load = useCallback((offset: number) => {
+  const load = useCallback((target: number) => {
     setLoading(true);
     api
-      .proactiveRuns(offset, PAGE)
-      .then((page) => {
-        setRuns((old) => (offset === 0 ? page.items : [...(old ?? []), ...page.items.filter((r) => !(old ?? []).some((o) => o.id === r.id))]));
-        setNext(page.nextOffset);
+      .proactiveRuns((target - 1) * RUNS_PAGE, RUNS_PAGE)
+      .then((result) => {
+        const pages = Math.max(1, Math.ceil(result.total / RUNS_PAGE));
+        if (target > pages) {
+          pageRef.current = pages;
+          setPage(pages);
+          load(pages);
+          return;
+        }
+        pageRef.current = target;
+        setPage(target);
+        setRuns(result.items);
+        setTotal(result.total);
         setError(null);
       })
       .catch((err) => setError(toBackendError(err).message))
@@ -87,11 +98,17 @@ export function ProactiveRuns() {
   }, []);
 
   useEffect(() => {
-    load(0);
+    load(1);
     let off: (() => void) | undefined;
     let cancelled = false;
     api
-      .onProactiveRun((run) => setRuns((old) => merge(old ?? [], run)))
+      .onProactiveRun((run) =>
+        setRuns((old) => {
+          const next = onPage(old ?? [], run, pageRef.current === 1);
+          if (next.added) setTotal((n) => n + 1);
+          return next.list;
+        }),
+      )
       .then((fn) => (cancelled ? fn() : (off = fn)))
       .catch(() => undefined);
     return () => {
@@ -100,8 +117,10 @@ export function ProactiveRuns() {
     };
   }, [load]);
 
+  const pageCount = Math.max(1, Math.ceil(total / RUNS_PAGE));
+
   return (
-    <section aria-label={L.runs.title} className="border-t border-border/50 pt-4 pb-5">
+    <section aria-label={L.runs.title} aria-busy={loading || undefined} className="border-t border-border/50 pt-4 pb-5">
       <div className="mb-3">
         <Text variant="label">{L.runs.title}</Text>
         <Text variant="caption">{L.runs.hint}</Text>
@@ -111,7 +130,7 @@ export function ProactiveRuns() {
       ) : runs.length === 0 ? (
         <p className="text-[12.5px] text-muted-foreground">{L.runs.empty}</p>
       ) : (
-        <ol className="space-y-3">
+        <ol className={cn("space-y-3 transition-opacity", loading && "opacity-60")}>
           {runs.map((run) => (
             <li key={run.id} className="space-y-2">
               <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground tabular-nums">
@@ -125,13 +144,8 @@ export function ProactiveRuns() {
           ))}
         </ol>
       )}
-      {next !== null && (
-        <div className="mt-3 flex justify-center">
-          <Button size="sm" variant="outline" disabled={loading} onClick={() => load(next)}>
-            {loading && <Loader2 className="animate-spin" />} {L.runs.more}
-          </Button>
-        </div>
-      )}
+      {runs !== null && runs.length > 0 && error && <ErrorNote>{error}</ErrorNote>}
+      <Pagination page={page} pageCount={pageCount} onPageChange={(p) => !loading && p >= 1 && p <= pageCount && load(p)} className={cn("mt-3", COMPACT)} />
     </section>
   );
 }

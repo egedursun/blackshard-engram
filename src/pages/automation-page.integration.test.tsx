@@ -293,7 +293,7 @@ describe("reaching out", () => {
   );
 
   test(
-    "the reasons it stayed quiet for 25 people come a page at a time, then fold back",
+    "the reasons it stayed quiet for 25 people come on numbered pages",
     inLanguages(async () => {
       const lastReasons = Array.from({ length: 25 }, (_, i) => ({ person: `Kişi ${i + 1}`, reason: `Sebep ${i + 1}` }));
       onCommands({ proactive_conversations: fixture("proactive_conversations"), proactive_get: { ...fixture("proactive_get"), lastReasons } });
@@ -302,17 +302,14 @@ describe("reaching out", () => {
       const P = t.automation.proactive;
       const region = await screen.findByRole("region", { name: P.reasonsTitle });
       const shown = () => within(region).queryAllByText(/^Sebep \d+$/).map((el) => el.textContent);
-      const upTo = (n: number) => Array.from({ length: n }, (_, i) => `Sebep ${i + 1}`);
-      expect(shown()).toEqual(upTo(PEOPLE_PAGE));
-      let count = PEOPLE_PAGE;
-      while (count < 25) {
-        const next = Math.min(PEOPLE_PAGE, 25 - count);
-        await userEvent.click(within(region).getByRole("button", { name: P.showMore(next) }));
-        count += next;
-        expect(shown()).toEqual(upTo(count));
-      }
-      await userEvent.click(within(region).getByRole("button", { name: P.showLess }));
-      expect(shown()).toEqual(upTo(PEOPLE_PAGE));
+      const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `Sebep ${from + i}`);
+      expect(shown()).toEqual(range(1, PEOPLE_PAGE));
+      const pages = within(region).getByRole("navigation", { name: t.ui.pagination.label });
+      await userEvent.click(within(pages).getByRole("button", { name: t.ui.pagination.next }));
+      expect(shown()).toEqual(range(PEOPLE_PAGE + 1, PEOPLE_PAGE * 2));
+      const last = Math.ceil(25 / PEOPLE_PAGE);
+      await userEvent.click(within(pages).getByRole("button", { name: String(last) }));
+      expect(shown()).toEqual(range(PEOPLE_PAGE * (last - 1) + 1, 25));
       view.unmount();
     }),
   );
@@ -370,7 +367,7 @@ describe("reaching out", () => {
 });
 
 describe("on a phone", () => {
-  test("the people a wake-up checked page the same way, with a full-size tap target", async () => {
+  test("the people a wake-up checked come on the same numbered pages", async () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) => ({ matches: query.includes("max-width: 767px"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
     );
@@ -382,9 +379,8 @@ describe("on a phone", () => {
     const runs = await screen.findByRole("region", { name: P.runs.title });
     await within(runs).findByText("Kişi 1");
     expect(within(runs).queryByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeNull();
-    const more = within(runs).getByRole("button", { name: P.showMore(PEOPLE_PAGE) });
-    expect(more).toHaveClass("hit-44");
-    await userEvent.click(more);
+    const pages = within(runs).getByRole("navigation", { name: t.ui.pagination.label });
+    await userEvent.click(within(pages).getByRole("button", { name: "2" }));
     expect(within(runs).getByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeInTheDocument();
   });
 
