@@ -1,0 +1,676 @@
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Duration;
+
+use rmcp::model::{CallToolResult, ContentBlock as Content, Tool};
+use rusqlite::Connection;
+use serde_json::{json, Map, Value};
+
+use crate::activity::{self, LifeDone};
+use crate::app::App;
+use crate::body::life::{After, Ask, LifeWrite, Outcome, Request, Tick};
+use crate::db::now_ms;
+use crate::hooks::caller_job;
+use crate::life::{self, iso, LifeSettings, NoteFacts, NoteLines, Told};
+use crate::log::Field;
+use crate::needs::{self, Needs, COUNT, KEYS};
+use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, Body, JobKind, LifeLimits, NeedMinutes, NeedSetting, SettingsPatch};
+use crate::rules::Rules;
+use crate::store::{self, JobRow};
+use crate::text::{text, Code};
+
+pub const LIVE: &str = "live";
+pub const ACTIVITY: &str = "activity";
+pub const WORLD_TOOLS: [&str; 2] = [LIVE, ACTIVITY];
+
+fn schema(value: Value) -> Arc<Map<String, Value>> {
+    Arc::new(value.as_object().cloned().unwrap_or_default())
+}
+
+fn described(code: Code) -> String {
+    let t = text(code);
+    format!("{}\n\n{}", t.tr, t.en)
+}
+
+pub fn tools(rules: &Rules) -> Vec<Tool> {
+    let types: Vec<&str> = life::kinds().map(|k| k.name).collect();
+    let exercises: Vec<&str> = life::EXERCISES.iter().map(|(v, _)| *v).collect();
+    let live = json!({
+        "type": "object",
+        "properties": {
+            "activities": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": rules.live_max,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "type": { "type": "string", "enum": types },
+                        "minutes": { "type": "integer", "minimum": rules.minutes_min, "maximum": rules.sleep_minutes_max },
+                        "exercise": { "type": "string", "enum": exercises }
+                    },
+                    "required": ["type"]
+                }
+            },
+            "stop": { "type": "boolean", "default": false }
+        }
+    });
+    let list = |kinds: &[&str]| json!({ "type": "array", "items": { "type": "string" } , "description": kinds.join(", ") });
+    let activity = json!({
+        "type": "object",
+        "properties": {
+            "id": { "type": "integer" },
+            "query": { "type": "string" },
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" },
+            "kind": { "type": "string", "enum": activity::KINDS },
+            "names": list(&[]),
+            "items": list(&[]),
+            "actor": { "type": "string", "enum": activity::ACTORS },
+            "source": { "type": "string", "enum": activity::SOURCES },
+            "status": { "type": "string", "enum": activity::STATUSES },
+            "forced": { "type": "boolean" },
+            "sort": { "type": "string", "enum": activity::SORTS },
+            "offset": { "type": "integer", "minimum": 0, "default": 0 },
+            "limit": { "type": "integer", "minimum": 1, "maximum": rules.list_limit_max, "default": rules.list_limit }
+        }
+    });
+    vec![
+        Tool::new(LIVE, described(Code::LiveDescription), schema(live)),
+        Tool::new(ACTIVITY, described(Code::ActivityDescription), schema(activity)),
+    ]
+}
+
+fn refused(code: Code) -> CallToolResult {
+    let t = text(code);
+    CallToolResult::error(vec![Content::text(format!("{} / {}", t.tr, t.en))])
+}
+
+pub fn clock(app: Arc<App>) {
+    tokio::spawn(async move {
+        let every = Duration::from_millis(app.rules.life_tick_ms);
+        loop {
+            tokio::time::sleep(every).await;
+            app.life_tick_all();
+        }
+    });
+}
+
+pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool), Code> {
+    let stop = match args.get("stop") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err(Code::LiveBadInput),
+    };
+    let list = match args.get("activities") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(list)) => list.clone(),
+        Some(_) => return Err(Code::LiveBadInput),
+    };
+    if list.len() > rules.live_max || (list.is_empty() && !stop) {
+        return Err(Code::LiveBadInput);
+    }
+    let mut asked = Vec::new();
+    for item in &list {
+        let name = item.get("type").and_then(Value::as_str).ok_or(Code::LiveBadInput)?;
+        let kind = life::kind(name).ok_or(Code::LiveBadInput)?;
+        let minutes = match (item.get("minutes"), life::minutes_range(name, rules)) {
+            (None | Some(Value::Null), _) => None,
+            (Some(m), Some((lo, hi))) => {
+                let m = m.as_u64().filter(|m| (lo..=hi).contains(m)).ok_or(Code::LiveBadInput)?;
+                Some(m)
+            }
+            (Some(_), None) => None,
+        };
+        let variant = match item.get("exercise") {
+            None | Some(Value::Null) => None,
+            Some(v) if name == life::EXERCISE => Some(v.as_str().and_then(life::variant).ok_or(Code::LiveBadInput)?),
+            Some(_) => None,
+        };
+        asked.push(Request { kind, variant, minutes });
+    }
+    Ok((asked, stop))
+}
+
+fn settings_json(conn: &Connection, world: i64) -> rusqlite::Result<Value> {
+    let text: String = conn.query_row("SELECT settings FROM worlds WHERE id = ?1", [world], |r| r.get(0))?;
+    let stored: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({}));
+    Ok(if stored.is_object() { stored } else { json!({}) })
+}
+
+pub fn life_settings(conn: &Connection, world: i64, rules: &Rules) -> rusqlite::Result<LifeSettings> {
+    let stored = settings_json(conn, world)?;
+    let mut s = LifeSettings::defaults(rules);
+    let minute = 60_000u64;
+    if let Some(map) = stored.get("need_minutes").and_then(Value::as_object) {
+        for (n, key) in KEYS.iter().enumerate() {
+            if let Some(m) = map.get(*key).and_then(Value::as_u64) {
+                let ms = m * minute;
+                if (rules.decay_min_ms..=rules.decay_max_ms).contains(&ms) {
+                    s.decay_ms[n] = ms;
+                }
+            }
+        }
+    }
+    if let Some(b) = stored.get("forced_below").and_then(Value::as_u64).filter(|b| *b <= rules.forced_below_max) {
+        s.forced_below = b;
+    }
+    if let Some(on) = stored.get("leisure").and_then(Value::as_bool) {
+        s.leisure = on;
+    }
+    let gap = |key: &str| {
+        stored
+            .get(key)
+            .and_then(Value::as_u64)
+            .map(|m| m * minute)
+            .filter(|ms| (rules.leisure_gap_floor_ms..=rules.leisure_gap_ceiling_ms).contains(ms))
+    };
+    if let (Some(lo), Some(hi)) = (gap("leisure_gap_min"), gap("leisure_gap_max")) {
+        if lo <= hi {
+            s.gap_min_ms = lo;
+            s.gap_max_ms = hi;
+        }
+    }
+    Ok(s)
+}
+
+pub fn save_life_settings(conn: &Connection, world: i64, s: &LifeSettings) -> rusqlite::Result<()> {
+    let mut stored = settings_json(conn, world)?;
+    let minute = 60_000u64;
+    let minutes: Map<String, Value> = KEYS.iter().enumerate().map(|(n, k)| (k.to_string(), json!(s.decay_ms[n] / minute))).collect();
+    stored["need_minutes"] = Value::Object(minutes);
+    stored["forced_below"] = json!(s.forced_below);
+    stored["leisure"] = json!(s.leisure);
+    stored["leisure_gap_min"] = json!(s.gap_min_ms / minute);
+    stored["leisure_gap_max"] = json!(s.gap_max_ms / minute);
+    conn.execute("UPDATE worlds SET settings = ?2 WHERE id = ?1", rusqlite::params![world, stored.to_string()])
+        .map(|_| ())
+}
+
+pub fn patch_life(mut s: LifeSettings, patch: &SettingsPatch, rules: &Rules) -> Result<LifeSettings, Code> {
+    let minute = 60_000u64;
+    for NeedMinutes { need, minutes } in patch.need_minutes.iter().flatten() {
+        let n = needs::index(need).ok_or(Code::BadRequest)?;
+        let ms = minutes.saturating_mul(minute);
+        if !(rules.decay_min_ms..=rules.decay_max_ms).contains(&ms) {
+            return Err(Code::BadRequest);
+        }
+        s.decay_ms[n] = ms;
+    }
+    if let Some(b) = patch.forced_below {
+        if b > rules.forced_below_max {
+            return Err(Code::BadRequest);
+        }
+        s.forced_below = b;
+    }
+    if let Some(on) = patch.leisure {
+        s.leisure = on;
+    }
+    let lo = patch.leisure_gap_min.map(|m| m.saturating_mul(minute)).unwrap_or(s.gap_min_ms);
+    let hi = patch.leisure_gap_max.map(|m| m.saturating_mul(minute)).unwrap_or(s.gap_max_ms);
+    let range = rules.leisure_gap_floor_ms..=rules.leisure_gap_ceiling_ms;
+    if !range.contains(&lo) || !range.contains(&hi) || lo > hi {
+        return Err(Code::BadRequest);
+    }
+    s.gap_min_ms = lo;
+    s.gap_max_ms = hi;
+    Ok(s)
+}
+
+fn told_of(d: &LifeDone) -> Told {
+    Told {
+        kind: d.activity.clone(),
+        status: d.status.clone(),
+        forced: d.forced,
+        engine: d.engine,
+        ran_ms: d.ran_ms,
+        reason: d.reason.clone(),
+    }
+}
+
+fn record_json(r: &ActivityRecord) -> Value {
+    json!({
+        "id": r.id,
+        "kind": r.kind,
+        "name": r.name,
+        "item": r.item,
+        "actor": r.actor,
+        "source": r.source,
+        "status": r.status,
+        "forced": r.forced,
+        "job_id": r.job_id,
+        "started_at": iso(r.started_at),
+        "ended_at": r.ended_at.map(iso),
+        "input": r.input,
+        "result": r.result,
+    })
+}
+
+impl App {
+    pub fn life_apply(&self, world: i64, writes: Vec<LifeWrite>) {
+        let db = self.db();
+        for write in writes {
+            let done = match &write {
+                LifeWrite::Row(row) => activity::save_life(&db, row),
+                LifeWrite::Needs { values, at } => activity::save_needs(&db, world, &KEYS, values, *at),
+                LifeWrite::Leftover { id, reason } => activity::add_leftover(&db, world, *id, reason),
+            };
+            if done.is_err() {
+                self.note("life_write_failed", &[("world", Field::Num(world))]);
+            }
+        }
+    }
+
+    pub fn life_settings_of(&self, world: i64) -> LifeSettings {
+        life_settings(&self.db(), world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules))
+    }
+
+    fn life_ensure(self: &Arc<Self>, world: i64) {
+        let loaded = self.body.guard().get(&world).is_some_and(|st| st.life.loaded);
+        if loaded {
+            return;
+        }
+        let (settings, stored) = {
+            let db = self.db();
+            let settings = life_settings(&db, world, &self.rules).unwrap_or_else(|_| LifeSettings::defaults(&self.rules));
+            let rows = activity::load_needs(&db, world).unwrap_or_default();
+            let stored = (rows.len() == COUNT).then(|| {
+                let mut values = [0.0; COUNT];
+                let mut at = 0;
+                for (key, value, when) in rows {
+                    if let Some(n) = needs::index(&key) {
+                        values[n] = value;
+                        at = at.max(when);
+                    }
+                }
+                Needs { values, at }
+            });
+            (settings, stored)
+        };
+        let ids = Arc::clone(&self.life_ids);
+        self.with_stage(world, |st, _| {
+            if !st.life.loaded {
+                st.life_load(world, ids, settings, stored, now_ms());
+            }
+        });
+    }
+
+    fn holder_of(&self, world: i64) -> (Option<String>, Vec<String>) {
+        let running = store::running_jobs(&self.db(), world).unwrap_or_default();
+        let holder = running.iter().find(|j| j.embodied == Body::Agent).map(|j| j.id.clone());
+        (holder, running.into_iter().map(|j| j.id).collect())
+    }
+
+    pub fn life_tick_all(self: &Arc<Self>) {
+        for world in self.life_worlds() {
+            self.life_tick_world(world);
+        }
+    }
+
+    pub fn life_tick_world(self: &Arc<Self>, world: i64) {
+        let Some(row) = store::world(&self.db(), world).ok().flatten() else { return };
+        self.life_ensure(world);
+        let open = self.is_open(world);
+        let visible = self.screens(world).1 > 0;
+        let alive = self.link(row.connection_id).is_some_and(|l| l.alive);
+        let (holder, running) = self.holder_of(world);
+        let skew = self.clock_skew.load(Ordering::SeqCst);
+        self.with_stage(world, |st, out| {
+            st.life_tick(
+                &Tick {
+                    now: now_ms(),
+                    skew,
+                    open,
+                    hold: open && visible,
+                    visible,
+                    alive,
+                    holder: holder.as_deref(),
+                    running_jobs: &running,
+                },
+                out,
+            )
+        });
+    }
+
+    pub fn set_life_settings(self: &Arc<Self>, world: i64, settings: LifeSettings) -> Result<(), Code> {
+        save_life_settings(&self.db(), world, &settings).map_err(|_| Code::Storage)?;
+        self.life_ensure(world);
+        self.with_stage(world, |st, out| st.life_settings(settings, now_ms(), out));
+        Ok(())
+    }
+
+    pub fn need_values(self: &Arc<Self>, world: i64) -> ([f64; COUNT], bool) {
+        self.life_ensure(world);
+        let stages = self.body.guard();
+        match stages.get(&world) {
+            Some(st) => (st.life_values(now_ms()), st.life.open),
+            None => ([self.rules.need_full as f64; COUNT], false),
+        }
+    }
+
+    pub fn person_life(self: &Arc<Self>, world: i64) -> (Vec<NeedSetting>, bool, LifeSettings, LifeLimits) {
+        let s = self.life_settings_of(world);
+        let (values, open) = self.need_values(world);
+        let minute = 60_000u64;
+        let needs = KEYS
+            .iter()
+            .enumerate()
+            .map(|(n, k)| NeedSetting {
+                need: k.to_string(),
+                minutes: s.decay_ms[n] / minute,
+                value: (values[n] * 10.0).round() / 10.0,
+            })
+            .collect();
+        let limits = LifeLimits {
+            minutes_min: self.rules.decay_min_ms / minute,
+            minutes_max: self.rules.decay_max_ms / minute,
+            forced_below_max: self.rules.forced_below_max,
+            gap_min: self.rules.leisure_gap_floor_ms / minute,
+            gap_max: self.rules.leisure_gap_ceiling_ms / minute,
+        };
+        (needs, open, s, limits)
+    }
+
+    pub fn life_wake_allowed(&self, world: i64) -> bool {
+        !self.body.guard().get(&world).is_some_and(|st| st.life_busy())
+    }
+
+    pub fn life_note(&self, world: i64, job_id: &str, kind: JobKind) -> NoteLines {
+        if matches!(kind, JobKind::Summary | JobKind::Helper) {
+            return NoteLines::default();
+        }
+        let (values, awaited) = {
+            let stages = self.body.guard();
+            match stages.get(&world) {
+                Some(st) => (
+                    st.life.open.then(|| st.life_values(now_ms())),
+                    st.life_awaited(job_id).map(|a| Told {
+                        kind: a.kind.name.to_string(),
+                        status: "running".to_string(),
+                        forced: a.forced,
+                        engine: a.engine,
+                        ran_ms: 0,
+                        reason: None,
+                    }),
+                ),
+                None => (None, None),
+            }
+        };
+        let db = self.db();
+        let untold = activity::untold(&db, world).unwrap_or_default();
+        let interrupted = untold.iter().rev().find(|d| d.cut_by.as_deref() == Some(job_id)).map(told_of).or(awaited);
+        let since: Vec<Told> = untold.iter().filter(|d| d.cut_by.as_deref() != Some(job_id)).map(told_of).collect();
+        let ids: Vec<i64> = untold.iter().map(|d| d.id).collect();
+        let _ = activity::mark_noted(&db, &ids);
+        let leftovers = if kind == JobKind::Wake {
+            let all: Vec<Told> = activity::leftovers(&db, world).unwrap_or_default().iter().map(told_of).collect();
+            let _ = activity::tell_leftovers(&db, world);
+            all
+        } else {
+            Vec::new()
+        };
+        drop(db);
+        life::note_lines(
+            &NoteFacts {
+                needs: values,
+                since,
+                interrupted,
+                leftovers,
+            },
+            &self.rules,
+        )
+    }
+
+    #[cfg(test)]
+    pub fn set_need(self: &Arc<Self>, world: i64, need: &str, value: f64) {
+        self.life_ensure(world);
+        let Some(n) = needs::index(need) else { return };
+        self.with_stage(world, |st, out| st.life_set_need(n, value, now_ms(), out));
+    }
+
+    pub fn advance_clock(&self, ms: i64) {
+        self.clock_skew.fetch_add(ms, Ordering::SeqCst);
+    }
+
+    async fn caller(self: &Arc<Self>, connection_id: i64, meta: Option<&Value>) -> Result<JobRow, Code> {
+        let wire = caller_job(meta).ok_or(Code::WorldNotOpen)?;
+        self.note("world_tool", &[("job", Field::Id(&wire.id)), ("connection", Field::Num(connection_id))]);
+        let job = self.ensure_job(connection_id, &wire).map_err(|_| Code::Storage)?.ok_or(Code::WorldNotOpen)?;
+        Ok(job)
+    }
+
+    pub async fn world_tool(self: &Arc<Self>, connection_id: i64, tool: &str, args: &Value, meta: Option<&Value>) -> Option<CallToolResult> {
+        match tool {
+            LIVE => Some(self.live(connection_id, args, meta).await.unwrap_or_else(refused)),
+            ACTIVITY => Some(self.activity_call(connection_id, args, meta).await.unwrap_or_else(refused)),
+            _ => None,
+        }
+    }
+
+    async fn live(self: &Arc<Self>, connection_id: i64, args: &Value, meta: Option<&Value>) -> Result<CallToolResult, Code> {
+        let job = self.caller(connection_id, meta).await?;
+        if job.kind == JobKind::Helper {
+            return Err(Code::LiveRobot);
+        }
+        if !self.is_open(job.world_id) {
+            return Err(Code::WorldNotOpen);
+        }
+        let (asked, stop) = parse_requests(args, &self.rules)?;
+        let world = job.world_id;
+        self.life_ensure(world);
+        let hold = self.holding(world);
+        let (holder, _) = self.holder_of(world);
+        let embodied = job.embodied == Body::Agent;
+        let source = job.kind.as_str();
+        let (outcomes, stopped, values) = self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let ask = Ask {
+                job: &job.id,
+                source,
+                embodied,
+                asked: &asked,
+                stop,
+                holder: holder.as_deref(),
+                hold,
+            };
+            let (o, s) = st.life_request(&ask, now, out);
+            (o, s, st.life_values(now))
+        });
+        let rows: Vec<Value> = outcomes.iter().map(|o| self.outcome_json(o, &asked)).collect();
+        let (tr, en) = needs::sentences(&values, &self.rules);
+        let sentences: Vec<Value> = KEYS
+            .iter()
+            .zip(tr.iter().zip(en.iter()))
+            .map(|(k, (t, e))| json!({ "need": k, "tr": t, "en": e }))
+            .collect();
+        Ok(CallToolResult::structured(json!({
+            "activities": rows,
+            "stopped": stopped,
+            "needs": sentences,
+        })))
+    }
+
+    fn outcome_json(&self, o: &Outcome, asked: &[Request]) -> Value {
+        let _ = asked;
+        json!({
+            "id": o.id,
+            "type": o.kind.name,
+            "affects": life::affects(o.kind.name),
+            "started": o.started,
+            "queued": !o.started,
+            "expected_end": o.expected_end.map(iso),
+            "starts_after_this_job": o.after == After::JobEnds,
+        })
+    }
+
+    pub fn activity_page(&self, world: i64, q: &ActivityQuery) -> Result<ActivityPage, Code> {
+        let filter = activity::filter_of(q, &self.rules)?;
+        activity::page(&self.db(), world, &filter, self.rules.preview_chars).map_err(|_| Code::Storage)
+    }
+
+    pub fn activity_record(&self, world: i64, id: i64) -> Result<ActivityRecord, Code> {
+        activity::record(&self.db(), world, id)
+            .map_err(|_| Code::Storage)?
+            .ok_or(Code::ActivityNotFound)
+    }
+
+    pub fn activity_delete(&self, world: i64) -> Result<i64, Code> {
+        activity::delete_all(&self.db(), world).map_err(|_| Code::Storage)
+    }
+
+    async fn activity_call(self: &Arc<Self>, connection_id: i64, args: &Value, meta: Option<&Value>) -> Result<CallToolResult, Code> {
+        let job = self.caller(connection_id, meta).await?;
+        if !self.is_open(job.world_id) {
+            return Err(Code::WorldNotOpen);
+        }
+        let q: ActivityQuery = serde_json::from_value(args.clone()).map_err(|_| Code::ActivityBadInput)?;
+        if let Some(id) = q.id {
+            let r = self.activity_record(job.world_id, id)?;
+            return Ok(CallToolResult::structured(record_json(&r)));
+        }
+        let page = self.activity_page(job.world_id, &q)?;
+        Ok(CallToolResult::structured(json!({
+            "total": page.total,
+            "offset": page.offset,
+            "next_offset": page.next_offset,
+            "hidden_idle": page.hidden_idle,
+            "activities": page.records.iter().map(record_json).collect::<Vec<_>>(),
+        })))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::RULES;
+
+    #[test]
+    fn live_takes_one_to_seven_known_activities_with_minutes_only_for_sleep_and_exercise() {
+        let ok = parse_requests(&json!({ "activities": [{ "type": "sleep", "minutes": 20 }, { "type": "exercise", "minutes": 5, "exercise": "treadmill" }, { "type": "coffee", "minutes": 9 }] }), &RULES).unwrap();
+        assert_eq!(ok.0.len(), 3);
+        assert_eq!(ok.0[0].minutes, Some(20));
+        assert_eq!(ok.0[1].variant, Some("treadmill"));
+        assert_eq!(ok.0[2].minutes, None, "minutes mean nothing for a coffee");
+        assert!(!ok.1);
+        for bad in [
+            json!({}),
+            json!({ "activities": [] }),
+            json!({ "activities": [{ "type": "nap" }] }),
+            json!({ "activities": [{ "type": "sleep", "minutes": 61 }] }),
+            json!({ "activities": [{ "type": "sleep", "minutes": 0 }] }),
+            json!({ "activities": [{ "type": "exercise", "minutes": 6 }] }),
+            json!({ "activities": [{ "type": "exercise", "exercise": "yoga" }] }),
+            json!({ "activities": vec![json!({ "type": "coffee" }); 8] }),
+            json!({ "stop": "yes" }),
+        ] {
+            assert_eq!(parse_requests(&bad, &RULES).err(), Some(Code::LiveBadInput), "{bad}");
+        }
+        assert_eq!(parse_requests(&json!({ "stop": true }), &RULES).unwrap(), (Vec::new(), true));
+        assert_eq!(
+            parse_requests(&json!({ "activities": vec![json!({ "type": "coffee" }); 7] }), &RULES)
+                .unwrap()
+                .0
+                .len(),
+            7
+        );
+    }
+
+    #[test]
+    fn the_live_tool_is_described_in_both_groups_and_carries_its_schema() {
+        let all = tools(&RULES);
+        let live = all.iter().find(|t| t.name == LIVE).unwrap();
+        let description = live.description.as_deref().unwrap();
+        assert!(description.contains(&text(Code::LiveDescription).tr));
+        assert!(description.contains(&text(Code::LiveDescription).en));
+        assert_eq!(live.input_schema["properties"]["activities"]["maxItems"], 7);
+        assert_eq!(
+            live.input_schema["properties"]["activities"]["items"]["properties"]["type"]["enum"]
+                .as_array()
+                .unwrap()
+                .len(),
+            36
+        );
+        let activity = all.iter().find(|t| t.name == ACTIVITY).unwrap();
+        assert_eq!(activity.input_schema["properties"]["limit"]["maximum"], 100);
+    }
+
+    #[test]
+    fn need_fall_times_forced_line_and_pastime_gaps_are_checked_against_their_limits() {
+        let base = LifeSettings::defaults(&RULES);
+        let patch = |p: SettingsPatch| patch_life(base, &p, &RULES);
+        let set = patch(SettingsPatch {
+            need_minutes: Some(vec![NeedMinutes {
+                need: "thirst".into(),
+                minutes: 10,
+            }]),
+            forced_below: Some(24),
+            leisure: Some(false),
+            leisure_gap_min: Some(5),
+            leisure_gap_max: Some(60),
+            ..SettingsPatch::default()
+        })
+        .unwrap();
+        assert_eq!(set.decay_ms[1], 600_000);
+        assert_eq!((set.forced_below, set.leisure, set.gap_min_ms, set.gap_max_ms), (24, false, 300_000, 3_600_000));
+        for bad in [
+            SettingsPatch {
+                need_minutes: Some(vec![NeedMinutes {
+                    need: "thirst".into(),
+                    minutes: 9,
+                }]),
+                ..SettingsPatch::default()
+            },
+            SettingsPatch {
+                need_minutes: Some(vec![NeedMinutes {
+                    need: "thirst".into(),
+                    minutes: 7 * 24 * 60 + 1,
+                }]),
+                ..SettingsPatch::default()
+            },
+            SettingsPatch {
+                need_minutes: Some(vec![NeedMinutes {
+                    need: "joy".into(),
+                    minutes: 60,
+                }]),
+                ..SettingsPatch::default()
+            },
+            SettingsPatch {
+                forced_below: Some(25),
+                ..SettingsPatch::default()
+            },
+            SettingsPatch {
+                leisure_gap_min: Some(0),
+                ..SettingsPatch::default()
+            },
+            SettingsPatch {
+                leisure_gap_max: Some(61),
+                ..SettingsPatch::default()
+            },
+            SettingsPatch {
+                leisure_gap_min: Some(10),
+                leisure_gap_max: Some(5),
+                ..SettingsPatch::default()
+            },
+        ] {
+            assert_eq!(patch(bad.clone()).err(), Some(Code::BadRequest), "{bad:?}");
+        }
+        assert_eq!(
+            patch(SettingsPatch {
+                forced_below: Some(0),
+                ..SettingsPatch::default()
+            })
+            .unwrap()
+            .forced_below,
+            0,
+            "zero turns it off"
+        );
+        let week = patch(SettingsPatch {
+            need_minutes: Some(vec![NeedMinutes {
+                need: "sleep".into(),
+                minutes: 7 * 24 * 60,
+            }]),
+            ..SettingsPatch::default()
+        });
+        assert!(week.is_ok());
+    }
+}

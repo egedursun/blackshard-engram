@@ -1,0 +1,603 @@
+use crate::layout::{house, point, Item};
+use crate::needs::{self, COUNT};
+use crate::protocol::Point;
+use crate::rules::{Rules, LEISURE_MS, LIFE_MS, NONE_AFFECTED};
+use crate::text::{life_words, phrase_of, LifeWords};
+
+pub const CRYO_IN: &str = "cryo_in";
+pub const CRYO_OUT: &str = "cryo_out";
+pub const EXERCISE: &str = "exercise";
+pub const SLEEP: &str = "sleep";
+
+pub const LIFE: [(&str, &str, &str, bool); 7] = [
+    ("eat", "hunger", "synthesizer_food", false),
+    ("drink", "thirst", "synthesizer_food", true),
+    ("sleep", "sleep", "bed", false),
+    ("shower", "hygiene", "shower", true),
+    ("brush", "oral", "washbasin", true),
+    ("toilet", "toilet", "toilet", true),
+    ("exercise", "movement", "", false),
+];
+
+pub const EXERCISES: [(&str, &str); 5] = [
+    ("pull_up", "pull_up_bar"),
+    ("weights", "weight_bench"),
+    ("jump_rope", "jump_rope"),
+    ("punch_bag", "punch_bag"),
+    ("treadmill", "treadmill"),
+];
+
+pub const LEISURE: [(&str, &str); 29] = [
+    ("coffee", "coffee_machine"),
+    ("snack", "fridge"),
+    ("fruit", "kitchen_island"),
+    ("lounge", "sofa"),
+    ("spin", "swivel_chair"),
+    ("puzzle", "coffee_table"),
+    ("music", "music_player"),
+    ("stargaze", "glass_wall"),
+    ("plants", "plant_wall"),
+    ("handheld", "armchair"),
+    ("read", "bookshelf"),
+    ("wine", "wine_corner"),
+    ("wardrobe", "wardrobe"),
+    ("mirror", "mirror"),
+    ("aquarium", "aquarium"),
+    ("swing", "hanging_chair"),
+    ("telescope", "telescope"),
+    ("laundry", "washing_machine"),
+    ("chess", "chess_table"),
+    ("planet", "planet_model"),
+    ("gallery", "gallery"),
+    ("garden", "garden_bench"),
+    ("water_wall", "water_wall"),
+    ("showcase", "showcase"),
+    ("sculpture", "sculpture"),
+    ("window_seat", "window_seat"),
+    ("bench", "bench"),
+    ("console", "console"),
+    ("planter", "planter"),
+];
+
+pub const STOPS: [(&str, &[(&str, bool)]); 4] = [
+    ("eat", &[("synthesizer_food", false), ("dining_table", false)]),
+    ("read", &[("bookshelf", false), ("armchair", false), ("bookshelf", false)]),
+    ("wine", &[("wine_corner", false), ("wine_corner", true)]),
+    ("chess", &[("chess_table", false), ("chess_table", true)]),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    Need(usize),
+    Leisure,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kind {
+    pub name: &'static str,
+    pub class: Class,
+    pub item: &'static str,
+    pub short: bool,
+}
+
+pub fn kinds() -> impl Iterator<Item = Kind> {
+    let life = LIFE.iter().map(|(name, need, item, short)| Kind {
+        name,
+        class: Class::Need(needs::index(need).unwrap_or(0)),
+        item,
+        short: *short,
+    });
+    let leisure = LEISURE.iter().map(|(name, item)| Kind {
+        name,
+        class: Class::Leisure,
+        item,
+        short: false,
+    });
+    life.chain(leisure)
+}
+
+pub fn kind(name: &str) -> Option<Kind> {
+    kinds().find(|k| k.name == name)
+}
+
+pub fn affects(name: &str) -> &'static str {
+    match kind(name).map(|k| k.class) {
+        Some(Class::Need(n)) => needs::KEYS[n],
+        _ => NONE_AFFECTED,
+    }
+}
+
+pub fn is_leisure(name: &str) -> bool {
+    kind(name).is_some_and(|k| k.class == Class::Leisure)
+}
+
+pub fn variant(name: &str) -> Option<&'static str> {
+    EXERCISES.iter().map(|(v, _)| *v).find(|v| *v == name)
+}
+
+pub fn item_of(name: &str, variant: Option<&str>) -> Option<&'static str> {
+    if name == EXERCISE {
+        let v = variant?;
+        return EXERCISES.iter().find(|(e, _)| *e == v).map(|(_, item)| *item);
+    }
+    kind(name).map(|k| k.item)
+}
+
+pub fn anim_of(name: &str, variant: Option<&str>) -> String {
+    match variant {
+        Some(v) if name == EXERCISE => format!("{name}.{v}"),
+        _ => name.to_string(),
+    }
+}
+
+pub fn base_ms(name: &str) -> u64 {
+    LIFE_MS
+        .iter()
+        .chain(LEISURE_MS.iter())
+        .find(|(k, _)| *k == name)
+        .map(|(_, ms)| *ms)
+        .unwrap_or(0)
+}
+
+pub fn gain_ms(name: &str, rules: &Rules) -> Option<u64> {
+    match name {
+        SLEEP => Some(rules.sleep_full_ms),
+        EXERCISE => Some(rules.exercise_full_ms),
+        _ => None,
+    }
+}
+
+pub fn minutes_range(name: &str, rules: &Rules) -> Option<(u64, u64)> {
+    match name {
+        SLEEP => Some((rules.minutes_min, rules.sleep_minutes_max)),
+        EXERCISE => Some((rules.minutes_min, rules.exercise_minutes_max)),
+        _ => None,
+    }
+}
+
+pub fn planned_ms(name: &str, minutes: Option<u64>, rules: &Rules) -> u64 {
+    match (minutes_range(name, rules), minutes) {
+        (Some(_), Some(m)) => m * 60 * 1000,
+        _ => base_ms(name),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LifeSettings {
+    pub decay_ms: [u64; COUNT],
+    pub forced_below: u64,
+    pub leisure: bool,
+    pub gap_min_ms: u64,
+    pub gap_max_ms: u64,
+}
+
+impl LifeSettings {
+    pub fn defaults(rules: &Rules) -> LifeSettings {
+        LifeSettings {
+            decay_ms: needs::default_decay(),
+            forced_below: rules.forced_below,
+            leisure: true,
+            gap_min_ms: rules.leisure_gap_min_ms,
+            gap_max_ms: rules.leisure_gap_max_ms,
+        }
+    }
+}
+
+impl Default for LifeSettings {
+    fn default() -> Self {
+        LifeSettings::defaults(&crate::rules::RULES)
+    }
+}
+
+pub fn random_below(n: usize) -> usize {
+    if n == 0 {
+        return 0;
+    }
+    (uuid::Uuid::new_v4().as_u128() % n as u128) as usize
+}
+
+pub fn pick_leisure(last: Option<&str>, roll: usize) -> &'static str {
+    let choices: Vec<&'static str> = LEISURE.iter().map(|(k, _)| *k).filter(|k| Some(*k) != last).collect();
+    choices[roll % choices.len()]
+}
+
+pub fn copies(item: &str) -> Vec<&'static Item> {
+    house().raw.items.iter().filter(|i| i.item == item).collect()
+}
+
+pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
+    let Some((_, list)) = STOPS.iter().find(|(k, _)| *k == name) else {
+        return vec![point(copy.stand)];
+    };
+    list.iter()
+        .filter_map(|(item, alt)| {
+            let found = if *item == copy.item { Some(copy) } else { copies(item).first().copied() }?;
+            Some(match (alt, &found.alt) {
+                (true, Some(a)) => point(a.stand),
+                _ => point(found.stand),
+            })
+        })
+        .collect()
+}
+
+fn civil(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+pub fn iso(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    let rest = ms.rem_euclid(86_400_000);
+    let (y, m, d) = civil(days);
+    let (h, min, s, milli) = (rest / 3_600_000, rest / 60_000 % 60, rest / 1000 % 60, rest % 1000);
+    format!("{y:04}-{m:02}-{d:02}T{h:02}:{min:02}:{s:02}.{milli:03}Z")
+}
+
+pub fn parse_iso(text: &str) -> Option<i64> {
+    let text = text.trim();
+    let (date, time) = match text.split_once(['T', 't', ' ']) {
+        Some((d, t)) => (d, t),
+        None => (text, "00:00:00Z"),
+    };
+    let mut parts = date.split('-');
+    let y: i64 = parts.next()?.parse().ok()?;
+    let m: i64 = parts.next()?.parse().ok()?;
+    let d: i64 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let (clock, offset) = match time.find(['Z', 'z', '+', '-']) {
+        Some(i) => time.split_at(i),
+        None => (time, ""),
+    };
+    let mut hms = clock.split(':');
+    let h: i64 = hms.next()?.parse().ok()?;
+    let min: i64 = hms.next().unwrap_or("0").parse().ok()?;
+    let sec: f64 = hms.next().unwrap_or("0").parse().ok()?;
+    if h > 23 || min > 59 || !(0.0..61.0).contains(&sec) {
+        return None;
+    }
+    let shift = match offset.chars().next() {
+        None | Some('Z') | Some('z') => 0,
+        Some(sign) => {
+            let rest = &offset[1..];
+            let (oh, om) = rest.split_once(':').unwrap_or((rest.get(..2)?, rest.get(2..).unwrap_or("0")));
+            let total = oh.parse::<i64>().ok()? * 60 + om.parse::<i64>().ok().unwrap_or(0);
+            if sign == '-' {
+                -total
+            } else {
+                total
+            }
+        }
+    };
+    let ms = days_from_civil(y, m, d) * 86_400_000 + h * 3_600_000 + min * 60_000 + (sec * 1000.0).round() as i64;
+    Some(ms - shift * 60_000)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Told {
+    pub kind: String,
+    pub status: String,
+    pub forced: bool,
+    pub engine: bool,
+    pub ran_ms: i64,
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NoteFacts {
+    pub needs: Option<[f64; COUNT]>,
+    pub since: Vec<Told>,
+    pub interrupted: Option<Told>,
+    pub leftovers: Vec<Told>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NoteLines {
+    pub tr: Vec<String>,
+    pub en: Vec<String>,
+}
+
+pub fn capital_tr(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some('i') => format!("İ{}", chars.as_str()),
+        Some('ı') => format!("I{}", chars.as_str()),
+        Some(c) => format!("{}{}", c.to_uppercase(), chars.as_str()),
+        None => String::new(),
+    }
+}
+
+fn capital(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(c) => format!("{}{}", c.to_uppercase(), chars.as_str()),
+        None => String::new(),
+    }
+}
+
+fn fill(template: &str, past: &str, noun: &str, minutes: i64, reason: &str) -> String {
+    template
+        .replace("{past}", past)
+        .replace("{noun}", noun)
+        .replace("{minutes}", &minutes.to_string())
+        .replace("{reason}", reason)
+}
+
+fn reason_words(reason: Option<&str>) -> (&'static str, &'static str) {
+    match reason {
+        Some("closed") => life_words(LifeWords::ReasonClosed),
+        Some("cancelled") => life_words(LifeWords::ReasonCancelled),
+        _ => life_words(LifeWords::ReasonCut),
+    }
+}
+
+fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
+    let p = phrase_of(&t.kind)?;
+    let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some();
+    let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
+    let words = words.unwrap_or(match (t.status.as_str(), t.forced, timed) {
+        ("done", true, true) => LifeWords::ForcedMinutes,
+        ("done", true, false) => LifeWords::Forced,
+        ("done", false, true) => LifeWords::Minutes,
+        ("done", false, false) => LifeWords::Done,
+        ("cancelled", _, _) => LifeWords::Cancelled,
+        _ => LifeWords::Cut,
+    });
+    let (rt, re) = reason_words(t.reason.as_deref());
+    let (tt, te) = life_words(words);
+    let tr = fill(tt, p.past.0, p.noun.0, minutes, rt);
+    let en = fill(te, p.past.1, p.noun.1, minutes, re);
+    Some((capital_tr(&tr), capital(&en)))
+}
+
+pub fn told_since(all: &[Told]) -> Vec<Told> {
+    let last_idle = all.iter().rposition(|t| t.engine);
+    all.iter()
+        .enumerate()
+        .filter(|(n, t)| !t.engine || Some(*n) == last_idle)
+        .map(|(_, t)| t.clone())
+        .collect()
+}
+
+pub fn note_lines(facts: &NoteFacts, rules: &Rules) -> NoteLines {
+    let mut lines = NoteLines::default();
+    let mut push = |pair: Option<(String, String)>| {
+        if let Some((tr, en)) = pair {
+            lines.tr.push(tr);
+            lines.en.push(en);
+        }
+    };
+    if let Some(values) = &facts.needs {
+        let (tr, en) = needs::sentences(values, rules);
+        for pair in tr.into_iter().zip(en) {
+            push(Some(pair));
+        }
+    }
+    for t in told_since(&facts.since) {
+        push(told_line(&t, None));
+    }
+    if let Some(t) = &facts.interrupted {
+        let words = if t.status == "cut" || t.status == "cancelled" {
+            LifeWords::Interrupted
+        } else {
+            LifeWords::Awaited
+        };
+        push(told_line(t, Some(words)));
+    }
+    if !facts.leftovers.is_empty() {
+        for t in &facts.leftovers {
+            push(told_line(t, Some(LifeWords::Leftover)));
+        }
+        let (tr, en) = life_words(LifeWords::LeftoverEnd);
+        push(Some((tr.to_string(), en.to_string())));
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::RULES;
+
+    fn told(kind: &str, status: &str, forced: bool, engine: bool, ran_ms: i64) -> Told {
+        Told {
+            kind: kind.into(),
+            status: status.into(),
+            forced,
+            engine,
+            ran_ms,
+            reason: None,
+        }
+    }
+
+    #[test]
+    fn every_kind_has_one_item_in_the_layout_a_duration_and_a_phrase() {
+        let all: Vec<Kind> = kinds().collect();
+        assert_eq!(all.len(), 36);
+        for k in &all {
+            assert!(base_ms(k.name) > 0, "{}", k.name);
+            assert!(phrase_of(k.name).is_some(), "{}", k.name);
+            if k.name != EXERCISE {
+                assert!(house().copies_of(k.item).next().is_some(), "{}: {}", k.name, k.item);
+            }
+        }
+        for (v, item) in EXERCISES {
+            assert!(house().copies_of(item).next().is_some(), "{v}");
+            assert_eq!(item_of(EXERCISE, Some(v)), Some(item));
+            assert_eq!(anim_of(EXERCISE, Some(v)), format!("exercise.{v}"));
+        }
+        assert_eq!(item_of(EXERCISE, None), None);
+        assert_eq!(anim_of("coffee", None), "coffee");
+    }
+
+    #[test]
+    fn needs_activities_affect_their_need_and_every_pastime_affects_none() {
+        let pairs: Vec<(&str, &str)> = LIFE.iter().map(|(n, _, _, _)| (*n, affects(n))).collect();
+        assert_eq!(
+            pairs,
+            [
+                ("eat", "hunger"),
+                ("drink", "thirst"),
+                ("sleep", "sleep"),
+                ("shower", "hygiene"),
+                ("brush", "oral"),
+                ("toilet", "toilet"),
+                ("exercise", "movement")
+            ]
+        );
+        for (name, _) in LEISURE {
+            assert_eq!(affects(name), "none", "{name}");
+            assert!(is_leisure(name));
+        }
+        let short: Vec<&str> = kinds().filter(|k| k.short).map(|k| k.name).collect();
+        assert_eq!(short, ["drink", "shower", "brush", "toilet"]);
+    }
+
+    #[test]
+    fn durations_follow_the_tables_and_minutes_only_count_for_sleep_and_exercise() {
+        assert_eq!(planned_ms("eat", None, &RULES), 120_000);
+        assert_eq!(planned_ms("drink", Some(9), &RULES), 15_000);
+        assert_eq!(planned_ms("sleep", None, &RULES), 3_600_000);
+        assert_eq!(planned_ms("sleep", Some(20), &RULES), 1_200_000);
+        assert_eq!(planned_ms("exercise", Some(3), &RULES), 180_000);
+        assert_eq!(planned_ms("read", None, &RULES), 120_000);
+        assert_eq!(planned_ms("chess", None, &RULES), 90_000);
+        assert_eq!(minutes_range("sleep", &RULES), Some((1, 60)));
+        assert_eq!(minutes_range("exercise", &RULES), Some((1, 5)));
+        assert_eq!(minutes_range("eat", &RULES), None);
+    }
+
+    #[test]
+    fn multi_stop_moves_go_through_their_stops() {
+        let food = house().copies_of("synthesizer_food").next().unwrap();
+        let table = house().copies_of("dining_table").next().unwrap();
+        assert_eq!(stops("eat", food), vec![point(food.stand), point(table.stand)]);
+        let shelf = house().copies_of("bookshelf").next().unwrap();
+        let chair = house().copies_of("armchair").next().unwrap();
+        assert_eq!(stops("read", shelf), vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
+        let wine = house().copies_of("wine_corner").next().unwrap();
+        assert_eq!(stops("wine", wine), vec![point(wine.stand), point(wine.alt.as_ref().unwrap().stand)]);
+        let bench = house().copies_of("bench").nth(3).unwrap();
+        assert_eq!(stops("bench", bench), vec![point(bench.stand)]);
+    }
+
+    #[test]
+    fn times_go_out_and_come_in_as_iso_8601() {
+        assert_eq!(iso(0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(iso(1_797_993_000_123), "2026-12-23T02:30:00.123Z");
+        assert_eq!(parse_iso("2026-12-23T02:30:00.123Z"), Some(1_797_993_000_123));
+        assert_eq!(parse_iso("2026-12-23T05:30:00+03:00"), Some(1_797_993_000_000));
+        assert_eq!(parse_iso("2026-12-23"), Some(1_797_984_000_000));
+        assert_eq!(parse_iso("2024-02-29T23:59:59Z").map(iso).as_deref(), Some("2024-02-29T23:59:59.000Z"));
+        assert_eq!(parse_iso("yarın"), None);
+        assert_eq!(parse_iso("2026-13-01"), None);
+    }
+
+    #[test]
+    fn a_forced_activity_is_told_as_the_agents_own_act() {
+        let facts = NoteFacts {
+            needs: None,
+            since: vec![told("shower", "done", true, false, 60_000)],
+            ..NoteFacts::default()
+        };
+        let lines = note_lines(&facts, &RULES);
+        assert_eq!(lines.tr, ["Dayanamadım, gidip duş aldım."]);
+        assert_eq!(lines.en, ["I couldn't hold out, so I took a shower."]);
+        let slept = note_lines(
+            &NoteFacts {
+                since: vec![told("sleep", "done", true, false, 54 * 60_000)],
+                ..NoteFacts::default()
+            },
+            &RULES,
+        );
+        assert_eq!(slept.tr, ["Dayanamadım, gidip 54 dakika uyudum."]);
+    }
+
+    #[test]
+    fn the_note_lists_needs_then_activities_with_only_the_last_engine_pastime_then_the_interruption_then_leftovers() {
+        let facts = NoteFacts {
+            needs: Some([100.0, 60.0, 40.0, 10.0, 80.0, 50.0, 25.0]),
+            since: vec![
+                told("coffee", "done", false, true, 45_000),
+                told("eat", "done", false, false, 120_000),
+                told("plants", "done", false, true, 30_000),
+                told("read", "cut", false, false, 30_000),
+                told("bench", "done", false, true, 30_000),
+                told("drink", "cancelled", false, false, 0),
+            ],
+            interrupted: Some(told("sleep", "cut", false, false, 20 * 60_000)),
+            leftovers: vec![Told {
+                reason: Some("closed".into()),
+                ..told("exercise", "cut", false, false, 60_000)
+            }],
+        };
+        let lines = note_lines(&facts, &RULES);
+        assert_eq!(
+            lines.tr,
+            [
+                "Tokum.",
+                "Biraz su içebilirim.",
+                "Uykum var.",
+                "Çok kirlendim.",
+                "Ağzım tertemiz.",
+                "Az tuvaletim var.",
+                "Hareket etmem gerek.",
+                "Yemek yedim.",
+                "Kitap okumak yarıda kaldı.",
+                "Koridor bankında oturdum.",
+                "Sıradaki su içmek iptal oldu.",
+                "Bu iş gelince uyku yarıda kaldı.",
+                "Yarım kalan: spor (evren kapandı).",
+                "Devam edip etmemek sana kalmış."
+            ]
+        );
+        assert_eq!(lines.en[7], "I ate a meal.");
+        assert_eq!(lines.en[9], "I sat on a corridor bench.");
+        assert_eq!(lines.tr.len(), lines.en.len());
+        let closed = note_lines(&NoteFacts::default(), &RULES);
+        assert!(closed.tr.is_empty(), "a closed world gives no need sentences");
+    }
+
+    #[test]
+    fn the_engine_never_picks_the_same_pastime_twice_in_a_row() {
+        let mut last = None;
+        let mut seen = std::collections::HashSet::new();
+        for roll in 0..2000 {
+            let next = pick_leisure(last, random_below(1000) + roll);
+            assert_ne!(Some(next), last);
+            seen.insert(next);
+            last = Some(next);
+        }
+        assert_eq!(seen.len(), LEISURE.len(), "every pastime comes up");
+        for (name, _) in LEISURE {
+            for roll in 0..LEISURE.len() {
+                assert_ne!(pick_leisure(Some(name), roll), name);
+            }
+        }
+    }
+
+    #[test]
+    fn turkish_capitals_keep_the_dotted_i() {
+        assert_eq!(capital_tr("iç bahçede oturdum."), "İç bahçede oturdum.");
+        assert_eq!(capital_tr("ılık"), "Ilık");
+        assert_eq!(capital_tr("şarap"), "Şarap");
+    }
+}

@@ -98,6 +98,7 @@ struct Inner {
     files: Mutex<HashMap<String, (String, Vec<u8>)>>,
     gone: Mutex<Vec<(String, i64)>>,
     base: Mutex<String>,
+    world_results: Mutex<Vec<(String, Value, Value, i64)>>,
 }
 
 #[derive(Clone)]
@@ -237,6 +238,7 @@ impl Fake {
             files: Mutex::new(HashMap::new()),
             gone: Mutex::new(Vec::new()),
             base: Mutex::new(String::new()),
+            world_results: Mutex::new(Vec::new()),
         });
         let router = Router::new()
             .route("/v1/models", get(models))
@@ -295,6 +297,34 @@ impl Fake {
 
     pub fn answered_at(&self, call_id: &str) -> Option<i64> {
         self.answers().into_iter().find(|(c, _, _)| c == call_id).map(|(_, _, at)| at)
+    }
+
+    pub fn world_results(&self) -> Vec<(String, Value, Value, i64)> {
+        self.inner.world_results.lock().unwrap().clone()
+    }
+
+    pub async fn world_tool(&self, tool: &str, arguments: Value, job: &Value) -> (bool, Value) {
+        let result = self.ordinary(tool, arguments.clone(), Some(job)).await.unwrap();
+        let answer = answer_of(&result);
+        let failed = result.is_error == Some(true);
+        let shown = if failed {
+            Value::String(
+                result
+                    .content
+                    .iter()
+                    .filter_map(|c| c.as_text().map(|t| t.text.clone()))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            )
+        } else {
+            answer
+        };
+        self.inner
+            .world_results
+            .lock()
+            .unwrap()
+            .push((tool.to_string(), arguments, shown.clone(), crate::db::now_ms()));
+        (failed, shown)
     }
 
     pub fn gone(&self) -> Vec<(String, i64)> {
@@ -462,6 +492,10 @@ impl Fake {
             }
         }
         for (i, tool) in turn.tools.iter().enumerate() {
+            if hooked && crate::living::WORLD_TOOLS.contains(&tool.name.as_str()) {
+                self.world_tool(&tool.name, tool.input.clone(), &job).await;
+                continue;
+            }
             let call_id = format!("call-{i}-{}", uuid::Uuid::new_v4().simple());
             let run = if hooked {
                 self.tool_start(&job, &call_id, &tool.name, tool.input.clone())

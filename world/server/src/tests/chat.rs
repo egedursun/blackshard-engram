@@ -1075,7 +1075,7 @@ async fn the_job_start_note_opens_with_the_info_line_and_brings_the_other_conver
     assert!(last.starts_with(&crate::text::for_agent(Code::NoteHeader)), "{last}");
     assert!(last.contains("Kişi taşınmayı düşünüyor."));
     assert!(!last.contains("Bu sohbetin kendi özeti."), "{last}");
-    assert!(notes.first().unwrap().is_empty(), "nothing to tell means no note at all");
+    assert!(!notes.first().unwrap().contains("Kişi taşınmayı"), "no summaries before there are any");
     let helper = Fake::helper(owner(), "parent", 0);
     assert_eq!(sc.fake.job_start(&helper).await.unwrap(), json!({ "note": "" }), "robots get no note");
 }

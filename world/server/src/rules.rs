@@ -65,6 +65,31 @@ pub struct Rules {
     pub rename_chars: usize,
     pub file_fetch_ms: u64,
     pub file_fetch_bytes: usize,
+    pub need_full: u64,
+    pub forced_below: u64,
+    pub forced_below_max: u64,
+    pub decay_min_ms: u64,
+    pub decay_max_ms: u64,
+    pub label_high: u64,
+    pub label_mid: u64,
+    pub label_low: u64,
+    pub sleep_full_ms: u64,
+    pub exercise_full_ms: u64,
+    pub minutes_min: u64,
+    pub sleep_minutes_max: u64,
+    pub exercise_minutes_max: u64,
+    pub live_max: usize,
+    pub leisure_gap_min_ms: u64,
+    pub leisure_gap_max_ms: u64,
+    pub leisure_gap_floor_ms: u64,
+    pub leisure_gap_ceiling_ms: u64,
+    pub clock_gap_ms: i64,
+    pub life_write_ms: i64,
+    pub life_tick_ms: u64,
+    pub life_pace_permille: u64,
+    pub list_limit: usize,
+    pub list_limit_max: usize,
+    pub preview_chars: usize,
 }
 
 pub const RULES: Rules = Rules {
@@ -133,7 +158,84 @@ pub const RULES: Rules = Rules {
     rename_chars: 200,
     file_fetch_ms: 30_000,
     file_fetch_bytes: 64 * 1024 * 1024,
+    need_full: 100,
+    forced_below: 10,
+    forced_below_max: 24,
+    decay_min_ms: 10 * 60 * 1000,
+    decay_max_ms: 7 * 24 * 60 * 60 * 1000,
+    label_high: 75,
+    label_mid: 50,
+    label_low: 25,
+    sleep_full_ms: 60 * 60 * 1000,
+    exercise_full_ms: 5 * 60 * 1000,
+    minutes_min: 1,
+    sleep_minutes_max: 60,
+    exercise_minutes_max: 5,
+    live_max: 7,
+    leisure_gap_min_ms: 60 * 1000,
+    leisure_gap_max_ms: 3 * 60 * 1000,
+    leisure_gap_floor_ms: 60 * 1000,
+    leisure_gap_ceiling_ms: 60 * 60 * 1000,
+    clock_gap_ms: 60 * 1000,
+    life_write_ms: 5 * 1000,
+    life_tick_ms: 100,
+    life_pace_permille: 1000,
+    list_limit: 20,
+    list_limit_max: 100,
+    preview_chars: 300,
 };
+
+pub const NEED_DECAY_MS: [(&str, u64); 7] = [
+    ("hunger", 2 * 60 * 60 * 1000),
+    ("thirst", 60 * 60 * 1000),
+    ("sleep", 8 * 60 * 60 * 1000),
+    ("hygiene", 6 * 60 * 60 * 1000),
+    ("oral", 3 * 60 * 60 * 1000),
+    ("toilet", 60 * 60 * 1000),
+    ("movement", 4 * 60 * 60 * 1000),
+];
+
+pub const LIFE_MS: [(&str, u64); 7] = [
+    ("eat", 2 * 60 * 1000),
+    ("drink", 15 * 1000),
+    ("sleep", 60 * 60 * 1000),
+    ("shower", 60 * 1000),
+    ("brush", 30 * 1000),
+    ("toilet", 30 * 1000),
+    ("exercise", 5 * 60 * 1000),
+];
+
+pub const LEISURE_MS: [(&str, u64); 29] = [
+    ("coffee", 45 * 1000),
+    ("snack", 30 * 1000),
+    ("fruit", 30 * 1000),
+    ("lounge", 60 * 1000),
+    ("spin", 20 * 1000),
+    ("puzzle", 60 * 1000),
+    ("music", 45 * 1000),
+    ("stargaze", 45 * 1000),
+    ("plants", 30 * 1000),
+    ("handheld", 60 * 1000),
+    ("read", 2 * 60 * 1000),
+    ("wine", 2 * 60 * 1000),
+    ("wardrobe", 30 * 1000),
+    ("mirror", 20 * 1000),
+    ("aquarium", 45 * 1000),
+    ("swing", 60 * 1000),
+    ("telescope", 45 * 1000),
+    ("laundry", 30 * 1000),
+    ("chess", 90 * 1000),
+    ("planet", 30 * 1000),
+    ("gallery", 45 * 1000),
+    ("garden", 60 * 1000),
+    ("water_wall", 30 * 1000),
+    ("showcase", 30 * 1000),
+    ("sculpture", 20 * 1000),
+    ("window_seat", 60 * 1000),
+    ("bench", 30 * 1000),
+    ("console", 20 * 1000),
+    ("planter", 30 * 1000),
+];
 
 pub const COOKIE: &str = "engram_world";
 pub const MCP_PATH: &str = "/mcp";
@@ -156,6 +258,8 @@ pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
 pub const FILES_DIR: &str = "files";
 pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";
+pub const SELF_SOURCE: &str = "self";
+pub const NONE_AFFECTED: &str = "none";
 
 const _: () = {
     assert!(RULES.priority_chat == RULES.priority_robot_report);
@@ -174,4 +278,11 @@ const _: () = {
     assert!(RULES.page_default <= RULES.page_max && RULES.attachments_max > 0);
     assert!(RULES.note_ms > 0 && RULES.stop_wait_ms > 0 && RULES.retry_after_default_ms <= RULES.retry_after_max_ms);
     assert!(RULES.title_chars <= RULES.rename_chars);
+    assert!(RULES.label_low < RULES.label_mid && RULES.label_mid < RULES.label_high && RULES.label_high < RULES.need_full);
+    assert!(RULES.forced_below <= RULES.forced_below_max && RULES.forced_below_max < RULES.label_low);
+    assert!(RULES.decay_min_ms < RULES.decay_max_ms && RULES.life_pace_permille > 0);
+    assert!(RULES.leisure_gap_floor_ms <= RULES.leisure_gap_min_ms && RULES.leisure_gap_min_ms <= RULES.leisure_gap_max_ms);
+    assert!(RULES.leisure_gap_max_ms <= RULES.leisure_gap_ceiling_ms);
+    assert!(RULES.clock_gap_ms > RULES.life_write_ms && RULES.list_limit <= RULES.list_limit_max);
+    assert!(RULES.sleep_minutes_max * 60 * 1000 == RULES.sleep_full_ms && RULES.exercise_minutes_max * 60 * 1000 == RULES.exercise_full_ms);
 };

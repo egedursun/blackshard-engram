@@ -1,0 +1,539 @@
+use rusqlite::types::Value as SqlValue;
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
+
+use crate::db::{now_ms, pack, unpack};
+use crate::life::parse_iso;
+use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, LifeStatus};
+use crate::rules::{Rules, SELF_SOURCE};
+use crate::store::Sql;
+use crate::text::Code;
+
+pub const KINDS: [&str; 3] = ["tool", "life", "leisure"];
+pub const ACTORS: [&str; 2] = ["agent", "robot"];
+pub const SOURCES: [&str; 7] = ["chat", "robot_report", "app_chat", "trigger", "wake", "helper", SELF_SOURCE];
+pub const STATUSES: [&str; 6] = ["running", "done", "cut", "error", "denied", "cancelled"];
+pub const SORTS: [&str; 5] = ["newest", "oldest", "longest", "shortest", "relevance"];
+
+pub fn fold(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            'İ' | 'I' | 'ı' | 'î' | 'Î' => out.push('i'),
+            'Ş' | 'ş' => out.push('s'),
+            'Ğ' | 'ğ' => out.push('g'),
+            'Ç' | 'ç' => out.push('c'),
+            'Ö' | 'ö' => out.push('o'),
+            'Ü' | 'ü' | 'û' | 'Û' => out.push('u'),
+            'Â' | 'â' => out.push('a'),
+            other => out.extend(other.to_lowercase()),
+        }
+    }
+    out
+}
+
+type TextRow = (i64, String, Option<Vec<u8>>, Option<Vec<u8>>);
+
+pub fn index(conn: &Connection, id: i64, name: &str, input: &str, result: &str) -> Sql<()> {
+    conn.execute("DELETE FROM activity_fts WHERE rowid = ?1", [id])?;
+    conn.execute(
+        "INSERT INTO activity_fts (rowid, name, input, result) VALUES (?1, ?2, ?3, ?4)",
+        params![id, fold(name), fold(input), fold(result)],
+    )
+    .map(|_| ())
+}
+
+pub fn index_call(conn: &Connection, job_id: &str, call_id: &str) -> Sql<()> {
+    let row: Option<TextRow> = conn
+        .query_row(
+            "SELECT id, name, input, result FROM activity_log WHERE job_id = ?1 AND call_id = ?2",
+            params![job_id, call_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    if let Some((id, name, input, result)) = row {
+        let input = input.map(|b| unpack(&b)).unwrap_or_default();
+        let result = result.map(|b| unpack(&b)).unwrap_or_default();
+        index(conn, id, &name, &input, &result)?;
+    }
+    Ok(())
+}
+
+pub fn reindex_missing(conn: &Connection) -> Sql<usize> {
+    let mut stmt = conn.prepare("SELECT id, name, input, result FROM activity_log WHERE id NOT IN (SELECT rowid FROM activity_fts)")?;
+    let rows: Vec<TextRow> = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Sql<_>>()?;
+    for (id, name, input, result) in &rows {
+        let input = input.as_ref().map(|b| unpack(b)).unwrap_or_default();
+        let result = result.as_ref().map(|b| unpack(b)).unwrap_or_default();
+        index(conn, *id, name, &input, &result)?;
+    }
+    Ok(rows.len())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LifeRow {
+    pub id: i64,
+    pub world_id: i64,
+    pub kind: &'static str,
+    pub activity: &'static str,
+    pub variant: Option<&'static str>,
+    pub item: Option<&'static str>,
+    pub copy: Option<&'static str>,
+    pub planned_ms: i64,
+    pub status: LifeStatus,
+    pub forced: bool,
+    pub engine: bool,
+    pub by_job: Option<String>,
+    pub source: &'static str,
+    pub requested_at: i64,
+    pub begun_at: Option<i64>,
+    pub started_at: Option<i64>,
+    pub ended_at: Option<i64>,
+    pub gained: Option<f64>,
+    pub cut_by: Option<String>,
+    pub input: String,
+    pub result: Option<String>,
+}
+
+pub fn log_status(status: LifeStatus) -> &'static str {
+    match status {
+        LifeStatus::Planned | LifeStatus::Walking | LifeStatus::Running => "running",
+        LifeStatus::Done => "done",
+        LifeStatus::Cut => "cut",
+        LifeStatus::Cancelled => "cancelled",
+    }
+}
+
+pub fn save_life(conn: &Connection, row: &LifeRow) -> Sql<()> {
+    conn.execute(
+        "INSERT INTO life_activities (id, world_id, type, variant, planned_ms, status, forced, by_job, started_at, ended_at, gained, kind, item, copy, source, engine, cut_by, requested_at, input)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at, ended_at = excluded.ended_at, gained = excluded.gained, copy = excluded.copy, cut_by = excluded.cut_by, variant = excluded.variant",
+        params![
+            row.id,
+            row.world_id,
+            row.activity,
+            row.variant,
+            row.planned_ms,
+            row.status.as_str(),
+            row.forced as i64,
+            row.by_job,
+            row.started_at,
+            row.ended_at,
+            row.gained,
+            row.kind,
+            row.item,
+            row.copy,
+            row.source,
+            row.engine as i64,
+            row.cut_by,
+            row.requested_at,
+            row.input,
+        ],
+    )?;
+    if row.status == LifeStatus::Planned {
+        return Ok(());
+    }
+    let existing: Option<i64> = conn
+        .query_row("SELECT id FROM activity_log WHERE life_id = ?1", [row.id], |r| r.get(0))
+        .optional()?;
+    let result = row.result.clone().unwrap_or_default();
+    let log_id = match existing {
+        Some(id) => {
+            conn.execute(
+                "UPDATE activity_log SET status = ?2, result = ?3, ended_at = ?4 WHERE id = ?1",
+                params![id, log_status(row.status), row.result.as_deref().map(pack), row.ended_at],
+            )?;
+            id
+        }
+        None => {
+            conn.execute(
+                "INSERT INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, result, status, forced, started_at, ended_at, life_id)
+                 VALUES (?1, ?2, NULL, ?3, ?4, ?5, 'agent', ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                params![
+                    row.world_id,
+                    row.by_job,
+                    row.kind,
+                    row.activity,
+                    row.item,
+                    row.source,
+                    pack(&row.input),
+                    row.result.as_deref().map(pack),
+                    log_status(row.status),
+                    row.forced as i64,
+                    row.begun_at.unwrap_or(row.requested_at),
+                    row.ended_at,
+                    row.id,
+                ],
+            )?;
+            conn.last_insert_rowid()
+        }
+    };
+    index(conn, log_id, row.activity, &row.input, &result)
+}
+
+pub fn next_life_id(conn: &Connection) -> Sql<i64> {
+    conn.query_row("SELECT coalesce(max(id), 0) FROM life_activities", [], |r| r.get(0))
+}
+
+pub fn add_leftover(conn: &Connection, world_id: i64, id: i64, reason: &str) -> Sql<()> {
+    conn.execute(
+        "INSERT INTO leftovers (world_id, activity_id, reason) VALUES (?1, ?2, ?3)",
+        params![world_id, id, reason],
+    )
+    .map(|_| ())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LifeDone {
+    pub id: i64,
+    pub activity: String,
+    pub status: String,
+    pub forced: bool,
+    pub engine: bool,
+    pub ran_ms: i64,
+    pub cut_by: Option<String>,
+    pub by_job: Option<String>,
+    pub reason: Option<String>,
+}
+
+fn done_of(r: &Row) -> Sql<LifeDone> {
+    let started: Option<i64> = r.get(5)?;
+    let ended: Option<i64> = r.get(6)?;
+    Ok(LifeDone {
+        id: r.get(0)?,
+        activity: r.get(1)?,
+        status: r.get(2)?,
+        forced: r.get::<_, i64>(3)? == 1,
+        engine: r.get::<_, i64>(4)? == 1,
+        ran_ms: match (started, ended) {
+            (Some(s), Some(e)) => (e - s).max(0),
+            _ => 0,
+        },
+        cut_by: r.get(7)?,
+        by_job: r.get(8)?,
+        reason: r.get(9)?,
+    })
+}
+
+const DONE_COLUMNS: &str = "l.id, l.type, l.status, l.forced, l.engine, l.started_at, l.ended_at, l.cut_by, l.by_job";
+
+pub fn untold(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {DONE_COLUMNS}, NULL FROM life_activities l WHERE l.world_id = ?1 AND l.noted_at IS NULL AND l.status IN ('done', 'cut', 'cancelled') ORDER BY coalesce(l.ended_at, l.requested_at), l.id"
+    ))?;
+    let rows = stmt.query_map([world_id], done_of)?;
+    rows.collect()
+}
+
+pub fn mark_noted(conn: &Connection, ids: &[i64]) -> Sql<()> {
+    let now = now_ms();
+    for id in ids {
+        conn.execute("UPDATE life_activities SET noted_at = ?2 WHERE id = ?1", params![id, now])?;
+    }
+    Ok(())
+}
+
+pub fn leftovers(conn: &Connection, world_id: i64) -> Sql<Vec<LifeDone>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {DONE_COLUMNS}, o.reason FROM leftovers o JOIN life_activities l ON l.id = o.activity_id WHERE o.world_id = ?1 AND o.told_at IS NULL ORDER BY o.rowid"
+    ))?;
+    let rows = stmt.query_map([world_id], done_of)?;
+    rows.collect()
+}
+
+pub fn tell_leftovers(conn: &Connection, world_id: i64) -> Sql<usize> {
+    conn.execute(
+        "UPDATE leftovers SET told_at = ?2 WHERE world_id = ?1 AND told_at IS NULL",
+        params![world_id, now_ms()],
+    )
+}
+
+pub fn recover(conn: &Connection) -> Sql<usize> {
+    let now = now_ms();
+    let open: Vec<(i64, i64, String, bool, bool)> = {
+        let mut stmt = conn.prepare("SELECT id, world_id, status, forced, engine FROM life_activities WHERE status IN ('planned', 'walking', 'running')")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? == 1, r.get::<_, i64>(4)? == 1))
+        })?;
+        rows.collect::<Sql<_>>()?
+    };
+    for (id, world, status, forced, engine) in &open {
+        let next = if status == "running" { LifeStatus::Cut } else { LifeStatus::Cancelled };
+        conn.execute(
+            "UPDATE life_activities SET status = ?2, ended_at = ?3 WHERE id = ?1",
+            params![id, next.as_str(), now],
+        )?;
+        conn.execute(
+            "UPDATE activity_log SET status = ?2, ended_at = ?3 WHERE life_id = ?1",
+            params![id, log_status(next), now],
+        )?;
+        if !forced && !engine {
+            add_leftover(conn, *world, *id, "closed")?;
+        }
+    }
+    Ok(open.len())
+}
+
+pub fn load_needs(conn: &Connection, world_id: i64) -> Sql<Vec<(String, f64, i64)>> {
+    let mut stmt = conn.prepare("SELECT need, value, updated_at FROM needs WHERE world_id = ?1")?;
+    let rows = stmt.query_map([world_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    rows.collect()
+}
+
+pub fn save_needs(conn: &Connection, world_id: i64, keys: &[&str], values: &[f64], at: i64) -> Sql<()> {
+    for (key, value) in keys.iter().zip(values) {
+        conn.execute(
+            "INSERT INTO needs (world_id, need, value, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(world_id, need) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            params![world_id, key, value, at],
+        )?;
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sort {
+    Newest,
+    Oldest,
+    Longest,
+    Shortest,
+    Relevance,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Filter {
+    pub query: Option<String>,
+    pub from: Option<i64>,
+    pub to: Option<i64>,
+    pub kind: Option<String>,
+    pub names: Vec<String>,
+    pub items: Vec<String>,
+    pub actor: Option<String>,
+    pub source: Option<String>,
+    pub status: Option<String>,
+    pub forced: Option<bool>,
+    pub sort: Sort,
+    pub offset: i64,
+    pub limit: i64,
+}
+
+fn one_of(value: &Option<String>, allowed: &[&str]) -> Result<Option<String>, Code> {
+    match value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(v) if allowed.contains(&v) => Ok(Some(v.to_string())),
+        Some(_) => Err(Code::ActivityBadInput),
+    }
+}
+
+fn time_of(value: &Option<String>) -> Result<Option<i64>, Code> {
+    match value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(v) => parse_iso(v).map(Some).ok_or(Code::ActivityBadInput),
+    }
+}
+
+pub fn match_expr(query: &str) -> Option<String> {
+    let folded = fold(query);
+    let words: Vec<String> = folded
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(|w| format!("\"{w}\"*"))
+        .collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+pub fn filter_of(q: &ActivityQuery, rules: &Rules) -> Result<Filter, Code> {
+    let query = q.query.as_deref().and_then(match_expr);
+    let sort = match q.sort.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        None if query.is_some() => Sort::Relevance,
+        None | Some("newest") => Sort::Newest,
+        Some("oldest") => Sort::Oldest,
+        Some("longest") => Sort::Longest,
+        Some("shortest") => Sort::Shortest,
+        Some("relevance") if query.is_some() => Sort::Relevance,
+        Some(_) => return Err(Code::ActivityBadInput),
+    };
+    let offset = q.offset.unwrap_or(0);
+    let limit = q.limit.unwrap_or(rules.list_limit as i64);
+    if offset < 0 || limit < 1 {
+        return Err(Code::ActivityBadInput);
+    }
+    let clean = |list: &Option<Vec<String>>| -> Vec<String> { list.iter().flatten().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() };
+    Ok(Filter {
+        query,
+        from: time_of(&q.from)?,
+        to: time_of(&q.to)?,
+        kind: one_of(&q.kind, &KINDS)?,
+        names: clean(&q.names),
+        items: clean(&q.items),
+        actor: one_of(&q.actor, &ACTORS)?,
+        source: one_of(&q.source, &SOURCES)?,
+        status: one_of(&q.status, &STATUSES)?,
+        forced: q.forced,
+        sort,
+        offset,
+        limit: limit.min(rules.list_limit_max as i64),
+    })
+}
+
+const RECORD_COLUMNS: &str = "a.id, a.kind, a.name, a.item, a.actor, a.source, a.status, a.forced, a.job_id, a.started_at, a.ended_at, a.input, a.result";
+
+fn cut_text(text: String, chars: usize) -> (String, bool) {
+    if text.chars().count() > chars {
+        (text.chars().take(chars).collect(), true)
+    } else {
+        (text, false)
+    }
+}
+
+fn record_of(r: &Row, preview: Option<usize>) -> Sql<ActivityRecord> {
+    let input: Option<Vec<u8>> = r.get(11)?;
+    let result: Option<Vec<u8>> = r.get(12)?;
+    let input = input.map(|b| unpack(&b)).unwrap_or_default();
+    let result = result.map(|b| unpack(&b));
+    let (input, a) = match preview {
+        Some(n) => cut_text(input, n),
+        None => (input, false),
+    };
+    let (result, b) = match (result, preview) {
+        (Some(text), Some(n)) => {
+            let (t, cut) = cut_text(text, n);
+            (Some(t), cut)
+        }
+        (other, _) => (other, false),
+    };
+    Ok(ActivityRecord {
+        id: r.get(0)?,
+        kind: r.get(1)?,
+        name: r.get(2)?,
+        item: r.get(3)?,
+        actor: r.get(4)?,
+        source: r.get(5)?,
+        status: r.get(6)?,
+        forced: r.get::<_, i64>(7)? == 1,
+        job_id: r.get(8)?,
+        started_at: r.get(9)?,
+        ended_at: r.get(10)?,
+        input,
+        result,
+        shortened: a || b,
+    })
+}
+
+pub const IDLE_ROW: &str = "(a.kind = 'leisure' AND a.source = 'self' AND a.forced = 0)";
+
+fn conditions(world_id: i64, f: &Filter) -> (String, Vec<SqlValue>) {
+    let mut sql = String::from(" WHERE a.world_id = ?");
+    let mut args: Vec<SqlValue> = vec![SqlValue::Integer(world_id)];
+    let mut add = |clause: &str, values: Vec<SqlValue>| {
+        sql.push_str(" AND ");
+        sql.push_str(clause);
+        args.extend(values);
+    };
+    if let Some(q) = &f.query {
+        add("activity_fts MATCH ?", vec![SqlValue::Text(q.clone())]);
+    }
+    if let Some(from) = f.from {
+        add("a.started_at >= ?", vec![SqlValue::Integer(from)]);
+    }
+    if let Some(to) = f.to {
+        add("a.started_at <= ?", vec![SqlValue::Integer(to)]);
+    }
+    if let Some(kind) = &f.kind {
+        add("a.kind = ?", vec![SqlValue::Text(kind.clone())]);
+    }
+    for (column, list) in [("a.name", &f.names), ("a.item", &f.items)] {
+        if !list.is_empty() {
+            let marks = vec!["?"; list.len()].join(", ");
+            add(&format!("{column} IN ({marks})"), list.iter().map(|v| SqlValue::Text(v.clone())).collect());
+        }
+    }
+    if let Some(actor) = &f.actor {
+        add("a.actor = ?", vec![SqlValue::Text(actor.clone())]);
+    }
+    if let Some(source) = &f.source {
+        add("a.source = ?", vec![SqlValue::Text(source.clone())]);
+    }
+    if let Some(status) = &f.status {
+        add("a.status = ?", vec![SqlValue::Text(status.clone())]);
+    }
+    if let Some(forced) = f.forced {
+        add("a.forced = ?", vec![SqlValue::Integer(forced as i64)]);
+    }
+    (sql, args)
+}
+
+pub fn page(conn: &Connection, world_id: i64, f: &Filter, preview: usize) -> Sql<ActivityPage> {
+    let from = if f.query.is_some() {
+        " FROM activity_log a JOIN activity_fts ON activity_fts.rowid = a.id"
+    } else {
+        " FROM activity_log a"
+    };
+    let (mut where_sql, args) = conditions(world_id, f);
+    let hides = f.kind.is_none() && f.source.is_none();
+    let hidden_idle: i64 = if hides {
+        conn.query_row(
+            &format!("SELECT count(*){from}{where_sql} AND {IDLE_ROW}"),
+            params_from_iter(args.iter()),
+            |r| r.get(0),
+        )?
+    } else {
+        0
+    };
+    if hides {
+        where_sql.push_str(&format!(" AND NOT {IDLE_ROW}"));
+    }
+    let total: i64 = conn.query_row(&format!("SELECT count(*){from}{where_sql}"), params_from_iter(args.iter()), |r| r.get(0))?;
+    let order = match f.sort {
+        Sort::Newest => "a.started_at DESC, a.id DESC".to_string(),
+        Sort::Oldest => "a.started_at ASC, a.id ASC".to_string(),
+        Sort::Longest => format!("(coalesce(a.ended_at, {}) - a.started_at) DESC, a.id DESC", now_ms()),
+        Sort::Shortest => format!("(coalesce(a.ended_at, {}) - a.started_at) ASC, a.id ASC", now_ms()),
+        Sort::Relevance => "bm25(activity_fts) ASC, a.started_at DESC, a.id DESC".to_string(),
+    };
+    let mut all = args;
+    all.push(SqlValue::Integer(f.limit));
+    all.push(SqlValue::Integer(f.offset));
+    let mut stmt = conn.prepare(&format!("SELECT {RECORD_COLUMNS}{from}{where_sql} ORDER BY {order} LIMIT ? OFFSET ?"))?;
+    let records: Vec<ActivityRecord> = stmt
+        .query_map(params_from_iter(all.iter()), |r| record_of(r, Some(preview)))?
+        .collect::<Sql<_>>()?;
+    let next = f.offset + records.len() as i64;
+    Ok(ActivityPage {
+        total,
+        offset: f.offset,
+        next_offset: (next < total).then_some(next),
+        hidden_idle,
+        records,
+    })
+}
+
+pub fn record(conn: &Connection, world_id: i64, id: i64) -> Sql<Option<ActivityRecord>> {
+    conn.query_row(
+        &format!("SELECT {RECORD_COLUMNS} FROM activity_log a WHERE a.world_id = ?1 AND a.id = ?2"),
+        params![world_id, id],
+        |r| record_of(r, None),
+    )
+    .optional()
+}
+
+pub fn delete_all(conn: &Connection, world_id: i64) -> Sql<i64> {
+    conn.execute(
+        "DELETE FROM activity_fts WHERE rowid IN (SELECT id FROM activity_log WHERE world_id = ?1)",
+        [world_id],
+    )?;
+    Ok(conn.execute("DELETE FROM activity_log WHERE world_id = ?1", [world_id])? as i64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turkish_letters_fold_so_either_spelling_finds_the_other() {
+        assert_eq!(fold("Işık İÇİN Şarkı Ğ Çay Öğle Üzüm"), "isik icin sarki g cay ogle uzum");
+        assert_eq!(fold("ılık"), fold("ILIK"));
+        assert_eq!(fold("istasyon"), fold("İSTASYON"));
+        assert_eq!(match_expr("Kitap, OKU!"), Some("\"kitap\"* \"oku\"*".to_string()));
+        assert_eq!(match_expr(" ,. "), None);
+    }
+}

@@ -8,7 +8,13 @@ use crate::text::{for_agent, Code};
 
 pub type Part = fn(&App, &JobRow) -> Option<String>;
 
-pub const PARTS: &[Part] = &[summaries];
+pub const PARTS: &[Part] = &[life, summaries];
+
+fn life(app: &App, job: &JobRow) -> Option<String> {
+    let lines = app.life_note(job.world_id, &job.id, job.kind);
+    let all: Vec<String> = lines.en.iter().zip(lines.tr.iter()).map(|(en, tr)| format!("{en} / {tr}")).collect();
+    (!all.is_empty()).then(|| all.join("\n"))
+}
 
 fn summaries(app: &App, job: &JobRow) -> Option<String> {
     let found = crate::messages::other_summaries(&app.db(), job.world_id, job.conversation_id, app.rules.note_summaries).ok()?;
