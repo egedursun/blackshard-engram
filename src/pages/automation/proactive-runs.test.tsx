@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { ProactiveRun } from "@/lib/api";
 import { fire, fixture, inLanguages, installBackend } from "@/test/backend";
-import { merge, PEOPLE_PAGE, ProactiveRuns, stepsOf } from "./proactive-runs";
+import { onPage, PEOPLE_PAGE, ProactiveRuns, RUNS_PAGE, stepsOf } from "./proactive-runs";
 
 const user = userEvent.setup({ delay: null });
 const L = () => t.automation.proactive.runs;
-const P = () => t.automation.proactive;
 
 function crowded(n: number): ProactiveRun {
   return {
@@ -68,42 +67,40 @@ describe("wake-ups", () => {
   test("steps map to the chat trace and updates replace the same wake-up", () => {
     const run = fixture("proactive_runs").items[0] as ProactiveRun;
     expect(stepsOf(run.checks[0]).map((b) => b.type)).toEqual(["note", "tool"]);
-    expect(merge([run], { ...run, status: "silent" })).toHaveLength(1);
-    expect(merge([run], { ...run, id: "other" })[0].id).toBe("other");
+    expect(onPage([run], { ...run, status: "silent" }, true)).toEqual({ list: [{ ...run, status: "silent" }], added: false });
+    expect(onPage([run], { ...run, id: "other" }, true).list[0].id).toBe("other");
+    expect(onPage([run], { ...run, id: "other" }, false)).toEqual({ list: [run], added: true });
   });
 
   test(
-    "a wake-up that checked 25 people shows them a page at a time in the backend's order, then folds back",
+    "a wake-up that checked 25 people shows them on numbered pages in the backend's order",
     inLanguages(async () => {
       installBackend({ proactive_runs: { items: [crowded(25)], total: 1, nextOffset: null } });
       render(<ProactiveRuns />);
       const section = await screen.findByRole("region", { name: L().title });
       await within(section).findByText("Kişi 1");
       expect(shownPeople(section)).toEqual(people(1, PEOPLE_PAGE));
-      expect(within(section).queryByRole("button", { name: P().showLess })).toBeNull();
-      for (let page = 2; PEOPLE_PAGE * (page - 1) < 25; page++) {
-        const next = Math.min(PEOPLE_PAGE, 25 - PEOPLE_PAGE * (page - 1));
-        const more = within(section).getByRole("button", { name: P().showMore(next) });
-        expect(more).toHaveAttribute("aria-expanded", "false");
-        await user.click(more);
-        expect(shownPeople(section)).toEqual(people(1, Math.min(25, PEOPLE_PAGE * page)));
-      }
-      const less = within(section).getByRole("button", { name: P().showLess });
-      expect(less).toHaveAttribute("aria-expanded", "true");
-      await user.click(less);
-      expect(shownPeople(section)).toEqual(people(1, PEOPLE_PAGE));
-      expect(within(section).getByRole("button", { name: P().showMore(PEOPLE_PAGE) })).toBeInTheDocument();
+      const pages = within(section).getByRole("navigation", { name: t.ui.pagination.label });
+      expect(within(pages).getByRole("button", { name: t.ui.pagination.previous })).toBeDisabled();
+      await user.click(within(pages).getByRole("button", { name: "2" }));
+      expect(shownPeople(section)).toEqual(people(PEOPLE_PAGE + 1, PEOPLE_PAGE * 2));
+      const last = Math.ceil(25 / PEOPLE_PAGE);
+      await user.click(within(pages).getByRole("button", { name: String(last) }));
+      expect(shownPeople(section)).toEqual(people(PEOPLE_PAGE * (last - 1) + 1, 25));
+      expect(within(pages).getByRole("button", { name: t.ui.pagination.next })).toBeDisabled();
+      await user.click(within(pages).getByRole("button", { name: t.ui.pagination.previous }));
+      expect(shownPeople(section)).toEqual(people(PEOPLE_PAGE * (last - 2) + 1, PEOPLE_PAGE * (last - 1)));
       cleanup();
     }),
   );
 
-  test("a wake-up with only a few people shows them all with no paging button", async () => {
+  test("a wake-up with only a few people shows them all with no pages", async () => {
     installBackend({ proactive_runs: { items: [crowded(PEOPLE_PAGE)], total: 1, nextOffset: null } });
     render(<ProactiveRuns />);
     const section = await screen.findByRole("region", { name: L().title });
     await within(section).findByText(`Kişi ${PEOPLE_PAGE}`);
     expect(shownPeople(section)).toEqual(people(1, PEOPLE_PAGE));
-    expect(within(section).queryByRole("button", { name: /Kişi|kişi|more|less|göster/ })).toBeNull();
+    expect(within(section).queryByRole("navigation")).toBeNull();
   });
 
   test("each wake-up pages its own people", async () => {
@@ -111,11 +108,53 @@ describe("wake-ups", () => {
     render(<ProactiveRuns />);
     const section = await screen.findByRole("region", { name: L().title });
     await within(section).findByText("Kişi 101");
-    const [first, second] = within(section).getAllByRole("button", { name: /kişi daha göster/ });
-    expect(first).toHaveAccessibleName(P().showMore(Math.min(PEOPLE_PAGE, 9 - PEOPLE_PAGE)));
-    expect(second).toHaveAccessibleName(P().showMore(Math.min(PEOPLE_PAGE, 8 - PEOPLE_PAGE)));
-    await user.click(second);
-    expect(within(section).getByText(`Kişi ${100 + Math.min(8, PEOPLE_PAGE * 2)}`)).toBeInTheDocument();
+    const [, second] = within(section).getAllByRole("navigation", { name: t.ui.pagination.label });
+    await user.click(within(second).getByRole("button", { name: "2" }));
+    expect(within(section).getByText(`Kişi ${101 + PEOPLE_PAGE}`)).toBeInTheDocument();
+    expect(within(section).getByText("Kişi 1")).toBeInTheDocument();
     expect(within(section).queryByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeNull();
+  });
+
+  test(
+    "a hundred wake-ups come a numbered page at a time and never pile up",
+    inLanguages(async () => {
+      const all = Array.from({ length: 100 }, (_, i) => ({ ...crowded(1), id: `r${i}`.padEnd(32, "0"), checks: [{ ...crowded(1).checks[0], person: `Uyanış ${i + 1}` }] }));
+      const asked: number[] = [];
+      installBackend({
+        proactive_runs: (args: { offset: number; limit: number }) => {
+          asked.push(args.offset);
+          return { items: all.slice(args.offset, args.offset + args.limit), total: all.length, nextOffset: args.offset + args.limit < all.length ? args.offset + args.limit : null };
+        },
+      });
+      render(<ProactiveRuns />);
+      const section = await screen.findByRole("region", { name: L().title });
+      await within(section).findByText("Uyanış 1");
+      const shown = () => within(section).queryAllByText(/^Uyanış \d+$/).map((el) => el.textContent);
+      expect(shown()).toEqual(Array.from({ length: RUNS_PAGE }, (_, i) => `Uyanış ${i + 1}`));
+      const pages = within(section).getByRole("navigation", { name: t.ui.pagination.label });
+      const lastPage = Math.ceil(100 / RUNS_PAGE);
+      expect(within(pages).getByRole("button", { name: String(lastPage) })).toBeInTheDocument();
+      await user.click(within(pages).getByRole("button", { name: t.ui.pagination.next }));
+      expect(await within(section).findByText(`Uyanış ${RUNS_PAGE + 1}`)).toBeInTheDocument();
+      expect(shown()).toEqual(Array.from({ length: RUNS_PAGE }, (_, i) => `Uyanış ${RUNS_PAGE + i + 1}`));
+      await user.click(within(pages).getByRole("button", { name: String(lastPage) }));
+      expect(await within(section).findByText("Uyanış 100")).toBeInTheDocument();
+      expect(shown()).toHaveLength(RUNS_PAGE);
+      expect(asked).toEqual([0, RUNS_PAGE, (lastPage - 1) * RUNS_PAGE]);
+      cleanup();
+    }),
+  );
+
+  test("a new wake-up appears on the first page without growing it, and only counts on later pages", async () => {
+    const all = Array.from({ length: RUNS_PAGE * 2 }, (_, i) => ({ ...crowded(1), id: `r${i}`.padEnd(32, "0"), startedAt: Date.now() - (i + 1) * 60_000, checks: [{ ...crowded(1).checks[0], person: `Uyanış ${i + 1}` }] }));
+    installBackend({ proactive_runs: (args: { offset: number; limit: number }) => ({ items: all.slice(args.offset, args.offset + args.limit), total: all.length, nextOffset: null }) });
+    render(<ProactiveRuns />);
+    const section = await screen.findByRole("region", { name: L().title });
+    await within(section).findByText("Uyanış 1");
+    await fire("proactive://run", { ...crowded(1), id: "new".padEnd(32, "0"), status: "running", checks: [{ ...crowded(1).checks[0], person: "Yeni" }] });
+    expect(await within(section).findByText("Yeni")).toBeInTheDocument();
+    expect(within(section).queryAllByText(/^(Uyanış \d+|Yeni)$/)).toHaveLength(RUNS_PAGE);
+    const pages = within(section).getByRole("navigation", { name: t.ui.pagination.label });
+    expect(within(pages).getByRole("button", { name: "3" })).toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -73,4 +74,11 @@ export function Pagination({
       </button>
     </nav>
   );
+}
+
+export function usePaged<T>(items: T[], size: number) {
+  const [wanted, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.min(wanted, pageCount);
+  return { visible: items.slice((page - 1) * size, page * size), page, pageCount, setPage };
 }

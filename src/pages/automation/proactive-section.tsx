@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/typography";
 import { Advanced } from "./inner-states";
-import { PEOPLE_PAGE, ProactiveRuns } from "./proactive-runs";
+import { COMPACT, PEOPLE_PAGE, ProactiveRuns } from "./proactive-runs";
 import { EmptyState } from "./panel";
 import { LoadError, PanelError } from "@/components/ui/load-error";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/ui/avatar";
-import { ShowMore, useShowMore } from "@/components/ui/show-more";
+import { Pagination, usePaged } from "@/components/ui/pagination";
 
 const UNITS: ProactiveUnit[] = ["minute", "hour", "day", "week", "month"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -74,7 +74,7 @@ function Row({ label, hint, children, error, extra }: { label: string; hint?: st
 
 function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
   const L = t.automation.proactive;
-  const paged = useShowMore(reasons, PEOPLE_PAGE);
+  const paged = usePaged(reasons, PEOPLE_PAGE);
   return (
     <section aria-label={L.reasonsTitle} className="border-t border-border/50 pt-4 pb-5">
       <div className="mb-3">
@@ -95,7 +95,7 @@ function Reasons({ reasons }: { reasons: ProactiveView["lastReasons"] }) {
           );
         })}
       </ul>
-      <ShowMore paged={paged} more={L.showMore} less={L.showLess} className="mt-2" />
+      <Pagination page={paged.page} pageCount={paged.pageCount} onPageChange={paged.setPage} className={cn("mt-2", COMPACT)} />
     </section>
   );
 }
