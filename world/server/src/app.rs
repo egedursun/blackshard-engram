@@ -98,6 +98,8 @@ pub struct App {
     pub memory: crate::memory::Memory,
     pub wakes: crate::wake::Wakes,
     admin: String,
+    reloaded: Mutex<Option<Instant>>,
+    tls: AtomicBool,
 }
 
 impl App {
@@ -166,6 +168,8 @@ impl App {
             memory: crate::memory::Memory::default(),
             wakes: crate::wake::Wakes::default(),
             admin,
+            reloaded: Mutex::new(None),
+            tls: AtomicBool::new(false),
         }))
     }
 
@@ -221,15 +225,83 @@ impl App {
         }
     }
 
-    pub fn connection_for_token(&self, token: &str) -> Option<i64> {
+    pub fn connection_for_token(self: &Arc<Self>, token: &str) -> Option<i64> {
         let presented = digest(token);
-        let mut found = None;
-        for link in lock(&self.links).values() {
-            if same(&presented, &link.token_hash) {
-                found = Some(link.id);
+        let find = |app: &App| {
+            let mut found = None;
+            for link in lock(&app.links).values() {
+                if same(&presented, &link.token_hash) {
+                    found = Some(link.id);
+                }
+            }
+            found
+        };
+        find(self).or_else(|| {
+            self.reload_links();
+            find(self)
+        })
+    }
+
+    pub fn reload_links(self: &Arc<Self>) -> bool {
+        {
+            let mut last = lock(&self.reloaded);
+            let gap = Duration::from_millis(self.rules.links_reload_ms);
+            if last.is_some_and(|t| t.elapsed() < gap) {
+                return false;
+            }
+            *last = Some(Instant::now());
+        }
+        let Ok(stored) = store::connections(&self.db()) else { return false };
+        let mut added = Vec::new();
+        let mut changed = Vec::new();
+        {
+            let mut links = lock(&self.links);
+            links.retain(|id, _| stored.iter().any(|c| c.id == *id));
+            for c in stored {
+                match links.get_mut(&c.id) {
+                    Some(link) => {
+                        if link.token_hash != c.token_hash {
+                            link.linked = false;
+                            link.warning = None;
+                        }
+                        if (link.name.as_str(), link.base_url.as_str(), link.token_hash.as_str()) != (c.name.as_str(), c.base_url.as_str(), c.token_hash.as_str()) {
+                            changed.push(c.id);
+                        }
+                        link.name = c.name;
+                        link.base_url = c.base_url;
+                        link.token_hash = c.token_hash;
+                    }
+                    None => {
+                        added.push(c.id);
+                        links.insert(
+                            c.id,
+                            Link {
+                                id: c.id,
+                                name: c.name,
+                                base_url: c.base_url,
+                                token_hash: c.token_hash,
+                                alive: true,
+                                last_answer: Instant::now(),
+                                linked: false,
+                                warning: None,
+                            },
+                        );
+                    }
+                }
             }
         }
-        found
+        if self.watching.load(Ordering::SeqCst) {
+            for id in &added {
+                crate::liveness::watch(Arc::clone(self), *id);
+            }
+        }
+        for id in &changed {
+            self.broadcast_connection(*id);
+        }
+        if !added.is_empty() || !changed.is_empty() {
+            self.note("connections_reloaded", &[("added", Field::Num(added.len() as i64)), ("changed", Field::Num(changed.len() as i64))]);
+        }
+        true
     }
 
     pub fn start_watching(self: &Arc<Self>) {
@@ -242,7 +314,26 @@ impl App {
     }
 
     pub fn set_origins(&self, port: u16) {
-        *lock(&self.origins) = origins_for(port, self.rules.dev_screen_port, cfg!(debug_assertions));
+        self.set_origins_on(port, false);
+    }
+
+    pub fn set_origins_on(&self, port: u16, tls: bool) {
+        let mut all = origins_for(port, self.rules.dev_screen_port, cfg!(debug_assertions));
+        if tls {
+            all = all.into_iter().map(|o| o.replacen("http://", "https://", 1)).collect();
+        }
+        self.tls.store(tls, Ordering::SeqCst);
+        *lock(&self.origins) = all;
+    }
+
+    pub fn origin_fits(&self, origin: Option<&str>, host: Option<&str>) -> bool {
+        if self.origin_allowed(origin) {
+            return true;
+        }
+        match (origin, host) {
+            (Some(origin), Some(host)) if self.tls.load(Ordering::SeqCst) => origin.trim_end_matches('/') == format!("https://{host}"),
+            _ => false,
+        }
     }
 
     pub fn origin_allowed(&self, origin: Option<&str>) -> bool {

@@ -221,7 +221,8 @@ pub fn admin_secret(data_dir: &std::path::Path) -> std::io::Result<String> {
 
 async fn admin_only(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let origin = request.headers().get(ORIGIN).and_then(|v| v.to_str().ok());
-    if origin.is_none() || !app.origin_allowed(origin) {
+    let host = request.headers().get(axum::http::header::HOST).and_then(|v| v.to_str().ok());
+    if origin.is_none() || !app.origin_fits(origin, host) {
         return refuse(SetupCode::OriginMissing);
     }
     let presented = request.headers().get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("");

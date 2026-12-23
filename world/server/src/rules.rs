@@ -115,6 +115,10 @@ pub struct Rules {
     pub wake_backoff_ms: u64,
     pub wake_pace_permille: u64,
     pub helper_title_chars: usize,
+    pub links_reload_ms: u64,
+    pub cli_probe_ms: u64,
+    pub tls_handshake_ms: u64,
+    pub tls_backlog: usize,
 }
 
 pub const RULES: Rules = Rules {
@@ -233,6 +237,10 @@ pub const RULES: Rules = Rules {
     wake_backoff_ms: 30 * 60 * 1000,
     wake_pace_permille: 1000,
     helper_title_chars: 120,
+    links_reload_ms: 1_000,
+    cli_probe_ms: 1_000,
+    tls_handshake_ms: 10_000,
+    tls_backlog: 64,
 };
 
 pub const NEED_DECAY_MS: [(&str, u64); 7] = [

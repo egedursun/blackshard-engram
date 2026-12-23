@@ -4,6 +4,7 @@ pub mod app;
 pub mod blackshard;
 pub mod body;
 pub mod chat;
+pub mod cli;
 pub mod continuity;
 pub mod conversations;
 pub mod db;
