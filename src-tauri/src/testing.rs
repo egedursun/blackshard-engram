@@ -161,10 +161,8 @@ impl TestApp {
     pub fn root(&self) -> &Path {
         self.dir.path()
     }
-}
 
-impl Drop for TestApp {
-    fn drop(&mut self) {
+    fn shut(&self) -> Option<std::sync::Weak<UserData>> {
         let held = self.state().runtime(&self.profile).map(|r| Arc::downgrade(&r.data));
         crate::serve::stop_test_servers(&self.profile);
         let state = self.state();
@@ -176,7 +174,22 @@ impl Drop for TestApp {
         state.tools.detach_test();
         let _ = state.sign_out();
         state.release_files();
-        if let Some(held) = held {
+        held
+    }
+
+    pub async fn close(&self) {
+        let Some(held) = self.shut() else { return };
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while held.strong_count() > 0 && std::time::Instant::now() < deadline {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert_eq!(held.strong_count(), 0, "the profile's data is still held after it closed: a task or a value outlives the test and would keep its files open on Windows");
+    }
+}
+
+impl Drop for TestApp {
+    fn drop(&mut self) {
+        if let Some(held) = self.shut() {
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
             while held.strong_count() > 0 && std::time::Instant::now() < deadline {
                 std::thread::sleep(std::time::Duration::from_millis(50));

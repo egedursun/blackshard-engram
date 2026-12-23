@@ -1071,6 +1071,8 @@ mod integration {
         assert_eq!(start["job"]["source"], "api");
         let end = until("the tool end arrives", || universe.called(TOOL_END).into_iter().find(|e| e["tool"]["call_id"] == start["tool"]["call_id"])).await;
         assert_eq!(end["tool"]["status"], "done");
+        drop(data);
+        s.t.close().await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
