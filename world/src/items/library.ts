@@ -261,7 +261,6 @@ function lightTable(s: Size): THREE.Group {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) put(g, G.bev(0.05, H - 0.06, 0.05), shade, [sx * (W / 2 - 0.045), (H - 0.06) / 2, sz * (D / 2 - 0.045)], { name: "table.leg" });
   put(g, G.bev(W, 0.07, D), shell, [0, H - 0.035, 0], { name: "table.frame" });
-  put(g, G.box(W - 0.13, 0.008, D - 0.13), M.trim(), [0, H - 0.001, 0], { name: "table.bezel" });
   put(g, G.box(W - 0.14, 0.012, D - 0.14), P.lightbox(), [0, H + 0.001, 0], { name: "table.lightbox" });
   put(g, G.box(W - 0.06, 0.006, 0.006), M.glow(), [0, H - 0.045, D / 2 + 0.0], { name: "glow.edge" });
   put(g, G.bev(W - 0.12, 0.022, D - 0.12), shade, [0, 0.22, 0], { name: "table.shelf" });
@@ -509,16 +508,15 @@ function editingDesk(s: Size): THREE.Group {
   }
   const deck = group(g, [0.05, top, 0.08], 0, "editing.console");
   put(deck, G.bev(0.66, 0.05, 0.24), M.panel(), [0, 0.025, 0], { name: "console.body" });
-  put(deck, G.box(0.64, 0.004, 0.22), M.dark(), [0, 0.0505, 0], { name: "console.face" });
-  put(deck, G.box(0.3, 0.003, 0.022), P.screen(), [-0.145, 0.0535, -0.095], { name: "screen.mixer" });
+  put(deck, G.box(0.3, 0.003, 0.022), P.screen(), [-0.145, 0.0515, -0.095], { name: "screen.mixer" });
   const faders: Xf[] = [];
-  for (let k = 0; k < 6; k++) faders.push({ p: [-0.27 + k * 0.05, 0.061, -0.03 + ((k * 37) % 5) * 0.012] });
+  for (let k = 0; k < 6; k++) faders.push({ p: [-0.27 + k * 0.05, 0.058, -0.03 + ((k * 37) % 5) * 0.012] });
   inst(deck, G.bev(0.024, 0.016, 0.032, 0.004), M.chrome(), faders, "console.fader");
   const slots: Xf[] = [];
-  for (let k = 0; k < 6; k++) slots.push({ p: [-0.27 + k * 0.05, 0.0535, 0], s: [0.006, 0.002, 0.16] });
+  for (let k = 0; k < 6; k++) slots.push({ p: [-0.27 + k * 0.05, 0.051, 0], s: [0.006, 0.002, 0.16] });
   inst(deck, G.box(1, 1, 1), M.ink(), slots, "console.slot");
   const keys: Xf[] = [];
-  for (let k = 0; k < 4; k++) keys.push({ p: [0.06 + k * 0.035, 0.057, 0.08] });
+  for (let k = 0; k < 4; k++) keys.push({ p: [0.06 + k * 0.035, 0.055, 0.08] });
   inst(deck, G.bev(0.026, 0.01, 0.026, 0.003), M.glow(C.glowSoft), keys, "glow.keys");
   put(deck, G.cyl(0.075, 0.078, 0.035, 32), M.ink(), [0.2, 0.068, -0.02], { name: "console.jog" });
   put(deck, G.torus(0.078, 0.004, 32), M.glow(), [0.2, 0.087, -0.02], { rot: [Math.PI / 2, 0, 0], name: "glow.jog" });
