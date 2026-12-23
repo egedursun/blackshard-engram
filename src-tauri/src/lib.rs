@@ -434,6 +434,7 @@ pub fn run() {
             commands::automation::proactive_get,
             commands::automation::proactive_conversations,
             commands::automation::proactive_runs,
+            commands::automation::proactive_run_cards,
             commands::automation::proactive_save,
             commands::automation::proactive_run,
             commands::automation::proactive_inner_add,

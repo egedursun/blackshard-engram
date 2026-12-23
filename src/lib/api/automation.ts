@@ -385,5 +385,20 @@ export const automationApi = {
   onProactiveChanged: (handler: () => void) => subscribe<null>("proactive://changed", handler),
   proactiveConversations: (offset: number, limit: number) => call<ProactiveConversationPage>("proactive_conversations", { offset, limit }),
   proactiveRuns: (offset: number, limit: number) => call<ProactiveRunPage>("proactive_runs", { offset, limit }),
+  proactiveRunCards: (offset: number, limit: number) => call<ProactiveRunPage>("proactive_run_cards", { offset, limit }),
   onProactiveRun: (handler: (run: ProactiveRun) => void) => subscribe<ProactiveRun>("proactive://run", handler),
 };
+
+export function cardPage(runs: ProactiveRun[], offset: number, limit: number): ProactiveRunPage {
+  const items: ProactiveRun[] = [];
+  let total = 0;
+  for (const run of runs) {
+    const start = total;
+    total += Math.max(1, run.checks.length);
+    const from = Math.max(offset, start);
+    const to = Math.min(offset + limit, total);
+    if (from < to) items.push({ ...run, checks: run.checks.slice(from - start, to - start) });
+  }
+  const shown = Math.min(offset + limit, total);
+  return { items, total, nextOffset: shown < total ? shown : null };
+}

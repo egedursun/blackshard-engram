@@ -199,6 +199,30 @@ pub fn runs(data: &UserData, offset: usize, limit: usize) -> AppResult<RunPage> 
     Ok(RunPage { items, total, next_offset: (shown < total).then_some(shown) })
 }
 
+pub fn run_cards(data: &UserData, offset: usize, limit: usize) -> AppResult<RunPage> {
+    let conn = data.conn()?;
+    let limit = limit.clamp(1, crate::rules::LOCAL.resource_page as usize);
+    let mut stmt = conn.prepare("SELECT id, started_at, finished_at, status, error, checks FROM agent_proactive_runs ORDER BY started_at DESC, id DESC")?;
+    let all: Vec<RunView> = stmt
+        .query_map([], |r| {
+            let raw: String = r.get(5)?;
+            Ok(RunView { id: r.get(0)?, started_at: r.get(1)?, finished_at: r.get(2)?, status: r.get(3)?, error: r.get(4)?, checks: serde_json::from_str(&raw).unwrap_or_default() })
+        })?
+        .collect::<Result<_, _>>()?;
+    let (end, mut total, mut items) = (offset.saturating_add(limit), 0usize, Vec::new());
+    for run in all {
+        let start = total;
+        total += run.checks.len().max(1);
+        let (from, to) = (offset.max(start), end.min(total));
+        if from < to {
+            let checks = if run.checks.is_empty() { Vec::new() } else { run.checks[from - start..to - start].to_vec() };
+            items.push(RunView { checks, ..run });
+        }
+    }
+    let shown = end.min(total);
+    Ok(RunPage { items, total, next_offset: (shown < total).then_some(shown) })
+}
+
 struct Recorder {
     run: std::sync::Mutex<RunView>,
     emitted: std::sync::Mutex<std::time::Instant>,
@@ -917,6 +941,27 @@ async fn check_inner<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wake_up_cards_page_as_one_list_across_wake_ups_and_a_wake_up_with_no_one_is_one_card() {
+        let data = crate::testing::temp_data("proactive-cards");
+        let check = |n: usize| Check { person: Some(format!("Kişi {n}")), ..Check::default() };
+        let run = |id: &str, at: i64, people: std::ops::Range<usize>| RunView { id: id.into(), started_at: at, finished_at: Some(at), status: "silent".into(), error: None, checks: people.map(check).collect() };
+        save_run(&data, &run("c", 1, 8..12));
+        save_run(&data, &run("b", 2, 0..0));
+        save_run(&data, &run("a", 3, 1..8));
+        let names = |page: &RunPage| page.items.iter().map(|r| (r.id.clone(), r.checks.iter().filter_map(|c| c.person.clone()).collect::<Vec<_>>())).collect::<Vec<_>>();
+        let first = run_cards(&data, 0, 5).unwrap();
+        assert_eq!(first.total, 12);
+        assert_eq!(names(&first), vec![("a".into(), (1..6).map(|n| format!("Kişi {n}")).collect())]);
+        assert_eq!(first.next_offset, Some(5));
+        let second = run_cards(&data, 5, 5).unwrap();
+        assert_eq!(names(&second), vec![("a".into(), vec!["Kişi 6".into(), "Kişi 7".into()]), ("b".into(), vec![]), ("c".into(), vec!["Kişi 8".into(), "Kişi 9".into()])]);
+        let last = run_cards(&data, 10, 5).unwrap();
+        assert_eq!(names(&last), vec![("c".into(), vec!["Kişi 10".into(), "Kişi 11".into()])]);
+        assert_eq!(last.next_offset, None);
+        assert!(run_cards(&data, 50, 5).unwrap().items.is_empty());
+    }
 
     #[test]
     fn a_tool_call_written_as_text_is_never_sent_as_a_message() {

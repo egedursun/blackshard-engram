@@ -18,6 +18,7 @@ import { NOT_POST, postPreview } from "./preview-post";
 import { NOT_STYLE, previewStyleProgress, stylePreview } from "./preview-style";
 import { APP_VERSION } from "@/lib/version";
 import { LOCAL_RULES } from "@/lib/rules.generated";
+import { cardPage } from "@/lib/api/automation";
 import type { OfferState, OfferView, AgentMemoryRecord, AgentTask, AgentTrigger, ChatQuestion, DataStats, HelperView, InnerDraft, NotificationSettings, PermissionRule, ProactiveCheck, ProactiveRun, ProactiveSettings, ProactiveView, QuestionAnswer, ShellJob, TriggerRun, ApiConnection, ApiModel, Artifact, BodyClone, ArtifactVersion, ComputerSettings, ToolApproval, ApiProviderInfo, ChatMessage, EngraveCard, EngraveStatus, ServeConfig, ServeKey, ServeKeyLimits, ServeStatus, SpecterReason, ToolServer, ToolServerInput, ToolTestResult, Experience, ExperienceSegment, ExperienceSpeaker, Person, ChatSession, ChatSettings, FaceClone, ProfilePhoto, AnswerDto, ExtractedFile, FormatGroup, MemoryDto, ModelStatus, Photo, Profile, VoiceClone, VoiceSample, WritingDto, WritingInput } from "@/lib/api";
 import { ALL_QUESTIONS } from "@/lib/questions";
 import { compareMemories, parseWhen, resolveWhen } from "@/lib/memory-when";
@@ -1765,6 +1766,8 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       const limit = Number(args?.limit ?? 10);
       return { items: previewRuns.slice(offset, offset + limit), total: previewRuns.length, nextOffset: offset + limit < previewRuns.length ? offset + limit : null };
     }
+    case "proactive_run_cards":
+      return cardPage(previewRuns, Number(args?.offset ?? 0), Number(args?.limit ?? 10));
     case "proactive_conversations": {
       const offset = Number(args?.offset ?? 0);
       const limit = Number(args?.limit ?? 30);
