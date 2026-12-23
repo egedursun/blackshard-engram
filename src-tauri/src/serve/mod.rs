@@ -927,20 +927,37 @@ S(('127.0.0.1', port), H).serve_forever()
         struct Served {
             base: String,
             http: reqwest::Client,
+            cancel: CancellationToken,
+            held: std::sync::Weak<crate::user_data::UserData>,
+            baseline: usize,
             _app: tauri::App<tauri::test::MockRuntime>,
             _profile: testkit::Profile,
         }
 
+        impl Drop for Served {
+            fn drop(&mut self) {
+                self.cancel.cancel();
+                let deadline = std::time::Instant::now() + Duration::from_secs(10);
+                while self.held.strong_count() > self.baseline && std::time::Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+        }
+
         async fn serve(p: testkit::Profile, config: Config) -> Served {
             let app = p.app();
-            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: CancellationToken::new(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, sessions: Arc::default() };
+            let cancel = CancellationToken::new();
+            let ctx = Ctx { app: app.handle().clone(), owner: p.id.clone(), stats: Arc::default(), cancel: cancel.clone(), slots: slots::Slots::standard(), limiter: Arc::default(), port: 7911, sessions: Arc::default() };
             let router = routes(Router::new(), config, ctx);
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());
+            let stop = cancel.clone();
             tokio::spawn(async move {
-                let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
+                let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async move { stop.cancelled().await }).await;
             });
-            Served { base, http: reqwest::Client::new(), _app: app, _profile: p }
+            let held = Arc::downgrade(&p.data);
+            let baseline = Arc::strong_count(&p.data);
+            Served { base, http: reqwest::Client::new(), cancel, held, baseline, _app: app, _profile: p }
         }
 
         fn key(p: &testkit::Profile, limits: KeyLimits) -> String {
