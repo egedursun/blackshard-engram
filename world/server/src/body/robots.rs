@@ -212,7 +212,7 @@ impl Stage {
         };
         let start = arrive.max(self.docks[d].free_at);
         let swap = self.docks[d].occupied;
-        let lift = if swap && visible { self.store_cost() } else { 0 };
+        let lift = if swap && visible && self.settings.walk_mode != WalkMode::Teleport { self.store_cost() } else { 0 };
         if swap {
             self.dock_move(d, DockMoveKind::Store, None, start, lift, None);
         }
@@ -441,5 +441,24 @@ mod tests {
             last = st.robot_out(&format!("robot:{n}"), &format!("j{n}"), None, 0, false, &mut out);
         }
         assert_eq!(last.unwrap().leave, 0, "nothing waits when no screen sees it");
+    }
+
+    #[test]
+    fn a_robot_coming_home_in_teleport_mode_swaps_without_waiting_for_the_lift() {
+        for (mode, lifts) in [(WalkMode::Teleport, false), (WalkMode::Walk, true)] {
+            let mut st = stage(RULES);
+            st.settings.walk_mode = mode;
+            let mut out = Out::default();
+            for n in 0..25 {
+                st.robot_out(&format!("robot:{n}"), &format!("j{n}"), None, 0, true, &mut out).unwrap();
+            }
+            let mut out = Out::default();
+            for n in 0..25 {
+                st.robot_home(&format!("robot:{n}"), false, true, 0, &mut out);
+            }
+            let stored = moves(&out, DockMoveKind::Store);
+            assert!(!stored.is_empty(), "some docks still hold a robot when one comes back");
+            assert_eq!(stored.iter().any(|m| m.3 > 0), lifts, "{mode:?}: {stored:?}");
+        }
     }
 }

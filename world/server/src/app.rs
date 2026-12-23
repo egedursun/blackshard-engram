@@ -41,6 +41,7 @@ pub struct Link {
     pub last_answer: Instant,
     pub linked: bool,
     pub warning: Option<Code>,
+    pub their_protocol: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -119,6 +120,7 @@ pub struct App {
     admin: String,
     reloaded: Mutex<Option<Instant>>,
     tls: AtomicBool,
+    pub metrics: crate::metrics::Metrics,
 }
 
 impl App {
@@ -157,6 +159,7 @@ impl App {
                         last_answer: now,
                         linked: false,
                         warning: None,
+                        their_protocol: None,
                     },
                 )
             })
@@ -191,6 +194,7 @@ impl App {
             admin,
             reloaded: Mutex::new(None),
             tls: AtomicBool::new(false),
+            metrics: crate::metrics::Metrics::default(),
         }))
     }
 
@@ -221,6 +225,7 @@ impl App {
                 last_answer: Instant::now(),
                 linked: false,
                 warning: None,
+                their_protocol: None,
             },
         );
         if self.watching.load(Ordering::SeqCst) {
@@ -285,7 +290,9 @@ impl App {
                             link.linked = false;
                             link.warning = None;
                         }
-                        if (link.name.as_str(), link.base_url.as_str(), link.token_hash.as_str()) != (c.name.as_str(), c.base_url.as_str(), c.token_hash.as_str()) {
+                        if (link.name.as_str(), link.base_url.as_str(), link.token_hash.as_str())
+                            != (c.name.as_str(), c.base_url.as_str(), c.token_hash.as_str())
+                        {
                             changed.push(c.id);
                         }
                         link.name = c.name;
@@ -305,6 +312,7 @@ impl App {
                                 last_answer: Instant::now(),
                                 linked: false,
                                 warning: None,
+                                their_protocol: None,
                             },
                         );
                     }
@@ -320,7 +328,10 @@ impl App {
             self.broadcast_connection(*id);
         }
         if !added.is_empty() || !changed.is_empty() {
-            self.note("connections_reloaded", &[("added", Field::Num(added.len() as i64)), ("changed", Field::Num(changed.len() as i64))]);
+            self.note(
+                "connections_reloaded",
+                &[("added", Field::Num(added.len() as i64)), ("changed", Field::Num(changed.len() as i64))],
+            );
         }
         true
     }
@@ -496,7 +507,7 @@ impl App {
 
     pub fn hook_state(link: &Link) -> HookState {
         match link.warning {
-            Some(Code::HooksSetup) => HookState::Setup,
+            Some(Code::HooksSetup | Code::HooksVersion) => HookState::Setup,
             Some(_) => HookState::Reconnect,
             None if link.linked => HookState::Linked,
             None => HookState::Unknown,
@@ -510,7 +521,7 @@ impl App {
                 name: link.name.clone(),
                 alive: link.alive,
                 hooks: Self::hook_state(&link),
-                warning: link.warning.map(text),
+                warning: link.warning.map(|code| self.warning_text(code, &link)),
             },
             None => ConnectionView {
                 connection_id,
@@ -811,7 +822,10 @@ impl App {
         worlds.dedup();
         let names: HashMap<i64, String> = {
             let db = self.db();
-            worlds.iter().filter_map(|w| store::world(&db, *w).ok().flatten().map(|r| (*w, r.name))).collect()
+            worlds
+                .iter()
+                .filter_map(|w| store::world(&db, *w).ok().flatten().map(|r| (*w, r.name)))
+                .collect()
         };
         let mut live = lock(&self.live);
         for world in &worlds {
@@ -869,10 +883,49 @@ impl App {
         }
     }
 
+    fn warning_text(&self, code: Code, link: &Link) -> crate::text::Text {
+        let mut t = text(code);
+        if code == Code::HooksVersion {
+            let theirs = link.their_protocol.map(|p| p.to_string()).unwrap_or_default();
+            let ours = self.rules.hook_protocol.to_string();
+            let values = [("theirs", theirs.as_str()), ("ours", ours.as_str())];
+            t.tr = crate::text::fill(&t.tr, &values);
+            t.en = crate::text::fill(&t.en, &values);
+        }
+        t
+    }
+
+    pub fn hook_version(&self, connection_id: i64, theirs: Option<u64>) {
+        let changed = {
+            let mut links = lock(&self.links);
+            let Some(link) = links.get_mut(&connection_id) else { return };
+            let was = (link.their_protocol, link.warning);
+            if theirs.is_some() {
+                link.their_protocol = theirs;
+            }
+            match theirs {
+                Some(p) if p != self.rules.hook_protocol => link.warning = Some(Code::HooksVersion),
+                Some(_) if link.warning == Some(Code::HooksVersion) => link.warning = None,
+                _ => {}
+            }
+            was != (link.their_protocol, link.warning)
+        };
+        if changed {
+            self.note(
+                "hook_version",
+                &[("connection", Field::Num(connection_id)), ("theirs", Field::Num(theirs.unwrap_or(0) as i64))],
+            );
+            self.broadcast_connection(connection_id);
+        }
+    }
+
     pub fn missed_hooks(&self, connection_id: i64) {
         let changed = {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
+            if link.warning == Some(Code::HooksVersion) {
+                return;
+            }
             let next = if link.linked { Code::HooksReconnect } else { Code::HooksSetup };
             let changed = link.warning != Some(next);
             link.warning = Some(next);
@@ -1058,7 +1111,12 @@ mod tests {
         assert_eq!(origins_for(7000, 5390, false), vec!["http://127.0.0.1:7000", "http://localhost:7000"]);
         assert_eq!(
             origins_for(7000, 5390, true),
-            vec!["http://127.0.0.1:7000", "http://localhost:7000", "http://127.0.0.1:5390", "http://localhost:5390"]
+            vec![
+                "http://127.0.0.1:7000",
+                "http://localhost:7000",
+                "http://127.0.0.1:5390",
+                "http://localhost:5390"
+            ]
         );
         assert_eq!(origins_for(7000, 7000, true).len(), 2);
     }

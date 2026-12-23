@@ -438,7 +438,10 @@ impl App {
         let ids: Vec<i64> = untold.iter().map(|d| d.id).collect();
         let (leftovers, left_ids) = if kind == JobKind::Wake {
             let found = activity::leftovers(&db, world).unwrap_or_default();
-            (found.iter().map(told_of).collect::<Vec<Told>>(), found.iter().map(|d| d.id).collect::<Vec<i64>>())
+            (
+                found.iter().map(told_of).collect::<Vec<Told>>(),
+                found.iter().map(|d| d.id).collect::<Vec<i64>>(),
+            )
         } else {
             (Vec::new(), Vec::new())
         };

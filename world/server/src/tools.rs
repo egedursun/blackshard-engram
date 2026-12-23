@@ -163,6 +163,9 @@ pub fn map(name: &str, input: &Value, job: JobKind, artifacts: &HashMap<String, 
     if let Some((_, anim)) = WORLD_PHONE.iter().find(|(tool, _)| *tool == bare) {
         return known(Rule::InPlace { anim: anim.to_string() });
     }
+    if [crate::living::LIVE, crate::living::ACTIVITY].contains(&bare) {
+        return known(Rule::Continue);
+    }
     if PHONE_TOOLS.contains(&name) || AGENT_IN_PLACE.contains(&name) || name == PARENT_MESSAGE {
         return known(Rule::InPlace { anim: name.to_string() });
     }
@@ -292,6 +295,9 @@ mod tests {
             assert_eq!(rule(name, json!({}), JobKind::Trigger), Rule::InPlace { anim: name.into() }, "{name}");
         }
         assert_eq!(rule("result_page", json!({ "id": "x" }), JobKind::Chat), Rule::Continue);
+        for name in ["live", "activity", "engram__live", "engram__activity"] {
+            assert_eq!(rule(name, json!({}), JobKind::Chat), Rule::Continue, "{name} plays nothing and goes nowhere");
+        }
     }
 
     #[test]

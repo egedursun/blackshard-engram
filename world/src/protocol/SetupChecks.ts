@@ -2,4 +2,4 @@
 import type { CheckState } from "./CheckState";
 import type { HookState } from "./HookState";
 
-export type SetupChecks = { connection_id: number, api: CheckState, mcp: CheckState, hooks: CheckState, hook_state: HookState, hook_protocol: number, person: CheckState, keys: number, };
+export type SetupChecks = { connection_id: number, api: CheckState, mcp: CheckState, hooks: CheckState, hook_state: HookState, hook_protocol: number, blackshard_hook_protocol?: number, person: CheckState, keys: number, };

@@ -58,9 +58,9 @@ async fn main() {
             if !loopback && tls.is_none() {
                 stop(Code::ListenNeedsTls, None);
             }
-            let acceptor = tls.as_ref().map(|(cert, key)| {
-                http::tls_acceptor(std::path::Path::new(cert), std::path::Path::new(key)).unwrap_or_else(|e| stop(Code::TlsFiles, Some(e)))
-            });
+            let acceptor = tls
+                .as_ref()
+                .map(|(cert, key)| http::tls_acceptor(std::path::Path::new(cert), std::path::Path::new(key)).unwrap_or_else(|e| stop(Code::TlsFiles, Some(e))));
             let (listener, app) = cli::open_server(&host, port, &data, &vault::Keychain, RULES, Arc::new(log::Stderr))
                 .await
                 .unwrap_or_else(|(code, detail)| stop(code, Some(detail)));

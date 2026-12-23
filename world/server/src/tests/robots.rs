@@ -712,7 +712,11 @@ async fn robots_a_wake_started_follow_its_writing_rule_and_in_quiet_hours_the_an
     let saved = store::messages(&sc.w.app.db(), conversation).unwrap();
     assert!(saved.iter().all(|m| !m.text.contains("kimse görmemeli")));
     assert_eq!(saved.iter().filter(|m| m.role == Role::Robots && m.status == MessageStatus::Done).count(), 2);
-    assert_eq!(crate::wake::self_started(&sc.w.app.db(), sc.world).unwrap(), Some(conversation), "one self-started conversation");
+    assert_eq!(
+        crate::wake::self_started(&sc.w.app.db(), sc.world).unwrap(),
+        Some(conversation),
+        "one self-started conversation"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -935,8 +939,13 @@ async fn a_report_agent_wait_already_returned_is_never_sent_whichever_hook_arriv
     ended_at(&sc.fake, &c, &crate::testkit::fake::now_iso(), "Cem'in raporu").await;
     let read: Vec<(String, Option<i64>)> = {
         let db = sc.w.app.db();
-        let mut stmt = db.prepare("SELECT run_id, read_at FROM robot_reports WHERE world_id = ?1 AND kind = 'report' ORDER BY rowid").unwrap();
-        stmt.query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        let mut stmt = db
+            .prepare("SELECT run_id, read_at FROM robot_reports WHERE world_id = ?1 AND kind = 'report' ORDER BY rowid")
+            .unwrap();
+        stmt.query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     };
     assert!(read[0].1.is_some(), "agent_wait ended after Ada had: read, though its end came later");
     assert!(read[1].1.is_some(), "Bora ended first: read");

@@ -583,22 +583,51 @@ mod tests {
             (conversation, old)
         };
         let conn = open(&path).unwrap();
-        let fresh = crate::store::add_message(&conn, conversation, crate::protocol::Role::Agent, "Kırmızı bir gemi", crate::protocol::MessageStatus::Done, None).unwrap();
-        let empty = crate::store::add_message(&conn, conversation, crate::protocol::Role::Agent, "", crate::protocol::MessageStatus::Streaming, None).unwrap();
+        let fresh = crate::store::add_message(
+            &conn,
+            conversation,
+            crate::protocol::Role::Agent,
+            "Kırmızı bir gemi",
+            crate::protocol::MessageStatus::Done,
+            None,
+        )
+        .unwrap();
+        let empty = crate::store::add_message(
+            &conn,
+            conversation,
+            crate::protocol::Role::Agent,
+            "",
+            crate::protocol::MessageStatus::Streaming,
+            None,
+        )
+        .unwrap();
         for (id, text) in [(old, "eski düz metin"), (fresh, "Kırmızı bir gemi")] {
             let (kind, raw): (String, Vec<u8>) = conn
-                .query_row("SELECT typeof(text), CAST(text AS BLOB) FROM messages WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .query_row("SELECT typeof(text), CAST(text AS BLOB) FROM messages WHERE id = ?1", [id], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
                 .unwrap();
             assert_eq!(kind, "blob", "{text}");
             assert!(!raw.windows(text.len()).any(|w| w == text.as_bytes()), "{text} is not kept plain");
         }
         let all = crate::store::messages(&conn, conversation).unwrap();
-        assert_eq!(all.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["eski düz metin", "Kırmızı bir gemi", ""]);
+        assert_eq!(
+            all.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(),
+            ["eski düz metin", "Kırmızı bir gemi", ""]
+        );
         crate::messages::recover(&conn).unwrap();
-        assert_eq!(crate::store::message(&conn, empty).unwrap().unwrap().status, crate::protocol::MessageStatus::Error);
+        assert_eq!(
+            crate::store::message(&conn, empty).unwrap().unwrap().status,
+            crate::protocol::MessageStatus::Error
+        );
         let found: Vec<i64> = {
-            let mut stmt = conn.prepare("SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?1 ORDER BY rowid").unwrap();
-            stmt.query_map([crate::search::fold("kırmızı")], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+            let mut stmt = conn
+                .prepare("SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?1 ORDER BY rowid")
+                .unwrap();
+            stmt.query_map([crate::search::fold("kırmızı")], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
         };
         assert_eq!(found, vec![fresh]);
         assert_eq!(pack_messages(&conn).unwrap(), 0);

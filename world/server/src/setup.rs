@@ -111,6 +111,8 @@ pub struct SetupChecks {
     pub hooks: CheckState,
     pub hook_state: HookState,
     pub hook_protocol: u64,
+    #[ts(optional)]
+    pub blackshard_hook_protocol: Option<u64>,
     pub person: CheckState,
     pub keys: i64,
 }
@@ -467,6 +469,7 @@ pub async fn checks_of(app: &App, id: i64) -> Option<SetupChecks> {
         hooks,
         hook_state,
         hook_protocol: app.rules.hook_protocol,
+        blackshard_hook_protocol: link.their_protocol,
         person: if people > 0 { CheckState::Ok } else { CheckState::Waiting },
         keys,
     })

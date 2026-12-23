@@ -187,6 +187,7 @@ impl App {
     pub async fn call(self: &Arc<Self>, connection_id: i64, tool: &str, args: Value, meta: Option<Value>) -> CallToolResult {
         if tool == INFO {
             self.hook_contact(connection_id, false);
+            self.hook_version(connection_id, args.get("protocol").and_then(Value::as_u64));
             return CallToolResult::structured(json!({ "protocol": self.rules.hook_protocol }));
         }
         if let Some(answer) = self.robot_refusal(connection_id, tool, meta.as_ref()) {
@@ -364,6 +365,7 @@ impl App {
         };
         let started = Instant::now();
         let reply = waiting.await.unwrap_or(Reply::Run);
+        self.metrics.held(started.elapsed().as_millis() as i64);
         self.note(
             "held",
             &[
@@ -407,6 +409,11 @@ impl App {
             self.note("job_nowhere", &[("job", Field::Id(&wire.id)), ("kind", Field::Word(plan.kind.as_str()))]);
             return Ok(None);
         };
+        if ours.is_none() && store::valid_keys(&db, world_id)? == 0 {
+            drop(db);
+            self.note("job_keyless", &[("job", Field::Id(&wire.id)), ("world", Field::Num(world_id))]);
+            return Ok(None);
+        }
         let id = match &ours {
             Some((world_job, _)) => {
                 store::set_job_blackshard(&db, world_job, &wire.id)?;

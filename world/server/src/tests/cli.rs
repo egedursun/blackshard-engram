@@ -59,7 +59,9 @@ fn running_work(conn: &rusqlite::Connection) -> (i64, String) {
 fn untouched(conn: &rusqlite::Connection, world: i64, job: &str) {
     assert_eq!(store::job(conn, job).unwrap().unwrap().status, "running");
     assert!(store::activity(conn, world).unwrap().iter().all(|a| a.status == "running"));
-    let life: String = conn.query_row("SELECT status FROM life_activities WHERE world_id = ?1", [world], |r| r.get(0)).unwrap();
+    let life: String = conn
+        .query_row("SELECT status FROM life_activities WHERE world_id = ?1", [world], |r| r.get(0))
+        .unwrap();
     assert_eq!(life, "running");
 }
 
@@ -75,7 +77,9 @@ async fn connection_add_goes_through_the_running_server_and_its_secret_works_at_
     let added = cli::add(&w.app.data_dir, w.addr.port(), "komut", &fake.base_url).await.unwrap();
     assert_eq!(added.through, Through::Server);
     assert_eq!(w.app.link(added.id).unwrap().name, "komut");
-    fake.connect(&w.mcp(), &added.token).await.expect("the printed secret is accepted without a restart");
+    fake.connect(&w.mcp(), &added.token)
+        .await
+        .expect("the printed secret is accepted without a restart");
     let listed = cli::list(&w.app.data_dir, w.addr.port()).await.unwrap();
     assert_eq!(listed.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), vec!["komut"]);
     assert_eq!(cli::add(&w.app.data_dir, w.addr.port(), "komut", &fake.base_url).await, Err(Code::BadRequest));
@@ -130,7 +134,9 @@ async fn a_connection_written_by_another_process_is_picked_up_live() {
     let token = crate::vault::secret();
     let id = store::add_connection(&w.app.db(), "dışarıdan", &fake.base_url, &crate::vault::digest(&token)).unwrap();
     assert!(w.app.link(id).is_none());
-    fake.connect(&w.mcp(), &token).await.expect("the new connection is read from the database on the first miss");
+    fake.connect(&w.mcp(), &token)
+        .await
+        .expect("the new connection is read from the database on the first miss");
     assert_eq!(w.app.link(id).unwrap().name, "dışarıdan");
     let renamed = crate::vault::secret();
     w.app
@@ -184,7 +190,9 @@ async fn the_server_listens_over_tls_with_the_configured_certificate_and_takes_i
     let (cert, key) = files(dir.path());
     let acceptor = crate::http::tls_acceptor(&cert, &key).unwrap();
     let logs: Arc<dyn Sink> = Arc::new(Memory::default());
-    let (listener, app) = cli::open_server("127.0.0.1", 0, dir.path(), &crate::vault::Memory::fresh(), quick(), logs).await.unwrap();
+    let (listener, app) = cli::open_server("127.0.0.1", 0, dir.path(), &crate::vault::Memory::fresh(), quick(), logs)
+        .await
+        .unwrap();
     let addr = crate::http::serve_tls(app, listener, acceptor).await.unwrap();
     let port = addr.port();
     let health = over_tls(port, format!("GET /health HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n")).await;
@@ -203,7 +211,10 @@ async fn the_server_listens_over_tls_with_the_configured_certificate_and_takes_i
     .await;
     assert!(foreign.starts_with("HTTP/1.1 403"), "{foreign}");
     let plain = reqwest::Client::new().get(format!("http://127.0.0.1:{port}/health")).send().await;
-    assert!(plain.is_err() || !plain.unwrap().status().is_success(), "plain HTTP is not served on the TLS port");
+    assert!(
+        plain.is_err() || !plain.unwrap().status().is_success(),
+        "plain HTTP is not served on the TLS port"
+    );
 }
 
 #[test]

@@ -353,7 +353,10 @@ impl App {
             let db = self.db();
             let before = self_started(&db, world).ok().flatten();
             let conversation = own_conversation(&db, world, lang).ok();
-            let fresh = conversation.filter(|_| before.is_none()).and_then(|c| store::conversation(&db, c).ok().flatten()).map(|(_, v)| v);
+            let fresh = conversation
+                .filter(|_| before.is_none())
+                .and_then(|c| store::conversation(&db, c).ok().flatten())
+                .map(|(_, v)| v);
             (conversation, fresh)
         };
         if let Some(view) = fresh {
@@ -367,6 +370,13 @@ impl App {
             Some(asked) => match &asked.streamed {
                 Streamed::Done { text, .. } => {
                     let text = spoken(text);
+                    self.metrics.wake(if text.is_empty() {
+                        "silent"
+                    } else if quiet_now {
+                        "quiet"
+                    } else {
+                        "written"
+                    });
                     if text.is_empty() {
                         self.note("wake_silent", &[("world", Field::Num(world)), ("job", Field::Id(&asked.job))]);
                     } else if quiet_now {
@@ -394,6 +404,7 @@ impl App {
             st.errors
         });
         if !ok {
+            self.metrics.wake("error");
             self.note("wake_error", &[("world", Field::Num(world)), ("errors", Field::Num(i64::from(errors)))]);
         }
     }

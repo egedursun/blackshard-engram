@@ -69,6 +69,7 @@ pub enum Code {
     WakeSettingsRobot,
     TlsFiles,
     KeychainLost,
+    HooksVersion,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -226,6 +227,7 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
         Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükleyin ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşıyın.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
+        Code::HooksVersion => ("BlackShard'ın kanca sürümü {theirs}, bu evreninki {ours}. Sürümler uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelleyin.", "BlackShard's hook version is {theirs}, this world's is {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
     }
 }
 
@@ -634,7 +636,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 65] = [
+    const ALL: [Code; 66] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -700,6 +702,7 @@ mod tests {
         Code::WakeSettingsRobot,
         Code::TlsFiles,
         Code::KeychainLost,
+        Code::HooksVersion,
     ];
 
     #[test]

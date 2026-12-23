@@ -86,7 +86,9 @@ pub struct Keychain;
 impl Vault for Keychain {
     fn master(&self) -> Result<Vec<u8>, String> {
         let place = crate::db::data_dir();
-        let sealed = crate::db::open(&place.join(crate::rules::DB_FILE)).ok().and_then(|c| crate::store::any_sealed(&c).ok().flatten());
+        let sealed = crate::db::open(&place.join(crate::rules::DB_FILE))
+            .ok()
+            .and_then(|c| crate::store::any_sealed(&c).ok().flatten());
         master_from(&Keyring, &place, sealed.as_deref())
     }
 
@@ -222,10 +224,17 @@ mod tests {
         assert!(empty.0.lock().unwrap().is_empty(), "nothing new is made over sealed keys");
         let wrong = Book::default();
         wrong.set(KEYCHAIN_USER, &hex::encode(random_bytes(RULES.master_key_bytes))).unwrap();
-        assert!(master_from(&wrong, a.path(), Some(&sealed)).is_err(), "an old global key that can't open them is not taken");
+        assert!(
+            master_from(&wrong, a.path(), Some(&sealed)).is_err(),
+            "an old global key that can't open them is not taken"
+        );
         let old = Book::default();
         old.set(KEYCHAIN_USER, &hex::encode(&first)).unwrap();
-        assert_eq!(master_from(&old, a.path(), Some(&sealed)).unwrap(), first, "the old global key is carried over when it opens them");
+        assert_eq!(
+            master_from(&old, a.path(), Some(&sealed)).unwrap(),
+            first,
+            "the old global key is carried over when it opens them"
+        );
         assert_eq!(old.get(&account_for(a.path())).unwrap(), Some(hex::encode(&first)));
     }
 

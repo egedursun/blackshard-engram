@@ -190,9 +190,14 @@ impl App {
             }
             talk.queue.len() + usize::from(talk.running.is_some())
         };
+        self.metrics.queue(world, waiting as i64);
         self.note(
             "chat_queued",
-            &[("world", Field::Num(world)), ("now", Field::Num(now as i64)), ("queue", Field::Num(waiting as i64))],
+            &[
+                ("world", Field::Num(world)),
+                ("now", Field::Num(now as i64)),
+                ("queue", Field::Num(waiting as i64)),
+            ],
         );
         if now {
             self.stop(world, None);
@@ -505,6 +510,8 @@ impl App {
         let Some(usage) = usage else { return };
         let count = |k: &str| usage.get(k).and_then(Value::as_i64).unwrap_or(0);
         let person = store::world(&self.db(), world).ok().flatten().and_then(|w| w.person_id).unwrap_or_default();
+        self.metrics
+            .tokens(&person, count("prompt_tokens"), count("completion_tokens"), count("total_tokens"));
         self.note(
             "tokens",
             &[
@@ -672,7 +679,16 @@ impl App {
             let mut waited = false;
             let mut ladder = 0;
             loop {
-                let streamed = blackshard::stream_chat(&self.http, &link.base_url, &key, &body, stop.clone(), Duration::from_millis(self.rules.stream_idle_ms), &mut on).await;
+                let streamed = blackshard::stream_chat(
+                    &self.http,
+                    &link.base_url,
+                    &key,
+                    &body,
+                    stop.clone(),
+                    Duration::from_millis(self.rules.stream_idle_ms),
+                    &mut on,
+                )
+                .await;
                 let wait = match &streamed {
                     Streamed::Refused { status, retry_after, message } if *status == reqwest::StatusCode::TOO_MANY_REQUESTS && !waited => {
                         waited = true;
@@ -703,6 +719,15 @@ impl App {
             self.halt(self.world_of_job(&world_job).unwrap_or(world), &world_job);
         }
         let mut finish = self.classify(&world_job, streamed, &link, &key, message_id).await;
+        if let Some((code, _, _)) = finish.error.as_ref().filter(|(c, _, _)| *c != Code::PersonStopped) {
+            self.metrics.api_error(
+                serde_json::to_value(code)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .as_deref()
+                    .unwrap_or("other"),
+            );
+        }
         if hidden && !finish.text.trim().is_empty() {
             self.note(
                 "quiet_answer",

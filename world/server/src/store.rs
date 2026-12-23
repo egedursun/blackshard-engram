@@ -260,7 +260,8 @@ pub fn key_secret(conn: &Connection, id: i64) -> Sql<Option<Vec<u8>>> {
 }
 
 pub fn any_sealed(conn: &Connection) -> Sql<Option<Vec<u8>>> {
-    conn.query_row("SELECT api_key FROM world_keys ORDER BY id LIMIT 1", [], |r| r.get(0)).optional()
+    conn.query_row("SELECT api_key FROM world_keys ORDER BY id LIMIT 1", [], |r| r.get(0))
+        .optional()
 }
 
 pub fn valid_keys(conn: &Connection, world_id: i64) -> Sql<i64> {

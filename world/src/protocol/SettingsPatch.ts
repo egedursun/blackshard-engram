@@ -4,4 +4,4 @@ import type { Physique } from "./Physique";
 import type { WakePatch } from "./WakePatch";
 import type { WalkMode } from "./WalkMode";
 
-export type SettingsPatch = { show_app_chats?: boolean, walk_mode?: WalkMode, walk_speed?: number, copies?: number, need_minutes?: Array<NeedMinutes>, forced_below?: number, leisure?: boolean, leisure_gap_min?: number, leisure_gap_max?: number, wake?: WakePatch, summary_every?: number, context_tokens?: number, body?: Physique | null, };
+export type SettingsPatch = { show_app_chats?: boolean, walk_mode?: WalkMode, walk_speed?: number, copies?: number, need_minutes?: Array<NeedMinutes>, forced_below?: number, leisure?: boolean, leisure_gap_min?: number, leisure_gap_max?: number, wake?: WakePatch, summary_every?: number, context_tokens?: number, body?: Physique | null, time_zone?: string, };

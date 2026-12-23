@@ -61,11 +61,7 @@ async fn a_session_ends_on_logout_or_after_its_idle_time_and_the_map_is_pruned()
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_screen_that_falls_behind_stops_queueing_and_gets_a_fresh_snapshot_once_it_drains() {
-    let w = start_with(Rules {
-        screen_queue: 4,
-        ..quick()
-    })
-    .await;
+    let w = start_with(Rules { screen_queue: 4, ..quick() }).await;
     let (fake, c) = w.profile("ev").await;
     let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
     let (tx, mut rx) = tokio::sync::mpsc::channel(w.app.rules.screen_queue);
@@ -141,7 +137,10 @@ async fn the_log_counts_the_queue_and_the_tokens_each_person_spends() {
     eventually("the tokens line", || sc.w.logs.all().contains("\"tokens\"")).await;
     let lines: Vec<Value> = sc.w.logs.all().lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
     let tokens = lines.iter().rfind(|l| l["event"] == "tokens").unwrap();
-    assert_eq!((tokens["person"].clone(), tokens["prompt"].clone(), tokens["completion"].clone()), (json!("p1"), json!(120), json!(2)));
+    assert_eq!(
+        (tokens["person"].clone(), tokens["prompt"].clone(), tokens["completion"].clone()),
+        (json!("p1"), json!(120), json!(2))
+    );
     assert_eq!(tokens["world"], json!(sc.world));
 }
 
@@ -181,10 +180,24 @@ async fn settings_show_the_database_size_and_quiet_hours_follow_the_persons_own_
     };
     w.app.set_wake(world, &quiet_there).unwrap();
     assert!(w.app.is_quiet_now(world), "quiet by the clock where the person is");
-    let (status, _, _) = call(&w, &cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "time_zone": "Pacific/Pago_Pago" }))).await;
+    let (status, _, _) = call(
+        &w,
+        &cookie,
+        reqwest::Method::PATCH,
+        "/api/settings",
+        Some(json!({ "time_zone": "Pacific/Pago_Pago" })),
+    )
+    .await;
     assert_eq!(status, 200);
     assert!(!w.app.is_quiet_now(world), "twenty-five hours apart, the same hour is not quiet there");
-    let (status, refused, _) = call(&w, &cookie, reqwest::Method::PATCH, "/api/settings", Some(json!({ "time_zone": "Mars/Olympus" }))).await;
+    let (status, refused, _) = call(
+        &w,
+        &cookie,
+        reqwest::Method::PATCH,
+        "/api/settings",
+        Some(json!({ "time_zone": "Mars/Olympus" })),
+    )
+    .await;
     assert_eq!((status, refused["error"]["code"].clone()), (400, json!("bad_request")));
     let (_, settings, _) = call(&w, &cookie, reqwest::Method::GET, "/api/settings", None).await;
     assert_eq!(settings["time_zone"], "Pacific/Pago_Pago");
@@ -202,7 +215,10 @@ async fn the_first_snapshot_of_a_new_world_has_the_agent_in_its_pod_and_the_need
     let agent = agent.expect("the agent is there from the first snapshot");
     let at = (agent["at"]["x"].as_f64().unwrap(), agent["at"]["y"].as_f64().unwrap());
     let pods: Vec<[f64; 2]> = crate::layout::house().copies_of(crate::rules::AGENT_HOME).map(|i| i.stand).collect();
-    assert!(pods.iter().any(|p| (p[0] - at.0).abs() < 1e-6 && (p[1] - at.1).abs() < 1e-6), "{agent} {pods:?}");
+    assert!(
+        pods.iter().any(|p| (p[0] - at.0).abs() < 1e-6 && (p[1] - at.1).abs() < 1e-6),
+        "{agent} {pods:?}"
+    );
     let needs = &first["event"]["needs"];
     assert_eq!(needs["needs"].as_array().map(Vec::len), Some(7), "{needs}");
 }
@@ -240,5 +256,62 @@ fn a_lost_master_key_stops_the_start_loudly_before_anything_is_recovered() {
     assert!(failed.contains(&t.en) && failed.contains(&t.tr), "{failed}");
     let conn = crate::db::open(&dir.path().join(DB_FILE)).unwrap();
     let job = store::job(&conn, "j").unwrap().unwrap();
-    assert_eq!((job.status.as_str(), job.embodied), ("running", crate::protocol::Body::Agent), "nothing was touched");
+    assert_eq!(
+        (job.status.as_str(), job.embodied),
+        ("running", crate::protocol::Body::Agent),
+        "nothing was touched"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blackshard_with_another_hook_version_gets_the_warning_with_both_versions() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    fake.send(crate::hooks::INFO, json!({ "protocol": 2 })).await.unwrap();
+    let view = w.app.connection_view(c);
+    let warning = view.warning.expect("a mismatch is shown on the connection");
+    assert_eq!(warning.code, crate::text::Code::HooksVersion);
+    assert!(warning.en.contains("version is 2, this world's is 1"), "{}", warning.en);
+    assert!(warning.tr.contains("sürümü 2, bu evreninki 1"), "{}", warning.tr);
+    assert_eq!(view.hooks, crate::protocol::HookState::Setup);
+    let health: Value = w.http.get(w.url("/health")).send().await.unwrap().json().await.unwrap();
+    assert_eq!(health["connections"][0]["blackshard_hook_protocol"], 2);
+    let checks = crate::setup::checks_of(&w.app, c).await.unwrap();
+    assert_eq!((checks.hook_protocol, checks.blackshard_hook_protocol), (1, Some(2)));
+    fake.send(crate::hooks::INFO, json!({ "protocol": 1 })).await.unwrap();
+    assert!(w.app.connection_view(c).warning.is_none(), "a matching version clears it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn health_counts_hold_time_api_errors_wake_results_queue_length_and_tokens_per_person() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn {
+        answer: "araştırdım".into(),
+        tools: vec![crate::testkit::FakeTool {
+            name: "web_search".into(),
+            input: json!({}),
+            result: String::new(),
+        }],
+        prompt_tokens: Some(50),
+        ..Turn::default()
+    });
+    answered(&mut sc.s, "araştır").await;
+    sc.fake.turn(Turn {
+        fail: Some(crate::testkit::Fail::Status {
+            status: 400,
+            code: "bad",
+            message: "olmaz".into(),
+            retry_after: None,
+        }),
+        ..Turn::default()
+    });
+    answered(&mut sc.s, "hata").await;
+    sc.w.app.run_wake(sc.world).await;
+    let health: Value = sc.w.http.get(sc.w.url("/health")).send().await.unwrap().json().await.unwrap();
+    let m = &health["metrics"];
+    assert!(m["holds"].as_i64().unwrap() >= 1 && m["held_ms"].as_i64().unwrap() > 0, "{m}");
+    assert_eq!(m["api_errors"]["chat_refused"], 1, "{m}");
+    assert_eq!(m["wakes"]["silent"], 1, "{m}");
+    assert!(m["queue"][sc.world.to_string()].as_i64().unwrap() >= 1, "{m}");
+    assert!(m["tokens"]["p1"]["prompt"].as_i64().unwrap() >= 50, "{m}");
 }

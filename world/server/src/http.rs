@@ -197,7 +197,10 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let (needs, needs_open, life, life_limits) = app.person_life(session.world_id);
     let continuity = crate::continuity::load(&app.db(), session.world_id, &app.rules).unwrap_or_else(|_| crate::continuity::Continuity::defaults(&app.rules));
     let gender = app.profile_of_world(session.world_id).map(|p| p.gender).unwrap_or_default();
-    let time_zone = crate::continuity::time_zone(&app.db(), session.world_id).ok().flatten().map(|z| z.name().to_string());
+    let time_zone = crate::continuity::time_zone(&app.db(), session.world_id)
+        .ok()
+        .flatten()
+        .map(|z| z.name().to_string());
     let database_bytes = crate::db::size(&app.db());
     match world {
         Ok(Some(world)) => Json(PersonSettings {
@@ -374,12 +377,12 @@ async fn health(State(app): State<Arc<App>>) -> Response {
     let links: Vec<serde_json::Value> = app
         .links()
         .into_iter()
-        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "hooks": App::hook_state(&l) }))
+        .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "hooks": App::hook_state(&l), "blackshard_hook_protocol": l.their_protocol }))
         .collect();
     let status = if database { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
     (
         status,
-        Json(json!({ "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links })),
+        Json(json!({ "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links, "metrics": app.metrics.counts() })),
     )
         .into_response()
 }

@@ -23,6 +23,7 @@ pub mod log;
 pub mod mapping;
 pub mod memory;
 pub mod messages;
+pub mod metrics;
 pub mod needs;
 pub mod note;
 pub mod path;

@@ -161,6 +161,31 @@ async fn a_chat_answered_401_drops_the_key_and_closes_the_world() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_person_with_no_valid_key_left_gets_no_new_records() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let k1 = fake.key("k1", Some("p1"));
+    let (cookie, w1) = w.signed_in(c, &k1).await;
+    let mut s = w.screen(&cookie).await;
+    answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(w1).unwrap().person_id.as_deref() == Some("p1")).await;
+    let key = store::key_by_hash(&w.app.db(), c, &crate::vault::digest(&k1)).unwrap().unwrap();
+    w.app.invalidate_key(key.id);
+    let (jobs, rows) = (w.jobs(w1).len(), w.activity(w1).len());
+    for owner in [Fake::owner("k1", Some("p1")), Fake::owner("k1", None)] {
+        let later = Fake::job("trigger", owner);
+        assert_eq!(fake.job_start(&later).await.unwrap(), json!({ "note": "" }));
+        assert_eq!(
+            fake.tool_start(&later, "after", "web_search", json!({})).await.unwrap(),
+            json!({ "decision": "run" })
+        );
+        fake.job_end(&later, "done", "").await.unwrap();
+    }
+    assert_eq!((w.jobs(w1).len(), w.activity(w1).len()), (jobs, rows), "the world's records stop");
+    assert!(w.logs.all().contains("job_keyless"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_hook_tools_follow_the_contract_and_other_tools_find_the_job_in_meta() {
     let listed = tools();
     let names: Vec<&str> = listed.iter().map(|t| t.name.as_ref()).collect();

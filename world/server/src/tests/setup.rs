@@ -226,6 +226,8 @@ async fn a_person_keeps_preferences_next_to_the_body_settings() {
     );
 }
 
+type Attempt<'a> = (Vec<(&'a str, String)>, u16, &'a str);
+
 async fn bare_call(w: &TestWorld, method: reqwest::Method, path: &str, headers: &[(&str, String)], body: Option<Value>) -> (u16, Value) {
     let mut request = w.http.request(method, w.url(path));
     for (name, value) in headers {
@@ -260,11 +262,19 @@ async fn server_settings_refuse_any_local_caller_without_the_admin_token_or_the_
         (reqwest::Method::POST, format!("/api/setup/connections/{id}/secret")),
         (reqwest::Method::GET, format!("/api/setup/connections/{id}/checks")),
     ];
-    let attempts: [(Vec<(&str, String)>, u16, &str); 4] = [
+    let attempts: [Attempt; 4] = [
         (vec![], 403, "admin_required"),
         (vec![("origin", origin.clone())], 403, "admin_required"),
-        (vec![("origin", origin.clone()), (crate::rules::ADMIN_HEADER, "0".repeat(admin.len()))], 403, "admin_required"),
-        (vec![("origin", "http://evil.example".to_string()), (crate::rules::ADMIN_HEADER, admin.clone())], 403, "origin_refused"),
+        (
+            vec![("origin", origin.clone()), (crate::rules::ADMIN_HEADER, "0".repeat(admin.len()))],
+            403,
+            "admin_required",
+        ),
+        (
+            vec![("origin", "http://evil.example".to_string()), (crate::rules::ADMIN_HEADER, admin.clone())],
+            403,
+            "origin_refused",
+        ),
     ];
     for (method, path) in &routes {
         for (headers, status, code) in &attempts {
@@ -312,11 +322,25 @@ async fn moving_a_connection_with_worlds_needs_one_of_its_valid_keys_and_the_new
     .await;
     assert_eq!((status, body["error"]["code"].clone()), (403, json!("key_refused")), "a key of no world here");
     let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "base_url": evil.base_url, "api_key": key }))).await;
-    assert_eq!((status, body["error"]["code"].clone()), (403, json!("key_refused")), "the new address must accept the key");
-    let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "base_url": "http://127.0.0.1:9", "api_key": key }))).await;
+    assert_eq!(
+        (status, body["error"]["code"].clone()),
+        (403, json!("key_refused")),
+        "the new address must accept the key"
+    );
+    let (status, body) = setup_call(
+        &w,
+        reqwest::Method::PATCH,
+        &path,
+        Some(json!({ "base_url": "http://127.0.0.1:9", "api_key": key })),
+    )
+    .await;
     assert_eq!((status, body["error"]["code"].clone()), (503, json!("unreachable")));
     assert_eq!(w.app.link(id).unwrap().base_url, fake.base_url, "the key never left for another address");
-    let stored: String = w.app.db().query_row("SELECT base_url FROM connections WHERE id = ?1", [id], |r| r.get(0)).unwrap();
+    let stored: String = w
+        .app
+        .db()
+        .query_row("SELECT base_url FROM connections WHERE id = ?1", [id], |r| r.get(0))
+        .unwrap();
     assert_eq!(stored, fake.base_url);
     assert!(evil.chats().is_empty() && evil.asked("wake").is_empty());
     let (status, body) = setup_call(&w, reqwest::Method::PATCH, &path, Some(json!({ "name": "Ev 2" }))).await;

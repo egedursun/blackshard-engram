@@ -593,9 +593,9 @@ async fn chat_history_filters_by_view_conversation_query_time_role_and_self_star
 async fn phoned(sc: &mut Scene, job: &Value, tool: &str, anim: &str) {
     let from = sc.s.seen.len();
     let played = |s: &Screen| {
-        s.seen[from..].iter().any(|v| {
-            v["event"]["type"] == "animation_start" && v["event"]["animation"] == anim && v["event"]["actor"] == crate::rules::AGENT
-        })
+        s.seen[from..]
+            .iter()
+            .any(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == anim && v["event"]["actor"] == crate::rules::AGENT)
     };
     let deadline = Instant::now() + crate::testkit::WAIT;
     while !played(&sc.s) {
@@ -927,7 +927,9 @@ async fn acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_tex
             .any(|v| v["event"]["type"] == "message" && v["event"]["text"] == "Bu gece seni düşündüm."),
         "the person never sees it"
     );
-    let own = crate::wake::self_started(&sc.w.app.db(), sc.world).unwrap().expect("the wake's conversation is opened before it asks");
+    let own = crate::wake::self_started(&sc.w.app.db(), sc.world)
+        .unwrap()
+        .expect("the wake's conversation is opened before it asks");
     assert!(store::messages(&sc.w.app.db(), own).unwrap().is_empty(), "nothing is written to the history");
     assert!(!sc.s.seen[from..]
         .iter()
@@ -999,7 +1001,10 @@ async fn blackshard_wakes_triggers_and_robots_that_reach_out_and_a_triggers_fina
     let kept: Vec<(String, Option<String>)> = {
         let db = sc.w.app.db();
         let mut stmt = db.prepare("SELECT text, origin FROM messages WHERE conversation_id = ?1 ORDER BY seq").unwrap();
-        stmt.query_map([own], |r| Ok((crate::db::read_text(r, 0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        stmt.query_map([own], |r| Ok((crate::db::read_text(r, 0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     };
     assert_eq!(
         kept,

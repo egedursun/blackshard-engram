@@ -48,7 +48,10 @@ async fn a_restart_closes_the_worlds_own_running_jobs_so_later_chats_take_the_bo
         .find(|j| j.kind == JobKind::Chat && j.status == "running")
         .expect("the chat runs");
     assert_eq!(zombie.embodied, Body::Agent);
-    assert!(w.activity(world).iter().any(|a| a.job_id.as_deref() == Some(zombie.id.as_str()) && a.status == "running"));
+    assert!(w
+        .activity(world)
+        .iter()
+        .any(|a| a.job_id.as_deref() == Some(zombie.id.as_str()) && a.status == "running"));
     tokio::task::spawn_blocking(move || first.shutdown_timeout(Duration::from_millis(100)))
         .await
         .unwrap();
@@ -56,7 +59,11 @@ async fn a_restart_closes_the_worlds_own_running_jobs_so_later_chats_take_the_bo
     let second = runtime();
     let w = start_on(rules, path.clone(), &second).await;
     let old = store::job(&w.app.db(), &zombie.id).unwrap().unwrap();
-    assert_eq!((old.status.as_str(), old.embodied), ("error", Body::None), "the world's own job ends with the server");
+    assert_eq!(
+        (old.status.as_str(), old.embodied),
+        ("error", Body::None),
+        "the world's own job ends with the server"
+    );
     assert!(old.ended_at.is_some());
     assert!(w
         .activity(world)
