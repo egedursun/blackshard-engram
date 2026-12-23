@@ -1,0 +1,384 @@
+use std::sync::Arc;
+use std::time::Instant;
+
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock as Content, Implementation, ListToolsResult, PaginatedRequestParams,
+    ServerCapabilities, ServerConfig, Tool,
+};
+use rmcp::service::{RequestContext, RoleServer};
+use rmcp::{ErrorData, ServerHandler};
+use serde::Deserialize;
+use serde_json::{json, Map, Value};
+
+use crate::app::App;
+use crate::log::Field;
+use crate::mapping::{self, Who, WireJob};
+use crate::protocol::JobKind;
+use crate::rules::META_JOB;
+use crate::store::{self, JobRow, NewActivity, NewJob};
+use crate::text::{text, Code};
+
+pub const INFO: &str = "hook_info";
+pub const JOB_START: &str = "hook_job_start";
+pub const TOOL_START: &str = "hook_tool_start";
+pub const APPROVAL: &str = "hook_approval";
+pub const TOOL_END: &str = "hook_tool_end";
+pub const JOB_END: &str = "hook_job_end";
+pub const EVENTS: [&str; 5] = [JOB_START, TOOL_START, APPROVAL, TOOL_END, JOB_END];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ConnectionId(pub i64);
+
+#[derive(Deserialize)]
+struct Envelope {
+    event_id: String,
+    job: WireJob,
+}
+
+#[derive(Deserialize)]
+struct ToolPart {
+    #[serde(default)]
+    call_id: Option<String>,
+    name: String,
+    #[serde(default)]
+    input: Value,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    result: Option<String>,
+}
+
+fn word(tool: &str) -> &'static str {
+    EVENTS.into_iter().chain([INFO]).find(|t| *t == tool).unwrap_or("other")
+}
+
+fn schema(value: Value) -> Arc<Map<String, Value>> {
+    Arc::new(value.as_object().cloned().unwrap_or_default())
+}
+
+fn job_schema() -> Value {
+    let text_or_null = json!({ "type": ["string", "null"] });
+    json!({
+        "type": "object",
+        "properties": {
+            "id": { "type": "string" },
+            "source": { "type": "string", "enum": ["chat", "api", "wake", "trigger", "helper"] },
+            "owner": {
+                "type": "object",
+                "properties": {
+                    "type": { "type": "string", "enum": ["key", "person", "profile"] },
+                    "key_id": text_or_null,
+                    "person_id": text_or_null,
+                    "name": text_or_null
+                },
+                "required": ["type"]
+            },
+            "conversation_id": text_or_null,
+            "metadata": { "type": "object" },
+            "trigger": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+            "helper": {
+                "type": "object",
+                "properties": { "run_id": { "type": "string" }, "index": { "type": "integer" }, "title": { "type": "string" }, "parent_job_id": { "type": "string" } }
+            }
+        },
+        "required": ["id", "source", "owner"]
+    })
+}
+
+fn event_schema(extra: Value, required: &[&str]) -> Value {
+    let mut properties = json!({
+        "event_id": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "job": job_schema()
+    });
+    if let (Some(p), Some(e)) = (properties.as_object_mut(), extra.as_object()) {
+        p.extend(e.clone());
+    }
+    let mut all = vec!["event_id", "at", "job"];
+    all.extend_from_slice(required);
+    json!({ "type": "object", "properties": properties, "required": all })
+}
+
+pub fn tools() -> Vec<Tool> {
+    let call = json!({ "type": "object", "properties": { "call_id": { "type": "string" }, "name": { "type": "string" }, "input": {} }, "required": ["call_id", "name", "input"] });
+    let asked = json!({ "type": "object", "properties": { "call_id": { "type": ["string", "null"] }, "name": { "type": "string" }, "input": {} }, "required": ["name"] });
+    let ended = json!({
+        "type": "object",
+        "properties": { "call_id": { "type": "string" }, "name": { "type": "string" }, "status": { "type": "string", "enum": ["done", "error", "cancelled"] }, "result": { "type": "string" } },
+        "required": ["call_id", "name", "status", "result"]
+    });
+    vec![
+        Tool::new(
+            INFO,
+            "Hook protocol version of this world.",
+            schema(json!({ "type": "object", "properties": {} })),
+        ),
+        Tool::new(JOB_START, "A BlackShard job is starting.", schema(event_schema(json!({}), &[]))),
+        Tool::new(
+            TOOL_START,
+            "A tool is about to run; answers run or deny.",
+            schema(event_schema(json!({ "tool": call }), &["tool"])),
+        ),
+        Tool::new(
+            APPROVAL,
+            "An approval started waiting or was settled.",
+            schema(event_schema(
+                json!({ "tool": asked, "state": { "type": "string", "enum": ["waiting", "allowed", "denied", "cancelled"] } }),
+                &["tool", "state"],
+            )),
+        ),
+        Tool::new(
+            TOOL_END,
+            "A tool ended, failed or was cut off.",
+            schema(event_schema(json!({ "tool": ended }), &["tool"])),
+        ),
+        Tool::new(
+            JOB_END,
+            "A BlackShard job ended, was stopped or failed.",
+            schema(event_schema(
+                json!({
+                    "status": { "type": "string", "enum": ["done", "silent", "stopped", "error", "step_limit"] },
+                    "final_text": { "type": "string" },
+                    "error": { "type": ["string", "null"] }
+                }),
+                &["status"],
+            )),
+        ),
+    ]
+}
+
+pub fn caller_job(meta: Option<&Value>) -> Option<WireJob> {
+    serde_json::from_value(meta?.get(META_JOB)?.clone()).ok()
+}
+
+fn failed(code: Code) -> CallToolResult {
+    let t = text(code);
+    CallToolResult::error(vec![Content::text(format!("{} / {}", t.en, t.tr))])
+}
+
+impl App {
+    pub async fn call(self: &Arc<Self>, connection_id: i64, tool: &str, args: Value, meta: Option<Value>) -> CallToolResult {
+        if tool == INFO {
+            self.hook_contact(connection_id, false);
+            return CallToolResult::structured(json!({ "protocol": self.rules.hook_protocol }));
+        }
+        if !EVENTS.contains(&tool) {
+            let job = caller_job(meta.as_ref());
+            self.note(
+                "unknown_tool",
+                &[
+                    ("connection", Field::Num(connection_id)),
+                    ("job", Field::Id(job.as_ref().map(|j| j.id.as_str()).unwrap_or(""))),
+                ],
+            );
+            return failed(Code::UnknownTool);
+        }
+        match self.hook(connection_id, tool, &args).await {
+            Ok(answer) => CallToolResult::structured(answer),
+            Err(code) => failed(code),
+        }
+    }
+
+    async fn hook(self: &Arc<Self>, connection_id: i64, tool: &str, args: &Value) -> Result<Value, Code> {
+        let envelope: Envelope = serde_json::from_value(args.clone()).map_err(|_| Code::BadRequest)?;
+        self.hook_contact(connection_id, true);
+        let started = Instant::now();
+        let gate = self.event_lock(&envelope.event_id);
+        let held = gate.lock().await;
+        let earlier = store::event_answer(&self.db(), &envelope.event_id).map_err(|_| Code::Storage)?;
+        if let Some(earlier) = earlier {
+            drop(held);
+            self.note(
+                "hook_repeat",
+                &[
+                    ("tool", Field::Word(word(tool))),
+                    ("job", Field::Id(&envelope.job.id)),
+                    ("event_id", Field::Id(&envelope.event_id)),
+                ],
+            );
+            return serde_json::from_str(&earlier).map_err(|_| Code::Internal);
+        }
+        let answer = self.process(connection_id, tool, &envelope, args).map_err(|_| Code::Storage)?;
+        store::save_event(&self.db(), &envelope.event_id, connection_id, tool, &answer.to_string()).map_err(|_| Code::Storage)?;
+        drop(held);
+        self.forget_lock(&envelope.event_id);
+        self.note(
+            "hook",
+            &[
+                ("tool", Field::Word(word(tool))),
+                ("job", Field::Id(&envelope.job.id)),
+                ("connection", Field::Num(connection_id)),
+                ("ms", Field::Num(started.elapsed().as_millis() as i64)),
+            ],
+        );
+        Ok(answer)
+    }
+
+    fn process(self: &Arc<Self>, connection_id: i64, tool: &str, envelope: &Envelope, args: &Value) -> rusqlite::Result<Value> {
+        let job = self.ensure_job(connection_id, &envelope.job)?;
+        let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
+        match tool {
+            JOB_START => Ok(json!({ "note": "" })),
+            TOOL_START => {
+                if let (Some(job), Some(part)) = (&job, &part) {
+                    let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+                    store::start_activity(
+                        &self.db(),
+                        &NewActivity {
+                            world_id: job.world_id,
+                            job_id: &job.id,
+                            call_id: &call_id,
+                            name: &part.name,
+                            actor: if job.kind == JobKind::Helper { "robot" } else { "agent" },
+                            source: job.kind.as_str(),
+                            input: &part.input.to_string(),
+                        },
+                    )?;
+                }
+                Ok(json!({ "decision": "run" }))
+            }
+            TOOL_END => {
+                if let (Some(job), Some(part)) = (&job, &part) {
+                    if let Some(call_id) = &part.call_id {
+                        store::end_activity(
+                            &self.db(),
+                            &job.id,
+                            call_id,
+                            part.status.as_deref().unwrap_or("done"),
+                            part.result.as_deref().unwrap_or(""),
+                        )?;
+                    }
+                }
+                Ok(json!({}))
+            }
+            JOB_END => {
+                if let Some(job) = &job {
+                    let status = args.get("status").and_then(Value::as_str).unwrap_or("done");
+                    let final_text = args.get("final_text").and_then(Value::as_str);
+                    let db = self.db();
+                    store::end_job(&db, &job.id, status, final_text)?;
+                    store::cancel_open_activity(&db, &job.id)?;
+                    self.pass_body(&db, job.world_id)?;
+                }
+                Ok(json!({}))
+            }
+            _ => Ok(json!({})),
+        }
+    }
+
+    pub fn ensure_job(self: &Arc<Self>, connection_id: i64, wire: &WireJob) -> rusqlite::Result<Option<JobRow>> {
+        if let Some(job) = store::job_by_blackshard(&self.db(), connection_id, &wire.id)? {
+            return Ok(Some(job));
+        }
+        let plan = mapping::plan(wire, |world_job| self.pending_kind(connection_id, world_job));
+        let ours = match &plan.who {
+            Who::Ours(world_job) => self.pending(world_job).map(|p| (world_job.clone(), p)),
+            _ => None,
+        };
+        let known_key = match &ours {
+            Some((_, pending)) => Some(pending.key_row),
+            None => match wire.owner.key_id.as_deref() {
+                Some(key_id) => store::key_by_blackshard(&self.db(), connection_id, key_id)?.map(|k| k.id),
+                None => None,
+            },
+        };
+        if let (Some(key_row), Some(key_id)) = (known_key, wire.owner.key_id.as_deref()) {
+            self.learn(connection_id, key_row, key_id, wire.owner.person_id.as_deref())?;
+        }
+        let db = self.db();
+        let world = match &plan.who {
+            Who::Ours(world_job) => self.pending(world_job).map(|p| p.world_id),
+            Who::Person(person) => store::world_by_person(&db, connection_id, person)?,
+            Who::Key(key_id) => store::key_by_blackshard(&db, connection_id, key_id)?.map(|k| k.world_id),
+            Who::Profile => store::app_chats_world(&db, connection_id)?,
+            Who::Nobody => None,
+        };
+        let Some(world_id) = world else {
+            drop(db);
+            self.note("job_nowhere", &[("job", Field::Id(&wire.id)), ("kind", Field::Word(plan.kind.as_str()))]);
+            return Ok(None);
+        };
+        let id = match &ours {
+            Some((world_job, _)) => {
+                store::set_job_blackshard(&db, world_job, &wire.id)?;
+                self.mark_matched(world_job);
+                world_job.clone()
+            }
+            None => {
+                let parent = match plan.parent.as_deref() {
+                    Some(parent) => store::job_by_blackshard(&db, connection_id, parent)?.map(|j| j.id),
+                    None => None,
+                };
+                let id = uuid::Uuid::new_v4().to_string();
+                let helper = wire.helper.clone().unwrap_or_default();
+                let title = wire.title();
+                let inserted = store::insert_job(
+                    &db,
+                    &NewJob {
+                        id: &id,
+                        world_id,
+                        connection_id,
+                        blackshard_job_id: Some(&wire.id),
+                        kind: plan.kind,
+                        parent_job: parent.as_deref(),
+                        run_id: helper.run_id.as_deref(),
+                        helper_index: helper.index,
+                        title: title.as_deref(),
+                        conversation_id: None,
+                    },
+                )?;
+                if !inserted {
+                    return store::job_by_blackshard(&db, connection_id, &wire.id);
+                }
+                id
+            }
+        };
+        let body = self.embody(&db, world_id, &id)?;
+        let job = store::job(&db, &id)?;
+        drop(db);
+        self.note(
+            "job",
+            &[
+                ("job", Field::Id(&id)),
+                ("kind", Field::Word(plan.kind.as_str())),
+                ("world", Field::Num(world_id)),
+                ("body", Field::Word(body.as_str())),
+            ],
+        );
+        Ok(job)
+    }
+}
+
+#[derive(Clone)]
+pub struct Mcp {
+    pub app: Arc<App>,
+}
+
+impl ServerHandler for Mcp {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_server_info(Implementation::new("engram-world", env!("CARGO_PKG_VERSION")))
+    }
+
+    async fn list_tools(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
+        Ok(ListToolsResult::with_all_items(tools()))
+    }
+
+    async fn call_tool(&self, request: CallToolRequestParams, context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
+        let Some(connection) = context
+            .extensions
+            .get::<axum::http::request::Parts>()
+            .and_then(|p| p.extensions.get::<ConnectionId>())
+            .copied()
+        else {
+            return Ok(failed(Code::McpUnauthorized).into());
+        };
+        let args = Value::Object(request.arguments.clone().unwrap_or_default());
+        let meta = request
+            .meta
+            .as_ref()
+            .and_then(|m| serde_json::to_value(m).ok())
+            .filter(|m| m.get(META_JOB).is_some())
+            .or_else(|| serde_json::to_value(&context.meta).ok());
+        Ok(self.app.call(connection.0, &request.name, args, meta).await.into())
+    }
+}

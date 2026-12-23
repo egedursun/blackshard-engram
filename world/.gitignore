@@ -4,3 +4,4 @@ coverage/
 *.tsbuildinfo
 shots/
 .DS_Store
+server/target/

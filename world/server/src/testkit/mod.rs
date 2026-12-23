@@ -1,0 +1,218 @@
+pub mod fake;
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use serde_json::Value;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::app::App;
+use crate::log::{Memory, Sink};
+use crate::rules::{Rules, COOKIE, MCP_PATH, RULES};
+use crate::store::{self, ActivityRow, JobRow};
+use crate::{db, http, vault};
+
+pub use fake::{Fake, FakeTool, Turn};
+
+pub const WAIT: Duration = Duration::from_secs(5);
+
+pub fn quick() -> Rules {
+    Rules {
+        liveness_every_ms: 100,
+        liveness_dead_ms: 1_000,
+        login_check_ms: 2_000,
+        screen_grace_ms: 150,
+        ..RULES
+    }
+}
+
+pub struct TestWorld {
+    pub app: Arc<App>,
+    pub addr: SocketAddr,
+    pub logs: Arc<Memory>,
+    pub http: reqwest::Client,
+    _dir: tempfile::TempDir,
+}
+
+pub struct Login {
+    pub status: u16,
+    pub cookie: Option<String>,
+    pub set_cookie: String,
+    pub body: Value,
+}
+
+pub struct Screen {
+    ws: tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
+    pub seen: Vec<Value>,
+}
+
+pub async fn start() -> TestWorld {
+    start_with(quick()).await
+}
+
+pub async fn start_with(rules: Rules) -> TestWorld {
+    let dir = tempfile::tempdir().unwrap();
+    let conn = db::open(&dir.path().join("world.db")).unwrap();
+    let logs = Arc::new(Memory::default());
+    let sink: Arc<dyn Sink> = logs.clone();
+    let app = App::new(conn, &vault::Memory::fresh(), rules, sink).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = http::serve(Arc::clone(&app), listener).await.unwrap();
+    TestWorld {
+        app,
+        addr,
+        logs,
+        http: reqwest::Client::new(),
+        _dir: dir,
+    }
+}
+
+pub async fn eventually(what: &str, mut check: impl FnMut() -> bool) {
+    let deadline = tokio::time::Instant::now() + WAIT;
+    while !check() {
+        assert!(tokio::time::Instant::now() < deadline, "timed out waiting for {what}");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+impl TestWorld {
+    pub fn url(&self, path: &str) -> String {
+        format!("http://{}{path}", self.addr)
+    }
+
+    pub fn mcp(&self) -> String {
+        self.url(MCP_PATH)
+    }
+
+    pub async fn profile(&self, name: &str) -> (Fake, i64) {
+        let (fake, id, token) = self.unhooked(name).await;
+        fake.connect(&self.mcp(), &token).await.unwrap();
+        (fake, id)
+    }
+
+    pub async fn unhooked(&self, name: &str) -> (Fake, i64, String) {
+        let fake = Fake::start().await;
+        let (id, token) = self.app.add_connection(name, &fake.base_url).unwrap();
+        (fake, id, token)
+    }
+
+    pub async fn login(&self, connection_id: i64, key: &str) -> Login {
+        self.login_from(connection_id, key, None).await
+    }
+
+    pub async fn login_from(&self, connection_id: i64, key: &str, origin: Option<&str>) -> Login {
+        let mut request = self
+            .http
+            .post(self.url("/api/login"))
+            .json(&serde_json::json!({ "connection_id": connection_id, "api_key": key }));
+        if let Some(origin) = origin {
+            request = request.header("origin", origin);
+        }
+        let response = request.send().await.unwrap();
+        let status = response.status().as_u16();
+        let set_cookie = response.headers().get("set-cookie").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+        let cookie = set_cookie
+            .split(';')
+            .next()
+            .and_then(|pair| pair.trim().strip_prefix(&format!("{COOKIE}=")))
+            .filter(|v| !v.is_empty())
+            .map(str::to_string);
+        let body = response.json().await.unwrap_or(Value::Null);
+        Login {
+            status,
+            cookie,
+            set_cookie,
+            body,
+        }
+    }
+
+    pub async fn signed_in(&self, connection_id: i64, key: &str) -> (String, i64) {
+        let login = self.login(connection_id, key).await;
+        assert_eq!(login.status, 200, "{:?}", login.body);
+        (login.cookie.unwrap(), login.body["world_id"].as_i64().unwrap())
+    }
+
+    pub async fn screen(&self, cookie: &str) -> Screen {
+        self.screen_from(cookie, None).await.unwrap()
+    }
+
+    pub async fn screen_from(&self, cookie: &str, origin: Option<&str>) -> Result<Screen, String> {
+        let mut request = format!("ws://{}/ws", self.addr).into_client_request().unwrap();
+        request
+            .headers_mut()
+            .insert("cookie", HeaderValue::from_str(&format!("{COOKIE}={cookie}")).unwrap());
+        if let Some(origin) = origin {
+            request.headers_mut().insert("origin", HeaderValue::from_str(origin).unwrap());
+        }
+        let (ws, _) = tokio_tungstenite::connect_async(request).await.map_err(|e| e.to_string())?;
+        Ok(Screen { ws, seen: Vec::new() })
+    }
+
+    pub fn jobs(&self, world_id: i64) -> Vec<JobRow> {
+        store::jobs_of(&self.app.db(), world_id).unwrap()
+    }
+
+    pub fn activity(&self, world_id: i64) -> Vec<ActivityRow> {
+        store::activity(&self.app.db(), world_id).unwrap()
+    }
+
+    pub fn world(&self, world_id: i64) -> Option<store::WorldRow> {
+        store::world(&self.app.db(), world_id).unwrap()
+    }
+
+    pub fn session_world(&self, cookie: &str) -> Option<i64> {
+        self.app.session(cookie).map(|s| s.world_id)
+    }
+}
+
+impl Screen {
+    pub async fn next(&mut self) -> Option<Value> {
+        loop {
+            match tokio::time::timeout(WAIT, self.ws.next()).await.ok()?? {
+                Ok(Message::Text(text)) => {
+                    let value: Value = serde_json::from_str(text.as_str()).unwrap();
+                    self.seen.push(value.clone());
+                    return Some(value);
+                }
+                Ok(Message::Close(_)) | Err(_) => return None,
+                Ok(_) => {}
+            }
+        }
+    }
+
+    pub async fn until(&mut self, what: &str, check: impl Fn(&Value) -> bool) -> Value {
+        if let Some(found) = self.seen.iter().find(|v| check(v)).cloned() {
+            return found;
+        }
+        loop {
+            match self.next().await {
+                Some(value) if check(&value) => return value,
+                Some(_) => {}
+                None => panic!("the screen closed or went quiet before {what}; saw {:#?}", self.seen),
+            }
+        }
+    }
+
+    pub async fn closes(&mut self) -> bool {
+        loop {
+            match tokio::time::timeout(WAIT, self.ws.next()).await {
+                Ok(None) | Ok(Some(Err(_))) | Ok(Some(Ok(Message::Close(_)))) => return true,
+                Ok(Some(Ok(Message::Text(text)))) => self.seen.push(serde_json::from_str(text.as_str()).unwrap()),
+                Ok(Some(Ok(_))) => {}
+                Err(_) => return false,
+            }
+        }
+    }
+
+    pub async fn say(&mut self, value: Value) {
+        self.ws.send(Message::Text(value.to_string().into())).await.unwrap();
+    }
+}
+
+pub fn of_type(kind: &'static str) -> impl Fn(&Value) -> bool {
+    move |v| v["event"]["type"] == kind
+}
