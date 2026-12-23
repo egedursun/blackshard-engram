@@ -77,8 +77,6 @@ export const walls: Wall[] = [
     .map((o) => ({ box: o.box, height: "cut" as const, outer: null, kind: "partition" as const })),
 ];
 
-export const decor = house.obstacles.filter((o) => o.name !== PARTITION && overlaps(o.box, roomRect));
-
 function edgeBand(side: Side, from: number, to: number): Box {
   const e = 0.25;
   if (side === "top") return [from, roomRect[1] - e, to, roomRect[1] + e];

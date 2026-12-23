@@ -1,0 +1,274 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+export type Piece = {
+  id: string;
+  owner: string;
+  key: string;
+  index: number;
+  matrix: THREE.Matrix4;
+  build: () => THREE.Object3D;
+};
+
+export const GHOST_OPACITY = 0.26;
+export const ROUGH_STEP = 0.1;
+export const METAL_STEP = 0.25;
+
+type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null };
+
+type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null };
+
+export type Batches = {
+  group: THREE.Group;
+  stats: { pieces: number; variants: number; geometries: number; batches: number; instances: number; copiesByKey: Record<string, number>; geometriesByKey: Record<string, number> };
+  owners(): string[];
+  setHidden(owner: string, hidden: boolean): void;
+  ghost(owner: string): THREE.Object3D;
+  update(time: number): void;
+  prototype(key: string): THREE.Object3D;
+};
+
+function clean(g: THREE.BufferGeometry, m: THREE.Matrix4 | null): THREE.BufferGeometry {
+  let out = g.index ? g.toNonIndexed() : g.clone();
+  for (const name of Object.keys(out.attributes)) if (name !== "position" && name !== "normal") out.deleteAttribute(name);
+  if (!out.attributes.normal) out.computeVertexNormals();
+  if (m) out.applyMatrix4(m);
+  out.morphAttributes = {};
+  out.clearGroups();
+  return out;
+}
+
+function visibleChain(o: THREE.Object3D, root: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p && p !== root; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
+const classes = new Map<string, THREE.MeshStandardMaterial>();
+
+export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | null {
+  const std = m as THREE.MeshStandardMaterial;
+  if (!std.isMeshStandardMaterial || (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial || m.transparent || std.map || std.vertexColors) return null;
+  const lit = std.emissiveIntensity > 0 && std.emissive.getHex() !== 0;
+  if (lit && std.emissive.getHex() !== std.color.getHex()) return null;
+  const glow = lit ? Math.round(std.emissiveIntensity * 10) / 10 : 0;
+  const rough = Math.round(std.roughness / ROUGH_STEP) * ROUGH_STEP;
+  const metal = Math.round(std.metalness / METAL_STEP) * METAL_STEP;
+  const key = [rough.toFixed(2), metal.toFixed(2), m.side, std.envMapIntensity.toFixed(2), m.polygonOffset ? m.polygonOffsetFactor : 0, glow].join("|");
+  let c = classes.get(key);
+  if (!c) {
+    c = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: rough, metalness: metal, side: m.side, vertexColors: true, envMapIntensity: std.envMapIntensity });
+    if (glow > 0) {
+      c.emissive.setRGB(1, 1, 1);
+      c.emissiveIntensity = glow;
+      c.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = vColor.rgb * emissive.r;");
+      };
+    }
+    c.polygonOffset = m.polygonOffset;
+    c.polygonOffsetFactor = m.polygonOffsetFactor;
+    c.polygonOffsetUnits = m.polygonOffsetUnits;
+    c.name = `class:${key}`;
+    classes.set(key, c);
+  }
+  return c;
+}
+
+function painted(g: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGeometry {
+  const n = g.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    arr[i * 3] = color.r;
+    arr[i * 3 + 1] = color.g;
+    arr[i * 3 + 2] = color.b;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+
+function classify(p: Part): Part {
+  const c = materialClass(p.material);
+  if (!c) return p;
+  return { ...p, material: c, geometry: painted(p.geometry, (p.material as THREE.MeshStandardMaterial).color) };
+}
+
+export function partsOf(proto: THREE.Object3D): Part[] {
+  proto.updateMatrixWorld(true);
+  const inv = proto.matrixWorld.clone().invert();
+  const parts: Part[] = [];
+  proto.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !visibleChain(mesh, proto)) return;
+    const material = mesh.material as THREE.Material;
+    if (Array.isArray(mesh.material) || (material as THREE.ShaderMaterial).isShaderMaterial) return;
+    const rel = inv.clone().multiply(mesh.matrixWorld);
+    const tints = Array.isArray(mesh.userData.tints) ? (mesh.userData.tints as string[]) : null;
+    const spin = typeof mesh.userData.spin === "number" ? (mesh.userData.spin as number) : 0;
+    const inst = mesh as THREE.InstancedMesh;
+    if (inst.isInstancedMesh) {
+      const mi = new THREE.Matrix4();
+      for (let i = 0; i < inst.count; i++) {
+        inst.getMatrixAt(i, mi);
+        parts.push({ material, geometry: clean(inst.geometry, rel.clone().multiply(mi)), shadow: mesh.castShadow, tints, spin: 0, pivot: null });
+      }
+      return;
+    }
+    if (spin) parts.push({ material, geometry: clean(mesh.geometry, null), shadow: mesh.castShadow, tints, spin, pivot: rel });
+    else parts.push({ material, geometry: clean(mesh.geometry, rel), shadow: mesh.castShadow, tints, spin: 0, pivot: null });
+  });
+  return parts;
+}
+
+function merge(parts: Part[]): { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null }[] {
+  const buckets = new Map<string, Part[]>();
+  let n = 0;
+  for (const p of parts) {
+    const key = p.spin ? `spin:${n++}` : `${p.material.uuid}|${p.tints ? p.tints.join(",") : ""}`;
+    const list = buckets.get(key) ?? [];
+    list.push(p);
+    buckets.set(key, list);
+  }
+  return [...buckets.values()].map((list) => ({
+    material: list[0].material,
+    geometry: list.length === 1 ? list[0].geometry : mergeGeometries(list.map((l) => l.geometry), false)!,
+    shadow: list.some((l) => l.shadow),
+    tints: list[0].tints,
+    spin: list[0].spin,
+    pivot: list[0].pivot,
+  }));
+}
+
+function ghostMaterial(m: THREE.Material, cache: Map<string, THREE.Material>): THREE.Material {
+  let g = cache.get(m.uuid);
+  if (!g) {
+    g = m.clone();
+    g.transparent = true;
+    g.opacity = Math.min(m.opacity, GHOST_OPACITY);
+    g.depthWrite = !m.transparent;
+    cache.set(m.uuid, g);
+  }
+  return g;
+}
+
+export function buildBatches(pieces: Piece[]): Batches {
+  const group = new THREE.Group();
+  group.name = "items";
+  const byKey = new Map<string, Piece[]>();
+  for (const p of pieces) {
+    const list = byKey.get(p.key) ?? [];
+    list.push(p);
+    byKey.set(p.key, list);
+  }
+  type Pending = { material: THREE.Material; geometries: THREE.BufferGeometry[]; instances: number; vertices: number; shadow: boolean };
+  const batchIndex = new Map<string, number>();
+  const pending: Pending[] = [];
+  const variantSlots = new Map<string, Slot[]>();
+  const protos = new Map<string, THREE.Object3D>();
+  const stats = { pieces: pieces.length, variants: byKey.size, geometries: 0, batches: 0, instances: 0, copiesByKey: {} as Record<string, number>, geometriesByKey: {} as Record<string, number> };
+
+  for (const [key, list] of byKey) {
+    const proto = list[0].build();
+    protos.set(key, proto);
+    const merged = merge(partsOf(proto).map(classify));
+    const slots: Slot[] = [];
+    for (const m of merged) {
+      let b = batchIndex.get(m.material.uuid);
+      if (b === undefined) {
+        b = pending.length;
+        batchIndex.set(m.material.uuid, b);
+        pending.push({ material: m.material, geometries: [], instances: 0, vertices: 0, shadow: false });
+      }
+      const pb = pending[b];
+      pb.geometries.push(m.geometry);
+      pb.vertices += m.geometry.attributes.position.count;
+      pb.instances += list.length;
+      pb.shadow ||= m.shadow;
+      slots.push({ batch: b, geometry: pb.geometries.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot });
+    }
+    variantSlots.set(key, slots);
+    stats.copiesByKey[key] = list.length;
+    stats.geometriesByKey[key] = merged.length;
+    stats.geometries += merged.length;
+  }
+
+  const batches = pending.map((p) => {
+    const b = new THREE.BatchedMesh(p.instances, p.vertices, 0, p.material);
+    b.name = `batch.${(p.material as THREE.MeshStandardMaterial).name || p.material.type}`;
+    b.castShadow = p.shadow && !p.material.transparent;
+    b.receiveShadow = true;
+    b.sortObjects = p.material.transparent;
+    const ids = p.geometries.map((g) => b.addGeometry(g));
+    group.add(b);
+    return { mesh: b, ids };
+  });
+  stats.batches = batches.length;
+
+  const owned = new Map<string, { batch: number; instance: number }[]>();
+  const spinning: { batch: number; instance: number; base: THREE.Matrix4; pivot: THREE.Matrix4; speed: number }[] = [];
+  const color = new THREE.Color();
+  for (const [key, list] of byKey) {
+    const slots = variantSlots.get(key)!;
+    for (const piece of list) {
+      const mine = owned.get(piece.owner) ?? [];
+      for (const s of slots) {
+        const b = batches[s.batch];
+        const instance = b.mesh.addInstance(b.ids[s.geometry]);
+        if (s.pivot) {
+          b.mesh.setMatrixAt(instance, piece.matrix.clone().multiply(s.pivot));
+          spinning.push({ batch: s.batch, instance, base: piece.matrix, pivot: s.pivot, speed: s.spin });
+        } else b.mesh.setMatrixAt(instance, piece.matrix);
+        if (s.tints) b.mesh.setColorAt(instance, color.set(s.tints[piece.index % s.tints.length]));
+        mine.push({ batch: s.batch, instance });
+        stats.instances++;
+      }
+      owned.set(piece.owner, mine);
+    }
+  }
+
+  const ghosts = new Map<string, THREE.Object3D>();
+  const ghostMats = new Map<string, THREE.Material>();
+  const pieceByOwner = new Map<string, Piece[]>();
+  for (const p of pieces) pieceByOwner.set(p.owner, [...(pieceByOwner.get(p.owner) ?? []), p]);
+  const rot = new THREE.Matrix4();
+  const m4 = new THREE.Matrix4();
+
+  return {
+    group,
+    stats,
+    owners: () => [...owned.keys()],
+    setHidden(owner, hidden) {
+      for (const o of owned.get(owner) ?? []) batches[o.batch].mesh.setVisibleAt(o.instance, !hidden);
+    },
+    ghost(owner) {
+      let g = ghosts.get(owner);
+      if (!g) {
+        g = new THREE.Group();
+        g.name = `ghost.${owner}`;
+        for (const piece of pieceByOwner.get(owner) ?? []) {
+          const copy = protos.get(piece.key)!.clone(true);
+          copy.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            mesh.castShadow = false;
+            if (!Array.isArray(mesh.material)) mesh.material = ghostMaterial(mesh.material, ghostMats);
+          });
+          copy.matrixAutoUpdate = false;
+          copy.matrix.copy(piece.matrix);
+          g.add(copy);
+        }
+        g.renderOrder = 4;
+        ghosts.set(owner, g);
+      }
+      return g;
+    },
+    update(time) {
+      for (const s of spinning) {
+        rot.makeRotationY(time * s.speed);
+        m4.copy(s.base).multiply(s.pivot).multiply(rot);
+        batches[s.batch].mesh.setMatrixAt(s.instance, m4);
+      }
+    },
+    prototype(key) {
+      return protos.get(key)!;
+    },
+  };
+}

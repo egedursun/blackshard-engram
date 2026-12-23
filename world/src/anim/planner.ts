@@ -51,9 +51,13 @@ export function clearance(g: Grid, x: number, y: number): number {
 
 export function lineClear(g: Grid, a: Point, b: Point): boolean {
   const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.02));
+  const r = g.radius;
+  const near = g.boxes.filter((q) => q[0] < Math.max(a.x, b.x) + r && q[2] > Math.min(a.x, b.x) - r && q[1] < Math.max(a.y, b.y) + r && q[3] > Math.min(a.y, b.y) - r);
   for (let k = 0; k <= n; k++) {
     const t = k / n;
-    if (clearance(g, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t) < g.radius - 1e-9) return false;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    for (const q of near) if (distanceToBox(x, y, q) < r - 1e-9) return false;
   }
   return true;
 }
