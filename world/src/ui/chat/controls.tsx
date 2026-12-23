@@ -51,14 +51,21 @@ export function OlderButton({ label, onClick }: { label: string; onClick: () => 
   );
 }
 
-export function JumpToLatest({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+export function JumpToLatest({ label, onClick, unread = false, className }: { label: string; onClick: () => void; unread?: boolean; className?: string }) {
   return (
     <button
       type="button"
+      data-jump
+      data-unread={unread || undefined}
       onClick={onClick}
-      className={cn("flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-popover px-3 text-[12px] whitespace-nowrap text-foreground/90 shadow-lg ring-1 ring-inset ring-border outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", className)}
+      className={cn(
+        "flex h-8 animate-result-in cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium whitespace-nowrap shadow-[0_12px_28px_-12px_rgb(0_0_0/0.9)] ring-1 ring-inset outline-none backdrop-blur-xl transition-colors focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:animate-none",
+        unread ? "bg-brand-violet/90 text-white ring-white/15 hover:bg-brand-violet" : "bg-popover/95 text-foreground/90 ring-border hover:bg-accent",
+        className,
+      )}
     >
-      <ArrowDown className="size-3.5" /> {label}
+      {unread && <span className="size-1.5 rounded-full bg-white" aria-hidden="true" />}
+      <ArrowDown className="size-3.5" aria-hidden="true" /> {label}
     </button>
   );
 }

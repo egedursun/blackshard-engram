@@ -188,7 +188,7 @@ function Activity({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !asking && !c.ui.settingsOpen && !c.ui.deleting) onClose();
+      if (e.key === "Escape" && !asking && !c.ui.settingsOpen) onClose();
     };
     c.doc.addEventListener("keydown", onKey);
     return () => c.doc.removeEventListener("keydown", onKey);

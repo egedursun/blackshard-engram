@@ -1,9 +1,9 @@
-import { memo, useEffect, useState } from "react";
-import { AlertCircle, Bot, FileText, MessageSquareOff, RotateCcw } from "lucide-react";
+import { memo, useEffect, useState, type ReactNode } from "react";
+import { AlertCircle, Bot, FileText, MessageSquareOff, PencilLine, RotateCcw } from "lucide-react";
 
 import type { MessageView } from "../protocol";
 import { Button } from "../ui/button";
-import { CopyButton } from "../ui/chat/controls";
+import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { ShardAvatar } from "../ui/icons";
 import { cn } from "../ui/utils";
@@ -116,25 +116,57 @@ function ErrorNote({ m, last }: { m: MessageView; last: boolean }) {
   );
 }
 
-function PersonMessage({ m }: { m: MessageView }) {
+function fullTime(lang: string, at: number): string {
+  return new Date(at).toLocaleString(lang === "tr" ? "tr-TR" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function Actions({ children, shown, className }: { children: ReactNode; shown: boolean; className?: string }) {
   const tr = useTr();
+  return (
+    <div role="group" aria-label={tr("messageActions")} className={cn("flex items-center gap-0.5 transition-opacity duration-150", shown ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100", className)}>
+      {children}
+    </div>
+  );
+}
+
+function PersonMessage({ m, head, tail }: { m: MessageView; head: boolean; tail: boolean }) {
+  const c = useController();
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
   return (
     <div className="group flex flex-col items-end gap-1.5">
       <Sent m={m} />
       {m.text && (
-        <div data-body className="max-w-[85%] rounded-2xl rounded-br-md bg-gradient-to-br from-brand-violet/[0.2] to-brand-violet/[0.1] px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]" data-selectable>
-          {m.text}
+        <div className="flex max-w-[85%] items-end justify-end gap-1">
+          <Actions shown={false} className="mb-0.5 shrink-0">
+            <IconButton label={tr("reuse")} onClick={() => c.reuse(m.text)}>
+              <PencilLine className="size-3.5" />
+            </IconButton>
+            <CopyButton text={m.text} />
+          </Actions>
+          <div
+            data-body
+            title={fullTime(lang, m.created_at)}
+            className={cn(
+              "min-w-0 rounded-2xl rounded-br-md bg-gradient-to-br from-brand-violet/[0.22] to-brand-violet/[0.1] px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground shadow-[0_8px_24px_-18px_var(--brand-violet)] ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]",
+              !head && "rounded-tr-md",
+            )}
+            data-selectable
+          >
+            {m.text}
+          </div>
         </div>
       )}
-      <div className={cn("flex items-center gap-1.5 transition-opacity", m.status === "queued" ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100")}>
-        {m.status === "queued" && (
-          <span data-badge className="rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">
-            {tr("queued")}
-          </span>
-        )}
-        <Clock at={m.created_at} />
-        {m.text && <CopyButton text={m.text} />}
-      </div>
+      {(tail || m.status === "queued") && (
+        <div className="flex items-center gap-1.5 pr-1">
+          {m.status === "queued" && (
+            <span data-badge className="rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">
+              {tr("queued")}
+            </span>
+          )}
+          {tail && <Clock at={m.created_at} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -150,58 +182,68 @@ function RobotsLine({ m }: { m: MessageView }) {
   );
 }
 
-function AgentMessage({ m, streaming, name }: { m: MessageView; streaming: boolean; name: string }) {
+function AgentMessage({ m, streaming, name, head, tail }: { m: MessageView; streaming: boolean; name: string; head: boolean; tail: boolean }) {
   const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
   const silent = m.status === "silent";
   const live = m.status === "streaming";
   return (
-    <div className="group">
-      <div className="mb-2 flex items-center gap-2">
-        <ShardAvatar seed="engram-world" initial={name.slice(0, 1).toLocaleUpperCase()} className="size-6 rounded-full text-[10.5px]" />
-        <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
-        <Clock at={m.created_at} />
-        {m.status === "partial" && (
-          <span data-badge className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">
+    <div className="group relative">
+      {head && (
+        <div className="mb-1.5 flex items-center gap-2">
+          <ShardAvatar seed="engram-world" initial={name.slice(0, 1).toLocaleUpperCase()} className="size-6 rounded-full text-[10.5px]" />
+          <span className="min-w-0 truncate text-[13px] font-semibold text-foreground/90">{name}</span>
+          <span title={fullTime(lang, m.created_at)}>
+            <Clock at={m.created_at} />
+          </span>
+          {m.status === "partial" && (
+            <span data-badge className="shrink-0 rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">
+              {tr("partial")}
+            </span>
+          )}
+        </div>
+      )}
+      <div className="space-y-3 pl-8" aria-busy={live || undefined}>
+        {!head && m.status === "partial" && (
+          <span data-badge className="inline-block rounded-md bg-accent px-1.5 py-px text-[10.5px] text-muted-foreground">
             {tr("partial")}
           </span>
         )}
-      </div>
-      <div className="space-y-3 pl-8" aria-busy={live || undefined}>
         {silent ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground italic">
             <MessageSquareOff className="size-4 shrink-0" /> {tr("silent")}
           </p>
         ) : m.text ? (
-          <Markdown text={m.text} files={m.files}>
-            {streaming && <span data-caret aria-hidden="true" className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[3px] animate-caret rounded-full bg-brand-cyan" />}
-          </Markdown>
+          <div data-caret={streaming || undefined}>
+            <Markdown text={m.text} files={m.files} className={cn(streaming && "stream-caret")} />
+          </div>
         ) : live ? (
           <Thinking />
         ) : null}
         {m.error && <ErrorNote m={m} last />}
         {!live && m.text && (
-          <div className="-ml-1 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+          <Actions shown={tail && !silent} className={tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
             <CopyButton text={m.text} />
-          </div>
+          </Actions>
         )}
       </div>
     </div>
   );
 }
 
-export const MessageRow = memo(function MessageRow({ id }: { id: number }) {
+export const MessageRow = memo(function MessageRow({ id, head = true, tail = true }: { id: number; head?: boolean; tail?: boolean }) {
   const m = usePanel((c) => c.message(id));
   const streaming = usePanel((c) => c.state.chat.answering?.message_id === id && c.message(id)?.status === "streaming");
   const name = usePanel((c) => c.state.world?.name || c.tr("agent"));
   if (!m) return null;
   return (
-    <li data-id={id} data-status={m.status} data-role={m.role} className="[contain-intrinsic-size:auto_96px] [content-visibility:auto]">
+    <li data-id={id} data-status={m.status} data-role={m.role} data-head={head || undefined} className={cn("[contain-intrinsic-size:auto_96px] [content-visibility:auto]", head ? "pt-6 first:pt-0 [[data-day]+&]:pt-3" : "pt-1.5")}>
       {m.role === "person" ? (
-        <PersonMessage m={m} />
+        <PersonMessage m={m} head={head} tail={tail} />
       ) : m.role === "robots" ? (
         <RobotsLine m={m} />
       ) : (
-        <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} />
+        <AgentMessage m={m} streaming={streaming || m.status === "streaming"} name={name} head={head} tail={tail} />
       )}
     </li>
   );

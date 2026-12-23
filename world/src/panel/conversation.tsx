@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, Lock, PanelLeftClose, PanelLeftOpen, Pencil, SquarePen, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Check, ChevronDown, Lock, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, X } from "lucide-react";
 
 import { Alert } from "../ui/alert";
+import { Button } from "../ui/button";
 import { IconButton, JumpToLatest, OlderButton } from "../ui/chat/controls";
+import { Suggestions } from "../ui/chat/suggestions";
 import { Input } from "../ui/input";
 import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
 import { LoadNotice } from "../ui/load-error";
+import { RowMenu } from "../ui/row-menu";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { ShardAvatar } from "../ui/icons";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
 import { Composer } from "./composer";
+import type { Row } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
 import { MessageRow } from "./message-row";
-import { say } from "./strings";
+import { relative, say, type Key, type Lang } from "./strings";
 
 function TitleEdit({ id, title }: { id: number; title: string }) {
   const c = useController();
@@ -36,6 +40,7 @@ function TitleEdit({ id, title }: { id: number; title: string }) {
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
+            e.stopPropagation();
             c.cancelRename();
           }
         }}
@@ -53,43 +58,58 @@ function TitleEdit({ id, title }: { id: number; title: string }) {
   );
 }
 
+function Subline({ count }: { count: number }) {
+  const c = useController();
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const updated = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.updated_at ?? null);
+  const messages = count === 0 ? tr("noMessages") : count === 1 ? tr("messageOne") : tr("messageCount", { n: count });
+  return (
+    <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">
+      {messages}
+      {updated !== null && count > 0 && <span> · {tr("updated", { when: relative(lang, updated, c.now()) })}</span>}
+    </p>
+  );
+}
+
 function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen: boolean; onToggleList: () => void }) {
   const c = useController();
   const tr = useTr();
   const selected = usePanel((p) => p.state.selected);
-  const conv = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected) ?? null);
+  const title = usePanel((p) => p.state.conversations.find((x) => x.conversation_id === p.state.selected)?.title ?? "");
   const count = usePanel((p) => p.messageIds().length);
   const renaming = usePanel((p) => p.ui.renaming);
-  const title = conv?.title || tr("fresh");
+  const shown = title || tr("fresh");
+  const menu = useMemo(
+    () =>
+      selected === null
+        ? []
+        : [
+            { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(selected) },
+            { icon: Trash2, label: tr("remove"), danger: true, onSelect: () => c.askRemove(selected) },
+          ],
+    [c, selected, tr],
+  );
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3">
       {!docked && (
-        <IconButton label={listOpen ? tr("hideList") : tr("showList")} onClick={onToggleList} active={listOpen}>
+        <IconButton label={listOpen ? tr("hideList") : tr("showList")} onClick={onToggleList} active={listOpen} className="size-8">
           {listOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
         </IconButton>
       )}
       {renaming !== null && renaming === selected ? (
-        <TitleEdit key={renaming} id={renaming} title={title} />
+        <TitleEdit key={renaming} id={renaming} title={shown} />
       ) : (
         <>
-          <div className="min-w-0 flex-1 pl-1">
-            <p data-conversation-title className="truncate text-[14px] font-semibold text-foreground">
-              {title}
-            </p>
-            <p className="truncate text-[11.5px] text-muted-foreground tabular-nums">{selected === null || count === 0 ? tr("noMessages") : count === 1 ? tr("messageOne") : tr("messageCount", { n: count })}</p>
+          <div className="min-w-0 flex-1 pl-1" onDoubleClick={() => selected !== null && c.startRename(selected)}>
+            <h2 data-conversation-title className="truncate text-[14px] leading-5 font-semibold tracking-[-0.005em] text-foreground">
+              {shown}
+            </h2>
+            <Subline count={selected === null ? 0 : count} />
           </div>
-          {selected !== null && (
-            <>
-              <IconButton label={tr("rename")} onClick={() => c.startRename(selected)}>
-                <Pencil className="size-3.5" />
-              </IconButton>
-              <IconButton label={tr("remove")} tone="danger" onClick={() => c.askRemove(selected)}>
-                <Trash2 className="size-3.5" />
-              </IconButton>
-            </>
-          )}
+          {selected !== null && <RowMenu label={tr("options")} items={menu} className="size-8" />}
           {!docked && (
-            <IconButton label={tr("newChat")} onClick={() => void c.select(null)}>
+            <IconButton label={tr("newChat")} onClick={() => void c.select(null)} className="size-8">
               <SquarePen className="size-4" />
             </IconButton>
           )}
@@ -99,44 +119,96 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   );
 }
 
+const STARTERS: Key[] = ["starter1", "starter2", "starter3"];
+
 function Fresh() {
+  const c = useController();
   const tr = useTr();
   const name = usePanel((p) => p.state.world?.name || "Engram");
   return (
-    <div data-fresh className="mx-auto flex max-w-[420px] flex-col items-center pt-14 text-center">
+    <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[12vh] text-center">
       <span className="relative grid size-14 place-items-center">
         <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/40 to-brand-cyan/30 blur-lg" />
         <ShardAvatar seed="engram-world" initial={name.slice(0, 1).toLocaleUpperCase()} className="relative size-14 rounded-2xl text-[20px]" />
       </span>
       <h2 className="mt-5 text-[19px] font-semibold tracking-tight text-foreground">{tr("freshTitle")}</h2>
-      <p className="mt-2 text-[13.5px] leading-6 text-muted-foreground">{tr("freshHint")}</p>
+      <p className="mt-2 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{tr("freshHint")}</p>
+      <div className="mt-7 w-full">
+        <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.reuse(text)} />
+      </div>
     </div>
+  );
+}
+
+function dayLabel(lang: Lang, at: number, now: number, tr: (k: Key) => string): string {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (at >= start.getTime()) return tr("today");
+  if (at >= start.getTime() - 86_400_000) return tr("yesterday");
+  const d = new Date(at);
+  const sameYear = d.getFullYear() === start.getFullYear();
+  return d.toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", sameYear ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" });
+}
+
+function DaySeparator({ at }: { at: number }) {
+  const c = useController();
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  return (
+    <li data-day aria-label={dayLabel(lang, at, c.now(), tr)} className="pt-7 pb-1 first:pt-0">
+      <div role="separator" aria-label={dayLabel(lang, at, c.now(), tr)} className="flex items-center gap-3">
+        <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" aria-hidden="true" />
+        <span className="text-[11px] font-medium text-muted-foreground" aria-hidden="true">
+          {dayLabel(lang, at, c.now(), tr)}
+        </span>
+        <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" aria-hidden="true" />
+      </div>
+    </li>
   );
 }
 
 function Messages() {
   const c = useController();
   const tr = useTr();
+  const rows = usePanel((p) => p.messageRows());
   const ids = usePanel((p) => p.messageIds());
   const selected = usePanel((p) => p.state.selected);
   const older = usePanel((p) => p.state.olderOffset !== null);
   const loading = usePanel((p) => p.ui.loadingMessages);
   const live = usePanel((p) => p.state.chat.answering !== null);
   const scroll = useStickToBottom(live);
+  const pin = scroll.pin;
   const pinned = useRef<number | null | undefined>(undefined);
+  const lastId = useRef<number | undefined>(undefined);
+  const [unread, setUnread] = useState(0);
   useEffect(() => {
     if (pinned.current === selected) return;
     pinned.current = selected;
-    scroll.pin();
-  }, [selected, scroll]);
+    lastId.current = undefined;
+    setUnread(0);
+    pin();
+  }, [selected, pin]);
   useEffect(() => {
-    if (ids.length) scroll.pin();
-  }, [ids.length === 0, scroll]);
+    if (ids.length) pin();
+  }, [ids.length === 0, pin]);
+  useEffect(() => {
+    const last = ids[ids.length - 1];
+    const before = lastId.current;
+    lastId.current = last;
+    if (before === undefined || last === undefined || last === before) return;
+    const from = ids.indexOf(before);
+    if (from < 0) return;
+    if (!scroll.atBottom) setUnread((n) => n + (ids.length - 1 - from));
+  }, [ids, scroll.atBottom]);
+  useEffect(() => {
+    if (scroll.atBottom) setUnread(0);
+  }, [scroll.atBottom]);
 
+  const jumpLabel = unread === 1 ? tr("newMessageOne") : unread > 1 ? tr("newMessages", { n: unread }) : tr("jump");
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scroll.scrollRef} data-messages className="min-h-0 flex-1 overflow-y-auto scrollbar-thin" role="log" aria-live="polite" tabIndex={0}>
-        <div ref={scroll.contentRef} className="mx-auto w-full max-w-[760px] px-5 py-6">
+      <div ref={scroll.scrollRef} data-messages className="min-h-0 flex-1 overflow-y-auto scrollbar-thin [overflow-anchor:none]" role="log" aria-label={tr("conversation")} aria-live="polite" aria-relevant="additions" tabIndex={0}>
+        <div ref={scroll.contentRef} className="mx-auto w-full max-w-[760px] px-5 pt-5 pb-6">
           {older && (
             <div className="mb-5 flex justify-center">
               <OlderButton label={tr("older")} onClick={() => void c.loadOlder()} />
@@ -149,17 +221,13 @@ function Messages() {
           ) : selected === null && ids.length === 0 ? (
             <Fresh />
           ) : (
-            <ol className="space-y-7">
-              {ids.map((id) => (
-                <MessageRow key={id} id={id} />
-              ))}
+            <ol>
+              {rows.map((row: Row) => (row.kind === "day" ? <DaySeparator key={`d${row.key}`} at={row.at} /> : <MessageRow key={row.id} id={row.id} head={row.head} tail={row.tail} />))}
             </ol>
           )}
         </div>
       </div>
-      {!scroll.atBottom && ids.length > 0 && (
-        <JumpToLatest label={tr("jump")} onClick={scroll.scrollToBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2" />
-      )}
+      {!scroll.atBottom && ids.length > 0 && <JumpToLatest label={jumpLabel} unread={unread > 0} onClick={scroll.scrollToBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2" />}
     </div>
   );
 }
@@ -170,14 +238,15 @@ function Approvals() {
   const approvals = usePanel((p) => p.state.approvals);
   if (!approvals.length) return null;
   return (
-    <div role="alert" data-approval className="animate-panel-in overflow-hidden rounded-xl bg-brand-violet/[0.07] ring-1 ring-inset ring-brand-violet/35 motion-reduce:animate-none">
+    <div role="alert" data-approval className="animate-result-in overflow-hidden rounded-xl bg-brand-violet/[0.07] ring-1 ring-inset ring-brand-violet/35 motion-reduce:animate-none">
       <div className="flex items-start gap-3 px-3.5 py-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
-          <Lock className="size-4" />
+        <span className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
+          <Lock className="size-4" aria-hidden="true" />
+          <span className="absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-brand-violet motion-reduce:animate-none" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] font-semibold text-foreground">{tr("approval")}</p>
-          <p className="mt-0.5 flex flex-wrap gap-1.5">
+          <p className="text-[13px] leading-5 font-semibold text-foreground">{tr("approval")}</p>
+          <p className="mt-1 flex flex-wrap gap-1.5">
             {approvals.map((a) => (
               <span key={`${a.job_id}/${a.call_id ?? a.tool}`} data-approval-tool className="inline-flex items-center gap-1.5 rounded-md bg-background/60 px-2 py-0.5 text-[12px] text-foreground/90 ring-1 ring-inset ring-border/60">
                 {humanTool(a.tool, lang)}
@@ -192,36 +261,46 @@ function Approvals() {
 }
 
 function Queue() {
-  const c = useController();
   const tr = useTr();
   const ids = usePanel((p) => p.queuedIds());
-  const first = usePanel((p) => p.state.chat.queued[0] ?? null);
-  if (!ids.length || !first) return null;
-  const label = first.text || first.attachments.map((a) => a.name).join(", ");
+  const queued = usePanel((p) => p.state.chat.queued);
+  const [open, setOpen] = useState(false);
+  if (!ids.length) return null;
+  const label = (i: number) => queued[i].text || queued[i].attachments.map((a) => a.name).join(", ");
   return (
-    <div data-queue className="flex items-center gap-2.5 rounded-xl bg-background/40 px-3 py-2 ring-1 ring-inset ring-border/70">
-      <span className="shrink-0 rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">{tr("next")}</span>
-      <span data-queue-text className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90">
-        {label}
-      </span>
-      {ids.length > 1 && <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums">{tr("andMore", { n: ids.length - 1 })}</span>}
-      <span className="sr-only">{c.tr("queued")}</span>
-    </div>
-  );
-}
-
-function Answering() {
-  const tr = useTr();
-  const answering = usePanel((p) => p.state.chat.answering);
-  const here = usePanel((p) => p.state.chat.answering !== null && p.state.chat.answering.conversation_id === p.state.selected);
-  if (!answering || here) return null;
-  return (
-    <div data-answering className="flex items-center gap-2 px-1 text-[12px] text-muted-foreground" role="status">
-      <span className="relative flex size-2">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-cyan/60" />
-        <span className="relative inline-flex size-2 rounded-full bg-brand-cyan" />
-      </span>
-      {tr("answeringElsewhere")}
+    <div data-queue className="overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/70">
+      <div className="flex items-center gap-2.5 px-3 py-2">
+        <span className="shrink-0 rounded-md bg-brand-cyan/10 px-1.5 py-px text-[10.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25">{tr("next")}</span>
+        <span data-queue-text className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90">
+          {label(0)}
+        </span>
+        {ids.length > 1 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            title={open ? tr("queueHide") : tr("queueShow")}
+            className="-my-1 h-7 shrink-0 gap-1 px-1.5 text-[11.5px] font-normal tabular-nums"
+          >
+            {tr("andMore", { n: ids.length - 1 })}
+            <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      {open && (
+        <div className="border-t border-border/60 px-3 pt-2 pb-2.5">
+          <p className="mb-1.5 text-[11px] text-muted-foreground">{tr("queueBody")}</p>
+          <ol className="space-y-1">
+            {queued.slice(1).map((m, i) => (
+              <li key={m.message_id} className="flex items-center gap-2 text-[12.5px] text-foreground/85">
+                <span className="w-4 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{i + 2}</span>
+                <span className="min-w-0 flex-1 truncate">{label(i + 1)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }
@@ -232,11 +311,14 @@ function Notice() {
   const lang = usePanel((p) => p.ui.lang);
   const notice = usePanel((p) => p.state.notice);
   if (!notice) return null;
-  return <LoadNotice title={say(lang, notice) || tr("actionFailed")} onDismiss={() => c.dismissNotice()} />;
+  return <LoadNotice title={say(lang, notice) || tr("actionFailed")} onDismiss={() => c.dismissNotice()} className="animate-result-in motion-reduce:animate-none" />;
 }
 
 function Warning() {
+  const c = useController();
+  const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
+  const local = usePanel((p) => p.ui.local === true);
   const warning = usePanel((p) => p.state.connection?.warning ?? (p.state.world && !p.state.world.open ? p.state.world.reason : null));
   if (!warning) return null;
   return (
@@ -244,24 +326,70 @@ function Warning() {
       <Alert tone="warning" data-warning className="px-3.5 py-2.5 [&_[data-slot=alert-icon]]:size-4">
         {say(lang, warning)}
       </Alert>
+      {local && (
+        <Button variant="ghost" size="sm" className="mt-1.5 -mb-1 h-7 gap-1.5 px-2 text-[12px] text-warning hover:bg-warning/10 hover:text-warning" onClick={() => c.openSettings("connections")}>
+          <Settings2 className="size-3.5" /> {tr("openSetup")}
+        </Button>
+      )}
     </div>
   );
 }
 
-export function Conversation({ docked, listOpen, onToggleList }: { docked: boolean; listOpen: boolean; onToggleList: () => void }) {
+function DropZone({ onDrop }: { onDrop: () => void }) {
+  const tr = useTr();
+  const limits = usePanel((p) => p.state.limits);
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="conversation">
+    <div data-drop className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-brand-violet/60 bg-background/80 backdrop-blur-sm animate-result-in motion-reduce:animate-none" onDrop={onDrop}>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="grid size-12 place-items-center rounded-2xl bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/35">
+          <Paperclip className="size-5" aria-hidden="true" />
+        </span>
+        <p className="text-[14px] font-semibold text-foreground">{tr("dropTitle")}</p>
+        {limits.attachments_max > 0 && <p className="text-[12px] text-muted-foreground">{tr("dropBody", { n: limits.attachments_max, mb: Math.round(limits.attachments_total_bytes / (1024 * 1024)) })}</p>}
+      </div>
+    </div>
+  );
+}
+
+const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
+
+export function Conversation({ docked, listOpen, onToggleList }: { docked: boolean; listOpen: boolean; onToggleList: () => void }) {
+  const c = useController();
+  const tr = useTr();
+  const [drag, setDrag] = useState(0);
+  return (
+    <section
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      aria-label={tr("conversation")}
+      onDragEnter={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setDrag((n) => n + 1);
+      }}
+      onDragOver={(e) => {
+        if (hasFiles(e)) e.preventDefault();
+      }}
+      onDragLeave={(e) => {
+        if (hasFiles(e)) setDrag((n) => Math.max(0, n - 1));
+      }}
+      onDrop={(e) => {
+        setDrag(0);
+        if (!e.dataTransfer?.files.length) return;
+        e.preventDefault();
+        void c.attach([...e.dataTransfer.files]);
+        c.focusComposer();
+      }}
+    >
       <Header docked={docked} listOpen={listOpen} onToggleList={onToggleList} />
       <Warning />
       <Messages />
-      <div className={cn("relative shrink-0 space-y-2 border-t border-border/60 bg-background/20 px-4 pt-3.5 pb-4")}>
+      <div className="relative shrink-0 space-y-2 border-t border-border/60 bg-gradient-to-b from-background/10 to-background/30 px-4 pt-3 pb-3">
         <Approvals />
-        <Answering />
         <Queue />
         <Notice />
         <Composer />
       </div>
+      {drag > 0 && <DropZone onDrop={() => setDrag(0)} />}
     </section>
   );
 }
-

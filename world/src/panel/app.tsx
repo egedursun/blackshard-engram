@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ActivityWindow } from "./activity";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { LangContext } from "../ui/i18n";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
+import { Toaster } from "../ui/toast";
 import { cn } from "../ui/utils";
 import type { PanelController } from "./controller";
 import { ConversationList } from "./conversation-list";
@@ -32,24 +32,11 @@ function useMedia(query: string): boolean {
   return on;
 }
 
-function DeleteDialog() {
+function Toasts() {
   const c = useController();
   const tr = useTr();
-  const deleting = usePanel((p) => p.ui.deleting);
-  return (
-    <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && c.askRemove(null)}>
-      <AlertDialogContent data-delete-dialog>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{tr("removeTitle")}</AlertDialogTitle>
-          <AlertDialogDescription>{tr("removeBody")}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{tr("cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => deleting !== null && void c.remove(deleting)}>{tr("remove")}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
+  const items = usePanel((p) => p.ui.toasts);
+  return <Toaster items={items} onDismiss={c.dismissToast} label={tr("notifications")} className="absolute inset-x-4 top-[132px] z-30 mx-auto max-w-[420px]" />;
 }
 
 function Chat() {
@@ -106,7 +93,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
       <Lang>
         <PanelHeader />
         <Body />
-        <DeleteDialog />
+        <Toasts />
         <SettingsDialog />
         <ActivityWindow />
         <StatusLayer />

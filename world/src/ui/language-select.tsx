@@ -5,7 +5,7 @@ import { cn } from "./utils";
 import { useFloatingContainer } from "./floating-layer";
 import { LANGUAGES, useLang, useUi, type Lang } from "./i18n";
 
-export function LanguageSelect({ onChange, className, compact, floating }: { onChange: (language: Lang) => void; className?: string; compact?: boolean; floating?: boolean }) {
+export function LanguageSelect({ onChange, className, compact, floating, short }: { onChange: (language: Lang) => void; className?: string; compact?: boolean; floating?: boolean; short?: boolean }) {
   const lang = useLang();
   const t = useUi();
   const container = useFloatingContainer();
@@ -16,18 +16,19 @@ export function LanguageSelect({ onChange, className, compact, floating }: { onC
         <Menu.Trigger asChild>
           <button
             type="button"
-            aria-label={`${t.common.language}: ${current.label}`}
+            aria-label={short ? `${current.code.toUpperCase()} · ${t.common.language}: ${current.label}` : `${t.common.language}: ${current.label}`}
             className={cn(
               "group relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg pr-9 pl-3 text-left text-foreground ring-1 ring-inset outline-none transition-[box-shadow,background-color] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               floating
                 ? "bg-card/70 font-medium shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)] ring-white/12 backdrop-blur-xl hover:bg-accent/80 hover:ring-white/20 data-[state=open]:ring-white/20"
                 : "bg-input ring-border hover:ring-muted-foreground/40 data-[state=open]:ring-muted-foreground/40",
               compact ? "h-8 text-[12.5px]" : "h-10 text-sm",
+              short && "gap-1.5 pr-7 pl-2.5 font-medium",
             )}
           >
             <Languages className={cn("size-4 shrink-0", floating ? "text-brand-cyan" : "text-muted-foreground")} aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">{current.label}</span>
-            <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted-foreground transition-transform group-hover:text-foreground group-data-[state=open]:rotate-180" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{short ? current.code.toUpperCase() : current.label}</span>
+            <ChevronDown className="pointer-events-none absolute right-2.5 size-3.5 text-muted-foreground transition-transform group-hover:text-foreground group-data-[state=open]:rotate-180" aria-hidden="true" />
           </button>
         </Menu.Trigger>
         <Menu.Portal container={container}>

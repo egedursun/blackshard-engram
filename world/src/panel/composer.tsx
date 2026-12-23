@@ -1,8 +1,35 @@
 import { useMemo } from "react";
+import { Loader2 } from "lucide-react";
 
-import { Composer as ComposerView, type ComposerLabels } from "../ui/chat/composer";
+import { Composer as ComposerView, type ComposerHint, type ComposerLabels } from "../ui/chat/composer";
 import { size } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
+import { modKey, shiftKey } from "./keys";
+
+function Status() {
+  const tr = useTr();
+  const sending = usePanel((p) => p.ui.sending);
+  const answering = usePanel((p) => p.state.chat.answering);
+  const here = usePanel((p) => p.state.chat.answering?.conversation_id === p.state.selected);
+  const queued = usePanel((p) => p.state.chat.queued.length);
+  const uploading = usePanel((p) => p.ui.pending.some((x) => !x.view));
+  const line = uploading
+    ? tr("statusUploading")
+    : sending
+      ? tr("statusSending")
+      : answering?.stopping
+        ? tr("stopping")
+        : answering
+          ? `${here ? tr("answering") : tr("answeringElsewhere")}${queued ? ` · ${tr("statusQueued", { n: queued })}` : ""}`
+          : "";
+  if (!line) return null;
+  return (
+    <span data-composer-status className="inline-flex items-center gap-1.5 text-foreground/75">
+      {(sending || uploading || answering) && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-hidden="true" />}
+      {line}
+    </span>
+  );
+}
 
 export function Composer() {
   const c = useController();
@@ -12,7 +39,8 @@ export function Composer() {
   const answering = usePanel((p) => p.state.chat.answering);
   const selected = usePanel((p) => p.state.selected);
   const pending = usePanel((p) => p.ui.pending);
-  const files = useMemo(() => pending.map((p) => ({ key: p.key, name: p.name, note: size(p.size), ready: p.view !== null })), [pending]);
+  const files = useMemo(() => pending.map((p) => ({ key: p.key, name: p.name, note: size(p.size), ready: p.view !== null, preview: p.preview })), [pending]);
+  const running = answering !== null;
   const labels: ComposerLabels = useMemo(
     () => ({
       placeholder: tr("placeholder"),
@@ -26,8 +54,23 @@ export function Composer() {
       removeFile: tr("removeFile"),
       preparing: tr("preparing"),
       hint: tr("newLineHint"),
+      files: tr("attachedFiles"),
     }),
     [tr],
+  );
+  const hints: ComposerHint[] = useMemo(
+    () =>
+      running
+        ? [
+            { keys: ["↵"], label: tr("hintQueue") },
+            { keys: [modKey(), "↵"], label: tr("hintNow") },
+            { keys: ["Esc"], label: tr("hintStop") },
+          ]
+        : [
+            { keys: ["↵"], label: tr("hintSend") },
+            { keys: [shiftKey(), "↵"], label: tr("hintLine") },
+          ],
+    [running, tr],
   );
   return (
     <ComposerView
@@ -42,6 +85,9 @@ export function Composer() {
       canSend={ready}
       labels={labels}
       focusKey={selected}
+      hints={hints}
+      status={<Status />}
+      inputRef={c.setComposer}
     />
   );
 }

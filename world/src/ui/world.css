@@ -61,3 +61,27 @@ body.has-panel #world {
 body.has-panel #hud {
   max-width: min(640px, calc(100% - var(--panel-w) - 32px));
 }
+
+@keyframes toast-life {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@layer components {
+  .stream-caret > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+  .stream-caret > :is(ul, ol):last-child > li:last-child::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 3px;
+    border-radius: 9999px;
+    background: var(--brand-cyan);
+    transform: translateY(3px);
+    animation: caret 1s steps(1) infinite;
+  }
+}

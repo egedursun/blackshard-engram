@@ -1,13 +1,16 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ArrowUp, FileText, ListPlus, Loader2, Paperclip, Square, X, Zap } from "lucide-react";
 
 import { cn } from "../utils";
+import { Keys } from "../kbd";
 import { Tip } from "../tip";
 
 const iconButton =
-  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none transition-[color,background-color,scale] duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
-export type ComposerFile = { key: number | string; name: string; note: string; ready: boolean };
+export const MAX_HEIGHT = 240;
+
+export type ComposerFile = { key: number | string; name: string; note: string; ready: boolean; preview?: string | null };
 
 export type ComposerLabels = {
   placeholder: string;
@@ -21,7 +24,43 @@ export type ComposerLabels = {
   removeFile: string;
   preparing: string;
   hint: string;
+  files: string;
 };
+
+export type ComposerHint = { keys: string[]; label: string };
+
+function Chip({ file, labels, onRemove }: { file: ComposerFile; labels: ComposerLabels; onRemove: (key: ComposerFile["key"]) => void }) {
+  return (
+    <li data-chip className="group relative flex max-w-[240px] animate-result-in items-center gap-2.5 rounded-xl bg-background/60 py-1.5 pr-1.5 pl-1.5 ring-1 ring-inset ring-border/70 motion-reduce:animate-none" title={file.name}>
+      {file.preview ? (
+        <img data-chip-preview src={file.preview} alt="" className="size-10 shrink-0 rounded-lg bg-muted object-cover ring-1 ring-inset ring-white/10" />
+      ) : (
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/20">
+          <FileText className="size-4" aria-hidden="true" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span data-chip-name className="block truncate text-[12.5px] font-medium text-foreground/90">
+          {file.name}
+        </span>
+        <span className="flex items-center gap-1 truncate text-[11px] text-muted-foreground tabular-nums">
+          {!file.ready && <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />}
+          {file.ready ? file.note : labels.preparing}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={() => onRemove(file.key)}
+        disabled={!file.ready}
+        aria-label={`${labels.removeFile}: ${file.name}`}
+        title={`${labels.removeFile}: ${file.name}`}
+        className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-40"
+      >
+        <X className="size-3.5" aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
 
 export function Composer({
   value,
@@ -35,6 +74,9 @@ export function Composer({
   canSend,
   labels,
   focusKey,
+  hints,
+  status,
+  inputRef,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -47,16 +89,19 @@ export function Composer({
   canSend: boolean;
   labels: ComposerLabels;
   focusKey?: unknown;
+  hints?: ComposerHint[];
+  status?: ReactNode;
+  inputRef?: (el: HTMLTextAreaElement | null) => void;
 }) {
   const hintId = useId();
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
     el.style.height = "0px";
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
   }, [value]);
 
   useEffect(() => {
@@ -68,136 +113,127 @@ export function Composer({
   };
 
   return (
-    <form
-      data-composer
-      onSubmit={(e) => {
-        e.preventDefault();
-        send(false);
-      }}
-      className="rounded-2xl bg-card/70 p-2 ring-1 ring-inset ring-border/80 backdrop-blur-xl transition-shadow focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_12%,transparent)]"
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
-      }}
-      onDrop={(e) => {
-        if (!e.dataTransfer.files.length) return;
-        e.preventDefault();
-        onFiles([...e.dataTransfer.files]);
-      }}
-    >
-      {files.length > 0 && (
-        <ul className="flex flex-wrap gap-2 px-1 pt-1 pb-2" aria-label={labels.attach}>
-          {files.map((p) => (
-            <li key={p.key} data-chip className="group relative flex max-w-[240px] items-center gap-2 rounded-xl bg-background/60 py-1.5 pr-2 pl-1.5 ring-1 ring-inset ring-border/70" title={p.name}>
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender">
-                <FileText className="size-4" />
-              </span>
-              <span className="min-w-0">
-                <span data-chip-name className="block truncate text-[12.5px] text-foreground/90">{p.name}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{p.ready ? p.note : labels.preparing}</span>
-              </span>
-              {p.ready ? (
-                <button
-                  type="button"
-                  onClick={() => onRemove(p.key)}
-                  aria-label={`${labels.removeFile}: ${p.name}`}
-                  title={`${labels.removeFile}: ${p.name}`}
-                  className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3.5" />
-                </button>
-              ) : (
-                <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={labels.preparing} />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex items-end gap-1.5">
-        <button type="button" onClick={() => picker.current?.click()} aria-label={labels.attach} title={labels.attach} className={iconButton}>
-          <Paperclip className="size-[18px]" />
-        </button>
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          className="hidden"
-          tabIndex={-1}
-          data-picker
-          onChange={(e) => {
-            const picked = [...(e.target.files ?? [])];
-            e.target.value = "";
-            onFiles(picked);
-          }}
-        />
-        <textarea
-          ref={area}
-          rows={1}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onPaste={(e) => {
-            const pasted = [...e.clipboardData.files];
-            if (pasted.length) {
-              e.preventDefault();
-              onFiles(pasted);
-            }
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              send(e.metaKey || e.ctrlKey ? running !== null : false);
-            } else if (e.key === "Escape" && running) {
-              e.preventDefault();
-              onStop();
-            }
-          }}
-          placeholder={labels.placeholder}
-          aria-label={labels.placeholder}
-          aria-describedby={hintId}
-          className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80"
-        />
-        {running && (
-          <Tip content={labels.sendNowHint}>
-            <button
-              type="button"
-              data-action="send-now"
-              onClick={() => send(true)}
-              disabled={!canSend}
-              className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-violet/[0.12] px-3 text-[12.5px] font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)] ring-1 ring-inset ring-brand-violet/35 outline-none transition-colors hover:bg-brand-violet/[0.2] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Zap className="size-3.5" /> {labels.sendNow}
+    <div className="space-y-2">
+      <form
+        data-composer
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(false);
+        }}
+        className="rounded-2xl bg-card/70 p-2 shadow-[0_12px_32px_-20px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/80 backdrop-blur-xl transition-[box-shadow] duration-200 focus-within:ring-brand-violet/50 focus-within:shadow-[0_0_0_4px_color-mix(in_oklab,var(--brand-violet)_12%,transparent)]"
+      >
+        {files.length > 0 && (
+          <ul className="flex flex-wrap gap-2 px-1 pt-1 pb-2" aria-label={labels.files}>
+            {files.map((p) => (
+              <Chip key={p.key} file={p} labels={labels} onRemove={onRemove} />
+            ))}
+          </ul>
+        )}
+        <div className="flex items-end gap-1.5">
+          <Tip content={labels.attach} align="start">
+            <button type="button" onClick={() => picker.current?.click()} aria-label={labels.attach} className={iconButton}>
+              <Paperclip className="size-[18px]" aria-hidden="true" />
             </button>
           </Tip>
-        )}
-        {running && (
-          <button
-            type="button"
-            data-action="stop"
-            onClick={onStop}
-            disabled={running.stopping}
-            aria-label={running.stopping ? labels.stopping : labels.stop}
-            title={running.stopping ? labels.stopping : labels.stop}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-foreground text-background outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
-          >
-            {running.stopping ? <Loader2 className="size-4 animate-spin" /> : <Square className="size-3.5 fill-current" />}
-          </button>
-        )}
-        <button
-          type="submit"
-          data-action="send"
-          disabled={!canSend}
-          aria-label={running ? labels.queue : labels.send}
-          title={running ? labels.queue : labels.send}
-          className={cn(
-            "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-white outline-none transition-all hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:hover:brightness-100",
-            running ? "bg-secondary text-secondary-foreground ring-1 ring-inset ring-border hover:bg-accent" : "bg-gradient-to-br from-brand-violet to-brand-cyan",
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            className="hidden"
+            tabIndex={-1}
+            aria-label={labels.attach}
+            data-picker
+            onChange={(e) => {
+              const picked = [...(e.target.files ?? [])];
+              e.target.value = "";
+              onFiles(picked);
+            }}
+          />
+          <textarea
+            ref={(el) => {
+              area.current = el;
+              inputRef?.(el);
+            }}
+            rows={1}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onPaste={(e) => {
+              const pasted = [...e.clipboardData.files];
+              if (pasted.length) {
+                e.preventDefault();
+                onFiles(pasted);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send(e.metaKey || e.ctrlKey ? running !== null : false);
+              } else if (e.key === "Escape" && running) {
+                e.preventDefault();
+                onStop();
+              }
+            }}
+            placeholder={labels.placeholder}
+            aria-label={labels.placeholder}
+            aria-describedby={hintId}
+            className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none scrollbar-thin placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80"
+          />
+          {running && (
+            <Tip content={labels.sendNowHint}>
+              <button
+                type="button"
+                data-action="send-now"
+                onClick={() => send(true)}
+                disabled={!canSend}
+                className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-violet/[0.12] px-3 text-[12.5px] font-medium text-[color-mix(in_oklab,var(--brand-violet),white_40%)] ring-1 ring-inset ring-brand-violet/35 outline-none transition-[background-color,scale] hover:bg-brand-violet/[0.2] focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Zap className="size-3.5" aria-hidden="true" /> {labels.sendNow}
+              </button>
+            </Tip>
           )}
-        >
-          {running ? <ListPlus className="size-[18px]" /> : <ArrowUp className="size-[18px]" />}
-        </button>
+          {running && (
+            <Tip content={running.stopping ? labels.stopping : labels.stop}>
+              <button
+                type="button"
+                data-action="stop"
+                onClick={onStop}
+                disabled={running.stopping}
+                aria-label={running.stopping ? labels.stopping : labels.stop}
+                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-foreground text-background outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
+              >
+                {running.stopping ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Square className="size-3.5 fill-current" aria-hidden="true" />}
+              </button>
+            </Tip>
+          )}
+          <Tip content={running ? labels.queue : labels.send}>
+            <button
+              type="submit"
+              data-action="send"
+              disabled={!canSend}
+              aria-label={running ? labels.queue : labels.send}
+              className={cn(
+                "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-white outline-none transition-[filter,scale,background-color] duration-150 hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:hover:brightness-100 disabled:active:scale-100",
+                running ? "bg-secondary text-secondary-foreground ring-1 ring-inset ring-border hover:bg-accent" : "bg-gradient-to-br from-brand-violet to-brand-cyan shadow-[0_8px_20px_-10px_var(--brand-violet)]",
+              )}
+            >
+              {running ? <ListPlus className="size-[18px]" aria-hidden="true" /> : <ArrowUp className="size-[18px]" aria-hidden="true" />}
+            </button>
+          </Tip>
+        </div>
+      </form>
+      <div data-composer-foot className="flex min-h-5 items-center justify-between gap-3 px-1.5 text-[11.5px] text-muted-foreground">
+        <span className="min-w-0 truncate" aria-live="polite">
+          {status}
+        </span>
+        <span id={hintId} data-hint className="flex shrink-0 items-center gap-3">
+          <span className="sr-only">{labels.hint}</span>
+          {hints?.map((h) => (
+            <span key={h.label} aria-hidden="true" className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Keys keys={h.keys} /> {h.label}
+            </span>
+          ))}
+        </span>
       </div>
-      <span id={hintId} className="sr-only">
-        {labels.hint}
-      </span>
-    </form>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
@@ -12,7 +12,7 @@ import { LoadMore, NewChatButton, SessionGroup, SessionItem } from "../ui/chat/s
 import { Text } from "../ui/typography";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
-import { say, type Key, type Lang } from "./strings";
+import { relative, say, type Key } from "./strings";
 
 const DAY = 86_400_000;
 
@@ -24,17 +24,6 @@ function groupOf(ms: number, now: number): Key {
   if (ms >= today - DAY) return "yesterday";
   if (ms >= today - 7 * DAY) return "lastWeek";
   return "olderGroup";
-}
-
-function relative(lang: Lang, ms: number, now: number): string {
-  const rtf = new Intl.RelativeTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", { numeric: "auto", style: "short" });
-  const s = Math.round((ms - now) / 1000);
-  const abs = Math.abs(s);
-  if (abs < 45) return rtf.format(0, "second");
-  if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
-  if (abs < 86_400) return rtf.format(Math.round(s / 3600), "hour");
-  if (abs < 7 * 86_400) return rtf.format(Math.round(s / 86_400), "day");
-  return new Date(ms).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short" });
 }
 
 const Row = memo(function Row({ c: conv, active, busy, queued }: { c: ConversationView; active: boolean; busy: boolean; queued: boolean }) {
@@ -67,6 +56,18 @@ const Row = memo(function Row({ c: conv, active, busy, queued }: { c: Conversati
     />
   );
 });
+
+function moveFocus(e: KeyboardEvent<HTMLDivElement>): void {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-conversation] > button")];
+  if (!items.length) return;
+  const at = items.indexOf(e.target as HTMLElement);
+  if (at < 0 && (e.key === "ArrowUp" || e.key === "ArrowDown")) return;
+  e.preventDefault();
+  const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
+  items[next].focus();
+  items[next].scrollIntoView({ block: "nearest" });
+}
 
 export function ConversationList({ onPicked }: { onPicked?: () => void }) {
   const c = useController();
@@ -123,13 +124,13 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
         />
       </div>
       <div className="flex gap-2 px-4 pb-3">
-        <SearchField value={query} onChange={search} placeholder={tr("search")} label={tr("search")} className="min-w-0 flex-1" />
+        <SearchField value={query} onChange={search} placeholder={tr("searchShort")} label={tr("search")} className="min-w-0 flex-1" />
         <Select value={sort} onChange={(e) => c.setSort(e.target.value as Sort)} aria-label={tr("sortBy")} className="w-[104px] shrink-0">
           <option value="newest">{tr("newest")}</option>
           <option value="oldest">{tr("oldest")}</option>
         </Select>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]" aria-labelledby="panel-list-title">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]" aria-labelledby="panel-list-title" onKeyDown={moveFocus}>
         {!ready ? (
           listError ? (
             <LoadError compact title={tr("listFailed")} detail={say(lang, listError)} onRetry={() => void c.loadList(false)} />

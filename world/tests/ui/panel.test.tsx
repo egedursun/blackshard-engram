@@ -13,6 +13,12 @@ function enter(r: Rig, init: KeyboardEventInit = {}) {
 
 const row = (id: number) => document.querySelector(`li[data-id="${id}"]`) as HTMLElement | null;
 
+async function openMenu(name: string) {
+  const trigger = screen.getByRole("button", { name });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  await settle(2);
+}
+
 describe("the chat panel", () => {
   it("asks for a connection and a key when there is no session and signs in with them", async () => {
     const r = await rig({ signed: false });
@@ -203,25 +209,38 @@ describe("the chat panel", () => {
     expect(r.$("[data-login-error]")!.textContent).toBe("Anahtar artık geçersiz.");
   });
 
-  it("renames and deletes a conversation after saying the delete is permanent", async () => {
+  it("renames from the options menu and deletes with an undo instead of a dialog", async () => {
     const r = await rig();
     r.push(snapshot());
-    fireEvent.click(screen.getByRole("button", { name: "Adını değiştir" }));
+    await openMenu("Sohbet seçenekleri");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Adını değiştir" }));
     const input = r.$("[data-rename] input") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Yeni ad" } });
     fireEvent.submit(r.$("[data-rename]")!);
+    expect(r.$("[data-conversation-title]")!.textContent).toBe("Yeni ad");
     await settle();
     expect(r.api.rename).toHaveBeenCalledWith(1, "Yeni ad");
+    await openMenu("Sohbet seçenekleri");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
+    await settle();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(r.$$("[data-conversation]")).toHaveLength(1);
+    expect(r.$("[data-conversation-title]")!.textContent).toBe("Kendiliğinden");
+    const toast = r.$("[data-toast]")!;
+    expect(toast.textContent).toContain("Sohbet silindi");
+    fireEvent.click(within(toast).getByRole("button", { name: "Geri al" }));
+    await settle();
+    expect(r.$$("[data-conversation]")).toHaveLength(2);
     expect(r.$("[data-conversation-title]")!.textContent).toBe("Yeni ad");
-    fireEvent.click(screen.getByRole("button", { name: "Sil" }));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog.textContent).toContain("BlackShard'daki hafızayı etkilemez");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Sil" }));
+    expect(r.api.remove).not.toHaveBeenCalled();
+    await openMenu("Sohbet seçenekleri");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
+    await settle();
+    act(() => r.c.flushRemovals());
     await settle();
     expect(r.api.remove).toHaveBeenCalledWith(1);
     r.push({ type: "conversation_gone", conversation_id: 1 });
     expect(r.$$("[data-conversation]")).toHaveLength(1);
-    expect(r.$("[data-conversation-title]")!.textContent).toBe("Yeni sohbet");
   });
 
   it("starts a new conversation and follows it once the server creates it", async () => {
@@ -263,7 +282,7 @@ describe("the chat panel", () => {
   it("switches the language of every label at once", async () => {
     const r = await rig();
     r.push(snapshot());
-    expect(r.$("[data-composer] textarea")!.getAttribute("placeholder")).toBe("Ajana yazın…");
+    expect(r.$("[data-composer] textarea")!.getAttribute("placeholder")).toBe("Ajana yaz…");
     act(() => r.c.setLang("en"));
     expect(r.$("[data-composer] textarea")!.getAttribute("placeholder")).toBe("Write to the agent…");
     expect(document.documentElement.lang).toBe("en");
