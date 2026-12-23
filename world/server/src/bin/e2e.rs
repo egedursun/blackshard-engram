@@ -1,0 +1,403 @@
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use axum::extract::{Path as UrlPath, Query, State};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
+use axum::http::{StatusCode, Uri};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use engram_world_server::app::App;
+use engram_world_server::fake::{Fake, FakeApproval, FakeFile, FakeRobot, FakeRun, FakeTool, Turn};
+use engram_world_server::log::Sink;
+use engram_world_server::rules::{Rules, DB_FILE, MCP_PATH, RULES};
+use engram_world_server::vault::{random_bytes, Vault};
+use engram_world_server::{db, http};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use tokio::sync::Notify;
+
+const PIXEL: [u8; 67] = [
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06,
+    0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d,
+    0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+struct FileVault(PathBuf);
+
+impl Vault for FileVault {
+    fn master(&self) -> Result<Vec<u8>, String> {
+        if let Ok(stored) = std::fs::read_to_string(&self.0) {
+            return hex::decode(stored.trim()).map_err(|e| e.to_string());
+        }
+        let fresh = random_bytes(RULES.master_key_bytes);
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&self.0).map_err(|e| e.to_string())?;
+        file.write_all(hex::encode(&fresh).as_bytes()).map_err(|e| e.to_string())?;
+        Ok(fresh)
+    }
+}
+
+#[derive(Default)]
+struct Lines {
+    all: Mutex<Vec<String>>,
+    file: Mutex<Option<std::fs::File>>,
+}
+
+impl Sink for Lines {
+    fn line(&self, text: String) {
+        if let Some(file) = self.file.lock().unwrap().as_mut() {
+            let _ = writeln!(file, "{text}");
+        }
+        self.all.lock().unwrap().push(text);
+    }
+}
+
+#[derive(Clone)]
+struct Control {
+    app: Arc<App>,
+    fake: Fake,
+    lines: Arc<Lines>,
+    gates: Arc<Mutex<HashMap<String, Arc<Notify>>>>,
+    info: Value,
+}
+
+impl Control {
+    fn gate(&self, name: &str) -> Arc<Notify> {
+        Arc::clone(self.gates.lock().unwrap().entry(name.to_string()).or_insert_with(|| Arc::new(Notify::new())))
+    }
+}
+
+#[derive(Deserialize)]
+struct ToolSpec {
+    name: String,
+    #[serde(default)]
+    input: Value,
+    #[serde(default)]
+    result: String,
+}
+
+#[derive(Deserialize)]
+struct ApprovalSpec {
+    tool: usize,
+    state: String,
+    gate: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RobotSpec {
+    title: String,
+    #[serde(default)]
+    tools: Vec<ToolSpec>,
+    #[serde(default)]
+    report: String,
+    tell: Option<String>,
+    hold: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RunSpec {
+    run_id: String,
+    #[serde(default)]
+    wait: bool,
+    robots: Vec<RobotSpec>,
+}
+
+#[derive(Deserialize)]
+struct TurnSpec {
+    #[serde(default)]
+    answer: String,
+    #[serde(default)]
+    tools: Vec<ToolSpec>,
+    #[serde(default)]
+    approvals: Vec<ApprovalSpec>,
+    hold: Option<String>,
+    pause: Option<String>,
+    #[serde(default)]
+    image: Option<String>,
+    run: Option<RunSpec>,
+    #[serde(default)]
+    ignore_stop: bool,
+}
+
+fn tools_of(specs: Vec<ToolSpec>) -> Vec<FakeTool> {
+    specs
+        .into_iter()
+        .map(|t| FakeTool {
+            name: t.name,
+            input: if t.input.is_null() { json!({}) } else { t.input },
+            result: t.result,
+        })
+        .collect()
+}
+
+fn state_word(state: &str) -> &'static str {
+    match state {
+        "allowed" => "allowed",
+        "cancelled" => "cancelled",
+        _ => "denied",
+    }
+}
+
+async fn turn(State(c): State<Control>, Json(spec): Json<TurnSpec>) -> Response {
+    let run = spec.run.map(|r| FakeRun {
+        run_id: r.run_id,
+        wait: r.wait,
+        robots: r
+            .robots
+            .into_iter()
+            .map(|b| FakeRobot {
+                title: b.title,
+                tools: tools_of(b.tools),
+                tell: b.tell,
+                report: b.report,
+                hold: b.hold.map(|g| c.gate(&g)),
+                ..FakeRobot::default()
+            })
+            .collect(),
+    });
+    let files = spec
+        .image
+        .map(|label| {
+            vec![FakeFile {
+                ext: "png".into(),
+                mime: "image/png".into(),
+                label,
+                bytes: PIXEL.to_vec(),
+            }]
+        })
+        .unwrap_or_default();
+    c.fake.turn(Turn {
+        answer: spec.answer,
+        tools: tools_of(spec.tools),
+        approvals: spec
+            .approvals
+            .into_iter()
+            .map(|a| FakeApproval {
+                tool: a.tool,
+                state: state_word(&a.state),
+                gate: a.gate.map(|g| c.gate(&g)),
+            })
+            .collect(),
+        hold: spec.hold.map(|g| c.gate(&g)),
+        pause: spec.pause.map(|g| c.gate(&g)),
+        files,
+        run,
+        ignore_stop: spec.ignore_stop,
+        ..Turn::default()
+    });
+    Json(json!({ "queued": true })).into_response()
+}
+
+async fn release(State(c): State<Control>, UrlPath(name): UrlPath<String>) -> Response {
+    c.gate(&name).notify_one();
+    Json(json!({ "released": name })).into_response()
+}
+
+fn cell(value: rusqlite::types::ValueRef<'_>) -> Value {
+    use rusqlite::types::ValueRef;
+    match value {
+        ValueRef::Null => Value::Null,
+        ValueRef::Integer(n) => json!(n),
+        ValueRef::Real(f) => json!(f),
+        ValueRef::Text(t) => json!(String::from_utf8_lossy(t)),
+        ValueRef::Blob(b) => json!({ "bytes": b.len() }),
+    }
+}
+
+fn select(app: &App, sql: &str) -> Result<Vec<Value>, String> {
+    let lowered = sql.trim_start().to_ascii_lowercase();
+    if !(lowered.starts_with("select") || lowered.starts_with("with")) {
+        return Err("only SELECT".into());
+    }
+    let db = app.db();
+    let mut statement = db.prepare(sql).map_err(|e| e.to_string())?;
+    if !statement.readonly() {
+        return Err("only read-only statements".into());
+    }
+    let names: Vec<String> = statement.column_names().into_iter().map(str::to_string).collect();
+    let mut rows = statement.query([]).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+        let mut object = serde_json::Map::new();
+        for (i, name) in names.iter().enumerate() {
+            object.insert(name.clone(), row.get_ref(i).map(cell).unwrap_or(Value::Null));
+        }
+        out.push(Value::Object(object));
+    }
+    Ok(out)
+}
+
+async fn sql(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
+    match select(&c.app, q.get("q").map(String::as_str).unwrap_or("")) {
+        Ok(rows) => Json(json!(rows)).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response(),
+    }
+}
+
+async fn world(State(c): State<Control>, UrlPath(id): UrlPath<i64>) -> Response {
+    let (screens, visible) = c.app.screens(id);
+    let (needs, needs_open) = c.app.need_values(id);
+    let kinds = ["orb_cabinet", "hacker_station", "robot_station", "synthesizer_food"];
+    let owners: serde_json::Map<String, Value> = kinds.iter().map(|k| ((*k).to_string(), json!(c.app.owners(id, k)))).collect();
+    Json(json!({
+        "open": c.app.is_open(id),
+        "state": c.app.world_state(id),
+        "screens": screens,
+        "visible": visible,
+        "agent": c.app.actor_position(id, "agent"),
+        "needs": needs,
+        "needs_open": needs_open,
+        "owners": owners,
+    }))
+    .into_response()
+}
+
+async fn calls(State(c): State<Control>) -> Response {
+    let calls: Vec<Value> = c
+        .fake
+        .calls()
+        .into_iter()
+        .map(|(tool, payload, answer)| json!({ "tool": tool, "payload": payload, "answer": answer }))
+        .collect();
+    let answers: Vec<Value> = c
+        .fake
+        .answers()
+        .into_iter()
+        .map(|(call_id, answer, at)| json!({ "call_id": call_id, "answer": answer, "at": at }))
+        .collect();
+    let chats: Vec<Value> = c.fake.chats().into_iter().map(|(body, job)| json!({ "body": body, "job": job })).collect();
+    let world: Vec<Value> = c
+        .fake
+        .world_results()
+        .into_iter()
+        .map(|(tool, input, result, at)| json!({ "tool": tool, "input": input, "result": result, "at": at }))
+        .collect();
+    Json(json!({ "calls": calls, "answers": answers, "chats": chats, "world_tools": world, "gone": c.fake.gone(), "ran": c.fake.ran() })).into_response()
+}
+
+async fn logs(State(c): State<Control>) -> Response {
+    let lines: Vec<Value> = c.lines.all.lock().unwrap().iter().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    Json(json!(lines)).into_response()
+}
+
+async fn about(State(c): State<Control>) -> Response {
+    Json(c.info.clone()).into_response()
+}
+
+async fn silence(State(c): State<Control>, Query(q): Query<HashMap<String, String>>) -> Response {
+    let on = q.get("on").is_some_and(|v| v == "1" || v == "true");
+    c.fake.silence_models(on);
+    Json(json!({ "silent": on })).into_response()
+}
+
+fn mime_of(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "woff2" => "font/woff2",
+        "glb" => "model/gltf-binary",
+        "wasm" => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}
+
+fn screen_router(root: PathBuf) -> Router {
+    let root = Arc::new(root);
+    Router::new().fallback(move |uri: Uri| {
+        let root = Arc::clone(&root);
+        async move {
+            let wanted = uri.path().trim_start_matches('/');
+            let relative = Path::new(if wanted.is_empty() { "index.html" } else { wanted });
+            if relative.components().any(|c| !matches!(c, Component::Normal(_))) {
+                return StatusCode::NOT_FOUND.into_response();
+            }
+            let path = root.join(relative);
+            match tokio::fs::read(&path).await {
+                Ok(bytes) => ([(CONTENT_TYPE, mime_of(&path)), (CACHE_CONTROL, "no-cache")], bytes).into_response(),
+                Err(_) => StatusCode::NOT_FOUND.into_response(),
+            }
+        }
+    })
+}
+
+fn arg(args: &[String], flag: &str) -> Option<String> {
+    args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
+}
+
+fn rules() -> Rules {
+    Rules {
+        screen_grace_ms: 1_500,
+        liveness_every_ms: 1_000,
+        liveness_dead_ms: 6_000,
+        login_check_ms: 5_000,
+        pace_permille: 500,
+        ..RULES
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let data = PathBuf::from(arg(&args, "--data").expect("--data DIR"));
+    let screen = PathBuf::from(arg(&args, "--screen").expect("--screen DIR"));
+    std::fs::create_dir_all(&data).expect("data dir");
+    let lines = Arc::new(Lines::default());
+    *lines.file.lock().unwrap() = std::fs::File::create(data.join("server.log")).ok();
+    let conn = db::open(&data.join(DB_FILE)).expect("database");
+    let sink: Arc<dyn Sink> = lines.clone();
+    let app = App::new(conn, &FileVault(data.join("vault.key")), rules(), sink).expect("app");
+    let fake = Fake::start().await;
+    let (connection_id, token) = app.add_connection("E2E", &fake.base_url).expect("connection");
+    let key = fake.key("e2e-key", Some("person-e2e"));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("world port");
+    let (addr, _served) = http::serve_until(Arc::clone(&app), listener, screen_router(screen), std::future::pending())
+        .await
+        .expect("world server");
+    let mcp = format!("http://{addr}{MCP_PATH}");
+    fake.connect(&mcp, &token).await.expect("hooks");
+    let control_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("control port");
+    let control_addr = control_listener.local_addr().expect("control addr");
+    let info = json!({
+        "world": format!("http://{addr}"),
+        "control": format!("http://{control_addr}"),
+        "blackshard": fake.base_url,
+        "connection_id": connection_id,
+        "key": key,
+        "data": data,
+    });
+    let control = Control {
+        app,
+        fake,
+        lines,
+        gates: Arc::new(Mutex::new(HashMap::new())),
+        info: info.clone(),
+    };
+    let router = Router::new()
+        .route("/info", get(about))
+        .route("/turn", post(turn))
+        .route("/release/{name}", post(release))
+        .route("/sql", get(sql))
+        .route("/world/{id}", get(world))
+        .route("/calls", get(calls))
+        .route("/logs", get(logs))
+        .route("/silence", post(silence))
+        .with_state(control);
+    tokio::spawn(async move {
+        let _ = axum::serve(control_listener, router).await;
+    });
+    println!("{info}");
+    let _ = std::io::stdout().flush();
+    let _ = tokio::signal::ctrl_c().await;
+}

@@ -15,12 +15,21 @@ path = "src/lib.rs"
 name = "engram-world-server"
 path = "src/main.rs"
 
+[[bin]]
+name = "engram-world-e2e"
+path = "src/bin/e2e.rs"
+required-features = ["e2e"]
+
+[features]
+e2e = ["dep:http"]
+
 [dependencies]
 aes-gcm = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "json", "query", "ws"] }
 futures-util = "0.3"
 hex = "0.4"
+http = { version = "1", optional = true }
 keyring = "4"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream"] }
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server", "client", "transport-streamable-http-client-reqwest"] }

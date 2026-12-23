@@ -32,3 +32,4 @@ mod body;
 mod layout;
 mod life;
 mod robots;
+mod trace;

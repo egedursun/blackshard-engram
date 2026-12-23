@@ -22,12 +22,7 @@ import { demoLabel } from "./hud";
 import { demoScript } from "./anim/demo";
 import { parseView, type Focus } from "./view";
 import { buildWorld } from "./world";
-
-declare global {
-  interface Window {
-    __world?: { ready: boolean; time: number; phase: string; frames: number; frameMs: number; drawCalls: number; triangles: number; ghosts: string[] };
-  }
-}
+import { probeOf } from "./probe";
 
 const ITEM_VIEW_MIN_TOP = 1.0;
 const PORTRAIT = 0.45;
@@ -255,7 +250,7 @@ function frameCount(phase = "demo"): void {
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  window.__world = { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
+  Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] });
 }
 
 if (opts.frozenAt === null) requestAnimationFrame(render);

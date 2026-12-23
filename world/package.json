@@ -16,7 +16,9 @@
     "desktop:icons": "node desktop/icons.mjs",
     "desktop:vite": "vite --port 5400 --strictPort --host 127.0.0.1",
     "desktop:dev": "node desktop/run.mjs dev",
-    "desktop:build": "node desktop/run.mjs build"
+    "desktop:build": "node desktop/run.mjs build",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "trace": "vitest run tests/trace.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "1.2.1",
@@ -34,6 +36,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "2.13.0",
     "@testing-library/dom": "10.4.2",
