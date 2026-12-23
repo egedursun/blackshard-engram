@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DIM, JOINTS, OFFSET, ORDER, PARENT, type JointName, type Rig } from "./rig";
+import { DIM, JOINTS, OFFSET, ORDER, PARENT, softBox, type JointName, type Rig } from "./rig";
 
 export const ROBOT_PALETTE = {
   plate: "#f2f5f9",
@@ -14,29 +14,26 @@ export const ROBOT_PALETTE = {
 
 export type RobotRig = Rig & { setEyes(level: number, color?: string): void; eyes: THREE.MeshStandardMaterial };
 
-function rounded(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  const x = -w / 2;
-  const y = -d / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + d - r);
-  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-  s.lineTo(x + r, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  const bevel = Math.min(r * 0.6, h * 0.3);
-  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(h - bevel * 2, 1e-3), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, bevel - h / 2, 0);
-  g.computeVertexNormals();
-  return g;
-}
+export const ROBOT_BLOCK = {
+  head: { w: 0.25, h: 0.22, d: 0.23, y: 0.13 },
+  visor: { w: 0.2, h: 0.075, d: 0.02, y: 0.135 },
+  eye: { w: 0.034, h: 0.026, x: 0.045 },
+  antenna: { w: 0.018, h: 0.09, x: 0.07 },
+  torso: { w: 0.36, h: 0.3, d: 0.22, y: 0.12 },
+  core: { s: 0.06, y: 0.15 },
+  waist: { w: 0.16, h: 0.13, d: 0.13, y: 0.06 },
+  pelvis: { w: 0.28, h: 0.12, d: 0.19, y: -0.015 },
+  pad: { w: 0.13, h: 0.08, d: 0.13 },
+  arm: { w: 0.072, d: 0.074 },
+  joint: { s: 0.08 },
+  hand: { w: 0.074, h: 0.085, d: 0.05 },
+  leg: { w: 0.11, d: 0.115 },
+  knee: { s: 0.11 },
+  foot: { w: 0.12, h: 0.07, d: 0.23, y: -0.028, z: 0.04 },
+};
 
-function put(parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, name: string): THREE.Mesh {
-  const mesh = new THREE.Mesh(geo, m);
+function put(parent: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, name: string, bevel = 0.016): THREE.Mesh {
+  const mesh = new THREE.Mesh(softBox(w, h, d, bevel), m);
   mesh.position.set(x, y, z);
   mesh.name = name;
   mesh.castShadow = true;
@@ -47,10 +44,10 @@ function put(parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Materia
 
 export function buildRobotRig(): RobotRig {
   const std = (color: string, roughness: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
-  const plate = std(ROBOT_PALETTE.plate, 0.35);
-  const shade = std(ROBOT_PALETTE.shade, 0.45);
-  const joint = std(ROBOT_PALETTE.joint, 0.4, { metalness: 0.3 });
-  const visor = std(ROBOT_PALETTE.visor, 0.2);
+  const plate = std(ROBOT_PALETTE.plate, 0.3);
+  const shade = std(ROBOT_PALETTE.shade, 0.42);
+  const joint = std(ROBOT_PALETTE.joint, 0.35, { metalness: 0.35 });
+  const visor = std(ROBOT_PALETTE.visor, 0.15);
   const eyes = std(ROBOT_PALETTE.eye, 0.3, { emissive: new THREE.Color(ROBOT_PALETTE.eye), emissiveIntensity: 0 });
   const core = std(ROBOT_PALETTE.core, 0.3, { emissive: new THREE.Color(ROBOT_PALETTE.core), emissiveIntensity: 0 });
   const materials = [plate, shade, joint, visor, eyes, core];
@@ -71,29 +68,31 @@ export function buildRobotRig(): RobotRig {
     (p ? joints[p] : root).add(joints[name]);
   }
   const j = joints;
-  put(j.hips, rounded(0.3, 0.14, 0.2, 0.05), shade, 0, -0.01, 0, "robot.pelvis");
-  put(j.spine, new THREE.CylinderGeometry(0.07, 0.08, 0.14, 16), joint, 0, 0.06, 0, "robot.waist");
-  put(j.chest, rounded(0.36, 0.3, 0.22, 0.07), plate, 0, 0.12, 0, "robot.torso");
-  put(j.chest, new THREE.CircleGeometry(0.035, 20), core, 0, 0.17, 0.112, "robot.core");
-  put(j.neck, new THREE.CylinderGeometry(0.035, 0.04, 0.09, 12), joint, 0, 0.02, 0, "robot.neck");
-  put(j.head, rounded(0.22, 0.2, 0.21, 0.07), plate, 0, 0.12, 0, "robot.head");
-  put(j.head, rounded(0.18, 0.075, 0.03, 0.03), visor, 0, 0.13, 0.095, "robot.visor");
+  const R = ROBOT_BLOCK;
+  put(j.hips, R.pelvis.w, R.pelvis.h, R.pelvis.d, shade, 0, R.pelvis.y, 0, "robot.pelvis");
+  put(j.spine, R.waist.w, R.waist.h, R.waist.d, joint, 0, R.waist.y, 0, "robot.waist", 0.02);
+  put(j.chest, R.torso.w, R.torso.h, R.torso.d, plate, 0, R.torso.y, 0, "robot.torso", 0.03);
+  put(j.chest, R.torso.w * 0.62, R.torso.h * 0.46, 0.012, shade, 0, R.torso.y + 0.02, R.torso.d / 2 + 0.002, "robot.chestplate", 0.005);
+  put(j.chest, R.core.s, R.core.s, 0.014, core, 0, R.core.y, R.torso.d / 2 + 0.008, "robot.core", 0.006);
+  put(j.neck, 0.07, 0.09, 0.07, joint, 0, 0.02, 0, "robot.neck", 0.012);
+  put(j.head, R.head.w, R.head.h, R.head.d, plate, 0, R.head.y, 0, "robot.head", 0.035);
+  put(j.head, R.visor.w, R.visor.h, R.visor.d, visor, 0, R.visor.y, R.head.d / 2 + 0.004, "robot.visor", 0.012);
   for (const sx of [-1, 1]) {
-    put(j.head, new THREE.SphereGeometry(0.016, 12, 8), eyes, sx * 0.04, 0.132, 0.111, "robot.eye");
-    put(j.head, new THREE.CylinderGeometry(0.026, 0.026, 0.02, 14), shade, sx * 0.115, 0.12, 0, "robot.ear").rotation.z = Math.PI / 2;
+    put(j.head, R.eye.w, R.eye.h, 0.01, eyes, sx * R.eye.x, R.visor.y, R.head.d / 2 + 0.014, "robot.eye", 0.005);
+    put(j.head, 0.03, 0.07, 0.07, shade, sx * (R.head.w / 2 + 0.01), R.head.y, 0, "robot.ear", 0.01);
   }
-  put(j.head, new THREE.CylinderGeometry(0.006, 0.006, 0.08, 8), joint, 0.05, 0.25, -0.02, "robot.antenna");
-  put(j.head, new THREE.SphereGeometry(0.014, 10, 8), eyes, 0.05, 0.29, -0.02, "robot.antenna.tip");
+  put(j.head, R.antenna.w, R.antenna.h, R.antenna.w, joint, R.antenna.x, R.head.y + R.head.h / 2 + R.antenna.h / 2, -0.03, "robot.antenna", 0.005);
+  put(j.head, 0.03, 0.03, 0.03, eyes, R.antenna.x, R.head.y + R.head.h / 2 + R.antenna.h + 0.01, -0.03, "robot.antenna.tip", 0.01);
   for (const side of ["L", "R"] as const) {
-    put(j[`upperArm.${side}`], new THREE.SphereGeometry(0.055, 16, 12), shade, 0, -0.01, 0, "robot.shoulder");
-    put(j[`upperArm.${side}`], new THREE.CapsuleGeometry(0.042, DIM.upperArm - 0.08, 6, 14), plate, 0, -DIM.upperArm / 2, 0, "robot.upperArm");
-    put(j[`forearm.${side}`], new THREE.SphereGeometry(0.04, 14, 10), joint, 0, 0, 0, "robot.elbow");
-    put(j[`forearm.${side}`], new THREE.CapsuleGeometry(0.038, DIM.forearm - 0.08, 6, 14), plate, 0, -DIM.forearm / 2, 0, "robot.forearm");
-    put(j[`hand.${side}`], rounded(0.06, 0.09, 0.04, 0.015), joint, 0, -0.045, 0, "robot.hand");
-    put(j[`thigh.${side}`], new THREE.CapsuleGeometry(0.06, DIM.thigh - 0.12, 6, 14), plate, 0, -DIM.thigh / 2, 0, "robot.thigh");
-    put(j[`shin.${side}`], new THREE.SphereGeometry(0.05, 14, 10), joint, 0, 0, 0, "robot.knee");
-    put(j[`shin.${side}`], new THREE.CapsuleGeometry(0.05, DIM.shin - 0.11, 6, 14), plate, 0, -DIM.shin / 2, 0, "robot.shin");
-    put(j[`foot.${side}`], rounded(0.1, 0.05, 0.2, 0.03), shade, 0, -0.035, 0.04, "robot.foot");
+    put(j[`upperArm.${side}`], R.pad.w, R.pad.h, R.pad.d, shade, 0, 0.0, 0, "robot.pad", 0.025);
+    put(j[`upperArm.${side}`], R.arm.w, DIM.upperArm - 0.06, R.arm.d, plate, 0, -DIM.upperArm / 2 - 0.01, 0, "robot.upperArm");
+    put(j[`forearm.${side}`], R.joint.s, R.joint.s, R.joint.s, joint, 0, 0, 0, "robot.elbow", 0.02);
+    put(j[`forearm.${side}`], R.arm.w, DIM.forearm - 0.06, R.arm.d, plate, 0, -DIM.forearm / 2, 0, "robot.forearm");
+    put(j[`hand.${side}`], R.hand.w, R.hand.h, R.hand.d, joint, 0, -0.045, 0.004, "robot.hand", 0.014);
+    put(j[`thigh.${side}`], R.leg.w, DIM.thigh - 0.05, R.leg.d, plate, 0, -DIM.thigh / 2, 0, "robot.thigh");
+    put(j[`shin.${side}`], R.knee.s, R.knee.s * 0.8, R.knee.s, joint, 0, 0, 0, "robot.knee", 0.022);
+    put(j[`shin.${side}`], R.leg.w, DIM.shin - 0.08, R.leg.d, plate, 0, -DIM.shin / 2 - 0.01, 0, "robot.shin");
+    put(j[`foot.${side}`], R.foot.w, R.foot.h, R.foot.d, shade, 0, R.foot.y, R.foot.z, "robot.foot", 0.02);
   }
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.receiveShadow = true;
