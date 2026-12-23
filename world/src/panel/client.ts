@@ -1,5 +1,14 @@
 import type {
   AttachmentView,
+  ConnectionDraft,
+  ConnectionSecret,
+  PersonSettings,
+  Preferences,
+  PreferencesPatch,
+  SettingsPatch,
+  SetupChecks,
+  SetupConnection,
+  SetupView,
   ConnectionChoice,
   ConversationPage,
   ConversationQuery,
@@ -35,6 +44,16 @@ export type Api = {
   messages(id: number, offset: number): Promise<MessagePage>;
   retry(id: number): Promise<void>;
   upload(file: File): Promise<AttachmentView>;
+  setup(): Promise<SetupView | null>;
+  addConnection(draft: ConnectionDraft): Promise<ConnectionSecret>;
+  editConnection(id: number, draft: ConnectionDraft): Promise<SetupConnection>;
+  removeConnection(id: number): Promise<void>;
+  newSecret(id: number): Promise<ConnectionSecret>;
+  checks(id: number): Promise<SetupChecks>;
+  settings(): Promise<PersonSettings>;
+  changeSettings(patch: SettingsPatch): Promise<PersonSettings>;
+  preferences(): Promise<Preferences>;
+  changePreferences(patch: PreferencesPatch): Promise<Preferences>;
 };
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -96,6 +115,21 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "")
       if (!r.ok) throw await failure(r);
       return (await r.json()) as AttachmentView;
     },
+    async setup() {
+      const r = await fetcher(base + "/api/setup", { credentials: "same-origin" });
+      if (r.status === 403) return null;
+      if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
+      return (await r.json()) as SetupView;
+    },
+    addConnection: (draft) => call<ConnectionSecret>("POST", "/api/setup/connections", draft),
+    editConnection: (id, draft) => call<SetupConnection>("PATCH", `/api/setup/connections/${id}`, draft),
+    removeConnection: (id) => call<void>("DELETE", `/api/setup/connections/${id}`),
+    newSecret: (id) => call<ConnectionSecret>("POST", `/api/setup/connections/${id}/secret`),
+    checks: (id) => call<SetupChecks>("GET", `/api/setup/connections/${id}/checks`),
+    settings: () => call<PersonSettings>("GET", "/api/settings"),
+    changeSettings: (patch) => call<PersonSettings>("PATCH", "/api/settings", patch),
+    preferences: () => call<Preferences>("GET", "/api/preferences"),
+    changePreferences: (patch) => call<Preferences>("PATCH", "/api/preferences", patch),
   };
 }
 

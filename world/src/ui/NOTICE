@@ -1,0 +1,14 @@
+BlackShard design kit, copied into Engram World
+
+The components, theme tokens, brand mark and chat building blocks in this
+folder are copied from BlackShard (src/components/ui, src/components/chat,
+src/index.css and public/brand/gem.svg in the same repository).
+
+Copyright Ege Dogan Dursun.
+Licensed under the Apache License, Version 2.0. See the LICENSE and NOTICE
+files at the root of this repository.
+
+Changes: BlackShard's Tauri and i18n dependencies were replaced with Engram
+World's own Turkish and English strings; the brand colour pairs in the avatar
+use the shared theme tokens; the markdown renderer only shows images, songs
+and documents that come from the world server's own file route.
