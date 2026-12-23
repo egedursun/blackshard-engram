@@ -63,3 +63,24 @@ fn the_tray_and_errors_follow_the_system_language() {
         assert!(lang.failure(&Failure::Storage("disk full".into())).contains("disk full"));
     }
 }
+
+#[test]
+fn every_bridge_command_has_a_permission_and_nothing_else_is_granted() {
+    let build = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
+    for command in engram_world_desktop::bridge::COMMANDS {
+        assert!(build.contains(&format!("\"{command}\"")), "{command}");
+    }
+    assert_eq!(build.matches("\"screen_").count(), engram_world_desktop::bridge::COMMANDS.len());
+    assert!(!std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities").exists());
+    assert!(read("tauri.conf.json")["app"]["security"].get("capabilities").is_none());
+}
+
+#[test]
+fn download_words_exist_in_both_languages() {
+    for lang in [Lang::Tr, Lang::En] {
+        assert!(lang.saved("a.md").contains("a.md"));
+        assert!(lang.not_saved("a.md").contains("a.md"));
+        assert!(!lang.show_in_folder().is_empty() && !lang.ok().is_empty());
+    }
+    assert_ne!(Lang::Tr.saved("a"), Lang::En.saved("a"));
+}

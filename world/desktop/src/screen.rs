@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -7,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Router;
 
 const RESERVED: [&str; 4] = ["/api/", "/ws", "/mcp", "/health"];
+pub const PAGE: &str = "/index.html";
 
 pub struct Asset {
     pub bytes: Vec<u8>,
@@ -17,13 +19,32 @@ pub trait Assets: Send + Sync + 'static {
     fn asset(&self, path: &str) -> Option<Asset>;
 }
 
-impl<R: tauri::Runtime> Assets for tauri::AssetResolver<R> {
+pub struct Bundle<R: tauri::Runtime> {
+    resolver: tauri::AssetResolver<R>,
+    keys: HashSet<String>,
+}
+
+impl<R: tauri::Runtime> Bundle<R> {
+    pub fn new(resolver: tauri::AssetResolver<R>) -> Bundle<R> {
+        let keys = resolver.iter().map(|(key, _)| format!("/{}", key.trim_start_matches('/'))).collect();
+        Bundle { resolver, keys }
+    }
+}
+
+impl<R: tauri::Runtime> Assets for Bundle<R> {
     fn asset(&self, path: &str) -> Option<Asset> {
-        self.get(path.to_string()).map(|a| Asset {
+        if !self.keys.contains(path) {
+            return None;
+        }
+        self.resolver.get(path.to_string()).map(|a| Asset {
             bytes: a.bytes,
             mime: a.mime_type,
         })
     }
+}
+
+pub fn is_asset(path: &str) -> bool {
+    path.rsplit('/').next().is_some_and(|last| last.contains('.'))
 }
 
 pub fn policy(addr: SocketAddr) -> String {
@@ -35,7 +56,7 @@ pub fn policy(addr: SocketAddr) -> String {
         "img-src 'self' data: blob:".to_string(),
         "media-src 'self' data: blob:".to_string(),
         "font-src 'self' data:".to_string(),
-        format!("connect-src 'self' ws://127.0.0.1:{port} ws://localhost:{port}"),
+        format!("connect-src 'self' ws://127.0.0.1:{port} ws://localhost:{port} ipc: http://ipc.localhost"),
         "worker-src 'self' blob:".to_string(),
         "object-src 'none'".to_string(),
         "base-uri 'self'".to_string(),
@@ -62,7 +83,8 @@ fn serve(assets: &dyn Assets, policy: &str, method: &Method, path: &str) -> Resp
     if method != Method::GET && method != Method::HEAD {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    match assets.asset(path) {
+    let found = if is_asset(path) { assets.asset(path) } else { assets.asset(PAGE) };
+    match found {
         Some(asset) => (
             [
                 (CONTENT_TYPE, asset.mime),

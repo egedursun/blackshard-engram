@@ -2,7 +2,7 @@ import { act } from "react";
 import { vi } from "vitest";
 
 import { ApiError, type Api, type Dial, type SocketState } from "../../src/panel/client";
-import type { PanelController } from "../../src/panel/controller";
+import type { Deps, PanelController } from "../../src/panel/controller";
 import { mountPanel, type Mounted } from "../../src/panel/index";
 import { mounted as mounted_ } from "./setup";
 import type { ConversationView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
@@ -45,6 +45,7 @@ export type Options = {
   session?: () => Promise<boolean>;
   manualFrames?: boolean;
   settings?: Record<string, unknown>;
+  deps?: Partial<Deps>;
 };
 
 export async function rig(opts: Options = {}): Promise<Rig> {
@@ -112,6 +113,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
       notify: (a, b) => notified.push([a, b]),
       askPermission: () => {},
       frame: opts.manualFrames ? (run) => frames.push(run) : (run) => run(),
+      ...opts.deps,
     });
   });
   mounted_.push({

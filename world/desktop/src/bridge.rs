@@ -1,0 +1,237 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
+use engram_world_server::rules::KEYCHAIN_SERVICE;
+use engram_world_server::vault::digest;
+use serde::Serialize;
+use tauri::ipc::{CapabilityBuilder, Invoke};
+use tauri::{AppHandle, Manager, Runtime, State, Url};
+use tauri_plugin_notification::NotificationExt;
+
+pub const COMMANDS: &[&str] = &[
+    "screen_key_read",
+    "screen_key_store",
+    "screen_key_clear",
+    "screen_notify",
+    "screen_notify_permission",
+    "screen_admin",
+];
+pub const CAPABILITY: &str = "screen";
+pub const ADMIN_FILE: &str = "admin.token";
+pub const ADMIN_HEADER: &str = "x-engram-world-admin";
+const ACCOUNT: &str = "screen-key";
+
+pub trait KeyStore: Send + Sync {
+    fn read(&self, account: &str) -> Result<Option<String>, String>;
+    fn store(&self, account: &str, key: &str) -> Result<(), String>;
+    fn clear(&self, account: &str) -> Result<(), String>;
+}
+
+pub struct Keychain;
+
+impl KeyStore for Keychain {
+    fn read(&self, account: &str) -> Result<Option<String>, String> {
+        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|e| e.to_string())?;
+        match entry.get_password() {
+            Ok(key) => Ok(Some(key)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn store(&self, account: &str, key: &str) -> Result<(), String> {
+        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|e| e.to_string())?;
+        entry.set_password(key).map_err(|e| e.to_string())
+    }
+
+    fn clear(&self, account: &str) -> Result<(), String> {
+        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, account).map_err(|e| e.to_string())?;
+        match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Memory(Mutex<HashMap<String, String>>);
+
+impl Memory {
+    pub fn accounts(&self) -> Vec<String> {
+        let mut all: Vec<String> = self.lock().keys().cloned().collect();
+        all.sort();
+        all
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl KeyStore for Memory {
+    fn read(&self, account: &str) -> Result<Option<String>, String> {
+        Ok(self.lock().get(account).cloned())
+    }
+
+    fn store(&self, account: &str, key: &str) -> Result<(), String> {
+        self.lock().insert(account.to_string(), key.to_string());
+        Ok(())
+    }
+
+    fn clear(&self, account: &str) -> Result<(), String> {
+        self.lock().remove(account);
+        Ok(())
+    }
+}
+
+impl<T: KeyStore> KeyStore for std::sync::Arc<T> {
+    fn read(&self, account: &str) -> Result<Option<String>, String> {
+        T::read(self, account)
+    }
+
+    fn store(&self, account: &str, key: &str) -> Result<(), String> {
+        T::store(self, account, key)
+    }
+
+    fn clear(&self, account: &str) -> Result<(), String> {
+        T::clear(self, account)
+    }
+}
+
+pub trait Notifier: Send + Sync {
+    fn show(&self, title: &str, body: &str) -> Result<(), String>;
+    fn permit(&self) -> bool;
+}
+
+pub struct System<R: Runtime>(pub AppHandle<R>);
+
+impl<R: Runtime> Notifier for System<R> {
+    fn show(&self, title: &str, body: &str) -> Result<(), String> {
+        self.0.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
+    }
+
+    fn permit(&self) -> bool {
+        self.0
+            .notification()
+            .request_permission()
+            .map(|p| p == tauri_plugin_notification::PermissionState::Granted)
+            .unwrap_or(false)
+    }
+}
+
+pub struct Bridge {
+    keys: Box<dyn KeyStore>,
+    bell: Box<dyn Notifier>,
+    data: PathBuf,
+    scope: String,
+    asked: AtomicBool,
+    granted: AtomicBool,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct Admin {
+    pub header: String,
+    pub token: String,
+}
+
+impl Bridge {
+    pub fn new(keys: Box<dyn KeyStore>, bell: Box<dyn Notifier>, data: &Path) -> Bridge {
+        let scope = digest(&data.display().to_string())[..16].to_string();
+        Bridge {
+            keys,
+            bell,
+            data: data.to_path_buf(),
+            scope,
+            asked: AtomicBool::new(false),
+            granted: AtomicBool::new(false),
+        }
+    }
+
+    pub fn account(&self, connection: i64) -> String {
+        format!("{ACCOUNT} {} {connection}", self.scope)
+    }
+
+    pub fn admin(&self) -> Option<Admin> {
+        let token = std::fs::read_to_string(self.data.join(ADMIN_FILE)).ok()?;
+        let token = token.trim();
+        if token.is_empty() {
+            return None;
+        }
+        Some(Admin {
+            header: ADMIN_HEADER.to_string(),
+            token: token.to_string(),
+        })
+    }
+
+    pub fn permit(&self) -> bool {
+        if !self.asked.swap(true, Ordering::SeqCst) {
+            self.granted.store(self.bell.permit(), Ordering::SeqCst);
+        }
+        self.granted.load(Ordering::SeqCst)
+    }
+}
+
+#[tauri::command]
+fn screen_key_read(bridge: State<'_, Bridge>, connection: i64) -> Result<Option<String>, String> {
+    bridge.keys.read(&bridge.account(connection))
+}
+
+#[tauri::command]
+fn screen_key_store(bridge: State<'_, Bridge>, connection: i64, key: String) -> Result<(), String> {
+    let key = key.trim();
+    if key.is_empty() {
+        return Err("empty key".into());
+    }
+    bridge.keys.store(&bridge.account(connection), key)
+}
+
+#[tauri::command]
+fn screen_key_clear(bridge: State<'_, Bridge>, connection: i64) -> Result<(), String> {
+    bridge.keys.clear(&bridge.account(connection))
+}
+
+#[tauri::command]
+fn screen_notify(bridge: State<'_, Bridge>, title: String, body: String) -> Result<(), String> {
+    if !bridge.permit() {
+        return Ok(());
+    }
+    bridge.bell.show(&title, &body)
+}
+
+#[tauri::command]
+fn screen_notify_permission(bridge: State<'_, Bridge>) -> bool {
+    bridge.permit()
+}
+
+#[tauri::command]
+fn screen_admin(bridge: State<'_, Bridge>) -> Option<Admin> {
+    bridge.admin()
+}
+
+pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        screen_key_read,
+        screen_key_store,
+        screen_key_clear,
+        screen_notify,
+        screen_notify_permission,
+        screen_admin
+    ]
+}
+
+pub fn remote_pattern(url: &Url) -> String {
+    format!("{}/*", url.origin().ascii_serialization())
+}
+
+pub fn allow<R: Runtime, M: Manager<R>>(manager: &M, window: &str, remote: Option<&Url>) -> tauri::Result<()> {
+    let mut capability = CapabilityBuilder::new(CAPABILITY).window(window).local(true);
+    if let Some(url) = remote {
+        capability = capability.remote(remote_pattern(url));
+    }
+    for command in COMMANDS {
+        capability = capability.permission(format!("allow-{}", command.replace('_', "-")));
+    }
+    manager.add_capability(capability)
+}

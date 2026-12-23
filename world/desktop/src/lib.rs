@@ -1,3 +1,6 @@
+pub mod awake;
+pub mod bridge;
+pub mod links;
 pub mod screen;
 pub mod server;
 pub mod shell;
