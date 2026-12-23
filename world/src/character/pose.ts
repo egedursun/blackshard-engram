@@ -141,10 +141,10 @@ export function lookUpPose(ct: number): Pose {
   const p = seated();
   restPose(p);
   const gaze = Math.sin(ct * 2.4);
-  add(p, "spine", -0.06);
-  add(p, "neck", -0.2, -0.12);
-  add(p, "head", -0.62, -0.38 + 0.14 * gaze, 0.05 * gaze);
-  add(p, "chest", 0, -0.08 + 0.03 * gaze, 0);
+  add(p, "spine", -0.04);
+  add(p, "neck", -0.1, -0.06);
+  add(p, "head", -0.24, -0.16 + 0.07 * gaze, 0.04 * gaze);
+  add(p, "chest", -0.02, -0.04 + 0.02 * gaze, 0);
   return p;
 }
 
