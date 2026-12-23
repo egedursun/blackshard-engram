@@ -61,6 +61,7 @@ async fn a_screen_gets_the_snapshot_first_then_events_with_rising_seq_and_the_se
     assert_eq!(first["event"]["type"], "snapshot");
     let start_seq = first["seq"].as_u64().unwrap();
     super::answered(&mut s, "sıra").await;
+    while tokio::time::timeout(std::time::Duration::from_millis(150), s.next()).await.is_ok() {}
     let mut last = start_seq;
     for event in &s.seen[1..] {
         let seq = event["seq"].as_u64().unwrap();

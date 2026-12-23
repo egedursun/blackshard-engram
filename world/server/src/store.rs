@@ -1,7 +1,9 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
+use crate::body::Settings;
 use crate::db::{now_ms, pack, unpack};
-use crate::protocol::{Body, ConversationView, JobKind, MessageStatus, MessageView, Role};
+use crate::protocol::{Body, ConversationView, JobKind, MessageStatus, MessageView, Role, WalkMode};
+use crate::rules::Rules;
 
 pub type Sql<T> = Result<T, rusqlite::Error>;
 
@@ -55,11 +57,14 @@ pub struct ActivityRow {
     pub job_id: Option<String>,
     pub call_id: Option<String>,
     pub name: String,
+    pub item: Option<String>,
     pub actor: String,
     pub source: String,
     pub input: String,
     pub result: Option<String>,
     pub status: String,
+    pub started_at: i64,
+    pub ended_at: Option<i64>,
 }
 
 pub struct NewJob<'a> {
@@ -80,9 +85,11 @@ pub struct NewActivity<'a> {
     pub job_id: &'a str,
     pub call_id: &'a str,
     pub name: &'a str,
+    pub item: Option<&'a str>,
     pub actor: &'static str,
     pub source: &'static str,
     pub input: &'a str,
+    pub status: &'static str,
 }
 
 pub fn add_connection(conn: &Connection, name: &str, base_url: &str, token_hash: &str) -> Sql<i64> {
@@ -356,26 +363,31 @@ pub fn close_job_if_running(conn: &Connection, id: &str, status: &str) -> Sql<bo
 }
 
 fn activity_of(r: &Row) -> Sql<ActivityRow> {
-    let input: Option<Vec<u8>> = r.get(7)?;
-    let result: Option<Vec<u8>> = r.get(8)?;
+    let input: Option<Vec<u8>> = r.get(8)?;
+    let result: Option<Vec<u8>> = r.get(9)?;
     Ok(ActivityRow {
         id: r.get(0)?,
         world_id: r.get(1)?,
         job_id: r.get(2)?,
         call_id: r.get(3)?,
         name: r.get(4)?,
-        actor: r.get(5)?,
-        source: r.get(6)?,
+        item: r.get(5)?,
+        actor: r.get(6)?,
+        source: r.get(7)?,
         input: input.map(|b| unpack(&b)).unwrap_or_default(),
         result: result.map(|b| unpack(&b)),
-        status: r.get(9)?,
+        status: r.get(10)?,
+        started_at: r.get(11)?,
+        ended_at: r.get(12)?,
     })
 }
 
 pub fn start_activity(conn: &Connection, a: &NewActivity) -> Sql<bool> {
+    let now = now_ms();
+    let ended = (a.status != "running").then_some(now);
     let changed = conn.execute(
-        "INSERT OR IGNORE INTO activity_log (world_id, job_id, call_id, kind, name, actor, source, input, status, started_at) VALUES (?1, ?2, ?3, 'tool', ?4, ?5, ?6, ?7, 'running', ?8)",
-        params![a.world_id, a.job_id, a.call_id, a.name, a.actor, a.source, pack(a.input), now_ms()],
+        "INSERT OR IGNORE INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, status, started_at, ended_at) VALUES (?1, ?2, ?3, 'tool', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        params![a.world_id, a.job_id, a.call_id, a.name, a.item, a.actor, a.source, pack(a.input), a.status, now, ended],
     )?;
     Ok(changed == 1)
 }
@@ -397,9 +409,57 @@ pub fn cancel_open_activity(conn: &Connection, job_id: &str) -> Sql<usize> {
 
 pub fn activity(conn: &Connection, world_id: i64) -> Sql<Vec<ActivityRow>> {
     let mut stmt =
-        conn.prepare("SELECT id, world_id, job_id, call_id, name, actor, source, input, result, status FROM activity_log WHERE world_id = ?1 ORDER BY id")?;
+        conn.prepare("SELECT id, world_id, job_id, call_id, name, item, actor, source, input, result, status, started_at, ended_at FROM activity_log WHERE world_id = ?1 ORDER BY id")?;
     let rows = stmt.query_map([world_id], activity_of)?;
     rows.collect()
+}
+
+pub fn running_on(conn: &Connection, connection_id: i64) -> Sql<Vec<JobRow>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {JOB_COLUMNS} FROM jobs WHERE connection_id = ?1 AND status = 'running' ORDER BY started_at, rowid"
+    ))?;
+    let rows = stmt.query_map([connection_id], job_of)?;
+    rows.collect()
+}
+
+pub fn unbody_running(conn: &Connection) -> Sql<usize> {
+    conn.execute("UPDATE jobs SET embodied = 'none' WHERE status = 'running' AND embodied = 'agent'", [])
+}
+
+pub fn body_settings(conn: &Connection, world_id: i64, rules: &Rules) -> Sql<Settings> {
+    let text: String = conn.query_row("SELECT settings FROM worlds WHERE id = ?1", [world_id], |r| r.get(0))?;
+    let stored: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let base = Settings::defaults(rules);
+    let walk_mode = match stored.get("walk_mode").and_then(serde_json::Value::as_str) {
+        Some("teleport") => WalkMode::Teleport,
+        _ => base.walk_mode,
+    };
+    let speed_mms = stored
+        .get("walk_speed")
+        .and_then(serde_json::Value::as_f64)
+        .map(|s| (s * 1000.0).round() as u64)
+        .filter(|s| (rules.walk_speed_min_mms..=rules.walk_speed_max_mms).contains(s))
+        .unwrap_or(base.speed_mms);
+    let copies = stored
+        .get("copies")
+        .and_then(serde_json::Value::as_u64)
+        .map(|c| c as u8)
+        .filter(|c| (rules.copies_min..=rules.copies_max).contains(c))
+        .unwrap_or(base.copies);
+    Ok(Settings { walk_mode, speed_mms, copies })
+}
+
+pub fn save_body_settings(conn: &Connection, world_id: i64, settings: &Settings) -> Sql<()> {
+    let text: String = conn.query_row("SELECT settings FROM worlds WHERE id = ?1", [world_id], |r| r.get(0))?;
+    let mut stored: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|_| serde_json::json!({}));
+    if !stored.is_object() {
+        stored = serde_json::json!({});
+    }
+    stored["walk_mode"] = serde_json::to_value(settings.walk_mode).unwrap_or_default();
+    stored["walk_speed"] = serde_json::json!(settings.speed_mms as f64 / 1000.0);
+    stored["copies"] = serde_json::json!(settings.copies);
+    conn.execute("UPDATE worlds SET settings = ?2 WHERE id = ?1", params![world_id, stored.to_string()])
+        .map(|_| ())
 }
 
 pub fn event_answer(conn: &Connection, event_id: &str) -> Sql<Option<String>> {
@@ -568,13 +628,20 @@ mod tests {
             job_id: "j1",
             call_id: "c1",
             name: "web_search",
+            item: Some("hacker_station"),
             actor: "agent",
             source: "trigger",
             input: "{}",
+            status: "running",
         };
         assert!(start_activity(&conn, &tool).unwrap());
         assert!(!start_activity(&conn, &tool).unwrap());
         assert!(end_activity(&conn, "j1", "c1", "done", "sonuç").unwrap());
-        assert_eq!(activity(&conn, w).unwrap()[0].result.as_deref(), Some("sonuç"));
+        let row = &activity(&conn, w).unwrap()[0];
+        assert_eq!(row.result.as_deref(), Some("sonuç"));
+        assert_eq!(row.item.as_deref(), Some("hacker_station"));
+        assert!(row.ended_at.unwrap() >= row.started_at);
+        let raw: Vec<u8> = conn.query_row("SELECT result FROM activity_log", [], |r| r.get(0)).unwrap();
+        assert_ne!(raw, "sonuç".as_bytes(), "results are packed with zstd");
     }
 }

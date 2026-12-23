@@ -11,12 +11,14 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::app::App;
+use crate::body::{robot_actor, Reply};
 use crate::log::Field;
 use crate::mapping::{self, Who, WireJob};
-use crate::protocol::JobKind;
-use crate::rules::META_JOB;
+use crate::protocol::{ApprovalState, Body, JobKind};
+use crate::rules::{AGENT, META_JOB};
 use crate::store::{self, JobRow, NewActivity, NewJob};
 use crate::text::{text, Code};
+use crate::tools::{self, Rule};
 
 pub const INFO: &str = "hook_info";
 pub const JOB_START: &str = "hook_job_start";
@@ -151,9 +153,20 @@ pub fn caller_job(meta: Option<&Value>) -> Option<WireJob> {
     serde_json::from_value(meta?.get(META_JOB)?.clone()).ok()
 }
 
-fn failed(code: Code) -> CallToolResult {
+fn both(code: Code) -> String {
     let t = text(code);
-    CallToolResult::error(vec![Content::text(format!("{} / {}", t.en, t.tr))])
+    format!("{} / {}", t.en, t.tr)
+}
+
+fn failed(code: Code) -> CallToolResult {
+    CallToolResult::error(vec![Content::text(both(code))])
+}
+
+fn decision(reply: Reply) -> Value {
+    match reply {
+        Reply::Run => json!({ "decision": "run" }),
+        Reply::Deny(code) => json!({ "decision": "deny", "reason": both(code) }),
+    }
 }
 
 impl App {
@@ -198,7 +211,12 @@ impl App {
             );
             return serde_json::from_str(&earlier).map_err(|_| Code::Internal);
         }
-        let answer = self.process(connection_id, tool, &envelope, args).map_err(|_| Code::Storage)?;
+        let answer = if tool == TOOL_START {
+            self.tool_start(connection_id, &envelope, args).await
+        } else {
+            self.process(connection_id, tool, &envelope, args)
+        }
+        .map_err(|_| Code::Storage)?;
         store::save_event(&self.db(), &envelope.event_id, connection_id, tool, &answer.to_string()).map_err(|_| Code::Storage)?;
         drop(held);
         self.forget_lock(&envelope.event_id);
@@ -219,35 +237,21 @@ impl App {
         let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
         match tool {
             JOB_START => Ok(json!({ "note": "" })),
-            TOOL_START => {
-                if let (Some(job), Some(part)) = (&job, &part) {
-                    let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-                    store::start_activity(
-                        &self.db(),
-                        &NewActivity {
-                            world_id: job.world_id,
-                            job_id: &job.id,
-                            call_id: &call_id,
-                            name: &part.name,
-                            actor: if job.kind == JobKind::Helper { "robot" } else { "agent" },
-                            source: job.kind.as_str(),
-                            input: &part.input.to_string(),
-                        },
-                    )?;
-                }
-                Ok(json!({ "decision": "run" }))
-            }
             TOOL_END => {
                 if let (Some(job), Some(part)) = (&job, &part) {
                     if let Some(call_id) = &part.call_id {
-                        store::end_activity(
-                            &self.db(),
-                            &job.id,
-                            call_id,
-                            part.status.as_deref().unwrap_or("done"),
-                            part.result.as_deref().unwrap_or(""),
-                        )?;
+                        let status = part.status.as_deref().unwrap_or("done");
+                        let result = part.result.as_deref().unwrap_or("");
+                        store::end_activity(&self.db(), &job.id, call_id, status, result)?;
+                        self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
                     }
+                }
+                Ok(json!({}))
+            }
+            APPROVAL => {
+                let state = args.get("state").and_then(Value::as_str).and_then(ApprovalState::parse);
+                if let (Some(job), Some(part), Some(state)) = (&job, &part, state) {
+                    self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state);
                 }
                 Ok(json!({}))
             }
@@ -255,15 +259,70 @@ impl App {
                 if let Some(job) = &job {
                     let status = args.get("status").and_then(Value::as_str).unwrap_or("done");
                     let final_text = args.get("final_text").and_then(Value::as_str);
-                    let db = self.db();
-                    store::end_job(&db, &job.id, status, final_text)?;
-                    store::cancel_open_activity(&db, &job.id)?;
-                    self.pass_body(&db, job.world_id)?;
+                    self.finish_job(job.world_id, &job.id, status, final_text, false)?;
                 }
                 Ok(json!({}))
             }
             _ => Ok(json!({})),
         }
+    }
+
+    async fn tool_start(self: &Arc<Self>, connection_id: i64, envelope: &Envelope, args: &Value) -> rusqlite::Result<Value> {
+        let job = self.ensure_job(connection_id, &envelope.job)?;
+        let part: Option<ToolPart> = args.get("tool").and_then(|t| serde_json::from_value(t.clone()).ok());
+        let (Some(job), Some(part)) = (job, part) else {
+            return Ok(decision(Reply::Run));
+        };
+        let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let artifacts = self.body_artifacts(job.world_id);
+        let mapped = tools::map(&part.name, &part.input, job.kind, &artifacts);
+        if mapped.unknown {
+            self.note("tool_unrecognized", &[("tool", Field::Id(&part.name)), ("job", Field::Id(&job.id))]);
+        }
+        let denied = match &mapped.rule {
+            Rule::Deny(code) => Some(*code),
+            _ => None,
+        };
+        store::start_activity(
+            &self.db(),
+            &NewActivity {
+                world_id: job.world_id,
+                job_id: &job.id,
+                call_id: &call_id,
+                name: &part.name,
+                item: mapped.item(),
+                actor: if job.kind == JobKind::Helper { "robot" } else { "agent" },
+                source: job.kind.as_str(),
+                input: &part.input.to_string(),
+                status: if denied.is_some() { "denied" } else { "running" },
+            },
+        )?;
+        if let Some(code) = denied {
+            self.body_shrug(job.world_id, &job.id);
+            return Ok(decision(Reply::Deny(code)));
+        }
+        let actor = match job.embodied {
+            Body::Agent => Some(AGENT.to_string()),
+            Body::Robot => Some(robot_actor(&job.id)),
+            Body::None => None,
+        };
+        let Some(actor) = actor.filter(|_| self.is_open(job.world_id)) else {
+            return Ok(decision(Reply::Run));
+        };
+        let Some(waiting) = self.body_tool(job.world_id, &actor, &job.id, &call_id, &mapped.rule) else {
+            return Ok(decision(Reply::Run));
+        };
+        let started = Instant::now();
+        let reply = waiting.await.unwrap_or(Reply::Run);
+        self.note(
+            "held",
+            &[
+                ("job", Field::Id(&job.id)),
+                ("tool", Field::Id(&part.name)),
+                ("ms", Field::Num(started.elapsed().as_millis() as i64)),
+            ],
+        );
+        Ok(decision(reply))
     }
 
     pub fn ensure_job(self: &Arc<Self>, connection_id: i64, wire: &WireJob) -> rusqlite::Result<Option<JobRow>> {
@@ -333,9 +392,12 @@ impl App {
                 id
             }
         };
-        let body = self.embody(&db, world_id, &id)?;
+        let (body, displaced) = self.embody(&db, world_id, &id)?;
         let job = store::job(&db, &id)?;
         drop(db);
+        if body == Body::Agent {
+            self.body_took(world_id, &id, displaced.as_deref());
+        }
         self.note(
             "job",
             &[

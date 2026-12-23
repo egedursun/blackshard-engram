@@ -28,6 +28,28 @@ pub struct Rules {
     pub priority_app_chat: u8,
     pub priority_trigger: u8,
     pub priority_wake: u8,
+    pub grid_mm: u64,
+    pub actor_radius_mm: u64,
+    pub grid_margin_mm: u64,
+    pub bucket_mm: u64,
+    pub snap_cells: u64,
+    pub door_front_mm: u64,
+    pub stand_clear_mm: u64,
+    pub wait_gap_mm: u64,
+    pub at_copy_mm: u64,
+    pub walk_speed_mms: u64,
+    pub walk_speed_min_mms: u64,
+    pub walk_speed_max_mms: u64,
+    pub teleport_ms: u64,
+    pub copies: u8,
+    pub copies_min: u8,
+    pub copies_max: u8,
+    pub exit_cut_ms: u64,
+    pub tool_turn_min_ms: u64,
+    pub tool_turn_max_ms: u64,
+    pub body_sweep_every_ms: u64,
+    pub settle_keep_ms: i64,
+    pub pace_permille: u64,
 }
 
 pub const RULES: Rules = Rules {
@@ -59,6 +81,28 @@ pub const RULES: Rules = Rules {
     priority_app_chat: 2,
     priority_trigger: 3,
     priority_wake: 4,
+    grid_mm: 100,
+    actor_radius_mm: 300,
+    grid_margin_mm: 500,
+    bucket_mm: 1000,
+    snap_cells: 30,
+    door_front_mm: 800,
+    stand_clear_mm: 600,
+    wait_gap_mm: 600,
+    at_copy_mm: 150,
+    walk_speed_mms: 2000,
+    walk_speed_min_mms: 500,
+    walk_speed_max_mms: 5000,
+    teleport_ms: 1000,
+    copies: 4,
+    copies_min: 1,
+    copies_max: 4,
+    exit_cut_ms: 1000,
+    tool_turn_min_ms: 2000,
+    tool_turn_max_ms: 4000,
+    body_sweep_every_ms: 60_000,
+    settle_keep_ms: 60_000,
+    pace_permille: 1000,
 };
 
 pub const COOKIE: &str = "engram_world";
@@ -71,6 +115,14 @@ pub const DB_FILE: &str = "world.db";
 pub const META_JOB: &str = "blackshard/job";
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
 pub const PRIVATE_DIR_MODE: u32 = 0o700;
+pub const AGENT: &str = "agent";
+pub const ROBOT_PREFIX: &str = "robot:";
+pub const AGENT_HOME: &str = "cryo_pod";
+pub const ROBOT_HOME: &str = "robot_bay";
+pub const PLASMA_CORE: &str = "plasma_core";
+pub const EXTERNAL_MARK: &str = "__";
+pub const CODEX_PREFIX: &str = "codex_";
+pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
 
 const _: () = {
     assert!(RULES.priority_chat == RULES.priority_robot_report);
@@ -79,4 +131,9 @@ const _: () = {
     assert!(RULES.priority_trigger < RULES.priority_wake);
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
+    assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);
+    assert!(RULES.copies_min <= RULES.copies && RULES.copies <= RULES.copies_max);
+    assert!(RULES.tool_turn_min_ms < RULES.tool_turn_max_ms);
+    assert!(RULES.grid_mm > 0 && RULES.actor_radius_mm > RULES.grid_mm);
+    assert!(RULES.mcp_keep_alive_ms > 0 && RULES.pace_permille > 0);
 };

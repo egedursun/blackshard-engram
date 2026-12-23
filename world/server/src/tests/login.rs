@@ -38,7 +38,10 @@ async fn a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_list
         .await
         .unwrap();
     assert_eq!(settings.status(), 200);
-    assert_eq!(settings.json::<Value>().await.unwrap(), json!({ "show_app_chats": false }));
+    assert_eq!(
+        settings.json::<Value>().await.unwrap(),
+        json!({ "show_app_chats": false, "walk_mode": "walk", "walk_speed": 2.0, "copies": 4 })
+    );
     let anonymous = w.http.get(w.url("/api/settings")).send().await.unwrap();
     assert_eq!(anonymous.status(), 401);
     assert_eq!(anonymous.json::<Value>().await.unwrap()["error"]["code"], "not_signed_in");

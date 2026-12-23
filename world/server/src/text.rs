@@ -25,6 +25,10 @@ pub enum Code {
     Keychain,
     Usage,
     Internal,
+    DenyReachOut,
+    DenyReachOutList,
+    DenyProactiveUpdate,
+    JobGone,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -69,6 +73,19 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Usage: engram-world-server [serve | connection-add <name> [address] | connection-list] [--host <address>] [--port <port>]",
         ),
         Code::Internal => ("Sunucuda bir hata oldu.", "Something went wrong on the server."),
+        Code::DenyReachOut => (
+            "Bu konuşma Engram World'de. Kişiye yazmak için reach_out kullanma, cevabını yaz: cevabın olduğu gibi ona gider.",
+            "This conversation is in Engram World. Don't use reach_out to write to the person; write your answer, it reaches them as it is.",
+        ),
+        Code::DenyReachOutList => (
+            "Bu konuşma Engram World'de. Kendiliğinden yazdıklarını reach_out_list ile değil, chat_history ile bul.",
+            "This conversation is in Engram World. Find what you wrote on your own with chat_history, not reach_out_list.",
+        ),
+        Code::DenyProactiveUpdate => (
+            "Bu konuşma Engram World'de. Kendiliğinden yazma sıklığını ve saatlerini proactive_update ile değil, wake_settings ile değiştir.",
+            "This conversation is in Engram World. Change how often and when you write on your own with wake_settings, not proactive_update.",
+        ),
+        Code::JobGone => ("Bu iş bitti, araç çalıştırılmadı.", "This job has ended, so the tool was not run."),
     }
 }
 
@@ -85,7 +102,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 21] = [
+    const ALL: [Code; 25] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -107,6 +124,10 @@ mod tests {
         Code::Keychain,
         Code::Usage,
         Code::Internal,
+        Code::DenyReachOut,
+        Code::DenyReachOutList,
+        Code::DenyProactiveUpdate,
+        Code::JobGone,
     ];
 
     #[test]

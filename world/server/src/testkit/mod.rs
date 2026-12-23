@@ -26,6 +26,7 @@ pub fn quick() -> Rules {
         liveness_dead_ms: 1_000,
         login_check_ms: 2_000,
         screen_grace_ms: 150,
+        pace_permille: 10,
         ..RULES
     }
 }
@@ -35,7 +36,7 @@ pub struct TestWorld {
     pub addr: SocketAddr,
     pub logs: Arc<Memory>,
     pub http: reqwest::Client,
-    _dir: tempfile::TempDir,
+    _dir: Option<tempfile::TempDir>,
 }
 
 pub struct Login {
@@ -67,7 +68,28 @@ pub async fn start_with(rules: Rules) -> TestWorld {
         addr,
         logs,
         http: reqwest::Client::new(),
-        _dir: dir,
+        _dir: Some(dir),
+    }
+}
+
+pub async fn start_on(rules: Rules, path: std::path::PathBuf, runtime: &tokio::runtime::Runtime) -> TestWorld {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    runtime.spawn(async move {
+        let conn = db::open(&path).unwrap();
+        let logs = Arc::new(Memory::default());
+        let sink: Arc<dyn Sink> = logs.clone();
+        let app = App::new(conn, &vault::Memory::fresh(), rules, sink).unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = http::serve(Arc::clone(&app), listener).await.unwrap();
+        let _ = tx.send((app, addr, logs));
+    });
+    let (app, addr, logs) = rx.await.unwrap();
+    TestWorld {
+        app,
+        addr,
+        logs,
+        http: reqwest::Client::new(),
+        _dir: None,
     }
 }
 

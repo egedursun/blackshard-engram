@@ -15,6 +15,11 @@ pub struct Sent {
     pub message_id: i64,
 }
 
+enum Gated {
+    Event(Box<ServerEvent>),
+    Flushed(tokio::sync::oneshot::Sender<()>),
+}
+
 fn title_of(text: &str, chars: usize) -> String {
     text.chars().take(chars).collect::<String>().trim().to_string()
 }
@@ -127,23 +132,56 @@ impl App {
             .or_else(|| store::job(&self.db(), world_job).ok().flatten().map(|j| j.world_id))
     }
 
+    fn gate(self: &Arc<Self>, world_job: &str) -> (tokio::sync::mpsc::UnboundedSender<Gated>, tokio::task::JoinHandle<()>) {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Gated>();
+        let app = Arc::clone(self);
+        let job = world_job.to_string();
+        let task = tokio::spawn(async move {
+            let mut talked = false;
+            while let Some(item) = rx.recv().await {
+                let event = match item {
+                    Gated::Event(event) => *event,
+                    Gated::Flushed(done) => {
+                        let _ = done.send(());
+                        continue;
+                    }
+                };
+                let world = app.world_of_job(&job);
+                app.settle(world, &job).await;
+                let Some(world) = app.world_of_job(&job) else { continue };
+                if !talked && matches!(event, ServerEvent::ChatDelta(_)) {
+                    talked = true;
+                    app.body_talk(world, &job, false);
+                }
+                app.emit(world, event);
+            }
+        });
+        (tx, task)
+    }
+
     async fn answer(self: Arc<Self>, world_job: String, base_url: String, key: String, body: Value, conversation: i64, message_id: i64) {
+        let (gate, gated) = self.gate(&world_job);
         let streamed = {
             let app = Arc::clone(&self);
             let job = world_job.clone();
+            let gate = gate.clone();
+            let mut talked = false;
             blackshard::stream_chat(&self.http, &base_url, &key, &body, move |piece| match piece {
                 Piece::First => app.check_hooks(&job),
                 Piece::Text(text) => {
-                    if let Some(world) = app.world_of_job(&job) {
-                        app.emit(
-                            world,
-                            ServerEvent::ChatDelta(ChatDelta {
-                                message_id,
-                                conversation_id: conversation,
-                                text: text.to_string(),
-                            }),
-                        );
+                    if !talked {
+                        talked = true;
+                        if let Some(world) = app.world_of_job(&job) {
+                            if app.settled_at(&job) <= crate::db::now_ms() {
+                                app.body_talk(world, &job, true);
+                            }
+                        }
                     }
+                    let _ = gate.send(Gated::Event(Box::new(ServerEvent::ChatDelta(ChatDelta {
+                        message_id,
+                        conversation_id: conversation,
+                        text: text.to_string(),
+                    }))));
                 }
             })
             .await
@@ -169,6 +207,12 @@ impl App {
             }
             Streamed::Unreachable => (String::new(), MessageStatus::Error, "error", None),
         };
+        let world = self.world_of_job(&world_job);
+        self.settle(world, &world_job).await;
+        let (flushed, wait) = tokio::sync::oneshot::channel();
+        if gate.send(Gated::Flushed(flushed)).is_ok() {
+            let _ = wait.await;
+        }
         let pending = self.take_pending(&world_job);
         let (world, view) = {
             let db = self.db();
@@ -177,17 +221,19 @@ impl App {
                 .as_ref()
                 .map(|p| p.world_id)
                 .or_else(|| store::job(&db, &world_job).ok().flatten().map(|j| j.world_id));
-            if store::close_job_if_running(&db, &world_job, job_status).unwrap_or(false) {
-                let _ = store::cancel_open_activity(&db, &world_job);
-            }
-            if let Some(world) = world {
-                let _ = self.pass_body(&db, world);
-            }
             (world, store::message(&db, message_id).ok().flatten())
         };
+        if let Some(world) = world {
+            let _ = self.finish_job(world, &world_job, job_status, None, true);
+        }
         self.note("chat_done", &[("job", Field::Id(&world_job)), ("status", Field::Word(status.as_str()))]);
-        if let (Some(world), Some(view)) = (world, view) {
-            self.emit(world, ServerEvent::Message(view));
+        if let Some(view) = view {
+            let _ = gate.send(Gated::Event(Box::new(ServerEvent::Message(view))));
+        }
+        drop(gate);
+        let _ = gated.await;
+        if let Some(world) = self.world_of_job(&world_job) {
+            self.body_hush(world, &world_job);
         }
     }
 }

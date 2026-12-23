@@ -1,0 +1,1034 @@
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+use super::answered;
+use crate::protocol::{Body, JobKind};
+use crate::rules::{Rules, AGENT};
+use crate::store;
+use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Screen, TestWorld, Turn};
+
+pub struct Scene {
+    pub w: TestWorld,
+    pub fake: Fake,
+    pub c: i64,
+    pub world: i64,
+    pub cookie: String,
+    pub s: Screen,
+}
+
+pub fn paced(pace: u64) -> Rules {
+    Rules {
+        pace_permille: pace,
+        ..quick()
+    }
+}
+
+pub async fn scene(rules: Rules) -> Scene {
+    let w = start_with(rules).await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut s = w.screen(&cookie).await;
+    answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    Scene { w, fake, c, world, cookie, s }
+}
+
+pub fn owner() -> Value {
+    Fake::owner("k1", Some("p1"))
+}
+
+pub fn events<'a>(s: &'a Screen, kind: &'a str) -> impl Iterator<Item = &'a Value> + 'a {
+    s.seen.iter().filter(move |v| v["event"]["type"] == kind)
+}
+
+fn of_actor<'a>(s: &'a Screen, kind: &'a str, actor: &'a str) -> Vec<&'a Value> {
+    events(s, kind).filter(|v| v["event"]["actor"] == actor).collect()
+}
+
+fn arrival(v: &Value) -> i64 {
+    v["event"]["start"].as_i64().unwrap() + v["event"]["duration_ms"].as_i64().unwrap()
+}
+
+async fn drain(s: &mut Screen, ms: u64) {
+    let until = Instant::now() + Duration::from_millis(ms);
+    while Instant::now() < until {
+        if tokio::time::timeout(Duration::from_millis(20), s.next()).await.is_err() {
+            continue;
+        }
+    }
+}
+
+async fn timed(fake: &Fake, job: &Value, call: &str, name: &str, input: Value) -> (Value, u128) {
+    let started = Instant::now();
+    let answer = fake.tool_start(job, call, name, input).await.unwrap();
+    (answer, started.elapsed().as_millis())
+}
+
+async fn walk_then_run(tool: &str, item: &str) {
+    let mut sc = scene(paced(50)).await;
+    sc.fake.turn(Turn {
+        answer: "Buldum, işte cevap".into(),
+        tools: vec![FakeTool {
+            name: tool.into(),
+            input: json!({ "query": "hava" }),
+            result: "sonuç".into(),
+        }],
+        ..Turn::default()
+    });
+    let before = sc.s.seen.len();
+    let done = answered(&mut sc.s, "hava nasıl").await;
+    assert_eq!(done["event"]["text"], "Buldum, işte cevap");
+    let seen = &sc.s.seen[before..];
+    let walk = seen
+        .iter()
+        .find(|v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+        .expect("the agent walks");
+    let arrive = arrival(walk);
+    let end = walk["event"]["path"].as_array().unwrap().last().unwrap().clone();
+    let copy = house_copy_at(item, &end);
+    let call = sc.fake.answers().last().cloned().unwrap();
+    assert_eq!(call.1, json!({ "decision": "run" }));
+    assert!(call.2 >= arrive, "the tool ran {} ms before the character arrived", arrive - call.2);
+    assert!(call.2 - arrive < 1000, "the tool runs on arrival, not {} ms later", call.2 - arrive);
+    let anim = seen
+        .iter()
+        .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == tool)
+        .expect("the tool animation");
+    assert_eq!(anim["event"]["item"].as_str(), Some(copy.as_str()));
+    let shown = anim["event"]["start"].as_i64().unwrap() + anim["event"]["first_cycle_ms"].as_i64().unwrap();
+    let first_text = seen.iter().find(|v| v["event"]["type"] == "chat_delta").expect("the answer streams");
+    assert!(
+        first_text["server_time"].as_i64().unwrap() >= shown,
+        "the answer showed {} ms before the animation's first turn ended",
+        shown - first_text["server_time"].as_i64().unwrap()
+    );
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == tool).unwrap();
+    assert_eq!(
+        (row.item.as_deref(), row.actor.as_str(), row.source.as_str(), row.status.as_str()),
+        (Some(item), "agent", "chat", "done")
+    );
+    assert_eq!(sc.fake.ran(), 1);
+}
+
+fn house_copy_at(kind: &str, at: &Value) -> String {
+    let (x, y) = (at["x"].as_f64().unwrap(), at["y"].as_f64().unwrap());
+    crate::layout::house()
+        .copies_of(kind)
+        .find(|i| (i.stand[0] - x).abs() < 1e-6 && (i.stand[1] - y).abs() < 1e-6)
+        .map(|i| i.id.clone())
+        .unwrap_or_else(|| panic!("the walk ends at no {kind} stand: {at}"))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_1_web_search_waits_for_the_walk_runs_on_arrival_and_the_answer_shows_after_the_animation() {
+    walk_then_run("web_search", "hacker_station").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_2_search_index_tool_does_the_same() {
+    walk_then_run("SearchIndexTool", "orb_cabinet").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_unbroken_animation() {
+    let mut sc = scene(paced(100)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let before = sc.s.seen.len();
+    let calls: Vec<String> = (0..5).map(|n| format!("s{n}")).collect();
+    let holds = futures_util::future::join_all(calls.iter().map(|c| timed(&sc.fake, &job, c, "SearchIndexTool", json!({ "query": c })))).await;
+    assert!(holds.iter().all(|(a, _)| *a == json!({ "decision": "run" })));
+    for c in &calls {
+        sc.fake.tool_end(&job, c, "SearchIndexTool", "done", "bulundu").await.unwrap();
+    }
+    drain(&mut sc.s, 300).await;
+    let seen = &sc.s.seen[before..];
+    let walks = seen
+        .iter()
+        .filter(|v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+        .count();
+    assert_eq!(walks, 1, "one walk");
+    let starts: Vec<&Value> = seen
+        .iter()
+        .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "SearchIndexTool")
+        .collect();
+    assert_eq!(starts.len(), 1, "one animation");
+    let last_run = calls.iter().filter_map(|c| sc.fake.answered_at(c)).max().unwrap();
+    assert!(
+        seen.iter().all(|v| !(v["event"]["type"] == "animation_stop"
+            && v["event"]["animation"] == "SearchIndexTool"
+            && v["event"]["at"].as_i64().unwrap() < last_run)),
+        "the animation is not cut between the searches"
+    );
+    let first = calls.iter().filter_map(|c| sc.fake.answered_at(c)).min().unwrap();
+    assert!(last_run - first < 500, "the repeats do not wait for another turn: {} ms", last_run - first);
+    assert_eq!(sc.w.activity(sc.world).iter().filter(|a| a.name == "SearchIndexTool").count(), 5);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_repeated_tool_never_waits_again_and_another_tool_on_the_same_item_does_not_walk() {
+    let mut sc = scene(paced(200)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    timed(&sc.fake, &job, "a", "SearchIndexTool", json!({})).await;
+    sc.fake.tool_end(&job, "a", "SearchIndexTool", "done", "").await.unwrap();
+    drain(&mut sc.s, 200).await;
+    let before = sc.s.seen.len();
+    let (_, again) = timed(&sc.fake, &job, "b", "SearchIndexTool", json!({})).await;
+    sc.fake.tool_end(&job, "b", "SearchIndexTool", "done", "").await.unwrap();
+    assert!(again < 400, "the same tool again on the same item waits {again} ms");
+    let (_, other) = timed(&sc.fake, &job, "c", "CountTool", json!({})).await;
+    drain(&mut sc.s, 100).await;
+    let seen = &sc.s.seen[before..];
+    assert!(
+        seen.iter().all(|v| !(v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)),
+        "no walk on the same item"
+    );
+    let first_cycle = crate::anims::timing("SearchIndexTool").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert!((other as i64) <= first_cycle + 400, "another tool only waits out the turn: {other} ms");
+    assert!(seen
+        .iter()
+        .any(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "CountTool"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_4_with_the_screen_hidden_twenty_tools_are_held_under_a_second_in_total() {
+    let mut sc = scene(paced(1000)).await;
+    sc.s.say(json!({ "type": "visibility", "visible": false })).await;
+    eventually("the screen is hidden", || sc.w.app.screens(sc.world) == (1, 0)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let tools = [
+        "SearchIndexTool",
+        "web_search",
+        "read_person",
+        "life_save",
+        "doc_read",
+        "artifact_create",
+        "compose",
+        "draw",
+        "task_list",
+        "dna_traits",
+    ];
+    let started = Instant::now();
+    for n in 0..20 {
+        let name = tools[n % tools.len()];
+        let call = format!("h{n}");
+        let (answer, _) = timed(&sc.fake, &job, &call, name, json!({ "kind": "document" })).await;
+        assert_eq!(answer, json!({ "decision": "run" }));
+        sc.fake.tool_end(&job, &call, name, "done", "").await.unwrap();
+    }
+    let total = started.elapsed();
+    assert!(total < Duration::from_secs(1), "{total:?}");
+    sc.s.until("a direct placement", |v| {
+        v["event"]["type"] == "actor_teleport" && v["event"]["duration_ms"] == 0
+    })
+    .await;
+    assert!(events(&sc.s, "actor_move").all(|v| v["event"]["actor"] != AGENT || arrival(v) < crate::db::now_ms() - 1000 || v["event"]["duration_ms"] == 0));
+}
+
+async fn robots(sc: &Scene, n: usize) -> Vec<Value> {
+    let mut all = Vec::new();
+    for i in 0..n {
+        let robot = Fake::helper(owner(), "parent", i as i64);
+        sc.fake.job_start(&robot).await.unwrap();
+        all.push(robot);
+    }
+    all
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_5_with_four_robots_on_an_item_the_agent_queues_fifth_and_takes_the_first_copy_freed() {
+    let mut sc = scene(paced(20)).await;
+    let bots = robots(&sc, 4).await;
+    let names: Vec<String> = (0..bots.len()).map(|i| format!("r{i}")).collect();
+    let held = futures_util::future::join_all(bots.iter().zip(&names).map(|(b, n)| timed(&sc.fake, b, n, "SearchIndexTool", json!({})))).await;
+    assert!(held.iter().all(|(a, _)| *a == json!({ "decision": "run" })));
+    let robot_ids: Vec<String> = bots
+        .iter()
+        .map(|b| {
+            let row = store::job_by_blackshard(&sc.w.app.db(), sc.c, b["id"].as_str().unwrap()).unwrap().unwrap();
+            assert_eq!(row.embodied, Body::Robot);
+            crate::body::robot_actor(&row.id)
+        })
+        .collect();
+    assert!(sc
+        .w
+        .app
+        .owners(sc.world, "orb_cabinet")
+        .iter()
+        .all(|o| o.as_ref().is_some_and(|o| robot_ids.contains(o))));
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let fake = sc.fake.clone();
+    let agent_job = job.clone();
+    let agent = tokio::spawn(async move { fake.tool_start(&agent_job, "a1", "SearchIndexTool", json!({})).await.unwrap() });
+    sc.s.until("the agent in the queue", |v| {
+        v["event"]["type"] == "item_state" && v["event"]["kind"] == "orb_cabinet" && v["event"]["queue"] == json!([AGENT])
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(sc.fake.answered_at("a1").is_none(), "the agent waits in the queue");
+    let freed =
+        sc.w.app
+            .owners(sc.world, "orb_cabinet")
+            .iter()
+            .position(|o| o.as_deref() == Some(robot_ids[2].as_str()))
+            .unwrap();
+    sc.fake.tool_end(&bots[2], "r2", "SearchIndexTool", "done", "").await.unwrap();
+    assert_eq!(agent.await.unwrap(), json!({ "decision": "run" }));
+    let owners = sc.w.app.owners(sc.world, "orb_cabinet");
+    assert_eq!(owners[freed].as_deref(), Some(AGENT), "the agent takes the copy robot 2 freed");
+    for (i, id) in robot_ids.iter().enumerate().filter(|(i, _)| *i != 2) {
+        assert!(owners.iter().any(|o| o.as_deref() == Some(id.as_str())), "robot {i} keeps its copy");
+    }
+    let queued = of_actor(&sc.s, "animation_start", AGENT)
+        .into_iter()
+        .any(|v| v["event"]["animation"] == "queue");
+    assert!(queued, "the agent waits with the queue animation");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_6_ten_robots_wanting_two_items_crosswise_all_finish_without_a_deadlock() {
+    let sc = scene(paced(10)).await;
+    let bots = robots(&sc, 10).await;
+    let started = Instant::now();
+    let runs = futures_util::future::join_all(bots.iter().enumerate().map(|(i, bot)| {
+        let fake = sc.fake.clone();
+        let bot = bot.clone();
+        async move {
+            for k in 0..4 {
+                let name = if (i + k) % 2 == 0 { "SearchIndexTool" } else { "read_person" };
+                let call = format!("r{i}-{k}");
+                let answer = fake.tool_start(&bot, &call, name, json!({})).await.unwrap();
+                assert_eq!(answer, json!({ "decision": "run" }));
+                fake.tool_end(&bot, &call, name, "done", "").await.unwrap();
+            }
+            fake.job_end(&bot, "done", "rapor").await.unwrap();
+        }
+    }));
+    tokio::time::timeout(Duration::from_secs(60), runs).await.expect("no deadlock");
+    assert!(started.elapsed() < Duration::from_secs(60));
+    assert_eq!(sc.w.activity(sc.world).iter().filter(|a| a.actor == "robot" && a.status == "done").count(), 40);
+    eventually("every copy is free again", || {
+        ["orb_cabinet", "hologram"]
+            .iter()
+            .all(|k| sc.w.app.owners(sc.world, k).iter().all(Option::is_none))
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_33_four_robots_thinking_between_tools_give_the_agent_a_copy_without_waiting() {
+    let mut sc = scene(paced(50)).await;
+    let bots = robots(&sc, 4).await;
+    for (i, b) in bots.iter().enumerate() {
+        let call = format!("r{i}");
+        sc.fake.tool_start(b, &call, "SearchIndexTool", json!({})).await.unwrap();
+        sc.fake.tool_end(b, &call, "SearchIndexTool", "done", "").await.unwrap();
+    }
+    for b in &bots {
+        let id = crate::body::robot_actor(&store::job_by_blackshard(&sc.w.app.db(), sc.c, b["id"].as_str().unwrap()).unwrap().unwrap().id);
+        sc.s.until("the robot thinks between tools", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["actor"] == id.as_str() && v["event"]["animation"] == "think"
+        })
+        .await;
+    }
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let before = sc.s.seen.len();
+    let (answer, held) = timed(&sc.fake, &job, "a1", "SearchIndexTool", json!({})).await;
+    assert_eq!(answer, json!({ "decision": "run" }));
+    let walk =
+        sc.s.until("the agent walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+            .await;
+    let walk_ms = walk["event"]["duration_ms"].as_u64().unwrap() as u128;
+    assert!(held <= walk_ms + 600, "held {held} ms for a {walk_ms} ms walk");
+    assert!(
+        sc.s.seen[before..]
+            .iter()
+            .all(|v| !(v["event"]["type"] == "item_state" && v["event"]["queue"].as_array().is_some_and(|q| !q.is_empty()))),
+        "nobody queues"
+    );
+    assert!(sc.w.app.owners(sc.world, "orb_cabinet").iter().any(|o| o.as_deref() == Some(AGENT)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_37_two_tools_at_once_from_an_app_chat_go_in_order_even_without_the_first_tool_end() {
+    let sc = scene(paced(20)).await;
+    let on =
+        sc.w.http
+            .patch(sc.w.url("/api/settings"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&json!({ "show_app_chats": true }))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(on.status(), 200);
+    let job = Fake::job("chat", json!({ "type": "profile", "name": "Ege" }));
+    sc.fake.job_start(&job).await.unwrap();
+    let row =
+        sc.w.jobs(sc.world)
+            .into_iter()
+            .find(|j| j.blackshard_job_id.as_deref() == job["id"].as_str())
+            .unwrap();
+    assert_eq!((row.kind, row.embodied), (JobKind::AppChat, Body::Agent));
+    let (first, second) = tokio::join!(timed(&sc.fake, &job, "one", "web_search", json!({})), async {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        timed(&sc.fake, &job, "two", "SearchIndexTool", json!({})).await
+    });
+    assert_eq!((first.0, second.0.clone()), (json!({ "decision": "run" }), json!({ "decision": "run" })));
+    let (one, two) = (sc.fake.answered_at("one").unwrap(), sc.fake.answered_at("two").unwrap());
+    let turn = crate::anims::timing("web_search").first_ms * sc.w.app.rules.pace_permille as i64 / 1000;
+    assert!(two >= one + turn, "the second waits for the first animation's turn: {} ms", two - one);
+    assert!(sc
+        .w
+        .activity(sc.world)
+        .iter()
+        .any(|a| a.call_id.as_deref() == Some("one") && a.status == "running"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_31_a_message_without_tools_stands_up_thinks_and_talks_without_holding_or_logging() {
+    let mut sc = scene(paced(20)).await;
+    let before = sc.s.seen.len();
+    let sent = Instant::now();
+    let done = answered(&mut sc.s, "nasılsın").await;
+    assert_eq!(done["event"]["status"], "done");
+    assert!(sent.elapsed() < Duration::from_secs(2));
+    let seen = &sc.s.seen[before..];
+    let order: Vec<&str> = seen
+        .iter()
+        .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT)
+        .filter_map(|v| v["event"]["animation"].as_str())
+        .collect();
+    let think = order.iter().position(|a| *a == "think").expect("thinks");
+    let talk = order.iter().position(|a| *a == "talk").unwrap_or_else(|| {
+        panic!(
+            "talks: {order:?} {:#?}",
+            seen.iter()
+                .map(|v| (v["event"]["type"].clone(), v["event"]["animation"].clone(), v["event"]["actor"].clone()))
+                .collect::<Vec<_>>()
+        )
+    });
+    assert!(think < talk, "{order:?}");
+    let started = seen
+        .iter()
+        .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "think")
+        .unwrap();
+    let message = seen.iter().find(|v| v["event"]["type"] == "message" && v["event"]["role"] == "person").unwrap();
+    assert!(
+        started["server_time"].as_i64().unwrap() - message["server_time"].as_i64().unwrap() < 1000,
+        "stands up within a second"
+    );
+    assert!(sc.w.activity(sc.world).is_empty(), "moments without tools are never logged");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_13_a_job_stopped_mid_walk_never_runs_its_tool_and_frees_the_character() {
+    let mut sc = scene(paced(100)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let fake = sc.fake.clone();
+    let held_job = job.clone();
+    let held = tokio::spawn(async move { fake.tool_start(&held_job, "w1", "web_search", json!({})).await.unwrap() });
+    sc.s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+        .await;
+    let stopped = Instant::now();
+    sc.fake.job_end(&job, "stopped", "").await.unwrap();
+    let answer = tokio::time::timeout(Duration::from_secs(1), held).await.expect("released at once").unwrap();
+    assert!(stopped.elapsed() < Duration::from_secs(1));
+    assert_eq!(answer["decision"], "deny");
+    sc.s.until("the stopped pose", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "stopped"
+    })
+    .await;
+    assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("w1")).unwrap();
+    assert_eq!(row.status, "cancelled");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_character_where_the_server_has_it() {
+    let mut sc = scene(paced(200)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let fake = sc.fake.clone();
+    let held_job = job.clone();
+    let held = tokio::spawn(async move { fake.tool_start(&held_job, "w1", "web_search", json!({})).await.unwrap() });
+    let walk =
+        sc.s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+            .await;
+    let received = crate::db::now_ms();
+    let skew = 10 * 60 * 1000;
+    let offset = walk["server_time"].as_i64().unwrap() - (received + skew);
+    let path: Vec<crate::protocol::Point> = serde_json::from_value(walk["event"]["path"].clone()).unwrap();
+    let position_on_screen = |at_skewed_clock: i64| {
+        let server_now = at_skewed_clock + offset;
+        let t = (server_now - walk["event"]["start"].as_i64().unwrap()) as f64 / walk["event"]["duration_ms"].as_i64().unwrap() as f64;
+        crate::path::along(&path, crate::path::length(&path) * t.clamp(0.0, 1.0))
+    };
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let screen = position_on_screen(crate::db::now_ms() + skew);
+    let server = sc.w.app.actor_position(sc.world, AGENT).unwrap();
+    assert!(crate::path::distance(screen, server) < 0.25, "screen {screen:?} server {server:?}");
+    let mut late = sc.w.screen(&sc.cookie).await;
+    let snapshot = late.until("the snapshot", of_type("snapshot")).await;
+    let agent = snapshot["event"]["actors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["actor"] == AGENT)
+        .unwrap()
+        .clone();
+    assert_eq!(agent["walking"]["start"], walk["event"]["start"], "a screen opened mid-walk gets the same walk");
+    assert!(snapshot["server_time"].as_i64().is_some());
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    let _ = held.await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn hiding_the_screen_mid_walk_releases_the_held_call_and_places_the_character_at_the_item() {
+    let mut sc = scene(paced(200)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let fake = sc.fake.clone();
+    let held_job = job.clone();
+    let held = tokio::spawn(async move { fake.tool_start(&held_job, "w1", "web_search", json!({})).await.unwrap() });
+    let walk =
+        sc.s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+            .await;
+    assert!(walk["event"]["duration_ms"].as_i64().unwrap() > 2000);
+    let hidden = Instant::now();
+    sc.s.say(json!({ "type": "visibility", "visible": false })).await;
+    let answer = tokio::time::timeout(Duration::from_secs(1), held).await.expect("released at once").unwrap();
+    assert_eq!(answer, json!({ "decision": "run" }));
+    assert!(hidden.elapsed() < Duration::from_millis(800));
+    let end = walk["event"]["path"].as_array().unwrap().last().unwrap().clone();
+    let placed =
+        sc.s.until("the placement", |v| v["event"]["type"] == "actor_teleport" && v["event"]["actor"] == AGENT)
+            .await;
+    assert_eq!(placed["event"]["at"], end);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_closed_world_and_a_bodiless_job_never_hold_or_take_a_copy() {
+    let sc = scene(paced(1000)).await;
+    let app_chat = Fake::job("chat", json!({ "type": "person", "person_id": "p1", "name": "Ada" }));
+    sc.fake.job_start(&app_chat).await.unwrap();
+    let (answer, held) = timed(&sc.fake, &app_chat, "b1", "web_search", json!({})).await;
+    assert_eq!(answer, json!({ "decision": "run" }));
+    assert!(held < 500, "{held}");
+    assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
+    let row = sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("b1")).unwrap();
+    assert_eq!(row.item.as_deref(), Some("hacker_station"), "bodiless tools are still logged with their item");
+    drop(sc.s);
+    eventually("the world closes", || !sc.w.app.is_open(sc.world)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (answer, held) = timed(&sc.fake, &job, "c1", "web_search", json!({})).await;
+    assert_eq!(answer, json!({ "decision": "run" }));
+    assert!(held < 500, "{held}");
+    assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_higher_priority_job_takes_the_body_releases_the_held_call_and_hands_it_back_when_done() {
+    let mut sc = scene(paced(200)).await;
+    let trigger = Fake::job("trigger", owner());
+    sc.fake.job_start(&trigger).await.unwrap();
+    let fake = sc.fake.clone();
+    let held_job = trigger.clone();
+    let held = tokio::spawn(async move { fake.tool_start(&held_job, "t1", "web_search", json!({})).await.unwrap() });
+    sc.s.until("the trigger walks", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+        .await;
+    let wake = Fake::job("trigger", owner());
+    sc.fake.job_start(&wake).await.unwrap();
+    let wake_row =
+        sc.w.jobs(sc.world)
+            .into_iter()
+            .find(|j| j.blackshard_job_id.as_deref() == wake["id"].as_str())
+            .unwrap();
+    assert_eq!(wake_row.embodied, Body::None, "equal priority runs bodiless");
+    let (answer, quick_hold) = timed(&sc.fake, &wake, "w1", "SearchIndexTool", json!({})).await;
+    assert_eq!(answer, json!({ "decision": "run" }));
+    assert!(quick_hold < 500);
+    let chat = Fake::job("api", owner());
+    let mut chat = chat;
+    let started = std::sync::Arc::new(tokio::sync::Notify::new());
+    let hold = std::sync::Arc::new(tokio::sync::Notify::new());
+    sc.fake.turn(Turn {
+        answer: "geldim".into(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "bana bak" })).await;
+    started.notified().await;
+    let answer = tokio::time::timeout(Duration::from_secs(1), held)
+        .await
+        .expect("the displaced call runs at once")
+        .unwrap();
+    assert_eq!(answer, json!({ "decision": "run" }));
+    let jobs = sc.w.jobs(sc.world);
+    let chat_row = jobs.iter().find(|j| j.kind == JobKind::Chat && j.status == "running").unwrap();
+    assert_eq!(chat_row.embodied, Body::Agent);
+    assert_eq!(
+        jobs.iter().find(|j| j.blackshard_job_id.as_deref() == trigger["id"].as_str()).unwrap().embodied,
+        Body::None
+    );
+    assert!(
+        sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none),
+        "the displaced job's copy is released"
+    );
+    chat["id"] = json!(chat_row.blackshard_job_id.clone().unwrap());
+    hold.notify_one();
+    eventually("the chat ends and the oldest trigger gets the body", || {
+        sc.w.jobs(sc.world)
+            .iter()
+            .any(|j| j.blackshard_job_id.as_deref() == trigger["id"].as_str() && j.embodied == Body::Agent)
+    })
+    .await;
+    let back = timed(&sc.fake, &trigger, "t2", "SearchIndexTool", json!({})).await;
+    assert_eq!(back.0, json!({ "decision": "run" }));
+    assert!(back.1 > 100, "the body is back, so the walk is held again");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_it() {
+    let mut sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    timed(&sc.fake, &job, "s1", "shell_run", json!({ "command": "ls" })).await;
+    sc.fake.approval(&job, "s1", "shell_run", "waiting").await.unwrap();
+    let locked =
+        sc.s.until("the lock", |v| {
+            v["event"]["type"] == "item_state"
+                && v["event"]["kind"] == "hacker_station"
+                && v["event"]["copies"].as_array().unwrap().iter().any(|c| c["lock"] == true)
+        })
+        .await;
+    assert!(locked["event"]["copies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["owner"] == AGENT && c["lock"] == true));
+    let approval = sc.s.until("the approval", of_type("approval")).await;
+    assert_eq!(
+        (approval["event"]["state"].clone(), approval["event"]["tool"].clone()),
+        (json!("waiting"), json!("shell_run"))
+    );
+    sc.s.until("the wave", |v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "approval")
+        .await;
+    let fake = sc.fake.clone();
+    let next_job = job.clone();
+    let next = tokio::spawn(async move { fake.tool_start(&next_job, "n1", "SearchIndexTool", json!({})).await.unwrap() });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+        sc.fake.answered_at("n1").is_none(),
+        "a tool waiting for approval keeps its copy and the character"
+    );
+    assert!(sc.w.app.owners(sc.world, "hacker_station").iter().any(|o| o.as_deref() == Some(AGENT)));
+    sc.fake.approval(&job, "s1", "shell_run", "allowed").await.unwrap();
+    sc.s.until("the lock goes off", |v| {
+        v["event"]["type"] == "item_state"
+            && v["event"]["kind"] == "hacker_station"
+            && v["event"]["copies"].as_array().unwrap().iter().all(|c| c["lock"] == false)
+    })
+    .await;
+    sc.fake.tool_end(&job, "s1", "shell_run", "done", "").await.unwrap();
+    assert_eq!(next.await.unwrap(), json!({ "decision": "run" }));
+    let snapshot = {
+        let mut again = sc.w.screen(&sc.cookie).await;
+        again.until("snapshot", of_type("snapshot")).await
+    };
+    assert!(snapshot["event"]["approvals"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn world_writing_tools_are_denied_in_world_chats_with_the_world_way_and_robots_are_never_held_on_phones() {
+    let mut sc = scene(paced(20)).await;
+    let started = std::sync::Arc::new(tokio::sync::Notify::new());
+    let hold = std::sync::Arc::new(tokio::sync::Notify::new());
+    sc.fake.turn(Turn {
+        answer: "tamam".into(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "yaz bana" })).await;
+    started.notified().await;
+    let (_, chat_job) = sc.fake.chats().last().cloned().unwrap();
+    for (tool, word) in [
+        ("reach_out", "answer"),
+        ("reach_out_list", "chat_history"),
+        ("proactive_update", "wake_settings"),
+    ] {
+        let answer = sc.fake.tool_start(&chat_job, &format!("d-{tool}"), tool, json!({})).await.unwrap();
+        assert_eq!(answer["decision"], "deny", "{tool}");
+        let reason = answer["reason"].as_str().unwrap();
+        assert!(reason.contains(word) && reason.contains(" / "), "{reason}");
+    }
+    let denied: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.status == "denied").map(|a| a.name).collect();
+    assert_eq!(denied, vec!["reach_out", "reach_out_list", "proactive_update"]);
+    sc.s.until("a shrug", |v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "denied")
+        .await;
+    hold.notify_one();
+    let trigger = Fake::job("trigger", owner());
+    sc.fake.job_start(&trigger).await.unwrap();
+    for tool in ["reach_out", "ask_user", "agent_status", "result_page"] {
+        let (answer, held) = timed(&sc.fake, &trigger, &format!("p-{tool}"), tool, json!({})).await;
+        assert_eq!(answer, json!({ "decision": "run" }), "{tool}");
+        assert!(held < 500, "{tool} runs at once: {held}");
+    }
+    sc.s.until("the phone plays in place", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["animation"] == "ask_user"
+    })
+    .await;
+    assert!(sc.w.activity(sc.world).iter().filter(|a| a.name == "ask_user").all(|a| a.item.is_none()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn artifact_tools_pick_the_typewriter_or_the_board_from_the_kind_they_learn() {
+    let mut sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    timed(
+        &sc.fake,
+        &job,
+        "a1",
+        "artifact_create",
+        json!({ "title": "plan", "kind": "slides", "content": "# a" }),
+    )
+    .await;
+    sc.fake
+        .tool_end(
+            &job,
+            "a1",
+            "artifact_create",
+            "done",
+            &json!({ "artifact": { "id": "art-9", "kind": "slides", "title": "plan" } }).to_string(),
+        )
+        .await
+        .unwrap();
+    timed(&sc.fake, &job, "a2", "artifact_view", json!({ "id": "art-9" })).await;
+    sc.fake.tool_end(&job, "a2", "artifact_view", "done", "").await.unwrap();
+    timed(&sc.fake, &job, "a3", "artifact_list", json!({})).await;
+    let items: Vec<(String, Option<String>)> = sc.w.activity(sc.world).into_iter().map(|a| (a.name, a.item)).collect();
+    assert_eq!(
+        items,
+        vec![
+            ("artifact_create".to_string(), Some("whiteboard".to_string())),
+            ("artifact_view".to_string(), Some("whiteboard".to_string())),
+            ("artifact_list".to_string(), Some("typewriter".to_string())),
+        ]
+    );
+    sc.s.until("the board animation", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["animation"] == "artifact_view.whiteboard"
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn outside_tools_go_to_the_plasma_core_and_unknown_built_ins_warn_in_the_log() {
+    let sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    timed(&sc.fake, &job, "x1", "takvim__list_events", json!({})).await;
+    sc.fake.tool_end(&job, "x1", "takvim__list_events", "done", "").await.unwrap();
+    timed(&sc.fake, &job, "x2", "brand_new_tool", json!({})).await;
+    sc.fake.tool_end(&job, "x2", "brand_new_tool", "done", "").await.unwrap();
+    let (answer, held) = timed(&sc.fake, &job, "x3", "codex_apply_patch", json!({})).await;
+    assert_eq!(answer, json!({ "decision": "run" }));
+    assert!(held < 500, "codex tools already run, nothing waits: {held}");
+    let items: Vec<Option<String>> = sc.w.activity(sc.world).into_iter().map(|a| a.item).collect();
+    assert_eq!(
+        items,
+        vec![Some("plasma_core".into()), Some("plasma_core".into()), Some("hacker_station".into())]
+    );
+    let logs = sc.w.logs.all();
+    assert!(logs.contains("tool_unrecognized") && logs.contains("brand_new_tool"), "{logs}");
+    assert!(!logs.contains("takvim__list_events\",\"event\":\"tool_unrecognized"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn walk_mode_speed_and_copy_count_come_from_the_persons_settings() {
+    let mut sc = scene(paced(20)).await;
+    let patch = |body: Value| {
+        sc.w.http
+            .patch(sc.w.url("/api/settings"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&body)
+            .send()
+    };
+    assert_eq!(patch(json!({ "walk_speed": 9.0 })).await.unwrap().status(), 400);
+    assert_eq!(patch(json!({ "copies": 0 })).await.unwrap().status(), 400);
+    let set = patch(json!({ "walk_mode": "teleport", "copies": 1 })).await.unwrap();
+    assert_eq!(set.status(), 200);
+    let body: Value = set.json().await.unwrap();
+    assert_eq!((body["walk_mode"].clone(), body["copies"].clone()), (json!("teleport"), json!(1)));
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    timed(&sc.fake, &job, "t1", "web_search", json!({})).await;
+    let jump =
+        sc.s.until("a teleport", |v| v["event"]["type"] == "actor_teleport" && v["event"]["actor"] == AGENT)
+            .await;
+    assert_eq!(
+        jump["event"]["duration_ms"],
+        json!(sc.w.app.rules.teleport_ms * sc.w.app.rules.pace_permille / 1000)
+    );
+    let state =
+        sc.s.until("one active copy", |v| v["event"]["type"] == "item_state" && v["event"]["kind"] == "orb_cabinet")
+            .await;
+    let active = state["event"]["copies"].as_array().unwrap().iter().filter(|c| c["active"] == true).count();
+    assert_eq!(active, 1);
+    let bot = robots(&sc, 1).await.remove(0);
+    timed(&sc.fake, &bot, "r1", "SearchIndexTool", json!({})).await;
+    let fake = sc.fake.clone();
+    let agent_job = job.clone();
+    let waiting = tokio::spawn(async move { fake.tool_start(&agent_job, "t2", "SearchIndexTool", json!({})).await.unwrap() });
+    sc.s.until("the agent queues for the only copy", |v| {
+        v["event"]["type"] == "item_state" && v["event"]["queue"] == json!([AGENT])
+    })
+    .await;
+    sc.fake.job_end(&bot, "done", "").await.unwrap();
+    assert_eq!(waiting.await.unwrap(), json!({ "decision": "run" }));
+    let stored = sc.w.app.settings_of(sc.world);
+    assert_eq!((stored.walk_mode, stored.copies), (crate::protocol::WalkMode::Teleport, 1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_tool_end_is_cancelled_when_the_job_ends_and_its_copy_is_released() {
+    let sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.tool_start(&job, "m1", "web_search", json!({})).await.unwrap();
+    let row =
+        sc.w.jobs(sc.world)
+            .into_iter()
+            .find(|j| j.blackshard_job_id.as_deref() == job["id"].as_str())
+            .unwrap();
+    assert_eq!(
+        (row.kind, row.embodied),
+        (JobKind::Trigger, Body::Agent),
+        "a tool start from an unknown job builds the job"
+    );
+    assert!(sc.w.app.owners(sc.world, "hacker_station").iter().any(|o| o.as_deref() == Some(AGENT)));
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    assert_eq!(
+        sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("m1")).unwrap().status,
+        "cancelled"
+    );
+    assert!(sc.w.app.owners(sc.world, "hacker_station").iter().all(Option::is_none));
+    sc.fake.tool_end(&job, "m1", "web_search", "done", "geç").await.unwrap();
+    let late = sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("m1")).unwrap();
+    assert_eq!((late.status.as_str(), late.result.as_deref()), ("done", Some("geç")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_job_end_closes_when_blackshard_goes_silent_and_frees_the_body() {
+    let sc = scene(paced(20)).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    timed(&sc.fake, &job, "s1", "SearchIndexTool", json!({})).await;
+    assert!(sc.w.app.owners(sc.world, "orb_cabinet").iter().any(|o| o.as_deref() == Some(AGENT)));
+    sc.fake.silence_models(true);
+    eventually("the job is closed", || {
+        sc.w.jobs(sc.world)
+            .iter()
+            .any(|j| j.blackshard_job_id.as_deref() == job["id"].as_str() && j.status == "error")
+    })
+    .await;
+    assert!(sc.w.app.owners(sc.world, "orb_cabinet").iter().all(Option::is_none));
+    assert_eq!(
+        sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("s1")).unwrap().status,
+        "cancelled"
+    );
+    assert!(sc.w.logs.all().contains("job_orphaned"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_sweep_frees_copies_owned_by_no_living_job_and_unsticks_the_queue() {
+    let mut sc = scene(paced(20)).await;
+    let bot = robots(&sc, 1).await.remove(0);
+    let patch =
+        sc.w.http
+            .patch(sc.w.url("/api/settings"))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .json(&json!({ "copies": 1 }))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(patch.status(), 200);
+    timed(&sc.fake, &bot, "r1", "SearchIndexTool", json!({})).await;
+    let job = Fake::job("trigger", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let fake = sc.fake.clone();
+    let agent_job = job.clone();
+    let waiting = tokio::spawn(async move { fake.tool_start(&agent_job, "a1", "SearchIndexTool", json!({})).await.unwrap() });
+    sc.s.until("the queue", |v| v["event"]["type"] == "item_state" && v["event"]["queue"] == json!([AGENT]))
+        .await;
+    let robot = store::job_by_blackshard(&sc.w.app.db(), sc.c, bot["id"].as_str().unwrap()).unwrap().unwrap();
+    store::close_job_if_running(&sc.w.app.db(), &robot.id, "error").unwrap();
+    assert_eq!(sc.w.app.body_sweep(), 1);
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(2), waiting).await.unwrap().unwrap(),
+        json!({ "decision": "run" })
+    );
+    assert!(sc.w.logs.all().contains("body_sweep"));
+    assert_eq!(sc.w.app.body_sweep(), 0, "nothing is left to sweep");
+}
+
+async fn raw_hook_call(w: &TestWorld, token: &str, payload: Value) -> (Value, Vec<u128>) {
+    let post = |body: Value, session: Option<&str>| {
+        let mut request = w
+            .http
+            .post(w.mcp())
+            .header("authorization", format!("Bearer {token}"))
+            .header("accept", "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2025-03-26")
+            .json(&body);
+        if let Some(session) = session {
+            request = request.header("mcp-session-id", session);
+        }
+        request.send()
+    };
+    let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": { "name": "raw", "version": "1" } } });
+    let opened = post(init, None).await.unwrap();
+    let session = opened.headers().get("mcp-session-id").unwrap().to_str().unwrap().to_string();
+    let _ = opened.bytes().await;
+    post(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }), Some(&session))
+        .await
+        .unwrap();
+    let call = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": crate::hooks::TOOL_START, "arguments": payload } });
+    let response = post(call, Some(&session)).await.unwrap();
+    let mut stream = futures_util::StreamExt::boxed(response.bytes_stream());
+    let started = Instant::now();
+    let (mut keep_alives, mut buffer) = (Vec::new(), String::new());
+    while let Some(chunk) = futures_util::StreamExt::next(&mut stream).await {
+        buffer.push_str(&String::from_utf8_lossy(&chunk.unwrap()));
+        while let Some(end) = buffer.find('\n') {
+            let line: String = buffer.drain(..=end).collect();
+            let line = line.trim_end();
+            if line.starts_with(':') {
+                keep_alives.push(started.elapsed().as_millis());
+            } else if let Some(data) = line.strip_prefix("data:") {
+                if let Ok(message) = serde_json::from_str::<Value>(data.trim()) {
+                    if message["id"] == 2 {
+                        return (message["result"].clone(), keep_alives);
+                    }
+                }
+            }
+        }
+    }
+    panic!("the held call ended without an answer");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_15_an_eleven_minute_hold_streams_keep_alive_lines_and_does_not_drop() {
+    assert_eq!(crate::rules::RULES.mcp_keep_alive_ms, 15_000, "a keep-alive line every 15 s");
+    let keep_alive = 15;
+    let eleven_minutes = Duration::from_millis(11 * 60 * 1000 / 1000);
+    let rules = Rules {
+        pace_permille: 1,
+        mcp_keep_alive_ms: keep_alive,
+        ..quick()
+    };
+    let w = start_with(rules).await;
+    let (fake, c, token) = w.unhooked("ev").await;
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut s = w.screen(&cookie).await;
+    answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    let mut bots = Vec::new();
+    for i in 0..4 {
+        let bot = Fake::helper(owner(), "parent", i);
+        fake.job_start(&bot).await.unwrap();
+        fake.tool_start(&bot, &format!("r{i}"), "SearchIndexTool", json!({})).await.unwrap();
+        bots.push(bot);
+    }
+    let job = Fake::job("trigger", owner());
+    fake.job_start(&job).await.unwrap();
+    let payload = crate::testkit::fake::event(&job, json!({ "tool": { "call_id": "long", "name": "SearchIndexTool", "input": {} } }));
+    let releaser = fake.clone();
+    let robot = bots[0].clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(eleven_minutes).await;
+        releaser.tool_end(&robot, "r0", "SearchIndexTool", "done", "").await.unwrap();
+    });
+    let started = Instant::now();
+    let (result, keep_alives) = raw_hook_call(&w, &token, payload).await;
+    let held = started.elapsed();
+    assert!(held >= eleven_minutes, "{held:?}");
+    assert_eq!(result["structuredContent"], json!({ "decision": "run" }), "{result}");
+    assert!(
+        keep_alives.len() as u128 >= eleven_minutes.as_millis() / keep_alive as u128 / 2,
+        "{keep_alives:?}"
+    );
+    let gaps: Vec<u128> = keep_alives.windows(2).map(|w| w[1] - w[0]).collect();
+    assert!(gaps.iter().all(|g| *g < keep_alive as u128 * 6), "the stream never goes quiet: {gaps:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn acceptance_14_killing_the_server_mid_hold_runs_the_tool_and_nothing_is_stuck_after_the_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("world.db");
+    let runtime = || tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let rules = paced(100);
+    let first = runtime();
+    let w = crate::testkit::start_on(rules, path.clone(), &first).await;
+    let fake = Fake::start().await;
+    let (c, token) = w.app.add_connection("ev", &fake.base_url).unwrap();
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut s = w.screen(&cookie).await;
+    answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    let job = Fake::job("trigger", owner());
+    fake.job_start(&job).await.unwrap();
+    let caller = fake.clone();
+    let held_job = job.clone();
+    let held = tokio::spawn(async move { caller.tool_start(&held_job, "k1", "web_search", json!({})).await });
+    s.until("the walk", |v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)
+        .await;
+    assert!(w.app.owners(world, "hacker_station").iter().any(|o| o.as_deref() == Some(AGENT)));
+    let killed = Instant::now();
+    tokio::task::spawn_blocking(move || first.shutdown_timeout(Duration::from_millis(100)))
+        .await
+        .unwrap();
+    let broken = tokio::time::timeout(Duration::from_secs(2), held)
+        .await
+        .expect("the hold breaks with the server")
+        .unwrap();
+    assert!(broken.is_err(), "BlackShard sees the hook fail and runs the tool at once");
+    assert!(killed.elapsed() < Duration::from_secs(2));
+    drop(w);
+    let second = runtime();
+    let w = crate::testkit::start_on(rules, path.clone(), &second).await;
+    let old = store::job_by_blackshard(&w.app.db(), c, job["id"].as_str().unwrap()).unwrap().unwrap();
+    assert_eq!((old.status.as_str(), old.embodied), ("running", Body::None), "the job goes on bodiless");
+    assert!(crate::body::item_kinds().iter().all(|k| w.app.owners(world, k).iter().all(Option::is_none)));
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let (cookie, again) = w.signed_in(c, &key).await;
+    assert_eq!(again, world);
+    let mut s = w.screen(&cookie).await;
+    let snapshot = s.until("snapshot", of_type("snapshot")).await;
+    assert!(snapshot["event"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|i| i["copies"].as_array().unwrap().iter().all(|c| c["owner"].is_null())));
+    let next = Fake::job("trigger", owner());
+    fake.job_start(&next).await.unwrap();
+    let ran = tokio::time::timeout(Duration::from_secs(60), fake.tool_start(&next, "k2", "SearchIndexTool", json!({})))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ran, json!({ "decision": "run" }));
+    assert!(w.app.owners(world, "orb_cabinet").iter().any(|o| o.as_deref() == Some(AGENT)));
+    second.shutdown_background();
+}

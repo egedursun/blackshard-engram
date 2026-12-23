@@ -1,0 +1,1305 @@
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use tokio::sync::{oneshot, Notify};
+
+use crate::anims::{self, DENIED, ERROR, IDLE, QUEUE, STOPPED, TALK, THINK};
+use crate::app::{lock, App};
+use crate::db::now_ms;
+use crate::layout::{house, point};
+use crate::path::{distance, length, segment_to_rect, to_segment};
+use crate::protocol::{
+    ActorMove, ActorTeleport, ActorView, AnimationStart, AnimationStop, ApprovalState, ApprovalView, CopyView, ItemState, Point, ServerEvent, WalkMode,
+};
+use crate::rules::{Rules, AGENT, AGENT_HOME, ROBOT_HOME, ROBOT_PREFIX};
+use crate::text::Code;
+use crate::tools::{self, Rule};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reply {
+    Run,
+    Deny(Code),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Settings {
+    pub walk_mode: WalkMode,
+    pub speed_mms: u64,
+    pub copies: u8,
+}
+
+impl Settings {
+    pub fn defaults(rules: &Rules) -> Settings {
+        Settings {
+            walk_mode: WalkMode::Walk,
+            speed_mms: rules.walk_speed_mms,
+            copies: rules.copies,
+        }
+    }
+}
+
+struct Copy {
+    id: &'static str,
+    kind: &'static str,
+    stand: Point,
+    rank: usize,
+    owner: Option<String>,
+    lock: bool,
+    lit: bool,
+}
+
+#[derive(Clone)]
+struct Walk {
+    path: Vec<Point>,
+    start: i64,
+    duration: i64,
+    jump: bool,
+}
+
+#[derive(Clone)]
+struct Playing {
+    id: String,
+    call_id: Option<String>,
+    job: Option<String>,
+    copy: Option<usize>,
+    start: i64,
+    first_end: i64,
+    exit_ms: i64,
+    ended: bool,
+    failed: bool,
+    tool: bool,
+}
+
+enum Target {
+    Item { kind: &'static str, anim: String },
+    InPlace { anim: String },
+}
+
+enum Phase {
+    Waiting,
+    Queued,
+    Walking { copy: usize, arrive: i64 },
+}
+
+struct Step {
+    job: String,
+    call_id: String,
+    target: Target,
+    reply: Option<oneshot::Sender<Reply>>,
+    phase: Phase,
+}
+
+struct Actor {
+    robot: bool,
+    job: Option<String>,
+    at: Point,
+    walk: Option<Walk>,
+    copy: Option<usize>,
+    queued: Option<&'static str>,
+    spot: Option<Point>,
+    playing: Option<Playing>,
+    steps: VecDeque<Step>,
+    approval: Option<String>,
+    group: Option<(String, usize)>,
+    last_job: Option<String>,
+    driving: bool,
+    wake: Arc<Notify>,
+    home: Point,
+}
+
+pub struct Stage {
+    rules: Rules,
+    settings: Settings,
+    actors: HashMap<String, Actor>,
+    copies: Vec<Copy>,
+    queues: HashMap<&'static str, VecDeque<String>>,
+    artifacts: HashMap<String, String>,
+    robots: usize,
+    settles: HashMap<String, i64>,
+    approvals: HashMap<String, ApprovalView>,
+}
+
+#[derive(Default)]
+pub struct Bodies {
+    stages: Mutex<HashMap<i64, Stage>>,
+}
+
+pub type View = (Vec<ActorView>, Vec<ItemState>, Vec<ApprovalView>);
+
+impl Bodies {
+    pub fn guard(&self) -> MutexGuard<'_, HashMap<i64, Stage>> {
+        lock(&self.stages)
+    }
+}
+
+pub fn view_in(stages: &HashMap<i64, Stage>, world: i64) -> View {
+    match stages.get(&world) {
+        Some(st) => st.view(now_ms()),
+        None => (Vec::new(), Vec::new(), Vec::new()),
+    }
+}
+
+#[derive(Default)]
+struct Out {
+    events: Vec<ServerEvent>,
+    replies: Vec<(oneshot::Sender<Reply>, Reply)>,
+    kicks: Vec<String>,
+    kinds: Vec<&'static str>,
+}
+
+enum Next {
+    Done,
+    Wait(Arc<Notify>),
+    Sleep(i64, Arc<Notify>),
+}
+
+pub fn item_kinds() -> Vec<&'static str> {
+    let mut kinds: Vec<&'static str> = tools::ITEM_TOOLS.iter().map(|(k, _)| *k).collect();
+    kinds.extend([tools::TYPEWRITER, tools::WHITEBOARD, crate::rules::PLASMA_CORE]);
+    kinds
+}
+
+pub fn robot_actor(job_id: &str) -> String {
+    format!("{ROBOT_PREFIX}{job_id}")
+}
+
+fn home_of(kind: &str, n: usize) -> Point {
+    let all: Vec<_> = house().copies_of(kind).collect();
+    all.get(n % all.len().max(1)).map(|i| point(i.stand)).unwrap_or(Point { x: 0.0, y: 0.0 })
+}
+
+impl Actor {
+    fn new(robot: bool, home: Point) -> Actor {
+        Actor {
+            robot,
+            job: None,
+            at: home,
+            walk: None,
+            copy: None,
+            queued: None,
+            spot: None,
+            playing: None,
+            steps: VecDeque::new(),
+            approval: None,
+            group: None,
+            last_job: None,
+            driving: false,
+            wake: Arc::new(Notify::new()),
+            home,
+        }
+    }
+
+    fn position(&self, now: i64) -> Point {
+        match &self.walk {
+            Some(w) if now < w.start + w.duration => {
+                if w.jump {
+                    w.path[0]
+                } else {
+                    let t = (now - w.start).max(0) as f64 / w.duration.max(1) as f64;
+                    crate::path::along(&w.path, length(&w.path) * t)
+                }
+            }
+            _ => self.at,
+        }
+    }
+
+    fn busy(&self, now: i64) -> bool {
+        self.approval.is_some() || self.playing.as_ref().is_some_and(|p| p.tool && (!p.ended || now < p.first_end))
+    }
+}
+
+impl Stage {
+    fn new(rules: Rules, settings: Settings) -> Stage {
+        let kinds = item_kinds();
+        let mut copies = Vec::new();
+        for kind in kinds {
+            for (rank, item) in house().copies_of(kind).enumerate() {
+                copies.push(Copy {
+                    id: item.id.as_str(),
+                    kind,
+                    stand: point(item.stand),
+                    rank,
+                    owner: None,
+                    lock: false,
+                    lit: false,
+                });
+            }
+        }
+        let mut actors = HashMap::new();
+        actors.insert(AGENT.to_string(), Actor::new(false, home_of(AGENT_HOME, 0)));
+        Stage {
+            rules,
+            settings,
+            actors,
+            copies,
+            queues: HashMap::new(),
+            artifacts: HashMap::new(),
+            robots: 0,
+            settles: HashMap::new(),
+            approvals: HashMap::new(),
+        }
+    }
+
+    fn scaled(&self, ms: i64) -> i64 {
+        ms * self.rules.pace_permille as i64 / 1000
+    }
+
+    fn active(&self, c: usize) -> bool {
+        self.copies[c].rank < self.settings.copies as usize
+    }
+
+    fn item_state(&self, kind: &'static str) -> ItemState {
+        ItemState {
+            kind: kind.to_string(),
+            copies: self
+                .copies
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.kind == kind)
+                .map(|(n, c)| CopyView {
+                    item_id: c.id.to_string(),
+                    owner: c.owner.clone(),
+                    lit: c.lit,
+                    lock: c.lock,
+                    active: self.active(n),
+                })
+                .collect(),
+            queue: self.queues.get(kind).map(|q| q.iter().cloned().collect()).unwrap_or_default(),
+        }
+    }
+
+    fn actor_view(&self, id: &str, a: &Actor, now: i64) -> ActorView {
+        ActorView {
+            actor: id.to_string(),
+            robot: a.robot,
+            job_id: a.job.clone(),
+            at: a.position(now),
+            walking: a.walk.as_ref().filter(|w| now < w.start + w.duration).map(|w| ActorMove {
+                actor: id.to_string(),
+                path: w.path.clone(),
+                start: w.start,
+                duration_ms: w.duration,
+                teleport: w.jump,
+            }),
+            animation: a.playing.as_ref().map(|p| self.start_event(id, p)),
+        }
+    }
+
+    fn start_event(&self, actor: &str, p: &Playing) -> AnimationStart {
+        AnimationStart {
+            actor: actor.to_string(),
+            animation: p.id.clone(),
+            item: p.copy.map(|c| self.copies[c].id.to_string()),
+            start: p.start,
+            first_cycle_ms: p.first_end - p.start,
+        }
+    }
+
+    fn play(&mut self, aid: &str, id: &str, call: Option<(&str, &str)>, copy: Option<usize>, now: i64, out: &mut Out) {
+        let timing = anims::timing(id);
+        let tool = anims::get(id).is_some_and(|a| a.group == "tool");
+        let first = self.scaled(timing.first_ms);
+        let exit = self.scaled(timing.exit_ms.min(self.rules.exit_cut_ms as i64));
+        let Some(actor) = self.actors.get_mut(aid) else { return };
+        if tool {
+            actor.group = copy.map(|c| (id.to_string(), c));
+        }
+        let old = actor.playing.take();
+        let playing = Playing {
+            id: id.to_string(),
+            call_id: call.map(|c| c.1.to_string()),
+            job: call.map(|c| c.0.to_string()),
+            copy,
+            start: now,
+            first_end: now + first,
+            exit_ms: exit,
+            ended: false,
+            failed: false,
+            tool,
+        };
+        actor.playing = Some(playing.clone());
+        if let Some(old) = old {
+            out.events.push(ServerEvent::AnimationStop(AnimationStop {
+                actor: aid.to_string(),
+                animation: old.id,
+                at: now,
+            }));
+            if let Some(c) = old.copy.filter(|c| Some(*c) != copy) {
+                self.copies[c].lit = false;
+                out.kinds.push(self.copies[c].kind);
+            }
+        }
+        if let (true, Some(job)) = (tool, call.map(|c| c.0)) {
+            self.settles.insert(job.to_string(), playing.first_end);
+        }
+        if let Some(c) = copy {
+            self.copies[c].lit = tool;
+            out.kinds.push(self.copies[c].kind);
+        }
+        out.events.push(ServerEvent::AnimationStart(self.start_event(aid, &playing)));
+    }
+
+    fn stop(&mut self, aid: &str, now: i64, out: &mut Out) {
+        let Some(actor) = self.actors.get_mut(aid) else { return };
+        if let Some(old) = actor.playing.take() {
+            out.events.push(ServerEvent::AnimationStop(AnimationStop {
+                actor: aid.to_string(),
+                animation: old.id,
+                at: now,
+            }));
+            if let Some(c) = old.copy {
+                self.copies[c].lit = false;
+                out.kinds.push(self.copies[c].kind);
+            }
+        }
+    }
+
+    fn walk(&mut self, aid: &str, path: Vec<Point>, now: i64, out: &mut Out) -> i64 {
+        let teleport = self.settings.walk_mode == WalkMode::Teleport;
+        let metres = length(&path);
+        let duration = if metres < 1e-6 {
+            0
+        } else if teleport {
+            self.scaled(self.rules.teleport_ms as i64)
+        } else {
+            self.scaled((metres * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
+        };
+        let Some(actor) = self.actors.get_mut(aid) else { return now };
+        let Some(end) = path.last().copied() else { return now };
+        actor.at = end;
+        if duration == 0 {
+            actor.walk = None;
+            return now;
+        }
+        actor.walk = Some(Walk {
+            path: path.clone(),
+            start: now,
+            duration,
+            jump: teleport,
+        });
+        out.events.push(if teleport {
+            ServerEvent::ActorTeleport(ActorTeleport {
+                actor: aid.to_string(),
+                from: path[0],
+                at: end,
+                start: now,
+                duration_ms: duration,
+            })
+        } else {
+            ServerEvent::ActorMove(ActorMove {
+                actor: aid.to_string(),
+                path,
+                start: now,
+                duration_ms: duration,
+                teleport: false,
+            })
+        });
+        now + duration
+    }
+
+    fn place(&mut self, aid: &str, at: Point, now: i64, out: &mut Out) {
+        let Some(actor) = self.actors.get_mut(aid) else { return };
+        let from = actor.position(now);
+        actor.at = at;
+        actor.walk = None;
+        out.events.push(ServerEvent::ActorTeleport(ActorTeleport {
+            actor: aid.to_string(),
+            from,
+            at,
+            start: now,
+            duration_ms: 0,
+        }));
+    }
+
+    fn route(&self, from: Point, to: Point) -> Vec<Point> {
+        house().grid.route(from, to).unwrap_or_else(|| vec![from, to])
+    }
+
+    fn free_copies(&self, kind: &str) -> Vec<usize> {
+        (0..self.copies.len())
+            .filter(|c| self.copies[*c].kind == kind && self.copies[*c].owner.is_none() && self.active(*c))
+            .collect()
+    }
+
+    fn choose(&self, aid: &str, kind: &str, now: i64) -> Option<(usize, Vec<Point>)> {
+        let free = self.free_copies(kind);
+        let here = self.actors.get(aid)?.position(now);
+        let close = self.rules.at_copy_mm as f64 / 1000.0;
+        if let Some(c) = free.iter().copied().find(|c| distance(here, self.copies[*c].stand) <= close) {
+            return Some((c, vec![here, self.copies[c].stand]));
+        }
+        let stands: Vec<Point> = free.iter().map(|c| self.copies[*c].stand).collect();
+        match house().grid.nearest(here, &stands) {
+            Some((k, path)) => Some((free[k], path)),
+            None => free.first().map(|c| (*c, vec![here, self.copies[*c].stand])),
+        }
+    }
+
+    fn own(&mut self, aid: &str, c: usize, out: &mut Out) {
+        self.copies[c].owner = Some(aid.to_string());
+        out.kinds.push(self.copies[c].kind);
+        if let Some(actor) = self.actors.get_mut(aid) {
+            actor.copy = Some(c);
+            actor.queued = None;
+            actor.spot = None;
+        }
+    }
+
+    fn release(&mut self, aid: &str, out: &mut Out) {
+        let Some(c) = self.actors.get_mut(aid).and_then(|a| {
+            a.group = None;
+            a.copy.take()
+        }) else {
+            return;
+        };
+        let kind = self.copies[c].kind;
+        self.copies[c].owner = None;
+        self.copies[c].lock = false;
+        self.copies[c].lit = false;
+        out.kinds.push(kind);
+        if let Some(a) = self.actors.get_mut(aid) {
+            if let Some(p) = a.playing.as_mut().filter(|p| p.copy == Some(c)) {
+                p.copy = None;
+            }
+        }
+        if !self.active(c) {
+            return;
+        }
+        let head = self.queues.get_mut(kind).and_then(VecDeque::pop_front);
+        if let Some(head) = head {
+            self.own(&head, c, out);
+            out.kicks.push(head);
+        }
+    }
+
+    fn leave_queue(&mut self, aid: &str, out: &mut Out) {
+        let Some(kind) = self.actors.get_mut(aid).and_then(|a| {
+            a.spot = None;
+            a.queued.take()
+        }) else {
+            return;
+        };
+        if let Some(q) = self.queues.get_mut(kind) {
+            q.retain(|a| a != aid);
+        }
+        out.kinds.push(kind);
+    }
+
+    fn spot(&self, aid: &str, near: Point, now: i64) -> Point {
+        let h = house();
+        let door = self.rules.door_front_mm as f64 / 1000.0;
+        let clear = self.rules.stand_clear_mm as f64 / 1000.0;
+        let gap = self.rules.wait_gap_mm as f64 / 1000.0;
+        let taken: Vec<Point> = self
+            .actors
+            .iter()
+            .filter(|(id, _)| id.as_str() != aid)
+            .flat_map(|(_, a)| [a.spot, Some(a.position(now)), a.walk.as_ref().and_then(|w| w.path.last().copied())])
+            .flatten()
+            .collect();
+        h.grid
+            .spot(near, |p| {
+                h.doors.iter().all(|(a, b)| to_segment(p, *a, *b) >= door)
+                    && h.stands.iter().all(|s| distance(p, *s) >= clear)
+                    && taken.iter().all(|t| distance(p, *t) >= gap)
+            })
+            .unwrap_or(near)
+    }
+
+    fn enqueue(&mut self, aid: &str, kind: &'static str, now: i64, out: &mut Out) {
+        self.queues.entry(kind).or_default().push_back(aid.to_string());
+        let here = self.actors.get(aid).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
+        let near = (0..self.copies.len())
+            .filter(|c| self.copies[*c].kind == kind && self.active(*c))
+            .map(|c| self.copies[c].stand)
+            .min_by(|a, b| distance(here, *a).total_cmp(&distance(here, *b)))
+            .unwrap_or(here);
+        let spot = self.spot(aid, near, now);
+        if let Some(a) = self.actors.get_mut(aid) {
+            a.queued = Some(kind);
+            a.spot = Some(spot);
+        }
+        let path = self.route(here, spot);
+        self.walk(aid, path, now, out);
+        self.play(aid, QUEUE, None, None, now, out);
+        out.kinds.push(kind);
+        self.offer(kind, now, out);
+    }
+
+    fn offer(&mut self, kind: &'static str, now: i64, out: &mut Out) {
+        let owners: Vec<String> = self
+            .copies
+            .iter()
+            .filter(|c| c.kind == kind)
+            .filter_map(|c| c.owner.clone())
+            .filter(|o| self.actors.get(o).is_some_and(|a| a.steps.is_empty() && !a.busy(now)))
+            .collect();
+        for owner in owners {
+            if self.queues.get(kind).is_none_or(VecDeque::is_empty) {
+                break;
+            }
+            self.step_aside(&owner, now, out);
+        }
+    }
+
+    fn reclaim(&mut self, kind: &'static str, now: i64, out: &mut Out) {
+        let idle = (0..self.copies.len()).find(|c| {
+            self.copies[*c].kind == kind
+                && self.active(*c)
+                && self.copies[*c]
+                    .owner
+                    .as_ref()
+                    .is_some_and(|o| self.actors.get(o).is_some_and(|a| a.steps.is_empty() && !a.busy(now)))
+        });
+        if let Some(owner) = idle.and_then(|c| self.copies[c].owner.clone()) {
+            self.step_aside(&owner, now, out);
+        }
+    }
+
+    fn step_aside(&mut self, aid: &str, now: i64, out: &mut Out) {
+        let Some(c) = self.actors.get(aid).and_then(|a| a.copy) else { return };
+        let stand = self.copies[c].stand;
+        self.release(aid, out);
+        let spot = self.spot(aid, stand, now);
+        let from = self.actors.get(aid).map(|a| a.position(now)).unwrap_or(stand);
+        let path = self.route(from, spot);
+        self.walk(aid, path, now, out);
+    }
+
+    fn reply(step: &mut Step, reply: Reply, out: &mut Out) {
+        if let Some(tx) = step.reply.take() {
+            out.replies.push((tx, reply));
+        }
+    }
+
+    fn ready_at(&self, aid: &str, leaving: bool) -> i64 {
+        let Some(a) = self.actors.get(aid) else { return 0 };
+        if a.approval.is_some() {
+            return i64::MAX;
+        }
+        match &a.playing {
+            Some(p) if p.tool => p.first_end + if leaving { p.exit_ms } else { 0 },
+            _ => 0,
+        }
+    }
+
+    fn finish(&mut self, aid: &str, anim: &str, copy: Option<usize>, now: i64, out: &mut Out) {
+        let Some(mut step) = self.actors.get_mut(aid).and_then(|a| a.steps.pop_front()) else {
+            return;
+        };
+        if anims::get(anim).is_some() {
+            self.play(aid, anim, Some((step.job.as_str(), step.call_id.as_str())), copy, now, out);
+        }
+        Self::reply(&mut step, Reply::Run, out);
+    }
+
+    fn place_now(&mut self, aid: &str, kind: &'static str, anim: &str, now: i64, out: &mut Out) {
+        self.leave_queue(aid, out);
+        let held = self.actors.get(aid).and_then(|a| a.copy).filter(|c| self.copies[*c].kind == kind);
+        let target = match held {
+            Some(c) => Some(c),
+            None => {
+                self.release(aid, out);
+                let here = self.actors.get(aid).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
+                let free = self.free_copies(kind);
+                free.into_iter()
+                    .min_by(|a, b| distance(here, self.copies[*a].stand).total_cmp(&distance(here, self.copies[*b].stand)))
+            }
+        };
+        match target {
+            Some(c) => {
+                if held.is_none() {
+                    self.own(aid, c, out);
+                }
+                let stand = self.copies[c].stand;
+                self.place(aid, stand, now, out);
+                self.finish(aid, anim, Some(c), now, out);
+            }
+            None => {
+                let near = self.copies.iter().find(|c| c.kind == kind).map(|c| c.stand).unwrap_or(Point { x: 0.0, y: 0.0 });
+                let spot = self.spot(aid, near, now);
+                self.place(aid, spot, now, out);
+                self.finish(aid, anim, None, now, out);
+            }
+        }
+    }
+
+    fn advance(&mut self, aid: &str, now: i64, hold: bool, out: &mut Out) -> Next {
+        loop {
+            let Some(actor) = self.actors.get(aid) else { return Next::Done };
+            let wake = Arc::clone(&actor.wake);
+            let Some(step) = actor.steps.front() else {
+                return self.rest(aid, now, hold, out);
+            };
+            match (&step.target, &step.phase) {
+                (Target::InPlace { anim }, _) => {
+                    let anim = anim.clone();
+                    if hold && now < self.ready_at(aid, false) {
+                        return self.sleep_or_wait(aid, false, wake);
+                    }
+                    self.finish(aid, &anim, None, now, out);
+                }
+                (Target::Item { kind, anim }, Phase::Waiting) => {
+                    let (kind, anim) = (*kind, anim.clone());
+                    let held = actor.copy.filter(|c| self.copies[*c].kind == kind);
+                    let grouped = held.is_some() && actor.approval.is_none() && actor.group.as_ref().is_some_and(|(g, c)| *g == anim && Some(*c) == held);
+                    let playing = actor.playing.as_ref().is_some_and(|p| p.tool && p.id == anim && p.copy == held);
+                    if grouped && !playing {
+                        self.finish(aid, &anim, held, now, out);
+                        if let Some(p) = self.actors.get_mut(aid).and_then(|a| a.playing.as_mut()) {
+                            p.first_end = now;
+                            if let Some(job) = p.job.clone() {
+                                self.settles.insert(job, now);
+                            }
+                        }
+                        continue;
+                    }
+                    if grouped {
+                        let a = self.actors.get_mut(aid).expect("actor");
+                        let mut step = a.steps.pop_front().expect("step");
+                        if let Some(p) = a.playing.as_mut() {
+                            p.call_id = Some(step.call_id.clone());
+                            p.job = Some(step.job.clone());
+                            p.ended = false;
+                            p.failed = false;
+                        }
+                        Self::reply(&mut step, Reply::Run, out);
+                        continue;
+                    }
+                    if hold && now < self.ready_at(aid, held.is_none()) {
+                        return self.sleep_or_wait(aid, held.is_none(), wake);
+                    }
+                    if let Some(c) = held {
+                        self.finish(aid, &anim, Some(c), now, out);
+                        continue;
+                    }
+                    if !hold {
+                        self.place_now(aid, kind, &anim, now, out);
+                        continue;
+                    }
+                    self.release(aid, out);
+                    if self.free_copies(kind).is_empty() {
+                        self.reclaim(kind, now, out);
+                    }
+                    match self.choose(aid, kind, now) {
+                        Some((c, path)) => {
+                            self.own(aid, c, out);
+                            let arrive = self.walk(aid, path, now, out);
+                            self.set_phase(aid, Phase::Walking { copy: c, arrive });
+                        }
+                        None => {
+                            self.set_phase(aid, Phase::Queued);
+                            self.enqueue(aid, kind, now, out);
+                        }
+                    }
+                }
+                (Target::Item { kind, anim }, Phase::Queued) => {
+                    let (kind, anim) = (*kind, anim.clone());
+                    if !hold {
+                        self.place_now(aid, kind, &anim, now, out);
+                        continue;
+                    }
+                    match actor.copy.filter(|c| self.copies[*c].kind == kind) {
+                        Some(c) => {
+                            let from = actor.position(now);
+                            let path = self.route(from, self.copies[c].stand);
+                            let arrive = self.walk(aid, path, now, out);
+                            self.set_phase(aid, Phase::Walking { copy: c, arrive });
+                        }
+                        None => return Next::Wait(wake),
+                    }
+                }
+                (Target::Item { anim, .. }, Phase::Walking { copy, arrive }) => {
+                    let (anim, copy, arrive) = (anim.clone(), *copy, *arrive);
+                    if hold && now < arrive {
+                        return Next::Sleep(arrive, wake);
+                    }
+                    if now < arrive {
+                        let stand = self.copies[copy].stand;
+                        self.place(aid, stand, now, out);
+                    }
+                    if let Some(a) = self.actors.get_mut(aid) {
+                        a.walk = None;
+                    }
+                    self.finish(aid, &anim, Some(copy), now, out);
+                }
+            }
+        }
+    }
+
+    fn sleep_or_wait(&self, aid: &str, leaving: bool, wake: Arc<Notify>) -> Next {
+        match self.ready_at(aid, leaving) {
+            i64::MAX => Next::Wait(wake),
+            at => Next::Sleep(at, wake),
+        }
+    }
+
+    fn set_phase(&mut self, aid: &str, phase: Phase) {
+        if let Some(step) = self.actors.get_mut(aid).and_then(|a| a.steps.front_mut()) {
+            step.phase = phase;
+        }
+    }
+
+    fn rest(&mut self, aid: &str, now: i64, hold: bool, out: &mut Out) -> Next {
+        let Some(actor) = self.actors.get(aid) else { return Next::Done };
+        let wake = Arc::clone(&actor.wake);
+        if actor.approval.is_some() {
+            return self.done(aid);
+        }
+        let Some(p) = actor.playing.clone() else { return self.done(aid) };
+        if p.tool {
+            if !p.ended {
+                return self.done(aid);
+            }
+            if hold && now < p.first_end {
+                return Next::Sleep(p.first_end, wake);
+            }
+            let next = if p.failed { ERROR } else { THINK };
+            self.play(aid, next, None, None, now, out);
+            self.yield_copy(aid, now, out);
+            if next == ERROR && hold {
+                let end = self.actors.get(aid).and_then(|a| a.playing.as_ref()).map(|p| p.first_end).unwrap_or(now);
+                return Next::Sleep(end, wake);
+            }
+            return self.rest(aid, now, hold, out);
+        }
+        if (p.id == ERROR || p.id == DENIED) && (!hold || now >= p.first_end) {
+            self.play(aid, THINK, None, None, now, out);
+        } else if p.id == ERROR || p.id == DENIED {
+            return Next::Sleep(p.first_end, wake);
+        }
+        self.yield_copy(aid, now, out);
+        self.done(aid)
+    }
+
+    fn yield_copy(&mut self, aid: &str, now: i64, out: &mut Out) {
+        let Some(kind) = self.actors.get(aid).and_then(|a| a.copy).map(|c| self.copies[c].kind) else {
+            return;
+        };
+        if self.queues.get(kind).is_some_and(|q| !q.is_empty()) && self.actors.get(aid).is_some_and(|a| !a.busy(now)) {
+            self.step_aside(aid, now, out);
+        }
+    }
+
+    fn done(&mut self, aid: &str) -> Next {
+        if let Some(a) = self.actors.get_mut(aid) {
+            a.driving = false;
+        }
+        Next::Done
+    }
+
+    fn actor_of(&self, job: &str) -> Option<String> {
+        let robot = robot_actor(job);
+        if self.actors.contains_key(&robot) {
+            return Some(robot);
+        }
+        self.actors.get(AGENT).filter(|a| a.job.as_deref() == Some(job)).map(|_| AGENT.to_string())
+    }
+
+    fn drop_job(&mut self, aid: &str, job: &str, reply: Reply, anim: Option<&str>, now: i64, out: &mut Out) {
+        let Some(actor) = self.actors.get_mut(aid) else { return };
+        let mut kept = VecDeque::new();
+        for mut step in std::mem::take(&mut actor.steps) {
+            if step.job == job {
+                Self::reply(&mut step, reply, out);
+            } else {
+                kept.push_back(step);
+            }
+        }
+        actor.steps = kept;
+        actor.approval = None;
+        if actor.job.as_deref() == Some(job) {
+            actor.last_job = actor.job.take();
+        }
+        let walking = actor.walk.as_ref().is_some_and(|w| now < w.start + w.duration);
+        if walking {
+            let here = actor.position(now);
+            self.place(aid, here, now, out);
+        }
+        self.leave_queue(aid, out);
+        self.release(aid, out);
+        match anim {
+            Some(id) => self.play(aid, id, None, None, now, out),
+            None => self.stop(aid, now, out),
+        }
+    }
+
+    fn retire(&mut self, aid: &str, now: i64, out: &mut Out) {
+        let Some(actor) = self.actors.get(aid) else { return };
+        let (from, home) = (actor.position(now), actor.home);
+        let path = self.route(from, home);
+        self.walk(aid, path, now, out);
+        self.stop(aid, now, out);
+        if let Some(a) = self.actors.remove(aid) {
+            a.wake.notify_one();
+        }
+    }
+
+    fn agent_job(&mut self, job: &str, now: i64, out: &mut Out) {
+        let Some(actor) = self.actors.get_mut(AGENT) else { return };
+        if actor.job.as_deref() == Some(job) {
+            return;
+        }
+        actor.job = Some(job.to_string());
+        let thinking = actor.steps.is_empty() && !actor.busy(now);
+        if thinking {
+            self.play(AGENT, THINK, None, None, now, out);
+        }
+    }
+
+    fn view(&self, now: i64) -> View {
+        let mut ids: Vec<&String> = self.actors.keys().collect();
+        ids.sort();
+        let actors = ids.into_iter().map(|id| self.actor_view(id, &self.actors[id], now)).collect();
+        let items = item_kinds().into_iter().map(|k| self.item_state(k)).collect();
+        let mut approvals: Vec<ApprovalView> = self.approvals.values().cloned().collect();
+        approvals.sort_by(|a, b| a.job_id.cmp(&b.job_id));
+        (actors, items, approvals)
+    }
+}
+
+pub fn path_clearance(path: &[Point], boxes: &[crate::layout::Rect]) -> f64 {
+    path.windows(2)
+        .flat_map(|w| boxes.iter().map(move |b| segment_to_rect(w[0], w[1], *b)))
+        .fold(f64::INFINITY, f64::min)
+}
+
+impl App {
+    pub fn settings_of(&self, world: i64) -> Settings {
+        crate::store::body_settings(&self.db(), world, &self.rules).unwrap_or_else(|_| Settings::defaults(&self.rules))
+    }
+
+    fn with_stage<R>(self: &Arc<Self>, world: i64, f: impl FnOnce(&mut Stage, &mut Out) -> R) -> R {
+        if !lock(&self.body.stages).contains_key(&world) {
+            let settings = self.settings_of(world);
+            lock(&self.body.stages).entry(world).or_insert_with(|| Stage::new(self.rules, settings));
+        }
+        let mut out = Out::default();
+        let mut stages = lock(&self.body.stages);
+        let stage = stages.entry(world).or_insert_with(|| Stage::new(self.rules, Settings::defaults(&self.rules)));
+        let result = f(stage, &mut out);
+        let mut kinds = std::mem::take(&mut out.kinds);
+        kinds.sort();
+        kinds.dedup();
+        for kind in kinds {
+            out.events.push(ServerEvent::ItemState(stage.item_state(kind)));
+        }
+        for event in out.events.drain(..) {
+            self.emit(world, event);
+        }
+        let mut kicks = std::mem::take(&mut out.kicks);
+        kicks.sort();
+        kicks.dedup();
+        for aid in kicks {
+            if let Some(actor) = stage.actors.get_mut(&aid) {
+                if actor.driving {
+                    actor.wake.notify_one();
+                } else {
+                    actor.driving = true;
+                    let app = Arc::clone(self);
+                    tokio::spawn(async move { app.drive(world, aid).await });
+                }
+            }
+        }
+        drop(stages);
+        for (tx, reply) in out.replies {
+            let _ = tx.send(reply);
+        }
+        result
+    }
+
+    fn has_stage(&self, world: i64) -> bool {
+        lock(&self.body.stages).contains_key(&world)
+    }
+
+    pub fn holding(&self, world: i64) -> bool {
+        self.screens(world).1 > 0 && self.is_open(world)
+    }
+
+    async fn drive(self: Arc<Self>, world: i64, aid: String) {
+        loop {
+            let hold = self.holding(world);
+            let next = self.with_stage(world, |st, out| st.advance(&aid, now_ms(), hold, out));
+            match next {
+                Next::Done => break,
+                Next::Wait(wake) => wake.notified().await,
+                Next::Sleep(at, wake) => {
+                    let left = (at - now_ms()).max(0) as u64;
+                    tokio::select! {
+                        _ = tokio::time::sleep(Duration::from_millis(left)) => {}
+                        _ = wake.notified() => {}
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn body_artifacts(self: &Arc<Self>, world: i64) -> HashMap<String, String> {
+        if !self.has_stage(world) {
+            return HashMap::new();
+        }
+        self.with_stage(world, |st, _| st.artifacts.clone())
+    }
+
+    pub fn body_tool(self: &Arc<Self>, world: i64, actor: &str, job: &str, call_id: &str, rule: &Rule) -> Option<oneshot::Receiver<Reply>> {
+        let (target, waits) = match rule {
+            Rule::Item { kind, anim } => (Target::Item { kind, anim: anim.clone() }, true),
+            Rule::Codex { kind, anim } => (Target::Item { kind, anim: anim.clone() }, false),
+            Rule::InPlace { anim } => (Target::InPlace { anim: anim.clone() }, false),
+            Rule::Continue | Rule::Deny(_) => return None,
+        };
+        let (tx, rx) = oneshot::channel();
+        let actor = actor.to_string();
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            if !st.actors.contains_key(&actor) {
+                let home = home_of(ROBOT_HOME, st.robots);
+                st.robots += 1;
+                st.actors.insert(actor.clone(), Actor::new(true, home));
+            }
+            if actor == AGENT {
+                st.agent_job(job, now, out);
+            } else if let Some(a) = st.actors.get_mut(&actor) {
+                a.job = Some(job.to_string());
+            }
+            if let Some(a) = st.actors.get_mut(&actor) {
+                a.steps.push_back(Step {
+                    job: job.to_string(),
+                    call_id: call_id.to_string(),
+                    target,
+                    reply: waits.then_some(tx),
+                    phase: Phase::Waiting,
+                });
+            }
+            out.kicks.push(actor.clone());
+        });
+        waits.then_some(rx)
+    }
+
+    pub fn body_tool_end(self: &Arc<Self>, world: i64, job: &str, call_id: &str, name: &str, status: &str, result: &str) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            if tools::ARTIFACT_TOOLS.contains(&name) {
+                tools::learn_artifacts(result, &mut st.artifacts);
+            }
+            let Some(aid) = st.actor_of(job) else { return };
+            if let Some(p) = st
+                .actors
+                .get_mut(&aid)
+                .and_then(|a| a.playing.as_mut())
+                .filter(|p| p.call_id.as_deref() == Some(call_id))
+            {
+                p.ended = true;
+                p.failed = status == "error";
+                out.kicks.push(aid);
+            }
+        });
+    }
+
+    pub fn body_approval(self: &Arc<Self>, world: i64, job: &str, call_id: Option<&str>, name: &str, state: ApprovalState) {
+        if !self.is_open(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let aid = st.actor_of(job);
+            let key = format!("{job}/{}", call_id.unwrap_or(name));
+            let copy = aid.as_ref().and_then(|a| st.actors.get(a)).and_then(|a| a.copy);
+            let view = ApprovalView {
+                actor: aid.clone(),
+                job_id: job.to_string(),
+                call_id: call_id.map(str::to_string),
+                tool: name.to_string(),
+                state,
+                item: copy.map(|c| st.copies[c].id.to_string()),
+            };
+            if state == ApprovalState::Waiting {
+                st.approvals.insert(key, view.clone());
+            } else {
+                st.approvals.remove(&key);
+            }
+            out.events.push(ServerEvent::Approval(view));
+            let Some(aid) = aid else { return };
+            if let Some(c) = copy {
+                st.copies[c].lock = state == ApprovalState::Waiting;
+                out.kinds.push(st.copies[c].kind);
+            }
+            let playing = st.actors.get(&aid).and_then(|a| a.playing.clone());
+            match state {
+                ApprovalState::Waiting => {
+                    if let Some(a) = st.actors.get_mut(&aid) {
+                        a.approval = Some(call_id.unwrap_or(name).to_string());
+                    }
+                    out.events.push(ServerEvent::AnimationStart(AnimationStart {
+                        actor: aid.clone(),
+                        animation: anims::APPROVAL.to_string(),
+                        item: copy.map(|c| st.copies[c].id.to_string()),
+                        start: now,
+                        first_cycle_ms: st.scaled(anims::timing(anims::APPROVAL).first_ms),
+                    }));
+                }
+                ApprovalState::Allowed => {
+                    if let Some(a) = st.actors.get_mut(&aid) {
+                        a.approval = None;
+                    }
+                    if let Some(p) = playing.filter(|p| p.tool) {
+                        let call = p.job.clone().zip(p.call_id.clone());
+                        st.play(&aid, &p.id, call.as_ref().map(|(j, c)| (j.as_str(), c.as_str())), p.copy, now, out);
+                    }
+                }
+                ApprovalState::Denied | ApprovalState::Cancelled => {
+                    if let Some(a) = st.actors.get_mut(&aid) {
+                        a.approval = None;
+                    }
+                    if state == ApprovalState::Denied {
+                        st.play(&aid, DENIED, None, copy, now, out);
+                    } else if let Some(p) = st.actors.get_mut(&aid).and_then(|a| a.playing.as_mut()) {
+                        p.ended = true;
+                    }
+                }
+            }
+            out.kicks.push(aid);
+        });
+    }
+
+    pub fn body_took(self: &Arc<Self>, world: i64, job: &str, displaced: Option<&str>) {
+        if !self.is_open(world) {
+            if let Some(old) = displaced {
+                self.body_lost(world, old, Reply::Run, None);
+            }
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            if let Some(old) = displaced {
+                st.drop_job(AGENT, old, Reply::Run, None, now, out);
+            }
+            st.agent_job(job, now, out);
+            out.kicks.push(AGENT.to_string());
+        });
+    }
+
+    pub fn body_lost(self: &Arc<Self>, world: i64, job: &str, reply: Reply, anim: Option<&str>) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let Some(aid) = st.actor_of(job) else { return };
+            st.drop_job(&aid, job, reply, anim, now, out);
+            if aid != AGENT {
+                st.retire(&aid, now, out);
+            }
+            st.approvals.retain(|_, v| v.job_id != job);
+        });
+    }
+
+    pub fn body_job_ended(self: &Arc<Self>, world: i64, job: &str, status: &str) {
+        let anim = if status == "stopped" { STOPPED } else { IDLE };
+        self.body_lost(world, job, Reply::Deny(Code::JobGone), Some(anim));
+    }
+
+    pub fn body_talk(self: &Arc<Self>, world: i64, job: &str, late: bool) {
+        if !self.has_stage(world) || !self.is_open(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let talking = st.actors.get(AGENT).is_some_and(|a| {
+                let own = a.job.as_deref() == Some(job) || (late && a.job.is_none() && a.last_job.as_deref() == Some(job));
+                own && a.steps.is_empty() && !a.busy(now) && a.playing.as_ref().is_none_or(|p| p.id != TALK)
+            });
+            if talking {
+                st.play(AGENT, TALK, None, None, now, out);
+            }
+        });
+    }
+
+    pub fn body_shrug(self: &Arc<Self>, world: i64, job: &str) {
+        if !self.is_open(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let now = now_ms();
+            let Some(aid) = st.actor_of(job) else { return };
+            if st.actors.get(&aid).is_some_and(|a| a.steps.is_empty() && !a.busy(now)) {
+                st.play(&aid, DENIED, None, None, now, out);
+                out.kicks.push(aid);
+            }
+        });
+    }
+
+    pub fn body_hush(self: &Arc<Self>, world: i64, job: &str) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            let done = st
+                .actors
+                .get(AGENT)
+                .is_some_and(|a| a.job.is_none() && a.last_job.as_deref() == Some(job) && a.playing.as_ref().is_some_and(|p| p.id == TALK));
+            if done {
+                st.play(AGENT, IDLE, None, None, now_ms(), out);
+            }
+        });
+    }
+
+    pub fn body_visibility(self: &Arc<Self>, world: i64) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| out.kicks.extend(st.actors.keys().cloned()));
+    }
+
+    pub fn body_settings(self: &Arc<Self>, world: i64, settings: Settings) {
+        if !self.has_stage(world) {
+            return;
+        }
+        self.with_stage(world, |st, out| {
+            st.settings = settings;
+            out.kinds.extend(item_kinds());
+        });
+    }
+
+    pub fn settled_at(&self, job: &str) -> i64 {
+        lock(&self.body.stages)
+            .values()
+            .filter_map(|st| st.settles.get(job).copied())
+            .max()
+            .unwrap_or(0)
+    }
+
+    pub async fn settle(&self, world: Option<i64>, job: &str) {
+        loop {
+            let (at, now) = (self.settled_at(job), now_ms());
+            if now >= at || !world.is_some_and(|w| self.holding(w)) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis((at - now) as u64)).await;
+        }
+    }
+
+    pub fn body_view(&self, world: i64) -> View {
+        view_in(&lock(&self.body.stages), world)
+    }
+
+    pub fn actor_position(&self, world: i64, actor: &str) -> Option<Point> {
+        let stages = lock(&self.body.stages);
+        let now = now_ms();
+        stages.get(&world)?.actors.get(actor).map(|a| a.position(now))
+    }
+
+    pub fn owners(&self, world: i64, kind: &str) -> Vec<Option<String>> {
+        let stages = lock(&self.body.stages);
+        stages
+            .get(&world)
+            .map(|st| st.copies.iter().filter(|c| c.kind == kind).map(|c| c.owner.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn body_jobs(&self) -> Vec<(i64, String, Option<String>)> {
+        let stages = lock(&self.body.stages);
+        stages
+            .iter()
+            .flat_map(|(w, st)| st.actors.iter().map(move |(id, a)| (*w, id.clone(), a.job.clone())))
+            .collect()
+    }
+
+    pub fn body_sweep(self: &Arc<Self>) -> usize {
+        let held = self.body_jobs();
+        let living: HashSet<String> = {
+            let db = self.db();
+            held.iter()
+                .filter_map(|(_, _, job)| job.clone())
+                .filter(|job| crate::store::job(&db, job).ok().flatten().is_some_and(|j| j.status == "running"))
+                .collect()
+        };
+        let mut released = 0;
+        let worlds: HashSet<i64> = held.iter().map(|(w, _, _)| *w).collect();
+        for world in worlds {
+            released += self.with_stage(world, |st, out| {
+                let now = now_ms();
+                let keep = now - st.rules.settle_keep_ms;
+                st.settles.retain(|_, at| *at >= keep);
+                let dead: Vec<(String, Option<String>)> = st
+                    .actors
+                    .iter()
+                    .filter(|(_, a)| {
+                        !a.job.as_ref().is_some_and(|j| living.contains(j)) && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
+                    })
+                    .map(|(id, a)| (id.clone(), a.job.clone()))
+                    .collect();
+                for (aid, job) in &dead {
+                    let job = job.clone().unwrap_or_default();
+                    st.drop_job(aid, &job, Reply::Deny(Code::JobGone), None, now, out);
+                    let mut stale = VecDeque::new();
+                    if let Some(a) = st.actors.get_mut(aid) {
+                        stale = std::mem::take(&mut a.steps);
+                    }
+                    for mut step in stale {
+                        Stage::reply(&mut step, Reply::Deny(Code::JobGone), out);
+                    }
+                    if aid != AGENT {
+                        st.retire(aid, now, out);
+                    }
+                }
+                let alive: HashSet<String> = st.actors.keys().cloned().collect();
+                for (kind, q) in st.queues.iter_mut() {
+                    let before = q.len();
+                    q.retain(|a| alive.contains(a));
+                    if q.len() != before {
+                        out.kinds.push(*kind);
+                    }
+                }
+                dead.len()
+            });
+        }
+        if released > 0 {
+            self.note("body_sweep", &[("released", crate::log::Field::Num(released as i64))]);
+        }
+        released
+    }
+}
+
+#[cfg(test)]
+pub fn walk_ms(kinds: &[&'static str], start: Point, rules: Rules, settings: Settings) -> i64 {
+    let mut st = Stage::new(rules, settings);
+    let mut out = Out::default();
+    if let Some(a) = st.actors.get_mut(AGENT) {
+        a.at = start;
+    }
+    let mut now = 0;
+    for kind in kinds {
+        let held = st.actors[AGENT].copy.filter(|c| st.copies[*c].kind == *kind);
+        if held.is_some() {
+            continue;
+        }
+        st.release(AGENT, &mut out);
+        let (c, path) = st.choose(AGENT, kind, now).expect("a free copy");
+        st.own(AGENT, c, &mut out);
+        now = st.walk(AGENT, path, now, &mut out);
+        if let Some(a) = st.actors.get_mut(AGENT) {
+            a.walk = None;
+        }
+    }
+    now
+}
+
+#[cfg(test)]
+pub fn wait_spot(kind: &'static str, others: usize) -> (Point, Vec<Point>) {
+    let mut st = Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES));
+    let near = st.copies.iter().find(|c| c.kind == kind).map(|c| c.stand).expect("copy");
+    let mut taken = Vec::new();
+    for n in 0..others {
+        let id = format!("other-{n}");
+        let spot = st.spot(&id, near, 0);
+        let mut a = Actor::new(true, spot);
+        a.spot = Some(spot);
+        st.actors.insert(id, a);
+        taken.push(spot);
+    }
+    (st.spot(AGENT, near, 0), taken)
+}
