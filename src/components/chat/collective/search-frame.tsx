@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Radar, Search } from "lucide-react";
+import { Radar, Search } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, type ChatToolBlock, type SearchPerson, type SearchView } from "@/lib/api";
@@ -8,6 +8,7 @@ import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { parseJson } from "@/components/chat/trace/tool-results";
 import { Pagination } from "@/components/ui/pagination";
+import { ShowMoreButton } from "@/components/ui/show-more";
 import { useProfiles } from "@/pages/collective/use-specters";
 import { CopyId, TalkInPerson, Highlighted, PrestigeBadge, shortId, specterTitle, termsOf, useLive, useTypewriter } from "./shared";
 import { Avatar } from "@/components/ui/avatar";
@@ -155,10 +156,9 @@ export function SearchFrame({ block }: { block: ChatToolBlock }) {
       {showResults && (view.people.length > FIRST || (open && view.pages > 1)) && (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border/40 px-1 pt-2">
           {view.people.length > FIRST && (
-            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn("flex cursor-pointer items-center gap-1.5 rounded-md py-1 text-[12px] font-medium text-brand-lavender outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring", !open && "mx-auto")}>
+            <ShowMoreButton expanded={open} onClick={() => setOpen((o) => !o)} className={cn(!open && "mx-auto")}>
               {open ? P.showLess : P.showMore(view.people.length - FIRST)}
-              <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-            </button>
+            </ShowMoreButton>
           )}
           {open && view.pages > 1 && (
             <>

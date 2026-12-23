@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { AgentTask, AgentTrigger } from "@/lib/api";
 import { AutomationPage } from "@/pages/automation-page";
+import { PEOPLE_PAGE } from "@/pages/automation/proactive-runs";
 import { fire, fixture, inLanguages, installBackend } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 
@@ -291,6 +292,31 @@ describe("reaching out", () => {
     }),
   );
 
+  test(
+    "the reasons it stayed quiet for 25 people come a page at a time, then fold back",
+    inLanguages(async () => {
+      const lastReasons = Array.from({ length: 25 }, (_, i) => ({ person: `Kişi ${i + 1}`, reason: `Sebep ${i + 1}` }));
+      onCommands({ proactive_conversations: fixture("proactive_conversations"), proactive_get: { ...fixture("proactive_get"), lastReasons } });
+      const view = render(<AutomationPage name="Elif" onOpenChat={() => undefined} />);
+      await openTab(t.automation.tiles.proactive.label);
+      const P = t.automation.proactive;
+      const region = await screen.findByRole("region", { name: P.reasonsTitle });
+      const shown = () => within(region).queryAllByText(/^Sebep \d+$/).map((el) => el.textContent);
+      const upTo = (n: number) => Array.from({ length: n }, (_, i) => `Sebep ${i + 1}`);
+      expect(shown()).toEqual(upTo(PEOPLE_PAGE));
+      let count = PEOPLE_PAGE;
+      while (count < 25) {
+        const next = Math.min(PEOPLE_PAGE, 25 - count);
+        await userEvent.click(within(region).getByRole("button", { name: P.showMore(next) }));
+        count += next;
+        expect(shown()).toEqual(upTo(count));
+      }
+      await userEvent.click(within(region).getByRole("button", { name: P.showLess }));
+      expect(shown()).toEqual(upTo(PEOPLE_PAGE));
+      view.unmount();
+    }),
+  );
+
   test("turning it on saves, and a bad interval is refused before saving", async () => {
     onCommands({
       proactive_conversations: fixture("proactive_conversations"),
@@ -344,6 +370,24 @@ describe("reaching out", () => {
 });
 
 describe("on a phone", () => {
+  test("the people a wake-up checked page the same way, with a full-size tap target", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) => ({ matches: query.includes("max-width: 767px"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
+    );
+    const checks = Array.from({ length: 25 }, (_, i) => ({ person: `Kişi ${i + 1}`, sessionId: `s-${i}`, status: "silent", blocks: [], text: null, reason: null, error: null }));
+    onCommands({ proactive_conversations: fixture("proactive_conversations"), proactive_runs: { items: [{ id: "rp".padEnd(32, "0"), startedAt: TODAY - 60_000, finishedAt: TODAY, status: "silent", error: null, checks }], total: 1, nextOffset: null } });
+    renderPage();
+    await userEvent.click(within(await screen.findByRole("radiogroup", { name: t.automation.title })).getByRole("radio", { name: t.automation.tiles.proactive.short }));
+    const P = t.automation.proactive;
+    const runs = await screen.findByRole("region", { name: P.runs.title });
+    await within(runs).findByText("Kişi 1");
+    expect(within(runs).queryByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeNull();
+    const more = within(runs).getByRole("button", { name: P.showMore(PEOPLE_PAGE) });
+    expect(more).toHaveClass("hit-44");
+    await userEvent.click(more);
+    expect(within(runs).getByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeInTheDocument();
+  });
+
   test("the three summary tiles become one segmented switch", async () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) => ({ matches: query.includes("max-width: 767px"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
