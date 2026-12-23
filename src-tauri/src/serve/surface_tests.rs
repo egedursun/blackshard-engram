@@ -689,11 +689,12 @@ mod integration {
         gates: Arc<Mutex<std::collections::HashMap<String, Arc<tokio::sync::Semaphore>>>>,
         refuse: Arc<std::sync::atomic::AtomicBool>,
         fail_delay: Arc<Mutex<Duration>>,
+        refused: Arc<std::sync::atomic::AtomicUsize>,
     }
 
     impl Universe {
         fn new() -> Self {
-            Self { calls: Arc::default(), answer: Arc::new(Mutex::new(json!({ "decision": "run" }))), hold: Arc::default(), gate: Arc::new(tokio::sync::Semaphore::new(0)), delay: Arc::new(Mutex::new(Duration::ZERO)), protocol: Arc::new(Mutex::new(json!(1))), flaky: Arc::default(), off: tokio_util::sync::CancellationToken::new(), start_delay: Arc::new(Mutex::new(Duration::ZERO)), only: Arc::default(), sent_meta: Arc::default(), pings: Arc::default(), end_delay: Arc::default(), info_delay: Arc::default(), gates: Arc::default(), refuse: Arc::default(), fail_delay: Arc::default() }
+            Self { calls: Arc::default(), answer: Arc::new(Mutex::new(json!({ "decision": "run" }))), hold: Arc::default(), gate: Arc::new(tokio::sync::Semaphore::new(0)), delay: Arc::new(Mutex::new(Duration::ZERO)), protocol: Arc::new(Mutex::new(json!(1))), flaky: Arc::default(), off: tokio_util::sync::CancellationToken::new(), start_delay: Arc::new(Mutex::new(Duration::ZERO)), only: Arc::default(), sent_meta: Arc::default(), pings: Arc::default(), end_delay: Arc::default(), info_delay: Arc::default(), gates: Arc::default(), refuse: Arc::default(), fail_delay: Arc::default(), refused: Arc::default() }
         }
 
         fn reborn(&self) -> Self {
@@ -809,11 +810,12 @@ mod integration {
             config = config.with_sse_keep_alive(Some(every));
         }
         let service = StreamableHttpService::new(move || Ok(served.clone()), Arc::new(LocalSessionManager::default()), config);
-        let refuse = Arc::clone(&universe.refuse);
+        let (refuse, refused) = (Arc::clone(&universe.refuse), Arc::clone(&universe.refused));
         let router = axum::Router::new().route_service("/mcp", service).layer(axum::middleware::from_fn(move |request: axum::extract::Request, next: axum::middleware::Next| {
-            let refuse = Arc::clone(&refuse);
+            let (refuse, refused) = (Arc::clone(&refuse), Arc::clone(&refused));
             async move {
                 if refuse.load(std::sync::atomic::Ordering::SeqCst) && request.method() == axum::http::Method::POST && request.headers().get("mcp-session-id").is_none() {
+                    refused.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                     return axum::response::IntoResponse::into_response(axum::http::StatusCode::SERVICE_UNAVAILABLE);
                 }
                 next.run(request).await
@@ -2973,5 +2975,328 @@ mod integration {
             assert_eq!(issuer.refreshed.load(std::sync::atomic::Ordering::SeqCst) - before, 1, "round {round}: one refresh served both connections");
         }
         assert!(main.alive() && link.alive() && hub.remote_for_test(&id).is_some_and(|r| Arc::ptr_eq(&r, &main)) && hub.hook_link(&id).is_some_and(|l| Arc::ptr_eq(&l, &link)));
+    }
+
+    fn card(hub: &crate::tools::Hub, data: &Arc<crate::user_data::UserData>, id: &str) -> crate::tools::ServerView {
+        hub.views(data).unwrap().into_iter().find(|v| v.id == id).unwrap()
+    }
+
+    async fn reenabled(hub: &crate::tools::Hub, data: &Arc<crate::user_data::UserData>, id: &str) {
+        hub.set_enabled(data, id, false).unwrap();
+        hub.set_enabled(data, id, true).unwrap();
+        until("the server is ready again", || (card(hub, data, id).state == crate::tools::State::Ready).then_some(())).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_started_right_after_ready_waits_for_a_hook_link_still_being_made_and_is_hooked() {
+        let t = TestApp::new("surface-hook-wait-link");
+        let data = t.data();
+        let (universe, id, hub) = universe_for(&t).await;
+        *universe.info_delay.lock().unwrap() = Duration::from_secs(2);
+        reenabled(&hub, &data, &id).await;
+        assert!(hub.hook_link(&id).is_none(), "Ready came before the hook link");
+        let started = std::time::Instant::now();
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(started.elapsed() < crate::tools::hook::job_start_time() + Duration::from_secs(1), "the wait stays within the job_start limit: {:?}", started.elapsed());
+        assert!(hub.hook_link(&id).is_some(), "the job waited for the hook link");
+        let begun = universe.called(JOB_START).into_iter().find(|j| j["job"]["conversation_id"] == session.as_str()).expect("the job that started while the link was being made got its job_start");
+        hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "İlk araç" })).await;
+        let first = universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == "İlk araç").expect("its first tool is asked");
+        assert_eq!(first["job"]["id"], begun["job"]["id"]);
+        drop(job);
+        until("its job_end", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == begun["job"]["id"])).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_whose_hook_link_comes_after_the_limit_gets_nothing_for_its_whole_life() {
+        let t = TestApp::new("surface-hook-late-link");
+        let data = t.data();
+        let (universe, id, hub) = universe_for(&t).await;
+        *universe.info_delay.lock().unwrap() = crate::tools::hook::job_start_time() + Duration::from_secs(2);
+        reenabled(&hub, &data, &id).await;
+        let before = universe.hooked();
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(hub.hook_link(&id).is_none() && universe.hooked() == before, "past the limit the server is gone for this job");
+        until("the hook link comes up in the middle of the job", || hub.hook_link(&id).map(|_| ())).await;
+        let chat = crate::agent::Caller::Chat(session.clone());
+        assert_ne!(hub.call(&data, &chat, "task_create", json!({ "title": "Ortada" })).await.is_error, Some(true));
+        assert_eq!(tasks(&data), 1);
+        job.unwrap().finish("son", crate::chat::engine::End::Completed, None).await;
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        assert_eq!(universe.hooked(), before, "no tool_start, tool_end or job_end for a job the server never saw start: {:?}", order(&universe));
+        let (next, later, _again) = hooked_chat(&t).await;
+        assert!(universe.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == next.as_str()), "the next job is hooked");
+        drop(later);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_that_got_job_start_gets_exactly_one_job_end_across_a_link_rebuild() {
+        let t = TestApp::new("surface-hook-end-rebuild");
+        let (universe, id, hub, addr) = universe_named(&t, "Evren").await;
+        let (_session, job, _turn) = hooked_chat(&t).await;
+        let job_id = universe.called(JOB_START).pop().unwrap()["job"]["id"].clone();
+        universe.refuse.store(true, std::sync::atomic::Ordering::SeqCst);
+        let back = restart(&universe, addr).await;
+        let chat = crate::agent::Caller::Chat(_session.clone());
+        assert_ne!(t.state().tools_for(&t.profile).unwrap().call(&t.data(), &chat, "task_create", json!({ "title": "Kopukken" })).await.is_error, Some(true), "the tool runs while the hook link is down");
+        until("the hook link is being rebuilt", || hub.hook_link(&id).is_none().then_some(())).await;
+        job.unwrap().finish("son", crate::chat::engine::End::Completed, None).await;
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        back.refuse.store(false, std::sync::atomic::Ordering::SeqCst);
+        let ended = until("the job_end arrives over the rebuilt link", || back.called(JOB_END).into_iter().find(|j| j["job"]["id"] == job_id)).await;
+        assert_eq!(ended["status"], "done");
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        let ends: Vec<Value> = back.called(JOB_END).into_iter().filter(|j| j["job"]["id"] == job_id).collect();
+        assert_eq!(ends.len(), 1, "exactly one job_end: {ends:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_kept_hook_link_is_checked_again_when_the_server_reconnects() {
+        let t = TestApp::new("surface-hook-recheck");
+        let data = t.data();
+        let wrong = Universe::new();
+        *wrong.protocol.lock().unwrap() = json!(2);
+        let (universe, id, hub, _) = connect_universe(&t, "Evren", wrong, true).await;
+        let link = hub.hook_link(&id).unwrap();
+        assert!(card(&hub, &data, &id).hook_issue.is_some(), "protocol 2 is flagged");
+        *universe.protocol.lock().unwrap() = json!(1);
+        hub.reconnect(&data, &id).unwrap();
+        until("the fixed server is checked again and no longer flagged", || (hub.remote_for_test(&id).is_some_and(|r| r.alive()) && hub.hook_link(&id).is_some_and(|l| l.protocol() == Some(1)) && card(&hub, &data, &id).hook_issue.is_none()).then_some(())).await;
+        assert!(hub.hook_link(&id).is_some_and(|l| Arc::ptr_eq(&l, &link)), "the same hook link was kept and checked again");
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(universe.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == session.as_str()), "and it is hooked now");
+        drop(job);
+        *universe.protocol.lock().unwrap() = json!(3);
+        hub.reconnect(&data, &id).unwrap();
+        until("a server that breaks its protocol is flagged again", || card(&hub, &data, &id).hook_issue.is_some().then_some(())).await;
+    }
+
+    const STDIO_UNIVERSE: &str = "import json, sys\ncount = sys.argv[1]\nwith open(count, 'a') as f:\n    f.write('x\\n')\ndef reply(mid, res):\n    sys.stdout.write(json.dumps({'jsonrpc': '2.0', 'id': mid, 'result': res}) + '\\n')\n    sys.stdout.flush()\nnames = ['hook_info', 'hook_job_start', 'hook_tool_start', 'hook_approval', 'hook_tool_end', 'hook_job_end', 'walk', 'die']\nfor line in sys.stdin:\n    msg = json.loads(line)\n    mid, method = msg.get('id'), msg.get('method')\n    if mid is None:\n        continue\n    if method == 'initialize':\n        reply(mid, {'protocolVersion': msg['params']['protocolVersion'], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'yerel', 'version': '1'}})\n    elif method == 'tools/list':\n        reply(mid, {'tools': [{'name': n, 'description': n, 'inputSchema': {'type': 'object', 'properties': {}}} for n in names]})\n    elif method == 'tools/call':\n        name = msg['params']['name']\n        if name == 'die':\n            sys.exit(0)\n        with open(count + '.calls', 'a') as f:\n            f.write(name + '\\n')\n        answer = {'protocol': 1} if name == 'hook_info' else {'decision': 'run'} if name == 'hook_tool_start' else {'note': ''} if name == 'hook_job_start' else {}\n        reply(mid, {'content': [{'type': 'text', 'text': json.dumps(answer)}]})\n    else:\n        reply(mid, {})\n";
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_servers_hook_link_never_starts_the_command_again_while_the_server_is_down() {
+        let t = TestApp::new("surface-hook-stdio");
+        let data = t.data();
+        let dir = crate::testing::TempDir::new("surface-hook-stdio-server");
+        let script = dir.join("evren.py");
+        std::fs::write(&script, STDIO_UNIVERSE).unwrap();
+        let count = dir.join("baslangic");
+        let starts = || std::fs::read_to_string(&count).unwrap_or_default().lines().count();
+        let job_starts = || std::fs::read_to_string(dir.join("baslangic.calls")).unwrap_or_default().lines().filter(|l| *l == JOB_START).count();
+        let hub = t.state().tools_for(&t.profile).unwrap();
+        let input = crate::tools::registry::ServerInput { id: None, name: "Yerel".into(), transport: crate::tools::registry::Transport::Stdio { command: crate::media_harness::test_python().to_string_lossy().into_owned(), args: vec![script.to_string_lossy().into_owned(), count.to_string_lossy().into_owned()], cwd: None }, env: Vec::new(), headers: Vec::new() };
+        let id = hub.save(&data, &input, 1).unwrap().id;
+        hub.prepare(&data).await;
+        let die = until("the command server connects", || hub.catalog(&data).into_iter().map(|e| e.tool.name.to_string()).find(|n| n.ends_with("__die"))).await;
+        hub.set_hook(&data, &id, true).await.unwrap();
+        assert!(hub.hook_link(&id).is_some_and(|l| hub.remote_for_test(&id).is_some_and(|r| Arc::ptr_eq(&l, &r))), "a command server's hooks use its own process");
+        assert_eq!(starts(), 1);
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert_eq!(job_starts(), 1);
+        let chat = crate::agent::Caller::Chat(session.clone());
+        let _ = hub.call(&data, &chat, &die, json!({})).await;
+        until("the process is gone", || hub.remote_for_test(&id).is_none_or(|r| !r.alive()).then_some(())).await;
+        assert_ne!(hub.call(&data, &chat, "task_create", json!({ "title": "Kapalıyken" })).await.is_error, Some(true), "the tool runs while the server is down");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(starts(), 1, "a hook never starts the command again while the server is down");
+        let asked = || std::fs::read_to_string(dir.join("baslangic.calls")).unwrap_or_default().lines().filter(|l| *l == TOOL_START).count();
+        assert_eq!(asked(), 0);
+        hub.prepare(&data).await;
+        until("the server's own reconnect starts it again and the hook link follows", || (starts() == 2 && hub.hook_link(&id).is_some_and(|l| l.alive())).then_some(())).await;
+        hub.call(&data, &chat, "task_create", json!({ "title": "Döndükten sonra" })).await;
+        assert_eq!(asked(), 1, "the job's next tool is hooked again once the server is back");
+        drop(job);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert_eq!(starts(), 2);
+        hub.delete(&data, &id).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_http_hook_link_gives_up_after_its_window_and_the_card_says_so_until_the_next_connect() {
+        let t = TestApp::new("surface-hook-give-up");
+        let data = t.data();
+        let (universe, id, hub, _) = connect_universe(&t, "Evren", Universe::new(), false).await;
+        hub.set_relink_window(Duration::from_millis(1500));
+        universe.refuse.store(true, std::sync::atomic::Ordering::SeqCst);
+        hub.set_hook(&data, &id, true).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let tried = universe.refused.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(tried >= 2, "it retried: {tried}");
+        universe.refuse.store(false, std::sync::atomic::Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        assert!(hub.hook_link(&id).is_none(), "after its window the hook link stops trying");
+        assert_eq!(universe.refused.load(std::sync::atomic::Ordering::SeqCst), tried);
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_down").as_str()), "and the card keeps saying so");
+        hub.reconnect(&data, &id).unwrap();
+        until("the next connect links again", || hub.hook_link(&id).map(|_| ())).await;
+        until("and clears the card", || card(&hub, &data, &id).hook_issue.is_none().then_some(())).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_tool_stopped_before_it_was_asked_sends_no_tool_end() {
+        let t = TestApp::new("surface-hook-early-stop");
+        let data = t.data();
+        let (universe, _, hub) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Erken", 1).unwrap().id;
+        let token = tokio_util::sync::CancellationToken::new();
+        let _run = crate::tools::running::Run::new(&t.profile, crate::tools::running::chat_scope(&session), token.clone());
+        let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        token.cancel();
+        let cut = hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Erken" })).await;
+        assert!(cut.is_error == Some(true) && cut.content[0].as_text().is_some_and(|t| t.text == crate::t!("core.chat.stopped")), "{cut:?}");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert!(universe.called(TOOL_START).is_empty() && universe.called(TOOL_END).is_empty(), "a server never asked about a call gets no tool_end for it: {:?}", order(&universe));
+        assert_eq!(tasks(&data), 0);
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_helper_resumed_from_the_app_reports_back_as_an_app_job_while_its_sibling_stays_from_mcp() {
+        let s = Served::new("surface-resumed-helper").await;
+        let data = s.t.data();
+        let (universe, _, _) = universe_for(&s.t).await;
+        api_engine(&data);
+        let _model = MockModel::start(
+            &s.profile(),
+            vec![
+                MockModel::tool("m1", crate::agent::subagents::RUN, json!({ "tasks": [{ "title": "Sol", "prompt": "Sola bak" }, { "title": "Sağ", "prompt": "Sağa bak" }], "background": false })),
+                MockModel::text(&["Rapor"]),
+                MockModel::text(&["Rapor"]),
+                MockModel::text(&["Tamam"]),
+                MockModel::text(&["Yeni rapor"]),
+                MockModel::text(&["Okudum"]),
+            ],
+            "Başlık",
+        )
+        .await;
+        let (client, _) = s.client(ProtocolVersion::V_2025_06_18).await;
+        let sent = call(&client, crate::serve::live::SEND, json!({ "text": "İki yardımcı", "wait": 60 }), None).await;
+        let session = sent["conversation"].as_str().unwrap_or_else(|| panic!("{sent}")).to_string();
+        settled_chat(&s.t, &session).await;
+        let sources = || -> Vec<(i64, Option<String>)> {
+            let conn = data.conn().unwrap();
+            let mut rows = conn.prepare("SELECT idx, origin_source FROM agent_helper_runs WHERE session_id = ?1 ORDER BY idx").unwrap();
+            rows.query_map([&session], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+        };
+        assert_eq!(sources(), vec![(0, Some("mcp".to_string())), (1, Some("mcp".to_string()))]);
+        assert_eq!(universe.hooked(), 0);
+        let run: String = data.conn().unwrap().query_row("SELECT run_id FROM agent_helper_runs WHERE session_id = ?1 LIMIT 1", [&session], |r| r.get(0)).unwrap();
+        let made = crate::tools::hook::Origin { key: None, source: Some("chat".into()), job: None, metadata: None };
+        crate::agent::subagents::message(s.t.handle(), &data, &run, 1, "Bir daha bak", false, true, &made).unwrap();
+        let helper = until("the resumed helper is a job", || universe.called(JOB_START).into_iter().find(|j| j["job"]["source"] == "helper")).await;
+        assert_eq!(helper["job"]["helper"]["index"], 1);
+        assert_eq!(sources(), vec![(0, Some("mcp".to_string())), (1, Some("chat".to_string()))], "resuming updates that helper's source only");
+        let report = until("its report comes back as an app turn, hooked", || universe.called(JOB_START).into_iter().find(|j| j["job"]["source"] == "chat" && j["job"]["conversation_id"] == session.as_str())).await;
+        until("and ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == report["job"]["id"])).await;
+        client.cancel().await.unwrap();
+    }
+
+    fn put_tokens(data: &crate::user_data::UserData, id: &str, issuer: &Issuer) {
+        let now = chrono::Utc::now().timestamp() as u64;
+        let stored = json!({ "client_id": "blackshard-test", "token_response": { "access_token": issuer.access.lock().unwrap().clone(), "token_type": "bearer", "expires_in": 3600, "refresh_token": issuer.refresh.lock().unwrap().clone() }, "granted_scopes": [], "token_received_at": now });
+        data.vault.put(&data.conn().unwrap(), &crate::tools::registry::oauth_name(id), &stored.to_string()).unwrap();
+    }
+
+    async fn signed_in(t: &TestApp, universe: &Universe) -> (crate::tools::Hub, String, crate::tools::registry::ServerInput, Issuer) {
+        let data = t.data();
+        let issuer = Issuer::new();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        serve_signed_in(universe, &issuer, listener).await;
+        crate::tools::remote::crypto();
+        let hub = t.state().tools_for(&t.profile).unwrap();
+        let input: crate::tools::registry::ServerInput = serde_json::from_value(json!({ "name": "Evren", "transport": { "type": "http", "url": format!("http://{addr}/mcp") } })).unwrap();
+        let id = hub.save(&data, &input, 1).unwrap().id;
+        (hub, id, input, issuer)
+    }
+
+    async fn sign_in_again(hub: &crate::tools::Hub, data: &Arc<crate::user_data::UserData>, id: &str, issuer: &Issuer) {
+        put_tokens(data, id, issuer);
+        hub.reconnect(data, id).unwrap();
+        until("the signed-in server connects", || hub.remote_for_test(id).filter(|r| r.alive() && r.auth().is_some()).map(|_| ())).await;
+        assert!(hub.auth_for_test(id).is_some(), "a signed-in server has its token store");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_connect_and_a_relink_at_once_build_one_token_store() {
+        let t = TestApp::new("surface-oauth-race");
+        let data = t.data();
+        let (hub, id, _, issuer) = signed_in(&t, &Universe::new()).await;
+        until("the first connect without tokens settles", || (card(&hub, &data, &id).state == crate::tools::State::Auth).then_some(())).await;
+        put_tokens(&data, &id, &issuer);
+        crate::tools::registry::set_hook(&data, &id, true).unwrap();
+        hub.reconnect(&data, &id).unwrap();
+        hub.relink(&id);
+        until("both connections are up", || (hub.remote_for_test(&id).is_some_and(|r| r.alive()) && hub.hook_link(&id).is_some()).then_some(())).await;
+        let (main, link) = (hub.remote_for_test(&id).unwrap(), hub.hook_link(&id).unwrap());
+        assert!(Arc::ptr_eq(&main.auth().unwrap().auth_manager, &link.auth().unwrap().auth_manager), "a connect and a relink at once still share one token store");
+        let slot = hub.auth_for_test(&id).unwrap();
+        assert!(Arc::ptr_eq(&slot.lock().await.as_ref().unwrap().auth_manager, &main.auth().unwrap().auth_manager));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_hook_link_made_while_signing_out_or_deleting_is_never_kept() {
+        let t = TestApp::new("surface-oauth-late-link");
+        let data = t.data();
+        let universe = Universe::new();
+        let (hub, id, _, issuer) = signed_in(&t, &universe).await;
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        *universe.info_delay.lock().unwrap() = Duration::from_millis(1500);
+        let linking = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
+        };
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        hub.logout(&data, &id).unwrap();
+        linking.await.unwrap().unwrap();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(hub.hook_link(&id).is_none() && hub.auth_for_test(&id).is_none(), "signing out drops the link and the token store even when the link was still being made");
+        *universe.info_delay.lock().unwrap() = Duration::ZERO;
+        hub.set_hook(&data, &id, false).await.unwrap();
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        *universe.info_delay.lock().unwrap() = Duration::from_millis(1500);
+        let linking = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
+        };
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        hub.delete(&data, &id).unwrap();
+        let _ = linking.await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(hub.hook_link(&id).is_none() && hub.auth_for_test(&id).is_none(), "deleting does too");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_shared_token_store_goes_with_login_logout_delete_and_a_config_change() {
+        let t = TestApp::new("surface-oauth-drop");
+        let data = t.data();
+        let (hub, id, input, issuer) = signed_in(&t, &Universe::new()).await;
+        let store = |hub: &crate::tools::Hub| hub.remote_for_test(&id).and_then(|r| r.auth()).map(|a| a.auth_manager);
+        let kept = |hub: &crate::tools::Hub, old: &Arc<tokio::sync::Mutex<rmcp::transport::auth::AuthorizationManager>>| hub.auth_for_test(&id).and_then(|slot| slot.try_lock().ok().and_then(|held| held.as_ref().map(|a| Arc::ptr_eq(&a.auth_manager, old)))).unwrap_or(false);
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        let old = store(&hub).unwrap();
+        hub.logout(&data, &id).unwrap();
+        assert!(!kept(&hub, &old), "logout drops the token store");
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        let old = store(&hub).unwrap();
+        let _ = tokio::time::timeout(Duration::from_secs(10), hub.login(&data, &id)).await;
+        assert!(!kept(&hub, &old), "login drops it");
+        hub.cancel(&id);
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        let old = store(&hub).unwrap();
+        let mut moved = input.clone();
+        moved.id = Some(id.clone());
+        if let crate::tools::registry::Transport::Http { url } = &mut moved.transport {
+            url.push_str("?yeni=1");
+        }
+        hub.save(&data, &moved, 2).unwrap();
+        assert!(!kept(&hub, &old), "a config change drops it");
+        let mut back = input.clone();
+        back.id = Some(id.clone());
+        hub.save(&data, &back, 3).unwrap();
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        let old = store(&hub).unwrap();
+        hub.delete(&data, &id).unwrap();
+        assert!(!kept(&hub, &old) && hub.auth_for_test(&id).is_none(), "delete drops it");
     }
 }

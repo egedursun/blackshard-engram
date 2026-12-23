@@ -249,13 +249,21 @@ fn account(home: &super::engine::Home) -> String {
 }
 
 type Stamp = Option<(Option<std::time::SystemTime>, u64)>;
+type ProgramStamp = (Stamp, Option<String>);
+
+fn package_version(program: &Path, launcher: &Path) -> Option<String> {
+    let beside = launcher.parent().map(|dir| dir.join("node_modules").join("@openai").join("codex").join("package.json"));
+    let found = program.ancestors().skip(1).map(|dir| dir.join("package.json")).chain(beside).find(|p| p.is_file())?;
+    let parsed: Value = serde_json::from_slice(&std::fs::read(found).ok()?).ok()?;
+    parsed.get("version").and_then(Value::as_str).map(str::to_string)
+}
 
 fn stamp(path: &Path) -> Stamp {
     std::fs::metadata(path).ok().map(|m| (m.modified().ok(), m.len()))
 }
 
-fn versions() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, (Stamp, String)>> {
-    static VERSIONS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, (Stamp, String)>>> = std::sync::OnceLock::new();
+fn versions() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, (ProgramStamp, String)>> {
+    static VERSIONS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, (ProgramStamp, String)>>> = std::sync::OnceLock::new();
     VERSIONS.get_or_init(Default::default)
 }
 
@@ -266,9 +274,9 @@ fn accounts() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, (S
 
 async fn version_of(exe: &Path, home: &super::engine::Home) -> Option<String> {
     let real = std::fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
-    let seen = stamp(&real);
+    let seen = (stamp(&real), package_version(&real, exe));
     if let Some((at, version)) = crate::state::lock(versions()).get(&real) {
-        if *at == seen && seen.is_some() {
+        if *at == seen && seen.0.is_some() {
             return Some(version.clone());
         }
     }
@@ -1033,6 +1041,32 @@ mod tests {
             assert_ne!(after, key);
             assert_eq!(catalog_key(&upgraded.exe, &home).await.unwrap(), after);
             assert_eq!(cli.versions(), 2);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn an_npm_codex_upgraded_under_the_same_launcher_is_noticed() {
+            let dir = TempDir::new("codex-npm-upgrade");
+            let package = dir.join("node_modules").join("@openai").join("codex");
+            let bin = package.join("bin");
+            let home = crate::chat::engine::Home::at(dir.join("engines"));
+            let place = |version: &str, cli: &str| {
+                std::fs::create_dir_all(&bin).unwrap();
+                std::fs::write(package.join("package.json"), json!({ "name": "@openai/codex", "version": version }).to_string()).unwrap();
+                FakeCli::new(&bin, "codex", cli, &done(), "", 0, false)
+            };
+            let fixed = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+            let pin = |cli: &FakeCli| std::fs::File::options().write(true).open(&cli.exe).unwrap().set_modified(fixed).unwrap();
+            let first = place("1.0.0", "codex-cli 1.0.0");
+            pin(&first);
+            let key = catalog_key(&first.exe, &home).await.unwrap();
+            assert_eq!(catalog_key(&first.exe, &home).await.unwrap(), key);
+            assert_eq!(first.versions(), 1);
+            let upgraded = place("2.0.0", "codex-cli 2.0.0");
+            pin(&upgraded);
+            assert_eq!(std::fs::metadata(&upgraded.exe).unwrap().modified().unwrap(), fixed, "npm keeps the launcher's time");
+            let after = catalog_key(&upgraded.exe, &home).await.unwrap();
+            assert_eq!(upgraded.versions(), 2, "the upgrade is noticed from the package version");
+            assert_ne!(after, key);
         }
 
         #[tokio::test(flavor = "multi_thread")]

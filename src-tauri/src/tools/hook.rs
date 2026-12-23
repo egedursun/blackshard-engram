@@ -30,7 +30,6 @@ pub const IMAGE_TEXT: &str = "[görsel]";
 pub const DENIED: &str = "denied";
 pub const MCP_SOURCE: &str = "mcp";
 
-#[derive(Debug)]
 pub struct Job {
     pub id: String,
     pub source: &'static str,
@@ -41,6 +40,13 @@ pub struct Job {
     pub helper: Option<Value>,
     profile: String,
     silent: AtomicBool,
+    servers: Mutex<Vec<Target>>,
+}
+
+impl std::fmt::Debug for Job {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Job").field("id", &self.id).field("source", &self.source).field("conversation", &self.conversation).finish()
+    }
 }
 
 impl Job {
@@ -224,20 +230,29 @@ fn broken(profile: &str, server: &str, remote: &Arc<Remote>) {
     }
 }
 
+fn current_link(profile: &str, server: &str) -> Option<Arc<Remote>> {
+    hub_of(profile).and_then(|hub| hub.hook_link(server)).filter(|r| r.alive() && r.protocol() == Some(PROTOCOL))
+}
+
 async fn send_once(profile: &str, delivery: &mut Delivery, stop: &CancellationToken) -> bool {
     let first = Duration::from_millis(LOCAL.hook_retry_first_ms as u64);
     let most = Duration::from_millis(LOCAL.hook_retry_max_ms as u64);
     let deadline = tokio::time::Instant::now() + drain_time();
     let mut wait = first;
     loop {
-        let sent = tokio::select! {
-            _ = stop.cancelled() => return false,
-            sent = delivery.remote.try_call(delivery.tool, delivery.payload.clone()) => sent,
-        };
-        if sent.is_ok() {
-            return true;
+        if let Some(fresh) = current_link(profile, &delivery.server) {
+            delivery.remote = fresh;
         }
-        broken(profile, &delivery.server, &delivery.remote);
+        if delivery.remote.alive() {
+            let sent = tokio::select! {
+                _ = stop.cancelled() => return false,
+                sent = delivery.remote.try_call(delivery.tool, delivery.payload.clone()) => sent,
+            };
+            if sent.is_ok() {
+                return true;
+            }
+            broken(profile, &delivery.server, &delivery.remote);
+        }
         if tokio::time::Instant::now() + wait > deadline {
             return false;
         }
@@ -246,9 +261,6 @@ async fn send_once(profile: &str, delivery: &mut Delivery, stop: &CancellationTo
             _ = tokio::time::sleep(wait) => {}
         }
         wait = (wait * 2).min(most);
-        if let Some(fresh) = hub_of(profile).and_then(|hub| hub.hook_link(&delivery.server)).filter(|r| r.alive()) {
-            delivery.remote = fresh;
-        }
     }
 }
 
@@ -385,23 +397,47 @@ fn hooked(data: &UserData) -> bool {
     Hooks::load(data).any()
 }
 
-fn targets(hub: &Hub, hooks: &Hooks, tool: &str) -> Vec<Target> {
-    hooks
-        .servers
-        .iter()
-        .filter_map(|(id, name)| {
-            let Some(remote) = hub.hook_link(id) else {
-                hub.relink(id);
-                return None;
-            };
-            if !remote.alive() {
-                hub.rebuild(id, &remote);
-                return None;
+fn offers(remote: &Remote, tool: &str) -> bool {
+    remote.tools.iter().any(|t| t.name == tool)
+}
+
+fn job_targets(job: &Job, hooks: &Hooks, tool: &str, live: bool) -> Vec<Target> {
+    let hub = hub_of(&job.profile);
+    let servers = crate::state::lock(&job.servers).clone();
+    servers
+        .into_iter()
+        .filter(|t| hooks.has(&t.id))
+        .filter_map(|t| {
+            let link = hub.as_ref().and_then(|h| h.hook_link(&t.id));
+            if let (Some(hub), Some(link)) = (hub.as_ref(), link.as_ref()) {
+                if !link.alive() {
+                    hub.rebuild(&t.id, link);
+                }
             }
-            let name = name.clone();
-            (remote.protocol() == Some(PROTOCOL) && remote.tools.iter().any(|t| t.name == tool)).then(|| Target { id: id.clone(), name, remote })
+            match link.filter(|l| l.alive() && l.protocol() == Some(PROTOCOL)) {
+                Some(remote) => offers(&remote, tool).then(|| Target { remote, ..t }),
+                None if live => None,
+                None => offers(&t.remote, tool).then_some(t),
+            }
         })
         .collect()
+}
+
+async fn linked(hub: &Hub, id: &str, name: &str) -> Option<Target> {
+    loop {
+        let changed = hub.link_changed().notified();
+        tokio::pin!(changed);
+        changed.as_mut().enable();
+        match hub.hook_link(id) {
+            Some(link) if link.alive() => return (link.protocol() == Some(PROTOCOL)).then(|| Target { id: id.to_string(), name: name.to_string(), remote: link }),
+            Some(link) => hub.rebuild(id, &link),
+            None => {}
+        }
+        if !hub.link_pending(id) {
+            return None;
+        }
+        changed.await;
+    }
 }
 
 pub fn protocol_issue(remote: Option<&Remote>) -> Option<String> {
@@ -446,7 +482,7 @@ fn source_of(caller: &Caller) -> &'static str {
 }
 
 fn new_job(data: &UserData, source: &'static str, owner: Value, conversation: Option<String>) -> Job {
-    Job { id: uuid::Uuid::new_v4().to_string(), source, owner, conversation, metadata: None, trigger: None, helper: None, profile: data.profile_id.clone(), silent: AtomicBool::new(false) }
+    Job { id: uuid::Uuid::new_v4().to_string(), source, owner, conversation, metadata: None, trigger: None, helper: None, profile: data.profile_id.clone(), silent: AtomicBool::new(false), servers: Mutex::new(Vec::new()) }
 }
 
 fn registered(caller: &Caller) -> Option<Arc<Job>> {
@@ -482,7 +518,6 @@ pub fn job_of(scope: &str) -> Option<Arc<Job>> {
 }
 
 pub struct JobGuard {
-    hub: Hub,
     data: Arc<UserData>,
     scope: String,
     job: Arc<Job>,
@@ -548,7 +583,7 @@ impl Drop for JobGuard {
             }
         }
         let (final_text, end, error) = self.ending.take().unwrap_or((String::new(), End::Stopped, None));
-        deliver(&self.job.profile, &self.job.id, &targets(&self.hub, &Hooks::load(&self.data), JOB_END), JOB_END, &job_end(&self.job, end, &final_text, error.as_deref()));
+        deliver(&self.job.profile, &self.job.id, &job_targets(&self.job, &Hooks::load(&self.data), JOB_END, false), JOB_END, &job_end(&self.job, end, &final_text, error.as_deref()));
         end_lane(&self.job.profile, &self.job.id);
         drop(all_calls);
         settled().notify_waiters();
@@ -579,18 +614,28 @@ pub async fn begin(data: &Arc<UserData>, start: Begin<'_>) -> (Option<String>, O
     job.helper = start.helper;
     let job = Arc::new(job);
     crate::state::lock(jobs()).insert(start.scope.clone(), Arc::clone(&job));
-    let guard = JobGuard { hub: hub.clone(), data: Arc::clone(data), scope: start.scope, job: Arc::clone(&job), ending: None };
+    let guard = JobGuard { data: Arc::clone(data), scope: start.scope, job: Arc::clone(&job), ending: None };
     let asked = event(&job, json!({}));
     let profile = data.profile_id.clone();
     let hooks = Hooks::load(data);
-    let answers = futures_util::future::join_all(targets(&hub, &hooks, JOB_START).into_iter().map(|target| {
-        let (asked, profile) = (asked.clone(), profile.clone());
+    hub.warm(data);
+    let answers = futures_util::future::join_all(hooks.servers.iter().map(|(id, name)| {
+        let (asked, profile, hub, job) = (asked.clone(), profile.clone(), hub.clone(), Arc::clone(&job));
         async move {
-            let answer = tokio::time::timeout(job_start_time(), ask(&profile, &target, JOB_START, &asked)).await.unwrap_or_else(|_| Err("no answer in time".into()));
-            (target.name, answer)
+            let limit = tokio::time::Instant::now() + job_start_time();
+            let target = tokio::time::timeout_at(limit, linked(&hub, id, name)).await.ok().flatten()?;
+            crate::state::lock(&job.servers).push(target.clone());
+            if !offers(&target.remote, JOB_START) {
+                return None;
+            }
+            let answer = tokio::time::timeout_at(limit, ask(&profile, &target, JOB_START, &asked)).await.unwrap_or_else(|_| Err("no answer in time".into()));
+            Some((target.name, answer))
         }
     }))
-    .await;
+    .await
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>();
     if job.source == "helper" {
         return (None, Some(guard));
     }
@@ -614,6 +659,15 @@ fn decision(answer: &Result<CallToolResult, String>) -> Option<String> {
 
 fn open_call(profile: &str, scope: Option<String>, job: Arc<Job>, name: &str, finishing: Vec<Target>, call_id: &str) {
     crate::state::lock(calls()).insert(call_id.to_string(), Call { profile: profile.to_string(), scope, job, name: name.to_string(), finishing });
+}
+
+fn asked_start(call_id: &str, target: &Target) {
+    if !offers(&target.remote, TOOL_END) {
+        return;
+    }
+    if let Some(call) = crate::state::lock(calls()).get_mut(call_id) {
+        call.finishing.push(target.clone());
+    }
 }
 
 fn finish_call(call_id: &str, status: &str, result: &str) {
@@ -668,14 +722,13 @@ fn stopped() -> CallToolResult {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub async fn around<R: tauri::Runtime, F: std::future::Future<Output = CallToolResult>>(hub: &Hub, app: Option<&tauri::AppHandle<R>>, data: &UserData, caller: &Caller, tool: &str, args: &Value, hooks: &Hooks, run: F) -> CallToolResult {
+pub async fn around<R: tauri::Runtime, F: std::future::Future<Output = CallToolResult>>(_hub: &Hub, app: Option<&tauri::AppHandle<R>>, data: &UserData, caller: &Caller, tool: &str, args: &Value, hooks: &Hooks, run: F) -> CallToolResult {
     if is_hook(tool) || tool == super::pages::RESULT_PAGE || !hooks.any() {
         return run.await;
     }
     let Some(job) = context(caller) else { return run.await };
-    let starting = targets(hub, hooks, TOOL_START);
-    let finishing = targets(hub, hooks, TOOL_END);
-    if starting.is_empty() && finishing.is_empty() {
+    let starting = job_targets(&job, hooks, TOOL_START, true);
+    if starting.is_empty() {
         let result = run.await;
         if result.is_error != Some(true) && crate::agent::conversation::is_silence(tool) {
             job.silent.store(true, Ordering::SeqCst);
@@ -685,19 +738,22 @@ pub async fn around<R: tauri::Runtime, F: std::future::Future<Output = CallToolR
     let _busy = job.conversation.as_deref().map(super::approval::busy);
     let call_id = uuid::Uuid::new_v4().to_string();
     let scope = running::scope_of(caller).filter(|s| job_of(s).is_some_and(|j| Arc::ptr_eq(&j, &job)));
-    open_call(&data.profile_id, scope.clone(), Arc::clone(&job), tool, finishing, &call_id);
+    open_call(&data.profile_id, scope.clone(), Arc::clone(&job), tool, Vec::new(), &call_id);
     let mut guard = ToolGuard { call_id: Some(call_id.clone()) };
     let lease = caller.lease().or_else(|| scope.as_deref().and_then(running::lease));
     let stop = running::token_for(caller);
     let closed = closing_of(&data.profile_id);
-    if !starting.is_empty() {
+    {
         if let Some(lease) = &lease {
             lease.release();
         }
         let asked = event(&job, json!({ "tool": { "call_id": call_id, "name": tool, "input": args } }));
         let answers = futures_util::future::join_all(starting.iter().map(|target| {
-            let asked = asked.clone();
-            async move { (target.name.clone(), ask(&data.profile_id, target, TOOL_START, &asked).await) }
+            let (asked, call_id) = (asked.clone(), call_id.clone());
+            async move {
+                asked_start(&call_id, target);
+                (target.name.clone(), ask(&data.profile_id, target, TOOL_START, &asked).await)
+            }
         }));
         let answers = tokio::select! {
             biased;
@@ -758,8 +814,10 @@ pub fn observed_start(profile: &str, scope: Option<&str>, call: &str, seen: &See
     }
     let Some(job) = scope.and_then(job_of) else { return };
     let payload = event(&job, json!({ "tool": { "call_id": call, "name": seen.tool, "input": seen.input } }));
-    deliver(profile, &job.id, &targets(&hub, &hooks, TOOL_START), TOOL_START, &payload);
-    open_call(profile, scope.map(str::to_string), job, &seen.tool, targets(&hub, &hooks, TOOL_END), call);
+    let told = job_targets(&job, &hooks, TOOL_START, false);
+    deliver(profile, &job.id, &told, TOOL_START, &payload);
+    let finishing = told.into_iter().filter(|t| offers(&t.remote, TOOL_END)).collect();
+    open_call(profile, scope.map(str::to_string), job, &seen.tool, finishing, call);
 }
 
 pub fn observed_end(call: &str, status: &str, result: &str) {
@@ -782,7 +840,7 @@ pub fn approval(profile: &str, request: &super::approval::Request) {
         _ => "cancelled",
     };
     let payload = event(&job, json!({ "tool": { "call_id": call_id, "name": request.tool, "input": request.detail }, "state": state }));
-    deliver(profile, &job.id, &targets(&hub, &hooks, APPROVAL), APPROVAL, &payload);
+    deliver(profile, &job.id, &job_targets(&job, &hooks, APPROVAL, false), APPROVAL, &payload);
 }
 
 pub fn close_profile(profile: &str, hub: &Hub) {
@@ -802,9 +860,9 @@ pub fn close_profile(profile: &str, hub: &Hub) {
         scopes.into_iter().filter_map(|s| all.remove(&s)).collect()
     };
     if let Some(data) = data.as_deref() {
-        let finishing = targets(hub, &Hooks::load(data), JOB_END);
+        let hooks = Hooks::load(data);
         for job in ended {
-            deliver(profile, &job.id, &finishing, JOB_END, &job_end(&job, End::Stopped, "", None));
+            deliver(profile, &job.id, &job_targets(&job, &hooks, JOB_END, false), JOB_END, &job_end(&job, End::Stopped, "", None));
             end_lane(profile, &job.id);
         }
     }

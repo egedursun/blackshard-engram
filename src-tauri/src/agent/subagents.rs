@@ -185,7 +185,7 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
     titles.dedup();
     let origin = json!({ "kind": "helpers", "runId": first.run_id, "titles": titles, "messages": true });
     let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &first.run_id));
-    let via = via_of_run(&data, &first.run_id);
+    let via = via_of_helper(&data, &first.run_id, first.index);
     if let Some(wry) = crate::alerts::wry(&app) {
         if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
             return;
@@ -202,8 +202,8 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
     }
 }
 
-fn via_of_run(data: &UserData, run_id: &str) -> crate::chat::Via {
-    let source: Option<String> = data.conn().ok().and_then(|c| c.query_row("SELECT origin_source FROM agent_helper_runs WHERE run_id = ?1 LIMIT 1", params![run_id], |r| r.get(0)).ok()).flatten();
+fn via_of_helper(data: &UserData, run_id: &str, index: usize) -> crate::chat::Via {
+    let source: Option<String> = data.conn().ok().and_then(|c| c.query_row("SELECT origin_source FROM agent_helper_runs WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64], |r| r.get(0)).ok()).flatten();
     match source.as_deref() {
         Some(crate::tools::hook::MCP_SOURCE) => crate::chat::Via::Mcp { lease: None },
         _ => crate::chat::Via::App,
@@ -723,7 +723,7 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         crate::alerts::send(&app, &data.profile_id, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
     let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &run_id));
-    let via = via_of_run(&data, &run_id);
+    let via = via_of_helper(&data, &run_id, views[0].index);
     if let Some(wry) = crate::alerts::wry(&app) {
         if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
             return;
