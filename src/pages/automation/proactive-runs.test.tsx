@@ -112,10 +112,10 @@ describe("wake-ups", () => {
     const section = await screen.findByRole("region", { name: L().title });
     await within(section).findByText("Kişi 101");
     const [first, second] = within(section).getAllByRole("button", { name: /kişi daha göster/ });
-    expect(first).toHaveAccessibleName(P().showMore(9 - PEOPLE_PAGE));
-    expect(second).toHaveAccessibleName(P().showMore(8 - PEOPLE_PAGE));
+    expect(first).toHaveAccessibleName(P().showMore(Math.min(PEOPLE_PAGE, 9 - PEOPLE_PAGE)));
+    expect(second).toHaveAccessibleName(P().showMore(Math.min(PEOPLE_PAGE, 8 - PEOPLE_PAGE)));
     await user.click(second);
-    expect(within(section).getByText("Kişi 108")).toBeInTheDocument();
-    expect(within(section).queryByText("Kişi 9")).toBeNull();
+    expect(within(section).getByText(`Kişi ${100 + Math.min(8, PEOPLE_PAGE * 2)}`)).toBeInTheDocument();
+    expect(within(section).queryByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import { ShowMore, useShowMore } from "@/components/ui/show-more";
 import { Text } from "@/components/ui/typography";
 
 const PAGE = 10;
-export const PEOPLE_PAGE = 6;
+export const PEOPLE_PAGE = 3;
 const TONE = { running: "text-brand-cyan", spoke: "text-success", silent: "text-muted-foreground", error: "text-destructive", busy: "text-muted-foreground" } as const;
 const NO_PHOTOS = new Map();
 
