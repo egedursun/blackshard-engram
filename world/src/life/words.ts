@@ -10,6 +10,14 @@ type Pair = { tr: string; en: string };
 
 const pairs = {
   activityTitle: { tr: "Aktivite kaydı", en: "Activity log" },
+  activityBody: { tr: "Ajanın kullandığı araçlar, karşıladığı ihtiyaçlar ve oyalanmaları.", en: "The tools your agent used, the needs it met and its pastimes." },
+  none: { tr: "Henüz kayıt yok", en: "Nothing logged yet" },
+  records: { tr: "kayıt", en: "records" },
+  noneBody: { tr: "Ajan bir araç kullandığında ya da bir ihtiyacını karşıladığında burada görünür.", en: "When the agent uses a tool or meets a need, it shows up here." },
+  noMatch: { tr: "Bu filtrelerle kayıt yok", en: "No records match these filters" },
+  pickTitle: { tr: "Bir kayıt seçin", en: "Pick a record" },
+  listFailed: { tr: "Kayıt yüklenemedi", en: "Couldn't load the log" },
+  shortened: { tr: "Kayıt kısaltılmış; tamamı burada.", en: "The list shortens it; the whole text is here." },
   settingsTitle: { tr: "Ayarlar", en: "Settings" },
   close: { tr: "Kapat", en: "Close" },
   search: { tr: "Ad, girdi ya da sonuçta ara", en: "Search names, inputs and results" },

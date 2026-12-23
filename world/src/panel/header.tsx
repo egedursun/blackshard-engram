@@ -1,8 +1,8 @@
-import { Settings2 } from "lucide-react";
+import { History, Settings2 } from "lucide-react";
 
 import { ShardMark } from "../ui/icons";
 import { LanguageSelect } from "../ui/language-select";
-import { Tip } from "../ui/tip";
+import { HeaderButton } from "../ui/header-button";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
 
@@ -46,6 +46,7 @@ export function PanelHeader() {
   const world = usePanel((p) => p.state.world?.name ?? "");
   const local = usePanel((p) => p.ui.local);
   const phase = usePanel((p) => p.state.phase);
+  const activity = usePanel((p) => p.ui.activityOpen);
   const canSettings = phase === "open" || (local === true && phase !== "missing" && phase !== "checking");
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border/60 px-4">
@@ -60,18 +61,9 @@ export function PanelHeader() {
           <Status />
         </div>
       </div>
+      {phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={tr("activityHint")} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
       {canSettings && (
-        <Tip content={tr("settings")}>
-          <button
-            type="button"
-            data-action="settings"
-            onClick={() => c.openSettings()}
-            aria-label={tr("settings")}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground ring-1 ring-inset ring-border/80 outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Settings2 className="size-4" />
-          </button>
-        </Tip>
+        <HeaderButton icon={Settings2} label={tr("settings")} onClick={() => c.openSettings()} data-action="settings" />
       )}
       <LanguageSelect compact onChange={(lang) => c.setLang(lang)} className="w-[128px] shrink-0" />
     </header>

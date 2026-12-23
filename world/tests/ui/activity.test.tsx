@@ -1,0 +1,115 @@
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { ActivityPage, ActivityRecord } from "../../src/protocol";
+import { rig, settle, snapshot } from "./rig";
+
+const rec = (id: number, over: Partial<ActivityRecord> = {}): ActivityRecord => ({
+  id,
+  kind: "tool",
+  name: "web_search",
+  item: "hacker_station",
+  actor: "agent",
+  source: "chat",
+  status: "done",
+  forced: false,
+  job_id: "job-1",
+  started_at: Date.UTC(2026, 11, 23, 9, 0, id),
+  ended_at: Date.UTC(2026, 11, 23, 9, 0, id + 4),
+  input: '{"query":"deniz feneri"}',
+  result: "Bulunan **üç** kaynak.",
+  shortened: false,
+  ...over,
+});
+
+const pageOf = (records: ActivityRecord[], total = records.length, offset = 0, hidden = 0): ActivityPage => ({ total, offset, next_offset: offset + records.length < total ? offset + records.length : null, hidden_idle: hidden, records });
+
+async function opened(page: ActivityPage = pageOf([rec(1), rec(2, { kind: "life", name: "eat", item: "food_synth", source: "self", forced: true })], 45, 0, 3)) {
+  const r = await rig();
+  r.api.activity.mockResolvedValue(page);
+  r.push(snapshot());
+  fireEvent.click(screen.getByRole("button", { name: "Aktivite kaydı" }));
+  await settle();
+  const win = document.querySelector("[data-activity]") as HTMLElement;
+  return { r, win };
+}
+
+describe("the activity log window", () => {
+  it("opens from the panel header as a window over the world, outside the chat panel", async () => {
+    const { r, win } = await opened();
+    expect(win).not.toBeNull();
+    expect(win.closest("#panel")).toBeNull();
+    expect(win.className).toContain("w-[calc(100%-var(--panel-w)-32px)]");
+    expect(win.getAttribute("aria-modal")).toBe("false");
+    expect(r.$("[data-composer]")).not.toBeNull();
+    expect(within(win).getByRole("heading", { name: "Aktivite kaydı" })).toBeTruthy();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20 });
+    expect([...win.querySelectorAll("[data-record]")].map((e) => e.getAttribute("data-record"))).toEqual(["1", "2"]);
+    expect(win.textContent).toContain("1–2 / 45");
+    expect(win.textContent).toContain("45 kayıt");
+    expect(win.querySelector("[data-idle]")!.textContent).toContain("3 gizli");
+    fireEvent.click(screen.getByRole("button", { name: "Aktivite kaydı" }));
+    expect(document.querySelector("[data-activity]")).toBeNull();
+  });
+
+  it("filters, sorts, searches, shows pastimes and pages like BlackShard's lists", async () => {
+    const { r, win } = await opened();
+    fireEvent.click(within(win).getByRole("button", { name: /Filtreler/ }));
+    fireEvent.change(within(win).getByRole("combobox", { name: "Tür" }), { target: { value: "life" } });
+    await settle();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20, kind: "life" });
+    fireEvent.change(within(win).getByRole("combobox", { name: "Sıra" }), { target: { value: "longest" } });
+    await settle();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20, kind: "life", sort: "longest" });
+    fireEvent.change(within(win).getByRole("searchbox"), { target: { value: "uyku" } });
+    await act(() => new Promise((res) => setTimeout(res, 300)));
+    await settle();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20, query: "uyku", kind: "life", sort: "longest" });
+    fireEvent.click(within(win).getByRole("button", { name: "2" }));
+    await settle();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 20, limit: 20, query: "uyku", kind: "life", sort: "longest" });
+    fireEvent.click(within(win).getByRole("button", { name: /Filtreleri temizle/ }));
+    await settle();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20 });
+    fireEvent.click(within(win).getByRole("switch", { name: "Motorun oyalanmaları" }));
+    await settle();
+    expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20, kind: "leisure", source: "self", forced: false });
+  });
+
+  it("shows the whole input and result of a record in BlackShard's code and markdown styles", async () => {
+    const { r, win } = await opened();
+    r.api.record.mockResolvedValueOnce(rec(1, { input: '{"query":"deniz feneri","limit":5}' }));
+    fireEvent.click(win.querySelector('[data-record="1"]')!);
+    await settle();
+    const detail = win.querySelector('[data-detail="1"]') as HTMLElement;
+    expect(r.api.record).toHaveBeenCalledWith(1);
+    expect(within(detail).getByRole("heading", { name: "web_search" })).toBeTruthy();
+    expect(detail.querySelector("pre code")!.textContent).toBe('{\n  "query": "deniz feneri",\n  "limit": 5\n}');
+    expect(detail.querySelector("strong")!.textContent).toBe("üç");
+    expect(detail.textContent).toContain("hacker_station");
+    expect(detail.textContent).toContain("Sohbet");
+  });
+
+  it("says when there is nothing yet, and clears the log after asking", async () => {
+    const { r, win } = await opened(pageOf([]));
+    expect(win.querySelector("[data-empty]")!.textContent).toContain("Henüz kayıt yok");
+    fireEvent.click(within(win).getByRole("button", { name: /Kaydı sil/ }));
+    const ask = await screen.findByRole("alertdialog");
+    expect(ask.textContent).toContain("BlackShard'daki hafızayı etkilemez");
+    r.api.clearActivity.mockResolvedValueOnce({ deleted: 12 });
+    fireEvent.click(within(ask).getByRole("button", { name: "Kaydı sil" }));
+    await settle();
+    expect(r.api.clearActivity).toHaveBeenCalled();
+    expect(win.textContent).toContain("12 kayıt silindi");
+  });
+
+  it("closes with Escape and keeps every life setting in the one settings dialog", async () => {
+    const { r } = await opened();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.querySelector("[data-activity]")).toBeNull();
+    expect(document.querySelector(".ew-dock, .ew-window, [data-open]")).toBeNull();
+    act(() => r.c.openSettings("life"));
+    await settle();
+    expect(screen.getByRole("dialog").querySelector("[data-settings]")).not.toBeNull();
+  });
+});

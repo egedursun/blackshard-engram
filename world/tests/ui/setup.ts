@@ -1,3 +1,4 @@
+import { act } from "react";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
@@ -17,7 +18,10 @@ scope.IntersectionObserver ??= NoopObserver;
 window.HTMLElement.prototype.scrollIntoView ??= function scrollIntoView() {};
 window.Element.prototype.scrollTo ??= function scrollTo() {};
 
+export const mounted: { unmount: () => void }[] = [];
+
 afterEach(() => {
+  for (const m of mounted.splice(0)) act(() => m.unmount());
   cleanup();
   document.body.replaceChildren();
   document.body.className = "";

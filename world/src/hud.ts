@@ -36,3 +36,7 @@ export function demoLabel(id: string, phase: string): string {
   const p = DEMO_PHASE[phase] ?? DEMO_PHASE.idle;
   return `${id} — ${p.tr} / ${p.en}`;
 }
+
+export function show(hud: HTMLElement | null, text: string): void {
+  if (hud && hud.textContent !== text) hud.textContent = text;
+}

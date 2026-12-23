@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -6,8 +6,12 @@ import { describe, expect, it } from "vitest";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TOKENS = join("src", "ui", "theme.css");
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
+const RAW_COLOUR = /\b(rgba?|hsla?)\(\s*\d/g;
+const UI_FOLDERS = ["src/panel", "src/life", "src/settings"];
+const UI_FILES = ["src/hud.ts", "src/main.ts"];
 
 function files(dir: string): string[] {
+  if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
     return statSync(p).isDirectory() ? files(p) : [p];
@@ -15,13 +19,14 @@ function files(dir: string): string[] {
 }
 
 const code = (dir: string) => files(join(root, dir)).filter((f) => /\.(tsx?|css)$/.test(f));
+const screens = () => [...UI_FOLDERS.flatMap(code), ...UI_FILES.map((f) => join(root, f)).filter(existsSync)];
+const find = (list: string[], pattern: RegExp) => list.flatMap((f) => (readFileSync(f, "utf8").match(pattern) ?? []).map((m) => `${relative(root, f)}: ${m}`));
 
-describe("the panel wears BlackShard's design system", () => {
-  it("has no raw hex colours outside the copied tokens file", () => {
-    const found = [...code("src/panel"), ...code("src/ui")]
-      .filter((f) => relative(root, f) !== TOKENS)
-      .flatMap((f) => (readFileSync(f, "utf8").match(HEX) ?? []).map((hex) => `${relative(root, f)}: ${hex}`));
-    expect(found).toEqual([]);
+describe("the screen wears BlackShard's design system", () => {
+  it("has no raw colours outside the copied tokens file", () => {
+    const scanned = [...screens(), ...code("src/ui").filter((f) => relative(root, f) !== TOKENS)];
+    expect(find(scanned, HEX)).toEqual([]);
+    expect(find([...screens(), join(root, "src", "ui", "world.css")], RAW_COLOUR)).toEqual([]);
   });
 
   it("keeps BlackShard's tokens, dark theme and brand colours in the tokens file", () => {
@@ -32,15 +37,27 @@ describe("the panel wears BlackShard's design system", () => {
     expect(css.startsWith('@import "tailwindcss";')).toBe(true);
   });
 
-  it("builds the panel from the shared ui kit, not its own widgets", () => {
-    const panel = code("src/panel").filter((f) => f.endsWith(".tsx"));
+  it("styles every button, field and window only inside the kit", () => {
+    expect(find(screens(), /<(button|input|select|textarea)\b/g)).toEqual([]);
+    expect(find(screens(), /createElement\(|innerHTML|\.style\.(?!width)|classList\./g)).toEqual([]);
+    expect(find(screens(), /style=\{\{[^}]*(colou?r|background|border|shadow)/g)).toEqual([]);
+    expect(UI_FOLDERS.flatMap((d) => files(join(root, d))).filter((f) => f.endsWith(".css"))).toEqual([]);
+    expect(files(join(root, "src", "life")).map((f) => relative(join(root, "src", "life"), f)).sort()).toEqual(["api.ts", "format.ts", "settings.ts", "words.ts"]);
+  });
+
+  it("builds the panel from the shared ui kit", () => {
     const kit = new Set<string>();
-    for (const f of panel) for (const m of readFileSync(f, "utf8").matchAll(/from "\.\.\/ui\/([\w/-]+)"/g)) kit.add(m[1]);
-    for (const part of ["button", "input", "select", "search-field", "alert", "alert-dialog", "dialog", "skeleton", "load-error", "no-results", "tip", "icons", "language-select", "fields", "toggle", "copy-value", "chat/markdown", "chat/controls", "chat/code-block", "utils", "i18n"]) {
+    for (const f of code("src/panel")) for (const m of readFileSync(f, "utf8").matchAll(/from "\.\.\/ui\/([\w/-]+)"/g)) kit.add(m[1]);
+    for (const part of ["button", "input", "password-input", "select", "search-field", "alert", "alert-dialog", "badge", "settings-shell", "master-detail", "skeleton", "load-error", "no-results", "tip", "toggle", "fields", "header-button", "icons", "language-select", "copy-value", "show-more", "chat/composer", "chat/session-list", "chat/markdown", "chat/controls", "chat/code-block", "utils", "i18n"]) {
       expect(kit.has(part), part).toBe(true);
     }
-    for (const f of panel) expect(readFileSync(f, "utf8"), relative(root, f)).not.toMatch(/style=\{\{[^}]*(color|background)/);
-    expect(files(join(root, "src", "panel")).some((f) => f.endsWith(".css"))).toBe(false);
+  });
+
+  it("loads one stylesheet and no page of its own beside the panel", () => {
+    const html = readFileSync(join(root, "index.html"), "utf8");
+    expect(html).not.toMatch(/<style|style="/);
+    expect([...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/src/main.ts"]);
+    expect([...html.matchAll(/<link[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/src/ui/world.css"]);
   });
 
   it("copies the BlackShard kit with its Apache 2.0 note", () => {

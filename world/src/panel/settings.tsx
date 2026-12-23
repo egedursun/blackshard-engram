@@ -1,26 +1,27 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlarmClock, BookText, Boxes, Cable, Check, Coffee, Footprints, HeartPulse, Languages, Loader2, MessagesSquare, Network, UserRound, Volume2, type LucideIcon } from "lucide-react";
 
-import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakePatch, WakeUnit } from "../protocol";
+import type { PersonSettings, Preferences, PreferencesPatch, SettingsPatch, WakeUnit } from "../protocol";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Choice, Field, Stepper } from "../ui/fields";
 import { LoadError } from "../ui/load-error";
 import { Delayed, PanelSkeleton } from "../ui/skeleton";
+import { Segmented } from "../ui/segmented";
+import { SettingsShell, type SettingsTab } from "../ui/settings-shell";
 import { Toggle } from "../ui/toggle";
 import { cn } from "../ui/utils";
+import { falls } from "../life/format";
+import { band, lifePatch } from "../life/settings";
+import { label as lifeLabel } from "../life/words";
 import { character } from "../settings/character";
 import { ApiError } from "./client";
 import { useController, usePanel, useTr } from "./hooks";
 import { Connections } from "./setup";
 import { say, type Key } from "./strings";
 
-type NeedSetting = { need: string; minutes: number; value: number };
-type LifeLimits = { minutes_min: number; minutes_max: number; forced_below_max: number; gap_min: number; gap_max: number };
-type Life = { needs?: NeedSetting[]; forced_below?: number; leisure?: boolean; leisure_gap_min?: number; leisure_gap_max?: number; life_limits?: LifeLimits };
-type Person = PersonSettings & Life;
+type Person = PersonSettings;
 type Edits = { settings: Person; prefs: Preferences };
 
 type Tab = "movement" | "items" | "needs" | "life" | "wake" | "memory" | "chats" | "sound" | "character" | "language" | "listen" | "connections";
@@ -48,12 +49,39 @@ const UNITS: [WakeUnit, Key][] = [
   ["month", "unitMonth"],
 ];
 
-const READ_ONLY = ["life_limits", "continuity_limits", "gender", "shown_body"] as const;
+function settingsChange(before: Person, after: Person): SettingsPatch {
+  const pick = (p: Person) => ({ show_app_chats: p.show_app_chats, walk_mode: p.walk_mode, walk_speed: p.walk_speed, copies: p.copies, summary_every: p.summary_every, context_tokens: p.context_tokens, body: p.body });
+  const patch: SettingsPatch = diff(pick(before), pick(after));
+  const wake = diff(before.wake, after.wake);
+  if (Object.keys(wake).length) patch.wake = wake;
+  if (!before.needs || !after.needs) return patch;
+  const minutes = Object.fromEntries(after.needs.map((n) => [n.need, n.minutes]));
+  return { ...patch, ...lifePatch(before, minutes, after.forced_below, after.leisure, after.leisure_gap_min, after.leisure_gap_max) };
+}
 
 function diff<T extends object>(before: T, after: T): Partial<T> {
   const out: Partial<T> = {};
   for (const k of Object.keys(after) as (keyof T)[]) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) out[k] = after[k];
   return out;
+}
+
+const METER = { ok: "bg-gradient-to-r from-brand-violet to-brand-cyan", mid: "bg-warning", low: "bg-destructive" };
+const METER_TEXT = { ok: "text-muted-foreground", mid: "text-warning", low: "text-destructive" };
+
+function NeedMeter({ label, value }: { label: string; value: number }) {
+  const tone = band(value);
+  const pct = Math.max(0, Math.min(100, value));
+  return (
+    <div data-need-meter={tone}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[12px] text-muted-foreground">{label}</span>
+        <span className={cn("text-[12px] font-medium tabular-nums", METER_TEXT[tone])}>{Math.round(value)} / 100</span>
+      </div>
+      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className={cn("h-full rounded-full transition-[width] duration-500 ease-out", METER[tone])} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
 }
 
 function LifePending() {
@@ -98,8 +126,9 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               {s.needs.map((n) => (
                 <Stepper
                   key={n.need}
-                  label={tr("needMinutes", { need: n.need })}
-                  hint={`${Math.round(n.value)} / 100`}
+                  label={tr("needMinutes", { need: lifeLabel("need", n.need, lang) })}
+                  hint={falls(n.minutes, lang)}
+                  top={<NeedMeter label={lifeLabel("need", n.need, lang)} value={n.value} />}
                   value={n.minutes}
                   min={s.life_limits!.minutes_min}
                   max={s.life_limits!.minutes_max}
@@ -130,11 +159,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
           <Toggle checked={w.enabled} onChange={(v) => setW({ enabled: v })} label={tr("wake")} description={tr("wakeHint")} />
           <Stepper label={tr("wakeEvery")} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
           <Field title={tr("wakeUnit")}>
-            <div role="radiogroup" aria-label={tr("wakeUnit")} className="grid grid-cols-5 gap-2.5">
-              {UNITS.map(([unit, label]) => (
-                <Choice key={unit} selected={w.unit === unit} onSelect={() => setW({ unit })} title={tr(label)} />
-              ))}
-            </div>
+            <Segmented<WakeUnit> value={w.unit} onChange={(unit) => setW({ unit })} label={tr("wakeUnit")} fill options={UNITS.map(([unit, label]) => ({ value: unit, label: tr(label) }))} />
           </Field>
           <Field title={tr("quietHours")} description={tr("quietHoursHint")}>
             <div className="grid gap-2.5">
@@ -224,14 +249,24 @@ export function SettingsDialog() {
   const wanted = usePanel((p) => p.ui.settingsTab);
   const signed = usePanel((p) => p.state.phase === "open");
   const local = usePanel((p) => p.ui.local === true);
-  const tabs = useMemo(() => TABS.filter((t) => (t.group === "you" ? signed : local)), [signed, local]);
   const [tab, setTab] = useState<Tab>("movement");
   const person = usePerson(open && signed);
   const [edits, setEdits] = useState<Edits | null>(null);
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const navRef = useRef<HTMLElement>(null);
+  const lifeMissing = edits !== null && edits.settings.needs === undefined;
+  const tabs: SettingsTab<Tab>[] = useMemo(
+    () =>
+      TABS.filter((t) => (t.group === "you" ? signed : local)).map((t) => ({
+        key: t.key,
+        label: tr(t.label),
+        icon: t.icon,
+        group: t.group,
+        dot: (t.key === "needs" || t.key === "life") && lifeMissing ? ("muted" as const) : undefined,
+      })),
+    [signed, local, tr, lifeMissing],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -239,11 +274,11 @@ export function SettingsDialog() {
     if (pick) setTab(pick.key);
     setJustSaved(false);
     setSaveError(null);
-  }, [open, wanted, tabs]);
+  }, [open, wanted]);
   useEffect(() => setEdits(person.loaded), [person.loaded]);
 
   const current = tabs.find((t) => t.key === tab) ?? tabs[0];
-  const settingsPatch = edits && person.loaded ? diff(person.loaded.settings, edits.settings) : {};
+  const settingsPatch = edits && person.loaded ? settingsChange(person.loaded.settings, edits.settings) : {};
   const prefsPatch = edits && person.loaded ? diff(person.loaded.prefs, edits.prefs) : {};
   const dirty = Object.keys(settingsPatch).length + Object.keys(prefsPatch).length > 0;
 
@@ -252,17 +287,9 @@ export function SettingsDialog() {
     setSaving(true);
     setSaveError(null);
     try {
-      const sPatch: SettingsPatch & Life & { need_minutes?: { need: string; minutes: number }[] } = { ...(settingsPatch as SettingsPatch) };
-      const life = settingsPatch as Life;
-      if (life.needs) {
-        delete (sPatch as Life).needs;
-        sPatch.need_minutes = life.needs.map(({ need, minutes }) => ({ need, minutes }));
-      }
-      for (const k of READ_ONLY) delete (sPatch as Record<string, unknown>)[k];
-      if (sPatch.wake) sPatch.wake = diff(person.loaded.settings.wake, edits.settings.wake) as WakePatch;
-      const settings = Object.keys(sPatch).length ? ((await c.api.changeSettings(sPatch as SettingsPatch)) as Person) : person.loaded.settings;
+      const settings = Object.keys(settingsPatch).length ? await c.api.changeSettings(settingsPatch) : person.loaded.settings;
       const prefs = Object.keys(prefsPatch).length ? await c.api.changePreferences(prefsPatch as PreferencesPatch) : person.loaded.prefs;
-      if ("body" in sPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
+      if ("body" in settingsPatch) character.apply({ body: settings.body ?? null }, { gender: settings.gender ?? null });
       person.setLoaded({ settings, prefs });
       setJustSaved(true);
     } catch (e) {
@@ -274,89 +301,54 @@ export function SettingsDialog() {
 
   const isServer = current?.group === "server";
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !saving && c.closeSettings()}>
-      <DialogContent
-        className="max-w-[900px]"
-        onOpenAutoFocus={(e) => {
-          e.preventDefault();
-          requestAnimationFrame(() => navRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }));
-        }}
-      >
-        <div data-settings className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)]">
-          <nav ref={navRef} className="flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-border/70 bg-background/30 p-3 scrollbar-none" aria-label={tr("settingsTitle")}>
-            <div className="px-2.5 pt-2 pb-4">
-              <DialogTitle>{tr("settingsTitle")}</DialogTitle>
-              <DialogDescription className="mt-1 text-[12px]">{tr("settingsBody")}</DialogDescription>
-            </div>
-            <div role="tablist" aria-orientation="vertical" className="contents">
-              {tabs.map((item, index) => {
-                const Icon = item.icon;
-                const active = current?.key === item.key;
-                const opens = index === 0 || tabs[index - 1].group !== item.group;
-                return (
-                  <Fragment key={item.key}>
-                    {opens && (
-                      <div role="presentation" aria-hidden="true" className={cn("px-2.5 pb-1 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/60 uppercase", index === 0 ? "pt-0" : "pt-4")}>
-                        {item.group === "you" ? tr("sectionYou") : tr("sectionServer")}
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setTab(item.key)}
-                      role="tab"
-                      aria-selected={active}
-                      className={cn(
-                        "flex h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                        active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                      )}
-                    >
-                      <Icon className="size-4 shrink-0" />
-                      <span className="min-w-0 flex-1 truncate text-left">{tr(item.label)}</span>
-                      {(item.key === "needs" || item.key === "life") && edits && edits.settings.needs === undefined && <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-hidden="true" />}
-                    </button>
-                  </Fragment>
-                );
-              })}
-            </div>
-          </nav>
-          <div className="flex min-h-0 flex-col">
-            <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7">
-              <h2 className="truncate text-[15px] font-semibold text-foreground">{current ? tr(current.label) : ""}</h2>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin" role="tabpanel" aria-label={current ? tr(current.label) : ""}>
-              {isServer ? (
-                <ServerTab tab={current.key} />
-              ) : person.error ? (
-                <LoadError compact title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} />
-              ) : !edits ? (
-                <Delayed>
-                  <PanelSkeleton lines={4} />
-                </Delayed>
-              ) : current ? (
-                <PersonTab tab={current.key} edits={edits} setEdits={(next) => { setEdits(next); setJustSaved(false); }} />
-              ) : null}
-              {saveError && !isServer && (
-                <Alert tone="destructive" className="mt-5 px-3.5 py-2.5">
-                  {saveError}
-                </Alert>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-7 py-4">
-              <p className="min-w-0 text-[12px] text-muted-foreground">{isServer ? tr("serverApplied") : dirty ? tr("unsaved") : tr("personApplied")}</p>
-              <div className="flex shrink-0 gap-2">
-                <Button variant="ghost" onClick={() => c.closeSettings()} disabled={saving}>
-                  {tr("close")}
-                </Button>
-                {!isServer && signed && (
-                  <Button onClick={() => void save()} disabled={saving || !dirty} className={cn(justSaved && !dirty && "disabled:opacity-100")}>
-                    {saving ? <Loader2 className="animate-spin" /> : justSaved && !dirty ? <Check className="text-success" /> : null} {justSaved && !dirty ? tr("saved") : tr("save")}
-                  </Button>
-                )}
-              </div>
-            </div>
+    <SettingsShell
+      open={open}
+      onOpenChange={(next) => !next && !saving && c.closeSettings()}
+      title={tr("settingsTitle")}
+      description={tr("settingsBody")}
+      tabs={tabs}
+      groupLabel={(g) => (g === "you" ? tr("sectionYou") : tr("sectionServer"))}
+      active={current}
+      onSelect={setTab}
+      footer={
+        <>
+          <p className="min-w-0 text-[12px] text-muted-foreground">{isServer ? tr("serverApplied") : dirty ? tr("unsaved") : tr("personApplied")}</p>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="ghost" onClick={() => c.closeSettings()} disabled={saving}>
+              {tr("close")}
+            </Button>
+            {!isServer && signed && (
+              <Button onClick={() => void save()} disabled={saving || !dirty} className={cn(justSaved && !dirty && "disabled:opacity-100")}>
+                {saving ? <Loader2 className="animate-spin" /> : justSaved && !dirty ? <Check className="text-success" /> : null} {justSaved && !dirty ? tr("saved") : tr("save")}
+              </Button>
+            )}
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      {isServer && current ? (
+        <ServerTab tab={current.key} />
+      ) : person.error ? (
+        <LoadError compact title={tr("settingsFailed")} detail={person.error} onRetry={person.reload} />
+      ) : !edits ? (
+        <Delayed>
+          <PanelSkeleton lines={4} />
+        </Delayed>
+      ) : current ? (
+        <PersonTab
+          tab={current.key}
+          edits={edits}
+          setEdits={(next) => {
+            setEdits(next);
+            setJustSaved(false);
+          }}
+        />
+      ) : null}
+      {saveError && !isServer && (
+        <Alert tone="destructive" className="mt-5 px-3.5 py-2.5">
+          {saveError}
+        </Alert>
+      )}
+    </SettingsShell>
   );
 }

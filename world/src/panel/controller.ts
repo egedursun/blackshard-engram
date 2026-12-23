@@ -38,6 +38,7 @@ export type Ui = {
   renaming: number | null;
   deleting: number | null;
   settingsOpen: boolean;
+  activityOpen: boolean;
   settingsTab: string | null;
   draft: string;
   loadingMessages: boolean;
@@ -120,6 +121,7 @@ export class PanelController {
       renaming: null,
       deleting: null,
       settingsOpen: false,
+      activityOpen: false,
       settingsTab: null,
       draft: "",
       loadingMessages: false,
@@ -229,6 +231,7 @@ export class PanelController {
   }
 
   async toLogin(reason: Text | null): Promise<void> {
+    if (this.ui.activityOpen) this.ui = { ...this.ui, activityOpen: false };
     this.wire?.close();
     this.wire = null;
     this.state.phase = "login";
@@ -482,6 +485,10 @@ export class PanelController {
   dismissNotice(): void {
     this.state.notice = null;
     this.emit();
+  }
+
+  toggleActivity(open = !this.ui.activityOpen): void {
+    this.patch({ activityOpen: open });
   }
 
   openSettings(tab: string | null = null): void {
