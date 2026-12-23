@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { houseBounds, type Box } from "../house";
+import { G } from "../items/kit";
+import { BRAND, DERIVED, ITEM } from "./theme";
 
 export const SITE_FRACTION = 0.052;
 export const LEDGE = 0.55;
@@ -23,12 +25,12 @@ export const EXTERIOR_COLORS = {
   rim: "#eef1f5",
   rail: "#e9edf2",
   post: "#aeb9c7",
-  light: "#8fe6f5",
+  light: DERIVED.cyanGlow,
   planter: "#e4e9f0",
   soil: "#6c6258",
-  leafA: "#6fae8a",
-  leafB: "#8cc6a0",
-  leafC: "#4f9a78",
+  leafA: ITEM.leaf,
+  leafB: ITEM.leafLight,
+  leafC: ITEM.leafDeep,
   solar: "#2d3f68",
   solarLine: "#8197c2",
   solarFrame: "#d3dae3",
@@ -37,7 +39,7 @@ export const EXTERIOR_COLORS = {
   mast: "#eef1f5",
   mastDark: "#9aa6b8",
   dish: "#f4f6f9",
-  beacon: "#ffb36b",
+  beacon: BRAND.warning,
   hatch: "#d3dae3",
   hatchFrame: "#b4bfcc",
   conduit: "#a9b4c2",
@@ -100,6 +102,11 @@ class Kit {
   }
   box(name: string, band: Band, m: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
     const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+    g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    this.geo(name, band, m, g);
+  }
+  bev(name: string, band: Band, m: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r?: number): void {
+    const g = G.bev(x1 - x0, y1 - y0, z1 - z0, r).clone();
     g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     this.geo(name, band, m, g);
   }
@@ -226,10 +233,11 @@ export function buildExterior(reducedMotion: boolean): Exterior {
     { band: "bottom", level: top, near: true, along: [s0 + R, s2 - R], depth: s3 - l3, at: (a, s) => [a, l3 + s] },
   ];
   const vertical = (f: Frame) => f.band === "left" || f.band === "right";
-  const span = (f: Frame, name: string, m: THREE.Material, a0: number, a1: number, u0: number, u1: number, y0: number, y1: number) => {
+  const span = (f: Frame, name: string, m: THREE.Material, a0: number, a1: number, u0: number, u1: number, y0: number, y1: number, bevel?: number) => {
     const [p0x, p0z] = f.at(a0, u0);
     const [p1x, p1z] = f.at(a1, u1);
-    kit.box(name, f.band, m, Math.min(p0x, p1x), y0, Math.min(p0z, p1z), Math.max(p0x, p1x), y1, Math.max(p0z, p1z));
+    if (bevel !== undefined) kit.bev(name, f.band, m, Math.min(p0x, p1x), y0, Math.min(p0z, p1z), Math.max(p0x, p1x), y1, Math.max(p0z, p1z), bevel);
+    else kit.box(name, f.band, m, Math.min(p0x, p1x), y0, Math.min(p0z, p1z), Math.max(p0x, p1x), y1, Math.max(p0z, p1z));
   };
 
   for (const f of frames) {
@@ -238,14 +246,18 @@ export function buildExterior(reducedMotion: boolean): Exterior {
     const rimAlong: [number, number] = f.band === "top" ? [s0 + RIM, a1] : f.band === "bottom" ? [a0, s2 - RIM] : [a0, a1];
     span(f, "rim", rimMat, rimAlong[0], rimAlong[1], f.depth - RIM, f.depth - 0.002, f.level, f.level + 0.025);
     for (let a = a0 + 0.35; a < a1 - 0.2; a += POST_STEP) {
-      if (f.near) span(f, "post", postMat, a - 0.02, a + 0.02, f.depth - 0.08, f.depth - 0.04, f.level + 0.025, f.level + RAIL_H + 0.02);
+      if (f.near) {
+        span(f, "post", postMat, a - 0.022, a + 0.022, f.depth - 0.082, f.depth - 0.038, f.level + 0.025, f.level + RAIL_H + 0.02, 0.006);
+        span(f, "post", mastDarkMat, a - 0.035, a + 0.035, f.depth - 0.095, f.depth - 0.025, f.level + 0.025, f.level + 0.05, 0.006);
+      }
       span(f, "walk light", lightMat, a + POST_STEP / 2 - 0.05, a + POST_STEP / 2 + 0.05, f.depth - RIM + 0.03, f.depth - RIM + 0.11, f.level + 0.025, f.level + 0.035);
     }
     if (f.near) {
       span(f, "rail", railMat, a0 + 0.3, a1 - 0.3, f.depth - 0.075, f.depth - 0.045, f.level + RAIL_H, f.level + RAIL_H + 0.03);
       span(f, "rail", railMat, a0 + 0.3, a1 - 0.3, f.depth - 0.07, f.depth - 0.05, f.level + 0.26, f.level + 0.28);
     }
-    for (let a = Math.ceil(a0 / 2.4) * 2.4; a < a1; a += 2.4) span(f, "seam", seamMat, a - 0.008, a + 0.008, 0.02, f.depth - RIM, f.level, f.level + 0.003);
+    for (let a = Math.ceil(a0 / 1.2) * 1.2; a < a1; a += 1.2) span(f, "seam", seamMat, a - 0.006, a + 0.006, 0.02, f.depth - RIM, f.level, f.level + 0.003);
+    span(f, "seam", seamMat, a0, a1, f.depth - RIM - 0.012, f.depth - RIM, f.level, f.level + 0.003);
     const runs: [number, number][] = [];
     let cur = inner[0] + 0.3;
     for (const stop of [inner[0] + (inner[1] - inner[0]) * 0.33, inner[0] + (inner[1] - inner[0]) * 0.71, inner[1] - 0.3]) {
@@ -255,24 +267,37 @@ export function buildExterior(reducedMotion: boolean): Exterior {
     for (const [r0, r1] of runs) {
       span(f, "conduit", conduitMat, r0, r1, 0.015, 0.075, f.level, f.level + 0.06);
       span(f, "conduit", conduitMat, r0, r1, 0.09, 0.13, f.level, f.level + 0.04);
-      span(f, "junction", junctionMat, r1 - 0.01, r1 + 0.26, 0.015, 0.2, f.level, f.level + 0.16);
+      span(f, "junction", junctionMat, r1 - 0.01, r1 + 0.26, 0.015, 0.2, f.level, f.level + 0.16, 0.01);
+      span(f, "junction", lightMat, r1 + 0.03, r1 + 0.07, 0.2, 0.204, f.level + 0.1, f.level + 0.12);
     }
   }
 
   const bed = (f: Frame, a: number, length: number, seed: number) => {
     const s0 = 0.2;
     const s1 = Math.min(f.depth - RIM - 0.08, s0 + (vertical(f) ? 0.62 : 0.5));
-    span(f, "garden bed", planterMat, a - length / 2, a + length / 2, s0, s1, f.level, f.level + 0.2);
-    span(f, "garden soil", soilMat, a - length / 2 + 0.05, a + length / 2 - 0.05, s0 + 0.05, s1 - 0.05, f.level + 0.2, f.level + 0.205);
-    const n = Math.max(3, Math.round(length / 0.32));
+    span(f, "garden bed", hatchFrameMat, a - length / 2, a + length / 2, s0, s1, f.level, f.level + 0.17, 0.012);
+    span(f, "garden bed", planterMat, a - length / 2 - 0.012, a + length / 2 + 0.012, s0 - 0.012, s1 + 0.012, f.level + 0.165, f.level + 0.2, 0.008);
+    span(f, "garden bed", mastDarkMat, a - length / 2 + 0.02, a + length / 2 - 0.02, s1 + 0.009, s1 + 0.012, f.level + 0.05, f.level + 0.06);
+    span(f, "garden soil", soilMat, a - length / 2 + 0.04, a + length / 2 - 0.04, s0 + 0.04, s1 - 0.04, f.level + 0.19, f.level + 0.196);
+    const n = Math.max(4, Math.round(length / 0.24));
+    const base = f.level + 0.196;
+    const depth = s1 - s0;
+    const cube = (ac: number, sc: number, w: number, y: number, h: number, m: THREE.Material) => span(f, "plant", m, ac - w / 2, ac + w / 2, sc - w / 2, sc + w / 2, y, y + h, Math.min(0.012, w * 0.1));
     for (let k = 0; k < n; k++) {
-      const h = 0.12 + 0.16 * fract(Math.sin(seed * 12.9 + k * 78.2) * 43758.5);
-      const w = 0.12 + 0.06 * fract(Math.sin(seed * 3.1 + k * 17.7) * 1234.5);
-      const ac = a - length / 2 + ((k + 0.5) * length) / n;
-      const sc = s0 + (s1 - s0) * (0.35 + 0.3 * fract(Math.sin(seed + k * 5.3) * 999.1));
-      const leaf = leaves[(k + seed) % leaves.length];
-      span(f, "plant", leaf, ac - w / 2, ac + w / 2, sc - w / 2, sc + w / 2, f.level + 0.205, f.level + 0.205 + h);
-      span(f, "plant", leaves[(k + seed + 1) % leaves.length], ac - w / 3, ac + w / 3, sc - w / 3, sc + w / 3, f.level + 0.205 + h, f.level + 0.205 + h + w * 0.6);
+      const r = (i: number) => fract(Math.sin(seed * 12.9 + k * 78.2 + i * 31.7) * 43758.5);
+      const ac = a - length / 2 + 0.06 + ((k + 0.5) * (length - 0.12)) / n;
+      const sc = s0 + depth * (0.42 + 0.16 * r(1));
+      const w = Math.min(depth * 0.5, 0.15 + 0.05 * r(2));
+      const tone = (i: number) => leaves[(k + seed + i) % leaves.length];
+      if (k % 4 === 2) {
+        cube(ac, sc, 0.1, base, 0.3 + 0.1 * r(4), leaves[2]);
+        cube(ac, sc, 0.075, base + 0.28 + 0.1 * r(4), 0.16, leaves[0]);
+        continue;
+      }
+      cube(ac, sc, w, base, w * 0.85, tone(0));
+      cube(ac - w * 0.32, sc + w * 0.28, w * 0.62, base, w * 0.6, tone(1));
+      cube(ac + w * 0.3, sc - w * 0.25, w * 0.58, base + w * 0.12, w * 0.6, tone(2));
+      cube(ac + (r(6) - 0.5) * w * 0.3, sc, w * 0.6, base + w * 0.8, w * 0.5, tone(1));
     }
   };
 
@@ -312,7 +337,7 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   const hatch = (f: Frame, a: number) => {
     const s = Math.min(0.45, (f.depth - RIM) / 2);
     span(f, "hatch", hatchFrameMat, a - 0.28, a + 0.28, s - 0.24, s + 0.24, f.level, f.level + 0.02);
-    span(f, "hatch", hatchMat, a - 0.22, a + 0.22, s - 0.18, s + 0.18, f.level + 0.02, f.level + 0.035);
+    span(f, "hatch", hatchMat, a - 0.22, a + 0.22, s - 0.18, s + 0.18, f.level + 0.02, f.level + 0.035, 0.006);
     span(f, "hatch", hatchFrameMat, a - 0.1, a + 0.1, s - 0.02, s + 0.02, f.level + 0.035, f.level + 0.06);
   };
 

@@ -231,7 +231,7 @@ export function legs(parent: THREE.Object3D, w: number, d: number, h: number, in
     for (const sz of [-1, 1]) put(parent, G.bev(r * 1.8, h, r * 1.8, Math.min(0.006, r * 0.3)), material, [sx * (w / 2 - inset), h / 2, sz * (d / 2 - inset)], { name });
 }
 
-const LEAF_TONES = () => [M.leaf(), M.leafDeep(), mat(C.leafLight, { rough: 0.75 })];
+const LEAF_TONES = () => [M.leafDeep(), M.leaf(), mat(C.leafLight, { rough: 0.75 })];
 
 export const hash = (i: number) => {
   const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
@@ -248,19 +248,23 @@ function leafMesh(parent: THREE.Object3D, geo: THREE.BufferGeometry, k: number, 
 }
 
 export function foliage(parent: THREE.Object3D, at: V3, size: number, seed = 0, o: PlantOpts = {}): void {
-  const cube = (s: number) => G.bev(s, s * 0.86, s, Math.min(0.012, s * 0.09));
-  const core = size * 0.64;
-  leafMesh(parent, cube(core), seed, [at[0], at[1] + core * 0.43, at[2]], o);
-  const n = 4;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + Math.PI / 4 + (hash(seed) - 0.5) * 0.6;
-    const sz = size * (0.36 + 0.1 * hash(seed * 7 + i));
-    const r = size * 0.3;
-    const y = at[1] + core * (0.12 + 0.42 * hash(seed * 3 + i * 5));
-    leafMesh(parent, cube(sz), i + seed + 1, [at[0] + Math.cos(a) * r, y + sz * 0.43, at[2] + Math.sin(a) * r], o, [0, Math.round((hash(seed + i) - 0.5) * 4) * 0.12, 0]);
-  }
-  const top = size * 0.38;
-  leafMesh(parent, cube(top), seed + 2, [at[0] + size * 0.06, at[1] + core * 0.86 + top * 0.43, at[2] - size * 0.05], o);
+  const cube = (s: number) => G.bev(s, s * 0.88, s, Math.min(0.01, s * 0.08));
+  const turn = (k: number): V3 => [0, Math.round((hash(seed * 5 + k) - 0.5) * 4) * 0.13, 0];
+  const tiers: [number, number, number, number, number][] = [
+    [4, 0.27, 0.4, 0.0, 0],
+    [1, 0, 0.56, 0.1, 1],
+    [3, 0.17, 0.36, 0.42, 1],
+    [1, 0, 0.3, 0.7, 2],
+  ];
+  let k = 0;
+  for (const [n, rad, sz, y, tone] of tiers)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.PI / 4 + seed * 0.9 + tone;
+      const s = size * sz * (0.9 + 0.2 * hash(seed * 11 + k));
+      const r = size * rad;
+      leafMesh(parent, cube(s), tone + (i % 2) * (tone === 0 ? 1 : 0), [at[0] + Math.cos(a) * r, at[1] + size * y + s * 0.44, at[2] + Math.sin(a) * r], o, turn(k));
+      k++;
+    }
 }
 
 export function blades(parent: THREE.Object3D, at: V3, height: number, reach: number, seed = 0, o: PlantOpts = {}): void {
@@ -301,18 +305,45 @@ export function blooms(parent: THREE.Object3D, at: V3, spread: number, n: number
 export function planterPot(parent: THREE.Object3D, w: number, h: number, d: number, shell: THREE.Material, o: { soil?: THREE.Material; rim?: THREE.Material; name?: string; tints?: string[] } = {}): number {
   const name = o.name ?? "pot";
   const rim = Math.min(0.03, h * 0.12);
-  const body = put(parent, G.bev(w * 0.9, h - rim, d * 0.9, 0.008), shell, [0, (h - rim) / 2, 0], { name: `${name}.body` });
+  const body = put(parent, G.bev(w * 0.9, h - rim - 0.03, d * 0.9, 0.008), shell, [0, 0.03 + (h - rim - 0.03) / 2, 0], { name: `${name}.body` });
   const lip = put(parent, G.bev(w, rim, d, 0.006), o.rim ?? shell, [0, h - rim / 2, 0], { name: `${name}.rim` });
   if (o.tints) {
     body.userData.tints = o.tints;
     lip.userData.tints = o.tints;
   }
+  put(parent, G.bev(w * 0.84, 0.03, d * 0.84, 0.004), M.dark(), [0, 0.015, 0], { name: `${name}.foot` });
   put(parent, G.box(w * 0.8, 0.006, d * 0.8), o.soil ?? mat(C.soil, { rough: 0.95 }), [0, h - 0.012, 0], { name: `${name}.soil` });
   return h - 0.01;
 }
 
 export function plantBlob(parent: THREE.Object3D, at: V3, size: number, seed = 0): void {
   foliage(parent, [at[0], at[1] - size * 0.3, at[2]], size * 1.2, seed);
+}
+
+export function markGeometry(height: number, depth = 0): THREE.BufferGeometry {
+  const [vx, vy, vw, vh] = MARK.view;
+  const k = height / vh;
+  const cx = vx + vw / 2;
+  const cy = vy + vh / 2;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c = new THREE.Color();
+  for (const f of MARK.facets) {
+    const p = f.points;
+    const v = [0, 2, 4].map((i) => [(p[i] - cx) * k, -(p[i + 1] - cy) * k]);
+    const ccw = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0;
+    c.set(f.color);
+    for (const q of ccw ? v : [v[0], v[2], v[1]]) {
+      pos.push(q[0], q[1], depth);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingBox();
+  return g;
 }
 
 export function brandMark(parent: THREE.Object3D, height: number, at: V3, o: { rot?: V3; glow?: number; name?: string } = {}): THREE.Group {

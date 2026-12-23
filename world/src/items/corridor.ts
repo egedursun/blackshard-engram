@@ -438,7 +438,7 @@ function buildSaksi(s: Size): THREE.Group {
   const potH = 0.34;
   const top = planterPot(g, side, potH, side, P.tint(), { name: "saksi.pot", tints: POT_TINTS });
   const tints = [LEAF_TINTS, [...LEAF_TINTS].reverse()];
-  if (s.variant === 0) foliage(g, [0, top, 0], side * 0.92, 2, { tones: [P.tint()], tints });
+  if (s.variant === 0) foliage(g, [0, top - 0.02, 0], side * 1.02, 2, { tones: [P.tint()], tints });
   else blades(g, [0, top, 0], 0.5, side * 0.45, 3, { tones: [P.tint()], tints });
   return g;
 }

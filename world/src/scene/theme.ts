@@ -237,6 +237,23 @@ export const AO = {
 
 export const FLOOR_CHECKER = -0.02;
 
+export type FloorPattern = { kind: "tile" | "plank" | "weave"; size: number; length?: number; vary?: number };
+
+export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
+  kutuphane: { kind: "weave", size: 1.0, vary: 0.022 },
+  salon: { kind: "plank", size: 0.24, length: 1.44, vary: 0.02 },
+  yatak: { kind: "plank", size: 0.24, length: 1.44, vary: 0.018 },
+  banyo: { kind: "tile", size: 0.5 },
+  lab: { kind: "tile", size: 0.5 },
+  gorusme: { kind: "weave", size: 1.0, vary: 0.016 },
+};
+
+export const PANELS = { bay: 1.2, reveal: 0.026, depth: 0.014, base: 0.1, dado: 1.0, top: 2.66, crown: 2.8 };
+
+export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.6, clear: 0.7 };
+
+export const RUG_STYLE = { radius: 0.035, inlay: 0.012, inlayInset: 0.07 };
+
 export const ROOM_LINE = { inset: 0.03, width: 0.03, height: 0.02, doorGap: 0.12 };
 
 export const GLOW = {
