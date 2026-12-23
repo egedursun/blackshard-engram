@@ -13,6 +13,8 @@ use tokio::runtime::Runtime;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
+use crate::awake::{Awake, REASON};
+
 pub const PORT_ENV: &str = "ENGRAM_WORLD_PORT";
 const DEV_SUFFIX: &str = "-dev";
 const SERVE_WAIT: Duration = Duration::from_secs(2);
@@ -25,16 +27,27 @@ pub struct Place {
     pub screen_port: Option<u16>,
 }
 
+pub fn port_from(value: Option<&str>) -> Result<u16, Failure> {
+    let Some(raw) = value.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(RULES.listen_port);
+    };
+    match raw.parse::<u16>() {
+        Ok(port) if port > 0 => Ok(port),
+        _ => Err(Failure::Port(raw.to_string())),
+    }
+}
+
 impl Place {
-    pub fn from_env(dev: bool, screen_port: Option<u16>) -> Place {
-        let port = std::env::var(PORT_ENV).ok().and_then(|p| p.trim().parse().ok()).unwrap_or(RULES.listen_port);
+    pub fn from_env(dev: bool, screen_port: Option<u16>) -> Result<Place, Failure> {
+        let value = std::env::var_os(PORT_ENV).map(|v| v.to_string_lossy().into_owned());
+        let port = port_from(value.as_deref())?;
         let mut data = db::data_dir();
         if dev && std::env::var_os(DATA_ENV).is_none() {
             let mut name = data.file_name().map(|n| n.to_os_string()).unwrap_or_default();
             name.push(DEV_SUFFIX);
             data.set_file_name(name);
         }
-        Place { port, data, screen_port }
+        Ok(Place { port, data, screen_port })
     }
 
     pub fn rules(&self, port: u16) -> Rules {
@@ -47,6 +60,7 @@ impl Place {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Failure {
+    Port(String),
     Busy(u16),
     Listen(String),
     Storage(String),
@@ -58,6 +72,7 @@ pub struct Server {
     stop: Option<oneshot::Sender<()>>,
     served: Option<JoinHandle<()>>,
     runtime: Option<Runtime>,
+    awake: Option<Awake>,
 }
 
 impl Server {
@@ -89,6 +104,7 @@ impl Server {
             stop: Some(stop),
             served: Some(served),
             runtime: Some(runtime),
+            awake: Awake::begin(REASON),
         })
     }
 
@@ -104,7 +120,12 @@ impl Server {
         self.runtime.is_some()
     }
 
+    pub fn awake(&self) -> bool {
+        self.awake.is_some()
+    }
+
     pub fn stop(&mut self) {
+        self.awake = None;
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }

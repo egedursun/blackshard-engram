@@ -1,62 +1,98 @@
+mod common;
+
 use std::process::Command;
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use common::{place, Fixed};
+use engram_world_desktop::shell::{self, Screen, BLANK, MAIN};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
-use tauri::{App, AppHandle};
+use tauri::{App, Manager};
 
 const ROLE: &str = "ENGRAM_WORLD_SINGLE_ROLE";
 const MARK: &str = "engram-world-second";
 
-fn app_with(identifier: &str, seen: impl Fn(&AppHandle<MockRuntime>, Vec<String>) + Send + Sync + 'static) -> App<MockRuntime> {
+fn context(identifier: &str) -> tauri::Context<MockRuntime> {
     let mut context = mock_context(noop_assets());
     context.config_mut().identifier = identifier.to_string();
-    mock_builder()
-        .plugin(tauri_plugin_single_instance::init(move |app, args, _| seen(app, args)))
-        .build(context)
+    context
+}
+
+fn first(identifier: &str) -> App<MockRuntime> {
+    mock_builder().plugin(shell::single_instance()).build(context(identifier)).unwrap()
+}
+
+fn second(identifier: &str) -> std::process::ExitStatus {
+    Command::new(std::env::current_exe().unwrap())
+        .args(["second_instance_role", MARK, "--exact", "--test-threads=1"])
+        .env(ROLE, identifier)
+        .status()
         .unwrap()
+}
+
+fn until(what: impl Fn() -> bool) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(10) {
+        if what() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    what()
+}
+
+fn handed_over(identifier: &str) -> bool {
+    let started = Instant::now();
+    loop {
+        let status = second(identifier);
+        if status.code() == Some(0) {
+            return true;
+        }
+        if started.elapsed() > Duration::from_secs(10) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn cleanup(identifier: &str) {
+    if cfg!(target_os = "macos") {
+        let _ = std::fs::remove_file(format!("/tmp/{}_si.sock", identifier.replace(['.', '-'], "_")));
+    }
 }
 
 #[test]
 fn second_instance_role() {
     let Ok(identifier) = std::env::var(ROLE) else { return };
-    let app = app_with(&identifier, |_, _| {});
+    let app = mock_builder()
+        .plugin(tauri_plugin_single_instance::init(|_, _, _| {}))
+        .build(context(&identifier))
+        .unwrap();
     tauri_plugin_single_instance::destroy(&app);
     std::process::exit(3);
 }
 
 #[test]
-fn a_second_instance_hands_over_to_the_first_and_exits() {
+fn a_second_instance_opens_the_closed_window_of_the_first_and_exits() {
     let identifier = format!("com.blackshard.world.test.{}", std::process::id());
-    let (tx, rx) = mpsc::channel::<Vec<String>>();
-    let tx = std::sync::Mutex::new(tx);
-    let first = app_with(&identifier, move |app, args| {
-        engram_world_desktop::shell::reveal(app);
-        let _ = tx.lock().unwrap().send(args);
-    });
-    let started = Instant::now();
-    let status = loop {
-        let status = Command::new(std::env::current_exe().unwrap())
-            .args(["second_instance_role", MARK, "--exact", "--test-threads=1"])
-            .env(ROLE, &identifier)
-            .status()
-            .unwrap();
-        if status.code() == Some(0) || started.elapsed() > Duration::from_secs(10) {
-            break status;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    };
-    assert_eq!(status.code(), Some(0));
-    let args = rx.recv_timeout(Duration::from_secs(10)).unwrap();
-    assert!(args.iter().any(|a| a == MARK), "{args:?}");
-    tauri_plugin_single_instance::destroy(&first);
-    let after = Command::new(std::env::current_exe().unwrap())
-        .args(["second_instance_role", MARK, "--exact", "--test-threads=1"])
-        .env(ROLE, &identifier)
-        .status()
-        .unwrap();
-    assert_eq!(after.code(), Some(3));
-    if cfg!(target_os = "macos") {
-        let _ = std::fs::remove_file(format!("/tmp/{}_si.sock", identifier.replace(['.', '-'], "_")));
-    }
+    let dir = tempfile::tempdir().unwrap();
+    let app = first(&identifier);
+    let handle = app.handle().clone();
+    shell::launch(&handle, &place(dir.path(), 0, None), &Fixed).unwrap();
+    assert!(handle.get_webview_window(MAIN).is_none());
+    assert!(handed_over(&identifier));
+    assert!(until(|| handle.get_webview_window(MAIN).is_some()), "the first instance opens its window");
+    let window = handle.get_webview_window(MAIN).unwrap();
+    shell::rest(&handle);
+    assert_eq!(window.url().unwrap().as_str(), BLANK);
+    assert!(handed_over(&identifier));
+    let page = handle.state::<Screen>().page.clone();
+    assert!(
+        until(|| window.url().map(|u| u == page).unwrap_or(false)),
+        "the resting window is brought back to the screen"
+    );
+    assert_eq!(handle.webview_windows().len(), 1);
+    tauri_plugin_single_instance::destroy(&app);
+    assert_eq!(second(&identifier).code(), Some(3), "without a first instance the next one runs on its own");
+    shell::stop(&handle);
+    cleanup(&identifier);
 }

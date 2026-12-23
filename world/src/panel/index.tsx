@@ -4,6 +4,7 @@ import { sidePanel } from "../ui/side-panel";
 import { PanelApp } from "./app";
 import { httpApi, socketUrl, webSocketDial } from "./client";
 import { PanelController, type Deps } from "./controller";
+import { shellFor } from "./desktop";
 
 export type Mounted = { controller: PanelController; root: Root; host: HTMLElement };
 
@@ -24,5 +25,6 @@ export function mountPanel(parent: HTMLElement, deps: Deps): Mounted {
 export function startPanel(doc: Document = document): Mounted | null {
   const win = doc.defaultView;
   if (!win || !wantsPanel(win.location.search)) return null;
-  return mountPanel(doc.body, { api: httpApi(), dial: webSocketDial(socketUrl(win.location)) });
+  const { admin, ...shell } = shellFor(win);
+  return mountPanel(doc.body, { api: httpApi(undefined, "", admin), dial: webSocketDial(socketUrl(win.location)), ...shell });
 }

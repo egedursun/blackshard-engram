@@ -1,10 +1,15 @@
 mod common;
 
+use std::borrow::Cow;
 use std::net::TcpListener;
 
 use common::{bound, free, free_port, place, request, start};
-use engram_world_desktop::server::{Failure, Running};
+use engram_world_desktop::screen::{is_asset, router, Bundle};
+use engram_world_desktop::server::{Failure, Running, Server, PORT_ENV};
+use engram_world_desktop::words::Lang;
 use engram_world_server::rules::DB_FILE;
+use tauri::test::{mock_builder, mock_context, MockRuntime};
+use tauri::utils::assets::{AssetKey, CspHash};
 
 #[test]
 fn the_server_binds_its_configured_port_and_releases_it_on_stop() {
@@ -121,4 +126,87 @@ fn running_stops_once() {
     assert_eq!(running.addr(), None);
     assert!(free(addr));
     running.stop();
+}
+
+#[test]
+fn a_bad_port_setting_is_refused_with_its_value() {
+    use engram_world_desktop::server::port_from;
+    use engram_world_server::rules::RULES;
+    assert_eq!(port_from(None), Ok(RULES.listen_port));
+    assert_eq!(port_from(Some("")), Ok(RULES.listen_port));
+    assert_eq!(port_from(Some("  ")), Ok(RULES.listen_port));
+    assert_eq!(port_from(Some(" 7811 ")), Ok(7811));
+    for bad in ["abc", "0", "70000", "-1", "77 40", "7740x"] {
+        assert_eq!(port_from(Some(bad)), Err(Failure::Port(bad.trim().to_string())), "{bad}");
+    }
+    for lang in [Lang::Tr, Lang::En] {
+        let text = lang.failure(&Failure::Port("abc".into()));
+        assert!(text.contains("abc") && text.contains(PORT_ENV), "{text}");
+    }
+}
+
+#[test]
+fn the_server_keeps_app_nap_away_while_it_runs() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut server = start(&place(dir.path(), 0, None)).unwrap();
+    assert_eq!(server.awake(), cfg!(target_os = "macos"));
+    server.stop();
+    assert!(!server.awake());
+}
+
+struct Bundled(std::collections::HashMap<String, Vec<u8>>);
+
+impl tauri::Assets<MockRuntime> for Bundled {
+    fn get(&self, key: &AssetKey) -> Option<Cow<'_, [u8]>> {
+        self.0.get(key.as_ref()).map(|b| Cow::Borrowed(b.as_slice()))
+    }
+
+    fn iter(&self) -> Box<tauri::utils::assets::AssetsIter<'_>> {
+        Box::new(self.0.iter().map(|(k, v)| (Cow::Borrowed(k.as_str()), Cow::Borrowed(v.as_slice()))))
+    }
+
+    fn csp_hashes(&self, _: &AssetKey) -> Box<dyn Iterator<Item = CspHash<'_>> + '_> {
+        Box::new(std::iter::empty())
+    }
+}
+
+#[test]
+fn missing_assets_are_not_answered_with_the_page() {
+    let mut files = std::collections::HashMap::new();
+    files.insert("/index.html".to_string(), b"<!doctype html><title>Engram World</title>".to_vec());
+    files.insert("/assets/main.js".to_string(), b"export {};".to_vec());
+    let app = mock_builder().build(mock_context(Bundled(files))).unwrap();
+    assert!(
+        app.asset_resolver().get("/assets/missing.js".into()).is_some(),
+        "the resolver itself falls back to the page"
+    );
+    let bundle = Bundle::new(app.asset_resolver());
+    let dir = tempfile::tempdir().unwrap();
+    let server = Server::start(&place(dir.path(), 0, None), &common::Fixed, std::sync::Arc::new(common::Quiet), |addr| {
+        router(bundle, addr)
+    })
+    .unwrap();
+    let addr = server.addr();
+    let script = request(addr, "GET", "/assets/main.js", None);
+    assert_eq!((script.status, script.body.as_str()), (200, "export {};"));
+    for missing in ["/assets/missing.js", "/assets/missing.css", "/favicon.ico", "/robots.txt", "/x/y.png"] {
+        let answer = request(addr, "GET", missing, None);
+        assert_eq!(answer.status, 404, "{missing}");
+        assert!(!answer.body.contains("<title>"), "{missing}");
+    }
+    for route in ["/", "/settings", "/conversations/12", "/index.html"] {
+        let answer = request(addr, "GET", route, None);
+        assert_eq!(answer.status, 200, "{route}");
+        assert!(answer.body.contains("<title>Engram World</title>"), "{route}");
+        assert!(answer.headers["content-type"].starts_with("text/html"), "{route}");
+    }
+    assert!(is_asset("/assets/a.js") && is_asset("/a.b/c.css") && !is_asset("/a.b/c") && !is_asset("/"));
+}
+
+#[test]
+fn the_policy_lets_the_window_reach_its_app_bridge() {
+    let policy = engram_world_desktop::screen::policy("127.0.0.1:7740".parse().unwrap());
+    let connect = policy.split("; ").find(|d| d.starts_with("connect-src")).unwrap();
+    assert!(connect.contains("ipc:") && connect.contains("http://ipc.localhost"), "{connect}");
+    assert!(!connect.contains('*'));
 }

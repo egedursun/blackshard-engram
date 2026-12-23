@@ -34,6 +34,34 @@ impl Lang {
         }
     }
 
+    pub fn saved(self, name: &str) -> String {
+        match self {
+            Lang::Tr => format!("\u{201c}{name}\u{201d} İndirilenler klasörüne kaydedildi."),
+            Lang::En => format!("\u{201c}{name}\u{201d} was saved to your Downloads folder."),
+        }
+    }
+
+    pub fn not_saved(self, name: &str) -> String {
+        match self {
+            Lang::Tr => format!("\u{201c}{name}\u{201d} indirilemedi."),
+            Lang::En => format!("\u{201c}{name}\u{201d} could not be downloaded."),
+        }
+    }
+
+    pub fn show_in_folder(self) -> &'static str {
+        match self {
+            Lang::Tr => "Klasörde göster",
+            Lang::En => "Show in folder",
+        }
+    }
+
+    pub fn ok(self) -> &'static str {
+        match self {
+            Lang::Tr => "Tamam",
+            Lang::En => "OK",
+        }
+    }
+
     pub fn failure(self, failure: &Failure) -> String {
         let pick = |code: Code| {
             let t = text(code);
@@ -43,6 +71,12 @@ impl Lang {
             }
         };
         match (self, failure) {
+            (Lang::Tr, Failure::Port(value)) => format!(
+                "{PORT_ENV} değeri \u{201c}{value}\u{201d} geçerli bir port değil. 1 ile 65535 arasında bir sayı yaz ya da değişkeni kaldır, o zaman varsayılan port kullanılır."
+            ),
+            (Lang::En, Failure::Port(value)) => format!(
+                "{PORT_ENV} is set to \u{201c}{value}\u{201d}, which is not a valid port. Use a number from 1 to 65535, or unset it to use the default port."
+            ),
             (Lang::Tr, Failure::Busy(port)) => format!(
                 "Engram World sunucusu {port} portunu açamadı, port kullanımda. Başka bir Engram World sunucusu çalışıyorsa onu kapat ya da {PORT_ENV} ile başka bir port seç."
             ),

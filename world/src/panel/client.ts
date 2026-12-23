@@ -81,12 +81,15 @@ async function failure(r: Response): Promise<ApiError> {
   return new ApiError(r.status, text);
 }
 
-export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = ""): Api {
+export const ADMIN_PATHS = ["/api/setup"];
+
+export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "", admin?: () => Promise<Record<string, string>>): Api {
+  const extra = async (path: string): Promise<Record<string, string>> => (admin && ADMIN_PATHS.some((p) => path.startsWith(p)) ? await admin() : {});
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-    const init: RequestInit = { method, credentials: "same-origin", headers: {} };
+    const init: RequestInit = { method, credentials: "same-origin", headers: await extra(path) };
     if (body !== undefined) {
       init.body = JSON.stringify(body);
-      init.headers = { "content-type": "application/json" };
+      init.headers = { ...init.headers, "content-type": "application/json" };
     }
     const r = await fetcher(base + path, init);
     if (!r.ok) throw await failure(r);
@@ -129,7 +132,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "")
       return (await r.json()) as AttachmentView;
     },
     async setup() {
-      const r = await fetcher(base + "/api/setup", { credentials: "same-origin" });
+      const r = await fetcher(base + "/api/setup", { credentials: "same-origin", headers: await extra("/api/setup") });
       if (r.status === 403) return null;
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw await failure(r);
       return (await r.json()) as SetupView;

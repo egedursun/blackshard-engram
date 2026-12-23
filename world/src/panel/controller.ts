@@ -2,6 +2,7 @@ import type { AttachmentView, ConnectionChoice, MessageView, ScreenMessage, Serv
 import { toolName } from "../names";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
+import { FORGET_KEY_CODES, lastConnection, rememberConnection, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, upsertMessage, type State } from "./store";
 import { detect, t, type Lang } from "./strings";
 
@@ -19,6 +20,7 @@ export type Deps = {
   lang?: Lang;
   notify?: Notify;
   askPermission?: () => void;
+  keys?: Keys;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
 };
@@ -190,7 +192,10 @@ export class PanelController {
       this.offlineTries = 0;
       void this.loadSetup();
       if (signed) this.open();
-      else await this.toLogin(null);
+      else {
+        const quiet = await this.signInQuietly();
+        if (quiet !== true) await this.toLogin(quiet);
+      }
     } catch {
       this.offline();
     }
@@ -231,7 +236,29 @@ export class PanelController {
     }
   }
 
+  private async signInQuietly(): Promise<true | Text | null> {
+    const keys = this.deps.keys;
+    const connection_id = lastConnection(this.doc.defaultView);
+    if (!keys || connection_id === null) return null;
+    const api_key = await keys.read(connection_id).catch(() => null);
+    if (!api_key) return null;
+    try {
+      await this.deps.api.login({ connection_id, api_key });
+      this.open();
+      return true;
+    } catch (e) {
+      return e instanceof ApiError ? e.text : null;
+    }
+  }
+
+  private forgetKey(reason: Text | null): void {
+    const connection_id = lastConnection(this.doc.defaultView);
+    if (!reason || !FORGET_KEY_CODES.includes(reason.code) || connection_id === null) return;
+    void this.deps.keys?.clear(connection_id).catch(() => {});
+  }
+
   async toLogin(reason: Text | null): Promise<void> {
+    this.forgetKey(reason);
     if (this.ui.activityOpen) this.ui = { ...this.ui, activityOpen: false };
     this.wire?.close();
     this.wire = null;
@@ -261,6 +288,8 @@ export class PanelController {
     this.patch({ busyLogin: true });
     try {
       await this.deps.api.login({ connection_id, api_key: api_key.trim() });
+      rememberConnection(this.doc.defaultView, connection_id);
+      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => {});
       this.patch({ busyLogin: false });
       this.open();
     } catch (e) {
