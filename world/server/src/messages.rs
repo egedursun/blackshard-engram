@@ -142,6 +142,15 @@ pub fn file_view(f: &StoredFile) -> FileView {
     }
 }
 
+pub fn attachment_file(conn: &Connection, world_id: i64, id: i64) -> Sql<Option<(String, String, String)>> {
+    conn.query_row(
+        "SELECT name, mime, path FROM attachments WHERE id = ?1 AND world_id = ?2",
+        params![id, world_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .optional()
+}
+
 pub fn attachments(conn: &Connection, message_id: i64) -> Sql<Vec<Attachment>> {
     let mut stmt = conn.prepare("SELECT id, message_id, name, mime, size, path FROM attachments WHERE message_id = ?1 ORDER BY id")?;
     let rows = stmt.query_map([message_id], attachment_of)?;

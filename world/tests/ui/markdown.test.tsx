@@ -42,8 +42,12 @@ describe("agent text is untrusted HTML", () => {
     const box = html("İşte.\n\n![Fener](/api/files/img1)\n\n**Şarkı**: [MP3](/api/files/song1)\n\n**Fiyatlar**: [CSV](/api/files/doc1)", files);
     expect(box.querySelector('img[data-file="image"]')!.getAttribute("alt")).toBe("Fener");
     expect(box.querySelector('[data-file="audio"] audio')!.getAttribute("src")).toBe("/api/files/song1");
-    const doc = box.querySelector('a[data-file="document"]')!;
+    const doc = box.querySelector('[data-file="document"] a[download]')!;
     expect([doc.getAttribute("href"), doc.getAttribute("download")]).toEqual(["/api/files/doc1", "Fiyatlar.csv"]);
+    expect(box.querySelector("[data-file-name]")!.textContent).toBe("Fiyatlar.csv");
+    expect(box.querySelector("[data-drawing]")!.textContent).toContain("Fener");
+    expect(box.querySelector("[data-song] button")!.getAttribute("aria-label")).toBe("Play Şarkı");
+    expect(box.querySelector("p div, p figure")).toBeNull();
   });
 
   it("keeps the usual Markdown: emphasis, code, lists, quotes, headings and tables", () => {
@@ -58,6 +62,23 @@ describe("agent text is untrusted HTML", () => {
     expect(box.querySelector("pre code")!.textContent).toBe("<script>");
     expect(box.querySelector("table td")!.textContent).toBe("1");
     expect(html("snake_case_name").querySelector("em")).toBeNull();
+  });
+
+  it("keeps reference links, loose lists and list continuations whole while splitting", () => {
+    expect(splitBlocks("Bkz. [kaynak][1].\n\nBaşka paragraf.\n\n[1]: https://example.com/a")).toHaveLength(1);
+    const ref = html("Bkz. [kaynak][1].\n\nBaşka paragraf.\n\n[1]: https://example.com/a").querySelector("a")!;
+    expect(ref.getAttribute("href")).toBe("https://example.com/a");
+    expect(splitBlocks("1. bir\n\n2. iki\n\n   devamı\n\n3. üç\n\nson")).toEqual(["1. bir\n\n2. iki\n\n   devamı\n\n3. üç", "son"]);
+    const box = html("1. bir\n\n2. iki\n\n   devamı\n\n3. üç");
+    expect(box.querySelectorAll("ol")).toHaveLength(1);
+    expect([...box.querySelectorAll("ol > li")].map((li) => li.textContent!.replace(/\s+/g, " ").trim())).toEqual(["bir", "iki devamı", "üç"]);
+    expect(splitBlocks("- a\n\n- b\n\nmetin")).toEqual(["- a\n\n- b", "metin"]);
+  });
+
+  it("highlights fenced code with its language label", () => {
+    const box = html("```ts\nconst a = 1;\n```");
+    expect(box.querySelector("[data-lang]")!.textContent).toBe("ts");
+    expect(box.querySelector("pre code")!.textContent).toBe("const a = 1;");
   });
 
   it("splits the text into blocks so a growing answer re-parses only its last block, keeping fenced code whole", () => {

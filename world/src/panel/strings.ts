@@ -4,28 +4,25 @@ export type Lang = "tr" | "en";
 
 export const STRINGS = {
   conversations: { tr: "Sohbetler", en: "Conversations" },
+  conversation: { tr: "Sohbet", en: "Conversation" },
   search: { tr: "Sohbetlerde ara", en: "Search conversations" },
+  searchShort: { tr: "Ara", en: "Search" },
   newest: { tr: "En yeni", en: "Newest" },
   oldest: { tr: "En eski", en: "Oldest" },
   sortBy: { tr: "Sırala", en: "Sort" },
   newChat: { tr: "Yeni sohbet", en: "New conversation" },
   more: { tr: "Daha fazla", en: "Load more" },
   older: { tr: "Önceki mesajlar", en: "Earlier messages" },
-  empty: { tr: "Henüz sohbet yok. Aşağıya yazarak başlayın.", en: "No conversations yet. Start by writing below." },
+  empty: { tr: "Henüz sohbet yok. Aşağıya yazarak başla.", en: "No conversations yet. Start by writing below." },
   noMatch: { tr: "Eşleşen sohbet yok.", en: "No conversation matches." },
   fresh: { tr: "Yeni sohbet", en: "New conversation" },
-  freshHint: { tr: "İlk mesajınız sohbetin başlığı olur, sonra değiştirebilirsiniz.", en: "Your first message becomes the title; you can change it later." },
+  freshHint: { tr: "İlk mesajın sohbetin başlığı olur, sonra değiştirebilirsin. Dosya eklemek için sürükleyip bırak ya da yapıştır.", en: "Your first message becomes the title; you can change it later. Drag files in or paste them to attach." },
   selfStarted: { tr: "Kendiliğinden", en: "On its own" },
   rename: { tr: "Adını değiştir", en: "Rename" },
   save: { tr: "Kaydet", en: "Save" },
   cancel: { tr: "Vazgeç", en: "Cancel" },
   remove: { tr: "Sil", en: "Delete" },
-  removeTitle: { tr: "Bu sohbet silinsin mi?", en: "Delete this conversation?" },
-  removeBody: {
-    tr: "Silme kalıcıdır ve geri alınamaz. BlackShard'daki hafızayı etkilemez.",
-    en: "Deleting is permanent and can't be undone. It doesn't touch BlackShard's memory.",
-  },
-  placeholder: { tr: "Ajana yazın…", en: "Write to the agent…" },
+  placeholder: { tr: "Ajana yaz…", en: "Write to the agent…" },
   attach: { tr: "Dosya ekle", en: "Attach files" },
   removeFile: { tr: "Dosyayı çıkar", en: "Remove file" },
   send: { tr: "Gönder", en: "Send" },
@@ -50,10 +47,11 @@ export const STRINGS = {
   download: { tr: "İndir", en: "Download" },
   online: { tr: "Bağlı", en: "Connected" },
   offline: { tr: "BlackShard cevap vermiyor", en: "BlackShard isn't answering" },
-  hooksUnknown: { tr: "Kancalar bekleniyor", en: "Waiting for hooks" },
+  hooksUnknown: { tr: "BlackShard'ın ilk haberi bekleniyor", en: "Waiting for BlackShard's first report" },
   socketOpen: { tr: "Sunucuya bağlı", en: "Connected to the server" },
   socketConnecting: { tr: "Sunucuya bağlanıyor…", en: "Connecting to the server…" },
   socketClosed: { tr: "Sunucuyla bağlantı koptu, yeniden deneniyor", en: "Lost the server, trying again" },
+  statusTip: { tr: "{conn} bağlantısı · {state}", en: "{conn} connection · {state}" },
   serverMissing: { tr: "Evren sunucusuna ulaşılamıyor.", en: "The world server can't be reached." },
   worldOpen: { tr: "Evren açık", en: "World open" },
   tooMany: { tr: "Bir mesajda en fazla {n} dosya olabilir.", en: "A message can carry at most {n} files." },
@@ -101,7 +99,35 @@ export const STRINGS = {
   listFailed: { tr: "Sohbetler yüklenemedi", en: "Couldn't load conversations" },
   queueAdd: { tr: "Sıraya ekle", en: "Add to queue" },
   sendNowHint: { tr: "Süren cevabı durdurur ve bunu hemen yollar", en: "Stops the running answer and sends this at once" },
-  newLineHint: { tr: "Enter gönderir, Shift+Enter yeni satır, Ctrl+Enter şimdi gönderir.", en: "Enter sends, Shift+Enter adds a line, Ctrl+Enter sends now." },
+  newLineHint: { tr: "Enter gönderir, Shift+Enter yeni satır ekler. Cevap yazılırken Enter sıraya ekler, Ctrl ya da Cmd ile Enter hemen gönderir, Escape durdurur.", en: "Enter sends, Shift+Enter adds a line. While an answer is being written, Enter adds to the queue, Ctrl or Cmd with Enter sends now and Escape stops." },
+  hintSend: { tr: "gönder", en: "send" },
+  hintLine: { tr: "yeni satır", en: "new line" },
+  hintQueue: { tr: "sıraya ekle", en: "queue" },
+  hintNow: { tr: "hemen gönder", en: "send now" },
+  hintStop: { tr: "durdur", en: "stop" },
+  statusSending: { tr: "Gönderiliyor…", en: "Sending…" },
+  statusUploading: { tr: "Dosyalar yükleniyor…", en: "Uploading files…" },
+  statusQueued: { tr: "sırada {n}", en: "{n} queued" },
+  attachedFiles: { tr: "Eklenen dosyalar", en: "Attached files" },
+  dropTitle: { tr: "Eklemek için bırak", en: "Drop to attach" },
+  dropBody: { tr: "En fazla {n} dosya, toplam {mb} MB", en: "Up to {n} files, {mb} MB in total" },
+  removed: { tr: "Sohbet silindi", en: "Conversation deleted" },
+  undo: { tr: "Geri al", en: "Undo" },
+  notifications: { tr: "Bildirimler", en: "Notifications" },
+  newMessages: { tr: "{n} yeni mesaj", en: "{n} new messages" },
+  newMessageOne: { tr: "1 yeni mesaj", en: "1 new message" },
+  reuse: { tr: "Yeniden düzenle", en: "Edit again" },
+  starters: { tr: "Şunlarla başlayabilirsin", en: "You could start with" },
+  starter1: { tr: "Bugün neler yaptın?", en: "What have you been up to today?" },
+  starter2: { tr: "Yarınki işlerimi birlikte planlayalım", en: "Help me plan tomorrow" },
+  starter3: { tr: "Son konuşmamızı özetle", en: "Summarise our last conversation" },
+  openSetup: { tr: "Kurulum adımlarını aç", en: "Open setup steps" },
+  queueTitle: { tr: "Sırada bekleyen mesajlar", en: "Messages waiting in the queue" },
+  queueBody: { tr: "Süren cevap bitince sırayla gönderilir.", en: "They're sent one by one after the current answer." },
+  queueShow: { tr: "Sırayı göster", en: "Show the queue" },
+  queueHide: { tr: "Sırayı gizle", en: "Hide the queue" },
+  messageActions: { tr: "Mesaj işlemleri", en: "Message actions" },
+  updated: { tr: "{when} güncellendi", en: "Updated {when}" },
   preparing: { tr: "Hazırlanıyor…", en: "Preparing…" },
   file: { tr: "Dosya", en: "File" },
   thinking: { tr: "Düşünüyor", en: "Thinking" },
@@ -318,4 +344,15 @@ export function when(lang: Lang, ms: number, now: number): string {
   if (sameDay) return d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   const sameYear = d.getFullYear() === today.getFullYear();
   return d.toLocaleDateString(locale, sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function relative(lang: Lang, ms: number, now: number): string {
+  const rtf = new Intl.RelativeTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", { numeric: "auto", style: "short" });
+  const s = Math.round((ms - now) / 1000);
+  const abs = Math.abs(s);
+  if (abs < 45) return rtf.format(0, "second");
+  if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (abs < 86_400) return rtf.format(Math.round(s / 3600), "hour");
+  if (abs < 7 * 86_400) return rtf.format(Math.round(s / 86_400), "day");
+  return new Date(ms).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short" });
 }

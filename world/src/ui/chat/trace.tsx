@@ -1,0 +1,232 @@
+import { memo, useEffect, useState } from "react";
+import { AlertCircle, Check, ChevronDown, Loader2, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+
+import { useUi } from "../i18n";
+import { cn } from "../utils";
+import { Disclosure } from "../disclosure";
+import { CodeBlock } from "./code-block";
+
+export type TraceStep = {
+  id: number;
+  name: string;
+  title: string;
+  status: string;
+  took: string | null;
+  input: string;
+  result: string | null;
+  shortened: boolean;
+  icon?: LucideIcon;
+};
+
+export type StepBody = { input: string; result: string | null };
+
+export function pretty(text: string): { code: string; lang: string | null } {
+  const trimmed = text.trim();
+  if (/^[[{]/.test(trimmed)) {
+    try {
+      return { code: JSON.stringify(JSON.parse(trimmed), null, 2), lang: "json" };
+    } catch {
+      return { code: text, lang: null };
+    }
+  }
+  return { code: text, lang: null };
+}
+
+const HIDDEN = /(^|_)(id|ids|uuid|call|job|seq|sig|hash|token)$/i;
+const LONG = 280;
+
+function parsed(text: string | null): unknown {
+  if (text === null) return null;
+  const trimmed = text.trim();
+  if (!/^[[{]/.test(trimmed)) return text;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return text;
+  }
+}
+
+function humanKey(key: string): string {
+  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words.charAt(0).toLocaleUpperCase() + words.slice(1);
+}
+
+function Clamp({ text }: { text: string }) {
+  const t = useUi();
+  const [full, setFull] = useState(false);
+  const long = text.length > LONG || text.split("\n").length > 5;
+  return (
+    <span className="block min-w-0">
+      <span data-selectable className={cn("block text-[12.5px] leading-5 whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]", long && !full && "line-clamp-4")}>
+        {text}
+      </span>
+      {long && (
+        <button type="button" onClick={() => setFull((v) => !v)} className="mt-0.5 cursor-pointer rounded text-[11.5px] font-medium text-brand-lavender outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          {full ? t.trace.less : t.trace.more}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function ValueOf({ value }: { value: unknown }) {
+  const t = useUi();
+  if (value === null || value === undefined || value === "") return <span className="text-[12.5px] text-muted-foreground italic">{t.trace.empty}</span>;
+  if (typeof value === "string") return <Clamp text={value} />;
+  if (typeof value === "number" || typeof value === "boolean") return <span className="text-[12.5px] text-foreground/85 tabular-nums">{String(value)}</span>;
+  if (Array.isArray(value)) {
+    if (value.every((v) => v === null || typeof v !== "object")) return <Clamp text={value.map(String).join(", ")} />;
+    return <span className="text-[12.5px] text-foreground/85">{t.trace.items(value.length)}</span>;
+  }
+  return <Fields data={value as Record<string, unknown>} nested />;
+}
+
+function Fields({ data, nested = false }: { data: Record<string, unknown>; nested?: boolean }) {
+  const rows = Object.entries(data).filter(([k, v]) => !HIDDEN.test(k) && v !== null && v !== undefined && !(nested && typeof v === "object"));
+  if (!rows.length) return null;
+  return (
+    <dl data-fields className={cn("grid grid-cols-[minmax(72px,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5", nested && "rounded-lg bg-background/40 px-2.5 py-2 ring-1 ring-inset ring-border/50")}>
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="pt-px text-[11.5px] text-muted-foreground">{humanKey(k)}</dt>
+          <dd className="min-w-0">
+            <ValueOf value={v} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function summaryOf(value: unknown, version: (n: number) => string): string | null {
+  if (typeof value === "string") return value.trim() || null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const v = value as Record<string, unknown>;
+  const inner = (v.artifact ?? v.drawing ?? v.song ?? v.file ?? v.saved) as Record<string, unknown> | undefined;
+  const target = inner && typeof inner === "object" ? inner : v;
+  const title = typeof target.title === "string" ? target.title : typeof target.name === "string" ? target.name : null;
+  if (!title) return null;
+  return typeof target.version === "number" ? `${title} · ${version(target.version)}` : title;
+}
+
+function readableRaw(text: string): string {
+  const v = parsed(text);
+  if (typeof v === "string") return v;
+  return JSON.stringify(v, null, 2).replace(/\\n/g, "\n").replace(/\\"/g, '"');
+}
+
+function Section({ label, text, empty, result }: { label: string; text: string | null; empty: string; result?: boolean }) {
+  const t = useUi();
+  const value = parsed(text);
+  const summary = result ? summaryOf(value, t.trace.version) : null;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      {value === null || value === "" ? (
+        <p className="text-[12px] text-muted-foreground italic">{empty}</p>
+      ) : summary ? (
+        <p data-summary className="text-[12.5px] font-medium text-foreground/90">
+          {summary}
+        </p>
+      ) : typeof value === "object" && !Array.isArray(value) ? (
+        <Fields data={value as Record<string, unknown>} />
+      ) : (
+        <ValueOf value={value} />
+      )}
+    </div>
+  );
+}
+
+const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: number) => Promise<StepBody> }) {
+  const t = useUi();
+  const [open, setOpen] = useState(false);
+  const [full, setFull] = useState<StepBody | null>(null);
+  const running = step.status === "running";
+  const failed = step.status === "error" || step.status === "denied";
+  useEffect(() => {
+    if (!open || !step.shortened || full || !load) return;
+    let live = true;
+    load(step.id).then(
+      (b) => live && setFull(b),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, step.id, step.shortened, full, load]);
+  const body = full ?? { input: step.input, result: step.result };
+  const Icon = step.icon ?? Wrench;
+  return (
+    <li data-trace-step={step.name} data-tool={step.name} data-tool-status={step.status} data-state={step.status} className="relative">
+      <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12.5px] outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className={cn("grid size-6 shrink-0 place-items-center rounded-md ring-1 ring-inset", failed ? "bg-destructive/10 text-destructive ring-destructive/30" : "bg-brand-violet/10 text-brand-lavender ring-brand-violet/25")}>
+            <Icon className="size-3.5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-foreground/85">
+            {step.title}
+          </span>
+          {step.took && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{step.took}</span>}
+          {running ? (
+            <Loader2 className="size-3.5 shrink-0 animate-spin text-brand-cyan" aria-label={t.trace.running} />
+          ) : failed ? (
+            <AlertCircle className="size-3.5 shrink-0 text-destructive" aria-label={t.trace.failed} />
+          ) : (
+            <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+          )}
+          <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+        </button>
+        {open && (
+          <div className="space-y-3 border-t border-border/50 px-3 py-3">
+            <Section label={t.trace.input} text={body.input} empty="—" />
+            <Section label={t.trace.result} text={body.result} empty={running ? t.trace.noResult : "—"} result />
+            <Disclosure label={t.trace.raw} tone="muted">
+              <CodeBlock code={[body.input, body.result].filter((x): x is string => !!x && x.trim() !== "").map(readableRaw).join("\n\n")} wrap className="[&_pre]:max-h-60 [&_pre]:text-[11.5px] [&_pre]:leading-[18px]" />
+            </Disclosure>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+});
+
+export function Trace({ steps, live, load, error }: { steps: TraceStep[]; live: boolean; load?: (id: number) => Promise<StepBody>; error?: boolean }) {
+  const t = useUi();
+  const [open, setOpen] = useState(false);
+  if (!steps.length && !error) return null;
+  const running = steps.find((s) => s.status === "running");
+  const failed = steps.filter((s) => s.status === "error" || s.status === "denied").length;
+  const title = running ? running.title : live ? t.trace.working : t.trace.worked;
+  const detail = [t.trace.steps(steps.length), failed ? t.trace.errors(failed) : null].filter(Boolean).join(" · ");
+  return (
+    <div data-trace data-tool-trace className="rounded-xl bg-background/25 ring-1 ring-inset ring-border/60">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left outline-none transition-colors hover:bg-accent/25 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-gradient-to-br from-brand-violet/25 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
+          {running || live ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/85">
+          {error ? t.trace.loadFailed : title}
+          {!error && <span className="text-muted-foreground"> · {detail}</span>}
+        </span>
+        <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {steps.length > 0 && (
+        <ol hidden={!open} className="relative space-y-2 border-t border-border/50 px-3 py-3">
+          {steps.map((s) => (
+            <Step key={s.id} step={s} load={load} />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}

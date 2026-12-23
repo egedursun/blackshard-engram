@@ -1,5 +1,6 @@
-import type { AttachmentView, ConnectionChoice, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
+import type { AttachmentView, ConnectionChoice, ConversationView, MessageView, ScreenMessage, ServerEnvelope, SetupView, Sort, Text } from "../protocol";
 import { humanTool } from "../presence/human";
+import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { FORGET_KEY_CODES, lastConnection, rememberConnection, type Keys } from "./desktop";
@@ -9,6 +10,12 @@ import { detect, t, type Lang } from "./strings";
 export const SEARCH_DEBOUNCE_MS = 250;
 export const OFFLINE_RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
 export const LANG_KEY = "engram-world-lang";
+export const UNDO_MS = 6_000;
+export const TOAST_MS = 4_000;
+export const SENDING_MS = 10_000;
+export const GROUP_MS = 5 * 60_000;
+
+export type Row = { kind: "day"; key: string; at: number } | { kind: "message"; id: number; head: boolean; tail: boolean };
 
 export type Notify = (title: string, body: string) => void;
 export type Frame = (run: () => void) => void;
@@ -25,7 +32,9 @@ export type Deps = {
   frame?: Frame;
 };
 
-export type Pending = { key: number; name: string; size: number; view: AttachmentView | null };
+export type Pending = { key: number; name: string; size: number; view: AttachmentView | null; preview: string | null };
+
+export type ToastInput = { tone?: ToastTone; title: string; body?: string; action?: ToastItem["action"]; ttl?: number };
 
 export type Ui = {
   lang: Lang;
@@ -39,12 +48,13 @@ export type Ui = {
   listError: Text | null;
   searching: boolean;
   renaming: number | null;
-  deleting: number | null;
   settingsOpen: boolean;
   activityOpen: boolean;
   settingsTab: string | null;
   draft: string;
   loadingMessages: boolean;
+  toasts: ToastItem[];
+  sending: boolean;
 };
 
 function systemNotify(doc: Document): Notify {
@@ -104,6 +114,11 @@ export class PanelController {
   private offlineTries = 0;
   private idsCache: { from: MessageView[]; ids: number[]; byId: Map<number, MessageView> } = { from: [], ids: [], byId: new Map() };
   private queuedIdsCache: number[] = [];
+  private rowsCache: { from: number[]; rows: Row[] } = { from: [], rows: [] };
+  private nextToast = 1;
+  private removals = new Map<number, { timer: ReturnType<typeof setTimeout>; conv: ConversationView }>();
+  private sendingTimer: ReturnType<typeof setTimeout> | null = null;
+  private composer: HTMLTextAreaElement | null = null;
 
   constructor(deps: Deps) {
     this.deps = deps;
@@ -122,15 +137,17 @@ export class PanelController {
       listError: null,
       searching: false,
       renaming: null,
-      deleting: null,
       settingsOpen: false,
       activityOpen: false,
       settingsTab: null,
       draft: "",
       loadingMessages: false,
+      toasts: [],
+      sending: false,
     };
     this.doc.documentElement.lang = this.ui.lang;
     this.doc.addEventListener("visibilitychange", () => this.say({ type: "visibility", visible: !this.doc.hidden }));
+    this.doc.defaultView?.addEventListener("pagehide", () => this.flushRemovals());
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -179,6 +196,39 @@ export class PanelController {
     return this.queuedIdsCache;
   }
 
+  messageRows(): Row[] {
+    const ids = this.messageIds();
+    if (ids === this.rowsCache.from) return this.rowsCache.rows;
+    const rows: Row[] = [];
+    let prev: MessageView | undefined;
+    let prevRow: Extract<Row, { kind: "message" }> | undefined;
+    for (const id of ids) {
+      const m = this.idsCache.byId.get(id)!;
+      const day = dayKey(m.created_at);
+      const head = !prev || prev.role !== m.role || dayKey(prev.created_at) !== day || m.created_at - prev.created_at > GROUP_MS;
+      if (head && prevRow) prevRow.tail = true;
+      if (!prev || dayKey(prev.created_at) !== day) rows.push({ kind: "day", key: day, at: m.created_at });
+      prevRow = { kind: "message", id, head, tail: false };
+      rows.push(prevRow);
+      prev = m;
+    }
+    if (prevRow) prevRow.tail = true;
+    this.rowsCache = { from: ids, rows };
+    return rows;
+  }
+
+  toast(input: ToastInput): number {
+    const id = this.nextToast++;
+    const item: ToastItem = { id, tone: input.tone ?? "default", title: input.title, body: input.body, action: input.action, ttl: input.ttl ?? TOAST_MS };
+    this.patch({ toasts: [...this.ui.toasts.slice(-2), item] });
+    return id;
+  }
+
+  dismissToast = (id: number): void => {
+    if (!this.ui.toasts.some((t) => t.id === id)) return;
+    this.patch({ toasts: this.ui.toasts.filter((t) => t.id !== id) });
+  };
+
   private say(message: ScreenMessage): void {
     this.wire?.send(message);
   }
@@ -222,6 +272,8 @@ export class PanelController {
   }
 
   dispose(): void {
+    this.flushRemovals();
+    if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.clearOffline();
     this.wire?.close();
     if (this.searchTimer) clearTimeout(this.searchTimer);
@@ -356,6 +408,10 @@ export class PanelController {
     let changed = false;
     for (const env of batch) {
       this.deps.onEvent?.(env);
+      if (this.ui.sending && (env.event.type === "message" || env.event.type === "chat_state" || env.event.type === "refused" || env.event.type === "conversation")) {
+        this.doneSending(false);
+        changed = true;
+      }
       const fx = apply(this.state, env, this.doc.hidden);
       if (fx.snapshot) this.say({ type: "snapshot" });
       if (fx.notify) {
@@ -368,6 +424,9 @@ export class PanelController {
         void this.toLogin(fx.signOut);
         return;
       }
+      const e = env.event;
+      if (e.type === "conversation_gone") this.removals.delete(e.conversation_id);
+      if (e.type === "conversation" && this.removals.has(e.conversation_id)) this.state.conversations = this.state.conversations.filter((x) => x.conversation_id !== e.conversation_id);
       if (fx.changed.size) changed = true;
     }
     if (changed) this.emit();
@@ -490,26 +549,86 @@ export class PanelController {
   async rename(id: number, title: string): Promise<void> {
     const clean = title.trim().replace(/\s+/g, " ");
     if (!clean) return;
+    const before = this.state.conversations;
+    this.state.conversations = before.map((c) => (c.conversation_id === id ? { ...c, title: clean } : c));
+    this.patch({ renaming: null });
     try {
       const view = await this.deps.api.rename(id, clean);
       this.state.conversations = this.state.conversations.map((c) => (c.conversation_id === id ? view : c));
-      this.patch({ renaming: null });
+      this.emit();
     } catch (e) {
+      this.state.conversations = this.state.conversations.map((c) => (c.conversation_id === id ? (before.find((b) => b.conversation_id === id) ?? c) : c));
       this.fail(e);
     }
   }
 
   askRemove(id: number | null): void {
-    this.patch({ deleting: id });
+    if (id !== null) this.remove(id);
   }
 
-  async remove(id: number): Promise<void> {
-    this.patch({ deleting: null });
+  remove(id: number): void {
+    const s = this.state;
+    const at = s.conversations.findIndex((c) => c.conversation_id === id);
+    if (at < 0 || this.removals.has(id)) return;
+    const conv = s.conversations[at];
+    const wasSelected = s.selected === id;
+    s.conversations = s.conversations.filter((c) => c.conversation_id !== id);
+    s.total = Math.max(0, s.total - 1);
+    const timer = setTimeout(() => void this.commitRemoval(id), UNDO_MS);
+    this.removals.set(id, { timer, conv });
+    if (wasSelected) {
+      const next = s.conversations[Math.min(at, s.conversations.length - 1)];
+      void this.select(next ? next.conversation_id : null);
+    }
+    this.toast({
+      title: this.tr("removed"),
+      body: conv.title || this.tr("fresh"),
+      ttl: UNDO_MS,
+      action: { label: this.tr("undo"), run: () => this.undoRemove(id, wasSelected) },
+    });
+    this.emit();
+  }
+
+  undoRemove(id: number, reselect = false): void {
+    const pending = this.removals.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.removals.delete(id);
+    const s = this.state;
+    if (!s.conversations.some((c) => c.conversation_id === id)) {
+      const sign = s.sort === "newest" ? -1 : 1;
+      s.conversations = [...s.conversations, pending.conv].sort((a, b) => sign * (a.updated_at - b.updated_at) || sign * (a.conversation_id - b.conversation_id));
+      s.total += 1;
+    }
+    if (reselect) void this.select(id);
+    this.emit();
+  }
+
+  private async commitRemoval(id: number): Promise<void> {
+    const pending = this.removals.get(id);
+    if (!pending) return;
+    this.removals.delete(id);
     try {
       await this.deps.api.remove(id);
     } catch (e) {
+      const s = this.state;
+      if (!s.conversations.some((c) => c.conversation_id === id)) {
+        s.conversations = [pending.conv, ...s.conversations];
+        s.total += 1;
+      }
       this.fail(e);
     }
+  }
+
+  flushRemovals(): void {
+    for (const [id, pending] of [...this.removals]) {
+      clearTimeout(pending.timer);
+      void this.commitRemoval(id);
+    }
+  }
+
+  pendingRemoval(id: number): boolean {
+    return this.removals.has(id);
   }
 
   dismissNotice(): void {
@@ -543,20 +662,22 @@ export class PanelController {
       this.emit();
       return;
     }
-    const added = files.map((f) => ({ key: this.nextKey++, name: f.name, size: f.size, view: null as AttachmentView | null, file: f }));
-    this.patch({ pending: [...this.ui.pending, ...added.map(({ key, name, size, view }) => ({ key, name, size, view }))] });
+    const added = files.map((f) => ({ key: this.nextKey++, name: f.name, size: f.size, view: null as AttachmentView | null, preview: previewOf(this.doc, f), file: f }));
+    this.patch({ pending: [...this.ui.pending, ...added.map(({ key, name, size, view, preview }) => ({ key, name, size, view, preview }))] });
     for (const p of added) {
       try {
         const view = await this.deps.api.upload(p.file);
         this.patch({ pending: this.ui.pending.map((x) => (x.key === p.key ? { ...x, view } : x)) });
       } catch (e) {
         this.state.notice = e instanceof ApiError && e.text ? e.text : { code: "storage", tr: t("tr", "uploadFailed"), en: t("en", "uploadFailed") };
+        revoke(this.doc, p.preview);
         this.patch({ pending: this.ui.pending.filter((x) => x.key !== p.key) });
       }
     }
   }
 
   unpick(key: number): void {
+    revoke(this.doc, this.ui.pending.find((p) => p.key === key)?.preview ?? null);
     this.patch({ pending: this.ui.pending.filter((p) => p.key !== key) });
   }
 
@@ -583,7 +704,35 @@ export class PanelController {
     if (s.selected === null) s.waitingFresh = true;
     this.say(message);
     s.notice = null;
-    this.patch({ draft: "", pending: [] });
+    if (this.sendingTimer) clearTimeout(this.sendingTimer);
+    this.sendingTimer = setTimeout(() => this.doneSending(), SENDING_MS);
+    this.patch({ draft: "", pending: [], sending: true });
+    return true;
+  }
+
+  private doneSending(announce = true): void {
+    if (this.sendingTimer) clearTimeout(this.sendingTimer);
+    this.sendingTimer = null;
+    if (!this.ui.sending) return;
+    this.ui = { ...this.ui, sending: false };
+    if (announce) this.emit();
+  }
+
+  reuse(text: string): void {
+    this.patch({ draft: text });
+    this.focusComposer();
+  }
+
+  setComposer = (el: HTMLTextAreaElement | null): void => {
+    this.composer = el;
+  };
+
+  focusComposer(): boolean {
+    const el = this.composer;
+    if (!el || !el.isConnected) return false;
+    el.focus();
+    const end = el.value.length;
+    el.setSelectionRange?.(end, end);
     return true;
   }
 
@@ -591,6 +740,30 @@ export class PanelController {
     const answering = this.state.chat.answering;
     if (!answering) return;
     this.say({ type: "stop", conversation_id: answering.conversation_id });
+  }
+}
+
+export function dayKey(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function previewOf(doc: Document, f: File): string | null {
+  const url = doc.defaultView?.URL;
+  if (!f.type.startsWith("image/") || typeof url?.createObjectURL !== "function") return null;
+  try {
+    return url.createObjectURL(f);
+  } catch {
+    return null;
+  }
+}
+
+function revoke(doc: Document, preview: string | null): void {
+  if (!preview) return;
+  try {
+    doc.defaultView?.URL.revokeObjectURL(preview);
+  } catch {
+    return;
   }
 }
 

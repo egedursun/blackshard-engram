@@ -273,6 +273,34 @@ fn shown_inline(kind: FileKind, mime: &str) -> bool {
     }
 }
 
+pub async fn attachment(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+    let session = match session_of(&app, &headers) {
+        Ok(s) => s,
+        Err(refused) => return refused,
+    };
+    let Ok(Some((name, mime, path))) = messages::attachment_file(&app.db(), session.world_id, id) else {
+        return failure(Code::UnknownFile);
+    };
+    let Ok(bytes) = std::fs::read(&path) else {
+        return failure(Code::UnknownFile);
+    };
+    let inline = shown_inline(FileKind::Image, &mime);
+    let mime = if inline { mime } else { "application/octet-stream".to_string() };
+    let disposition = format!("{}; filename*=UTF-8''{}", if inline { "inline" } else { "attachment" }, encoded(&name));
+    (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, mime),
+            (CONTENT_DISPOSITION, disposition),
+            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
+            (CACHE_CONTROL, "private".to_string()),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
 pub async fn file(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<String>) -> Response {
     let session = match session_of(&app, &headers) {
         Ok(s) => s,

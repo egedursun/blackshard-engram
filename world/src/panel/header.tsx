@@ -3,16 +3,17 @@ import { History, Settings2 } from "lucide-react";
 import { WorldMark } from "../ui/icons";
 import { LanguageSelect } from "../ui/language-select";
 import { HeaderButton } from "../ui/header-button";
+import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
 
 type Tone = "ok" | "warn" | "bad" | "idle";
 
 const DOT: Record<Tone, string> = {
-  ok: "bg-success shadow-[0_0_6px_color-mix(in_oklab,var(--success)_70%,transparent)]",
-  warn: "bg-warning",
-  bad: "bg-destructive",
-  idle: "bg-muted-foreground/60",
+  ok: "bg-success shadow-[0_0_0_3px_color-mix(in_oklab,var(--success)_18%,transparent)]",
+  warn: "bg-warning shadow-[0_0_0_3px_color-mix(in_oklab,var(--warning)_18%,transparent)]",
+  bad: "bg-destructive shadow-[0_0_0_3px_color-mix(in_oklab,var(--destructive)_18%,transparent)]",
+  idle: "bg-muted-foreground/60 animate-pulse motion-reduce:animate-none",
 };
 
 function Status() {
@@ -30,15 +31,16 @@ function Status() {
   const alive = connection?.alive ?? false;
   const hooks = connection?.hooks ?? "unknown";
   const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : !alive ? "bad" : hooks === "linked" ? "ok" : "warn";
-  const line = connection && socket === "open" ? `${connection.name} · ${alive ? (hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr("offline")}` : tr(socketKey);
+  const state = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr("offline")) : tr(socketKey);
   return (
-    <p data-status role="status" aria-live="polite" title={tr(socketKey)} className="flex min-w-0 items-center gap-1.5 text-[11.5px] leading-tight text-muted-foreground">
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
-      <span className="truncate" title={line}>
-        {line}
-      </span>
-      <span className="sr-only">{tr(socketKey)}</span>
-    </p>
+    <Tip content={connection ? tr("statusTip", { conn: connection.name, state: tr(socketKey) }) : tr(socketKey)} align="start" className="min-w-0 max-w-full">
+      <p data-status role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-[11.5px] leading-tight text-muted-foreground">
+        <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
+        <span className={cn("shrink-0 font-medium", tone === "ok" ? "text-foreground/85" : tone === "bad" ? "text-destructive" : tone === "warn" ? "text-warning" : "")}>{state}</span>
+        {connection && socket === "open" && <span className="min-w-0 truncate">· {connection.name}</span>}
+        <span className="sr-only">{tr(socketKey)}</span>
+      </p>
+    </Tip>
   );
 }
 
@@ -51,23 +53,24 @@ export function PanelHeader() {
   const activity = usePanel((p) => p.ui.activityOpen);
   const canSettings = phase === "open" || (local === true && phase !== "missing" && phase !== "checking");
   return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border/60 px-4">
-      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-background/60 ring-1 ring-inset ring-white/10">
+    <header className="relative flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-gradient-to-b from-foreground/[0.03] to-transparent px-4">
+      <span className="relative grid size-10 shrink-0 place-items-center rounded-2xl bg-background/60 shadow-[inset_0_1px_0_color-mix(in_oklab,var(--foreground)_8%,transparent)] ring-1 ring-inset ring-white/10">
         <WorldMark className="h-7 w-auto" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] leading-tight font-semibold tracking-[-0.01em] text-foreground">
+        <h1 className="truncate text-[15px] leading-tight font-semibold tracking-[-0.01em] text-foreground">
           Engram World{world && <span className="font-normal text-muted-foreground"> · {world}</span>}
-        </p>
-        <div className="mt-1">
+        </h1>
+        <div className="mt-1 flex min-w-0">
           <Status />
         </div>
       </div>
-      {phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={tr("activityHint")} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
-      {canSettings && (
-        <HeaderButton icon={Settings2} label={tr("settings")} onClick={() => c.openSettings()} data-action="settings" />
-      )}
-      <LanguageSelect compact onChange={(lang) => c.setLang(lang)} className="w-[128px] shrink-0" />
+      <div className="flex shrink-0 items-center gap-1.5">
+        {phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={tr("activityHint")} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
+        {canSettings && <HeaderButton icon={Settings2} label={tr("settings")} onClick={() => c.openSettings()} data-action="settings" />}
+        <LanguageSelect compact short onChange={(lang) => c.setLang(lang)} className="shrink-0" />
+      </div>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-brand-violet/30 to-transparent" />
     </header>
   );
 }

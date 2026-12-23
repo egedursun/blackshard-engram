@@ -311,6 +311,7 @@ pub struct Filter {
     pub source: Option<String>,
     pub status: Option<String>,
     pub forced: Option<bool>,
+    pub job: Option<String>,
     pub sort: Sort,
     pub offset: i64,
     pub limit: i64,
@@ -369,6 +370,7 @@ pub fn filter_of(q: &ActivityQuery, rules: &Rules) -> Result<Filter, Code> {
         source: one_of(&q.source, &SOURCES)?,
         status: one_of(&q.status, &STATUSES)?,
         forced: q.forced,
+        job: q.job.as_deref().map(str::trim).filter(|j| !j.is_empty()).map(str::to_string),
         sort,
         offset,
         limit: limit.min(rules.list_limit_max as i64),
@@ -458,6 +460,9 @@ fn conditions(world_id: i64, f: &Filter) -> (String, Vec<SqlValue>) {
     }
     if let Some(forced) = f.forced {
         add("a.forced = ?", vec![SqlValue::Integer(forced as i64)]);
+    }
+    if let Some(job) = &f.job {
+        add("a.job_id = ?", vec![SqlValue::Text(job.clone())]);
     }
     (sql, args)
 }

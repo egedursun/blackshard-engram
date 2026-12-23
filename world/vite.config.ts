@@ -15,6 +15,7 @@ export default defineConfig({
     },
   },
   preview: { port: 5390, strictPort: true },
+  worker: { format: "es" },
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 900,
