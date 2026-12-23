@@ -10,7 +10,7 @@ export const ARM_UPPER = DIM.upperArm;
 export const ARM_LOWER = DIM.forearm + PALM;
 export const LEG_UPPER = DIM.thigh;
 export const LEG_LOWER = DIM.shin;
-export const LOOK_LIMIT = { yaw: 1.1, up: 0.5, down: 0.55 };
+export const LOOK_LIMIT = { yaw: 1.1, up: 0.3, down: 0.55 };
 export const NECK_SHARE = 0.38;
 
 export type Side = "L" | "R";

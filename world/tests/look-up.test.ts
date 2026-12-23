@@ -19,3 +19,15 @@ describe("looking up while thinking", () => {
     }
   });
 });
+
+describe("looking up on the blocky head", () => {
+  test("keeps the whole upward tilt near 20° and lets the eyes look up", async () => {
+    const { gazeOf } = await import("../src/character/pose");
+    for (let t = 0; t <= 1.3; t += 0.05) {
+      const p = lookUpPose(t);
+      const tilt = -UPWARD.reduce((sum, n) => sum + p.joints[n][0], 0);
+      expect(tilt).toBeLessThan((22 * Math.PI) / 180);
+      expect(gazeOf(p)[1]).toBeGreaterThan(0.8);
+    }
+  });
+});

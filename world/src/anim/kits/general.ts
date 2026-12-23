@@ -127,7 +127,7 @@ const stretch: MoveDef = {
       const sway = Math.sin((lt / GENERAL.stretch.loop) * Math.PI * 2) * up;
       nudge(f.body, "spine", -0.12 * up, 0, 0.08 * sway);
       nudge(f.body, "chest", -0.1 * up, 0, 0.06 * sway);
-      nudge(f.body, "head", -0.35 * up);
+      nudge(f.body, "head", -0.22 * up);
       f.body.hips = [f.body.hips[0], f.body.hips[1] + 0.03 * up, f.body.hips[2]];
       for (const ft of Object.values(f.feet)) if (ft) ft.toe = 0.25 * up;
       for (const ft of Object.values(f.feet)) if (ft) ft.p = [ft.p[0], ft.p[1] + 0.03 * up, ft.p[2] - 0.02 * up];

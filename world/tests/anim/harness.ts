@@ -29,14 +29,14 @@ export const ROOT_JUMP = 0.11;
 export const REACH_TOL = 0.012;
 export const FACING_TOL = 0.2;
 export const LOOPS = 2;
-export const LIMITS = { pitch: (35 * Math.PI) / 180, yaw: (70 * Math.PI) / 180, elbow: (150 * Math.PI) / 180, knee: (155 * Math.PI) / 180, hyper: (3 * Math.PI) / 180 };
+export const LIMITS = { up: (20 * Math.PI) / 180, pitch: (35 * Math.PI) / 180, yaw: (70 * Math.PI) / 180, elbow: (150 * Math.PI) / 180, knee: (155 * Math.PI) / 180, hyper: (3 * Math.PI) / 180 };
 
 export function limitProblems(pose: { joints: Record<string, number[]> }): string[] {
   const j = pose.joints;
   const out: string[] = [];
   const pitch = j.neck[0] + j.head[0];
   const yaw = j.neck[1] + j.head[1];
-  if (Math.abs(pitch) > LIMITS.pitch) out.push(`head pitch ${((pitch * 180) / Math.PI).toFixed(0)}°`);
+  if (pitch > LIMITS.pitch || -pitch > LIMITS.up) out.push(`head pitch ${((pitch * 180) / Math.PI).toFixed(0)}°`);
   if (Math.abs(yaw) > LIMITS.yaw) out.push(`head yaw ${((yaw * 180) / Math.PI).toFixed(0)}°`);
   for (const s of ["L", "R"]) {
     const elbow = -j[`forearm.${s}`][0];

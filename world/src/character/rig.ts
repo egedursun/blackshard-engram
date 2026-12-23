@@ -128,11 +128,14 @@ export const BLOCK = {
   sole: { h: 0.018, y: -0.052 },
 };
 
+export const EYE = { w: 0.036, h: 0.05, x: 0.058, y: 0.006, pw: 0.02, ph: 0.028, brow: 0.05, shiftX: 0.006, shiftY: 0.009, browLift: 0.007 };
+
 export type Rig = {
   root: THREE.Group;
   joints: Record<JointName, THREE.Group>;
   materials: THREE.MeshStandardMaterial[];
   setOpacity(o: number): void;
+  setGaze?(g: [number, number]): void;
 };
 
 const boxes = new Map<string, THREE.BufferGeometry>();
@@ -201,6 +204,8 @@ export function buildRig(): Rig {
   block(j.neck, B.neck.w, B.neck.h, B.neck.w, skinShade, 0, B.neck.y, 0, "body.neck", 0.012);
 
   const H = B.head;
+  const pupils: THREE.Mesh[] = [];
+  const brows: THREE.Mesh[] = [];
   block(j.head, H.w, H.h, H.d, skin, 0, H.y, H.z, "body.head", 0.03);
   const front = H.z + H.d / 2;
   block(j.head, H.w + B.hair.over * 2, 0.075, H.d + B.hair.over * 2, hair, 0, H.y + H.h / 2 - 0.02, H.z, "body.hair.cap", 0.025);
@@ -208,9 +213,9 @@ export function buildRig(): Rig {
   block(j.head, H.w * 0.7, B.hair.fringe, 0.04, hair, -0.03, H.y + H.h / 2 - 0.05, front - 0.01, "body.hair.fringe", 0.012);
   for (const sx of [-1, 1]) {
     block(j.head, 0.03, 0.11, H.d * 0.55, hair, sx * (H.w / 2 + 0.006), H.y + 0.045, H.z - 0.03, "body.hair.side", 0.01);
-    block(j.head, 0.034, 0.042, 0.012, white, sx * 0.058, H.y + 0.005, front + 0.002, "body.eye.white", 0.006);
-    block(j.head, 0.02, 0.034, 0.012, eye, sx * 0.058 - sx * 0.004, H.y + 0.003, front + 0.006, "body.eye", 0.005);
-    block(j.head, 0.05, 0.012, 0.012, hair, sx * 0.058, H.y + 0.045, front + 0.004, "body.brow", 0.004);
+    block(j.head, EYE.w, EYE.h, 0.012, white, sx * EYE.x, H.y + EYE.y, front + 0.002, "body.eye.white", 0.006);
+    pupils.push(block(j.head, EYE.pw, EYE.ph, 0.012, eye, sx * EYE.x, H.y + EYE.y, front + 0.006, "body.eye", 0.005));
+    brows.push(block(j.head, 0.05, 0.012, 0.012, hair, sx * EYE.x, H.y + EYE.brow, front + 0.004, "body.brow", 0.004));
     block(j.head, 0.022, 0.05, 0.04, skinShade, sx * (H.w / 2 + 0.008), H.y - 0.005, H.z - 0.01, "body.ear", 0.008);
   }
   block(j.head, 0.026, 0.026, 0.02, skinShade, 0, H.y - 0.025, front + 0.006, "body.nose", 0.008);
@@ -246,10 +251,16 @@ export function buildRig(): Rig {
   });
 
   let current = 1;
+  const pupilBase = pupils.map((m) => m.position.clone());
+  const browBase = brows.map((m) => m.position.clone());
   return {
     root,
     joints,
     materials,
+    setGaze(g: [number, number]) {
+      pupils.forEach((m, i) => m.position.set(pupilBase[i].x + g[0] * EYE.shiftX, pupilBase[i].y + g[1] * EYE.shiftY, pupilBase[i].z));
+      brows.forEach((m, i) => m.position.set(browBase[i].x, browBase[i].y + Math.max(0, g[1]) * EYE.browLift, browBase[i].z));
+    },
     setOpacity(o: number) {
       if (o === current) return;
       current = o;
