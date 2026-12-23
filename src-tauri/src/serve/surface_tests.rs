@@ -1499,17 +1499,20 @@ mod integration {
 
         let turn = state.chat.begin(&session, &t.profile).unwrap();
         let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+        let running = Arc::new(tokio::sync::Notify::new());
         let slow = {
-            let (hub, data, session) = (hub.clone(), Arc::clone(&data), session.clone());
+            let (hub, data, session, running) = (hub.clone(), Arc::clone(&data), session.clone(), Arc::clone(&running));
             tokio::spawn(async move {
-                crate::tools::hook::around(&hub, None::<&tauri::AppHandle<tauri::test::MockRuntime>>, &data, &crate::agent::Caller::Chat(session), "task_create", &json!({}), &crate::tools::hook::Hooks::load(&data), async {
+                crate::tools::hook::around(&hub, None::<&tauri::AppHandle<tauri::test::MockRuntime>>, &data, &crate::agent::Caller::Chat(session), "task_create", &json!({}), &crate::tools::hook::Hooks::load(&data), async move {
+                    running.notify_one();
                     tokio::time::sleep(crate::tools::hook::settle_time() * 2).await;
                     rmcp::model::CallToolResult::success(vec![rmcp::model::ContentBlock::text("geç")])
                 })
                 .await
             })
         };
-        let second = until("the slow tool starts", || universe.called(TOOL_START).get(1).cloned()).await;
+        tokio::time::timeout(Duration::from_secs(30), running.notified()).await.expect("the slow tool was let run and is running");
+        let second = until("the slow tool's start was asked", || universe.called(TOOL_START).get(1).cloned()).await;
         let started = std::time::Instant::now();
         drop(turn);
         job.unwrap().finish("", crate::chat::engine::End::Completed, None).await;
@@ -3598,11 +3601,8 @@ mod integration {
             tokio::spawn(async move { hub.set_hook(&data, &id, true).await })
         };
         gate.reached().await;
-        let signing = {
-            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
-            tokio::spawn(async move { hub.login(&data, &id).await })
-        };
-        until("the browser sign-in has begun", || (card(&hub, &data, &id).state == crate::tools::State::Authorizing).then_some(())).await;
+        tokio::time::timeout(Duration::from_secs(30), hub.login(&data, &id)).await.expect("the sign-in starts in time").expect("the browser sign-in starts");
+        assert_eq!(card(&hub, &data, &id).state, crate::tools::State::Authorizing, "the browser sign-in has begun");
         gate.open();
         turning.await.unwrap().unwrap();
         assert!(hub.auth_for_test(&id).is_none() && hub.hook_link(&id).is_none(), "a link begun before the sign-in makes no token store and no link from the old credentials");
@@ -3610,7 +3610,6 @@ mod integration {
         hub.relink(&id);
         until("the relink has finished", || (!hub.relinking(&id)).then_some(())).await;
         assert!(hub.auth_for_test(&id).is_none() && hub.hook_link(&id).is_none(), "nothing relinks while the server is signing in");
-        let _ = tokio::time::timeout(Duration::from_secs(10), signing).await;
         hub.cancel(&id);
     }
 
@@ -3963,11 +3962,9 @@ mod integration {
         let data = t.data();
         let (hub, id, _, issuer) = signed_in(&t, &Universe::new()).await;
         sign_in_again(&hub, &data, &id, &issuer).await;
-        let signing = {
-            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
-            tokio::spawn(async move { hub.login(&data, &id).await })
-        };
-        until("the browser sign-in has begun", || (card(&hub, &data, &id).state == crate::tools::State::Authorizing).then_some(())).await;
+        let url = tokio::time::timeout(Duration::from_secs(30), hub.login(&data, &id)).await.expect("the sign-in starts in time").expect("the browser sign-in starts");
+        assert!(url.contains("/authorize"), "{url}");
+        assert_eq!(card(&hub, &data, &id).state, crate::tools::State::Authorizing, "the browser sign-in has begun");
         hub.set_hook(&data, &id, true).await.unwrap();
         assert!(matches!(hub.readiness(&id), crate::tools::links::Readiness::Down(crate::tools::links::Down::Server)), "a server that is signing in is down for hooks: {:?}", hub.readiness(&id));
         assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.server_down").as_str()), "and its card says so");
@@ -3978,7 +3975,6 @@ mod integration {
         assert!(started.elapsed() < Duration::from_secs(2), "a job never waits for a server that is signing in: {:?}", started.elapsed());
         drop(job);
         hub.cancel(&id);
-        let _ = tokio::time::timeout(Duration::from_secs(10), signing).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
