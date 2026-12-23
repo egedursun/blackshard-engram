@@ -102,11 +102,11 @@ function robotBay(s: Size): THREE.Group {
   for (let k = 0; k < n; k++) put(g, G.box(0.05, 0.002, 0.013), hazard, [-inW / 2 + (inW / n) * (k + 0.5), BAY_PLATE + 0.001, zb + band / 2], { rot: [0, 0.7, 0], name: "bay.hazard", shadow: false });
   const lift = put(g, G.cyl(BAY_PAD_R, BAY_PAD_R, 0.006, 32), M.shell(), [0, BAY_PLATE + 0.003, BAY_STAND_Z], { name: "bay.lift" });
   const seam = mat(TONE.seam, { rough: 0.5 });
-  put(lift, G.ring(0.352, 0.36, 32), seam, [0, 0.0045, 0], { rot: FLAT, name: "lift.seam", shadow: false });
-  put(lift, G.ring(0.112, 0.12, 16), seam, [0, 0.0045, 0], { rot: FLAT, name: "lift.seam", shadow: false });
+  put(lift, G.ring(0.352, 0.36, 32), seam, [0, 0.0045, 0], { rot: FLAT, name: "rug.lift.seam", shadow: false });
+  put(lift, G.ring(0.112, 0.12, 16), seam, [0, 0.0045, 0], { rot: FLAT, name: "rug.lift.seam", shadow: false });
   for (let k = 0; k < 4; k++) {
     const a = Math.PI / 4 + (k * Math.PI) / 2;
-    put(lift, G.box(0.008, 0.003, 0.232), seam, [Math.cos(a) * 0.236, 0.0035, Math.sin(a) * 0.236], { rot: [0, Math.PI / 2 - a, 0], name: "lift.seam", shadow: false });
+    put(lift, G.box(0.008, 0.003, 0.232), seam, [Math.cos(a) * 0.236, 0.0035, Math.sin(a) * 0.236], { rot: [0, Math.PI / 2 - a, 0], name: "rug.lift.seam", shadow: false });
   }
   put(lift, G.plane(0.075, 0.075), M.glow(TONE.accentSoft, 1.1), [0, 0.0046, 0], { rot: [-Math.PI / 2, 0, Math.PI / 4], name: "glow.core" });
   put(g, G.ring(BAY_PAD_R + 0.002, BAY_PAD_R + 0.044, 32), M.dark(), [0, BAY_PLATE + 0.0015, BAY_STAND_Z], { rot: FLAT, name: "bay.collar", shadow: false });
