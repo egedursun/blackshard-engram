@@ -1,0 +1,50 @@
+import type { Box } from "../house";
+import type { Flight } from "../fx/capsule";
+import { Actor } from "./actor";
+import { IN_PLACE } from "./ekb";
+import { move } from "./kits";
+import type { MoveDef, Spot } from "./kits/types";
+import { copyId, spot } from "./spots";
+
+export const IN_PLACE_SPOT = { x: 22.0, y: 16.66, heading: Math.PI / 4 };
+export const IN_PLACE_FRAME = 1.3;
+
+export const DEMO = {
+  pad: 0.55,
+  top: 2.1,
+  loops: 3,
+};
+
+export type Cast = { name: string; actor: Actor };
+
+export type Script = { cast: Cast[]; flights: Flight[]; focus: Box; top: number; length: number; label: string };
+
+export function itemFor(m: MoveDef, copy: number, item: string | null): string | null {
+  if (item) return item;
+  if (m.item === null || m.item === IN_PLACE) return null;
+  return copyId(m.item, copy);
+}
+
+export function focusOf(points: { x: number; y: number }[], box: Box | null, pad = DEMO.pad): Box {
+  let b: Box = box ? [...box] : [Infinity, Infinity, -Infinity, -Infinity];
+  for (const p of points) b = [Math.min(b[0], p.x), Math.min(b[1], p.y), Math.max(b[2], p.x), Math.max(b[3], p.y)];
+  return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+}
+
+export type AnimDemo = { id: string; copy?: number; item?: string | null; stop?: number | null; cut?: boolean; at?: string | null };
+
+export function animScript(d: AnimDemo): Script {
+  const m = move(d.id);
+  const itemId = itemFor(m, d.copy ?? 0, d.item ?? null);
+  const s: Spot | null = itemId ? spot(itemId) : null;
+  const anchor = s ?? (d.at ? spot(d.at) : null);
+  const start = s ? { x: s.stand.x, y: s.stand.y, heading: s.look } : anchor ? { x: anchor.stand.x, y: anchor.stand.y, heading: anchor.look } : IN_PLACE_SPOT;
+  const actor = new Actor({ start, robot: m.group === "robot" });
+  actor.push({ type: "animation_start", start: 0, animation: m.id, item: itemId ?? anchor?.id ?? null });
+  if (d.stop !== undefined && d.stop !== null) actor.push({ type: "animation_stop", at: d.stop, animation: m.id, cut: !!d.cut });
+  const extra = (m.stops ?? []).map((k) => spot(copyId(k.replace(/\.alt$/, ""), 0)));
+  const points = anchor ? [anchor.stand, anchor.pose, ...(anchor.alt ? [anchor.alt.stand, anchor.alt.pose] : []), ...extra.flatMap((e) => [e.stand, e.pose])] : [start];
+  const focus = anchor ? focusOf(points, anchor.box) : focusOf([start], null, IN_PLACE_FRAME);
+  const length = d.stop != null ? d.stop + m.exit + 0.5 : m.enter + m.loop * DEMO.loops + m.exit;
+  return { cast: [{ name: "agent", actor }], flights: [], focus, top: DEMO.top, length, label: m.id };
+}

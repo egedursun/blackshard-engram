@@ -1,0 +1,106 @@
+import * as THREE from "three";
+import type { Actor, ActorFrame, ItemFx } from "./anim/actor";
+import type { Live } from "./anim/kits/types";
+import { applyPose } from "./character/pose";
+import { buildRig, type Rig } from "./character/rig";
+import { buildRobotRig, type RobotRig } from "./character/robot";
+import { capsuleLayer, type Flight } from "./fx/capsule";
+import { heldLayer, type HeldLayer } from "./fx/held";
+import { buildLive, emptyFx } from "./fx/live";
+import { markLayer, type MarkLayer } from "./fx/marks";
+import { itemPlacements } from "./items/catalog";
+import type { Placement } from "./items/spec";
+
+export const LIVE_LINGER = 1.5;
+
+type Body = { name: string; actor: Actor; rig: Rig | RobotRig; held: HeldLayer; marks: MarkLayer; last: ActorFrame | null };
+
+export type Hider = { setHidden(owner: string, hidden: boolean): void };
+
+export type World = {
+  group: THREE.Group;
+  bodies: Map<string, Body>;
+  lives: Map<string, Live>;
+  add(name: string, actor: Actor): Body;
+  flights: Flight[];
+  update(t: number): Map<string, ActorFrame>;
+};
+
+export function buildWorld(hider: Hider | null): World {
+  const group = new THREE.Group();
+  group.name = "world.live";
+  const bodies = new Map<string, Body>();
+  const lives = new Map<string, Live>();
+  const lastUsed = new Map<string, number>();
+  let placements: Map<string, Placement> | null = null;
+  const capsules = capsuleLayer();
+  group.add(capsules.group);
+  const flights: Flight[] = [];
+
+  const liveOf = (id: string): Live => {
+    let l = lives.get(id);
+    if (!l) {
+      if (!placements) placements = new Map(itemPlacements().map((p) => [p.id, p]));
+      const p = placements.get(id);
+      if (!p) throw new Error(`no placement ${id}`);
+      l = buildLive(p);
+      lives.set(id, l);
+      group.add(l.root);
+      for (const o of l.owners) hider?.setHidden(o, true);
+    }
+    return l;
+  };
+
+  return {
+    group,
+    bodies,
+    lives,
+    flights,
+    add(name, actor) {
+      const rig = actor.robot ? buildRobotRig() : buildRig();
+      const held = heldLayer();
+      const marks = markLayer();
+      group.add(rig.root, held.group, marks.group);
+      const b: Body = { name, actor, rig, held, marks, last: null };
+      bodies.set(name, b);
+      return b;
+    },
+    update(t) {
+      const out = new Map<string, ActorFrame>();
+      const fx = new Map<string, ItemFx>();
+      for (const b of bodies.values()) {
+        const af = b.actor.at(t);
+        b.last = af;
+        out.set(b.name, af);
+        b.rig.root.position.set(af.x, af.rootY, af.y);
+        b.rig.root.rotation.y = af.heading;
+        applyPose(b.rig, af.pose);
+        b.rig.setOpacity(af.opacity);
+        if ("setEyes" in b.rig) b.rig.setEyes(af.eyes);
+        b.held.update(af);
+        b.marks.update(af, t);
+        for (const i of af.items) {
+          const prev = fx.get(i.id);
+          if (!prev || (i.actor && !prev.actor)) fx.set(i.id, i);
+        }
+      }
+      for (const [id, s] of fx) {
+        liveOf(id).update(s);
+        lastUsed.set(id, t);
+      }
+      for (const [id, l] of lives) {
+        if (fx.has(id)) continue;
+        l.update(emptyFx(t));
+        const since = t - (lastUsed.get(id) ?? t);
+        if (since > LIVE_LINGER || since < 0) {
+          group.remove(l.root);
+          for (const o of l.owners) hider?.setHidden(o, false);
+          lives.delete(id);
+          lastUsed.delete(id);
+        }
+      }
+      capsules.update(flights, out, t);
+      return out;
+    },
+  };
+}

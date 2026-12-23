@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "./kit";
-import { toWorld } from "./place";
+import { toLocal, toWorld } from "./place";
 import type { Extra, Placement } from "./spec";
 
 export const DESK_HEIGHT = 0.74;
@@ -9,6 +9,11 @@ export const BAR_SEAT_HEIGHT = 0.68;
 export const CHAIR_DEPTH = 0.5;
 export const OFFICE_REACH = 0.31;
 export const TUCK = 0.06;
+export const STAND_CLEAR = 0.32;
+export const OFFICE_BACK = 0.305;
+export const DINING_BACK = 0.22;
+export const STOOL_REACH = 0.19;
+export const ASIDE = 0.55;
 
 export function officeChair(tone: string = C.cushion): THREE.Group {
   const g = new THREE.Group();
@@ -69,6 +74,22 @@ export function seatExtra(p: Placement, key: string, lx: number, lz: number, fac
   return { key, x, z, yaw: p.yaw + faceLocalYaw, build };
 }
 
+export function standGap(p: Placement, side: 1 | -1 = 1): number {
+  const h = p.item;
+  if (!h) return Infinity;
+  const spots = [h.stand, ...(h.alt ? [h.alt.stand] : [])];
+  let best = Infinity;
+  for (const q of spots) {
+    const [, lz] = toLocal(p, q[0], q[1]);
+    if (lz * side > 0) best = Math.min(best, lz * side - p.d / 2);
+  }
+  return best;
+}
+
+export function clearOffset(p: Placement, offset: number, back: number, side: 1 | -1 = 1): number {
+  return Math.min(offset, standGap(p, side) - STAND_CLEAR - back);
+}
+
 export function tuckedZ(p: Placement, seatHalfDepth = CHAIR_DEPTH / 2): number {
-  return p.d / 2 + seatHalfDepth - TUCK;
+  return p.d / 2 + clearOffset(p, seatHalfDepth - TUCK, OFFICE_BACK);
 }

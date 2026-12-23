@@ -11,7 +11,31 @@ export type ViewOptions = {
   reducedMotion: boolean;
   hud: boolean;
   actor: { x: number; y: number } | null;
+  demo: Demo | null;
 };
+
+export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number };
+
+export function parseDemo(q: URLSearchParams): Demo | null {
+  const anim = q.get("anim");
+  const scene = q.get("scene");
+  if (!anim && !scene) return null;
+  const n = (key: string): number | null => {
+    const raw = q.get(key);
+    const v = raw === null || raw.trim() === "" ? NaN : Number(raw);
+    return Number.isFinite(v) ? v : null;
+  };
+  return {
+    anim,
+    scene,
+    copy: Math.max(0, Math.round(n("copy") ?? 0)),
+    item: q.get("item"),
+    stop: n("stop"),
+    cut: q.get("cut") === "1",
+    at: q.get("at"),
+    bay: Math.max(1, Math.round(n("bay") ?? 1)),
+  };
+}
 
 export function parseActor(raw: string | null): { x: number; y: number } | null {
   const m = raw ? /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(raw) : null;
@@ -37,5 +61,6 @@ export function parseView(search: string, prefersReduced: boolean): ViewOptions 
     reducedMotion: motion === "reduce" ? true : motion === "full" ? false : prefersReduced,
     hud: q.get("hud") !== "0",
     actor: parseActor(q.get("actor")),
+    demo: parseDemo(q),
   };
 }

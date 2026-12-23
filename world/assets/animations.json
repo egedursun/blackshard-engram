@@ -1,818 +1,120 @@
 {
   "version": 1,
   "animations": [
-    {
-      "id": "idle",
-      "group": "general",
-      "item": null,
-      "loop": 4.8,
-      "held": null
-    },
-    {
-      "id": "walk",
-      "group": "general",
-      "item": null,
-      "loop": 0.72,
-      "held": null
-    },
-    {
-      "id": "artifact_create.typewriter",
-      "group": "tool",
-      "item": "typewriter",
-      "turn": 3.4,
-      "enter": 1.5,
-      "exit": 0.8,
-      "held": null,
-      "beats": [
-        { "id": "look_up", "at": 0.0 },
-        { "id": "idea", "at": 1.3 },
-        { "id": "type_fast", "at": 1.5 },
-        { "id": "carriage_return", "at": 3.15 }
-      ]
-    },
-    {
-      "id": "stretch",
-      "group": "general",
-      "item": null,
-      "loop": 3.2,
-      "held": null
-    },
-    {
-      "id": "think",
-      "group": "general",
-      "item": null,
-      "loop": 3.6,
-      "held": null
-    },
-    {
-      "id": "talk",
-      "group": "general",
-      "item": null,
-      "loop": 2.8,
-      "held": null
-    },
-    {
-      "id": "queue",
-      "group": "general",
-      "item": null,
-      "loop": 2.4,
-      "held": null
-    },
-    {
-      "id": "approval",
-      "group": "general",
-      "item": null,
-      "loop": 2.6,
-      "held": null
-    },
-    {
-      "id": "error",
-      "group": "general",
-      "item": null,
-      "loop": 1.6,
-      "held": null
-    },
-    {
-      "id": "denied",
-      "group": "general",
-      "item": null,
-      "loop": 1.4,
-      "held": null
-    },
-    {
-      "id": "stopped",
-      "group": "general",
-      "item": null,
-      "loop": 2.0,
-      "held": null
-    },
-    {
-      "id": "ListIndexTool",
-      "group": "tool",
-      "item": "orb_cabinet",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "IndexMappingTool",
-      "group": "tool",
-      "item": "orb_cabinet",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "SearchIndexTool",
-      "group": "tool",
-      "item": "orb_cabinet",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "MsearchTool",
-      "group": "tool",
-      "item": "orb_cabinet",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "CountTool",
-      "group": "tool",
-      "item": "orb_cabinet",
-      "turn": 2.2,
-      "held": null
-    },
-    {
-      "id": "life_save",
-      "group": "tool",
-      "item": "orb_bench",
-      "turn": 2.3,
-      "held": null
-    },
-    {
-      "id": "life_update",
-      "group": "tool",
-      "item": "orb_bench",
-      "turn": 2.2,
-      "held": null
-    },
-    {
-      "id": "life_forget",
-      "group": "tool",
-      "item": "orb_bench",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "find_people",
-      "group": "tool",
-      "item": "hologram",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "read_person",
-      "group": "tool",
-      "item": "hologram",
-      "turn": 2.4,
-      "held": null
-    },
-    {
-      "id": "speaker_set",
-      "group": "tool",
-      "item": "hologram",
-      "turn": 3.7,
-      "held": null
-    },
-    {
-      "id": "person_update",
-      "group": "tool",
-      "item": "hologram",
-      "turn": 2.5,
-      "held": null
-    },
-    {
-      "id": "see_own_face",
-      "group": "tool",
-      "item": "scan_cabin",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "see_own_body",
-      "group": "tool",
-      "item": "scan_cabin",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "search_photos",
-      "group": "tool",
-      "item": "light_table",
-      "turn": 2.3,
-      "held": null
-    },
-    {
-      "id": "list_photos",
-      "group": "tool",
-      "item": "light_table",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "view_photos",
-      "group": "tool",
-      "item": "light_table",
-      "turn": 2.7,
-      "held": null
-    },
-    {
-      "id": "image_search",
-      "group": "tool",
-      "item": "magnet_board",
-      "turn": 3.7,
-      "held": null
-    },
-    {
-      "id": "image_list",
-      "group": "tool",
-      "item": "magnet_board",
-      "turn": 3.7,
-      "held": null
-    },
-    {
-      "id": "image_view",
-      "group": "tool",
-      "item": "magnet_board",
-      "turn": 2.5,
-      "held": null
-    },
-    {
-      "id": "received_search",
-      "group": "tool",
-      "item": "mail_tube",
-      "turn": 3.7,
-      "held": null
-    },
-    {
-      "id": "received_list",
-      "group": "tool",
-      "item": "mail_tube",
-      "turn": 3.8,
-      "held": null
-    },
-    {
-      "id": "received_read",
-      "group": "tool",
-      "item": "mail_tube",
-      "turn": 3.5,
-      "held": null
-    },
-    {
-      "id": "file_send",
-      "group": "tool",
-      "item": "mail_tube",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "doc_outline",
-      "group": "tool",
-      "item": "microfilm",
-      "turn": 3.0,
-      "held": null
-    },
-    {
-      "id": "doc_search",
-      "group": "tool",
-      "item": "microfilm",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "doc_read",
-      "group": "tool",
-      "item": "microfilm",
-      "turn": 3.5,
-      "held": null
-    },
-    {
-      "id": "listen_audio",
-      "group": "tool",
-      "item": "editing_desk",
-      "turn": 3.2,
-      "held": null
-    },
-    {
-      "id": "describe_video",
-      "group": "tool",
-      "item": "editing_desk",
-      "turn": 3.5,
-      "held": null
-    },
-    {
-      "id": "describe_audio",
-      "group": "tool",
-      "item": "editing_desk",
-      "turn": 2.4,
-      "held": null
-    },
-    {
-      "id": "search_video",
-      "group": "tool",
-      "item": "editing_desk",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "search_audio",
-      "group": "tool",
-      "item": "editing_desk",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "dna_overview",
-      "group": "tool",
-      "item": "dna_helix",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "dna_traits",
-      "group": "tool",
-      "item": "dna_helix",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "dna_health_risks",
-      "group": "tool",
-      "item": "dna_helix",
-      "turn": 3.5,
-      "held": null
-    },
-    {
-      "id": "dna_clinvar",
-      "group": "tool",
-      "item": "dna_helix",
-      "turn": 2.9,
-      "held": null
-    },
-    {
-      "id": "dna_drug_response",
-      "group": "tool",
-      "item": "dna_helix",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "dna_lookup",
-      "group": "tool",
-      "item": "dna_helix",
-      "turn": 3.2,
-      "held": null
-    },
-    {
-      "id": "draw",
-      "group": "tool",
-      "item": "drawing_table",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "drawing_search",
-      "group": "tool",
-      "item": "drawing_table",
-      "turn": 3.4,
-      "held": null
-    },
-    {
-      "id": "drawing_list",
-      "group": "tool",
-      "item": "drawing_table",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "drawing_view",
-      "group": "tool",
-      "item": "drawing_table",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "compose",
-      "group": "tool",
-      "item": "synthesizer",
-      "turn": 2.5,
-      "held": null
-    },
-    {
-      "id": "song_search",
-      "group": "tool",
-      "item": "synthesizer",
-      "turn": 2.5,
-      "held": null
-    },
-    {
-      "id": "song_list",
-      "group": "tool",
-      "item": "synthesizer",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "song_open",
-      "group": "tool",
-      "item": "synthesizer",
-      "turn": 3.5,
-      "held": null
-    },
-    {
-      "id": "task_create",
-      "group": "tool",
-      "item": "kanban",
-      "turn": 2.7,
-      "held": null
-    },
-    {
-      "id": "task_update",
-      "group": "tool",
-      "item": "kanban",
-      "turn": 2.7,
-      "held": null
-    },
-    {
-      "id": "task_list",
-      "group": "tool",
-      "item": "kanban",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "trigger_create",
-      "group": "tool",
-      "item": "switch_panel",
-      "turn": 2.3,
-      "held": null
-    },
-    {
-      "id": "trigger_update",
-      "group": "tool",
-      "item": "switch_panel",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "trigger_list",
-      "group": "tool",
-      "item": "switch_panel",
-      "turn": 2.3,
-      "held": null
-    },
-    {
-      "id": "trigger_history",
-      "group": "tool",
-      "item": "switch_panel",
-      "turn": 3.0,
-      "held": null
-    },
-    {
-      "id": "trigger_delete",
-      "group": "tool",
-      "item": "switch_panel",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "agent_run",
-      "group": "tool",
-      "item": "robot_station",
-      "turn": 2.5,
-      "held": null
-    },
-    {
-      "id": "shell_run",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 3.0,
-      "held": null
-    },
-    {
-      "id": "shell_output",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 3.8,
-      "held": null
-    },
-    {
-      "id": "shell_stop",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "file_view",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 3.4,
-      "held": null
-    },
-    {
-      "id": "file_create",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "file_str_replace",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "file_insert",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 2.9,
-      "held": null
-    },
-    {
-      "id": "file_move",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 2.7,
-      "held": null
-    },
-    {
-      "id": "file_delete",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "file_open",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 3.2,
-      "held": null
-    },
-    {
-      "id": "computer",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 2.3,
-      "held": null
-    },
-    {
-      "id": "web_search",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "web_fetch",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 2.9,
-      "held": null
-    },
-    {
-      "id": "engram_search",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 2.2,
-      "held": null
-    },
-    {
-      "id": "engram_inspect",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 2.7,
-      "held": null
-    },
-    {
-      "id": "engram_card",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.5,
-      "held": null
-    },
-    {
-      "id": "engram_contact",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.8,
-      "held": null
-    },
-    {
-      "id": "engram_save",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.7,
-      "held": null
-    },
-    {
-      "id": "engram_list",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.2,
-      "held": null
-    },
-    {
-      "id": "engram_delete",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "engram_block",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.8,
-      "held": null
-    },
-    {
-      "id": "engram_offer_make",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "engram_offer_deliver",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "engram_offer_accept",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "engram_offer_decline",
-      "group": "tool",
-      "item": "obsidian_table",
-      "turn": 3.2,
-      "held": null
-    },
-    {
-      "id": "artifact_create.whiteboard",
-      "group": "tool",
-      "item": "whiteboard",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "artifact_view.typewriter",
-      "group": "tool",
-      "item": "typewriter",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "artifact_view.whiteboard",
-      "group": "tool",
-      "item": "whiteboard",
-      "turn": 3.1,
-      "held": null
-    },
-    {
-      "id": "artifact_str_replace.typewriter",
-      "group": "tool",
-      "item": "typewriter",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "artifact_str_replace.whiteboard",
-      "group": "tool",
-      "item": "whiteboard",
-      "turn": 2.3,
-      "held": null
-    },
-    {
-      "id": "artifact_insert.typewriter",
-      "group": "tool",
-      "item": "typewriter",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "artifact_insert.whiteboard",
-      "group": "tool",
-      "item": "whiteboard",
-      "turn": 3.0,
-      "held": null
-    },
-    {
-      "id": "artifact_list.typewriter",
-      "group": "tool",
-      "item": "typewriter",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "artifact_list.whiteboard",
-      "group": "tool",
-      "item": "whiteboard",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "artifact_export.typewriter",
-      "group": "tool",
-      "item": "typewriter",
-      "turn": 2.3,
-      "held": null
-    },
-    {
-      "id": "artifact_export.whiteboard",
-      "group": "tool",
-      "item": "whiteboard",
-      "turn": 2.9,
-      "held": null
-    },
-    {
-      "id": "ask_user",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 2.9,
-      "held": "phone"
-    },
-    {
-      "id": "stay_silent",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 2.5,
-      "held": "phone"
-    },
-    {
-      "id": "reach_out",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 3.5,
-      "held": "phone"
-    },
-    {
-      "id": "reach_out_list",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 3.5,
-      "held": "phone"
-    },
-    {
-      "id": "proactive_update",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 3.8,
-      "held": "phone"
-    },
-    {
-      "id": "agent_wait",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 3.6,
-      "held": null
-    },
-    {
-      "id": "agent_stop",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 2.8,
-      "held": null
-    },
-    {
-      "id": "agent_message",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "agent_list",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 2.6,
-      "held": null
-    },
-    {
-      "id": "agent_status",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 2.4,
-      "held": null
-    },
-    {
-      "id": "parent_message",
-      "group": "tool",
-      "item": "in_place",
-      "turn": 2.7,
-      "held": null
-    },
-    {
-      "id": "external_mcp",
-      "group": "tool",
-      "item": "plasma_core",
-      "turn": 3.3,
-      "held": null
-    },
-    {
-      "id": "codex",
-      "group": "tool",
-      "item": "hacker_station",
-      "turn": 2.5,
-      "held": null
-    }
+    {"id": "idle", "group": "general", "item": null, "loop": 4.8, "exit": 0.3, "held": null},
+    {"id": "walk", "group": "general", "item": null, "enter": 0.6, "loop": 0.72, "exit": 0.6, "held": null},
+    {"id": "artifact_create.typewriter", "group": "tool", "item": "typewriter", "turn": 3.4, "enter": 1.5, "exit": 0.8, "held": null, "beats": [{"id": "look_up", "at": 0},{"id": "idea", "at": 1.3},{"id": "type_fast", "at": 1.5},{"id": "carriage_return", "at": 3.15}]},
+    {"id": "stretch", "group": "general", "item": null, "enter": 0.8, "loop": 3.2, "exit": 1, "held": null},
+    {"id": "think", "group": "general", "item": null, "enter": 0.6, "loop": 3.6, "exit": 0.6, "held": null},
+    {"id": "talk", "group": "general", "item": null, "enter": 0.6, "loop": 2.8, "exit": 0.6, "held": null},
+    {"id": "queue", "group": "general", "item": null, "enter": 0.4, "loop": 2.4, "exit": 0.4, "held": null},
+    {"id": "approval", "group": "general", "item": null, "enter": 0.8, "loop": 2.6, "exit": 0.8, "held": null},
+    {"id": "error", "group": "general", "item": null, "enter": 0.8, "loop": 1.6, "exit": 0.9, "held": null},
+    {"id": "denied", "group": "general", "item": null, "enter": 0.2, "loop": 1.4, "exit": 0.4, "held": null},
+    {"id": "stopped", "group": "general", "item": null, "enter": 0.5, "loop": 2, "exit": 0.4, "held": null},
+    {"id": "ListIndexTool", "group": "tool", "item": "orb_cabinet", "turn": 2.6, "held": null},
+    {"id": "IndexMappingTool", "group": "tool", "item": "orb_cabinet", "turn": 3.3, "held": null},
+    {"id": "SearchIndexTool", "group": "tool", "item": "orb_cabinet", "turn": 2.8, "held": null},
+    {"id": "MsearchTool", "group": "tool", "item": "orb_cabinet", "turn": 3.6, "held": null},
+    {"id": "CountTool", "group": "tool", "item": "orb_cabinet", "turn": 2.2, "held": null},
+    {"id": "life_save", "group": "tool", "item": "orb_bench", "turn": 2.3, "held": null},
+    {"id": "life_update", "group": "tool", "item": "orb_bench", "turn": 2.2, "held": null},
+    {"id": "life_forget", "group": "tool", "item": "orb_bench", "turn": 2.6, "held": null},
+    {"id": "find_people", "group": "tool", "item": "hologram", "turn": 3.3, "held": null},
+    {"id": "read_person", "group": "tool", "item": "hologram", "turn": 2.4, "held": null},
+    {"id": "speaker_set", "group": "tool", "item": "hologram", "turn": 3.7, "held": null},
+    {"id": "person_update", "group": "tool", "item": "hologram", "turn": 2.5, "held": null},
+    {"id": "see_own_face", "group": "tool", "item": "scan_cabin", "turn": 3.1, "held": null},
+    {"id": "see_own_body", "group": "tool", "item": "scan_cabin", "turn": 3.1, "held": null},
+    {"id": "search_photos", "group": "tool", "item": "light_table", "turn": 2.3, "held": null},
+    {"id": "list_photos", "group": "tool", "item": "light_table", "turn": 3.6, "held": null},
+    {"id": "view_photos", "group": "tool", "item": "light_table", "turn": 2.7, "held": null},
+    {"id": "image_search", "group": "tool", "item": "magnet_board", "turn": 3.7, "held": null},
+    {"id": "image_list", "group": "tool", "item": "magnet_board", "turn": 3.7, "held": null},
+    {"id": "image_view", "group": "tool", "item": "magnet_board", "turn": 2.5, "held": null},
+    {"id": "received_search", "group": "tool", "item": "mail_tube", "turn": 3.7, "held": null},
+    {"id": "received_list", "group": "tool", "item": "mail_tube", "turn": 3.8, "held": null},
+    {"id": "received_read", "group": "tool", "item": "mail_tube", "turn": 3.5, "held": null},
+    {"id": "file_send", "group": "tool", "item": "mail_tube", "turn": 3.1, "held": null},
+    {"id": "doc_outline", "group": "tool", "item": "microfilm", "turn": 3, "held": null},
+    {"id": "doc_search", "group": "tool", "item": "microfilm", "turn": 2.8, "held": null},
+    {"id": "doc_read", "group": "tool", "item": "microfilm", "turn": 3.5, "held": null},
+    {"id": "listen_audio", "group": "tool", "item": "editing_desk", "turn": 3.2, "held": null},
+    {"id": "describe_video", "group": "tool", "item": "editing_desk", "turn": 3.5, "held": null},
+    {"id": "describe_audio", "group": "tool", "item": "editing_desk", "turn": 2.4, "held": null},
+    {"id": "search_video", "group": "tool", "item": "editing_desk", "turn": 3.1, "held": null},
+    {"id": "search_audio", "group": "tool", "item": "editing_desk", "turn": 3.1, "held": null},
+    {"id": "dna_overview", "group": "tool", "item": "dna_helix", "turn": 3.6, "held": null},
+    {"id": "dna_traits", "group": "tool", "item": "dna_helix", "turn": 3.3, "held": null},
+    {"id": "dna_health_risks", "group": "tool", "item": "dna_helix", "turn": 3.5, "held": null},
+    {"id": "dna_clinvar", "group": "tool", "item": "dna_helix", "turn": 2.9, "held": null},
+    {"id": "dna_drug_response", "group": "tool", "item": "dna_helix", "turn": 2.8, "held": null},
+    {"id": "dna_lookup", "group": "tool", "item": "dna_helix", "turn": 3.2, "held": null},
+    {"id": "draw", "group": "tool", "item": "drawing_table", "turn": 3.6, "held": null},
+    {"id": "drawing_search", "group": "tool", "item": "drawing_table", "turn": 3.4, "held": null},
+    {"id": "drawing_list", "group": "tool", "item": "drawing_table", "turn": 2.6, "held": null},
+    {"id": "drawing_view", "group": "tool", "item": "drawing_table", "turn": 3.3, "held": null},
+    {"id": "compose", "group": "tool", "item": "synthesizer", "turn": 2.5, "held": null},
+    {"id": "song_search", "group": "tool", "item": "synthesizer", "turn": 2.5, "held": null},
+    {"id": "song_list", "group": "tool", "item": "synthesizer", "turn": 2.6, "held": null},
+    {"id": "song_open", "group": "tool", "item": "synthesizer", "turn": 3.5, "held": null},
+    {"id": "artifact_create.whiteboard", "group": "tool", "item": "whiteboard", "turn": 2.8, "held": null},
+    {"id": "artifact_view.typewriter", "group": "tool", "item": "typewriter", "turn": 2.6, "held": null},
+    {"id": "artifact_view.whiteboard", "group": "tool", "item": "whiteboard", "turn": 3.1, "held": null},
+    {"id": "artifact_str_replace.typewriter", "group": "tool", "item": "typewriter", "turn": 3.6, "held": null},
+    {"id": "artifact_str_replace.whiteboard", "group": "tool", "item": "whiteboard", "turn": 2.3, "held": null},
+    {"id": "artifact_insert.typewriter", "group": "tool", "item": "typewriter", "turn": 3.3, "held": null},
+    {"id": "artifact_insert.whiteboard", "group": "tool", "item": "whiteboard", "turn": 3, "held": null},
+    {"id": "artifact_list.typewriter", "group": "tool", "item": "typewriter", "turn": 2.8, "held": null},
+    {"id": "artifact_list.whiteboard", "group": "tool", "item": "whiteboard", "turn": 2.6, "held": null},
+    {"id": "artifact_export.typewriter", "group": "tool", "item": "typewriter", "turn": 2.3, "held": null},
+    {"id": "artifact_export.whiteboard", "group": "tool", "item": "whiteboard", "turn": 2.9, "held": null},
+    {"id": "ask_user", "group": "tool", "item": "in_place", "turn": 2.9, "held": "phone"},
+    {"id": "stay_silent", "group": "tool", "item": "in_place", "turn": 2.5, "held": "phone"},
+    {"id": "reach_out", "group": "tool", "item": "in_place", "turn": 3.5, "held": "phone"},
+    {"id": "reach_out_list", "group": "tool", "item": "in_place", "turn": 3.5, "held": "phone"},
+    {"id": "proactive_update", "group": "tool", "item": "in_place", "turn": 3.8, "held": "phone"},
+    {"id": "task_create", "group": "tool", "item": "kanban", "turn": 2.7, "held": null},
+    {"id": "task_update", "group": "tool", "item": "kanban", "turn": 2.7, "held": null},
+    {"id": "task_list", "group": "tool", "item": "kanban", "turn": 3.3, "held": null},
+    {"id": "trigger_create", "group": "tool", "item": "switch_panel", "turn": 2.3, "held": null},
+    {"id": "trigger_update", "group": "tool", "item": "switch_panel", "turn": 3.6, "held": null},
+    {"id": "trigger_list", "group": "tool", "item": "switch_panel", "turn": 2.3, "held": null},
+    {"id": "trigger_history", "group": "tool", "item": "switch_panel", "turn": 3, "held": null},
+    {"id": "trigger_delete", "group": "tool", "item": "switch_panel", "turn": 2.6, "held": null},
+    {"id": "agent_run", "group": "tool", "item": "robot_station", "turn": 2.5, "held": null},
+    {"id": "agent_wait", "group": "tool", "item": "in_place", "turn": 3.6, "held": null},
+    {"id": "agent_stop", "group": "tool", "item": "in_place", "turn": 2.8, "held": null},
+    {"id": "parent_message", "group": "tool", "item": "in_place", "turn": 2.7, "held": null},
+    {"id": "agent_message", "group": "tool", "item": "in_place", "turn": 2.6, "held": null},
+    {"id": "agent_list", "group": "tool", "item": "in_place", "turn": 2.6, "held": null},
+    {"id": "agent_status", "group": "tool", "item": "in_place", "turn": 2.4, "held": null},
+    {"id": "shell_run", "group": "tool", "item": "hacker_station", "turn": 3, "enter": 2.6, "exit": 2.6, "held": null},
+    {"id": "shell_output", "group": "tool", "item": "hacker_station", "turn": 3.8, "held": null},
+    {"id": "shell_stop", "group": "tool", "item": "hacker_station", "turn": 3.1, "held": null},
+    {"id": "file_view", "group": "tool", "item": "hacker_station", "turn": 3.4, "held": null},
+    {"id": "file_create", "group": "tool", "item": "hacker_station", "turn": 2.6, "held": null},
+    {"id": "file_str_replace", "group": "tool", "item": "hacker_station", "turn": 2.8, "held": null},
+    {"id": "file_insert", "group": "tool", "item": "hacker_station", "turn": 2.9, "held": null},
+    {"id": "file_move", "group": "tool", "item": "hacker_station", "turn": 2.7, "held": null},
+    {"id": "file_delete", "group": "tool", "item": "hacker_station", "turn": 3.1, "held": null},
+    {"id": "file_open", "group": "tool", "item": "hacker_station", "turn": 3.2, "held": null},
+    {"id": "computer", "group": "tool", "item": "hacker_station", "turn": 2.3, "held": null},
+    {"id": "web_search", "group": "tool", "item": "hacker_station", "turn": 3.6, "held": null},
+    {"id": "web_fetch", "group": "tool", "item": "hacker_station", "turn": 2.9, "held": null},
+    {"id": "engram_search", "group": "tool", "item": "obsidian_table", "turn": 2.2, "held": null},
+    {"id": "engram_inspect", "group": "tool", "item": "obsidian_table", "turn": 2.7, "held": null},
+    {"id": "engram_card", "group": "tool", "item": "obsidian_table", "turn": 3.5, "held": null},
+    {"id": "engram_contact", "group": "tool", "item": "obsidian_table", "turn": 3.8, "held": null},
+    {"id": "engram_save", "group": "tool", "item": "obsidian_table", "turn": 3.7, "held": null},
+    {"id": "engram_list", "group": "tool", "item": "obsidian_table", "turn": 3.2, "held": null},
+    {"id": "engram_delete", "group": "tool", "item": "obsidian_table", "turn": 2.8, "held": null},
+    {"id": "engram_block", "group": "tool", "item": "obsidian_table", "turn": 3.8, "held": null},
+    {"id": "engram_offer_make", "group": "tool", "item": "obsidian_table", "turn": 3.3, "held": null},
+    {"id": "engram_offer_deliver", "group": "tool", "item": "obsidian_table", "turn": 2.8, "held": null},
+    {"id": "engram_offer_accept", "group": "tool", "item": "obsidian_table", "turn": 3.6, "held": null},
+    {"id": "engram_offer_decline", "group": "tool", "item": "obsidian_table", "turn": 3.2, "held": null},
+    {"id": "external_mcp", "group": "tool", "item": "plasma_core", "turn": 3.3, "held": null},
+    {"id": "codex", "group": "tool", "item": "hacker_station", "turn": 2.5, "held": null}
   ]
 }

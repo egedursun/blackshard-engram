@@ -1,0 +1,32 @@
+import * as command from "./command";
+import * as corridor from "./corridor";
+import * as general from "./general";
+import * as library from "./library";
+import * as meeting from "./meeting";
+import * as priv from "./private";
+import * as review from "./review";
+import * as robots from "./robots";
+import * as salon from "./salon";
+import type { Kit, MoveDef } from "./types";
+import * as workshop from "./workshop";
+
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor].flatMap((g) => g.KITS);
+
+export const MOVES: MoveDef[] = KITS.flatMap((k) => k.moves);
+
+const byId = new Map(MOVES.map((m) => [m.id, m]));
+const byKind = new Map(KITS.map((k) => [k.kind, k]));
+
+export function move(id: string): MoveDef {
+  const m = byId.get(id);
+  if (!m) throw new Error(`no move: ${id}`);
+  return m;
+}
+
+export function hasMove(id: string): boolean {
+  return byId.has(id);
+}
+
+export function kitOf(kind: string): Kit | undefined {
+  return byKind.get(kind);
+}

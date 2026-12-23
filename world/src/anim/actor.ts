@@ -1,0 +1,202 @@
+import type { Point } from "../layout";
+import { blend, solve, type Frame, type Solved } from "./frame";
+import { IN_PLACE } from "./ekb";
+import { move } from "./kits";
+import { pathOf, standing, walkAlong } from "./kits/kit";
+import type { Ctx, FxState, MoveDef, Origin, Phase, Spot } from "./kits/types";
+import { playAt, playEnd, type Play } from "./play";
+import { smooth } from "./sequence";
+import { nearestOf, spot } from "./spots";
+import { standBody } from "./stance";
+
+export const SEGMENT_BLEND = 0.3;
+export const TELEPORT_FADE = 0.5;
+export const FLASH_SECONDS = 0.9;
+export const AFTER_LIVE = 1.2;
+export const MIN_WALK = 0.2;
+
+export type ActorEvent =
+  | { type: "place"; at: number; x: number; y: number; heading: number }
+  | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean }
+  | { type: "animation_start"; start: number; animation: string; item: string | null }
+  | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
+
+export type ItemFx = { id: string } & FxState;
+
+export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; move: string | null; items: ItemFx[]; frame: Frame };
+
+type Segment =
+  | { kind: "idle"; t0: number; origin: Origin }
+  | { kind: "walk"; t0: number; t1: number; points: Point[]; teleport: boolean }
+  | { kind: "play"; t0: number; play: Play; spot: Spot | null };
+
+function eventTime(e: ActorEvent): number {
+  return e.type === "place" ? e.at : e.type === "animation_stop" ? e.at : e.start;
+}
+
+export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: Spot | null, robot: boolean): Ctx {
+  const own = item && item !== IN_PLACE ? spot(item) : null;
+  const s = m.item === null || m.item === IN_PLACE ? own ?? last : own;
+  const stops = s ? (m.stops?.length ? m.stops.map((k) => (k.replace(/\.alt$/, "") === s.kind ? s : nearestOf(k.replace(/\.alt$/, ""), s.stand))) : [s]) : [];
+  return { move: m.id, copy: 0, spot: s, stops, origin, robot };
+}
+
+export type ActorOptions = { robot?: boolean; start?: Origin };
+
+export class Actor {
+  readonly robot: boolean;
+  private events: ActorEvent[] = [];
+  private origin: Origin;
+
+  constructor(opts: ActorOptions = {}) {
+    this.robot = !!opts.robot;
+    this.origin = opts.start ?? { x: 0, y: 0, heading: 0 };
+  }
+
+  push(e: ActorEvent): void {
+    this.events.push(e);
+    this.events.sort((a, b) => eventTime(a) - eventTime(b));
+    this.memo.clear();
+  }
+
+  list(): readonly ActorEvent[] {
+    return this.events;
+  }
+
+  private memo = new Map<number, Frame>();
+
+  private segments(upTo: number): { segs: { seg: Segment; from: Frame | null }[]; lastSpot: Spot | null } {
+    const segs: { seg: Segment; from: Frame | null }[] = [{ seg: { kind: "idle", t0: -Infinity, origin: this.origin }, from: null }];
+    let lastSpot: Spot | null = null;
+    this.events.forEach((e, i) => {
+      const at = eventTime(e);
+      if (at > upTo) return;
+      if (e.type === "place") {
+        segs.push({ seg: { kind: "idle", t0: at, origin: { x: e.x, y: e.y, heading: e.heading } }, from: null });
+      } else if (e.type === "actor_move") {
+        const prev = segs[segs.length - 1].seg;
+        const t1 = e.start + Math.max(e.duration, 1e-3);
+        let t0 = e.start;
+        if (prev.kind === "play") {
+          if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
+          const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
+          t0 = Math.min(Math.max(e.start, playEnd(cur.play) ?? e.start), t1 - MIN_WALK);
+        }
+        let from = this.memo.get(i);
+        if (!from) {
+          from = this.frameOf(segs[segs.length - 1], t0);
+          this.memo.set(i, from);
+        }
+        const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
+        segs.push({ seg: { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: [{ x: from.x, y: from.y }, ...pts.slice(1)], teleport: !!e.teleport }, from });
+      } else if (e.type === "animation_start") {
+        const prev = segs[segs.length - 1].seg;
+        const m = move(e.animation);
+        const same = prev.kind === "play" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null;
+        let t0 = e.start;
+        if (prev.kind === "play" && !same) {
+          if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
+          const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
+          t0 = Math.max(e.start, playEnd(cur.play) ?? e.start);
+        }
+        let from = this.memo.get(i);
+        if (!from) {
+          from = this.frameOf(segs[segs.length - 1], t0);
+          this.memo.set(i, from);
+        }
+        const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot);
+        if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
+        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same }, spot: ctx.spot }, from });
+      } else {
+        const cur = segs[segs.length - 1];
+        if (cur.seg.kind === "play" && cur.seg.play.move.id === e.animation && cur.seg.play.stop === null) {
+          cur.seg = { ...cur.seg, play: { ...cur.seg.play, stop: Math.max(e.at, cur.seg.play.start), cut: !!e.cut } };
+        }
+      }
+    });
+    return { segs, lastSpot };
+  }
+
+  private frameOf(entry: { seg: Segment; from: Frame | null }, t: number): Frame {
+    const { seg, from } = entry;
+    let f: Frame;
+    if (seg.kind === "idle") {
+      const o = from ? { x: from.x, y: from.y, heading: from.heading } : seg.origin;
+      f = standing(o.x, o.y, o.heading, t, standBody(t));
+    } else if (seg.kind === "walk") {
+      const path = pathOf(seg.points);
+      const k = Math.min(1, Math.max(0, (t - seg.t0) / (seg.t1 - seg.t0)));
+      if (seg.teleport) {
+        const end = seg.points[seg.points.length - 1];
+        const there = k >= 0.5;
+        const p = there ? end : seg.points[0];
+        const heading = from ? from.heading : 0;
+        f = standing(p.x, p.y, heading, t, standBody(t));
+        f.opacity = smooth(there ? (k - 0.5) / 0.5 : 1 - k / 0.5);
+        return f;
+      }
+      if (k >= 1) {
+        const end = walkAlong(path, path.length, t);
+        f = standing(end.x, end.y, end.heading, t, standBody(t));
+      } else f = walkAlong(path, k * path.length, t);
+    } else {
+      f = playAt(seg.play, t).frame;
+    }
+    if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport)) {
+      const b = from.opacity < 1 ? 1 : smooth((t - seg.t0) / SEGMENT_BLEND);
+      return blend(from, f, b);
+    }
+    return f;
+  }
+
+  frameAt(t: number): Frame {
+    const { segs } = this.segments(t);
+    return this.frameOf(segs[segs.length - 1], t);
+  }
+
+  at(t: number): ActorFrame {
+    const { segs } = this.segments(t);
+    const cur = segs[segs.length - 1];
+    const f = this.frameOf(cur, t);
+    const s = solve(f);
+    const items: ItemFx[] = [];
+    let phase: ActorFrame["phase"] = "idle";
+    let id: string | null = null;
+    for (let i = segs.length - 1; i >= 1; i--) {
+      const seg = segs[i].seg;
+      if (seg.kind !== "play" || !seg.spot) continue;
+      const pf = playAt(seg.play, t);
+      const end = playEnd(seg.play);
+      const stillLit = i === segs.length - 1 || (end !== null && t < end + AFTER_LIVE);
+      if (!stillLit || items.some((x) => x.id === seg.spot!.id)) continue;
+      const m = seg.play.move;
+      const general = m.group === "general";
+      const flash = m.id === "error" && t - seg.t0 < FLASH_SECONDS ? Math.sin(((t - seg.t0) / FLASH_SECONDS) * Math.PI) : 0;
+      const lock = m.id === "approval" && i === segs.length - 1 && pf.phase !== "done" ? 1 : 0;
+      items.push({
+        id: seg.spot.id,
+        move: general ? null : m.id,
+        phase: pf.phase === "done" ? "idle" : pf.phase,
+        t: pf.t,
+        cycle: pf.cycle,
+        k: pf.k,
+        cut: pf.cut,
+        stopped: pf.stopped,
+        after: pf.after,
+        lit: general ? 0 : i === segs.length - 1 ? pf.lit : 0,
+        flash,
+        lock,
+        actor: i === segs.length - 1 ? s : null,
+        time: t,
+        robot: this.robot,
+      });
+    }
+    if (cur.seg.kind === "walk") phase = "walking";
+    else if (cur.seg.kind === "play") {
+      const pf = playAt(cur.seg.play, t);
+      phase = pf.phase;
+      id = cur.seg.play.move.id;
+    }
+    return { ...s, phase, move: id, items, frame: f };
+  }
+}

@@ -22,3 +22,17 @@ export const HINT = {
 export function hint(): string {
   return `${HINT.tr}\n${HINT.en}`;
 }
+
+const DEMO_PHASE: Record<string, { tr: string; en: string }> = {
+  idle: { tr: "Duruyor", en: "Idle" },
+  walking: { tr: "Yürüyor", en: "Walking" },
+  enter: { tr: "Giriş", en: "Enter" },
+  loop: { tr: "Döngü", en: "Loop" },
+  exit: { tr: "Çıkış", en: "Exit" },
+  done: { tr: "Bitti", en: "Done" },
+};
+
+export function demoLabel(id: string, phase: string): string {
+  const p = DEMO_PHASE[phase] ?? DEMO_PHASE.idle;
+  return `${id} — ${p.tr} / ${p.en}`;
+}

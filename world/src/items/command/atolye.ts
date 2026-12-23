@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BAR_SEAT_HEIGHT, seatExtra, stool } from "../furniture";
+import { BAR_SEAT_HEIGHT, STOOL_REACH, clearOffset, seatExtra, stool } from "../furniture";
 import { C, G, M, block, group, mat, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { GLASS_PANEL, glowMat, hash, many, screenMat, type Inst } from "./parts";
@@ -239,7 +239,7 @@ export const ATOLYE_ITEMS: Record<string, ModelSpec> = {
   whiteboard: { build: whiteboard, board: true },
   drawing_table: {
     build: drawingTable,
-    extras: (p) => [seatExtra(p, "command.stool.bar", 0, p.d / 2 + DRAFTING.stoolGap, Math.PI, () => stool(BAR_SEAT_HEIGHT))],
+    extras: (p) => [seatExtra(p, "command.stool.bar", 0, p.d / 2 + clearOffset(p, DRAFTING.stoolGap, STOOL_REACH), Math.PI, () => stool(BAR_SEAT_HEIGHT))],
   },
   synthesizer: { build: synthesizer },
 };

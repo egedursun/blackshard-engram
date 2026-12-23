@@ -104,7 +104,15 @@ describe("model facing (look and pose_look within 2°)", () => {
         wb.getCenter(c);
         const nearest = new THREE.Vector3(Math.min(Math.max(at.x, wb.min.x), wb.max.x), 0, Math.min(Math.max(at.z, wb.min.z), wb.max.z));
         const to = nearest.sub(new THREE.Vector3(at.x, 0, at.z));
-        if (to.length() < 1e-3) to.set(c.x - at.x, 0, c.z - at.z);
+        if (to.length() < 1e-3) {
+          const edges: [number, THREE.Vector3][] = [
+            [at.x - wb.min.x, new THREE.Vector3(1, 0, 0)],
+            [wb.max.x - at.x, new THREE.Vector3(-1, 0, 0)],
+            [at.z - wb.min.z, new THREE.Vector3(0, 0, 1)],
+            [wb.max.z - at.z, new THREE.Vector3(0, 0, -1)],
+          ];
+          to.copy(edges.reduce((x, y) => (y[0] < x[0] ? y : x))[1]);
+        }
         to.normalize();
         const gap = Math.acos(Math.min(1, Math.max(-1, to.dot(new THREE.Vector3(f.x, 0, f.z).normalize()))));
         if (gap > 2 * DEG) bad.push(`${g.name} off by ${(gap / DEG).toFixed(1)}°`);
