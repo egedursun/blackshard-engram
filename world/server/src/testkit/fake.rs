@@ -7,12 +7,18 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
+use axum::middleware::{from_fn_with_state, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use rmcp::model::{CallToolRequestParams, CallToolResult};
-use rmcp::service::{RoleClient, RunningService};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResult, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, ResourceContents, ServerCapabilities,
+    ServerConfig,
+};
+use rmcp::service::{RequestContext, RoleClient, RoleServer, RunningService};
 use rmcp::transport::streamable_http_client::{StreamableHttpClientTransport, StreamableHttpClientTransportConfig};
+use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::ServiceExt;
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, Notify};
@@ -68,6 +74,7 @@ pub struct Turn {
     pub files: Vec<FakeFile>,
     pub ignore_stop: bool,
     pub late_tool: Option<FakeTool>,
+    pub prompt_tokens: Option<u64>,
 }
 
 type Client = RunningService<RoleClient, ()>;
@@ -99,6 +106,11 @@ struct Inner {
     gone: Mutex<Vec<(String, i64)>>,
     base: Mutex<String>,
     world_results: Mutex<Vec<(String, Value, Value, i64)>>,
+    profile: Mutex<Value>,
+    profile_reads: AtomicUsize,
+    summary_turns: Mutex<VecDeque<Turn>>,
+    wake_turns: Mutex<VecDeque<Turn>>,
+    asked: Mutex<Vec<(String, Value, Value)>>,
 }
 
 #[derive(Clone)]
@@ -179,6 +191,33 @@ async fn models(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response
     }
 }
 
+#[derive(Clone)]
+struct ProfileServer {
+    inner: Arc<Inner>,
+}
+
+impl rmcp::ServerHandler for ProfileServer {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_resources().build())
+    }
+
+    async fn read_resource(&self, request: ReadResourceRequestParams, _context: RequestContext<RoleServer>) -> Result<ReadResourceResponse, rmcp::ErrorData> {
+        if request.uri != crate::rules::PROFILE_URI {
+            return Err(rmcp::ErrorData::resource_not_found("unknown resource", None));
+        }
+        self.inner.profile_reads.fetch_add(1, Ordering::SeqCst);
+        let text = serde_json::to_string_pretty(&*self.inner.profile.lock().unwrap()).unwrap_or_default();
+        Ok(ReadResourceResult::new(vec![ResourceContents::text(text, crate::rules::PROFILE_URI)]).into())
+    }
+}
+
+async fn keyed(State(inner): State<Arc<Inner>>, request: axum::extract::Request, next: Next) -> Response {
+    if inner.key_of(request.headers()).is_none() {
+        return unauthorized();
+    }
+    next.run(request).await
+}
+
 async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
     let Some(key) = inner.key_of(&headers) else { return unauthorized() };
     let mut owner = json!({ "type": "key", "key_id": key.key_id, "name": key.name });
@@ -189,11 +228,28 @@ async fn completions(State(inner): State<Arc<Inner>>, headers: HeaderMap, Json(b
     if let Some(metadata) = body.get("metadata").filter(|m| m.is_object()) {
         job["metadata"] = metadata.clone();
     }
-    inner.chats.lock().unwrap().push((body, job.clone()));
-    let turn = inner.turns.lock().unwrap().pop_front().unwrap_or_else(|| Turn {
-        answer: "Merhaba".into(),
-        ..Turn::default()
-    });
+    let kind = body.pointer("/metadata/world_kind").and_then(Value::as_str).unwrap_or("").to_string();
+    let turn = match kind.as_str() {
+        "summary" => {
+            let n = inner.asked.lock().unwrap().iter().filter(|(k, _, _)| k == "summary").count() + 1;
+            inner.asked.lock().unwrap().push((kind.clone(), body, job.clone()));
+            inner.summary_turns.lock().unwrap().pop_front().unwrap_or_else(|| Turn {
+                answer: format!("Özet {n}"),
+                ..Turn::default()
+            })
+        }
+        "wake" => {
+            inner.asked.lock().unwrap().push((kind.clone(), body, job.clone()));
+            inner.wake_turns.lock().unwrap().pop_front().unwrap_or_default()
+        }
+        _ => {
+            inner.chats.lock().unwrap().push((body, job.clone()));
+            inner.turns.lock().unwrap().pop_front().unwrap_or_else(|| Turn {
+                answer: "Merhaba".into(),
+                ..Turn::default()
+            })
+        }
+    };
     if let Some(Fail::Status {
         status,
         code,
@@ -239,12 +295,27 @@ impl Fake {
             gone: Mutex::new(Vec::new()),
             base: Mutex::new(String::new()),
             world_results: Mutex::new(Vec::new()),
+            profile: Mutex::new(json!({ "name": "Deniz", "birthDate": "1990-04-02", "gender": "female", "language": "tr", "textIndex": "deniz-text" })),
+            profile_reads: AtomicUsize::new(0),
+            summary_turns: Mutex::new(VecDeque::new()),
+            wake_turns: Mutex::new(VecDeque::new()),
+            asked: Mutex::new(Vec::new()),
         });
+        let server = ProfileServer { inner: Arc::clone(&inner) };
+        let service = StreamableHttpService::new(
+            move || Ok(server.clone()),
+            Arc::new(LocalSessionManager::default()),
+            StreamableHttpServerConfig::default(),
+        );
+        let mcp = Router::new()
+            .route_service("/mcp", service)
+            .route_layer(from_fn_with_state(Arc::clone(&inner), keyed));
         let router = Router::new()
             .route("/v1/models", get(models))
             .route("/v1/chat/completions", post(completions))
             .route("/v1/files/{name}", get(file))
-            .with_state(Arc::clone(&inner));
+            .with_state(Arc::clone(&inner))
+            .merge(mcp);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         *inner.base.lock().unwrap() = format!("http://{addr}");
@@ -281,6 +352,33 @@ impl Fake {
 
     pub fn turn(&self, turn: Turn) {
         self.inner.turns.lock().unwrap().push_back(turn);
+    }
+
+    pub fn set_profile(&self, profile: Value) {
+        *self.inner.profile.lock().unwrap() = profile;
+    }
+
+    pub fn profile_reads(&self) -> usize {
+        self.inner.profile_reads.load(Ordering::SeqCst)
+    }
+
+    pub fn summary_turn(&self, turn: Turn) {
+        self.inner.summary_turns.lock().unwrap().push_back(turn);
+    }
+
+    pub fn wake_turn(&self, turn: Turn) {
+        self.inner.wake_turns.lock().unwrap().push_back(turn);
+    }
+
+    pub fn asked(&self, kind: &str) -> Vec<(Value, Value)> {
+        self.inner
+            .asked
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(k, _, _)| k == kind)
+            .map(|(_, body, job)| (body.clone(), job.clone()))
+            .collect()
     }
 
     pub fn chats(&self) -> Vec<(Value, Value)> {
@@ -575,7 +673,8 @@ impl Fake {
             let _ = tx.send(chunk(json!({ "content": links }), Value::Null));
         }
         let _ = tx.send(chunk(json!({}), json!("stop")));
-        let _ = tx.send(format!("data: {}\n\n", json!({ "id": "chatcmpl-fake", "object": "chat.completion.chunk", "choices": [], "usage": { "prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12 } })));
+        let prompt = turn.prompt_tokens.unwrap_or(1);
+        let _ = tx.send(format!("data: {}\n\n", json!({ "id": "chatcmpl-fake", "object": "chat.completion.chunk", "choices": [], "usage": { "prompt_tokens": prompt, "completion_tokens": 2, "total_tokens": prompt + 2 } })));
         let _ = tx.send("data: [DONE]\n\n".into());
         drop(tx);
         if hooked {

@@ -1,8 +1,9 @@
 use serde_json::{json, Value};
 
+use crate::memory::kept;
 use crate::messages::Attachment;
 use crate::protocol::{MessageStatus, MessageView, Role};
-use crate::text::{for_agent, Code};
+use crate::text::{say, Code, Lang};
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -35,20 +36,11 @@ pub struct Sent<'a> {
     pub attachments: Vec<(&'a Attachment, Vec<u8>)>,
 }
 
-fn kept(m: &MessageView) -> bool {
-    match (m.role, m.status) {
-        (Role::Person, MessageStatus::Done) => true,
-        (Role::Agent, MessageStatus::Done | MessageStatus::Silent) => true,
-        (Role::Agent, MessageStatus::Partial) => !m.text.trim().is_empty(),
-        _ => false,
-    }
-}
-
-fn old_turn(m: &MessageView) -> Value {
+fn old_turn(m: &MessageView, lang: Lang) -> Value {
     match m.role {
         Role::Person => {
             let mut text = m.text.clone();
-            let showed = for_agent(Code::Showed);
+            let showed = say(Code::Showed, lang);
             for a in &m.attachments {
                 if !text.is_empty() {
                     text.push('\n');
@@ -83,22 +75,22 @@ fn new_turn(sent: &Sent) -> Value {
     json!({ "role": "user", "content": parts })
 }
 
-pub fn messages(earlier: &[MessageView], compact: Option<&(i64, String)>, sent: &Sent) -> Vec<Value> {
+pub fn messages(earlier: &[MessageView], compact: Option<&(i64, String)>, sent: &Sent, lang: Lang) -> Vec<Value> {
     let earlier: Vec<&MessageView> = earlier.iter().filter(|m| m.seq < sent.message.seq).collect();
     let mut out = Vec::new();
     let first = earlier.first().copied();
     if let Some(first) = first.filter(|m| kept(m)) {
-        out.push(old_turn(first));
+        out.push(old_turn(first, lang));
     }
     let after = match compact {
         Some((to_seq, summary)) => {
-            out.push(json!({ "role": "user", "content": format!("{}\n\n{summary}", for_agent(Code::SummaryHeader)) }));
+            out.push(json!({ "role": "user", "content": format!("{}\n\n{summary}", say(Code::SummaryHeader, lang)) }));
             *to_seq
         }
         None => first.map(|m| m.seq).unwrap_or(0),
     };
     for m in earlier.iter().skip(1).filter(|m| m.seq > after && kept(m)) {
-        out.push(old_turn(m));
+        out.push(old_turn(m, lang));
     }
     out.push(new_turn(sent));
     out

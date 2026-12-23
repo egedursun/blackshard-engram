@@ -205,10 +205,28 @@ DROP TABLE activity_fts;
 CREATE VIRTUAL TABLE activity_fts USING fts5(name, input, result, content='', contentless_delete=1, tokenize='unicode61 remove_diacritics 2');
 ";
 
+const SCHEMA_CONTINUITY: &str = "
+CREATE TABLE profiles (
+    connection_id INTEGER PRIMARY KEY REFERENCES connections(id),
+    name TEXT NOT NULL DEFAULT '',
+    birth_date TEXT,
+    gender TEXT NOT NULL DEFAULT 'other',
+    language TEXT NOT NULL DEFAULT 'tr',
+    read_at INTEGER NOT NULL
+);
+ALTER TABLE messages ADD COLUMN origin TEXT;
+CREATE INDEX summary_parts_conversation ON summary_parts(conversation_id, to_seq);
+CREATE INDEX conversations_self ON conversations(world_id, self_started);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
     Migration { version: 3, sql: SCHEMA_LIFE },
+    Migration {
+        version: 4,
+        sql: SCHEMA_CONTINUITY,
+    },
 ];
 
 #[derive(Debug)]
@@ -346,6 +364,7 @@ mod tests {
             "robot_reports",
             "hook_events",
             "files",
+            "profiles",
         ] {
             let found: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE name = ?1", [table], |r| r.get(0))

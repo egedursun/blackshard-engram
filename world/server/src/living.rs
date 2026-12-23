@@ -17,22 +17,23 @@ use crate::needs::{self, Needs, COUNT, KEYS};
 use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, Body, JobKind, LifeLimits, NeedMinutes, NeedSetting, SettingsPatch};
 use crate::rules::Rules;
 use crate::store::{self, JobRow};
-use crate::text::{text, Code};
+use crate::text::{say, Code, Lang};
 
 pub const LIVE: &str = "live";
 pub const ACTIVITY: &str = "activity";
-pub const WORLD_TOOLS: [&str; 2] = [LIVE, ACTIVITY];
+pub const CHAT_HISTORY: &str = "chat_history";
+pub const WAKE_SETTINGS: &str = "wake_settings";
+pub const WORLD_TOOLS: [&str; 4] = [LIVE, ACTIVITY, CHAT_HISTORY, WAKE_SETTINGS];
 
 fn schema(value: Value) -> Arc<Map<String, Value>> {
     Arc::new(value.as_object().cloned().unwrap_or_default())
 }
 
-fn described(code: Code) -> String {
-    let t = text(code);
-    format!("{}\n\n{}", t.tr, t.en)
+fn described(code: Code, lang: Lang) -> String {
+    say(code, lang)
 }
 
-pub fn tools(rules: &Rules) -> Vec<Tool> {
+pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
     let types: Vec<&str> = life::kinds().map(|k| k.name).collect();
     let exercises: Vec<&str> = life::EXERCISES.iter().map(|(v, _)| *v).collect();
     let live = json!({
@@ -75,15 +76,43 @@ pub fn tools(rules: &Rules) -> Vec<Tool> {
             "limit": { "type": "integer", "minimum": 1, "maximum": rules.list_limit_max, "default": rules.list_limit }
         }
     });
+    let history = json!({
+        "type": "object",
+        "properties": {
+            "view": { "type": "string", "enum": crate::history::VIEWS, "default": "messages" },
+            "conversation_id": { "type": "integer" },
+            "query": { "type": "string" },
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" },
+            "role": { "type": "string", "enum": crate::history::ROLES },
+            "self_started": { "type": "boolean" },
+            "around": { "type": "integer" },
+            "sort": { "type": "string", "enum": crate::history::SORTS },
+            "offset": { "type": "integer", "minimum": 0, "default": 0 },
+            "limit": { "type": "integer", "minimum": 1, "maximum": rules.list_limit_max, "default": rules.list_limit }
+        }
+    });
+    let units: Vec<&str> = crate::protocol::WakeUnit::ALL.iter().map(|u| u.as_str()).collect();
+    let wake = json!({
+        "type": "object",
+        "properties": {
+            "enabled": { "type": "boolean" },
+            "every": { "type": "integer", "minimum": 1, "maximum": rules.wake_every_max },
+            "unit": { "type": "string", "enum": units },
+            "quiet_from": { "type": "integer", "minimum": 0, "maximum": rules.hours_in_day - 1 },
+            "quiet_to": { "type": "integer", "minimum": 0, "maximum": rules.hours_in_day - 1 }
+        }
+    });
     vec![
-        Tool::new(LIVE, described(Code::LiveDescription), schema(live)),
-        Tool::new(ACTIVITY, described(Code::ActivityDescription), schema(activity)),
+        Tool::new(LIVE, described(Code::LiveDescription, lang), schema(live)),
+        Tool::new(ACTIVITY, described(Code::ActivityDescription, lang), schema(activity)),
+        Tool::new(CHAT_HISTORY, described(Code::ChatHistoryDescription, lang), schema(history)),
+        Tool::new(WAKE_SETTINGS, described(Code::WakeSettingsDescription, lang), schema(wake)),
     ]
 }
 
-fn refused(code: Code) -> CallToolResult {
-    let t = text(code);
-    CallToolResult::error(vec![Content::text(format!("{} / {}", t.tr, t.en))])
+fn refused(code: Code, lang: Lang) -> CallToolResult {
+    CallToolResult::error(vec![Content::text(say(code, lang))])
 }
 
 pub fn clock(app: Arc<App>) {
@@ -432,7 +461,7 @@ impl App {
         self.clock_skew.fetch_add(ms, Ordering::SeqCst);
     }
 
-    async fn caller(self: &Arc<Self>, connection_id: i64, meta: Option<&Value>) -> Result<JobRow, Code> {
+    pub(crate) async fn caller(self: &Arc<Self>, connection_id: i64, meta: Option<&Value>) -> Result<JobRow, Code> {
         let wire = caller_job(meta).ok_or(Code::WorldNotOpen)?;
         self.note("world_tool", &[("job", Field::Id(&wire.id)), ("connection", Field::Num(connection_id))]);
         let job = self.ensure_job(connection_id, &wire).map_err(|_| Code::Storage)?.ok_or(Code::WorldNotOpen)?;
@@ -440,11 +469,14 @@ impl App {
     }
 
     pub async fn world_tool(self: &Arc<Self>, connection_id: i64, tool: &str, args: &Value, meta: Option<&Value>) -> Option<CallToolResult> {
-        match tool {
-            LIVE => Some(self.live(connection_id, args, meta).await.unwrap_or_else(refused)),
-            ACTIVITY => Some(self.activity_call(connection_id, args, meta).await.unwrap_or_else(refused)),
-            _ => None,
-        }
+        let found = match tool {
+            LIVE => self.live(connection_id, args, meta).await,
+            ACTIVITY => self.activity_call(connection_id, args, meta).await,
+            CHAT_HISTORY => self.chat_history_call(connection_id, args, meta).await,
+            WAKE_SETTINGS => self.wake_settings_call(connection_id, args, meta).await,
+            _ => return None,
+        };
+        Some(found.unwrap_or_else(|code| refused(code, self.lang(connection_id))))
     }
 
     async fn live(self: &Arc<Self>, connection_id: i64, args: &Value, meta: Option<&Value>) -> Result<CallToolResult, Code> {
@@ -478,11 +510,11 @@ impl App {
         });
         let rows: Vec<Value> = outcomes.iter().map(|o| self.outcome_json(o, &asked)).collect();
         let (tr, en) = needs::sentences(&values, &self.rules);
-        let sentences: Vec<Value> = KEYS
-            .iter()
-            .zip(tr.iter().zip(en.iter()))
-            .map(|(k, (t, e))| json!({ "need": k, "tr": t, "en": e }))
-            .collect();
+        let told = match self.lang(connection_id) {
+            Lang::Tr => tr,
+            Lang::En => en,
+        };
+        let sentences: Vec<Value> = KEYS.iter().zip(told.iter()).map(|(k, t)| json!({ "need": k, "text": t })).collect();
         Ok(CallToolResult::structured(json!({
             "activities": rows,
             "stopped": stopped,
@@ -577,11 +609,16 @@ mod tests {
 
     #[test]
     fn the_live_tool_is_described_in_both_groups_and_carries_its_schema() {
-        let all = tools(&RULES);
+        let all = tools(&RULES, Lang::Tr);
         let live = all.iter().find(|t| t.name == LIVE).unwrap();
         let description = live.description.as_deref().unwrap();
-        assert!(description.contains(&text(Code::LiveDescription).tr));
-        assert!(description.contains(&text(Code::LiveDescription).en));
+        assert_eq!(description, crate::text::text(Code::LiveDescription).tr);
+        let english = tools(&RULES, Lang::En);
+        assert_eq!(
+            english.iter().find(|t| t.name == LIVE).unwrap().description.as_deref().unwrap(),
+            crate::text::text(Code::LiveDescription).en
+        );
+        assert_eq!(english.len(), 4);
         assert_eq!(live.input_schema["properties"]["activities"]["maxItems"], 7);
         assert_eq!(
             live.input_schema["properties"]["activities"]["items"]["properties"]["type"]["enum"]

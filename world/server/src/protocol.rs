@@ -533,6 +533,124 @@ pub struct LifeLimits {
     pub gap_max: u64,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Gender {
+    Male,
+    Female,
+    #[default]
+    Other,
+}
+
+impl Gender {
+    pub fn parse(text: &str) -> Option<Gender> {
+        match text.trim() {
+            "male" => Some(Gender::Male),
+            "female" => Some(Gender::Female),
+            "other" => Some(Gender::Other),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Gender::Male => "male",
+            Gender::Female => "female",
+            Gender::Other => "other",
+        }
+    }
+
+    pub fn physique(self) -> Physique {
+        match self {
+            Gender::Female => Physique::Female,
+            Gender::Male | Gender::Other => Physique::Male,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Physique {
+    Male,
+    Female,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum WakeUnit {
+    #[default]
+    Minute,
+    Hour,
+    Day,
+    Week,
+    Month,
+}
+
+impl WakeUnit {
+    pub const ALL: [WakeUnit; 5] = [WakeUnit::Minute, WakeUnit::Hour, WakeUnit::Day, WakeUnit::Week, WakeUnit::Month];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WakeUnit::Minute => "minute",
+            WakeUnit::Hour => "hour",
+            WakeUnit::Day => "day",
+            WakeUnit::Week => "week",
+            WakeUnit::Month => "month",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<WakeUnit> {
+        let text = text.trim().to_lowercase();
+        WakeUnit::ALL.into_iter().find(|u| u.as_str() == text.trim_end_matches('s'))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WakeSettings {
+    pub enabled: bool,
+    pub every: u32,
+    pub unit: WakeUnit,
+    pub quiet_from: u32,
+    pub quiet_to: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct WakePatch {
+    #[serde(default)]
+    #[ts(optional)]
+    pub enabled: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub every: Option<u32>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub unit: Option<WakeUnit>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub quiet_from: Option<u32>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub quiet_to: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct ContinuityLimits {
+    pub summary_every_min: u32,
+    pub summary_every_max: u32,
+    pub context_tokens_min: u32,
+    pub context_tokens_max: u32,
+    pub wake_every_max: u32,
+    pub hour_max: u32,
+}
+
+fn nullable<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(d).map(Some)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct PersonSettings {
     pub show_app_chats: bool,
@@ -546,6 +664,13 @@ pub struct PersonSettings {
     pub leisure_gap_min: u64,
     pub leisure_gap_max: u64,
     pub life_limits: LifeLimits,
+    pub wake: WakeSettings,
+    pub summary_every: u32,
+    pub context_tokens: u32,
+    pub continuity_limits: ContinuityLimits,
+    pub gender: Gender,
+    pub body: Option<Physique>,
+    pub shown_body: Physique,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -577,6 +702,18 @@ pub struct SettingsPatch {
     #[serde(default)]
     #[ts(optional)]
     pub leisure_gap_max: Option<u64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub wake: Option<WakePatch>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub summary_every: Option<u32>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub context_tokens: Option<u32>,
+    #[serde(default, deserialize_with = "nullable")]
+    #[ts(optional = nullable, as = "Option<Physique>")]
+    pub body: Option<Option<Physique>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

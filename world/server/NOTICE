@@ -18,3 +18,13 @@ Copyright 2026 Ege Dogan Dursun, licensed under the Apache License, Version 2.0:
 - src/testkit/fake.rs: the hook client side (two sessions per server, custom
   Authorization header, hook_info check, answers read from text or structured
   content), after src-tauri/src/tools/remote.rs and src-tauri/src/tools/hook.rs.
+- src/wake.rs: the wake rhythm (minutes to calendar months), quiet hours, the
+  check for a tool call written as text and the reaching-out prompt, after
+  src-tauri/src/agent/proactive.rs.
+- src/memory.rs: conversation summaries and compaction (the plan of the cut,
+  the transcript, the cleaning of a written memory), after
+  src-tauri/src/agent/summary.rs.
+- src/text.rs (MemoryWords, WakeWords, MONTHS, SelfStartedTitle): the texts of
+  the proactive and agent.summary sections and the dates of
+  src-tauri/locales/{tr,en}/ai.json, and proactive.session_title of
+  src-tauri/locales/{tr,en}/core.json.

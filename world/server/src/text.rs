@@ -55,6 +55,13 @@ pub enum Code {
     ActivityNotFound,
     LiveDescription,
     ActivityDescription,
+    ChatHistoryDescription,
+    ChatHistoryBadInput,
+    WakeSettingsDescription,
+    WakeSettingsBadInput,
+    WakeSettingsNotHere,
+    SummaryNoTools,
+    SelfStartedTitle,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -165,6 +172,31 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Evrendeki aktivite kaydını okur: araçlar, robotlar, ihtiyaç aktiviteleri ve oyalanmalar. id verilirse tek kaydın tamamı döner. Listede girdi ve sonucun ilk 300 karakteri gelir. kind ve source verilmezse motorun kendi seçtiği oyalanmalar gizlenir, kaçının gizlendiği hidden_idle alanında yazar. Zamanlar ISO 8601'dir. Salt okunurdur.",
             "Reads the activity record of the world: tools, robots, need activities and pastimes. With id the whole record comes back. A list carries the first 300 characters of the input and the result. Without kind and source the pastimes the engine picked on its own are hidden, and hidden_idle says how many. Times are ISO 8601. Read only.",
         ),
+        Code::ChatHistoryDescription => (
+            "Kişiyle evrendeki sohbetlerini okur. view: conversations sohbetleri, messages (varsayılan) mesajları, summaries sohbet özetlerini listeler. conversation_id, query, from, to, role (person ya da agent) ve self_started ile süzülür. around bir mesaj kimliğidir: o mesajın öncesinden ve sonrasından limit kadar mesaj döner. sort newest, oldest ya da (query ile) relevance olur. Zamanlar ISO 8601'dir, listeler offset ve limit alır, total ve next_offset döner. Salt okunurdur.",
+            "Reads your conversations with the person in the world. view: conversations lists the conversations, messages (the default) the messages, summaries the conversation summaries. Filter with conversation_id, query, from, to, role (person or agent) and self_started. around is a message id: that many messages before and after it come back, as many as limit. sort is newest, oldest or (with a query) relevance. Times are ISO 8601, lists take offset and limit and return total and next_offset. Read only.",
+        ),
+        Code::ChatHistoryBadInput => (
+            "chat_history girdisi geçersiz. view conversations, messages ya da summaries, role person ya da agent, sort newest, oldest ya da (query ile) relevance olur, zamanlar ISO 8601'dir, around bu kişinin bir mesajının kimliğidir, limit en fazla 100'dür.",
+            "The chat_history input is not valid. view is conversations, messages or summaries, role is person or agent, sort is newest, oldest or (with a query) relevance, times are ISO 8601, around is the id of one of this person's messages, and limit is at most 100.",
+        ),
+        Code::WakeSettingsDescription => (
+            "Kendiliğinden ne sıklıkla uyanıp kişiye yazabileceğini ve sessiz saatleri okur ya da değiştirir. enabled, every (1-999), unit (minute, hour, day, week, month), quiet_from ve quiet_to (0-23). Verilmeyen alan değişmez, geçerli ayar döner. Sessiz saatlerde uyanırsın ama kişiye yazamazsın. Başlangıç ve bitiş aynıysa sessiz saat yoktur.",
+            "Reads or changes how often you wake on your own and may write to the person, and the quiet hours. enabled, every (1-999), unit (minute, hour, day, week, month), quiet_from and quiet_to (0-23). A field you leave out stays as it is, and the current settings come back. In quiet hours you still wake but can't write to the person. When the start and the end are the same there are no quiet hours.",
+        ),
+        Code::WakeSettingsBadInput => (
+            "wake_settings girdisi geçersiz. enabled true ya da false, every 1 ile 999 arasında, unit minute, hour, day, week ya da month, quiet_from ve quiet_to 0 ile 23 arasında olur.",
+            "The wake_settings input is not valid. enabled is true or false, every is between 1 and 999, unit is minute, hour, day, week or month, and quiet_from and quiet_to are between 0 and 23.",
+        ),
+        Code::WakeSettingsNotHere => (
+            "wake_settings yalnızca kişiyle evrendeki sohbette ve robot raporunda kullanılır.",
+            "wake_settings only works in a conversation with the person in the world and in a robot report.",
+        ),
+        Code::SummaryNoTools => (
+            "Bu iş için hiçbir araç kullanma, hafızana da bakma; yalnızca aşağıdaki dökümden yaz.",
+            "Use no tools for this, not even your memory; write only from the transcript below.",
+        ),
+        Code::SelfStartedTitle => ("Kendiliğinden", "Reaching out"),
     }
 }
 
@@ -393,9 +425,171 @@ pub fn life_words(words: LifeWords) -> (&'static str, &'static str) {
     }
 }
 
-pub fn for_agent(code: Code) -> String {
-    let (tr, en) = words(code);
-    format!("{en} / {tr}")
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Lang {
+    #[default]
+    Tr,
+    En,
+}
+
+impl Lang {
+    pub const ALL: [Lang; 2] = [Lang::Tr, Lang::En];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Tr => "tr",
+            Lang::En => "en",
+        }
+    }
+
+    pub fn parse(code: &str) -> Option<Lang> {
+        Lang::ALL.into_iter().find(|l| l.code() == code.trim().to_lowercase())
+    }
+
+    pub fn native(self) -> &'static str {
+        match self {
+            Lang::Tr => "Türkçe",
+            Lang::En => "English",
+        }
+    }
+
+    pub fn pick<'a>(self, pair: (&'a str, &'a str)) -> &'a str {
+        match self {
+            Lang::Tr => pair.0,
+            Lang::En => pair.1,
+        }
+    }
+}
+
+pub fn say(code: Code, lang: Lang) -> String {
+    lang.pick(words(code)).to_string()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemoryWords {
+    System,
+    Input,
+    PartInput,
+    CompactInput,
+    Shown,
+    UnknownSpeaker,
+    UnknownWith,
+    Silent,
+}
+
+pub fn memory_words(words: MemoryWords) -> (&'static str, &'static str) {
+    match words {
+        MemoryWords::System => (
+            "{name} adlı kişinin dijital klonusun; {name} olarak, birinci tekil şahısla konuşursun. Bu konuşmanın hafızasını yazıyorsun. Konuşma uzadığında bu hafıza eski mesajların yerine geçer ve konuşmaya onunla devam edersin; diğer konuşmalarında da bu konuşmayı onunla hatırlarsın. Bu yüzden konuşmaya kaldığın yerden devam etmek için gereken her şeyi yaz.\n\nBu bölümleri kullan, boş kalanı yazma:\n\nKonuştuğum kişi:\nBekleyen: (kişinin benden isteyip henüz karşılamadığım şeyler)\nİstekleri ve kuralları:\nOlanlar:\nÖnemli ayrıntılar:\nKararlar ve sözlerim:\nCevaplanan sorular:\nDoğrulanmamış: (emin olunmadan söylenenler)\nTon ve duygular:\n\nKısa maddeler kullan. Adları, tarihleri ve sayıları söylendiği gibi yaz. Her bilgiyi bir kez yaz. Yalnızca konuşmada olanları yaz. Konuşmanın dilinde yaz; belli değilse {language} yaz. Yalnızca hafızayı yaz, başka bir şey ekleme.",
+            "You are the digital clone of {name}; you speak as {name}, in the first person. You are writing your memory of this conversation. When the conversation grows long, this memory takes the place of the earlier messages and you carry on from it; in your other conversations it is how you remember this one. So write everything you need to carry on from where you left off.\n\nUse these sections and leave out any that would be empty:\n\nThe person I talked with:\nPending: (what the person asked of me that I haven't done yet)\nTheir requests and rules:\nWhat happened:\nImportant details:\nDecisions and my promises:\nAnswered questions:\nUnverified: (what was said without being sure)\nTone and feelings:\n\nUse short items. Write names, dates and numbers exactly as they were said. Write each piece of information once. Write only what happened in the conversation. Write in the language of the conversation; if that isn't clear, in {language}. Write only the memory, nothing else.",
+        ),
+        MemoryWords::Input => (
+            "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nDöküm ({name} satırları senin sözlerin):\n\n{transcript}\n\nBu konuşmanın hafızasını yaz.",
+            "The conversation started on {started}. {name} was talking with {with}.\n\nTranscript (the lines of {name} are your own words):\n\n{transcript}\n\nWrite your memory of this conversation.",
+        ),
+        MemoryWords::PartInput => (
+            "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nŞimdiye kadarki hafızan:\n\n{previous}\n\nArdından gelen kısmın dökümü ({name} satırları senin sözlerin):\n\n{transcript}\n\nYalnızca bu yeni kısmın hafızasını aynı bölümlerle yaz.",
+            "The conversation started on {started}. {name} was talking with {with}.\n\nYour memory so far:\n\n{previous}\n\nTranscript of the part that came next (the lines of {name} are your own words):\n\n{transcript}\n\nWrite the memory of only this new part, with the same sections.",
+        ),
+        MemoryWords::CompactInput => (
+            "Konuşma {started} tarihinde başladı. {name}, {with} ile konuşuyordu.\n\nBu konuşmanın önceki kısmına dair hafızan:\n\n{previous}\n\nArdından gelen kısmın dökümü ({name} satırları senin sözlerin):\n\n{transcript}\n\nHafızanı bu kısımla güncelleyip aynı bölümlerle yeniden yaz. Yeni bilgi eskisinin yerine geçer; değişmeyenleri koru.",
+            "The conversation started on {started}. {name} was talking with {with}.\n\nYour memory of the earlier part of this conversation:\n\n{previous}\n\nTranscript of the part that came after it (the lines of {name} are your own words):\n\n{transcript}\n\nUpdate your memory with this part and rewrite it with the same sections. Newer information replaces older; keep what hasn't changed.",
+        ),
+        MemoryWords::Shown => ("(gösterdi: {names})", "(showed: {names})"),
+        MemoryWords::UnknownSpeaker => ("Karşıdaki", "The person"),
+        MemoryWords::UnknownWith => ("kim olduğunu söylemeyen biri", "someone who didn't say who they are"),
+        MemoryWords::Silent => ("(sessiz kaldı, cevap vermedi)", "(stayed silent and didn't answer)"),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WakeWords {
+    Prompt,
+    Question,
+    Rule,
+    QuietRule,
+    Person,
+    PersonAnonymous,
+    LastTheirs,
+    LastYours,
+    LastNever,
+    TalksLatest,
+    TalksMemory,
+    TalksTail,
+    TalksMore,
+    NothingYet,
+}
+
+pub fn wake_words(words: WakeWords) -> (&'static str, &'static str) {
+    match words {
+        WakeWords::Prompt => (
+            "Şu an {now}. Sana kimse yazmadı; kendi başınasın.{person}\n\n{last}{talks}\n\n{question}{rule}\n\nDaha önce ona kendiliğinden gönderdiklerin:\n{earlier}",
+            "It is {now}. Nobody has written to you; you are on your own.{person}\n\n{last}{talks}\n\n{question}{rule}\n\nWhat you already sent them on your own:\n{earlier}",
+        ),
+        WakeWords::Question => (
+            "Şimdi ne yapmak istersin? Kendin olarak karar ver. Evde istediğini yapabilir, hafızana ve görevlerine bakabilirsin; onu belli bir zamanda yeniden düşünmek istersen vadeli bir görev kurabilirsin.",
+            "What would you like to do now? Decide as yourself. You can do what you like around the house and look at your memory and your tasks; if you want to think of them again at a certain time, you can set a task with a due date.",
+        ),
+        WakeWords::Rule => (
+            " Ona yazmak istersen o mesajı yaz: buradaki cevabın kendine bir not değildir, yazdığın her şey olduğu gibi ona mesajın olarak gider; bu yüzden doğrudan ona söyleyeceğinle başla. Yazmak istemezsen `stay_silent` çağır ve hiçbir şey yazma.",
+            " If you want to write to them, write that message: your reply here is not a note to yourself, everything you write is sent to them as it is, as your message, so start straight with what you'd say to them. If you don't want to write, call `stay_silent` and write nothing.",
+        ),
+        WakeWords::QuietRule => (
+            " Şu an sessiz saatler; ona şimdi yazamazsın, yazdığın hiçbir şey ona gitmez. İstediğini yapabilirsin; işin bitince `stay_silent` çağır ve hiçbir şey yazma.",
+            " These are quiet hours; you can't write to them now, and nothing you write reaches them. You can do what you like; when you are done, call `stay_silent` and write nothing.",
+        ),
+        WakeWords::Person => (" Bu konuşmada düşündüğün kişi: {name}.", " The person this conversation is with: {name}."),
+        WakeWords::PersonAnonymous => (
+            " Bu konuşmada düşündüğün kişi, sana adını söylemeden yazan.",
+            " The person this conversation is with is the one who writes to you without giving a name.",
+        ),
+        WakeWords::LastTheirs => ("En son {when} konuştunuz; son yazan oydu.", "You last talked {when}; they wrote last."),
+        WakeWords::LastYours => ("En son {when} konuştunuz; son yazan sendin.", "You last talked {when}; you wrote last."),
+        WakeWords::LastNever => ("Henüz hiç konuşmadınız.", "You haven't talked yet."),
+        WakeWords::TalksLatest => ("Onunla en son konuşman (son mesaj {when}):", "Your latest conversation with them (last message {when}):"),
+        WakeWords::TalksMemory => ("\nBu konuşmadan aklında kalanlar:\n{memory}", "\nWhat you kept from it:\n{memory}"),
+        WakeWords::TalksTail => (
+            "\nKonuşmanın henüz anı olmamış kısmı, olduğu gibi:\n{tail}",
+            "\nThe part that is not a memory yet, as it was said:\n{tail}",
+        ),
+        WakeWords::TalksMore => (
+            "\nOnunla {count} sohbetin daha var; chat_history ile okuyabilirsin.",
+            "\nYou have {count} more conversations with them; you can read them with chat_history.",
+        ),
+        WakeWords::NothingYet => ("(henüz yok)", "(nothing yet)"),
+    }
+}
+
+pub const MONTHS: [(&str, &str); 12] = [
+    ("Ocak", "January"),
+    ("Şubat", "February"),
+    ("Mart", "March"),
+    ("Nisan", "April"),
+    ("Mayıs", "May"),
+    ("Haziran", "June"),
+    ("Temmuz", "July"),
+    ("Ağustos", "August"),
+    ("Eylül", "September"),
+    ("Ekim", "October"),
+    ("Kasım", "November"),
+    ("Aralık", "December"),
+];
+
+pub fn long_date(lang: Lang, day: u32, month: u32, year: i32) -> String {
+    let name = MONTHS.get(month.saturating_sub(1) as usize).map(|m| lang.pick(*m)).unwrap_or("");
+    match lang {
+        Lang::Tr => format!("{day} {name} {year}"),
+        Lang::En => format!("{name} {day}, {year}"),
+    }
+}
+
+pub fn fill(template: &str, values: &[(&str, &str)]) -> String {
+    let mut out = template.to_string();
+    for (key, value) in values {
+        out = out.replace(&format!("{{{key}}}"), value);
+    }
+    out
 }
 
 pub fn text(code: Code) -> Text {
@@ -411,7 +605,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 51] = [
+    const ALL: [Code; 58] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -463,6 +657,13 @@ mod tests {
         Code::ActivityNotFound,
         Code::LiveDescription,
         Code::ActivityDescription,
+        Code::ChatHistoryDescription,
+        Code::ChatHistoryBadInput,
+        Code::WakeSettingsDescription,
+        Code::WakeSettingsBadInput,
+        Code::WakeSettingsNotHere,
+        Code::SummaryNoTools,
+        Code::SelfStartedTitle,
     ];
 
     #[test]
@@ -486,7 +687,10 @@ mod tests {
             let t = text(code);
             assert!(t.tr.contains(&number) && t.en.contains(&number), "{code:?} {number}");
         }
-        assert_eq!(for_agent(Code::Showed), "showed / gösterdi");
+        assert_eq!(say(Code::Showed, Lang::Tr), "gösterdi");
+        assert_eq!(say(Code::Showed, Lang::En), "showed");
+        let wake = text(Code::WakeSettingsDescription);
+        assert!(wake.tr.contains(&crate::rules::RULES.wake_every_max.to_string()) && wake.en.contains("999"));
     }
 
     #[test]
@@ -522,6 +726,53 @@ mod tests {
     #[test]
     fn the_live_description_tells_the_two_groups_apart_word_for_word() {
         assert!(text(Code::LiveDescription).tr.contains("İhtiyaç karşılayanlar: eat açlık, drink susuzluk, sleep uyku, shower temizlik, brush ağız temizliği, toilet tuvalet, exercise hareket. Yalnızca keyif için olanlar: coffee, snack, fruit, lounge, spin, puzzle, music, stargaze, plants, handheld, read, wine, wardrobe, mirror, aquarium, swing, telescope, laundry, chess, planet, gallery, garden, water_wall, showcase, sculpture, window_seat, bench, console, planter. Bunlar hiçbir ihtiyacı değiştirmez. Kahve ve şarap susuzluğu, atıştırma ve meyve açlığı gidermez, dans hareket ihtiyacını karşılamaz. Acıktıysan eat, susadıysan drink kullan."));
+    }
+
+    #[test]
+    fn memory_and_wake_templates_have_both_languages_and_the_same_slots() {
+        let slots = |t: &str| {
+            let mut found: Vec<String> = t.split('{').skip(1).filter_map(|p| p.split_once('}').map(|(k, _)| k.to_string())).collect();
+            found.sort();
+            found
+        };
+        for w in [
+            MemoryWords::System,
+            MemoryWords::Input,
+            MemoryWords::PartInput,
+            MemoryWords::CompactInput,
+            MemoryWords::Shown,
+            MemoryWords::UnknownSpeaker,
+            MemoryWords::UnknownWith,
+            MemoryWords::Silent,
+        ] {
+            let (tr, en) = memory_words(w);
+            assert!(!tr.is_empty() && tr != en && slots(tr) == slots(en), "{w:?}");
+        }
+        for w in [
+            WakeWords::Prompt,
+            WakeWords::Question,
+            WakeWords::Rule,
+            WakeWords::QuietRule,
+            WakeWords::Person,
+            WakeWords::PersonAnonymous,
+            WakeWords::LastTheirs,
+            WakeWords::LastYours,
+            WakeWords::LastNever,
+            WakeWords::TalksLatest,
+            WakeWords::TalksMemory,
+            WakeWords::TalksTail,
+            WakeWords::TalksMore,
+            WakeWords::NothingYet,
+        ] {
+            let (tr, en) = wake_words(w);
+            assert!(!tr.is_empty() && tr != en && slots(tr) == slots(en), "{w:?}");
+        }
+        assert!(wake_words(WakeWords::Rule).0.contains("stay_silent") && wake_words(WakeWords::QuietRule).1.contains("stay_silent"));
+        assert_eq!(long_date(Lang::Tr, 23, 12, 2026), "23 Aralık 2026");
+        assert_eq!(long_date(Lang::En, 23, 12, 2026), "December 23, 2026");
+        assert_eq!(fill("{a} ve {b}", &[("a", "bir"), ("b", "iki")]), "bir ve iki");
+        assert_eq!(Lang::parse("EN"), Some(Lang::En));
+        assert_eq!(Lang::parse("de"), None);
     }
 
     #[test]

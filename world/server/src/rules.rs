@@ -90,6 +90,30 @@ pub struct Rules {
     pub list_limit: usize,
     pub list_limit_max: usize,
     pub preview_chars: usize,
+    pub profile_every_ms: u64,
+    pub profile_read_ms: u64,
+    pub summary_every: u32,
+    pub summary_every_min: u32,
+    pub summary_every_max: u32,
+    pub summary_idle_ms: i64,
+    pub summary_sweep_ms: u64,
+    pub summary_batch: usize,
+    pub compaction_percent: usize,
+    pub compact_percent: usize,
+    pub persona_tokens: usize,
+    pub context_tokens: u32,
+    pub context_tokens_min: u32,
+    pub context_tokens_max: u32,
+    pub wake_every: u32,
+    pub wake_every_max: u32,
+    pub quiet_from: u32,
+    pub quiet_to: u32,
+    pub hours_in_day: u32,
+    pub wake_recent_ms: i64,
+    pub wake_tick_ms: u64,
+    pub wake_errors: u32,
+    pub wake_backoff_ms: u64,
+    pub wake_pace_permille: u64,
 }
 
 pub const RULES: Rules = Rules {
@@ -183,6 +207,30 @@ pub const RULES: Rules = Rules {
     list_limit: 20,
     list_limit_max: 100,
     preview_chars: 300,
+    profile_every_ms: 5 * 60 * 1000,
+    profile_read_ms: 10_000,
+    summary_every: 5,
+    summary_every_min: 1,
+    summary_every_max: 50,
+    summary_idle_ms: 15 * 60 * 1000,
+    summary_sweep_ms: 2 * 60 * 1000,
+    summary_batch: 12,
+    compaction_percent: 80,
+    compact_percent: 35,
+    persona_tokens: 60_000,
+    context_tokens: 200_000,
+    context_tokens_min: 200_000,
+    context_tokens_max: 1_000_000,
+    wake_every: 5,
+    wake_every_max: 999,
+    quiet_from: 22,
+    quiet_to: 9,
+    hours_in_day: 24,
+    wake_recent_ms: 7 * 24 * 60 * 60 * 1000,
+    wake_tick_ms: 1_000,
+    wake_errors: 3,
+    wake_backoff_ms: 30 * 60 * 1000,
+    wake_pace_permille: 1000,
 };
 
 pub const NEED_DECAY_MS: [(&str, u64); 7] = [
@@ -260,6 +308,15 @@ pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
+pub const PROFILE_URI: &str = "blackshard://profile";
+pub const WAKE_UNIT: &str = "minute";
+pub const WAKE_UNITS: [(&str, u64); 5] = [
+    ("minute", 60 * 1000),
+    ("hour", 60 * 60 * 1000),
+    ("day", 24 * 60 * 60 * 1000),
+    ("week", 7 * 24 * 60 * 60 * 1000),
+    ("month", 30 * 24 * 60 * 60 * 1000),
+];
 
 const _: () = {
     assert!(RULES.priority_chat == RULES.priority_robot_report);
@@ -285,4 +342,10 @@ const _: () = {
     assert!(RULES.leisure_gap_max_ms <= RULES.leisure_gap_ceiling_ms);
     assert!(RULES.clock_gap_ms > RULES.life_write_ms && RULES.list_limit <= RULES.list_limit_max);
     assert!(RULES.sleep_minutes_max * 60 * 1000 == RULES.sleep_full_ms && RULES.exercise_minutes_max * 60 * 1000 == RULES.exercise_full_ms);
+    assert!(RULES.summary_every_min <= RULES.summary_every && RULES.summary_every <= RULES.summary_every_max);
+    assert!(RULES.context_tokens_min <= RULES.context_tokens && RULES.context_tokens <= RULES.context_tokens_max);
+    assert!(RULES.compact_percent < RULES.compaction_percent && RULES.compaction_percent < 100);
+    assert!(RULES.wake_every >= 1 && RULES.wake_every <= RULES.wake_every_max);
+    assert!(RULES.quiet_from < RULES.hours_in_day && RULES.quiet_to < RULES.hours_in_day);
+    assert!(RULES.wake_errors > 0 && RULES.wake_pace_permille > 0 && RULES.summary_sweep_ms > 0 && RULES.profile_every_ms > 0);
 };

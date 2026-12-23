@@ -342,7 +342,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     assert_eq!(coffee.2["activities"][0]["affects"], "none");
     assert_eq!(coffee.2["activities"][0]["started"], true);
     assert_eq!(coffee.2["needs"].as_array().unwrap().len(), 7);
-    assert_eq!(coffee.2["needs"][0]["tr"], "Pek aç değilim.");
+    assert_eq!(coffee.2["needs"][0]["text"], "Pek aç değilim.");
     sc.s.until("the coffee", state("coffee", "walking")).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
@@ -874,12 +874,12 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     seed(&sc, "plants", "self", false, true, now + 1);
     let first = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&first).await.unwrap()["note"].as_str().unwrap().to_string();
-    assert!(note.starts_with(&crate::text::for_agent(crate::text::Code::NoteHeader)), "{note}");
-    assert!(note.contains("I'm spotless. / Tertemizim."), "{note}");
     assert!(
-        note.contains("I couldn't hold out, so I took a shower. / Dayanamadım, gidip duş aldım."),
+        note.starts_with(&crate::text::say(crate::text::Code::NoteHeader, crate::text::Lang::Tr)),
         "{note}"
     );
+    assert!(note.contains("Tertemizim.") && !note.contains("I'm spotless."), "{note}");
+    assert!(note.contains("Dayanamadım, gidip duş aldım."), "{note}");
     assert!(note.contains("Bitki duvarını suladım."), "{note}");
     assert!(!note.contains("Kahve içtim."), "only the last engine pastime is told");
     ask(&sc, &first, json!({ "activities": [{ "type": "eat" }, { "type": "brush" }] })).await;
@@ -887,7 +887,7 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     sc.s.until("eating", state("eat", "running")).await;
     let chat = Fake::job("trigger", owner());
     let note = sc.fake.job_start(&chat).await.unwrap()["note"].as_str().unwrap().to_string();
-    assert!(note.contains("This job cut my meal short. / Bu iş gelince yemek yarıda kaldı."), "{note}");
+    assert!(note.contains("Bu iş gelince yemek yarıda kaldı."), "{note}");
     assert!(!note.contains("duş aldım"), "each activity is told once");
     assert!(!note.contains("Yarım kalan"), "leftovers wait for a wake");
     let wake = sc.w.app.life_note(sc.world, "some-wake", JobKind::Wake);

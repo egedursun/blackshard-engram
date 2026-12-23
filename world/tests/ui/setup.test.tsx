@@ -101,7 +101,7 @@ describe("first run and setup", () => {
 });
 
 describe("settings", () => {
-  it("edits the person's settings and preferences and saves only what changed", async () => {
+  it("edits the person's settings, wake and body through /api/settings and saves only what changed", async () => {
     const r = await rig({ setup: SETUP });
     r.push(snapshot());
     fireEvent.click(r.$('[data-action="settings"]')!);
@@ -131,10 +131,29 @@ describe("settings", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Bitiş (saat) azalt" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
-    expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1 });
-    expect(r.api.changePreferences).toHaveBeenCalledWith({ quiet_to: 8, character: "female" });
+    expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 }, body: "female" });
+    expect(r.api.changePreferences).not.toHaveBeenCalled();
     expect(character.setting()).toBe("female");
     expect(within(dialog).getByRole("button", { name: /Kaydedildi/ })).toBeTruthy();
+  });
+
+  it("takes the body from the person's settings on opening and keeps wake and memory there", async () => {
+    const r = await rig({ setup: SETUP, settings: { body: "female", gender: "male", shown_body: "female" } });
+    r.push(snapshot());
+    await settle();
+    expect(character.setting()).toBe("female");
+    fireEvent.click(r.$('[data-action="settings"]')!);
+    await settle();
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Uyanma" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Saat/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Uyanma aralığı artır" }));
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Sohbet hafızası" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Özet sıklığı artır" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+    await settle();
+    expect(r.api.changeSettings).toHaveBeenCalledWith({ wake: { unit: "hour", every: 6 }, summary_every: 6 });
+    expect(r.api.changePreferences).not.toHaveBeenCalled();
   });
 
   it("shows the life agent's needs when the server reports them", async () => {

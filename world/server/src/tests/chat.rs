@@ -444,7 +444,7 @@ async fn messages_go_as_first_then_the_summary_then_the_rest_then_the_new_one_an
         )
         .unwrap();
     ask(&mut sc, "dört", Some(c)).await;
-    let header = crate::text::for_agent(Code::SummaryHeader);
+    let header = crate::text::say(Code::SummaryHeader, crate::text::Lang::Tr);
     assert_eq!(
         turns_of(&last_request(&sc.fake)),
         vec![
@@ -496,7 +496,7 @@ async fn new_files_go_as_base64_parts_and_old_ones_as_showed_lines() {
         ])
     );
     ask(&mut sc, "ne gördün", Some(c)).await;
-    let showed = crate::text::for_agent(Code::Showed);
+    let showed = crate::text::say(Code::Showed, crate::text::Lang::Tr);
     let turns = turns_of(&last_request(&sc.fake));
     assert_eq!(
         turns[0],
@@ -1072,7 +1072,7 @@ async fn the_job_start_note_opens_with_the_info_line_and_brings_the_other_conver
         .map(|(_, _, a)| a["note"].as_str().unwrap_or("").to_string())
         .collect();
     let last = notes.last().unwrap();
-    assert!(last.starts_with(&crate::text::for_agent(Code::NoteHeader)), "{last}");
+    assert!(last.starts_with(&crate::text::say(Code::NoteHeader, crate::text::Lang::Tr)), "{last}");
     assert!(last.contains("Kişi taşınmayı düşünüyor."));
     assert!(!last.contains("Bu sohbetin kendi özeti."), "{last}");
     assert!(!notes.first().unwrap().contains("Kişi taşınmayı"), "no summaries before there are any");
@@ -1096,7 +1096,7 @@ async fn a_note_is_ready_within_a_second_and_skips_what_is_late() {
     let started = Instant::now();
     let note = sc.w.app.note_with(&job, &[fast, slow, slow, fast]);
     assert!(started.elapsed() < Duration::from_millis(1_400), "{:?}", started.elapsed());
-    assert!(note.starts_with(&crate::text::for_agent(Code::NoteHeader)));
+    assert!(note.starts_with(&crate::text::say(Code::NoteHeader, crate::text::Lang::Tr)));
     assert_eq!(note.matches("hızlı").count(), 1, "{note}");
     assert_eq!(note.matches("yavaş").count(), 1, "{note}");
     assert!(sc.w.logs.all().contains("note_cut"));

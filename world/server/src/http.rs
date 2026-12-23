@@ -35,7 +35,7 @@ fn status_of(code: Code) -> StatusCode {
         Code::InvalidKey | Code::KeyInvalidated | Code::NotSignedIn | Code::McpUnauthorized => StatusCode::UNAUTHORIZED,
         Code::RateLimited => StatusCode::TOO_MANY_REQUESTS,
         Code::UnknownConnection | Code::UnknownTool | Code::ActivityNotFound => StatusCode::NOT_FOUND,
-        Code::ActivityBadInput => StatusCode::BAD_REQUEST,
+        Code::ActivityBadInput | Code::ChatHistoryBadInput | Code::WakeSettingsBadInput => StatusCode::BAD_REQUEST,
         Code::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
         Code::OriginRefused => StatusCode::FORBIDDEN,
         Code::AppChatsTaken => StatusCode::CONFLICT,
@@ -145,6 +145,9 @@ async fn login(
     let token = app.new_session(session);
     app.emit_state(world);
     app.pump(world);
+    let reader = Arc::clone(&app);
+    let (connection, secret) = (link.id, key.to_string());
+    tokio::spawn(async move { reader.refresh_profile(connection, &secret).await });
     (
         StatusCode::OK,
         [(SET_COOKIE, format!("{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/"))],
@@ -173,6 +176,8 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let world = store::world(&app.db(), session.world_id);
     let body = app.settings_of(session.world_id);
     let (needs, needs_open, life, life_limits) = app.person_life(session.world_id);
+    let continuity = crate::continuity::load(&app.db(), session.world_id, &app.rules).unwrap_or_else(|_| crate::continuity::Continuity::defaults(&app.rules));
+    let gender = app.profile_of_world(session.world_id).map(|p| p.gender).unwrap_or_default();
     match world {
         Ok(Some(world)) => Json(PersonSettings {
             show_app_chats: world.show_app_chats,
@@ -186,6 +191,13 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
             leisure_gap_min: life.gap_min_ms / 60_000,
             leisure_gap_max: life.gap_max_ms / 60_000,
             life_limits,
+            wake: continuity.wake,
+            summary_every: continuity.summary_every,
+            context_tokens: continuity.context_tokens,
+            continuity_limits: crate::continuity::limits(&app.rules),
+            gender,
+            body: continuity.body,
+            shown_body: continuity.body.unwrap_or_else(|| gender.physique()),
         })
         .into_response(),
         _ => failure(Code::Storage),
@@ -223,6 +235,11 @@ async fn change_settings(
         Ok(life) => life,
         Err(code) => return failure(code),
     };
+    let before = crate::continuity::load(&app.db(), session.world_id, &app.rules).unwrap_or_else(|_| crate::continuity::Continuity::defaults(&app.rules));
+    let continuity = match crate::continuity::patch(before, &patch, &app.rules) {
+        Ok(c) => c,
+        Err(code) => return failure(code),
+    };
     if let Some(on) = patch.show_app_chats {
         if let Err(code) = app.show_app_chats(session.world_id, on) {
             return failure(code);
@@ -233,6 +250,14 @@ async fn change_settings(
     }
     if store::save_body_settings(&app.db(), session.world_id, &body).is_err() {
         return failure(Code::Storage);
+    }
+    if continuity != before {
+        if crate::continuity::save(&app.db(), session.world_id, &continuity).is_err() {
+            return failure(Code::Storage);
+        }
+        if continuity.wake != before.wake {
+            app.wake_reset(session.world_id);
+        }
     }
     app.body_settings(session.world_id, body);
     settings(State(app), headers).await
@@ -367,6 +392,9 @@ pub async fn serve(app: Arc<App>, listener: tokio::net::TcpListener) -> std::io:
     crate::liveness::maintain(Arc::clone(&app));
     crate::liveness::sweep(Arc::clone(&app));
     crate::living::clock(Arc::clone(&app));
+    crate::memory::sweep(Arc::clone(&app));
+    crate::wake::clock(Arc::clone(&app));
+    crate::profile::watch(Arc::clone(&app));
     let router = router(app).layer(axum::Extension(crate::setup::Listen(addr)));
     tokio::spawn(async move {
         let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await;
