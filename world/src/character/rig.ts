@@ -78,7 +78,7 @@ export const OFFSET: Record<JointName, [number, number, number]> = {
   "foot.R": [0, -DIM.shin, 0],
 };
 
-const ORDER: Partial<Record<JointName, THREE.EulerOrder>> = {
+export const ORDER: Partial<Record<JointName, THREE.EulerOrder>> = {
   "upperArm.L": "YXZ",
   "upperArm.R": "YXZ",
   "thigh.L": "YXZ",

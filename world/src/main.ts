@@ -12,7 +12,10 @@ import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse,
 import { buildBatches } from "./scene/instancer";
 import { occluders, ownerBounds } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
+import { demoLabel } from "./hud";
+import { demoScript } from "./anim/demo";
 import { parseView, type Focus } from "./view";
+import { buildWorld } from "./world";
 
 declare global {
   interface Window {
@@ -31,17 +34,25 @@ const building = buildBuilding();
 stage.scene.add(building.group);
 
 const placed = placements();
-const itemPieces = pieces(placed, new Set([typewriter.id]));
+const demo = opts.demo ? demoScript(opts.demo) : null;
+const itemPieces = pieces(placed, demo ? new Set() : new Set([typewriter.id]));
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
 const bounds = ownerBounds(itemPieces, items.prototype);
 
 const active = buildTypewriter(typewriter, true);
-stage.scene.add(active.group, active.chair);
+if (!demo) stage.scene.add(active.group, active.chair);
 if (opts.view === "side") for (const t of typewriters) if (t.id !== typewriter.id) items.setHidden(t.id, true);
 
 const rig = buildRig();
-stage.scene.add(rig.root);
+if (!demo) stage.scene.add(rig.root);
+
+const world = demo ? buildWorld(items) : null;
+if (demo && world) {
+  stage.scene.add(world.group);
+  for (const c of demo.cast) world.add(c.name, c.actor);
+  world.flights.push(...demo.flights);
+}
 
 const hud = document.getElementById("hud");
 if (hud) hud.hidden = !opts.hud;
@@ -63,7 +74,7 @@ const charPos = new THREE.Vector3();
 
 const hull = hullBox();
 const houseView = () => fitBox(hull, stage.aspect());
-const first = opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
+const first = demo ? { x: (demo.focus[0] + demo.focus[2]) / 2, y: (demo.focus[1] + demo.focus[3]) / 2 } : opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
   canvas,
@@ -156,6 +167,20 @@ function render(): void {
   }
   last = nowMs;
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
+  if (demo && world) {
+    const frames = world.update(opts.frozenAt ?? (demo.length > 0 ? time % demo.length : time));
+    const lead = frames.get(demo.cast[0].name);
+    building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    items.update(opts.reducedMotion ? 0 : time);
+    if (lead) updateGhosts(lead.x, lead.y);
+    const v = opts.view === "house" ? houseView() : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
+    stage.frameWidth(v.target, v.width);
+    if (hud) hud.textContent = `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`;
+    stage.renderer.render(stage.scene, stage.camera);
+    frameCount(lead?.phase ?? "idle");
+    if (opts.frozenAt === null) requestAnimationFrame(render);
+    return;
+  }
   const state = opts.actor ? { ...evaluate(0, { reducedMotion: opts.reducedMotion }), x: opts.actor.x, y: opts.actor.y, heading: Math.PI / 4 } : evaluate(time, { reducedMotion: opts.reducedMotion });
   rig.root.position.set(state.x, 0, state.y);
   rig.root.rotation.y = state.heading;
@@ -190,11 +215,16 @@ function render(): void {
   }
   if (hud) hud.textContent = `${label(state)}\n${hint()}`;
   stage.renderer.render(stage.scene, stage.camera);
+  frameCount(state.phase);
+  if (opts.frozenAt === null) requestAnimationFrame(render);
+}
+
+function frameCount(phase = "demo"): void {
   frames++;
+  const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  window.__world = { ready: true, time, phase: state.phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
-  if (opts.frozenAt === null) requestAnimationFrame(render);
+  window.__world = { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
 }
 
 if (opts.frozenAt === null) requestAnimationFrame(render);

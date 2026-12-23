@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { house, overlaps, type Box, type HouseObstacle } from "../house";
-import { BAR_SEAT_HEIGHT, diningChair, stool } from "./furniture";
+import { BAR_SEAT_HEIGHT, DINING_BACK, STAND_CLEAR, diningChair, stool } from "./furniture";
 import { C, G, M, block, mat, put, shared } from "./kit";
 import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
@@ -349,11 +349,12 @@ function diningExtras(p: Placement): Extra[] {
   const bxp = 2 * cx - ax;
   const make = () => diningChair(C.warmFabric);
   const key = "salon.dining";
+  const north = Math.min(CHAIR_OUT, h.stand[1] < b[1] ? b[1] - h.stand[1] - STAND_CLEAR - DINING_BACK : CHAIR_OUT);
   return [
-    { key, x: ax, z: b[1] - CHAIR_OUT, yaw: 0, build: make },
-    { key, x: bxp, z: b[1] - CHAIR_OUT, yaw: 0, build: make },
-    { key, x: ax, z: b[3] + CHAIR_OUT, yaw: Math.PI, build: make },
-    { key, x: bxp, z: b[3] + CHAIR_OUT, yaw: Math.PI, build: make },
+    { key, x: ax, z: b[1] - north, yaw: 0, build: make },
+    { key, x: bxp, z: b[1] - north, yaw: 0, build: make },
+    { key, x: ax, z: b[3] + north, yaw: Math.PI, build: make },
+    { key, x: bxp, z: b[3] + north, yaw: Math.PI, build: make },
     { key, x: b[0] - CHAIR_OUT, z: cz, yaw: Math.PI / 2, build: make },
     { key, x: b[2] + CHAIR_OUT, z: cz, yaw: -Math.PI / 2, build: make },
   ];

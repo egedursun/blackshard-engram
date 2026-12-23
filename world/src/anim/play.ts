@@ -1,0 +1,64 @@
+import { blend, type Frame } from "./frame";
+import type { Ctx, MoveDef, Phase, Stopped } from "./kits/types";
+import { smooth } from "./sequence";
+
+export const CUT_MAX = 1.0;
+export const CUT_MIN = 0.8;
+export const CUT_SPEED = 0.6;
+export const EXIT_BLEND = 0.75;
+export const HELD_FADE = 0.7;
+export const LIT_RAMP = 0.6;
+
+export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean };
+
+export type PlayFrame = { frame: Frame; phase: Phase | "done"; t: number; cycle: number; k: number; cut: boolean; lit: number; stopped: Stopped | null; after: number };
+
+export function cutSeconds(m: Pick<MoveDef, "exit">): number {
+  return Math.min(CUT_MAX, Math.max(CUT_MIN, m.exit * CUT_SPEED));
+}
+
+export function exitSeconds(m: Pick<MoveDef, "exit">, cut: boolean): number {
+  return cut ? cutSeconds(m) : m.exit;
+}
+
+function running(play: Play, rel: number): PlayFrame {
+  const m = play.move;
+  const t = Math.max(0, rel) + (play.skip ? m.enter : 0);
+  const lit = smooth(t / LIT_RAMP);
+  if (t < m.enter) return { frame: m.frame(play.ctx, "enter", t, { cycle: 0, cut: false, from: null, stopped: null }), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };
+  const lt = t - m.enter;
+  const cycle = Math.floor(lt / m.loop);
+  const ct = lt - cycle * m.loop;
+  return { frame: m.frame(play.ctx, "loop", ct, { cycle, cut: false, from: null, stopped: null }), phase: "loop", t: ct, cycle, k: ct / m.loop, cut: false, lit, stopped: null, after: 0 };
+}
+
+export function playAt(play: Play, time: number): PlayFrame {
+  const rel = time - play.start;
+  if (play.stop === null || time < play.stop) return running(play, rel);
+  const m = play.move;
+  const sr = Math.max(0, play.stop - play.start);
+  const from = running(play, sr);
+  const span = exitSeconds(m, play.cut);
+  const dt = time - play.stop;
+  const cycle = from.cycle;
+  const stopped = { phase: from.phase === "done" ? ("exit" as const) : from.phase, t: from.t };
+  const info = { cycle, cut: play.cut, from: from.frame, stopped };
+  const litFrom = from.lit;
+  if (span <= 0 || dt >= span) {
+    const end = m.frame(play.ctx, "exit", m.exit, info);
+    if (play.cut) end.held = [];
+    return { frame: end, phase: "done", t: m.exit, cycle, k: 1, cut: play.cut, lit: 0, stopped, after: dt - span };
+  }
+  const k = dt / span;
+  const target = m.frame(play.ctx, "exit", k * m.exit, info);
+  const f = blend(from.frame, target, smooth(Math.min(1, k / (m.exitBlend ?? EXIT_BLEND))));
+  if (play.cut) {
+    const fade = 1 - smooth(k / HELD_FADE);
+    f.held = f.held.map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001);
+  }
+  return { frame: f, phase: "exit", t: k * m.exit, cycle, k, cut: play.cut, lit: litFrom * (1 - smooth(k)), stopped, after: 0 };
+}
+
+export function playEnd(play: Play): number | null {
+  return play.stop === null ? null : play.stop + exitSeconds(play.move, play.cut);
+}

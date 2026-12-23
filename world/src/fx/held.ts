@@ -1,0 +1,69 @@
+import * as THREE from "three";
+import type { Vec3 } from "../character/pose";
+import { rootMatrix, type Held, type Solved } from "../anim/frame";
+import { PALM } from "../anim/ik";
+import { cloneMaterials, fade } from "./glow";
+import { buildProp } from "./props";
+
+export const PALM_SIDE = 0.035;
+export const PALM_DOWN = 0.01;
+
+export function palmWorld(s: Solved, side: "L" | "R"): THREE.Vector3 {
+  const local = new THREE.Vector3(side === "L" ? -PALM_SIDE : PALM_SIDE, -PALM - PALM_DOWN, 0.01).applyMatrix4(s.skeleton[`hand.${side}`]);
+  return local.applyMatrix4(rootMatrix(s.x, s.y, s.heading, s.rootY));
+}
+
+export function heldMatrix(s: Solved, h: Held): THREE.Matrix4 {
+  const pos = h.at ? new THREE.Vector3(h.at[0], h.at[1], h.at[2]) : h.hand ? palmWorld(s, h.hand) : new THREE.Vector3(s.x, 1, s.y);
+  const r: Vec3 = h.rot ?? [0, 0, 0];
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], s.heading + r[1], r[2], "YXZ"));
+  const k = h.scale ?? 1;
+  return new THREE.Matrix4().compose(pos, q, new THREE.Vector3(k, k, k));
+}
+
+export type HeldLayer = { group: THREE.Group; update(s: Solved | null): void; shown(): { kind: string; opacity: number; position: THREE.Vector3 }[] };
+
+export function heldLayer(): HeldLayer {
+  const group = new THREE.Group();
+  group.name = "held";
+  const pool = new Map<string, THREE.Object3D[]>();
+  let current: { kind: string; opacity: number; position: THREE.Vector3 }[] = [];
+  const get = (kind: string, n: number): THREE.Object3D => {
+    const list = pool.get(kind) ?? [];
+    while (list.length <= n) {
+      const o = buildProp(kind);
+      cloneMaterials(o);
+      o.matrixAutoUpdate = false;
+      o.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      group.add(o);
+      list.push(o);
+    }
+    pool.set(kind, list);
+    return list[n];
+  };
+  return {
+    group,
+    update(s) {
+      for (const list of pool.values()) for (const o of list) o.visible = false;
+      current = [];
+      if (!s) return;
+      const count = new Map<string, number>();
+      for (const h of s.held) {
+        const n = count.get(h.kind) ?? 0;
+        count.set(h.kind, n + 1);
+        const o = get(h.kind, n);
+        o.matrix.copy(heldMatrix(s, h));
+        o.matrixWorldNeedsUpdate = true;
+        const opacity = Math.min(1, h.opacity) * s.opacity;
+        fade(o, opacity);
+        current.push({ kind: h.kind, opacity, position: new THREE.Vector3().setFromMatrixPosition(o.matrix) });
+      }
+    },
+    shown: () => current,
+  };
+}

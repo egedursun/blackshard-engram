@@ -1,0 +1,103 @@
+import type * as THREE from "three";
+import type { Vec3 } from "../../character/pose";
+import type { Box, HouseItem } from "../../house";
+import type { Point } from "../../layout";
+import type { Placement } from "../../items/spec";
+import type { Frame, Solved } from "../frame";
+
+export type Group = "general" | "tool" | "activity" | "idle_time" | "robot";
+export type Phase = "enter" | "loop" | "exit";
+
+export type Spot = {
+  id: string;
+  kind: string;
+  house: HouseItem;
+  place: Placement;
+  box: Box;
+  stand: Point;
+  pose: Point;
+  look: number;
+  poseLook: number;
+  lookAt: Point;
+  poseLookAt: Point;
+  alt: { stand: Point; pose: Point; look: number; lookAt: Point } | null;
+  model(x: number, y: number, z: number): Vec3;
+  front(right: number, up: number, forward: number, from?: Point, heading?: number): Vec3;
+};
+
+export type Origin = { x: number; y: number; heading: number };
+
+export type Ctx = {
+  move: string;
+  copy: number;
+  spot: Spot | null;
+  stops: Spot[];
+  origin: Origin;
+  robot: boolean;
+};
+
+export type Stopped = { phase: Phase; t: number };
+
+export type Info = { cycle: number; cut: boolean; from: Frame | null; stopped: Stopped | null };
+
+export type Beat = { id: string; at: number };
+
+export type Allow = { body: RegExp; part: RegExp };
+
+export type MoveDef = {
+  id: string;
+  group: Group;
+  item: string | null;
+  held: string | null;
+  enter: number;
+  loop: number;
+  exit: number;
+  stops?: string[];
+  beats?: Beat[];
+  placed?: "item" | "origin";
+  facing?: "pose" | "camera" | "item" | "free";
+  allow?: Allow[];
+  grips?: string[];
+  exitBlend?: number;
+  frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame;
+};
+
+export type FxState = {
+  move: string | null;
+  phase: Phase | "idle";
+  t: number;
+  cycle: number;
+  k: number;
+  cut: boolean;
+  stopped: Stopped | null;
+  after: number;
+  lit: number;
+  flash: number;
+  lock: number;
+  actor: Solved | null;
+  time: number;
+  robot: boolean;
+};
+
+export type Live = {
+  id: string;
+  kind: string;
+  place: Placement;
+  root: THREE.Group;
+  model: THREE.Group;
+  overlay: THREE.Group;
+  extras: THREE.Group[];
+  owners: string[];
+  part(name: string): THREE.Object3D | null;
+  parts(prefix: string): THREE.Object3D[];
+  update(s: FxState): void;
+};
+
+export type FxUpdate = (s: FxState) => void;
+
+export type Kit = {
+  kind: string;
+  moves: MoveDef[];
+  fx?: (live: Live) => FxUpdate;
+  build?: (place: Placement) => { model: THREE.Group; extras: THREE.Group[]; owners?: string[] } | null;
+};

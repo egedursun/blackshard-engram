@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DESK_HEIGHT, officeChair, seatExtra } from "./furniture";
+import { DESK_HEIGHT, OFFICE_BACK, clearOffset, officeChair, seatExtra } from "./furniture";
 import { C, G, M, block, group, mat, put } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 
@@ -367,7 +367,7 @@ export const ITEMS: Record<string, ModelSpec> = {
   robot_station: {
     build: robotStation,
     board: true,
-    extras: (p) => [seatExtra(p, "robot_station.chair", 0, CHAIR_TUCK_Z, Math.PI, () => officeChair())],
+    extras: (p) => [seatExtra(p, "robot_station.chair", 0, p.d / 2 + clearOffset(p, CHAIR_TUCK_Z - p.d / 2, OFFICE_BACK), Math.PI, () => officeChair())],
   },
   robot_bay: { build: robotBay },
 };

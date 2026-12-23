@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CHAIR_DEPTH, DESK_HEIGHT, TUCK, officeChair, seatExtra } from "./furniture";
+import { DESK_HEIGHT, officeChair, seatExtra, tuckedZ } from "./furniture";
 import { C, G, M, group, mat, put, shared, type V3 } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
 
@@ -88,7 +88,7 @@ function desk(g: THREE.Object3D, w: number, d: number): number {
 }
 
 function deskChair(p: Placement): Extra[] {
-  return [seatExtra(p, "library.office", 0, p.d / 2 + CHAIR_DEPTH / 2 - TUCK, Math.PI, () => officeChair(C.cushion))];
+  return [seatExtra(p, "library.office", 0, tuckedZ(p), Math.PI, () => officeChair(C.cushion))];
 }
 
 function orbCabinet(s: Size): THREE.Group {

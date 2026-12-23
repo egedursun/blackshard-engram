@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SEAT_HEIGHT, seatExtra, stool } from "./furniture";
+import { ASIDE, SEAT_HEIGHT, seatExtra, stool } from "./furniture";
 import { C, G, M, block, group, mat, put, shared } from "./kit";
 import { toLocal } from "./place";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
@@ -121,7 +121,7 @@ function chessExtras(p: Placement): Extra[] {
   const spots = [h.stand, ...(h.alt ? [h.alt.stand] : [])];
   for (const q of spots) {
     const [lx, lz] = toLocal(p, q[0], q[1]);
-    out.push(seatExtra(p, "chess.stool", lx, lz, lz > 0 ? Math.PI : 0, () => stool(SEAT_HEIGHT, C.cushionDeep)));
+    out.push(seatExtra(p, "chess.stool", lx + (lz > 0 ? ASIDE : -ASIDE), lz, lz > 0 ? Math.PI : 0, () => stool(SEAT_HEIGHT, C.cushionDeep)));
   }
   return out;
 }

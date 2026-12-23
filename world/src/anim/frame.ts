@@ -1,0 +1,280 @@
+import * as THREE from "three";
+import { emptyPose, mix, type Pose, type Vec3 } from "../character/pose";
+import { JOINTS } from "../character/rig";
+import { aimHead, fk, palmPoint, solveArm, solveLeg, type Side, type Skeleton } from "./ik";
+import { angleLerp } from "./path";
+
+export const ELBOW_OUT = 0.45;
+export const ELBOW_DOWN = 1.0;
+export const ELBOW_BACK = 0.35;
+export const KNEE_FORWARD: Vec3 = [0, 0.15, 1];
+export const ARC_GAIN = 0.3;
+export const ARC_MAX = 0.22;
+export const ARC_UP = 0.75;
+export const ARC_AHEAD = 0.66;
+
+export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean };
+export type Foot = { p: Vec3; knee?: Vec3; yaw?: number; toe?: number };
+
+export type HeldKind = string;
+
+export type Held = {
+  kind: HeldKind;
+  hand: Side | null;
+  at?: Vec3;
+  rot?: Vec3;
+  scale?: number;
+  opacity: number;
+  pose?: number;
+};
+
+export type MarkKind = "think" | "talk" | "queue" | "lock" | "zzz" | "question" | "idea" | "orb_red" | "wave";
+
+export type Mark = { kind: MarkKind; k: number; n?: number };
+
+export type Frame = {
+  x: number;
+  y: number;
+  heading: number;
+  body: Pose;
+  hands: Partial<Record<Side, Hand>>;
+  feet: Partial<Record<Side, Foot>>;
+  look: { p: Vec3; w: number } | null;
+  held: Held[];
+  marks: Mark[];
+  opacity: number;
+  eyes?: number;
+  rootY?: number;
+};
+
+export type Solved = {
+  x: number;
+  y: number;
+  heading: number;
+  pose: Pose;
+  skeleton: Skeleton;
+  reach: Partial<Record<Side, number>>;
+  held: Held[];
+  marks: Mark[];
+  opacity: number;
+  eyes: number;
+  rootY: number;
+};
+
+export function frame(x: number, y: number, heading: number, body: Pose): Frame {
+  return { x, y, heading, body, hands: {}, feet: {}, look: null, held: [], marks: [], opacity: 1 };
+}
+
+export function clonePose(p: Pose): Pose {
+  const out = emptyPose();
+  for (const n of JOINTS) out.joints[n] = [...p.joints[n]] as Vec3;
+  out.hips = [...p.hips] as Vec3;
+  return out;
+}
+
+export function rootMatrix(x: number, y: number, heading: number, rootY = 0): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, rootY, y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading), new THREE.Vector3(1, 1, 1));
+}
+
+export function toWorld(f: Pick<Frame, "x" | "y" | "heading">, local: Vec3): Vec3 {
+  const c = Math.cos(f.heading);
+  const s = Math.sin(f.heading);
+  return [f.x + local[0] * c + local[2] * s, local[1], f.y - local[0] * s + local[2] * c];
+}
+
+export function toRoot(f: Pick<Frame, "x" | "y" | "heading">, world: Vec3): Vec3 {
+  const dx = world[0] - f.x;
+  const dz = world[2] - f.y;
+  const c = Math.cos(f.heading);
+  const s = Math.sin(f.heading);
+  return [dx * c - dz * s, world[1], dx * s + dz * c];
+}
+
+export function dirToWorld(heading: number, local: Vec3): Vec3 {
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  return [local[0] * c + local[2] * s, local[1], -local[0] * s + local[2] * c];
+}
+
+function elbowDefault(side: Side): Vec3 {
+  return [side === "L" ? ELBOW_OUT : -ELBOW_OUT, -ELBOW_DOWN, -ELBOW_BACK];
+}
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
+}
+
+function lerp3(a: Vec3, b: Vec3, k: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+export function restHands(f: Frame): Record<Side, Hand> {
+  const sk = fk(f.body);
+  const out = {} as Record<Side, Hand>;
+  for (const side of ["L", "R"] as const) {
+    const p = palmPoint(sk, side);
+    out[side] = { p: toWorld(f, [p.x, p.y, p.z]), w: 0, elbow: elbowDefault(side) };
+  }
+  return out;
+}
+
+function fullHand(f: Frame, side: Side, rest: Record<Side, Hand> | null): Hand {
+  const h = f.hands[side];
+  const r = rest ? rest[side] : restHands(f)[side];
+  if (!h) return r;
+  return { p: h.p, w: h.w, elbow: h.elbow ?? elbowDefault(side), twist: h.twist ?? 0, wrist: h.wrist ?? [0, 0, 0] };
+}
+
+function blendHeld(a: Held[], b: Held[], k: number): Held[] {
+  const out: Held[] = [];
+  const used = new Set<number>();
+  for (const h of a) {
+    const j = b.findIndex((x, i) => !used.has(i) && x.kind === h.kind);
+    if (j < 0) {
+      out.push({ ...h, opacity: h.opacity * (1 - k) });
+      continue;
+    }
+    used.add(j);
+    const o = b[j];
+    const pick = k < 0.5 ? h : o;
+    out.push({
+      ...pick,
+      at: h.at && o.at ? lerp3(h.at, o.at, k) : pick.at,
+      rot: h.rot && o.rot ? lerp3(h.rot, o.rot, k) : pick.rot,
+      opacity: h.opacity + (o.opacity - h.opacity) * k,
+    });
+  }
+  b.forEach((h, i) => {
+    if (!used.has(i)) out.push({ ...h, opacity: h.opacity * k });
+  });
+  return out.filter((h) => h.opacity > 0.001);
+}
+
+function blendMarks(a: Mark[], b: Mark[], k: number): Mark[] {
+  const out: Mark[] = [];
+  for (const m of a) {
+    const o = b.find((x) => x.kind === m.kind);
+    out.push({ ...m, k: o ? m.k + (o.k - m.k) * k : m.k * (1 - k) });
+  }
+  for (const m of b) if (!a.some((x) => x.kind === m.kind)) out.push({ ...m, k: m.k * k });
+  return out.filter((m) => m.k > 0.001);
+}
+
+export function blend(a: Frame, b: Frame, k: number): Frame {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const ra = restHands(a);
+  const rb = restHands(b);
+  const hands: Partial<Record<Side, Hand>> = {};
+  for (const side of ["L", "R"] as const) {
+    if (!a.hands[side] && !b.hands[side]) continue;
+    const ha = fullHand(a, side, ra);
+    const hb = fullHand(b, side, rb);
+    const ea = a.hands[side] ? lerp3(ra[side].p, ha.p, clamp01(ha.w)) : ra[side].p;
+    const eb = b.hands[side] ? lerp3(rb[side].p, hb.p, clamp01(hb.w)) : rb[side].p;
+    const span = Math.hypot(eb[0] - ea[0], eb[1] - ea[1], eb[2] - ea[2]);
+    const arc = Math.min(ARC_MAX, ARC_GAIN * span) * Math.sin(Math.PI * k);
+    const mid = angleLerp(a.heading, b.heading, k);
+    const along = lerp3(ea, eb, k);
+    hands[side] = {
+      p: [along[0] + Math.sin(mid) * arc * ARC_AHEAD, along[1] + arc * ARC_UP, along[2] + Math.cos(mid) * arc * ARC_AHEAD],
+      w: 1,
+      elbow: lerp3(ha.elbow ?? elbowDefault(side), hb.elbow ?? elbowDefault(side), k),
+      twist: (ha.twist ?? 0) + ((hb.twist ?? 0) - (ha.twist ?? 0)) * k,
+      wrist: lerp3(ha.wrist ?? [0, 0, 0], hb.wrist ?? [0, 0, 0], k),
+      blended: true,
+    };
+  }
+  const x = a.x + (b.x - a.x) * k;
+  const y = a.y + (b.y - a.y) * k;
+  const heading = angleLerp(a.heading, b.heading, k);
+  const feet: Partial<Record<Side, Foot>> = {};
+  for (const side of ["L", "R"] as const) {
+    const fa = a.feet[side];
+    const fb = b.feet[side];
+    if (!fa && !fb) continue;
+    const da = fa ?? defaultFoot(a, side);
+    const db = fb ?? defaultFoot(b, side);
+    feet[side] = {
+      p: lerp3(da.p, db.p, k),
+      knee: lerp3(da.knee ?? KNEE_FORWARD, db.knee ?? KNEE_FORWARD, k),
+      yaw: (da.yaw ?? 0) + ((db.yaw ?? 0) - (da.yaw ?? 0)) * k,
+      toe: (da.toe ?? 0) + ((db.toe ?? 0) - (da.toe ?? 0)) * k,
+    };
+  }
+  let look: Frame["look"] = null;
+  if (a.look || b.look) {
+    const la = a.look ?? { p: b.look!.p, w: 0 };
+    const lb = b.look ?? { p: a.look!.p, w: 0 };
+    look = { p: lerp3(la.p, lb.p, k), w: la.w + (lb.w - la.w) * k };
+  }
+  return {
+    x,
+    y,
+    heading,
+    body: mix(a.body, b.body, k),
+    hands,
+    feet,
+    look,
+    held: blendHeld(a.held, b.held, k),
+    marks: blendMarks(a.marks, b.marks, k),
+    opacity: a.opacity + (b.opacity - a.opacity) * k,
+    eyes: (a.eyes ?? 0) + ((b.eyes ?? 0) - (a.eyes ?? 0)) * k,
+    rootY: (a.rootY ?? 0) + ((b.rootY ?? 0) - (a.rootY ?? 0)) * k,
+  };
+}
+
+function defaultFoot(f: Frame, side: Side): Foot {
+  const sk = fk(f.body);
+  const p = sk[`foot.${side}`].elements;
+  return { p: [p[12], p[13], p[14]], knee: KNEE_FORWARD, yaw: 0, toe: 0 };
+}
+
+export function solve(f: Frame): Solved {
+  const pose = clonePose(f.body);
+  let sk = fk(pose);
+  for (const side of ["L", "R"] as const) {
+    const ft = f.feet[side];
+    if (!ft) continue;
+    solveLeg(pose, sk, side, { ankle: new THREE.Vector3(...ft.p), knee: new THREE.Vector3(...(ft.knee ?? KNEE_FORWARD)), footYaw: ft.yaw, toe: ft.toe });
+  }
+  if (f.look && f.look.w > 0) {
+    const t = toRoot(f, f.look.p);
+    aimHead(pose, sk, new THREE.Vector3(t[0], t[1], t[2]), f.look.w);
+  }
+  const reach: Partial<Record<Side, number>> = {};
+  const sides = (["L", "R"] as const).filter((s) => f.hands[s]);
+  if (sides.length) {
+    sk = fk(pose);
+    for (const side of sides) {
+      const h = f.hands[side]!;
+      const rest = palmPoint(sk, side);
+      const local = toRoot(f, h.p);
+      const target = rest.clone().lerp(new THREE.Vector3(local[0], local[1], local[2]), Math.min(1, Math.max(0, h.w)));
+      const e = h.elbow ?? elbowDefault(side);
+      reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
+    }
+  }
+  const skeleton = floorClamp(pose);
+  return { x: f.x, y: f.y, heading: f.heading, pose, skeleton, reach, held: f.held, marks: f.marks, opacity: f.opacity, eyes: f.eyes ?? 0, rootY: f.rootY ?? 0 };
+}
+
+export const SOLE = 0.061;
+export const TOE = 0.15;
+export const HEEL = 0.06;
+
+export function floorClamp(pose: Pose): Skeleton {
+  const sk = fk(pose);
+  let low = Infinity;
+  for (const side of ["L", "R"] as const) {
+    for (const z of [-HEEL, TOE]) low = Math.min(low, new THREE.Vector3(0, -SOLE, z).applyMatrix4(sk[`foot.${side}`]).y);
+  }
+  if (low >= 0) return sk;
+  pose.hips = [pose.hips[0], pose.hips[1] - low, pose.hips[2]];
+  return fk(pose);
+}
+
+export function worldJoint(s: Solved, name: keyof Skeleton, offset: Vec3 = [0, 0, 0]): THREE.Vector3 {
+  const p = new THREE.Vector3(offset[0], offset[1], offset[2]).applyMatrix4(s.skeleton[name]);
+  return p.applyMatrix4(rootMatrix(s.x, s.y, s.heading, s.rootY));
+}

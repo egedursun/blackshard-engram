@@ -1,0 +1,229 @@
+import type { Pose, Vec3 } from "../../character/pose";
+import { forwardOf, rightOf, type Point } from "../../layout";
+import { blend, clonePose, frame, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
+import { angleLerp, makePath, sample, type Path } from "../path";
+import { smooth } from "../sequence";
+import { calmBody, leanBody, nudge, plantedFeet, seatBody, seatFeet, seatHips, walkBody } from "../stance";
+import { DIM } from "../../character/rig";
+import type { Ctx, Phase, Spot } from "./types";
+
+export const CAMERA_HEADING = Math.PI / 4;
+export const STEP_SECONDS = 0.55;
+export const EYE_HEIGHT = 1.62;
+export const SETTLE = 0.45;
+export const WALK = 2.0;
+
+export type Keyed<T> = [number, T][];
+
+export function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
+}
+
+export function ramp(t: number, a: number, b: number): number {
+  return smooth((t - a) / (b - a));
+}
+
+export function bump(t: number, a: number, b: number, hold = 0): number {
+  if (t <= a || t >= b) return 0;
+  const span = b - a;
+  const edge = (span - hold) / 2;
+  if (edge <= 0) return 1;
+  if (t < a + edge) return smooth((t - a) / edge);
+  if (t > b - edge) return smooth((b - t) / edge);
+  return 1;
+}
+
+export function wave(t: number, period: number, phase = 0): number {
+  return Math.sin(((t / period) + phase) * Math.PI * 2);
+}
+
+export function num(t: number, keys: Keyed<number>): number {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const [t0, a] = keys[i - 1];
+      const [t1, b] = keys[i];
+      const k = t1 > t0 ? smooth((t - t0) / (t1 - t0)) : 1;
+      return a + (b - a) * k;
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+
+export function vec(t: number, keys: Keyed<Vec3>): Vec3 {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const [t0, a] = keys[i - 1];
+      const [t1, b] = keys[i];
+      const k = t1 > t0 ? smooth((t - t0) / (t1 - t0)) : 1;
+      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+
+export function lerp3(a: Vec3, b: Vec3, k: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+export function add3(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+
+export function hand(p: Vec3, w = 1, extra: Partial<Hand> = {}): Hand {
+  return { p, w, ...extra };
+}
+
+export function held(kind: string, side: "L" | "R" | null, opacity = 1, extra: Partial<Held> = {}): Held {
+  return { kind, hand: side, opacity, ...extra };
+}
+
+export function mark(kind: Mark["kind"], k = 1, n?: number): Mark {
+  return n === undefined ? { kind, k } : { kind, k, n };
+}
+
+export function at(f: Pick<Frame, "x" | "y" | "heading">, right: number, up: number, forward: number): Vec3 {
+  return toWorld(f, [-right, up, forward]);
+}
+
+export function body(f: Pick<Frame, "x" | "y" | "heading">, local: Vec3): Vec3 {
+  return toWorld(f, local);
+}
+
+export function spotOf(ctx: Ctx): Spot {
+  if (!ctx.spot) throw new Error(`${ctx.move} needs an item`);
+  return ctx.spot;
+}
+
+export function facePoint(from: Point, heading: number, distance: number, height: number): Vec3 {
+  const f = forwardOf(heading);
+  return [from.x + f.x * distance, height, from.y + f.y * distance];
+}
+
+export function standing(x: number, y: number, heading: number, t: number, base?: Pose): Frame {
+  const f = frame(x, y, heading, base ?? calmBody(t));
+  f.feet = plantedFeet();
+  return f;
+}
+
+export function atPose(s: Spot, t: number, base?: Pose): Frame {
+  return standing(s.pose.x, s.pose.y, s.poseLook, t, base);
+}
+
+export function atStand(s: Spot, t: number, base?: Pose): Frame {
+  return standing(s.stand.x, s.stand.y, s.look, t, base);
+}
+
+export function look(f: Frame, p: Vec3, w = 1): Frame {
+  f.look = { p, w };
+  return f;
+}
+
+export function stepBetween(a: Frame, b: Frame, k: number): Frame {
+  const f = blend(a, b, smooth(k));
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  if (dist < 0.02) return f;
+  const lift = Math.sin(clamp01(k) * Math.PI * 2);
+  const side = lift > 0 ? "L" : "R";
+  const amount = Math.min(1, dist / 0.35) * Math.abs(lift);
+  const foot = f.feet[side];
+  if (foot) foot.p = [foot.p[0], foot.p[1] + 0.07 * amount, foot.p[2] + 0.06 * amount];
+  return f;
+}
+
+export function lean(f: Frame, amount: number): Frame {
+  f.body = leanBody(f.body, amount);
+  return f;
+}
+
+export function bend(f: Frame, joint: Parameters<typeof nudge>[1], x: number, y = 0, z = 0): Frame {
+  f.body = clonePose(f.body);
+  nudge(f.body, joint, x, y, z);
+  return f;
+}
+
+export const LAP = { side: 0.12, up: 0.1, ahead: 0.24 };
+
+export type Seat = { x: number; y: number; heading: number; height: number; back?: number; feet?: number };
+
+export function seated(seat: Seat, t: number): Frame {
+  const p = seatBody(seat.height, seat.back);
+  const breath = Math.sin((t / 4.2) * Math.PI * 2);
+  nudge(p, "chest", -0.01 * breath);
+  const f = frame(seat.x, seat.y, seat.heading, p);
+  f.feet = seatFeet(seat.feet);
+  const lap = seatHips(seat.height) + DIM.hipHeight + LAP.up;
+  f.hands.L = { p: body(f, [LAP.side, lap, LAP.ahead]), w: 1, elbow: [0.6, -1, -0.4], wrist: [0.6, 0, -0.2] };
+  f.hands.R = { p: body(f, [-LAP.side, lap, LAP.ahead]), w: 1, elbow: [-0.6, -1, -0.4], wrist: [0.6, 0, 0.2] };
+  return f;
+}
+
+export const SIT = { front: 0.41, turnEnd: 0.35, lowerEnd: 0.9, footLead: 0.04 };
+
+export function sitPhase(stand: Frame, seat: Seat, k: number, t: number): Frame {
+  const front = { x: seat.x + forwardOf(seat.heading).x * SIT.front, y: seat.y + forwardOf(seat.heading).y * SIT.front };
+  const turnEnd = SIT.turnEnd;
+  const lowerEnd = SIT.lowerEnd;
+  const pre = standing(front.x, front.y, seat.heading, t);
+  if (k < turnEnd) return stepBetween(stand, pre, k / turnEnd);
+  const sit = seated(seat, t);
+  if (k < lowerEnd) {
+    const q = smooth((k - turnEnd) / (lowerEnd - turnEnd));
+    const f = blend(pre, sit, q);
+    const end = seatFeet(seat.feet);
+    const z = SIT.front * q + SIT.footLead + ((end.L?.p[2] ?? 0) - SIT.front - SIT.footLead) * q * q;
+    for (const side of ["L", "R"] as const) {
+      const e = end[side]!;
+      f.feet[side] = { p: [e.p[0], e.p[1], z], knee: e.knee };
+    }
+    const crouch = Math.sin(q * Math.PI);
+    nudge(f.body, "spine", 0.32 * crouch);
+    nudge(f.body, "chest", 0.12 * crouch);
+    nudge(f.body, "head", -0.18 * crouch);
+    return f;
+  }
+  return sit;
+}
+
+export function walkAlong(path: Path, distance: number, t: number, endHeading?: number): Frame {
+  const d = Math.min(Math.max(distance, 0), path.length);
+  const s = sample(path, d);
+  const remaining = path.length - d;
+  const stride = Math.max(0, Math.min(1, d / 0.35, remaining / 0.35 + 0.15));
+  const heading = endHeading !== undefined && remaining < 0.6 ? angleLerp(s.heading, endHeading, smooth(1 - remaining / 0.6)) : s.heading;
+  return frame(s.x, s.y, heading, walkBody(d, stride, t));
+}
+
+export function pathOf(points: Point[]): Path {
+  return makePath(points.length >= 2 ? points : [points[0], { x: points[0].x + 1e-4, y: points[0].y }]);
+}
+
+export function walkSeconds(points: Point[]): number {
+  return pathOf(points).length / WALK;
+}
+
+export function phaseSpan(phase: Phase, enter: number, loop: number, exit: number): number {
+  return phase === "enter" ? enter : phase === "loop" ? loop : exit;
+}
+
+export function standTool(ctx: Ctx, phase: Phase, t: number, span: number, loop: (f: Frame, t: number) => Frame): Frame {
+  const s = spotOf(ctx);
+  const rest = atPose(s, t);
+  if (phase === "loop") return loop(rest, t);
+  const stand = atStand(s, t);
+  const work = loop(atPose(s, 0), 0);
+  if (phase === "enter") return stepBetween(stand, work, span > 0 ? t / span : 1);
+  return stepBetween(work, stand, span > 0 ? t / span : 1);
+}
+
+export function feet(f: Frame, next: Partial<Record<"L" | "R", Foot>>): Frame {
+  f.feet = next;
+  return f;
+}
+
+export function rightDir(heading: number): Point {
+  return rightOf(heading);
+}
+
+export { blend, smooth, angleLerp };

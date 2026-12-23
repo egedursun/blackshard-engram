@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DESK_HEIGHT, diningChair, seatExtra } from "../furniture";
+import { ASIDE, DESK_HEIGHT, diningChair, seatExtra } from "../furniture";
 import { C, G, M, block, group, mat, plantBlob, put } from "../kit";
 import type { ModelSpec, Size } from "../spec";
 import { arcShell, clearGlass, glowMat, hash, many, merged, screenMat, type Inst } from "./parts";
@@ -271,7 +271,7 @@ export const LAB_ITEMS: Record<string, ModelSpec> = {
     extras: (p) => {
       const z = p.d / 2 + OBSIDIAN.chairGap;
       const chair = () => diningChair("#5b6476");
-      return [seatExtra(p, "command.chair.obsidian", 0, z, Math.PI, chair), seatExtra(p, "command.chair.obsidian", 0, -z, 0, chair)];
+      return [seatExtra(p, "command.chair.obsidian", ASIDE, z, Math.PI, chair), seatExtra(p, "command.chair.obsidian", -ASIDE, -z, 0, chair)];
     },
   },
 };
