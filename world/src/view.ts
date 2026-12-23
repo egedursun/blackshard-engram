@@ -14,7 +14,7 @@ export type ViewOptions = {
   demo: Demo | null;
 };
 
-export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number };
+export type Demo = { anim: string | null; scene: string | null; copy: number; item: string | null; stop: number | null; cut: boolean; at: string | null; bay: number; robot: boolean };
 
 export function parseDemo(q: URLSearchParams): Demo | null {
   const anim = q.get("anim");
@@ -34,6 +34,7 @@ export function parseDemo(q: URLSearchParams): Demo | null {
     cut: q.get("cut") === "1",
     at: q.get("at"),
     bay: Math.max(1, Math.round(n("bay") ?? 1)),
+    robot: q.get("robot") === "1",
   };
 }
 

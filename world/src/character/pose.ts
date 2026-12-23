@@ -78,27 +78,48 @@ export function idlePose(t: number): Pose {
   return p;
 }
 
+export const GAIT = {
+  thigh: 0.34,
+  knee: 0.06,
+  swingKnee: 0.55,
+  kneeLag: 0.6,
+  kneeShape: 1.6,
+  toe: 0.14,
+  toeBase: -0.04,
+  arm: 0.26,
+  elbow: 0.2,
+  elbowSwing: 0.12,
+  hipTurn: 0.07,
+  chestTurn: -0.1,
+  roll: 0.025,
+  lean: 0.03,
+  bob: 0.02,
+  drop: 0.026,
+};
+
 export function walkPose(distance: number, amount: number): Pose {
   const p = stand();
+  const G = GAIT;
   const ph = (distance / STRIDE) * Math.PI * 2;
   const s = Math.sin(ph);
   const c = Math.cos(ph);
   const a = amount;
-  add(p, "thigh.L", -0.48 * s * a);
-  add(p, "thigh.R", 0.48 * s * a);
-  add(p, "shin.L", (0.2 + 0.55 * Math.max(0, -Math.cos(ph - 0.6))) * a);
-  add(p, "shin.R", (0.2 + 0.55 * Math.max(0, Math.cos(ph - 0.6))) * a);
-  add(p, "foot.L", (0.2 * s - 0.1) * a);
-  add(p, "foot.R", (-0.2 * s - 0.1) * a);
-  add(p, "upperArm.L", 0.42 * s * a);
-  add(p, "upperArm.R", -0.42 * s * a);
-  add(p, "forearm.L", (-0.25 - 0.2 * Math.max(0, -s)) * a);
-  add(p, "forearm.R", (-0.25 - 0.2 * Math.max(0, s)) * a);
-  add(p, "hips", 0, 0.08 * s * a, 0);
-  add(p, "chest", 0.05 * a, -0.12 * s * a, 0);
-  add(p, "spine", 0.03 * a);
-  add(p, "head", -0.03 * a, 0.04 * s * a);
-  p.hips = [0, (-0.035 + 0.03 * Math.abs(c)) * a, 0];
+  const swing = (v: number) => Math.pow(Math.max(0, v), G.kneeShape);
+  add(p, "thigh.L", -G.thigh * s * a);
+  add(p, "thigh.R", G.thigh * s * a);
+  add(p, "shin.L", (G.knee + G.swingKnee * swing(-Math.cos(ph - G.kneeLag))) * a);
+  add(p, "shin.R", (G.knee + G.swingKnee * swing(Math.cos(ph - G.kneeLag))) * a);
+  add(p, "foot.L", (G.toe * s + G.toeBase) * a);
+  add(p, "foot.R", (-G.toe * s + G.toeBase) * a);
+  add(p, "upperArm.L", G.arm * s * a);
+  add(p, "upperArm.R", -G.arm * s * a);
+  add(p, "forearm.L", (-G.elbow - G.elbowSwing * Math.max(0, -s)) * a);
+  add(p, "forearm.R", (-G.elbow - G.elbowSwing * Math.max(0, s)) * a);
+  add(p, "hips", 0, G.hipTurn * s * a, G.roll * c * a);
+  add(p, "chest", G.lean * a, G.chestTurn * s * a, -G.roll * c * a);
+  add(p, "spine", G.lean * a);
+  add(p, "head", -G.lean * a, -0.5 * G.chestTurn * s * a);
+  p.hips = [0, (-G.drop + G.bob * Math.abs(c)) * a, 0];
   return p;
 }
 
@@ -142,8 +163,8 @@ export function lookUpPose(ct: number): Pose {
   restPose(p);
   const gaze = Math.sin(ct * 2.4);
   add(p, "spine", -0.04);
-  add(p, "neck", -0.1, -0.06);
-  add(p, "head", -0.24, -0.16 + 0.07 * gaze, 0.04 * gaze);
+  add(p, "neck", -0.05, -0.06);
+  add(p, "head", -0.12, -0.16 + 0.07 * gaze, 0.04 * gaze);
   add(p, "chest", -0.02, -0.04 + 0.02 * gaze, 0);
   return p;
 }
@@ -264,4 +285,14 @@ export function applyPose(rig: Rig, pose: Pose): void {
   }
   const h = rig.joints.hips;
   h.position.set(pose.hips[0], 0.95 + pose.hips[1], pose.hips[2]);
+  rig.setGaze?.(gazeOf(pose));
+}
+
+export const GAZE = { up: 0.35, side: 0.9 };
+
+export function gazeOf(pose: Pose): [number, number] {
+  const j = pose.joints;
+  const up = -(j.spine[0] + j.chest[0] + j.neck[0] + j.head[0]);
+  const side = j.neck[1] + j.head[1];
+  return [Math.max(-1, Math.min(1, side / GAZE.side)), Math.max(-1, Math.min(1, up / GAZE.up))];
 }

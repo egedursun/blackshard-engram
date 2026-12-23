@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export const JOINTS = [
   "hips",
@@ -89,67 +90,92 @@ export const ORDER: Partial<Record<JointName, THREE.EulerOrder>> = {
 
 export const PALETTE = {
   suit: "#3d5a94",
+  suitLight: "#4a6aa8",
   suitDeep: "#28324f",
+  suitJoint: "#33497c",
   accent: "#ff8a5c",
   skin: "#f1c6a4",
+  skinShade: "#e2b08e",
   hair: "#3b2a24",
   shoe: "#2b2f37",
   sole: "#eef1f5",
   eye: "#1d2029",
+  white: "#ffffff",
+  mouth: "#b8574a",
 };
+
+export const BLOCK = {
+  bevel: 0.018,
+  segments: 3,
+  head: { w: 0.285, h: 0.28, d: 0.27, y: 0.13, z: 0.008 },
+  hair: { over: 0.014, fringe: 0.05, back: 0.07 },
+  neck: { w: 0.09, h: 0.1, y: 0.02 },
+  chest: { w: 0.34, h: 0.29, d: 0.2, y: 0.115 },
+  collar: { w: 0.15, h: 0.035, d: 0.13, y: 0.262 },
+  waist: { w: 0.3, h: 0.13, d: 0.185, y: 0.05 },
+  belt: { h: 0.034, y: 0.004 },
+  hips: { w: 0.31, h: 0.15, d: 0.195, y: -0.02 },
+  shoulder: { s: 0.11 },
+  upperArm: { w: 0.098, d: 0.1 },
+  elbow: { s: 0.09 },
+  forearm: { w: 0.086, d: 0.088, len: 0.215 },
+  cuff: { h: 0.03, y: 0.205 },
+  hand: { w: 0.078, h: 0.09, d: 0.055, y: 0.05 },
+  thigh: { w: 0.148, d: 0.15 },
+  knee: { s: 0.13 },
+  shin: { w: 0.128, d: 0.13, len: 0.36 },
+  shoe: { w: 0.11, h: 0.072, d: 0.235, y: -0.026, z: 0.046 },
+  sole: { h: 0.018, y: -0.052 },
+};
+
+export const EYE = { w: 0.036, h: 0.05, x: 0.058, y: 0.006, pw: 0.02, ph: 0.028, brow: 0.05, shiftX: 0.006, shiftY: 0.009, browLift: 0.007 };
 
 export type Rig = {
   root: THREE.Group;
   joints: Record<JointName, THREE.Group>;
   materials: THREE.MeshStandardMaterial[];
   setOpacity(o: number): void;
+  setGaze?(g: [number, number]): void;
 };
 
-function capsule(radius: number, length: number, mat: THREE.Material, scale: [number, number, number] = [1, 1, 1]): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 8, 20), mat);
-  m.scale.set(...scale);
-  return m;
-}
+const boxes = new Map<string, THREE.BufferGeometry>();
 
-function limb(top: number, bottom: number, length: number, mat: THREE.Material, scale: [number, number, number] = [1, 1, 1]): THREE.Mesh {
-  const pts: THREE.Vector2[] = [];
-  const steps = 8;
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * (Math.PI / 2);
-    pts.push(new THREE.Vector2(Math.max(bottom * Math.sin(a), 1e-4), -length / 2 - bottom * Math.cos(a)));
+export function softBox(w: number, h: number, d: number, bevel = BLOCK.bevel): THREE.BufferGeometry {
+  const r = Math.min(bevel, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3);
+  const key = [w, h, d, r].map((v) => v.toFixed(4)).join(":");
+  let g = boxes.get(key);
+  if (!g) {
+    g = new RoundedBoxGeometry(w, h, d, BLOCK.segments, r);
+    boxes.set(key, g);
   }
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * (Math.PI / 2);
-    pts.push(new THREE.Vector2(Math.max(top * Math.cos(a), 1e-4), length / 2 + top * Math.sin(a)));
-  }
-  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), mat);
-  m.scale.set(...scale);
-  return m;
+  return g;
 }
 
-function sphere(radius: number, mat: THREE.Material, scale: [number, number, number] = [1, 1, 1]): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 20), mat);
-  m.scale.set(...scale);
-  return m;
-}
-
-function place(m: THREE.Object3D, x: number, y: number, z: number): THREE.Object3D {
+function block(parent: THREE.Object3D, w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, name: string, bevel = BLOCK.bevel): THREE.Mesh {
+  const m = new THREE.Mesh(softBox(w, h, d, bevel), mat);
   m.position.set(x, y, z);
+  m.name = name;
+  parent.add(m);
   return m;
 }
 
 export function buildRig(): Rig {
   const mat = (color: string, roughness: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
-  const suit = mat(PALETTE.suit, 0.62);
-  const suitDeep = mat(PALETTE.suitDeep, 0.66);
-  const accent = mat(PALETTE.accent, 0.45);
-  const skin = mat(PALETTE.skin, 0.55);
-  const hair = mat(PALETTE.hair, 0.7);
-  const shoe = mat(PALETTE.shoe, 0.5);
+  const suit = mat(PALETTE.suit, 0.86);
+  const suitLight = mat(PALETTE.suitLight, 0.82);
+  const suitDeep = mat(PALETTE.suitDeep, 0.88);
+  const suitJoint = mat(PALETTE.suitJoint, 0.8);
+  const accent = mat(PALETTE.accent, 0.6);
+  const skin = mat(PALETTE.skin, 0.62);
+  const skinShade = mat(PALETTE.skinShade, 0.66);
+  const hair = mat(PALETTE.hair, 0.42);
+  const shoe = mat(PALETTE.shoe, 0.34);
   const sole = mat(PALETTE.sole, 0.6);
-  const eye = mat(PALETTE.eye, 0.3);
-  const materials = [suit, suitDeep, accent, skin, hair, shoe, sole, eye];
+  const eye = mat(PALETTE.eye, 0.25);
+  const white = mat(PALETTE.white, 0.3);
+  const mouth = mat(PALETTE.mouth, 0.55);
+  const materials = [suit, suitLight, suitDeep, suitJoint, accent, skin, skinShade, hair, shoe, sole, eye, white, mouth];
 
   const root = new THREE.Group();
   root.name = "character";
@@ -168,72 +194,53 @@ export function buildRig(): Rig {
   }
 
   const j = joints;
-  j.hips.add(place(sphere(0.15, suitDeep, [1.14, 0.74, 0.86]), 0, -0.005, 0));
-  j.spine.add(place(limb(0.14, 0.13, 0.08, suit, [1.12, 1, 0.8]), 0, 0.06, 0));
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.127, 0.012, 10, 40), accent);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1.12, 0.84, 1);
-  belt.position.set(0, 0.005, 0);
-  j.spine.add(belt);
-  j.chest.add(place(limb(0.15, 0.135, 0.13, suit, [1.15, 1, 0.78]), 0, 0.1, 0));
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.016, 10, 32), accent);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.set(0, 0.245, 0);
-  j.chest.add(collar);
+  const B = BLOCK;
+  block(j.hips, B.hips.w, B.hips.h, B.hips.d, suitDeep, 0, B.hips.y, 0, "body.hips");
+  block(j.spine, B.waist.w, B.waist.h, B.waist.d, suit, 0, B.waist.y, 0, "body.waist");
+  block(j.spine, B.waist.w + 0.008, B.belt.h, B.waist.d + 0.008, accent, 0, B.belt.y, 0, "body.belt", 0.008);
+  block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, 0, "body.chest");
+  block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + 0.001, "body.chest.panel", 0.004);
+  block(j.chest, B.collar.w, B.collar.h, B.collar.d, accent, 0, B.collar.y, 0, "body.collar", 0.01);
+  block(j.neck, B.neck.w, B.neck.h, B.neck.w, skinShade, 0, B.neck.y, 0, "body.neck", 0.012);
 
-  j.neck.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 20), skin), 0, 0.02, 0));
-  const head = sphere(0.122, skin, [0.96, 1.06, 1]);
-  head.position.set(0, 0.12, 0.008);
-  j.head.add(head);
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.129, 48, 28, 0, Math.PI * 2, 0, Math.PI * 0.56), hair);
-  hairCap.scale.set(1.0, 1.05, 1.05);
-  hairCap.rotation.x = -0.62;
-  hairCap.position.set(0, 0.13, 0.0);
-  j.head.add(hairCap);
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0032, 8, 20, Math.PI * 0.62), eye);
-  smile.rotation.z = Math.PI + Math.PI * 0.19;
-  smile.position.set(0, 0.083, 0.113);
-  smile.rotation.x = -0.25;
-  j.head.add(smile);
-  const nose = sphere(0.017, skin, [0.9, 1, 1]);
-  nose.position.set(0, 0.098, 0.124);
-  j.head.add(nose);
+  const H = B.head;
+  const pupils: THREE.Mesh[] = [];
+  const brows: THREE.Mesh[] = [];
+  block(j.head, H.w, H.h, H.d, skin, 0, H.y, H.z, "body.head", 0.03);
+  const front = H.z + H.d / 2;
+  block(j.head, H.w + B.hair.over * 2, 0.075, H.d + B.hair.over * 2, hair, 0, H.y + H.h / 2 - 0.02, H.z, "body.hair.cap", 0.025);
+  block(j.head, H.w + B.hair.over * 2, H.h * 0.62, B.hair.back, hair, 0, H.y + H.h * 0.14, H.z - H.d / 2 + B.hair.back / 2 - B.hair.over, "body.hair.back", 0.02);
+  block(j.head, H.w * 0.7, B.hair.fringe, 0.04, hair, -0.03, H.y + H.h / 2 - 0.05, front - 0.01, "body.hair.fringe", 0.012);
   for (const sx of [-1, 1]) {
-    const e = sphere(0.0115, eye, [1, 1.35, 0.6]);
-    e.position.set(sx * 0.041, 0.118, 0.114);
-    j.head.add(e);
-    const ear = sphere(0.022, skin, [0.55, 1, 0.8]);
-    ear.position.set(sx * 0.116, 0.11, -0.005);
-    j.head.add(ear);
+    block(j.head, 0.03, 0.11, H.d * 0.55, hair, sx * (H.w / 2 + 0.006), H.y + 0.045, H.z - 0.03, "body.hair.side", 0.01);
+    block(j.head, EYE.w, EYE.h, 0.012, white, sx * EYE.x, H.y + EYE.y, front + 0.002, "body.eye.white", 0.006);
+    pupils.push(block(j.head, EYE.pw, EYE.ph, 0.012, eye, sx * EYE.x, H.y + EYE.y, front + 0.006, "body.eye", 0.005));
+    brows.push(block(j.head, 0.05, 0.012, 0.012, hair, sx * EYE.x, H.y + EYE.brow, front + 0.004, "body.brow", 0.004));
+    block(j.head, 0.022, 0.05, 0.04, skinShade, sx * (H.w / 2 + 0.008), H.y - 0.005, H.z - 0.01, "body.ear", 0.008);
   }
+  block(j.head, 0.026, 0.026, 0.02, skinShade, 0, H.y - 0.025, front + 0.006, "body.nose", 0.008);
+  block(j.head, 0.06, 0.014, 0.01, mouth, 0, H.y - 0.068, front + 0.002, "body.mouth", 0.005);
 
   for (const side of ["L", "R"] as const) {
+    const sx = side === "L" ? 1 : -1;
     const ua = j[`upperArm.${side}`];
-    ua.add(place(limb(0.056, 0.047, DIM.upperArm, suit), 0, -DIM.upperArm / 2, 0));
+    block(ua, B.shoulder.s, B.shoulder.s, B.shoulder.s, suit, 0, -0.02, 0, "body.shoulder");
+    block(ua, B.upperArm.w, DIM.upperArm - 0.03, B.upperArm.d, suit, 0, -DIM.upperArm / 2, 0, "body.upperArm");
     const fa = j[`forearm.${side}`];
-    fa.add(place(limb(0.047, 0.039, DIM.forearm - 0.025, suit), 0, -(DIM.forearm - 0.025) / 2, 0));
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.026, 20), accent);
-    cuff.position.set(0, -DIM.forearm + 0.03, 0);
-    fa.add(cuff);
+    block(fa, B.elbow.s, B.elbow.s, B.elbow.s, suitJoint, 0, 0, 0, "body.elbow", 0.022);
+    block(fa, B.forearm.w, B.forearm.len - 0.04, B.forearm.d, suit, 0, -B.forearm.len / 2 - 0.01, 0, "body.forearm");
+    block(fa, B.forearm.w + 0.01, B.cuff.h, B.forearm.d + 0.01, accent, 0, -B.cuff.y, 0, "body.cuff", 0.008);
     const hand = j[`hand.${side}`];
-    hand.add(place(sphere(0.047, skin, [0.78, 1.12, 0.62]), 0, -0.045, 0.004));
-    const thumb = capsule(0.016, 0.03, skin);
-    thumb.position.set(side === "L" ? -0.03 : 0.03, -0.03, 0.022);
-    thumb.rotation.z = side === "L" ? -0.6 : 0.6;
-    hand.add(thumb);
-
+    block(hand, B.hand.w, B.hand.h, B.hand.d, skin, 0, -B.hand.y, 0.004, "body.hand", 0.016);
+    block(hand, 0.028, 0.045, 0.03, skin, -sx * 0.034, -0.035, 0.024, "body.thumb", 0.009);
     const th = j[`thigh.${side}`];
-    th.add(place(limb(0.09, 0.064, DIM.thigh, suitDeep), 0, -DIM.thigh / 2, 0));
+    block(th, B.thigh.w, DIM.thigh - 0.02, B.thigh.d, suitDeep, 0, -DIM.thigh / 2 + 0.01, 0, "body.thigh");
     const sh = j[`shin.${side}`];
-    sh.add(place(limb(0.064, 0.05, DIM.shin - 0.03, suitDeep), 0, -(DIM.shin - 0.03) / 2, 0));
+    block(sh, B.knee.s, B.knee.s * 0.8, B.knee.s, suitDeep, 0, 0, 0.004, "body.knee", 0.024);
+    block(sh, B.shin.w, B.shin.len, B.shin.d, suitDeep, 0, -B.shin.len / 2 - 0.035, 0, "body.shin");
     const ft = j[`foot.${side}`];
-    const shoeBody = capsule(0.05, 0.13, shoe, [1, 0.78, 1]);
-    shoeBody.rotation.x = Math.PI / 2;
-    shoeBody.position.set(0, -0.022, 0.045);
-    ft.add(shoeBody);
-    const soleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.018, 0.225), sole);
-    soleMesh.position.set(0, -0.052, 0.046);
-    ft.add(soleMesh);
+    block(ft, B.shoe.w, B.shoe.h, B.shoe.d, shoe, 0, B.shoe.y, B.shoe.z, "body.shoe", 0.022);
+    block(ft, B.shoe.w + 0.006, B.sole.h, B.shoe.d + 0.006, sole, 0, B.sole.y, B.shoe.z, "body.sole", 0.007);
   }
 
   root.traverse((o) => {
@@ -244,10 +251,16 @@ export function buildRig(): Rig {
   });
 
   let current = 1;
+  const pupilBase = pupils.map((m) => m.position.clone());
+  const browBase = brows.map((m) => m.position.clone());
   return {
     root,
     joints,
     materials,
+    setGaze(g: [number, number]) {
+      pupils.forEach((m, i) => m.position.set(pupilBase[i].x + g[0] * EYE.shiftX, pupilBase[i].y + g[1] * EYE.shiftY, pupilBase[i].z));
+      brows.forEach((m, i) => m.position.set(browBase[i].x, browBase[i].y + Math.max(0, g[1]) * EYE.browLift, browBase[i].z));
+    },
     setOpacity(o: number) {
       if (o === current) return;
       current = o;
