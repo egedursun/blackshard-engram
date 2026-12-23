@@ -4,7 +4,6 @@ import type { Piece } from "../scene/instancer";
 import * as command from "./command";
 import * as corridor from "./corridor";
 import * as library from "./library";
-import * as pending from "./pending";
 import { placeItem, placeObstacle } from "./place";
 import * as priv from "./private";
 import * as robots from "./robots";
@@ -12,7 +11,7 @@ import * as salon from "./salon";
 import type { Extra, ModelSpec, Placement } from "./spec";
 import * as workshop from "./workshop";
 
-const groups = [pending, workshop, library, command, salon, priv, robots, corridor];
+const groups = [workshop, library, command, salon, priv, robots, corridor];
 
 export const ITEM_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.ITEMS));
 export const DECOR_MODELS: Record<string, ModelSpec> = Object.assign({}, ...groups.map((g) => g.DECOR));

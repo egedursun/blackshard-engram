@@ -11,6 +11,8 @@ export type Piece = {
 };
 
 export const GHOST_OPACITY = 0.26;
+export const ROUGH_STEP = 0.1;
+export const METAL_STEP = 0.25;
 
 type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null };
 
@@ -39,6 +41,54 @@ function clean(g: THREE.BufferGeometry, m: THREE.Matrix4 | null): THREE.BufferGe
 function visibleChain(o: THREE.Object3D, root: THREE.Object3D): boolean {
   for (let p: THREE.Object3D | null = o; p && p !== root; p = p.parent) if (!p.visible) return false;
   return true;
+}
+
+const classes = new Map<string, THREE.MeshStandardMaterial>();
+
+export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | null {
+  const std = m as THREE.MeshStandardMaterial;
+  if (!std.isMeshStandardMaterial || (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial || m.transparent || std.map || std.vertexColors) return null;
+  const lit = std.emissiveIntensity > 0 && std.emissive.getHex() !== 0;
+  if (lit && std.emissive.getHex() !== std.color.getHex()) return null;
+  const glow = lit ? Math.round(std.emissiveIntensity * 10) / 10 : 0;
+  const rough = Math.round(std.roughness / ROUGH_STEP) * ROUGH_STEP;
+  const metal = Math.round(std.metalness / METAL_STEP) * METAL_STEP;
+  const key = [rough.toFixed(2), metal.toFixed(2), m.side, std.envMapIntensity.toFixed(2), m.polygonOffset ? m.polygonOffsetFactor : 0, glow].join("|");
+  let c = classes.get(key);
+  if (!c) {
+    c = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: rough, metalness: metal, side: m.side, vertexColors: true, envMapIntensity: std.envMapIntensity });
+    if (glow > 0) {
+      c.emissive.setRGB(1, 1, 1);
+      c.emissiveIntensity = glow;
+      c.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = vColor.rgb * emissive.r;");
+      };
+    }
+    c.polygonOffset = m.polygonOffset;
+    c.polygonOffsetFactor = m.polygonOffsetFactor;
+    c.polygonOffsetUnits = m.polygonOffsetUnits;
+    c.name = `class:${key}`;
+    classes.set(key, c);
+  }
+  return c;
+}
+
+function painted(g: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGeometry {
+  const n = g.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    arr[i * 3] = color.r;
+    arr[i * 3 + 1] = color.g;
+    arr[i * 3 + 2] = color.b;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+
+function classify(p: Part): Part {
+  const c = materialClass(p.material);
+  if (!c) return p;
+  return { ...p, material: c, geometry: painted(p.geometry, (p.material as THREE.MeshStandardMaterial).color) };
 }
 
 export function partsOf(proto: THREE.Object3D): Part[] {
@@ -118,7 +168,7 @@ export function buildBatches(pieces: Piece[]): Batches {
   for (const [key, list] of byKey) {
     const proto = list[0].build();
     protos.set(key, proto);
-    const merged = merge(partsOf(proto));
+    const merged = merge(partsOf(proto).map(classify));
     const slots: Slot[] = [];
     for (const m of merged) {
       let b = batchIndex.get(m.material.uuid);

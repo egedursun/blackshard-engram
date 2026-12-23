@@ -464,7 +464,7 @@ export function buildBuilding(): Building {
     const full = isGlassWall(o.side, o.a, o.b);
     const backW = o.b - o.a + 1.4;
     const y0 = full ? -0.02 : WINDOW_SILL - 0.5;
-    const backH = (full ? GLASS_WALL_HEAD : WINDOW_HEAD) + 0.3 - y0;
+    const backH = Math.min((full ? GLASS_WALL_HEAD : WINDOW_HEAD) + 0.3, FULL_WALL_HEIGHT - 0.02) - y0;
     const mat = spaceMaterial(backW, backH);
     spaces.push(mat);
     const back = new THREE.Mesh(new THREE.PlaneGeometry(backW, backH), mat);

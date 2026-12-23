@@ -11,11 +11,17 @@ export type ViewOptions = {
   reducedMotion: boolean;
   hud: boolean;
   bench: boolean;
+  actor: { x: number; y: number } | null;
 };
+
+export function parseActor(raw: string | null): { x: number; y: number } | null {
+  const m = raw ? /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(raw) : null;
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
+}
 
 export function parseFocus(raw: string | null): Focus | null {
   if (!raw) return null;
-  const m = /^(room|item|corridor):([\p{L}\p{N}_.-]+)$/u.exec(raw);
+  const m = /^(room|item|corridor):([\p{L}\p{N}_. #-]+)$/u.exec(raw);
   return m ? { kind: m[1] as Focus["kind"], id: m[2] } : null;
 }
 
@@ -32,5 +38,6 @@ export function parseView(search: string, prefersReduced: boolean): ViewOptions 
     reducedMotion: motion === "reduce" ? true : motion === "full" ? false : prefersReduced,
     hud: q.get("hud") !== "0",
     bench: q.get("bench") === "1",
+    actor: parseActor(q.get("actor")),
   };
 }

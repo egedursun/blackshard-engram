@@ -16,9 +16,12 @@ import { parseView, type Focus } from "./view";
 
 declare global {
   interface Window {
-    __world?: { ready: boolean; time: number; phase: string; frames: number; frameMs: number; drawCalls: number; triangles: number; ghosts: string[] };
+    __world?: { ready: boolean; time: number; phase: string; frames: number; frameMs: number; workMs: number; drawCalls: number; triangles: number; ghosts: string[] };
   }
 }
+
+const ITEM_VIEW_MIN_TOP = 1.0;
+const ITEM_VIEW_MIN_WIDTH = 2.6;
 
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -60,7 +63,7 @@ const charPos = new THREE.Vector3();
 
 const hull = hullBox();
 const houseView = () => fitBox(hull, stage.aspect());
-const first = evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
+const first = opts.actor ?? evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
 const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
 attachControls(
   canvas,
@@ -84,12 +87,14 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
     return b ? fitBox(b, aspect, 2.0, 1.03) : null;
   }
   if (f.kind === "item") {
-    const b = bounds.get(f.id) ?? (f.id === typewriter.id ? new THREE.Box3().setFromObject(active.group) : null);
-    if (!b) return null;
+    const solid = bounds.get(f.id) ?? (f.id === typewriter.id ? new THREE.Box3().setFromObject(active.group) : null);
+    if (!solid) return null;
+    const b = solid.clone();
+    for (const p of itemPieces) if (p.owner === f.id) b.max.y = Math.max(b.max.y, new THREE.Box3().setFromObject(items.prototype(p.key)).max.y);
     const box: Box = [b.min.x - 0.15, b.min.z - 0.15, b.max.x + 0.15, b.max.z + 0.15];
-    const v = fitBox(box, aspect, Math.max(b.max.y, 0.4), 1.06);
+    const v = fitBox(box, aspect, Math.max(b.max.y, ITEM_VIEW_MIN_TOP), 1.06);
     v.target = groundTarget(v.target, Math.min(b.max.y * 0.45, 1.0));
-    v.width = Math.max(v.width, 2.2);
+    v.width = Math.max(v.width, ITEM_VIEW_MIN_WIDTH);
     return v;
   }
   return null;
@@ -103,6 +108,8 @@ const startedAt = performance.now();
 let frames = 0;
 let last = performance.now();
 const deltas: number[] = [];
+const work: number[] = [];
+const probe = new Uint8Array(4);
 const ghosts = new Map<string, THREE.Object3D>();
 
 function updateGhosts(x: number, z: number): void {
@@ -131,7 +138,7 @@ function render(): void {
   }
   last = nowMs;
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
-  const state = evaluate(time, { reducedMotion: opts.reducedMotion });
+  const state = opts.actor ? { ...evaluate(0, { reducedMotion: opts.reducedMotion }), x: opts.actor.x, y: opts.actor.y, heading: Math.PI / 4 } : evaluate(time, { reducedMotion: opts.reducedMotion });
   rig.root.position.set(state.x, 0, state.y);
   rig.root.rotation.y = state.heading;
   applyPose(rig, poseFor(state));
@@ -164,11 +171,18 @@ function render(): void {
     stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
   }
   if (hud) hud.textContent = `${label(state)}\n${hint()}`;
+  const workStart = performance.now();
   stage.renderer.render(stage.scene, stage.camera);
+  if (opts.bench) {
+    const gl = stage.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);
+    work.push(performance.now() - workStart);
+    if (work.length > 240) work.shift();
+  }
   frames++;
-  const frameMs = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : 0;
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
-  window.__world = { ready: true, time, phase: state.phase, frames, frameMs, drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
+  window.__world = { ready: true, time, phase: state.phase, frames, frameMs: mean(deltas), workMs: mean(work), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
   if (opts.frozenAt === null) requestAnimationFrame(render);
 }
 
