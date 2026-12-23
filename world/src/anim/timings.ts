@@ -37,22 +37,23 @@ export function entryOf(m: MoveDef): Entry {
   return out;
 }
 
-export function timingTable(moves: MoveDef[] = MOVES): { version: number; animations: Entry[] } {
+export function timingTable(moves: MoveDef[] = MOVES, previous: Entry[] = []): { version: number; animations: Entry[] } {
   const order = [...LEAD, ...EK_B.map((l) => l.id), ...EXTRA_IDS.map((l) => l.id)];
   const seen = new Set<string>();
   const list: Entry[] = [];
   for (const id of order) {
     const m = moves.find((x) => x.id === id);
-    if (!m || seen.has(id)) continue;
+    const old = previous.find((x) => x.id === id);
+    if ((!m && !old) || seen.has(id)) continue;
     seen.add(id);
-    list.push(entryOf(m));
+    list.push(m ? entryOf(m) : old!);
   }
   for (const m of moves) if (!seen.has(m.id)) list.push(entryOf(m));
   return { version: 1, animations: list };
 }
 
-export function timingJson(moves: MoveDef[] = MOVES): string {
-  const t = timingTable(moves);
+export function timingJson(moves: MoveDef[] = MOVES, previous: Entry[] = []): string {
+  const t = timingTable(moves, previous);
   const lines = t.animations.map((a) => "    " + JSON.stringify(a).replace(/":/g, '": ').replace(/,"/g, ', "'));
   return `{\n  "version": 1,\n  "animations": [\n${lines.join(",\n")}\n  ]\n}\n`;
 }

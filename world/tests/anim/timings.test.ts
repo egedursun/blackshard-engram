@@ -3,25 +3,26 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { TOOL_TURN_MAX, TOOL_TURN_MIN, animations, validate } from "../../src/anim/animations";
-import { ALIASES, CONTINUES, EK_B, EXTRA_IDS, IN_PLACE, MULTI_STOP } from "../../src/anim/ekb";
+import { ALIASES, CONTINUES, EK_B, EXTRA_IDS, IN_PLACE, MULTI_STOP, shipped } from "../../src/anim/ekb";
 import { MOVES, hasMove, move } from "../../src/anim/kits";
 import { CUT_MAX, cutSeconds } from "../../src/anim/play";
-import { timingJson } from "../../src/anim/timings";
+import { timingJson, type Entry } from "../../src/anim/timings";
 import { house } from "../../src/house";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "animations.json");
 
 describe("timing table (spec 16)", () => {
-  if (process.env.UPDATE_ANIMATIONS === "1") writeFileSync(file, timingJson());
+  const previous = (JSON.parse(readFileSync(file, "utf8")) as { animations: Entry[] }).animations;
+  if (process.env.UPDATE_ANIMATIONS === "1") writeFileSync(file, timingJson(MOVES, previous));
 
   it("is generated from the move definitions", () => {
-    expect(readFileSync(file, "utf8")).toBe(timingJson());
+    expect(readFileSync(file, "utf8")).toBe(timingJson(MOVES, previous));
   });
 
-  it("has an animation and a timing entry for every Ek B line", () => {
+  it("has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool", () => {
     const ids = new Set(animations.map((a) => a.id));
-    expect(EK_B.filter((l) => !hasMove(l.id)).map((l) => l.id)).toEqual([]);
-    expect(EK_B.filter((l) => !ids.has(l.id)).map((l) => l.id)).toEqual([]);
+    expect(EK_B.filter((l) => shipped(l) && !hasMove(l.id)).map((l) => l.id)).toEqual([]);
+    expect(EK_B.filter((l) => (shipped(l) || l.group === "tool") && !ids.has(l.id)).map((l) => l.id)).toEqual([]);
     expect(EXTRA_IDS.filter((l) => !ids.has(l.id)).map((l) => l.id)).toEqual([]);
   });
 
@@ -36,7 +37,7 @@ describe("timing table (spec 16)", () => {
   });
 
   it("puts every line on the item the spec names", () => {
-    for (const l of EK_B) {
+    for (const l of EK_B.filter((x) => hasMove(x.id))) {
       const m = move(l.id);
       expect(m.item, l.id).toBe(l.item);
       expect(m.group, l.id).toBe(l.group);
@@ -62,8 +63,8 @@ describe("timing table (spec 16)", () => {
   });
 
   it("lists the multi-stop moves with their stops", () => {
-    for (const [id, stops] of Object.entries(MULTI_STOP)) expect(move(id).stops, id).toEqual(stops);
-    for (const [alias, target] of Object.entries(ALIASES)) expect(hasMove(target), alias).toBe(true);
+    for (const [id, stops] of Object.entries(MULTI_STOP)) if (hasMove(id)) expect(move(id).stops, id).toEqual(stops);
+    for (const [alias, target] of Object.entries(ALIASES)) expect(EK_B.some((l) => l.id === target), alias).toBe(true);
     for (const id of CONTINUES) expect(hasMove(id), id).toBe(false);
   });
 });

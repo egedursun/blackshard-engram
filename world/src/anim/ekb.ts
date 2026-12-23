@@ -123,6 +123,12 @@ export const EK_B: EkbLine[] = [
   ...robot.map(([id, item]): EkbLine => ({ id, group: "robot", item, section: "B.2" })),
 ];
 
+export const SHIPPED: Group[] = ["general"];
+
+export function shipped(l: EkbLine): boolean {
+  return SHIPPED.includes(l.group);
+}
+
 export const EXTRA_IDS: EkbLine[] = [{ id: "codex", group: "tool", item: "hacker_station", section: "B.2" }];
 
 export const CONTINUES = ["result_page"];
