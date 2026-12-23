@@ -341,6 +341,11 @@ impl Feed {
         self.tx.subscribe()
     }
 
+    #[cfg(test)]
+    pub fn listeners(&self) -> usize {
+        self.tx.receiver_count()
+    }
+
     pub fn latest(&self) -> u64 {
         lock(&self.items).back().map(|i| i.cursor).unwrap_or(0)
     }

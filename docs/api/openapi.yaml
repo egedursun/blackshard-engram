@@ -11860,7 +11860,7 @@ paths:
                   type: string
                 stream:
                   type: boolean
-                  description: "Stream the turn's events as server-sent events, ending with event: done."
+                  description: "Stream the turn's events as server-sent events, ending with event: done, or with event: error when the key is revoked meanwhile."
                 wait:
                   type: boolean
                   description: "Default true: answer when the turn ends; false returns 202 at once."
@@ -11981,7 +11981,7 @@ paths:
                   type: string
                 stream:
                   type: boolean
-                  description: "Stream the turn's events as server-sent events, ending with event: done."
+                  description: "Stream the turn's events as server-sent events, ending with event: done, or with event: error when the key is revoked meanwhile."
                 wait:
                   type: boolean
                   description: "Default true: answer when the turn ends; false returns 202 at once."

@@ -203,8 +203,15 @@ async fn send<R: tauri::Runtime>(ctx: Ctx<R>, headers: HeaderMap, conversation: 
         return json_response(StatusCode::ACCEPTED, &head);
     }
     if !streamed {
-        let reply = surface::finished(&access, &sent.conversation, &sent.assistant.id, &mut rx, timeout, |_| {}).await;
-        drop(activity);
+        let waited = surface::finished(&access, &sent.conversation, &sent.assistant.id, &mut rx, timeout, |_| {});
+        let reply = tokio::select! {
+            reply = waited => reply,
+            _ = surface::revoked(&access.data, access.key.as_deref()) => {
+                drop((activity, rx));
+                return refused(Refusal::new(401, "invalid_api_key", crate::t!("core.serve.invalid_key")));
+            }
+        };
+        drop((activity, rx));
         let mut out = head;
         out["reply"] = reply.as_ref().map(surface::reply_json).unwrap_or(Value::Null);
         out["done"] = json!(reply.is_some());
@@ -213,12 +220,24 @@ async fn send<R: tauri::Runtime>(ctx: Ctx<R>, headers: HeaderMap, conversation: 
     let (tx, out) = mpsc::unbounded_channel::<Event>();
     let _ = tx.send(Event::default().event("sent").data(head.to_string()));
     tauri::async_runtime::spawn(async move {
-        let _activity = activity;
         let sender = tx.clone();
-        let reply = surface::finished(&access, &sent.conversation, &sent.assistant.id, &mut rx, timeout, |item| {
+        let waited = surface::finished(&access, &sent.conversation, &sent.assistant.id, &mut rx, timeout, |item| {
             let _ = sender.send(sse(item));
-        })
-        .await;
+        });
+        let reply = tokio::select! {
+            reply = waited => reply,
+            _ = surface::revoked(&access.data, access.key.as_deref()) => {
+                drop((activity, rx));
+                let refusal = json!({ "error": { "code": "invalid_api_key", "message": crate::t!("core.serve.invalid_key") } });
+                let _ = tx.send(Event::default().event("error").data(refusal.to_string()));
+                return;
+            }
+            _ = tx.closed() => {
+                drop((activity, rx));
+                return;
+            }
+        };
+        drop((activity, rx));
         let done = json!({ "conversation": sent.conversation, "reply": reply.as_ref().map(surface::reply_json), "done": reply.is_some() });
         let _ = tx.send(Event::default().event("done").data(done.to_string()));
         let _ = tx.send(Event::default().data("[DONE]"));

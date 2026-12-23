@@ -101,6 +101,12 @@ pub async fn models(exe: &Path, home: &super::engine::Home) -> AppResult<Vec<Cod
         return Err(AppError::Model(crate::t!("core.chat.codex.models_failed", detail = err.trim())));
     }
     let parsed: Value = serde_json::from_str(out.trim()).map_err(|_| AppError::Model(crate::t!("core.chat.codex.models_unreadable")))?;
+    if let Some(key) = catalog_key(exe, home).await {
+        let catalog = catalog_path(home, &key);
+        if !recent(&catalog) && !recent(&bad_mark(&catalog)) {
+            place_catalog(home, &catalog, &parsed);
+        }
+    }
     Ok(listed(&parsed))
 }
 
@@ -242,10 +248,55 @@ fn account(home: &super::engine::Home) -> String {
         .unwrap_or_else(|| format!("file {}", hex::encode(Sha256::digest(&raw))))
 }
 
-async fn catalog_key(exe: &Path, home: &super::engine::Home) -> Option<String> {
+type Stamp = Option<(Option<std::time::SystemTime>, u64)>;
+
+fn stamp(path: &Path) -> Stamp {
+    std::fs::metadata(path).ok().map(|m| (m.modified().ok(), m.len()))
+}
+
+fn versions() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, (Stamp, String)>> {
+    static VERSIONS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, (Stamp, String)>>> = std::sync::OnceLock::new();
+    VERSIONS.get_or_init(Default::default)
+}
+
+fn accounts() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, (Stamp, String)>> {
+    static ACCOUNTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, (Stamp, String)>>> = std::sync::OnceLock::new();
+    ACCOUNTS.get_or_init(Default::default)
+}
+
+async fn version_of(exe: &Path, home: &super::engine::Home) -> Option<String> {
+    let real = std::fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
+    let seen = stamp(&real);
+    if let Some((at, version)) = crate::state::lock(versions()).get(&real) {
+        if *at == seen && seen.is_some() {
+            return Some(version.clone());
+        }
+    }
     let (ok, out, _) = capture_in(exe, &["--version"], home, Duration::from_secs(crate::rules::LOCAL.engine_check_seconds as u64)).await.ok()?;
-    let version = out.trim();
-    (ok && !version.is_empty()).then(|| hex::encode(Sha256::digest(format!("{version}\n{}", account(home)))))
+    let version = out.trim().to_string();
+    if !ok || version.is_empty() {
+        return None;
+    }
+    crate::state::lock(versions()).insert(real, (seen, version.clone()));
+    Some(version)
+}
+
+fn account_of(home: &super::engine::Home) -> String {
+    let path = home.codex().join("auth.json");
+    let seen = stamp(&path);
+    if let Some((at, account)) = crate::state::lock(accounts()).get(&path) {
+        if *at == seen {
+            return account.clone();
+        }
+    }
+    let found = account(home);
+    crate::state::lock(accounts()).insert(path, (seen, found.clone()));
+    found
+}
+
+async fn catalog_key(exe: &Path, home: &super::engine::Home) -> Option<String> {
+    let version = version_of(exe, home).await?;
+    Some(hex::encode(Sha256::digest(format!("{version}\n{}", account_of(home)))))
 }
 
 fn catalog_path(home: &super::engine::Home, key: &str) -> PathBuf {
@@ -302,7 +353,12 @@ async fn refresh_catalog(exe: &Path, home: &super::engine::Home, catalog: &Path)
         return false;
     }
     let Ok((true, out, _)) = capture_in(exe, &["debug", "models"], home, Duration::from_secs(crate::rules::LOCAL.engine_models_seconds as u64)).await else { return false };
-    let Some(bytes) = serde_json::from_str::<Value>(out.trim()).ok().and_then(|listing| tool_free(&listing)).and_then(|patched| serde_json::to_vec(&patched).ok()) else { return false };
+    let Ok(listing) = serde_json::from_str::<Value>(out.trim()) else { return false };
+    place_catalog(home, catalog, &listing)
+}
+
+fn place_catalog(home: &super::engine::Home, catalog: &Path, listing: &Value) -> bool {
+    let Some(bytes) = tool_free(listing).and_then(|patched| serde_json::to_vec(&patched).ok()) else { return false };
     if let Err(e) = write_atomic(catalog, &bytes) {
         eprintln!("codex model catalog {} could not be written: {e}", catalog.display());
         return false;
@@ -334,15 +390,6 @@ fn refresh_in_background(exe: &Path, home: &super::engine::Home, catalog: &Path)
         let _guard = guard;
         refresh_catalog(&exe, &home, &catalog).await
     }))
-}
-
-pub async fn warm_catalog(exe: &Path, home: &super::engine::Home) {
-    if let Some(key) = catalog_key(exe, home).await {
-        let catalog = catalog_path(home, &key);
-        if !recent(&catalog) && !recent(&bad_mark(&catalog)) {
-            refresh_in_background(exe, home, &catalog);
-        }
-    }
 }
 
 async fn catalog_for(exe: &Path, home: &super::engine::Home, model: &str) -> Option<PathBuf> {
@@ -942,6 +989,50 @@ mod tests {
             assert!(passes_catalog(runs(&cli).last().unwrap()), "the ready catalog is used by the next turn");
             assert_eq!(listings(&cli), 1, "a fresh catalog is not listed again");
             assert_eq!(runs(&cli).len(), 3);
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn listing_models_with_a_stale_catalog_runs_the_listing_once_and_keeps_it_as_the_catalog() {
+            let dir = TempDir::new("codex-list-once");
+            let cli = FakeCli::new(&dir, "codex", "codex-cli 1.0.0", &done(), "", 0, false);
+            cli.reply(&["debug", "models"], &listing("gpt-test"), Duration::ZERO);
+            let home = crate::chat::engine::Home::at(dir.join("engines"));
+            let catalog = catalog_path(&home, &catalog_key(&cli.exe, &home).await.unwrap());
+            assert!(!recent(&catalog));
+            let chat = crate::chat::Chat::default();
+            let shown = chat.codex_catalog(&cli.exe, &home).await;
+            assert_eq!(shown.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["gpt-test"]);
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            assert_eq!(listings(&cli), 1, "one listing serves the picker and the catalog: {:?}", cli.calls());
+            assert!(catalog.is_file() && lists(&catalog, "gpt-test"), "the stale catalog is written from that same listing");
+            let (turned, _) = turn(&cli, &dir, None, 5).await;
+            assert!(turned.ok && passes_catalog(runs(&cli).last().unwrap()));
+            assert_eq!(listings(&cli), 1, "the turn uses it without listing again");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn codex_version_is_asked_once_until_the_program_or_the_account_changes() {
+            let dir = TempDir::new("codex-version-once");
+            let cli = FakeCli::new(&dir, "codex", "codex-cli 1.0.0", &done(), "", 0, false);
+            cli.reply(&["debug", "models"], &listing("gpt-test"), Duration::ZERO);
+            let home = crate::chat::engine::Home::at(dir.join("engines"));
+            std::fs::create_dir_all(home.codex()).unwrap();
+            std::fs::write(home.codex().join("auth.json"), json!({ "tokens": { "account_id": "hesap-bir" } }).to_string()).unwrap();
+            assert!(turn(&cli, &dir, None, 5).await.0.ok);
+            assert_eq!(cli.versions(), 1, "the first turn asks the version");
+            assert!(turn(&cli, &dir, None, 5).await.0.ok);
+            assert!(turn(&cli, &dir, None, 5).await.0.ok);
+            assert_eq!(cli.versions(), 1, "later turns never start codex --version again");
+            let key = catalog_key(&cli.exe, &home).await.unwrap();
+            std::fs::write(home.codex().join("auth.json"), json!({ "tokens": { "account_id": "hesap-iki", "access_token": "yeni" } }).to_string()).unwrap();
+            assert_ne!(catalog_key(&cli.exe, &home).await.unwrap(), key, "another account is noticed from auth.json");
+            assert_eq!(cli.versions(), 1, "without asking the version again");
+            let upgraded = FakeCli::new(&dir, "codex", "codex-cli 2.0.0 (yeni sürüm)", &done(), "", 0, false);
+            let after = catalog_key(&upgraded.exe, &home).await.unwrap();
+            assert_eq!(cli.versions(), 2, "a changed program is asked again");
+            assert_ne!(after, key);
+            assert_eq!(catalog_key(&upgraded.exe, &home).await.unwrap(), after);
+            assert_eq!(cli.versions(), 2);
         }
 
         #[tokio::test(flavor = "multi_thread")]

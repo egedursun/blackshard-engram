@@ -25,7 +25,7 @@ pub struct Refusal {
 }
 
 impl Refusal {
-    fn new(status: u16, code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(status: u16, code: &'static str, message: impl Into<String>) -> Self {
         Self { status, code, message: message.into() }
     }
 }
@@ -125,8 +125,11 @@ impl Access {
         match item.kind.as_str() {
             "resource.changed" => {
                 let resource = item.data.get("resource").and_then(Value::as_str).unwrap_or("");
-                if matches!(resource, "collective" | "approvals" | "questions") {
+                if resource == "collective" {
                     return false;
+                }
+                if matches!(resource, "approvals" | "questions") {
+                    return self.owner;
                 }
                 let Some(id) = item.data.get("id").and_then(Value::as_str).filter(|i| !i.is_empty()) else { return true };
                 let Ok(conn) = self.data.conn() else { return false };

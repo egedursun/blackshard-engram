@@ -185,6 +185,7 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
     titles.dedup();
     let origin = json!({ "kind": "helpers", "runId": first.run_id, "titles": titles, "messages": true });
     let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &first.run_id));
+    let via = via_of_run(&data, &first.run_id);
     if let Some(wry) = crate::alerts::wry(&app) {
         if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
             return;
@@ -194,10 +195,18 @@ async fn deliver_messages<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserDa
         if state.runtime(&data.profile_id).is_none() {
             return;
         }
-        match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
+        match crate::commands::chat::send_via(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone()), via.clone()).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
         }
+    }
+}
+
+fn via_of_run(data: &UserData, run_id: &str) -> crate::chat::Via {
+    let source: Option<String> = data.conn().ok().and_then(|c| c.query_row("SELECT origin_source FROM agent_helper_runs WHERE run_id = ?1 LIMIT 1", params![run_id], |r| r.get(0)).ok()).flatten();
+    match source.as_deref() {
+        Some(crate::tools::hook::MCP_SOURCE) => crate::chat::Via::Mcp { lease: None },
+        _ => crate::chat::Via::App,
     }
 }
 
@@ -443,7 +452,7 @@ fn resume<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>, run_id: &
         if row.0.status == "running" || find(run_id, Some(index)).iter().any(|l| !l.stopped.is_cancelled()) {
             return Err(crate::error::AppError::Validation(crate::t!("core.subagents.still_running")));
         }
-        conn.execute("UPDATE agent_helper_runs SET status = 'running', delivered = 0, finished_at = NULL, tool = NULL, parent_job = ?3, key_id = COALESCE(?4, key_id), origin_metadata = COALESCE(?5, origin_metadata) WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64, made.job, made.key, made.metadata_text()])?;
+        conn.execute("UPDATE agent_helper_runs SET status = 'running', delivered = 0, finished_at = NULL, tool = NULL, parent_job = ?3, key_id = COALESCE(?4, key_id), origin_metadata = COALESCE(?5, origin_metadata), origin_source = COALESCE(?6, origin_source) WHERE run_id = ?1 AND idx = ?2", params![run_id, index as i64, made.job, made.key, made.metadata_text(), made.source])?;
         row
     };
     let helper = Arc::new(Live { profile: data.profile_id.clone(), title: view.title.clone(), session: view.session_id.clone(), run_id: run_id.to_string(), index, stopped: CancellationToken::new(), attempt: Mutex::new(CancellationToken::new()), steer: Mutex::new(Vec::new()) });
@@ -557,8 +566,12 @@ async fn run_one<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, help
     let parent_id = made.job.clone();
     let owner = crate::tools::hook::owner_of(&data, made.key.as_deref(), Some(&helper.session));
     let described = json!({ "run_id": helper.run_id, "index": helper.index, "title": helper.title, "parent_job_id": parent_id });
+    let quiet = made.source.as_deref() == Some(crate::tools::hook::MCP_SOURCE);
+    if quiet {
+        crate::tools::running::set_quiet(&scope);
+    }
     let begin = crate::tools::hook::Begin { scope, source: "helper", key: made.key.as_deref(), conversation: Some(&helper.session), metadata: made.metadata.clone(), trigger: None, helper: Some(described), owner: Some(owner), run: Some(&helper.run_id) };
-    let (note, job) = crate::tools::hook::begin(&data, begin).await;
+    let (note, job) = if quiet { (None, None) } else { crate::tools::hook::begin(&data, begin).await };
     let outcome = Box::pin(run_inner(app, Arc::clone(&data), Arc::clone(&helper), start, note)).await;
     drop(run);
     if let Some(job) = job {
@@ -710,6 +723,7 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         crate::alerts::send(&app, &data.profile_id, crate::alerts::Kind::Helpers, &name, &crate::t!("core.subagents.finished", count = views.len()));
     }
     let chain = data.conn().ok().and_then(|c| chain_of_run(&c, &run_id));
+    let via = via_of_run(&data, &run_id);
     if let Some(wry) = crate::alerts::wry(&app) {
         if crate::collective::incoming::wake(wry, &data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_some() {
             return;
@@ -719,7 +733,7 @@ async fn deliver<R: tauri::Runtime>(app: AppHandle<R>, data: Arc<UserData>, sess
         if state.runtime(&data.profile_id).is_none() {
             return;
         }
-        match crate::commands::chat::send_as(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone())).await {
+        match crate::commands::chat::send_via(&app, &state, Arc::clone(&data), session.clone(), text.clone(), Vec::new(), None, Some(origin.clone()), via.clone()).await {
             Ok(_) => return,
             Err(_) => tokio::time::sleep(Duration::from_secs(crate::rules::LOCAL.helper_retry_seconds as u64)).await,
         }

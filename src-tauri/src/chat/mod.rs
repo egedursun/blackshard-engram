@@ -229,7 +229,6 @@ impl Chat {
             }
         }
         let list = codex::models(exe, home).await.unwrap_or_default();
-        codex::warm_catalog(exe, home).await;
         if !list.is_empty() {
             *slot = Some((home.clone(), Instant::now(), list.clone()));
         }
@@ -936,7 +935,10 @@ pub fn spawn_turn<R: Runtime>(ctx: TurnContext<R>, session: String, assistant: s
         };
         let begin = crate::tools::hook::Begin { scope: scope.clone(), source, key, conversation: Some(&session), metadata: made_by.metadata.clone(), trigger, helper: None, owner: None, run: None };
         let (hook_note, job) = match ctx.via {
-            Via::Mcp { .. } => (None, None),
+            Via::Mcp { .. } => {
+                crate::tools::running::set_quiet(&scope);
+                (None, None)
+            }
             _ => crate::tools::hook::begin(&ctx.data, begin).await,
         };
         let outcome = match rendered {

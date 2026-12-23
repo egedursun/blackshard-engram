@@ -41,8 +41,11 @@ pub fn crypto() {
     });
 }
 
+pub type SharedAuth = AuthClient<reqwest13::Client>;
+
 pub struct Remote {
     client: RunningService<RoleClient, ()>,
+    auth: Option<SharedAuth>,
     pub tools: Vec<Tool>,
     protocol: std::sync::Mutex<Option<u64>>,
     pid: Option<u32>,
@@ -69,6 +72,10 @@ pub enum Failure {
 }
 
 impl Remote {
+    pub fn auth(&self) -> Option<SharedAuth> {
+        self.auth.clone()
+    }
+
     pub fn protocol(&self) -> Option<u64> {
         *self.protocol.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -295,7 +302,7 @@ async fn connect_stdio(command: &str, args: &[String], cwd: Option<&str>, secret
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, tools, protocol: Default::default(), pid, resumes: true }),
+        Ok(Ok((client, tools))) => Ok(Remote { client, auth: None, tools, protocol: Default::default(), pid, resumes: true }),
         Ok(Err(e)) => {
             if let Some(pid) = pid {
                 crate::procs::unregister(pid);
@@ -344,7 +351,7 @@ fn http_failure(url: &str, error: &str) -> Failure {
     Failure::Failed(crate::t!("core.remote.connect_failed", error = error.chars().take(300).collect::<String>()))
 }
 
-async fn finish_http<T>(transport: T, url: &str, resumes: bool) -> Result<Remote, Failure>
+async fn finish_http<T>(transport: T, url: &str, resumes: bool, auth: Option<SharedAuth>) -> Result<Remote, Failure>
 where
     T: rmcp::transport::Transport<RoleClient> + Send + 'static,
 {
@@ -355,7 +362,7 @@ where
     })
     .await;
     match started {
-        Ok(Ok((client, tools))) => Ok(Remote { client, tools, protocol: Default::default(), pid: None, resumes }),
+        Ok(Ok((client, tools))) => Ok(Remote { client, auth, tools, protocol: Default::default(), pid: None, resumes }),
         Ok(Err(e)) => Err(http_failure(url, &e)),
         Err(_) => Err(Failure::Failed(crate::t!("core.remote.handshake_timeout"))),
     }
@@ -373,15 +380,15 @@ async fn oauth_manager(url: &str, store: VaultStore) -> Option<AuthorizationMana
     .flatten()
 }
 
-pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path) -> Result<Remote, Failure> {
-    connect_as(entry, secrets, data, log, true).await
+pub async fn connect(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, shared: Option<SharedAuth>) -> Result<Remote, Failure> {
+    connect_as(entry, secrets, data, log, true, shared).await
 }
 
-pub async fn connect_hooks(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path) -> Result<Remote, Failure> {
-    connect_as(entry, secrets, data, log, false).await
+pub async fn connect_hooks(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, shared: Option<SharedAuth>) -> Result<Remote, Failure> {
+    connect_as(entry, secrets, data, log, false, shared).await
 }
 
-async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, resumes: bool) -> Result<Remote, Failure> {
+async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<UserData>>, log: &Path, resumes: bool, shared: Option<SharedAuth>) -> Result<Remote, Failure> {
     crypto();
     match &entry.transport {
         Transport::Builtin => Err(Failure::Failed(crate::t!("core.remote.builtin"))),
@@ -396,13 +403,16 @@ async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<Use
                 if !credentials_readable(&data, &entry.id) {
                     return Err(Failure::AuthUnreadable);
                 }
-                if let Some(manager) = oauth_manager(url, VaultStore::new(data, &entry.id)).await {
-                    let client = AuthClient::new(reqwest13::Client::new(), manager);
-                    return finish_http(StreamableHttpClientTransport::with_client(client, config), url, resumes).await;
-                }
-                return Err(Failure::NeedsAuth);
+                let client = match shared {
+                    Some(client) => client,
+                    None => match oauth_manager(url, VaultStore::new(data, &entry.id)).await {
+                        Some(manager) => AuthClient::new(reqwest13::Client::new(), manager),
+                        None => return Err(Failure::NeedsAuth),
+                    },
+                };
+                return finish_http(StreamableHttpClientTransport::with_client(client.clone(), config), url, resumes, Some(client)).await;
             }
-            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url, resumes).await
+            finish_http(StreamableHttpClientTransport::with_client(reqwest13::Client::new(), config), url, resumes, None).await
         }
     }
 }

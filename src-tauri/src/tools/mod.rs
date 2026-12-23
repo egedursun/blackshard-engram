@@ -251,7 +251,9 @@ struct Inner {
     questions: question::Questions,
     machine: computer::Machine,
     live_changed: tokio::sync::Notify,
-    rebuilding: Mutex<std::collections::HashSet<String>>,
+    linking: Mutex<std::collections::HashSet<String>>,
+    link_down: Mutex<std::collections::HashSet<String>>,
+    auths: Mutex<HashMap<String, remote::SharedAuth>>,
     #[cfg(test)]
     test_app: std::sync::Mutex<Option<AppHandle<tauri::test::MockRuntime>>>,
 }
@@ -368,6 +370,8 @@ impl Hub {
         }
         let mut remotes: Vec<Arc<Remote>> = self.0.remotes.lock().map(|mut r| r.drain().map(|(_, v)| v).collect()).unwrap_or_default();
         remotes.extend(crate::state::lock(&self.0.hook_links).drain().map(|(_, v)| v));
+        crate::state::lock(&self.0.link_down).clear();
+        crate::state::lock(&self.0.auths).clear();
         match profile {
             Some(profile) => hook::retire(profile, remotes),
             None => drop(remotes),
@@ -389,34 +393,101 @@ impl Hub {
         self.changed();
     }
 
-    fn drop_remote(&self, id: &str) {
+    fn drop_main(&self, id: &str) {
         let removed = self.0.remotes.lock().ok().and_then(|mut r| r.remove(id));
+        drop(removed);
+    }
+
+    fn drop_remote(&self, id: &str) {
+        self.drop_main(id);
         let link = crate::state::lock(&self.0.hook_links).remove(id);
-        drop((removed, link));
+        crate::state::lock(&self.0.link_down).remove(id);
+        let auth = crate::state::lock(&self.0.auths).remove(id);
+        drop((link, auth));
     }
 
     pub(crate) fn hook_link(&self, id: &str) -> Option<Arc<Remote>> {
         crate::state::lock(&self.0.hook_links).get(id).cloned()
     }
 
-    async fn link_hooks(&self, data: &Arc<UserData>, entry: &ServerEntry) {
-        let Some(main) = self.remote(&entry.id).filter(|r| r.alive()) else { return };
+    fn auth_of(&self, id: &str) -> Option<remote::SharedAuth> {
+        crate::state::lock(&self.0.auths).get(id).cloned()
+    }
+
+    fn keep_auth(&self, id: &str, remote: &Remote) {
+        if let Some(auth) = remote.auth() {
+            crate::state::lock(&self.0.auths).entry(id.to_string()).or_insert(auth);
+        }
+    }
+
+    fn wants_link(&self, data: &UserData, entry: &ServerEntry) -> bool {
+        registry::load(data).ok().and_then(|l| l.into_iter().find(|e| e.id == entry.id)).is_some_and(|e| e.enabled && e.hook && e.transport == entry.transport)
+    }
+
+    async fn link_hooks(&self, data: &Arc<UserData>, entry: &ServerEntry) -> bool {
+        let generation = self.0.generation.load(Ordering::SeqCst);
         let link = match entry.transport {
             Transport::Http { .. } => {
-                let Ok(secrets) = registry::secrets(data, &entry.id) else { return };
-                match remote::connect_hooks(entry, &secrets, Some(Arc::clone(data)), &Self::log_path(data, &entry.id)).await {
-                    Ok(link) => Arc::new(link),
-                    Err(_) => return,
+                let Ok(secrets) = registry::secrets(data, &entry.id) else { return self.link_failed(&entry.id) };
+                match remote::connect_hooks(entry, &secrets, Some(Arc::clone(data)), &Self::log_path(data, &entry.id), self.auth_of(&entry.id)).await {
+                    Ok(link) => {
+                        self.keep_auth(&entry.id, &link);
+                        Arc::new(link)
+                    }
+                    Err(_) => return self.link_failed(&entry.id),
                 }
             }
-            _ => main,
+            _ => match self.remote(&entry.id).filter(|r| r.alive()) {
+                Some(main) => main,
+                None => return false,
+            },
         };
         link.check_protocol().await;
-        let wanted = registry::load(data).ok().and_then(|l| l.into_iter().find(|e| e.id == entry.id)).is_some_and(|e| e.enabled && e.hook && e.transport == entry.transport);
-        if wanted && self.remote(&entry.id).is_some() {
-            crate::state::lock(&self.0.hook_links).insert(entry.id.clone(), link);
-            self.changed();
+        if self.0.generation.load(Ordering::SeqCst) != generation || !self.wants_link(data, entry) {
+            return true;
         }
+        if !matches!(entry.transport, Transport::Http { .. }) && !self.remote(&entry.id).is_some_and(|r| Arc::ptr_eq(&r, &link)) {
+            return false;
+        }
+        crate::state::lock(&self.0.hook_links).insert(entry.id.clone(), link);
+        crate::state::lock(&self.0.link_down).remove(&entry.id);
+        self.changed();
+        true
+    }
+
+    fn link_failed(&self, id: &str) -> bool {
+        crate::state::lock(&self.0.link_down).insert(id.to_string());
+        self.changed();
+        false
+    }
+
+    pub(crate) fn relink(&self, id: &str) {
+        if !crate::state::lock(&self.0.linking).insert(id.to_string()) {
+            return;
+        }
+        let (hub, id) = (self.clone(), id.to_string());
+        let generation = self.0.generation.load(Ordering::SeqCst);
+        tauri::async_runtime::spawn(async move {
+            let most = Duration::from_secs(crate::rules::LOCAL.hook_reconnect_seconds as u64);
+            let mut wait = Duration::from_millis(crate::rules::LOCAL.hook_retry_first_ms as u64);
+            loop {
+                let entry = hub.bound().and_then(|data| registry::load(&data).ok()?.into_iter().find(|e| e.id == id && e.enabled && e.hook).map(|e| (data, e)));
+                let Some((data, entry)) = entry.filter(|_| hub.0.generation.load(Ordering::SeqCst) == generation) else { break };
+                if hub.closed(&data.profile_id) || hub.hook_link(&id).is_some_and(|l| l.alive()) {
+                    break;
+                }
+                let shared = !matches!(entry.transport, Transport::Http { .. });
+                if shared && !hub.remote(&id).is_some_and(|r| r.alive()) {
+                    hub.connect_one(Arc::clone(&data), entry.clone()).await;
+                }
+                if hub.link_hooks(&data, &entry).await {
+                    break;
+                }
+                tokio::time::sleep(wait).await;
+                wait = (wait * 2).min(most);
+            }
+            crate::state::lock(&hub.0.linking).remove(&id);
+        });
     }
 
     #[cfg(test)]
@@ -459,7 +530,7 @@ impl Hub {
                 return;
             }
         };
-        let result = remote::connect(&entry, &secrets, Some(Arc::clone(&data)), &Self::log_path(&data, &entry.id)).await;
+        let result = remote::connect(&entry, &secrets, Some(Arc::clone(&data)), &Self::log_path(&data, &entry.id), self.auth_of(&entry.id)).await;
         if self.0.generation.load(Ordering::SeqCst) != generation {
             return;
         }
@@ -471,14 +542,19 @@ impl Hub {
         match result {
             Ok(remote) => {
                 let tools = remote.tools.clone();
+                self.keep_auth(&entry.id, &remote);
                 if let Ok(mut map) = self.0.remotes.lock() {
                     map.insert(entry.id.clone(), Arc::new(remote));
                 }
-                crate::state::lock(&self.0.hook_links).remove(&entry.id);
-                if entry.hook {
-                    self.link_hooks(&data, &entry).await;
+                let own = matches!(entry.transport, Transport::Http { .. }) && self.hook_link(&entry.id).is_some_and(|l| l.alive());
+                if !own {
+                    let stale = crate::state::lock(&self.0.hook_links).remove(&entry.id);
+                    drop(stale);
                 }
                 self.set_live(&entry.id, Live { state: State::Ready, error: None, tools, at: Instant::now() });
+                if entry.hook && !own {
+                    self.relink(&entry.id);
+                }
             }
             Err(Failure::NeedsAuth) => self.set_live(&entry.id, Live { state: State::Auth, error: None, tools: Vec::new(), at: Instant::now() }),
             Err(Failure::AuthUnreadable) => self.set_live(&entry.id, Live { state: State::Auth, error: Some(crate::t!("core.remote.credentials_unreadable")), tools: Vec::new(), at: Instant::now() }),
@@ -510,34 +586,12 @@ impl Hub {
         if shared && broken.alive() {
             return;
         }
-        if !crate::state::lock(&self.0.rebuilding).insert(id.to_string()) {
-            return;
-        }
-        crate::state::lock(&self.0.hook_links).remove(id);
+        let gone = crate::state::lock(&self.0.hook_links).remove(id);
         if shared {
-            self.drop_remote(id);
+            self.drop_main(id);
         }
-        let (hub, id) = (self.clone(), id.to_string());
-        let generation = self.0.generation.load(Ordering::SeqCst);
-        tauri::async_runtime::spawn(async move {
-            let deadline = Instant::now() + Duration::from_secs(crate::rules::LOCAL.hook_reconnect_seconds as u64);
-            let mut wait = Duration::from_millis(crate::rules::LOCAL.hook_retry_first_ms as u64);
-            loop {
-                let entry = hub.bound().and_then(|data| registry::load(&data).ok()?.into_iter().find(|e| e.id == id && e.enabled && e.hook).map(|e| (data, e)));
-                let Some((data, entry)) = entry.filter(|_| hub.0.generation.load(Ordering::SeqCst) == generation) else { break };
-                if hub.remote(&id).is_some_and(|r| r.alive()) {
-                    hub.link_hooks(&data, &entry).await;
-                } else {
-                    hub.connect_one(data, entry).await;
-                }
-                if hub.hook_link(&id).is_some() || Instant::now() + wait > deadline {
-                    break;
-                }
-                tokio::time::sleep(wait).await;
-                wait = (wait * 2).min(Duration::from_millis(crate::rules::LOCAL.hook_retry_max_ms as u64));
-            }
-            crate::state::lock(&hub.0.rebuilding).remove(&id);
-        });
+        drop(gone);
+        self.relink(id);
     }
 
     pub(crate) fn display_name(&self, profile: &str) -> Option<String> {
@@ -678,7 +732,7 @@ impl Hub {
                 signed_in: matches!(entry.transport, Transport::Http { .. }) && registry::has_oauth(data, &entry.id),
                 in_specters: entry.in_specters,
                 hook: entry.hook,
-                hook_issue: if entry.hook && entry.enabled && self.remote(&entry.id).is_some() { hook::protocol_issue(self.hook_link(&entry.id).as_deref()) } else { None },
+                hook_issue: self.hook_issue(&entry),
                 specter_off: gate.is_some_and(|g| !g.server_open(&entry.id, entry.builtin(), entry.in_specters)),
                 specter_reason: gate.and_then(|g| g.server_reason(&entry.id, entry.builtin(), entry.in_specters)),
                 id: entry.id,
@@ -694,6 +748,17 @@ impl Hub {
             });
         }
         Ok(views)
+    }
+
+    fn hook_issue(&self, entry: &ServerEntry) -> Option<String> {
+        if !entry.hook || !entry.enabled || entry.builtin() || self.remote(&entry.id).is_none() {
+            return None;
+        }
+        match self.hook_link(&entry.id) {
+            Some(link) => hook::protocol_issue(Some(&link)),
+            None if crate::state::lock(&self.0.link_down).contains(&entry.id) => Some(crate::t!("core.tools.hook.link_down")),
+            None => None,
+        }
     }
 
     pub fn catalog(&self, data: &Arc<UserData>) -> Vec<Exposed> {
@@ -1062,7 +1127,7 @@ impl Hub {
                 let mut result = remote.call_with(&exposed.original, arguments, meta).await;
                 result.content.insert(0, Content::text(EXTERNAL_NOTE));
                 if !remote.alive() {
-                    self.drop_remote(&id);
+                    self.drop_main(&id);
                     self.set_live(&id, Live { state: State::Error, error: Some(crate::t!("core.tools.reconnecting")), tools: Vec::new(), at: Instant::now().checked_sub(RETRY_AFTER).unwrap_or_else(Instant::now) });
                 }
                 result
@@ -1142,9 +1207,10 @@ impl Hub {
         self.bind(data);
         let entry = registry::set_hook(data, id, on)?;
         let link = crate::state::lock(&self.0.hook_links).remove(id);
+        crate::state::lock(&self.0.link_down).remove(id);
         drop(link);
-        if on && entry.enabled {
-            self.link_hooks(data, &entry).await;
+        if on && entry.enabled && !self.link_hooks(data, &entry).await {
+            self.relink(id);
         }
         self.changed();
         Ok(())
@@ -1170,7 +1236,7 @@ impl Hub {
         if entry.builtin() {
             return Ok(());
         }
-        self.drop_remote(id);
+        self.drop_main(id);
         self.set_live(id, Live::new(State::Idle));
         if entry.enabled {
             self.spawn_connect(data, entry);
@@ -1183,7 +1249,8 @@ impl Hub {
         let entry = ServerEntry { id: input.id.clone().unwrap_or_else(|| "test".into()), name, enabled: true, transport, disabled_tools: Vec::new(), env_keys: Vec::new(), header_keys: Vec::new(), created_at: 0, in_specters: false, hook: false };
         let oauth = input.id.as_ref().map(|_| Arc::clone(data));
         let log = crate::chat::chat_dir(data).join("tools").join("test.log");
-        let result = remote::connect(&entry, &secrets, oauth, &log).await;
+        let shared = input.id.as_deref().filter(|id| registry::find(data, id).is_ok_and(|e| e.transport == entry.transport)).and_then(|id| self.auth_of(id));
+        let result = remote::connect(&entry, &secrets, oauth, &log, shared).await;
         let _ = std::fs::remove_file(&log);
         Ok(match result {
             Ok(remote) => {
