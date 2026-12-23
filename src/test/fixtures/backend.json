@@ -5566,5 +5566,73 @@
   ],
   "total": 2,
   "nextOffset": null
+ },
+ "proactive_run_cards": {
+  "items": [
+   {
+    "id": "r1000000000000000000000000000000",
+    "startedAt": 1797669052148,
+    "finishedAt": 1797669062148,
+    "status": "spoke",
+    "error": null,
+    "checks": [
+     {
+      "person": "Deniz",
+      "sessionId": "s-pro-deniz",
+      "status": "spoke",
+      "blocks": [
+       {
+        "type": "note",
+        "text": "Deniz'in sınavı vardı."
+       },
+       {
+        "type": "tool",
+        "id": "t1",
+        "name": "reach_out",
+        "input": {
+         "message": "Sınavın nasıl geçti?"
+        },
+        "status": "done",
+        "result": "sent"
+       }
+      ],
+      "text": "Sınavın nasıl geçti?",
+      "reason": null,
+      "error": null
+     }
+    ]
+   },
+   {
+    "id": "r2000000000000000000000000000000",
+    "startedAt": 1797586252148,
+    "finishedAt": 1797586262148,
+    "status": "silent",
+    "error": null,
+    "checks": [
+     {
+      "person": null,
+      "sessionId": "s-pro",
+      "status": "silent",
+      "blocks": [
+       {
+        "type": "tool",
+        "id": "t2",
+        "name": "stay_silent",
+        "input": {
+         "reason": "Daha yeni konuştuk."
+        },
+        "status": "done",
+        "result": "ok"
+       }
+      ],
+      "text": null,
+      "reason": "Daha yeni konuştuk.",
+      "error": null
+     }
+    ]
+   }
+  ],
+  "total": 2,
+  "nextOffset": null
  }
 }

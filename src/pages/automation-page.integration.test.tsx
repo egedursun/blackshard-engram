@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { setDeviceLanguage, t } from "@/i18n";
 import type { AgentTask, AgentTrigger } from "@/lib/api";
 import { AutomationPage } from "@/pages/automation-page";
-import { PEOPLE_PAGE } from "@/pages/automation/proactive-runs";
+import { CARDS_PAGE, PEOPLE_PAGE } from "@/pages/automation/proactive-runs";
+import { cardPage } from "@/lib/api/automation";
 import { fire, fixture, inLanguages, installBackend } from "@/test/backend";
 import { commandCalls, onCommand, onCommands } from "@/test/ipc";
 
@@ -367,21 +368,21 @@ describe("reaching out", () => {
 });
 
 describe("on a phone", () => {
-  test("the people a wake-up checked come on the same numbered pages", async () => {
+  test("the people a wake-up checked come on the one set of page numbers", async () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) => ({ matches: query.includes("max-width: 767px"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList,
     );
-    const checks = Array.from({ length: 25 }, (_, i) => ({ person: `Kişi ${i + 1}`, sessionId: `s-${i}`, status: "silent", blocks: [], text: null, reason: null, error: null }));
-    onCommands({ proactive_conversations: fixture("proactive_conversations"), proactive_runs: { items: [{ id: "rp".padEnd(32, "0"), startedAt: TODAY - 60_000, finishedAt: TODAY, status: "silent", error: null, checks }], total: 1, nextOffset: null } });
+    const checks = Array.from({ length: 25 }, (_, i) => ({ person: `Kişi ${i + 1}`, sessionId: `s-${i}`, status: "silent" as const, blocks: [], text: null, reason: null, error: null }));
+    onCommands({ proactive_conversations: fixture("proactive_conversations"), proactive_run_cards: (args: { offset: number; limit: number }) => cardPage([{ id: "rp".padEnd(32, "0"), startedAt: TODAY - 60_000, finishedAt: TODAY, status: "silent" as const, error: null, checks }], args.offset, args.limit) });
     renderPage();
     await userEvent.click(within(await screen.findByRole("radiogroup", { name: t.automation.title })).getByRole("radio", { name: t.automation.tiles.proactive.short }));
     const P = t.automation.proactive;
     const runs = await screen.findByRole("region", { name: P.runs.title });
     await within(runs).findByText("Kişi 1");
-    expect(within(runs).queryByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeNull();
-    const pages = within(runs).getByRole("navigation", { name: t.ui.pagination.label });
-    await userEvent.click(within(pages).getByRole("button", { name: "2" }));
-    expect(within(runs).getByText(`Kişi ${PEOPLE_PAGE + 1}`)).toBeInTheDocument();
+    expect(within(runs).queryByText(`Kişi ${CARDS_PAGE + 1}`)).toBeNull();
+    expect(within(runs).getAllByRole("navigation", { name: t.ui.pagination.label })).toHaveLength(1);
+    await userEvent.click(within(runs).getByRole("button", { name: "2" }));
+    expect(await within(runs).findByText(`Kişi ${CARDS_PAGE + 1}`)).toBeInTheDocument();
   });
 
   test("the three summary tiles become one segmented switch", async () => {

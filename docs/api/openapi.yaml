@@ -7402,6 +7402,40 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/proactive_run_cards":
+    post:
+      tags:
+        - Automation
+      operationId: proactive_run_cards
+      summary: Proactive run cards
+      x-client-method: api.proactiveRunCards
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                offset:
+                  type: number
+                limit:
+                  type: number
+              required:
+                - offset
+                - limit
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ProactiveRunPage"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/proactive_runs":
     post:
       tags:

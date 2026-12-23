@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 import { ResearchTrace } from "@/components/chat/trace/research-trace";
 import { ErrorNote } from "@/components/chat/shared";
 import { Avatar } from "@/components/ui/avatar";
-import { Pagination, usePaged } from "@/components/ui/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/typography";
 
-export const RUNS_PAGE = 5;
+export const CARDS_PAGE = 10;
 export const PEOPLE_PAGE = 3;
 export const COMPACT = "[&_button]:h-7 [&_button]:min-w-7 [&_button]:text-[12px]";
 const TONE = { running: "text-brand-cyan", spoke: "text-success", silent: "text-muted-foreground", error: "text-destructive", busy: "text-muted-foreground" } as const;
@@ -45,27 +45,6 @@ function Check({ check, live }: { check: ProactiveCheck; live: boolean }) {
   );
 }
 
-function Checks({ run }: { run: ProactiveRun }) {
-  const paged = usePaged(run.checks, PEOPLE_PAGE);
-  if (run.checks.length === 0) return null;
-  return (
-    <>
-      <ul className="space-y-2">
-        {paged.visible.map((check, i) => (
-          <Check key={`${run.id}-${i}`} check={check} live={run.status === "running"} />
-        ))}
-      </ul>
-      <Pagination page={paged.page} pageCount={paged.pageCount} onPageChange={paged.setPage} className={COMPACT} />
-    </>
-  );
-}
-
-export function onPage(list: ProactiveRun[], run: ProactiveRun, first: boolean): { list: ProactiveRun[]; added: boolean } {
-  if (list.some((r) => r.id === run.id)) return { list: list.map((r) => (r.id === run.id ? run : r)), added: false };
-  if (!first) return { list, added: true };
-  return { list: [run, ...list].slice(0, RUNS_PAGE), added: true };
-}
-
 export function ProactiveRuns() {
   const L = t.automation.proactive;
   const [runs, setRuns] = useState<ProactiveRun[] | null>(null);
@@ -78,12 +57,10 @@ export function ProactiveRuns() {
   const load = useCallback((target: number) => {
     setLoading(true);
     api
-      .proactiveRuns((target - 1) * RUNS_PAGE, RUNS_PAGE)
+      .proactiveRunCards((target - 1) * CARDS_PAGE, CARDS_PAGE)
       .then((result) => {
-        const pages = Math.max(1, Math.ceil(result.total / RUNS_PAGE));
+        const pages = Math.max(1, Math.ceil(result.total / CARDS_PAGE));
         if (target > pages) {
-          pageRef.current = pages;
-          setPage(pages);
           load(pages);
           return;
         }
@@ -102,13 +79,7 @@ export function ProactiveRuns() {
     let off: (() => void) | undefined;
     let cancelled = false;
     api
-      .onProactiveRun((run) =>
-        setRuns((old) => {
-          const next = onPage(old ?? [], run, pageRef.current === 1);
-          if (next.added) setTotal((n) => n + 1);
-          return next.list;
-        }),
-      )
+      .onProactiveRun(() => load(pageRef.current))
       .then((fn) => (cancelled ? fn() : (off = fn)))
       .catch(() => undefined);
     return () => {
@@ -117,7 +88,7 @@ export function ProactiveRuns() {
     };
   }, [load]);
 
-  const pageCount = Math.max(1, Math.ceil(total / RUNS_PAGE));
+  const pageCount = Math.max(1, Math.ceil(total / CARDS_PAGE));
 
   return (
     <section aria-label={L.runs.title} aria-busy={loading || undefined} className="border-t border-border/50 pt-4 pb-5">
@@ -138,7 +109,13 @@ export function ProactiveRuns() {
                 {formatDateTime(run.startedAt)}
                 <span className={cn("font-medium", TONE[run.status])}>· {run.status === "running" ? L.runs.running : L.outcomes[run.status]}</span>
               </p>
-              <Checks run={run} />
+              {run.checks.length > 0 && (
+                <ul className="space-y-2">
+                  {run.checks.map((check, i) => (
+                    <Check key={`${run.id}-${check.sessionId ?? check.person ?? i}-${i}`} check={check} live={run.status === "running"} />
+                  ))}
+                </ul>
+              )}
               {run.error && run.checks.length === 0 && <ErrorNote>{run.error}</ErrorNote>}
             </li>
           ))}
