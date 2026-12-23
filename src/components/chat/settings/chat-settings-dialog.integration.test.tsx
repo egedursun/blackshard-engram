@@ -121,6 +121,21 @@ describe("server settings", () => {
     });
   });
 
+  test(
+    "the subscription terms line is shown every time the tab opens, in each language",
+    inLanguages(async (lang) => {
+      const line = lang === "tr" ? "Abonelikle kullanıyorsan sağlayıcının koşullarına uymak senin sorumluluğundadır." : "If you use it with a subscription, following the provider's terms is your responsibility.";
+      expect(S().server.subscriptionTerms).toBe(line);
+      for (let opened = 0; opened < 2; opened += 1) {
+        const dialog = await openSettings("server");
+        expect(within(dialog).getByText(line)).toBeInTheDocument();
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        document.body.innerHTML = "";
+      }
+    }),
+  );
+
   test("turning the server on shows its addresses", async () => {
     const dialog = await openSettings("server");
     const L = S().server;

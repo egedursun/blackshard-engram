@@ -592,9 +592,12 @@ impl Hub {
         }
         self.bind(data);
         for entry in registry::load(data).unwrap_or_default() {
-            let retry = hooked.contains(&entry.id) && self.live(&entry.id).state == State::Error;
+            let job = hooked.contains(&entry.id);
+            let retry = job && self.live(&entry.id).state == State::Error;
             if self.wants_connect(&entry, retry) {
                 self.spawn_connect(data, entry);
+            } else if job && entry.enabled && entry.hook && !entry.builtin() {
+                self.link_once(data, &entry);
             }
         }
     }

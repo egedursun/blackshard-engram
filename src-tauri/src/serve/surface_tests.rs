@@ -878,17 +878,21 @@ mod integration {
         (universe, id, hub)
     }
 
-    async fn restart(universe: &Universe, addr: std::net::SocketAddr) -> Universe {
-        universe.off.cancel();
-        let next = universe.reborn();
+    async fn rebind(addr: std::net::SocketAddr) -> tokio::net::TcpListener {
         let started = std::time::Instant::now();
-        let listener = loop {
+        loop {
             match tokio::net::TcpListener::bind(addr).await {
-                Ok(l) => break l,
+                Ok(l) => return l,
                 Err(_) if started.elapsed() < Duration::from_secs(20) => tokio::time::sleep(Duration::from_millis(50)).await,
                 Err(e) => panic!("the universe comes back on its port: {e}"),
             }
-        };
+        }
+    }
+
+    async fn restart(universe: &Universe, addr: std::net::SocketAddr) -> Universe {
+        universe.off.cancel();
+        let next = universe.reborn();
+        let listener = rebind(addr).await;
         serve_universe(&next, listener).await;
         next
     }
@@ -3169,6 +3173,126 @@ mod integration {
         until("and clears the card", || card(&hub, &data, &id).hook_issue.is_none().then_some(())).await;
     }
 
+    fn stopped(hub: &crate::tools::Hub, id: &str) -> bool {
+        matches!(hub.readiness(id), crate::tools::links::Readiness::Down(crate::tools::links::Down::Stopped))
+    }
+
+    async fn stopped_hook_link(t: &TestApp) -> (Universe, String, crate::tools::Hub, std::net::SocketAddr) {
+        let data = t.data();
+        let (universe, id, hub, addr) = universe_named(t, "Evren").await;
+        hub.set_relink_window(Duration::from_millis(1000));
+        let (session, job, _turn) = hooked_chat(t).await;
+        universe.off.cancel();
+        hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Sunucusuz" })).await;
+        until("the hook link gives up while the server stays down", || stopped(&hub, &id).then_some(())).await;
+        drop(job);
+        assert!(hub.remote_for_test(&id).is_some_and(|r| r.alive()), "the main connection still counts as alive");
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_stopped").as_str()));
+        (universe, id, hub, addr)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_begun_after_a_stopped_hook_server_is_back_links_it_again_and_is_hooked() {
+        let t = TestApp::new("surface-hook-stopped-back");
+        let data = t.data();
+        let (universe, id, hub, addr) = stopped_hook_link(&t).await;
+        let back = restart(&universe, addr).await;
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(back.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == session.as_str()), "the job links the server again without a manual reconnect: {:?}", hub.readiness(&id));
+        assert!(hub.hook_link(&id).is_some() && card(&hub, &data, &id).hook_issue.is_none(), "{:?}", hub.readiness(&id));
+        *back.answer.lock().unwrap() = json!({ "decision": "deny", "reason": "Sunucu geri döndü, hayır." });
+        let denied = hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Reddedilen" })).await;
+        assert_eq!((denied.is_error, denied.content[0].as_text().map(|t| t.text.as_str())), (Some(true), Some("Sunucu geri döndü, hayır.")), "the deny gate is on again");
+        assert_eq!(tasks(&data), 1, "only the tool run while the server was down");
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_begun_while_a_stopped_hook_server_is_still_down_waits_only_for_one_quick_attempt() {
+        let t = TestApp::new("surface-hook-stopped-down");
+        let data = t.data();
+        let (_universe, id, hub, _) = stopped_hook_link(&t).await;
+        let started = std::time::Instant::now();
+        let (session, job, _turn) = hooked_chat(&t).await;
+        assert!(started.elapsed() < Duration::from_secs(1), "a refused attempt costs milliseconds, also where the system retries a refused connect: {:?}", started.elapsed());
+        assert!(stopped(&hub, &id), "the failed attempt goes straight back to stopped, without retrying: {:?}", hub.readiness(&id));
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.link_stopped").as_str()));
+        assert_ne!(hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Yine sunucusuz" })).await.is_error, Some(true));
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(stopped(&hub, &id) && !hub.relinking(&id), "and no background retry started: {:?}", hub.readiness(&id));
+        drop(job);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_revival_attempt_that_gets_no_answer_ends_at_the_job_start_limit_and_the_server_once_fixed_is_linked_by_the_next_job() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        use tokio::io::AsyncReadExt;
+        let t = TestApp::new("surface-hook-stopped-stall");
+        let data = t.data();
+        let (universe, id, hub, addr) = stopped_hook_link(&t).await;
+        let listener = rebind(addr).await;
+        let (accepted, closed) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let stall = {
+            let (accepted, closed) = (Arc::clone(&accepted), Arc::clone(&closed));
+            tokio::spawn(async move {
+                while let Ok((mut socket, _)) = listener.accept().await {
+                    let (accepted, closed) = (Arc::clone(&accepted), Arc::clone(&closed));
+                    tokio::spawn(async move {
+                        let mut read = [0u8; 4096];
+                        let first = socket.read(&mut read).await.unwrap_or(0);
+                        let head = String::from_utf8_lossy(&read[..first]).to_lowercase();
+                        let opened = head.starts_with("post") && !head.contains("mcp-session-id");
+                        if opened {
+                            accepted.fetch_add(1, SeqCst);
+                        }
+                        while matches!(socket.read(&mut read).await, Ok(n) if n > 0) {}
+                        if opened {
+                            closed.fetch_add(1, SeqCst);
+                        }
+                    });
+                }
+            })
+        };
+        let limit = crate::tools::hook::job_start_time();
+        let started = std::time::Instant::now();
+        let (session, job, _turn) = hooked_chat(&t).await;
+        let waited = started.elapsed();
+        assert!(waited + Duration::from_millis(500) >= limit && waited < limit + Duration::from_secs(1), "the job waits for the attempt up to the job_start limit and no longer: {waited:?}");
+        until("the attempt that ran out is cancelled and the link is stopped again", || stopped(&hub, &id).then_some(())).await;
+        assert!(started.elapsed() < limit + Duration::from_secs(1), "it never stays linking: {:?}", hub.readiness(&id));
+        assert!(!universe.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == session.as_str()), "the job starts unhooked");
+        assert!(accepted.load(SeqCst) > 0, "the attempt reached the stalled server");
+        let dropped = std::time::Instant::now();
+        while closed.load(SeqCst) < accepted.load(SeqCst) && dropped.elapsed() < Duration::from_secs(5) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(closed.load(SeqCst), accepted.load(SeqCst), "the attempt's connection is dropped with it");
+        assert!(!hub.relinking(&id) && card(&hub, &data, &id).hook_issue.as_deref() == Some(crate::t!("core.tools.hook.link_stopped").as_str()), "nothing keeps trying: {:?}", hub.readiness(&id));
+        drop(job);
+        stall.abort();
+        let _ = stall.await;
+        let back = restart(&universe, addr).await;
+        let (next, later, _again) = hooked_chat(&t).await;
+        assert!(back.called(JOB_START).iter().any(|j| j["job"]["conversation_id"] == next.as_str()), "the next job links the fixed server on its own: {:?}", hub.readiness(&id));
+        assert!(hub.hook_link(&id).is_some());
+        drop(later);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn two_jobs_begun_at_once_on_a_stopped_hook_link_make_one_link_attempt() {
+        let t = TestApp::new("surface-hook-stopped-twice");
+        let data = t.data();
+        let (universe, id, hub, addr) = stopped_hook_link(&t).await;
+        let back = restart(&universe, addr).await;
+        let infos = back.called(INFO).len();
+        let (one, two) = (crate::chat::store::create_session(&data.conn().unwrap(), "Bir", 1).unwrap().id, crate::chat::store::create_session(&data.conn().unwrap(), "İki", 1).unwrap().id);
+        let ((_, first), (_, second)) = tokio::join!(crate::tools::hook::begin(&data, chat_job(&one)), crate::tools::hook::begin(&data, chat_job(&two)));
+        assert_eq!(back.called(INFO).len(), infos + 1, "one link attempt for both jobs: {:?}", hub.readiness(&id));
+        let started: Vec<Value> = back.called(JOB_START);
+        assert!([&one, &two].iter().all(|s| started.iter().any(|j| j["job"]["conversation_id"] == s.as_str())), "both jobs are hooked by that one link: {started:?}");
+        drop((first, second));
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn a_tool_stopped_before_it_was_asked_sends_no_tool_end() {
         let t = TestApp::new("surface-hook-early-stop");
@@ -4022,5 +4146,73 @@ mod integration {
         cli_engine(&data, crate::chat::Provider::Claude, "claude", &claude);
         let engine: Value = ask(json!({ "model": "blackshard", "tools": [weather()], "messages": question })).await.unwrap().json().await.unwrap();
         assert_eq!((engine["choices"][0]["finish_reason"].as_str(), engine["choices"][0]["message"]["content"].as_str()), (Some("tool_calls"), Some("Bir bakayım, İzmir için.")), "a CLI engine's words before the call come along too: {engine}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_function_call_that_never_reaches_the_client_leaves_the_real_answer_whole() {
+        let s = Served::new("surface-call-not-handed").await;
+        let data = s.t.data();
+        api_engine(&data);
+        let ask = |body: Value| s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&body).send();
+        let question = json!([{ "role": "user", "content": "İzmir'de hava nasıl?" }]);
+        let answer = "İzmir'de hava 24 derece, güneşli.";
+        let cut = || vec![
+            json!({ "choices": [{ "delta": { "content": "Bakıyorum." } }] }),
+            json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": "w1", "function": { "name": "get_weather", "arguments": "{\"city\":\"İz" } }] } }] }),
+            json!({ "choices": [{ "delta": {}, "finish_reason": "length" }] }),
+        ];
+        let handed = || vec![
+            json!({ "choices": [{ "delta": { "content": "Şimdi tam haliyle soruyorum." } }] }),
+            json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 0, "id": "w2", "function": { "name": "get_weather", "arguments": "{\"city\":\"İzmir\"}" } }] } }] }),
+            json!({ "choices": [{ "delta": {}, "finish_reason": "tool_calls" }] }),
+        ];
+        let streamed = |body: String| {
+            let chunks = sse_chunks(&body);
+            let said: String = chunks.iter().filter_map(|c| c["choices"][0]["delta"]["content"].as_str()).collect();
+            let reason = chunks.iter().find_map(|c| c["choices"][0]["finish_reason"].as_str().map(str::to_string));
+            let called = chunks.iter().find_map(|c| c["choices"][0]["delta"]["tool_calls"][0]["function"]["name"].as_str().map(str::to_string));
+            (said, reason, called)
+        };
+
+        let _model = MockModel::start(&s.profile(), vec![cut(), MockModel::text(&[answer])], "Başlık").await;
+        let plain: Value = ask(json!({ "model": "blackshard", "tools": [weather()], "messages": question })).await.unwrap().json().await.unwrap();
+        assert_eq!((plain["choices"][0]["finish_reason"].as_str(), plain["choices"][0]["message"]["content"].as_str()), (Some("stop"), Some(answer)), "a call cut at the length limit is never handed, so the answer after it is the reply: {plain}");
+        assert!(plain["choices"][0]["message"].get("tool_calls").is_none_or(Value::is_null), "{plain}");
+        let _model = MockModel::start(&s.profile(), vec![cut(), MockModel::text(&[answer])], "Başlık").await;
+        let body = ask(json!({ "model": "blackshard", "stream": true, "tools": [weather()], "messages": question })).await.unwrap().text().await.unwrap();
+        assert_eq!(streamed(body.clone()), (answer.to_string(), Some("stop".to_string()), None), "{body}");
+
+        let _model = MockModel::start(&s.profile(), vec![cut(), handed(), MockModel::text(&["Sonra yazılan"])], "Başlık").await;
+        let plain: Value = ask(json!({ "model": "blackshard", "tools": [weather()], "messages": question })).await.unwrap().json().await.unwrap();
+        assert_eq!((plain["choices"][0]["finish_reason"].as_str(), plain["choices"][0]["message"]["content"].as_str()), (Some("tool_calls"), Some("Şimdi tam haliyle soruyorum.")), "a call handed after a cut one carries its own words: {plain}");
+        assert_eq!(serde_json::from_str::<Value>(plain["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"].as_str().unwrap()).unwrap()["city"], "İzmir");
+        let _model = MockModel::start(&s.profile(), vec![cut(), handed(), MockModel::text(&["Sonra yazılan"])], "Başlık").await;
+        let body = ask(json!({ "model": "blackshard", "stream": true, "tools": [weather()], "messages": question })).await.unwrap().text().await.unwrap();
+        assert_eq!(streamed(body.clone()), ("Şimdi tam haliyle soruyorum.".to_string(), Some("tool_calls".to_string()), Some("get_weather".to_string())), "{body}");
+        assert!(!body.contains("Sonra yazılan") && !body.contains("Bakıyorum."), "{body}");
+
+        crate::commands::chat::test_model::set(&s.profile(), None);
+        crate::commands::chat::test_model::serve_memory(&s.profile()).await;
+        let dir = crate::testing::TempDir::new("surface-call-not-handed-engine");
+        let usage = json!({ "input_tokens": 12, "output_tokens": 3 });
+        let refused = crate::testing::lines(&[
+            json!({ "type": "system", "subtype": "init", "session_id": "oturum-c" }),
+            json!({ "type": "assistant", "message": { "id": "m1", "model": "claude-test", "content": [{ "type": "text", "text": "Bir bakayım." }, { "type": "tool_use", "id": "t1", "name": "mcp__tools__get_weather", "input": { "city": "İzmir" } }], "usage": usage } }),
+            json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "tool_use_id": "t1", "content": [{ "type": "text", "text": "İzin verilmedi" }], "is_error": true }] } }),
+            json!({ "type": "assistant", "message": { "id": "m2", "model": "claude-test", "content": [{ "type": "text", "text": answer }], "usage": usage } }),
+            json!({ "type": "result", "subtype": "success", "is_error": false, "result": answer, "session_id": "oturum-c", "num_turns": 2, "usage": usage }),
+        ]);
+        let claude = crate::testing::FakeCli::new(&dir.join("claude"), "claude", "2.1.0 (Claude Code)", &refused, "", 0, false);
+        cli_engine(&data, crate::chat::Provider::Claude, "claude", &claude);
+        let plain: Value = ask(json!({ "model": "blackshard", "tools": [weather()], "messages": question })).await.unwrap().json().await.unwrap();
+        assert_eq!((plain["choices"][0]["finish_reason"].as_str(), plain["choices"][0]["message"]["content"].as_str()), (Some("stop"), Some(answer)), "a call the engine refused before the function server is not handed: {plain}");
+        let body = ask(json!({ "model": "blackshard", "stream": true, "tools": [weather()], "messages": question })).await.unwrap().text().await.unwrap();
+        assert_eq!(streamed(body.clone()), (answer.to_string(), Some("stop".to_string()), None), "{body}");
+
+        let before = crate::testing::lines(&[json!({ "type": "assistant", "message": { "id": "m1", "model": "claude-test", "content": [{ "type": "text", "text": "Bir bakayım, İzmir için." }, { "type": "tool_use", "id": "t1", "name": "mcp__tools__get_weather", "input": { "city": "İzmir" } }], "usage": usage } })]);
+        let calling = crate::testing::FakeCli::tool_caller_after(&dir.join("claude-call"), "claude", "2.1.0 (Claude Code)", &before, &crate::testing::lines(&[json!({ "type": "assistant", "message": { "id": "m2", "model": "claude-test", "content": [{ "type": "text", "text": "Sonra yazılan" }], "usage": usage } })]), "get_weather", json!({ "city": "İzmir" }));
+        cli_engine(&data, crate::chat::Provider::Claude, "claude", &calling);
+        let body = ask(json!({ "model": "blackshard", "stream": true, "tools": [weather()], "messages": question })).await.unwrap().text().await.unwrap();
+        assert_eq!(streamed(body.clone()), ("Bir bakayım, İzmir için.".to_string(), Some("tool_calls".to_string()), Some("get_weather".to_string())), "a CLI call that is handed still ends the turn: {body}");
     }
 }

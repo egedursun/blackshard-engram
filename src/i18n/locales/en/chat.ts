@@ -476,6 +476,7 @@ export const chat: Messages["chat"] = {
       },
       title: "API & MCP",
       intro: "Open your digital clone to other apps. With the OpenAI-compatible API, the clone answers itself using the model you chose here. With MCP, an AI tool such as Claude, Cursor or VS Code connects to its memory and personality. Both use the same address and the same keys.",
+      subscriptionTerms: "If you use it with a subscription, following the provider's terms is your responsibility.",
       enable: "Turn on the server",
       enableHint: "While it's on, BlackShard listens for this profile's requests on this computer. It keeps running when you switch to another profile or close the window, and stops when you lock the profile or quit BlackShard.",
       running: "Running",

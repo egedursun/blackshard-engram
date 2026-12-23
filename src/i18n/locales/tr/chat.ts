@@ -474,6 +474,7 @@ export const chat = {
       },
       title: "API ve MCP",
       intro: "Dijital ikizini başka uygulamalara aç. OpenAI uyumlu API'de ikiz burada seçtiğin modelle kendisi cevap verir. MCP'de ise Claude, Cursor ya da VS Code gibi bir yapay zekâ aracı onun hafızasına ve kişiliğine bağlanır. İkisi de aynı adresi ve aynı anahtarları kullanır.",
+      subscriptionTerms: "Abonelikle kullanıyorsan sağlayıcının koşullarına uymak senin sorumluluğundadır.",
       enable: "Sunucuyu aç",
       enableHint: "Açıkken BlackShard bu bilgisayarda bu profil için istekleri dinler. Başka bir profile geçtiğinde ya da pencereyi kapattığında çalışmaya devam eder; profili kilitlediğinde ya da BlackShard'dan çıktığında durur.",
       running: "Çalışıyor",

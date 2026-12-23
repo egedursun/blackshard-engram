@@ -367,6 +367,28 @@ impl Hub {
         });
     }
 
+    pub(super) fn link_once(&self, data: &Arc<UserData>, entry: &ServerEntry) {
+        let epoch = {
+            let mut book = self.book();
+            if !matches!(book.state(&entry.id), Readiness::Down(Down::Stopped)) || !self.remote(&entry.id).is_some_and(|r| r.alive()) {
+                return;
+            }
+            book.set(&entry.id, Readiness::Linking);
+            book.epoch(&entry.id)
+        };
+        let deadline = tokio::time::Instant::now() + super::hook::job_start_time();
+        let (hub, data, entry) = (self.clone(), Arc::clone(data), entry.clone());
+        tauri::async_runtime::spawn(async move {
+            let tried = tokio::time::timeout_at(deadline, hub.link_hooks(&data, &entry, epoch)).await;
+            if !matches!(tried, Ok(Link::Made)) {
+                let mut book = hub.book();
+                if book.epoch(&entry.id) == epoch && matches!(book.state(&entry.id), Readiness::Linking) {
+                    book.set(&entry.id, Readiness::Down(Down::Stopped));
+                }
+            }
+        });
+    }
+
     fn gave_up(&self, id: &str) {
         let mut book = self.book();
         if matches!(book.state(id), Readiness::Retrying) {
@@ -422,8 +444,11 @@ impl Hub {
     }
 
     async fn link_hooks(&self, data: &Arc<UserData>, entry: &ServerEntry, epoch: u64) -> Link {
-        let link = match entry.transport {
-            Transport::Http { .. } => {
+        let link = match &entry.transport {
+            Transport::Http { url } => {
+                if remote::refused(url).await {
+                    return Link::Failed;
+                }
                 let Ok(secrets) = registry::secrets(data, &entry.id) else { return Link::Failed };
                 #[cfg(test)]
                 self.pause(LINK_AUTH, &entry.id).await;
