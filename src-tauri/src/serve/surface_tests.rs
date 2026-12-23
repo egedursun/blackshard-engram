@@ -3712,4 +3712,192 @@ mod integration {
         assert_ne!(u.hub.call(&data, &crate::agent::Caller::Chat(session.clone()), "task_create", json!({ "title": "Sonra" })).await.is_error, Some(true));
         drop(job);
     }
+
+    const ENGINES: [(crate::chat::Provider, &str, &str); 3] = [(crate::chat::Provider::Claude, "claude", "2.1.0 (Claude Code)"), (crate::chat::Provider::Codex, "codex", "codex-cli 1.0.0"), (crate::chat::Provider::Grok, "grok", "grok 2.0.25")];
+
+    fn cli_engine(data: &crate::user_data::UserData, provider: crate::chat::Provider, name: &str, cli: &crate::testing::FakeCli) {
+        crate::chat::engine::test_cli::set(name, Some(cli.exe.clone()));
+        let mut settings = crate::chat::load_settings(data).unwrap();
+        settings.provider = provider;
+        settings.codex_model = "gpt-test".into();
+        settings.grok_model = "grok-test".into();
+        crate::chat::save_settings(data, settings).unwrap();
+    }
+
+    fn engine_says(provider: crate::chat::Provider, text: &str, session: bool) -> String {
+        let usage = json!({ "input_tokens": 12, "output_tokens": 3 });
+        match provider {
+            crate::chat::Provider::Claude => crate::testing::lines(&[
+                json!({ "type": "system", "subtype": "init", "session_id": "oturum-c" }),
+                json!({ "type": "assistant", "message": { "id": "m1", "model": "claude-test", "content": [{ "type": "text", "text": text }], "usage": usage } }),
+                json!({ "type": "result", "subtype": "success", "is_error": false, "result": text, "session_id": "oturum-c", "num_turns": 1, "usage": usage }),
+            ]),
+            crate::chat::Provider::Codex => {
+                let mut events = vec![json!({ "type": "item.completed", "item": { "id": "i1", "type": "agent_message", "text": text } }), json!({ "type": "turn.completed", "usage": usage })];
+                if session {
+                    events.insert(0, json!({ "type": "thread.started", "thread_id": "oturum-x" }));
+                }
+                crate::testing::lines(&events)
+            }
+            _ => crate::testing::lines(&[json!({ "type": "text", "data": text }), json!({ "type": "end", "stopReason": "end_turn", "sessionId": if session { "oturum-g" } else { "" }, "usage": usage })]),
+        }
+    }
+
+    fn sse_chunks(body: &str) -> Vec<Value> {
+        body.lines().filter_map(|l| l.strip_prefix("data: ")).filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect()
+    }
+
+    fn weather() -> Value {
+        json!({ "type": "function", "function": { "name": "get_weather", "description": "Bir şehrin havası", "parameters": { "type": "object", "properties": { "city": { "type": "string" } }, "required": ["city"] } } })
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn chat_completions_answer_through_claude_codex_and_grok_at_once_and_streamed() {
+        let s = Served::new("surface-cli-answer").await;
+        let data = s.t.data();
+        crate::commands::chat::test_model::serve_memory(&s.profile()).await;
+        let dir = crate::testing::TempDir::new("surface-cli-answer-engines");
+        for (provider, name, version) in ENGINES {
+            let cli = crate::testing::FakeCli::new(&dir.join(name), name, version, &engine_says(provider, "Merhaba, ben Elif.", provider == crate::chat::Provider::Claude), "", 0, false);
+            cli_engine(&data, provider, name, &cli);
+            let asked = json!({ "model": "blackshard", "user": "Ayşe", "temperature": 0.3, "max_tokens": 50, "stop": ["###"], "reasoning_effort": "low", "messages": [{ "role": "system", "content": "Sen bir asistansın." }, { "role": "user", "content": "Önceki soru" }, { "role": "assistant", "content": "Önceki cevap" }, { "role": "user", "content": "Sen kimsin?" }] });
+            let answer = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&asked).send().await.unwrap();
+            let status = answer.status();
+            let body: Value = answer.json().await.unwrap();
+            assert_eq!(status, 200, "{name}: {body}");
+            assert_eq!(body["object"], "chat.completion", "{name}");
+            assert_eq!(body["choices"][0]["message"]["content"], "Merhaba, ben Elif.", "{name}: {body}");
+            assert_eq!(body["choices"][0]["finish_reason"], "stop", "{name}");
+            assert_eq!((body["usage"]["prompt_tokens"].as_u64(), body["usage"]["completion_tokens"].as_u64(), body["usage"]["total_tokens"].as_u64()), (Some(12), Some(3), Some(15)), "{name}: the engine's own count: {body}");
+            let prompt = cli.stdin();
+            assert!(prompt.contains("Sen kimsin?") && prompt.contains("Önceki cevap") && !prompt.contains("Sen bir asistansın."), "{name}: the request's history reaches the engine, a client's system prompt doesn't: {prompt}");
+            let turn = cli.calls().into_iter().rfind(|c| c.first().map(String::as_str) != Some("--version")).unwrap_or_default();
+            assert!(!turn.iter().any(|a| a == "--temperature" || a.contains("###")), "{name}: knobs the engine has no flag for are left out: {turn:?}");
+            if provider == crate::chat::Provider::Claude {
+                assert!(turn.windows(2).any(|w| w[0] == "--effort" && w[1] == "low"), "the reasoning effort is passed on: {turn:?}");
+            }
+            let streamed = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "stream": true, "stream_options": { "include_usage": true }, "messages": [{ "role": "user", "content": "Akış" }] })).send().await.unwrap().text().await.unwrap();
+            let chunks = sse_chunks(&streamed);
+            let text: String = chunks.iter().filter_map(|c| c["choices"][0]["delta"]["content"].as_str()).collect();
+            assert_eq!(text, "Merhaba, ben Elif.", "{name}: {streamed}");
+            assert!(chunks.iter().all(|c| c["object"] == "chat.completion.chunk"), "{name}: {streamed}");
+            assert!(chunks.iter().any(|c| c["choices"][0]["finish_reason"] == "stop") && chunks.iter().any(|c| c["usage"]["total_tokens"] == 15), "{name}: {streamed}");
+            assert!(streamed.trim_end().ends_with("data: [DONE]"), "{name}");
+        }
+        let kept = crate::testing::FakeCli::new(&dir.join("codex-session"), "codex", "codex-cli 1.0.0", &engine_says(crate::chat::Provider::Codex, "Tamam.", true), "", 0, false);
+        cli_engine(&data, crate::chat::Provider::Codex, "codex", &kept);
+        let (status, _) = s.post("/v1/chat/completions", json!({ "model": "blackshard", "messages": [{ "role": "user", "content": "Tek sefer" }] })).await;
+        assert_eq!(status, 200);
+        until("the engine's session of a stateless request is forgotten", || kept.calls().into_iter().find(|c| c.first().map(String::as_str) == Some("delete") && c.iter().any(|a| a == "oturum-x"))).await;
+        let left: Vec<String> = std::fs::read_dir(crate::chat::chat_dir(&data)).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("system-api")).collect();
+        assert!(left.is_empty(), "every turn's prompt file is removed: {left:?}");
+        assert_eq!(crate::serve::active_for_test(&s.profile()), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_client_function_is_handed_back_as_tool_calls_by_every_engine_and_its_result_continues_the_turn() {
+        let s = Served::new("surface-cli-functions").await;
+        let data = s.t.data();
+        crate::commands::chat::test_model::serve_memory(&s.profile()).await;
+        let dir = crate::testing::TempDir::new("surface-cli-functions-engines");
+        for (provider, name, version) in ENGINES {
+            let calling = crate::testing::FakeCli::tool_caller(&dir.join(format!("{name}-call")), name, version, &engine_says(provider, "Sonucu bekliyorum.", false), "get_weather", json!({ "city": "İzmir" }));
+            cli_engine(&data, provider, name, &calling);
+            let question = json!({ "role": "user", "content": "İzmir'de hava nasıl?" });
+            let handed = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "tools": [weather()], "messages": [question.clone()] })).send().await.unwrap();
+            let status = handed.status();
+            let handed: Value = handed.json().await.unwrap();
+            assert_eq!(status, 200, "{name}: {handed}");
+            assert_eq!(handed["choices"][0]["finish_reason"], "tool_calls", "{name}: {handed}");
+            assert!(handed["choices"][0]["message"]["content"].is_null(), "{name}: the engine's words after the call never reach the client: {handed}");
+            let call = handed["choices"][0]["message"]["tool_calls"][0].clone();
+            assert_eq!((call["type"].as_str(), call["function"]["name"].as_str()), (Some("function"), Some("get_weather")), "{name}: {handed}");
+            let arguments: Value = serde_json::from_str(call["function"]["arguments"].as_str().unwrap()).unwrap();
+            assert_eq!(arguments["city"], "İzmir", "{name}");
+            assert!(calling.result().is_some_and(|r| r["result"]["isError"] != json!(true)), "{name}: the engine's call was answered: {:?}", calling.result());
+            let answering = crate::testing::FakeCli::new(&dir.join(format!("{name}-answer")), name, version, &engine_says(provider, "İzmir'de hava 24 derece.", false), "", 0, false);
+            cli_engine(&data, provider, name, &answering);
+            let id = call["id"].as_str().unwrap();
+            let followed = json!({ "model": "blackshard", "tools": [weather()], "messages": [question.clone(), { "role": "assistant", "content": null, "tool_calls": [call.clone()] }, { "role": "tool", "tool_call_id": id, "content": "24 derece, güneşli" }] });
+            let answer: Value = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&followed).send().await.unwrap().json().await.unwrap();
+            assert_eq!(answer["choices"][0]["message"]["content"], "İzmir'de hava 24 derece.", "{name}: {answer}");
+            assert_eq!(answer["choices"][0]["finish_reason"], "stop", "{name}");
+            let prompt = answering.stdin();
+            assert!(prompt.contains("24 derece, güneşli") && prompt.contains("get_weather") && prompt.contains("İzmir'de hava nasıl?"), "{name}: the result and the call it answers reach the engine: {prompt}");
+        }
+        let streaming = crate::testing::FakeCli::tool_caller(&dir.join("claude-stream"), "claude", "2.1.0 (Claude Code)", &engine_says(crate::chat::Provider::Claude, "Bekliyorum.", false), "get_weather", json!({ "city": "Bursa" }));
+        cli_engine(&data, crate::chat::Provider::Claude, "claude", &streaming);
+        let streamed = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "stream": true, "stream_options": { "include_usage": true }, "tools": [weather()], "tool_choice": { "type": "function", "function": { "name": "get_weather" } }, "messages": [{ "role": "user", "content": "Bursa?" }] })).send().await.unwrap().text().await.unwrap();
+        let chunks = sse_chunks(&streamed);
+        let delta = chunks.iter().find_map(|c| c["choices"][0]["delta"]["tool_calls"].as_array().cloned()).expect("the call comes as a tool_calls delta");
+        assert_eq!((delta[0]["index"].as_u64(), delta[0]["function"]["name"].as_str()), (Some(0), Some("get_weather")), "{streamed}");
+        assert!(chunks.iter().any(|c| c["choices"][0]["finish_reason"] == "tool_calls") && !streamed.contains("Bekliyorum") && streamed.trim_end().ends_with("data: [DONE]"), "{streamed}");
+        let told = crate::testing::FakeCli::new(&dir.join("claude-told"), "claude", "2.1.0 (Claude Code)", &engine_says(crate::chat::Provider::Claude, "Tamam.", false), "", 0, false);
+        cli_engine(&data, crate::chat::Provider::Claude, "claude", &told);
+        let (status, _) = s.post("/v1/chat/completions", json!({ "model": "blackshard", "tools": [weather()], "tool_choice": "required", "response_format": { "type": "json_object" }, "messages": [{ "role": "user", "content": "Bursa?" }] })).await;
+        assert_eq!(status, 200);
+        let prompt = told.stdin();
+        assert!(prompt.contains("`mcp__tools__get_weather`") && prompt.contains("JSON"), "the instructions name the engine's own tool name and ask for JSON: {prompt}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn every_engine_works_under_the_api_job_with_source_api_and_the_key_as_owner() {
+        let s = Served::new("surface-cli-hooks").await;
+        let data = s.t.data();
+        let (universe, _, _) = universe_for(&s.t).await;
+        crate::commands::chat::test_model::serve_memory(&s.profile()).await;
+        let key = s.key_id();
+        let dir = crate::testing::TempDir::new("surface-cli-hooks-engines");
+        for (provider, name, version) in ENGINES {
+            let title = format!("{name} işi");
+            let cli = crate::testing::FakeCli::tool_caller(&dir.join(name), name, version, &engine_says(provider, "Yaptım.", false), "task_create", json!({ "title": title }));
+            cli_engine(&data, provider, name, &cli);
+            let answer = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "metadata": { "motor": name }, "messages": [{ "role": "user", "content": "Bir iş aç" }] })).send().await.unwrap();
+            let status = answer.status();
+            let body: Value = answer.json().await.unwrap();
+            assert_eq!(status, 200, "{name}: {body}");
+            assert_eq!(body["choices"][0]["message"]["content"], "Yaptım.", "{name}");
+            let begun = until("the API job starts", || universe.called(JOB_START).into_iter().find(|j| j["job"]["metadata"]["motor"] == name)).await;
+            assert_eq!((begun["job"]["source"].as_str(), begun["job"]["owner"]["type"].as_str(), begun["job"]["owner"]["key_id"].as_str()), (Some("api"), Some("key"), Some(key.as_str())), "{name}: {begun}");
+            let tool = until("the engine's tool call is hooked", || universe.called(TOOL_START).into_iter().find(|c| c["tool"]["input"]["title"] == title.as_str())).await;
+            assert_eq!((tool["tool"]["name"].as_str(), tool["job"]["id"].as_str(), tool["job"]["source"].as_str()), (Some("task_create"), begun["job"]["id"].as_str(), Some("api")), "{name}: {tool}");
+            let ended = until("the API job ends", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == begun["job"]["id"])).await;
+            assert_eq!(ended["status"], "done", "{name}: {ended}");
+            let made: i64 = data.conn().unwrap().query_row("SELECT COUNT(*) FROM agent_tasks WHERE title = ?1", [&title], |r| r.get(0)).unwrap();
+            assert_eq!(made, 1, "{name}: the tool ran for the API caller");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_client_that_leaves_stops_every_engine_within_a_second() {
+        let s = Served::new("surface-cli-leave").await;
+        let data = s.t.data();
+        let (universe, _, _) = universe_for(&s.t).await;
+        crate::commands::chat::test_model::serve_memory(&s.profile()).await;
+        let dir = crate::testing::TempDir::new("surface-cli-leave-engines");
+        let mut cases: Vec<(crate::chat::Provider, &str, &str, bool)> = ENGINES.iter().map(|(p, n, v)| (*p, *n, *v, true)).collect();
+        cases.push((crate::chat::Provider::Claude, "claude", "2.1.0 (Claude Code)", false));
+        for (n, (provider, name, version, stream)) in cases.into_iter().enumerate() {
+            let cli = crate::testing::FakeCli::new(&dir.join(format!("{name}-{n}")), name, version, "", "", 0, true);
+            cli_engine(&data, provider, name, &cli);
+            let tag = format!("{name}-{n}");
+            let request = s.http.post(format!("{}/v1/chat/completions", s.base)).bearer_auth(&s.secret).json(&json!({ "model": "blackshard", "stream": stream, "metadata": { "ayrilan": tag }, "messages": [{ "role": "user", "content": "Uzun düşün" }] }));
+            let pending = tokio::spawn(async move {
+                let response = request.send().await.unwrap();
+                if stream {
+                    let mut response = response;
+                    while response.chunk().await.ok().flatten().is_some() {}
+                }
+            });
+            let begun = until("the API job starts", || universe.called(JOB_START).into_iter().find(|j| j["job"]["metadata"]["ayrilan"] == tag.as_str())).await;
+            until("the engine runs", || cli.calls().into_iter().find(|c| c.first().map(String::as_str) != Some("--version"))).await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let left = std::time::Instant::now();
+            pending.abort();
+            let ended = until("leaving stops the turn", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == begun["job"]["id"])).await;
+            assert!(left.elapsed() < Duration::from_secs(1), "{name} (stream {stream}) stopped within a second: {:?}", left.elapsed());
+            assert_eq!(ended["status"], "stopped", "{name}: {ended}");
+        }
+        until("no request is left running", || (crate::serve::active_for_test(&s.profile()) == 0).then_some(())).await;
+    }
 }

@@ -245,6 +245,8 @@ export const LOCAL_RULES = {
   shellExitPolls: 20,
   shellTailChars: 2000,
   binarySniffBytes: 8000,
+  apiFunctionGraceMs: 400,
+  apiFunctionsMax: 128,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

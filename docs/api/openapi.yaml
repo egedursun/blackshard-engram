@@ -18871,7 +18871,6 @@ components:
             - "null"
           enum:
             - signed_out
-            - subscription
             - no_api_model
         error:
           type:

@@ -770,6 +770,10 @@ pub(crate) async fn codex_observed(spec: codex::TurnSpec, token: CancellationTok
 }
 
 pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
+    run_backend_with(backend, rc, api::TurnOptions::default(), parent, input, history, on_event).await
+}
+
+pub(crate) async fn run_backend_with(backend: &Backend, rc: &RunContext<'_>, options: api::TurnOptions, parent: Option<String>, input: TurnInput, history: Vec<(String, String)>, on_event: &mut (dyn FnMut(TurnEvent) + Send)) -> TurnOutcome {
     match backend {
         Backend::Claude { exe, mcp_url, tools_url, home, names, .. } => {
             let (input, reminder) = names.engine_input(input, &rc.reminder, names::Style::Mcp);
@@ -857,7 +861,7 @@ pub(crate) async fn run_backend(backend: &Backend, rc: &RunContext<'_>, parent: 
                 tools: Arc::clone(tools),
                 max_turns: rc.max_turns,
                 context_tokens: rc.settings.context_tokens,
-                options: Default::default(),
+                options,
             };
             api::run_turn(spec, rc.token.clone(), on_event).await
         }

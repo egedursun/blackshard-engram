@@ -299,7 +299,7 @@
   "executable": "/Applications/BlackShard.app/Contents/MacOS/blackshard",
   "persona": "Elif Aksoy",
   "model": "blackshard",
-  "blocker": "subscription",
+  "blocker": null,
   "error": null,
   "requests": 0,
   "active": 0,

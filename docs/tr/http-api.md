@@ -16,7 +16,7 @@ Açık her profil, kendi ayarlarındaki bağlantı noktasında kendi sunucusunu 
 
 ### İkizi hangi modeller sunabilir
 
-OpenAI uyumlu API yalnızca sohbet modeli bir **API anahtarı** ya da **yerel model** olduğunda çalışır (Sohbet ayarları → Model). Claude ve ChatGPT **abonelikleri** başka uygulamalara açılamaz: kullanım koşulları, aboneliğin yalnızca abone tarafından resmi istemcilerde kullanılmasına izin verir. Abonelik seçiliyken sunucu çalışmaya devam eder ama API isteklerini `409 subscription_provider` hatasıyla reddeder; sekme de bunun nasıl düzeltileceğini anlatır. Bu yalnızca API anahtarı ve yerel modelleri kabul eden `POST /v1/chat/completions` için geçerlidir. Klonla kendi sohbetlerinde konuşmak (`POST /v1/conversations`, `POST /v1/conversations/{id}/messages` ve MCP aracı `chat_send`), kişinin uygulamada yazması gibi, Sohbet ayarları → Model'de seçili klonun kendi motorunu kullanır; hangisi seçiliyse (Claude, Codex, Grok ya da bir API modeli). Diğer MCP araçları BlackShard'ın hiçbir motorunu kullanmaz: orada cevapları bağlanan aracın kendi modeli yazar.
+OpenAI uyumlu API, **Sohbet ayarları → Model** bölümünde seçili motorla cevap verir; hangisi seçiliyse: kişinin kendi aboneliğiyle Claude Code, Codex ya da Grok Build, bir API anahtarı ya da yerel bir model. Uygulamadaki sohbetle aynı motordur; aynı kişilik, hafıza, araçlar ve [araç kancalarıyla](#araç-kancası) çalışır. Klonla kendi sohbetlerinde konuşmak (`POST /v1/conversations`, `POST /v1/conversations/{id}/messages` ve MCP aracı `chat_send`) da bu motoru kullanır. Diğer MCP araçları BlackShard'ın hiçbir motorunu kullanmaz: orada cevapları bağlanan aracın kendi modeli yazar. Her motorun hangi istek seçeneklerini uyguladığı [Parametreler](#parametreler) bölümündedir.
 
 ### Ayarlar
 
@@ -72,9 +72,10 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 
 #### Mesajlar
 
-- `user` ve `assistant` mesajları konuşmayı oluşturur. Son mesaj kullanıcıdan gelmelidir.
+- `user` ve `assistant` mesajları konuşmayı oluşturur. Son mesaj kullanıcıdan gelmeli ya da asistanın `tool_calls` çağrılarını cevaplayan `tool` sonuçları olmalıdır (bkz. [Fonksiyonlar](#fonksiyonlar)).
 - İçerik bir metin ya da parçalardan oluşan bir dizi olabilir. Metin parçaları birleştirilir. Görsel parçaları base64 veri adresi (`data:image/png;base64,…`) ya da uygulamanın kendisinin indirdiği `http://` ve `https://` bağlantıları olabilir; JPEG, PNG, WebP ya da GIF biçiminde, mesaj başına en fazla 10 tane. Ses parçaları (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) wav, mp3, m4a, aac, flac, ogg, opus ya da webm biçiminde olabilir ve klon cevap vermeden önce dinlenir: ne söylendiğini, hangi konuşmacının ne zaman söylediğini ve kimsenin konuşmadığı yerleri öğrenir. Bir mesaj yalnızca bir kayıttan da oluşabilir. Dosya parçaları (`{"type": "file", "file": {"filename": "kira.pdf", "file_data": "data:application/pdf;base64,…"}}`; base64, veri adresiyle ya da onsuz) her dosyayı taşır ve sohbet eki gibi işlenir: belgenin metni mesaja girer, görsel gösterilir, ses kaydı ya da video dinlenir, diğerleri adıyla saklanır; `file_id` desteklenmez. Bir mesajda dosya ve ses kaydı birlikte en fazla 10 tane olabilir. Bu yolla gönderilen görseller, kayıtlar ve dosyalar, anahtarın ya da `user` alanının adlandırdığı kişiye bağlı olarak klonun arşivinde ve ajan hafızasında saklanır.
-- `system`, `developer` ve `tool` mesajları yok sayılır. İkiz her zaman kendi sistem promptunu ve kişiliğini kullanır.
+- `system` ve `developer` mesajları yok sayılır. İkiz her zaman kendi sistem promptunu ve kişiliğini kullanır.
+- Bir asistan mesajının `tool_calls` alanı ve onları cevaplayan `tool` mesajları (ya da eski `function_call` ve `function` mesajları), yaptığı çağrılar ve aldığı sonuçlar olarak ikizin okuduğu konuşmada kalır.
 - Her istek bağımsızdır. API üzerinden yapılan konuşmalar, anahtarın kendi **Sohbetleri sakla** anahtarı açık değilse (Sohbet ayarları → API ve MCP → Anahtarlar, varsayılan olarak kapalı) uygulamanın sohbet geçmişine kaydedilmez; açıksa biten her alışveriş (son kullanıcı mesajı ve cevap) anahtarın çalışma konuşmasına eklenir. İsteğin `store` alanı bunu hiçbir zaman açmaz; önceden olduğu gibi yok sayılır.
 
 #### Parametreler
@@ -84,16 +85,27 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 | `model` | Herhangi bir metin; `blackshard` önerilir. |
 | `stream` | `true` olduğunda cevap server-sent events olarak akar. |
 | `stream_options.include_usage` | Sona belirteç kullanımını içeren bir parça ekler. |
-| `tool_choice` | `"none"` o istekte web, belge ve MCP araçlarını kapatır; hafıza açık kalır. `"auto"`, `"required"` ve nesneler uygulamada açık olan araçları kullanır. |
-| `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` ya da `max`. Yalnızca model destekliyorsa uygulanır. |
-| `max_completion_tokens`, `max_tokens` | Her model cevabının uzunluğunu, uygulamanın 8.192 belirteçlik sınırına kadar kısıtlar. |
-| `temperature` (0–2), `top_p` (0–1), `presence_penalty` ve `frequency_penalty` (−2–2), `seed`, `stop` (en fazla 4), `logit_bias` | Modele iletilir. Model bunlardan birini reddederse istek bunlar olmadan bir kez daha denenir. |
+| `tool_choice` | `"none"` o istekte web, belge ve MCP araçlarını ve isteğin kendi fonksiyonlarını kapatır; hafıza açık kalır. Varsayılan `"auto"`dur. `"required"`, `{"type": "function", "function": {"name": …}}` ve `{"type": "allowed_tools", …}` `tools` içindeki fonksiyonlara uygulanır: ikize bunlardan birini ya da adı verileni çağırması söylenir; `allowed_tools` ayrıca hangilerini göreceğini sınırlar. `tools` içinde olmayan bir ad `400 unknown_function` ile reddedilir. Fonksiyon yoksa `"required"` hiçbir şeyi değiştirmez. |
+| `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` ya da `max`; uygulamada ayarlı düzeyin yerine geçer. Claude Code, Codex ve Grok Build bunu kendi düzeyleri olarak alır (Codex, modelinin sunduğu en yakın düzeyi); bir API modeli yalnızca destekliyorsa. |
+| `max_completion_tokens`, `max_tokens` | API ve yerel modeller: her model cevabının uzunluğunu, uygulamanın 8.192 belirteçlik sınırına kadar kısıtlar. Claude Code, Codex ve Grok Build'de böyle bir ayar olmadığı için onlar bunu kullanmaz. |
+| `temperature` (0–2), `top_p` (0–1), `presence_penalty` ve `frequency_penalty` (−2–2), `seed`, `stop` (en fazla 4), `logit_bias` | API ve yerel modeller: modele iletilir. Model bunlardan birini reddederse istek bunlar olmadan bir kez daha denenir. Claude Code, Codex ve Grok Build'de böyle ayarlar olmadığı için onlar bunları kullanmaz; istek yine cevaplanır. |
 | `user` | Konuşan kişinin adı. İkizin istekte tuttuğu kayıtlar ona ait olur; yalnızca ona ait ya da belirli birine ait olmayan kayıtlar görünür. Ad anahtara bağlıdır: ikiz onu "ad · anahtar adı #kimlik" olarak görür; aynı adın başka bir anahtarla gönderilmesi ya da kişinin uygulamada kullandığı ad başka bir kişi sayılır ve kayıtları kapalı kalır. Verilmezse anahtarla birlikte saklanan ad kullanılır (aşağıdaki `speaker_set`); ikisi de yoksa istek anonimdir. |
-| `tools`, `parallel_tool_calls`, `store` | Yok sayılır. İkiz kendi araçlarını BlackShard'ın içinde çalıştırır. |
+| `tools` | Uygulamanın kendi fonksiyonları (`{"type": "function", "function": {"name", "description", "parameters"}}`, en fazla 128), her motorla. Bkz. [Fonksiyonlar](#fonksiyonlar). |
+| `parallel_tool_calls` | `false` yalnızca ilk fonksiyon çağrısını geri verir. Varsayılan `true`. |
+| `response_format` | `json_object` ya da `json_schema`: ikize yalnızca JSON ile cevap vermesi söylenir ve şema verilir; cevabın etrafındaki kod bloğu kaldırılır ve akışta cevap tek parça gelir. Cevap şemaya göre denetlenmez. Varsayılan `text`dir. |
+| `store` | Yok sayılır; bkz. [Mesajlar](#mesajlar). |
 | `metadata` | İkize gösterilmez; bağlı bir [araç kancasına](#araç-kancası) isteğin işiyle birlikte olduğu gibi taşınır. |
-| 1'den farklı `n`, `logprobs`, `top_logprobs`, metin dışı `response_format` | `400 unsupported_parameter` hatasıyla reddedilir. |
+| 1'den farklı `n`, `logprobs`, `top_logprobs`, başka bir `response_format` türü, eski `functions` ve `function_call` | `400 unsupported_parameter` hatasıyla reddedilir; `functions` yerine `tools` ve `tool_choice` gönder. |
 
 **Sohbet ayarları → Araçlar** bölümünde açtığın ya da kapattığın araçlar API istekleri için de geçerlidir. Bir istek araçları kapatabilir, ama uygulamada kapalı olan bir aracı asla açamaz.
+
+#### Fonksiyonlar
+
+Bir uygulamanın `tools` içinde gönderdiği fonksiyonlar, o istek için her motorla ikizin kendi araçlarına katılır: bir API ya da yerel model onları kendi araçlarının yanında görür; Claude Code, Codex ve Grok Build ise isteğin araç sunucusunda bulur. İkizin araçlarından biriyle aynı adı taşıyan bir fonksiyon, o istekte onun yerine geçer. Adlar 1 ile 52 arası harf, rakam, `_` ya da `-` olabilir (`400 invalid_function_name`); böylece bir motor kendi önekini eklediğinde de sığarlar.
+
+İkiz bunlardan birini çağırınca BlackShard onu çalıştırmaz. Turu bitirir ve OpenAI biçiminde cevap verir: `finish_reason` `"tool_calls"` olur, `message.content` `null` olur (ya da yalnızca çağrıdan önce yapılan parçaların bağlantılarını taşır) ve `message.tool_calls` çağrıları listeler; her biri bir `id`, `"type": "function"` ve `function` içinde `name` ile JSON metni olarak `arguments` taşır. Motorun ilkinden sonraki 400 ms içinde (`api_function_grace_ms`) aynı anda yaptığı çağrılar birlikte gelir; motorun çağrıdan sonra yazdığı her şey atılır. Akışta çağrılar tek bir `tool_calls` deltası olarak gelir, ardından `"finish_reason": "tool_calls"` içeren bir parça gelir. Fonksiyonları uygulamanda çalıştır ve konuşmayı asistan mesajı ve her çağrı için bir `tool` mesajıyla (`tool_call_id` ve `content`) yeniden gönder; ikiz sonuçlardan devam eder. Geri verilen bir turun kullanımı, motorun durmadan önce bildirdiği kadardır; Claude Code, Codex ve Grok Build için sıfır olabilir.
+
+Geri verilen bir turun işi bir [araç kancası](#araç-kancası) için `done` olarak biter; fonksiyon çağrısı BlackShard'ın bir araç çağrısı olmadığından `tool_start` ya da `tool_end` almaz.
 
 #### Cevap
 
@@ -155,7 +167,7 @@ Bağlantıya sahip olan herkes, sunucu açıkken o çizimi açabilir; bu yüzden
 
 1. `{"role": "assistant", "content": ""}` içeren ilk parça.
 2. `{"content": "…"}` içeren metin parçaları.
-3. Boş bir delta ve `"finish_reason": "stop"` içeren parça.
+3. Boş bir delta ve `"finish_reason": "stop"` içeren parça; ikiz isteğin [fonksiyonlarından](#fonksiyonlar) birini çağırdıysa çağrılar ve `"finish_reason": "tool_calls"`.
 4. `include_usage` varsa, boş `choices` ve `usage` içeren parça.
 5. `data: [DONE]`.
 
@@ -399,6 +411,7 @@ Hatalar OpenAI biçimindedir:
 |---|---|---|
 | 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role`, `invalid_model` | İstek gövdesi hatalı. |
 | 400 | `invalid_parameter` | Bir parametrenin değeri geçersiz. |
+| 400 | `unsupported_tool_type`, `invalid_function_name`, `too_many_functions`, `unknown_function` | `tools` ya da `tool_choice` içindeki bir fonksiyon kullanılamadı. |
 | 400 | `unsupported_parameter` | Parametre desteklenmiyor (yukarıya bak). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_url_unreachable` | Bir görsel kullanılamadı. |
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | Bir ses parçası kullanılamadı. Dinlenemeyen bir kayıt hata sayılmaz: ikize bu söylenir ve o cevap verir. |
@@ -409,16 +422,15 @@ Hatalar OpenAI biçimindedir:
 | 429 | `rate_limit_exceeded` | Anahtarın istek sınırına ulaşıldı; `Retry-After` kaç saniye bekleneceğini söyler. |
 | 404 | `not_found` | Bilinmeyen uç nokta. |
 | 404 | `file_not_found` | Çizim, şarkı ya da parça yok, imza tutmuyor ya da anahtarın kişisi onu göremiyor. |
-| 409 | `subscription_provider` | Sohbet modeli bir abonelik; bir API ya da yerel model seç. |
 | 502 | `model_error` | Model başarısız oldu ya da hata döndürdü. Akışta hata, `[DONE]` öncesindeki son olay olarak gönderilir. |
-| 503 | `unavailable` | Profil kilitleniyor, hafıza dizini hazır değil ya da model bağlantısı hazır değil. |
+| 503 | `unavailable` | Profil kilitleniyor, hafıza dizini hazır değil, model bağlantısı hazır değil ya da seçili motor (Claude Code, Codex, Grok Build) kurulu değil. |
 
 Mesajlar uygulamanın o anki dilinde yazılır.
 
 ## Sınırlar
 
 - Aynı anda en fazla 10 sohbet tamamlama isteği çalışır (merkezi kurallardaki `api_concurrent_requests`, `src-tauri/src/rules.rs`). Başka bekleyen yoksa tek bir anahtar bütün yerleri kullanabilir; istekler beklerken boşalan yerler bekleyen anahtarlara sırayla verilir, böylece ikinci bir anahtar meşgul bir anahtarın arkasında hiç aç kalmaz. Klonla konuşmak (`POST /v1/conversations…` ve MCP aracı `chat_send`) turu sürdükçe aynı kuralla bir yer alır. Aracı bir [araç kancasını](#araç-kancası) bekleyen istek ya da tur beklerken yerini bırakır ve aracı çalıştırmak için yeniden alır; yani bekletilen turlar bekletildikleri sürece sayılmaz.
-- Akışlı bir `POST /v1/chat/completions` istemcisinin bağlantısı koptuğunda, bir araç çalışırken ya da beklerken bile isteğin işi hemen durur (bir konuşma turu akışıyla birlikte durmaz: `POST /v1/conversations/{id}/stop` ya da `chat_stop` kullan); akışsız bir istekte canlı tutma yoktur ve ölü bir bağlantıyı cevap verene kadar fark edemez; bu yüzden bir kancada uzun bekleyebilecek işler için `stream: true` kullan.
+- Bir `POST /v1/chat/completions` istemcisi bağlantısını kapattığında, akışlı olsun olmasın ve her motorla, bir araç çalışırken ya da beklerken bile isteğin işi hemen durur (bir konuşma turu akışıyla birlikte durmaz: `POST /v1/conversations/{id}/stop` ya da `chat_stop` kullan); akışsız bir istekte canlı tutma yoktur, bu yüzden kapanmadan ölen bir bağlantı (kopan bir ağ) ancak cevap verilirken fark edilir; bir kancada uzun bekleyebilecek işler için `stream: true` kullan.
 - İstek gövdesi en fazla 64 MB olabilir.
 
 ## Güvenlik

@@ -89,7 +89,7 @@ Dijital ikizi başka uygulamalara ve yapay zekâ araçlarına açan isteğe bağ
 - Kullanıcı yerel ağ erişimine açıkça izin vermedikçe yalnızca `127.0.0.1` adresinde dinler; arayüz bu izin için uyarı gösterir.
 - API'ye de MCP'ye de gelen her istek bir anahtar ister. Anahtarlar 192 bitlik rastgele değerlerdir; yalnızca SHA-256 parmak izleri saklanır ve sabit sürede karşılaştırılır. Anahtarlar istenen an iptal edilebilir, süreleri dolabilir ve dakikalık bir istek sınırı taşıyabilir.
 - Her sunucu yalnızca kendi profilini, kendi bağlantı noktasında sunar; bir profilin anahtarı başka bir profilin sunucusunda geçmez. Profil kilitlenince ya da BlackShard'dan çıkılınca durur.
-- API, kullanım koşulları paylaşıma izin vermeyen Claude ve ChatGPT aboneliklerini sunmayı reddeder.
+- Bir uygulamanın `tools` içinde gönderdiği fonksiyonlar BlackShard'ın içinde asla çalışmaz: ikiz birini çağırınca tur biter ve çağrı, onu kendisi çalıştıran uygulamaya geri gider.
 - MCP engramı asla değiştirmez: hafıza arama araçları kişinin kendi dizinleriyle sınırlıdır ve diğer kullanıcıların dizinlerini listeleyebilecek araçlar asla sunulmaz. Diğer araçları (kabuk, dosyalar, ekran, görevler, tetikleyiciler, yardımcılar) uygulamada anahtarın kendi konuşmasında, kişinin izin moduyla çalışır; onay gereken her şey kişiyi bekler ve kişiye bildirim gider; bir MCP istemcisi bir onayı yanıtlayamaz. İstemci bir çağrıyı iptal edince bekleyen onay geri çekilir ve çalışan komut, durdur düğmesinin durdurduğu gibi durdurulur. Başka sitelerden gelen tarayıcı istekleri reddedilir.
 - İstemcinin sistem mesajları yok sayılır; böylece bir istemci ikizin talimatlarını değiştiremez. İstekler araçları kapatabilir, ama kullanıcının kapattığı bir aracı asla açamaz.
 

@@ -1225,8 +1225,8 @@ impl Running {
     }
 
     pub fn url_for(&self, caller: &crate::agent::Caller) -> String {
-        let Some(session) = caller.session() else { return self.url() };
-        let base = format!("http://127.0.0.1:{}/{}/s/{session}", self.port, crate::tools::server::token(&self.master, session));
+        let Some(session) = caller.address() else { return self.url() };
+        let base = format!("http://127.0.0.1:{}/{}/s/{session}", self.port, crate::tools::server::token(&self.master, &session));
         match caller.lane() {
             Some(lane) => format!("{base}/a/{lane}/mcp"),
             None => format!("{base}/mcp"),

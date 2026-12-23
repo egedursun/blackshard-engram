@@ -492,7 +492,6 @@ export const chat: Messages["chat"] = {
       copied: "Copied",
       blockers: {
         signed_out: "You need to be signed in to use the API.",
-        subscription: "The OpenAI-compatible API works only with an API key or a local model; Claude and ChatGPT subscriptions can't be opened to other apps. API requests are refused until you choose an API model on the Model tab. MCP isn't affected.",
         no_api_model: "API requests are refused until you choose an API model on the Model tab. MCP isn't affected.",
       },
       chooseModel: "Choose model",

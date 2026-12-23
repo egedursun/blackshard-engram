@@ -63,12 +63,32 @@ pub struct Audio {
     pub format: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Choice {
+    #[default]
+    Auto,
+    Required,
+    Named(String),
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Format {
+    #[default]
+    Text,
+    Json,
+    Schema(Value),
+}
+
 #[derive(Debug, Default)]
 pub struct Options {
     pub tools_off: bool,
     pub effort: Option<String>,
     pub max_tokens: Option<u32>,
     pub sampling: serde_json::Map<String, Value>,
+    pub functions: Vec<super::functions::Function>,
+    pub choice: Choice,
+    pub parallel: bool,
+    pub format: Format,
 }
 
 #[derive(Debug)]
@@ -77,6 +97,7 @@ pub struct Parsed {
     pub include_usage: bool,
     pub options: Options,
     pub text: String,
+    pub asked: String,
     pub images: Vec<Image>,
     pub links: Vec<String>,
     pub audios: Vec<Audio>,
@@ -217,14 +238,99 @@ fn number_in(body: &Value, name: &str, min: f64, max: f64) -> Result<Option<Valu
     }
 }
 
+fn function_named<'a>(item: &'a Value, kind: &str) -> Option<&'a str> {
+    (item.get("type").and_then(Value::as_str) == Some(kind)).then(|| item.get("function").and_then(|f| f.get("name")).and_then(Value::as_str)).flatten()
+}
+
+fn functions(body: &Value) -> Result<Vec<super::functions::Function>, RequestError> {
+    let present = |name: &str| body.get(name).is_some_and(|v| !v.is_null());
+    if present("functions") || present("function_call") {
+        return Err(RequestError::invalid("unsupported_parameter", crate::t!("core.serve.functions_legacy")));
+    }
+    let items = match body.get("tools") {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err(invalid_param("tools")),
+    };
+    if items.len() > super::functions::MAX {
+        return Err(RequestError::invalid("too_many_functions", crate::t!("core.serve.too_many_functions", max = super::functions::MAX)));
+    }
+    let mut out: Vec<super::functions::Function> = Vec::new();
+    for item in items {
+        if item.get("type").and_then(Value::as_str) != Some("function") {
+            return Err(RequestError::invalid("unsupported_tool_type", crate::t!("core.serve.function_type")));
+        }
+        let function = item.get("function").filter(|f| f.is_object()).ok_or_else(|| invalid_param("tools"))?;
+        let name = function.get("name").and_then(Value::as_str).unwrap_or_default();
+        if !super::functions::valid_name(name) {
+            return Err(RequestError::invalid("invalid_function_name", crate::t!("core.serve.function_name", max = crate::rules::LOCAL.tool_name_chars, name = name)));
+        }
+        if out.iter().any(|f| f.name == name) {
+            return Err(invalid_param("tools"));
+        }
+        let description = match function.get("description") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(d)) => Some(d.clone()),
+            Some(_) => return Err(invalid_param("tools")),
+        };
+        let parameters = match function.get("parameters") {
+            None | Some(Value::Null) => serde_json::Map::new(),
+            Some(Value::Object(p)) => p.clone(),
+            Some(_) => return Err(invalid_param("tools")),
+        };
+        out.push(super::functions::Function { name: name.to_string(), description, parameters });
+    }
+    Ok(out)
+}
+
 fn options(body: &Value) -> Result<Options, RequestError> {
-    let mut out = Options::default();
+    let mut out = Options { functions: functions(body)?, parallel: true, ..Options::default() };
+    let unknown = |name: &str| RequestError::invalid("unknown_function", crate::t!("core.serve.function_unknown", name = name));
     match body.get("tool_choice") {
         None | Some(Value::Null) => {}
         Some(Value::String(s)) if s == "none" => out.tools_off = true,
-        Some(Value::String(s)) if s == "auto" || s == "required" => {}
-        Some(Value::Object(_)) => {}
+        Some(Value::String(s)) if s == "auto" => {}
+        Some(Value::String(s)) if s == "required" => {
+            if !out.functions.is_empty() {
+                out.choice = Choice::Required;
+            }
+        }
+        Some(choice @ Value::Object(_)) => match choice.get("type").and_then(Value::as_str) {
+            Some("function") => {
+                let name = function_named(choice, "function").ok_or_else(|| invalid_param("tool_choice"))?;
+                if !out.functions.iter().any(|f| f.name == name) {
+                    return Err(unknown(name));
+                }
+                out.choice = Choice::Named(name.to_string());
+            }
+            Some("allowed_tools") => {
+                let allowed = choice.get("allowed_tools").ok_or_else(|| invalid_param("tool_choice"))?;
+                let mode = allowed.get("mode").and_then(Value::as_str).unwrap_or("auto");
+                let listed = allowed.get("tools").and_then(Value::as_array).ok_or_else(|| invalid_param("tool_choice"))?;
+                let mut names: Vec<&str> = Vec::new();
+                for item in listed {
+                    let name = function_named(item, "function").ok_or_else(|| invalid_param("tool_choice"))?;
+                    if !out.functions.iter().any(|f| f.name == name) {
+                        return Err(unknown(name));
+                    }
+                    names.push(name);
+                }
+                out.functions.retain(|f| names.contains(&f.name.as_str()));
+                match mode {
+                    "auto" => {}
+                    "required" if !out.functions.is_empty() => out.choice = Choice::Required,
+                    "required" => {}
+                    _ => return Err(invalid_param("tool_choice")),
+                }
+            }
+            _ => return Err(invalid_param("tool_choice")),
+        },
         Some(_) => return Err(invalid_param("tool_choice")),
+    }
+    match body.get("parallel_tool_calls") {
+        None | Some(Value::Null) => {}
+        Some(Value::Bool(b)) => out.parallel = *b,
+        Some(_) => return Err(invalid_param("parallel_tool_calls")),
     }
     match body.get("reasoning_effort") {
         None | Some(Value::Null) => {}
@@ -284,9 +390,12 @@ fn options(body: &Value) -> Result<Options, RequestError> {
         return Err(unsupported_param("logprobs"));
     }
     if let Some(format) = body.get("response_format").filter(|v| !v.is_null()) {
-        if format.get("type").and_then(Value::as_str) != Some("text") {
-            return Err(unsupported_param("response_format"));
-        }
+        out.format = match format.get("type").and_then(Value::as_str) {
+            Some("text") => Format::Text,
+            Some("json_object") => Format::Json,
+            Some("json_schema") => Format::Schema(format.get("json_schema").and_then(|j| j.get("schema")).filter(|s| s.is_object()).cloned().ok_or_else(|| invalid_param("response_format"))?),
+            _ => return Err(unsupported_param("response_format")),
+        };
     }
     Ok(out)
 }
@@ -302,26 +411,60 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     let include_usage = body.get("stream_options").and_then(|o| o.get("include_usage")).and_then(Value::as_bool).unwrap_or(false);
     let options = options(body)?;
     let mut turns: Vec<(String, String, Sent)> = Vec::new();
+    let mut called: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for message in messages {
         let role = message.get("role").and_then(Value::as_str).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
         let content = message.get("content").unwrap_or(&Value::Null);
         let text = content_text(content).ok_or_else(|| RequestError::invalid("invalid_message", crate::t!("core.serve.message_invalid")))?;
         match role {
-            "system" | "developer" | "tool" => continue,
+            "system" | "developer" => continue,
             "user" => turns.push(("user".into(), text, sent(content)?)),
             "assistant" => {
-                let calls = message.get("tool_calls").and_then(Value::as_array).is_some_and(|c| !c.is_empty());
-                let text = if text.trim().is_empty() && !calls { crate::t!("ai.chat.silent") } else { text };
+                let mut notes: Vec<String> = Vec::new();
+                let calls = message.get("tool_calls").and_then(Value::as_array).map(|c| c.iter().map(|call| (call.get("id").and_then(Value::as_str), call.get("function"))).collect::<Vec<_>>()).unwrap_or_default();
+                let legacy = message.get("function_call").filter(|f| f.is_object()).map(|f| (None, Some(f)));
+                for (id, function) in calls.into_iter().chain(legacy) {
+                    let name = function.and_then(|f| f.get("name")).and_then(Value::as_str).unwrap_or_default().to_string();
+                    let arguments = match function.and_then(|f| f.get("arguments")) {
+                        Some(Value::String(a)) if !a.trim().is_empty() => a.trim().to_string(),
+                        Some(v) if v.is_object() => v.to_string(),
+                        _ => "{}".to_string(),
+                    };
+                    if let Some(id) = id {
+                        called.insert(id.to_string(), name.clone());
+                    }
+                    notes.push(crate::t!("ai.api.called", name = name, arguments = arguments));
+                }
+                let text = if notes.is_empty() {
+                    if text.trim().is_empty() { crate::t!("ai.chat.silent") } else { text }
+                } else {
+                    std::iter::once(text.trim().to_string()).filter(|t| !t.is_empty()).chain(notes).collect::<Vec<_>>().join("\n")
+                };
                 turns.push(("assistant".into(), text, Sent::default()))
+            }
+            "tool" | "function" => {
+                let name = message.get("tool_call_id").and_then(Value::as_str).and_then(|id| called.get(id).cloned()).or_else(|| message.get("name").and_then(Value::as_str).map(str::to_string)).unwrap_or_default();
+                turns.push(("tool".into(), crate::t!("ai.api.result", name = name, result = text.trim()), Sent::default()))
             }
             _ => return Err(RequestError::invalid("invalid_role", crate::t!("core.serve.message_invalid"))),
         }
     }
-    let (role, text, Sent { images, links, audios, files }) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
-    if role != "user" {
-        return Err(RequestError::invalid("last_message_not_user", crate::t!("core.serve.last_not_user")));
+    let mut results: Vec<String> = Vec::new();
+    while let Some((_, result, _)) = turns.pop_if(|t| t.0 == "tool") {
+        results.push(result);
     }
-    let text = text.trim().to_string();
+    results.reverse();
+    let (text, asked, Sent { images, links, audios, files }) = if results.is_empty() {
+        let (role, text, sent) = turns.pop().ok_or_else(|| RequestError::invalid("missing_messages", crate::t!("core.serve.messages_required")))?;
+        if role != "user" {
+            return Err(RequestError::invalid("last_message_not_user", crate::t!("core.serve.last_not_user")));
+        }
+        let text = text.trim().to_string();
+        (text.clone(), text, sent)
+    } else {
+        let asked = turns.iter().rev().find(|t| t.0 == "user").map(|t| t.1.trim().to_string()).unwrap_or_default();
+        (crate::t!("ai.api.results", results = results.join("\n\n")), asked, Sent::default())
+    };
     if text.is_empty() && images.is_empty() && links.is_empty() && audios.is_empty() && files.is_empty() {
         return Err(RequestError::invalid("empty_message", crate::t!("core.serve.empty_message")));
     }
@@ -331,20 +474,58 @@ pub fn parse(body: &Value) -> Result<Parsed, RequestError> {
     if files.len() + audios.len() > MAX_FILES {
         return Err(RequestError::invalid("too_many_files", crate::t!("core.serve.too_many_files", max = MAX_FILES)));
     }
-    let history = turns.into_iter().filter(|(_, t, _)| !t.trim().is_empty()).map(|(r, t, _)| (r, t)).collect();
+    let mut history: Vec<(String, String)> = Vec::new();
+    for (role, text, _) in turns {
+        if role == "tool" {
+            match history.last_mut() {
+                Some((last, said)) if last == "assistant" => {
+                    said.push('\n');
+                    said.push_str(&text);
+                }
+                _ => history.push(("user".into(), text)),
+            }
+        } else if !text.trim().is_empty() {
+            history.push((role, text));
+        }
+    }
     let user = match body.get("user") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) => crate::agent::clean_speaker(s),
         Some(_) => return Err(invalid_param("user")),
     };
     let metadata = body.get("metadata").filter(|m| m.is_object()).cloned();
-    Ok(Parsed { stream, include_usage, options, text, images, links, audios, files, history, user, metadata })
+    Ok(Parsed { stream, include_usage, options, text, asked, images, links, audios, files, history, user, metadata })
 }
 
 pub fn usage(outcome: Option<&Value>) -> Value {
     let input = outcome.and_then(|u| u.get("inputTokens")).and_then(Value::as_u64).unwrap_or(0);
     let output = outcome.and_then(|u| u.get("outputTokens")).and_then(Value::as_u64).unwrap_or(0);
     json!({ "prompt_tokens": input, "completion_tokens": output, "total_tokens": input + output })
+}
+
+pub fn handed(id: &str, created: i64, text: &str, calls: &[super::functions::Call], usage: Value) -> Value {
+    let content = if text.is_empty() { Value::Null } else { json!(text) };
+    json!({
+        "id": id,
+        "object": "chat.completion",
+        "created": created,
+        "model": MODEL_ID,
+        "choices": [{ "index": 0, "message": { "role": "assistant", "content": content, "tool_calls": calls.iter().map(super::functions::Call::json).collect::<Vec<_>>() }, "logprobs": Value::Null, "finish_reason": "tool_calls" }],
+        "usage": usage,
+    })
+}
+
+pub fn call_deltas(calls: &[super::functions::Call]) -> Value {
+    json!({ "tool_calls": calls.iter().enumerate().map(|(i, c)| { let mut call = c.json(); call["index"] = json!(i); call }).collect::<Vec<_>>() })
+}
+
+pub fn unfence(text: &str) -> String {
+    let trimmed = text.trim();
+    let Some(inner) = trimmed.strip_prefix("```").and_then(|rest| rest.strip_suffix("```")) else { return text.to_string() };
+    match inner.split_once('\n') {
+        Some((tag, body)) if tag.trim().chars().all(|c| c.is_ascii_alphanumeric()) => body.trim().to_string(),
+        _ => text.to_string(),
+    }
 }
 
 pub fn completion(id: &str, created: i64, text: &str, usage: Value) -> Value {
@@ -378,6 +559,7 @@ pub fn models(created: i64) -> Value {
 
 #[derive(Default)]
 pub struct Answer {
+    hold: bool,
     silent: bool,
     researched: bool,
     step: String,
@@ -386,6 +568,10 @@ pub struct Answer {
 }
 
 impl Answer {
+    pub fn holding(hold: bool) -> Self {
+        Self { hold, ..Self::default() }
+    }
+
     pub fn push(&mut self, event: TurnEvent) -> Option<String> {
         if self.silent {
             return None;
@@ -400,7 +586,7 @@ impl Answer {
                 if self.streaming {
                     return Some(piece);
                 }
-                if self.researched && self.step.chars().count() >= STREAM_AFTER_CHARS {
+                if self.researched && !self.hold && self.step.chars().count() >= STREAM_AFTER_CHARS {
                     self.streaming = true;
                     return Some(self.step.clone());
                 }
@@ -464,7 +650,8 @@ mod tests {
         let replayed = parse(&json!({ "messages": [{ "role": "user", "content": "Bir şey sorayım" }, { "role": "assistant", "content": "" }, { "role": "user", "content": "Cevap yok mu?" }] })).unwrap();
         assert_eq!(replayed.history[1], ("assistant".to_string(), crate::t!("ai.chat.silent")), "a silence sent back keeps its place in the conversation");
         let tooled = parse(&json!({ "messages": [{ "role": "user", "content": "a" }, { "role": "assistant", "content": null, "tool_calls": [{ "id": "c", "type": "function", "function": { "name": "f", "arguments": "{}" } }] }, { "role": "tool", "tool_call_id": "c", "content": "ok" }, { "role": "user", "content": "b" }] })).unwrap();
-        assert_eq!(tooled.history.len(), 1, "a client's own tool steps are not silences");
+        assert_eq!(tooled.history.len(), 2, "a client's own tool steps are not silences");
+        assert!(tooled.history[1].1.contains("`f`") && tooled.history[1].1.contains("ok") && tooled.history[1].1 != crate::t!("ai.chat.silent"), "{:?}", tooled.history);
         assert_eq!(parse(&json!({ "messages": [] })).unwrap_err().code, "missing_messages");
         assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "https://x.test/a.png" } }] }] })).unwrap().links, vec!["https://x.test/a.png".to_string()], "a web link to an image is fetched by the app");
         assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": [{ "type": "image_url", "image_url": { "url": "ftp://x.test/a.png" } }] }] })).unwrap_err().code, "unsupported_image_url");
@@ -508,12 +695,84 @@ mod tests {
         assert_eq!(with("n", json!(2)).unwrap_err().code, "unsupported_parameter");
         assert!(with("n", json!(1)).is_ok());
         assert_eq!(with("logprobs", json!(true)).unwrap_err().code, "unsupported_parameter");
-        assert_eq!(with("response_format", json!({ "type": "json_object" })).unwrap_err().code, "unsupported_parameter");
-        assert!(with("response_format", json!({ "type": "text" })).is_ok());
-        assert!(with("tools", json!([{ "type": "function", "function": { "name": "x" } }])).is_ok());
+        assert_eq!(with("response_format", json!({ "type": "json_object" })).unwrap().options.format, Format::Json);
+        assert_eq!(with("response_format", json!({ "type": "json_schema", "json_schema": { "name": "k", "schema": { "type": "object" } } })).unwrap().options.format, Format::Schema(json!({ "type": "object" })));
+        assert_eq!(with("response_format", json!({ "type": "json_schema" })).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("response_format", json!({ "type": "grammar" })).unwrap_err().code, "unsupported_parameter");
+        assert_eq!(with("response_format", json!({ "type": "text" })).unwrap().options.format, Format::Text);
+        assert_eq!(with("tools", json!([{ "type": "function", "function": { "name": "x" } }])).unwrap().options.functions.len(), 1);
         assert_eq!(with("user", json!("  Ayşe   Yılmaz ")).unwrap().user.as_deref(), Some("Ayşe Yılmaz"));
         assert_eq!(with("user", json!("   ")).unwrap().user, None);
         assert_eq!(with("user", json!(42)).unwrap_err().code, "invalid_parameter");
+    }
+
+    #[test]
+    fn client_functions_are_read_checked_and_chosen() {
+        let weather = json!({ "type": "function", "function": { "name": "get_weather", "description": "Hava", "parameters": { "type": "object", "properties": { "city": { "type": "string" } } } } });
+        let clock = json!({ "type": "function", "function": { "name": "clock" } });
+        let base = |extra: Value| {
+            let mut body = json!({ "messages": [{ "role": "user", "content": "Hava nasıl?" }], "tools": [weather.clone(), clock.clone()] });
+            for (k, v) in extra.as_object().unwrap() {
+                body[k] = v.clone();
+            }
+            parse(&body)
+        };
+        let o = base(json!({})).unwrap().options;
+        assert_eq!((o.functions.len(), o.choice.clone(), o.parallel), (2, Choice::Auto, true));
+        assert_eq!(o.functions[0].parameters["properties"]["city"]["type"], "string");
+        assert_eq!(base(json!({ "tool_choice": "required" })).unwrap().options.choice, Choice::Required);
+        assert_eq!(base(json!({ "tool_choice": { "type": "function", "function": { "name": "clock" } } })).unwrap().options.choice, Choice::Named("clock".into()));
+        assert_eq!(base(json!({ "tool_choice": { "type": "function", "function": { "name": "yok" } } })).unwrap_err().code, "unknown_function");
+        let allowed = base(json!({ "tool_choice": { "type": "allowed_tools", "allowed_tools": { "mode": "required", "tools": [{ "type": "function", "function": { "name": "clock" } }] } } })).unwrap().options;
+        assert_eq!((allowed.functions.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), allowed.choice), (vec!["clock"], Choice::Required));
+        assert_eq!(base(json!({ "tool_choice": { "type": "custom" } })).unwrap_err().code, "invalid_parameter");
+        assert!(base(json!({ "tool_choice": "none" })).unwrap().options.tools_off);
+        assert!(!base(json!({ "parallel_tool_calls": false })).unwrap().options.parallel);
+        assert_eq!(base(json!({ "parallel_tool_calls": "evet" })).unwrap_err().code, "invalid_parameter");
+        let only = |tools: Value| parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "tools": tools }));
+        assert_eq!(only(json!([{ "type": "custom", "custom": { "name": "x" } }])).unwrap_err().code, "unsupported_tool_type");
+        assert_eq!(only(json!([{ "type": "function", "function": { "name": "hava durumu" } }])).unwrap_err().code, "invalid_function_name");
+        assert_eq!(only(json!([clock.clone(), clock.clone()])).unwrap_err().code, "invalid_parameter");
+        assert_eq!(only(json!([{ "type": "function", "function": { "name": "x", "parameters": "yok" } }])).unwrap_err().code, "invalid_parameter");
+        assert_eq!(only(Value::Array(vec![clock.clone(); super::super::functions::MAX + 1])).unwrap_err().code, "too_many_functions");
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "functions": [{ "name": "x" }] })).unwrap_err().code, "unsupported_parameter");
+        assert!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }], "tool_choice": "required" })).unwrap().options.choice == Choice::Auto, "required without functions of the client changes nothing");
+    }
+
+    #[test]
+    fn function_results_at_the_end_continue_the_turn_that_called_them() {
+        let body = json!({ "messages": [
+            { "role": "system", "content": "x" },
+            { "role": "user", "content": "İzmir'de hava nasıl?" },
+            { "role": "assistant", "content": null, "tool_calls": [{ "id": "c1", "type": "function", "function": { "name": "get_weather", "arguments": "{\"city\":\"İzmir\"}" } }, { "id": "c2", "type": "function", "function": { "name": "clock", "arguments": "" } }] },
+            { "role": "tool", "tool_call_id": "c1", "content": "24 derece, güneşli" },
+            { "role": "tool", "tool_call_id": "c2", "content": [{ "type": "text", "text": "14:05" }] }
+        ] });
+        let parsed = parse(&body).unwrap();
+        assert_eq!(parsed.asked, "İzmir'de hava nasıl?", "the person's question stays what was asked");
+        assert!(parsed.text.contains("24 derece, güneşli") && parsed.text.contains("14:05") && parsed.text.contains("`get_weather`") && parsed.text.contains("`clock`"), "{}", parsed.text);
+        assert_eq!(parsed.history.len(), 2);
+        assert_eq!(parsed.history[1].0, "assistant");
+        assert!(parsed.history[1].1.contains("{\"city\":\"İzmir\"}") && parsed.history[1].1.contains("`clock`") && parsed.history[1].1.contains("{}"), "{:?}", parsed.history);
+        let legacy = parse(&json!({ "messages": [{ "role": "user", "content": "a" }, { "role": "assistant", "content": "", "function_call": { "name": "f", "arguments": "{}" } }, { "role": "function", "name": "f", "content": "sonuç" }] })).unwrap();
+        assert!(legacy.text.contains("sonuç") && legacy.text.contains("`f`"), "{}", legacy.text);
+        assert_eq!(parse(&json!({ "messages": [{ "role": "user", "content": "a" }, { "role": "assistant", "content": "b" }] })).unwrap_err().code, "last_message_not_user");
+    }
+
+    #[test]
+    fn a_fenced_json_answer_is_unwrapped_and_other_text_is_left_alone() {
+        assert_eq!(unfence("```json\n{\"a\": 1}\n```"), "{\"a\": 1}");
+        assert_eq!(unfence("  ```\n[1, 2]\n```  "), "[1, 2]");
+        assert_eq!(unfence("{\"a\": 1}"), "{\"a\": 1}");
+        assert_eq!(unfence("Önce ```kod``` sonra"), "Önce ```kod``` sonra");
+        let mut held = Answer::holding(true);
+        held.push(TurnEvent::ToolResult { id: "1".into(), text: "...".into(), is_error: false });
+        assert_eq!(held.push(TurnEvent::TextDelta("x".repeat(400))), None, "a JSON answer is sent whole");
+        assert_eq!(held.finish().1.map(|t| t.len()), Some(400));
+        let calls = vec![super::super::functions::Call { id: "call_1".into(), name: "clock".into(), arguments: "{}".into() }];
+        let done = handed("chatcmpl-1", 1, "", &calls, usage(None));
+        assert_eq!((done["choices"][0]["finish_reason"].as_str(), done["choices"][0]["message"]["content"].is_null(), done["choices"][0]["message"]["tool_calls"][0]["function"]["name"].as_str()), (Some("tool_calls"), true, Some("clock")));
+        assert_eq!(call_deltas(&calls)["tool_calls"][0]["index"], 0);
     }
 
     #[test]

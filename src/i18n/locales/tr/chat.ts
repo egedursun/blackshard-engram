@@ -490,7 +490,6 @@ export const chat = {
       copied: "Kopyalandı",
       blockers: {
         signed_out: "API'yi kullanmak için oturum açık olmalı.",
-        subscription: "OpenAI uyumlu API yalnızca bir API anahtarı ya da yerel bir modelle çalışır; Claude ve ChatGPT abonelikleri başka uygulamalara açılamaz. Model sekmesinden bir API modeli seçene kadar API istekleri reddedilir. MCP bundan etkilenmez.",
         no_api_model: "Model sekmesinden bir API modeli seçene kadar API istekleri reddedilir. MCP bundan etkilenmez.",
       },
       chooseModel: "Model seç",

@@ -32,7 +32,7 @@ export interface ServeCreatedKey {
   secret: string;
 }
 
-export type ServeBlocker = "signed_out" | "subscription" | "no_api_model";
+export type ServeBlocker = "signed_out" | "no_api_model";
 
 export interface ServeStatus {
   config: ServeConfig;

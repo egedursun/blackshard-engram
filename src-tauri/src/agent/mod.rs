@@ -104,6 +104,8 @@ pub struct SpeakerCell {
     stop: Mutex<Option<tokio_util::sync::CancellationToken>>,
     lease: Mutex<Option<Arc<crate::serve::slots::Lease>>>,
     job: Mutex<Option<String>>,
+    route: Mutex<Option<String>>,
+    functions: Mutex<Option<Arc<crate::serve::functions::Functions>>>,
     scope: Option<String>,
     key: Option<String>,
 }
@@ -120,7 +122,7 @@ impl SpeakerCell {
     fn make(speaker: Option<String>, locked: bool, scope: Option<String>, key: Option<String>) -> Arc<Self> {
         let speaker = speaker.as_deref().and_then(clean_speaker);
         let locked = locked && speaker.is_some();
-        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), lease: Mutex::new(None), job: Mutex::new(None), scope, key })
+        Arc::new(Self { value: Mutex::new((speaker, locked)), made: Mutex::new(Vec::new()), written: Mutex::new(Vec::new()), work: Mutex::new(None), stop: Mutex::new(None), lease: Mutex::new(None), job: Mutex::new(None), route: Mutex::new(None), functions: Mutex::new(None), scope, key })
     }
 
     pub fn key(&self) -> Option<&str> {
@@ -153,6 +155,22 @@ impl SpeakerCell {
 
     pub fn job(&self) -> Option<String> {
         crate::state::lock(&self.job).clone()
+    }
+
+    pub fn set_route(&self, id: Option<String>) {
+        *crate::state::lock(&self.route) = id;
+    }
+
+    pub fn route(&self) -> Option<String> {
+        crate::state::lock(&self.route).clone()
+    }
+
+    pub fn set_functions(&self, functions: Option<Arc<crate::serve::functions::Functions>>) {
+        *crate::state::lock(&self.functions) = functions;
+    }
+
+    pub fn functions(&self) -> Option<Arc<crate::serve::functions::Functions>> {
+        crate::state::lock(&self.functions).clone()
     }
 
     pub fn note_written(&self, id: &str) {
@@ -210,6 +228,13 @@ impl Caller {
         match self {
             Caller::Chat(session) | Caller::Agent(session, _) => Some(session),
             _ => None,
+        }
+    }
+
+    pub fn address(&self) -> Option<String> {
+        match self {
+            Caller::Chat(session) | Caller::Agent(session, _) => Some(session.clone()),
+            Caller::Api(cell) | Caller::Mcp(cell) => cell.route(),
         }
     }
 

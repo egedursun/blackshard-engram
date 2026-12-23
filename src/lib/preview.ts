@@ -1016,7 +1016,7 @@ if (previewMany) {
   serveKeys = [...serveKeys, ...Array.from({ length: 997 }, (_, i): ServeKey => ({ id: manyId(i), name: `Anahtar ${i + 4}`, hint: `bsk_…${(i + 4096).toString(16).slice(-4)}`, createdAt: NOW - i * 3_600_000, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: null, personId: null, keep: false }))];
 }
 function serveStatus(): ServeStatus {
-  const blocker = chatSettings.provider !== "api" ? "subscription" : chatSettings.apiModel ? null : "no_api_model";
+  const blocker = chatSettings.provider === "api" && !chatSettings.apiModel ? "no_api_model" : null;
   return {
     config: serveConfig,
     running: serveConfig.enabled,

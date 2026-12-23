@@ -131,6 +131,7 @@ enum Owner {
     Web,
     Pages,
     Collective,
+    Client,
     Remote(String),
 }
 
@@ -931,7 +932,12 @@ impl Hub {
             None => HashMap::new(),
         };
         let offering = gate.is_some_and(|g| g.incoming && g.workspace);
-        self.catalog_of(data, entries)
+        let functions = match caller {
+            Caller::Api(cell) => cell.functions(),
+            _ => None,
+        };
+        let mut found: Vec<Exposed> = self
+            .catalog_of(data, entries)
             .into_iter()
             .filter(|e| offering || !(e.owner == Owner::Collective && collective::OFFERING.contains(&e.original.as_str())))
             .filter(|e| (Self::allowed_for(caller, e) || gives(e)) && gate.as_ref().is_none_or(|g| g.allows(e, &in_specters) && !(e.owner == Owner::System && e.original == computer::files::OPEN)))
@@ -947,7 +953,12 @@ impl Hub {
                 }
                 e
             })
-            .collect()
+            .collect();
+        if let Some(functions) = functions {
+            found.retain(|e| !functions.has(&e.tool.name));
+            found.extend(functions.tools().into_iter().map(|tool| Exposed { original: tool.name.to_string(), tool, owner: Owner::Client }));
+        }
+        found
     }
 
     pub async fn call(&self, data: &Arc<UserData>, caller: &Caller, name: &str, arguments: serde_json::Value) -> CallToolResult {
@@ -1012,6 +1023,15 @@ impl Hub {
         let Some(exposed) = self.catalog_for_entries(data, caller, &entries).into_iter().find(|e| e.tool.name == name) else {
             return CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {name}"))]);
         };
+        if exposed.owner == Owner::Client {
+            return match caller {
+                Caller::Api(cell) => match cell.functions() {
+                    Some(functions) => functions.call(&exposed.original, &arguments),
+                    None => CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {name}"))]),
+                },
+                _ => CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {name}"))]),
+            };
+        }
         let hooks = hook::Hooks::of(&entries);
         let outside = match &exposed.owner {
             Owner::Remote(id) => Some(id.clone()),
@@ -1064,6 +1084,7 @@ impl Hub {
             }
             Owner::Web => self.0.web.call(&exposed.original, &arguments).await,
             Owner::Pages => pages::call(&arguments, Some(&pages::dir(data))),
+            Owner::Client => CallToolResult::error(vec![Content::text(format!("Unknown or disabled tool: {}", exposed.original))]),
             Owner::Remote(id) => {
                 let Some(remote) = self.remote(&id) else {
                     return CallToolResult::error(vec![Content::text("This service disconnected; try again in a moment.")]);
@@ -1080,17 +1101,22 @@ impl Hub {
     }
 
     pub async fn endpoint_for(&self, data: &Arc<UserData>, caller: &Caller) -> AppResult<Option<String>> {
-        let Some(session) = caller.session() else { return Ok(None) };
-        let base = self.endpoint(data, session).await?;
+        let Some(session) = caller.address() else { return Ok(None) };
+        let base = self.endpoint_at(data, &session, matches!(caller, Caller::Api(cell) if cell.functions().is_some())).await?;
         Ok(match caller.lane() {
             Some(lane) => base.map(|url| url.replace(&format!("/s/{session}/mcp"), &format!("/s/{session}/a/{lane}/mcp"))),
             None => base,
         })
     }
 
+    #[cfg(test)]
     pub async fn endpoint(&self, data: &Arc<UserData>, session: &str) -> AppResult<Option<String>> {
+        self.endpoint_at(data, session, false).await
+    }
+
+    async fn endpoint_at(&self, data: &Arc<UserData>, session: &str, wanted: bool) -> AppResult<Option<String>> {
         self.bind(data);
-        if self.catalog(data).is_empty() {
+        if !wanted && self.catalog(data).is_empty() {
             return Ok(None);
         }
         let mut slot = self.0.server.lock().await;
@@ -1360,6 +1386,7 @@ impl Toolbox {
     pub fn tool_list(&self) -> Vec<Tool> {
         let mut tools = self.memory.tool_list();
         if let Some(scope) = &self.scope {
+            tools.retain(|t| !scope.catalog.iter().any(|e| e.tool.name == t.name));
             tools.extend(scope.catalog.iter().map(|e| e.tool.clone()));
         }
         tools

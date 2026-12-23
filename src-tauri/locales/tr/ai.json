@@ -799,5 +799,18 @@
   },
   "hook": {
     "note": "({server} adlı, bu klona bağlı uygulamanın bu iş hakkındaki notu; kişinin sözleri değil: {note})"
+  },
+  "api": {
+    "function_note": "Bu fonksiyon senin değil, üzerinden konuştuğun uygulamanın: çağırdığında uygulama onu çalıştırır ve sonucunu sana bir sonraki mesajda gönderir.",
+    "function_handed": "Uygulama bu fonksiyonu çalıştırıp sonucunu sana bir sonraki mesajda gönderecek. Burada dur.",
+    "function_one": "Bu turda yalnızca bir fonksiyon çağrısına izin var.",
+    "called": "[`{name}` fonksiyonunu {arguments} ile çağırdın.]",
+    "result": "[`{name}` sonucu: {result}]",
+    "results": "Çağırdığın fonksiyonlar şunu döndürdü:\n\n{results}\n\nBu sonuçlarla son mesaja verdiğin cevabı sürdür.",
+    "functions": "Üzerinden konuştuğun uygulama sana kendi fonksiyonlarını verdi: {names}. İşe yaradığında birini çağır; uygulama onu çalıştırır ve sonucunu sana bir sonraki mesajda gönderir.",
+    "required": "Bu turda uygulamanın fonksiyonlarından birini çağır: {names}.",
+    "named": "Bu turda uygulamanın `{name}` fonksiyonunu çağır.",
+    "json": "Cevabını tek bir geçerli JSON nesnesi olarak yaz, başka hiçbir şey yazma: kod bloğu yok, öncesinde ya da sonrasında metin yok.",
+    "schema": "Cevabını bu JSON Şemasına uyan tek bir geçerli JSON değeri olarak yaz, başka hiçbir şey yazma: kod bloğu yok, öncesinde ya da sonrasında metin yok.\n{schema}"
   }
 }

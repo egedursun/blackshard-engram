@@ -172,7 +172,11 @@ async fn build_backend(state: &AppState, tenant: &Arc<UserData>, settings: &Chat
         _ => None,
     };
     let specter = specter.or(keep.as_deref());
+    #[cfg(test)]
+    let test_memory = test_model::memory_url(&tenant.profile_id);
     let memory = || match (specter, caller.as_ref()) {
+        #[cfg(test)]
+        _ if test_memory.is_some() => Ok(test_memory.clone().unwrap_or_default()),
         (Some(scope), caller) => Ok(scope.url_for(caller)),
         (None, Some(caller)) => state.search.mcp_url_as(&tenant.profile_id, caller).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
         (None, None) => state.search.mcp_url_for(&tenant.profile_id).ok_or_else(|| AppError::Validation(crate::t!("core.commands.chat.memory_not_ready"))),
@@ -1058,6 +1062,17 @@ pub(crate) mod test_model {
     pub fn endpoint(profile: &str) -> Option<crate::chat::api::Endpoint> {
         let base = BASE.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(profile)?.clone();
         Some(crate::chat::api::Endpoint { base, vk: zeroize::Zeroizing::new("vk".to_string()) })
+    }
+
+    static MEMORY: Mutex<Option<HashMap<String, std::sync::Arc<crate::search::photo_mcp::Running>>>> = Mutex::new(None);
+
+    pub async fn serve_memory(profile: &str) {
+        let running = crate::search::photo_mcp::serve(std::sync::Arc::new(NoMemory)).await.expect("the test memory server starts");
+        MEMORY.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(HashMap::new).insert(profile.to_string(), std::sync::Arc::new(running));
+    }
+
+    pub fn memory_url(profile: &str) -> Option<String> {
+        MEMORY.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(profile).map(|r| r.url())
     }
 
     pub struct NoMemory;

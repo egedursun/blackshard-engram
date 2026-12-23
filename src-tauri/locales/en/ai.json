@@ -799,5 +799,18 @@
   },
   "hook": {
     "note": "(A note from {server}, the app this clone is connected to, about this job; not words from the person: {note})"
+  },
+  "api": {
+    "function_note": "This function belongs to the app you are talking through, not to you: when you call it, the app runs it and sends you its result in the next message.",
+    "function_handed": "The app runs this function and sends you its result in the next message. Stop here.",
+    "function_one": "Only one function call is allowed in this turn.",
+    "called": "[You called `{name}` with {arguments}.]",
+    "result": "[Result of `{name}`: {result}]",
+    "results": "The functions you called returned:\n\n{results}\n\nContinue your answer to the last message with these results.",
+    "functions": "The app you are talking through gave you functions of its own: {names}. Call one when it helps; the app runs it and sends you its result in the next message.",
+    "required": "In this turn, call one of the app's functions: {names}.",
+    "named": "In this turn, call the app's function `{name}`.",
+    "json": "Write your answer as one valid JSON object and nothing else: no code fence and no text before or after it.",
+    "schema": "Write your answer as one valid JSON value that follows this JSON Schema, and nothing else: no code fence and no text before or after it.\n{schema}"
   }
 }

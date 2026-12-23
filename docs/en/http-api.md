@@ -16,7 +16,7 @@ Every open profile runs its own server on the port in its own settings, so two p
 
 ### Which models can serve the clone
 
-The OpenAI-compatible API works only when the chat model is an **API key** or a **local model** (Chat settings → Model). Claude and ChatGPT **subscriptions** cannot be opened to other apps: their terms allow use only by the subscriber in the official clients. While a subscription is selected, the server stays up but refuses API requests with `409 subscription_provider`, and the tab explains how to fix it. This applies only to `POST /v1/chat/completions`, which accepts API-key and local models. Talking to the clone in its own chats (`POST /v1/conversations`, `POST /v1/conversations/{id}/messages` and the MCP tool `chat_send`) uses the clone's own engine chosen under Chat settings → Model, whichever it is (Claude, Codex, Grok or an API model), exactly like the person writing in the app. All other MCP tools use no engine of BlackShard's: there the connected tool's own model writes the answers.
+The OpenAI-compatible API answers with the engine chosen under **Chat settings → Model**, whichever it is: Claude Code, Codex or Grok Build with the person's own subscription, an API key or a local model. It is the same engine as in the app's chat, with the same persona, memory, tools and [tool hooks](#tool-hook). Talking to the clone in its own chats (`POST /v1/conversations`, `POST /v1/conversations/{id}/messages` and the MCP tool `chat_send`) uses that engine too. All other MCP tools use no engine of BlackShard's: there the connected tool's own model writes the answers. Which request options each engine honours is listed under [Parameters](#parameters).
 
 ### Settings
 
@@ -72,9 +72,10 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 
 #### Messages
 
-- `user` and `assistant` messages form the conversation. The last message must come from the user.
+- `user` and `assistant` messages form the conversation. The last message must come from the user, or be the `tool` results that answer the assistant's `tool_calls` (see [Functions](#functions)).
 - Content may be a string or an array of parts. Text parts are joined. Image parts are base64 data URLs (`data:image/png;base64,…`) or `http://` and `https://` links, which the app downloads itself; JPEG, PNG, WebP or GIF, at most 10 per message. Audio parts (`{"type": "input_audio", "input_audio": {"data": "<base64>", "format": "mp3"}}`) in wav, mp3, m4a, aac, flac, ogg, opus or webm are listened to before the clone answers: it gets what is said, by which speaker and when, and where nobody speaks. A message may be only a recording. File parts (`{"type": "file", "file": {"filename": "lease.pdf", "file_data": "data:application/pdf;base64,…"}}`, base64 with or without the data URL) carry any file, handled like a chat attachment: a document's text joins the message, an image is shown, a recording or video is listened to and anything else is kept with its name; `file_id` is not supported. A message carries at most 10 files and recordings together. Images, recordings and files sent this way are kept in the clone's archive and agent memory, tied to the person the key or the `user` field names.
-- `system`, `developer` and `tool` messages are ignored. The clone always uses its own system prompt and personality.
+- `system` and `developer` messages are ignored. The clone always uses its own system prompt and personality.
+- An assistant message's `tool_calls` and the `tool` messages that answer them (or the older `function_call` and `function` messages) stay in the conversation the clone reads, as the calls it made and the results it got.
 - Each request is independent. Conversations held through the API are not saved in the app's chat history, unless the key's own **Keep conversations** switch is on (Chat settings → API & MCP → Keys, off by default): then every finished exchange (the last user message and the answer) is added to the key's work conversation. The request's `store` field never turns it on; it is ignored, as before.
 
 #### Parameters
@@ -84,16 +85,27 @@ curl http://127.0.0.1:7731/v1/chat/completions \
 | `model` | Any string; `blackshard` is recommended. |
 | `stream` | `true` streams the answer as server-sent events. |
 | `stream_options.include_usage` | Adds a final chunk with token usage. |
-| `tool_choice` | `"none"` turns off web, document and MCP tools for this request; memory stays on. `"auto"`, `"required"` and objects use the tools enabled in the app. |
-| `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Applied only if the model supports it. |
-| `max_completion_tokens`, `max_tokens` | Caps the length of each model response, up to the app's limit of 8,192 tokens. |
-| `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2–2), `seed`, `stop` (up to 4), `logit_bias` | Passed to the model. If the model refuses one of them, the request is retried once without them. |
+| `tool_choice` | `"none"` turns off web, document and MCP tools and the request's own functions for this request; memory stays on. `"auto"` is the default. `"required"`, `{"type": "function", "function": {"name": …}}` and `{"type": "allowed_tools", …}` apply to the functions in `tools`: the clone is told to call one of them, or the named one, and `allowed_tools` also limits which of them it sees. A name that isn't in `tools` is refused with `400 unknown_function`. Without functions, `"required"` changes nothing. |
+| `reasoning_effort` | `minimal`, `low`, `medium`, `high`, `xhigh` or `max`, in place of the effort set in the app. Claude Code, Codex and Grok Build take it as their own effort (Codex the nearest one its model offers); an API model only if it supports it. |
+| `max_completion_tokens`, `max_tokens` | API and local models: caps the length of each model response, up to the app's limit of 8,192 tokens. Claude Code, Codex and Grok Build have no such setting, so they leave it out. |
+| `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2–2), `seed`, `stop` (up to 4), `logit_bias` | API and local models: passed to the model. If the model refuses one of them, the request is retried once without them. Claude Code, Codex and Grok Build have no such settings, so they leave them out; the request still answers. |
 | `user` | The name of the person talking. Records the clone keeps from the request belong to them, and only records that are theirs or belong to nobody in particular are visible. The name is bound to the key: the clone sees it as "name · key name #id", so the same name sent through another key, or a name the person used in the app, is a different person and its records stay closed. Without it, the name saved with the key is used (see `speaker_set` below); with neither, the request is anonymous. |
-| `tools`, `parallel_tool_calls`, `store` | Ignored. The clone runs its own tools inside BlackShard. |
+| `tools` | Your app's own functions (`{"type": "function", "function": {"name", "description", "parameters"}}`, at most 128), with every engine. See [Functions](#functions). |
+| `parallel_tool_calls` | `false` hands back only the first function call. Default `true`. |
+| `response_format` | `json_object` or `json_schema`: the clone is told to answer with JSON only, and is given the schema; a code fence around the answer is removed, and a streamed answer arrives in one piece. The answer is not checked against the schema. `text` is the default. |
+| `store` | Ignored; see [Messages](#messages). |
 | `metadata` | Not shown to the clone; carried unchanged to a connected [tool hook](#tool-hook) with the request's job. |
-| `n` other than 1, `logprobs`, `top_logprobs`, `response_format` other than text | Refused with `400 unsupported_parameter`. |
+| `n` other than 1, `logprobs`, `top_logprobs`, another `response_format` type, the older `functions` and `function_call` | Refused with `400 unsupported_parameter`; send `tools` and `tool_choice` instead of `functions`. |
 
 Tools enabled or disabled under **Chat settings → Tools** apply to API requests too. A request can turn tools off, but it can never turn on a tool that is off in the app.
+
+#### Functions
+
+The functions an app sends in `tools` join the clone's own tools for that request, with every engine: an API or local model sees them next to its tools, and Claude Code, Codex and Grok Build find them on the request's tool server. A function named like one of the clone's tools takes its place for that request. Names may be 1 to 52 letters, digits, `_` or `-` (`400 invalid_function_name`), so that they still fit once an engine adds its own prefix.
+
+When the clone calls one of them, BlackShard doesn't run it. It ends the turn and answers in the OpenAI shape: `finish_reason` is `"tool_calls"`, `message.content` is `null` (or only the links of pieces made before the call) and `message.tool_calls` lists the calls, each with an `id`, `"type": "function"` and the `function` `name` and `arguments` as a JSON string. Calls the engine makes at once within 400 ms of the first (`api_function_grace_ms`) come together; anything the engine writes after the call is dropped. Streamed, the calls come as one `tool_calls` delta followed by a chunk with `"finish_reason": "tool_calls"`. Run the functions in your app and send the conversation again with the assistant message and a `tool` message per call (`tool_call_id` and `content`); the clone continues from the results. Usage for a turn handed back is what the engine reported before it stopped, which can be zero for Claude Code, Codex and Grok Build.
+
+The job of a handed-back turn ends as `done` for a [tool hook](#tool-hook); a function call is not a tool call of BlackShard's, so it gets no `tool_start` or `tool_end`.
 
 #### Response
 
@@ -155,7 +167,7 @@ With `"stream": true` the response is `text/event-stream`:
 
 1. A first chunk with `{"role": "assistant", "content": ""}`.
 2. Content chunks with `{"content": "…"}`.
-3. A chunk with an empty delta and `"finish_reason": "stop"`.
+3. A chunk with an empty delta and `"finish_reason": "stop"`, or the calls and `"finish_reason": "tool_calls"` when the clone calls one of the request's [functions](#functions).
 4. With `include_usage`, a chunk with empty `choices` and `usage`.
 5. `data: [DONE]`.
 
@@ -399,6 +411,7 @@ Errors use the OpenAI format:
 |---|---|---|
 | 400 | `invalid_json`, `missing_messages`, `last_message_not_user`, `empty_message`, `too_many_images`, `invalid_message`, `invalid_role`, `invalid_model` | The request body is malformed. |
 | 400 | `invalid_parameter` | A parameter has an invalid value. |
+| 400 | `unsupported_tool_type`, `invalid_function_name`, `too_many_functions`, `unknown_function` | A function in `tools` or `tool_choice` could not be used. |
 | 400 | `unsupported_parameter` | The parameter is not supported (see above). |
 | 400 | `unsupported_image_url`, `invalid_image_url`, `unsupported_image_type`, `image_url_unreachable` | An image could not be used. |
 | 400 | `unsupported_audio_format`, `invalid_input_audio` | An audio part could not be used. A recording that can't be listened to is not an error: the clone is told so and answers. |
@@ -409,16 +422,15 @@ Errors use the OpenAI format:
 | 429 | `rate_limit_exceeded` | The key's request limit was reached; `Retry-After` says how many seconds to wait. |
 | 404 | `not_found` | Unknown endpoint. |
 | 404 | `file_not_found` | The drawing, song or piece doesn't exist, the signature doesn't match, or the key's person may not see it. |
-| 409 | `subscription_provider` | The chat model is a subscription; choose an API or local model. |
 | 502 | `model_error` | The model failed or returned an error. In a stream, the error is sent as a final event before `[DONE]`. |
-| 503 | `unavailable` | The profile is being locked, the memory index is not ready, or the model connection is not ready. |
+| 503 | `unavailable` | The profile is being locked, the memory index is not ready, the model connection is not ready, or the chosen engine (Claude Code, Codex, Grok Build) isn't installed. |
 
 Messages are written in the app's current language.
 
 ## Limits
 
 - Up to 10 chat completions run at the same time (`api_concurrent_requests` in the central rules, `src-tauri/src/rules.rs`). One key may use every slot when nobody else waits; when requests wait, the free slots go to the waiting keys in turn, so a second key is never starved behind a busy one. Talking to the clone (`POST /v1/conversations…` and the MCP tool `chat_send`) takes a slot under the same rule for as long as its turn runs. A request or turn whose tool waits for a [tool hook](#tool-hook) gives its slot back while it waits and takes one again to run the tool, so held turns don't count while they are held.
-- When a streaming `POST /v1/chat/completions` client disconnects, the request's job stops at once, even while a tool runs or waits (a conversation turn does not stop with its stream: use `POST /v1/conversations/{id}/stop` or `chat_stop`); a non-streaming request has no keep-alive and can't notice a dead connection until it answers, so use `stream: true` for jobs that may wait long on a hook.
+- When a `POST /v1/chat/completions` client closes its connection, streamed or not and with every engine, the request's job stops at once, even while a tool runs or waits (a conversation turn does not stop with its stream: use `POST /v1/conversations/{id}/stop` or `chat_stop`); a non-streaming request has no keep-alive, so a connection that dies without closing (a lost network) is noticed only when it answers; use `stream: true` for jobs that may wait long on a hook.
 - Request bodies can be up to 64 MB.
 
 ## Security
