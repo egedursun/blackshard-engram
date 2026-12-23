@@ -453,7 +453,7 @@ impl Hub {
                     return;
                 }
                 book.put_live(&entry.id, Live { state: State::Ready, error: None, tools: main.tools.clone(), at: Instant::now() });
-                matches!(book.state(&entry.id), links::Readiness::Linking)
+                book.state(&entry.id).pending()
             };
             if relink {
                 self.relink(&entry.id);
@@ -583,12 +583,17 @@ impl Hub {
     }
 
     pub fn warm(&self, data: &Arc<UserData>) {
+        self.warm_for_job(data, &[]);
+    }
+
+    pub fn warm_for_job(&self, data: &Arc<UserData>, hooked: &[String]) {
         if self.closed(&data.profile_id) {
             return;
         }
         self.bind(data);
         for entry in registry::load(data).unwrap_or_default() {
-            if self.wants_connect(&entry, false) {
+            let retry = hooked.contains(&entry.id) && self.live(&entry.id).state == State::Error;
+            if self.wants_connect(&entry, retry) {
                 self.spawn_connect(data, entry);
             }
         }
@@ -1197,6 +1202,10 @@ impl Hub {
             if on && entry.enabled && !entry.builtin() {
                 match book.state(id) {
                     links::Readiness::Linked(link) if link.alive() => false,
+                    _ if matches!(self.live(id).state, State::Authorizing | State::Auth) => {
+                        book.set(id, links::Readiness::Down(links::Down::Server));
+                        false
+                    }
                     _ => {
                         book.set(id, links::Readiness::Linking);
                         true

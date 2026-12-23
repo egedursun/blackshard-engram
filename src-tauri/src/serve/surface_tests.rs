@@ -3900,4 +3900,79 @@ mod integration {
         }
         until("no request is left running", || (crate::serve::active_for_test(&s.profile()) == 0).then_some(())).await;
     }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_begun_while_a_restarted_universe_is_still_booting_waits_for_the_next_attempt_and_is_hooked() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let t = TestApp::new("surface-hook-booting");
+        let data = t.data();
+        let (mut universe, id, hub, addr) = universe_named(&t, "Evren").await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Açılırken", 1).unwrap().id;
+        for round in 0..8 {
+            universe.refuse.store(true, SeqCst);
+            universe = restart(&universe, addr).await;
+            let refused = universe.refused.load(SeqCst);
+            let link = hub.hook_link(&id).unwrap_or_else(|| panic!("round {round}: linked before the restart: {:?}", hub.readiness(&id)));
+            hub.rebuild(&id, &link);
+            until("the first attempt fails while the universe boots", || (universe.refused.load(SeqCst) > refused).then_some(())).await;
+            let before = universe.called(JOB_START).len();
+            let job = {
+                let (data, session) = (Arc::clone(&data), session.clone());
+                tokio::spawn(async move { crate::tools::hook::begin(&data, chat_job(&session)).await.1 })
+            };
+            universe.refuse.store(false, SeqCst);
+            let job = job.await.unwrap();
+            assert_eq!(universe.called(JOB_START).len(), before + 1, "round {round}: a job begun during the retry backoff waits for the next attempt and is hooked: {:?}", hub.readiness(&id));
+            let begun = universe.called(JOB_START).last().unwrap()["job"]["id"].clone();
+            drop(job);
+            until("its job_end", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == begun)).await;
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_job_begun_while_its_server_is_back_but_its_last_connect_failed_reconnects_it_and_is_hooked() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let t = TestApp::new("surface-hook-error-back");
+        let data = t.data();
+        let (universe, id, hub) = universe_for(&t).await;
+        let session = crate::chat::store::create_session(&data.conn().unwrap(), "Geri", 1).unwrap().id;
+        for round in 0..8 {
+            universe.refuse.store(true, SeqCst);
+            hub.set_enabled(&data, &id, false).unwrap();
+            hub.set_enabled(&data, &id, true).unwrap();
+            until("the connect fails while the universe refuses", || (card(&hub, &data, &id).state == crate::tools::State::Error).then_some(())).await;
+            assert!(hub.hook_link(&id).is_none(), "round {round}");
+            universe.refuse.store(false, SeqCst);
+            let before = universe.called(JOB_START).len();
+            let (_, job) = crate::tools::hook::begin(&data, chat_job(&session)).await;
+            assert_eq!(universe.called(JOB_START).len(), before + 1, "round {round}: within tool_reconnect_seconds of the failed connect, a job still reconnects the server that is back and is hooked: {:?}", hub.readiness(&id));
+            let begun = universe.called(JOB_START).last().unwrap()["job"]["id"].clone();
+            drop(job);
+            until("its job_end", || universe.called(JOB_END).into_iter().find(|j| j["job"]["id"] == begun)).await;
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn turning_the_permission_on_during_a_browser_sign_in_leaves_the_server_out_of_jobs_and_the_card_says_so() {
+        let t = TestApp::new("surface-hook-on-signing-in");
+        let data = t.data();
+        let (hub, id, _, issuer) = signed_in(&t, &Universe::new()).await;
+        sign_in_again(&hub, &data, &id, &issuer).await;
+        let signing = {
+            let (hub, data, id) = (hub.clone(), Arc::clone(&data), id.clone());
+            tokio::spawn(async move { hub.login(&data, &id).await })
+        };
+        until("the browser sign-in has begun", || (card(&hub, &data, &id).state == crate::tools::State::Authorizing).then_some(())).await;
+        hub.set_hook(&data, &id, true).await.unwrap();
+        assert!(matches!(hub.readiness(&id), crate::tools::links::Readiness::Down(crate::tools::links::Down::Server)), "a server that is signing in is down for hooks: {:?}", hub.readiness(&id));
+        assert_eq!(card(&hub, &data, &id).hook_issue.as_deref(), Some(crate::t!("core.tools.hook.server_down").as_str()), "and its card says so");
+        let texts: Vec<String> = crate::i18n::Lang::ALL.iter().map(|lang| crate::i18n::tf_in(*lang, "core.tools.hook.server_down", &[])).collect();
+        assert!(texts.iter().all(|t| !t.is_empty() && t != "core.tools.hook.server_down") && texts[0] != texts[1], "in Turkish and English: {texts:?}");
+        let started = std::time::Instant::now();
+        let (_session, job, _turn) = hooked_chat(&t).await;
+        assert!(started.elapsed() < Duration::from_secs(2), "a job never waits for a server that is signing in: {:?}", started.elapsed());
+        drop(job);
+        hub.cancel(&id);
+        let _ = tokio::time::timeout(Duration::from_secs(10), signing).await;
+    }
 }

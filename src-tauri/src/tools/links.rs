@@ -13,6 +13,7 @@ use crate::user_data::UserData;
 pub enum Readiness {
     Off,
     Linking,
+    Retrying,
     Linked(Arc<Remote>),
     Down(Down),
 }
@@ -20,8 +21,13 @@ pub enum Readiness {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Down {
     Server,
-    Retrying,
     Stopped,
+}
+
+impl Readiness {
+    pub fn pending(&self) -> bool {
+        matches!(self, Readiness::Linking | Readiness::Retrying)
+    }
 }
 
 impl std::fmt::Debug for Readiness {
@@ -29,6 +35,7 @@ impl std::fmt::Debug for Readiness {
         match self {
             Readiness::Off => write!(f, "Off"),
             Readiness::Linking => write!(f, "Linking"),
+            Readiness::Retrying => write!(f, "Retrying"),
             Readiness::Linked(link) => write!(f, "Linked({:?}, alive {})", link.protocol(), link.alive()),
             Readiness::Down(why) => write!(f, "Down({why:?})"),
         }
@@ -362,7 +369,7 @@ impl Hub {
 
     fn gave_up(&self, id: &str) {
         let mut book = self.book();
-        if matches!(book.state(id), Readiness::Down(Down::Retrying)) {
+        if matches!(book.state(id), Readiness::Retrying) {
             book.set(id, Readiness::Down(Down::Stopped));
         }
     }
@@ -385,7 +392,8 @@ impl Hub {
                 _ => {}
             }
             let live = self.live(id).state;
-            if live == State::Authorizing {
+            if matches!(live, State::Authorizing | State::Auth) {
+                book.set(id, Readiness::Down(Down::Server));
                 return Tried::Done;
             }
             if !matches!(entry.transport, Transport::Http { .. }) && !self.remote(id).is_some_and(|r| r.alive()) {
@@ -407,7 +415,7 @@ impl Hub {
                 if book.epoch(id) != epoch || !open {
                     return Tried::Done;
                 }
-                book.set(id, Readiness::Down(Down::Retrying));
+                book.set(id, Readiness::Retrying);
                 Tried::Failed
             }
         }
@@ -472,12 +480,17 @@ impl Hub {
     }
 
     pub(super) fn hook_issue(&self, entry: &ServerEntry) -> Option<String> {
-        if !entry.hook || !entry.enabled || entry.builtin() || self.remote(&entry.id).is_none() {
+        if !entry.hook || !entry.enabled || entry.builtin() {
             return None;
         }
-        match self.readiness(&entry.id) {
+        let ready = self.readiness(&entry.id);
+        if matches!(ready, Readiness::Down(Down::Server)) {
+            return Some(crate::t!("core.tools.hook.server_down"));
+        }
+        self.remote(&entry.id)?;
+        match ready {
             Readiness::Linked(link) => super::hook::protocol_issue(Some(&link)),
-            Readiness::Down(Down::Retrying) => Some(crate::t!("core.tools.hook.link_down")),
+            Readiness::Retrying => Some(crate::t!("core.tools.hook.link_down")),
             Readiness::Down(Down::Stopped) => Some(crate::t!("core.tools.hook.link_stopped")),
             _ => None,
         }

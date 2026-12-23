@@ -142,6 +142,10 @@ impl Hooks {
     pub fn has(&self, id: &str) -> bool {
         self.servers.iter().any(|(s, _)| s == id)
     }
+
+    pub fn ids(&self) -> Vec<String> {
+        self.servers.iter().map(|(id, _)| id.clone()).collect()
+    }
 }
 
 struct Lane {
@@ -465,7 +469,7 @@ async fn linked(hub: &Hub, id: &str) -> Option<Arc<Remote>> {
         match state {
             Readiness::Linked(link) if link.alive() => return (link.protocol() == Some(PROTOCOL)).then_some(link),
             Readiness::Linked(link) => hub.rebuild(id, &link),
-            Readiness::Linking => {}
+            Readiness::Linking | Readiness::Retrying => {}
             Readiness::Off | Readiness::Down(_) => return None,
         }
         ready.changed().await.ok()?;
@@ -650,7 +654,7 @@ pub async fn begin(data: &Arc<UserData>, start: Begin<'_>) -> (Option<String>, O
     let asked = event(&job, json!({}));
     let profile = data.profile_id.clone();
     let hooks = Hooks::load(data);
-    hub.warm(data);
+    hub.warm_for_job(data, &hooks.ids());
     let answers = futures_util::future::join_all(hooks.servers.iter().map(|(id, name)| {
         let (asked, profile, hub, job) = (asked.clone(), profile.clone(), hub.clone(), Arc::clone(&job));
         async move {
