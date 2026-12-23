@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Engram World</title>
+    <style>
+      :root { color-scheme: light; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      body {
+        background: radial-gradient(120% 90% at 50% 45%, #f3f5f9 0%, #e3e8ef 55%, #cdd5e0 100%);
+        font: 500 13px/1.3 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #3a4252;
+      }
+      #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #hud {
+        position: fixed; left: 20px; top: 18px; padding: 8px 12px; border-radius: 10px;
+        background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(6px);
+        box-shadow: 0 1px 2px rgba(20, 30, 50, 0.08), 0 4px 16px rgba(20, 30, 50, 0.06);
+        letter-spacing: 0.01em; pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="hud"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

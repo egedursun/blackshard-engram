@@ -1,0 +1,27 @@
+{
+  "name": "engram-world",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Engram World: the isometric station where a BlackShard engram lives and works.",
+  "license": "Apache-2.0",
+  "author": "Ege Dogan Dursun",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5390 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5390 --strictPort",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "check": "tsc -b && vitest run && vite build"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.21",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

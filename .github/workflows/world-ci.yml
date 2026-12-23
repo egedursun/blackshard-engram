@@ -1,0 +1,46 @@
+name: World CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "world/**"
+      - ".github/workflows/world-ci.yml"
+  pull_request:
+    paths:
+      - "world/**"
+      - ".github/workflows/world-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: world-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  world:
+    name: World (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    defaults:
+      run:
+        working-directory: world
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: world/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npx tsc -b
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build
+        run: npx vite build
