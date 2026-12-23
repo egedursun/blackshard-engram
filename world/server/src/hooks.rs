@@ -31,6 +31,17 @@ pub const EVENTS: [&str; 5] = [JOB_START, TOOL_START, APPROVAL, TOOL_END, JOB_EN
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ConnectionId(pub i64);
 
+struct Forget<'a> {
+    app: &'a App,
+    key: &'a str,
+}
+
+impl Drop for Forget<'_> {
+    fn drop(&mut self) {
+        self.app.forget_lock(self.key);
+    }
+}
+
 #[derive(Deserialize)]
 struct Envelope {
     event_id: String,
@@ -205,9 +216,11 @@ impl App {
         let envelope: Envelope = serde_json::from_value(args.clone()).map_err(|_| Code::BadRequest)?;
         self.hook_contact(connection_id, true);
         let started = Instant::now();
-        let gate = self.event_lock(&envelope.event_id);
+        let key = format!("{connection_id}:{}", envelope.event_id);
+        let gate = self.event_lock(&key);
+        let _forget = Forget { app: self, key: &key };
         let held = gate.lock().await;
-        let earlier = store::event_answer(&self.db(), &envelope.event_id).map_err(|_| Code::Storage)?;
+        let earlier = store::event_answer(&self.db(), connection_id, &envelope.event_id).map_err(|_| Code::Storage)?;
         if let Some(earlier) = earlier {
             drop(held);
             self.note(
@@ -231,7 +244,6 @@ impl App {
         .map_err(|_| Code::Storage)?;
         store::save_event(&self.db(), &envelope.event_id, connection_id, tool, &answer.to_string()).map_err(|_| Code::Storage)?;
         drop(held);
-        self.forget_lock(&envelope.event_id);
         self.note(
             "hook",
             &[

@@ -37,7 +37,7 @@ pub enum SetupCode {
     ConnectionInUse,
     UnknownConnection,
     Storage,
-    OriginMissing,
+    OriginRefused,
     AdminRequired,
     KeyNeeded,
     KeyRefused,
@@ -133,7 +133,7 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
         ),
         SetupCode::UnknownConnection => ("Bu bağlantı yok.", "There is no such connection."),
         SetupCode::Storage => ("Veritabanına yazılamıyor.", "The database can't be written."),
-        SetupCode::OriginMissing => (
+        SetupCode::OriginRefused => (
             "Sunucu ayarları yalnızca Engram World ekranından ya da uygulamasından değişir.",
             "Server settings can only be changed from the Engram World screen or app.",
         ),
@@ -167,7 +167,7 @@ pub fn setup_text(code: SetupCode) -> SetupText {
 
 fn refuse(code: SetupCode) -> Response {
     let status = match code {
-        SetupCode::LocalOnly | SetupCode::OriginMissing | SetupCode::AdminRequired | SetupCode::KeyRefused => StatusCode::FORBIDDEN,
+        SetupCode::LocalOnly | SetupCode::OriginRefused | SetupCode::AdminRequired | SetupCode::KeyRefused => StatusCode::FORBIDDEN,
         SetupCode::NameMissing | SetupCode::BadAddress | SetupCode::KeyNeeded => StatusCode::BAD_REQUEST,
         SetupCode::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
         SetupCode::NameTaken | SetupCode::ConnectionInUse => StatusCode::CONFLICT,
@@ -222,8 +222,8 @@ pub fn admin_secret(data_dir: &std::path::Path) -> std::io::Result<String> {
 async fn admin_only(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let origin = request.headers().get(ORIGIN).and_then(|v| v.to_str().ok());
     let host = request.headers().get(axum::http::header::HOST).and_then(|v| v.to_str().ok());
-    if origin.is_none() || !app.origin_fits(origin, host) {
-        return refuse(SetupCode::OriginMissing);
+    if origin.is_some() && !app.origin_fits(origin, host) {
+        return refuse(SetupCode::OriginRefused);
     }
     let presented = request.headers().get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("");
     if presented.is_empty() || !same(&digest(presented), app.admin_hash()) {

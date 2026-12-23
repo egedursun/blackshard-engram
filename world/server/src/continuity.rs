@@ -133,6 +133,31 @@ pub fn patch(mut c: Continuity, p: &SettingsPatch, rules: &Rules) -> Result<Cont
     Ok(c)
 }
 
+pub const TIME_ZONE: &str = "time_zone";
+
+pub fn parse_zone(name: &str) -> Option<chrono_tz::Tz> {
+    name.trim().parse::<chrono_tz::Tz>().ok()
+}
+
+pub fn time_zone(conn: &Connection, world: i64) -> Sql<Option<chrono_tz::Tz>> {
+    Ok(stored(conn, world)?.get(TIME_ZONE).and_then(Value::as_str).and_then(parse_zone))
+}
+
+pub fn save_time_zone(conn: &Connection, world: i64, zone: chrono_tz::Tz) -> Sql<()> {
+    let mut s = stored(conn, world)?;
+    s[TIME_ZONE] = json!(zone.name());
+    conn.execute("UPDATE worlds SET settings = ?2 WHERE id = ?1", params![world, s.to_string()])
+        .map(|_| ())
+}
+
+pub fn hour_in(zone: Option<chrono_tz::Tz>, now: chrono::DateTime<chrono::Utc>) -> u32 {
+    use chrono::Timelike;
+    match zone {
+        Some(zone) => now.with_timezone(&zone).hour(),
+        None => now.with_timezone(&chrono::Local).hour(),
+    }
+}
+
 pub fn quiet(w: &WakeSettings, hour: u32, rules: &Rules) -> bool {
     let (from, to) = (w.quiet_from % rules.hours_in_day, w.quiet_to % rules.hours_in_day);
     if from == to {

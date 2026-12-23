@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
-use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::sync::mpsc::Sender;
 
 use crate::db::now_ms;
 use crate::log::{self, Field, Sink};
@@ -63,8 +64,25 @@ pub struct Session {
 struct Screen {
     id: u64,
     session: String,
-    tx: UnboundedSender<String>,
+    tx: Sender<String>,
     visible: bool,
+    behind: bool,
+}
+
+impl Screen {
+    fn push(&mut self, line: &str) -> bool {
+        if self.behind {
+            return !self.tx.is_closed();
+        }
+        match self.tx.try_send(line.to_string()) {
+            Ok(()) => true,
+            Err(TrySendError::Full(_)) => {
+                self.behind = true;
+                true
+            }
+            Err(TrySendError::Closed(_)) => false,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -83,6 +101,7 @@ pub struct App {
     links: Mutex<HashMap<i64, Link>>,
     pending: Mutex<HashMap<String, Pending>>,
     sessions: Mutex<HashMap<String, Session>>,
+    seen: Mutex<HashMap<String, Instant>>,
     live: Mutex<HashMap<i64, Live>>,
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     failures: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
@@ -104,18 +123,19 @@ pub struct App {
 
 impl App {
     pub fn new(conn: Connection, vault: &dyn Vault, rules: Rules, log: Arc<dyn Sink>) -> Result<Arc<App>, String> {
-        let sealer = Sealer::new(vault)?;
         let now = Instant::now();
         let _ = crate::layout::house();
         let _ = crate::anims::all();
-        store::unbody_running(&conn).map_err(|e| e.to_string())?;
-        let closed = store::close_world_jobs(&conn).map_err(|e| e.to_string())?;
-        crate::messages::recover(&conn).map_err(|e| e.to_string())?;
         let data_dir = conn
             .path()
             .filter(|p| !p.is_empty())
             .and_then(|p| std::path::Path::new(p).parent().map(std::path::Path::to_path_buf))
             .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
+        let sealed = store::any_sealed(&conn).map_err(|e| e.to_string())?;
+        let sealer = Sealer::from_master(&vault.master_for(&data_dir, sealed.as_deref())?)?;
+        store::unbody_running(&conn).map_err(|e| e.to_string())?;
+        let closed = store::close_world_jobs(&conn).map_err(|e| e.to_string())?;
+        crate::messages::recover(&conn).map_err(|e| e.to_string())?;
         let admin = crate::setup::admin_secret(&data_dir).map(|t| digest(&t)).unwrap_or_else(|_| digest(&secret()));
         crate::activity::recover(&conn).map_err(|e| e.to_string())?;
         crate::activity::reindex_missing(&conn).map_err(|e| e.to_string())?;
@@ -153,6 +173,7 @@ impl App {
             links: Mutex::new(links),
             pending: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
+            seen: Mutex::new(HashMap::new()),
             live: Mutex::new(HashMap::new()),
             locks: Mutex::new(HashMap::new()),
             failures: Mutex::new(HashMap::new()),
@@ -359,12 +380,70 @@ impl App {
 
     pub fn new_session(&self, session: Session) -> String {
         let token = secret();
+        self.prune_sessions();
         lock(&self.sessions).insert(token.clone(), session);
+        lock(&self.seen).insert(token.clone(), Instant::now());
         token
     }
 
+    pub fn prune_sessions(&self) -> usize {
+        let idle = Duration::from_millis(self.rules.session_idle_ms);
+        let gone: Vec<String> = {
+            let mut seen = lock(&self.seen);
+            let gone: Vec<String> = seen.iter().filter(|(_, t)| t.elapsed() >= idle).map(|(k, _)| k.clone()).collect();
+            for token in &gone {
+                seen.remove(token);
+            }
+            let sessions = lock(&self.sessions);
+            seen.retain(|token, _| sessions.contains_key(token));
+            gone
+        };
+        let mut sessions = lock(&self.sessions);
+        for token in &gone {
+            sessions.remove(token);
+        }
+        let seen = lock(&self.seen);
+        sessions.retain(|token, _| seen.contains_key(token));
+        gone.len()
+    }
+
     pub fn session(&self, token: &str) -> Option<Session> {
+        let idle = Duration::from_millis(self.rules.session_idle_ms);
+        {
+            let mut seen = lock(&self.seen);
+            match seen.get_mut(token) {
+                Some(at) if at.elapsed() < idle => *at = Instant::now(),
+                Some(_) => {
+                    seen.remove(token);
+                    drop(seen);
+                    lock(&self.sessions).remove(token);
+                    self.note("session_expired", &[]);
+                    return None;
+                }
+                None => return None,
+            }
+        }
         lock(&self.sessions).get(token).cloned()
+    }
+
+    pub fn session_count(&self) -> usize {
+        lock(&self.sessions).len()
+    }
+
+    pub fn end_session(&self, token: &str) -> Option<i64> {
+        lock(&self.seen).remove(token);
+        let session = lock(&self.sessions).remove(token)?;
+        let mut live = lock(&self.live);
+        if let Some(entry) = live.get_mut(&session.world_id) {
+            let before = entry.screens.len();
+            entry.screens.retain(|s| s.session != token);
+            if before > 0 && entry.screens.is_empty() {
+                entry.last_left = Some(Instant::now());
+            }
+        }
+        drop(live);
+        self.note("signed_out", &[("world", Field::Num(session.world_id))]);
+        Some(session.world_id)
     }
 
     pub fn sessions_of_world(&self, world_id: i64) -> usize {
@@ -409,6 +488,10 @@ impl App {
 
     pub fn forget_lock(&self, event_id: &str) {
         lock(&self.locks).remove(event_id);
+    }
+
+    pub fn lock_count(&self) -> usize {
+        lock(&self.locks).len()
     }
 
     pub fn hook_state(link: &Link) -> HookState {
@@ -531,14 +614,14 @@ impl App {
         let entry = live.entry(world_id).or_default();
         entry.seq += 1;
         let line = Self::envelope(entry.seq, event);
-        entry.screens.retain(|s| s.tx.send(line.clone()).is_ok());
+        entry.screens.retain_mut(|s| s.push(&line));
     }
 
     pub fn tell(&self, screen_id: u64, event: ServerEvent) {
         let live = lock(&self.live);
         for entry in live.values() {
             if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
-                let _ = screen.tx.send(Self::envelope(entry.seq, event.clone()));
+                let _ = screen.tx.try_send(Self::envelope(entry.seq, event.clone()));
             }
         }
     }
@@ -549,7 +632,7 @@ impl App {
         let entry = live.entry(world_id).or_default();
         entry.seq += 1;
         let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
-        entry.screens.retain(|s| s.tx.send(line.clone()).is_ok());
+        entry.screens.retain_mut(|s| s.push(&line));
     }
 
     pub fn broadcast_connection(&self, connection_id: i64) {
@@ -561,8 +644,9 @@ impl App {
         }
     }
 
-    pub fn attach(&self, token: &str, tx: UnboundedSender<String>) -> Option<u64> {
+    pub fn attach(self: &Arc<Self>, token: &str, tx: Sender<String>) -> Option<u64> {
         let session = self.session(token)?;
+        self.life_ensure(session.world_id);
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
         let stages = self.body.guard();
         let body = crate::body::view_in(&stages, session.world_id);
@@ -574,11 +658,12 @@ impl App {
             session: token.to_string(),
             tx,
             visible: true,
+            behind: false,
         });
         entry.last_left = None;
         let line = Self::envelope(entry.seq, self.snapshot(session.world_id, Some(entry), body, life));
         if let Some(screen) = entry.screens.last() {
-            let _ = screen.tx.send(line);
+            let _ = screen.tx.try_send(line);
         }
         Some(id)
     }
@@ -599,10 +684,33 @@ impl App {
                     crate::body::life_in(&stages, world_id),
                 ),
             );
-            if let Some(screen) = entry.screens.iter().find(|s| s.id == screen_id) {
-                let _ = screen.tx.send(line);
+            if let Some(screen) = entry.screens.iter_mut().find(|s| s.id == screen_id) {
+                screen.behind = screen.tx.try_send(line).is_err();
             }
         }
+    }
+
+    pub fn catch_up(&self, screen_id: u64) -> bool {
+        let behind = {
+            let mut live = lock(&self.live);
+            let mut behind = false;
+            for entry in live.values_mut() {
+                for screen in entry.screens.iter_mut().filter(|s| s.id == screen_id && s.behind) {
+                    behind = true;
+                    screen.behind = false;
+                }
+            }
+            behind
+        };
+        if behind {
+            self.note("screen_caught_up", &[]);
+            self.resend_snapshot(screen_id);
+        }
+        behind
+    }
+
+    pub fn is_behind(&self, screen_id: u64) -> bool {
+        lock(&self.live).values().any(|e| e.screens.iter().any(|s| s.id == screen_id && s.behind))
     }
 
     pub fn detach(&self, screen_id: u64) -> Option<i64> {
@@ -681,7 +789,7 @@ impl App {
         entry.last_left = None;
         let line = Self::envelope(entry.seq, self.snapshot(to, Some(entry), body, life));
         for screen in entry.screens.iter().filter(|s| tokens.contains(&s.session)) {
-            let _ = screen.tx.send(line.clone());
+            let _ = screen.tx.try_send(line.clone());
         }
     }
 
@@ -701,13 +809,17 @@ impl App {
         let mut worlds: Vec<i64> = ended.iter().map(|(_, w)| *w).collect();
         worlds.sort();
         worlds.dedup();
+        let names: HashMap<i64, String> = {
+            let db = self.db();
+            worlds.iter().filter_map(|w| store::world(&db, *w).ok().flatten().map(|r| (*w, r.name))).collect()
+        };
         let mut live = lock(&self.live);
         for world in &worlds {
             if let Some(entry) = live.get_mut(world) {
                 entry.seq += 1;
                 let view = WorldView {
                     world_id: *world,
-                    name: String::new(),
+                    name: names.get(world).cloned().unwrap_or_default(),
                     open: false,
                     reason: Some(text(Code::KeyInvalidated)),
                 };
@@ -716,7 +828,7 @@ impl App {
                 entry.screens.retain(|s| {
                     let leaving = ended.iter().any(|(t, _)| *t == s.session);
                     if leaving {
-                        let _ = s.tx.send(line.clone());
+                        let _ = s.tx.try_send(line.clone());
                     }
                     !leaving
                 });
@@ -885,6 +997,25 @@ impl App {
         };
         store::set_embodied(db, &next, Body::Agent)?;
         Ok(Some(next))
+    }
+
+    pub fn prune_leaks(&self) {
+        let sessions = self.prune_sessions();
+        let halted = self.chats.prune_halted(Duration::from_millis(self.rules.halted_keep_ms));
+        let paths = crate::messages::stale_uploads(&self.db(), now_ms() - self.rules.upload_keep_ms).unwrap_or_default();
+        for path in &paths {
+            let _ = std::fs::remove_file(path);
+        }
+        if sessions + halted + paths.len() > 0 {
+            self.note(
+                "pruned",
+                &[
+                    ("sessions", Field::Num(sessions as i64)),
+                    ("halted", Field::Num(halted as i64)),
+                    ("uploads", Field::Num(paths.len() as i64)),
+                ],
+            );
+        }
     }
 
     pub fn prune_events(&self) -> usize {

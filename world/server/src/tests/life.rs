@@ -896,6 +896,27 @@ async fn a_crash_applies_the_closing_rule_to_the_last_written_state_at_startup()
     second.shutdown_background();
 }
 
+fn late_life(app: &crate::app::App, job: &crate::store::JobRow) -> Option<crate::note::Said> {
+    let said = crate::note::life(app, job);
+    std::thread::sleep(std::time::Duration::from_millis(app.rules.note_ms + 100));
+    said
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_life_part_that_misses_the_note_leaves_its_activities_untold_for_the_next_note() {
+    let sc = scene(lively(10, 10)).await;
+    patch(&sc, json!({ "leisure": false })).await;
+    let id = seed(&sc, "plants", "self", false, true, now_ms());
+    let job = sc.w.jobs(sc.world).into_iter().next().unwrap();
+    let job = crate::store::JobRow { kind: JobKind::Trigger, ..job };
+    let missed = sc.w.app.note_with(&job, &[late_life]);
+    assert!(!missed.contains("Bitki duvarını suladım."), "{missed}");
+    assert!(crate::activity::untold(&sc.w.app.db(), sc.world).unwrap().iter().any(|d| d.id == id), "a part cut off by the second is not told");
+    let note = sc.w.app.note_with(&job, crate::note::PARTS);
+    assert!(note.contains("Bitki duvarını suladım."), "{note}");
+    assert!(!crate::activity::untold(&sc.w.app.db(), sc.world).unwrap().iter().any(|d| d.id == id));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_interruption_and_leftovers_once_on_a_wake() {
     let mut sc = scene(lively(10, 10)).await;
@@ -924,13 +945,16 @@ async fn the_note_parts_tell_needs_forced_acts_the_last_engine_pastime_the_inter
     assert!(note.contains("Bu iş gelince yemek yarıda kaldı."), "{note}");
     assert!(!note.contains("duş aldım"), "each activity is told once");
     assert!(!note.contains("Yarım kalan"), "leftovers wait for a wake");
-    let wake = sc.w.app.life_note(sc.world, "some-wake", JobKind::Wake);
-    let told: Vec<&String> = wake.tr.iter().filter(|l| l.starts_with("Yarım kalan")).collect();
-    assert_eq!(told.len(), 2, "{:?}", wake.tr);
+    let (unsent, _) = sc.w.app.life_note(sc.world, "late-wake", JobKind::Wake);
+    assert_eq!(unsent.tr.iter().filter(|l| l.starts_with("Yarım kalan")).count(), 2);
+    let (wake, told) = sc.w.app.life_note(sc.world, "some-wake", JobKind::Wake);
+    let lines: Vec<&String> = wake.tr.iter().filter(|l| l.starts_with("Yarım kalan")).collect();
+    assert_eq!(lines.len(), 2, "a note that never went out told nothing: {:?}", wake.tr);
     assert!(wake.tr.last().unwrap().contains("sana kalmış"));
-    let twice = sc.w.app.life_note(sc.world, "next-wake", JobKind::Wake);
+    sc.w.app.life_told(sc.world, &told);
+    let (twice, _) = sc.w.app.life_note(sc.world, "next-wake", JobKind::Wake);
     assert!(!twice.tr.iter().any(|l| l.starts_with("Yarım kalan")), "leftovers are told once");
-    assert!(sc.w.app.life_note(sc.world, "x", JobKind::Helper).tr.is_empty());
+    assert!(sc.w.app.life_note(sc.world, "x", JobKind::Helper).0.tr.is_empty());
     sc.fake.job_end(&chat, "done", "").await.unwrap();
 }
 

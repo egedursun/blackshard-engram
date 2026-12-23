@@ -260,9 +260,8 @@ async fn server_settings_refuse_any_local_caller_without_the_admin_token_or_the_
         (reqwest::Method::POST, format!("/api/setup/connections/{id}/secret")),
         (reqwest::Method::GET, format!("/api/setup/connections/{id}/checks")),
     ];
-    let attempts: [(Vec<(&str, String)>, u16, &str); 5] = [
-        (vec![], 403, "origin_missing"),
-        (vec![(crate::rules::ADMIN_HEADER, admin.clone())], 403, "origin_missing"),
+    let attempts: [(Vec<(&str, String)>, u16, &str); 4] = [
+        (vec![], 403, "admin_required"),
         (vec![("origin", origin.clone())], 403, "admin_required"),
         (vec![("origin", origin.clone()), (crate::rules::ADMIN_HEADER, "0".repeat(admin.len()))], 403, "admin_required"),
         (vec![("origin", "http://evil.example".to_string()), (crate::rules::ADMIN_HEADER, admin.clone())], 403, "origin_refused"),
@@ -282,11 +281,15 @@ async fn server_settings_refuse_any_local_caller_without_the_admin_token_or_the_
         &w,
         reqwest::Method::GET,
         "/api/setup",
-        &[("origin", origin), (crate::rules::ADMIN_HEADER, admin)],
+        &[("origin", origin), (crate::rules::ADMIN_HEADER, admin.clone())],
         None,
     )
     .await;
     assert_eq!(status, 200);
+    for path in ["/api/setup".to_string(), format!("/api/setup/connections/{id}/checks")] {
+        let (status, body) = bare_call(&w, reqwest::Method::GET, &path, &[(crate::rules::ADMIN_HEADER, admin.clone())], None).await;
+        assert_eq!(status, 200, "a same-origin GET carries no Origin; the admin token is enough: {path} {body}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

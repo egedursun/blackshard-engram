@@ -197,6 +197,13 @@ pub fn free_attachments(conn: &Connection, world_id: i64, ids: &[i64]) -> Sql<Ve
     Ok(found)
 }
 
+pub fn stale_uploads(conn: &Connection, before: i64) -> Sql<Vec<String>> {
+    let mut stmt = conn.prepare("SELECT path FROM attachments WHERE message_id IS NULL AND created_at < ?1")?;
+    let paths = stmt.query_map([before], |r| r.get::<_, String>(0))?.collect::<Sql<Vec<String>>>()?;
+    conn.execute("DELETE FROM attachments WHERE message_id IS NULL AND created_at < ?1", [before])?;
+    Ok(paths)
+}
+
 pub fn link_attachments(conn: &Connection, message_id: i64, ids: &[i64]) -> Sql<()> {
     for id in ids {
         conn.execute("UPDATE attachments SET message_id = ?2 WHERE id = ?1", params![id, message_id])?;

@@ -204,11 +204,46 @@ async fn acceptance_23_the_same_event_id_twice_runs_the_tool_once_and_repeats_th
         )
         .unwrap();
     assert_eq!(w.app.prune_events(), 1);
-    assert!(store::event_answer(&w.app.db(), id).unwrap().is_none());
+    assert!(store::event_answer(&w.app.db(), c, id).unwrap().is_none());
     assert!(
-        store::event_answer(&w.app.db(), tool["event_id"].as_str().unwrap()).unwrap().is_some(),
+        store::event_answer(&w.app.db(), c, tool["event_id"].as_str().unwrap()).unwrap().is_some(),
         "events younger than a day are kept"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_same_event_id_from_two_connections_is_two_events_and_no_event_lock_is_left_behind() {
+    let w = start().await;
+    let mut worlds = Vec::new();
+    for name in ["ev", "iş"] {
+        let (fake, c) = w.profile(name).await;
+        let key = fake.key("k1", Some("p1"));
+        let (cookie, world) = w.signed_in(c, &key).await;
+        let mut s = w.screen(&cookie).await;
+        answered(&mut s, "tanış").await;
+        eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+        worlds.push((fake, c, world));
+    }
+    let mut jobs = Vec::new();
+    for (fake, _, _) in &worlds {
+        let job = Fake::job("trigger", Fake::owner("k1", Some("p1")));
+        let mut start_event = event(&job, json!({}));
+        start_event["event_id"] = json!("same-event");
+        fake.send(JOB_START, start_event.clone()).await.unwrap();
+        fake.send(JOB_START, start_event).await.unwrap();
+        jobs.push(job);
+    }
+    for ((_, c, world), job) in worlds.iter().zip(&jobs) {
+        let found = store::job_by_blackshard(&w.app.db(), *c, job["id"].as_str().unwrap()).unwrap();
+        assert_eq!(found.map(|j| j.world_id), Some(*world), "each connection's event is its own");
+        assert!(store::event_answer(&w.app.db(), *c, "same-event").unwrap().is_some());
+    }
+    assert!(w.logs.all().matches("hook_repeat").count() >= 2);
+    assert_eq!(w.app.lock_count(), 0, "repeats free their lock");
+    w.app.db().execute_batch("DROP TABLE hook_events").unwrap();
+    let (fake, _, _) = &worlds[0];
+    assert!(fake.send(JOB_START, event(&jobs[0], json!({}))).await.is_err());
+    assert_eq!(w.app.lock_count(), 0, "an event that fails frees its lock too");
 }
 
 #[tokio::test(flavor = "multi_thread")]

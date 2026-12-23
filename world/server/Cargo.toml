@@ -26,6 +26,7 @@ e2e = ["dep:http"]
 [dependencies]
 aes-gcm = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono-tz = { version = "0.10", default-features = false }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "json", "query", "ws"] }
 futures-util = "0.3"
 hex = "0.4"

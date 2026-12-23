@@ -42,6 +42,7 @@ pub fn maintain(app: Arc<App>) {
         let every = Duration::from_millis(app.rules.hook_events_prune_every_ms);
         loop {
             app.prune_events();
+            app.prune_leaks();
             tokio::time::sleep(every).await;
         }
     });

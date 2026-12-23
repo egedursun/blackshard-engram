@@ -115,6 +115,7 @@ pub async fn stream_chat(
     key: &str,
     body: &Value,
     mut stop: tokio::sync::watch::Receiver<bool>,
+    idle: Duration,
     mut on: impl FnMut(Piece<'_>),
 ) -> Streamed {
     let mut text = String::new();
@@ -141,7 +142,10 @@ pub async fn stream_chat(
     let mut first = true;
     loop {
         let chunk = tokio::select! {
-            chunk = stream.next() => chunk,
+            chunk = tokio::time::timeout(idle, stream.next()) => match chunk {
+                Ok(chunk) => chunk,
+                Err(_) => return Streamed::Broken { text },
+            },
             _ = stop.wait_for(|s| *s) => return Streamed::Stopped { text },
         };
         let Some(chunk) = chunk else { break };

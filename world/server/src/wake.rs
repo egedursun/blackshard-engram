@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::{Local, Months, TimeZone, Timelike};
+use chrono::{Local, Months, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 
@@ -141,7 +141,7 @@ fn told_before(conn: &Connection, conversation: i64) -> Sql<Vec<(i64, String)>> 
     let mut stmt = conn.prepare(
         "SELECT created_at, text FROM messages WHERE conversation_id = ?1 AND role = 'agent' AND origin IS NOT NULL AND status = 'done' ORDER BY seq",
     )?;
-    let rows = stmt.query_map([conversation], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let rows = stmt.query_map([conversation], |r| Ok((r.get(0)?, crate::db::read_text(r, 1)?)))?;
     rows.collect()
 }
 
@@ -341,7 +341,8 @@ impl App {
     }
 
     pub fn is_quiet_now(&self, world: i64) -> bool {
-        quiet(&self.wake_settings_of(world), Local::now().hour(), &self.rules)
+        let zone = continuity::time_zone(&self.db(), world).ok().flatten();
+        quiet(&self.wake_settings_of(world), continuity::hour_in(zone, chrono::Utc::now()), &self.rules)
     }
 
     pub async fn run_wake(self: &Arc<Self>, world: i64) {

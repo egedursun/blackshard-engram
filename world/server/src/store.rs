@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::body::Settings;
-use crate::db::{now_ms, pack, unpack};
+use crate::db::{now_ms, pack, read_text, stored_text, unpack};
 use crate::protocol::{Body, ConversationView, JobKind, MessageStatus, MessageView, Role, WalkMode};
 use crate::rules::Rules;
 
@@ -259,6 +259,10 @@ pub fn key_secret(conn: &Connection, id: i64) -> Sql<Option<Vec<u8>>> {
         .optional()
 }
 
+pub fn any_sealed(conn: &Connection) -> Sql<Option<Vec<u8>>> {
+    conn.query_row("SELECT api_key FROM world_keys ORDER BY id LIMIT 1", [], |r| r.get(0)).optional()
+}
+
 pub fn valid_keys(conn: &Connection, world_id: i64) -> Sql<i64> {
     conn.query_row("SELECT count(*) FROM world_keys WHERE world_id = ?1 AND invalid_at IS NULL", [world_id], |r| {
         r.get(0)
@@ -487,9 +491,13 @@ pub fn save_body_settings(conn: &Connection, world_id: i64, settings: &Settings)
         .map(|_| ())
 }
 
-pub fn event_answer(conn: &Connection, event_id: &str) -> Sql<Option<String>> {
-    conn.query_row("SELECT answer FROM hook_events WHERE event_id = ?1", [event_id], |r| r.get(0))
-        .optional()
+pub fn event_answer(conn: &Connection, connection_id: i64, event_id: &str) -> Sql<Option<String>> {
+    conn.query_row(
+        "SELECT answer FROM hook_events WHERE connection_id = ?1 AND event_id = ?2",
+        params![connection_id, event_id],
+        |r| r.get(0),
+    )
+    .optional()
 }
 
 pub fn save_event(conn: &Connection, event_id: &str, connection_id: i64, tool: &str, answer: &str) -> Sql<()> {
@@ -555,7 +563,7 @@ pub fn add_message(conn: &Connection, conversation_id: i64, role: Role, text: &s
     let role = role_name(role);
     conn.execute(
         "INSERT INTO messages (conversation_id, seq, role, text, status, job_id, created_at) VALUES (?1, (SELECT coalesce(max(seq), 0) + 1 FROM messages WHERE conversation_id = ?1), ?2, ?3, ?4, ?5, ?6)",
-        params![conversation_id, role, text, status.as_str(), job_id, now],
+        params![conversation_id, role, stored_text(text), status.as_str(), job_id, now],
     )?;
     let id = conn.last_insert_rowid();
     conn.execute("UPDATE conversations SET updated_at = ?2 WHERE id = ?1", params![conversation_id, now])?;
@@ -582,7 +590,7 @@ pub fn role_of(text: &str) -> Role {
 pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageStatus, usage: Option<&str>) -> Sql<()> {
     conn.execute(
         "UPDATE messages SET text = ?2, status = ?3, usage = ?4 WHERE id = ?1",
-        params![id, text, status.as_str(), usage],
+        params![id, stored_text(text), status.as_str(), usage],
     )?;
     crate::messages::index(conn, id, text)
 }
@@ -609,7 +617,7 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         conversation_id: r.get(1)?,
         seq: r.get(6)?,
         role: role_of(&role),
-        text: r.get(3)?,
+        text: read_text(r, 3)?,
         status: status_of(&status),
         created_at: r.get(5)?,
         attachments: Vec::new(),

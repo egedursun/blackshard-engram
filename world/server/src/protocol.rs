@@ -556,6 +556,9 @@ pub enum ScreenMessage {
 pub struct LoginRequest {
     pub connection_id: i64,
     pub api_key: String,
+    #[serde(default)]
+    #[ts(optional)]
+    pub time_zone: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -730,6 +733,10 @@ pub struct PersonSettings {
     pub gender: Gender,
     pub body: Option<Physique>,
     pub shown_body: Physique,
+    #[ts(optional)]
+    pub time_zone: Option<String>,
+    #[ts(optional)]
+    pub database_bytes: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -773,6 +780,9 @@ pub struct SettingsPatch {
     #[serde(default, deserialize_with = "nullable")]
     #[ts(optional = nullable, as = "Option<Physique>")]
     pub body: Option<Option<Physique>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub time_zone: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

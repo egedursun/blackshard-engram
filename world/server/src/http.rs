@@ -141,6 +141,9 @@ async fn login(
         Ok(session) => session,
         Err(code) => return failure(code),
     };
+    if let Some(zone) = asked.time_zone.as_deref().and_then(crate::continuity::parse_zone) {
+        let _ = crate::continuity::save_time_zone(&app.db(), session.world_id, zone);
+    }
     let answer = LoginAnswer {
         world_id: session.world_id,
         connection_id: session.connection_id,
@@ -156,6 +159,17 @@ async fn login(
         StatusCode::OK,
         [(SET_COOKIE, format!("{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/"))],
         Json(answer),
+    )
+        .into_response()
+}
+
+async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
+    if let Some(world) = cookie_of(&headers).and_then(|token| app.end_session(&token)) {
+        app.emit_state(world);
+    }
+    (
+        StatusCode::NO_CONTENT,
+        [(SET_COOKIE, format!("{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"))],
     )
         .into_response()
 }
@@ -183,6 +197,8 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let (needs, needs_open, life, life_limits) = app.person_life(session.world_id);
     let continuity = crate::continuity::load(&app.db(), session.world_id, &app.rules).unwrap_or_else(|_| crate::continuity::Continuity::defaults(&app.rules));
     let gender = app.profile_of_world(session.world_id).map(|p| p.gender).unwrap_or_default();
+    let time_zone = crate::continuity::time_zone(&app.db(), session.world_id).ok().flatten().map(|z| z.name().to_string());
+    let database_bytes = crate::db::size(&app.db());
     match world {
         Ok(Some(world)) => Json(PersonSettings {
             show_app_chats: world.show_app_chats,
@@ -203,6 +219,8 @@ async fn settings(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
             gender,
             body: continuity.body,
             shown_body: continuity.body.unwrap_or_else(|| gender.physique()),
+            time_zone,
+            database_bytes: Some(database_bytes),
         })
         .into_response(),
         _ => failure(Code::Storage),
@@ -245,6 +263,18 @@ async fn change_settings(
         Ok(c) => c,
         Err(code) => return failure(code),
     };
+    let zone = match patch.time_zone.as_deref() {
+        Some(name) => match crate::continuity::parse_zone(name) {
+            Some(zone) => Some(zone),
+            None => return failure(Code::BadRequest),
+        },
+        None => None,
+    };
+    if let Some(zone) = zone {
+        if crate::continuity::save_time_zone(&app.db(), session.world_id, zone).is_err() {
+            return failure(Code::Storage);
+        }
+    }
     if let Some(on) = patch.show_app_chats {
         if let Err(code) = app.show_app_chats(session.world_id, on) {
             return failure(code);
@@ -366,6 +396,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route_layer(from_fn_with_state(Arc::clone(&app), mcp_gate));
     let screens = Router::new()
         .route("/api/login", post(login))
+        .route("/api/logout", post(logout))
         .route("/api/connections", get(connections))
         .route("/api/settings", get(settings).patch(change_settings))
         .route("/api/activity", get(activity_list).delete(activity_clear))

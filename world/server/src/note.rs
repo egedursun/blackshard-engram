@@ -6,26 +6,46 @@ use crate::protocol::JobKind;
 use crate::store::JobRow;
 use crate::text::{say, Code, Lang};
 
-pub type Part = fn(&App, &JobRow) -> Option<String>;
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Told {
+    pub activities: Vec<i64>,
+    pub leftovers: Vec<i64>,
+}
+
+pub struct Said {
+    pub text: String,
+    pub told: Told,
+}
+
+impl Said {
+    pub fn text(text: impl Into<String>) -> Said {
+        Said {
+            text: text.into(),
+            told: Told::default(),
+        }
+    }
+}
+
+pub type Part = fn(&App, &JobRow) -> Option<Said>;
 
 pub const PARTS: &[Part] = &[life, summaries];
 
-fn life(app: &App, job: &JobRow) -> Option<String> {
-    let lines = app.life_note(job.world_id, &job.id, job.kind);
+pub fn life(app: &App, job: &JobRow) -> Option<Said> {
+    let (lines, told) = app.life_note(job.world_id, &job.id, job.kind);
     let all = match app.lang_of_world(job.world_id) {
         Lang::Tr => lines.tr,
         Lang::En => lines.en,
     };
-    (!all.is_empty()).then(|| all.join("\n"))
+    (!all.is_empty()).then(|| Said { text: all.join("\n"), told })
 }
 
-fn summaries(app: &App, job: &JobRow) -> Option<String> {
+fn summaries(app: &App, job: &JobRow) -> Option<Said> {
     let found = crate::messages::other_summaries(&app.db(), job.world_id, job.conversation_id, app.rules.note_summaries).ok()?;
     if found.is_empty() {
         return None;
     }
     let lines: Vec<String> = found.into_iter().map(|(title, text)| format!("- {title}: {}", text.trim())).collect();
-    Some(format!("{}\n{}", say(Code::NoteSummaries, app.lang_of_world(job.world_id)), lines.join("\n")))
+    Some(Said::text(format!("{}\n{}", say(Code::NoteSummaries, app.lang_of_world(job.world_id)), lines.join("\n"))))
 }
 
 pub fn wants_note(kind: JobKind) -> bool {
@@ -49,9 +69,10 @@ impl App {
                 self.note("note_cut", &[("job", Field::Id(&job.id))]);
                 break;
             }
-            if let Some(text) = part(self, job).filter(|t| !t.trim().is_empty()) {
+            if let Some(said) = part(self, job).filter(|t| !t.text.trim().is_empty()) {
                 if started.elapsed() < budget {
-                    found.push(text);
+                    self.life_told(job.world_id, &said.told);
+                    found.push(said.text);
                 }
             }
         }

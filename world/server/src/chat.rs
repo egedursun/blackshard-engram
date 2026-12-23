@@ -1,6 +1,6 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tokio::sync::{oneshot, watch, Notify};
@@ -50,7 +50,7 @@ struct Talk {
 #[derive(Default)]
 pub struct Chats {
     talks: Mutex<HashMap<i64, Talk>>,
-    halted: Mutex<HashSet<String>>,
+    halted: Mutex<HashMap<String, Instant>>,
     shown: Mutex<HashMap<i64, String>>,
     ended: Mutex<HashMap<String, Arc<Notify>>>,
     pumping: Mutex<()>,
@@ -58,7 +58,22 @@ pub struct Chats {
 
 impl Chats {
     pub fn is_halted(&self, job: &str) -> bool {
-        lock(&self.halted).contains(job)
+        lock(&self.halted).contains_key(job)
+    }
+
+    pub fn halt_job(&self, job: &str) {
+        lock(&self.halted).insert(job.to_string(), Instant::now());
+    }
+
+    pub fn prune_halted(&self, keep: Duration) -> usize {
+        let mut halted = lock(&self.halted);
+        let before = halted.len();
+        halted.retain(|_, at| at.elapsed() < keep);
+        before - halted.len()
+    }
+
+    pub fn halted_count(&self) -> usize {
+        lock(&self.halted).len()
     }
 
     pub fn shown(&self, message_id: i64) -> Option<String> {
@@ -158,7 +173,7 @@ impl App {
         if let Some(view) = person_view {
             self.emit(world, ServerEvent::Message(view));
         }
-        {
+        let waiting = {
             let mut talks = lock(&self.chats.talks);
             let talk = talks.entry(world).or_default();
             let queued = Queued {
@@ -173,8 +188,12 @@ impl App {
             } else {
                 talk.queue.push_back(queued);
             }
-        }
-        self.note("chat_queued", &[("world", Field::Num(world)), ("now", Field::Num(now as i64))]);
+            talk.queue.len() + usize::from(talk.running.is_some())
+        };
+        self.note(
+            "chat_queued",
+            &[("world", Field::Num(world)), ("now", Field::Num(now as i64)), ("queue", Field::Num(waiting as i64))],
+        );
         if now {
             self.stop(world, None);
         }
@@ -259,14 +278,14 @@ impl App {
             running.world_job.clone()
         };
         if let Some(job) = job {
-            lock(&self.chats.halted).insert(job);
+            self.chats.halt_job(&job);
         }
         self.emit_chat(world);
         true
     }
 
     fn halt(self: &Arc<Self>, world: i64, job: &str) {
-        lock(&self.chats.halted).insert(job.to_string());
+        self.chats.halt_job(job);
         let waiter = self.chats.waiter(job);
         let _ = store::set_embodied(&self.db(), job, Body::None);
         self.body_lost(world, job, Reply::Deny(Code::PersonStopped), Some(crate::anims::STOPPED));
@@ -280,8 +299,8 @@ impl App {
             let running = |app: &App| store::job(&app.db(), &job).ok().flatten().is_some_and(|j| j.status == "running");
             if running(&app) && tokio::time::timeout(Duration::from_millis(app.rules.stop_wait_ms), ended).await.is_err() && running(&app) {
                 let world = app.world_of_job(&job).unwrap_or(world);
-                let _ = app.finish_job(world, &job, "stopped", None, true);
                 app.note("chat_closed_here", &[("job", Field::Id(&job))]);
+                let _ = app.finish_job(world, &job, "stopped", None, true);
             }
             app.take_pending(&job);
         });
@@ -437,7 +456,7 @@ impl App {
             self.emit(world, ServerEvent::Message(view));
         }
         if stopping {
-            lock(&self.chats.halted).insert(world_job.clone());
+            self.chats.halt_job(&world_job);
         }
         self.note("chat_sent", &[("job", Field::Id(&world_job)), ("world", Field::Num(world))]);
         let app = Arc::clone(self);
@@ -480,6 +499,23 @@ impl App {
             "metadata": { "world_job": world_job, "world_kind": kind.as_str() },
             "messages": list,
         })
+    }
+
+    pub fn note_tokens(&self, world: i64, job: &str, usage: Option<&Value>) {
+        let Some(usage) = usage else { return };
+        let count = |k: &str| usage.get(k).and_then(Value::as_i64).unwrap_or(0);
+        let person = store::world(&self.db(), world).ok().flatten().and_then(|w| w.person_id).unwrap_or_default();
+        self.note(
+            "tokens",
+            &[
+                ("world", Field::Num(world)),
+                ("person", Field::Id(&person)),
+                ("job", Field::Id(job)),
+                ("prompt", Field::Num(count("prompt_tokens"))),
+                ("completion", Field::Num(count("completion_tokens"))),
+                ("total", Field::Num(count("total_tokens"))),
+            ],
+        );
     }
 
     pub fn answering_in(&self, world: i64, conversation: i64) -> bool {
@@ -636,7 +672,7 @@ impl App {
             let mut waited = false;
             let mut ladder = 0;
             loop {
-                let streamed = blackshard::stream_chat(&self.http, &link.base_url, &key, &body, stop.clone(), &mut on).await;
+                let streamed = blackshard::stream_chat(&self.http, &link.base_url, &key, &body, stop.clone(), Duration::from_millis(self.rules.stream_idle_ms), &mut on).await;
                 let wait = match &streamed {
                     Streamed::Refused { status, retry_after, message } if *status == reqwest::StatusCode::TOO_MANY_REQUESTS && !waited => {
                         waited = true;
@@ -707,6 +743,7 @@ impl App {
         if matches!(finish.status, MessageStatus::Done | MessageStatus::Silent) {
             self.measure_share(world_now, &world_job, &body["messages"], finish.usage.as_ref());
         }
+        self.note_tokens(world_now, &world_job, finish.usage.as_ref());
         if !halted {
             let _ = self.finish_job(world_now, &world_job, finish.job_status, None, true);
             self.take_pending(&world_job);
