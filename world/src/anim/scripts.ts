@@ -1,4 +1,5 @@
 import type { Box } from "../house";
+import type { BodyType } from "../character/outfit";
 import type { Flight } from "../fx/capsule";
 import { Actor } from "./actor";
 import { IN_PLACE } from "./ekb";
@@ -31,15 +32,15 @@ export function focusOf(points: { x: number; y: number }[], box: Box | null, pad
   return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
 }
 
-export type AnimDemo = { id: string; copy?: number; item?: string | null; stop?: number | null; cut?: boolean; at?: string | null; robot?: boolean };
+export type AnimDemo = { id: string; copy?: number; item?: string | null; stop?: number | null; cut?: boolean; at?: string | null; robot?: boolean; body?: BodyType };
 
 export function animScript(d: AnimDemo): Script {
   const m = move(d.id);
   const itemId = itemFor(m, d.copy ?? 0, d.item ?? null);
   const s: Spot | null = itemId ? spot(itemId) : null;
   const anchor = s ?? (d.at ? spot(d.at) : null);
-  const start = s ? { x: s.stand.x, y: s.stand.y, heading: s.look } : anchor ? { x: anchor.stand.x, y: anchor.stand.y, heading: anchor.look } : IN_PLACE_SPOT;
-  const actor = new Actor({ start, robot: m.group === "robot" || !!d.robot });
+  const start = s && m.startAt ? m.startAt(s) : s ? { x: s.stand.x, y: s.stand.y, heading: s.look } : anchor ? { x: anchor.stand.x, y: anchor.stand.y, heading: anchor.look } : IN_PLACE_SPOT;
+  const actor = new Actor({ start, robot: m.group === "robot" || !!d.robot, body: d.body });
   actor.push({ type: "animation_start", start: 0, animation: m.id, item: itemId ?? anchor?.id ?? null });
   if (d.stop !== undefined && d.stop !== null) actor.push({ type: "animation_stop", at: d.stop, animation: m.id, cut: !!d.cut });
   const extra = (m.stops ?? []).map((k) => spot(copyId(k.replace(/\.alt$/, ""), 0)));

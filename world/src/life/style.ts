@@ -79,6 +79,10 @@ export const LIFE_CSS = `
 .ew-page { overflow: auto; padding: 4px 20px 20px; }
 .ew-card { border: 1px solid var(--ew-line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; background: #fff; }
 .ew-card h3 { margin: 0 0 4px; font-size: 14px; }
+.ew-character fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.ew-character legend { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 8px; }
+.ew-character label { display: inline-flex; gap: 6px; align-items: center; }
+.ew-character .hint { flex-basis: 100%; margin: 4px 0 0; color: var(--ew-soft); font-size: 12px; white-space: pre-line; }
 .ew-needs { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .ew-needs th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ew-soft); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--ew-line); }
 .ew-needs td { padding: 7px 8px; border-bottom: 1px solid var(--ew-line); vertical-align: middle; }

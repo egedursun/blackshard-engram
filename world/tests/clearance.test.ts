@@ -5,6 +5,7 @@ import { evaluate, timeline, type SequenceState } from "../src/anim/sequence";
 import { TOOL } from "../src/anim/typing";
 import { applyPose, poseFor } from "../src/character/pose";
 import { buildRig } from "../src/character/rig";
+import { BODIES, lookFor } from "../src/character/outfit";
 import { buildTypewriter } from "../src/items/typewriter";
 import { typewriter } from "../src/layout";
 import { intersects, meshes, obbOf, solids } from "./obb";
@@ -13,9 +14,9 @@ const opts = { reducedMotion: false };
 const tl = timeline(opts);
 const end = tl.sitEnd + cycleSeconds(TOOL) * 3;
 
-describe("body against the typewriter set", () => {
+describe.each(BODIES)("%s body against the typewriter set", (kind) => {
   it("never touches the desk, typewriter, lamp or chair at 30 fps over the whole sequence", () => {
-    const rig = buildRig();
+    const rig = buildRig(lookFor(kind));
     const tw = buildTypewriter(typewriter, true);
     const world = new THREE.Group();
     world.add(rig.root, tw.group, tw.chair);

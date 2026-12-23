@@ -59,6 +59,7 @@ export type MoveDef = {
   allow?: Allow[];
   grips?: string[];
   exitBlend?: number;
+  startAt?: (s: Spot) => Origin;
   frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame;
 };
 

@@ -16,6 +16,15 @@ export const HACKER = {
   upperY: 1.61,
   screenZ: -0.27,
   top: 0.04,
+  leverX: 0.36,
+  leverZ: 0.3,
+  leverTilt: -0.42,
+  leverLen: 0.31,
+  visorX: -0.5,
+  visorZ: 0.3,
+  mouseX: 0.32,
+  mouseZ: 0.24,
+  buttonZ: 0.3,
 };
 
 export const PLASMA = {
@@ -86,9 +95,9 @@ function hackerStation(s: Size): THREE.Group {
     [0, 1, 2].map((k) => ({ p: [tx, 0.95 - k * 0.04, halfD - 0.004] as [number, number, number] })),
     "server.disk",
   );
-  block(g, 0.13, 0.025, 0.13, M.dark(), [tx, H.towerH, 0.18], { r: 0.01, name: "server.button.base" });
-  put(g, G.cyl(0.04, 0.042, 0.03, 24), mat(C.red, { rough: 0.35, glow: 0.25 }), [tx, H.towerH + 0.04, 0.18], { name: "server.button" });
-  block(g, 0.12, 0.06, 0.12, mat(TONES.komuta.alarm, { opacity: 0.38, rough: 0.1 }), [tx, H.towerH + 0.026, 0.18], { name: "server.guard" });
+  block(g, 0.13, 0.025, 0.13, M.dark(), [tx, H.towerH, H.buttonZ], { r: 0.01, name: "server.button.base" });
+  put(g, G.cyl(0.04, 0.042, 0.03, 24), mat(C.red, { rough: 0.35, glow: 0.25 }), [tx, H.towerH + 0.04, H.buttonZ], { name: "server.button" });
+  block(g, 0.12, 0.06, 0.12, mat(TONES.komuta.alarm, { opacity: 0.38, rough: 0.1 }), [tx, H.towerH + 0.026, H.buttonZ], { name: "server.guard" });
   many(g, G.box(0.22, 0.006, 0.03), M.shade(), [0, 1, 2, 3, 4].map((k) => ({ p: [tx, H.towerH + 0.003, -0.36 + k * 0.07] as [number, number, number] })), "server.vent");
 
   const glass = s.glass;
@@ -151,16 +160,15 @@ function hackerStation(s: Size): THREE.Group {
   const keys: Inst[] = [];
   for (let r = 0; r < 4; r++) for (let c = 0; c < 15; c++) keys.push({ p: [H.userX - 0.21 + c * 0.03, DESK_HEIGHT + 0.026, 0.125 + r * 0.03] });
   many(g, G.box(0.025, 0.008, 0.024), M.dark(), keys, "keyboard.keys");
-  block(g, 0.06, 0.025, 0.1, M.shell(), [H.userX + 0.38, DESK_HEIGHT, 0.17], { r: 0.02, name: "mouse" });
+  block(g, 0.06, 0.025, 0.1, M.shell(), [H.userX + H.mouseX, DESK_HEIGHT, H.mouseZ], { r: 0.02, name: "mouse" });
 
-  const lx = 0.5;
-  block(g, 0.12, 0.05, 0.14, M.dark(), [lx, DESK_HEIGHT, 0.0], { r: 0.015, name: "lever.base" });
-  const lever = group(g, [lx, DESK_HEIGHT + 0.05, 0.0]);
-  lever.rotation.x = -0.42;
-  put(lever, G.cyl(0.013, 0.013, 0.3, 12), M.chrome(), [0, 0.15, 0], { name: "lever.arm" });
-  put(lever, G.sphere(0.032, 16, 12), mat(C.red, { rough: 0.35 }), [0, 0.31, 0], { name: "lever.knob" });
-  block(g, 0.17, 0.06, 0.09, M.dark(), [0.2, DESK_HEIGHT, -0.1], { r: 0.025, name: "vr.visor" });
-  block(g, 0.14, 0.012, 0.004, glowMat(C.glow), [0.2, DESK_HEIGHT + 0.03, -0.053], { name: "glow.vr" });
+  block(g, 0.12, 0.05, 0.14, M.dark(), [H.leverX, DESK_HEIGHT, H.leverZ], { r: 0.015, name: "lever.base" });
+  const lever = group(g, [H.leverX, DESK_HEIGHT + 0.05, H.leverZ], 0, "lever");
+  lever.rotation.x = H.leverTilt;
+  put(lever, G.cyl(0.013, 0.013, H.leverLen - 0.01, 12), M.chrome(), [0, (H.leverLen - 0.01) / 2, 0], { name: "lever.arm" });
+  put(lever, G.sphere(0.032, 16, 12), mat(C.red, { rough: 0.35 }), [0, H.leverLen, 0], { name: "lever.knob" });
+  block(g, 0.17, 0.06, 0.09, M.dark(), [H.visorX, DESK_HEIGHT, H.visorZ], { r: 0.025, name: "vr.visor" });
+  block(g, 0.14, 0.012, 0.004, glowMat(C.glow), [H.visorX, DESK_HEIGHT + 0.03, H.visorZ + 0.047], { name: "glow.vr" });
   return g;
 }
 

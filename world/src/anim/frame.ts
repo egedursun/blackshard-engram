@@ -45,6 +45,7 @@ export type Frame = {
   opacity: number;
   eyes?: number;
   rootY?: number;
+  floor?: boolean;
 };
 
 export type Solved = {
@@ -219,7 +220,7 @@ export function blend(a: Frame, b: Frame, k: number): Frame {
     held: blendHeld(a.held, b.held, k),
     marks: blendMarks(a.marks, b.marks, k),
     opacity: a.opacity + (b.opacity - a.opacity) * k,
-    eyes: (a.eyes ?? 0) + ((b.eyes ?? 0) - (a.eyes ?? 0)) * k,
+    eyes: a.eyes === undefined && b.eyes === undefined ? undefined : (a.eyes ?? b.eyes ?? 1) + ((b.eyes ?? a.eyes ?? 1) - (a.eyes ?? b.eyes ?? 1)) * k,
     rootY: (a.rootY ?? 0) + ((b.rootY ?? 0) - (a.rootY ?? 0)) * k,
   };
 }

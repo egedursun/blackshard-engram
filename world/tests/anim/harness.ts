@@ -10,6 +10,7 @@ import { copiesOf, spot } from "../../src/anim/spots";
 import { applyPose } from "../../src/character/pose";
 import { JOINTS } from "../../src/character/rig";
 import { buildRig } from "../../src/character/rig";
+import { BODIES, lookFor, type BodyType } from "../../src/character/outfit";
 import { buildRobotRig } from "../../src/character/robot";
 import { heldLayer } from "../../src/fx/held";
 import { buildLive } from "../../src/fx/live";
@@ -24,7 +25,7 @@ export const BODY_SHRINK = 0.008;
 export const NEAR = 2.2;
 export const FULL_WALL = 3.0;
 export const JUMP = 0.13;
-export const LEG_JUMP = 0.2;
+export const LEG_JUMP = 0.22;
 export const ROOT_JUMP = 0.11;
 export const REACH_TOL = 0.012;
 export const FACING_TOL = 0.2;
@@ -124,11 +125,11 @@ export function staticSolids(area: Box, skip: Set<string>): Solid[] {
 
 export type Run = { actor: Actor; item: string | null; spot: Spot | null; end: number; stop: number | null; cut: boolean };
 
-export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number | null; cut?: boolean; loops?: number } = {}): Run {
+export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number | null; cut?: boolean; loops?: number; body?: BodyType } = {}): Run {
   const s = itemId ? spot(itemId) : null;
   const inPlace = m.item === null || m.item === IN_PLACE;
-  const start = inPlace ? IN_PLACE_SPOT : { x: s!.stand.x, y: s!.stand.y, heading: s!.look };
-  const actor = new Actor({ start, robot: m.group === "robot" });
+  const start = inPlace ? IN_PLACE_SPOT : m.startAt ? m.startAt(s!) : { x: s!.stand.x, y: s!.stand.y, heading: s!.look };
+  const actor = new Actor({ start, robot: m.group === "robot", body: opts.body });
   actor.push({ type: "animation_start", start: 0, animation: m.id, item: inPlace ? null : itemId });
   const loops = opts.loops ?? LOOPS;
   const stop = opts.stop === undefined ? m.enter + m.loop * loops : opts.stop;
@@ -155,7 +156,7 @@ export type SweepResult = {
 };
 
 export function sweep(m: MoveDef, run: Run): SweepResult {
-  const rig = m.group === "robot" ? buildRobotRig() : buildRig();
+  const rig = run.actor.robot ? buildRobotRig() : buildRig(lookFor(run.actor.body));
   const scene = new THREE.Group();
   scene.add(rig.root);
   const live = run.item ? buildLive(spot(run.item).place) : null;
@@ -256,3 +257,9 @@ export function report(list: { t: number }[], fmt: (x: never) => string, max = 6
 }
 
 export { move };
+
+export function bodiesFor(m: MoveDef): BodyType[] {
+  if (m.group === "robot") return ["male"];
+  const only = process.env.BODIES;
+  return only ? BODIES.filter((b) => only.split(",").includes(b)) : BODIES;
+}

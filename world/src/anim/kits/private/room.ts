@@ -1,0 +1,466 @@
+import * as THREE from "three";
+import type { Vec3 } from "../../../character/pose";
+import { AQUA_TIN, EGG, TANK_BASE, TANK_H } from "../../../items/private/bedroom";
+import { fxMat } from "../../../fx/glow";
+import { blend, type Frame, type Held } from "../../frame";
+import { ANKLE } from "../../ik";
+import { nudge, seatBody } from "../../stance";
+import { sitPhase, spotOf } from "../kit";
+import type { Ctx, FxState, Info, Kit, Live, Phase } from "../types";
+import { clamp01, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step } from "./util";
+
+const mix3 = (a: Vec3, b: Vec3, k: number, lift = 0): Vec3 => {
+  const q = smooth(clamp01(k));
+  return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + lift * Math.sin(Math.PI * clamp01(k)), a[2] + (b[2] - a[2]) * q];
+};
+
+export const WARDROBE = {
+  enter: 3.4,
+  loop: 5.2,
+  exit: 3.2,
+  slide: 0.56,
+  side: -0.78,
+  doorAt: -0.05,
+  close: 0.6,
+  gripOut: 0.01,
+  rod: 1.72,
+  hangerZ: 0.09,
+  garments: [-0.94, -0.87, -0.8, -0.73, -0.66],
+  pick: 2,
+  colors: ["#9fb7d9", "#d98f7e", "#b3a3c6", "#7fae96", "#e2c58f"],
+  enterMarks: [0, 0.18, 0.5, 0.78, 1],
+  loopMarks: [0, 1.5, 2.1, 2.6, 4.0, 4.6, 5.2],
+  exitMarks: [0, 0.22, 0.48, 0.8, 1],
+};
+
+function wardrobeGeo(ctx: Ctx) {
+  const s = spotOf(ctx);
+  const at = s.model(WARDROBE.side, 0, WARDROBE.close);
+  const door = s.model(WARDROBE.doorAt, 0, WARDROBE.close);
+  const handle = s.model(-0.08, 1.1, s.place.d / 2 + WARDROBE.gripOut);
+  const doorClosed = handle;
+  const doorOpen = s.model(-0.08 + WARDROBE.slide, 1.1, s.place.d / 2 + WARDROBE.gripOut);
+  return { s, work: pt(at[0], at[2]), door: pt(door[0], door[2]), handle, doorClosed, doorOpen };
+}
+
+function garmentTop(ctx: Ctx, i: number, shift: number): Vec3 {
+  const s = spotOf(ctx);
+  return s.model(WARDROBE.garments[i] + shift, WARDROBE.rod, WARDROBE.hangerZ);
+}
+
+export function rackShift(t: number): number {
+  const q = seg(t, WARDROBE.loopMarks);
+  if (q.i === 0) return 0.1 * Math.sin(Math.PI * q.k);
+  return 0;
+}
+
+function wardrobeLoop(ctx: Ctx, t: number): Frame {
+  const g = wardrobeGeo(ctx);
+  const f = stand(g.work, g.s.poseLook, t);
+  const q = seg(t, WARDROBE.loopMarks);
+  const top = garmentTop(ctx, WARDROBE.pick, 0);
+  const grab: Vec3 = [top[0], top[1] - 0.12, top[2]];
+  const holdR = near(f, 0.12, 0.3, 1.45);
+  const holdL = near(f, -0.12, 0.3, 1.45);
+  const idleR = near(f, 0.2, 0.15, 0.95);
+  const idleL = near(f, -0.2, 0.15, 0.95);
+  let r = idleR;
+  let l = idleL;
+  let held: Held[] = [];
+  const reachIn = q.i === 0 ? smooth(Math.min(1, q.k * 4)) : q.i === 1 ? 1 : q.i === 2 ? 1 - smooth(q.k) : q.i === 4 ? smooth(q.k) : q.i === 5 ? 1 - smooth(q.k) : 0;
+  nudge(f.body, "spine", 0.16 * reachIn);
+  nudge(f.body, "chest", 0.1 * reachIn);
+  if (q.i === 0) {
+    const k = q.k;
+    const n = Math.min(4, Math.floor(k * 4));
+    const flick = garmentTop(ctx, n, 0.03);
+    const at: Vec3 = [flick[0], flick[1] - 0.12, flick[2]];
+    l = k < 0.2 ? mix3(idleL, at, k / 0.2) : k > 0.8 ? mix3(at, idleL, (k - 0.8) / 0.2) : at;
+    r = k > 0.7 ? mix3(idleR, grab, (k - 0.7) / 0.3) : idleR;
+  } else if (q.i === 1) {
+    r = mix3(grab, top, q.k);
+  } else if (q.i === 2) {
+    r = mix3(top, holdR, q.k, 0.05);
+    held = [{ kind: "jacket", hand: "R", opacity: 1 }];
+  } else if (q.i === 3) {
+    const sway = Math.sin(q.k * Math.PI * 2) * 0.15;
+    r = holdR;
+    l = mix3(idleL, holdL, Math.min(1, q.k * 3));
+    nudge(f.body, "chest", 0.06, sway, 0);
+    nudge(f.body, "head", 0.22, -sway * 0.5, 0);
+    held = q.k < 0.33 ? [{ kind: "jacket", hand: "R", opacity: 1 }] : [{ kind: "jacket", hand: null, at: mix3(holdR, holdL, 0.5), opacity: 1 }];
+  } else if (q.i === 4) {
+    r = mix3(holdR, top, q.k, 0.05);
+    l = mix3(holdL, idleL, q.k);
+    held = [{ kind: "jacket", hand: "R", opacity: 1 }];
+  } else {
+    r = mix3(top, idleR, q.k);
+  }
+  reachTo(f, "R", r, 1, { elbow: [-1, -0.8, -0.2] });
+  reachTo(f, "L", l, 1, { elbow: [0.2, -1, -0.2] });
+  f.held = held;
+  lookTo(f, q.i === 3 ? [f.x, 1.0, f.y] : top, 0.5);
+  return f;
+}
+
+export function wardrobeDoor(st: FxState): number {
+  if (st.move !== "wardrobe" || st.phase === "idle") return 0;
+  if (st.phase === "loop") return 1;
+  const m = WARDROBE.enterMarks;
+  if (st.phase === "enter") return smooth(((st.t / WARDROBE.enter - m[1]) / (m[2] - m[1]) - 0.2) / 0.6);
+  const k = st.t / WARDROBE.exit;
+  const e = WARDROBE.exitMarks;
+  if (st.cut) return 1 - smooth((k - 0.7) / 0.3);
+  return 1 - smooth(((k - e[2]) / (e[3] - e[2]) - 0.2) / 0.6);
+}
+
+function wardrobeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const g = wardrobeGeo(ctx);
+  if (phase === "loop") return wardrobeLoop(ctx, t);
+  const rest = stand(g.s.stand, g.s.look, t);
+  const work = stand(g.work, g.s.poseLook, t);
+  const atDoor = stand(g.door, g.s.poseLook, t);
+  const slideHand = (k: number, open: boolean) => {
+    const f = stand(g.door, g.s.poseLook, t);
+    const from = open ? g.doorClosed : g.doorOpen;
+    const to = open ? g.doorOpen : g.doorClosed;
+    const w = Math.sin(Math.PI * clamp01(k));
+    reachTo(f, "R", mix3(from, to, (k - 0.2) / 0.6), Math.min(1, w * 1.8), { elbow: [-1, -0.8, -0.2] });
+    return f;
+  };
+  if (phase === "enter") {
+    const q = seg(t / WARDROBE.enter, WARDROBE.enterMarks);
+    if (q.i === 0) return step(rest, atDoor, q.k);
+    if (q.i === 1) return slideHand(q.k, true);
+    if (q.i === 2) return step(atDoor, work, q.k);
+    return blend(work, wardrobeLoop(ctx, 0), smooth(q.k));
+  }
+  if (info.cut) return blend(info.from ?? work, work, smooth(t / WARDROBE.exit));
+  const q = seg(t / WARDROBE.exit, WARDROBE.exitMarks);
+  if (q.i === 0) return blend(info.from ?? wardrobeLoop(ctx, 0), work, smooth(q.k));
+  if (q.i === 1) return step(work, atDoor, q.k);
+  if (q.i === 2) return slideHand(q.k, false);
+  return step(atDoor, rest, q.k);
+}
+
+function wardrobeFx(live: Live) {
+  const doors = partsNamed(live, "wardrobe.door").filter((d) => d.position.x < 0);
+  const handles = partsNamed(live, "wardrobe.handle").filter((d) => d.position.x < 0);
+  const slide = new THREE.Group();
+  slide.name = "wardrobe.slide";
+  live.model.add(slide);
+  for (const d of [...doors, ...handles]) slide.add(d);
+  const rack = new THREE.Group();
+  rack.name = "wardrobe.rack";
+  live.overlay.add(rack);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 12), new THREE.MeshStandardMaterial({ color: "#d6dce4", metalness: 0.8, roughness: 0.25 }));
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(-0.55, WARDROBE.rod + 0.03, WARDROBE.hangerZ);
+  rod.name = "wardrobe.rod";
+  rack.add(rod);
+  const items = WARDROBE.garments.map((x, i) => {
+    const gr = new THREE.Group();
+    gr.name = "wardrobe.garment";
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: "#aeb8c6", metalness: 0.5 }));
+    hook.position.y = 0.0;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.36), new THREE.MeshStandardMaterial({ color: "#c9a27e" }));
+    bar.position.y = -0.05;
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.34), new THREE.MeshStandardMaterial({ color: WARDROBE.colors[i], roughness: 0.9 }));
+    cloth.position.y = -0.38;
+    for (const m of [hook, bar, cloth]) {
+      m.name = "fx.wardrobe.cloth";
+      gr.add(m);
+    }
+    gr.position.set(x, WARDROBE.rod, WARDROBE.hangerZ);
+    rack.add(gr);
+    return gr;
+  });
+  return (st: FxState) => {
+    const open = wardrobeDoor(st);
+    slide.position.x = WARDROBE.slide * open;
+    rack.visible = open > 0.02;
+    const busy = st.move === "wardrobe" && st.phase === "loop";
+    const q = busy ? seg(st.t, WARDROBE.loopMarks) : null;
+    items.forEach((gr, i) => {
+      const push = q && q.i === 0 ? Math.max(0, Math.min(1, q.k * 4 - i)) * 0.06 : 0;
+      gr.position.x = WARDROBE.garments[i] + push;
+      gr.rotation.z = q && q.i === 0 ? 0.08 * Math.sin(q.k * 12 + i) * Math.max(0, 1 - Math.abs(q.k * 4 - i)) : 0;
+      gr.visible = !(i === WARDROBE.pick && q && q.i >= 2 && q.i <= 4);
+    });
+  };
+}
+
+export const MIRROR = { enter: 1.0, loop: 4.4, exit: 1.0, marks: [0, 1.1, 1.9, 2.7, 3.5, 4.4], turn: 0.38 };
+
+function mirrorLoop(ctx: Ctx, t: number): Frame {
+  const s = spotOf(ctx);
+  const q = seg(t, MIRROR.marks);
+  const turn = q.i === 1 ? MIRROR.turn * Math.sin(Math.PI * q.k) : q.i === 2 ? -MIRROR.turn * Math.sin(Math.PI * q.k) : 0;
+  const f = stand(s.pose, s.poseLook + turn, t);
+  const tug = q.i === 0 ? Math.sin(q.k * Math.PI * 3) * 0.03 : 0;
+  const tl = near(f, -0.15, 0.16, 1.0 - tug);
+  const tr = near(f, 0.15, 0.16, 1.0 - tug);
+  const il = near(f, -0.2, 0.1, 0.92);
+  const ir = near(f, 0.2, 0.1, 0.92);
+  const pl = near(f, -0.2, -0.02, 1.0);
+  const pr = near(f, 0.1, 0.17, 1.42);
+  let l = tl;
+  let r = tr;
+  if (q.i === 1) {
+    l = mix3(tl, il, q.k);
+    r = mix3(tr, ir, q.k);
+  } else if (q.i === 2) {
+    l = il;
+    r = ir;
+  } else if (q.i === 3) {
+    l = mix3(il, pl, q.k);
+    r = mix3(ir, pr, q.k);
+    nudge(f.body, "head", -0.12 * smooth(q.k), 0, 0.12 * smooth(q.k));
+  } else if (q.i === 4) {
+    l = mix3(pl, near(f, -0.15, 0.16, 1.0), q.k);
+    r = mix3(pr, near(f, 0.15, 0.16, 1.0), q.k);
+    nudge(f.body, "head", -0.12 * (1 - smooth(q.k)), 0, 0.12 * (1 - smooth(q.k)));
+  }
+  reachTo(f, "L", l, 1, { elbow: [1, -0.6, -0.4] });
+  reachTo(f, "R", r, 1, { elbow: [-1, -0.8, -0.1] });
+  lookTo(f, [s.poseLookAt.x, 1.6, s.poseLookAt.y], 0.7);
+  return f;
+}
+
+function mirrorFrame(ctx: Ctx, phase: Phase, t: number): Frame {
+  const s = spotOf(ctx);
+  if (phase === "loop") return mirrorLoop(ctx, t);
+  const rest = stand(s.stand, s.look, t);
+  if (phase === "enter") return blend(rest, mirrorLoop(ctx, 0), smooth(t / MIRROR.enter));
+  return blend(mirrorLoop(ctx, 0), rest, smooth(t / MIRROR.exit));
+}
+
+export const AQUA = {
+  enter: 1.6,
+  loop: 4.6,
+  exit: 1.6,
+  marks: [0, 1.3, 1.8, 4.1, 4.6],
+  lid: TANK_BASE + 0.03 + TANK_H + 0.05,
+  tin: AQUA_TIN,
+  glassY: TANK_BASE + 0.3,
+  sweep: 0.24,
+  center: -0.14,
+};
+
+function aquaGeo(ctx: Ctx) {
+  const s = spotOf(ctx);
+  return { s, tin: s.model(AQUA.tin.x, AQUA.lid + 0.08, AQUA.tin.z), front: s.place.d / 2 + 0.012 };
+}
+
+function aquaLoop(ctx: Ctx, t: number): Frame {
+  const g = aquaGeo(ctx);
+  const q = seg(t, AQUA.marks);
+  const crouch = q.i === 1 ? smooth(q.k) : q.i === 2 ? 1 : q.i === 3 ? 1 - smooth(q.k) : 0;
+  const f = stand(g.s.pose, g.s.poseLook, t);
+  f.body.hips = [0, -0.18 * crouch, -0.05 * crouch];
+  nudge(f.body, "spine", 0.18 * crouch);
+  nudge(f.body, "chest", 0.08 * crouch);
+  f.feet = { L: { p: [0.12, ANKLE, 0.02], knee: [0.2, 0, 1] }, R: { p: [-0.12, ANKLE, 0.02], knee: [-0.2, 0, 1] } };
+  const shake = q.i === 0 ? Math.sin(q.k * Math.PI * 8) * 0.025 * Math.sin(Math.PI * q.k) : 0;
+  const tinHand: Vec3 = [g.tin[0], g.tin[1] + shake, g.tin[2]];
+  const rest = near(f, 0.18, 0.12, 0.92 - 0.1 * crouch);
+  reachTo(f, "R", q.i === 0 ? tinHand : q.i === 1 ? mix3(tinHand, rest, q.k) : q.i === 3 ? mix3(rest, tinHand, q.k) : rest, 1, { elbow: [-1, -0.7, -0.2] });
+  const x = q.i === 2 ? AQUA.center + AQUA.sweep * Math.sin((q.k * 2 - 0.5) * Math.PI) : AQUA.center - AQUA.sweep;
+  const finger = g.s.model(x, AQUA.glassY + 0.08 * Math.sin(q.k * 9), g.front);
+  const idleL = near(f, -0.18, 0.12, 0.92 - 0.1 * crouch);
+  reachTo(f, "L", q.i === 1 ? mix3(idleL, finger, q.k) : q.i === 2 ? finger : q.i === 3 ? mix3(finger, idleL, q.k) : idleL, 1, { elbow: [1, -0.7, -0.3], wrist: [-0.2, 0, 0] });
+  lookTo(f, q.i >= 1 && q.i <= 3 ? finger : [g.tin[0], AQUA.lid, g.tin[2]], 0.8);
+  f.held = [{ kind: "fish_food", hand: "R", opacity: 1 }];
+  return f;
+}
+
+function aquaFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const s = spotOf(ctx);
+  if (phase === "loop") return aquaLoop(ctx, t);
+  const rest = stand(s.stand, s.look, t);
+  const g = aquaGeo(ctx);
+  const at = (k: number) => {
+    const f = stand(s.pose, s.poseLook, t);
+    reachTo(f, "R", [g.tin[0], g.tin[1] + 0.02, g.tin[2]], Math.sin(Math.PI * clamp01(k)), { elbow: [-1, -0.7, -0.2] });
+    return f;
+  };
+  if (phase === "enter") {
+    const k = t / AQUA.enter;
+    if (k < 0.5) return blend(rest, at(0.5), smooth(k / 0.5));
+    const f = blend(at(0.5), aquaLoop(ctx, 0), smooth((k - 0.5) / 0.5));
+    f.held = [{ kind: "fish_food", hand: "R", opacity: 1 }];
+    return f;
+  }
+  const k = t / AQUA.exit;
+  if (info.cut) return blend(info.from ?? aquaLoop(ctx, 0), rest, smooth(k));
+  if (k < 0.5) {
+    const f = blend(info.from ?? aquaLoop(ctx, 0), at(0.5), smooth(k / 0.5));
+    f.held = [{ kind: "fish_food", hand: "R", opacity: 1 }];
+    return f;
+  }
+  return blend(at(0.5), rest, smooth((k - 0.5) / 0.5));
+}
+
+function aquaFx(live: Live) {
+  const fish = new THREE.Group();
+  fish.name = "fx.aquarium.fish";
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), fxMat("#ff9b73", 0.3));
+  body.scale.set(1.5, 0.9, 0.55);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.04, 8), fxMat("#ff9b73", 0.3));
+  tail.rotation.z = Math.PI / 2;
+  tail.position.x = -0.065;
+  fish.add(body, tail);
+  live.overlay.add(fish);
+  const flakes: THREE.Mesh[] = [];
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.012), fxMat("#ffd45c", 0.6));
+    m.name = "fx.aquarium.flake";
+    live.overlay.add(m);
+    flakes.push(m);
+  }
+  const tin = partsNamed(live, "aquarium.tin");
+  return (st: FxState) => {
+    const busy = st.move === "aquarium" && st.phase === "loop";
+    const q = busy ? seg(st.t, AQUA.marks) : null;
+    const x = q && q.i === 2 ? AQUA.center + AQUA.sweep * Math.sin((q.k * 2 - 0.5) * Math.PI) : AQUA.center - AQUA.sweep + 0.1 * Math.sin(st.time);
+    const dir = q && q.i === 2 ? Math.cos((q.k * 2 - 0.5) * Math.PI) : 1;
+    fish.position.set(x - 0.02 * Math.sign(dir), AQUA.glassY + (q && q.i === 2 ? 0.08 * Math.sin(q.k * 9) : 0.05), live.place.d / 2 - 0.06);
+    fish.rotation.y = dir >= 0 ? 0 : Math.PI;
+    flakes.forEach((m, i) => {
+      const fall = q && q.i === 0 ? clamp01(q.k * 1.4 - i * 0.04) : q ? 1 : 0;
+      m.visible = !!q && fall > 0;
+      m.position.set(AQUA.tin.x - 0.06 + (i % 4) * 0.03, AQUA.lid - 0.05 - fall * 0.35, AQUA.tin.z - 0.05 + (i % 3) * 0.03);
+      m.rotation.y = i + fall * 4;
+    });
+    const out = st.move === "aquarium" && st.phase !== "idle" && !(st.phase === "enter" && st.t / AQUA.enter < 0.5) && !(st.phase === "exit" && (st.cut || st.t / AQUA.exit > 0.5));
+    for (const t of tin) t.visible = !out;
+  };
+}
+
+export const SCOPE = {
+  enter: 1.4,
+  loop: 4.6,
+  exit: 1.2,
+  marks: [0, 1.4, 2.0, 2.6, 3.2, 4.6],
+  bend: 0.92,
+  eye: { y: 1.121, z: 0.4625 },
+  knob: { x: 0.06, y: 1.131, z: 0.364 },
+};
+
+function scopeBody(t: number, bend: number): Frame["body"] {
+  const b = stand(pt(0, 0), 0, t).body;
+  b.hips = [0, -0.2 * bend, -0.1 * bend];
+  nudge(b, "hips", 0.35 * bend);
+  nudge(b, "spine", 0.32 * bend);
+  nudge(b, "chest", 0.2 * bend);
+  nudge(b, "neck", -0.12 * bend);
+  nudge(b, "head", -0.1 * bend);
+  return b;
+}
+
+function scopeLoop(ctx: Ctx, t: number): Frame {
+  const s = spotOf(ctx);
+  const q = seg(t, SCOPE.marks);
+  const bend = q.i === 0 ? 1 : q.i === 1 ? 1 - smooth(q.k) : q.i === 2 ? 0 : q.i === 3 ? smooth(q.k) : 1;
+  const f = stand(s.pose, s.poseLook, t, 0, scopeBody(t, bend * SCOPE.bend));
+  f.feet = { L: { p: [0.13, ANKLE, 0.06], knee: [0.2, 0, 1] }, R: { p: [-0.13, ANKLE, -0.04], knee: [-0.2, 0, 1] } };
+  const knob = s.model(SCOPE.knob.x, SCOPE.knob.y, SCOPE.knob.z);
+  const twist = q.i === 0 ? Math.sin(q.k * Math.PI * 4) * 0.4 : 0;
+  const idle = near(f, 0.24, 0.24, 1.0);
+  const r = q.i === 0 ? knob : q.i === 1 ? mix3(knob, near(f, 0.15, 0.25, 1.25), q.k) : q.i === 2 ? near(f, 0.15, 0.25, 1.25) : q.i === 3 ? mix3(near(f, 0.15, 0.25, 1.25), idle, q.k) : mix3(idle, knob, (q.k - 0.55) / 0.45);
+  reachTo(f, "R", r, 1, { elbow: [-1, -0.8, -0.1], twist });
+  reachTo(f, "L", near(f, -0.16, 0.12, 0.95 - 0.15 * bend), 1, { elbow: [1, -1, -0.2] });
+  if (q.i === 2) nudge(f.body, "head", -0.18 * Math.sin(Math.PI * q.k), 0.1 * Math.sin(Math.PI * q.k * 2), 0);
+  return f;
+}
+
+function scopeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
+  const s = spotOf(ctx);
+  if (phase === "loop") return scopeLoop(ctx, t);
+  const rest = stand(s.stand, s.look, t);
+  if (phase === "enter") return blend(rest, scopeLoop(ctx, 0), smooth(t / SCOPE.enter));
+  return blend(scopeLoop(ctx, 0), rest, smooth(t / SCOPE.exit));
+}
+
+export const SWING = {
+  enter: 2.6,
+  loop: 3.6,
+  exit: 2.4,
+  amp: 0.05,
+  enterMarks: [0, 0.55, 1],
+  exitMarks: [0, 0.4, 1],
+  seatIn: 0.06,
+};
+
+function swingGeo(ctx: Ctx) {
+  const s = spotOf(ctx);
+  const c = s.model(0, 0, EGG.z + SWING.seatIn);
+  const hook = s.model(0, EGG.hook, EGG.z);
+  return { s, seat: { x: c[0], y: c[2], heading: s.poseLook, height: EGG.seat }, hook };
+}
+
+export function swingAngle(t: number): number {
+  return SWING.amp * Math.sin((t / SWING.loop) * Math.PI * 2);
+}
+
+function curled(ctx: Ctx, t: number, a: number): Frame {
+  const g = swingGeo(ctx);
+  const drop = EGG.hook - EGG.seat;
+  const shift = Math.sin(a) * drop;
+  const fx = Math.sin(g.seat.heading);
+  const fz = Math.cos(g.seat.heading);
+  const p = seatBody(EGG.seat, 0.02);
+  nudge(p, "hips", -0.18 - a);
+  nudge(p, "spine", 0.1);
+  nudge(p, "chest", 0.12);
+  nudge(p, "head", 0.1);
+  const f = stand(pt(g.seat.x + fx * shift, g.seat.y + fz * shift), g.seat.heading, t, 0, p);
+  f.feet = {
+    L: { p: [0.1, EGG.seat + 0.06, 0.36], knee: [0.3, 1, 0.6] },
+    R: { p: [-0.1, EGG.seat + 0.06, 0.34], knee: [-0.3, 1, 0.6] },
+  };
+  reachTo(f, "L", near(f, -0.08, 0.38, EGG.seat + 0.42), 1, { elbow: [1, -0.4, 0.2] });
+  reachTo(f, "R", near(f, 0.08, 0.38, EGG.seat + 0.4), 1, { elbow: [-1, -0.4, 0.2] });
+  return f;
+}
+
+function swingFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const g = swingGeo(ctx);
+  if (phase === "loop") return curled(ctx, t, swingAngle(t));
+  const rest = stand(g.s.stand, g.s.look, t);
+  if (phase === "enter") {
+    const q = seg(t / SWING.enter, SWING.enterMarks);
+    if (q.i === 0) return sitPhase(rest, g.seat, q.k, t);
+    return blend(sitPhase(rest, g.seat, 1, t), curled(ctx, t, 0), smooth(q.k));
+  }
+  const q = seg(t / SWING.exit, SWING.exitMarks);
+  if (q.i === 0) return blend(info.from ?? curled(ctx, t, 0), sitPhase(rest, g.seat, 1, t), smooth(q.k));
+  return sitPhase(rest, g.seat, 1 - q.k, t);
+}
+
+function swingFx(live: Live) {
+  const pod = live.part("swing.pod");
+  const chain = live.part("swing.chain");
+  const pivot = new THREE.Group();
+  pivot.position.set(0, EGG.hook, EGG.z);
+  live.model.add(pivot);
+  for (const o of [pod, chain]) {
+    if (!o) continue;
+    o.position.sub(pivot.position);
+    pivot.add(o);
+  }
+  return (st: FxState) => {
+    pivot.rotation.x = st.move === "swing" && st.phase === "loop" ? swingAngle(st.t) : 0;
+  };
+}
+
+const shell = { body: /.*/, part: /^swing\.(egg|cap|weave|cushion|backcushion|arc|chain)$/ };
+
+export const ROOM_KITS: Kit[] = [
+  { kind: "wardrobe", moves: [{ id: "wardrobe", group: "idle_time", item: "wardrobe", held: "jacket", enter: WARDROBE.enter, loop: WARDROBE.loop, exit: WARDROBE.exit, facing: "pose", allow: [{ body: /^(hand|forearm)\.R$/, part: /^wardrobe\.(door|handle|rod)$/ }], frame: wardrobeFrame }], fx: wardrobeFx },
+  { kind: "mirror", moves: [{ id: "mirror", group: "idle_time", item: "mirror", held: null, enter: MIRROR.enter, loop: MIRROR.loop, exit: MIRROR.exit, facing: "free", frame: mirrorFrame }] },
+  { kind: "aquarium", moves: [{ id: "aquarium", group: "idle_time", item: "aquarium", held: "fish_food", enter: AQUA.enter, loop: AQUA.loop, exit: AQUA.exit, facing: "pose", allow: [{ body: /^hand\./, part: /^aquarium\.(lid|tin|glass|water)$/ }], frame: aquaFrame }], fx: aquaFx },
+  { kind: "telescope", moves: [{ id: "telescope", group: "idle_time", item: "telescope", held: null, enter: SCOPE.enter, loop: SCOPE.loop, exit: SCOPE.exit, facing: "pose", allow: [{ body: /^hand\.R$/, part: /^telescope\.(knob|tube|focuser|ring)$/ }], frame: scopeFrame }] },
+  { kind: "hanging_chair", moves: [{ id: "swing", group: "idle_time", item: "hanging_chair", held: null, enter: SWING.enter, loop: SWING.loop, exit: SWING.exit, facing: "pose", exitBlend: 0.05, allow: [shell, { body: /^foot\./, part: /^swing\.(base|basetop)$/ }], frame: swingFrame }], fx: swingFx },
+];
+

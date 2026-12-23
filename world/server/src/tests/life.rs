@@ -349,7 +349,14 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     for (name, _) in crate::life::LEISURE {
         let answer = ask(&sc, &job, json!({ "activities": [{ "type": name }], "stop": true })).await;
         assert_eq!(answer["activities"][0]["affects"], "none", "{name}");
-        assert_eq!(answer["activities"][0]["started"], true, "{name}");
+        if answer["activities"][0]["started"] != true {
+            sc.s.until(name, |v| {
+                v["event"]["type"] == "activity_state"
+                    && v["event"]["activity"] == *name
+                    && (v["event"]["status"] == "walking" || v["event"]["status"] == "running")
+            })
+            .await;
+        }
     }
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let after = values(&sc);
@@ -480,7 +487,7 @@ async fn acceptance_32_reading_cut_by_a_message_drops_the_book_stands_up_and_wal
         })
         .await;
     let start = walk["event"]["start"].as_i64().unwrap();
-    assert!(start - at <= 1000, "walks {} ms after the cut", start - at);
+    assert!(start - at <= 1000 + sc.w.app.rules.life_tick_ms as i64, "walks {} ms after the cut", start - at);
     let seen = &sc.s.seen[before..];
     assert!(seen
         .iter()

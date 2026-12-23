@@ -3,6 +3,7 @@ import { forwardOf, rightOf, type Point } from "../../layout";
 import { blend, clonePose, frame, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
 import { angleLerp, makePath, sample, type Path } from "../path";
 import { smooth } from "../sequence";
+import { gaitFeet, gaitHips } from "../gait";
 import { calmBody, leanBody, nudge, plantedFeet, seatBody, seatFeet, seatHips, walkBody } from "../stance";
 import { DIM } from "../../character/rig";
 import type { Ctx, Phase, Spot } from "./types";
@@ -192,7 +193,10 @@ export function walkAlong(path: Path, distance: number, t: number, endHeading?: 
   const remaining = path.length - d;
   const stride = Math.max(0, Math.min(1, d / 0.35, remaining / 0.35 + 0.15));
   const heading = endHeading !== undefined && remaining < 0.6 ? angleLerp(s.heading, endHeading, smooth(1 - remaining / 0.6)) : s.heading;
-  return frame(s.x, s.y, heading, walkBody(d, stride, t));
+  const f = frame(s.x, s.y, heading, walkBody(d, stride, t));
+  f.feet = gaitFeet(d, stride);
+  f.body.hips = [f.body.hips[0], gaitHips(stride, d), f.body.hips[2]];
+  return f;
 }
 
 export function pathOf(points: Point[]): Path {

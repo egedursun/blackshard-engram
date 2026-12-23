@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { evaluate } from "./anim/sequence";
 import { applyPose, poseFor } from "./character/pose";
 import { buildRig } from "./character/rig";
+import { lookFor } from "./character/outfit";
+import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
 import { hint, label } from "./hud";
 import { pieces, placements } from "./items/catalog";
@@ -26,6 +28,8 @@ declare global {
 }
 
 const ITEM_VIEW_MIN_TOP = 1.0;
+const PORTRAIT = 0.45;
+const PORTRAIT_TOP = 1.95;
 const ITEM_VIEW_MIN_WIDTH = 2.6;
 
 const canvas = document.getElementById("world") as HTMLCanvasElement;
@@ -37,7 +41,8 @@ const building = buildBuilding({ reducedMotion: opts.reducedMotion, quality });
 stage.scene.add(building.group);
 
 const placed = placements();
-const demo = opts.demo ? demoScript(opts.demo) : null;
+const bodyNow = () => opts.body ?? character.get();
+const demo = opts.demo ? demoScript(opts.demo, bodyNow()) : null;
 const itemPieces = pieces(placed, demo ? new Set() : new Set([typewriter.id]));
 const items = buildBatches(itemPieces);
 stage.scene.add(items.group);
@@ -47,8 +52,19 @@ const active = buildTypewriter(typewriter, true);
 if (!demo) stage.scene.add(active.group, active.chair);
 if (opts.view === "side") for (const t of typewriters) if (t.id !== typewriter.id) items.setHidden(t.id, true);
 
-const rig = buildRig();
+let rig = buildRig(lookFor(bodyNow()));
 if (!demo) stage.scene.add(rig.root);
+character.subscribe(() => {
+  if (opts.body) return;
+  const body = bodyNow();
+  if (demo) world?.setBody(body);
+  else {
+    stage.scene.remove(rig.root);
+    rig = buildRig(lookFor(body));
+    stage.scene.add(rig.root);
+  }
+  if (opts.frozenAt !== null) render();
+});
 
 const world = demo ? buildWorld(items) : null;
 if (demo && world) {
@@ -148,11 +164,12 @@ function focusOccluders(): string[] {
 }
 
 function updateGhosts(x: number, z: number): void {
-  const now = new Set(opts.focus ? focusOccluders() : occluders(bounds, x, z));
+  const live = new Set(world ? [...world.lives.values()].flatMap((l) => l.owners) : []);
+  const now = new Set((opts.focus ? focusOccluders() : occluders(bounds, x, z)).filter((id) => !live.has(id)));
   for (const [id, g] of ghosts)
     if (!now.has(id)) {
       stage.scene.remove(g);
-      items.setHidden(id, false);
+      if (!live.has(id)) items.setHidden(id, false);
       ghosts.delete(id);
     }
   for (const id of now)
@@ -179,7 +196,7 @@ function render(): void {
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     items.update(opts.reducedMotion ? 0 : time);
     if (lead) updateGhosts(lead.x, lead.y);
-    const v = opts.view === "house" ? houseView() : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
+    const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
     if (hud) hud.textContent = `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`;
     stage.renderer.render(stage.scene, stage.camera);

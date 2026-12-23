@@ -12,14 +12,16 @@ export const NIGHTSTAND_H = 0.52;
 export const WARDROBE_H = 2.2;
 export const WINE_H = 1.9;
 export const WINE_COUNTER = 0.95;
+export const WINE_GLASS = { x: 0.42, z: 0.2, bottleX: 0.6, bottleZ: 0.17, row: 4, col: 4 };
 export const MIRROR_H = 1.82;
 export const TANK_BASE = 0.76;
 export const TANK_H = 0.55;
+export const AQUA_TIN = { x: 0.36, z: 0.2 };
 export const CRYO_PLATFORM = 0.12;
-export const CRYO_H = 2.05;
+export const CRYO_H = 2.32;
 export const CRYO_R = 0.42;
-export const EGG_HANG = 1.98;
-export const EGG_Z = 0.04;
+export const CRYO_RIB = 1.05;
+export const EGG = { r: 0.47, sy: 1.45, cy: 1.2, seat: 0.62, z: 0.06, hook: 2.07 };
 
 const T = {
   linen: TONES.bedroom.linen,
@@ -220,7 +222,17 @@ function wineCorner(s: Size): THREE.Group {
   }
   put(g, G.cyl(0.04, 0.04, 0.22, 16), mat(T.bottleRed, { rough: 0.25 }), [nicheX + 0.12, WINE_COUNTER + 0.14, -0.06], { name: "wine.display" });
   put(g, G.cyl(0.012, 0.03, 0.09, 12), mat(T.bottleRed, { rough: 0.25 }), [nicheX + 0.12, WINE_COUNTER + 0.295, -0.06], { name: "wine.display" });
-  put(g, G.cyl(0.11, 0.11, 0.02, 24), M.wood(), [nicheX - 0.08, WINE_COUNTER + 0.04, 0.02], { name: "wine.tray" });
+  put(g, G.cyl(0.11, 0.11, 0.02, 24), M.wood(), [nicheX - 0.08, WINE_COUNTER + 0.04, -0.08], { name: "wine.tray" });
+  put(g, G.lathe("wineglass", [
+    [0, 0],
+    [0.03, 0],
+    [0.03, 0.004],
+    [0.004, 0.01],
+    [0.004, 0.08],
+    [0.032, 0.1],
+    [0.036, 0.15],
+    [0.034, 0.17],
+  ], 16), mat(TONES.bedroom.wineGlass, { rough: 0.05, opacity: 0.55 }), [WINE_GLASS.x, WINE_COUNTER + 0.03, WINE_GLASS.z], { name: "wine.myglass" });
   return g;
 }
 
@@ -229,7 +241,13 @@ function wardrobe(s: Size): THREE.Group {
   const shell = M.shell();
   const bodyD = s.d - 0.06;
   block(g, s.w - 0.04, 0.08, bodyD - 0.04, M.dark(), [0, 0, -0.05], { name: "wardrobe.plinth" });
-  block(g, s.w, WARDROBE_H - 0.08, bodyD, shell, [0, 0.08, -0.03], { r: 0.02, name: "wardrobe.body" });
+  const wt = 0.025;
+  const inner = mat(TONES.bedroom.wardrobeInner, { rough: 0.6 });
+  block(g, s.w, wt, bodyD, shell, [0, 0.08, -0.03], { name: "wardrobe.bottom" });
+  block(g, s.w, wt, bodyD, shell, [0, WARDROBE_H - wt, -0.03], { r: 0.01, name: "wardrobe.top" });
+  block(g, s.w, WARDROBE_H - 0.08, wt, inner, [0, 0.08, -0.03 - bodyD / 2 + wt / 2], { name: "wardrobe.back" });
+  for (const sx of [-1, 1]) block(g, wt, WARDROBE_H - 0.08, bodyD, shell, [sx * (s.w / 2 - wt / 2), 0.08, -0.03], { r: 0.008, name: "wardrobe.side" });
+  block(g, wt, WARDROBE_H - 0.08 - 2 * wt, bodyD - wt, shell, [0, 0.08 + wt, -0.03 + wt / 2], { name: "wardrobe.divider" });
   const doorW = s.w / 2 + 0.03;
   const doorH = WARDROBE_H - 0.2;
   block(g, doorW, doorH, 0.024, M.panel(), [-s.w / 4 + 0.015, 0.12, s.d / 2 - 0.042], { r: 0.01, name: "wardrobe.door" });
@@ -280,6 +298,7 @@ function aquarium(s: Size): THREE.Group {
   block(g, tw - 0.03, 0.05, td - 0.03, mat(T.sand, { rough: 0.95 }), [0, TANK_BASE + 0.03, 0], { name: "aquarium.gravel" });
   block(g, tw, 0.05, td, M.shell(), [0, TANK_BASE + 0.03 + TANK_H, 0], { r: 0.01, name: "aquarium.lid" });
   block(g, tw - 0.1, 0.008, 0.04, M.glow(C.glowSoft, 1.0), [0, TANK_BASE + TANK_H + 0.024, 0], { name: "glow.aquarium" });
+  put(g, G.cyl(0.03, 0.03, 0.08, 16), mat(C.yellow, { rough: 0.5 }), [AQUA_TIN.x, TANK_BASE + 0.03 + TANK_H + 0.05 + 0.04, AQUA_TIN.z], { name: "aquarium.tin" });
   const floor = TANK_BASE + 0.08;
   const weed = mat(C.leaf, { rough: 0.7 });
   const weedDeep = mat(C.leafDeep, { rough: 0.7 });
@@ -312,11 +331,11 @@ export const EGG_GAP = 1.1;
 export const EGG_CAP = Math.PI * 0.3;
 
 function eggGeometry(): THREE.BufferGeometry {
-  return shared("egg.shell", () => new THREE.SphereGeometry(0.43, 28, 14, Math.PI / 2 + EGG_GAP, Math.PI * 2 - 2 * EGG_GAP, EGG_CAP, Math.PI * 0.86 - EGG_CAP));
+  return shared("egg.shell", () => new THREE.SphereGeometry(EGG.r, 28, 14, Math.PI / 2 + EGG_GAP, Math.PI * 2 - 2 * EGG_GAP, EGG_CAP, Math.PI * 0.86 - EGG_CAP));
 }
 
 function eggCap(): THREE.BufferGeometry {
-  return shared("egg.cap", () => new THREE.SphereGeometry(0.43, 28, 6, 0, Math.PI * 2, 0, EGG_CAP));
+  return shared("egg.cap", () => new THREE.SphereGeometry(EGG.r, 28, 6, 0, Math.PI * 2, 0, EGG_CAP));
 }
 
 function hangingChair(s: Size): THREE.Group {
@@ -333,34 +352,35 @@ function hangingChair(s: Size): THREE.Group {
       [0, 1.1, back - 0.012],
       [0, 1.75, back + 0.04],
       [0, 2.04, back + 0.24],
-      [0, 2.1, EGG_Z],
+      [0, 2.1, EGG.z],
     ], 0.032, 40),
     M.steel(),
     [0, 0, 0],
     { name: "swing.arc" },
   );
   arc.castShadow = true;
-  put(g, G.cyl(0.03, 0.03, 0.06, 12), M.dark(), [0, 2.07, EGG_Z], { name: "swing.hook" });
-  const eggY = EGG_HANG - 0.95;
-  strut(g, [0, 2.04, EGG_Z], [0, eggY + 0.43 * 1.2 - 0.01, EGG_Z], 0.008, M.dark(), "swing.chain");
+  put(g, G.cyl(0.03, 0.03, 0.06, 12), M.dark(), [0, EGG.hook, EGG.z], { name: "swing.hook" });
+  const eggY = EGG.cy;
+  strut(g, [0, EGG.hook - 0.03, EGG.z], [0, eggY + EGG.r * EGG.sy - 0.01, EGG.z], 0.008, M.dark(), "swing.chain");
   const egg = new THREE.Group();
-  egg.position.set(0, eggY, EGG_Z);
+  egg.name = "swing.pod";
+  egg.position.set(0, eggY, EGG.z);
   g.add(egg);
   const rattan = mat(T.rattan, { rough: 0.85, side: THREE.DoubleSide });
-  put(egg, eggGeometry(), rattan, [0, 0, 0], { scale: [1, 1.2, 1], name: "swing.egg" });
-  put(egg, eggCap(), rattan, [0, 0, 0], { scale: [1, 1.2, 1], name: "swing.cap" });
+  put(egg, eggGeometry(), rattan, [0, 0, 0], { scale: [1, EGG.sy, 1], name: "swing.egg" });
+  put(egg, eggCap(), rattan, [0, 0, 0], { scale: [1, EGG.sy, 1], name: "swing.cap" });
   const deep = mat(T.rattanDeep, { rough: 0.85 });
-  for (const h of [-0.26, -0.02, 0.22]) {
-    const ry = Math.sqrt(Math.max(0, 1 - (h / (0.43 * 1.2)) ** 2)) * 0.43 + 0.004;
-    const open = h < 0.43 * 1.2 * Math.cos(EGG_CAP);
+  for (const h of [-0.36, -0.03, 0.3]) {
+    const ry = Math.sqrt(Math.max(0, 1 - (h / (EGG.r * EGG.sy)) ** 2)) * EGG.r + 0.004;
+    const open = h < EGG.r * EGG.sy * Math.cos(EGG_CAP);
     const ring = new THREE.Group();
     ring.position.y = h;
     ring.rotation.y = open ? -(Math.PI / 2 + EGG_GAP) : 0;
     egg.add(ring);
     put(ring, G.torus(ry, 0.009, 28, open ? Math.PI * 2 - 2 * EGG_GAP : Math.PI * 2), deep, [0, 0, 0], { rot: [Math.PI / 2, 0, 0], name: "swing.weave" });
   }
-  put(egg, G.cyl(0.3, 0.32, 0.08, 28), mat(C.warmFabric, { rough: 0.9 }), [0, -0.33, 0.02], { name: "swing.cushion" });
-  put(egg, G.rbox(0.42, 0.34, 0.1, 0.08), mat(TONES.bedroom.eggCushion, { rough: 0.9 }), [0, -0.08, -0.26], { rot: [0.2, 0, 0], name: "swing.backcushion" });
+  put(egg, G.cyl(0.33, 0.35, 0.08, 28), mat(C.warmFabric, { rough: 0.9 }), [0, EGG.seat - EGG.cy - 0.04, 0.02], { name: "swing.cushion" });
+  put(egg, G.rbox(0.44, 0.4, 0.1, 0.08), mat(TONES.bedroom.eggCushion, { rough: 0.9 }), [0, EGG.seat - EGG.cy + 0.3, -0.33], { rot: [0.2, 0, 0], name: "swing.backcushion" });
   return g;
 }
 
@@ -410,7 +430,7 @@ function cryoPod(s: Size): THREE.Group {
   const y0 = CRYO_PLATFORM + 0.1;
   put(g, halfShell(CRYO_R, bodyH, false), mat(TONES.bedroom.cryoShell, { rough: 0.2, opacity: 0.5, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.back" });
   put(g, halfShell(CRYO_R, bodyH, true), mat(T.frost, { rough: 0.08, opacity: 0.3, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.door" });
-  for (const a of [0.95, -0.95, Math.PI - 0.75, Math.PI + 0.75, Math.PI]) {
+  for (const a of [CRYO_RIB, -CRYO_RIB, Math.PI - 0.75, Math.PI + 0.75, Math.PI]) {
     const rib = put(g, G.rbox(0.06, bodyH, 0.05, 0.015), white, [Math.sin(a) * (CRYO_R + 0.01), y0 + bodyH / 2, Math.cos(a) * (CRYO_R + 0.01)], { name: "cryo.rib" });
     rib.rotation.y = a;
   }
@@ -447,6 +467,6 @@ export const ITEMS: Record<string, ModelSpec> = {
 export const DECOR: Record<string, ModelSpec> = {
   komodin: { build: nightstand, front: "wall", variants: 2 },
   puf: { build: pouf, front: "none" },
-  "sarap koltugu": { build: wineChair, front: "west" },
+  "sarap koltugu": { build: wineChair, front: "north" },
   "sarap masasi": { build: wineTable, front: "none" },
 };

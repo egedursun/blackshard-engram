@@ -13,6 +13,7 @@ export const BAG_LENGTH = 0.62;
 export const BAG_R = 0.17;
 export const TREAD_DECK = 0.14;
 export const MAT_R = 0.68;
+export const BENCH_BAR = { half: 0.84 };
 
 const T = {
   pad: TONES.gym.pad,
@@ -65,7 +66,7 @@ function weightBench(s: Size): THREE.Group {
   block(g, 2 * rx, 0.05, 0.05, frame, [0, 0.32, rz], { r: 0.012, name: "rack.rail" });
   const by = RACK_HEIGHT - 0.03;
   const bz = rz + 0.055;
-  const half = s.w / 2 - 0.01;
+  const half = Math.min(s.w / 2 - 0.01, BENCH_BAR.half);
   put(g, G.cyl(0.014, 0.014, 2 * half, 14), M.chrome(), [0, by, bz], { rot: [0, 0, Math.PI / 2], name: "barbell.bar" });
   for (const sx of [-1, 1]) {
     put(g, G.cyl(0.2, 0.2, 0.045, 32), rubber, [sx * (half - 0.2), by, bz], { rot: [0, 0, Math.PI / 2], name: "barbell.plate" });

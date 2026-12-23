@@ -11,9 +11,11 @@ export const MIRROR_TOP = 1.92;
 export const SHOWER_TRAY = 0.08;
 export const SHOWER_H = 2.25;
 export const CABIN_H = 2.15;
+export const WC_HEADER = 0.2;
 export const WASHER_H = 0.85;
 export const TUB_H = 0.58;
 export const TUB_PLINTH = 0.06;
+export const CUP = { x: 0.34, z: 0.22, paste: -0.3, pasteZ: 0.245 };
 
 const T = {
   stone: TONES.bath.stone,
@@ -59,12 +61,13 @@ function washbasin(s: Size): THREE.Group {
     [0, top + 0.25, -0.09],
   ], 0.012, 12), chrome, [0, 0, 0], { name: "tap.spout" });
   put(g, G.cyl(0.008, 0.008, 0.07, 8), chrome, [0.035, top + 0.22, -0.19], { rot: [0, 0, -0.9], name: "tap.lever" });
-  put(g, G.cyl(0.035, 0.03, 0.1, 18), mat(TONES.bath.soap, { rough: 0.3 }), [0.48, top + 0.05, -0.12], { name: "vanity.cup" });
+  put(g, G.cyl(0.035, 0.03, 0.1, 18), mat(TONES.bath.soap, { rough: 0.3 }), [CUP.x, top + 0.05, CUP.z], { name: "vanity.cup" });
   for (const [dx, col] of [
     [-0.01, C.coral],
     [0.012, C.sky],
   ] as [number, string][])
-    put(g, G.cyl(0.005, 0.005, 0.17, 8), mat(col, { rough: 0.5 }), [0.48 + dx, top + 0.12, -0.12], { rot: [0, 0, dx * 8], name: "vanity.brush" });
+    put(g, G.cyl(0.005, 0.005, 0.17, 8), mat(col, { rough: 0.5 }), [CUP.x + dx, top + 0.12, CUP.z], { rot: [0, 0, dx * 8], name: dx < 0 ? "vanity.brush.mine" : "vanity.brush" });
+  put(g, G.capsule(0.016, 0.1), mat(C.white, { rough: 0.4 }), [CUP.paste, top + 0.017, CUP.pasteZ], { rot: [0, 0, Math.PI / 2], name: "vanity.paste" });
   put(g, G.cyl(0.03, 0.03, 0.13, 16), M.white(), [-0.5, top + 0.065, -0.14], { name: "vanity.soap" });
   put(g, G.cyl(0.006, 0.006, 0.05, 8), chrome, [-0.5, top + 0.15, -0.14], { name: "vanity.pump" });
   const postX = s.w / 2 - 0.05;
@@ -182,7 +185,7 @@ function toilet(s: Size): THREE.Group {
   for (const sx of [-1, 1]) block(g, t, gh, s.d - 2 * p, frost, [sx * (hw - p / 2), gy, 0], { name: "wc.wall" });
   const side = (s.w - 2 * p - doorW) / 2;
   for (const sx of [-1, 1]) block(g, side, gh, t, frost, [sx * (doorW / 2 + side / 2), gy, hd - p / 2], { name: "wc.wall" });
-  block(g, doorW, 0.3, t + 0.01, shell, [0, CABIN_H - 0.3, hd - p / 2], { name: "wc.header" });
+  block(g, doorW, WC_HEADER, t + 0.01, shell, [0, CABIN_H - WC_HEADER, hd - p / 2], { name: "wc.header" });
   const door = mat(TONES.bath.door, { rough: 0.35, opacity: 0.72 });
   block(g, doorW - 0.04, CABIN_H - 0.36, 0.03, door, [0, gy, hd - p / 2], { r: 0.01, name: "wc.door" });
   for (const sx of [-1, 1]) block(g, 0.03, CABIN_H - 0.36, 0.034, shell, [sx * (doorW / 2 - 0.035), gy, hd - p / 2], { name: "wc.doorframe" });

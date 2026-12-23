@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { OUTFITS, PROPORTIONS, lookFor, type HairStyle, type Look, type Proportions } from "./outfit";
 
 export const JOINTS = [
   "hips",
@@ -89,43 +90,30 @@ export const ORDER: Partial<Record<JointName, THREE.EulerOrder>> = {
 };
 
 export const PALETTE = {
-  suit: "#3d5a94",
-  suitLight: "#4a6aa8",
-  suitDeep: "#28324f",
-  suitJoint: "#33497c",
-  accent: "#ff8a5c",
-  skin: "#f1c6a4",
-  skinShade: "#e2b08e",
-  hair: "#3b2a24",
-  shoe: "#2b2f37",
-  sole: "#eef1f5",
-  eye: "#1d2029",
-  white: "#ffffff",
-  mouth: "#b8574a",
+  suit: OUTFITS.male.top.color,
+  suitLight: OUTFITS.male.top.light,
+  suitDeep: OUTFITS.male.bottom.color,
+  suitJoint: OUTFITS.male.top.joint,
+  accent: OUTFITS.male.accents.color,
+  skin: OUTFITS.male.skin.color,
+  skinShade: OUTFITS.male.skin.shade,
+  hair: OUTFITS.male.hair.color,
+  shoe: OUTFITS.male.shoes.color,
+  sole: OUTFITS.male.shoes.sole,
+  eye: OUTFITS.male.face.eye,
+  white: OUTFITS.male.face.white,
+  mouth: OUTFITS.male.face.mouth,
 };
 
-export const BLOCK = {
-  bevel: 0.018,
-  segments: 3,
-  head: { w: 0.285, h: 0.28, d: 0.27, y: 0.13, z: 0.008 },
-  hair: { over: 0.014, fringe: 0.05, back: 0.07 },
-  neck: { w: 0.09, h: 0.1, y: 0.02 },
-  chest: { w: 0.34, h: 0.29, d: 0.2, y: 0.115 },
-  collar: { w: 0.15, h: 0.035, d: 0.13, y: 0.262 },
-  waist: { w: 0.3, h: 0.13, d: 0.185, y: 0.05 },
-  belt: { h: 0.034, y: 0.004 },
-  hips: { w: 0.31, h: 0.15, d: 0.195, y: -0.02 },
-  shoulder: { s: 0.11 },
-  upperArm: { w: 0.098, d: 0.1 },
-  elbow: { s: 0.09 },
-  forearm: { w: 0.086, d: 0.088, len: 0.215 },
-  cuff: { h: 0.03, y: 0.205 },
-  hand: { w: 0.078, h: 0.09, d: 0.055, y: 0.05 },
-  thigh: { w: 0.148, d: 0.15 },
-  knee: { s: 0.13 },
-  shin: { w: 0.128, d: 0.13, len: 0.36 },
-  shoe: { w: 0.11, h: 0.072, d: 0.235, y: -0.026, z: 0.046 },
-  sole: { h: 0.018, y: -0.052 },
+export const BLOCK: Proportions = PROPORTIONS.male;
+
+export const HAIR = {
+  bob: { len: 0.27, side: 0.04, back: 0.065, fringe: 0.05, sweep: 0.05, tip: 0.05 },
+  long: { down: 0.12, side: 0.044, back: 0.07, flare: 0.024, end: 0.07, fringe: 0.05, sweep: 0.05 },
+  brow: { w: 0.046, h: 0.009, tilt: 0.16 },
+  open: { w: 0.07, inset: 0.002 },
+  lash: { w: 0.016, h: 0.01, out: 0.022, up: 0.026 },
+  tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03 },
 };
 
 export const EYE = { w: 0.036, h: 0.05, x: 0.058, y: 0.006, pw: 0.02, ph: 0.028, brow: 0.05, shiftX: 0.006, shiftY: 0.009, browLift: 0.007 };
@@ -159,26 +147,66 @@ function block(parent: THREE.Object3D, w: number, h: number, d: number, mat: THR
   return m;
 }
 
-export function buildRig(): Rig {
+function hairBlocks(head: THREE.Object3D, style: HairStyle, B: Proportions, hair: THREE.Material, front: number): void {
+  const H = B.head;
+  const top = H.y + H.h / 2;
+  if (style === "long") {
+    const L = HAIR.long;
+    const bottom = H.y - H.h / 2 - L.down;
+    const len = top - bottom;
+    const backZ = H.z - H.d / 2 + L.back / 2 - B.hair.over;
+    block(head, H.w + B.hair.over * 2, len, L.back, hair, 0, top - len / 2 + 0.01, backZ, "body.hair.back", 0.022);
+    block(head, H.w + B.hair.over * 2 + L.flare, L.end, L.back + 0.01, hair, 0, bottom + L.end / 2, backZ - 0.004, "body.hair.ends", 0.02);
+    for (const sx of [-1, 1]) {
+      block(head, L.side, len - 0.03, H.d * 0.72, hair, sx * (H.w / 2 + L.side / 2 - 0.004), top - (len - 0.03) / 2 - 0.02, H.z - 0.045, "body.hair.side", 0.016);
+      block(head, L.side + 0.006, L.end, H.d * 0.34, hair, sx * (H.w / 2 + L.side / 2 - 0.002), bottom + L.end / 2 + 0.01, H.z + H.d * 0.12, "body.hair.tip", 0.014);
+    }
+    block(head, H.w * 0.6, L.fringe, 0.036, hair, -L.sweep, top - 0.045, front - 0.008, "body.hair.fringe", 0.012);
+    block(head, H.w * 0.26, L.fringe * 0.7, 0.032, hair, H.w * 0.32, top - 0.035, front - 0.01, "body.hair.fringe", 0.01);
+    return;
+  }
+  if (style === "bob") {
+    const L = HAIR.bob;
+    block(head, H.w + B.hair.over * 2, L.len + 0.06, L.back, hair, 0, top - (L.len + 0.06) / 2 + 0.01, H.z - H.d / 2 + L.back / 2 - B.hair.over, "body.hair.back", 0.02);
+    for (const sx of [-1, 1]) {
+      block(head, L.side, L.len, H.d * 0.8, hair, sx * (H.w / 2 + L.side / 2 - 0.004), top - L.len / 2 - 0.02, H.z - 0.025, "body.hair.side", 0.014);
+      block(head, L.side, L.tip, H.d * 0.3, hair, sx * (H.w / 2 + L.side / 2 - 0.004), top - L.len - 0.02 + L.tip / 2, H.z + H.d * 0.28, "body.hair.tip", 0.012);
+    }
+    block(head, H.w * 0.56, L.fringe, 0.036, hair, -L.sweep, top - 0.045, front - 0.008, "body.hair.fringe", 0.012);
+    block(head, H.w * 0.3, L.fringe * 0.7, 0.032, hair, H.w * 0.3, top - 0.035, front - 0.01, "body.hair.fringe", 0.01);
+    return;
+  }
+  block(head, H.w + B.hair.over * 2, H.h * 0.62, B.hair.back, hair, 0, H.y + H.h * 0.14, H.z - H.d / 2 + B.hair.back / 2 - B.hair.over, "body.hair.back", 0.02);
+  block(head, H.w * 0.7, B.hair.fringe, 0.04, hair, -0.03, top - 0.05, front - 0.01, "body.hair.fringe", 0.012);
+  for (const sx of [-1, 1]) block(head, 0.03, 0.11, H.d * 0.55, hair, sx * (H.w / 2 + 0.006), H.y + 0.045, H.z - 0.03, "body.hair.side", 0.01);
+  if (style === "ponytail") {
+    const T = HAIR.tail;
+    block(head, T.w, T.tie, T.d, hair, 0, H.y + 0.06, H.z - H.d / 2 - B.hair.over - T.d / 2 + 0.01, "body.hair.tie", 0.01);
+    block(head, T.w * 0.85, T.h, T.d * 0.85, hair, 0, H.y + 0.06 - T.h / 2, H.z - H.d / 2 - B.hair.over - T.d / 2 + 0.01, "body.hair.tail", 0.02);
+  }
+}
+
+export function buildRig(look: Look = lookFor("male")): Rig {
+  const O = look.outfit;
   const mat = (color: string, roughness: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
-  const suit = mat(PALETTE.suit, 0.86);
-  const suitLight = mat(PALETTE.suitLight, 0.82);
-  const suitDeep = mat(PALETTE.suitDeep, 0.88);
-  const suitJoint = mat(PALETTE.suitJoint, 0.8);
-  const accent = mat(PALETTE.accent, 0.6);
-  const skin = mat(PALETTE.skin, 0.62);
-  const skinShade = mat(PALETTE.skinShade, 0.66);
-  const hair = mat(PALETTE.hair, 0.42);
-  const shoe = mat(PALETTE.shoe, 0.34);
-  const sole = mat(PALETTE.sole, 0.6);
-  const eye = mat(PALETTE.eye, 0.25);
-  const white = mat(PALETTE.white, 0.3);
-  const mouth = mat(PALETTE.mouth, 0.55);
+  const suit = mat(O.top.color, 0.86);
+  const suitLight = mat(O.top.light, 0.82);
+  const suitDeep = mat(O.bottom.color, 0.88);
+  const suitJoint = mat(O.top.joint, 0.8);
+  const accent = mat(O.accents.color, 0.6);
+  const skin = mat(O.skin.color, 0.62);
+  const skinShade = mat(O.skin.shade, 0.66);
+  const hair = mat(O.hair.color, 0.62);
+  const shoe = mat(O.shoes.color, 0.34);
+  const sole = mat(O.shoes.sole, 0.6);
+  const eye = mat(O.face.eye, 0.25);
+  const white = mat(O.face.white, 0.3);
+  const mouth = mat(O.face.mouth, 0.55);
   const materials = [suit, suitLight, suitDeep, suitJoint, accent, skin, skinShade, hair, shoe, sole, eye, white, mouth];
 
   const root = new THREE.Group();
-  root.name = "character";
+  root.name = `character.${look.body}`;
   const joints = {} as Record<JointName, THREE.Group>;
   for (const name of JOINTS) {
     const g = new THREE.Group();
@@ -194,12 +222,14 @@ export function buildRig(): Rig {
   }
 
   const j = joints;
-  const B = BLOCK;
+  const B = PROPORTIONS[look.body];
   block(j.hips, B.hips.w, B.hips.h, B.hips.d, suitDeep, 0, B.hips.y, 0, "body.hips");
-  block(j.spine, B.waist.w, B.waist.h, B.waist.d, suit, 0, B.waist.y, 0, "body.waist");
-  block(j.spine, B.waist.w + 0.008, B.belt.h, B.waist.d + 0.008, accent, 0, B.belt.y, 0, "body.belt", 0.008);
+  const inner = O.top.inner ? mat(O.top.inner, 0.8) : null;
+  block(j.spine, B.waist.w, B.waist.h, B.waist.d, O.top.cropped && inner ? inner : suit, 0, B.waist.y, 0, "body.waist");
+  block(j.spine, B.waist.w + 0.008, B.belt.h, B.waist.d + 0.008, O.top.cropped ? suitDeep : accent, 0, B.belt.y, 0, "body.belt", 0.008);
+  if (inner) block(j.chest, HAIR.open.w, B.chest.h * 0.86, 0.01, inner, 0, B.chest.y - B.chest.h * 0.07, B.chest.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
   block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, 0, "body.chest");
-  block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + 0.001, "body.chest.panel", 0.004);
+  if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + 0.001, "body.chest.panel", 0.004);
   block(j.chest, B.collar.w, B.collar.h, B.collar.d, accent, 0, B.collar.y, 0, "body.collar", 0.01);
   block(j.neck, B.neck.w, B.neck.h, B.neck.w, skinShade, 0, B.neck.y, 0, "body.neck", 0.012);
 
@@ -209,13 +239,15 @@ export function buildRig(): Rig {
   block(j.head, H.w, H.h, H.d, skin, 0, H.y, H.z, "body.head", 0.03);
   const front = H.z + H.d / 2;
   block(j.head, H.w + B.hair.over * 2, 0.075, H.d + B.hair.over * 2, hair, 0, H.y + H.h / 2 - 0.02, H.z, "body.hair.cap", 0.025);
-  block(j.head, H.w + B.hair.over * 2, H.h * 0.62, B.hair.back, hair, 0, H.y + H.h * 0.14, H.z - H.d / 2 + B.hair.back / 2 - B.hair.over, "body.hair.back", 0.02);
-  block(j.head, H.w * 0.7, B.hair.fringe, 0.04, hair, -0.03, H.y + H.h / 2 - 0.05, front - 0.01, "body.hair.fringe", 0.012);
+  hairBlocks(j.head, O.hair.style, B, hair, front);
   for (const sx of [-1, 1]) {
-    block(j.head, 0.03, 0.11, H.d * 0.55, hair, sx * (H.w / 2 + 0.006), H.y + 0.045, H.z - 0.03, "body.hair.side", 0.01);
     block(j.head, EYE.w, EYE.h, 0.012, white, sx * EYE.x, H.y + EYE.y, front + 0.002, "body.eye.white", 0.006);
     pupils.push(block(j.head, EYE.pw, EYE.ph, 0.012, eye, sx * EYE.x, H.y + EYE.y, front + 0.006, "body.eye", 0.005));
-    brows.push(block(j.head, 0.05, 0.012, 0.012, hair, sx * EYE.x, H.y + EYE.brow, front + 0.004, "body.brow", 0.004));
+    const soft = O.face.brows === "soft";
+    const brow = block(j.head, soft ? HAIR.brow.w : 0.05, soft ? HAIR.brow.h : 0.012, 0.012, hair, sx * EYE.x, H.y + EYE.brow, front + 0.004, "body.brow", 0.004);
+    if (soft) brow.rotation.z = -sx * HAIR.brow.tilt;
+    brows.push(brow);
+    if (O.face.lashes) block(j.head, HAIR.lash.w, HAIR.lash.h, 0.012, eye, sx * (EYE.x + HAIR.lash.out), H.y + EYE.y + HAIR.lash.up, front + 0.006, "body.lash", 0.003);
     block(j.head, 0.022, 0.05, 0.04, skinShade, sx * (H.w / 2 + 0.008), H.y - 0.005, H.z - 0.01, "body.ear", 0.008);
   }
   block(j.head, 0.026, 0.026, 0.02, skinShade, 0, H.y - 0.025, front + 0.006, "body.nose", 0.008);

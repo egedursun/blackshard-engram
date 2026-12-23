@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { tuckedSeat } from "../anim/sequence";
+import { restingSeat } from "../anim/sequence";
 import type { Pair } from "../house";
 import { toItem, type Item } from "../layout";
 import { toLocal } from "./place";
@@ -39,7 +39,7 @@ export const ITEMS: Record<string, ModelSpec> = {
     extras: (p) => {
       const local = localItem(p);
       const holder = new THREE.Group();
-      placeChair(holder, tuckedSeat(local));
+      placeChair(holder, restingSeat(local));
       const [x, z] = [holder.position.x, holder.position.z];
       const c = Math.cos(p.yaw);
       const s = Math.sin(p.yaw);

@@ -187,7 +187,7 @@ export const ITEM = {
 };
 
 export const TONES = {
-  salon: { stone: "#ece8e1" },
+  salon: { stone: "#ece8e1", fridgeCavity: "#f7fbff" },
   robots: {
     plate: "#e6eaf0",
     pad: "#d9dfe7",
@@ -218,6 +218,8 @@ export const TONES = {
     dots: "#eef2f7",
   },
   bedroom: {
+    wineGlass: "#e8f4fb",
+    wardrobeInner: "#e9edf3",
     linen: "#f4f1ec",
     duvet: "#efe9e1",
     throw: "#b3a3c6",
