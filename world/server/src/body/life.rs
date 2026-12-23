@@ -1222,7 +1222,11 @@ mod tests {
             .filter(|(a, s)| *s == LifeStatus::Done && crate::rules::LIFE_MS.iter().any(|(n, _)| n == a))
             .map(|(a, _)| a)
             .collect();
-        assert_eq!(order, ["drink", "toilet", "shower"], "the needs go lowest first, whatever pastime the engine slips in between");
+        assert_eq!(
+            order,
+            ["drink", "toilet", "shower"],
+            "the needs go lowest first, whatever pastime the engine slips in between"
+        );
     }
 
     #[test]
