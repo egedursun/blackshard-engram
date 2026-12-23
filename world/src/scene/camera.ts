@@ -1,0 +1,150 @@
+import * as THREE from "three";
+import type { Box } from "../house";
+
+export const ISO = new THREE.Vector3(1, 1, 1).normalize();
+export const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
+export const SCREEN_UP = new THREE.Vector3(-1, 2, -1).normalize();
+export const FOLLOW_WIDTH = 14;
+export const MIN_WIDTH = 2.4;
+export const FOLLOW_HEIGHT = 0.8;
+export const FOLLOW_EASE = 5;
+export const WHEEL_RATE = 0.0016;
+export const FIT_PAD = 1.04;
+export const WALL_TOP = 3.0;
+
+export type View = { target: THREE.Vector3; width: number };
+
+export function project(p: THREE.Vector3): [number, number] {
+  return [p.dot(SCREEN_RIGHT), p.dot(SCREEN_UP)];
+}
+
+export function fitBox(box: Box, aspect: number, top = WALL_TOP, pad = FIT_PAD): View {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const x of [box[0], box[2]])
+    for (const z of [box[1], box[3]])
+      for (const y of [0, top]) {
+        const [sx, sy] = project(new THREE.Vector3(x, y, z));
+        x0 = Math.min(x0, sx);
+        x1 = Math.max(x1, sx);
+        y0 = Math.min(y0, sy);
+        y1 = Math.max(y1, sy);
+      }
+  const width = Math.max(x1 - x0, (y1 - y0) * aspect) * pad;
+  const mid = new THREE.Vector3((box[0] + box[2]) / 2, top / 2, (box[1] + box[3]) / 2);
+  const [mx, my] = project(mid);
+  const target = mid
+    .clone()
+    .addScaledVector(SCREEN_RIGHT, (x0 + x1) / 2 - mx)
+    .addScaledVector(SCREEN_UP, (y0 + y1) / 2 - my);
+  return { target: groundTarget(target, FOLLOW_HEIGHT), width };
+}
+
+export function groundTarget(p: THREE.Vector3, height: number): THREE.Vector3 {
+  return p.clone().addScaledVector(ISO, (height - p.y) / ISO.y);
+}
+
+export function screenToGround(dxWorld: number, dyWorld: number): THREE.Vector3 {
+  const o = new THREE.Vector3().addScaledVector(SCREEN_RIGHT, dxWorld).addScaledVector(SCREEN_UP, dyWorld);
+  return o.addScaledVector(ISO, -o.y / ISO.y);
+}
+
+export function clampWidth(width: number, max: number): number {
+  return Math.min(Math.max(width, MIN_WIDTH), max);
+}
+
+export function zoomAt(view: View, ndcX: number, ndcY: number, aspect: number, nextWidth: number): View {
+  const k = nextWidth / view.width;
+  const dx = (ndcX * view.width) / 2;
+  const dy = (ndcY * view.width) / aspect / 2;
+  return { target: view.target.clone().add(screenToGround(dx * (1 - k), dy * (1 - k))), width: nextWidth };
+}
+
+export function blendToHouse(view: View, house: View): THREE.Vector3 {
+  const span = house.width - FOLLOW_WIDTH;
+  const f = span <= 0 ? 1 : Math.min(Math.max((view.width - FOLLOW_WIDTH) / span, 0), 1);
+  const s = f * f * (3 - 2 * f);
+  return view.target.clone().lerp(house.target, s);
+}
+
+export type Controls = {
+  view: View;
+  follow: boolean;
+  dispose(): void;
+};
+
+export function attachControls(canvas: HTMLElement, controls: Controls, limits: { max: () => number; aspect: () => number; clamp: (v: THREE.Vector3) => void }, onFollow: () => void): void {
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinch = 0;
+  let pinchWidth = 0;
+  const size = () => ({ w: canvas.clientWidth || window.innerWidth, h: canvas.clientHeight || window.innerHeight });
+  const down = (e: PointerEvent) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = Math.hypot(a.x - b.x, a.y - b.y);
+      pinchWidth = controls.view.width;
+    }
+  };
+  const move = (e: PointerEvent) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const next = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, next);
+    const { w } = size();
+    const perPixel = controls.view.width / w;
+    if (pointers.size === 1) {
+      const dx = next.x - prev.x;
+      const dy = next.y - prev.y;
+      if (dx === 0 && dy === 0) return;
+      controls.follow = false;
+      controls.view.target.add(screenToGround(-dx * perPixel, dy * perPixel));
+      limits.clamp(controls.view.target);
+    } else if (pointers.size === 2 && pinch > 0) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d > 0) controls.view.width = clampWidth((pinchWidth * pinch) / d, limits.max());
+    }
+  };
+  const up = (e: PointerEvent) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = 0;
+  };
+  const wheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const { w, h } = size();
+    const rect = canvas.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left) / w) * 2 - 1;
+    const ndcY = -(((e.clientY - rect.top) / h) * 2 - 1);
+    const next = clampWidth(controls.view.width * Math.exp(e.deltaY * WHEEL_RATE), limits.max());
+    const zoomed = zoomAt(controls.view, controls.follow ? 0 : ndcX, controls.follow ? 0 : ndcY, limits.aspect(), next);
+    controls.view.width = zoomed.width;
+    if (!controls.follow) {
+      controls.view.target.copy(zoomed.target);
+      limits.clamp(controls.view.target);
+    }
+  };
+  const dbl = () => {
+    controls.follow = true;
+    controls.view.width = FOLLOW_WIDTH;
+    onFollow();
+  };
+  canvas.addEventListener("pointerdown", down);
+  canvas.addEventListener("pointermove", move);
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("wheel", wheel, { passive: false });
+  canvas.addEventListener("dblclick", dbl);
+  canvas.style.touchAction = "none";
+  controls.dispose = () => {
+    canvas.removeEventListener("pointerdown", down);
+    canvas.removeEventListener("pointermove", move);
+    canvas.removeEventListener("pointerup", up);
+    canvas.removeEventListener("pointercancel", up);
+    canvas.removeEventListener("wheel", wheel);
+    canvas.removeEventListener("dblclick", dbl);
+  };
+}

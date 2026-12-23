@@ -2,16 +2,21 @@ import * as THREE from "three";
 import { evaluate } from "./anim/sequence";
 import { applyPose, poseFor } from "./character/pose";
 import { buildRig } from "./character/rig";
+import { house, roomBox, type Box } from "./house";
+import { hint, label } from "./hud";
+import { pieces, placements } from "./items/catalog";
 import { buildTypewriter } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
-import { buildRoom } from "./scene/room";
+import { buildBuilding, corridorBoxes, hullBox } from "./scene/building";
+import { FOLLOW_HEIGHT, FOLLOW_EASE, FOLLOW_WIDTH, attachControls, blendToHouse, fitBox, groundTarget, type Controls } from "./scene/camera";
+import { buildBatches } from "./scene/instancer";
+import { occluders, ownerBounds } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
-import { parseView } from "./view";
-import { label } from "./hud";
+import { parseView, type Focus } from "./view";
 
 declare global {
   interface Window {
-    __world?: { ready: boolean; time: number; phase: string; frames: number };
+    __world?: { ready: boolean; time: number; phase: string; frames: number; frameMs: number; drawCalls: number; triangles: number; ghosts: string[] };
   }
 }
 
@@ -19,17 +24,19 @@ const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
 const stage = buildStage(canvas);
-const roomScene = buildRoom();
-stage.scene.add(roomScene.group);
-const copies = typewriters.map((t) => ({ item: t, view: buildTypewriter(t, t.id === typewriter.id) }));
-for (const c of copies) {
-  stage.scene.add(c.view.group, c.view.chair);
-  if (c.item.id !== typewriter.id) {
-    c.view.update(null);
-    if (opts.view === "side") c.view.group.visible = c.view.chair.visible = false;
-  }
-}
-const active = copies.find((c) => c.item.id === typewriter.id)!.view;
+const building = buildBuilding();
+stage.scene.add(building.group);
+
+const placed = placements();
+const itemPieces = pieces(placed, new Set([typewriter.id]));
+const items = buildBatches(itemPieces);
+stage.scene.add(items.group);
+const bounds = ownerBounds(itemPieces, items.prototype);
+
+const active = buildTypewriter(typewriter, true);
+stage.scene.add(active.group, active.chair);
+if (opts.view === "side") for (const t of typewriters) if (t.id !== typewriter.id) items.setHidden(t.id, true);
+
 const rig = buildRig();
 stage.scene.add(rig.root);
 
@@ -51,38 +58,117 @@ const sideDir = new THREE.Vector3(right.x, 0.12, right.y).normalize();
 const target = new THREE.Vector3();
 const charPos = new THREE.Vector3();
 
+const hull = hullBox();
+const houseView = () => fitBox(hull, stage.aspect());
+const first = evaluate(opts.frozenAt ?? 0, { reducedMotion: opts.reducedMotion });
+const controls: Controls = { view: { target: groundTarget(new THREE.Vector3(first.x, 0, first.y), FOLLOW_HEIGHT), width: FOLLOW_WIDTH }, follow: true, dispose: () => {} };
+attachControls(
+  canvas,
+  controls,
+  {
+    max: () => houseView().width,
+    aspect: () => stage.aspect(),
+    clamp: (v) => {
+      v.x = Math.min(Math.max(v.x, hull[0]), hull[2]);
+      v.z = Math.min(Math.max(v.z, hull[1]), hull[3]);
+    },
+  },
+  () => {},
+);
+
+function focusView(f: Focus): { target: THREE.Vector3; width: number } | null {
+  const aspect = stage.aspect();
+  if (f.kind === "room" && house.rooms[f.id]) return fitBox(roomBox(f.id), aspect, 2.2, 1.06);
+  if (f.kind === "corridor") {
+    const b = corridorBoxes()[Number(f.id) - 1];
+    return b ? fitBox(b, aspect, 2.0, 1.03) : null;
+  }
+  if (f.kind === "item") {
+    const b = bounds.get(f.id) ?? (f.id === typewriter.id ? new THREE.Box3().setFromObject(active.group) : null);
+    if (!b) return null;
+    const box: Box = [b.min.x - 0.15, b.min.z - 0.15, b.max.x + 0.15, b.max.z + 0.15];
+    const v = fitBox(box, aspect, Math.max(b.max.y, 0.4), 1.06);
+    v.target = groundTarget(v.target, Math.min(b.max.y * 0.45, 1.0));
+    v.width = Math.max(v.width, 2.2);
+    return v;
+  }
+  return null;
+}
+const focused = opts.focus ? focusView(opts.focus) : null;
+
 window.addEventListener("resize", () => stage.resize());
 stage.resize();
 
 const startedAt = performance.now();
 let frames = 0;
+let last = performance.now();
+const deltas: number[] = [];
+const ghosts = new Map<string, THREE.Object3D>();
+
+function updateGhosts(x: number, z: number): void {
+  const now = new Set(opts.focus ? [] : occluders(bounds, x, z));
+  for (const [id, g] of ghosts)
+    if (!now.has(id)) {
+      stage.scene.remove(g);
+      items.setHidden(id, false);
+      ghosts.delete(id);
+    }
+  for (const id of now)
+    if (!ghosts.has(id)) {
+      const g = items.ghost(id);
+      stage.scene.add(g);
+      items.setHidden(id, true);
+      ghosts.set(id, g);
+    }
+}
 
 function render(): void {
-  const time = opts.frozenAt ?? (performance.now() - startedAt) / 1000;
+  const nowMs = performance.now();
+  const dt = Math.min((nowMs - last) / 1000, 0.1);
+  if (frames > 0) {
+    deltas.push(nowMs - last);
+    if (deltas.length > 240) deltas.shift();
+  }
+  last = nowMs;
+  const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   const state = evaluate(time, { reducedMotion: opts.reducedMotion });
   rig.root.position.set(state.x, 0, state.y);
   rig.root.rotation.y = state.heading;
   applyPose(rig, poseFor(state));
   rig.setOpacity(state.opacity);
   active.update(state);
-  roomScene.update(opts.reducedMotion ? 0 : time);
+  const animTime = opts.reducedMotion ? 0 : time;
+  building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
+  items.update(animTime);
+  updateGhosts(state.x, state.y);
 
-  if (opts.view === "close") stage.frame(closeTarget, CLOSE_VIEW_HEIGHT);
+  if (focused) stage.frameWidth(focused.target, focused.width);
+  else if (opts.view === "close") stage.frame(closeTarget, CLOSE_VIEW_HEIGHT);
   else if (opts.view === "behind") stage.frame(seatTarget, CLOSE_VIEW_HEIGHT, behindDir, 2.4);
   else if (opts.view === "side") stage.frame(seatTarget, CLOSE_VIEW_HEIGHT, sideDir, 1.15);
-  else if (opts.view === "follow") stage.frame(charPos.set(state.x, 0.85, state.y), CLOSE_VIEW_HEIGHT);
   else if (opts.view === "desk") stage.frame(deskTarget, DESK_VIEW_HEIGHT);
   else if (opts.view === "parked") stage.frame(parkedTarget, CLOSE_VIEW_HEIGHT + 0.4);
-  else if (opts.reducedMotion) stage.frame(roomCenter, ROOM_VIEW_HEIGHT);
-  else {
+  else if (opts.view === "room") {
     charPos.set(state.x, 0.6, state.y);
-    target.copy(roomCenter).lerp(charPos, 0.1);
+    target.copy(roomCenter).lerp(charPos, opts.reducedMotion ? 0 : 0.1);
     stage.frame(target, ROOM_VIEW_HEIGHT);
+  } else if (opts.view === "house") {
+    const v = houseView();
+    stage.frameWidth(v.target, v.width);
+  } else {
+    if (controls.follow) {
+      const goal = groundTarget(charPos.set(state.x, 0, state.y), FOLLOW_HEIGHT);
+      if (opts.frozenAt !== null || frames === 0) controls.view.target.copy(goal);
+      else controls.view.target.lerp(goal, Math.min(1, dt * FOLLOW_EASE));
+    }
+    stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
   }
-  if (hud) hud.textContent = label(state);
+  if (hud) hud.textContent = `${label(state)}\n${hint()}`;
   stage.renderer.render(stage.scene, stage.camera);
   frames++;
-  window.__world = { ready: true, time, phase: state.phase, frames };
+  const frameMs = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : 0;
+  const info = stage.renderer.info.render;
+  window.__world = { ready: true, time, phase: state.phase, frames, frameMs, drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()] };
   if (opts.frozenAt === null) requestAnimationFrame(render);
 }
 

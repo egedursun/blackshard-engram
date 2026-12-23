@@ -13,3 +13,12 @@ export function label(state: SequenceState): string {
   const p = PHASE[state.phase];
   return `${room.name.tr} / ${room.name.en} — ${p.tr} / ${p.en}`;
 }
+
+export const HINT = {
+  tr: "Sürükle: kaydır · Tekerlek: yakınlaştır · Çift tık: takibe dön",
+  en: "Drag: pan · Wheel: zoom · Double-click: follow",
+};
+
+export function hint(): string {
+  return `${HINT.tr}\n${HINT.en}`;
+}
