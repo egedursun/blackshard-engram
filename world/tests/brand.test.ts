@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { ACCENT, BRAND, BRAND_MIX, CUES, DERIVED, GEM, ITEM, MARK, NEUTRAL, ROOM_ACCENT, STRUCTURE, brandValue, mixHex } from "../src/scene/theme";
+import { ACCENT, BRAND, RENDER, BRAND_MIX, CUES, DERIVED, GEM, ITEM, MARK, NEUTRAL, ROOM_ACCENT, STRUCTURE, brandValue, mixHex } from "../src/scene/theme";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tokens = new Set<string>([...Object.values(BRAND), ...Object.values(GEM), NEUTRAL.white]);
@@ -55,6 +55,7 @@ describe("BlackShard brand palette", () => {
     for (const k of STRUCTURE_GLOWS) check(`STRUCTURE.${k}`, STRUCTURE[k]);
     for (const k of ITEM_ACCENTS) check(`ITEM.${k}`, ITEM[k]);
     MARK.facets.forEach((f, i) => check(`MARK.${i}`, f.color));
+    RENDER.backdrop.forEach((c, i) => check(`RENDER.backdrop.${i}`, c));
     expect(stray).toEqual([]);
   });
 

@@ -63,6 +63,8 @@ export const BRAND_MIX = {
   screenGlow: ["night", "cyan", 0.22],
   screenLine: ["cyan", "ice", 0.3],
   red: ["destructive", "pink", 0.15],
+  backdropHigh: ["card", "indigo", 0.15],
+  backdropLow: ["background", "night", 0.1],
 } as const satisfies Record<string, readonly [BrandToken, BrandToken, number]>;
 
 export const DERIVED = Object.fromEntries(Object.entries(BRAND_MIX).map(([k, [a, b, t]]) => [k, mixHex(brandValue(a), brandValue(b), t)])) as Record<keyof typeof BRAND_MIX, string>;
@@ -198,7 +200,7 @@ export const RIM_OFFSET: [number, number, number] = [-20, 16, -18];
 export const RENDER = {
   toneMapping: THREE.NeutralToneMapping as THREE.ToneMapping,
   exposure: 1.0,
-  backdrop: ["#2b3547", "#141a25"] as [string, string],
+  backdrop: [DERIVED.backdropHigh, DERIVED.backdropLow] as [string, string],
 };
 
 export type Quality = "low" | "medium" | "high";

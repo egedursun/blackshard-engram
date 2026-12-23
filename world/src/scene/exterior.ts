@@ -364,7 +364,7 @@ export function buildExterior(reducedMotion: boolean): Exterior {
 
   const padS = 1.2;
   const padC: [number, number] = right.at(16.4, 0.25 + padS / 2);
-  kit.geo("landing pad", "right", padMat, slab(padS, padS, 0.12, 0.04).translate(padC[0], top, padC[1]));
+  kit.geo("landing pad", "right", padMat, slab(padS, padS, 0.04, 0.04).translate(padC[0], top, padC[1]));
   const ring = new THREE.Shape();
   ring.absarc(0, 0, padS * 0.4, 0, Math.PI * 2, false);
   const hole = new THREE.Path();
