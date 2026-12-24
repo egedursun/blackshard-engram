@@ -119,7 +119,7 @@ export class Actor {
         unstarted(e.start);
         const prev = segs[segs.length - 1].seg;
         const t1 = e.start + Math.max(e.duration, 1e-3);
-        let t0 = Math.min(e.start + Math.max(0, e.hold ?? 0), t1 - MIN_WALK);
+        let t0 = (e.hold ?? 0) > 0 ? Math.max(e.start, Math.min(e.start + (e.hold ?? 0), t1 - MIN_WALK)) : e.start;
         if (prev.kind === "play") {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
           const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
