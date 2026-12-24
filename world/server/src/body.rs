@@ -342,6 +342,9 @@ impl Stage {
     }
 
     fn play(&mut self, aid: &str, id: &str, call: Option<(&str, &str)>, copy: Option<usize>, now: i64, out: &mut Out) {
+        if self.waking(aid, now) {
+            self.cut(aid, now, out);
+        }
         let timing = anims::timing(id);
         let tool = anims::get(id).is_some_and(|a| a.group == "tool");
         let first = self.scaled(timing.first_ms);
@@ -351,7 +354,15 @@ impl Stage {
             .actors
             .get(aid)
             .and_then(|a| a.playing.as_ref())
-            .map_or(0, |p| self.scaled(anims::timing(&p.id).exit_ms));
+            .filter(|p| p.id != IDLE && !(p.id == crate::life::CRYO_IN && id == crate::life::CRYO_OUT))
+            .map_or(0, |p| {
+                let exit = self.scaled(anims::timing(&p.id).exit_ms);
+                if p.told {
+                    (p.first_end + exit - now).max(0)
+                } else {
+                    exit
+                }
+            });
         let Some(actor) = self.actors.get_mut(aid) else { return };
         if tool {
             actor.group = copy.map(|c| (id.to_string(), c));
@@ -437,8 +448,17 @@ impl Stage {
         self.scaled((length(path) * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
     }
 
+    pub(crate) fn waking(&self, aid: &str, now: i64) -> bool {
+        self.actors
+            .get(aid)
+            .and_then(|a| a.playing.as_ref())
+            .is_some_and(|p| p.id == crate::life::CRYO_OUT && p.told && now < p.first_end)
+    }
+
     fn exit_hold(&self, a: &Actor, now: i64) -> i64 {
         match &a.playing {
+            Some(p) if p.id == crate::life::CRYO_OUT && p.told => (p.first_end + self.scaled(anims::timing(&p.id).exit_ms) - now).max(0),
+            Some(p) if anims::general(&p.id) && p.id != IDLE && a.stopped_until > now => a.stopped_until - now,
             Some(p) if anims::general(&p.id) && p.id != IDLE => self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64)),
             Some(p) if p.id != IDLE => 0,
             _ => (a.stopped_until - now).max(0),
@@ -454,10 +474,11 @@ impl Stage {
         }
         p.told = true;
         let cut = anims::timing(&p.id).exit_ms > self.rules.exit_cut_ms as i64;
+        let at = now.max(p.first_end);
         out.events.push(ServerEvent::AnimationStop(AnimationStop {
             actor: aid.to_string(),
             animation: p.id.clone(),
-            at: p.first_end,
+            at,
             cut,
         }));
     }
@@ -474,6 +495,10 @@ impl Stage {
         };
         let Some(a) = self.actors.get(aid) else { return now };
         let now = now.max(a.leave_at);
+        if moving > 0 && self.waking(aid, now) {
+            self.cut(aid, now, out);
+        }
+        let Some(a) = self.actors.get(aid) else { return now };
         let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
         if moving > 0 {
             self.tell_turn_end(aid, now, out);
@@ -792,6 +817,13 @@ impl Stage {
                         continue;
                     }
                     if hold && now < self.ready_at(aid, held.is_none()) {
+                        let turn = self.ready_at(aid, false);
+                        if held.is_none() && turn != i64::MAX {
+                            if now < turn {
+                                return Next::Sleep(turn, wake);
+                            }
+                            self.tell_turn_end(aid, now, out);
+                        }
                         return self.sleep_or_wait(aid, held.is_none(), wake);
                     }
                     if let Some(c) = held {
