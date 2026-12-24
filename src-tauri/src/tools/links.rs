@@ -521,6 +521,13 @@ impl Hub {
         }
     }
 
+    pub(super) fn hook_linked(&self, entry: &ServerEntry) -> bool {
+        if !entry.hook || !entry.enabled || entry.builtin() || self.remote(&entry.id).is_none() {
+            return false;
+        }
+        matches!(self.readiness(&entry.id), Readiness::Linked(link) if link.alive() && link.protocol() == Some(super::hook::PROTOCOL))
+    }
+
     pub(super) fn clear_links(&self, profile: Option<&str>) -> Vec<(String, Arc<Remote>)> {
         let mut book = self.book();
         let ids: Vec<String> = book.map().keys().cloned().collect();

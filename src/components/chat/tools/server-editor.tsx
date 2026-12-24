@@ -164,6 +164,22 @@ export function ServerEditor({ initial, tools, onClose, onSaved }: { initial: Dr
     setError(null);
     try {
       const outcome = parseConfig(json);
+      if (initial.id) {
+        const only = outcome.items.length === 1 ? outcome.items[0].draft : null;
+        if (!only) {
+          setParsed(null);
+          setError(L.jsonEditOne);
+        } else if (only.kind !== initial.kind) {
+          setParsed(null);
+          setError(L.jsonEditKind);
+        } else {
+          setDraft({ ...only, id: initial.id });
+          setResult(null);
+          setMode("form");
+          setParsed(null);
+        }
+        return;
+      }
       if (outcome.items.length === 1 && outcome.skipped.length === 0) {
         setDraft({ ...outcome.items[0].draft, id: initial.id });
         setResult(null);
@@ -187,21 +203,19 @@ export function ServerEditor({ initial, tools, onClose, onSaved }: { initial: Dr
           <p className="text-[12px] text-muted-foreground">{L.editorHint}</p>
         </div>
       </div>
-      {!initial.id && (
-        <Segmented
-          value={mode}
-          onChange={(next) => {
-            setMode(next);
-            setError(null);
-          }}
-          label={L.mode}
-          options={[
-            { value: "form", label: L.modeForm },
-            { value: "json", label: L.modeJson },
-          ]}
-          fill
-        />
-      )}
+      <Segmented
+        value={mode}
+        onChange={(next) => {
+          setMode(next);
+          setError(null);
+        }}
+        label={L.mode}
+        options={[
+          { value: "form", label: L.modeForm },
+          { value: "json", label: L.modeJson },
+        ]}
+        fill
+      />
 
       {mode === "json" ? (
         <div className="space-y-2.5">
@@ -335,7 +349,7 @@ export function ServerEditor({ initial, tools, onClose, onSaved }: { initial: Dr
       <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3.5">
         {mode === "json" ? (
           <>
-            <p className="min-w-0 text-[11.5px] text-muted-foreground">{L.jsonFooter}</p>
+            <p className="min-w-0 text-[11.5px] text-muted-foreground">{initial.id ? L.jsonEditFooter : L.jsonFooter}</p>
             {parsed ? (
               <Button type="button" size="sm" onClick={() => void importAll(parsed.items)} disabled={busy !== null || parsed.items.length === 0} className="shrink-0">
                 {busy === "save" ? <Loader2 className="animate-spin" /> : <Check />} {L.addAll}

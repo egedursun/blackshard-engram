@@ -5,9 +5,9 @@ import { modKey, shiftKey } from "./keys";
 import { keysOf, type ShortcutId } from "./shortcuts";
 import type { Key } from "./strings";
 
-type Line = { label: Key; keys: string[][] };
+export type Line = { label: Key; keys: string[][] };
 
-function groups(): { title: Key; lines: Line[] }[] {
+export function shortcutGroups(): { title: Key; lines: Line[] }[] {
   const k = (id: ShortcutId) => [keysOf(id)];
   return [
     {
@@ -53,7 +53,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
             <DialogDescription className="mt-1">{tr("shortcutsBody")}</DialogDescription>
           </div>
           <div className="grid min-h-0 gap-6 overflow-y-auto px-6 py-5 scrollbar-thin sm:grid-cols-2">
-            {groups().map((g) => (
+            {shortcutGroups().map((g) => (
               <section key={g.title} className={g.title === "scGroupChat" ? "sm:row-span-2" : undefined}>
                 <h3 className="mb-2 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{tr(g.title)}</h3>
                 <dl className="space-y-1.5">

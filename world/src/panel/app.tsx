@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { LangContext } from "../ui/i18n";
-import { Delayed, ListSkeleton } from "../ui/skeleton";
+import { BrandLoader } from "../ui/brand-loader";
+import { panelReady } from "../boot";
 import { Toaster } from "../ui/toast";
 import { cn } from "../ui/utils";
 import type { PanelController } from "./controller";
@@ -13,17 +14,20 @@ import { Login, NoConnections } from "./login";
 import { Offline } from "./offline";
 import { useSounds } from "./sound";
 import { ShortcutSheet } from "./help";
-import { HELP_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcuts";
+import { HELP_EVENT, INFO_EVENT, SHOW_LIST_EVENT, useShortcuts } from "./shortcuts";
+import type { InfoTab } from "./info-copy";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
 
-export const DOCK_QUERY = "(min-width: 1800px)";
+export const DOCK_QUERY = "(min-width: 2560px)";
 
 const loadSettings = () => import("./settings");
 const loadActivity = () => import("./activity");
+const loadInfo = () => import("./info");
 const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
 const ActivityWindow = lazy(() => loadActivity().then((m) => ({ default: m.ActivityWindow })));
+const InfoWindow = lazy(() => loadInfo().then((m) => ({ default: m.InfoWindow })));
 
 function Later() {
   const c = useController();
@@ -109,24 +113,51 @@ function Chat() {
   );
 }
 
+function Booting() {
+  const tr = useTr();
+  return (
+    <div data-booting className="grid flex-1 place-items-center px-6 pb-16">
+      <BrandLoader label={tr("booting")} />
+    </div>
+  );
+}
+
 function Body() {
+  const c = useController();
   const phase = usePanel((p) => p.state.phase);
   const connections = usePanel((p) => p.ui.connections);
   const local = usePanel((p) => p.ui.local);
-  if (phase === "checking")
-    return (
-      <div className="flex-1 px-4 pt-6">
-        <Delayed ms={250}>
-          <ListSkeleton rows={5} lines={2} />
-        </Delayed>
-      </div>
-    );
+  const joining = usePanel((p) => p.state.phase === "open" && p.state.world === null && p.state.socket !== "closed");
+  const waiting = phase === "checking" || (phase === "login" && connections.length === 0 && local === null);
+  useEffect(() => {
+    if (!waiting && !joining) panelReady(c.doc.defaultView);
+  }, [waiting, joining, c]);
+  if (waiting) return <Booting />;
   if (phase === "missing") return <Offline />;
   if (phase === "login") {
-    if (connections.length === 0) return local ? <FirstRun /> : local === false ? <NoConnections /> : null;
+    if (connections.length === 0) return local ? <FirstRun /> : <NoConnections />;
     return <Login />;
   }
   return <Chat />;
+}
+
+function Info() {
+  const c = useController();
+  const [state, setState] = useState<{ open: boolean; tab: InfoTab; seen: boolean }>({ open: false, tab: "intro", seen: false });
+  useEffect(() => {
+    const show = (e: Event) => {
+      const tab = (e as CustomEvent<InfoTab | undefined>).detail;
+      setState((s) => ({ open: true, tab: tab ?? s.tab, seen: true }));
+    };
+    c.doc.addEventListener(INFO_EVENT, show);
+    return () => c.doc.removeEventListener(INFO_EVENT, show);
+  }, [c]);
+  if (!state.seen) return null;
+  return (
+    <Suspense fallback={null}>
+      <InfoWindow open={state.open} onOpenChange={(open) => setState((s) => ({ ...s, open }))} tab={state.tab} onTab={(tab) => setState((s) => ({ ...s, tab }))} />
+    </Suspense>
+  );
 }
 
 function Lang({ children }: { children: ReactNode }) {
@@ -153,6 +184,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
         <Later />
         <StatusLayer />
         <ShortcutSheet open={help} onOpenChange={setHelp} />
+        <Info />
       </Lang>
       </PresenceContext.Provider>
     </ControllerContext.Provider>

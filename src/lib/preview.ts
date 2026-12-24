@@ -1555,7 +1555,7 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, enabled: Boolean(args?.enabled), state: args?.enabled ? (t.builtin ? "ready" : t.tools.length ? "ready" : t.state) : "idle" } : t));
       return toolServers;
     case "tools_set_hook":
-      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, hook: Boolean(args?.on) } : t));
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, hook: Boolean(args?.on), hookLinked: Boolean(args?.on) } : t));
       return toolServers;
     case "tools_set_in_specters":
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, inSpecters: Boolean(args?.on) } : t));

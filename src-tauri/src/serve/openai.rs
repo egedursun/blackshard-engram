@@ -589,8 +589,12 @@ pub fn usage_chunk(id: &str, created: i64, usage: Value) -> Value {
     json!({ "id": id, "object": "chat.completion.chunk", "created": created, "model": MODEL_ID, "choices": [], "usage": usage })
 }
 
-pub fn models(created: i64) -> Value {
-    json!({ "object": "list", "data": [{ "id": MODEL_ID, "object": "model", "created": created, "owned_by": "blackshard" }] })
+pub fn models(created: i64, blocker: Option<super::Blocker>) -> Value {
+    let mut list = json!({ "object": "list", "data": [{ "id": MODEL_ID, "object": "model", "created": created, "owned_by": "blackshard" }] });
+    if let Some(blocker) = blocker {
+        list["blocker"] = json!(blocker);
+    }
+    list
 }
 
 #[derive(Default)]
