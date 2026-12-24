@@ -1,4 +1,7 @@
 pub mod collective;
+mod controls;
+#[cfg(test)]
+mod controls_tests;
 mod files;
 pub mod feed;
 pub mod functions;
@@ -593,6 +596,23 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     if let Some(effort) = &options.effort {
         settings.effort = effort.clone();
     }
+    if options.overrides != openai::Overrides::default() {
+        settings = options.overrides.apply(settings).validate().map_err(|e| match e {
+            AppError::Validation(message) => RequestError::invalid("invalid_parameter", message),
+            other => unavailable(other.to_string()),
+        })?;
+    }
+    let specter = match options.overrides.specter.as_deref().filter(|s| !s.is_empty()) {
+        Some(_) => {
+            let conn = data.conn().map_err(|e| unavailable(e.to_string()))?;
+            let chosen = crate::specters::chat_choice(&conn, &settings).map_err(|e| match e {
+                AppError::Validation(message) => RequestError::invalid("invalid_parameter", message),
+                other => unavailable(other.to_string()),
+            })?;
+            Some(chosen.ok_or_else(|| RequestError::invalid("invalid_parameter", crate::t!("core.serve.specter_unknown")))?.id)
+        }
+        None => None,
+    };
     let persona = crate::commands::common::persona_of(&state, &data.profile_id).map_err(|e| unavailable(e.to_string()))?;
     let scope = data.conn().and_then(|c| store::key_scope(&c, key)).map_err(|e| unavailable(e.to_string()))?;
     let (speaker, mut keep) = match parsed.user.clone() {
@@ -606,6 +626,7 @@ async fn prepare<R: tauri::Runtime>(ctx: &Ctx<R>, data: Arc<crate::user_data::Us
     };
     let work = data.conn().and_then(|c| store::work_session(&c, key, speaker.get().as_deref(), now_ms())).map_err(|e| unavailable(e.to_string()))?;
     speaker.set_work(Some(work));
+    speaker.set_specters(specter.map(|id| vec![id]));
     speaker.set_asks(options.questions && !options.tools_off);
     crate::alerts::emit_for(&ctx.app, &data.profile_id, crate::chat::SESSIONS_EVENT, ());
     let functions = (!options.tools_off && !options.functions.is_empty()).then(|| functions::Functions::new(options.functions.clone(), options.parallel, token.clone()));
@@ -1349,6 +1370,40 @@ S(('127.0.0.1', port), H).serve_forever()
             assert!(answer.status() == 503 || answer.status() == 502, "{}", answer.status());
             let body: serde_json::Value = answer.json().await.unwrap();
             assert!(body["error"]["message"].is_string());
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
+        async fn a_request_can_change_chat_settings_for_itself_and_the_saved_settings_never_move() {
+            let p = testkit::profile("serve-overrides");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let saved = {
+                let mut settings = crate::chat::load_settings(&p.data).unwrap();
+                settings.provider = Provider::Api;
+                settings.api_model = "test/model".into();
+                crate::chat::save_settings(&p.data, settings).unwrap()
+            };
+            let data = Arc::clone(&p.data);
+            let server = serve(p, Config { enabled: true, ..Config::default() }).await;
+            let ask = |extra: serde_json::Value| server.http.post(format!("{}/v1/chat/completions", server.base)).bearer_auth(&secret).json(&json!({ "model": openai::MODEL_ID, "messages": [{ "role": "user", "content": "Merhaba" }], "blackshard": extra })).send();
+            for (extra, why) in [
+                (json!({ "max_turns": 0 }), "turns start at one"),
+                (json!({ "max_turns": 101 }), "turns end at a hundred"),
+                (json!({ "query_count": 11 }), "searches end at ten"),
+                (json!({ "retrieval_size": 2 }), "results start at three"),
+                (json!({ "context_tokens": 1000 }), "the context has a floor"),
+                (json!({ "specter": "../kitap" }), "a Specter id is plain"),
+                (json!({ "specter": "yok-boyle-biri" }), "an unknown Specter is named"),
+                (json!({ "summary_every": 3 }), "a setting a request can't change is refused"),
+            ] {
+                let answer = ask(extra).await.unwrap();
+                assert_eq!(answer.status(), 400, "{why}");
+                let body: serde_json::Value = answer.json().await.unwrap();
+                assert!(body["error"]["code"] == "invalid_parameter" || body["error"]["code"] == "unsupported_parameter", "{why}: {body}");
+                assert!(body["error"]["message"].as_str().is_some_and(|m| !m.is_empty()));
+            }
+            let answer = ask(json!({ "max_turns": 3, "query_count": 2, "retrieval_size": 4, "association": false, "association_size": 1, "context_tokens": 300_000, "specter": "" })).await.unwrap();
+            assert_ne!(answer.status(), 400, "valid settings pass and the request goes on to the model");
+            assert_eq!(crate::chat::load_settings(&data).unwrap(), saved, "the saved chat settings stay exactly as they were");
         }
 
         #[cfg(unix)]

@@ -15,11 +15,13 @@ import { ArtifactCard } from "@/components/chat/artifacts/artifact-card";
 import { AgentRunCard } from "@/components/chat/agent-run";
 import { InspectFrame } from "@/components/chat/collective/inspect-frame";
 import { ContactFrame } from "@/components/chat/collective/contact-frame";
+import { RoomFrame } from "@/components/chat/collective/room-frame";
 import { SearchFrame } from "@/components/chat/collective/search-frame";
 import { AcceptedMarker, DeliveredStamp, DeliveryChip, OfferSlot, OfferStateNote, ReplyOffer, messageAnchor } from "@/components/chat/collective/offers";
 import { DrawingCard } from "@/components/chat/drawing-card";
 import { SongCard } from "@/components/chat/song-card";
 import { PeerMessage, ReceivedFiles } from "./talk/talk-parts";
+import { RoomHeard, RoomTo, RoomRefused } from "./room/room-parts";
 import { AttachmentCard, ChatAudio, ChatImage, ChatVideo } from "@/components/chat/chat-media";
 import { AskedCard } from "@/components/chat/question-bar";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -85,10 +87,20 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
     const ids = origin.kind === "collective" ? origin.specters : (origin.specters ?? []);
     const offer = origin.kind === "collective_reply" ? origin.offer?.offer_id : undefined;
     const delivers = origin.kind === "collective_reply" ? origin.delivers : undefined;
-    return (
-      <PeerMessage message={message} peer={peer} name={origin.name} person={people?.get(peer)} specters={ids.map((id) => specterName?.(id) ?? null).filter((n): n is string => Boolean(n))} badge={delivers ? <DeliveryChip /> : undefined}>
+    const room = origin.kind === "collective" ? origin.room : undefined;
+    const heardFiles = new Set((room?.said ?? []).flatMap((l) => l.files.map((f) => f.id)));
+    const own = room ? { ...message, content: { ...message.content, attachments: (message.content.attachments ?? []).filter((a) => !heardFiles.has(a.id)) } } : message;
+    const peerMessage = (
+      <PeerMessage message={own} peer={peer} name={origin.name} person={people?.get(peer)} specters={ids.map((id) => specterName?.(id) ?? null).filter((n): n is string => Boolean(n))} badge={delivers ? <DeliveryChip /> : room ? <RoomTo room={room} /> : undefined}>
         {offer && <ReplyOffer id={offer} />}
       </PeerMessage>
+    );
+    if (!room || room.said.length === 0) return peerMessage;
+    return (
+      <>
+        <RoomHeard room={room} attachments={message.content.attachments ?? []} at={message.createdAt} />
+        {peerMessage}
+      </>
     );
   }
   if (origin?.kind === "collective_dropped") {
@@ -145,11 +157,13 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
           )}
         </div>
       )}
+      {message.content.room && <RoomTo to={message.content.room.to} />}
       {text && (
         <div className="max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-brand-violet/[0.2] to-brand-violet/[0.1] px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
           {text}
         </div>
       )}
+      {message.content.room?.refused && message.content.room.refused.length > 0 && <RoomRefused refused={message.content.room.refused} />}
       <div className="flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <span className="text-[11px] text-muted-foreground tabular-nums">{clock(message.createdAt)}</span>
         {text && <CopyButton text={text} />}
@@ -375,6 +389,8 @@ export const AssistantMessage = memo(function AssistantMessage({
                   <InspectFrame key={b.id} block={b} />
                 ) : b.type === "tool" && b.name === "engram_contact" && b.status !== "error" ? (
                   <ContactFrame key={b.id} block={b} sessionId={message.sessionId} />
+                ) : b.type === "tool" && (b.name === "engram_room_open" || b.name === "engram_room_ask") && b.status !== "error" ? (
+                  <RoomFrame key={b.id} block={b} sessionId={message.sessionId} />
                 ) : b.type === "tool" && b.name === "engram_offer_make" && b.status === "done" && offerIdOf(b) ? (
                   <OfferSlot key={b.id} id={offerIdOf(b) as string} />
                 ) : b.type === "tool" && b.name === "engram_offer_deliver" && b.status === "done" && offerIdOf(b) ? (

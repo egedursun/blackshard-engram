@@ -335,7 +335,14 @@ pub fn origin_note(origin: &Value) -> String {
                 Some(p) => crate::t!("ai.chat.collective_standing", score = crate::collective::format_score(p.score), raters = p.raters, months = collective_protocol::ratings::WINDOW_MONTHS),
                 None => crate::t!("ai.chat.collective_standing_new"),
             };
-            let from = format!("{} {standing}", crate::t!("ai.chat.collective_from", name = name));
+            let mut from = format!("{} {standing}", crate::t!("ai.chat.collective_from", name = name));
+            if let Some(room) = origin.get("room").filter(|r| r.is_object()) {
+                from = format!("{from}\n{}", room_facts(room, name));
+                let said = room_said(room, name);
+                if !said.is_empty() {
+                    from = format!("{from}\n{said}");
+                }
+            }
             return match origin.get("offer").filter(|o| o.is_object()) {
                 Some(offer) => {
                     let deadline = offer.get("deadline_at").and_then(Value::as_i64).map(iso_time).unwrap_or_default();
@@ -347,7 +354,10 @@ pub fn origin_note(origin: &Value) -> String {
         }
         Some("collective_reply") => {
             let conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("");
-            let mut note = crate::t!("ai.chat.collective_reply", name = name, conversation = conversation);
+            let mut note = match origin.get("room").and_then(Value::as_str) {
+                Some(room) => crate::t!("ai.chat.collective_room_reply", name = name, room = room, conversation = conversation),
+                None => crate::t!("ai.chat.collective_reply", name = name, conversation = conversation),
+            };
             if let Some(offer) = origin.get("offer").filter(|o| o.is_object()) {
                 note.push('\n');
                 note.push_str(&crate::t!("ai.chat.collective_offer", name = name, offer = offer.to_string()));
@@ -359,7 +369,13 @@ pub fn origin_note(origin: &Value) -> String {
             return note;
         }
         Some("collective_offer") => return format!("({})", crate::t!("ai.chat.collective_offer_note", name = name, offer = origin.get("offer").and_then(Value::as_str).unwrap_or(""), conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or(""))),
-        Some("collective_dropped") => return crate::t!("ai.chat.collective_dropped_note", name = name, conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("")),
+        Some("collective_dropped") => {
+            let conversation = origin.get("conversation").and_then(Value::as_str).unwrap_or("");
+            return match origin.get("room").and_then(Value::as_str) {
+                Some(room) => crate::t!("ai.chat.collective_room_dropped_note", name = name, room = room, conversation = conversation),
+                None => crate::t!("ai.chat.collective_dropped_note", name = name, conversation = conversation),
+            };
+        }
         _ => {}
     }
     let event = origin.get("event").and_then(Value::as_str).map(str::trim).filter(|e| !e.is_empty());
@@ -367,6 +383,63 @@ pub fn origin_note(origin: &Value) -> String {
         Some(event) => crate::t!("ai.chat.trigger_event", name = name, event = event),
         None => crate::t!("ai.chat.trigger", name = name),
     }
+}
+
+fn strings(value: Option<&Value>) -> Vec<String> {
+    value.and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default()
+}
+
+fn room_name(room: &Value, id: &str, caller: &str) -> String {
+    if room.get("me").and_then(Value::as_str) == Some(id) {
+        return crate::t!("ai.chat.collective_room_you");
+    }
+    room.get("people").and_then(Value::as_array).into_iter().flatten().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).and_then(|p| p.get("name").and_then(Value::as_str)).map(str::to_string).unwrap_or_else(|| if id.is_empty() { caller.to_string() } else { id.chars().take(12).collect() })
+}
+
+pub fn room_facts(room: &Value, caller: &str) -> String {
+    let me = room.get("me").and_then(Value::as_str).unwrap_or("");
+    let others: Vec<String> = room
+        .get("people")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|p| p.get("id").and_then(Value::as_str) != Some(me))
+        .map(|p| {
+            let name = p.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+            let specters = strings(p.get("specters"));
+            if specters.is_empty() { name } else { crate::t!("ai.chat.collective_room_person", name = name, specters = specters.join(", ")) }
+        })
+        .collect();
+    let people = if others.is_empty() { crate::t!("ai.chat.collective_room_alone", caller = caller) } else { crate::t!("ai.chat.collective_room", caller = caller, people = others.join("; ")) };
+    let to: Vec<String> = strings(room.get("to")).iter().map(|id| room_name(room, id, caller)).collect();
+    if to.is_empty() {
+        return people;
+    }
+    format!("{people}\n{}", crate::t!("ai.chat.collective_room_to", caller = caller, to = to.join(", ")))
+}
+
+pub fn room_said(room: &Value, caller: &str) -> String {
+    let lines: Vec<String> = room
+        .get("said")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|line| {
+            let name = line.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).map(str::to_string).unwrap_or_else(|| room_name(room, line.get("from").and_then(Value::as_str).unwrap_or(""), caller));
+            let text = line.get("text").and_then(Value::as_str).unwrap_or("").trim().to_string();
+            let to: Vec<String> = strings(line.get("to")).iter().map(|id| room_name(room, id, caller)).collect();
+            let mut said = if to.is_empty() { crate::t!("ai.chat.collective_room_line", name = name, text = text) } else { crate::t!("ai.chat.collective_room_line_to", name = name, to = to.join(", "), text = text) };
+            let files: Vec<String> = line.get("files").and_then(Value::as_array).into_iter().flatten().filter_map(|f| Some(format!("{} [document_id: {}]", f.get("name")?.as_str()?, f.get("id")?.as_str()?))).collect();
+            if !files.is_empty() {
+                said = format!("{said} {}", crate::t!("ai.chat.collective_room_files", files = files.join(", ")));
+            }
+            said
+        })
+        .collect();
+    if lines.is_empty() {
+        return String::new();
+    }
+    format!("{}\n{}", crate::t!("ai.chat.collective_room_said"), lines.join("\n"))
 }
 
 pub fn artifact_refs(content: &Value) -> Vec<(String, String)> {
@@ -395,6 +468,13 @@ pub fn is_silent(content: &Value) -> bool {
 pub(crate) fn message_text(message: &store::Message) -> String {
     if message.role == "user" {
         let mut text = message.content.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+        if let Some(room) = message.content.pointer("/origin/room").filter(|r| r.is_object()) {
+            let caller = message.content.pointer("/origin/name").and_then(Value::as_str).unwrap_or("");
+            let said = room_said(room, caller);
+            if !said.is_empty() {
+                text = format!("{said}\n\n{text}");
+            }
+        }
         if let (Some(id), Some(title)) = (message.content.pointer("/artifact/id").and_then(Value::as_str), message.content.pointer("/artifact/title").and_then(Value::as_str)) {
             text = crate::t!("ai.chat.artifact_about", title = title, id = id, text = text);
         }

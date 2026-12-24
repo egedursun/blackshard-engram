@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { buildModel, decorPlacements, placed } from "../../items/catalog";
-import { ARM_OPEN, BAY_PLATE, BAY_STAND_Z, LEVER_LEN, LEVER_TILT } from "../../items/robots";
+import { ARM_OPEN, BAY_PLATE, BAY_SHAFT_R, BAY_STAND_Z, LEVER_LEN, LEVER_TILT } from "../../items/robots";
 import type { Placement } from "../../items/spec";
 import { fxMat, halo, setHalo } from "../../fx/glow";
 import { forwardOf } from "../../layout";
@@ -22,8 +22,9 @@ export const DOCK = {
   liftUp: { loop: 4.6, exit: 1.6, down: [0.3, 1.1] as const, rise: [1.5, 3.1] as const, eyes: [3.1, 3.5] as const, shake: [3.5, 4.0] as const, step: [4.0, 4.5] as const, step0: 0.25 },
   liftDown: { loop: 3.6, exit: 1.6, arms: [0, 0.5] as const, step: [0.4, 1.2] as const, bow: [1.2, 1.6] as const, sink: [1.6, 3.0] as const, back: [3.0, 3.6] as const },
   depth: 2.4,
-  shaft: 0.46,
+  shaft: BAY_SHAFT_R,
   beam: 2.2,
+  ring: 0.92,
   charge: BRAND.success,
   blue: BRAND.cyan,
   shake: 0.06,
@@ -240,7 +241,7 @@ export function bayState(st: Pick<FxState, "move" | "phase" | "t" | "cycle">): {
   return { arms, pad, charge, shaft: clamp01(-pad / 0.08) };
 }
 
-function chargerFor(p: Placement): Placement | null {
+export function chargerFor(p: Placement): Placement | null {
   const cx = (p.box[0] + p.box[2]) / 2;
   const cy = (p.box[1] + p.box[3]) / 2;
   let best: Placement | null = null;
@@ -309,13 +310,13 @@ function bayFx(live: Live) {
   glow.scale.set(DOCK.shaft * 2.6, DOCK.shaft * 2.6, 1);
   glow.position.set(0, BAY_PLATE + 0.006, BAY_STAND_Z);
   live.overlay.add(glow);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(DOCK.shaft * 0.92, DOCK.shaft * 0.92, DOCK.beam, 32, 1, true), fxMat(DOCK.blue, 1.4, 0.34));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(DOCK.shaft * DOCK.ring, DOCK.shaft * DOCK.ring, DOCK.beam, 32, 1, true), fxMat(DOCK.blue, 1.4, 0.34));
   beam.name = "fx.beam";
   beam.position.set(0, DOCK.beam / 2, BAY_STAND_Z);
   (beam.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   live.overlay.add(beam);
   const rims = [0, 1].map(() => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(DOCK.shaft * 0.92, 0.012, 8, 48), fxMat(DOCK.blue, 2.4));
+    const m = new THREE.Mesh(new THREE.TorusGeometry(DOCK.shaft * DOCK.ring, 0.012, 8, 48), fxMat(DOCK.blue, 2.4));
     m.rotation.x = Math.PI / 2;
     m.name = "fx.beam.rim";
     live.overlay.add(m);

@@ -418,7 +418,7 @@ export const SWING = {
   enterMarks: [0, 0.55, 1],
   exitMarks: [0, 0.4, 1],
   cutMarks: [0, 0.26, 1],
-  seatIn: 0.06,
+  seatIn: 0.02,
 };
 
 function swingGeo(ctx: Ctx) {
@@ -480,7 +480,7 @@ function swingFx(live: Live) {
     pivot.add(o);
   }
   return (st: FxState) => {
-    pivot.rotation.x = st.move === "swing" && st.phase === "loop" ? swingAngle(st.t) : 0;
+    pivot.rotation.x = st.move === "swing" && st.phase === "loop" ? -swingAngle(st.t) : 0;
   };
 }
 

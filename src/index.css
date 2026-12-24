@@ -557,6 +557,35 @@
   font-size: max(16px, 1em);
 }
 
+:root[data-platform="phone"],
+:root[data-platform="phone"] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+:root[data-platform="phone"] #root {
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+:root[data-platform="phone"] body * {
+  overscroll-behavior: contain none;
+}
+
+:root[data-platform="phone"] :is(.overflow-y-auto, .overflow-y-scroll, .overflow-auto, .overflow-scroll):not(.absolute, .fixed, .sticky) {
+  position: relative;
+}
+
+:root[data-platform="phone"] :is(.overflow-x-auto, .overflow-x-scroll, .overflow-auto, .overflow-scroll) {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+:root[data-platform="phone"] .overflow-y-auto:not(.overflow-x-auto, .overflow-auto) {
+  touch-action: pan-y pinch-zoom;
+}
+
 @utility hit-44 {
   @media (width < 48rem) {
     position: relative;

@@ -19,9 +19,14 @@ export const TANK_BASE = 0.76;
 export const TANK_H = 0.55;
 export const AQUA_TIN = { x: 0.36, z: 0.2 };
 export const CRYO_PLATFORM = 0.12;
-export const CRYO_H = 2.32;
+export const CRYO_H = 2.44;
 export const CRYO_R = 0.42;
 export const CRYO_RIB = 1.05;
+export const CRYO_BASE = 0.1;
+export const CRYO_BODY = CRYO_H - CRYO_PLATFORM - CRYO_BASE - 0.16;
+export const CRYO_LINER = CRYO_R - 0.06;
+export const CRYO_BAND = { inset: 0.03, tube: 0.022 };
+export const CRYO_CEILING = CRYO_PLATFORM + CRYO_BASE + CRYO_BODY - CRYO_BAND.inset - CRYO_BAND.tube;
 export const EGG = { r: 0.47, sy: 1.45, cy: 1.2, seat: 0.62, z: 0.06, hook: 2.07 };
 
 const T = {
@@ -433,10 +438,11 @@ function aquarium(s: Size): THREE.Group {
 export const EGG_GAP = 1.1;
 export const EGG_CAP = Math.PI * 0.3;
 
-const POD_SIDES = 8;
-const POD_START = Math.PI / 2 - Math.PI / POD_SIDES;
-const POD_OPEN = new Set([7, 0, 1]);
-const podRings = (): Ring[] => {
+export const POD_SIDES = 8;
+export const POD_START = Math.PI / 2 - Math.PI / POD_SIDES;
+export const POD_OPEN = new Set([7, 0, 1]);
+export const POD_SEAT = 0.28;
+export const podRings = (): Ring[] => {
   const h = EGG.r * EGG.sy;
   const r = EGG.r;
   return [
@@ -498,7 +504,7 @@ function hangingChair(s: Size): THREE.Group {
   for (const k of [7, 2])
     for (let i = 1; i + 1 < rings.length; i++) beam(egg, podAt(k, rings[i], 0.002), podAt(k, rings[i + 1], 0.002), w, t, deep, "swing.weave", podAt(k, [0, 1]));
   const seatY = EGG.seat - EGG.cy;
-  put(egg, facets("swing.cushion", POD_SIDES, [[seatY, 0.28], [seatY - 0.04, 0.255]], { start: POD_START }), mat(T.throw, { rough: 0.9 }), [0, 0, 0], { name: "swing.cushion" });
+  put(egg, facets("swing.cushion", POD_SIDES, [[seatY, POD_SEAT], [seatY - 0.04, POD_SEAT - 0.025]], { start: POD_START }), mat(T.throw, { rough: 0.9 }), [0, 0, 0], { name: "swing.cushion" });
   put(egg, G.bev(0.42, 0.4, 0.09, 0.018), mat(TONES.bedroom.duvetCuff, { rough: 0.9 }), [0, seatY + 0.25, -0.33], { rot: [-0.12, 0, 0], name: "swing.backcushion" });
   return g;
 }
@@ -564,10 +570,10 @@ function cryoPod(s: Size): THREE.Group {
     const d = (r - 0.004) * Math.cos(Math.PI / 8) - 0.002;
     put(g, G.bev(0.2, 0.014, 0.006, 0.002), M.glow(C.glowSoft, 1.4), [Math.sin(a) * d, CRYO_PLATFORM * 0.5, Math.cos(a) * d], { rot: [0, a, 0], name: "glow.cryo.vent" });
   }
-  put(g, G.cyl(CRYO_R + 0.07, CRYO_R + 0.09, 0.1, 40), white, [0, CRYO_PLATFORM + 0.05, 0], { name: "cryo.base" });
-  put(g, G.torus(CRYO_R + 0.075, 0.008, 40), M.glow(C.glow, 1.4), [0, CRYO_PLATFORM + 0.1, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.ring" });
-  const bodyH = CRYO_H - CRYO_PLATFORM - 0.1 - 0.16;
-  const y0 = CRYO_PLATFORM + 0.1;
+  put(g, G.cyl(CRYO_R + 0.07, CRYO_R + 0.09, CRYO_BASE, 40), white, [0, CRYO_PLATFORM + CRYO_BASE / 2, 0], { name: "cryo.base" });
+  put(g, G.torus(CRYO_R + 0.075, 0.008, 40), M.glow(C.glow, 1.4), [0, CRYO_PLATFORM + CRYO_BASE, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.ring" });
+  const bodyH = CRYO_BODY;
+  const y0 = CRYO_PLATFORM + CRYO_BASE;
   put(g, halfShell(CRYO_R, bodyH, false), mat(ice, { rough: 0.25, opacity: 0.62, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.back" });
   put(g, halfShell(CRYO_R, bodyH, true), mat(T.frost, { rough: 0.1, opacity: 0.34, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "cryo.door" });
   for (const a of [Math.PI / 2, -Math.PI / 2]) {
@@ -576,7 +582,7 @@ function cryoPod(s: Size): THREE.Group {
     const strip = put(g, G.box(0.012, bodyH - 0.3, 0.006), M.glow(C.glow, 1.3), [Math.sin(a) * (CRYO_R + 0.056), y0 + bodyH / 2, Math.cos(a) * (CRYO_R + 0.056)], { name: "glow.cryo.spine" });
     strip.rotation.y = a;
   }
-  for (const y of [y0 + 0.03, y0 + bodyH - 0.03]) put(g, G.torus(CRYO_R + 0.014, 0.022, 40), white, [0, y, 0], { rot: [Math.PI / 2, 0, 0], name: "cryo.band" });
+  for (const y of [y0 + CRYO_BAND.inset, y0 + bodyH - CRYO_BAND.inset]) put(g, G.torus(CRYO_R + 0.014, CRYO_BAND.tube, 40), white, [0, y, 0], { rot: [Math.PI / 2, 0, 0], name: "cryo.band" });
   const top = y0 + bodyH;
   put(g, G.cyl(CRYO_R + 0.06, CRYO_R + 0.07, 0.08, 40), white, [0, top + 0.04, 0], { name: "cryo.cap" });
   put(g, G.torus(CRYO_R + 0.045, 0.008, 40), M.glow(C.glow, 1.2), [0, top + 0.004, 0], { rot: [Math.PI / 2, 0, 0], name: "glow.cryo.top" });
@@ -584,7 +590,7 @@ function cryoPod(s: Size): THREE.Group {
   dome.castShadow = true;
   put(g, G.torus(0.12, 0.012, 32), white, [0, top + 0.08 + (CRYO_R + 0.03) * 0.62 - 0.01, 0], { rot: [Math.PI / 2, 0, 0], name: "cryo.dome" });
   put(g, G.circle(0.11, 32), M.glow(C.glow, 1.0), [0, top + 0.08 + (CRYO_R + 0.03) * 0.62 + 0.003, 0], { rot: [-Math.PI / 2, 0, 0], name: "glow.cryo.dome" });
-  put(g, G.cyl(CRYO_R - 0.06, CRYO_R - 0.06, bodyH - 0.1, 28, true), mat(TONES.bedroom.cryoGlow, { rough: 0.3, glow: 0.5, opacity: 0.3, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "fx.cryo.frost" });
+  put(g, G.cyl(CRYO_LINER, CRYO_LINER, bodyH - 0.1, 28, true), mat(TONES.bedroom.cryoGlow, { rough: 0.3, glow: 0.5, opacity: 0.3, side: THREE.DoubleSide }), [0, y0 + bodyH / 2, 0], { name: "fx.cryo.frost" });
   block(g, 0.3, bodyH - 0.5, 0.05, mat(TONES.bedroom.cryoPanel, { rough: 0.6 }), [0, y0 + 0.3, -CRYO_R + 0.09], { r: 0.02, name: "cryo.rest" });
   const crystal = mat(ice, { rough: 0.15, glow: 0.35 });
   for (const [a, d, sz] of [

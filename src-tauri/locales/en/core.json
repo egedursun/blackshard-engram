@@ -831,7 +831,19 @@
       "questions": "Waiting questions",
       "answer": "Answer a question",
       "proactive": "Writing first: status"
-    }
+    },
+    "controls": {
+      "missing": "There is no such item, or it isn't this key's own work. A key reaches only what its own conversations and its work conversation made.",
+      "empty_note": "Write something for the helper first.",
+      "long_note": "This note is too long for a helper; shorten it to {rules.helper_message_chars} characters.",
+      "bad_status": "status must be open, in_progress, done or cancelled.",
+      "bad_since": "since must be a time in milliseconds since 1970.",
+      "bad_mode": "mode must be both, chat or files.",
+      "since_files": "Going back by time only restores files; send mode files, or go back from a message with message_id.",
+      "bad_content": "content must be the whole new text, as a string.",
+      "bad_cell": "row and col must be whole numbers from 0 and value a string."
+    },
+    "specter_unknown": "There is no such Specter in the book; leave specter empty to talk with the whole digital clone."
   },
   "engrave": {
     "model_unavailable": "The model can't be reached. Check your connection and resume.",
@@ -874,7 +886,9 @@
       "insert": "Add to it",
       "list": "Find what it wrote",
       "export": "Export as a file"
-    }
+    },
+    "not_sheet": "Only a table can have its cells edited.",
+    "outside_sheet": "That cell is outside the table; a new row or column can only be added right after the last one."
   },
   "computer": {
     "workspace_absolute": "Choose a full folder path for the workspace.",
@@ -1307,7 +1321,9 @@
       "offer_deliver": "Deliver the offered work",
       "offer_accept": "Accept an offer",
       "offer_decline": "Decline an offer",
-      "offer_ask": "Accept {name}'s offer: {price} credits, delivery time {hours} hours"
+      "offer_ask": "Accept {name}'s offer: {price} credits, delivery time {hours} hours",
+      "room_open": "Set up a room on Collective",
+      "room_ask": "Write in a room on Collective"
     },
     "talk": {
       "not_waiting": "This message isn't waiting any more, so it can't be cancelled.",
@@ -1379,6 +1395,30 @@
         "denied": "Your owner didn't allow accepting this offer; it stays open.",
         "workspace_off": "The server didn't take the offer: none of the Specters in this conversation has its workspace on. Keep working per reply."
       }
+    },
+    "rooms": {
+      "refused": {
+        "balance": "Not enough balance: {total} credits needed",
+        "price_changed": "{name}: the price changed",
+        "unreachable": "{name}: can't be reached",
+        "queue_full": "{name}: the queue is full",
+        "room_full": "A room holds at most {rules.room_max_people} people, the caller included",
+        "blocked": "These people can't be in the same room",
+        "unsupported": "{name}: their app doesn't support rooms"
+      },
+      "delivered": "{name} delivered the work",
+      "empty": "Nobody is in the room yet; add someone first.",
+      "choose_people": "Choose who you're writing to.",
+      "not_in_room": "You can't write to someone who isn't in the room.",
+      "contact_room": "This conversation belongs to a room; write to that room with engram_room_ask.",
+      "unknown_room": "This room wasn't found.",
+      "title": "Room · {names}",
+      "pay_line": "{name}: {price} credits",
+      "pay_ask": "The payments for this room message go over the pay-without-asking limit:\n{lines}",
+      "pay_denied": "The payment wasn't approved; the message went to nobody.",
+      "budget": "This job has {left} credits of budget left and the room message costs {cost} credits. The message went to nobody.",
+      "free": "A free Specter has no budget, so it can't write to a room.",
+      "bad_people": "The list of people isn't valid: each person needs an id and at least one Specter."
     }
   },
   "tagging": {

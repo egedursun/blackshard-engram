@@ -80,7 +80,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1093",
      "has": "pub fn embody"
     }
    ],
@@ -185,8 +185,12 @@
      "has": "pub async fn stream_chat"
     },
     {
-     "at": "server/src/profile.rs:293",
+     "at": "server/src/profile.rs:343",
      "has": "pub async fn refresh_profile"
+    },
+    {
+     "at": "server/src/profile.rs:326",
+     "has": "pub async fn refresh_any"
     }
    ],
    "rust": [],
@@ -201,7 +205,7 @@
    "text": "The world grants no tool permissions and runs no robots or triggers; it only observes approvals and helper/trigger jobs via hooks.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:323",
+     "at": "server/src/hooks.rs:350",
      "has": "fn process"
     }
    ],
@@ -267,11 +271,11 @@
    "text": "A world may have several open screens and all of them get the same state (every event is broadcast to every screen of the world).",
    "impl": [
     {
-     "at": "server/src/app.rs:698",
+     "at": "server/src/app.rs:700",
      "has": "pub fn emit"
     },
     {
-     "at": "server/src/app.rs:741",
+     "at": "server/src/app.rs:743",
      "has": "pub fn attach"
     }
    ],
@@ -289,7 +293,7 @@
    "text": "At most one job holds the agent's body in a world at any time.",
    "impl": [
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1093",
      "has": "pub fn embody"
     }
    ],
@@ -386,11 +390,11 @@
    "text": "Hooks are the MCP calls BlackShard uses to report job and tool steps to the world.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:123",
+     "at": "server/src/hooks.rs:150",
      "has": "pub fn tools"
     },
     {
-     "at": "server/src/hooks.rs:220",
+     "at": "server/src/hooks.rs:247",
      "has": "async fn hook"
     }
    ],
@@ -433,7 +437,7 @@
      "has": "pub fn router"
     },
     {
-     "at": "server/src/hooks.rs:187",
+     "at": "server/src/hooks.rs:214",
      "has": "pub async fn call"
     }
    ],
@@ -472,7 +476,7 @@
    "text": "The server owns all state and time: positions and timings are computed on the server and carried with server time.",
    "impl": [
     {
-     "at": "server/src/app.rs:689",
+     "at": "server/src/app.rs:691",
      "has": "fn envelope"
     },
     {
@@ -493,7 +497,7 @@
    "text": "The server keeps one connection per BlackShard profile, with its address and secret header.",
    "impl": [
     {
-     "at": "server/src/app.rs:279",
+     "at": "server/src/app.rs:281",
      "has": "pub fn add_connection"
     },
     {
@@ -518,7 +522,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:321",
+     "at": "server/src/app.rs:323",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -860,7 +864,8 @@
    ],
    "rust": [
     "server/src/mapping.rs::chat_trigger_helper_and_wake_follow_the_source_table",
-    "server/src/tests/jobs.rs::blackshard_chats_show_in_one_world_per_connection_and_only_then_take_the_body"
+    "server/src/tests/jobs.rs::blackshard_chats_show_in_one_world_per_connection_and_only_then_take_the_body",
+    "server/src/tests/jobs.rs::blackshards_own_wake_follows_the_app_chat_rule_and_a_wake_with_no_world_is_logged_once"
    ],
    "vitest": [],
    "status": "OK"
@@ -942,7 +947,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1091",
+     "at": "server/src/app.rs:1093",
      "has": "pub fn embody"
     }
    ],
@@ -1135,7 +1140,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1098",
+     "at": "server/src/app.rs:1100",
      "has": "Body::Robot => {"
     }
    ],
@@ -1201,7 +1206,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1103",
+     "at": "server/src/app.rs:1105",
      "has": "Body::Agent => {"
     }
    ],
@@ -1223,7 +1228,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1103",
+     "at": "server/src/app.rs:1105",
      "has": "Body::Agent => {"
     }
    ],
@@ -1245,7 +1250,7 @@
      "has": "Some(holder) => priority(rules,"
     },
     {
-     "at": "server/src/app.rs:1107",
+     "at": "server/src/app.rs:1109",
      "has": "if !crate::mapping::takes_body(&self.rul"
     }
    ],
@@ -1300,7 +1305,7 @@
    "text": "The displaced job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/app.rs:1016",
+     "at": "server/src/app.rs:1018",
      "has": "let Some"
     }
    ],
@@ -1317,7 +1322,7 @@
    "text": "When the bodied job ends, the highest-priority running job takes the body.",
    "impl": [
     {
-     "at": "server/src/app.rs:1150",
+     "at": "server/src/app.rs:1152",
      "has": "pub fn pass_body"
     },
     {
@@ -1619,7 +1624,7 @@
    "text": "Texts sent to the agent follow BlackShard's language.",
    "impl": [
     {
-     "at": "server/src/profile.rs:207",
+     "at": "server/src/profile.rs:240",
      "has": "pub fn lang_of_world"
     }
    ],
@@ -1897,11 +1902,11 @@
    "text": "hook_tool_end is answered at once; it never waits for the animation.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:327",
+     "at": "server/src/hooks.rs:354",
      "has": "TOOL_END ="
     },
     {
-     "at": "server/src/hooks.rs:238",
+     "at": "server/src/hooks.rs:265",
      "has": "match tokio::time::timeout_at(deadline + Duration::from_millis(self.rules.hook_ack_grace_ms), rx)"
     },
     {
@@ -2073,7 +2078,7 @@
    "text": "A late hook_tool_end is written to its own record by call_id.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:259",
+     "at": "server/src/hooks.rs:286",
      "has": "store:"
     }
    ],
@@ -3339,7 +3344,7 @@
    "text": "None of these moments is written to the activity log.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:333",
+     "at": "server/src/hooks.rs:340",
      "has": "store:"
     }
    ],
@@ -3504,11 +3509,11 @@
    "text": "Each dock has a charger, holder arms on both sides and a platform.",
    "impl": [
     {
-     "at": "src/items/robots.ts:118",
+     "at": "src/items/robots.ts:120",
      "has": "function charger"
     },
     {
-     "at": "src/items/robots.ts:103",
+     "at": "src/items/robots.ts:105",
      "has": "const lift"
     }
    ],
@@ -3548,7 +3553,7 @@
    "text": "The holder arms open when a job comes (and close on return).",
    "impl": [
     {
-     "at": "src/anim/kits/robots.ts:236",
+     "at": "src/anim/kits/robots.ts:237",
      "has": "export function bayState"
     },
     {
@@ -3782,7 +3787,7 @@
    "text": "The status board on screen shows each dock's light from robot_state.",
    "impl": [
     {
-     "at": "src/items/robots.ts:437",
+     "at": "src/items/robots.ts:439",
      "has": "function statusBoard"
     },
     {
@@ -3841,7 +3846,7 @@
      "has": "pub fn robot_revive"
     },
     {
-     "at": "server/src/hooks.rs:276",
+     "at": "server/src/hooks.rs:303",
      "has": "self.robot_revive("
     }
    ],
@@ -7303,11 +7308,11 @@
    "text": "A world is open while at least one screen is connected.",
    "impl": [
     {
-     "at": "server/src/app.rs:611",
+     "at": "server/src/app.rs:613",
      "has": "fn world_view"
     },
     {
-     "at": "server/src/app.rs:649",
+     "at": "server/src/app.rs:651",
      "has": "pub fn is_open"
     }
    ],
@@ -7530,7 +7535,7 @@
      "has": "self.leave_queue("
     },
     {
-     "at": "server/src/app.rs:1069",
+     "at": "server/src/app.rs:1071",
      "has": "pub fn check_alive"
     }
    ],
@@ -8868,7 +8873,7 @@
    "text": "The note is returned in the answer to hook_job_start.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:273",
+     "at": "server/src/hooks.rs:300",
      "has": "self.job_start(connection_id, &envelope.job, deadline).await?"
     },
     {
@@ -9518,7 +9523,7 @@
      "has": "let sending"
     },
     {
-     "at": "server/src/profile.rs:136",
+     "at": "server/src/profile.rs:153",
      "has": "let result"
     }
    ],
@@ -11281,7 +11286,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:177",
+     "at": "server/src/app.rs:178",
      "has": "store:"
     }
    ],
@@ -11302,7 +11307,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1188",
+     "at": "server/src/app.rs:1190",
      "has": "pub fn prune_events"
     }
    ],
@@ -11373,7 +11378,7 @@
      "has": "pub fn secret"
     },
     {
-     "at": "server/src/app.rs:279",
+     "at": "server/src/app.rs:281",
      "has": "pub fn add_connection"
     }
    ],
@@ -11643,7 +11648,7 @@
      "has": "fn moved"
     },
     {
-     "at": "server/src/app.rs:850",
+     "at": "server/src/app.rs:852",
      "has": "pub fn rebind_key"
     }
    ],
@@ -11681,7 +11686,7 @@
    "text": "A key answered with 401 is marked invalid.",
    "impl": [
     {
-     "at": "server/src/app.rs:941",
+     "at": "server/src/app.rs:943",
      "has": "pub fn invalidate_key"
     },
     {
@@ -11704,7 +11709,7 @@
    "text": "When the person has no valid key left, the world closes.",
    "impl": [
     {
-     "at": "server/src/app.rs:611",
+     "at": "server/src/app.rs:613",
      "has": "fn world_view"
     }
    ],
@@ -11835,7 +11840,7 @@
      "has": "async fn origin_gate"
     },
     {
-     "at": "server/src/app.rs:441",
+     "at": "server/src/app.rs:443",
      "has": "pub fn origin_allowed"
     }
    ],
@@ -11981,11 +11986,11 @@
    "text": "Every event carries a rising seq.",
    "impl": [
     {
-     "at": "server/src/app.rs:689",
+     "at": "server/src/app.rs:691",
      "has": "fn envelope"
     },
     {
-     "at": "server/src/app.rs:698",
+     "at": "server/src/app.rs:700",
      "has": "pub fn emit"
     }
    ],
@@ -12002,7 +12007,7 @@
    "text": "On connect the screen gets the full state (snapshot) first, then events.",
    "impl": [
     {
-     "at": "server/src/app.rs:741",
+     "at": "server/src/app.rs:743",
      "has": "pub fn attach"
     }
    ],
@@ -12050,7 +12055,7 @@
      "has": "pub struct Snapshot"
     },
     {
-     "at": "server/src/app.rs:653",
+     "at": "server/src/app.rs:655",
      "has": "fn snapshot"
     }
    ],
@@ -12434,7 +12439,7 @@
      "has": "pub struct ConnectionView"
     },
     {
-     "at": "server/src/app.rs:732",
+     "at": "server/src/app.rs:734",
      "has": "pub fn broadcast_connection"
     },
     {
@@ -12461,7 +12466,7 @@
      "has": "pub struct WorldView"
     },
     {
-     "at": "server/src/app.rs:715",
+     "at": "server/src/app.rs:717",
      "has": "pub fn emit_state"
     },
     {
@@ -12625,7 +12630,7 @@
      "has": "pub struct ServerEnvelope"
     },
     {
-     "at": "server/src/app.rs:689",
+     "at": "server/src/app.rs:691",
      "has": "fn envelope"
     }
    ],
@@ -12705,7 +12710,7 @@
    "text": "The key is not carried in later requests; the cookie is a random session token.",
    "impl": [
     {
-     "at": "server/src/app.rs:462",
+     "at": "server/src/app.rs:464",
      "has": "pub fn new_session"
     },
     {
@@ -12730,7 +12735,7 @@
      "has": "None ="
     },
     {
-     "at": "server/src/app.rs:891",
+     "at": "server/src/app.rs:893",
      "has": "pub fn end_key_sessions"
     },
     {
@@ -12778,7 +12783,8 @@
    "rust": [
     "server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed",
     "server/src/tests/engram.rs::the_engram_name_and_photo_reach_the_sign_in_list_the_screen_and_setup_and_follow_blackshard",
-    "server/src/tests/engram.rs::the_photo_is_shown_to_the_screen_or_desktop_on_this_computer_and_to_people_signed_in_on_its_connection"
+    "server/src/tests/engram.rs::the_photo_is_shown_to_the_screen_or_desktop_on_this_computer_and_to_people_signed_in_on_its_connection",
+    "server/src/tests/engram.rs::the_profile_is_read_with_the_key_that_last_worked_and_a_newer_key_that_expires_never_stalls_it"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::asks for a connection and a key when there is no session and signs in with them",
@@ -14201,7 +14207,7 @@
      "has": "pub fn house"
     },
     {
-     "at": "server/src/app.rs:170",
+     "at": "server/src/app.rs:171",
      "has": "let _"
     }
    ],
@@ -14386,7 +14392,7 @@
    "text": "Boards, pictures, mirrors and the water wall stand on their own thin legs, not hung on walls.",
    "impl": [
     {
-     "at": "src/items/robots.ts:437",
+     "at": "src/items/robots.ts:439",
      "has": "function statusBoard"
     }
    ],
@@ -15365,11 +15371,11 @@
    "text": "A hook version mismatch shows the same warning with both versions.",
    "impl": [
     {
-     "at": "server/src/app.rs:1013",
+     "at": "server/src/app.rs:1015",
      "has": "pub fn hook_version"
     },
     {
-     "at": "server/src/hooks.rs:194",
+     "at": "server/src/hooks.rs:221",
      "has": "self.hook_version("
     },
     {
@@ -15377,11 +15383,11 @@
      "has": "pub fn version_warning"
     },
     {
-     "at": "server/src/app.rs:203",
+     "at": "server/src/app.rs:204",
      "has": "warning: version_warning(c.their_protocol, rules.hook_protocol)"
     },
     {
-     "at": "server/src/hooks.rs:135",
+     "at": "server/src/hooks.rs:162",
      "has": "\"protocol\": { \"type\": \"integer\" }"
     }
    ],
@@ -15437,7 +15443,7 @@
    "text": "The first hook event clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:958",
+     "at": "server/src/app.rs:960",
      "has": "pub fn hook_contact"
     }
    ],
@@ -15492,7 +15498,7 @@
      "has": "let done = tokio::time::timeout_at(deadline, &mut running)"
     },
     {
-     "at": "server/src/hooks.rs:299",
+     "at": "server/src/hooks.rs:326",
      "has": "pub async fn job_start"
     }
    ],
@@ -15530,7 +15536,7 @@
    "text": "A repeated event_id gets the first answer again without re-running.",
    "impl": [
     {
-     "at": "server/src/hooks.rs:259",
+     "at": "server/src/hooks.rs:286",
      "has": "let earlier"
     },
     {
@@ -15538,7 +15544,7 @@
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/app.rs:572",
+     "at": "server/src/app.rs:574",
      "has": "if all.get(event_id).is_some_and(|gate| Arc::strong_count(gate) == 1)"
     }
    ],
@@ -15556,7 +15562,7 @@
    "text": "When a job ends with tools still open, they close as cancelled and their copies are released.",
    "impl": [
     {
-     "at": "server/src/app.rs:1119",
+     "at": "server/src/app.rs:1121",
      "has": "pub fn finish_job"
     }
    ],
@@ -15624,7 +15630,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:177",
+     "at": "server/src/app.rs:178",
      "has": "store:"
     }
    ],
@@ -15670,7 +15676,7 @@
      "has": "let files"
     },
     {
-     "at": "server/src/hooks.rs:220",
+     "at": "server/src/hooks.rs:247",
      "has": "async fn hook"
     },
     {
@@ -15697,7 +15703,7 @@
      "has": "pub fn write"
     },
     {
-     "at": "server/src/hooks.rs:242",
+     "at": "server/src/hooks.rs:232",
      "has": "self.note("
     },
     {
@@ -15772,7 +15778,7 @@
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/app.rs:581",
+     "at": "server/src/app.rs:583",
      "has": "pub fn hook_state"
     },
     {
@@ -15996,7 +16002,7 @@
    "text": "The world is added as an external MCP server with the 'report job and tool steps' permission; the world shows a warning while hooks are missing.",
    "impl": [
     {
-     "at": "server/src/app.rs:958",
+     "at": "server/src/app.rs:960",
      "has": "pub fn hook_contact"
     },
     {
@@ -16018,11 +16024,11 @@
    "text": "If the address changes, BlackShard turns the permission off and it must be turned on again; the world then asks to reconnect.",
    "impl": [
     {
-     "at": "server/src/app.rs:1036",
+     "at": "server/src/app.rs:1038",
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "server/src/app.rs:1209",
+     "at": "server/src/app.rs:1211",
      "has": "pub fn retoken_link"
     },
     {
@@ -16054,7 +16060,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:321",
+     "at": "server/src/app.rs:323",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -16147,7 +16153,7 @@
      "has": "HookState::Linked if link.their_protocol.is_none() => CheckState::Waiting"
     },
     {
-     "at": "server/src/app.rs:1018",
+     "at": "server/src/app.rs:1020",
      "has": "link.their_protocol = theirs;"
     }
    ],
@@ -16482,7 +16488,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:168",
+     "at": "server/src/app.rs:169",
      "has": "pub fn new"
     }
    ],
@@ -16696,11 +16702,11 @@
    "text": "BlackShard without hooks: a warning appears and chat still works.",
    "impl": [
     {
-     "at": "server/src/app.rs:1043",
+     "at": "server/src/app.rs:1045",
      "has": "let next"
     },
     {
-     "at": "server/src/app.rs:583",
+     "at": "server/src/app.rs:585",
      "has": "Some(Code::HooksSetup |"
     }
    ],
@@ -17089,7 +17095,7 @@
    "text": "An answer streamed without hooks appears, a reconnect warning shows, nothing is stuck, and the next hooked job clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1043",
+     "at": "server/src/app.rs:1045",
      "has": "let next"
     }
    ],
@@ -17315,7 +17321,7 @@
    "text": "The cryo capsule animation (in and out) follows Ek B.",
    "impl": [
     {
-     "at": "src/anim/kits/private/cryo.ts:187",
+     "at": "src/anim/kits/private/cryo.ts:230",
      "has": "if (st.move === \"cryo_in\") {"
     },
     {
@@ -19385,7 +19391,7 @@
      "has": "\"id\": \"laundry\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:681",
+     "at": "src/anim/kits/private/bath.ts:683",
      "has": "{ kind: \"washing_machine\", moves: [{"
     }
    ],
@@ -19815,7 +19821,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:681",
+     "at": "src/anim/kits/private/bath.ts:683",
      "has": "moves:"
     },
     {
@@ -19853,7 +19859,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:681",
+     "at": "src/anim/kits/private/bath.ts:683",
      "has": "moves:"
     }
    ],
@@ -20075,11 +20081,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:696",
+     "at": "src/anim/kits/private/bath.ts:698",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:621",
+     "at": "src/anim/kits/private/bath.ts:623",
      "has": "const door"
     },
     {
@@ -20117,11 +20123,11 @@
      "has": "\"id\": \"cryo_in\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:308",
+     "at": "src/anim/kits/private/cryo.ts:352",
      "has": "{ id: \"cryo_in\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:184",
+     "at": "src/anim/kits/private/cryo.ts:227",
      "has": "export function cryoState"
     }
    ],
@@ -20153,11 +20159,11 @@
      "has": "\"id\": \"cryo_out\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:309",
+     "at": "src/anim/kits/private/cryo.ts:353",
      "has": "{ id: \"cryo_out\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:184",
+     "at": "src/anim/kits/private/cryo.ts:227",
      "has": "export function cryoState"
     }
    ],
@@ -20601,7 +20607,7 @@
      "has": "\"id\": \"see_own_face\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:180",
+     "at": "src/anim/kits/library/scan.ts:181",
      "has": "const seeOwnFace"
     }
    ],
@@ -20633,7 +20639,7 @@
      "has": "\"id\": \"see_own_body\""
     },
     {
-     "at": "src/anim/kits/library/scan.ts:181",
+     "at": "src/anim/kits/library/scan.ts:182",
      "has": "const seeOwnBody"
     }
    ],
@@ -22574,7 +22580,7 @@
      "has": "\"id\": \"agent_run\""
     },
     {
-     "at": "src/anim/kits/robots.ts:364",
+     "at": "src/anim/kits/robots.ts:365",
      "has": "id: \"agent_run\","
     },
     {
@@ -22612,7 +22618,7 @@
      "has": "\"id\": \"robot_dock_out\""
     },
     {
-     "at": "src/anim/kits/robots.ts:68",
+     "at": "src/anim/kits/robots.ts:69",
      "has": "id: \"robot_dock_out\","
     }
    ],
@@ -22645,7 +22651,7 @@
      "has": "\"id\": \"robot_lift_up\""
     },
     {
-     "at": "src/anim/kits/robots.ts:128",
+     "at": "src/anim/kits/robots.ts:129",
      "has": "id: \"robot_lift_up\","
     }
    ],
@@ -22678,7 +22684,7 @@
      "has": "\"id\": \"robot_dock_in\""
     },
     {
-     "at": "src/anim/kits/robots.ts:94",
+     "at": "src/anim/kits/robots.ts:95",
      "has": "id: \"robot_dock_in\","
     }
    ],
@@ -22711,7 +22717,7 @@
      "has": "\"id\": \"robot_lift_down\""
     },
     {
-     "at": "src/anim/kits/robots.ts:176",
+     "at": "src/anim/kits/robots.ts:177",
      "has": "id: \"robot_lift_down\","
     }
    ],
@@ -23969,7 +23975,7 @@
      "has": "pub fn contact_ended(self: &Arc<Self>"
     },
     {
-     "at": "server/src/hooks.rs:334",
+     "at": "server/src/hooks.rs:361",
      "has": "self.contact_ended(job, &part.name, status, result, since);"
     }
    ],
@@ -24014,7 +24020,7 @@
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
-     "at": "server/src/app.rs:744",
+     "at": "server/src/app.rs:746",
      "has": "self.mirror_world(session.world_id);"
     },
     {

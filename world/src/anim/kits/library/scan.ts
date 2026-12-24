@@ -26,9 +26,10 @@ export const SCAN = {
   shuffle: 0.05,
   glassAngle: 0.95,
   glassR: 0.47,
+  palm: 0.035,
   door: 0.62,
   faceY: 1.62,
-  ringTop: 2.0,
+  ringTop: 2.06,
   ringBottom: 0.12,
   screen: { y: CABIN.screenY, w: 0.19, h: 0.13 },
   veil: 0.22,
@@ -136,7 +137,7 @@ function facePose(s: Spot, f: Frame, t: number): Frame {
   const sg = side === "R" ? -1 : 1;
   nudge(f.body, "spine", 0.08 * near, 0.18 * near * sg, -0.05 * near * sg);
   nudge(f.body, "chest", 0.08 * near, 0.14 * near * sg, -0.05 * near * sg);
-  f.hands[side] = reach(glassPoint(s, 1.42 + 0.02 * near, SCAN.glassR - 0.01), side, { w: near, elbow: [-sg, -0.8, -0.4], wrist: [0, 0, -0.4 * sg] });
+  f.hands[side] = reach(glassPoint(s, 1.42 + 0.02 * near, SCAN.glassR - SCAN.palm), side, { w: near, elbow: [-sg, -0.8, -0.4], wrist: [0, 0, -0.4 * sg] });
   f.look = { p: glassPoint(s, SCAN.faceY + 0.02 * Math.sin(t * 2.2), 0.6), w: 1 };
   return f;
 }

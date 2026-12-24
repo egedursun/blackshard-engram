@@ -1713,6 +1713,59 @@ const MIGRATIONS: &[(i64, &str)] = &[
     CREATE INDEX idx_collective_deliveries_session ON collective_deliveries(session_id, id);
     ",
 ),
+(
+    60,
+    "
+    CREATE TABLE collective_rooms (
+        id          TEXT    PRIMARY KEY CHECK (length(id) = 32),
+        session_id  TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        kind        TEXT    NOT NULL CHECK (kind IN ('h2a', 'a2a')),
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+    );
+    CREATE INDEX collective_rooms_session ON collective_rooms(session_id);
+    CREATE TABLE collective_room_people (
+        room         TEXT    NOT NULL REFERENCES collective_rooms(id) ON DELETE CASCADE,
+        peer         TEXT    NOT NULL CHECK (length(peer) = 32),
+        conversation TEXT    NOT NULL CHECK (length(conversation) = 32),
+        specters     TEXT    NOT NULL,
+        names        TEXT    NOT NULL DEFAULT '[]',
+        price_micro  INTEGER NOT NULL DEFAULT 0,
+        joined_at    INTEGER NOT NULL,
+        removed_at   INTEGER,
+        seen         INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (room, peer)
+    );
+    CREATE UNIQUE INDEX collective_room_people_conversation ON collective_room_people(conversation);
+    CREATE TABLE collective_room_said (
+        seq        INTEGER PRIMARY KEY AUTOINCREMENT,
+        room       TEXT    NOT NULL REFERENCES collective_rooms(id) ON DELETE CASCADE,
+        speaker    TEXT    NOT NULL,
+        to_peers   TEXT    NOT NULL DEFAULT '[]',
+        text       TEXT    NOT NULL,
+        files      TEXT    NOT NULL DEFAULT '[]',
+        kind       TEXT    NOT NULL DEFAULT 'said' CHECK (kind IN ('said', 'delivered')),
+        message    TEXT,
+        hidden     INTEGER NOT NULL DEFAULT 0,
+        at         INTEGER NOT NULL
+    );
+    CREATE INDEX collective_room_said_room ON collective_room_said(room, seq);
+    CREATE UNIQUE INDEX collective_room_said_message ON collective_room_said(message) WHERE message IS NOT NULL;
+    CREATE TABLE collective_rooms_in (
+        room       TEXT    NOT NULL CHECK (length(room) = 32),
+        caller     TEXT    NOT NULL CHECK (length(caller) = 32),
+        session_id TEXT    NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+        people     TEXT    NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (room, caller)
+    );
+    CREATE UNIQUE INDEX collective_rooms_in_session ON collective_rooms_in(session_id);
+    ALTER TABLE collective_threads ADD COLUMN room TEXT;
+    DROP INDEX collective_threads_session;
+    CREATE UNIQUE INDEX collective_threads_session ON collective_threads(session_id) WHERE kind IN ('h2a', 'in') AND room IS NULL;
+    CREATE INDEX collective_threads_room ON collective_threads(room) WHERE room IS NOT NULL;
+    ",
+),
 ];
 #[cfg(test)]
 pub fn migrations() -> &'static [(i64, &'static str)] {

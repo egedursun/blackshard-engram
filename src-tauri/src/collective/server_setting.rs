@@ -85,6 +85,11 @@ pub fn load(state: &AppState) {
     remember(read(&path(state)));
 }
 
+#[cfg(test)]
+pub fn use_for_tests(url: &str) {
+    remember(Some(url.to_string()));
+}
+
 fn remember(url: Option<String>) {
     if let Ok(mut chosen) = CHOSEN.write() {
         *chosen = url;

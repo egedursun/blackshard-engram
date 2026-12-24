@@ -79,6 +79,71 @@ pub enum Format {
     Schema(Value),
 }
 
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Overrides {
+    pub context_tokens: Option<u32>,
+    pub max_turns: Option<u32>,
+    pub query_count: Option<u32>,
+    pub retrieval_size: Option<u32>,
+    pub association: Option<bool>,
+    pub association_size: Option<u32>,
+    pub specter: Option<String>,
+}
+
+impl Overrides {
+    pub fn apply(&self, mut settings: crate::chat::ChatSettings) -> crate::chat::ChatSettings {
+        if let Some(v) = self.context_tokens {
+            settings.context_tokens = v;
+        }
+        if let Some(v) = self.max_turns {
+            settings.max_turns = v;
+        }
+        if let Some(v) = self.query_count {
+            settings.query_count = v;
+        }
+        if let Some(v) = self.retrieval_size {
+            settings.retrieval_size = v;
+        }
+        if let Some(v) = self.association {
+            settings.association = v;
+        }
+        if let Some(v) = self.association_size {
+            settings.association_size = v;
+        }
+        if let Some(v) = &self.specter {
+            settings.specter = v.clone();
+        }
+        settings
+    }
+}
+
+fn overrides(body: &Value) -> Result<Overrides, RequestError> {
+    let map = match body.get("blackshard") {
+        None | Some(Value::Null) => return Ok(Overrides::default()),
+        Some(Value::Object(map)) => map,
+        Some(_) => return Err(invalid_param("blackshard")),
+    };
+    let mut out = Overrides::default();
+    for (name, value) in map {
+        let field = format!("blackshard.{name}");
+        if value.is_null() {
+            continue;
+        }
+        let whole = || value.as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(|| invalid_param(&field));
+        match name.as_str() {
+            "context_tokens" => out.context_tokens = Some(whole()?),
+            "max_turns" => out.max_turns = Some(whole()?),
+            "query_count" => out.query_count = Some(whole()?),
+            "retrieval_size" => out.retrieval_size = Some(whole()?),
+            "association_size" => out.association_size = Some(whole()?),
+            "association" => out.association = Some(value.as_bool().ok_or_else(|| invalid_param(&field))?),
+            "specter" => out.specter = Some(value.as_str().ok_or_else(|| invalid_param(&field))?.trim().to_string()),
+            _ => return Err(unsupported_param(&field)),
+        }
+    }
+    Ok(out)
+}
+
 #[derive(Debug, Default)]
 pub struct Options {
     pub tools_off: bool,
@@ -90,6 +155,7 @@ pub struct Options {
     pub parallel: bool,
     pub legacy: bool,
     pub format: Format,
+    pub overrides: Overrides,
     pub questions: bool,
 }
 
@@ -297,7 +363,7 @@ fn legacy_choice(body: &Value) -> Result<Option<Value>, RequestError> {
 
 fn options(body: &Value) -> Result<Options, RequestError> {
     let legacy = body.get("functions").is_some_and(|v| !v.is_null()) || body.get("function_call").is_some_and(|v| !v.is_null());
-    let mut out = Options { functions: functions(body)?, parallel: !legacy, legacy, ..Options::default() };
+    let mut out = Options { functions: functions(body)?, parallel: !legacy, legacy, overrides: overrides(body)?, ..Options::default() };
     let unknown = |name: &str| RequestError::invalid("unknown_function", crate::t!("core.serve.function_unknown", name = name));
     let mapped = legacy_choice(body)?;
     match mapped.as_ref().or(body.get("tool_choice")) {
@@ -744,6 +810,17 @@ mod tests {
         assert_eq!(with("temperature", json!(0.4)).unwrap().options.sampling["temperature"], json!(0.4));
         assert_eq!(with("temperature", json!(3)).unwrap_err().code, "invalid_parameter");
         assert_eq!(with("stop", json!("###")).unwrap().options.sampling["stop"], json!(["###"]));
+        let asked = with("blackshard", json!({ "max_turns": 7, "query_count": 3, "retrieval_size": 20, "association": false, "association_size": 2, "context_tokens": 400_000, "specter": " expert " })).unwrap().options.overrides;
+        assert_eq!(asked, Overrides { context_tokens: Some(400_000), max_turns: Some(7), query_count: Some(3), retrieval_size: Some(20), association: Some(false), association_size: Some(2), specter: Some("expert".into()) });
+        let applied = asked.apply(crate::chat::ChatSettings::default());
+        assert_eq!((applied.max_turns, applied.query_count, applied.retrieval_size, applied.association, applied.association_size, applied.context_tokens, applied.specter.as_str()), (7, 3, 20, false, 2, 400_000, "expert"));
+        assert_eq!(with("blackshard", json!({})).unwrap().options.overrides, Overrides::default(), "an empty object keeps every setting");
+        assert_eq!(with("blackshard", json!({ "max_turns": null })).unwrap().options.overrides, Overrides::default());
+        assert_eq!(with("blackshard", json!({ "max_turns": "7" })).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("blackshard", json!({ "max_turns": -1 })).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("blackshard", json!({ "association": 1 })).unwrap_err().code, "invalid_parameter");
+        assert_eq!(with("blackshard", json!({ "summary_every": 3 })).unwrap_err().code, "unsupported_parameter", "a setting a request can't change is named, not ignored");
+        assert_eq!(with("blackshard", json!("x")).unwrap_err().code, "invalid_parameter");
         assert_eq!(with("stop", json!(["a", "b", "c", "d", "e"])).unwrap_err().code, "invalid_parameter");
         assert_eq!(with("n", json!(2)).unwrap_err().code, "unsupported_parameter");
         assert!(with("n", json!(1)).is_ok());

@@ -123,10 +123,8 @@ pub async fn specters_sanctions(state: State<'_, AppState>) -> AppResult<Sanctio
     Ok(SanctionsView { locks: local.admin_locks, suspension: local.suspension.filter(|s| s.until > now) })
 }
 
-#[crate::command]
-pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView> {
-    let tenant = state.active_data()?;
-    let inner = state.inner().clone();
+pub(crate) async fn book_of(state: &AppState, tenant: Arc<crate::user_data::UserData>) -> AppResult<SpectersView> {
+    let inner = state.clone();
     blocking(move || {
         collective::presence::apply_off(&inner, &tenant)?;
         let conn = tenant.conn()?;
@@ -134,6 +132,12 @@ pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView>
         view(&conn, book)
     })
     .await
+}
+
+#[crate::command]
+pub async fn specters_get(state: State<'_, AppState>) -> AppResult<SpectersView> {
+    let tenant = state.active_data()?;
+    book_of(&state, tenant).await
 }
 
 #[crate::command]

@@ -617,7 +617,10 @@ async fn react<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &A
         OfferState::Expired => crate::t!("ai.chat.collective_offer_expired", name = name, offer = offer.id),
         _ => refund_notice(&name, &offer.id, &price, cause),
     };
-    let origin = json!({ "kind": "collective_offer", "peer": offer.owner, "name": name, "conversation": offer.conversation, "offer": offer.id, "state": state_name(offer.state), "cause": cause });
+    let mut origin = json!({ "kind": "collective_offer", "peer": offer.owner, "name": name, "conversation": offer.conversation, "offer": offer.id, "state": state_name(offer.state), "cause": cause });
+    if let Some((room, _)) = data.conn().ok().and_then(|c| super::rooms::of_conversation(&c, &offer.conversation).ok().flatten()) {
+        origin["room"] = json!(room.id);
+    }
     if super::incoming::wake(app, data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
         if let Err(e) = super::turns::deliver(app, state, Arc::clone(data), session.clone(), text, Vec::new(), Some(origin)).await {
             eprintln!("collective offer notice {session}: {e}");

@@ -128,7 +128,7 @@ pub struct Permissions {
     pub blocked_default: Vec<String>,
 }
 
-fn permissions_of(data: &crate::user_data::UserData) -> AppResult<Permissions> {
+pub(crate) fn permissions_of(data: &crate::user_data::UserData) -> AppResult<Permissions> {
     use crate::tools::computer::rules;
     Ok(Permissions { rules: rules::load(data)?, apps: rules::apps(data)?, blocked_default: rules::BLOCKED_DEFAULT.iter().map(|s| s.to_string()).collect() })
 }

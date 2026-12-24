@@ -448,6 +448,11 @@ impl Service {
     }
 
     pub fn shutdown(&self) {
+        self.close_down();
+        crate::procs::kill_all();
+    }
+
+    pub fn close_down(&self) {
         self.0.shutting_down.store(true, Ordering::SeqCst);
         if let Ok(mut slot) = self.0.captioner.try_lock() {
             if let Some((captioner, _)) = slot.take() {
@@ -461,7 +466,6 @@ impl Service {
         if let Some(node) = node {
             node.stop();
         }
-        crate::procs::kill_all();
     }
 
     fn update(&self, f: impl FnOnce(&mut SearchStatus)) {
