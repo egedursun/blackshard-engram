@@ -185,7 +185,35 @@ pub fn transcript_for(all: &[Said], caller: &str, member: &Member) -> Vec<Said> 
 }
 
 pub fn names_of(conn: &Connection, peer: &str) -> String {
-    threads::name_of(conn, peer).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| peer.chars().take(12).collect())
+    known_name(conn, peer).unwrap_or_else(|| crate::t!("core.collective.rooms.someone"))
+}
+
+fn known_name(conn: &Connection, peer: &str) -> Option<String> {
+    threads::name_of(conn, peer).filter(|n| !n.trim().is_empty())
+}
+
+pub async fn learn_names(state: &AppState, data: &UserData, peers: &[String]) {
+    let unknown: Vec<String> = match data.conn() {
+        Ok(conn) => peers.iter().filter(|p| known_name(&conn, p).is_none()).cloned().collect(),
+        Err(_) => return,
+    };
+    if unknown.is_empty() {
+        return;
+    }
+    let Ok(me) = Me::of(state, data) else { return };
+    for peer in unknown {
+        if let Ok(found) = talk::profile(&me, &peer).await {
+            if let (Ok(conn), false) = (data.conn(), found.name.trim().is_empty()) {
+                let _ = threads::remember(&conn, &peer, found.name.trim(), found.photo.as_deref(), crate::commands::now_ms());
+            }
+        }
+    }
+}
+
+pub async fn explain(state: &AppState, data: &UserData, refused: &[Refusal]) -> AppResult<Vec<Refusing>> {
+    let named: Vec<String> = refused.iter().filter(|r| r.reason.names_a_person()).filter_map(|r| r.id.clone()).collect();
+    learn_names(state, data, &named).await;
+    Ok(explained(&*data.conn()?, refused))
 }
 
 #[cfg(test)]
@@ -260,6 +288,18 @@ pub fn refusal_text(conn: &Connection, refusal: &Refusal) -> String {
     }
 }
 
+pub fn why(refusal: &Refusal) -> String {
+    match refusal.reason {
+        Refused::Balance => crate::t!("core.collective.rooms.why.balance", total = super::format_credits(refusal.need_micro.unwrap_or(0))),
+        Refused::PriceChanged => crate::t!("core.collective.rooms.why.price_changed", price = super::format_credits(refusal.price_micro.unwrap_or(0))),
+        Refused::Unreachable | Refused::Unknown => crate::t!("core.collective.rooms.why.unreachable"),
+        Refused::QueueFull => crate::t!("core.collective.rooms.why.queue_full"),
+        Refused::RoomFull => crate::t!("core.collective.rooms.why.room_full"),
+        Refused::Blocked => crate::t!("core.collective.rooms.why.blocked"),
+        Refused::RoomsUnsupported => crate::t!("core.collective.rooms.why.unsupported"),
+    }
+}
+
 pub fn reason_name(reason: Refused) -> &'static str {
     match reason {
         Refused::Balance => "balance",
@@ -280,6 +320,7 @@ pub struct Refusing {
     pub name: Option<String>,
     pub reason: String,
     pub text: String,
+    pub why: String,
     pub price_micro: Option<i64>,
     pub need_micro: Option<i64>,
 }
@@ -289,7 +330,7 @@ pub fn explained(conn: &Connection, refused: &[Refusal]) -> Vec<Refusing> {
         .iter()
         .map(|r| {
             let named = r.id.as_ref().filter(|_| r.reason.names_a_person());
-            Refusing { peer: named.cloned(), name: named.map(|id| names_of(conn, id)), reason: reason_name(r.reason).to_string(), text: refusal_text(conn, r), price_micro: r.price_micro, need_micro: r.need_micro }
+            Refusing { peer: named.cloned(), name: named.map(|id| names_of(conn, id)), reason: reason_name(r.reason).to_string(), text: refusal_text(conn, r), why: why(r), price_micro: r.price_micro, need_micro: r.need_micro }
         })
         .collect()
 }

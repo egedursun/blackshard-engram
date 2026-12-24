@@ -1418,7 +1418,17 @@
       "pay_denied": "The payment wasn't approved; the message went to nobody.",
       "budget": "This job has {left} credits of budget left and the room message costs {cost} credits. The message went to nobody.",
       "free": "A free Specter has no budget, so it can't write to a room.",
-      "bad_people": "The list of people isn't valid: each person needs an id and at least one Specter."
+      "bad_people": "The list of people isn't valid: each person needs an id and at least one Specter.",
+      "why": {
+        "balance": "Not enough balance: {total} credits needed",
+        "price_changed": "Their price changed, now {price} credits",
+        "unreachable": "Can't be reached right now",
+        "queue_full": "Their message queue is full",
+        "room_full": "A room holds at most {rules.room_max_people} people, the caller included",
+        "blocked": "These people can't be in the same room",
+        "unsupported": "Their app is out of date and doesn't support rooms"
+      },
+      "someone": "Someone"
     }
   },
   "tagging": {

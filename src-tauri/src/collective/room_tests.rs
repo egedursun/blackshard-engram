@@ -401,6 +401,44 @@ mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_refusal_names_the_person_even_one_the_app_never_met_and_never_shows_an_id() {
+        let w = room_world("room-names", &["Deniz Leyla Aksu", "Ege Doğan"]).await;
+        w.p.data.conn().unwrap().execute("DELETE FROM collective_people", []).unwrap();
+        let refused = vec![Refusal::of(&w.id(0), Refused::RoomsUnsupported), Refusal::of(&w.id(1), Refused::QueueFull), Refusal { price_micro: Some(3 * C), ..Refusal::of(&w.id(0), Refused::PriceChanged) }, Refusal::room(Refused::Blocked)];
+        let shown = rooms::explain(&w.p.state, &w.p.data, &refused).await.unwrap();
+        let names: Vec<Option<&str>> = shown.iter().map(|r| r.name.as_deref()).collect();
+        assert_eq!(names, [Some("Deniz Leyla Aksu"), Some("Ege Doğan"), Some("Deniz Leyla Aksu"), None], "the name comes from the server when the app has never met the person");
+        for r in &shown {
+            for id in [w.id(0), w.id(1)] {
+                assert!(!r.text.contains(&id[..12]) && !r.why.contains(&id[..12]), "no id in {r:?}");
+            }
+        }
+        assert_eq!(shown[0].why, crate::t!("core.collective.rooms.why.unsupported"));
+        assert!(shown[2].why.contains(&crate::collective::format_credits(3 * C)), "a changed price says the new price: {}", shown[2].why);
+        assert_eq!(shown[3].why, crate::t!("core.collective.rooms.why.blocked"));
+        assert_eq!(threads::name_of(&w.p.data.conn().unwrap(), &w.id(1)).as_deref(), Some("Ege Doğan"), "and the app remembers it");
+        w.fake.fail("GET", "/v1/profiles/{id}", 404, collective_protocol::ErrorCode::UnknownId);
+        w.p.data.conn().unwrap().execute("DELETE FROM collective_people", []).unwrap();
+        let unknown = rooms::explain(&w.p.state, &w.p.data, &refused[..1]).await.unwrap();
+        assert_eq!(unknown[0].name.as_deref(), Some(crate::t!("core.collective.rooms.someone").as_str()), "with no name anywhere it says someone, never the id");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn every_request_the_app_signs_tells_the_server_it_knows_rooms() {
+        let w = room_world("room-protocol", &["Ayşe Kaya"]).await;
+        let room = new_room(&w, "h2a", C);
+        sent(&ask(&w, &room, &[w.id(0)], "Soru").await);
+        let me = w.me();
+        talk::inbox(&me).await.ok();
+        let signed: Vec<_> = w.fake.all().into_iter().filter(|s| s.header(collective_protocol::headers::SIGNATURE).is_some()).collect();
+        assert!(!signed.is_empty());
+        for s in &signed {
+            let said = s.header(collective_protocol::headers::PROTOCOL).and_then(|p| p.parse::<u32>().ok());
+            assert!(said.is_some_and(|p| p >= collective_protocol::rooms::ROOMS_SINCE), "{} {} tells the server it knows rooms: {said:?}", s.method, s.path);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn adding_someone_asks_the_server_first_and_any_refusal_changes_nothing() {
         let w = room_world("room-add", &["Ayşe Kaya"]).await;
         let conn = w.p.data.conn().unwrap();
