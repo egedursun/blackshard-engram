@@ -10,7 +10,7 @@ export const AGENT = {
   enter: 0.7,
   exit: 0.7,
   loops: { agent_wait: 3.6, agent_stop: 2.8, parent_message: 2.7, agent_message: 2.6, agent_list: 2.6, agent_status: 2.4 },
-  wait: { scale: 2.0, from: [-1.5, 2.55, 1.7] as Vec3, over: [0, 2.15, 0.1] as Vec3, palm: [-0.08, 1.2, 0.32] as Vec3, fly: 1.3, open: 2.0, part: 0.09, spin: 7 },
+  wait: { scale: 2.0, from: [-1.5, 2.55, 1.7] as Vec3, over: [0, 2.15, 0.1] as Vec3, palm: [-0.08, 1.2, 0.32] as Vec3, fly: 1.3, open: 2.0, part: 0.09, turns: 1, settle: 0.6, swap: 0.16, end: 0.035 },
   stop: { palm: [-0.16, 1.5, 0.42] as Vec3 },
   send: { scale: 1.5, palm: [-0.1, 1.2, 0.32] as Vec3, flick: [-0.1, 1.42, 0.42] as Vec3, away: [-0.4, 2.4, 2.4] as Vec3, wave: [0.3, 1.66, 0.14] as Vec3, rise: 0.055 },
   cup: { scale: 1.5, palms: [0, 1.22, 0.3] as Vec3, toss: [0, 1.42, 0.42] as Vec3, away: [0.5, 2.3, 2.5] as Vec3, gap: 0.05 },
@@ -54,15 +54,19 @@ const agentWait = agentMove("agent_wait", null, (ctx, t) => {
   const f = origin(ctx, t);
   const fly = smooth(clamp01(t / W.fly));
   const pod = arc(W.from, W.over, fly, 0.35);
-  const spin = t * W.spin;
+  const u = clamp01(t / W.open);
+  const spin = Math.PI * 2 * W.turns * (1 - (1 - u) * (1 - u));
+  const tilt = 0.25 * (1 - ramp(t, W.open - W.settle, W.open - W.swap));
   const open = ramp(t, W.open, W.open + 0.45);
+  const swap = ramp(t, W.open - W.swap, W.open);
   const shell = ramp(t, 0, 0.2) * (1 - ramp(t, W.open + 0.35, W.open + 0.7));
-  if (open < 0.001) f.held.push(prop(f, "capsule_green", pod, shell, [0, spin, 0.25], W.scale));
-  else {
-    f.held.push(prop(f, "capsule_cap_green", [pod[0] + W.part * open, pod[1], pod[2]], shell, [0, 0, -0.6 * open], W.scale));
-    f.held.push(prop(f, "capsule_cap_green", [pod[0] - W.part * open, pod[1], pod[2]], shell, [0, Math.PI, -0.6 * open], W.scale));
-    f.held.push(prop(f, "flash_green", pod, Math.sin(Math.PI * open) * 0.8, [0, 0, 0], 0.4 + open));
+  if (swap < 0.999) f.held.push(prop(f, "capsule_green", pod, shell * (1 - swap), [0, spin, tilt], W.scale));
+  if (swap > 0.001) {
+    const gap = W.end * W.scale + W.part * open;
+    f.held.push(prop(f, "capsule_cap_green", [pod[0] + gap, pod[1], pod[2]], shell * swap, [0, 0, -0.6 * open], W.scale));
+    f.held.push(prop(f, "capsule_cap_green", [pod[0] - gap, pod[1], pod[2]], shell * swap, [0, Math.PI, -0.6 * open], W.scale));
   }
+  if (open > 0.001) f.held.push(prop(f, "flash_green", pod, Math.sin(Math.PI * open) * 0.8, [0, 0, 0], 0.4 + open));
   const fall = ramp(t, W.open + 0.25, W.open + 0.95);
   const card = ramp(t, W.open + 0.2, W.open + 0.4) * (1 - ramp(t, L - 0.45, L - 0.05));
   if (card > 0.001) f.held.push(prop(f, "report_card", arc(W.over, [W.palm[0], W.palm[1] + 0.05, W.palm[2]], fall, 0.05), card, [0.5, 0, 0]));

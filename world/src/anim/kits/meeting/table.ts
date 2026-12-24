@@ -207,8 +207,8 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
   engram_contact(t) {
     const L = TABLE.loops.engram_contact;
     const o = blank();
-    const home: [number, number] = [0.14, 0.5];
-    const near: Vec3 = [0.06, TABLE.top + 0.36, 0.55];
+    const home: [number, number] = [0.22, 0.42];
+    const near: Vec3 = [0.15, TABLE.top + 0.36, 0.55];
     const hold = t > 0.45 && t < 2.3;
     const hand = vec(t, [
       [0, [home[0], Y(0.06), home[1]]],
@@ -221,14 +221,15 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
     ]);
     o.R = { x: hand[0], y: hand[1], z: hand[2], w: 1, down: !hold || t < 0.6 || t > 2.1, up: hold && t >= 0.6 && t <= 2.1 };
     o.L = rest("L");
-    o.heldStone = hold ? 1 : 0;
+    const take = ramp(t, 0.37, 0.53) * (1 - ramp(t, 2.22, 2.38));
+    o.heldStone = take;
     o.whisper = bump(t, 1.0, 1.95, 0.75);
     o.lean = 0.5 * o.whisper;
     const sink = ramp(t, 2.45, 3.0);
     const emerge = ramp(t, 3.1, L - 0.05);
-    if (!hold) {
+    if (take < 0.999) {
       const y = TABLE.top - 0.06 * sink * (1 - emerge);
-      const a = t > 3.0 ? emerge : 1 - 0.6 * sink;
+      const a = (t > 3.0 ? emerge : 1 - 0.6 * sink) * (1 - take);
       o.stone = { x: home[0], y, z: home[1], a, crack: 0, rim: TABLE.lavender, glow: 1 + 1.5 * bump(t, 2.4, 3.05) };
       if (sink > 0 && sink < 1) o.ripples.push({ x: home[0], y: TABLE.top, z: home[1], r: 0.06 + sink * 0.2, a: Math.sin(Math.PI * sink) });
     }
@@ -284,8 +285,8 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
   engram_delete(t) {
     const L = TABLE.loops.engram_delete;
     const o = blank();
-    const [sx, sz] = slotAt(7);
-    const up: Vec3 = [-0.1, TABLE.top + 0.3, 0.48];
+    const [sx, sz] = slotAt(0);
+    const up: Vec3 = [0.1, TABLE.top + 0.3, 0.48];
     const palm = vec(t, [
       [0, [sx, Y(0.08), sz]],
       [0.5, [sx, Y(0.02), sz]],
@@ -295,18 +296,18 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
       [L, [sx, Y(0.08), sz]],
     ]);
     const open = ramp(t, 1.15, 1.45);
-    o.L = { x: palm[0], y: palm[1], z: palm[2], w: 1, up: open > 0.5, down: open <= 0.5 };
-    o.R = rest("R");
+    o.R = { x: palm[0], y: palm[1], z: palm[2], w: 1, up: open > 0.5, down: open <= 0.5 };
+    o.L = rest("L");
     const carry = ramp(t, 0.5, 1.1);
     const away = ramp(t, 1.35, 2.3);
     const back = ramp(t, 2.35, L - 0.05);
     const base: Vec3 = carry < 1 ? mixV([sx, TABLE.top, sz], [palm[0], palm[1] + 0.03, palm[2]], smooth(carry)) : [palm[0], palm[1] + 0.03, palm[2]];
-    const drift: Vec3 = [up[0] - 0.08 * away, up[1] + 0.03 + 0.38 * away, up[2] - 0.3 * away];
+    const drift: Vec3 = [up[0] + 0.08 * away, up[1] + 0.03 + 0.38 * away, up[2] - 0.3 * away];
     const fig: Vec3 = t < 1.35 ? base : drift;
     if (t < 2.3) o.figures.push({ x: fig[0], y: fig[1], z: fig[2], s: 0.75 + 0.15 * away, a: 1 - away, color: TABLE.violet });
     if (back > 0) o.figures.push({ x: sx, y: TABLE.top, z: sz, s: 0.75, a: back, color: TABLE.violet });
     const held = 1 - ramp(t, 0.45, 0.7);
-    o.slots = dims([0, 0, 0, 0, 0, 0, 0, 2.2 * Math.max(held, back)]);
+    o.slots = dims([2.2 * Math.max(held, back)]);
     const gaze = t < 1.35 ? fig : drift;
     const home = ramp(t, 1.9, L - 0.1);
     const g: Vec3 = [gaze[0], Math.min(gaze[1], TABLE.top + 0.45), gaze[2]];
@@ -316,7 +317,7 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
   },
   engram_block(t) {
     const o = blank();
-    const at: [number, number] = [0.02, 0.42];
+    const at: [number, number] = [0.18, 0.36];
     const close = ramp(t, 0.6, 1.0) * (1 - ramp(t, 1.4, 1.8));
     const over = bump(t, 0.25, 1.9, 1.0);
     o.R = { x: at[0], y: Y(0.14 + 0.06 * (1 - over)), z: at[1] + 0.04, w: 1, down: true, fist: close };
@@ -378,12 +379,12 @@ const SCRIPTS: Record<Id, (t: number) => Look> = {
       const k = ramp(t, 1.4 + i * 0.1, 2.0 + i * 0.1);
       const sink = ramp(t, 2.0 + i * 0.1, 2.3 + i * 0.1);
       const a = ramp(t, 1.2, 1.4) * (1 - sink);
-      const [cx, cz] = slotAt(7);
+      const [cx, cz] = slotAt(1);
       if (a > 0.001) o.coins.push({ x: (i - 1) * 0.05 + (cx - (i - 1) * 0.05) * k, y: TABLE.top - 0.02 * sink, z: 0.42 + (cz - 0.42) * k, a });
     }
-    o.slots = dims([0, 0, 0, 0, 0, 0, 0, 0.5 + 1.9 * ramp(t, 1.9, 2.3) * (1 - ramp(t, L - 0.35, L - 0.05))]);
+    o.slots = dims([0, 0.5 + 1.9 * ramp(t, 1.9, 2.3) * (1 - ramp(t, L - 0.35, L - 0.05))]);
     o.lean = 0.5 * press;
-    o.eye = t < 1.5 ? [0, TABLE.top, 0.4] : mixV([0, TABLE.top, 0.4], [slotAt(7)[0], TABLE.top, slotAt(7)[1]], bump(t, 1.4, L - 0.1, 0.6));
+    o.eye = t < 1.5 ? [0, TABLE.top, 0.4] : mixV([0, TABLE.top, 0.4], [slotAt(1)[0], TABLE.top, slotAt(1)[1]], bump(t, 1.4, L - 0.1, 0.6));
     return o;
   },
   engram_offer_decline(t) {
@@ -423,7 +424,7 @@ function apply(ctx: Ctx, id: Id, f: Frame, t: number): Frame {
   if (o.L) f.hands.L = toHand(ctx, o.L, "L");
   if (o.R) f.hands.R = toHand(ctx, o.R, "R");
   if (o.eye) f.look = { p: spotOf(ctx).model(o.eye[0], o.eye[1], o.eye[2]), w: TABLE.gaze };
-  if (o.heldStone > 0) f.held = [{ kind: "obsidian_stone", hand: "R", opacity: 1, scale: 1.25 }];
+  if (o.heldStone > 0.001) f.held = [{ kind: "obsidian_stone", hand: "R", opacity: o.heldStone, scale: 1.25 }];
   return f;
 }
 
