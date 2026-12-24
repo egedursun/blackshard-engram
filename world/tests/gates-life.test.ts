@@ -57,7 +57,7 @@ describe("pastime items (spec 7.3)", () => {
   });
 });
 
-const SEAT_GAPS = ["sofa_1 lounge sits 0.42 m from the pose point", "garden_bench_1 garden sits 0.45 m from the pose point", "sculpture_1 sculpture ends 0.10 m from stand"];
+const SEAT_GAPS = ["garden_bench_1 garden sits 0.45 m from the pose point", "sculpture_1 sculpture ends 0.10 m from stand"];
 
 describe("the shape of an activity (spec 7.4)", () => {
   it("walks to the stand point, takes the pose point on entering and goes back to stand on leaving", () => {

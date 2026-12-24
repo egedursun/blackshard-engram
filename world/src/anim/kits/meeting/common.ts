@@ -2,7 +2,7 @@ import type { Vec3 } from "../../../character/pose";
 import { blend, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { standing } from "../kit";
-import type { Ctx, Phase } from "../types";
+import type { Ctx, Phase, Stopped } from "../types";
 
 export const IN_PLACE_EYES = 1;
 export const REST_HAND = { L: [0.19, 0.9, 0.04] as Vec3, R: [-0.19, 0.9, 0.04] as Vec3, bulge: 0.18 };
@@ -20,10 +20,10 @@ export function origin(ctx: Ctx, t: number): Frame {
   return f;
 }
 
-export function eased(ctx: Ctx, phase: Phase, t: number, enter: number, exit: number, loop: (t: number) => Frame): Frame {
+export function eased(ctx: Ctx, phase: Phase, t: number, enter: number, exit: number, loop: (t: number) => Frame, stopped: Stopped | null = null): Frame {
   if (phase === "loop") return loop(t);
   const rest = origin(ctx, t);
-  const work = loop(0);
+  const work = loop(phase === "exit" && stopped?.phase === "loop" ? stopped.t : 0);
   if (phase === "enter") return blend(rest, work, smooth(enter > 0 ? t / enter : 1));
   return blend(work, rest, smooth(exit > 0 ? t / exit : 1));
 }

@@ -3,8 +3,12 @@ import type { Vec3 } from "../../../character/pose";
 import { palmWorld } from "../../../fx/held";
 import { toLocal } from "../../../items/place";
 import type { Placement } from "../../../items/spec";
-import type { Frame, Hand } from "../../frame";
-import { atStand, blend, smooth, standing, stepBetween } from "../kit";
+import { rightOf } from "../../../layout";
+import { clonePose, type Frame, type Hand } from "../../frame";
+import { nudge } from "../../stance";
+import { atStand, blend, CAMERA_HEADING, easedSpeed, smooth, standing, stepBetween, walkTrack } from "../kit";
+import { phaseMap, type Track } from "../../gait";
+import { mix } from "../../../character/pose";
 import type { Allow, Ctx, FxState, Info, MoveDef, Phase, Spot } from "../types";
 
 export const WORK = {
@@ -134,5 +138,47 @@ export const CROUCH_BACK = 0.35;
 export function crouch(f: Frame, depth: number): Frame {
   const h = f.body.hips;
   f.body = { ...f.body, hips: [h[0], h[1] - depth, h[2] - depth * CROUCH_BACK] };
+  return f;
+}
+
+export function camSide(heading: number): "L" | "R" {
+  const r = rightOf(heading);
+  return r.x * Math.sin(CAMERA_HEADING) + r.y * Math.cos(CAMERA_HEADING) >= 0 ? "R" : "L";
+}
+
+export function camSign(heading: number): number {
+  return camSide(heading) === "R" ? 1 : -1;
+}
+
+export function hinge(f: Frame, amount: number): Frame {
+  const p = clonePose(f.body);
+  nudge(p, "hips", 0.2 * amount);
+  nudge(p, "spine", 0.2 * amount);
+  nudge(p, "chest", 0.12 * amount);
+  nudge(p, "head", -0.2 * amount);
+  p.hips = [p.hips[0], p.hips[1] + 0.005 * amount, p.hips[2] - 0.09 * amount];
+  f.body = p;
+  return f;
+}
+
+export type Glide = { length: number; at(k: number): { x: number; y: number }; heading(k: number): number };
+
+export function glide(g: Glide, q: number, seconds: number, t: number, calm = 0.18): Frame {
+  const len = Math.max(1e-4, g.length);
+  const track: Track = {
+    length: len,
+    start: g.heading(0),
+    at(d: number) {
+      const k = Math.min(1, Math.max(0, d / len));
+      const p = g.at(k);
+      return { x: p.x, y: p.y, heading: g.heading(k) };
+    },
+  };
+  const k = Math.min(1, Math.max(0, q));
+  const d = len * smooth(k);
+  const f = walkTrack(track, d, t, phaseMap(len, 0, easedSpeed(len, seconds)));
+  const p = track.at(d);
+  const rest = standing(p.x, p.y, p.heading, t);
+  f.body = mix(rest.body, f.body, smooth(Math.min(k, 1 - k) / calm));
   return f;
 }
