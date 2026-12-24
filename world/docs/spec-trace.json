@@ -80,7 +80,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/app.rs:1148",
+     "at": "server/src/app.rs:1110",
      "has": "pub fn embody"
     }
    ],
@@ -293,7 +293,7 @@
    "text": "At most one job holds the agent's body in a world at any time.",
    "impl": [
     {
-     "at": "server/src/app.rs:1148",
+     "at": "server/src/app.rs:1110",
      "has": "pub fn embody"
     }
    ],
@@ -947,7 +947,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1148",
+     "at": "server/src/app.rs:1110",
      "has": "pub fn embody"
     }
    ],
@@ -1140,7 +1140,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1155",
+     "at": "server/src/app.rs:1117",
      "has": "Body::Robot => {"
     }
    ],
@@ -1206,7 +1206,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1160",
+     "at": "server/src/app.rs:1122",
      "has": "Body::Agent => {"
     }
    ],
@@ -1228,7 +1228,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1160",
+     "at": "server/src/app.rs:1122",
      "has": "Body::Agent => {"
     }
    ],
@@ -1250,7 +1250,7 @@
      "has": "Some(holder) => priority(rules,"
     },
     {
-     "at": "server/src/app.rs:1164",
+     "at": "server/src/app.rs:1126",
      "has": "if !crate::mapping::takes_body(&self.rul"
     }
    ],
@@ -1322,7 +1322,7 @@
    "text": "When the bodied job ends, the highest-priority running job takes the body.",
    "impl": [
     {
-     "at": "server/src/app.rs:1207",
+     "at": "server/src/app.rs:1169",
      "has": "pub fn pass_body"
     },
     {
@@ -2487,7 +2487,7 @@
      "has": "ScreenMessage:"
     },
     {
-     "at": "server/src/app.rs:880",
+     "at": "server/src/app.rs:844",
      "has": "pub fn set_visible"
     }
    ],
@@ -7440,15 +7440,15 @@
    "text": "After 30 s without an answer that connection's worlds count as closed even with a screen open.",
    "impl": [
     {
-     "at": "server/src/app.rs:1126",
+     "at": "server/src/app.rs:1088",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:663",
+     "at": "server/src/app.rs:638",
      "has": "let screened"
     },
     {
-     "at": "server/src/rules.rs:201",
+     "at": "server/src/rules.rs:202",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -7557,7 +7557,7 @@
      "has": "self.leave_queue("
     },
     {
-     "at": "server/src/app.rs:1126",
+     "at": "server/src/app.rs:1088",
      "has": "pub fn check_alive"
     }
    ],
@@ -11246,11 +11246,11 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1245",
+     "at": "server/src/app.rs:1207",
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/rules.rs:204",
+     "at": "server/src/rules.rs:205",
      "has": "hook_events_keep_ms:"
     }
    ],
@@ -11335,7 +11335,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1245",
+     "at": "server/src/app.rs:1207",
      "has": "pub fn prune_events"
     }
    ],
@@ -11672,11 +11672,11 @@
      "has": "pub fn learn"
     },
     {
-     "at": "server/src/worlds.rs:124",
+     "at": "server/src/worlds.rs:119",
      "has": "fn moved"
     },
     {
-     "at": "server/src/app.rs:903",
+     "at": "server/src/app.rs:867",
      "has": "pub fn rebind_key"
     }
    ],
@@ -11714,7 +11714,7 @@
    "text": "A key answered with 401 is marked invalid.",
    "impl": [
     {
-     "at": "server/src/app.rs:997",
+     "at": "server/src/app.rs:963",
      "has": "pub fn invalidate_key"
     },
     {
@@ -12764,7 +12764,7 @@
      "has": "None ="
     },
     {
-     "at": "server/src/app.rs:945",
+     "at": "server/src/app.rs:909",
      "has": "pub fn end_key_sessions"
     },
     {
@@ -12772,7 +12772,7 @@
      "has": "pub fn session_cookie"
     },
     {
-     "at": "server/src/http.rs:189",
+     "at": "server/src/http.rs:187",
      "has": "[(SET_COOKIE, session_cookie(&app, None))],"
     }
    ],
@@ -15299,7 +15299,7 @@
    "text": "Without hooks (or with permission off) the panel shows the setup warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1092",
+     "at": "server/src/app.rs:1054",
      "has": "pub fn missed_hooks"
     },
     {
@@ -15400,7 +15400,7 @@
    "text": "A hook version mismatch shows the same warning with both versions.",
    "impl": [
     {
-     "at": "server/src/app.rs:1069",
+     "at": "server/src/app.rs:1031",
      "has": "pub fn hook_version"
     },
     {
@@ -15412,7 +15412,7 @@
      "has": "pub fn version_warning"
     },
     {
-     "at": "server/src/app.rs:188",
+     "at": "server/src/app.rs:187",
      "has": "warning: version_warning(c.their_protocol, rules.hook_protocol)"
     },
     {
@@ -15438,7 +15438,7 @@
      "has": "pub(crate) fn check_hooks"
     },
     {
-     "at": "server/src/app.rs:1092",
+     "at": "server/src/app.rs:1054",
      "has": "pub fn missed_hooks"
     }
    ],
@@ -15472,7 +15472,7 @@
    "text": "The first hook event clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1014",
+     "at": "server/src/app.rs:976",
      "has": "pub fn hook_contact"
     }
    ],
@@ -15591,7 +15591,7 @@
    "text": "When a job ends with tools still open, they close as cancelled and their copies are released.",
    "impl": [
     {
-     "at": "server/src/app.rs:1176",
+     "at": "server/src/app.rs:1138",
      "has": "pub fn finish_job"
     }
    ],
@@ -15630,15 +15630,15 @@
    "text": "Otherwise the job closes when BlackShard has not answered for 30 seconds.",
    "impl": [
     {
-     "at": "server/src/app.rs:1126",
+     "at": "server/src/app.rs:1088",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:1199",
+     "at": "server/src/app.rs:1161",
      "has": "pub fn close_orphans"
     },
     {
-     "at": "server/src/rules.rs:201",
+     "at": "server/src/rules.rs:202",
      "has": "liveness_dead_ms:"
     }
    ],
@@ -16031,7 +16031,7 @@
    "text": "The world is added as an external MCP server with the 'report job and tool steps' permission; the world shows a warning while hooks are missing.",
    "impl": [
     {
-     "at": "server/src/app.rs:1014",
+     "at": "server/src/app.rs:976",
      "has": "pub fn hook_contact"
     },
     {
@@ -16053,11 +16053,11 @@
    "text": "If the address changes, BlackShard turns the permission off and it must be turned on again; the world then asks to reconnect.",
    "impl": [
     {
-     "at": "server/src/app.rs:1092",
+     "at": "server/src/app.rs:1054",
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "server/src/app.rs:1266",
+     "at": "server/src/app.rs:1228",
      "has": "pub fn retoken_link"
     },
     {
@@ -16182,7 +16182,7 @@
      "has": "HookState::Linked if link.their_protocol.is_none() => CheckState::Waiting"
     },
     {
-     "at": "server/src/app.rs:1074",
+     "at": "server/src/app.rs:1036",
      "has": "link.their_protocol = theirs;"
     }
    ],
@@ -16731,11 +16731,11 @@
    "text": "BlackShard without hooks: a warning appears and chat still works.",
    "impl": [
     {
-     "at": "server/src/app.rs:1099",
+     "at": "server/src/app.rs:1061",
      "has": "let next"
     },
     {
-     "at": "server/src/app.rs:614",
+     "at": "server/src/app.rs:590",
      "has": "Some(Code::HooksSetup |"
     }
    ],
@@ -17124,7 +17124,7 @@
    "text": "An answer streamed without hooks appears, a reconnect warning shows, nothing is stuck, and the next hooked job clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1099",
+     "at": "server/src/app.rs:1061",
      "has": "let next"
     }
    ],
@@ -17921,11 +17921,11 @@
    "text": "BlackShard is polled every 10 s and counted down after 30 s of silence.",
    "impl": [
     {
-     "at": "server/src/rules.rs:200",
+     "at": "server/src/rules.rs:201",
      "has": "liveness_every_ms:"
     },
     {
-     "at": "server/src/rules.rs:201",
+     "at": "server/src/rules.rs:202",
      "has": "liveness_dead_ms:"
     },
     {
@@ -17933,7 +17933,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/app.rs:1127",
+     "at": "server/src/app.rs:1089",
      "has": "let dead"
     }
    ],
