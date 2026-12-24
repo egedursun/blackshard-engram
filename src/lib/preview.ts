@@ -1013,7 +1013,7 @@ let serveConfig: ServeConfig = { enabled: new URLSearchParams(window.location.se
 let serveKeys: ServeKey[] = [
   { id: "k".repeat(32), name: "Open WebUI", hint: "bsk_…9f3a", createdAt: NOW - 6 * DAY, lastUsedAt: NOW - 40 * 60_000, rateLimit: 60, expiresAt: NOW + 84 * DAY, speaker: null, personId: null, keep: false },
   { id: "l".repeat(32), name: "Claude Desktop", hint: "bsk_…02c1", createdAt: NOW - 2 * DAY, lastUsedAt: null, rateLimit: null, expiresAt: null, speaker: "Deniz", personId: null, keep: false },
-  { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY, speaker: null, personId: null, keep: false },
+  { id: "m".repeat(32), name: "Eski betik", hint: "bsk_…7d10", createdAt: NOW - 40 * DAY, lastUsedAt: NOW - 31 * DAY, rateLimit: 10, expiresAt: NOW - 10 * DAY, speaker: null, personId: "x".repeat(32), keep: false },
 ];
 const previewMany = new URLSearchParams(window.location.search).has("many");
 const manyId = (i: number) => (i + 4096).toString(16).padStart(8, "0").repeat(4);
@@ -1554,9 +1554,12 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
     case "tools_set_enabled":
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, enabled: Boolean(args?.enabled), state: args?.enabled ? (t.builtin ? "ready" : t.tools.length ? "ready" : t.state) : "idle" } : t));
       return toolServers;
-    case "tools_set_hook":
-      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, hook: Boolean(args?.on), hookLinked: Boolean(args?.on) } : t));
+    case "tools_set_hook": {
+      const on = Boolean(args?.on);
+      if (on) await sleep(1800);
+      toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, hook: on, hookLinked: on, hookConnecting: false } : t));
       return toolServers;
+    }
     case "tools_set_in_specters":
       toolServers = toolServers.map((t) => (t.id === args?.id ? { ...t, inSpecters: Boolean(args?.on) } : t));
       return toolServers;

@@ -1212,6 +1212,61 @@ S(('127.0.0.1', port), H).serve_forever()
         }
 
         #[tokio::test(flavor = "multi_thread")]
+        async fn the_profile_photo_is_listed_with_its_date_served_as_a_small_jpeg_bumped_by_a_new_crop_and_a_broken_one_says_so() {
+            use base64::Engine as _;
+            let p = testkit::profile("serve-mcp-photo");
+            let secret = key(&p, KeyLimits { rate_limit: None, expires_at: None });
+            let picture = {
+                let image = image::RgbImage::from_fn(960, 720, |x, y| image::Rgb([(x % 256) as u8, (y % 256) as u8, 90]));
+                let mut out = std::io::Cursor::new(Vec::new());
+                image.write_to(&mut out, image::ImageFormat::Png).unwrap();
+                out.into_inner()
+            };
+            let crop = crate::profile_photo::Crop { x: 0.0, y: 0.0, width: 0.75, height: 1.0 };
+            crate::profile_photo::save(&p.data, &picture, crop, None, None, 1_700_000_000_000).unwrap();
+            let server = serve(p, Config { enabled: true, openai: false, ..Config::default() }).await;
+            let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } } });
+            let (_, session, _) = rpc(&server, &secret, None, init).await;
+            let session = session.as_deref();
+            let _ = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await;
+            let profile = |id: u64| {
+                let server = &server;
+                let secret = &secret;
+                async move {
+                    let (_, _, read) = rpc(server, secret, session, json!({ "jsonrpc": "2.0", "id": id, "method": "resources/read", "params": { "uri": mcp::PROFILE_URI } })).await;
+                    serde_json::from_str::<Value>(read["result"]["contents"][0]["text"].as_str().unwrap_or("{}")).unwrap()
+                }
+            };
+
+            let (_, _, resources) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 2, "method": "resources/list" })).await;
+            let listed = resources["result"]["resources"].as_array().and_then(|r| r.iter().find(|x| x["uri"] == mcp::PROFILE_PHOTO_URI).cloned()).unwrap_or_default();
+            assert_eq!(listed["mimeType"], "image/jpeg", "the photo is listed: {resources}");
+            let first = profile(3).await;
+            assert_eq!(first["photo"]["uri"], mcp::PROFILE_PHOTO_URI, "{first}");
+            assert_eq!(first["photo"]["updatedAt"], 1_700_000_000_000_i64, "{first}");
+
+            let (_, _, read) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": { "uri": mcp::PROFILE_PHOTO_URI } })).await;
+            let blob = &read["result"]["contents"][0];
+            assert_eq!(blob["mimeType"], "image/jpeg", "{read}");
+            let bytes = base64::engine::general_purpose::STANDARD.decode(blob["blob"].as_str().unwrap_or_default()).unwrap();
+            assert_eq!(image::guess_format(&bytes).unwrap(), image::ImageFormat::Jpeg);
+            let avatar = image::load_from_memory(&bytes).unwrap();
+            assert_eq!((avatar.width(), avatar.height()), (crate::profile_photo::AVATAR_EDGE, crate::profile_photo::AVATAR_EDGE));
+            assert_eq!(crate::profile_photo::AVATAR_EDGE, 256);
+
+            crate::profile_photo::set_crop(&server._profile.data, crate::profile_photo::Crop { x: 0.25, y: 0.0, width: 0.75, height: 1.0 }, 1_700_000_500_000).unwrap();
+            let moved = profile(5).await;
+            assert_eq!(moved["photo"]["updatedAt"], 1_700_000_500_000_i64, "a new crop is a new photo for the reader: {moved}");
+
+            std::fs::write(crate::profile_photo::path(&server._profile.data), b"not a photo").unwrap();
+            let (_, _, broken) = rpc(&server, &secret, session, json!({ "jsonrpc": "2.0", "id": 6, "method": "resources/read", "params": { "uri": mcp::PROFILE_PHOTO_URI } })).await;
+            let message = broken["error"]["message"].as_str().unwrap_or_default().to_string();
+            assert!(!message.is_empty(), "{broken}");
+            assert_ne!(message, crate::t!("core.serve.unknown_resource", uri = mcp::PROFILE_PHOTO_URI), "a photo that can't be made is not an unknown resource");
+            assert!(message.contains(&crate::t!("core.talk.photo_unreadable")), "{broken}");
+        }
+
+        #[tokio::test(flavor = "multi_thread")]
         async fn the_server_starts_with_its_config_moves_ports_and_reports_its_status() {
             let p = testkit::profile("serve-sync");
             let app = p.app();

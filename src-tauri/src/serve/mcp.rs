@@ -814,7 +814,8 @@ impl<R: tauri::Runtime> ServerHandler for PersonaServer<R> {
                 let s = self.scope()?;
                 match crate::profile_photo::avatar_jpeg(&s.data) {
                     Ok(Some(bytes)) => ResourceContents::blob(base64::engine::general_purpose::STANDARD.encode(bytes), PROFILE_PHOTO_URI).with_mime_type("image/jpeg"),
-                    _ => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
+                    Ok(None) => return Err(ErrorData::resource_not_found(crate::t!("core.serve.unknown_resource", uri = uri), None)),
+                    Err(e) => return Err(internal(e)),
                 }
             }
             _ if uri.starts_with(super::live::BASE) && Self::live_resource(&uri) => {

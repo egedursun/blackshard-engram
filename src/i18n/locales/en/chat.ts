@@ -548,6 +548,8 @@ export const chat: Messages["chat"] = {
       forgetSpeaker: (name: string) => `Remove ${name} from this key`,
       keyPerson: "Belongs to",
       keyPersonNone: "Not tied to anyone",
+      keyPersonDeleted: "Deleted person",
+      keyPersonLoading: "Loading the person…",
       keepConversations: "Keep conversations",
       keepBadge: "Keeps conversations",
       keyPersonMissing: "Belongs to: a deleted person",
@@ -1181,7 +1183,7 @@ export const chat: Messages["chat"] = {
     web_fetch: "Read a page",
   },
   tools: {
-    hook: { label: "Report job and tool steps", body: "When on, BlackShard tells this server when every job starts and ends, before and after every tool runs, and when an approval starts waiting and is settled; a tool waits for the server's “run” answer, or the server can deny it with a reason. For apps that show the clone, such as a game world. Conversations with Obsidian Collective never send anything.", sees: "This server sees every tool's input and result. Turn it on only for an app you trust.", linked: "Linked: job and tool steps are reported to this server.", confirm: { title: "Report job and tool steps to this server?", body: "This server will see every tool's input and result, including the files, messages and command output your tools read, and it can hold or deny a tool before it runs. Turn it on only for an app you trust.", action: "Turn on" } },
+    hook: { label: "Report job and tool steps", body: "When on, BlackShard tells this server when every job starts and ends, before and after every tool runs, and when an approval starts waiting and is settled; a tool waits for the server's “run” answer, or the server can deny it with a reason. For apps that show the clone, such as a game world. Conversations with Obsidian Collective never send anything.", sees: "This server sees every tool's input and result. Turn it on only for an app you trust.", linked: "Linked: job and tool steps are reported to this server.", connecting: "Connecting…", confirm: { title: "Report job and tool steps to this server?", body: "This server will see every tool's input and result, including the files, messages and command output your tools read, and it can hold or deny a tool before it runs. Turn it on only for an app you trust.", action: "Turn on" } },
     inSpecters: { label: "In Specter conversations too", body: "When on, people talking to a Specter whose workspace is on can use this server's tools too, and everything the server can reach opens to them. It has no effect on Specters whose workspace is off." },
     specterBanner: (name: string) => `While ${name} is picked, faded tools are closed. Your settings don't change; switching back to Default brings everything back as it was.`,
     payLimit: {
@@ -1493,6 +1495,7 @@ export const chat: Messages["chat"] = {
     addTitle: "Add service",
     editorHint: "Connect any MCP server; its tools become available to your digital clone.",
     mode: "How to add",
+    modeEdit: "How to edit",
     modeForm: "Use form",
     modeJson: "Paste JSON",
     jsonPlaceholder: '{\n  "mcpServers": {\n    "files": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/me/Documents"]\n    }\n  }\n}',

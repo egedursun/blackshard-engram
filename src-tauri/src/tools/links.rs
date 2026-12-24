@@ -521,6 +521,10 @@ impl Hub {
         }
     }
 
+    pub(super) fn hook_connecting(&self, entry: &ServerEntry) -> bool {
+        entry.hook && entry.enabled && !entry.builtin() && matches!(self.readiness(&entry.id), Readiness::Linking)
+    }
+
     pub(super) fn hook_linked(&self, entry: &ServerEntry) -> bool {
         if !entry.hook || !entry.enabled || entry.builtin() || self.remote(&entry.id).is_none() {
             return false;
