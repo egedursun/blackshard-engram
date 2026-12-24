@@ -333,6 +333,7 @@ impl App {
             usage: None,
             took_ms: None,
             origin_title: None,
+            collective: None,
         };
         request::messages(
             &earlier,

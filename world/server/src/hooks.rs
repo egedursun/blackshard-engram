@@ -185,6 +185,10 @@ fn decision(reply: Reply, lang: Lang) -> Value {
 
 impl App {
     pub async fn call(self: &Arc<Self>, connection_id: i64, tool: &str, args: Value, meta: Option<Value>) -> CallToolResult {
+        if (tool == INFO || EVENTS.contains(&tool)) && self.link(connection_id).is_some_and(|l| !l.linked) {
+            self.hook_contact(connection_id, false);
+            self.mirror_connection(connection_id);
+        }
         if tool == INFO {
             self.hook_contact(connection_id, false);
             self.hook_version(connection_id, args.get("protocol").and_then(Value::as_u64));
@@ -306,6 +310,9 @@ impl App {
                 None
             }
         };
+        if let Some(conversation) = job.as_ref().and_then(|j| store::job_conversation(&self.db(), j).ok().flatten()) {
+            self.mirror_conversation(conversation);
+        }
         let note = match job {
             Some(job) => self.note_for(&job, deadline).await,
             None => String::new(),
@@ -322,7 +329,9 @@ impl App {
                     if let Some(call_id) = &part.call_id {
                         let status = part.status.as_deref().unwrap_or("done");
                         let result = part.result.as_deref().unwrap_or("");
+                        let since = self.engram_since(job, call_id);
                         store::end_activity(&self.db(), &job.id, call_id, status, result)?;
+                        self.contact_ended(job, &part.name, status, result, since);
                         self.emit_step(&job.id, call_id);
                         self.body_tool_end(job.world_id, &job.id, call_id, &part.name, status, result);
                         self.route_reach(job, call_id, &part.name, status);
@@ -355,6 +364,10 @@ impl App {
                         self.route_trigger(job, status, final_text);
                     }
                     self.robot_ended(job, status, final_text, event_ms(envelope.at.as_deref()))?;
+                    let conversation = store::job_conversation(&self.db(), job)?;
+                    if let Some(conversation) = conversation {
+                        self.mirror_conversation(conversation);
+                    }
                 }
                 Ok(json!({}))
             }
@@ -461,7 +474,18 @@ impl App {
         if let Some(job) = store::job_by_blackshard(&self.db(), connection_id, &wire.id)? {
             return Ok(Some(job));
         }
-        let plan = mapping::plan(wire, |world_job| self.pending_kind(connection_id, world_job));
+        let engram = match (wire.source.as_str(), wire.conversation_id.as_deref()) {
+            ("chat", Some(chat)) => crate::mirror::chat_on_connection(&self.db(), connection_id, chat)?,
+            _ => None,
+        };
+        let plan = match &engram {
+            Some(row) => mapping::Plan {
+                kind: JobKind::EngramReply,
+                who: Who::Engram(row.world_id),
+                parent: None,
+            },
+            None => mapping::plan(wire, |world_job| self.pending_kind(connection_id, world_job)),
+        };
         let ours = match &plan.who {
             Who::Ours(world_job) => self.pending(world_job).map(|p| (world_job.clone(), p)),
             _ => None,
@@ -482,6 +506,7 @@ impl App {
             Who::Person(person) => store::world_by_person(&db, connection_id, person)?,
             Who::Key(key_id) => store::key_by_blackshard(&db, connection_id, key_id)?.map(|k| k.world_id),
             Who::Profile => store::app_chats_world(&db, connection_id)?,
+            Who::Engram(world) => Some(*world),
             Who::Nobody => None,
         };
         let Some(world_id) = world else {
@@ -520,7 +545,7 @@ impl App {
                         run_id: helper.run_id.as_deref(),
                         helper_index: helper.index,
                         title: title.as_deref(),
-                        conversation_id: None,
+                        conversation_id: engram.as_ref().map(|r| r.conversation_id),
                     },
                 )?;
                 if !inserted {

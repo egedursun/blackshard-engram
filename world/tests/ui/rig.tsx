@@ -7,11 +7,11 @@ import { mountPanel, type Mounted } from "../../src/panel/index";
 import { mounted as mounted_ } from "./setup";
 import type { ConversationView, EngramView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
 
-export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000, preview: null, unread: false };
-export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000, preview: null, unread: false };
+export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000, preview: null, unread: false, engram: false };
+export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000, preview: null, unread: false, engram: false };
 
 export function msg(over: Partial<MessageView>): MessageView {
-  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, usage: null, took_ms: null, origin: null, origin_title: null, ...over };
+  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, usage: null, took_ms: null, origin: null, origin_title: null, collective: null, ...over };
 }
 
 export const text = (code: string, tr: string): Text => ({ code: code as Text["code"], tr, en: tr });

@@ -89,6 +89,7 @@ export const ACTIVITIES: Record<string, Name> = {
   error: { tr: "Şaşırma", en: "Puzzled" },
   denied: { tr: "Reddedilme", en: "Denied" },
   stopped: { tr: "Durdurulma", en: "Stopped" },
+  engram_reply: { tr: "Collective cevabı", en: "Collective reply" },
   eat: { tr: "Yemek", en: "Meal" },
   drink: { tr: "Su", en: "Water" },
   sleep: { tr: "Uyku", en: "Sleep" },

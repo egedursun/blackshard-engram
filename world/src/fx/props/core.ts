@@ -11,6 +11,23 @@ function g(name: string): THREE.Group {
 }
 
 export const CORE: Record<string, PropBuild> = {
+  engram_stone: () => {
+    const o = g("engram_stone");
+    put(o, G.sphere(0.04, 18, 12), mat("#050409", { rough: 0.18, metal: 0.4 }), [0, 0.018, 0], { scale: [1.15, 0.55, 0.92] });
+    put(o, G.torus(0.044, 0.0022, 8, Math.PI * 2), mat(BRAND.lavender, { rough: 0.3, glow: 1.6 }), [0, 0.018, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.06, 0.84, 1], name: "glow.rim" });
+    return o;
+  },
+  engram_holo: () => {
+    const o = g("engram_holo");
+    const inner = new THREE.Group();
+    inner.scale.setScalar(1.7);
+    o.add(inner);
+    const ghost = mat(BRAND.violet, { rough: 0.3, glow: 1.4, opacity: 0.95 });
+    put(inner, G.capsule(0.028, 0.06), ghost, [0, 0.06, 0]);
+    put(inner, G.sphere(0.024, 14, 10), ghost, [0, 0.128, 0]);
+    put(inner, G.cyl(0.045, 0.05, 0.006, 20), mat(BRAND.violet, { rough: 0.3, glow: 1.4, opacity: 0.6 }), [0, 0.003, 0]);
+    return o;
+  },
   plate: () => {
     const o = g("plate");
     put(o, G.cyl(0.12, 0.09, 0.018, 28), M.white(), [0, 0.009, 0]);

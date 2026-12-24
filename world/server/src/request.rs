@@ -54,6 +54,7 @@ pub struct Sent<'a> {
 fn old_turn(m: &MessageView, lang: Lang) -> Value {
     match m.role {
         Role::Robots => json!({ "role": "user", "content": m.text }),
+        Role::Engram | Role::Notice => json!({ "role": "user", "content": crate::mirror::model_text(m, lang) }),
         Role::Person => {
             let mut text = m.text.clone();
             let showed = say(Code::Showed, lang);

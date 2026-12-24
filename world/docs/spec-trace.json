@@ -8162,7 +8162,7 @@
     },
     {
      "at": "src/panel/controller.ts:797",
-     "has": "body: this.tr(\"removedNote\"),"
+     "has": "this.tr(\"removedNote\")"
     },
     {
      "at": "src/panel/activity.tsx:962",
@@ -17649,7 +17649,7 @@
     },
     {
      "at": "server/src/http.rs:46",
-     "has": "Code::AppChatsTaken =>"
+     "has": "Code::AppChatsTaken | Code::CollectiveRefused"
     }
    ],
    "rust": [
@@ -23935,6 +23935,378 @@
    "vitest": [
     "tests/anim/timings.test.ts::lists the multi-stop moves with their stops"
    ],
+   "status": "OK"
+  },
+  {
+   "id": "R20.1-01",
+   "section": "20.1",
+   "quote": "Yeni tablo engram_chats: world_id, chat_id, conversation_id, last_seq, created_at; anahtar world_id+chat_id.",
+   "text": "A new engram_chats table holds world_id, chat_id, conversation_id, last_seq and created_at, keyed by world and chat.",
+   "impl": [
+    {
+     "at": "server/src/db.rs:276",
+     "has": "CREATE TABLE engram_chats ("
+    },
+    {
+     "at": "server/src/mirror.rs:122",
+     "has": "pub fn remember(conn: &Connection"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::the_same_message_read_three_times_shows_once"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.1-02",
+   "section": "20.1",
+   "quote": "engram_contact başarıyla biter ve sonucunda chat_id varsa satır açılır; conversation_id aracı çağıran işin World sohbeti (robotta robotu başlatan işinki).",
+   "text": "A row opens when engram_contact ends with a chat_id; its World chat is the calling job's, and for a robot the chat of the job that started it.",
+   "impl": [
+    {
+     "at": "server/src/mirror.rs:404",
+     "has": "pub fn contact_ended(self: &Arc<Self>"
+    },
+    {
+     "at": "server/src/hooks.rs:282",
+     "has": "self.contact_ended(job, &part.name, status, result, since);"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::a_reply_and_the_agents_reaction_land_in_the_world_chat_without_a_world_request",
+    "server/src/tests/mirror.rs::a_robot_that_writes_sends_the_reply_to_the_chat_that_started_it"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.1-03",
+   "section": "20.1",
+   "quote": "Yeni satırda aracın hook_tool_start anından önceki mesajlar atlanır. chat_id yok: satır açılmaz.",
+   "text": "A new row skips messages older than the tool's start; a result without chat_id opens no row and raises no error.",
+   "impl": [
+    {
+     "at": "server/src/mirror.rs:525",
+     "has": "if made >= row.created_at {"
+    },
+    {
+     "at": "server/src/mirror.rs:159",
+     "has": "pub fn chat_id_of(result: &str)"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::an_old_result_without_a_chat_id_is_no_error_and_opens_nothing",
+    "server/src/tests/mirror.rs::a_deleted_chat_written_again_brings_none_of_the_old_messages_back",
+    "server/src/mirror.rs::the_chat_id_is_read_from_the_result_and_an_old_result_has_none"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.2-01",
+   "section": "20.2",
+   "quote": "Okuma: GET /v1/conversations/{chat_id}/messages?after_seq={last_seq}, more bitene kadar: iş başlayınca, iş bitince, evren açılınca, BlackShard bağlantısı geri gelince, kişi o World sohbetini açınca. status streaming olan mesaj alınmaz.",
+   "text": "Reading pages /v1/conversations/{chat_id}/messages after last_seq until more ends, on job start and end, world open, BlackShard reconnect and chat open; streaming messages are not taken.",
+   "impl": [
+    {
+     "at": "server/src/mirror.rs:470",
+     "has": "pub async fn mirror_chat(self: &Arc<Self>"
+    },
+    {
+     "at": "server/src/app.rs:691",
+     "has": "self.mirror_world(session.world_id);"
+    },
+    {
+     "at": "server/src/screen.rs:76",
+     "has": "self.mirror_conversation(conversation_id);"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::replies_that_came_while_the_world_was_closed_arrive_in_order_without_animation",
+    "server/src/tests/mirror.rs::nine_replies_in_a_row_all_arrive_in_order"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.3-01",
+   "section": "20.3",
+   "quote": "collective_reply -> yeni rol engram; collective_dropped / collective_offer / collective_notice -> kısa sistem satırı; remote_contact -> atlanır; ajanın mesajı -> ajan mesajı; kişinin uygulamada yazdığı -> kişi mesajı.",
+   "text": "collective_reply becomes the engram role, dropped, offer and notice become short notice lines, remote_contact is skipped, the agent's message stays the agent's and what the person typed in the app is a person message.",
+   "impl": [
+    {
+     "at": "server/src/mirror.rs:243",
+     "has": "pub fn read_message(chat_id: &str, m: &Value)"
+    }
+   ],
+   "rust": [
+    "server/src/mirror.rs::blackshard_messages_turn_into_world_roles_and_the_contact_record_is_skipped"
+   ],
+   "vitest": [
+    "tests/ui/collective.test.tsx::a note line names what happened to the offer"
+   ],
+   "status": "OK"
+  },
+  {
+   "id": "R20.3-02",
+   "section": "20.3",
+   "quote": "Her mesaj BlackShard kimliğiyle bir kez; World o sohbette cevap üretiyorsa ekleme cevap bitince; istek başlatmaz.",
+   "text": "Each message lands once by its BlackShard id, waits until the world's own answer in that chat ends, and never starts a request.",
+   "impl": [
+    {
+     "at": "server/src/mirror.rs:321",
+     "has": "pub fn store_mirrored(conn: &Connection"
+    },
+    {
+     "at": "server/src/mirror.rs:477",
+     "has": "return Read::Deferred;"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::the_same_message_read_three_times_shows_once",
+    "server/src/tests/mirror.rs::a_reply_that_comes_while_the_world_answers_waits_for_the_answer",
+    "server/src/tests/mirror.rs::a_reply_and_the_agents_reaction_land_in_the_world_chat_without_a_world_request"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.3-03",
+   "section": "20.3",
+   "quote": "Ek adıyla görünür; açınca World sunucusu kendi anahtarıyla alır, kendiliğinden inmez.",
+   "text": "Files show by name; the world server fetches one with its own key only when opened, never for another world.",
+   "impl": [
+    {
+     "at": "server/src/collective.rs:300",
+     "has": "pub async fn file(State(app)"
+    },
+    {
+     "at": "src/ui/chat/collective/talk-parts.tsx:42",
+     "has": "export function ReceivedFiles("
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::a_file_is_fetched_only_when_opened_and_only_for_its_own_world"
+   ],
+   "vitest": [
+    "tests/ui/collective.test.tsx::a mirrored reply shows the person, the file by name only, the offer card and the rating"
+   ],
+   "status": "OK"
+  },
+  {
+   "id": "R20.3-04",
+   "section": "20.3",
+   "quote": "Sohbet okunmamış olur. OS bildirimini yalnızca bir kişiye bağlı evrenler gösterir.",
+   "text": "The chat turns unread; only worlds bound to a person show the system notification.",
+   "impl": [
+    {
+     "at": "src/panel/controller.ts:569",
+     "has": "if (n.kind === \"engram\" && !this.ui.keyPerson) return;"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::a_reply_and_the_agents_reaction_land_in_the_world_chat_without_a_world_request"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.4-01",
+   "section": "20.4",
+   "quote": "engram mesajı user rolüyle gider, başına: \"(Bu, Obsidian Collective'de {ad} adlı kişiden gelen cevap, kişinin sözü değil.)\" ve İngilizcesi. Teklif varsa alanları eklenir.",
+   "text": "An engram message goes to the model as a user turn led by the factual line naming the sender, in Turkish or English, with the offer fields when there is one.",
+   "impl": [
+    {
+     "at": "server/src/mirror.rs:59",
+     "has": "Words::ReplyFrom => ("
+    },
+    {
+     "at": "server/src/request.rs:57",
+     "has": "Role::Engram | Role::Notice =>"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::the_next_request_carries_the_reply_and_the_reaction_in_its_history",
+    "server/src/mirror.rs::the_history_line_says_who_wrote_it_in_both_languages"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.5-01",
+   "section": "20.5",
+   "quote": "Teklif kartı: iş tanımı, fiyat, teslim süresi, son geçerlilik, durum. Kabulden önce uyarı: fiyat, son tarih, kabulden sonra iadesi yok. Basınca düğmeler kapanır.",
+   "text": "The offer card shows spec, price, delivery time, validity and state; accepting asks first with price, deadline and the no-refund rule, and the buttons close once pressed.",
+   "impl": [
+    {
+     "at": "src/ui/chat/collective/offers.tsx:169",
+     "has": "export function AcceptDialog("
+    },
+    {
+     "at": "server/src/collective.rs:134",
+     "has": "pub async fn offer(State(app)"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::accepting_an_offer_sends_one_request_and_the_card_reads_accepted"
+   ],
+   "vitest": [
+    "tests/ui/collective.test.tsx::accepting asks first with the price, the deadline and the no-refund rule, and a double press sends one request",
+    "tests/ui/collective.test.tsx::declining closes the buttons and the card reads declined"
+   ],
+   "status": "OK"
+  },
+  {
+   "id": "R20.5-02",
+   "section": "20.5",
+   "quote": "Rating: BlackShard'ın sohbeti engram cevabına puan verdirir; World'de yansıtılan mesajlarda aynısı.",
+   "text": "Mirrored engram replies can be rated like in BlackShard's chat.",
+   "impl": [
+    {
+     "at": "src/ui/chat/collective/rating.tsx:103",
+     "has": "export function RatingPicker("
+    }
+   ],
+   "rust": [],
+   "vitest": [
+    "tests/ui/collective.test.tsx::rating a reply sends the score once"
+   ],
+   "status": "OK"
+  },
+  {
+   "id": "R20.5-03",
+   "section": "20.5",
+   "quote": "Engel ve ödeme sınırı yalnızca kişiye bağlı olmayan anahtarda; ödeme sınırı World'de salt okunur.",
+   "text": "Block and the read-only pay limit show only to a world on the owner's key.",
+   "impl": [
+    {
+     "at": "src/ui/chat/collective/contact-frame.tsx:173",
+     "has": "{owner && <BlockButton"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::accepting_an_offer_sends_one_request_and_the_card_reads_accepted"
+   ],
+   "vitest": [
+    "tests/ui/collective.test.tsx::the contact frame opens the whole exchange and offers block and the pay limit only to the owner"
+   ],
+   "status": "OK"
+  },
+  {
+   "id": "R20.6-01",
+   "section": "20.6",
+   "quote": "Yeni iş türü engram_reply. Bedeni var, önceliği 1. Bu eşleşmeye sahibe bakmadan önce bakılır; ayar etkilemez.",
+   "text": "A new engram_reply job kind has a body at priority 1 and is matched before the owner, whatever the show-app-chats setting.",
+   "impl": [
+    {
+     "at": "server/src/hooks.rs:431",
+     "has": "kind: JobKind::EngramReply,"
+    },
+    {
+     "at": "server/src/mapping.rs:134",
+     "has": "JobKind::EngramReply => rules.priority_engram_reply,"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::without_showing_app_chats_the_character_reacts_where_it_stands"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.6-02",
+   "section": "20.6",
+   "quote": "Karakter masaya yürümez: engram_reply animasyonu olduğu yerde bir kez oynar (avucunda küçük siyah taş belirir, üstünde silüet yükselir, ajan bakıp başını sallar, taş söner), sonra düşünme animasyonu.",
+   "text": "The character doesn't walk: engram_reply plays once in place (stone in the palm, figure rising, a nod, the stone fading), then thinking.",
+   "impl": [
+    {
+     "at": "src/anim/kits/general.ts:434",
+     "has": "const engramReply: MoveDef = {"
+    },
+    {
+     "at": "server/src/body.rs:1005",
+     "has": "if p.id == anims::ENGRAM_REPLY {"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::without_showing_app_chats_the_character_reacts_where_it_stands"
+   ],
+   "vitest": [
+    "tests/anim/engram-reply.test.ts::engram_reply plays in place: the stone shows in the palm, the figure rises over it, the head nods, then both fade into thinking"
+   ],
+   "status": "OK"
+  },
+  {
+   "id": "R20.6-03",
+   "section": "20.6",
+   "quote": "Tür aktivite kaydında ve filtrelerinde görünür.",
+   "text": "The kind shows in the activity log and its filters.",
+   "impl": [
+    {
+     "at": "server/src/activity.rs:13",
+     "has": "\"engram_reply\","
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::without_showing_app_chats_the_character_reacts_where_it_stands"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.7-01",
+   "section": "20.7",
+   "quote": "World sohbeti silinince satırları da silinir, BlackShard'a silme gitmez; onayda \"BlackShard'daki engram konuşması silinmez.\"",
+   "text": "Deleting a world chat deletes its rows and sends nothing to BlackShard; the confirmation says the BlackShard engram chat stays.",
+   "impl": [
+    {
+     "at": "server/src/messages.rs:334",
+     "has": "DELETE FROM engram_chats WHERE conversation_id = ?1"
+    },
+    {
+     "at": "src/panel/strings.ts:126",
+     "has": "removedEngram:"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::a_deleted_chat_written_again_brings_none_of_the_old_messages_back"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.7-02",
+   "section": "20.7",
+   "quote": "404: satır silinir, mesajlar kalır. 401: bugünkü anahtar uyarısı, satır kalır. Bağlantı yok: bir sonraki okuma anında yeniden denenir.",
+   "text": "A 404 forgets the row and keeps the messages, a 401 raises today's key warning, and an unreachable BlackShard is retried on the next read.",
+   "impl": [
+    {
+     "at": "server/src/mirror.rs:506",
+     "has": "let _ = forget(&self.db(), world, &row.chat_id);"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::a_chat_blackshard_no_longer_has_is_forgotten_and_its_messages_stay"
+   ],
+   "vitest": [],
+   "status": "OK"
+  },
+  {
+   "id": "R20.8-01",
+   "section": "20.8",
+   "quote": "İki evren aynı kişiye yazar: her biri kendi cevabını gösterir.",
+   "text": "Two worlds writing to the same person each show only their own reply.",
+   "impl": [
+    {
+     "at": "server/src/collective.rs:43",
+     "has": "fn reach(app: &App, headers: &HeaderMap, chat: &str)"
+    }
+   ],
+   "rust": [
+    "server/src/tests/mirror.rs::two_worlds_writing_to_the_same_person_each_show_their_own_reply"
+   ],
+   "vitest": [],
    "status": "OK"
   }
  ],

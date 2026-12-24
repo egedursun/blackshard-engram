@@ -221,7 +221,7 @@ pub fn world_is_empty(conn: &Connection, world_id: i64) -> Sql<bool> {
 
 pub fn delete_world(conn: &Connection, world_id: i64) -> Sql<()> {
     crate::activity::delete_all(conn, world_id)?;
-    for table in ["needs", "leftovers", "life_activities"] {
+    for table in ["needs", "leftovers", "life_activities", "engram_chats"] {
         conn.execute(&format!("DELETE FROM {table} WHERE world_id = ?1"), [world_id])?;
     }
     conn.execute("DELETE FROM worlds WHERE id = ?1", [world_id]).map(|_| ())
@@ -585,6 +585,7 @@ pub fn conversation_of(r: &Row) -> Sql<(i64, ConversationView)> {
             updated_at: r.get(5)?,
             preview: None,
             unread: false,
+            engram: false,
         },
     ))
 }
@@ -639,6 +640,7 @@ pub fn decorate(conn: &Connection, view: &mut ConversationView) -> Sql<()> {
             },
         )
         .optional()?;
+    view.engram = conn.query_row("SELECT EXISTS (SELECT 1 FROM engram_chats WHERE conversation_id = ?1)", [id], |r| r.get(0))?;
     view.unread = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.conversation_id = ?1 AND m.role != 'person' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
         [id],
@@ -711,6 +713,8 @@ pub fn role_name(role: Role) -> &'static str {
         Role::Person => "person",
         Role::Agent => "agent",
         Role::Robots => "robots",
+        Role::Engram => "engram",
+        Role::Notice => "notice",
     }
 }
 
@@ -718,6 +722,9 @@ pub fn role_of(text: &str) -> Role {
     match text {
         "person" => Role::Person,
         "robots" => Role::Robots,
+        "engram" => Role::Engram,
+        "notice" => Role::Notice,
+        crate::rules::APP_PERSON_ROLE => Role::Person,
         _ => Role::Agent,
     }
 }
@@ -776,6 +783,7 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         usage: if agent { usage_of(usage.as_deref()) } else { None },
         took_ms: ended.filter(|_| agent).map(|e| (e - created).max(0)),
         origin_title: None,
+        collective: None,
     })
 }
 

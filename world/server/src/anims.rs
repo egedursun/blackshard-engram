@@ -13,6 +13,7 @@ pub const APPROVAL: &str = "approval";
 pub const ERROR: &str = "error";
 pub const DENIED: &str = "denied";
 pub const STOPPED: &str = "stopped";
+pub const ENGRAM_REPLY: &str = "engram_reply";
 pub const DOCK_OUT: &str = "robot_dock_out";
 pub const DOCK_IN: &str = "robot_dock_in";
 pub const LIFT_UP: &str = "robot_lift_up";
@@ -20,7 +21,7 @@ pub const LIFT_DOWN: &str = "robot_lift_down";
 pub const CUT_MIN_MS: i64 = 800;
 pub const SHRUG_MS: i64 = 800;
 pub const CUT_SPEED: f64 = 0.6;
-pub const GENERAL: [&str; 10] = ["idle", "walk", STRETCH, THINK, TALK, QUEUE, APPROVAL, ERROR, DENIED, STOPPED];
+pub const GENERAL: [&str; 11] = ["idle", "walk", STRETCH, THINK, TALK, QUEUE, APPROVAL, ERROR, DENIED, STOPPED, ENGRAM_REPLY];
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Anim {

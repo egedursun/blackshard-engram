@@ -13,6 +13,8 @@ import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
 import { say, when, type Key } from "./strings";
 import { AgentWork, SentFiles } from "./work";
+import { CollectiveTicks } from "./collective";
+import { CollectiveMessage, isCollective } from "../ui/chat/collective/engram-message";
 
 function Clock({ at }: { at: number }) {
   const c = useController();
@@ -309,7 +311,11 @@ export const MessageRow = memo(function MessageRow({ id, head = true, tail = tru
   return (
     <li data-id={id} data-status={m.status} data-role={m.role} data-head={head || undefined} className={cn("[contain-intrinsic-size:auto_96px] [content-visibility:auto]", head ? "pt-6 first:pt-0 [[data-day]+&]:pt-3" : "pt-1.5")}>
       <MediaDateProvider value={m.created_at}>
-      {m.role === "person" ? (
+      {isCollective(m) ? (
+        <CollectiveTicks>
+          <CollectiveMessage m={m} />
+        </CollectiveTicks>
+      ) : m.role === "person" ? (
         <PersonMessage m={m} head={head} tail={tail} />
       ) : m.role === "robots" ? (
         <RobotsLine m={m} />

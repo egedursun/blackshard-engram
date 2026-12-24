@@ -14,6 +14,7 @@ pub enum JobKind {
     Helper,
     Summary,
     BlackshardWake,
+    EngramReply,
 }
 
 impl JobKind {
@@ -27,6 +28,7 @@ impl JobKind {
             JobKind::Helper => "helper",
             JobKind::Summary => "summary",
             JobKind::BlackshardWake => "blackshard_wake",
+            JobKind::EngramReply => "engram_reply",
         }
     }
 
@@ -40,6 +42,7 @@ impl JobKind {
             JobKind::Helper,
             JobKind::Summary,
             JobKind::BlackshardWake,
+            JobKind::EngramReply,
         ]
         .into_iter()
         .find(|k| k.as_str() == text)
@@ -91,6 +94,62 @@ pub enum Role {
     Person,
     Agent,
     Robots,
+    Engram,
+    Notice,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct CollectiveFile {
+    pub id: String,
+    pub name: String,
+    pub mime: String,
+    pub size: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct CollectiveOffer {
+    pub offer_id: String,
+    pub state: String,
+    pub spec: Option<String>,
+    pub price_credits: f64,
+    pub delivery_hours: i64,
+    pub valid_until: Option<String>,
+    pub deadline: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct CollectiveSent {
+    pub text: String,
+    pub message_id: Option<String>,
+    pub files: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+pub struct CollectiveView {
+    pub chat_id: String,
+    pub kind: String,
+    pub blackshard_id: String,
+    pub peer: Option<String>,
+    pub name: Option<String>,
+    pub conversation: Option<String>,
+    pub message: Option<String>,
+    pub reply: Option<String>,
+    pub specters: Vec<String>,
+    pub offer: Option<CollectiveOffer>,
+    pub offer_id: Option<String>,
+    pub state: Option<String>,
+    pub cause: Option<String>,
+    pub reason: Option<String>,
+    pub delivers: Option<String>,
+    pub files: Vec<CollectiveFile>,
+    #[serde(default)]
+    pub sent: Vec<CollectiveSent>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct CollectiveChanged {
+    pub conversation_id: i64,
+    pub chat_id: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
@@ -402,6 +461,7 @@ pub struct ConversationView {
     pub updated_at: i64,
     pub preview: Option<PreviewView>,
     pub unread: bool,
+    pub engram: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -490,6 +550,7 @@ pub struct MessageView {
     pub usage: Option<UsageView>,
     pub took_ms: Option<i64>,
     pub origin_title: Option<String>,
+    pub collective: Option<Box<CollectiveView>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -546,6 +607,7 @@ pub enum ServerEvent {
     Capsule(Capsule),
     Step(ActivityRecord),
     Progress(crate::progress::ProgressView),
+    Collective(CollectiveChanged),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

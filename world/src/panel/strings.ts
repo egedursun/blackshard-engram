@@ -123,6 +123,8 @@ export const STRINGS = {
   removedTitle: { tr: "“{title}” silindi", en: "“{title}” deleted" },
   removedNote: { tr: "Geri alma süresi bitince kalıcı olur; BlackShard'ın hafızası etkilenmez.", en: "It becomes permanent when undo expires; BlackShard's memory is not affected." },
   undo: { tr: "Geri al", en: "Undo" },
+  removedEngram: { tr: "BlackShard'daki engram konuşması silinmez.", en: "The engram conversation in BlackShard isn't deleted." },
+  notifyEngram: { tr: "{name}, Obsidian Collective'den yazdı", en: "{name} wrote from Obsidian Collective" },
   notifications: { tr: "Bildirimler", en: "Notifications" },
   newMessages: { tr: "{n} yeni mesaj", en: "{n} new messages" },
   newMessageOne: { tr: "1 yeni mesaj", en: "1 new message" },

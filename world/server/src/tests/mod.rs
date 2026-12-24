@@ -11,6 +11,7 @@ mod liveness;
 mod login;
 mod made;
 mod media;
+mod mirror;
 mod parity;
 mod protocol;
 mod restart;

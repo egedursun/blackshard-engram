@@ -186,6 +186,7 @@ pub fn fill(conn: &Connection, views: &mut [MessageView]) -> Sql<()> {
     for view in views.iter_mut() {
         view.attachments = attachments(conn, view.message_id)?.iter().map(attachment_view).collect();
         view.files = files_of(conn, view.message_id)?.iter().map(file_view).collect();
+        view.collective = crate::mirror::collective_of(conn, view.message_id)?.map(Box::new);
         if view.origin.as_deref() == Some(crate::wake::ORIGIN_TRIGGER) {
             if let Some(job) = view.job_id.as_deref() {
                 view.origin_title = conn
@@ -329,6 +330,8 @@ pub fn delete_conversation(conn: &Connection, id: i64) -> Sql<Vec<String>> {
         "DELETE FROM files WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?1)",
         [id],
     )?;
+    conn.execute("DELETE FROM engram_messages WHERE conversation_id = ?1", [id])?;
+    conn.execute("DELETE FROM engram_chats WHERE conversation_id = ?1", [id])?;
     conn.execute("DELETE FROM messages WHERE conversation_id = ?1", [id])?;
     conn.execute("DELETE FROM summary_parts WHERE conversation_id = ?1", [id])?;
     conn.execute("DELETE FROM conversations WHERE id = ?1", [id])?;

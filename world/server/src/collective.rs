@@ -1,0 +1,377 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::body::{Body, Bytes};
+use axum::extract::{Path, State};
+use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_SECURITY_POLICY, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use futures_util::StreamExt;
+use serde_json::{json, Value};
+
+use crate::app::{App, Session};
+use crate::http::{failure, signed_in};
+use crate::log::Field;
+use crate::mirror::{self, ChatRow};
+use crate::rules::{BLACKSHARD_COLLECTIVE, BLACKSHARD_FILES, RATING_MAX, RATING_MIN};
+use crate::text::{text, Code};
+
+pub const OFFER_VERBS: [&str; 2] = ["accept", "decline"];
+pub const MESSAGE_VERBS: [&str; 2] = ["rate", "cancel"];
+
+struct Reach {
+    session: Session,
+    row: ChatRow,
+    base: String,
+    key: String,
+    key_row: i64,
+}
+
+fn refused(code: Code, detail: Option<String>) -> Response {
+    let status = match code {
+        Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
+        Code::EngramChatGone | Code::UnknownConversation | Code::UnknownFile => StatusCode::NOT_FOUND,
+        Code::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
+        Code::KeyInvalidated => StatusCode::UNAUTHORIZED,
+        Code::BadRequest => StatusCode::BAD_REQUEST,
+        _ => StatusCode::CONFLICT,
+    };
+    (status, Json(json!({ "error": text(code), "detail": detail }))).into_response()
+}
+
+fn reach(app: &App, headers: &HeaderMap, chat: &str) -> Result<Reach, Response> {
+    let (_, session) = signed_in(app, headers)?;
+    let row = mirror::chat(&app.db(), session.world_id, chat)
+        .ok()
+        .flatten()
+        .ok_or_else(|| failure(Code::UnknownConversation))?;
+    let (base, key, key_row) = app.reach_of(session.world_id).ok_or_else(|| failure(Code::Unreachable))?;
+    Ok(Reach {
+        session,
+        row,
+        base,
+        key,
+        key_row,
+    })
+}
+
+enum Answer {
+    Ok(Value),
+    Failed(Response),
+}
+
+async fn call(app: &App, r: &Reach, method: reqwest::Method, path: &str, body: Option<Value>, wait: Duration) -> Answer {
+    let url = format!("{}{path}", r.base.trim_end_matches('/'));
+    let mut request = app.http.request(method, &url).bearer_auth(&r.key).timeout(wait);
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(_) => return Answer::Failed(refused(Code::Unreachable, None)),
+    };
+    let status = response.status().as_u16();
+    let value: Value = response.json().await.unwrap_or(Value::Null);
+    let detail = value.pointer("/error/message").and_then(Value::as_str).map(str::to_string);
+    match status {
+        200..=299 => Answer::Ok(value),
+        401 => {
+            app.invalidate_key(r.key_row);
+            Answer::Failed(refused(Code::KeyInvalidated, None))
+        }
+        403 => Answer::Failed(refused(Code::CollectiveOwnerOnly, detail)),
+        404 => Answer::Failed(refused(Code::EngramChatGone, detail)),
+        _ => Answer::Failed(refused(Code::CollectiveRefused, detail)),
+    }
+}
+
+fn plain_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= crate::rules::CHAT_ID_MAX && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+pub async fn state(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): Path<String>) -> Response {
+    let r = match reach(&app, &headers, &chat) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    let wait = Duration::from_millis(app.rules.collective_fetch_ms);
+    let (talks_path, offers_path) = (
+        format!("{BLACKSHARD_COLLECTIVE}conversations/{chat}"),
+        format!("{BLACKSHARD_COLLECTIVE}offers?conversation={chat}"),
+    );
+    let talks = call(&app, &r, reqwest::Method::GET, &talks_path, None, wait);
+    let offers = call(&app, &r, reqwest::Method::GET, &offers_path, None, wait);
+    let (talks, offers) = tokio::join!(talks, offers);
+    let talks = match talks {
+        Answer::Ok(v) => v,
+        Answer::Failed(response) => return response,
+    };
+    let offers = match offers {
+        Answer::Ok(v) => v,
+        Answer::Failed(response) => return response,
+    };
+    let owner = talks.get("owner").and_then(Value::as_bool).unwrap_or(false);
+    let limit = if owner {
+        match call(&app, &r, reqwest::Method::GET, &format!("{BLACKSHARD_COLLECTIVE}settings"), None, wait).await {
+            Answer::Ok(v) => v.get("payLimitMicro").and_then(Value::as_i64),
+            Answer::Failed(_) => None,
+        }
+    } else {
+        None
+    };
+    Json(json!({
+        "chat_id": r.row.chat_id,
+        "conversation_id": r.row.conversation_id,
+        "conversations": talks.get("conversations").cloned().unwrap_or(json!([])),
+        "offers": offers.get("offers").cloned().unwrap_or(json!([])),
+        "owner": owner,
+        "pay_limit_micro": limit,
+    }))
+    .into_response()
+}
+
+pub async fn offer(State(app): State<Arc<App>>, headers: HeaderMap, Path((chat, id, verb)): Path<(String, String, String)>) -> Response {
+    if !OFFER_VERBS.contains(&verb.as_str()) || !plain_id(&id) {
+        return failure(Code::BadRequest);
+    }
+    let r = match reach(&app, &headers, &chat) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    let guard = format!("offer:{}:{id}", r.session.world_id);
+    if !app.mirror.begin_action(&guard) {
+        return refused(Code::CollectiveBusy, None);
+    }
+    let wait = Duration::from_millis(if verb == "accept" {
+        app.rules.collective_accept_ms
+    } else {
+        app.rules.collective_fetch_ms
+    });
+    let done = call(
+        &app,
+        &r,
+        reqwest::Method::POST,
+        &format!("{BLACKSHARD_COLLECTIVE}offers/{id}/{verb}"),
+        Some(json!({})),
+        wait,
+    )
+    .await;
+    app.mirror.end_action(&guard);
+    app.note("collective_offer", &[("world", Field::Num(r.session.world_id)), ("verb", Field::Id(&verb))]);
+    match done {
+        Answer::Ok(v) => {
+            let offer = v.get("offer").cloned().unwrap_or(Value::Null);
+            app.decided(r.session.world_id, &r.row.chat_id, &offer, verb == "accept");
+            Json(json!({ "offer": offer })).into_response()
+        }
+        Answer::Failed(response) => response,
+    }
+}
+
+pub async fn message(State(app): State<Arc<App>>, headers: HeaderMap, Path((chat, id, verb)): Path<(String, String, String)>, body: Bytes) -> Response {
+    if !MESSAGE_VERBS.contains(&verb.as_str()) || !plain_id(&id) {
+        return failure(Code::BadRequest);
+    }
+    let asked: Value = serde_json::from_slice(&body).unwrap_or(json!({}));
+    let sent = if verb == "rate" {
+        match asked.get("score").and_then(Value::as_i64).filter(|s| (RATING_MIN..=RATING_MAX).contains(s)) {
+            Some(score) => json!({ "score": score }),
+            None => return failure(Code::BadRequest),
+        }
+    } else {
+        json!({})
+    };
+    let r = match reach(&app, &headers, &chat) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    let guard = format!("message:{}:{id}:{verb}", r.session.world_id);
+    if !app.mirror.begin_action(&guard) {
+        return refused(Code::CollectiveBusy, None);
+    }
+    let done = call(
+        &app,
+        &r,
+        reqwest::Method::POST,
+        &format!("{BLACKSHARD_COLLECTIVE}messages/{id}/{verb}"),
+        Some(sent),
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await;
+    app.mirror.end_action(&guard);
+    match done {
+        Answer::Ok(v) => {
+            app.emit(
+                r.session.world_id,
+                crate::protocol::ServerEvent::Collective(crate::protocol::CollectiveChanged {
+                    conversation_id: r.row.conversation_id,
+                    chat_id: r.row.chat_id.clone(),
+                }),
+            );
+            Json(json!({ "message": v.get("message").cloned().unwrap_or(Value::Null) })).into_response()
+        }
+        Answer::Failed(response) => response,
+    }
+}
+
+pub async fn report(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): Path<String>, body: Bytes) -> Response {
+    let Ok(mut asked) = serde_json::from_slice::<Value>(&body) else {
+        return failure(Code::BadRequest);
+    };
+    let r = match reach(&app, &headers, &chat) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    asked["conversation"] = json!(r.row.chat_id);
+    match call(
+        &app,
+        &r,
+        reqwest::Method::POST,
+        &format!("{BLACKSHARD_COLLECTIVE}report"),
+        Some(asked),
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await
+    {
+        Answer::Ok(v) => Json(v).into_response(),
+        Answer::Failed(response) => response,
+    }
+}
+
+pub async fn letters(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): Path<String>) -> Response {
+    let r = match reach(&app, &headers, &chat) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    match call(
+        &app,
+        &r,
+        reqwest::Method::GET,
+        &format!("{BLACKSHARD_COLLECTIVE}letters/{chat}"),
+        None,
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await
+    {
+        Answer::Ok(v) => Json(v).into_response(),
+        Answer::Failed(response) => response,
+    }
+}
+
+pub async fn block(State(app): State<Arc<App>>, headers: HeaderMap, Path(chat): Path<String>, body: Bytes) -> Response {
+    let Ok(asked) = serde_json::from_slice::<Value>(&body) else {
+        return failure(Code::BadRequest);
+    };
+    let Some(peer) = asked.get("peer").and_then(Value::as_str).filter(|p| plain_id(p)).map(str::to_string) else {
+        return failure(Code::BadRequest);
+    };
+    let blocked = asked.get("blocked").and_then(Value::as_bool).unwrap_or(true);
+    let r = match reach(&app, &headers, &chat) {
+        Ok(r) => r,
+        Err(refused) => return refused,
+    };
+    match call(
+        &app,
+        &r,
+        reqwest::Method::POST,
+        &format!("{BLACKSHARD_COLLECTIVE}people/{peer}/block"),
+        Some(json!({ "blocked": blocked })),
+        Duration::from_millis(app.rules.collective_fetch_ms),
+    )
+    .await
+    {
+        Answer::Ok(v) => Json(v).into_response(),
+        Answer::Failed(response) => response,
+    }
+}
+
+fn extension(name: &str) -> String {
+    name.rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .filter(|e| !e.is_empty() && e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric()))
+        .unwrap_or_else(|| "bin".to_string())
+}
+
+fn inline(mime: &str) -> bool {
+    matches!(mime, "image/png" | "image/jpeg" | "image/gif" | "image/webp") || mime.starts_with("audio/") || crate::conversations::playable_video(mime)
+}
+
+pub async fn file(State(app): State<Arc<App>>, headers: HeaderMap, Path((message, index)): Path<(i64, usize)>) -> Response {
+    let session = match signed_in(&app, &headers) {
+        Ok((_, s)) => s,
+        Err(refused) => return refused,
+    };
+    let found = {
+        let db = app.db();
+        match crate::messages::world_of_message(&db, message) {
+            Ok(Some((world, _))) if world == session.world_id => mirror::collective_of(&db, message).ok().flatten(),
+            _ => None,
+        }
+    };
+    let Some(view) = found else { return failure(Code::UnknownFile) };
+    let Some(wanted) = view.files.get(index).cloned().filter(|f| plain_id(&f.id)) else {
+        return failure(Code::UnknownFile);
+    };
+    let Some((base, key, key_row)) = app.reach_of(session.world_id) else {
+        return failure(Code::Unreachable);
+    };
+    let url = format!("{}{BLACKSHARD_FILES}{}.{}", base.trim_end_matches('/'), wanted.id, extension(&wanted.name));
+    let response = match app
+        .http
+        .get(&url)
+        .bearer_auth(&key)
+        .timeout(Duration::from_millis(app.rules.file_fetch_ms))
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(_) => return failure(Code::Unreachable),
+    };
+    match response.status().as_u16() {
+        200 => {}
+        401 => {
+            app.invalidate_key(key_row);
+            return failure(Code::KeyInvalidated);
+        }
+        _ => return failure(Code::UnknownFile),
+    }
+    if response.content_length().is_some_and(|n| n as usize > app.rules.engram_file_bytes) {
+        return failure(Code::FilesTooLarge);
+    }
+    app.note("engram_file", &[("world", Field::Num(session.world_id)), ("message", Field::Num(message))]);
+    let length = response.content_length();
+    let shown = inline(&wanted.mime);
+    let mime = if shown { wanted.mime.clone() } else { "application/octet-stream".to_string() };
+    let disposition = format!(
+        "{}; filename*=UTF-8''{}",
+        if shown { "inline" } else { "attachment" },
+        crate::conversations::encoded(&wanted.name)
+    );
+    let limit = app.rules.engram_file_bytes;
+    let mut sent = 0usize;
+    let stream = response.bytes_stream().map(move |chunk| {
+        let chunk = chunk.map_err(std::io::Error::other)?;
+        sent += chunk.len();
+        if sent > limit {
+            return Err(std::io::Error::other("too large"));
+        }
+        Ok::<_, std::io::Error>(chunk)
+    });
+    let mut out = (
+        StatusCode::OK,
+        [
+            (CONTENT_TYPE, mime),
+            (CONTENT_DISPOSITION, disposition),
+            (X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_string()),
+            (CACHE_CONTROL, "private".to_string()),
+        ],
+        Body::from_stream(stream),
+    )
+        .into_response();
+    if let Some(n) = length.and_then(|n| n.to_string().parse().ok()) {
+        out.headers_mut().insert(CONTENT_LENGTH, n);
+    }
+    out
+}
