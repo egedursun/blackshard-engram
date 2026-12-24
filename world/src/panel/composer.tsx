@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, WifiOff } from "lucide-react";
 
 import { Composer as ComposerView, type ComposerHint, type ComposerLabels } from "../ui/chat/composer";
 import { size } from "./controller";
@@ -36,6 +36,16 @@ function Status() {
   const here = usePanel((p) => p.state.chat.answering?.conversation_id === p.state.selected);
   const queued = usePanel((p) => p.state.chat.queued.length);
   const uploading = usePanel((p) => p.ui.pending.some((x) => !x.view));
+  const offline = usePanel((p) => p.state.socket === "closed");
+  if (offline)
+    return (
+      <span data-composer-offline className="inline-flex min-w-0 items-center gap-1.5 text-warning">
+        <WifiOff className="size-3 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 truncate" title={tr("composerOffline")}>
+          {tr("composerOffline")}
+        </span>
+      </span>
+    );
   const line = uploading
     ? tr("statusUploading")
     : sending
@@ -103,7 +113,9 @@ export function Composer() {
       onChange={(v) => c.setDraft(v)}
       onSend={(now) => {
         for (const p of c.ui.pending) if (p.view && p.preview) rememberPreview(p.view.attachment_id, p.preview);
-        return c.send(now);
+        const sent = c.send(now);
+        if (!sent && c.state.socket !== "open" && c.ui.draft.trim()) c.toast({ tone: "error", title: tr("sendOffline"), body: tr("sendOfflineBody") });
+        return sent;
       }}
       onStop={() => c.stop()}
       onFiles={(f) => void c.attach(f)}

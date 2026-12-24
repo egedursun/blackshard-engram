@@ -18,8 +18,9 @@ export function usePresence(): Presence {
   return useSyncExternalStore(store?.subscribe ?? (() => () => {}), store?.get ?? (() => EMPTY));
 }
 
-export function doingOf(p: Presence, lang: Lang): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean } {
-  if (!p.ready) return { text: STATES.connecting[lang], tone: "quiet" };
+export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" | "closed" = "open"): { text: string; tone: "calm" | "busy" | "waiting" | "quiet"; robots?: boolean } {
+  if (socket === "closed") return { text: STATES.offline[lang], tone: "quiet" };
+  if (!p.ready || socket === "connecting") return { text: STATES.connecting[lang], tone: "quiet" };
   if (!p.open) return { text: STATES.closed[lang], tone: "quiet" };
   if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: STATES.robotsWait[lang], tone: "waiting", robots: true };
@@ -85,10 +86,11 @@ export function StatusLayer() {
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const phase = usePanel((p) => p.state.phase);
+  const socket = usePanel((p) => p.state.socket);
   const presence = usePresence();
   const coach = useCoach();
   if (phase !== "open") return null;
-  const doing = doingOf(presence, lang);
+  const doing = doingOf(presence, lang, socket);
   const meters = metersOf(presence, lang);
   const name = presence.name || c.state.world?.name || "Engram";
   return createPortal(

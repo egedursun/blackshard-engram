@@ -7,7 +7,7 @@ import { LoadError } from "../ui/load-error";
 import { NoResults } from "../ui/no-results";
 import { SearchField } from "../ui/search-field";
 import { Select } from "../ui/select";
-import { Delayed, ListSkeleton } from "../ui/skeleton";
+import { ListSkeleton } from "../ui/skeleton";
 import { LoadMore, NewChatButton, SessionGroup, SessionItem } from "../ui/chat/session-list";
 import { Text } from "../ui/typography";
 import { cn } from "../ui/utils";
@@ -137,9 +137,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
           listError ? (
             <LoadError compact title={tr("listFailed")} detail={say(lang, listError)} onRetry={() => void c.loadList(false)} />
           ) : (
-            <Delayed>
-              <ListSkeleton rows={6} lines={2} className="pt-1" />
-            </Delayed>
+            <ListSkeleton rows={6} lines={2} className="pt-1" />
           )
         ) : conversations.length === 0 ? (
           c.state.query ? (
