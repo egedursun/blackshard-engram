@@ -18,6 +18,7 @@ Uygulamanın penceresinde:
 `world/` içinden:
 
 - `npm run desktop:dev`: Vite'ı 5400 portunda ve uygulamayı geliştirme kipinde başlatır. Gömülü sunucu 7741 portunu ve ayrı bir veri klasörünü (`engram-world-dev`) kullanır.
+- `npm run dev`: ekranı 5390 portunda açar. `/api` ve `/ws` yalnızca `ENGRAM_WORLD_SERVER` açıkça verilince bir evren sunucusuna yönlendirilir (örneğin `ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev`). Verilmezse yönlendirme yapılmaz, ekran çevrimdışı açılır ve konsol bunu bir satırla söyler; böylece geliştirme ekranı çalışan bir evrene kendiliğinden bağlanmaz. `desktop:dev` bunu kendi gömülü sunucusu için ayarlar.
 - `npm run desktop:build`: imzasız `Engram World.app` üretir (`$CARGO_TARGET_DIR/release/bundle/macos/`, ya da `desktop/target/...`).
 
 - `npm run desktop:release`: imzalı paketleri ve (imza anahtarı varsa) güncelleme paketlerini üretir. `world-release.yml` bunu kullanır.
@@ -44,6 +45,7 @@ In the app's window:
 From `world/`:
 
 - `npm run desktop:dev`: starts Vite on port 5400 and the app in dev mode. The embedded server uses port 7741 and a separate data folder (`engram-world-dev`).
+- `npm run dev`: serves the screen on port 5390. `/api` and `/ws` are proxied to a world server only when `ENGRAM_WORLD_SERVER` is set explicitly (for example `ENGRAM_WORLD_SERVER=http://127.0.0.1:7741 npm run dev`). Without it nothing is proxied, the screen starts offline and the console says so in one line, so a development screen never attaches to a running world by itself. `desktop:dev` sets it for its own embedded server.
 - `npm run desktop:build`: produces an unsigned `Engram World.app` (in `$CARGO_TARGET_DIR/release/bundle/macos/`, or `desktop/target/...`).
 
 - `npm run desktop:release`: builds signed bundles and, when the signing key is set, update packages. `world-release.yml` uses it.

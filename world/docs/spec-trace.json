@@ -13315,7 +13315,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:35",
+     "at": "vite.config.ts:53",
      "has": "plugins:"
     },
     {
@@ -13407,7 +13407,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:35",
+     "at": "vite.config.ts:53",
      "has": "plugins:"
     },
     {
