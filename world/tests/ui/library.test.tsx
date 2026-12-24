@@ -90,13 +90,13 @@ describe("the library of everything the agent made", () => {
     const { dialog } = await open();
     expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
     expect(within(dialog).getByRole("heading", { name: "Yapıtlar" })).toBeTruthy();
-    expect(within(dialog).getByText("Dijital ikizinin senin için ürettiği her şey")).toBeTruthy();
+    expect(within(dialog).getByText("Ajanının senin için ürettiği her şey")).toBeTruthy();
     expect(tabs(dialog)).toEqual(["Yazdıkları2", "Çizimleri1", "Şarkıları1"]);
     expect(s.calls.filter((c) => c.startsWith("/api/made?")).length).toBe(3);
     const rows = dialog.querySelectorAll("[data-library-row=artifact]");
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain(ARTIFACTS[0].title);
-    expect(rows[0].textContent).toContain("Belge · 12 satır · 3. sürüm");
+    expect(rows[0].textContent).toContain("Belge · 12 satır · Sürüm 3");
     expect(dialog.textContent).not.toContain("a1");
     expect(await seriousViolations(dialog)).toEqual([]);
   });
@@ -105,10 +105,10 @@ describe("the library of everything the agent made", () => {
     stub();
     const { dialog } = await open("en");
     expect(within(dialog).getByRole("heading", { name: "Made" })).toBeTruthy();
-    expect(within(dialog).getByText("Everything your digital clone has made for you")).toBeTruthy();
+    expect(within(dialog).getByText("Everything your agent has made for you")).toBeTruthy();
     expect(tabs(dialog)).toEqual(["Writing2", "Drawings1", "Songs1"]);
     expect(within(dialog).getByRole("searchbox", { name: "Search what it made" })).toBeTruthy();
-    expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines · version 3");
+    expect(dialog.querySelector("[data-library-row=artifact]")!.textContent).toContain("Document · 12 lines · Version 3");
   });
 
   it("searches again after a short pause and says when nothing matches", async () => {
@@ -198,7 +198,7 @@ describe("the library of everything the agent made", () => {
     const s = stub({ lists: { artifacts: [], drawings: [], songs: [] } });
     s.fail.add("drawings");
     const { dialog } = await open();
-    expect(within(dialog).getByText("Dijital ikizin senin için bir mektup, liste ya da hikâye yazdığında burada birikir.")).toBeTruthy();
+    expect(within(dialog).getByText("Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.")).toBeTruthy();
     await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Çizimleri/ })));
     expect(within(dialog).getByRole("alert").textContent).toContain("Yapıtlar okunamadı");
     s.fail.clear();
