@@ -337,18 +337,18 @@ mod tests {
     #[test]
     fn the_dock_and_lift_take_as_long_as_their_animations_on_the_screen() {
         let st = stage(RULES);
-        assert_eq!(
-            st.lift_cost(true),
-            6_200,
-            "robot_lift_up: the empty platform goes down, 4.6 s up with the robot and 1.6 s off the platform"
-        );
-        assert_eq!(st.store_cost(), 5_200, "robot_lift_down: 3.6 s down and 1.6 s");
+        let whole = |id: &str| {
+            let a = anims::get(id).unwrap();
+            ((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0) + a.exit.unwrap_or(0.0)) * 1000.0).round() as i64
+        };
+        assert_eq!(st.lift_cost(true), whole(LIFT_UP), "robot_lift_up: its loop and its exit off the platform");
+        assert_eq!(st.store_cost(), whole(LIFT_DOWN), "robot_lift_down: its loop and its exit");
         for (n, d) in st.docks.iter().enumerate() {
             let walk = ((d.out.y - d.stand.y).abs() * 1_000_000.0 / RULES.walk_speed_mms as f64).round() as i64;
             assert_eq!(
                 st.exit_cost(n, false, true),
-                2_400 + walk,
-                "robot_dock_out (2 s and 0.4 s) and the walk to the middle path"
+                whole(DOCK_OUT) + walk,
+                "robot_dock_out and the walk to the middle path"
             );
             assert_eq!(st.exit_cost(n, true, true), walk, "a lifted robot only walks out");
             assert_eq!(st.exit_cost(n, false, false), 0);
