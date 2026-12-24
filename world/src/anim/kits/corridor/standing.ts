@@ -648,7 +648,7 @@ function sculptureFrames(s: Spot) {
   return { c, a0, a1: a0 + p, a2: a0 - q, home: at(c, a0) };
 }
 
-const SC = { out: [0.4, 1.9] as const, half: [2.2, 5.3] as const, back: [5.6, 7.2] as const, mimic: [7.5, 11.5] as const, clasp: [[1.8, 2.5], [5.2, 5.8]] as const };
+const SC = { out: [0.4, 1.9] as const, half: [2.2, 5.3] as const, back: [5.6, 7.2] as const, turn: [7.2, 7.65] as const, mimic: [7.65, 11.4] as const, turnBack: [11.4, 11.95] as const, clasp: [[1.8, 2.5], [5.2, 5.8]] as const };
 
 function arcAt(s: Spot, t: number): number {
   const g = sculptureFrames(s);
@@ -678,7 +678,7 @@ function imitate(f: Frame, k: number): Frame {
 }
 
 export function sculptureMimic(t: number): number {
-  return bump(t, SC.mimic[0], SC.mimic[1], 0.9);
+  return bump(t, SC.mimic[0], SC.mimic[1], 0.7);
 }
 
 function sculptureLoop(s: Spot, t: number): Frame {
@@ -694,13 +694,26 @@ function sculptureLoop(s: Spot, t: number): Frame {
   else if (t < SC.half[1]) f = seg(g.a1, g.a2, (t - SC.half[0]) / (SC.half[1] - SC.half[0]), SC.half[1] - SC.half[0]);
   else if (t < SC.back[0]) f = posed(at(g.c, g.a2), t);
   else if (t < SC.back[1]) f = seg(g.a2, g.a0, (t - SC.back[0]) / (SC.back[1] - SC.back[0]), SC.back[1] - SC.back[0]);
-  else f = posed(g.home, t);
+  else {
+    const turned = origin(g.home.x, g.home.y, statueYaw(s));
+    if (t >= SC.turn[0] && t < SC.turn[1]) f = plantStep(posed(g.home, t), posed(turned, t), (t - SC.turn[0]) / (SC.turn[1] - SC.turn[0]));
+    else if (t >= SC.turn[1] && t < SC.turnBack[0]) f = posed(turned, t);
+    else if (t >= SC.turnBack[0] && t < SC.turnBack[1]) f = plantStep(posed(turned, t), posed(g.home, t), (t - SC.turnBack[0]) / (SC.turnBack[1] - SC.turnBack[0]));
+    else f = posed(g.home, t);
+  }
   const clasp = Math.max(bump(t, SC.clasp[0][0], SC.clasp[0][1], 0.3), bump(t, SC.clasp[1][0], SC.clasp[1][1], 0.3));
   if (clasp > 0) behindBack(f, clasp);
   const pose = sculptureMimic(t);
   if (pose > 0) imitate(f, pose);
-  f.look = { p: s.model(0, pose > 0.3 ? 1.45 : 1.3, 0), w: 0.8 };
+  const side = ramp(t, SC.turn[0], SC.turn[1]) * (1 - ramp(t, SC.turnBack[0], SC.turnBack[1]));
+  f.look = side > 0.5 ? { p: local(f, 0, 1.5, 2.5), w: 0.6 } : { p: s.model(0, pose > 0.3 ? 1.45 : 1.3, 0), w: 0.8 };
   return f;
+}
+
+function statueYaw(s: Spot): number {
+  const o = s.model(0, 0, 0);
+  const z = s.model(0, 0, 1);
+  return Math.atan2(z[0] - o[0], z[2] - o[2]);
 }
 
 function sculptureExit(s: Spot, t: number, info: Info): Frame {
