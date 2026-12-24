@@ -141,7 +141,7 @@ describe("the chat panel", () => {
     r.push({ type: "message", ...msg({ message_id: 40, seq: 2, role: "robots", text: "(Your helpers have finished) ### Deniz (done) rapor" }) });
     const line = row(40)!;
     expect(line.getAttribute("data-role")).toBe("robots");
-    expect(line.querySelector("[data-robots]")!.textContent).toContain("Robotlar raporladı");
+    expect(line.querySelector("[data-robots]")!.textContent).toContain("Robot raporunu getirdi");
     expect(line.textContent).not.toContain("Deniz");
   });
 
@@ -151,10 +151,10 @@ describe("the chat panel", () => {
     r.push({ type: "message", ...msg({ message_id: 41, seq: 2, role: "robots", text: "(One of your helpers sent you a message) ### Deniz yarısı", origin: "robot_message" }) });
     r.push({ type: "message", ...msg({ message_id: 42, seq: 3, role: "robots", text: "(Your helpers have finished) ### Deniz (done) rapor", origin: "robot_report" }) });
     expect(row(41)!.querySelector("[data-robots]")!.textContent).toContain("Bir robot çalışırken yazdı");
-    expect(row(41)!.textContent).not.toContain("Robotlar raporladı");
-    expect(row(42)!.querySelector("[data-robots]")!.textContent).toContain("Robotlar raporladı");
+    expect(row(41)!.textContent).not.toContain("raporunu getirdi");
+    expect(row(42)!.querySelector("[data-robots]")!.textContent).toContain("Robot raporunu getirdi");
     expect(document.querySelectorAll("[data-robots]").length).toBe(2);
-    expect([...document.querySelectorAll("[data-robots]")].filter((x) => x.textContent!.includes("Robotlar raporladı")).length).toBe(1);
+    expect([...document.querySelectorAll("[data-robots]")].filter((x) => x.textContent!.includes("raporunu getirdi")).length).toBe(1);
   });
 
   it("never lets the agent's text run as HTML", async () => {
@@ -197,7 +197,7 @@ describe("the chat panel", () => {
     try {
       r.push({ type: "approval", actor: "agent", job_id: "j", call_id: "c", tool: "shell_run", state: "waiting", item: null });
       expect(r.$("[data-approval]")!.textContent).not.toContain("shell_run");
-      expect(r.notified).toEqual([["Engram World", "Onay bekliyor: Komut çalıştırma"]]);
+      expect(r.notified).toEqual([["Ajan", "Onay bekliyor: Komut çalıştırma"]]);
       expect(r.$("[data-approval-tool]")!.textContent).toBe("Komut çalıştırma");
       r.push({ type: "message", ...msg({ message_id: 40, conversation_id: 2, text: "Aklıma sen geldin." }) });
       expect(r.notified.at(-1)).toEqual(["Ajan yazdı", "Aklıma sen geldin."]);
@@ -296,9 +296,9 @@ describe("the chat panel", () => {
   it("switches the language of every label at once", async () => {
     const r = await rig();
     r.push(snapshot());
-    expect(r.$("[data-composer] textarea")!.getAttribute("placeholder")).toBe("Ajana yaz…");
+    expect(r.$("[data-composer] textarea")!.getAttribute("placeholder")).toBe("Bir şey sor ya da anlat…");
     act(() => r.c.setLang("en"));
-    expect(r.$("[data-composer] textarea")!.getAttribute("placeholder")).toBe("Write to the agent…");
+    expect(r.$("[data-composer] textarea")!.getAttribute("placeholder")).toBe("Ask or tell me anything…");
     expect(document.documentElement.lang).toBe("en");
     expect(r.api.changePreferences).toHaveBeenCalledWith({ language: "en" });
   });

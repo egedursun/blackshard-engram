@@ -121,12 +121,53 @@ export function insertAfter(text: string, line: number, added: string): string {
   return [...lines.slice(0, at), ...added.split("\n"), ...lines.slice(at)].join("\n");
 }
 
+function looseString(raw: string, key: string): string | null {
+  const at = new RegExp(`"${key}"\\s*:\\s*"`).exec(raw);
+  if (!at) return null;
+  let i = at.index + at[0].length;
+  let body = "";
+  while (i < raw.length) {
+    const ch = raw[i];
+    if (ch === "\\") {
+      if (i + 1 >= raw.length) break;
+      const next = raw[i + 1];
+      if (next === "u") {
+        if (i + 6 > raw.length) break;
+        body += raw.slice(i, i + 6);
+        i += 6;
+      } else {
+        body += raw.slice(i, i + 2);
+        i += 2;
+      }
+      continue;
+    }
+    if (ch === '"') break;
+    body += ch;
+    i += 1;
+  }
+  try {
+    return JSON.parse(`"${body}"`) as string;
+  } catch {
+    return body;
+  }
+}
+
+export function cutInput(raw: string | null): Record<string, unknown> | null {
+  if (!raw) return null;
+  const out: Record<string, unknown> = {};
+  for (const key of ["id", "title", "kind", "language", "content", "old_str", "new_str", "text"]) {
+    const v = looseString(raw, key);
+    if (v !== null) out[key] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export function artifactsOf(steps: ArtifactStep[]): Artifact[] {
   const out = new Map<string, Artifact>();
   let loose = 0;
   for (const step of steps) {
     if (!EDITS.includes(step.name) || step.status === "error" || step.status === "denied" || step.status === "cancelled") continue;
-    const input = parse(step.input) ?? {};
+    const input = parse(step.input) ?? (step.status === "running" ? cutInput(step.input) : null) ?? {};
     const made = (parse(step.result)?.artifact ?? null) as Record<string, unknown> | null;
     const id = str(made?.id) ?? str(input.id);
     const key = id ?? `loose-${loose++}`;

@@ -1231,7 +1231,7 @@ fn a_restart_leaves_no_answer_streaming_and_no_message_waiting_unseen() {
     let conversation = store::add_conversation(&conn, w, "t").unwrap();
     let person = store::add_message(&conn, conversation, crate::protocol::Role::Person, "bekleyen", MessageStatus::Queued, None).unwrap();
     let half = store::add_message(&conn, conversation, crate::protocol::Role::Agent, "", MessageStatus::Streaming, None).unwrap();
-    store::finish_message(&conn, half, "yarı", MessageStatus::Streaming, None).unwrap();
+    store::finish_message(&conn, half, "yarı", MessageStatus::Streaming, None, None).unwrap();
     let empty = store::add_message(&conn, conversation, crate::protocol::Role::Agent, "", MessageStatus::Streaming, None).unwrap();
     crate::messages::recover(&conn).unwrap();
     let all = store::messages(&conn, conversation).unwrap();

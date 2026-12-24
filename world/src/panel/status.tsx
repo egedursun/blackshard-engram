@@ -95,7 +95,7 @@ export function StatusLayer() {
   if (phase !== "open") return null;
   const doing = doingOf(presence, lang, socket);
   const meters = metersOf(presence, lang);
-  const name = engram?.name || presence.name || c.state.world?.name || tr("agent");
+  const name = engram?.name?.trim() || tr("agent");
   return createPortal(
     <>
       <div className="pointer-events-none fixed top-4 left-4 z-[5]">

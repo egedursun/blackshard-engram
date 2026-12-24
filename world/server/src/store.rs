@@ -723,10 +723,10 @@ pub fn role_of(text: &str) -> Role {
     }
 }
 
-pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageStatus, usage: Option<&str>) -> Sql<()> {
+pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageStatus, usage: Option<&str>, took_ms: Option<i64>) -> Sql<()> {
     conn.execute(
-        "UPDATE messages SET text = ?2, status = ?3, usage = ?4, ended_at = ?5 WHERE id = ?1",
-        params![id, stored_text(text), status.as_str(), usage, now_ms()],
+        "UPDATE messages SET text = ?2, status = ?3, usage = ?4, ended_at = ?5, took_ms = ?6 WHERE id = ?1",
+        params![id, stored_text(text), status.as_str(), usage, now_ms(), took_ms],
     )?;
     crate::messages::index(conn, id, text)
 }
@@ -742,7 +742,7 @@ pub fn status_of(text: &str) -> MessageStatus {
     }
 }
 
-pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id, origin, usage, ended_at";
+pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id, origin, usage, took_ms, robots";
 
 pub fn usage_of(text: Option<&str>) -> Option<UsageView> {
     let v: serde_json::Value = serde_json::from_str(text?).ok()?;
@@ -758,15 +758,17 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
     let status: String = r.get(4)?;
     let error: Option<String> = r.get(7)?;
     let usage: Option<String> = r.get(10)?;
-    let ended: Option<i64> = r.get(11)?;
-    let created: i64 = r.get(5)?;
+    let took: Option<i64> = r.get(11)?;
+    let robots: Option<String> = r.get(12)?;
     let agent = role == "agent";
+    let text = read_text(r, 3)?;
     Ok(MessageView {
         message_id: r.get(0)?,
         conversation_id: r.get(1)?,
         seq: r.get(6)?,
         role: role_of(&role),
-        text: read_text(r, 3)?,
+        robots: (role == "robots").then(|| crate::robots::view_of(robots.as_deref(), &text)),
+        text,
         status: status_of(&status),
         created_at: r.get(5)?,
         attachments: Vec::new(),
@@ -775,7 +777,7 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         job_id: r.get(8)?,
         origin: r.get(9)?,
         usage: if agent { usage_of(usage.as_deref()) } else { None },
-        took_ms: ended.filter(|_| agent).map(|e| (e - created).max(0)),
+        took_ms: took.filter(|_| agent).map(|t| t.max(0)),
         origin_title: None,
     })
 }

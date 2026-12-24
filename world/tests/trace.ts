@@ -188,7 +188,7 @@ export function render(trace: Trace): string {
       lines.push("", `### ${section === "20" ? "20. Acceptance tests" : section === "EkA" ? "Ek A" : section}`, "", "| Id | Requirement | Implementation | Tests | Status |", "|---|---|---|---|---|");
     }
     const o = open.get(r.id);
-    const decided = r.decision ? ` Owner decision: ${cell(r.decision)}` : "";
+    const decided = r.decision ? ` ${cell(r.decision)}` : "";
     const status = (r.status === "OK" ? "OK" : `**${r.status}** (${o?.owner ?? "?"}): ${cell(o?.note ?? r.note ?? "")}`) + decided;
     lines.push(`| ${r.id} | ${cell(r.text)}<br>_${cell(r.quote)}_ | ${refs(r.impl.map((c) => c.at))} | ${refs([...r.rust, ...r.vitest])} | ${status} |`);
   }

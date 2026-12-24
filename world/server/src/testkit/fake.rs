@@ -130,8 +130,18 @@ struct Hooked {
     tools: Client,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum Hearing {
+    Spoken,
+    Text(String),
+    NoModel,
+    Absent,
+}
+
 struct Inner {
     keys: Mutex<Vec<FakeKey>>,
+    hearing: Mutex<Hearing>,
+    heard: Mutex<Vec<String>>,
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
@@ -300,6 +310,37 @@ async fn state(
     Json(json!({ "kind": kind, "items": items, "total": total, "next_offset": (shown < total).then_some(shown) })).into_response()
 }
 
+async fn transcriptions(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    if inner.key_of(&headers).is_none() {
+        return unauthorized();
+    }
+    let hearing = inner.hearing.lock().unwrap().clone();
+    if hearing == Hearing::Absent {
+        return (axum::http::StatusCode::NOT_FOUND, "").into_response();
+    }
+    let form = String::from_utf8_lossy(&body).to_string();
+    let has_file = form.contains("name=\"file\"");
+    inner.heard.lock().unwrap().push(form.clone());
+    match hearing {
+        _ if !has_file => (
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(json!({ "error": { "type": "invalid_request_error", "code": "invalid_audio", "message": "no audio" } })),
+        )
+            .into_response(),
+        Hearing::NoModel => (
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": { "type": "server_error", "code": "speech_model_missing", "message": "The speech model is not installed." } })),
+        )
+            .into_response(),
+        Hearing::Text(text) => Json(json!({ "text": text })).into_response(),
+        Hearing::Spoken => Json(
+            json!({ "text": if form.contains("name=\"language\"\r\n\r\nen") { "There's a meeting tomorrow morning" } else { "Yarın sabah toplantı var" } }),
+        )
+        .into_response(),
+        Hearing::Absent => (axum::http::StatusCode::NOT_FOUND, "").into_response(),
+    }
+}
+
 async fn models(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
     if inner.silent_models.load(Ordering::SeqCst) {
         tokio::time::sleep(Duration::from_secs(3600)).await;
@@ -426,6 +467,8 @@ impl Fake {
     pub async fn start() -> Fake {
         let inner = Arc::new(Inner {
             keys: Mutex::new(Vec::new()),
+            hearing: Mutex::new(Hearing::Spoken),
+            heard: Mutex::new(Vec::new()),
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
@@ -470,6 +513,7 @@ impl Fake {
             .route("/v1/files/{name}", get(file))
             .route("/v1/state/{kind}", get(state))
             .route("/v1/events", get(events))
+            .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
             .with_state(Arc::clone(&inner))
             .merge(mcp);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -529,6 +573,14 @@ impl Fake {
         for key in self.inner.keys.lock().unwrap().iter_mut().filter(|k| k.key_id == key_id) {
             key.person_id = person.map(str::to_string);
         }
+    }
+
+    pub fn hear(&self, hearing: Hearing) {
+        *self.inner.hearing.lock().unwrap() = hearing;
+    }
+
+    pub fn heard(&self) -> Vec<String> {
+        self.inner.heard.lock().unwrap().clone()
     }
 
     pub fn silence_models(&self, silent: bool) {

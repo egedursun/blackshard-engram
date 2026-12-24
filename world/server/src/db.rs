@@ -272,6 +272,11 @@ ALTER TABLE messages ADD COLUMN ended_at INTEGER;
 UPDATE conversations SET read_seq = coalesce((SELECT max(seq) FROM messages WHERE messages.conversation_id = conversations.id), 0);
 ";
 
+const SCHEMA_REPORTS: &str = "
+ALTER TABLE messages ADD COLUMN robots TEXT;
+ALTER TABLE messages ADD COLUMN took_ms INTEGER;
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -293,6 +298,10 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 9,
         sql: SCHEMA_PARITY,
+    },
+    Migration {
+        version: 10,
+        sql: SCHEMA_REPORTS,
     },
 ];
 

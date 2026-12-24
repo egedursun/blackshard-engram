@@ -371,6 +371,23 @@ async fn acceptance_38_a_parent_message_reaches_an_idle_chat_once_and_not_at_all
         vec![message, report.clone(), report.clone(), report],
         "only the lines that carry a report say the robots reported"
     );
+    let last = {
+        let db = sc.w.app.db();
+        let id: i64 = db.query_row("SELECT max(id) FROM messages WHERE role = 'robots'", [], |r| r.get(0)).unwrap();
+        crate::store::message(&db, id).unwrap().unwrap()
+    };
+    let shown = last.robots.expect("a robots line carries a report for the person");
+    assert_eq!(
+        shown
+            .items
+            .iter()
+            .map(|i| (i.title.as_str(), i.status.as_deref(), i.text.as_str()))
+            .collect::<Vec<_>>(),
+        vec![("Birlikte", None, "Az kaldı."), ("Birlikte", Some("done"), "Bitti.")]
+    );
+    assert!(!shown.quiet);
+    let leaked = serde_json::to_string(&shown).unwrap();
+    assert!(!leaked.contains(&header(Code::HelpersDone)) && !leaked.contains("stay_silent"), "{leaked}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
