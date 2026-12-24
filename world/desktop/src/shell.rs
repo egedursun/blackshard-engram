@@ -178,7 +178,8 @@ pub fn notify_closed<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> usize {
         return 0;
     };
     let Some(server) = running.app() else { return 0 };
-    let found = watch.take(&server, resting(app));
+    let rest = resting(app);
+    let found = watch.take(&server, rest);
     for notice in &found {
         let handle = app.clone();
         let conversation = notice.conversation;
@@ -188,7 +189,17 @@ pub fn notify_closed<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> usize {
             Some(Box::new(move || open_conversation(&handle, Some(conversation)))),
         );
     }
-    found.len()
+    let waiting = watch.approvals(&server, rest);
+    for approval in &waiting {
+        let handle = app.clone();
+        let conversation = approval.conversation_id;
+        bridge.tell(
+            TITLE,
+            &lang.approval_waiting(&approval.tool),
+            Some(Box::new(move || open_conversation(&handle, conversation))),
+        );
+    }
+    found.len() + waiting.len()
 }
 
 fn watch_notices<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
@@ -227,6 +238,12 @@ pub fn open_conversation<R: Runtime>(app: &AppHandle<R>, conversation: Option<i6
         }
     });
 }
+
+pub fn paints(finished: bool, url: &Url) -> bool {
+    finished && url.scheme() != "about"
+}
+
+pub const FIRST_PAINT_WAIT: Duration = Duration::from_secs(4);
 
 pub fn note<R: Runtime>(app: &AppHandle<R>, event: &str) {
     match app.try_state::<Screen>() {
@@ -452,9 +469,21 @@ pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Re
     let builder = guard(WebviewWindowBuilder::from_config(app, &config)?, app, own);
     #[cfg(feature = "probe")]
     let builder = crate::probe::watch(builder);
+    let builder = builder.on_page_load(|window, payload| {
+        if paints(matches!(payload.event(), tauri::webview::PageLoadEvent::Finished), payload.url()) && !window.is_visible().unwrap_or(false) {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    });
     let window = builder.build()?;
-    window.show()?;
-    window.set_focus()?;
+    let late = window.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(FIRST_PAINT_WAIT);
+        if !late.is_visible().unwrap_or(true) {
+            let _ = late.show();
+            let _ = late.set_focus();
+        }
+    });
     #[cfg(feature = "probe")]
     crate::probe::start(window.clone());
     Ok(window)

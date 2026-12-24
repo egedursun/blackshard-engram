@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use engram_world_server::app::App;
+use engram_world_server::waiting::WaitingApproval;
 
 pub const POLL: Duration = Duration::from_secs(4);
 
@@ -114,6 +115,11 @@ pub struct Notice {
 pub struct Watch {
     last: AtomicI64,
     world: Mutex<Option<i64>>,
+    asked: Mutex<std::collections::HashSet<String>>,
+}
+
+pub fn approval_key(a: &WaitingApproval) -> String {
+    format!("{}/{}", a.job_id, a.call_id.as_deref().unwrap_or(&a.tool))
 }
 
 impl Watch {
@@ -131,6 +137,19 @@ impl Watch {
             .query_row("SELECT COALESCE(MAX(id), 0) FROM messages", [], |r| r.get::<_, i64>(0))
             .unwrap_or(0);
         self.last.store(top, Ordering::SeqCst);
+    }
+
+    pub fn approvals(&self, app: &App, resting: bool) -> Vec<WaitingApproval> {
+        let Some(world) = self.world() else { return Vec::new() };
+        let now = app.waiting_approvals(world);
+        let mut asked = self.asked.lock().unwrap_or_else(|e| e.into_inner());
+        let fresh: Vec<WaitingApproval> = now.iter().filter(|a| !asked.contains(&approval_key(a))).cloned().collect();
+        *asked = now.iter().map(approval_key).collect();
+        if resting {
+            fresh
+        } else {
+            Vec::new()
+        }
     }
 
     pub fn take(&self, app: &App, resting: bool) -> Vec<Notice> {

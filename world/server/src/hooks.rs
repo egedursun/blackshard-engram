@@ -278,6 +278,8 @@ impl App {
             APPROVAL => {
                 let state = args.get("state").and_then(Value::as_str).and_then(ApprovalState::parse);
                 if let (Some(job), Some(part), Some(state)) = (&job, &part, state) {
+                    self.waiting
+                        .note(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, job.conversation_id);
                     self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state);
                 }
                 Ok(json!({}))
@@ -286,6 +288,7 @@ impl App {
                 if let Some(job) = &job {
                     let status = args.get("status").and_then(Value::as_str).unwrap_or("done");
                     let final_text = args.get("final_text").and_then(Value::as_str);
+                    self.waiting.end_job(&job.id);
                     let ended = self.finish_job(job.world_id, &job.id, status, final_text, false)?;
                     if ended && job.status == "running" {
                         self.route_trigger(job, status, final_text);

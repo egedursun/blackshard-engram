@@ -131,3 +131,33 @@ fn the_language_follows_the_first_known_preferred_language() {
     assert_eq!(Lang::from_locales(["tr_TR.UTF-8"]), Lang::Tr);
     assert_eq!(Lang::from_locales(std::iter::empty::<&str>()), Lang::En);
 }
+
+#[test]
+fn the_app_version_is_one_number_everywhere() {
+    let package = read("../package.json");
+    let manifest = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap();
+    let cargo = manifest
+        .lines()
+        .find_map(|l| l.strip_prefix("version = \""))
+        .map(|v| v.trim_end_matches('"'))
+        .unwrap();
+    assert_eq!(package["version"].as_str(), Some(cargo));
+    assert_eq!(read("tauri.conf.json")["version"], "../package.json");
+}
+
+#[test]
+fn tauri_pages_carry_a_strict_policy() {
+    let config = read("tauri.conf.json");
+    let csp = config["app"]["security"]["csp"].as_str().expect("a CSP");
+    for part in [
+        "default-src 'self'",
+        "script-src 'self';",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "connect-src 'self' ipc: http://ipc.localhost",
+    ] {
+        assert!(csp.contains(part), "{part}");
+    }
+    assert!(!csp.contains("unsafe-eval"));
+}

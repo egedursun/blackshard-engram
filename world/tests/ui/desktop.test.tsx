@@ -234,6 +234,7 @@ describe("notifications that lead somewhere", () => {
       "Başlık Kalın ve eğik bir bağlantı ile kod. madde bir madde iki const a = 1; alıntı",
     );
     expect(plain("![resim](x.png) <b>html</b>")).toBe("resim html");
+    expect(plain("shell_run ve __kalın__ ile _eğik_ web_search_tool")).toBe("shell_run ve kalın ile eğik web_search_tool");
     const long = plain("a ".repeat(400));
     expect([...long].length).toBe(PLAIN_LIMIT);
     expect(long.endsWith("\u2026")).toBe(true);

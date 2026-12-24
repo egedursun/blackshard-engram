@@ -90,6 +90,10 @@ fn notification_text_is_plain_and_short() {
         "Başlık Kalın ve eğik bağlantı kod bir iki üç x alıntı"
     );
     assert_eq!(plain("![resim](a.png) <b>html</b>"), "resim html");
+    assert_eq!(
+        plain("shell_run ve __kalın__ ile _eğik_ web_search_tool"),
+        "shell_run ve kalın ile eğik web_search_tool"
+    );
     let long = plain(&"söz ".repeat(200));
     assert_eq!(long.chars().count(), LIMIT);
     assert!(long.ends_with('\u{2026}'));
@@ -169,5 +173,44 @@ fn with_the_window_closed_the_shell_notifies_and_points_at_the_conversation() {
     assert!(open_script(12).contains("'engram-open'") && open_script(12).contains("conversation: 12"));
     assert_eq!(Lang::En.notice_title("wake"), "The agent wrote");
     assert_eq!(Lang::Tr.notice_title("trigger"), "Bir tetikleyici cevaplandı");
+    shell::stop(&handle);
+}
+
+#[test]
+fn a_waiting_approval_with_the_window_closed_is_notified_once_and_points_at_its_conversation() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = mock_builder().build(shell::context()).unwrap();
+    let handle = app.handle().clone();
+    shell::launch(&handle, &place(dir.path(), 0, None), &Fixed).unwrap();
+    let bell = Bell::default();
+    shell::connect(&handle, Bridge::new(Box::new(Memory::default()), Box::new(bell.clone()), dir.path())).unwrap();
+    let server = handle.state::<Running>().app().unwrap();
+    let (mine, other) = seed(&server);
+    let here = conversation(&server, mine, false);
+    use engram_world_server::protocol::ApprovalState;
+    server.waiting.note(mine, "job-1", Some("c1"), "shell_run", ApprovalState::Waiting, Some(here));
+    server.waiting.note(other, "job-2", Some("c2"), "shell_run", ApprovalState::Waiting, None);
+    assert_eq!(shell::notify_closed(&handle, Lang::En), 0, "no world told yet");
+    let watch = handle.state::<Watch>();
+    watch.set_world(Some(mine));
+    server.waiting.note(mine, "job-1", Some("c1"), "shell_run", ApprovalState::Allowed, Some(here));
+    server.waiting.note(mine, "job-1", Some("c1"), "shell_run", ApprovalState::Waiting, Some(here));
+    assert_eq!(shell::notify_closed(&handle, Lang::En), 1);
+    assert_eq!(
+        *bell.0.lock().unwrap(),
+        vec![("Engram World".to_string(), "Waiting for approval: shell_run".to_string())]
+    );
+    assert_eq!(shell::notify_closed(&handle, Lang::En), 0, "an approval still waiting is told once");
+    let listed = watch.approvals(&server, true);
+    assert!(listed.is_empty());
+    server.waiting.note(mine, "job-1", Some("c1"), "shell_run", ApprovalState::Allowed, Some(here));
+    assert!(watch.approvals(&server, true).is_empty());
+    server.waiting.note(mine, "job-1", Some("c1"), "shell_run", ApprovalState::Waiting, Some(here));
+    let again = watch.approvals(&server, true);
+    assert_eq!(again.len(), 1, "a new wait after an answer is told again");
+    assert_eq!(again[0].conversation_id, Some(here));
+    server.waiting.note(mine, "job-3", None, "file_write", ApprovalState::Waiting, None);
+    assert!(watch.approvals(&server, false).is_empty(), "a loaded page tells approvals itself");
+    assert!(watch.approvals(&server, true).is_empty(), "and what it saw is not repeated");
     shell::stop(&handle);
 }

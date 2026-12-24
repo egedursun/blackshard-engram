@@ -10382,10 +10382,12 @@
    "impl": [
     "src/panel/store.ts:150",
     "src/panel/controller.ts:417",
-    "src/panel/desktop.ts:48"
+    "src/panel/desktop.ts:48",
+    "desktop/src/notices.rs:155"
    ],
    "rust": [
-    "desktop/tests/bridge.rs::notifications_go_through_the_system_in_plain_text_and_permission_is_asked_once"
+    "desktop/tests/bridge.rs::notifications_go_through_the_system_in_plain_text_and_permission_is_asked_once",
+    "desktop/tests/notices.rs::with_the_window_closed_the_shell_notifies_and_points_at_the_conversation"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
@@ -10399,10 +10401,12 @@
    "quote": "tetikleyici cevap verince ... ekran görünmüyorsa işletim sistemi bildirimi gösterilir",
    "text": "When a trigger answers and the screen is hidden, an OS notification shows.",
    "impl": [
-    "src/panel/store.ts:150"
+    "src/panel/store.ts:150",
+    "desktop/src/notices.rs:155"
    ],
    "rust": [
-    "server/src/tests/continuity.rs::blackshard_wakes_triggers_and_robots_that_reach_out_and_a_triggers_final_answer_land_in_the_self_started_conversation"
+    "server/src/tests/continuity.rs::blackshard_wakes_triggers_and_robots_that_reach_out_and_a_triggers_final_answer_land_in_the_self_started_conversation",
+    "desktop/tests/notices.rs::only_new_messages_the_agent_started_in_this_screen_s_world_are_noticed"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden"
@@ -10417,10 +10421,14 @@
    "impl": [
     "src/panel/store.ts:106",
     "src/panel/controller.ts:419",
-    "src/panel/desktop.ts:48"
+    "src/panel/desktop.ts:48",
+    "server/src/waiting.rs:25",
+    "desktop/src/notices.rs:142"
    ],
    "rust": [
-    "desktop/tests/bridge.rs::notifications_go_through_the_system_in_plain_text_and_permission_is_asked_once"
+    "desktop/tests/bridge.rs::notifications_go_through_the_system_in_plain_text_and_permission_is_asked_once",
+    "server/src/tests/jobs.rs::a_waiting_approval_is_listed_for_its_world_even_with_no_screen_open",
+    "desktop/tests/notices.rs::a_waiting_approval_with_the_window_closed_is_notified_once_and_points_at_its_conversation"
    ],
    "vitest": [
     "tests/ui/panel.test.tsx::shows the approval warning and the connection state, and notifies while hidden",
