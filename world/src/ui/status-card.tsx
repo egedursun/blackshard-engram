@@ -74,16 +74,14 @@ export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMet
             <p className="px-1 pb-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{title}</p>
             <ul className="space-y-1.5">
               {meters.map((m) => (
-                <li key={m.need} data-need-row={m.need} className="flex items-start gap-2.5 px-1">
+                <li key={m.need} data-need-row={m.need} className="grid grid-cols-[auto_minmax(0,1fr)_5.5rem] items-center gap-x-2.5 px-1">
                   <NeedIcon need={m.need} value={m.value} size="md" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="text-[12px] font-medium text-foreground">{m.label}</span>
-                      <span role="meter" aria-label={m.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.value)} aria-valuetext={m.sentence} className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                        <span className={cn("block h-full rounded-full", m.value < LOW ? "bg-brand-pink" : "bg-gradient-to-r from-brand-violet to-brand-cyan")} style={{ width: `${Math.max(0, Math.min(100, m.value))}%` }} />
-                      </span>
-                    </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[12px] font-medium text-foreground">{m.label}</span>
                     <span className="block text-[11.5px] leading-4 text-muted-foreground">{m.sentence}</span>
+                  </span>
+                  <span role="meter" aria-label={m.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.value)} aria-valuetext={m.sentence} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <span className={cn("block h-full rounded-full", m.value < LOW ? "bg-brand-pink" : "bg-gradient-to-r from-brand-violet to-brand-cyan")} style={{ width: `${Math.max(0, Math.min(100, m.value))}%` }} />
                   </span>
                 </li>
               ))}
