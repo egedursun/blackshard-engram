@@ -102,7 +102,8 @@ character.subscribe(() => {
 
 const world = demo || live ? buildWorld(items) : null;
 if (world) stage.scene.add(world.group);
-let cool = live && world ? warmUp(world.warm(spot("robot_station_1").stand)) : null;
+let cool: (() => void) | null = null;
+let warmed = false;
 
 function warmUp(robots: () => void): () => void {
   const under = new THREE.Group();
@@ -287,6 +288,10 @@ function render(): void {
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
     stage.renderer.render(stage.scene, stage.camera);
+    if (!warmed) {
+      warmed = true;
+      cool = warmUp(world.warm(spot("robot_station_1").stand));
+    }
     if (cool && frameCountSoFar() >= WARM_FRAMES) {
       cool();
       cool = null;

@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:245",
+     "at": "src/main.ts:272",
      "has": "if (live && world) {"
     },
     {
@@ -570,7 +570,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:245",
+     "at": "src/main.ts:272",
      "has": "if (live && world) {"
     },
     {
@@ -1843,7 +1843,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:245",
+     "at": "src/main.ts:272",
      "has": "if (live && world) {"
     }
    ],
@@ -2840,7 +2840,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:288",
+     "at": "src/main.ts:319",
      "has": "const state"
     },
     {
@@ -2848,7 +2848,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:245",
+     "at": "src/main.ts:272",
      "has": "if (live && world) {"
     }
    ],
@@ -2960,7 +2960,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:193",
+     "at": "src/world.ts:201",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -3781,7 +3781,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:247",
+     "at": "src/main.ts:274",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -12144,7 +12144,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:193",
+     "at": "src/world.ts:201",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13020,7 +13020,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:313",
+     "at": "src/main.ts:344",
      "has": "if (controls.follow) {"
     },
     {
@@ -13028,7 +13028,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:257",
+     "at": "src/main.ts:284",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -13093,7 +13093,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:145",
+     "at": "src/main.ts:172",
      "has": "const houseView"
     }
    ],
@@ -13351,7 +13351,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:339",
+     "at": "src/main.ts:370",
      "has": "const hook"
     }
    ],
@@ -13385,7 +13385,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:60",
+     "at": "src/main.ts:64",
      "has": "const media"
     },
     {
@@ -13401,7 +13401,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:118",
+     "at": "src/main.ts:145",
      "has": "const motion"
     }
    ],
@@ -14142,7 +14142,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:250",
+     "at": "src/main.ts:277",
      "has": "building.update("
     }
    ],
@@ -14341,7 +14341,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:219",
+     "at": "src/main.ts:246",
      "has": "const live"
     },
     {
@@ -14349,7 +14349,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:252",
+     "at": "src/main.ts:279",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14526,7 +14526,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:137",
+     "at": "src/world.ts:145",
      "has": "b.title.set("
     }
    ],
@@ -14553,7 +14553,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:193",
+     "at": "src/world.ts:201",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14584,7 +14584,7 @@
      "has": "function lock"
     },
     {
-     "at": "src/world.ts:193",
+     "at": "src/world.ts:201",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14616,7 +14616,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:170",
+     "at": "src/world.ts:178",
      "has": "const n"
     },
     {
@@ -17215,7 +17215,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:257",
+     "at": "src/main.ts:284",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17606,7 +17606,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:245",
+     "at": "src/main.ts:272",
      "has": "if (live && world) {"
     }
    ],
@@ -18129,11 +18129,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:193",
+     "at": "src/world.ts:201",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:170",
+     "at": "src/world.ts:178",
      "has": "const n"
     }
    ],
@@ -18378,7 +18378,7 @@
      "has": "function think"
     },
     {
-     "at": "src/fx/marks.ts:372",
+     "at": "src/fx/marks.ts:385",
      "has": "export function markLayer"
     }
    ],
@@ -18419,7 +18419,7 @@
      "has": "function talk"
     },
     {
-     "at": "src/fx/marks.ts:372",
+     "at": "src/fx/marks.ts:385",
      "has": "export function markLayer"
     }
    ],
@@ -18461,7 +18461,7 @@
      "has": "function queue"
     },
     {
-     "at": "src/fx/marks.ts:372",
+     "at": "src/fx/marks.ts:385",
      "has": "export function markLayer"
     }
    ],
@@ -18506,7 +18506,7 @@
      "has": "const lock"
     },
     {
-     "at": "src/fx/marks.ts:372",
+     "at": "src/fx/marks.ts:385",
      "has": "export function markLayer"
     }
    ],
@@ -21986,7 +21986,7 @@
      "has": "function question"
     },
     {
-     "at": "src/fx/marks.ts:372",
+     "at": "src/fx/marks.ts:385",
      "has": "export function markLayer"
     }
    ],
