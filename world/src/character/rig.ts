@@ -109,9 +109,9 @@ export const BLOCK: Proportions = PROPORTIONS.male;
 
 export const HAIR = {
   bob: { len: 0.27, side: 0.04, back: 0.065, fringe: 0.05, sweep: 0.05, tip: 0.05 },
-  long: { down: 0.15, side: 0.044, back: 0.085, flare: 0.026, end: 0.075, fringe: 0.056, sweep: 0.062, crown: 0.11, lock: 0.06, strands: [0.012, 0.034, 0.02, 0.04, 0.008] },
+  long: { over: 0.01, lift: 0.012, crown: 0.062, round: 0.026, part: 0.016, back: 0.06, nape: 0.36, low: 0.04, taper: 0.03, down: 0.13, side: 0.036, lock: 0.04, end: 0.05, fringe: 0.052, sweep: 0.062, strands: [0.014, 0.03, 0.006, 0.026] },
   brow: { w: 0.046, h: 0.009, tilt: 0.16 },
-  open: { w: 0.064, inset: 0.002 },
+  open: { w: 0.064, inset: 0.002, lap: 0.03 },
   lash: { w: 0.016, h: 0.01, out: 0.022, up: 0.026 },
   tail: { w: 0.07, h: 0.16, d: 0.07, tie: 0.03 },
 };
@@ -154,26 +154,27 @@ function hairBlocks(head: THREE.Object3D, style: HairStyle, B: Proportions, hair
   const top = H.y + H.h / 2;
   if (style === "long") {
     const L = HAIR.long;
-    const o = B.hair.over;
+    const skull = H.z - H.d / 2;
+    const nape = H.y - H.h * L.nape;
     const bottom = H.y - H.h / 2 - L.down;
-    const back = H.z - H.d / 2 - o;
-    block(head, H.w + o * 2 + 0.006, L.crown, H.d + o * 2, hair, 0, top - L.crown / 2 + 0.018, H.z - 0.004, "body.hair.cap", 0.04);
-    const len = top - bottom;
-    block(head, H.w + o * 2 + 0.02, len, L.back, hair, 0, top - len / 2 - 0.006, back + L.back / 2 - 0.02, "body.hair.back", 0.03);
-    const span = H.w + o * 2 + L.flare;
-    const strand = span / L.strands.length;
+    block(head, H.w + L.over * 2, L.crown, H.d + L.over * 2, hair, 0, top + L.lift - L.crown / 2, H.z - 0.004, "body.hair.cap", L.round);
+    const sweepW = (H.w + L.over * 2) * 0.6;
+    block(head, sweepW, L.part, H.d * 0.9, hair, -(H.w + L.over * 2) / 2 + sweepW / 2 + 0.006, top + L.lift + L.part / 2 - 0.004, H.z + 0.006, "body.hair.sweep", 0.008);
+    block(head, H.w + L.over * 2, top - nape, L.back, hair, 0, (top + nape) / 2 - 0.004, skull - L.back / 2 + 0.01, "body.hair.back", 0.026);
+    const lowW = H.w - L.taper;
+    block(head, lowW, nape - bottom, L.low, hair, 0, (nape + bottom) / 2 + 0.002, skull - L.low / 2 + 0.02, "body.hair.lower", 0.022);
+    const strand = lowW / L.strands.length;
     L.strands.forEach((drop, i) => {
-      const h = L.end + drop;
-      block(head, strand - 0.006, h, L.back + 0.01, hair, -span / 2 + strand * (i + 0.5), bottom + L.end - h / 2, back + L.back / 2 - 0.022, "body.hair.ends", 0.018);
+      block(head, strand - 0.006, L.end + drop, L.low - 0.008, hair, -lowW / 2 + strand * (i + 0.5), bottom - drop / 2 + 0.004, skull - L.low / 2 + 0.024, "body.hair.ends", 0.016);
     });
+    const jaw = H.y - H.h / 2 + 0.012;
     for (const sx of [-1, 1]) {
-      block(head, L.side, len - 0.02, H.d * 0.72, hair, sx * (H.w / 2 + L.side / 2 - 0.006), top - (len - 0.02) / 2 - 0.016, H.z - 0.045, "body.hair.side", 0.02);
-      const lockTop = top - 0.04;
+      block(head, L.side, top - jaw - 0.02, H.d * 0.66, hair, sx * (H.w / 2 + L.side / 2 - 0.004), (top + jaw) / 2 - 0.01, H.z - 0.055, "body.hair.side", 0.016);
       const lockBottom = H.y - H.h / 2 - L.lock;
-      block(head, L.side + 0.004, lockTop - lockBottom, 0.07, hair, sx * (H.w / 2 + L.side / 2 - 0.006), (lockTop + lockBottom) / 2, front - 0.05, "body.hair.lock", 0.02);
+      block(head, L.side, top - 0.04 - lockBottom, 0.06, hair, sx * (H.w / 2 + L.side / 2 - 0.004), (top - 0.04 + lockBottom) / 2, front - 0.048, "body.hair.lock", 0.016);
     }
-    block(head, H.w + o * 2, L.fringe, 0.044, hair, 0, top - 0.042, front - 0.006, "body.hair.fringe", 0.016);
-    block(head, H.w * 0.46, L.fringe + 0.014, 0.046, hair, -L.sweep, top - 0.05, front - 0.002, "body.hair.fringe", 0.016);
+    block(head, H.w + L.over * 2, L.fringe, 0.04, hair, 0, top - 0.036, front - 0.004, "body.hair.fringe", 0.014);
+    block(head, H.w * 0.46, L.fringe + 0.012, 0.042, hair, -L.sweep, top - 0.044, front - 0.001, "body.hair.fringe", 0.014);
     return;
   }
   if (style === "bob") {
@@ -236,15 +237,28 @@ export function buildRig(look: Look = lookFor("male")): Rig {
   const B = PROPORTIONS[look.body];
   block(j.hips, B.hips.w, B.hips.h, B.hips.d, suitDeep, 0, B.hips.y, 0, "body.hips");
   const inner = O.top.inner ? mat(O.top.inner, 0.8) : null;
+  const facing = O.top.inner ? mat(O.top.inner, 0.9, { emissive: new THREE.Color(O.top.inner), emissiveIntensity: 0.3 }) : null;
+  if (inner && facing) materials.push(inner, facing);
   const J = B.jacket;
   block(j.spine, B.waist.w, B.waist.h, B.waist.d, O.top.cropped && inner ? inner : suit, 0, B.waist.y, 0, "body.waist");
   block(j.hips, B.hips.w + J.flare, J.hem, B.hips.d + J.flare, suit, 0, J.hemY, 0, "body.jacket.hem", 0.012);
   block(j.hips, B.hips.w + J.flare + 0.004, J.band, B.hips.d + J.flare + 0.004, suitJoint, 0, J.hemY - J.hem / 2 + J.band / 2, 0, "body.jacket.band", 0.006);
-  const placket = inner ?? suitJoint;
+  const placket = facing ?? suitJoint;
   const pw = inner ? HAIR.open.w : J.zip;
-  block(j.chest, pw, B.chest.h * 0.9, 0.01, placket, 0, B.chest.y - B.chest.h * 0.05, B.chest.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
-  block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
-  block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + HAIR.open.inset, "body.top.inner", 0.004);
+  if (inner) {
+    const zf = Math.max(B.chest.d, B.waist.d, B.hips.d + J.flare) / 2 + HAIR.open.inset;
+    const strip = (parent: THREE.Object3D, y0: number, y1: number, depth: number, ahead: number) => {
+      const t = zf + ahead - depth / 2 + 0.003;
+      block(parent, pw, y1 - y0, t, placket, 0, (y0 + y1) / 2, zf + ahead - t / 2, "body.top.inner", 0.0008);
+    };
+    strip(j.chest, B.chest.y - B.chest.h / 2 - HAIR.open.lap, B.chest.y + B.chest.h / 2 - 0.035, B.chest.d, 0.0012);
+    strip(j.spine, B.waist.y - B.waist.h / 2, B.waist.y + B.waist.h / 2 + HAIR.open.lap, B.waist.d, 0.0006);
+    strip(j.hips, J.hemY - J.hem / 2 + J.band, J.hemY + J.hem / 2 + HAIR.open.lap, B.hips.d + J.flare, 0);
+  } else {
+    block(j.chest, pw, B.chest.h * 0.9, 0.01, placket, 0, B.chest.y - B.chest.h * 0.05, B.chest.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.spine, pw, B.waist.h - 0.01, 0.01, placket, 0, B.waist.y, B.waist.d / 2 + HAIR.open.inset, "body.top.inner", 0.004);
+    block(j.hips, pw, J.hem - J.band, 0.01, placket, 0, J.hemY + J.band / 2, (B.hips.d + J.flare) / 2 + HAIR.open.inset, "body.top.inner", 0.004);
+  }
   block(j.chest, B.chest.w, B.chest.h, B.chest.d, suit, 0, B.chest.y, 0, "body.chest");
   if (O.top.panel) block(j.chest, B.chest.w * 0.5, B.chest.h * 0.55, 0.01, suitLight, 0, B.chest.y + 0.02, B.chest.d / 2 + 0.001, "body.chest.panel", 0.004);
   block(j.chest, B.collar.w, B.collar.h, B.collar.d, accent, 0, B.collar.y, 0, "body.collar", 0.01);
