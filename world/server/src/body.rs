@@ -1075,12 +1075,12 @@ impl Stage {
         if living {
             return;
         }
-        let turn = self
-            .actors
-            .get(aid)
-            .and_then(|a| a.playing.as_ref())
-            .filter(|p| p.tool && anim == Some(IDLE))
-            .map_or(now, |p| p.first_end.max(now));
+        let shrug = self.scaled(anims::SHRUG_MS);
+        let turn = match self.actors.get(aid).and_then(|a| a.playing.as_ref()) {
+            Some(p) if p.tool && anim == Some(IDLE) => p.first_end.max(now),
+            Some(p) if p.id == DENIED => (p.start + shrug).max(now),
+            _ => now,
+        };
         match anim {
             Some(IDLE) if voiced => {
                 self.play(aid, TALK, None, None, turn, out);
@@ -1478,7 +1478,9 @@ impl App {
                 .get(AGENT)
                 .is_some_and(|a| a.job.is_none() && a.last_job.as_deref() == Some(job) && a.playing.as_ref().is_some_and(|p| p.id == TALK));
             if done {
-                st.play(AGENT, IDLE, None, None, now_ms(), out);
+                let now = now_ms();
+                let at = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).map_or(now, |p| p.first_end.max(now));
+                st.play(AGENT, IDLE, None, None, at, out);
             }
         });
     }
