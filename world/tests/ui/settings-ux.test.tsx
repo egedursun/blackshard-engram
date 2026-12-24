@@ -191,7 +191,7 @@ describe("sign in and first run that explain themselves", () => {
     expect(r.$$("[data-stage]").map((s) => s.getAttribute("data-stage"))).toEqual(["current", "next", "next"]);
     expect(await seriousViolations(r.$("[data-first-run]")!)).toEqual([]);
     r.api.addConnection.mockResolvedValueOnce({ connection: { connection_id: 7, name: "Ev", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 0 }, mcp_url: "http://127.0.0.1:7740/mcp", header_name: "Authorization", header_value: "Bearer x" });
-    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", mcp: "ok", hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "waiting", keys: 0 });
+    r.api.checks.mockResolvedValue({ connection_id: 7, api: "ok", api_detail: "ready", blackshard_mcp: "on", mcp: "ok", mcp_refused: false, hooks: "ok", hook_state: "linked", hook_protocol: 1, person: "waiting", keys: 0, keys_refused: false });
     fireEvent.change(screen.getByRole("textbox", { name: "Ad" }), { target: { value: "Ev" } });
     fireEvent.submit(r.$("[data-connection-form]")!);
     await settle();

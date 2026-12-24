@@ -286,7 +286,7 @@ async fn a_blackshard_with_another_hook_version_gets_the_warning_with_both_versi
     assert_eq!(view.hooks, crate::protocol::HookState::Setup);
     let health = w.health().await;
     assert_eq!(health["connections"][0]["blackshard_hook_protocol"], 2);
-    let checks = crate::setup::checks_of(&w.app, c).await.unwrap();
+    let checks = crate::setup::checks_of(&w.app, c, true).await.unwrap();
     assert_eq!((checks.hook_protocol, checks.blackshard_hook_protocol), (1, Some(2)));
     eventually("the version is saved", || {
         store::connections(&w.app.db())

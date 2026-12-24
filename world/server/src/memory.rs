@@ -503,9 +503,10 @@ impl App {
         let world_now = self.world_of_job(&world_job).unwrap_or(world);
         let _ = self.finish_job(world_now, &world_job, status, None, true);
         self.take_pending(&world_job);
-        if let Streamed::Refused { status, .. } = &streamed {
+        if let Streamed::Refused { status, code, .. } = &streamed {
             if *status == reqwest::StatusCode::UNAUTHORIZED {
-                self.invalidate_key(key_row);
+                let reason = self.key_refused(connection_id, &key, code.as_deref()).await;
+                self.invalidate_key_for(key_row, reason);
             }
         }
         self.note("answered", &[("job", Field::Id(&world_job)), ("status", Field::Word(status))]);

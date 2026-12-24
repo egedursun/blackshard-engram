@@ -151,6 +151,21 @@ fn setup_said(code: crate::setup::SetupCode) -> String {
     said(&crate::setup::setup_text(code))
 }
 
+pub fn move_key(args: &[String], env: Option<String>, stdin: &mut dyn std::io::BufRead) -> Result<Option<String>, Code> {
+    if args.iter().any(|a| a == "--key" || a.starts_with("--key=")) {
+        return Err(Code::Usage);
+    }
+    if let Some(key) = env.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+        return Ok(Some(key));
+    }
+    if !args.iter().any(|a| a == "--key-stdin") {
+        return Ok(None);
+    }
+    let mut line = String::new();
+    stdin.read_line(&mut line).map_err(|_| Code::Usage)?;
+    Ok(Some(line.trim().to_string()).filter(|k| !k.is_empty()))
+}
+
 pub async fn move_to(data_dir: &Path, port: u16, id: i64, base_url: &str, key: Option<&str>) -> Result<Listed, String> {
     let fallback = || {
         let t = crate::text::text(Code::Internal);

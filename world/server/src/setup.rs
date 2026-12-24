@@ -1,8 +1,9 @@
+use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use axum::extract::{ConnectInfo, Path, Request, State};
+use axum::extract::{ConnectInfo, Path, Query, Request, State};
 use axum::http::header::ORIGIN;
 use axum::http::StatusCode;
 use axum::middleware::{from_fn, from_fn_with_state, Next};
@@ -16,7 +17,10 @@ use ts_rs::TS;
 use crate::app::App;
 use crate::blackshard;
 use crate::protocol::HookState;
-use crate::rules::{ADMIN_FILE, ADMIN_HEADER, API_SUFFIXES, BLOCKER_NO_MODEL, EXPIRED_KEY_CODE, MCP_PATH, MCP_REFUSED_RECENT_MS};
+use crate::rules::{
+    ADMIN_FILE, ADMIN_HEADER, API_SUFFIXES, BLOCKER_NO_MODEL, EXPIRED_KEY_CODE, INVALID_KEY_CODE, KEY_CHECK_EVERY_MS, MCP_PATH, MCP_REFUSALS_KEPT,
+    MCP_REFUSED_RECENT_MS, MOVE_KEYS_MAX, NOT_FOUND_CODE,
+};
 use crate::store;
 use crate::vault::{digest, same, secret};
 
@@ -41,6 +45,7 @@ pub enum SetupCode {
     KeyNeeded,
     KeyRefused,
     KeyExpired,
+    KeyLimited,
     Unreachable,
 }
 
@@ -104,8 +109,18 @@ pub enum ApiCheck {
     NoModel,
     SignedOut,
     OtherProfile,
+    KeyExpired,
+    OpenaiOff,
     WrongAddress,
     Unreachable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ServiceState {
+    On,
+    Off,
+    Unknown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
@@ -121,6 +136,7 @@ pub struct SetupChecks {
     pub connection_id: i64,
     pub api: CheckState,
     pub api_detail: ApiCheck,
+    pub blackshard_mcp: ServiceState,
     pub mcp: CheckState,
     pub mcp_refused: bool,
     pub hooks: CheckState,
@@ -130,6 +146,76 @@ pub struct SetupChecks {
     pub blackshard_hook_protocol: Option<u64>,
     pub person: CheckState,
     pub keys: i64,
+    pub keys_refused: bool,
+}
+
+#[derive(Default)]
+pub struct SetupState {
+    refusals: Mutex<VecDeque<(Instant, Option<String>)>>,
+    retired: Mutex<HashMap<String, i64>>,
+    probes: Mutex<HashMap<i64, Probed>>,
+}
+
+#[derive(Clone)]
+struct Probed {
+    at: Instant,
+    base_url: String,
+    key_row: i64,
+    listed: Option<blackshard::Listed>,
+}
+
+fn held<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl SetupState {
+    pub fn refused(&self, token: Option<&str>) {
+        let mut all = held(&self.refusals);
+        all.push_back((Instant::now(), token.map(digest)));
+        while all.len() > MCP_REFUSALS_KEPT {
+            all.pop_front();
+        }
+    }
+
+    pub fn retire(&self, token_hash: &str, connection_id: i64) {
+        held(&self.retired).insert(token_hash.to_string(), connection_id);
+    }
+
+    pub fn refused_for(&self, connection_id: i64, only_unseen: bool, window: Duration) -> bool {
+        let retired = held(&self.retired);
+        held(&self.refusals)
+            .iter()
+            .filter(|(at, _)| at.elapsed() < window)
+            .any(|(_, hash)| match hash.as_ref().and_then(|h| retired.get(h)) {
+                Some(owner) => *owner == connection_id,
+                None => only_unseen,
+            })
+    }
+
+    fn probed(&self, connection_id: i64, base_url: &str, key_row: i64) -> Option<Option<blackshard::Listed>> {
+        let probes = held(&self.probes);
+        let found = probes.get(&connection_id)?;
+        let fresh = found.at.elapsed() < Duration::from_millis(KEY_CHECK_EVERY_MS);
+        (fresh && found.base_url == base_url && found.key_row == key_row).then(|| found.listed.clone())
+    }
+
+    fn remember(&self, connection_id: i64, base_url: &str, key_row: i64, listed: Option<blackshard::Listed>) {
+        held(&self.probes).insert(
+            connection_id,
+            Probed {
+                at: Instant::now(),
+                base_url: base_url.to_string(),
+                key_row,
+                listed,
+            },
+        );
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct CheckQuery {
+    #[serde(default)]
+    pub now: bool,
 }
 
 fn words(code: SetupCode) -> (&'static str, &'static str) {
@@ -159,16 +245,20 @@ fn words(code: SetupCode) -> (&'static str, &'static str) {
             "Server settings need the admin token. Use the Engram World app.",
         ),
         SetupCode::KeyNeeded => (
-            "Bu bağlantıda evrenler var. Adresini değiştirmek için bu bağlantıyla girdiğin BlackShard API anahtarını gir; yeni adresteki BlackShard onu kabul etmeli.",
-            "This connection has worlds. To change its address, enter the BlackShard API key you signed in with on this connection; the BlackShard at the new address must accept it.",
+            "Bu bağlantıda evrenler var ama sunucuda bu bağlantıya ait açılabilen bir anahtar yok. Adresini değiştirmek için bu bağlantıyla girdiğin BlackShard API anahtarını gir; yeni adresteki BlackShard onu kabul etmeli.",
+            "This connection has worlds, but the server holds no key for it that it can open. To change its address, enter the BlackShard API key you signed in with on this connection; the BlackShard at the new address must accept it.",
         ),
         SetupCode::KeyRefused => (
-            "Bu anahtarla bu bağlantıda hiç girilmemiş ya da yeni adresteki BlackShard onu tanımıyor. Adresin doğru profile ait olduğunu denetle.",
-            "Nobody signed in on this connection with this key, or the BlackShard at the new address doesn't know it. Check that the address belongs to the right profile.",
+            "Yeni adresteki BlackShard, bu bağlantıyla girilmiş anahtarların hiçbirini tanımıyor; bu bağlantıda hiç kullanılmamış bir anahtar da sayılmaz. Adresin bu bağlantının profiline ait olduğunu denetle: BlackShard'da Sohbet ayarları → API ve MCP'deki “API adresi”ni yapıştır.",
+            "The BlackShard at the new address knows none of the keys used to sign in on this connection; a key never used on this connection doesn't count. Check that the address belongs to this connection's profile: paste the “API address” from Chat settings → API & MCP in BlackShard.",
         ),
         SetupCode::KeyExpired => (
-            "Yeni adresteki BlackShard anahtarı tanıdı ama süresi dolmuş. BlackShard'da anahtarı düzenleyip geçerlilik süresini uzat, sonra yeniden dene.",
-            "The BlackShard at the new address knows the key, but it has expired. Edit the key in BlackShard and extend its validity, then try again.",
+            "Yeni adresteki BlackShard anahtarı tanıdı ama süresi dolmuş. BlackShard'da süresini uzat: Sohbet ayarları → API ve MCP → Anahtarlar'da anahtarı düzenleyip “Geçerlilik süresi”ni değiştir, sonra yeniden dene.",
+            "The BlackShard at the new address knows the key, but it has expired. Extend it in BlackShard: in Chat settings → API & MCP → Keys, edit the key and change “Active for”, then try again.",
+        ),
+        SetupCode::KeyLimited => (
+            "Yeni adresteki BlackShard anahtarı tanıdı ama anahtarın dakikalık istek sınırı dolu. Bir dakika bekleyip yeniden dene.",
+            "The BlackShard at the new address knows the key, but its per-minute request limit is used up. Wait a minute and try again.",
         ),
         SetupCode::Unreachable => (
             "Yeni adresteki BlackShard'a ulaşılamıyor.",
@@ -191,6 +281,7 @@ fn refuse(code: SetupCode) -> Response {
         SetupCode::LocalOnly | SetupCode::OriginRefused | SetupCode::AdminRequired | SetupCode::KeyRefused => StatusCode::FORBIDDEN,
         SetupCode::NameMissing | SetupCode::BadAddress | SetupCode::KeyNeeded | SetupCode::KeyExpired => StatusCode::BAD_REQUEST,
         SetupCode::Unreachable => StatusCode::SERVICE_UNAVAILABLE,
+        SetupCode::KeyLimited => StatusCode::TOO_MANY_REQUESTS,
         SetupCode::NameTaken | SetupCode::ConnectionInUse => StatusCode::CONFLICT,
         SetupCode::UnknownConnection => StatusCode::NOT_FOUND,
         SetupCode::Storage => StatusCode::INTERNAL_SERVER_ERROR,
@@ -268,11 +359,14 @@ fn clean_name(name: Option<&str>) -> Result<String, SetupCode> {
 }
 
 pub fn clean_address(address: Option<&str>, fallback: &str) -> Result<String, SetupCode> {
-    let address = address.map(str::trim).filter(|a| !a.is_empty()).unwrap_or(fallback);
-    let rest = address
-        .strip_prefix("http://")
-        .or_else(|| address.strip_prefix("https://"))
+    let given = address.map(str::trim).filter(|a| !a.is_empty()).unwrap_or(fallback);
+    let scheme = ["http://", "https://"]
+        .into_iter()
+        .find(|s| given.get(..s.len()).is_some_and(|p| p.eq_ignore_ascii_case(s)))
         .ok_or(SetupCode::BadAddress)?;
+    let address = format!("{scheme}{}", &given[scheme.len()..]);
+    let address = address.as_str();
+    let rest = &address[scheme.len()..];
     let host = rest.split('/').next().unwrap_or("");
     if host.is_empty() || host.contains(char::is_whitespace) || address.contains(['?', '#']) {
         return Err(SetupCode::BadAddress);
@@ -420,14 +514,62 @@ pub async fn prove(http: &reqwest::Client, known: Option<store::KeyRow>, base_ur
         blackshard::Check::Valid => Ok(known.id),
         blackshard::Check::Expired => Err(SetupCode::KeyExpired),
         blackshard::Check::Invalid => Err(SetupCode::KeyRefused),
-        blackshard::Check::Limited(_) | blackshard::Check::Unreachable => Err(SetupCode::Unreachable),
+        blackshard::Check::Limited(_) => Err(SetupCode::KeyLimited),
+        blackshard::Check::Unreachable => Err(SetupCode::Unreachable),
     }
 }
 
+fn weight(code: SetupCode) -> u8 {
+    match code {
+        SetupCode::KeyExpired => 3,
+        SetupCode::KeyLimited => 2,
+        SetupCode::KeyRefused => 1,
+        _ => 0,
+    }
+}
+
+pub fn candidates(
+    conn: &rusqlite::Connection,
+    sealer: &crate::vault::Sealer,
+    id: i64,
+    pasted: Option<&str>,
+) -> Result<Vec<(Option<store::KeyRow>, String)>, SetupCode> {
+    let pasted = pasted.map(str::trim).filter(|k| !k.is_empty());
+    let mut tried = Vec::new();
+    if let Some(key) = pasted {
+        tried.push((store::key_by_hash(conn, id, &digest(key)).map_err(|_| SetupCode::Storage)?, key.to_string()));
+    }
+    let skip = pasted.map(digest);
+    for (row, hash, sealed) in store::sealed_keys(conn, id, MOVE_KEYS_MAX).map_err(|_| SetupCode::Storage)? {
+        if skip.as_deref() == Some(hash.as_str()) {
+            continue;
+        }
+        if let Some(key) = sealer.open(&sealed) {
+            tried.push((Some(row), key));
+        }
+    }
+    Ok(tried)
+}
+
+pub async fn prove_any(http: &reqwest::Client, tried: Vec<(Option<store::KeyRow>, String)>, base_url: &str, wait: Duration) -> Result<i64, SetupCode> {
+    if tried.is_empty() {
+        return Err(SetupCode::KeyNeeded);
+    }
+    let mut worst = SetupCode::KeyRefused;
+    for (known, key) in tried {
+        match prove(http, known, base_url, &key, wait).await {
+            Ok(row) => return Ok(row),
+            Err(SetupCode::Unreachable) => return Err(SetupCode::Unreachable),
+            Err(code) if weight(code) > weight(worst) => worst = code,
+            Err(_) => {}
+        }
+    }
+    Err(worst)
+}
+
 async fn proven(app: &App, id: i64, base_url: &str, api_key: Option<&str>) -> Result<(), SetupCode> {
-    let key = api_key.map(str::trim).filter(|k| !k.is_empty()).ok_or(SetupCode::KeyNeeded)?;
-    let known = store::key_by_hash(&app.db(), id, &digest(key)).map_err(|_| SetupCode::Storage)?;
-    match prove(&app.http, known, base_url, key, Duration::from_millis(app.rules.login_check_ms)).await {
+    let tried = candidates(&app.db(), &app.sealer, id, api_key)?;
+    match prove_any(&app.http, tried, base_url, Duration::from_millis(app.rules.login_check_ms)).await {
         Ok(row) => store::revive_key(&app.db(), row).map_err(|_| SetupCode::Storage),
         Err(code) => {
             app.note("setup_key_refused", &[]);
@@ -456,6 +598,9 @@ async fn new_secret(State(app): State<Arc<App>>, Extension(Listen(listen)): Exte
     }
     let token = secret();
     let hash = digest(&token);
+    if let Some(old) = app.link(id) {
+        app.setup.retire(&old.token_hash, id);
+    }
     if app
         .db()
         .execute("UPDATE connections SET mcp_token_hash = ?2 WHERE id = ?1", params![id, hash])
@@ -469,34 +614,64 @@ async fn new_secret(State(app): State<Arc<App>>, Extension(Listen(listen)): Exte
 
 pub fn api_check(listed: Option<&blackshard::Listed>, keyed: bool) -> ApiCheck {
     let Some(listed) = listed else { return ApiCheck::Unreachable };
-    let blackshard_code = matches!(listed.code.as_deref(), Some(EXPIRED_KEY_CODE) | Some("invalid_api_key"));
+    let code = listed.code.as_deref();
+    let blackshard_code = matches!(code, Some(EXPIRED_KEY_CODE) | Some(INVALID_KEY_CODE));
     match listed.status {
         200 if !listed.ours => ApiCheck::WrongAddress,
         200 if listed.blocker.as_deref() == Some(BLOCKER_NO_MODEL) => ApiCheck::NoModel,
         200 => ApiCheck::Ready,
         401 | 403 if !blackshard_code => ApiCheck::WrongAddress,
-        401 | 403 if keyed && listed.code.as_deref() != Some(EXPIRED_KEY_CODE) => ApiCheck::OtherProfile,
+        401 | 403 if keyed && code == Some(EXPIRED_KEY_CODE) => ApiCheck::KeyExpired,
+        401 | 403 if keyed => ApiCheck::OtherProfile,
         401 | 403 | 429 => ApiCheck::On,
+        404 if code == Some(NOT_FOUND_CODE) => ApiCheck::OpenaiOff,
         503 => ApiCheck::SignedOut,
         _ => ApiCheck::WrongAddress,
     }
 }
 
-pub async fn checks_of(app: &App, id: i64) -> Option<SetupChecks> {
+fn bare(base_url: &str) -> bool {
+    base_url.split("://").nth(1).is_some_and(|rest| !rest.contains('/'))
+}
+
+async fn keyed_check(app: &App, link: &crate::app::Link, now: bool) -> Option<ApiCheck> {
+    let (row, sealed) = store::probe_key(&app.db(), link.id).ok().flatten()?;
+    let listed = match app.setup.probed(link.id, &link.base_url, row).filter(|_| !now) {
+        Some(listed) => listed,
+        None => {
+            let key = app.sealer.open(&sealed)?;
+            let listed = blackshard::list(&app.http, &link.base_url, Some(&key), Duration::from_millis(CHECK_WAIT_MS), app.rules.model).await;
+            app.setup.remember(link.id, &link.base_url, row, listed.clone());
+            listed
+        }
+    };
+    listed.as_ref().map(|l| api_check(Some(l), true))
+}
+
+pub async fn checks_of(app: &App, id: i64, now: bool) -> Option<SetupChecks> {
     let link = app.link(id)?;
-    let probe = store::check_key_of(&app.db(), id).ok().flatten();
-    let key = probe.as_ref().and_then(|(_, sealed)| app.sealer.open(sealed));
-    let listed = blackshard::list(&app.http, &link.base_url, key.as_deref(), Duration::from_millis(CHECK_WAIT_MS), app.rules.model).await;
-    let api_detail = api_check(listed.as_ref(), key.is_some());
-    if let (Some(200), Some((row, _))) = (listed.as_ref().map(|l| l.status), probe.as_ref()) {
-        let _ = store::revive_key(&app.db(), *row);
-    }
+    let wait = Duration::from_millis(CHECK_WAIT_MS);
+    let (open, service) = tokio::join!(
+        blackshard::list(&app.http, &link.base_url, None, wait, app.rules.model),
+        blackshard::mcp_service(&app.http, &link.base_url, wait)
+    );
+    let blackshard_mcp = match service {
+        blackshard::Service::On => ServiceState::On,
+        blackshard::Service::Off => ServiceState::Off,
+        blackshard::Service::Unknown => ServiceState::Unknown,
+    };
+    let api_detail = match api_check(open.as_ref(), false) {
+        ApiCheck::On => keyed_check(app, &link, now).await.unwrap_or(ApiCheck::On),
+        ApiCheck::OpenaiOff if blackshard_mcp != ServiceState::On && !bare(&link.base_url) => ApiCheck::WrongAddress,
+        found => found,
+    };
     let api = match api_detail {
-        ApiCheck::Ready | ApiCheck::On => CheckState::Ok,
+        ApiCheck::Ready | ApiCheck::On if blackshard_mcp != ServiceState::Off => CheckState::Ok,
         _ => CheckState::Failed,
     };
     let hook_state = App::hook_state(&link);
-    let refused = app.mcp_refused_within(Duration::from_millis(MCP_REFUSED_RECENT_MS));
+    let unseen: Vec<i64> = app.links().iter().filter(|l| !l.linked && !l.seen).map(|l| l.id).collect();
+    let refused = app.setup.refused_for(id, unseen == [id], Duration::from_millis(MCP_REFUSED_RECENT_MS));
     let mcp = if link.linked || link.seen {
         CheckState::Ok
     } else if refused {
@@ -511,29 +686,40 @@ pub async fn checks_of(app: &App, id: i64) -> Option<SetupChecks> {
         HookState::Unknown => CheckState::Waiting,
         HookState::Setup | HookState::Reconnect => CheckState::Failed,
     };
-    let (people, keys): (i64, i64) = app
+    let (people, keys, stored, valid): (i64, i64, i64, i64) = app
         .db()
-        .query_row("SELECT COUNT(person_id), COUNT(*) FROM worlds WHERE connection_id = ?1", [id], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
-        .unwrap_or((0, 0));
+        .query_row(
+            "SELECT (SELECT COUNT(person_id) FROM worlds WHERE connection_id = ?1), (SELECT COUNT(*) FROM worlds WHERE connection_id = ?1), COUNT(k.id), COUNT(k.id) - COUNT(k.invalid_at) FROM world_keys k JOIN worlds w ON w.id = k.world_id WHERE w.connection_id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap_or((0, 0, 0, 0));
+    let keys_refused = stored > 0 && valid == 0;
     Some(SetupChecks {
         connection_id: id,
         api,
         api_detail,
+        blackshard_mcp,
         mcp,
         mcp_refused: mcp != CheckState::Ok && refused,
         hooks,
         hook_state,
         hook_protocol: app.rules.hook_protocol,
         blackshard_hook_protocol: link.their_protocol,
-        person: if people > 0 { CheckState::Ok } else { CheckState::Waiting },
+        person: if keys_refused {
+            CheckState::Failed
+        } else if people > 0 {
+            CheckState::Ok
+        } else {
+            CheckState::Waiting
+        },
         keys,
+        keys_refused,
     })
 }
 
-async fn checks(State(app): State<Arc<App>>, Path(id): Path<i64>) -> Response {
-    match checks_of(&app, id).await {
+async fn checks(State(app): State<Arc<App>>, Path(id): Path<i64>, Query(asked): Query<CheckQuery>) -> Response {
+    match checks_of(&app, id, asked.now).await {
         Some(found) => Json(found).into_response(),
         None => refuse(SetupCode::UnknownConnection),
     }

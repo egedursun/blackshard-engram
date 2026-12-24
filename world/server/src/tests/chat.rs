@@ -633,7 +633,10 @@ async fn a_401_marks_the_answer_asks_for_a_new_key_and_keeps_the_rest_waiting() 
     sc.fake.revoke("k1");
     hold.notify_one();
     let refused = later(&mut sc.s, from, "the refused answer", |v| settled(v) && v["event"]["status"] == "error").await;
-    assert_eq!(refused["event"]["error"]["error"]["code"], "key_invalidated");
+    assert_eq!(
+        refused["event"]["error"]["error"]["code"], "key_other_profile",
+        "no other key proves the address"
+    );
     assert_eq!(refused["event"]["error"]["retry"], true);
     eventually("the key is dropped", || sc.w.app.session(&sc.cookie).is_none()).await;
     let asked = sc.fake.chats().len();

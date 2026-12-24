@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cable, Loader2, LogIn, RefreshCw, Settings2 } from "lucide-react";
+import { Cable, KeyRound, Loader2, LogIn, Pencil, RefreshCw, Settings2 } from "lucide-react";
 
 import type { Code } from "../protocol";
 import { Alert } from "../ui/alert";
@@ -11,7 +11,7 @@ import { Select } from "../ui/select";
 import { WorldMark } from "../ui/icons";
 import type { EngramView } from "../protocol";
 import { EngramAvatar } from "../ui/engram-avatar";
-import { lastConnection } from "./desktop";
+import { KEEP_KEY_CODES, lastConnection } from "./desktop";
 import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram } from "./engram";
 import { say, t, type Key, type Lang } from "./strings";
@@ -26,6 +26,7 @@ const FIX: Partial<Record<Code, Key>> = {
   invalid_key: "fixInvalidKey",
   key_invalidated: "fixKeyInvalidated",
   key_expired: "fixKeyExpired",
+  key_other_profile: "fixKeyOtherProfile",
   key_rate_limited: "fixKeyRateLimited",
   unreachable: "fixUnreachable",
   rate_limited: "fixRateLimited",
@@ -81,6 +82,17 @@ export function Login() {
   const only = connections.length === 1 ? connections[0] : null;
   const engram = connections.find((x) => String(x.connection_id) === chosen)?.engram ?? null;
   const fix = error ? FIX[error.code] : undefined;
+  const kept = error !== null && KEEP_KEY_CODES.includes(error.code);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setSaved(false);
+    if (kept && chosen) void c.storedKey(Number(chosen)).then((k) => live && setSaved(Boolean(k)));
+    return () => {
+      live = false;
+    };
+  }, [c, kept, chosen]);
+  const movable = local && error?.code === "key_other_profile" && chosen !== "";
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-10 pb-8 scrollbar-thin">
       <form
@@ -142,6 +154,20 @@ export function Login() {
               {fix && (
                 <span data-login-fix className="mt-0.5 block text-foreground/75">
                   {tr(fix)}
+                </span>
+              )}
+              {(saved || movable) && (
+                <span className="mt-2 flex flex-wrap gap-2">
+                  {saved && (
+                    <Button type="button" data-login-saved variant="secondary" size="sm" className="h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void c.signInSaved(Number(chosen))}>
+                      <KeyRound className="size-3.5" /> {tr("signInSaved")}
+                    </Button>
+                  )}
+                  {movable && (
+                    <Button type="button" data-login-edit variant="secondary" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => c.openSetup(Number(chosen), true)}>
+                      <Pencil className="size-3.5" /> {tr("editConnection")}
+                    </Button>
+                  )}
                 </span>
               )}
             </Alert>

@@ -75,6 +75,7 @@ export type { Role } from "./Role";
 export type { ScreenMessage } from "./ScreenMessage";
 export type { ServerEnvelope } from "./ServerEnvelope";
 export type { ServerEvent } from "./ServerEvent";
+export type { ServiceState } from "./ServiceState";
 export type { SettingsPatch } from "./SettingsPatch";
 export type { SetupChecks } from "./SetupChecks";
 export type { SetupCode } from "./SetupCode";

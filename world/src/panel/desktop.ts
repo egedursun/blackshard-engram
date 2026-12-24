@@ -25,7 +25,9 @@ export const WORDS = {
   },
 } as const;
 export type Permission = "granted" | "denied" | "default" | "unknown";
-export const FORGET_KEY_CODES: readonly string[] = ["invalid_key", "key_invalidated", "key_expired", "unknown_connection"];
+export const FORGET_KEY_CODES: readonly string[] = ["key_invalidated", "unknown_connection"];
+export const KEEP_KEY_CODES: readonly string[] = ["key_expired", "key_other_profile"];
+export const SIGN_OUT_CODES: readonly string[] = ["key_invalidated", ...KEEP_KEY_CODES];
 
 export type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
