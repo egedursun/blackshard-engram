@@ -285,6 +285,13 @@ impl Lang {
         }
     }
 
+    pub fn update_downloading(self) -> &'static str {
+        match self {
+            Lang::Tr => "Güncelleme indiriliyor. Kurulunca Engram World yeniden başlar.",
+            Lang::En => "Downloading the update. Engram World restarts once it is installed.",
+        }
+    }
+
     pub fn update_later(self) -> &'static str {
         match self {
             Lang::Tr => "Sonra",

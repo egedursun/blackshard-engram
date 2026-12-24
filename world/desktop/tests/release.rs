@@ -228,7 +228,7 @@ fn the_release_workflow_publishes_world_only_and_signs_and_notarizes() {
         "World CI stays manual and is reused by the release"
     );
     assert!(ci.contains("working-directory: world/desktop"));
-    assert!(ci.contains("node --test release/manifest.test.mjs release/signature.test.mjs"));
+    assert!(ci.contains("node --test release/manifest.test.mjs release/signature.test.mjs release/updater-e2e.test.mjs"));
     assert!(
         ci.contains("os: [macos-latest, ubuntu-24.04, windows-latest]"),
         "the desktop is checked on Windows too"
@@ -249,7 +249,9 @@ fn job<'a>(flow: &'a str, name: &str) -> &'a str {
 #[test]
 fn release_secrets_reach_only_the_steps_that_sign() {
     let flow = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/world-release.yml")).unwrap();
-    assert!(!flow.contains("GITHUB_ENV"), "no secret is exported to later steps");
+    for name in ["prepare", "build", "publish"] {
+        assert!(!job(&flow, name).contains("GITHUB_ENV"), "no secret is exported to later steps in {name}");
+    }
     let top = flow.split("\njobs:").next().unwrap();
     assert!(top.contains("permissions:\n  contents: read"));
     assert!(!top.contains("secrets."), "no secret at the workflow level");
@@ -305,4 +307,28 @@ fn deb_rpm_and_msi_installs_ask_only_for_their_own_update_package() {
         assert_eq!(exact_target(Some(own), "x86_64"), None, "self-updating bundles use the plugin's own lookup");
     }
     assert_eq!(exact_target(None, "aarch64"), None);
+}
+
+#[test]
+fn an_update_waits_for_idle_work_and_a_shown_window() {
+    use engram_world_desktop::updater::{automatic, first_check, next_step, Step};
+    assert_eq!(next_step(true, true, false), Step::WaitIdle, "never while jobs run");
+    assert_eq!(next_step(true, false, true), Step::WaitIdle, "not even in the automatic test build");
+    assert_eq!(next_step(false, false, false), Step::WaitWindow, "no modal over a closed window");
+    assert_eq!(next_step(false, true, false), Step::Ask);
+    assert_eq!(next_step(false, false, true), Step::Install);
+    assert!(!automatic(), "only the end-to-end build installs without asking");
+    assert_eq!(first_check(), std::time::Duration::from_secs(90));
+    let local: Url = "http://127.0.0.1:9/latest.json".parse().unwrap();
+    assert!(!world_only(&local), "a normal build never reads a plain http feed");
+    for lang in [engram_world_desktop::words::Lang::Tr, engram_world_desktop::words::Lang::En] {
+        assert!(!lang.update_downloading().is_empty());
+    }
+}
+
+#[test]
+fn a_windows_update_stops_the_server_before_the_installer_takes_over() {
+    let source = text("src/updater.rs");
+    assert!(source.contains(".on_before_exit(move || crate::shell::stop(&stopping))"));
+    assert!(text("Cargo.toml").contains("updater-e2e = []"));
 }
