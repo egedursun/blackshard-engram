@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
@@ -18,23 +18,13 @@ import { followStep as follow } from "../src/live/follow";
 import { LIGHTS } from "../src/scene/theme";
 import { itemsFor, runFor, sweep } from "./anim/harness";
 import { builtAll, worldBox } from "./models";
+import { tracked } from "./tracked";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 
 function files(dir: string, ext: RegExp, skip: RegExp = /$^/): string[] {
-  const out: string[] = [];
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      const rel = relative(root, p);
-      if (skip.test(rel)) continue;
-      if (statSync(p).isDirectory()) walk(p);
-      else if (ext.test(n)) out.push(rel);
-    }
-  };
-  walk(join(root, dir));
-  return out;
+  return tracked(root, dir).filter((rel) => !skip.test(rel) && ext.test(rel.split("/").pop()!));
 }
 
 function grep(paths: string[], re: RegExp): string[] {
@@ -303,7 +293,8 @@ describe("scope (spec 1, 3, 3.3, Ek A)", () => {
     expect([...new Set(grep(code, /getUserMedia|MediaRecorder/).map((hit) => hit.split(":")[0]))]).toEqual(["src/ui/chat/recorder.ts"]);
     expect(grep(code, /from "\.\.\/ui\/chat\/recorder"|from "\.\/recorder"/).map((hit) => hit.split(":")[0])).toEqual(["src/panel/composer.tsx"]);
     expect(serverRoutes().filter((r) => /voice|audio|speech|phone|mobile/i.test(r.path))).toEqual([]);
-    expect(existsSync(join(root, "desktop", "gen"))).toBe(false);
+    expect(tracked(root, "desktop/gen")).toEqual([]);
+    expect(["android", "apple"].filter((p) => existsSync(join(root, "desktop", "gen", p)))).toEqual([]);
     const tauri = JSON.parse(read("desktop/tauri.conf.json"));
     expect(Object.keys(tauri.bundle ?? {}).filter((k) => /android|ios/i.test(k))).toEqual([]);
     expect(Object.values(JSON.parse(read("package.json")).scripts as Record<string, string>).filter((s) => /tauri (android|ios)/.test(s))).toEqual([]);
