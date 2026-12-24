@@ -92,6 +92,18 @@ describe("combobox states", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
+  test("near the bottom of the window the list opens upward, attached to its button", async () => {
+    const user = userEvent.setup();
+    render(<Harness search={searchFn()} />);
+    const trigger = screen.getByRole("button", { name: "Kişi" });
+    const height = window.innerHeight;
+    trigger.getBoundingClientRect = () => ({ top: height - 60, bottom: height - 24, left: 40, right: 440, width: 400, height: 36, x: 40, y: height - 60, toJSON: () => ({}) }) as DOMRect;
+    await user.click(trigger);
+    const panel = await screen.findByRole("dialog", { name: "Kişi" });
+    expect(panel.style.top).toBe("");
+    expect(panel.style.bottom).toBe(`${60 + 6}px`);
+  });
+
   test("on a phone the list opens as a bottom sheet", async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({ matches: query.includes("max-width"), media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia;

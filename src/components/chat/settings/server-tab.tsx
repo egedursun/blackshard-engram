@@ -233,17 +233,19 @@ function LimitFields({ validity, onValidity, rate, onRate, keep, disabled, idPre
             ))}
           </Select>
         </label>
-        <label className="space-y-1" htmlFor={`${idPrefix}-rate`}>
-          <span className="block text-[12px] font-medium text-foreground/85">{L.rateLimit}</span>
-          <div className="relative">
-            <Input id={`${idPrefix}-rate`} inputMode="numeric" value={rate} onChange={(e) => onRate(e.target.value)} placeholder={L.rateLimitPlaceholder} disabled={disabled} aria-invalid={invalid} className="h-9 pr-24 tabular-nums" aria-describedby={`${idPrefix}-rate-hint`} />
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] text-muted-foreground">{L.perMinute}</span>
-          </div>
-        </label>
+        <div className="space-y-1">
+          <label className="block space-y-1" htmlFor={`${idPrefix}-rate`}>
+            <span className="block text-[12px] font-medium text-foreground/85">{L.rateLimit}</span>
+            <div className="relative">
+              <Input id={`${idPrefix}-rate`} inputMode="numeric" value={rate} onChange={(e) => onRate(e.target.value)} placeholder={L.rateLimitPlaceholder} disabled={disabled} aria-invalid={invalid} className="h-9 pr-24 tabular-nums" aria-describedby={`${idPrefix}-rate-hint`} />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] text-muted-foreground">{L.perMinute}</span>
+            </div>
+          </label>
+          <p id={`${idPrefix}-rate-hint`} className={cn("text-[12px] leading-5", invalid ? "text-destructive" : "text-muted-foreground")}>
+            {invalid ? L.rateLimitInvalid : L.rateLimitHint}
+          </p>
+        </div>
       </div>
-      <p id={`${idPrefix}-rate-hint`} className={cn("text-[12px] leading-5", invalid ? "text-destructive" : "text-muted-foreground")}>
-        {invalid ? L.rateLimitInvalid : L.rateLimitHint}
-      </p>
     </div>
   );
 }
@@ -283,9 +285,9 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
   }
 
   return (
-    <li className="px-3.5 py-2.5">
-      <div className="flex items-center gap-3 max-md:flex-wrap max-md:items-start">
-        <KeyRound className={cn("size-4 shrink-0 max-md:mt-0.5", expired ? "text-muted-foreground/60" : "text-brand-lavender")} />
+    <li className="px-3.5 py-3">
+      <div className="flex items-start gap-3 max-md:flex-wrap">
+        <KeyRound className={cn("mt-0.5 size-4 shrink-0", expired ? "text-muted-foreground/60" : "text-brand-lavender")} />
         <div className="min-w-0 flex-1 space-y-1">
           <p className="flex min-w-0 items-baseline gap-2">
             <span className={cn("truncate text-[13px] font-medium", expired ? "text-muted-foreground" : "text-foreground")}>{item.name}</span>
@@ -315,8 +317,6 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
           <p className="text-[11.5px] leading-4 text-muted-foreground">
             {L.createdAt(formatRelative(item.createdAt))} · {item.lastUsedAt ? L.lastUsed(formatRelative(item.lastUsedAt)) : L.neverUsed}
           </p>
-          <Toggle checked={item.keep} onChange={(keep) => void keeping.run(() => onKeep(keep))} disabled={keeping.busy} label={L.keepConversations} description={L.keepConversationsHint} className="pt-1" />
-          <InlineError message={keeping.error} />
         </div>
         {!editing && (
           <div className="flex shrink-0 items-center gap-0.5 max-md:-ml-2 max-md:basis-full max-md:pl-7">
@@ -329,12 +329,16 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
           </div>
         )}
       </div>
+      <div className="mt-2.5 border-t border-border/50 pt-2.5 pl-7 max-md:pl-0">
+        <Toggle checked={item.keep} onChange={(keep) => void keeping.run(() => onKeep(keep))} disabled={keeping.busy} label={L.keepConversations} description={L.keepConversationsHint} />
+        <InlineError message={keeping.error} />
+      </div>
       {editing && (
         <form onSubmit={(e) => void save(e)} className="mt-3 space-y-3 rounded-lg bg-background/50 p-3 ring-1 ring-inset ring-border/60">
           <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={!expired} disabled={saving} idPrefix={`key-${item.id}`} />
           <div className="space-y-1">
             <span className="block text-[12px] font-medium text-foreground/85">{L.keyPerson}</span>
-            <PersonCombobox value={person} onChange={setPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} disabled={saving} />
+            <PersonCombobox value={person} onChange={setPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} disabled={saving} className="w-full" />
             <p className="text-[12px] leading-5 text-muted-foreground">{L.keyPersonHint}</p>
           </div>
           <div className="flex justify-end gap-2">
@@ -440,6 +444,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
   const [error, setError] = useState<string | null>(null);
   const [port, setPort] = useState(String(status?.config.port ?? DEFAULT_PORT));
   const [name, setName] = useState("");
+  const [newPerson, setNewPerson] = useState<PersonRecord | null>(null);
   const [validity, setValidity] = useState<Validity | "keep">(DEFAULT_VALIDITY);
   const [rate, setRate] = useState("");
   const [creating, setCreating] = useState(false);
@@ -484,10 +489,12 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
     setError(null);
     try {
       const created = await serve.createKey(name, { rateLimit, expiresAt: expiresAt(validity, null) });
+      if (newPerson) await serve.setPerson(created.key.id, newPerson.id);
       setSecret(created.secret);
       setName("");
       setRate("");
       setValidity(DEFAULT_VALIDITY);
+      setNewPerson(null);
     } catch (err) {
       setError(toBackendError(err).message);
     } finally {
@@ -635,6 +642,11 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
               <Input id="serve-key-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={L.keyNamePlaceholder} className="h-9" disabled={creating} />
             </label>
             <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={false} disabled={creating} idPrefix="serve-new" />
+            <div className="space-y-1">
+              <span className="block text-[12px] font-medium text-foreground/85">{L.keyPerson}</span>
+              <PersonCombobox value={newPerson} onChange={setNewPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} disabled={creating} className="w-full" />
+              <p className="text-[12px] leading-5 text-muted-foreground">{L.keyPersonHint}</p>
+            </div>
             <div className="flex justify-end">
               <Button type="submit" size="sm" className="h-9" disabled={!name.trim() || creating || parseRate(rate) === undefined}>
                 {creating ? <Loader2 className="animate-spin" /> : <KeyRound />} {L.createKey}

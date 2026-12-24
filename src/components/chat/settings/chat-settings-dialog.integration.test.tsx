@@ -177,6 +177,29 @@ describe("server settings", () => {
     expect(within(dialog).queryByText("bsk_live_7Q2w9Xc4")).not.toBeInTheDocument();
   });
 
+  test("a new key can be given its owner while it is created, and the owner is optional", async () => {
+    const ayse = { id: "a".repeat(32), name: "Ayşe Kaya", nickname: null, relation: "kızım", title: null, organization: null, description: null, rol: null, yakinlik: null, dates: [], contacts: [], source: "manual", hasVoice: false, experiences: 0, lastTalked: null, anecdotes: 0, createdAt: 1, updatedAt: 1 };
+    onCommands({
+      people_search: () => ({ items: [ayse], total: 1 }),
+      person_get: (a: { id: string }) => (a.id === ayse.id ? ayse : null),
+      serve_key_create: { key: { ...status.keys[0], id: "n".repeat(32), name: "Ayşe" }, secret: "bsk_live_owner" },
+      serve_key_set_person: (a: { personId: string | null }) => ({ ...status.keys[0], id: "n".repeat(32), personId: a.personId }),
+    });
+    const dialog = await openSettings("server");
+    const L = S().server;
+    await userEvent.type(within(dialog).getByLabelText(L.keyName), "Ayşe");
+    await userEvent.click(within(dialog).getAllByRole("button", { name: L.keyPerson })[0]);
+    await userEvent.click(await screen.findByRole("option", { name: /Ayşe Kaya/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(L.createKey) }));
+    await waitFor(() => expect(commandCalls("serve_key_set_person")[0]?.args).toEqual({ id: "n".repeat(32), personId: ayse.id }));
+    expect(await within(dialog).findByText("bsk_live_owner")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: L.done }));
+    await userEvent.type(within(dialog).getByLabelText(L.keyName), "Ben");
+    await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(L.createKey) }));
+    await waitFor(() => expect(commandCalls("serve_key_create")).toHaveLength(2));
+    expect(commandCalls("serve_key_set_person")).toHaveLength(1);
+  });
+
   test("revoking a key asks first", async () => {
     onCommand("serve_key_revoke", () => status.keys.slice(1));
     const dialog = await openSettings("server");
@@ -234,7 +257,7 @@ describe("server settings", () => {
     const L = S().server;
     const pick = async (name: string | RegExp) => {
       await userEvent.click(within(dialog).getAllByRole("button", { name: new RegExp(L.edit) })[0]);
-      await userEvent.click(within(dialog).getByRole("button", { name: L.keyPerson }));
+      await userEvent.click(within(dialog).getAllByRole("button", { name: L.keyPerson }).at(-1)!);
       await userEvent.click(await screen.findByRole("option", { name }));
       await userEvent.click(within(dialog).getByRole("button", { name: L.save }));
     };

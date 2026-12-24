@@ -275,15 +275,17 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number } | null>(null);
 
   const place = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const width = Math.min(Math.max(rect.width, WIDTH), window.innerWidth - GAP * 2);
-    const below = window.innerHeight - rect.bottom - GAP;
-    const top = below >= HEIGHT || rect.top < HEIGHT ? rect.bottom + GAP : rect.top - GAP - HEIGHT;
-    setPosition({ top: Math.max(GAP, top), left: Math.min(Math.max(GAP, rect.left), window.innerWidth - width - GAP), width });
+    const left = Math.min(Math.max(GAP, rect.left), window.innerWidth - width - GAP);
+    const below = window.innerHeight - rect.bottom - GAP * 2;
+    const above = rect.top - GAP * 2;
+    if (below >= HEIGHT || below >= above) setPosition({ top: rect.bottom + GAP, left, width, maxHeight: Math.min(HEIGHT, below) });
+    else setPosition({ bottom: window.innerHeight - rect.top + GAP, left, width, maxHeight: Math.min(HEIGHT, above) });
   }, []);
 
   useLayoutEffect(() => {
@@ -337,7 +339,7 @@ export function Combobox<T>({ value, onChange, search, itemKey, renderRow, rende
       role="dialog"
       aria-label={label}
       className={cn("flex flex-col overflow-hidden bg-popover shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)] ring-1 ring-border/70", phone ? "fixed inset-x-0 bottom-0 z-[160] max-h-[80vh] rounded-t-2xl pb-[max(var(--safe-bottom),0.5rem)]" : "fixed z-[160] rounded-xl")}
-      style={phone ? undefined : position ? { top: position.top, left: position.left, width: position.width, maxHeight: HEIGHT } : { visibility: "hidden" }}
+      style={phone ? undefined : position ? { top: position.top, bottom: position.bottom, left: position.left, width: position.width, maxHeight: position.maxHeight } : { visibility: "hidden" }}
     >
       <ComboPanel
         search={search}
