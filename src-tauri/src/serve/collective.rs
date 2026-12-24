@@ -36,6 +36,7 @@ pub(super) fn routes<R: Runtime>(router: Router<Ctx<R>>) -> Router<Ctx<R>> {
         )
         .route("/v1/collective/letters/{chat}", get(letters_route::<R>))
         .route("/v1/collective/report", post(report_route::<R>))
+        .route("/v1/collective/people/{peer}", get(person_route::<R>))
         .route("/v1/collective/people/{peer}/block", post(block_route::<R>))
         .route("/v1/collective/settings", get(settings_route::<R>))
 }
@@ -382,6 +383,28 @@ pub async fn block<R: Runtime>(
     Ok(json!({ "peer": peer.trim().to_lowercase(), "blocked": blocked }))
 }
 
+fn no_person() -> Refusal {
+    Refusal::new(404, "not_found", crate::t!("core.specters.not_found"))
+}
+
+pub async fn person<R: Runtime>(app: &AppHandle<R>, access: &Access, peer: &str) -> Done<Value> {
+    let peer = peer.trim().to_lowercase();
+    if !crate::profiles::is_valid_id(&peer) || peer == access.data.profile_id {
+        return Err(no_person());
+    }
+    let state = state_of(app)?;
+    let me = crate::collective::talk::Me::of(&state, &access.data).map_err(refused)?;
+    match crate::collective::talk::profile(&me, &peer).await {
+        Ok(found) => Ok(json!({ "id": found.id, "name": found.name, "photo": found.photo })),
+        Err(crate::collective::client::Fail::Api(body))
+            if body.code == collective_protocol::ErrorCode::UnknownId =>
+        {
+            Err(no_person())
+        }
+        Err(fail) => Err(refused(crate::collective::talk::failure(fail))),
+    }
+}
+
 pub fn settings(access: &Access) -> Done<Value> {
     if !access.owner {
         return Err(owner_only());
@@ -504,6 +527,17 @@ async fn block_route<R: Runtime>(
     };
     match access(&ctx, &headers, 1).await {
         Ok(a) => answer_with(block(&ctx.app, &a, &peer, &body).await),
+        Err(r) => r,
+    }
+}
+
+async fn person_route<R: Runtime>(
+    State(ctx): State<Ctx<R>>,
+    headers: HeaderMap,
+    Path(peer): Path<String>,
+) -> Response {
+    match access(&ctx, &headers, 0).await {
+        Ok(a) => answer_with(person(&ctx.app, &a, &peer).await),
         Err(r) => r,
     }
 }

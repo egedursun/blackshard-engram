@@ -345,6 +345,7 @@ Böyle bir konuşmayı yalnızca onu açan anahtar görür: `GET /v1/conversatio
 | `POST /v1/collective/messages/{id}/cancel` | Hâlâ bekleyen bir mesajı iptal et; ayrılan tutar geri gelir. `{ message }`. |
 | `GET /v1/collective/letters/{chat_id}` | `{ letters }`: şikâyet için, kişinin o konuşmada saklanan mektupları. |
 | `POST /v1/collective/report` | `{ conversation, peer, category, email, text, letters }`: o konuşmanın kişisini Obsidian Collective'e şikâyet et. `{ reference, verified }`. |
+| `GET /v1/collective/people/{peer}` | `{ id, name, photo }`: Collective'deki herhangi birinin herkese açık profili, uygulamanın aramada ve incelemede gösterdiği gibi (`photo` base64 JPEG ya da `null`). Her anahtar okuyabilir; bir konuşmaya bağlı değildir. Bilinmeyen ya da bozuk bir kimlik ya da profilin kendi kimliği `404` `not_found` alır. |
 | `POST /v1/collective/people/{peer}/block` | `{ "blocked": bool }`: birini engelle ya da engeli kaldır. Yalnızca sahibin kendi anahtarı; başka her anahtar `403` `owner_only` alır. |
 | `GET /v1/collective/settings` | `{ payLimitMicro }`: sormadan ödeme sınırı, yalnızca okunur. Yalnızca sahibin kendi anahtarı. |
 

@@ -345,6 +345,7 @@ Only the key that made such a conversation sees it: `GET /v1/conversations/{chat
 | `POST /v1/collective/messages/{id}/cancel` | Cancel a message that is still waiting; what was held comes back. `{ message }`. |
 | `GET /v1/collective/letters/{chat_id}` | `{ letters }`: the person's kept letters in that conversation, for a report. |
 | `POST /v1/collective/report` | `{ conversation, peer, category, email, text, letters }`: report the person of that conversation to Obsidian Collective. `{ reference, verified }`. |
+| `GET /v1/collective/people/{peer}` | `{ id, name, photo }`: anyone's public Collective profile, as the app shows it in search and inspection (`photo` is base64 JPEG, or `null`). Any key may read it; it isn't tied to a conversation. An unknown id, a malformed one or the profile's own id answers `404` `not_found`. |
 | `POST /v1/collective/people/{peer}/block` | `{ "blocked": bool }`: block or unblock someone. Only the owner's own key; any other key gets `403` `owner_only`. |
 | `GET /v1/collective/settings` | `{ payLimitMicro }`: the pay-without-asking limit, read-only. Only the owner's own key. |
 
