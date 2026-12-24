@@ -54,6 +54,13 @@ const pairs = {
   removed2: { tr: "Aktivite kaydı silindi", en: "Activity log deleted" },
   resize: { tr: "Liste genişliği", en: "List width" },
   noResult: { tr: "Sonuç yok", en: "No result" },
+  noInput: { tr: "Girdi yok", en: "No input" },
+  when: { tr: "Zaman aralığı", en: "Time range" },
+  lastHour: { tr: "Son 1 saat", en: "Last hour" },
+  today: { tr: "Bugün", en: "Today" },
+  yesterday: { tr: "Dün", en: "Yesterday" },
+  last7: { tr: "Son 7 gün", en: "Last 7 days" },
+  raw: { tr: "Ham veri", en: "Raw data" },
   remove: { tr: "Kaydı sil", en: "Delete the log" },
   removeAsk: {
     tr: "Aktivite kaydının tamamı silinsin mi? Silme kalıcıdır ve BlackShard'daki hafızayı etkilemez.",

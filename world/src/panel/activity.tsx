@@ -9,10 +9,14 @@ import { CodeBlock } from "../ui/chat/code-block";
 import { IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { FloatingLayerContext } from "../ui/floating-layer";
-import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 import { LoadError } from "../ui/load-error";
 import { Block, DetailHeader, DetailPending, EmptyState, Facts, ListControls, ListFooter, ListPending, ListRow, MasterDetail, SPLIT_MAX, SPLIT_MIN, type Picker } from "../ui/master-detail";
 import { RowMenu } from "../ui/row-menu";
+import { DateField } from "../ui/date-field";
+import { Disclosure } from "../ui/disclosure";
+import { ReadableWords, Section } from "../ui/chat/trace";
+import { keyLabel, valueLabel } from "./words";
 import { Toggle } from "../ui/toggle";
 import { cn } from "../ui/utils";
 import { ACTIVITIES, activityName, ITEMS, itemName, TOOLS, toolName } from "../names";
@@ -63,13 +67,14 @@ function KindTile({ kind, large = false }: { kind: string; large?: boolean }) {
   );
 }
 
-export function peekOf(input: string): string {
+export function peekOf(input: string, lang: Lang = "en"): string {
+  const human = valueLabel(lang);
   try {
     const v = JSON.parse(input) as unknown;
     if (v && typeof v === "object" && !Array.isArray(v)) {
       const parts = Object.entries(v as Record<string, unknown>)
         .filter(([k, x]) => !/(^|_)(id|ids|call|job)$/i.test(k) && (typeof x === "string" || typeof x === "number") && String(x).trim() !== "")
-        .map(([, x]) => String(x).replace(/\s+/g, " ").trim());
+        .map(([, x]) => human(String(x)).replace(/\s+/g, " ").trim());
       return oneLine(parts.join(" · "), 80);
     }
   } catch {
@@ -84,7 +89,7 @@ export function recordTitle(r: Pick<ActivityRecord, "kind" | "name">, lang: Lang
 }
 
 const Row = memo(function Row({ r, selected, lang, onPick }: { r: ActivityRecord; selected: boolean; lang: Lang; onPick: (id: number) => void }) {
-  const peek = peekOf(r.input);
+  const peek = peekOf(r.input, lang);
   const head = recordTitle(r, lang);
   const item = itemName(r.item);
   return (
@@ -98,8 +103,12 @@ const Row = memo(function Row({ r, selected, lang, onPick }: { r: ActivityRecord
           <span className={STATUS_TEXT[r.status] ?? "text-muted-foreground"}>{label("status", r.status, lang)}</span>
           <span aria-hidden="true">·</span>
           <span>{clock(r.started_at, lang)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{took(r.started_at, r.ended_at, lang)}</span>
+          {r.ended_at !== null && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{took(r.started_at, r.ended_at, lang)}</span>
+            </>
+          )}
           {r.forced && <span className="rounded-full bg-warning/10 px-1.5 py-px text-[10.5px] font-medium text-warning ring-1 ring-inset ring-warning/25">{say("forced", lang)}</span>}
         </span>
         {peek && <span data-peek className="mt-1 block truncate text-[12px] text-muted-foreground">{peek}</span>}
@@ -108,11 +117,39 @@ const Row = memo(function Row({ r, selected, lang, onPick }: { r: ActivityRecord
   );
 });
 
-function Body({ text, empty }: { text: string | null; empty: string }) {
-  if (text === null) return <p className="text-[12.5px] text-muted-foreground">{empty}</p>;
-  const shown = pretty(text);
-  const json = shown !== text || /^\s*[[{]/.test(text);
-  return json ? <CodeBlock code={shown} /> : <div className="rounded-xl bg-background/40 px-4 py-3 ring-1 ring-inset ring-border/60"><Markdown text={text} className="text-[13.5px] leading-[1.65]" /></div>;
+function Body({ label, text, empty, result }: { label: string; text: string | null; empty: string; result?: boolean }) {
+  if (text === null || text.trim() === "" || text.trim() === "{}") {
+    return (
+      <Block title={label}>
+        <p className="text-[12.5px] text-muted-foreground">{empty}</p>
+      </Block>
+    );
+  }
+  const json = pretty(text) !== text || /^\s*[[{]/.test(text);
+  if (!json) {
+    return (
+      <Block title={label}>
+        <div className="rounded-xl bg-background/40 px-4 py-3 ring-1 ring-inset ring-border/60">
+          <Markdown text={text} className="text-[13.5px] leading-[1.65]" />
+        </div>
+      </Block>
+    );
+  }
+  return (
+    <div data-readable className="rounded-xl bg-background/40 px-4 py-3.5 ring-1 ring-inset ring-border/60">
+      <Section label={label} text={text} empty={empty} result={result} />
+    </div>
+  );
+}
+
+function Raw({ record, lang }: { record: ActivityRecord; lang: Lang }) {
+  const parts = [record.input, record.result].filter((x): x is string => !!x && x.trim() !== "" && x.trim() !== "{}").map((x) => pretty(x));
+  if (!parts.length) return null;
+  return (
+    <Disclosure label={say("raw", lang)} tone="muted">
+      <CodeBlock code={parts.join("\n\n")} wrap />
+    </Disclosure>
+  );
 }
 
 function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
@@ -142,12 +179,11 @@ function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
         <div className="rounded-xl bg-background/40 px-4 py-3.5 ring-1 ring-inset ring-border/60">
           <Facts items={facts} />
         </div>
-        <Block title={say("input", lang)}>
-          <Body text={record.input} empty="" />
-        </Block>
-        <Block title={say("result", lang)}>
-          <Body text={record.result} empty={say("noResult", lang)} />
-        </Block>
+        <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
+          <Body label={say("input", lang)} text={record.input} empty={say("noInput", lang)} />
+          <Body label={say("result", lang)} text={record.result} empty={say("noResult", lang)} result />
+        </ReadableWords>
+        <Raw record={record} lang={lang} />
       </div>
     </div>
   );
@@ -173,6 +209,26 @@ export function itemsFor(lang: Lang): { value: string; label: string }[] {
   return Object.entries(ITEMS)
     .map(([id, n]) => ({ value: id, label: n[lang] }))
     .sort(byName);
+}
+
+export const PRESETS = ["lastHour", "today", "yesterday", "last7"] as const;
+type Preset = (typeof PRESETS)[number];
+
+function local(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export function presetRange(p: Preset, now = new Date()): { from: string; to: string } {
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  if (p === "lastHour") return { from: local(new Date(now.getTime() - 3_600_000)), to: "" };
+  if (p === "today") return { from: local(day), to: "" };
+  if (p === "yesterday") {
+    const y = new Date(day.getTime() - 86_400_000);
+    return { from: local(y), to: local(new Date(day.getTime() - 60_000)) };
+  }
+  return { from: local(new Date(day.getTime() - 6 * 86_400_000)), to: "" };
 }
 
 export const SPLIT_KEY = "engram-world-activity-split";
@@ -208,6 +264,7 @@ function Activity({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState<string | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [split, setSplit] = useState(() => storedSplit(c.doc));
+  const [preset, setPreset] = useState<Preset | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const typing = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -361,16 +418,49 @@ function Activity({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const choosePreset = (p: Preset) => {
+    if (preset === p) {
+      setPreset(null);
+      set({ from: "", to: "" });
+    } else {
+      setPreset(p);
+      set(presetRange(p));
+    }
+  };
   const dates = (
-    <div className="grid grid-cols-2 gap-2">
-      <label className="block space-y-1">
-        <span className="block text-[11.5px] text-muted-foreground">{say("from", lang)}</span>
-        <Input type="datetime-local" value={filters.from} onChange={(e) => set({ from: e.target.value })} aria-label={say("from", lang)} className="h-9 text-[12.5px] [color-scheme:dark]" />
-      </label>
-      <label className="block space-y-1">
-        <span className="block text-[11.5px] text-muted-foreground">{say("to", lang)}</span>
-        <Input type="datetime-local" value={filters.to} onChange={(e) => set({ to: e.target.value })} aria-label={say("to", lang)} className="h-9 text-[12.5px] [color-scheme:dark]" />
-      </label>
+    <div data-dates className="space-y-2">
+      <div role="group" aria-label={say("when", lang)} className="flex flex-wrap gap-1.5">
+        {PRESETS.map((p) => (
+          <Button
+            key={p}
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={preset === p}
+            data-preset={p}
+            onClick={() => choosePreset(p)}
+            className={cn("h-7 rounded-full px-2.5 text-[11.5px]", preset === p && "bg-brand-violet/15 text-brand-lavender ring-brand-violet/40")}
+          >
+            {say(p, lang)}
+          </Button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <span className="block text-[11.5px] text-muted-foreground">{say("from", lang)}</span>
+          <DateField label={say("from", lang)} value={filters.from.slice(0, 10)} onChange={(d) => {
+              setPreset(null);
+              set({ from: d ? `${d}T00:00` : "" });
+            }} max={filters.to.slice(0, 10) || undefined} clearable size="sm" />
+        </div>
+        <div className="space-y-1">
+          <span className="block text-[11.5px] text-muted-foreground">{say("to", lang)}</span>
+          <DateField label={say("to", lang)} value={filters.to.slice(0, 10)} onChange={(d) => {
+              setPreset(null);
+              set({ to: d ? `${d}T23:59` : "" });
+            }} min={filters.from.slice(0, 10) || undefined} clearable size="sm" align="right" />
+        </div>
+      </div>
     </div>
   );
 
@@ -430,6 +520,7 @@ function Activity({ onClose }: { onClose: () => void }) {
                 count={page && page.total > 0 ? `${page.total.toLocaleString(lang === "tr" ? "tr-TR" : "en-US")} ${say("records", lang)}` : ""}
                 active={active}
                 onClear={() => {
+                  setPreset(null);
                   setQuery("");
                   setFilters((f) => ({ ...blank(), idle: f.idle }));
                 }}

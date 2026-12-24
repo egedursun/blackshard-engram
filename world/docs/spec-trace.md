@@ -8,11 +8,11 @@ Generated from `docs/spec-trace.json` by `npm run trace`. Do not edit by hand. S
 
 | Status | Count |
 |---|---|
-| OK | 660 |
+| OK | 662 |
 | MISSING | 5 |
 | WRONG | 4 |
 | UNTESTED | 88 |
-| PARTIAL | 210 |
+| PARTIAL | 208 |
 | Total | 967 |
 
 | Open owner | Count |
@@ -22,8 +22,8 @@ Generated from `docs/spec-trace.json` by `npm run trace`. Do not edit by hand. S
 | world-audit-server | 17 |
 | manual | 16 |
 | blackshard | 8 |
-| world-ux | 3 |
 | world-live | 1 |
+| world-ux | 1 |
 
 ## Requirements
 
@@ -491,7 +491,7 @@ Generated from `docs/spec-trace.json` by `npm run trace`. Do not edit by hand. S
 | R9.1-11 | Clicking a record opens its whole input and result.<br>_Kayda tıklayınca girdi ve sonucun tamamı açılır._ | `src/panel/activity.tsx:103`<br>`server/src/living.rs:543` | `server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id`<br>`tests/ui/activity.test.tsx::shows the whole input and result of a record in BlackShard's code and markdown styles` | OK |
 | R9.1-12 | The conversation list searches titles and message text (Turkish-folded), sorts by date and pages.<br>_Sohbet listesinde başlık ve mesaj metninde arama, tarihe göre sıralama ve sayfalama vardır._ | `server/src/messages.rs:224`<br>`server/src/conversations.rs:63`<br>`src/panel/conversation-list.tsx:106` | `server/src/tests/chat.rs::conversations_are_found_by_title_or_message_text_with_turkish_folding_sorted_and_paged`<br>`tests/ui/panel.test.tsx::searches, sorts and loads more conversations` | OK |
 | R9.1-13 | The person can delete a conversation and the activity log; deletion is permanent (rows, index entries and files removed).<br>_Kişi sohbeti ve aktivite kaydını silebilir. Silme kalıcıdır_ | `server/src/chat.rs:869`<br>`server/src/messages.rs:271`<br>`server/src/living.rs:549`<br>`server/src/activity.rs:524` | `server/src/tests/chat.rs::a_conversation_is_renamed_and_deleted_for_good_in_its_own_world_only`<br>`server/src/tests/life.rs::the_activity_record_filters_sorts_pages_searches_turkish_and_gives_whole_rows_by_id`<br>`tests/ui/panel.test.tsx::renames from the options menu and deletes with an undo instead of a dialog`<br>`tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking` | OK |
-| R9.1-14 | The delete confirmations say deletion is permanent and does not affect BlackShard's memory.<br>_BlackShard'daki hafızayı etkilemez, arayüz bunu söyler._ | `src/panel/strings.ts:114`<br>`src/panel/activity.tsx:378`<br>`src/life/words.ts:55` | `tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking` | **PARTIAL** (world-ux): Since #99 a conversation is deleted with an undo toast ('Sohbet silindi') and no longer says the deletion is permanent and leaves BlackShard's memory alone; only the activity log's clear dialog still says so. |
+| R9.1-14 | The delete confirmations say deletion is permanent and does not affect BlackShard's memory.<br>_BlackShard'daki hafızayı etkilemez, arayüz bunu söyler._ | `src/panel/strings.ts:111`<br>`src/panel/controller.ts:633`<br>`src/panel/activity.tsx:378`<br>`src/life/words.ts:55` | `tests/ui/activity.test.tsx::says when there is nothing yet, and clears the log after asking`<br>`tests/ui/panel.test.tsx::renames from the options menu and deletes with an undo instead of a dialog` | OK |
 
 ### 9.2
 
@@ -910,7 +910,7 @@ Generated from `docs/spec-trace.json` by `npm run trace`. Do not edit by hand. S
 | R17-11 | Context size defaults to 200,000, bounded 200,000-1,000,000.<br>_Bağlam boyutu: 200.000, 200.000-1.000.000, Kişi_ | `server/src/rules.rs:224`<br>`server/src/continuity.rs:124` | `server/src/continuity.rs::settings_are_checked_against_their_limits_and_a_missing_field_stays`<br>`server/src/tests/continuity.rs::the_persona_share_is_the_first_tool_less_answers_prompt_tokens_minus_the_chat_and_sixty_thousand_until_then` | OK |
 | R17-12 | 'Show my BlackShard chats' defaults to off and is set by the person.<br>_BlackShard sohbetlerimi göster: Kapalı, Kişi_ | `server/src/db.rs:26`<br>`server/src/http.rs:243` | `server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed`<br>`server/src/tests/jobs.rs::blackshard_chats_show_in_one_world_per_connection_and_only_then_take_the_body` | OK |
 | R17-13 | Pastimes default on with a 1-3 minute gap; can be off or any gap within 1-60 minutes.<br>_Oyalanma: Açık, 1-3 dk ara, Kapalı ya da 1-60 dk, Kişi_ | `server/src/rules.rs:202`<br>`server/src/living.rs:235` | `server/src/tests/login.rs::a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_listed`<br>`server/src/living.rs::need_fall_times_forced_line_and_pastime_gaps_are_checked_against_their_limits` | OK |
-| R17-14 | Sound defaults to on and is set by the person.<br>_Ses: Açık, Kişi_ | `server/src/prefs.rs:32`<br>`src/panel/settings.tsx:183` | `server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings`<br>`server/src/prefs.rs::a_patch_changes_only_what_it_names_and_old_overlapping_fields_are_ignored` | **PARTIAL** (world-ux): The toggle is stored and defaults on, but nothing on the screen plays or mutes any sound by it. |
+| R17-14 | Sound defaults to on and is set by the person.<br>_Ses: Açık, Kişi_ | `server/src/prefs.rs:32`<br>`src/panel/settings.tsx:183`<br>`src/panel/sound.ts:90` | `server/src/tests/setup.rs::a_person_keeps_preferences_next_to_the_body_settings`<br>`server/src/prefs.rs::a_patch_changes_only_what_it_names_and_old_overlapping_fields_are_ignored`<br>`tests/ui/settings-ux.test.tsx::plays soft sounds made in code, only when the sound setting is on` | OK |
 
 ### 18
 

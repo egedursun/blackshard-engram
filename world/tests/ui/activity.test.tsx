@@ -92,7 +92,10 @@ describe("the activity log window", () => {
     expect(detail.querySelector("[data-tool-id]")).toBeNull();
     expect(detail.textContent).not.toContain("web_search");
     expect(detail.textContent).not.toContain("job-1");
-    expect(detail.querySelector("pre code")!.textContent).toBe('{\n  "query": "deniz feneri",\n  "limit": 5\n}');
+    expect(detail.querySelector("[data-readable] [data-fields]")!.textContent).toBe("Aramadeniz feneriSınır5");
+    expect(detail.querySelector("pre")).toBeNull();
+    fireEvent.click(within(detail).getByRole("button", { name: /Ham veri/ }));
+    expect(detail.querySelector("pre code")!.textContent).toContain('"query": "deniz feneri"');
     expect(detail.querySelector("strong")!.textContent).toBe("üç");
     expect(detail.textContent).toContain("Hacker istasyonu");
     expect(detail.textContent).not.toContain("hacker_station");

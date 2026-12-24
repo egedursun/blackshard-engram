@@ -5,7 +5,8 @@ import { Brush, FilePen, FilePlus2, FileSearch, Globe, Library, MessageCircleQue
 import type { ActivityRecord, AttachmentView } from "../protocol";
 import { ArtifactCard, artifactOf, type Artifact } from "../ui/chat/artifact";
 import { ChatImage, FileCard } from "../ui/chat/media";
-import { Trace, type TraceStep } from "../ui/chat/trace";
+import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
+import { keyLabel, valueLabel } from "./words";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
 import { took } from "../life/format";
@@ -124,7 +125,9 @@ export const AgentWork = memo(function AgentWork({ job, live, children }: { job:
   const artifacts = (records ?? []).filter((r) => r.name === "artifact_create" && r.status !== "error" && r.status !== "denied");
   return (
     <>
-      <Trace steps={steps} live={live} load={load} error={error && !records} />
+      <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
+        <Trace steps={steps} live={live} load={load} error={error && !records} />
+      </ReadableWords>
       {children}
       {artifacts.length > 0 && (
         <div data-artifacts className={cn("flex flex-col gap-2")}>
