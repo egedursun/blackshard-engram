@@ -384,3 +384,80 @@ async fn the_public_health_says_only_whether_the_server_lives_and_the_details_ne
         "plain HTTP keeps the cookie usable: {cleared}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_held_database_stalls_no_worker_so_health_screen_pings_and_hook_acks_still_answer_in_time() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut screen = w.screen(&cookie).await;
+    answered(&mut screen, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    let job = Fake::job("trigger", Fake::owner("k1", Some("p1")));
+    fake.job_start(&job).await.unwrap();
+    fake.tool_start(&job, "c1", "ask_user", json!({})).await.unwrap();
+    assert!(w.activity(world).iter().any(|a| a.call_id.as_deref() == Some("c1") && a.status == "running"));
+    let app = Arc::clone(&w.app);
+    let (held, holding) = std::sync::mpsc::channel();
+    let (free, freed) = std::sync::mpsc::channel::<()>();
+    let holder = std::thread::spawn(move || {
+        let db = app.db();
+        held.send(()).unwrap();
+        let _ = freed.recv_timeout(Duration::from_secs(20));
+        drop(db);
+    });
+    holding.recv().unwrap();
+    let slack = Duration::from_millis(600);
+    let started = std::time::Instant::now();
+    let health = w.http.get(w.url("/health")).send().await.unwrap();
+    assert!(
+        started.elapsed() < Duration::from_millis(w.app.rules.health_db_ms) + slack,
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(health.status(), 503, "a database that cannot be reached in time is reported");
+    assert_eq!(health.json::<Value>().await.unwrap()["database"], false);
+    screen.say(json!({ "type": "snapshot" })).await;
+    for _ in 0..3 {
+        assert!(
+            screen.pong_within(Duration::from_millis(500)).await,
+            "the screen answers pings while its own work waits"
+        );
+    }
+    let ack = Duration::from_millis(w.app.rules.hook_ack_ms + w.app.rules.hook_ack_grace_ms) + slack;
+    let started = std::time::Instant::now();
+    let ended = fake
+        .send(
+            crate::hooks::TOOL_END,
+            crate::testkit::fake::event(
+                &job,
+                json!({ "tool": { "call_id": "c1", "name": "ask_user", "status": "done", "result": "tamam" } }),
+            ),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ended, json!({}));
+    let asked = fake
+        .send(
+            crate::hooks::APPROVAL,
+            crate::testkit::fake::event(
+                &job,
+                json!({ "tool": { "call_id": "c2", "name": "web_search", "input": {} }, "state": "waiting" }),
+            ),
+        )
+        .await
+        .unwrap();
+    assert_eq!(asked, json!({}));
+    assert!(started.elapsed() < ack * 2, "both acks came within their deadline: {:?}", started.elapsed());
+    assert!(w.logs.all().contains("hook_late"));
+    free.send(()).unwrap();
+    tokio::task::spawn_blocking(move || holder.join().unwrap()).await.unwrap();
+    eventually("the late tool end is recorded once the database is free", || {
+        w.activity(world).iter().any(|a| a.call_id.as_deref() == Some("c1") && a.status == "done")
+    })
+    .await;
+    eventually("the late events are saved for replay", || w.app.lock_count() == 0).await;
+    assert_eq!(w.http.get(w.url("/health")).send().await.unwrap().status(), 200);
+    assert!(screen.pong_within(Duration::from_millis(500)).await);
+}

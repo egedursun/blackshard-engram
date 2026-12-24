@@ -80,7 +80,7 @@ impl App {
             return;
         }
         let app = Arc::clone(self);
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             let Some((base, key)) = app.reach_world(watch.world) else { return };
             let url = format!("{}/v1/events", base.trim_end_matches('/'));
             let started = Instant::now();

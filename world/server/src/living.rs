@@ -116,7 +116,7 @@ fn refused(code: Code, lang: Lang) -> CallToolResult {
 }
 
 pub fn clock(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.life_tick_ms);
         loop {
             tokio::time::sleep(every).await;
