@@ -99,8 +99,12 @@ function enterCabin(s: Spot, t: number, k: number, work: Frame): Frame {
 function exitCabin(s: Spot, t: number, k: number, info: Info, work: Frame): Frame {
   if (info.cut && info.stopped?.phase === "enter" && info.from) {
     const from = info.from;
-    const path = pathOf([{ x: from.x, y: from.y }, door(s), s.stand]);
-    const out = Math.atan2(s.stand.x - from.x, s.stand.y - from.y);
+    const c = center(s);
+    const d = door(s);
+    const within = Math.hypot(from.x - c.x, from.y - c.y) < Math.hypot(d.x - c.x, d.y - c.y);
+    const next = within ? d : s.stand;
+    const path = pathOf(within ? [{ x: from.x, y: from.y }, d, s.stand] : [{ x: from.x, y: from.y }, s.stand]);
+    const out = Math.atan2(next.x - from.x, next.y - from.y);
     if (k < SCAN.cutTurn) {
       const q = smooth(k / SCAN.cutTurn);
       const f = standing(from.x, from.y, from.heading + Math.atan2(Math.sin(out - from.heading), Math.cos(out - from.heading)) * q, t);

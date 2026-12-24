@@ -23,6 +23,7 @@ export const PULL = {
   reachUp: 0.45,
   land: 0.1,
   cutMarks: [0, 0.15, 0.55, 0.56, 1],
+  lift: 0.6,
 };
 
 function pullGeo(ctx: Ctx) {
@@ -107,7 +108,7 @@ function pullLoop(g: ReturnType<typeof pullGeo>, t: number): Frame {
 
 function hangingAt(st: Stopped | null): boolean {
   if (!st) return true;
-  if (st.phase === "enter") return st.t / PULL.enter > PULL.enterMarks[2];
+  if (st.phase === "enter") return st.t / PULL.enter > PULL.enterMarks[2] + PULL.lift * (1 - PULL.enterMarks[2]);
   if (st.phase === "loop") return st.t < PULL.marks[5] || st.t > PULL.marks[8];
   return false;
 }
@@ -120,7 +121,7 @@ function pullFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     const q = seg(t / PULL.enter, PULL.enterMarks);
     if (q.i === 0) return step(st, stand(g.root, g.heading, t), q.k);
     if (q.i === 1) return blend(stand(g.root, g.heading, t), armsUp(g, t, PULL.land), smooth(q.k));
-    return q.k < 0.6 ? blend(armsUp(g, t, PULL.land), hanging(g, PULL.hang, t, 0), smooth(q.k / 0.6)) : hanging(g, PULL.hang, t, smooth((q.k - 0.6) / 0.4));
+    return q.k < PULL.lift ? blend(armsUp(g, t, PULL.land), hanging(g, PULL.hang, t, 0), smooth(q.k / PULL.lift)) : hanging(g, PULL.hang, t, smooth((q.k - PULL.lift) / (1 - PULL.lift)));
   }
   const q = seg(t / PULL.exit, info.cut ? PULL.cutMarks : PULL.exitMarks);
   const hung = hangingAt(info.stopped);
@@ -662,6 +663,9 @@ function treadFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const backFloor = stand(g.back, heading, t);
   const backIn = Math.hypot(g.edge.x - s.pose.x, g.edge.y - s.pose.y) / Math.hypot(g.back.x - s.pose.x, g.back.y - s.pose.y);
   if (info.cut) {
+    const st = info.stopped;
+    const e = st && st.phase === "enter" ? seg(st.t / TREAD.enter, TREAD.enterMarks) : null;
+    if (e && e.i <= 1) return climb(floor, onDeck, ((e.i + e.k) / 2) * (1 - t / TREAD.exit), 0, TREAD.deck, [edgeIn - TREAD.ramp[0], edgeIn - TREAD.ramp[1]]);
     const q = seg(t / TREAD.exit, [0, 0.26, 1]);
     const floorIn = Math.hypot(g.edge.x - s.pose.x, g.edge.y - s.pose.y) / Math.hypot(s.stand.x - s.pose.x, s.stand.y - s.pose.y);
     if (q.i === 0) return blend(info.from ?? running(ctx, 0, 1), onDeck, smooth(q.k));

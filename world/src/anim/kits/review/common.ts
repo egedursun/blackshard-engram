@@ -57,7 +57,7 @@ export function standMove(id: string, item: string, loop: number, inward: number
         }
         const path = pathOf([{ x: w.x, y: w.y }, s.stand]);
         const from = info.from;
-        if (info.cut && from && info.stopped?.phase === "enter") {
+        if (info.cut && from && info.stopped?.phase === "enter" && info.stopped.t < W * enter) {
           if (Math.hypot(from.x - s.stand.x, from.y - s.stand.y) < 0.05) return easedWalk(path, 1, W * exit, t);
           return backOut(from, s.stand, k, exit, t);
         }

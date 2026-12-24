@@ -99,8 +99,11 @@ function sleepFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return asleep(g, t);
   }
   if (info.cut) {
+    const st = info.stopped;
+    const e = st && st.phase === "enter" ? seg(st.t / SLEEP.enter, SLEEP.enterMarks) : null;
+    if (e && e.i === 0) return sitPhase(stand, seat, e.k * (1 - t / SLEEP.exit), t);
     const q = seg(t / SLEEP.exit, SLEEP.cutMarks);
-    if (q.i === 0) return lieDown(g, t, 1 - q.k);
+    if (q.i === 0) return lieDown(g, t, (e && e.i === 1 ? e.k : 1) * (1 - q.k));
     return sitPhase(stand, seat, 1 - q.k, t);
   }
   const q = seg(t / SLEEP.exit, SLEEP.exitMarks);
@@ -159,7 +162,7 @@ export function zzzAt(phase: Phase | "idle", t: number): number {
   return 0;
 }
 
-export function coverAt(st: Pick<FxState, "move" | "phase" | "t" | "cut">): number {
+export function coverAt(st: Pick<FxState, "move" | "phase" | "t" | "cut"> & { stopped?: FxState["stopped"] }): number {
   if (st.move !== "sleep") return 0;
   const C = SLEEP.cover;
   if (st.phase === "loop") return 1;
@@ -167,7 +170,8 @@ export function coverAt(st: Pick<FxState, "move" | "phase" | "t" | "cut">): numb
   if (st.phase === "exit") {
     const k = st.t / SLEEP.exit;
     const w = st.cut ? C.cut : C.exit;
-    return 1 - smooth((k - w[0]) / (w[1] - w[0]));
+    const was = st.stopped?.phase === "enter" ? coverAt({ move: st.move, phase: "enter", t: st.stopped.t, cut: false }) : 1;
+    return was * (1 - smooth((k - w[0]) / (w[1] - w[0])));
   }
   return 0;
 }

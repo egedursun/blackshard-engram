@@ -85,21 +85,22 @@ export function playAt(play: Play, time: number): PlayFrame {
   const dt = time - play.stop;
   const cycle = from.cycle;
   const stopped = { phase: from.phase === "done" ? ("exit" as const) : from.phase, t: from.t };
-  const info = { cycle, cut: play.cut, from: from.frame, stopped };
+  const cut = play.cut || from.phase === "enter";
+  const info = { cycle, cut, from: from.frame, stopped };
   const litFrom = from.lit;
   if (span <= 0 || dt >= span) {
     const end = m.frame(play.ctx, "exit", m.exit, info);
-    if (play.cut) end.held = [];
-    return { frame: end, phase: "done", t: m.exit, cycle, k: 1, cut: play.cut, lit: 0, stopped, after: dt - span };
+    if (cut) end.held = [];
+    return { frame: end, phase: "done", t: m.exit, cycle, k: 1, cut, lit: 0, stopped, after: dt - span };
   }
   const k = dt / span;
   const target = m.frame(play.ctx, "exit", k * m.exit, info);
   const f = blend(from.frame, target, smooth(Math.min(1, k / (m.exitBlend ?? EXIT_BLEND))));
-  if (play.cut) {
+  if (cut) {
     const fade = 1 - smooth(k / HELD_FADE);
     f.held = f.held.map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001);
   }
-  return { frame: f, phase: "exit", t: k * m.exit, cycle, k, cut: play.cut, lit: litFrom * (1 - smooth(k)), stopped, after: 0 };
+  return { frame: f, phase: "exit", t: k * m.exit, cycle, k, cut, lit: litFrom * (1 - smooth(k)), stopped, after: 0 };
 }
 
 export function playEnd(play: Play): number | null {

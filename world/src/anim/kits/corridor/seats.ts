@@ -34,6 +34,7 @@ export const WINDOW_MOVE = {
   inSteps: { out: 0.22, sit: 0.72 },
   outSteps: { turn: 0.3, rise: 0.75 },
   cut: 0.5,
+  enterCut: 0.4,
   after: 0.8,
   handBlend: 0.45,
   exitBlend: 0.01,
@@ -211,6 +212,10 @@ export function windowTurn(s: Spot): number {
   return wrap(Math.atan2(s.stand.x - s.pose.x, s.stand.y - s.pose.y) - s.poseLook - camTurn(s));
 }
 
+function cutSpan(st: Stopped | null): number {
+  return st && st.phase === "enter" ? WINDOW_MOVE.enterCut : WINDOW_MOVE.cut;
+}
+
 function seatedAtStop(st: Stopped | null): boolean {
   const W = WINDOW_MOVE;
   if (!st) return true;
@@ -236,7 +241,7 @@ export function windowAngle(s: Spot, phase: Phase | "idle", t: number, cut: bool
   const k = t / W.exit;
   if (cut) {
     if (early) return at * (1 - smooth(k));
-    return at + (d - at) * smooth(Math.min(1, k / W.cut));
+    return at + (d - at) * smooth(Math.min(1, k / cutSpan(stopped)));
   }
   if (k < W.outSteps.turn) return c + (d - c) * smooth(k / W.outSteps.turn);
   if (k < W.outSteps.rise) return d;
@@ -280,8 +285,9 @@ function windowBase(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
       if (k0 < MOVE.sitTurn) return plantStep(sitDown(st, swivelSeat(s, d), front, Math.max(0, k0), t), out, k);
       return sitDown(out, swivelSeat(s, d), front, Math.max(0, k0 * (1 - k)), t);
     }
-    if (k < W.cut) return seated(swivelSeat(s, phi), t);
-    return sitDown(out, swivelSeat(s, d), front, 1 - (k - W.cut) / (1 - W.cut), t);
+    const wc = cutSpan(stp);
+    if (k < wc) return seated(swivelSeat(s, phi), t);
+    return sitDown(out, swivelSeat(s, d), front, 1 - (k - wc) / (1 - wc), t);
   }
   if (k < W.outSteps.turn) return seated(swivelSeat(s, phi), t);
   if (k < W.outSteps.rise) return sitDown(out, swivelSeat(s, d), front, 1 - (k - W.outSteps.turn) / (W.outSteps.rise - W.outSteps.turn), t);
