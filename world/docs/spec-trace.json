@@ -17739,7 +17739,8 @@
     "tests/gates-screen.test.ts::has no phone app and no voice chat in the screen, the desktop app or the server; the microphone only dictates a clip into the composer",
     "tests/ui/gates-screen.test.tsx::never edits a sent message in place or regenerates an answer; edit again only copies the text into the composer"
    ],
-   "status": "OK"
+   "status": "OK",
+   "decision": "Coordinator decision (2026-12-24): dictation is input sent as an attachment, not a voice conversation; parity with BlackShard's composer mic. Capture is allowed only in src/ui/chat/recorder.ts; speech recognition, synthesis and voice routes stay banned."
   },
   {
    "id": "A35",
