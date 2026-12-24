@@ -127,6 +127,7 @@ enum Plan {
 }
 
 const SETTLED_M: f64 = 0.35;
+const SPECK_M: f64 = 0.05;
 const SHIFTS_M: [f64; 4] = [0.0, 0.4, 0.8, 1.2];
 const TURN_MAX: f64 = 2.0 * std::f64::consts::FRAC_PI_3;
 const TRIES: usize = 4;
@@ -233,6 +234,11 @@ fn window_points() -> &'static [Point] {
         }
         all
     })
+}
+
+fn last_leg(path: &[Point]) -> Option<f64> {
+    let w = path.windows(2).rev().find(|w| distance(w[0], w[1]) >= SPECK_M)?;
+    super::heading_of(w[0], w[1])
 }
 
 pub(crate) fn settled_heading(path: &[Point]) -> Option<f64> {
@@ -397,9 +403,8 @@ impl Stage {
 
     fn approach(&self, here: Point, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
         let grid = &house().grid;
-        let into = |path: &[Point]| path.windows(2).rev().find_map(|w| super::heading_of(w[0], w[1]));
         let mut path = grid.route(here, p)?;
-        let a = into(&path);
+        let a = last_leg(&path);
         if a.is_none_or(|a| wrap(g - a).abs() <= TURN_MAX) {
             path.push(q);
             return Some(path);
@@ -412,7 +417,7 @@ impl Stage {
                 continue;
             }
             let Some(mut path) = grid.route(here, w) else { continue };
-            if into(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
+            if last_leg(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
                 continue;
             }
             path.extend([p, q]);
@@ -2349,6 +2354,18 @@ mod tests {
         assert_ne!(names(&a), names(&seed), "another seed gives other moves");
     }
 
+    fn turns(path: &[Point]) -> f64 {
+        let mut pts: Vec<Point> = Vec::new();
+        for p in path {
+            if pts.last().is_none_or(|q| distance(*q, *p) >= SPECK_M) {
+                pts.push(*p);
+            }
+        }
+        pts.windows(3)
+            .filter_map(|w| Some(wrap(super::super::heading_of(w[1], w[2])? - super::super::heading_of(w[0], w[1])?).abs()))
+            .fold(0.0, f64::max)
+    }
+
     struct Hour {
         beats: Vec<(i64, &'static str)>,
         visits: Vec<Visit>,
@@ -2478,10 +2495,7 @@ mod tests {
             }
             let least = st.rules.wander_min_mm as f64 / 1000.0;
             for (at, p) in &h.moves {
-                let corner = p
-                    .windows(3)
-                    .filter_map(|w| Some(wrap(super::super::heading_of(w[1], w[2])? - super::super::heading_of(w[0], w[1])?).abs()))
-                    .fold(0.0, f64::max);
+                let corner = turns(p);
                 assert!(
                     corner <= 140f64.to_radians(),
                     "world {world}: the walk at {at} turns back on itself by {:.0} deg: {p:?}",
