@@ -7112,15 +7112,15 @@
      "has": "let stand"
     },
     {
-     "at": "src/anim/kits/kit.ts:111",
+     "at": "src/anim/kits/kit.ts:112",
      "has": "export function atPose"
     },
     {
-     "at": "src/anim/kits/kit.ts:115",
+     "at": "src/anim/kits/kit.ts:116",
      "has": "export function atStand"
     },
     {
-     "at": "src/anim/kits/private/gym.ts:293",
+     "at": "src/anim/kits/private/gym.ts:297",
      "has": "return benchWalk(g, t, q.k, true"
     }
    ],
@@ -7140,11 +7140,11 @@
    "text": "Only during that stand/pose transition does the character enter the item box.",
    "impl": [
     {
-     "at": "src/anim/kits/kit.ts:111",
+     "at": "src/anim/kits/kit.ts:112",
      "has": "export function atPose"
     },
     {
-     "at": "src/anim/kits/kit.ts:115",
+     "at": "src/anim/kits/kit.ts:116",
      "has": "export function atStand"
     }
    ],
@@ -7166,7 +7166,7 @@
      "has": "export function heldLayer"
     },
     {
-     "at": "src/anim/kits/kit.ts:79",
+     "at": "src/anim/kits/kit.ts:80",
      "has": "export function held"
     }
    ],
@@ -13160,15 +13160,15 @@
    "text": "The person can drag and zoom.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:97",
+     "at": "src/scene/camera.ts:98",
      "has": "export function attachControls"
     },
     {
-     "at": "src/scene/camera.ts:61",
+     "at": "src/scene/camera.ts:62",
      "has": "export function zoomAt"
     },
     {
-     "at": "src/scene/camera.ts:79",
+     "at": "src/scene/camera.ts:80",
      "has": "export function keyMove"
     }
    ],
@@ -13187,7 +13187,7 @@
    "text": "A double-click returns the camera to following.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:149",
+     "at": "src/scene/camera.ts:150",
      "has": "const dbl"
     }
    ],
@@ -13204,7 +13204,7 @@
    "text": "About 14 m fits at first; fully zoomed out the whole house is visible.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:7",
+     "at": "src/scene/camera.ts:8",
      "has": "export const FOLLOW_WIDTH"
     },
     {
@@ -13466,7 +13466,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:382",
+     "at": "src/main.ts:394",
      "has": "const hook"
     }
    ],
@@ -17375,11 +17375,11 @@
    "text": "The camera follows the character and can be dragged.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:97",
+     "at": "src/scene/camera.ts:98",
      "has": "export function attachControls"
     },
     {
-     "at": "src/scene/camera.ts:168",
+     "at": "src/scene/camera.ts:169",
      "has": "canvas.addEventListener("
     },
     {
@@ -18184,7 +18184,7 @@
    "text": "The camera starts about 14 m across.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:7",
+     "at": "src/scene/camera.ts:8",
      "has": "export const FOLLOW_WIDTH"
     }
    ],
@@ -18268,7 +18268,7 @@
    "text": "There is no day/night cycle on the space station.",
    "impl": [
     {
-     "at": "src/scene/stage.ts:50",
+     "at": "src/scene/stage.ts:51",
      "has": "const hemi"
     },
     {
@@ -19008,7 +19008,7 @@
      "has": "\"id\": \"coffee\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:260",
+     "at": "src/anim/kits/salon/kitchen.ts:261",
      "has": "id: \"coffee\","
     }
    ],
@@ -19169,7 +19169,7 @@
      "has": "\"id\": \"puzzle\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:458",
+     "at": "src/anim/kits/salon/living.ts:470",
      "has": "id: \"puzzle\","
     }
    ],
@@ -19201,7 +19201,7 @@
      "has": "\"id\": \"music\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:128",
+     "at": "src/anim/kits/salon/living.ts:129",
      "has": "id: \"music\","
     }
    ],
@@ -19233,7 +19233,7 @@
      "has": "\"id\": \"stargaze\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:242",
+     "at": "src/anim/kits/salon/living.ts:252",
      "has": "id: \"stargaze\","
     }
    ],
@@ -19266,7 +19266,7 @@
      "has": "\"id\": \"plants\""
     },
     {
-     "at": "src/anim/kits/salon/living.ts:342",
+     "at": "src/anim/kits/salon/living.ts:353",
      "has": "id: \"plants\","
     }
    ],
@@ -19298,7 +19298,7 @@
      "has": "\"id\": \"handheld\""
     },
     {
-     "at": "src/anim/kits/salon/seating.ts:484",
+     "at": "src/anim/kits/salon/seating.ts:485",
      "has": "id: \"handheld\","
     }
    ],
@@ -19398,7 +19398,7 @@
      "has": "\"id\": \"wardrobe\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:490",
+     "at": "src/anim/kits/private/room.ts:510",
      "has": "{ kind: \"wardrobe\", moves: [{ id:"
     }
    ],
@@ -19429,7 +19429,7 @@
      "has": "\"id\": \"mirror\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:491",
+     "at": "src/anim/kits/private/room.ts:511",
      "has": "{ kind: \"mirror\", moves: [{ id:"
     }
    ],
@@ -19460,7 +19460,7 @@
      "has": "\"id\": \"aquarium\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:492",
+     "at": "src/anim/kits/private/room.ts:512",
      "has": "{ kind: \"aquarium\", moves: [{ id:"
     }
    ],
@@ -19491,7 +19491,7 @@
      "has": "\"id\": \"swing\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:494",
+     "at": "src/anim/kits/private/room.ts:514",
      "has": "{ kind: \"hanging_chair\", moves: [{ id:"
     }
    ],
@@ -19522,7 +19522,7 @@
      "has": "\"id\": \"telescope\""
     },
     {
-     "at": "src/anim/kits/private/room.ts:493",
+     "at": "src/anim/kits/private/room.ts:513",
      "has": "{ kind: \"telescope\", moves: [{ id:"
     }
    ],
@@ -19620,7 +19620,7 @@
      "has": "\"id\": \"planet\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:429",
+     "at": "src/anim/kits/corridor/standing.ts:445",
      "has": "export const planet"
     }
    ],
@@ -19684,7 +19684,7 @@
      "has": "\"id\": \"garden\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:370",
+     "at": "src/anim/kits/corridor/seats.ts:378",
      "has": "export const garden"
     }
    ],
@@ -19716,7 +19716,7 @@
      "has": "\"id\": \"water_wall\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:260",
+     "at": "src/anim/kits/corridor/standing.ts:269",
      "has": "export const waterWall"
     }
    ],
@@ -19749,7 +19749,7 @@
      "has": "\"id\": \"showcase\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:184",
+     "at": "src/anim/kits/corridor/standing.ts:193",
      "has": "export const showcase"
     }
    ],
@@ -19781,7 +19781,7 @@
      "has": "\"id\": \"sculpture\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:743",
+     "at": "src/anim/kits/corridor/standing.ts:761",
      "has": "export const sculpture"
     }
    ],
@@ -19813,7 +19813,7 @@
      "has": "\"id\": \"window_seat\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:285",
+     "at": "src/anim/kits/corridor/seats.ts:292",
      "has": "id: \"window_seat\","
     }
    ],
@@ -19846,7 +19846,7 @@
      "has": "\"id\": \"bench\""
     },
     {
-     "at": "src/anim/kits/corridor/seats.ts:166",
+     "at": "src/anim/kits/corridor/seats.ts:173",
      "has": "export const bench"
     }
    ],
@@ -19878,7 +19878,7 @@
      "has": "\"id\": \"console\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:489",
+     "at": "src/anim/kits/corridor/standing.ts:507",
      "has": "export const consoleMove"
     }
    ],
@@ -19911,7 +19911,7 @@
      "has": "\"id\": \"planter\""
     },
     {
-     "at": "src/anim/kits/corridor/standing.ts:585",
+     "at": "src/anim/kits/corridor/standing.ts:603",
      "has": "export const planter"
     }
    ],
@@ -19947,7 +19947,7 @@
      "has": "id: \"sleep\","
     },
     {
-     "at": "src/anim/kits/private/bed.ts:149",
+     "at": "src/anim/kits/private/bed.ts:150",
      "has": "export function zzzStrength"
     },
     {
@@ -20089,7 +20089,7 @@
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:703",
+     "at": "src/anim/kits/private/gym.ts:707",
      "has": "moves:"
     }
    ],
@@ -20120,7 +20120,7 @@
      "has": "\"id\": \"exercise.weights\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:709",
+     "at": "src/anim/kits/private/gym.ts:713",
      "has": "id: \"exercise.weights\","
     }
    ],
@@ -20151,7 +20151,7 @@
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:703",
+     "at": "src/anim/kits/private/gym.ts:707",
      "has": "moves:"
     }
    ],
@@ -20519,7 +20519,7 @@
      "has": "\"id\": \"CountTool\""
     },
     {
-     "at": "src/anim/kits/library/cabinet.ts:400",
+     "at": "src/anim/kits/library/cabinet.ts:401",
      "has": "id: \"CountTool\","
     }
    ],
@@ -20946,7 +20946,7 @@
      "has": "\"id\": \"image_search\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:152",
+     "at": "src/anim/kits/review/board.ts:167",
      "has": "const image_search"
     }
    ],
@@ -20978,7 +20978,7 @@
      "has": "\"id\": \"image_list\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:155",
+     "at": "src/anim/kits/review/board.ts:170",
      "has": "const image_list"
     }
    ],
@@ -21011,7 +21011,7 @@
      "has": "\"id\": \"image_view\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:156",
+     "at": "src/anim/kits/review/board.ts:171",
      "has": "const image_view"
     }
    ],
@@ -21462,7 +21462,7 @@
      "has": "\"id\": \"dna_overview\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:152",
+     "at": "src/anim/kits/library/dna.ts:159",
      "has": "id: \"dna_overview\","
     }
    ],
@@ -21495,7 +21495,7 @@
      "has": "\"id\": \"dna_traits\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:185",
+     "at": "src/anim/kits/library/dna.ts:192",
      "has": "id: \"dna_traits\","
     }
    ],
@@ -21528,7 +21528,7 @@
      "has": "\"id\": \"dna_health_risks\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:223",
+     "at": "src/anim/kits/library/dna.ts:230",
      "has": "id: \"dna_health_risks\","
     }
    ],
@@ -21561,7 +21561,7 @@
      "has": "\"id\": \"dna_clinvar\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:260",
+     "at": "src/anim/kits/library/dna.ts:267",
      "has": "id: \"dna_clinvar\","
     }
    ],
@@ -21594,7 +21594,7 @@
      "has": "\"id\": \"dna_drug_response\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:291",
+     "at": "src/anim/kits/library/dna.ts:298",
      "has": "id: \"dna_drug_response\","
     }
    ],
@@ -21627,7 +21627,7 @@
      "has": "\"id\": \"dna_lookup\""
     },
     {
-     "at": "src/anim/kits/library/dna.ts:362",
+     "at": "src/anim/kits/library/dna.ts:369",
      "has": "id: \"dna_lookup\","
     }
    ],
@@ -21660,7 +21660,7 @@
      "has": "\"id\": \"draw\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:225",
+     "at": "src/anim/kits/workshop/drafting.ts:229",
      "has": "draftMove("
     }
    ],
@@ -21692,7 +21692,7 @@
      "has": "\"id\": \"drawing_search\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:225",
+     "at": "src/anim/kits/workshop/drafting.ts:229",
      "has": "draftMove("
     }
    ],
@@ -21724,7 +21724,7 @@
      "has": "\"id\": \"drawing_list\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:225",
+     "at": "src/anim/kits/workshop/drafting.ts:229",
      "has": "draftMove("
     }
    ],
@@ -21757,7 +21757,7 @@
      "has": "\"id\": \"drawing_view\""
     },
     {
-     "at": "src/anim/kits/workshop/drafting.ts:225",
+     "at": "src/anim/kits/workshop/drafting.ts:229",
      "has": "draftMove("
     }
    ],
@@ -21951,7 +21951,7 @@
      "has": "\"id\": \"artifact_create.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:733",
+     "at": "src/anim/kits/workshop/typewriter.ts:734",
      "has": "seatedMove("
     }
    ],
@@ -21984,7 +21984,7 @@
      "has": "\"id\": \"artifact_create.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:270",
+     "at": "src/anim/kits/workshop/whiteboard.ts:287",
      "has": "boardMove("
     }
    ],
@@ -22016,7 +22016,7 @@
      "has": "\"id\": \"artifact_view.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:733",
+     "at": "src/anim/kits/workshop/typewriter.ts:734",
      "has": "seatedMove("
     }
    ],
@@ -22047,7 +22047,7 @@
      "has": "\"id\": \"artifact_view.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:270",
+     "at": "src/anim/kits/workshop/whiteboard.ts:287",
      "has": "boardMove("
     }
    ],
@@ -22078,7 +22078,7 @@
      "has": "\"id\": \"artifact_str_replace.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:733",
+     "at": "src/anim/kits/workshop/typewriter.ts:734",
      "has": "seatedMove("
     }
    ],
@@ -22110,7 +22110,7 @@
      "has": "\"id\": \"artifact_str_replace.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:270",
+     "at": "src/anim/kits/workshop/whiteboard.ts:287",
      "has": "boardMove("
     }
    ],
@@ -22142,7 +22142,7 @@
      "has": "\"id\": \"artifact_insert.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:733",
+     "at": "src/anim/kits/workshop/typewriter.ts:734",
      "has": "seatedMove("
     }
    ],
@@ -22173,7 +22173,7 @@
      "has": "\"id\": \"artifact_insert.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:270",
+     "at": "src/anim/kits/workshop/whiteboard.ts:287",
      "has": "boardMove("
     }
    ],
@@ -22204,7 +22204,7 @@
      "has": "\"id\": \"artifact_list.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:733",
+     "at": "src/anim/kits/workshop/typewriter.ts:734",
      "has": "seatedMove("
     }
    ],
@@ -22235,7 +22235,7 @@
      "has": "\"id\": \"artifact_list.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:270",
+     "at": "src/anim/kits/workshop/whiteboard.ts:287",
      "has": "boardMove("
     }
    ],
@@ -22267,7 +22267,7 @@
      "has": "\"id\": \"artifact_export.typewriter\""
     },
     {
-     "at": "src/anim/kits/workshop/typewriter.ts:733",
+     "at": "src/anim/kits/workshop/typewriter.ts:734",
      "has": "seatedMove("
     }
    ],
@@ -22299,7 +22299,7 @@
      "has": "\"id\": \"artifact_export.whiteboard\""
     },
     {
-     "at": "src/anim/kits/workshop/whiteboard.ts:270",
+     "at": "src/anim/kits/workshop/whiteboard.ts:287",
      "has": "boardMove("
     }
    ],
@@ -23221,11 +23221,11 @@
      "has": "\"id\": \"shell_run\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:856",
+     "at": "src/anim/kits/command/hacker.ts:857",
      "has": "case \"shell_run\": {"
     }
    ],
@@ -23258,11 +23258,11 @@
      "has": "\"id\": \"shell_output\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:870",
+     "at": "src/anim/kits/command/hacker.ts:871",
      "has": "case \"shell_output\": {"
     }
    ],
@@ -23295,11 +23295,11 @@
      "has": "\"id\": \"shell_stop\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:882",
+     "at": "src/anim/kits/command/hacker.ts:883",
      "has": "case \"shell_stop\": {"
     }
    ],
@@ -23332,11 +23332,11 @@
      "has": "\"id\": \"file_view\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:889",
+     "at": "src/anim/kits/command/hacker.ts:890",
      "has": "case \"file_view\": {"
     }
    ],
@@ -23369,11 +23369,11 @@
      "has": "\"id\": \"file_create\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:905",
+     "at": "src/anim/kits/command/hacker.ts:906",
      "has": "case \"file_create\": {"
     }
    ],
@@ -23406,11 +23406,11 @@
      "has": "\"id\": \"file_str_replace\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:914",
+     "at": "src/anim/kits/command/hacker.ts:915",
      "has": "case \"file_str_replace\": {"
     }
    ],
@@ -23443,11 +23443,11 @@
      "has": "\"id\": \"file_insert\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:925",
+     "at": "src/anim/kits/command/hacker.ts:926",
      "has": "case \"file_insert\": {"
     }
    ],
@@ -23480,11 +23480,11 @@
      "has": "\"id\": \"file_move\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:935",
+     "at": "src/anim/kits/command/hacker.ts:936",
      "has": "case \"file_move\": {"
     }
    ],
@@ -23517,11 +23517,11 @@
      "has": "\"id\": \"file_delete\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:947",
+     "at": "src/anim/kits/command/hacker.ts:948",
      "has": "case \"file_delete\": {"
     }
    ],
@@ -23554,11 +23554,11 @@
      "has": "\"id\": \"file_open\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:954",
+     "at": "src/anim/kits/command/hacker.ts:955",
      "has": "case \"file_open\": {"
     }
    ],
@@ -23591,11 +23591,11 @@
      "has": "\"id\": \"computer\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:963",
+     "at": "src/anim/kits/command/hacker.ts:964",
      "has": "case \"computer\": {"
     }
    ],
@@ -23628,11 +23628,11 @@
      "has": "\"id\": \"web_search\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:973",
+     "at": "src/anim/kits/command/hacker.ts:974",
      "has": "case \"web_search\": {"
     }
    ],
@@ -23665,11 +23665,11 @@
      "has": "\"id\": \"web_fetch\""
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:588",
+     "at": "src/anim/kits/command/hacker.ts:589",
      "has": "export const HACKER_MOVES"
     },
     {
-     "at": "src/anim/kits/command/hacker.ts:990",
+     "at": "src/anim/kits/command/hacker.ts:991",
      "has": "case \"web_fetch\": {"
     }
    ],
@@ -23702,11 +23702,11 @@
      "has": "\"id\": \"engram_search\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:187",
+     "at": "src/anim/kits/meeting/table.ts:188",
      "has": "engram_search("
     }
    ],
@@ -23739,11 +23739,11 @@
      "has": "\"id\": \"engram_inspect\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:209",
+     "at": "src/anim/kits/meeting/table.ts:210",
      "has": "engram_inspect("
     }
    ],
@@ -23776,11 +23776,11 @@
      "has": "\"id\": \"engram_card\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:236",
+     "at": "src/anim/kits/meeting/table.ts:237",
      "has": "engram_card("
     }
    ],
@@ -23813,11 +23813,11 @@
      "has": "\"id\": \"engram_contact\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:270",
+     "at": "src/anim/kits/meeting/table.ts:271",
      "has": "engram_contact("
     }
    ],
@@ -23850,11 +23850,11 @@
      "has": "\"id\": \"engram_save\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:303",
+     "at": "src/anim/kits/meeting/table.ts:304",
      "has": "engram_save("
     }
    ],
@@ -23887,11 +23887,11 @@
      "has": "\"id\": \"engram_list\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:329",
+     "at": "src/anim/kits/meeting/table.ts:330",
      "has": "engram_list("
     }
    ],
@@ -23924,11 +23924,11 @@
      "has": "\"id\": \"engram_delete\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:349",
+     "at": "src/anim/kits/meeting/table.ts:350",
      "has": "engram_delete("
     }
    ],
@@ -23961,11 +23961,11 @@
      "has": "\"id\": \"engram_block\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:382",
+     "at": "src/anim/kits/meeting/table.ts:383",
      "has": "engram_block("
     }
    ],
@@ -23998,11 +23998,11 @@
      "has": "\"id\": \"engram_offer_make\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:400",
+     "at": "src/anim/kits/meeting/table.ts:401",
      "has": "engram_offer_make("
     }
    ],
@@ -24035,11 +24035,11 @@
      "has": "\"id\": \"engram_offer_deliver\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:415",
+     "at": "src/anim/kits/meeting/table.ts:416",
      "has": "engram_offer_deliver("
     }
    ],
@@ -24072,11 +24072,11 @@
      "has": "\"id\": \"engram_offer_accept\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:433",
+     "at": "src/anim/kits/meeting/table.ts:434",
      "has": "engram_offer_accept("
     }
    ],
@@ -24109,11 +24109,11 @@
      "has": "\"id\": \"engram_offer_decline\""
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:534",
+     "at": "src/anim/kits/meeting/table.ts:535",
      "has": "const MOVES"
     },
     {
-     "at": "src/anim/kits/meeting/table.ts:454",
+     "at": "src/anim/kits/meeting/table.ts:455",
      "has": "engram_offer_decline("
     }
    ],
@@ -24146,15 +24146,15 @@
      "has": "\"id\": \"external_mcp\""
     },
     {
-     "at": "src/anim/kits/command/core.ts:88",
+     "at": "src/anim/kits/command/core.ts:89",
      "has": "id: \"external_mcp\","
     },
     {
-     "at": "src/anim/kits/command/core.ts:42",
+     "at": "src/anim/kits/command/core.ts:43",
      "has": "export function serviceLook"
     },
     {
-     "at": "src/anim/kits/command/core.ts:221",
+     "at": "src/anim/kits/command/core.ts:222",
      "has": "export const CORE_KIT"
     }
    ],
@@ -24666,7 +24666,7 @@
    "text": "engram_room_open shows the people as silhouettes in a half circle above the obsidian table; an added one rises and a removed one fades.",
    "impl": [
     {
-     "at": "src/anim/kits/meeting/table.ts:140",
+     "at": "src/anim/kits/meeting/table.ts:141",
      "has": "engram_room_open(t, seats) {"
     },
     {
@@ -24688,7 +24688,7 @@
    "text": "engram_room_ask has the agent speak to the table's centre; a wave spreads and only the asked silhouettes glow while the others stay dim.",
    "impl": [
     {
-     "at": "src/anim/kits/meeting/table.ts:161",
+     "at": "src/anim/kits/meeting/table.ts:162",
      "has": "engram_room_ask(t, seats) {"
     }
    ],
