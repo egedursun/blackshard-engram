@@ -19,6 +19,7 @@ import { useFloatingContainer } from "@/components/ui/floating-layer";
 import { groupSessions } from "./helpers";
 import { FadeScroll } from "@/components/layout/page";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+import { FaceStack } from "./room/room-parts";
 
 function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }) {
   return (
@@ -38,6 +39,7 @@ function MenuItem({ icon: Icon, label, danger, onSelect }: { icon: LucideIcon; l
 const SessionItem = memo(function SessionItem({
   session,
   person,
+  faces,
   standing,
   active,
   running,
@@ -56,6 +58,7 @@ const SessionItem = memo(function SessionItem({
   onSpeaker: (id: string, speaker: string | null) => void;
   onDelete: (session: ChatSession) => void;
   person?: TalkPerson;
+  faces?: Map<string, TalkPerson>;
   standing?: Prestige | null;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -125,8 +128,13 @@ const SessionItem = memo(function SessionItem({
             className="block w-full cursor-pointer rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-current={active ? "true" : undefined}
           >
-            <span className={cn(session.thread && "flex items-start gap-2.5")}>
-              {session.thread && session.peer && (
+            <span className={cn((session.thread || session.room) && "flex items-start gap-2.5")}>
+              {session.room && (
+                <span className="mt-0.5 shrink-0">
+                  <FaceStack ids={session.room.side === "in" && session.room.caller ? [session.room.caller, ...session.room.people] : session.room.people} faces={new Map([...(faces ?? new Map<string, TalkPerson>()).entries()].map(([k, v]) => [k, { name: v.name, photo: v.photo }]))} size="size-6" max={3} />
+                </span>
+              )}
+              {session.thread && session.peer && !session.room && (
                 <span className="mt-0.5 shrink-0">
                   <Avatar seed={session.peer} name={person?.name || shown} src={photoSrc(person?.photo)} className="size-9 rounded-lg text-[12px]" />
                 </span>
@@ -150,6 +158,7 @@ const SessionItem = memo(function SessionItem({
                 {waiting ? <Hand className="size-3 shrink-0 text-brand-lavender" aria-label={t.chat.approvals.waiting(1)} /> : running && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" />}
                 <span className={cn("truncate text-[13.5px]", session.unread ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>{shown}</span>
                 {session.thread === "in" && standing !== undefined && <StandingPill standing={standing} />}
+                {session.room && <span className="shrink-0 rounded-md bg-brand-violet/10 px-1.5 py-px text-[10.5px] font-medium text-brand-lavender ring-1 ring-inset ring-brand-violet/20">{t.chat.talk.room.badge((session.room.side === "in" ? session.room.people.length + 1 : session.room.people.length + 1))}</span>}
               </span>
               <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{session.preview ?? (session.connection ? P.connectionTitle : P.noMessagesYet)}</span>
               <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground/80 tabular-nums">
@@ -285,7 +294,7 @@ export function SessionList({
               <p className="px-2 pb-1 text-[11px] font-medium text-muted-foreground/80">{label}</p>
               <ul className="space-y-0.5">
                 {items.map((s) => (
-                  <SessionItem key={s.id} session={s} person={s.peer ? people?.get(s.peer) : undefined} standing={s.peer && standings?.has(s.peer) ? standings.get(s.peer) : undefined} active={s.id === activeId} running={isRunning(s.id)} waiting={isWaiting(s.id)} onSelect={onSelect} onRename={onRename} onSpeaker={onSpeaker} onDelete={onDelete} />
+                  <SessionItem key={s.id} session={s} faces={s.room ? people : undefined} person={s.peer ? people?.get(s.peer) : undefined} standing={s.peer && standings?.has(s.peer) ? standings.get(s.peer) : undefined} active={s.id === activeId} running={isRunning(s.id)} waiting={isWaiting(s.id)} onSelect={onSelect} onRename={onRename} onSpeaker={onSpeaker} onDelete={onDelete} />
                 ))}
               </ul>
             </section>
