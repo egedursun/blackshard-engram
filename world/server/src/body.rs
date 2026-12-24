@@ -1588,3 +1588,10 @@ pub fn wait_spot(kind: &'static str, others: usize) -> (Point, Vec<Point>) {
     }
     (st.spot(AGENT, near, 0), taken)
 }
+
+#[cfg(test)]
+pub fn choice(kind: &'static str, at: Point) -> Option<(&'static str, Vec<Point>)> {
+    let mut st = Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES));
+    st.actors.get_mut(AGENT)?.at = at;
+    st.choose(AGENT, kind, 0).map(|(c, path)| (st.copies[c].id, path))
+}
