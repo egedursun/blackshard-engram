@@ -8,6 +8,7 @@ import { cn } from "../utils";
 import { Button } from "../button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog";
 import { FloatingLayerContext } from "../floating-layer";
+import { announceInset } from "../scene-inset";
 import { Segmented } from "../segmented";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../alert-dialog";
 import { CodeBlock } from "./code-block";
@@ -578,7 +579,29 @@ function reason(err: unknown): string | null {
   return err instanceof Error && err.message ? err.message : null;
 }
 
-export function ArtifactViewer({ artifact, open, onClose, running = false, docked = false, editable = false, onDeleted }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean; docked?: boolean; editable?: boolean; onDeleted?: () => void }) {
+function DockInset({ layer }: { layer: HTMLElement | null }) {
+  useEffect(() => {
+    if (!layer) return;
+    const doc = layer.ownerDocument;
+    const tell = () => {
+      const canvas = doc.getElementById("world");
+      const right = canvas ? canvas.getBoundingClientRect().right - layer.getBoundingClientRect().left : layer.getBoundingClientRect().width;
+      announceInset(doc, right);
+    };
+    tell();
+    const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(tell);
+    seen?.observe(layer);
+    doc.defaultView?.addEventListener("resize", tell);
+    return () => {
+      seen?.disconnect();
+      doc.defaultView?.removeEventListener("resize", tell);
+      announceInset(doc, 0);
+    };
+  }, [layer]);
+  return null;
+}
+
+export function ArtifactViewer({ artifact, open, onClose, running = false, docked = false, editable = false, onDeleted, onTouched }: { artifact: Artifact; open: boolean; onClose: () => void; running?: boolean; docked?: boolean; editable?: boolean; onDeleted?: () => void; onTouched?: () => void }) {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const t = useUi();
   const lang = useLang();
@@ -801,22 +824,28 @@ export function ArtifactViewer({ artifact, open, onClose, running = false, docke
   );
   if (docked) {
     return (
-      <DialogPrimitive.Root open={open} modal={false} onOpenChange={(o) => !o && !saving && onClose()}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Content
-            ref={setLayer}
-            onOpenAutoFocus={(e) => e.preventDefault()}
-            onCloseAutoFocus={(e) => e.preventDefault()}
-            onInteractOutside={(e) => e.preventDefault()}
-            className="fixed top-4 bottom-4 left-4 z-40 flex w-[min(960px,calc(100%-var(--panel-w)-32px))] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl outline-none backdrop-blur-xl motion-reduce:animate-none"
-          >
-            <FloatingLayerContext.Provider value={layer}>{inner}</FloatingLayerContext.Provider>
-            <DialogPrimitive.Close aria-label={t.common.close} className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-              <X className="size-4" aria-hidden="true" />
-            </DialogPrimitive.Close>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      <>
+        <DockInset layer={open ? layer : null} />
+        <DialogPrimitive.Root open={open} modal={false} onOpenChange={(o) => !o && !saving && onClose()}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Content
+              ref={setLayer}
+              onOpenAutoFocus={(e) => e.preventDefault()}
+              onCloseAutoFocus={(e) => e.preventDefault()}
+              onInteractOutside={(e) => e.preventDefault()}
+              onPointerDownCapture={onTouched}
+              onKeyDownCapture={onTouched}
+              data-artifact-dock
+              className="fixed top-4 right-[calc(var(--panel-w)+12px)] bottom-4 z-40 flex w-[min(460px,calc((100%-var(--panel-w))/2))] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl outline-none backdrop-blur-xl motion-reduce:animate-none"
+            >
+              <FloatingLayerContext.Provider value={layer}>{inner}</FloatingLayerContext.Provider>
+              <DialogPrimitive.Close aria-label={t.common.close} className="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <X className="size-4" aria-hidden="true" />
+              </DialogPrimitive.Close>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      </>
     );
   }
   return (
@@ -845,12 +874,19 @@ function roomy(): boolean {
 export function ArtifactCard({ artifact, running, loading, autoOpen = false }: { artifact: Artifact | null; running?: boolean; loading?: boolean; autoOpen?: boolean }) {
   const t = useUi();
   const [open, setOpen] = useState<false | "modal" | "docked">(false);
+  const [auto, setAuto] = useState(false);
   const autoKey = autoKeyOf(artifact);
   useEffect(() => {
     if (!autoOpen || !autoKey || AUTO_OPENED.has(autoKey)) return;
     AUTO_OPENED.add(autoKey);
     setOpen(roomy() ? "docked" : "modal");
+    setAuto(true);
   }, [autoOpen, autoKey]);
+  useEffect(() => {
+    if (running || !auto) return;
+    setAuto(false);
+    setOpen(false);
+  }, [running, auto]);
   if (!artifact) {
     return loading ? (
       <div className="flex w-full max-w-md items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 text-[12.5px] text-muted-foreground ring-1 ring-inset ring-border/70" role="status">
@@ -869,7 +905,10 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
         data-artifact-version={artifact.version ?? undefined}
         data-artifact-active={active || undefined}
         aria-current={active ? "true" : undefined}
-        onClick={() => setOpen("modal")}
+        onClick={() => {
+          setAuto(false);
+          setOpen(roomy() ? "docked" : "modal");
+        }}
         title={t.artifacts.open(artifact.title)}
         className={cn("group flex w-full max-w-md cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-1 ring-inset outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", active ? "bg-brand-violet/[0.06] ring-brand-violet/50" : "bg-background/40 ring-border/70 hover:bg-accent/40 hover:ring-brand-violet/35")}
       >
@@ -883,7 +922,20 @@ export function ArtifactCard({ artifact, running, loading, autoOpen = false }: {
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
       </button>
-      {open && <ArtifactViewer artifact={artifact} open docked={open === "docked"} running={running} editable={artifact.id !== null} onClose={() => setOpen(false)} />}
+      {open && (
+        <ArtifactViewer
+          artifact={artifact}
+          open
+          docked={open === "docked"}
+          running={running}
+          editable={artifact.id !== null}
+          onTouched={auto ? () => setAuto(false) : undefined}
+          onClose={() => {
+            setAuto(false);
+            setOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }

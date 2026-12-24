@@ -460,12 +460,20 @@ pub fn start_activity(conn: &Connection, a: &NewActivity) -> Sql<bool> {
 
 pub fn end_activity(conn: &Connection, job_id: &str, call_id: &str, status: &str, result: &str) -> Sql<bool> {
     let changed = conn.execute(
-        "UPDATE activity_log SET status = ?3, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
+        "UPDATE activity_log SET status = CASE WHEN status = 'denied' AND ?3 = 'cancelled' THEN 'denied' ELSE ?3 END, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2",
         params![job_id, call_id, status, pack(result), now_ms()],
     )?;
     if changed == 1 {
         crate::activity::index_call(conn, job_id, call_id)?;
     }
+    Ok(changed == 1)
+}
+
+pub fn deny_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<bool> {
+    let changed = conn.execute(
+        "UPDATE activity_log SET status = 'denied', ended_at = ?3 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
+        params![job_id, call_id, now_ms()],
+    )?;
     Ok(changed == 1)
 }
 

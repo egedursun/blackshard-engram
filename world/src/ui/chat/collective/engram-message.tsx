@@ -29,10 +29,10 @@ export function EngramMessage({ m }: { m: MessageView }) {
     <div data-engram-message className="flex gap-3">
       <EngramAvatar name={name} photo={talk?.person?.photo ?? null} className="size-8 shrink-0 rounded-lg text-[11.5px]" />
       <div className="group min-w-0 max-w-[85%] flex-1 space-y-1.5">
-        <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] text-muted-foreground">
           <Orbit className="size-3.5 shrink-0 text-brand-lavender" aria-hidden="true" />
-          <span className="truncate font-medium text-foreground/85">{w.world.from(name)}</span>
-          {specters && <span className="truncate">· {specters}</span>}
+          <span className="min-w-0 font-medium [overflow-wrap:anywhere] text-foreground/85">{w.world.from(name)}</span>
+          {specters && <span className="min-w-0 [overflow-wrap:anywhere]">· {specters}</span>}
           <span className="shrink-0 tabular-nums">· {formatClock(m.created_at, lang)}</span>
         </p>
         {c?.delivers && <DeliveryChip />}

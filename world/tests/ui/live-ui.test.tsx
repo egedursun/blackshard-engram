@@ -43,8 +43,9 @@ describe("a send-now next to a queued message", () => {
 describe("the status card", () => {
   it("says it waits for the robots while the agent stands idle with robots out, not that it rests", () => {
     const robots = { ...EMPTY, ready: true, open: true, animation: "idle", robots: [{ id: "robot-1", title: null }] };
-    expect(doingOf(robots, "tr").text).toBe("Robotlardan rapor bekliyor");
-    expect(doingOf({ ...robots, robots: [] }, "tr").text).not.toBe("Robotlardan rapor bekliyor");
+    expect(doingOf(robots, "tr").text).toBe("1 robottan rapor bekliyor");
+    expect(doingOf({ ...robots, robots: [robots.robots[0], { id: "robot-2", title: null }] }, "en").text).toBe("Waiting for 2 robots to report");
+    expect(doingOf({ ...robots, robots: [] }, "tr").text).not.toMatch(/rapor bekliyor/);
   });
 
   it("keeps its height when the robots chip comes and goes, with the chip on the name line", () => {
@@ -112,8 +113,7 @@ describe("small things the live audit found", () => {
       </LangContext.Provider>,
     );
     const head = document.querySelector("[data-trace] button")!.textContent!;
-    expect(head).toContain("Çalışmadı");
-    expect(head).toContain("1 reddedildi");
+    expect(head).toBe("Reddedildi · 1 adım");
     expect(head).not.toContain("hata");
     expect(head).not.toContain("Çalıştı");
   });

@@ -37,6 +37,7 @@ import { warmCapsule } from "./fx/capsule";
 import { warmMarks } from "./fx/marks";
 import { titleLayer } from "./fx/title";
 import { followStep } from "./live/follow";
+import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { sceneOf } from "./live/scene";
@@ -226,6 +227,13 @@ stage.resize();
 const startedAt = performance.now();
 let frames = 0;
 let last = performance.now();
+const inset = makeInset();
+listenInset(document, inset);
+const followFrame = (dt: number) => {
+  const right = stepInset(inset, dt, opts.reducedMotion);
+  const width = controls.view.width;
+  stage.frameWidth(insetTarget(blendToHouse(controls.view, houseView()), width, canvas.clientWidth || window.innerWidth, right), width);
+};
 const deltas: number[] = [];
 const ghosts = new Map<string, THREE.Object3D>();
 
@@ -282,7 +290,7 @@ function render(): void {
       const fresh = live.snapshots !== seenSnapshots;
       seenSnapshots = live.snapshots;
       if (controls.follow && lead) followStep(controls.view.target, lead, dt, frameCountSoFar() === 0 || fresh);
-      stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
+      followFrame(dt);
     }
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
@@ -346,7 +354,7 @@ function render(): void {
       if (opts.frozenAt !== null || frames === 0) controls.view.target.copy(goal);
       else controls.view.target.lerp(goal, Math.min(1, dt * FOLLOW_EASE));
     }
-    stage.frameWidth(blendToHouse(controls.view, houseView()), controls.view.width);
+    followFrame(dt);
   }
   show(hud, `${label(state)}\n${hint()}`);
   items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
