@@ -9,9 +9,25 @@ export type TaskItem = { id: string; title: string; details: string; status: str
 
 const MARK: Record<string, LucideIcon> = { open: CircleDashed, in_progress: Loader2, done: Check, cancelled: X };
 
+function markTone(status: string): string {
+  return status === "done" ? "bg-success text-background ring-success" : status === "in_progress" ? "text-brand-cyan ring-brand-cyan/50" : status === "cancelled" ? "text-muted-foreground ring-border" : "text-transparent ring-border";
+}
+
+function MarkIcon({ status }: { status: string }) {
+  const Icon = MARK[status] ?? CircleDashed;
+  return <Icon className={cn("size-3", status === "in_progress" && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />;
+}
+
+export function TaskMark({ status }: { status: string }) {
+  return (
+    <span data-task-mark className={cn("mt-px grid size-[18px] shrink-0 place-items-center rounded-full ring-1 ring-inset", markTone(status))}>
+      <MarkIcon status={status} />
+    </span>
+  );
+}
+
 export function TaskCheck({ task, onStatus }: { task: TaskItem; onStatus: (status: TaskStatus) => void }) {
   const w = useControlWords().activity;
-  const Icon = MARK[task.status] ?? CircleDashed;
   const active = ACTIVE.includes(task.status);
   return (
     <Button
@@ -25,10 +41,11 @@ export function TaskCheck({ task, onStatus }: { task: TaskItem; onStatus: (statu
       onClick={() => onStatus(active ? "done" : "open")}
       className={cn(
         "mt-px size-[18px] shrink-0 rounded-full p-0 ring-1 ring-inset max-md:size-[18px] hit-44",
-        task.status === "done" ? "bg-success text-background ring-success hover:bg-success/90" : task.status === "in_progress" ? "text-brand-cyan ring-brand-cyan/50" : task.status === "cancelled" ? "text-muted-foreground ring-border" : "text-transparent ring-border hover:text-muted-foreground",
+        markTone(task.status),
+        task.status === "done" ? "hover:bg-success/90" : task.status === "open" && "hover:text-muted-foreground",
       )}
     >
-      <Icon className={cn("size-3", task.status === "in_progress" && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
+      <MarkIcon status={task.status} />
     </Button>
   );
 }

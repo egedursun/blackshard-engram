@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { ChevronDown, RotateCcw, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ChevronDown, ChevronLeft, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 import { useUi } from "./i18n";
 import { cn } from "./utils";
@@ -11,6 +11,25 @@ import { Delayed, DetailSkeleton, ListSkeleton } from "./skeleton";
 
 export const SPLIT_MIN = 280;
 export const SPLIT_MAX = 640;
+export const LIST_MIN = 300;
+export const DETAIL_MIN = 400;
+
+const ShowDetail = createContext<(() => void) | null>(null);
+
+function useWidth(): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.offsetWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, width];
+}
 
 function Splitter({ width, onWidth, label }: { width: number; onWidth: (w: number) => void; label: string }) {
   const clamp = (w: number) => Math.round(Math.max(SPLIT_MIN, Math.min(SPLIT_MAX, w)));
@@ -54,17 +73,57 @@ function Splitter({ width, onWidth, label }: { width: number; onWidth: (w: numbe
 }
 
 export function MasterDetail({ toolbar, list, footer, detail, className, listWidth, onListWidth, splitLabel = "" }: { toolbar: ReactNode; list: ReactNode; footer?: ReactNode; detail: ReactNode; className?: string; listWidth?: number; onListWidth?: (w: number) => void; splitLabel?: string }) {
+  const t = useUi();
   const resizable = listWidth !== undefined && onListWidth !== undefined;
+  const [box, width] = useWidth();
+  const narrow = width > 0 && width < (resizable ? listWidth : LIST_MIN) + DETAIL_MIN;
+  const [open, setOpen] = useState(false);
+  const back = useRef<HTMLButtonElement>(null);
+  const was = useRef(false);
+  useEffect(() => {
+    if (narrow && open) back.current?.focus({ preventScroll: true });
+    else if (narrow && was.current) box.current?.querySelector<HTMLElement>("[data-master-list] [aria-current]")?.focus({ preventScroll: true });
+    was.current = narrow && open;
+  }, [narrow, open, box]);
+  const one = narrow ? (open ? "detail" : "list") : null;
   return (
-    <div className={cn("relative grid min-h-0 overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70", !resizable && "grid-cols-[minmax(300px,380px)_minmax(0,1fr)]", className)} style={resizable ? { gridTemplateColumns: `${listWidth}px minmax(0,1fr)` } : undefined}>
-      {resizable && <Splitter width={listWidth} onWidth={onListWidth} label={splitLabel} />}
-      <div className={cn("flex min-h-0 flex-col", !resizable && "border-r border-border/60")}>
-        <div className="space-y-2.5 border-b border-border/60 p-3">{toolbar}</div>
-        <div className="min-h-[160px] flex-1 overflow-y-auto p-2 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]">{list}</div>
-        {footer && <div className="border-t border-border/60 px-3 py-2">{footer}</div>}
+    <ShowDetail.Provider value={narrow ? () => setOpen(true) : null}>
+      <div
+        ref={box}
+        data-master-detail={one ?? "both"}
+        className={cn("relative grid min-h-0 overflow-hidden rounded-2xl bg-card/30 ring-1 ring-inset ring-border/70", narrow ? "grid-cols-1" : !resizable && "grid-cols-[minmax(300px,380px)_minmax(0,1fr)]", className)}
+        style={resizable && !narrow ? { gridTemplateColumns: `${listWidth}px minmax(0,1fr)` } : undefined}
+      >
+        {resizable && !narrow && <Splitter width={listWidth} onWidth={onListWidth} label={splitLabel} />}
+        <div data-master-list className={cn("flex min-h-0 flex-col", !resizable && !narrow && "border-r border-border/60", one === "detail" && "hidden")}>
+          <div className="space-y-2.5 border-b border-border/60 p-3">{toolbar}</div>
+          <div className="min-h-[160px] flex-1 overflow-y-auto p-2 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]">{list}</div>
+          {footer && <div className="border-t border-border/60 px-3 py-2">{footer}</div>}
+        </div>
+        <div
+          data-master-detail-pane
+          className={cn("flex min-h-0 min-w-0 flex-col", one === "list" && "hidden")}
+          onKeyDown={
+            one === "detail"
+              ? (e) => {
+                  if (e.key !== "Escape" || e.defaultPrevented) return;
+                  e.preventDefault();
+                  setOpen(false);
+                }
+              : undefined
+          }
+        >
+          {one === "detail" && (
+            <div className="border-b border-border/60 px-2 py-1.5">
+              <Button ref={back} data-master-back variant="ghost" size="sm" onClick={() => setOpen(false)}>
+                <ChevronLeft aria-hidden="true" /> {t.masterDetail.back}
+              </Button>
+            </div>
+          )}
+          {detail}
+        </div>
       </div>
-      <div className="flex min-h-0 min-w-0 flex-col">{detail}</div>
-    </div>
+    </ShowDetail.Provider>
   );
 }
 
@@ -94,27 +153,24 @@ export function ListFooter({ range, page, pageCount, onPage }: { range: string; 
 }
 
 export function ListRow({ selected, onSelect, children, lead, aside, className }: { selected: boolean; onSelect: () => void; children: ReactNode; lead?: ReactNode; aside?: ReactNode; className?: string }) {
+  const show = useContext(ShowDetail);
   return (
     <li className={cn("group flex items-start rounded-lg transition-colors [contain-intrinsic-size:auto_64px] [content-visibility:auto]", selected ? "bg-accent ring-1 ring-inset ring-border" : "hover:bg-accent/50", aside && "items-center pr-2", className)}>
       {lead && <div className="shrink-0 py-2.5 pl-3">{lead}</div>}
-      <button type="button" onClick={onSelect} aria-current={selected || undefined} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg py-2.5 pr-3 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <button
+        type="button"
+        onClick={() => {
+          onSelect();
+          show?.();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && show) show();
+        }}
+        aria-current={selected || undefined} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg py-2.5 pr-3 pl-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {children}
       </button>
       {aside}
     </li>
-  );
-}
-
-export function EmptyState({ icon: Icon, title, body, action }: { icon: LucideIcon; title: string; body?: string; action?: ReactNode }) {
-  return (
-    <div data-empty className="flex flex-1 flex-col items-center justify-center gap-2 px-8 py-16 text-center">
-      <span className="grid size-11 place-items-center rounded-2xl bg-brand-violet/10 text-brand-lavender ring-1 ring-inset ring-brand-violet/25">
-        <Icon className="size-5" />
-      </span>
-      <p className="mt-1 text-[14px] font-medium text-foreground/90">{title}</p>
-      {body && <p className="max-w-sm text-[12.5px] leading-5 text-muted-foreground">{body}</p>}
-      {action && <div className="mt-2">{action}</div>}
-    </div>
   );
 }
 

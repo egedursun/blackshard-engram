@@ -2,6 +2,7 @@ import { Fragment } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Keys } from "../ui/kbd";
+import { cn } from "../ui/utils";
 import { useTr } from "./hooks";
 import { modKey, shiftKey } from "./keys";
 import { keysOf, type ShortcutId } from "./shortcuts";
@@ -10,6 +11,34 @@ import type { Key } from "./strings";
 export type Line = { label: Key; keys: string[][]; pair?: boolean };
 
 export type Group = { title: Key; hint?: Key; lines: Line[] };
+
+export type Row = { label: string; keys: string[][]; pair?: boolean };
+
+export function ShortcutList({ rows, hint, roomy = false }: { rows: Row[]; hint?: string; roomy?: boolean }) {
+  const tr = useTr();
+  return (
+    <>
+      {hint && <p className={cn("text-[12px] leading-5 text-muted-foreground", roomy ? "-mt-1 mb-1" : "-mt-1 mb-2")}>{hint}</p>}
+      <dl className={roomy ? "divide-y divide-border/50" : "space-y-1.5"}>
+        {rows.map((l) => (
+          <div key={l.label} className={cn("flex items-center justify-between", roomy ? "gap-4 py-2.5" : "gap-3")}>
+            <dt className={cn("text-foreground/90", roomy ? "text-[13.5px]" : "text-[13px]")}>{l.label}</dt>
+            <dd data-keys className="flex shrink-0 items-center gap-1.5">
+              {l.keys
+                .filter((ks) => ks.length)
+                .map((ks, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && !l.pair && <span className="text-[11px] text-muted-foreground">{tr("scOr")}</span>}
+                    <Keys keys={ks} />
+                  </Fragment>
+                ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
 
 export function shortcutGroups(): Group[] {
   const k = (id: ShortcutId) => [keysOf(id)];
@@ -72,24 +101,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                 <h3 className="mb-2 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
                   {tr(g.title)}
                 </h3>
-                {g.hint && <p className="-mt-1 mb-2 text-[12px] leading-5 text-muted-foreground">{tr(g.hint)}</p>}
-                <dl className="space-y-1.5">
-                  {g.lines.map((l) => (
-                    <div key={l.label} className="flex items-center justify-between gap-3">
-                      <dt className="text-[13px] text-foreground/90">{tr(l.label)}</dt>
-                      <dd data-keys className="flex shrink-0 items-center gap-1.5">
-                        {l.keys
-                          .filter((ks) => ks.length)
-                          .map((ks, i) => (
-                            <Fragment key={i}>
-                              {i > 0 && !l.pair && <span className="text-[11px] text-muted-foreground">{tr("scOr")}</span>}
-                              <Keys keys={ks} />
-                            </Fragment>
-                          ))}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                <ShortcutList rows={g.lines.map((l) => ({ label: tr(l.label), keys: l.keys, pair: l.pair }))} hint={g.hint && tr(g.hint)} />
               </section>
             ))}
           </div>

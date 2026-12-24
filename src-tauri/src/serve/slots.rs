@@ -81,6 +81,15 @@ impl Slots {
         rx.await.ok()
     }
 
+    pub fn try_acquire(self: &Arc<Self>) -> Option<Permit> {
+        let mut queue = crate::state::lock(&self.queue);
+        if queue.free > 0 && queue.turns.is_empty() {
+            queue.free -= 1;
+            return Some(Permit { slots: Some(Arc::clone(self)) });
+        }
+        None
+    }
+
     #[cfg(test)]
     pub fn free(&self) -> usize {
         crate::state::lock(&self.queue).free
@@ -96,6 +105,11 @@ pub struct Lease {
 impl Lease {
     pub async fn take(slots: &Arc<Slots>, key: &str) -> Option<Arc<Lease>> {
         let permit = slots.acquire(key).await?;
+        Some(Arc::new(Lease { slots: Arc::clone(slots), key: key.to_string(), held: Mutex::new(Some(permit)) }))
+    }
+
+    pub fn try_take(slots: &Arc<Slots>, key: &str) -> Option<Arc<Lease>> {
+        let permit = slots.try_acquire()?;
         Some(Arc::new(Lease { slots: Arc::clone(slots), key: key.to_string(), held: Mutex::new(Some(permit)) }))
     }
 

@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, Cable, Check, CheckCircle2, CircleDashed, Co
 
 import type { ApiCheck, CheckState, ConnectionSecret, ServiceState, SetupChecks, SetupConnection, Text } from "../protocol";
 import { Alert } from "../ui/alert";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { ConfirmAction } from "../ui/confirm-action";
 import { useCopy } from "../ui/chat/use-copy";
@@ -12,6 +13,7 @@ import { WorldMark } from "../ui/icons";
 import { InlineError } from "../ui/inline-error";
 import { Input } from "../ui/input";
 import { PasswordInput } from "../ui/password-input";
+import { Progress } from "../ui/progress";
 import { ShowMoreButton } from "../ui/show-more";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
@@ -227,10 +229,10 @@ export function SecretCard({ secret, renewed = false }: { secret: ConnectionSecr
   );
 }
 
-const STATE: Record<CheckState, { key: Key; icon: typeof CheckCircle2; className: string; pill: string }> = {
-  ok: { key: "stepOk", icon: CheckCircle2, className: "text-success", pill: "bg-success/10 text-success ring-success/25" },
-  waiting: { key: "stepWaiting", icon: CircleDashed, className: "text-muted-foreground", pill: "bg-accent text-muted-foreground ring-border" },
-  failed: { key: "stepFailed", icon: AlertTriangle, className: "text-warning", pill: "bg-warning/10 text-warning ring-warning/25" },
+const STATE: Record<CheckState, { key: Key; icon: typeof CheckCircle2; className: string; badge: "success" | "default" | "warning" }> = {
+  ok: { key: "stepOk", icon: CheckCircle2, className: "text-success", badge: "success" },
+  waiting: { key: "stepWaiting", icon: CircleDashed, className: "text-muted-foreground", badge: "default" },
+  failed: { key: "stepFailed", icon: AlertTriangle, className: "text-warning", badge: "warning" },
 };
 
 function Step({ n, state, title, detail, more, always = false }: { n: number; state: CheckState | null; title: string; detail: string; more?: string; always?: boolean }) {
@@ -248,7 +250,11 @@ function Step({ n, state, title, detail, more, always = false }: { n: number; st
             <span className="mr-1.5 text-muted-foreground tabular-nums">{n}.</span>
             {title}
           </p>
-          {look && <span className={cn("shrink-0 rounded-full px-2 py-px text-[11px] font-medium ring-1 ring-inset", look.pill)}>{tr(look.key)}</span>}
+          {look && (
+            <Badge data-step-badge={state} variant={look.badge} className={cn("shrink-0 px-2 py-px text-[11px]", look.badge === "default" && "text-muted-foreground")}>
+              {tr(look.key)}
+            </Badge>
+          )}
         </div>
         <p data-step-detail className={cn("mt-0.5 text-[12.5px] leading-5 [overflow-wrap:anywhere]", state === "ok" ? "text-muted-foreground" : "text-foreground/85")}>
           {detail}
@@ -379,9 +385,7 @@ export function Checklist({ connection, titled = true, live }: { connection: Set
             {tr("progress", { n: count })}
           </span>
         </div>
-        <div role="progressbar" aria-label={tr("checklist")} aria-valuemin={0} aria-valuemax={4} aria-valuenow={count} className="h-1.5 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-gradient-to-r from-brand-violet to-brand-cyan transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${(count / 4) * 100}%` }} />
-        </div>
+        <Progress aria-label={tr("checklist")} value={count} max={4} tone="ok" />
         <div className="flex items-center justify-between gap-3 text-[11.5px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5" aria-live="polite">
             <span className={cn("size-1.5 rounded-full", failed ? "bg-warning" : "bg-success animate-pulse motion-reduce:animate-none")} aria-hidden="true" />

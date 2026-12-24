@@ -287,6 +287,7 @@ describe("the library of everything the agent made", () => {
     s.fail.add("drawings");
     const { dialog } = await open();
     expect(within(dialog).getByText("Ajanın senin için bir mektup, liste ya da hikâye yazdığında burada birikir.")).toBeTruthy();
+    expect(dialog.querySelector("[data-library-empty]")!.textContent).toContain("Henüz burada bir şey yok");
     await act(async () => fireEvent.click(within(dialog).getByRole("radio", { name: /Çizimleri/ })));
     expect(within(dialog).getByRole("alert").textContent).toContain("Yapıtlar okunamadı");
     s.fail.clear();

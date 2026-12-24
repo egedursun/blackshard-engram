@@ -284,6 +284,8 @@ describe("who answers in this world and how it researches", () => {
     const bond = within(dialog).getByRole("radio", { name: /Bond/ }) as HTMLButtonElement;
     expect(bond.disabled).toBe(true);
     expect(bond.textContent).toContain("Kartı henüz yazılmadı");
+    expect(dialog.querySelectorAll("[data-specters] [data-specter-art]")).toHaveLength(4);
+    expect(dialog.querySelectorAll('[data-specters] [data-specter-art] svg[role="img"]')).toHaveLength(3);
     expect(within(dialog).getByRole("radio", { name: /Mentor/ }).textContent).toContain("İş ve kariyer");
     act(() => fireEvent.click(within(dialog).getByRole("radio", { name: /Expert/ })));
     expect(r.$("[data-specter-while]")!.textContent).toContain("Expert seçiliyken");
@@ -316,6 +318,7 @@ describe("who answers in this world and how it researches", () => {
     expect(document.querySelector("[data-rules=commands]")!.textContent).toContain("Komut");
     expect(document.querySelector("[data-rules=apps]")!.textContent).toContain("Notes");
     expect(document.querySelector("[data-rules=blocked]")!.textContent).toContain("1Password");
+    expect(document.querySelector("[data-rules=commands] [data-empty]")).toBeNull();
     expect(document.querySelector("[data-permissions-note]")!.textContent).toContain("Sohbet ayarları → Araçlar");
     expect(within(document.querySelector("[data-permissions]") as HTMLElement).queryAllByRole("button", { name: /Ekle|Kaldır|Engelle/ })).toHaveLength(0);
     expect(dialog.textContent).not.toContain("r1");

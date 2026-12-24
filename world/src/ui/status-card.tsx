@@ -1,7 +1,9 @@
 import { useId, useState, type ComponentType, type ReactNode } from "react";
 import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, Lock, MessageCircleQuestion, Moon, Mouse, Smile, Utensils, X } from "lucide-react";
 
+import { band } from "../life/settings";
 import { ToiletIcon } from "./icons";
+import { Progress, TONE } from "./progress";
 import { EngramAvatar } from "./engram-avatar";
 import { cn } from "./utils";
 import { Button } from "./button";
@@ -13,8 +15,6 @@ type Icon = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true"
 
 export const NEED_ICON: Record<string, Icon> = { hunger: Utensils, thirst: GlassWater, sleep: Moon, hygiene: Droplets, oral: Smile, toilet: ToiletIcon, movement: Footprints };
 
-export const LOW = 25;
-
 export type NeedMeter = { need: string; label: string; sentence: string; value: number };
 
 function Glyph({ need, className }: { need: string; className?: string }) {
@@ -23,24 +23,13 @@ function Glyph({ need, className }: { need: string; className?: string }) {
 }
 
 function NeedIcon({ need, value, size = "sm" }: { need: string; value: number; size?: "sm" | "md" }) {
-  const pct = Math.max(0, Math.min(100, value));
-  const low = value < LOW;
+  const tone = band(value);
   return (
-    <span data-need={need} data-low={low || undefined} className="flex shrink-0 flex-col items-center gap-1">
-      <span
-        className={cn(
-          "grid place-items-center rounded-lg ring-1 ring-inset transition-[box-shadow,background-color] duration-500",
-          size === "sm" ? "size-[26px]" : "size-8",
-          low ? "bg-brand-pink/15 text-foreground ring-brand-pink/55 shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand-pink)_14%,transparent)]" : "bg-foreground/[0.06] text-foreground/90 ring-border/80",
-        )}
-      >
+    <span data-need={need} data-tone={tone} data-low={tone === "low" || undefined} className="flex shrink-0 flex-col items-center gap-1">
+      <span className={cn("grid place-items-center rounded-lg ring-1 ring-inset transition-[box-shadow,background-color] duration-500", size === "sm" ? "size-[26px]" : "size-8", TONE[tone].tile)}>
         <Glyph need={need} className={size === "sm" ? "size-3.5" : "size-4"} />
       </span>
-      {size === "sm" && (
-        <span aria-hidden="true" className="h-1 w-[22px] overflow-hidden rounded-full bg-foreground/10">
-          <span className={cn("block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none", low ? "bg-brand-pink" : "bg-gradient-to-r from-brand-violet to-brand-cyan")} style={{ width: `${pct}%` }} />
-        </span>
-      )}
+      {size === "sm" && <Progress aria-hidden="true" value={value} tone={tone} className="h-1 w-[22px] bg-foreground/10" />}
     </span>
   );
 }
@@ -82,9 +71,7 @@ export function Needs({ meters, title, showLabel, hideLabel }: { meters: NeedMet
                     <span className="block truncate text-[12px] font-medium text-foreground">{m.label}</span>
                     <span className="block text-[11.5px] leading-4 text-muted-foreground">{m.sentence}</span>
                   </span>
-                  <span role="meter" aria-label={m.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.value)} aria-valuetext={m.sentence} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <span className={cn("block h-full rounded-full", m.value < LOW ? "bg-brand-pink" : "bg-gradient-to-r from-brand-violet to-brand-cyan")} style={{ width: `${Math.max(0, Math.min(100, m.value))}%` }} />
-                  </span>
+                  <Progress role="meter" aria-label={m.label} aria-valuetext={m.sentence} value={m.value} tone={band(m.value)} />
                 </li>
               ))}
             </ul>

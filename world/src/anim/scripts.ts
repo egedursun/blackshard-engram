@@ -8,7 +8,7 @@ import { move } from "./kits";
 import type { MoveDef, Spot } from "./kits/types";
 import { copyId, spot } from "./spots";
 
-export const IN_PLACE_SPOT = { x: 22.0, y: 16.66, heading: Math.PI / 4 };
+export const IN_PLACE_SPOT = { x: 20.2, y: 16.66, heading: Math.PI / 4 };
 export const IN_PLACE_FRAME = 1.3;
 
 export const DEMO = {
