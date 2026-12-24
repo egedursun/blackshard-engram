@@ -9,11 +9,8 @@ export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 export const CROUCH = new Set(["laundry", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up"]);
 
 const LIST: [string, string][] = [
-  ["handheld", "surface"],
   ["bench", "surface"],
-  ["read", "surface"],
   ["chess", "surface"],
-  ["puzzle", "surface"],
   ["console", "surface"],
   ["dna_overview", "surface"],
   ["dna_traits", "surface"],
@@ -51,13 +48,11 @@ const LIST: [string, string][] = [
   ["MsearchTool", "surface"],
   ["CountTool", "surface"],
   ["planet", "surface"],
-  ["plants", "surface"],
   ["planter", "surface"],
   ["see_own_face", "surface"],
   ["see_own_body", "surface"],
   ["sculpture", "surface"],
   ["showcase", "surface"],
-  ["lounge", "surface"],
   ["compose", "surface"],
   ["song_search", "surface"],
   ["song_list", "surface"],
