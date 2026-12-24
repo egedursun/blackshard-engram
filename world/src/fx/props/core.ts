@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import { BRAND } from "../../scene/theme";
+import { PERSON_HEIGHT, personFigure } from "../person";
+
+export const ENGRAM_FIGURE_M = 0.34;
 
 export type PropBuild = () => THREE.Group;
 
@@ -11,6 +14,11 @@ function g(name: string): THREE.Group {
 }
 
 export const CORE: Record<string, PropBuild> = {
+  engram_holo: () => {
+    const o = g("engram_holo");
+    o.add(personFigure(ENGRAM_FIGURE_M / PERSON_HEIGHT, "prop.engram_holo.figure"));
+    return o;
+  },
   plate: () => {
     const o = g("plate");
     put(o, G.cyl(0.12, 0.09, 0.018, 28), M.white(), [0, 0.009, 0]);

@@ -29,6 +29,7 @@ export type State = {
   seenUnread: Map<number, boolean>;
   steps: Map<string, ActivityRecord[]>;
   progress: Map<string, ProgressView>;
+  collective: Map<string, number>;
 };
 
 export const NO_LIMITS: Limits = { attachments_max: 0, attachments_total_bytes: 0 };
@@ -59,6 +60,7 @@ export function fresh(): State {
     seenUnread: new Map(),
     steps: new Map(),
     progress: new Map(),
+    collective: new Map(),
   };
 }
 
@@ -106,9 +108,9 @@ export type Effects = {
   resync?: boolean;
   moved?: boolean;
   signOut?: Text | null;
-  notify?: { kind: "approval" | "wrote" | "trigger" | "robots"; body: string; title?: string | null; conversation?: number; count?: number; message?: number };
+  notify?: { kind: "approval" | "wrote" | "trigger" | "robots" | "engram"; body: string; title?: string | null; conversation?: number; count?: number; message?: number };
   read?: number;
-  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice" | "steps" | "progress">;
+  changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice" | "steps" | "progress" | "collective">;
 };
 
 const approvalKey = (a: ApprovalView) => `${a.job_id}/${a.call_id ?? a.tool}`;
@@ -212,6 +214,7 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
         if (m.role === "robots") {
           if (m.origin === "robot_report" && !m.robots?.quiet) fx.notify = { kind: "robots", body: "", count: m.robots?.items.filter((i) => i.status !== null).length || 1, conversation: m.conversation_id, message: m.message_id };
         }
+        else if (m.role === "engram") fx.notify = { kind: "engram", body: m.text, title: m.collective?.name ?? null, conversation: m.conversation_id, message: m.message_id };
         else if (m.role === "agent" && m.origin === "trigger") fx.notify = { kind: "trigger", body: m.text, title: m.origin_title, conversation: m.conversation_id, message: m.message_id };
         else if (m.role === "agent" && (self || m.origin === "wake" || m.origin === "reach_out")) fx.notify = { kind: "wrote", body: m.text, conversation: m.conversation_id, message: m.message_id };
       }
@@ -257,6 +260,10 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       fx.changed.add("progress");
       break;
     }
+    case "collective":
+      s.collective = new Map(s.collective).set(e.chat_id, (s.collective.get(e.chat_id) ?? 0) + 1);
+      fx.changed.add("collective");
+      break;
     case "refused":
       s.notice = e.error;
       fx.changed.add("notice");

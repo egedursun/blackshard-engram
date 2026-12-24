@@ -583,6 +583,7 @@ export class PanelController {
   }
 
   private announce(n: NonNullable<ReturnType<typeof apply>["notify"]>): void {
+    if (n.kind === "engram" && !this.ui.keyPerson) return;
     const allowed = n.kind === "approval" ? this.alerts.waiting : n.kind === "trigger" ? this.alerts.triggers : n.kind === "robots" ? this.alerts.robots : this.alerts.proactive;
     if (!allowed) return;
     if (n.message !== undefined) {
@@ -596,6 +597,7 @@ export class PanelController {
     if (n.kind === "approval") notify(title, this.tr("notifyApproval", { tool: toolLabel(n.body, this.ui.lang) }));
     else if (n.kind === "trigger") notify(title, n.title ? this.tr("notifyTrigger", { title: n.title, body }) : this.tr("notifyTriggerPlain", { body }), n.conversation);
     else if (n.kind === "robots") notify(title, this.tr("notifyRobots", { n: n.count ?? 1 }), n.conversation);
+    else if (n.kind === "engram") notify(n.title ? this.tr("notifyEngram", { name: n.title }) : title, body, n.conversation);
     else notify(title, body, n.conversation);
   }
 
@@ -825,7 +827,7 @@ export class PanelController {
     }
     this.toast({
       title: this.tr("removedTitle", { title: conv.title || this.tr("fresh") }),
-      body: this.tr("removedNote"),
+      body: conv.engram ? `${this.tr("removedNote")} ${this.tr("removedEngram")}` : this.tr("removedNote"),
       ttl: UNDO_MS,
       action: { label: this.tr("undo"), run: () => this.undoRemove(id, wasSelected) },
     });

@@ -161,6 +161,7 @@ pub struct App {
     pub setup: crate::setup::SetupState,
     pub metrics: crate::metrics::Metrics,
     pub waiting: crate::waiting::Waiting,
+    pub mirror: crate::mirror::Mirror,
 }
 
 impl App {
@@ -238,6 +239,7 @@ impl App {
             setup: crate::setup::SetupState::default(),
             metrics: crate::metrics::Metrics::default(),
             waiting: crate::waiting::Waiting::default(),
+            mirror: crate::mirror::Mirror::default(),
         }))
     }
 
@@ -739,6 +741,7 @@ impl App {
     pub fn attach(self: &Arc<Self>, token: &str, tx: Sender<String>) -> Option<u64> {
         let session = self.session(token)?;
         self.life_ensure(session.world_id);
+        self.mirror_world(session.world_id);
         let id = self.next_screen.fetch_add(1, Ordering::SeqCst);
         let stages = self.body.guard();
         let body = crate::body::view_in(&stages, session.world_id);

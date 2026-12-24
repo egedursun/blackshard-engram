@@ -186,10 +186,11 @@ pub fn idle(conn: &Connection, world: i64, cutoff: i64, limit: usize) -> Sql<Vec
 }
 
 const ROBOTS: (&str, &str) = ("Robotlar", "Robots");
+const COLLECTIVE: &str = "Obsidian Collective";
 
 pub fn kept(m: &MessageView) -> bool {
     match (m.role, m.status) {
-        (Role::Person | Role::Robots, MessageStatus::Done) => true,
+        (Role::Person | Role::Robots | Role::Engram | Role::Notice, MessageStatus::Done) => true,
         (Role::Agent, MessageStatus::Done | MessageStatus::Silent) => true,
         (Role::Agent, MessageStatus::Partial) => !m.text.trim().is_empty(),
         _ => false,
@@ -263,6 +264,10 @@ pub fn day_label(ms: i64, lang: Lang) -> String {
 pub fn message_body(m: &MessageView, lang: Lang) -> Option<String> {
     match m.role {
         Role::Robots => (!m.text.trim().is_empty()).then(|| m.text.trim().to_string()),
+        Role::Engram | Role::Notice => {
+            let text = crate::mirror::model_text(m, lang);
+            (!text.trim().is_empty()).then(|| text.trim().to_string())
+        }
         Role::Person => {
             let names: Vec<&str> = m.attachments.iter().map(|a| a.name.as_str()).collect();
             let shown = if names.is_empty() {
@@ -296,6 +301,13 @@ pub fn transcript(messages: &[MessageView], person: &str, persona: &str, after: 
             let who = match m.role {
                 Role::Person => person,
                 Role::Robots => lang.pick(ROBOTS),
+                Role::Engram => m
+                    .collective
+                    .as_ref()
+                    .and_then(|c| c.name.as_deref())
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or(COLLECTIVE),
+                Role::Notice => COLLECTIVE,
                 Role::Agent => persona,
             };
             message_body(m, lang).map(|body| format!("[{}] {who}: {body}", local_minute(m.created_at)))
@@ -741,6 +753,7 @@ mod tests {
             usage: None,
             took_ms: None,
             origin_title: None,
+            collective: None,
             robots: None,
         }
     }

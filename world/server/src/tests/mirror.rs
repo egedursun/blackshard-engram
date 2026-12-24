@@ -1,0 +1,559 @@
+use std::sync::Arc;
+
+use serde_json::{json, Value};
+use tokio::sync::Notify;
+
+use super::body::{paced, scene, Scene};
+use crate::mirror;
+use crate::protocol::{Body, JobKind, Role};
+use crate::rules::Rules;
+use crate::store;
+use crate::testkit::{eventually, Fake, FakeRobot, FakeRun, FakeTool, Screen, Turn};
+
+const CHAT: &str = "chatayse01";
+
+fn rules() -> Rules {
+    Rules {
+        stop_wait_ms: 400,
+        job_end_wait_ms: 1_500,
+        ..paced(20)
+    }
+}
+
+fn contact(chat: Option<&str>) -> FakeTool {
+    let mut result = json!({ "status": "sent", "message_id": "m-1", "conversation": "conv-x", "held_credits": 1 });
+    if let Some(chat) = chat {
+        result["chat_id"] = json!(chat);
+    }
+    FakeTool {
+        name: "engram_contact".into(),
+        input: json!({ "to": "a".repeat(32), "specters": ["expert"], "message": "Merhaba Ayşe", "price": 1 }),
+        result: result.to_string(),
+    }
+}
+
+async fn settled_in(s: &mut Screen, from: usize, text: &str) -> Value {
+    let check = |v: &Value| {
+        v["event"]["type"] == "message"
+            && v["event"]["role"] == "agent"
+            && v["event"]["status"] != "streaming"
+            && v["event"]["status"] != "queued"
+            && v["event"]["text"] == text
+    };
+    if let Some(found) = s.seen.iter().skip(from).find(|v| check(v)).cloned() {
+        return found;
+    }
+    loop {
+        let v = s.next().await.unwrap_or_else(|| panic!("the screen went quiet before {text}"));
+        if check(&v) {
+            return v;
+        }
+    }
+}
+
+async fn ask(sc: &mut Scene, text: &str, conversation: Option<i64>, answer: &str) -> i64 {
+    let from = sc.s.seen.len();
+    let mut asked = json!({ "type": "send", "text": text });
+    if let Some(c) = conversation {
+        asked["conversation_id"] = json!(c);
+    }
+    sc.s.say(asked).await;
+    settled_in(&mut sc.s, from, answer).await["event"]["conversation_id"].as_i64().unwrap()
+}
+
+async fn written(sc: &mut Scene, chat: &str) -> i64 {
+    sc.fake.engram_chat("k1", chat, &"a".repeat(32), "Ayşe");
+    sc.fake.turn(Turn {
+        answer: "Ayşe'ye yazdım.".into(),
+        tools: vec![contact(Some(chat))],
+        ..Turn::default()
+    });
+    let c = ask(sc, "Ayşe'ye yaz", None, "Ayşe'ye yazdım.").await;
+    let world = sc.world;
+    let db = sc.w.app.clone();
+    eventually("the engram chat is kept", || {
+        mirror::chat(&db.db(), world, chat).unwrap().is_some_and(|r| r.conversation_id == c)
+    })
+    .await;
+    c
+}
+
+fn roles(sc: &Scene, c: i64) -> Vec<(Role, String)> {
+    store::messages(&sc.w.app.db(), c).unwrap().into_iter().map(|m| (m.role, m.text)).collect()
+}
+
+async fn mirrored(sc: &Scene, c: i64, n: usize) {
+    for _ in 0..50 {
+        sc.w.app.mirror_chat(sc.world, CHAT).await;
+        if engram_count(sc, c) >= n {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("the chat never showed {n} replies");
+}
+
+fn engram_count(sc: &Scene, c: i64) -> usize {
+    roles(sc, c).iter().filter(|(r, _)| *r == Role::Engram).count()
+}
+
+async fn reply_turn(sc: &Scene, chat: &str, text: &str, reaction: &str) {
+    sc.fake.engram_reply(chat, text, None, Vec::new());
+    let job = Fake::engram_job(chat, "k1", Some("p1"));
+    sc.fake.job_start(&job).await.unwrap();
+    sc.fake.engram_react(chat, reaction);
+    sc.fake.job_end(&job, "done", reaction).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reply_and_the_agents_reaction_land_in_the_world_chat_without_a_world_request() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let asked = sc.fake.chats().len();
+    let from = sc.s.seen.len();
+    reply_turn(&sc, CHAT, "Tabii, yardım ederim.", "Teşekkürler Ayşe").await;
+    let reply =
+        sc.s.until("the engram reply", |v| v["event"]["type"] == "message" && v["event"]["role"] == "engram")
+            .await;
+    assert_eq!(reply["event"]["text"], "Tabii, yardım ederim.");
+    assert_eq!(reply["event"]["collective"]["name"], "Ayşe");
+    settled_in(&mut sc.s, from, "Teşekkürler Ayşe").await;
+    assert_eq!(sc.fake.chats().len(), asked, "mirroring never asks the model");
+    let job =
+        sc.w.jobs(sc.world)
+            .into_iter()
+            .find(|j| j.kind == JobKind::EngramReply)
+            .expect("an engram_reply job");
+    assert_eq!(job.conversation_id, Some(c));
+    let all = roles(&sc, c);
+    let tail: Vec<_> = all.iter().rev().take(2).rev().cloned().collect();
+    assert_eq!(
+        tail,
+        vec![
+            (Role::Engram, "Tabii, yardım ederim.".to_string()),
+            (Role::Agent, "Teşekkürler Ayşe".to_string())
+        ]
+    );
+    let view = store::conversation(&sc.w.app.db(), c).unwrap().unwrap().1;
+    assert!(view.unread && view.engram, "the chat is unread and knows it holds an engram conversation");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_same_message_read_three_times_shows_once() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    sc.fake.engram_reply(CHAT, "Bir kez", None, Vec::new());
+    mirrored(&sc, c, 1).await;
+    for _ in 0..3 {
+        sc.w.app.mirror_chat(sc.world, CHAT).await;
+    }
+    sc.w.app.db().execute("UPDATE engram_chats SET last_seq = 0", []).unwrap();
+    sc.w.app.mirror_chat(sc.world, CHAT).await;
+    assert_eq!(engram_count(&sc, c), 1);
+    assert!(sc.fake.message_reads() >= 4, "every read asked BlackShard");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replies_that_came_while_the_world_was_closed_arrive_in_order_without_animation() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let world = sc.world;
+    let app = sc.w.app.clone();
+    let Scene { w, fake, cookie, s, .. } = sc;
+    drop(s);
+    eventually("the world closes", || !app.is_open(world)).await;
+    fake.engram_reply(CHAT, "Birinci cevap", None, Vec::new());
+    fake.engram_reply(CHAT, "İkinci cevap", None, Vec::new());
+    let mut s = w.screen(&cookie).await;
+    eventually("both replies arrive", || {
+        store::messages(&app.db(), c).unwrap().iter().filter(|m| m.role == Role::Engram).count() == 2
+    })
+    .await;
+    let texts: Vec<String> = store::messages(&app.db(), c)
+        .unwrap()
+        .into_iter()
+        .filter(|m| m.role == Role::Engram)
+        .map(|m| m.text)
+        .collect();
+    assert_eq!(texts, vec!["Birinci cevap", "İkinci cevap"]);
+    let _ = tokio::time::timeout(std::time::Duration::from_millis(300), s.next()).await;
+    assert!(
+        !s.seen
+            .iter()
+            .any(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "engram_reply"),
+        "catching up plays nothing"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reply_that_comes_while_the_world_answers_waits_for_the_answer() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let started = Arc::new(Notify::new());
+    let hold = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Uzun düşündüm.".into(),
+        started: Some(started.clone()),
+        hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "send", "text": "Bir şey sorayım", "conversation_id": c })).await;
+    started.notified().await;
+    sc.fake.engram_reply(CHAT, "Araya giren cevap", None, Vec::new());
+    assert!(matches!(sc.w.app.mirror_chat(sc.world, CHAT).await, mirror::Read::Deferred));
+    assert_eq!(engram_count(&sc, c), 0, "nothing is added while the world answers");
+    hold.notify_one();
+    settled_in(&mut sc.s, from, "Uzun düşündüm.").await;
+    eventually("the reply follows the answer", || engram_count(&sc, c) == 1).await;
+    let all = roles(&sc, c);
+    let answer = all.iter().position(|(_, t)| t == "Uzun düşündüm.").unwrap();
+    let reply = all.iter().position(|(r, _)| *r == Role::Engram).unwrap();
+    assert!(reply > answer);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_next_request_carries_the_reply_and_the_reaction_in_its_history() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let from = sc.s.seen.len();
+    reply_turn(&sc, CHAT, "Fiyatım 3 kredi.", "Anladım, Ayşe 3 kredi istiyor.").await;
+    settled_in(&mut sc.s, from, "Anladım, Ayşe 3 kredi istiyor.").await;
+    sc.fake.turn(Turn {
+        answer: "Ayşe 3 kredi istedi.".into(),
+        ..Turn::default()
+    });
+    ask(&mut sc, "Ne dedi?", Some(c), "Ayşe 3 kredi istedi.").await;
+    let all = sc.fake.chats();
+    let body = all
+        .iter()
+        .rev()
+        .map(|(b, _)| b.clone())
+        .find(|b| b.to_string().contains("Ne dedi?"))
+        .unwrap_or_else(|| panic!("no request with the question: {all:#?}"));
+    let turns: Vec<(String, String)> = body["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| (m["role"].as_str().unwrap().to_string(), m["content"].to_string()))
+        .collect();
+    let reply = turns
+        .iter()
+        .position(|(r, t)| {
+            r == "user" && t.contains("Obsidian Collective'de Ayşe adlı kişiden gelen cevap, kişinin sözü değil.") && t.contains("Fiyatım 3 kredi.")
+        })
+        .unwrap_or_else(|| panic!("the reply goes as a marked user turn: {turns:#?}"));
+    let reaction = turns
+        .iter()
+        .position(|(r, t)| r == "assistant" && t.contains("Ayşe 3 kredi istiyor"))
+        .expect("the reaction goes as the agent's turn");
+    assert!(reply < reaction);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_robot_that_writes_sends_the_reply_to_the_chat_that_started_it() {
+    let mut sc = scene(rules()).await;
+    sc.fake.engram_chat("k1", CHAT, &"a".repeat(32), "Ayşe");
+    sc.fake.turn(Turn {
+        answer: "Robot yazdı.".into(),
+        run: Some(FakeRun {
+            run_id: "run-e".into(),
+            robots: vec![FakeRobot {
+                title: "Ayşe'ye yaz".into(),
+                tools: vec![contact(Some(CHAT))],
+                report: "yazıldı".into(),
+                ..FakeRobot::default()
+            }],
+            wait: true,
+        }),
+        ..Turn::default()
+    });
+    let c = ask(&mut sc, "Bir robotla Ayşe'ye yaz", None, "Robot yazdı.").await;
+    let world = sc.world;
+    let app = sc.w.app.clone();
+    eventually("the robot's chat is kept for the chat that started it", || {
+        mirror::chat(&app.db(), world, CHAT).unwrap().is_some_and(|r| r.conversation_id == c)
+    })
+    .await;
+    reply_turn(&sc, CHAT, "Robota cevap", "Tamam").await;
+    eventually("the reply lands there", || engram_count(&sc, c) == 1).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_showing_app_chats_the_character_reacts_where_it_stands() {
+    let mut sc = scene(rules()).await;
+    written(&mut sc, CHAT).await;
+    assert!(!sc.w.world(sc.world).unwrap().show_app_chats);
+    let from = sc.s.seen.len();
+    sc.fake.engram_reply(CHAT, "Selam", None, Vec::new());
+    let job = Fake::engram_job(CHAT, "k1", Some("p1"));
+    sc.fake.job_start(&job).await.unwrap();
+    let played =
+        sc.s.until("the engram_reply animation", |v| {
+            v["event"]["type"] == "animation_start" && v["event"]["animation"] == "engram_reply"
+        })
+        .await;
+    assert_eq!(played["event"]["actor"], "agent");
+    let at = sc.s.seen.iter().position(|v| v == &played).unwrap();
+    assert!(
+        !sc.s.seen[from..at]
+            .iter()
+            .any(|v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == "agent"),
+        "the character doesn't walk first"
+    );
+    let row = sc.w.jobs(sc.world).into_iter().find(|j| j.kind == JobKind::EngramReply).unwrap();
+    assert_eq!(row.embodied, Body::Agent);
+    sc.s.until("thinking follows", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["animation"] == "think"
+    })
+    .await;
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_worlds_writing_to_the_same_person_each_show_their_own_reply() {
+    let mut sc = scene(rules()).await;
+    let c1 = written(&mut sc, CHAT).await;
+    let key2 = sc.fake.key("k2", Some("p2"));
+    let (cookie2, world2) = sc.w.signed_in(sc.c, &key2).await;
+    let mut s2 = sc.w.screen(&cookie2).await;
+    super::answered(&mut s2, "merhaba").await;
+    sc.fake.engram_chat("k2", "chatayse02", &"a".repeat(32), "Ayşe");
+    sc.fake.turn(Turn {
+        answer: "İkinci evren yazdı.".into(),
+        tools: vec![contact(Some("chatayse02"))],
+        ..Turn::default()
+    });
+    s2.say(json!({ "type": "send", "text": "Ayşe'ye sen de yaz" })).await;
+    let done = s2
+        .until("the second answer", |v| {
+            v["event"]["type"] == "message" && v["event"]["text"] == "İkinci evren yazdı." && v["event"]["status"] == "done"
+        })
+        .await;
+    let c2 = done["event"]["conversation_id"].as_i64().unwrap();
+    let app = sc.w.app.clone();
+    eventually("the second chat is kept", || mirror::chat(&app.db(), world2, "chatayse02").unwrap().is_some()).await;
+    reply_turn(&sc, CHAT, "Birinciye cevap", "ok").await;
+    sc.fake.engram_reply("chatayse02", "İkinciye cevap", None, Vec::new());
+    let job = Fake::engram_job("chatayse02", "k2", Some("p2"));
+    sc.fake.job_start(&job).await.unwrap();
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    eventually("both arrive", || {
+        engram_count(&sc, c1) == 1 && store::messages(&app.db(), c2).unwrap().iter().any(|m| m.role == Role::Engram)
+    })
+    .await;
+    assert!(roles(&sc, c1).iter().all(|(_, t)| t != "İkinciye cevap"));
+    assert!(store::messages(&app.db(), c2).unwrap().iter().all(|m| m.text != "Birinciye cevap"));
+    assert!(sc.w.app.mirror_chat(world2, CHAT).await.is_gone(), "a world never reads another world's chat");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nine_replies_in_a_row_all_arrive_in_order() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let mut jobs = Vec::new();
+    for n in 1..=9 {
+        sc.fake.engram_reply(CHAT, &format!("Cevap {n}"), None, Vec::new());
+        let job = Fake::engram_job(CHAT, "k1", Some("p1"));
+        jobs.push(job);
+    }
+    let fake = sc.fake.clone();
+    let all: Vec<_> = jobs
+        .into_iter()
+        .map(|job| {
+            let fake = fake.clone();
+            tokio::spawn(async move {
+                fake.job_start(&job).await.unwrap();
+                fake.job_end(&job, "done", "").await.unwrap();
+            })
+        })
+        .collect();
+    for task in all {
+        task.await.unwrap();
+    }
+    eventually("all nine", || engram_count(&sc, c) == 9).await;
+    let texts: Vec<String> = roles(&sc, c).into_iter().filter(|(r, _)| *r == Role::Engram).map(|(_, t)| t).collect();
+    assert_eq!(texts, (1..=9).map(|n| format!("Cevap {n}")).collect::<Vec<_>>());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_old_result_without_a_chat_id_is_no_error_and_opens_nothing() {
+    let mut sc = scene(rules()).await;
+    sc.fake.turn(Turn {
+        answer: "Eskisi gibi yazdım.".into(),
+        tools: vec![contact(None)],
+        ..Turn::default()
+    });
+    let c = ask(&mut sc, "Yaz", None, "Eskisi gibi yazdım.").await;
+    assert!(mirror::chats_of_conversation(&sc.w.app.db(), c).unwrap().is_empty());
+    assert!(!store::conversation(&sc.w.app.db(), c).unwrap().unwrap().1.engram);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_deleted_chat_written_again_brings_none_of_the_old_messages_back() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    reply_turn(&sc, CHAT, "Eski cevap", "eski tepki").await;
+    eventually("the old reply", || engram_count(&sc, c) == 1).await;
+    let response =
+        sc.w.http
+            .delete(sc.w.url(&format!("/api/conversations/{c}")))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .send()
+            .await
+            .unwrap();
+    assert!(response.status().is_success());
+    assert!(
+        mirror::chats_of_world(&sc.w.app.db(), sc.world).unwrap().is_empty(),
+        "the row goes with the chat"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    let again = written(&mut sc, CHAT).await;
+    sc.w.app.mirror_chat(sc.world, CHAT).await;
+    assert!(roles(&sc, again).iter().all(|(_, t)| t != "Eski cevap" && t != "eski tepki"));
+    reply_turn(&sc, CHAT, "Yeni cevap", "yeni tepki").await;
+    eventually("the new reply", || engram_count(&sc, again) == 1).await;
+}
+
+async fn api(sc: &Scene, cookie: &str, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
+    let mut request = sc.w.http.request(method, sc.w.url(path)).header("cookie", format!("engram_world={cookie}"));
+    if let Some(body) = body {
+        request = request.json(&body);
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn accepting_an_offer_sends_one_request_and_the_card_reads_accepted() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let offer = json!({ "offer_id": "o".repeat(32), "state": "open", "spec": "Rapor yaz", "price_credits": 3.5, "delivery_hours": 4 });
+    sc.fake.engram_reply(CHAT, "Bunu yaparım", Some(offer), Vec::new());
+    mirrored(&sc, c, 1).await;
+    let reply = store::messages(&sc.w.app.db(), c)
+        .unwrap()
+        .into_iter()
+        .find(|m| m.role == Role::Engram)
+        .unwrap();
+    assert_eq!(reply.collective.unwrap().offer.unwrap().price_credits, 3.5);
+    let (status, state) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/collective/{CHAT}"), None).await;
+    assert_eq!(status, 200);
+    assert_eq!(state["offers"][0]["state"], "open");
+    assert_eq!(state["owner"], false, "a person-bound key is not the owner");
+    assert!(state["pay_limit_micro"].is_null());
+    let gate = Arc::new(Notify::new());
+    sc.fake.hold_accept(Some(gate.clone()));
+    let path = format!("/api/collective/{CHAT}/offers/{}/accept", "o".repeat(32));
+    let first = {
+        let (http, url, cookie) = (sc.w.http.clone(), sc.w.url(&path), sc.cookie.clone());
+        tokio::spawn(async move {
+            http.post(url)
+                .header("cookie", format!("engram_world={cookie}"))
+                .json(&json!({}))
+                .send()
+                .await
+                .unwrap()
+                .status()
+                .as_u16()
+        })
+    };
+    let fake = sc.fake.clone();
+    eventually("the first press reaches BlackShard", || fake.collective_calls().len() == 1).await;
+    let (second, _) = api(&sc, &sc.cookie, reqwest::Method::POST, &path, Some(json!({}))).await;
+    assert_eq!(second, 409, "a second press while the first waits sends nothing");
+    gate.notify_one();
+    assert_eq!(first.await.unwrap(), 200);
+    assert_eq!(sc.fake.collective_calls().iter().filter(|(_, p, _)| p.ends_with("/accept")).count(), 1);
+    let (_, state) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/collective/{CHAT}"), None).await;
+    assert_eq!(state["offers"][0]["state"], "accepted");
+    let line = store::messages(&sc.w.app.db(), c)
+        .unwrap()
+        .into_iter()
+        .find(|m| m.role == Role::Notice)
+        .expect("a line the model reads");
+    assert!(line.text.contains(&"o".repeat(32)) && line.collective.unwrap().state.as_deref() == Some("accepted"));
+    let (status, _) = api(
+        &sc,
+        &sc.cookie,
+        reqwest::Method::POST,
+        &format!("/api/collective/{CHAT}/block"),
+        Some(json!({ "peer": "a".repeat(32), "blocked": true })),
+    )
+    .await;
+    assert_eq!(status, 403, "a person-bound world can't block");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_is_fetched_only_when_opened_and_only_for_its_own_world() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    let file = sc
+        .fake
+        .engram_file(CHAT, &"f".repeat(32), "rapor.pdf", "application/pdf", b"%PDF-1.4 rapor".to_vec());
+    sc.fake.engram_reply(CHAT, "Rapor ekte", None, vec![file]);
+    mirrored(&sc, c, 1).await;
+    assert!(sc.fake.file_reads().is_empty(), "mirroring downloads nothing");
+    let reply = store::messages(&sc.w.app.db(), c)
+        .unwrap()
+        .into_iter()
+        .find(|m| m.role == Role::Engram)
+        .unwrap();
+    assert_eq!(reply.collective.as_ref().unwrap().files[0].name, "rapor.pdf");
+    let got =
+        sc.w.http
+            .get(sc.w.url(&format!("/api/engram-files/{}/0", reply.message_id)))
+            .header("cookie", format!("engram_world={}", sc.cookie))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(got.status().as_u16(), 200);
+    assert_eq!(got.bytes().await.unwrap().as_ref(), b"%PDF-1.4 rapor");
+    assert_eq!(sc.fake.file_reads().len(), 1);
+    let key2 = sc.fake.key("k2", Some("p2"));
+    let (cookie2, _) = sc.w.signed_in(sc.c, &key2).await;
+    let other =
+        sc.w.http
+            .get(sc.w.url(&format!("/api/engram-files/{}/0", reply.message_id)))
+            .header("cookie", format!("engram_world={cookie2}"))
+            .send()
+            .await
+            .unwrap();
+    assert_eq!(other.status().as_u16(), 404, "another world never gets it");
+    assert_eq!(sc.fake.file_reads().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_blackshard_no_longer_has_is_forgotten_and_its_messages_stay() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    reply_turn(&sc, CHAT, "Kalacak", "tamam").await;
+    eventually("the reply", || engram_count(&sc, c) == 1).await;
+    sc.w.app
+        .db()
+        .execute("UPDATE engram_chats SET chat_id = 'gonechat01' WHERE chat_id = ?1", [CHAT])
+        .unwrap();
+    assert!(sc.w.app.mirror_chat(sc.world, "gonechat01").await.is_gone());
+    assert!(mirror::chats_of_world(&sc.w.app.db(), sc.world).unwrap().is_empty());
+    assert_eq!(engram_count(&sc, c), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_collective_change_from_blackshard_refreshes_the_chat_without_any_other_trigger() {
+    let mut sc = scene(rules()).await;
+    let c = written(&mut sc, CHAT).await;
+    sc.w.app.mirror_chat(sc.world, CHAT).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    sc.fake.engram_reply(CHAT, "Canlı gelen cevap", None, Vec::new());
+    assert_eq!(engram_count(&sc, c), 0, "nothing reads the chat yet");
+    sc.fake.feed("resource.changed", Some(CHAT), json!({ "resource": "collective", "id": null }));
+    eventually("the event alone brings the reply", || engram_count(&sc, c) == 1).await;
+    sc.s.until("the screen is told to refresh", |v| {
+        v["event"]["type"] == "collective" && v["event"]["chat_id"] == CHAT
+    })
+    .await;
+    let (status, state) = api(&sc, &sc.cookie, reqwest::Method::GET, &format!("/api/collective/{CHAT}"), None).await;
+    assert_eq!(status, 200);
+    assert_eq!(state["specters"]["custom-law"]["name"], "Hukuk danışmanı");
+}

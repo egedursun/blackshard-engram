@@ -28,6 +28,14 @@ pub struct Rules {
     pub priority_app_chat: u8,
     pub priority_trigger: u8,
     pub priority_wake: u8,
+    pub priority_engram_reply: u8,
+    pub mirror_page: usize,
+    pub mirror_fetch_ms: u64,
+    pub collective_fetch_ms: u64,
+    pub collective_accept_ms: u64,
+    pub engram_file_bytes: usize,
+    pub collective_wait_s: u64,
+    pub collective_retry_ms: u64,
     pub grid_mm: u64,
     pub actor_radius_mm: u64,
     pub grid_margin_mm: u64,
@@ -176,6 +184,14 @@ pub const RULES: Rules = Rules {
     priority_app_chat: 2,
     priority_trigger: 3,
     priority_wake: 4,
+    priority_engram_reply: 1,
+    mirror_page: 100,
+    mirror_fetch_ms: 15_000,
+    collective_fetch_ms: 30_000,
+    collective_accept_ms: 30 * 60_000,
+    engram_file_bytes: 260 * 1024 * 1024,
+    collective_wait_s: 20,
+    collective_retry_ms: 5_000,
     grid_mm: 100,
     actor_radius_mm: 300,
     grid_margin_mm: 500,
@@ -422,6 +438,19 @@ pub const RESTING_ON: [&str; 2] = ["tezgah", "sarj"];
 pub const FILES_DIR: &str = "files";
 pub const FILES_ROUTE: &str = "/api/files/";
 pub const BLACKSHARD_FILES: &str = "/v1/files/";
+pub const BLACKSHARD_CONVERSATIONS: &str = "/v1/conversations/";
+pub const BLACKSHARD_COLLECTIVE: &str = "/v1/collective/";
+pub const BLACKSHARD_EVENTS: &str = "/v1/events";
+pub const CHANGED_KIND: &str = "resource.changed";
+pub const COLLECTIVE_RESOURCE: &str = "collective";
+pub const COLLECTIVE_ROUTE: &str = "/api/collective/";
+pub const ENGRAM_FILES_ROUTE: &str = "/api/engram-files/";
+pub const CONTACT_TOOL: &str = "engram_contact";
+pub const APP_PERSON_ROLE: &str = "app_person";
+pub const CHAT_ID_MAX: usize = 128;
+pub const MICRO_PER_CREDIT: f64 = 1_000_000.0;
+pub const RATING_MIN: i64 = 1;
+pub const RATING_MAX: i64 = 5;
 pub const BLACKSHARD_TRANSCRIBE: &str = "/v1/audio/transcriptions";
 pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
@@ -458,6 +487,8 @@ const _: () = {
     assert!(RULES.priority_chat < RULES.priority_app_chat);
     assert!(RULES.priority_app_chat < RULES.priority_trigger);
     assert!(RULES.priority_trigger < RULES.priority_wake);
+    assert!(RULES.priority_engram_reply == RULES.priority_chat && RULES.mirror_page > 0 && RULES.mirror_fetch_ms > 0);
+    assert!(RULES.collective_fetch_ms < RULES.collective_accept_ms && RULES.engram_file_bytes > RULES.attachments_total_bytes);
     assert!(RULES.liveness_dead_ms > RULES.liveness_every_ms * 2);
     assert!(RULES.screen_grace_ms > 0 && RULES.login_failures > 0);
     assert!(RULES.walk_speed_min_mms <= RULES.walk_speed_mms && RULES.walk_speed_mms <= RULES.walk_speed_max_mms);

@@ -45,7 +45,9 @@ fn status_of(code: Code) -> StatusCode {
         Code::AudioTooLong => StatusCode::PAYLOAD_TOO_LARGE,
         Code::TranscribeFailed => StatusCode::BAD_GATEWAY,
         Code::OriginRefused => StatusCode::FORBIDDEN,
-        Code::AppChatsTaken => StatusCode::CONFLICT,
+        Code::AppChatsTaken | Code::CollectiveRefused | Code::CollectiveBusy => StatusCode::CONFLICT,
+        Code::CollectiveOwnerOnly => StatusCode::FORBIDDEN,
+        Code::EngramChatGone => StatusCode::NOT_FOUND,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
@@ -494,6 +496,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/conversations/{id}/messages", get(conversations::page))
         .route("/api/messages/{id}/retry", post(conversations::retry))
         .route("/api/files/{id}", get(conversations::file))
+        .route("/api/collective/{chat}", get(crate::collective::state))
+        .route("/api/collective/{chat}/offers/{id}/{verb}", post(crate::collective::offer))
+        .route("/api/collective/{chat}/replies/{id}/{verb}", post(crate::collective::message))
+        .route("/api/collective/{chat}/report", post(crate::collective::report))
+        .route("/api/collective/{chat}/letters", get(crate::collective::letters))
+        .route("/api/collective/{chat}/block", post(crate::collective::block))
+        .route("/api/engram-files/{id}/{index}", get(crate::collective::file))
         .route("/api/artifacts/{id}", get(crate::made::artifact))
         .route("/api/made", get(crate::made::made))
         .route("/api/made/file/{id}", get(crate::made::made_file))

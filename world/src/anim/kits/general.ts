@@ -4,7 +4,7 @@ import { idlePose } from "../../character/pose";
 import { blend, type Frame } from "../frame";
 import { ANKLE } from "../ik";
 import { headingOf } from "../path";
-import { angleLerp, body, bump, CAMERA_HEADING, clamp01, lerp3, mark, ramp, standing, stepBetween, vec, WALK, walkTrack, wave } from "./kit";
+import { add3, angleLerp, body, bump, CAMERA_HEADING, clamp01, held, lerp3, mark, ramp, standing, stepBetween, vec, WALK, walkTrack, wave } from "./kit";
 import { nudge } from "../stance";
 import { GAIT_IK, phaseMap, type Track } from "../gait";
 import { smooth } from "../sequence";
@@ -19,6 +19,7 @@ export const GENERAL = {
   error: { enter: 0.8, loop: 1.6, exit: 0.9 },
   denied: { enter: 0.2, loop: 1.4, exit: 0.4 },
   stopped: { enter: 0.5, loop: 2.0, exit: 0.4 },
+  engramReply: { enter: 0.6, loop: 3.4, exit: 0.6 },
   idleExit: 0.3,
   stepBack: 0.28,
   turnShuffle: 0.5,
@@ -417,4 +418,51 @@ const stopped: MoveDef = {
   },
 };
 
-export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, error, denied, stopped] }];
+export const ENGRAM_REPLY = {
+  palm: [-0.27, 1.14, 0.3] as Vec3,
+  turn: -0.45,
+  stone: 0.004,
+  stoneScale: 0.75,
+  stoneIn: [0.05, 0.55] as const,
+  rise: [0.45, 1.55] as const,
+  nod: [1.7, 2.55] as const,
+  out: [2.6, 3.3] as const,
+  height: 0.05,
+  figure: 1,
+  nods: 2,
+};
+
+const engramReply: MoveDef = {
+  id: "engram_reply",
+  group: "general",
+  item: null,
+  held: null,
+  ...GENERAL.engramReply,
+  placed: "origin",
+  facing: "free",
+  frame(ctx, phase, t) {
+    const E = ENGRAM_REPLY;
+    return phased(ctx, phase, t, GENERAL.engramReply, ctx.origin.heading, (lt) => {
+      const f = standing(ctx.origin.x, ctx.origin.y, CAMERA_HEADING + E.turn, lt);
+      const palm = body(f, E.palm);
+      const shown = ramp(lt, E.stoneIn[0], E.stoneIn[1]) * (1 - ramp(lt, E.out[0], E.out[1]));
+      const rise = ramp(lt, E.rise[0], E.rise[1]);
+      const ghost = rise * (1 - ramp(lt, E.out[0] - 0.15, E.out[1] - 0.1));
+      const nodding = bump(lt, E.nod[0], E.nod[1], 0.1);
+      const beat = Math.sin(((lt - E.nod[0]) / (E.nod[1] - E.nod[0])) * Math.PI * E.nods);
+      f.hands.R = { p: palm, w: 1, elbow: [-0.7, -1, -0.15], twist: 1.35, wrist: [-0.35, 0, 0.3] };
+      f.hands.L = { p: body(f, [0.2, 0.86, 0.03]), w: 1, elbow: [1, -1, -0.3] };
+      nudge(f.body, "head", 0.06 + 0.11 * nodding * Math.abs(beat), -0.14, 0);
+      nudge(f.body, "neck", 0.02 + 0.03 * nodding * Math.abs(beat), -0.05, 0);
+      nudge(f.body, "chest", 0.03, -0.03, 0);
+      const stone = add3(palm, [0, E.stone, 0]);
+      const figure = add3(stone, [0, 0.05 + E.height * rise, 0]);
+      if (shown > 0.001) f.held.push(held("obsidian_stone", null, shown, { at: stone, scale: E.stoneScale }));
+      if (ghost > 0.001) f.held.push(held("engram_holo", null, ghost, { at: figure, scale: E.figure * (0.4 + 0.6 * rise) }));
+      f.look = { p: lerp3(stone, figure, 0.6 * rise), w: 0.55 };
+      return f;
+    });
+  },
+};
+
+export const KITS: Kit[] = [{ kind: "general", moves: [idle, walk, stretch, think, talk, queue, approval, error, denied, stopped, engramReply] }];

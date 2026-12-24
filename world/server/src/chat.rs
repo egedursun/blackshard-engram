@@ -226,6 +226,7 @@ impl App {
                 return Err(Code::UnknownMessage);
             }
             let (person, agent) = match view.role {
+                Role::Engram | Role::Notice => return Err(Code::UnknownMessage),
                 Role::Person | Role::Robots => (message_id, messages::partner(&db, message_id, "agent").map_err(|_| Code::Storage)?),
                 Role::Agent => (
                     messages::partner(&db, message_id, "person")
@@ -827,6 +828,7 @@ impl App {
             self.pump(w);
             self.emit_chat(w);
         }
+        self.mirror_conversation(conversation);
         if matches!(finish.status, MessageStatus::Done | MessageStatus::Silent | MessageStatus::Partial) {
             self.after_turn(conversation);
         }
