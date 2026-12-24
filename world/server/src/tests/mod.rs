@@ -15,6 +15,7 @@ mod made;
 mod media;
 mod mirror;
 mod parity;
+mod perf;
 mod protocol;
 mod rebinding;
 mod restart;

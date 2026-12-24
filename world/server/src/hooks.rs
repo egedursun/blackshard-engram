@@ -387,6 +387,11 @@ impl App {
                         robot: (job.kind == JobKind::Helper).then(|| job.title.clone().unwrap_or_default()),
                     };
                     self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, asked);
+                    if let (ApprovalState::Denied, Some(call_id)) = (state, part.call_id.as_deref()) {
+                        if store::deny_activity(&self.db(), &job.id, call_id)? {
+                            self.emit_step(&job.id, call_id);
+                        }
+                    }
                 }
                 Ok(json!({}))
             }

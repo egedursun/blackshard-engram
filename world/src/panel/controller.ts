@@ -1114,7 +1114,7 @@ export class PanelController {
 
   escapeStop(): boolean {
     const answering = this.state.chat.answering;
-    if (!answering || answering.stopping || this.overlayOpen() || this.waitingIn(answering.conversation_id) > 0) return false;
+    if (!answering || answering.stopping || this.overlayOpen() || this.modalOpen() || this.waitingIn(answering.conversation_id) > 0) return false;
     this.stop();
     return true;
   }
@@ -1122,7 +1122,7 @@ export class PanelController {
 
 export const MODALS = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-lightbox]';
 
-export const OVERLAYS = `${MODALS}, [data-activity], [data-list-overlay][data-open]`;
+export const OVERLAYS = `${MODALS}, [data-activity], [data-list-overlay][data-open], [data-artifact-dock]`;
 
 export function dayKey(ms: number): string {
   const d = new Date(ms);

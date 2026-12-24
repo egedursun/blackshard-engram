@@ -84,9 +84,9 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-foreground">
                 <MessagesSquare className="size-3.5 shrink-0 text-brand-lavender" />
-                <span className="min-w-0 truncate">{C.with(name)}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{C.with(name)}</span>
               </span>
-              <span className="block truncate text-[11px] text-muted-foreground">{[specterText, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</span>
+              <span className="block text-[11px] [overflow-wrap:anywhere] text-muted-foreground">{[specterText, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</span>
             </span>
             {chat && (
               <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-brand-lavender">
@@ -166,8 +166,8 @@ function ContactDialog(props: {
           <div className="flex shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4 pr-14">
             {avatar}
             <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate">{C.with(name)}</DialogTitle>
-              <DialogDescription className="mt-0.5 truncate text-[12px]">{[specters, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</DialogDescription>
+              <DialogTitle className="[overflow-wrap:anywhere]">{C.with(name)}</DialogTitle>
+              <DialogDescription className="mt-0.5 text-[12px] [overflow-wrap:anywhere]">{[specters, spent > 0 ? C.spent(w.credits(formatCredits(spent, lang))) : null].filter(Boolean).join(" · ")}</DialogDescription>
             </div>
             <ReportButton chat={chat} name={name} peer={peer} />
             {owner && <BlockButton chat={chat} name={name} peer={peer} blocked={blocked} onDone={onChanged} />}
