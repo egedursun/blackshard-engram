@@ -156,7 +156,7 @@ export function SplitPage({
       children
     ) : (
       <>
-        <div key={mainKey} ref={scrollRef} style={fadeStyle} className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+        <div key={mainKey} ref={scrollRef} style={fadeStyle} className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 scrollbar-thin">
           <div className={footer ? "pb-6" : "pb-10"}>{children}</div>
         </div>
         {footer && <div className="shrink-0">{footer}</div>}

@@ -44,6 +44,7 @@ The sidecar scripts download pinned sources, build them and place the results in
 | `search=<state>` | Memory index states: `installing`, `runtime`, `starting`, `failed`, `photos-installing`, `photos-captioning`, `photos-failed`. |
 | `claude=missing`, `claude=logout`, `codex=…`, `grok=…` | Subscription connection states in the chat settings. |
 | `api=none`, `experiences=none` | Empty states. |
+| `remote` | Show the interface the way the phone app does, with the phone's layout rules. `npm run test:e2e` uses it to check every phone screen at 320–430 px in Chromium (Android) and WebKit (iPhone): nothing may pan sideways, and the header and tab bar must not move when a screen is pulled past either end. |
 
 Example: `http://localhost:1420/?user=1&lang=en&page=chat`.
 

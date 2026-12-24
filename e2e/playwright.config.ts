@@ -19,6 +19,7 @@ export default defineConfig({
   projects: [
     { name: "desktop", testDir: path.join(import.meta.dirname, "desktop"), use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "phone", testDir: path.join(import.meta.dirname, "phone"), use: { ...devices["Pixel 7"] } },
+    { name: "iphone", testDir: path.join(import.meta.dirname, "phone"), use: { ...devices["iPhone 13"] } },
   ],
   webServer: {
     command: `node node_modules/vite/bin/vite.js --config e2e/vite.e2e.config.ts --port ${port} --strictPort --host 127.0.0.1`,
