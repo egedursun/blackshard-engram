@@ -73,7 +73,7 @@ fn second_instance_role() {
 
 #[test]
 fn a_second_instance_opens_the_closed_window_of_the_first_and_exits() {
-    let identifier = format!("com.blackshard.world.test.{}", std::process::id());
+    let identifier = format!("com.blackshard.world.test.p{}", std::process::id());
     let dir = tempfile::tempdir().unwrap();
     let app = first(&identifier);
     let handle = app.handle().clone();
