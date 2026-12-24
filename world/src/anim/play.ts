@@ -9,7 +9,7 @@ export const EXIT_BLEND = 0.75;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
 
-export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean };
+export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number };
 
 export type PlayFrame = { frame: Frame; phase: Phase | "done"; t: number; cycle: number; k: number; cut: boolean; lit: number; stopped: Stopped | null; after: number };
 
@@ -51,7 +51,7 @@ function seamless(a: Frame, b: Frame): boolean {
 
 function running(play: Play, rel: number): PlayFrame {
   const m = play.move;
-  const t = Math.max(0, rel) + (play.skip ? m.enter : 0);
+  const t = Math.max(0, rel) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
   const lit = smooth(t / LIT_RAMP);
   if (t < m.enter) return { frame: m.frame(play.ctx, "enter", t, { cycle: 0, cut: false, from: null, stopped: null }), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };
   const lt = t - m.enter;

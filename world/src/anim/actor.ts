@@ -10,6 +10,9 @@ import { smooth } from "./sequence";
 import { trapezoid, trapezoidSpeed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
 import { standBody } from "./stance";
+import { CRYO } from "./kits/private/cryo";
+
+export const HANDOFF: Record<string, { from: string; at: number }> = { cryo_out: { from: "cryo_in", at: CRYO.outEnter * CRYO.outEnterMarks[2] } };
 
 export const SEGMENT_BLEND = 0.3;
 export const TURN_PER_RAD = 0.18;
@@ -132,9 +135,13 @@ export class Actor {
         unstarted(e.start);
         const prev = segs[segs.length - 1].seg;
         const m = move(e.animation);
-        const same = prev.kind === "play" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
+        const same = prev.kind === "play" && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
+        const hand = HANDOFF[m.id];
+        const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - 1e-6);
         let t0 = e.start;
-        if (prev.kind === "play" && !same) {
+        if (handoff && prev.kind === "play") {
+          segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: false } };
+        } else if (prev.kind === "play" && !same) {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
           const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
           t0 = Math.max(e.start, playEnd(cur.play) ?? e.start);
@@ -146,7 +153,7 @@ export class Actor {
         }
         const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot);
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
-        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same }, spot: ctx.spot }, from });
+        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0 }, spot: ctx.spot }, from });
       } else {
         const cur = segs[segs.length - 1];
         if (cur.seg.kind === "play" && cur.seg.play.move.id === e.animation && cur.seg.play.stop === null) {

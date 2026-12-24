@@ -342,16 +342,22 @@ impl Stage {
     }
 
     fn play(&mut self, aid: &str, id: &str, call: Option<(&str, &str)>, copy: Option<usize>, now: i64, out: &mut Out) {
+        if self.waking(aid, now) {
+            self.cut(aid, now, out);
+        }
         let timing = anims::timing(id);
         let tool = anims::get(id).is_some_and(|a| a.group == "tool");
         let first = self.scaled(timing.first_ms);
         let cap = self.rules.exit_cut_ms as i64;
         let exit = self.scaled(if timing.exit_ms > cap { anims::cut_ms(id, cap) } else { timing.exit_ms });
-        let old_exit = self
-            .actors
-            .get(aid)
-            .and_then(|a| a.playing.as_ref())
-            .map_or(0, |p| self.scaled(anims::timing(&p.id).exit_ms));
+        let old_exit = self.actors.get(aid).and_then(|a| a.playing.as_ref()).filter(|p| p.id != IDLE).map_or(0, |p| {
+            let exit = self.scaled(anims::timing(&p.id).exit_ms);
+            if p.told {
+                (p.first_end + exit - now).max(0)
+            } else {
+                exit
+            }
+        });
         let Some(actor) = self.actors.get_mut(aid) else { return };
         if tool {
             actor.group = copy.map(|c| (id.to_string(), c));
@@ -437,8 +443,16 @@ impl Stage {
         self.scaled((length(path) * 1_000_000.0 / self.settings.speed_mms as f64).round() as i64)
     }
 
+    pub(crate) fn waking(&self, aid: &str, now: i64) -> bool {
+        self.actors
+            .get(aid)
+            .and_then(|a| a.playing.as_ref())
+            .is_some_and(|p| p.id == crate::life::CRYO_OUT && p.told && now < p.first_end)
+    }
+
     fn exit_hold(&self, a: &Actor, now: i64) -> i64 {
         match &a.playing {
+            Some(p) if p.id == crate::life::CRYO_OUT && p.told => (p.first_end + self.scaled(anims::timing(&p.id).exit_ms) - now).max(0),
             Some(p) if anims::general(&p.id) && p.id != IDLE && a.stopped_until > now => a.stopped_until - now,
             Some(p) if anims::general(&p.id) && p.id != IDLE => self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64)),
             Some(p) if p.id != IDLE => 0,
@@ -475,6 +489,10 @@ impl Stage {
         };
         let Some(a) = self.actors.get(aid) else { return now };
         let now = now.max(a.leave_at);
+        if moving > 0 && self.waking(aid, now) {
+            self.cut(aid, now, out);
+        }
+        let Some(a) = self.actors.get(aid) else { return now };
         let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
         if moving > 0 {
             self.tell_turn_end(aid, now, out);
