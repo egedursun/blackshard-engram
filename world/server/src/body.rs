@@ -117,6 +117,7 @@ struct Actor {
     back: Option<i64>,
     title: Option<String>,
     stopped_until: i64,
+    talk_due: Option<String>,
 }
 
 pub struct Stage {
@@ -219,6 +220,7 @@ impl Actor {
             back: None,
             title: None,
             stopped_until: 0,
+            talk_due: None,
         }
     }
 
@@ -870,6 +872,17 @@ impl Stage {
             return self.done(aid);
         }
         let Some(p) = actor.playing.clone() else { return self.done(aid) };
+        let voiced = actor
+            .talk_due
+            .as_deref()
+            .is_some_and(|j| actor.job.as_deref() == Some(j) || actor.last_job.as_deref() == Some(j));
+        if p.id == TALK && actor.job.is_none() && actor.steps.is_empty() {
+            if hold && now < p.first_end {
+                return Next::Sleep(p.first_end, wake);
+            }
+            self.play(aid, IDLE, None, None, now, out);
+            return self.done(aid);
+        }
         if p.tool {
             if !p.ended {
                 return self.done(aid);
@@ -877,7 +890,18 @@ impl Stage {
             if hold && now < p.first_end {
                 return Next::Sleep(p.first_end, wake);
             }
-            let next = if p.failed { ERROR } else { THINK };
+            let next = if p.failed {
+                ERROR
+            } else if voiced {
+                TALK
+            } else {
+                THINK
+            };
+            if next == TALK {
+                if let Some(a) = self.actors.get_mut(aid) {
+                    a.talk_due = None;
+                }
+            }
             self.play(aid, next, None, None, now, out);
             self.yield_copy(aid, now, out);
             if next == ERROR && hold {
@@ -887,7 +911,15 @@ impl Stage {
             return self.rest(aid, now, hold, out);
         }
         if (p.id == ERROR || p.id == DENIED) && (!hold || now >= p.first_end) {
-            self.play(aid, THINK, None, None, now, out);
+            if voiced {
+                if let Some(a) = self.actors.get_mut(aid) {
+                    a.talk_due = None;
+                }
+            }
+            self.play(aid, if voiced { TALK } else { THINK }, None, None, now, out);
+            if voiced {
+                return self.rest(aid, now, hold, out);
+            }
         } else if p.id == ERROR || p.id == DENIED {
             return Next::Sleep(p.first_end, wake);
         }
@@ -932,6 +964,10 @@ impl Stage {
         }
         actor.steps = kept;
         actor.approval = None;
+        let voiced = actor.talk_due.as_deref() == Some(job);
+        if voiced {
+            actor.talk_due = None;
+        }
         if actor.job.as_deref() == Some(job) {
             actor.last_job = actor.job.take();
         }
@@ -952,6 +988,10 @@ impl Stage {
             .filter(|p| p.tool && anim == Some(IDLE))
             .map_or(now, |p| p.first_end.max(now));
         match anim {
+            Some(IDLE) if voiced => {
+                self.play(aid, TALK, None, None, turn, out);
+                out.kicks.push(aid.to_string());
+            }
             Some(id) => self.play(aid, id, None, None, turn, out),
             None => self.stop(aid, now, out),
         }
@@ -968,6 +1008,7 @@ impl Stage {
             return;
         }
         actor.job = Some(job.to_string());
+        actor.talk_due = None;
         let thinking = actor.steps.is_empty() && !actor.busy(now) && !living;
         if thinking {
             self.play(AGENT, THINK, None, None, now, out);
@@ -1267,6 +1308,17 @@ impl App {
                 });
             if talking {
                 st.play(AGENT, TALK, None, None, now, out);
+            } else if !living {
+                if let Some(a) = st
+                    .actors
+                    .get_mut(AGENT)
+                    .filter(|a| a.job.as_deref() == Some(job) || (a.job.is_none() && a.last_job.as_deref() == Some(job)))
+                {
+                    if a.playing.as_ref().is_none_or(|p| p.id != TALK) {
+                        a.talk_due = Some(job.to_string());
+                    }
+                }
+                out.kicks.push(AGENT.to_string());
             }
         });
     }
