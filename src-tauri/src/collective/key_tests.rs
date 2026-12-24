@@ -487,44 +487,8 @@ async fn a_received_file_downloads_with_its_own_key_and_never_with_another() {
 async fn two_robots_of_one_key_write_to_two_people_in_two_chats_and_the_work_chat_stays_empty() {
     let w = world("keys-robots").await;
     offers::set_pay_limit(&w.caller, 5 * C).unwrap();
-    let third_id = w
-        .owner
-        .state
-        .create_profile(
-            "Ayla Kaya",
-            "1991-02-02",
-            crate::profiles::Gender::Female,
-            testkit::PASSWORD,
-            crate::i18n::Lang::Tr,
-            5,
-        )
-        .unwrap()
-        .id;
-    crate::collective::save(
-        &w.owner.state,
-        &third_id,
-        &crate::collective::Local {
-            started: true,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    w.owner
-        .state
-        .sign_in(&third_id, testkit::PASSWORD, 6)
-        .unwrap();
-    let third_data = w.owner.state.active_data().unwrap();
-    let third_key = hex::encode(
-        crate::collective::talk::Me::of(&w.owner.state, &third_data)
-            .unwrap()
-            .key
-            .verifying_key()
-            .to_bytes(),
-    );
-    w.owner
-        .state
-        .sign_in(&w.owner.id, testkit::PASSWORD, 7)
-        .unwrap();
+    let third_id = hex(900);
+    let third_key = owner_key(&w);
     let id = third_id.clone();
     w.fake.on("GET", &format!("/v1/profiles/{id}"), move |_| {
         testkit::ok(

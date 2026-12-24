@@ -154,7 +154,7 @@ async fn happen<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 let _ = super::offers::sync(app, data).await;
             }
             if let Some(thread) = thread.filter(|t| t.session_id == tracked.session_id) {
-                arrive(app, state, data, &thread, &tracked, &letter, Arrival { reply, offer: offer.as_ref() }).await?;
+                arrive(app, state, data, &thread, tracked, &letter, Arrival { reply, offer: offer.as_ref() }).await?;
             }
         }
         Happened::Finished { charged_micro, .. } => {
@@ -189,7 +189,7 @@ async fn happen<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 _ => None,
             };
             if let (Some(thread), Some(text)) = (thread.filter(|t| t.kind == "h2a"), refused.filter(|_| tracked.chat_message.is_none())) {
-                notice(app, data, &thread, &tracked, &text)?;
+                notice(app, data, &thread, tracked, &text)?;
             }
         }
     }

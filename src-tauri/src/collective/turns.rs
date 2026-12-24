@@ -77,8 +77,7 @@ fn spawn_line<R: Runtime>(app: &AppHandle<R>, tenant: Arc<UserData>, session: St
     tauri::async_runtime::spawn(async move {
         let line = line_of(&tenant.profile_id, &session);
         let poll = std::time::Duration::from_millis(crate::rules::LOCAL.busy_poll_ms as u64);
-        loop {
-            let Some(state) = app.try_state::<AppState>() else { break };
+        while let Some(state) = app.try_state::<AppState>() {
             if state.chat.is_running(&session) {
                 tokio::time::sleep(poll).await;
                 continue;
