@@ -2,6 +2,8 @@ import { act } from "react";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+import { forgetAutoOpened } from "../../src/ui/chat/artifact";
+
 class NoopObserver {
   observe(): void {}
   unobserve(): void {}
@@ -25,4 +27,5 @@ afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   document.body.className = "";
+  forgetAutoOpened();
 });

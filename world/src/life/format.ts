@@ -79,6 +79,13 @@ export function took(started: number, ended: number | null, lang: Lang): string 
   return ended === null ? say("running", lang) : span(ended - started, lang);
 }
 
+export const SHORTEST_SHOWN_MS = 1000;
+
+export function tookShown(started: number, ended: number | null, lang: Lang): string | null {
+  if (ended === null || ended - started < SHORTEST_SHOWN_MS) return null;
+  return span(ended - started, lang);
+}
+
 export function clock(ms: number, lang: Lang, timeZone?: string): string {
   return new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", {
     day: "numeric",

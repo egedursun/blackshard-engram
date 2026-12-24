@@ -132,12 +132,30 @@ pub fn textual(mime: &str, name: &str) -> bool {
         || matches!(ext.as_str(), "md" | "txt" | "csv" | "tsv" | "json" | "yaml" | "yml" | "xml" | "log")
 }
 
+const COUNTED_KEPT: usize = 512;
+
+fn counted() -> &'static std::sync::Mutex<std::collections::HashMap<(String, i64), i64>> {
+    static COUNTED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<(String, i64), i64>>> = std::sync::OnceLock::new();
+    COUNTED.get_or_init(Default::default)
+}
+
 pub fn chars_in(path: &str, mime: &str, name: &str, size: i64) -> Option<i64> {
     if size > COUNTED_BYTES || !textual(mime, name) {
         return None;
     }
+    let key = (path.to_string(), size);
+    if let Some(found) = counted().lock().ok().and_then(|m| m.get(&key).copied()) {
+        return Some(found);
+    }
     let bytes = std::fs::read(path).ok()?;
-    Some(String::from_utf8_lossy(&bytes).chars().count() as i64)
+    let chars = String::from_utf8_lossy(&bytes).chars().count() as i64;
+    if let Ok(mut m) = counted().lock() {
+        if m.len() >= COUNTED_KEPT {
+            m.clear();
+        }
+        m.insert(key, chars);
+    }
+    Some(chars)
 }
 
 pub fn attachment_view(a: &Attachment) -> AttachmentView {
@@ -378,4 +396,27 @@ pub fn recover(conn: &Connection) -> Sql<()> {
     )?;
     conn.execute("UPDATE messages SET status = 'error', error = ?1 WHERE status = 'queued'", [unsent])
         .map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chars_in;
+
+    #[test]
+    fn a_text_attachment_is_counted_once_and_then_read_from_memory() {
+        let dir = std::env::temp_dir().join(format!("engram-world-chars-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("not.txt");
+        std::fs::write(&path, "merhaba dünya").unwrap();
+        let shown = path.to_string_lossy().to_string();
+        assert_eq!(chars_in(&shown, "text/plain", "not.txt", 14), Some(13));
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            chars_in(&shown, "text/plain", "not.txt", 14),
+            Some(13),
+            "the second read never touches the disk"
+        );
+        assert_eq!(chars_in(&shown, "image/png", "x.png", 14), None);
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

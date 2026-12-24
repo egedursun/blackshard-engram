@@ -70,7 +70,7 @@ function Clamp({ text }: { text: string }) {
   const long = text.length > LONG || text.split("\n").length > 5;
   return (
     <span className="block min-w-0">
-      <span data-selectable className={cn("block text-[12.5px] leading-5 whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]", long && !full && "line-clamp-4")}>
+      <span data-selectable className={cn("text-[12.5px] leading-5 whitespace-pre-wrap text-foreground/85 [overflow-wrap:anywhere]", long && !full ? "line-clamp-4" : "block")}>
         {text}
       </span>
       {long && (
@@ -156,25 +156,33 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
   const t = useUi();
   const lang = useLang();
   const [open, setOpen] = useState(false);
-  const [full, setFull] = useState<StepBody | null>(null);
+  const [full, setFull] = useState<{ status: string; body: StepBody } | null>(null);
+  const [bodyFailed, setBodyFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const running = step.status === "running";
   const failed = isFailed(step.status);
+  const fresh = full !== null && full.status === step.status;
   useEffect(() => {
-    if (!open || !step.shortened || full || !load) return;
+    if (!open || !step.shortened || fresh || !load) return;
     let live = true;
+    const status = step.status;
     load(step.id).then(
-      (b) => live && setFull(b),
-      () => undefined,
+      (b) => {
+        if (!live) return;
+        setFull({ status, body: b });
+        setBodyFailed(false);
+      },
+      () => live && setBodyFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [open, step.id, step.shortened, full, load]);
-  const body = full ?? { input: step.input, result: step.result };
+  }, [open, step.id, step.status, step.shortened, fresh, load, attempt]);
+  const body = fresh ? full.body : { input: step.input, result: step.result };
   const like = { name: step.name, status: step.status, input: body.input, result: body.result };
   const look = describeStep({ ...like, shortened: full ? false : step.shortened, summary: step.summary }, lang);
   const Icon = look.icon ?? step.icon ?? Wrench;
-  const typed = !step.shortened || full ? hasTypedDetails(like) : false;
+  const typed = !step.shortened || fresh ? hasTypedDetails(like) : false;
   return (
     <li data-trace-step={step.name} data-tool={step.name} data-tool-status={step.status} data-state={step.status} className="relative">
       <div className="rounded-xl bg-background/30 ring-1 ring-inset ring-border/60">
@@ -204,6 +212,15 @@ const Step = memo(function Step({ step, load }: { step: TraceStep; load?: (id: n
         </button>
         {open && (
           <div className="space-y-3 border-t border-border/50 px-3 py-3">
+            {bodyFailed && !fresh && (
+              <p data-step-failed role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-destructive">
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0">{t.trace.bodyFailed}</span>
+                <button type="button" onClick={() => setAttempt((n) => n + 1)} className="cursor-pointer rounded font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                  {t.common.retry}
+                </button>
+              </p>
+            )}
             {typed ? (
               <div data-typed>
                 <ToolDetails step={like} />

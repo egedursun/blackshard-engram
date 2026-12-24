@@ -20,12 +20,15 @@ pub mod incoming;
 pub mod outgoing;
 pub mod work;
 pub mod offers;
+pub mod rooms;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod offer_tests;
 #[cfg(test)]
 mod key_tests;
+#[cfg(test)]
+mod room_tests;
 #[cfg(test)]
 pub mod testkit;
 

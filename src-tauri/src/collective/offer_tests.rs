@@ -1133,7 +1133,7 @@ pub(crate) mod integration {
             offers::keep_spec(&conn, &id, "## Kapsam\nRaporu yaz.", None, None).unwrap();
         }
         let caller_key = hex::encode(crate::collective::talk::Me::of(&w.owner.state, &w.caller).unwrap().key.verifying_key().to_bytes());
-        let incoming = collective_protocol::conversations::Incoming { id: accept_message.clone(), conversation: CONVERSATION.into(), from: w.caller_id.clone(), from_key: caller_key, name: "Mert Arayan".into(), photo: None, specters: vec!["expert".into()], price_micro: 0, bytes: 0, parts: 0, queued_at: 1, started: false, offer: Some(id.clone()) };
+        let incoming = collective_protocol::conversations::Incoming { id: accept_message.clone(), conversation: CONVERSATION.into(), from: w.caller_id.clone(), from_key: caller_key, name: "Mert Arayan".into(), photo: None, specters: vec!["expert".into()], price_micro: 0, bytes: 0, parts: 0, queued_at: 1, started: false, offer: Some(id.clone()), follows: None };
         w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming] }));
         crate::collective::incoming::kick(w.app.handle(), Arc::clone(&w.owner.data));
         until("the accepted turn", || turns::sent().iter().any(|s| s.text.contains("Raporu yaz."))).await;

@@ -95,7 +95,7 @@ export function ContactFrame({ input, result, running, failed, at, messages }: {
               </span>
             )}
           </span>
-          {text && <span className="mt-2 line-clamp-2 block rounded-xl bg-brand-violet/[0.08] px-3 py-2 text-[13px] leading-[1.55] whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-brand-violet/20 [overflow-wrap:anywhere]">{text}</span>}
+          {text && <span className="mt-2 line-clamp-2 rounded-xl bg-brand-violet/[0.08] px-3 py-2 text-[13px] leading-[1.55] whitespace-pre-wrap text-foreground/90 ring-1 ring-inset ring-brand-violet/20 [overflow-wrap:anywhere]">{text}</span>}
           {fileCount > 0 && (
             <span className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted-foreground">
               <Paperclip className="size-3" /> {C.files(fileCount)}

@@ -443,20 +443,22 @@ export function traceHeader(steps: readonly { name: string; status: string }[], 
   const collectiveSteps = count(isCollectiveTool);
   const worldSteps = count(isWorldTool);
   const memorySteps = steps.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps - collectiveSteps - worldSteps;
-  const summary = [
-    searches > 0 ? L.searches(searches) : null,
-    looked > 0 ? L.photoSteps(looked) : null,
-    agentSteps > 0 ? L.agentSteps(agentSteps) : null,
-    artifactSteps > 0 ? L.artifactSteps(artifactSteps) : null,
-    workSteps > 0 ? L.workSteps(workSteps) : null,
-    docSteps > 0 ? L.docSteps(docSteps) : null,
-    webSteps > 0 ? L.webSteps(webSteps) : null,
-    collectiveSteps > 0 ? L.collectiveSteps(collectiveSteps) : null,
-    worldSteps > 0 ? L.worldSteps(worldSteps) : null,
-    serviceSteps > 0 ? L.serviceSteps(serviceSteps) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const parts = (
+    [
+      [searches, L.searches],
+      [looked, L.photoSteps],
+      [agentSteps, L.agentSteps],
+      [artifactSteps, L.artifactSteps],
+      [workSteps, L.workSteps],
+      [docSteps, L.docSteps],
+      [webSteps, L.webSteps],
+      [collectiveSteps, L.collectiveSteps],
+      [worldSteps, L.worldSteps],
+      [serviceSteps, L.serviceSteps],
+    ] as [number, (n: number) => string][]
+  ).filter(([n]) => n > 0);
+  const redundant = parts.length === 1 && parts[0][0] === steps.length;
+  const summary = redundant ? "" : parts.map(([n, word]) => word(n)).join(" · ");
   const only = (n: number) => n > 0 && n === steps.length;
   const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : only(worldSteps) ? L.doneWorld : L.done;
   const service = running && isServiceTool(running.name) ? serviceParts(running.name, lang) : null;

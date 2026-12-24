@@ -70,6 +70,46 @@ pub struct Head {
     pub usage: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<RoomHead>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece_of: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct RoomPerson {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub specters: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct RoomLine {
+    pub from: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub to: Vec<String>,
+    pub text: String,
+    #[serde(default)]
+    pub files: Vec<u32>,
+    #[serde(default)]
+    pub delivered: bool,
+    pub at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct RoomHead {
+    pub id: String,
+    pub people: Vec<RoomPerson>,
+    pub to: Vec<String>,
+    #[serde(default)]
+    pub said: Vec<RoomLine>,
+    #[serde(default)]
+    pub own: u32,
+    #[serde(default)]
+    pub pieces: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

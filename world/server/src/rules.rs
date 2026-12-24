@@ -106,6 +106,7 @@ pub struct Rules {
     pub list_limit_max: usize,
     pub preview_chars: usize,
     pub step_chars: usize,
+    pub approval_value_chars: usize,
     pub progress_watch_ms: u64,
     pub progress_wait_s: u64,
     pub profile_every_ms: u64,
@@ -262,6 +263,7 @@ pub const RULES: Rules = Rules {
     list_limit_max: 100,
     preview_chars: 300,
     step_chars: 4_000,
+    approval_value_chars: 2_000,
     progress_watch_ms: 30 * 60_000,
     progress_wait_s: 10,
     profile_every_ms: 5 * 60 * 1000,
@@ -461,6 +463,8 @@ pub const BLOCKER_NO_MODEL: &str = "no_api_model";
 pub const API_SUFFIXES: [&str; 3] = ["/v1/models", "/v1", "/mcp"];
 pub const MCP_REFUSED_RECENT_MS: u64 = 60_000;
 pub const MCP_REFUSALS_KEPT: usize = 32;
+pub const NOWHERE_KEPT: usize = 256;
+pub const PROFILE_KEYS_MAX: usize = 5;
 pub const INVALID_KEY_CODE: &str = "invalid_api_key";
 pub const NOT_FOUND_CODE: &str = "not_found";
 pub const KEY_CHECK_EVERY_MS: u64 = 60_000;

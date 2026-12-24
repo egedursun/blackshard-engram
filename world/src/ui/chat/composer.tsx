@@ -91,7 +91,7 @@ function Chip({ file, labels, onRemove }: { file: ComposerFile; labels: Composer
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span data-chip-name className="block text-[12.5px] leading-4 font-medium [overflow-wrap:anywhere] text-foreground/90 line-clamp-2">
+        <span data-chip-name className="text-[12.5px] leading-4 font-medium [overflow-wrap:anywhere] text-foreground/90 line-clamp-2">
           {file.name}
         </span>
         <span data-chip-note className={cn("mt-0.5 flex items-center gap-1 text-[11px] leading-4 tabular-nums", file.failed ? "text-destructive" : "text-muted-foreground")} role={file.failed ? "alert" : undefined}>
@@ -118,6 +118,7 @@ export function Composer({
   onChange,
   onSend,
   onStop,
+  onEscape,
   onFiles,
   onRemove,
   files,
@@ -135,6 +136,7 @@ export function Composer({
   onChange: (value: string) => void;
   onSend: (now: boolean) => boolean;
   onStop: () => void;
+  onEscape?: () => boolean;
   onFiles: (files: File[]) => void;
   onRemove: (key: ComposerFile["key"]) => void;
   files: ComposerFile[];
@@ -227,8 +229,7 @@ export function Composer({
                 e.preventDefault();
                 send(e.metaKey || e.ctrlKey ? running !== null : false);
               } else if (e.key === "Escape" && running) {
-                e.preventDefault();
-                onStop();
+                if (onEscape ? onEscape() : (onStop(), true)) e.preventDefault();
               }
             }}
             placeholder={labels.placeholder}
@@ -236,7 +237,7 @@ export function Composer({
             aria-describedby={hintId}
             className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none scrollbar-thin placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80"
           />
-          {mic?.available && !running && (
+          {mic?.available && (
             <Tip content={mic.sending ? mic.labels.sending : mic.labels.start}>
               <button type="button" data-action="dictate" onClick={mic.onStart} disabled={mic.sending || attachOff !== null} aria-label={mic.sending ? mic.labels.sending : mic.labels.start} className={iconButton}>
                 {mic.sending ? <Loader2 className="size-[18px] animate-spin" aria-hidden="true" /> : <Mic className="size-[18px]" aria-hidden="true" />}

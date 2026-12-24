@@ -147,7 +147,7 @@ describe("sent media plays in the chat", () => {
     r.push(snapshot());
     expect(r.$('[data-sent-file="video"] video')!.getAttribute("src")).toBe("/api/attachments/5#t=0.1");
     expect(r.$('[data-sent-file="audio"] audio')!.getAttribute("src")).toBe("/api/attachments/6");
-    act(() => fireEvent.click(screen.getByRole("button", { name: "klip.mp4 videosunu oynat" })));
+    act(() => fireEvent.click(screen.getByRole("button", { name: "Videoyu oynat: klip.mp4" })));
     expect(screen.getByRole("dialog", { name: "Video oynatıcı" }).querySelector("[data-video-player]")!.getAttribute("src")).toBe("/api/attachments/5");
     expect(await seriousViolations()).toEqual([]);
   });
@@ -237,7 +237,7 @@ describe("approvals say exactly what waits", () => {
     expect(bar.querySelector("[data-approval-title]")!.textContent).toBe("Deniz bir komut çalıştırmak istiyor");
     expect(bar.querySelector("[data-approval-detail]")!.textContent).toBe("ls -la /tmp");
     expect(bar.querySelector("[data-approval-cwd]")!.textContent).toBe("Klasör: /Users/a/iş");
-    expect(bar.querySelector("[data-approval-robot]")!.textContent).toBe("«Araştırmacı» robotu adına");
+    expect(bar.querySelector("[data-approval-robot]")!.textContent).toBe("“Araştırmacı” robotu adına");
     expect(bar.querySelector("[data-approval-count]")!.textContent).toBe("2 onay bekliyor");
     expect(bar.querySelector("[data-approval-elsewhere]")!.textContent).toContain("“Kendiliğinden” sohbetinde bekliyor");
     act(() => fireEvent.click(screen.getByRole("button", { name: "Sohbete git" })));
@@ -294,14 +294,14 @@ describe("artifacts follow their edits", () => {
     await settle();
     const cards = r.$$("[data-artifact]");
     expect(cards).toHaveLength(1);
-    expect(cards[0].querySelector("[data-artifact-meta]")!.textContent).toBe("Belge · 7 sözcük · Sürüm 3");
+    expect(cards[0].querySelector("[data-artifact-meta]")!.textContent).toBe("Belge · 3 satır · Sürüm 3");
     act(() => fireEvent.click(cards[0]));
     await settle();
     expect(r.api.artifact).toHaveBeenCalledWith("a1", "md");
     const viewer = r.$("[data-artifact-viewer]")!;
     expect(viewer.getAttribute("data-artifact-state")).toBe("fresh");
     expect(viewer.textContent).toContain("BlackShard'daki son hâl");
-    expect(viewer.querySelector("[data-artifact-meta]")!.textContent).toContain("Ekleme yapıldı");
+    expect(viewer.querySelector("[data-artifact-meta]")!.textContent).toBe("Belge · 1 satır");
     expect(viewer.querySelector('[data-artifact-download="md"]')!.getAttribute("href")).toBe("/api/artifacts/a1?format=md&download=1");
     expect(viewer.querySelector("[data-artifact-copy]")).not.toBeNull();
   });
