@@ -1,10 +1,10 @@
-import { History, Keyboard, Settings2 } from "lucide-react";
+import { History, Info, Keyboard, Settings2 } from "lucide-react";
 
 import { WorldMark } from "../ui/icons";
 import { LanguageSelect } from "../ui/language-select";
 import { HeaderButton } from "../ui/header-button";
 import { TipLabel } from "../ui/kbd";
-import { HELP_EVENT, keysOf } from "./shortcuts";
+import { HELP_EVENT, INFO_EVENT, keysOf } from "./shortcuts";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
@@ -71,6 +71,7 @@ export function PanelHeader() {
         {phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={<TipLabel label={tr("activityHint")} keys={keysOf("activity")} />} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
         {canSettings && <HeaderButton icon={Settings2} label={tr("settings")} hint={<TipLabel label={tr("settings")} keys={keysOf("settings")} />} onClick={() => c.openSettings()} data-action="settings" />}
         {phase === "open" && <HeaderButton icon={Keyboard} label={tr("shortcutsButton")} hint={<TipLabel label={tr("shortcutsButton")} keys={["?"]} />} onClick={() => c.doc.dispatchEvent(new Event(HELP_EVENT))} data-action="shortcuts" />}
+        <HeaderButton icon={Info} label={tr("infoButton")} onClick={() => c.doc.dispatchEvent(new CustomEvent(INFO_EVENT))} data-action="info" />
         <LanguageSelect compact short onChange={(lang) => c.setLang(lang)} className="shrink-0" />
       </div>
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-brand-violet/30 to-transparent" />
