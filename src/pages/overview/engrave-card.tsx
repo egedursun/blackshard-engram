@@ -25,7 +25,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "wa
 
 function StyleRow({ style, running, error }: { style: StyleProgress; running: boolean; error: string | null }) {
   const L = t.overview.engrave;
-  const label = L.styleProgress(formatInteger(style.labelled), formatInteger(style.total));
+  const label = style.needed < style.total ? L.styleSample(formatInteger(style.labelled), formatInteger(style.needed), formatInteger(style.total)) : L.styleProgress(formatInteger(style.labelled), formatInteger(style.total));
   return (
     <div data-testid="engrave-style" className="space-y-2 rounded-lg bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/60">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px]">

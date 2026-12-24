@@ -19,6 +19,9 @@ pub struct Progress {
     pub skipped: usize,
     pub pending: usize,
     pub calls: usize,
+    pub needed: usize,
+    pub sampled: usize,
+    pub forms: usize,
 }
 
 #[derive(serde::Deserialize, Serialize)]
@@ -61,6 +64,10 @@ fn saved(conn: &Connection) -> AppResult<Option<Saved>> {
 }
 
 pub fn sync(conn: &Connection, now: i64) -> AppResult<Vec<Unit>> {
+    sync_all(conn, now).map(|(_, pending)| pending)
+}
+
+pub fn sync_all(conn: &Connection, now: i64) -> AppResult<(Vec<Unit>, Vec<Unit>)> {
     let units = units::collect(conn)?;
     let version = schema::version();
     let pending = crate::db::atomically(conn, || {
@@ -102,7 +109,8 @@ pub fn sync(conn: &Connection, now: i64) -> AppResult<Vec<Unit>> {
     })?;
     let state = Saved { print: fingerprint(conn)?, total: units.len() };
     crate::db::set_setting(conn, STATE, &serde_json::to_string(&state).unwrap_or_default())?;
-    Ok(pending)
+    super::sample::view(conn, &units)?;
+    Ok((units, pending))
 }
 
 fn reuse(conn: &Connection, unit: &Unit, version: i64, now: i64) -> AppResult<bool> {
@@ -158,7 +166,7 @@ pub fn rebuild(conn: &Connection) -> AppResult<()> {
 
 pub fn ensure(conn: &Connection, now: i64) -> AppResult<()> {
     let fresh = fingerprint(conn)?;
-    if saved(conn)?.is_some_and(|s| s.print == fresh) {
+    if saved(conn)?.is_some_and(|s| s.print == fresh) && super::sample::viewed(conn)? {
         return Ok(());
     }
     sync(conn, now).map(|_| ())
@@ -167,14 +175,17 @@ pub fn ensure(conn: &Connection, now: i64) -> AppResult<()> {
 pub fn progress(conn: &Connection, now: i64) -> AppResult<Progress> {
     ensure(conn, now)?;
     let total = saved(conn)?.map(|s| s.total).unwrap_or(0);
-    let (labelled, skipped): (i64, i64) = conn.query_row(
-        "SELECT COALESCE(sum(options IS NOT NULL), 0), COALESCE(sum(options IS NULL), 0) FROM style_labels WHERE schema_version = ?1",
-        params![schema::version()],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    let (labelled, skipped) = (labelled as usize, skipped as usize);
-    let pending = total.saturating_sub(labelled + skipped);
-    Ok(Progress { labelled, total, skipped, pending, calls: pending.div_ceil(BATCH) })
+    let mut out = Progress { total, ..Progress::default() };
+    for share in super::sample::shares(conn)?.values() {
+        out.labelled += share.labelled;
+        out.skipped += share.skipped;
+        out.pending += share.pending;
+        out.needed += share.needed;
+        out.calls += share.pending.div_ceil(BATCH);
+        out.sampled += usize::from(share.sampled);
+        out.forms += usize::from(share.units > 0);
+    }
+    Ok(out)
 }
 
 pub fn counts(conn: &Connection) -> AppResult<HashMap<String, usize>> {

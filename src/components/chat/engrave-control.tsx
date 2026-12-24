@@ -91,7 +91,7 @@ const INERT = "cursor-not-allowed bg-transparent text-muted-foreground/60 ring-b
 
 function counts(status: EngraveStatus) {
   const stage = styleStage(status);
-  if (stage) return { done: formatInteger(stage.labelled), total: formatInteger(stage.total), percent: formatPercent(stylePercent(stage)), value: stylePercent(stage), stage: true };
+  if (stage) return { done: formatInteger(stage.labelled), total: formatInteger(stage.needed), percent: formatPercent(stylePercent(stage)), value: stylePercent(stage), stage: true };
   return { done: formatInteger(status.done), total: formatInteger(status.total), percent: formatPercent(engravePercent(status)), value: engravePercent(status), stage: false };
 }
 
@@ -99,7 +99,8 @@ function styleLines(status: EngraveStatus): string[] {
   const E = t.chat.engrave;
   const style = status.style;
   if (!style || style.total <= 0) return [];
-  return [E.styleLine(formatInteger(style.labelled), formatInteger(style.total)), style.skipped > 0 ? E.styleSkipped(formatInteger(style.skipped)) : null].filter((l): l is string => l !== null);
+  const line = style.needed < style.total ? E.styleSampleLine(formatInteger(style.labelled), formatInteger(style.needed), formatInteger(style.total)) : E.styleLine(formatInteger(style.labelled), formatInteger(style.total));
+  return [line, style.skipped > 0 ? E.styleSkipped(formatInteger(style.skipped)) : null].filter((l): l is string => l !== null);
 }
 
 function styleFailure(status: EngraveStatus): string | null {
