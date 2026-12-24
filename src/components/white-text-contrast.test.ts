@@ -2,12 +2,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
+import { buttonVariants } from "@/components/ui/button";
+
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
 const css = read("src/index.css");
 const icons = read("src/components/icons.tsx");
 const navBadge = read("src/components/ui/nav-badge.tsx");
 const accountMenu = read("src/components/profile/account-menu.tsx");
 const phone = read("src/mobile/phone.tsx");
+const alertDialog = read("src/components/ui/alert-dialog.tsx");
 const sources = import.meta.glob(["/src/**/*.tsx", "!/src/**/*.test.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 const AA_TEXT = 4.5;
@@ -100,7 +103,15 @@ describe("white text on colour", () => {
   test("solid destructive buttons sit on the deep red and darken on hover", () => {
     const segments = Object.values(sources).flatMap((src) => [...src.matchAll(/"[^"]*"/g)].map((m) => m[0]));
     const buttons = segments.filter((s) => /(^|[\s"])bg-destructive-deep(?=[\s"])/.test(s) && /(^|[\s"])text-white(?=[\s"])/.test(s) && s.includes("hover:"));
-    expect(buttons.length).toBeGreaterThanOrEqual(10);
+    expect(buttons, "one variant carries the solid destructive look and no button paints its own").toHaveLength(1);
+    expect(buttonVariants({ variant: "destructive-solid" })).toContain(buttons[0].slice(1, -1));
+    expect(alertDialog).toContain('tone === "destructive" ? "destructive-solid"');
+    const confirms = Object.entries(sources).flatMap(([file, src]) =>
+      [...src.matchAll(/<AlertDialogAction\b(?!\s+tone="default")|<ConfirmAction\b|variant="destructive-solid"/g)].map((m) => ({ file, body: src.slice(m.index, src.indexOf(m[0].startsWith("<AlertDialogAction") ? "</AlertDialogAction>" : ">", m.index)) })),
+    );
+    expect(confirms.length).toBeGreaterThanOrEqual(10);
+    const repainted = confirms.filter((c) => /className=\{?["'`](?:[^"'`]*\s)?(bg|from|to|text)-(?!\[)/.test(c.body)).map((c) => `${c.file.replace("/src/", "")}: ${c.body.slice(0, 80)}`);
+    expect(repainted, "a destructive confirm keeps the destructive-solid colours").toEqual([]);
     const deep = channels(token("destructive-deep"));
     for (const s of buttons) {
       const hover = /hover:bg-destructive-deep\/(\d+)/.exec(s);
