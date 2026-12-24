@@ -97,6 +97,7 @@ pub struct ServerView {
     pub in_specters: bool,
     pub hook: bool,
     pub hook_issue: Option<String>,
+    pub hook_linked: bool,
     pub specter_off: bool,
     pub specter_reason: Option<&'static str>,
 }
@@ -698,6 +699,7 @@ impl Hub {
                 in_specters: entry.in_specters,
                 hook: entry.hook,
                 hook_issue: self.hook_issue(&entry),
+                hook_linked: self.hook_linked(&entry),
                 specter_off: gate.is_some_and(|g| !g.server_open(&entry.id, entry.builtin(), entry.in_specters)),
                 specter_reason: gate.and_then(|g| g.server_reason(&entry.id, entry.builtin(), entry.in_specters)),
                 id: entry.id,

@@ -186,6 +186,49 @@ describe("tools", () => {
     }),
   );
 
+  test(
+    "the step reporting confirm is a plain one, the card never shows the raw tool name and says once the server is linked",
+    inLanguages(async () => {
+      servers = fixture("tools_list") as ToolServer[];
+      onCommand("tools_set_hook", (a: { id: string; on: boolean }) => (servers = servers.map((s) => (s.id === a.id ? { ...s, hook: a.on, hookLinked: a.on, hookIssue: null } : s))));
+      const dialog = await openTools();
+      const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Notion") }));
+      expect(card).not.toHaveTextContent("hook_info");
+      expect(within(card).queryByText(L().hook.linked)).not.toBeInTheDocument();
+      await user.click(within(card).getByRole("switch", { name: L().hook.label }));
+      const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", { name: L().hook.confirm.action });
+      expect(confirm.className).not.toMatch(/bg-destructive/);
+      await user.click(confirm);
+      expect(await within(card).findByText(L().hook.linked)).toBeInTheDocument();
+      dialog.view.unmount();
+    }),
+  );
+
+  test("editing a service takes a pasted configuration, so a renewed header needs no retyping", async () => {
+    servers = (fixture("tools_list") as ToolServer[]).map((s) => (s.id === "e".repeat(32) ? { ...s, name: "Engram World", transport: { type: "http", url: "http://127.0.0.1:7740/mcp" }, headerKeys: ["Authorization"], state: "error" } : s));
+    const dialog = await openTools();
+    const card = cardOf(within(dialog).getByRole("switch", { name: L().toggleServer("Engram World") }));
+    await user.click(within(card).getByRole("button", { name: new RegExp(t.common.edit) }));
+    await user.click(within(dialog).getByRole("radio", { name: L().modeJson }));
+    expect(within(dialog).getByText(L().jsonEditFooter)).toBeInTheDocument();
+    const box = within(dialog).getByRole("textbox", { name: L().jsonLabel });
+    await user.click(box);
+    await user.paste(JSON.stringify({ mcpServers: { a: { command: "npx" }, b: { command: "npx" } } }));
+    await user.click(within(dialog).getByRole("button", { name: L().parse }));
+    expect(await within(dialog).findByText(L().jsonEditOne)).toBeInTheDocument();
+    await user.clear(box);
+    await user.paste(JSON.stringify({ mcpServers: { "Engram World": { command: "npx" } } }));
+    await user.click(within(dialog).getByRole("button", { name: L().parse }));
+    expect(await within(dialog).findByText(L().jsonEditKind)).toBeInTheDocument();
+    await user.clear(box);
+    await user.paste(JSON.stringify({ mcpServers: { "Engram World": { url: "http://127.0.0.1:7740/mcp", headers: { Authorization: "Bearer yeni-gizli" } } } }));
+    await user.click(within(dialog).getByRole("button", { name: L().parse }));
+    await user.click(await within(dialog).findByRole("button", { name: new RegExp(`^${t.common.save}$`) }));
+    await waitFor(() =>
+      expect(commandCalls("tools_save")[0]?.args).toMatchObject({ input: { id: "e".repeat(32), name: "Engram World", transport: { type: "http", url: "http://127.0.0.1:7740/mcp" }, headers: [{ key: "Authorization", value: "Bearer yeni-gizli" }] } }),
+    );
+  });
+
   test("a failed tool list says why", async () => {
     onCommands({
       tools_list: () => {

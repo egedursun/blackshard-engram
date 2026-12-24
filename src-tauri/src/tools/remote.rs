@@ -156,7 +156,7 @@ async fn protocol_of(client: &RunningService<RoleClient, ()>, tools: &[Tool]) ->
     if !tools.iter().any(|t| t.name == super::hook::INFO) {
         return Ok(None);
     }
-    let params: CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": super::hook::INFO, "arguments": {} })).map_err(|_| ())?;
+    let params: CallToolRequestParams = serde_json::from_value(serde_json::json!({ "name": super::hook::INFO, "arguments": { "protocol": super::hook::PROTOCOL } })).map_err(|_| ())?;
     let answer = tokio::time::timeout(HTTP_START, client.peer().call_tool(params)).await.map_err(|_| ())?.map_err(|_| ())?;
     if answer.is_error == Some(true) {
         return Err(());
@@ -464,10 +464,13 @@ fn http_config(url: &str, secrets: &Secrets) -> Result<StreamableHttpClientTrans
     Ok(config)
 }
 
-fn http_failure(url: &str, error: &str) -> Failure {
+fn http_failure(url: &str, error: &str, headers: bool) -> Failure {
     let lower = error.to_lowercase();
-    if lower.contains("auth required") || lower.contains("authorization required") || lower.contains("401") || lower.contains("insufficient scope") {
+    if lower.contains("auth required") || lower.contains("authorization required") || lower.contains("insufficient scope") {
         return Failure::NeedsAuth;
+    }
+    if lower.contains("401") {
+        return if headers { Failure::Failed(crate::t!("core.remote.header_refused")) } else { Failure::NeedsAuth };
     }
     if url.trim_end_matches('/').ends_with("/sse") {
         return Failure::Failed(crate::t!("core.remote.legacy_sse"));
@@ -484,7 +487,7 @@ fn http_failure(url: &str, error: &str) -> Failure {
     Failure::Failed(crate::t!("core.remote.connect_failed", error = error.chars().take(300).collect::<String>()))
 }
 
-async fn finish_http<T>(transport: T, url: &str, resumes: bool, auth: Option<SharedAuth>) -> Result<Remote, Failure>
+async fn finish_http<T>(transport: T, url: &str, resumes: bool, auth: Option<SharedAuth>, headers: bool) -> Result<Remote, Failure>
 where
     T: rmcp::transport::Transport<RoleClient> + Send + 'static,
 {
@@ -496,7 +499,7 @@ where
     .await;
     match started {
         Ok(Ok((client, tools))) => Ok(Remote { client, closed: Default::default(), auth, tools, protocol: Default::default(), pid: None, resumes }),
-        Ok(Err(e)) => Err(http_failure(url, &e)),
+        Ok(Err(e)) => Err(http_failure(url, &e, headers)),
         Err(_) => Err(Failure::Failed(crate::t!("core.remote.handshake_timeout"))),
     }
 }
@@ -554,9 +557,9 @@ async fn connect_as(entry: &ServerEntry, secrets: &Secrets, data: Option<Arc<Use
                         None => return Err(Failure::NeedsAuth),
                     },
                 };
-                return finish_http(http_transport(client.clone(), config), url, resumes, Some(client)).await;
+                return finish_http(http_transport(client.clone(), config), url, resumes, Some(client), false).await;
             }
-            finish_http(http_transport(reqwest13::Client::new(), config), url, resumes, None).await
+            finish_http(http_transport(reqwest13::Client::new(), config), url, resumes, None, !secrets.headers.is_empty()).await
         }
     }
 }
@@ -657,6 +660,20 @@ mod env_tests {
         for key in ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN", "BLACKSHARD_COLLECTIVE_URL", "SSH_AUTH_SOCK"] {
             assert!(!super::kept_env(key), "{key}");
         }
+    }
+}
+
+#[cfg(test)]
+mod failure_tests {
+    use super::{http_failure, Failure};
+
+    #[test]
+    fn a_plain_401_on_a_server_with_headers_says_the_header_was_refused_and_a_challenge_still_asks_to_sign_in() {
+        let refused = http_failure("http://127.0.0.1:7740/mcp", "unexpected server response: HTTP 401 Unauthorized: {}", true);
+        assert!(matches!(refused, Failure::Failed(ref text) if *text == crate::t!("core.remote.header_refused")), "{refused:?}");
+        assert!(matches!(http_failure("http://127.0.0.1:7740/mcp", "unexpected server response: HTTP 401 Unauthorized", false), Failure::NeedsAuth), "without headers a 401 still means signing in");
+        assert!(matches!(http_failure("https://mcp.example.com/mcp", "Auth required", true), Failure::NeedsAuth), "a Bearer challenge is OAuth even with headers");
+        assert!(matches!(http_failure("https://mcp.example.com/mcp", "Insufficient scope", false), Failure::NeedsAuth));
     }
 }
 

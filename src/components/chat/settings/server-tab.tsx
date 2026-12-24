@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, Check, Contact, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, X } from "lucide-react";
+import { AlertTriangle, Archive, Check, Contact, Copy, Gauge, KeyRound, Loader2, Pencil, Timer, Trash2, UserRound, UserX, X } from "lucide-react";
 
 import { t } from "@/i18n";
 import { api, toBackendError, type PersonRecord, type ServeKey, type ServeKeyLimits, type ServeMcpMode, type ServeStatus, type WorkLimits } from "@/lib/api";
@@ -25,7 +25,7 @@ import { Delayed, PanelSkeleton } from "@/components/ui/skeleton";
 import { LoadNotice } from "@/components/ui/load-error";
 import { Segmented } from "@/components/ui/segmented";
 import { LoadError } from "@/components/ui/load-error";
-import { PersonCombobox, usePerson } from "@/components/people/person-combobox";
+import { PersonCombobox, usePersonLookup } from "@/components/people/person-combobox";
 
 const DEFAULT_PORT = 7731;
 const DAY = 86_400_000;
@@ -254,11 +254,13 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
   const L = t.chat.settings.server;
   const forget = useAction();
   const keeping = useAction();
-  const owner = usePerson(item.personId);
+  const { person: owner, missing } = usePersonLookup(item.personId);
   const [editing, setEditing] = useState(false);
   const [validity, setValidity] = useState<Validity | "keep">("keep");
   const [rate, setRate] = useState("");
   const [person, setPerson] = useState<PersonRecord | null>(null);
+  const [chosen, setChosen] = useState(false);
+  const [keep, setKeep] = useState(item.keep);
   const [saving, setSaving] = useState(false);
   const expired = item.expiresAt !== null && item.expiresAt <= Date.now();
 
@@ -266,7 +268,14 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
     setValidity(expired ? DEFAULT_VALIDITY : "keep");
     setRate(item.rateLimit === null ? "" : String(item.rateLimit));
     setPerson(owner);
+    setChosen(false);
+    setKeep(item.keep);
     setEditing(true);
+  }
+
+  function choose(next: PersonRecord | null) {
+    setPerson(next);
+    setChosen(true);
   }
 
   async function save(e: FormEvent) {
@@ -275,7 +284,10 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
     if (rateLimit === undefined || saving) return;
     setSaving(true);
     try {
-      await onSave({ rateLimit, expiresAt: expiresAt(validity, item.expiresAt) }, person ? person.id : owner ? null : item.personId);
+      await onSave({ rateLimit, expiresAt: expiresAt(validity, item.expiresAt) }, chosen ? (person?.id ?? null) : item.personId);
+      if (keep !== item.keep) {
+        if (!(await keeping.run(() => onKeep(keep)))) return;
+      }
       setEditing(false);
     } catch {
       return;
@@ -301,6 +313,16 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
             {owner && (
               <Badge tone="muted" icon={<Contact className="size-3" />} title={L.keyPersonHint}>
                 {L.keyPersonBadge(owner.name)}
+              </Badge>
+            )}
+            {missing && (
+              <Badge tone="warning" icon={<UserX className="size-3" />} title={L.keyPersonMissingHint}>
+                {L.keyPersonMissing}
+              </Badge>
+            )}
+            {item.keep && (
+              <Badge tone="brand" icon={<Archive className="size-3" />} title={L.keepConversationsHint}>
+                {L.keepBadge}
               </Badge>
             )}
             {item.speaker && (
@@ -329,17 +351,17 @@ function KeyRow({ item, onRevoke, onSave, onForgetSpeaker, onKeep }: { item: Ser
           </div>
         )}
       </div>
-      <div className="mt-2.5 border-t border-border/50 pt-2.5 pl-7 max-md:pl-0">
-        <Toggle checked={item.keep} onChange={(keep) => void keeping.run(() => onKeep(keep))} disabled={keeping.busy} label={L.keepConversations} description={L.keepConversationsHint} />
-        <InlineError message={keeping.error} />
-      </div>
       {editing && (
         <form onSubmit={(e) => void save(e)} className="mt-3 space-y-3 rounded-lg bg-background/50 p-3 ring-1 ring-inset ring-border/60">
           <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={!expired} disabled={saving} idPrefix={`key-${item.id}`} />
           <div className="space-y-1">
             <span className="block text-[12px] font-medium text-foreground/85">{L.keyPerson}</span>
-            <PersonCombobox value={person} onChange={setPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} disabled={saving} className="w-full" />
-            <p className="text-[12px] leading-5 text-muted-foreground">{L.keyPersonHint}</p>
+            <PersonCombobox value={person} onChange={choose} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} noneIcon={<UserX />} disabled={saving} className="w-full" />
+            <p className="text-[12px] leading-5 text-muted-foreground">{missing && !chosen ? L.keyPersonMissingHint : L.keyPersonHint}</p>
+          </div>
+          <div className="border-t border-border/50 pt-2.5">
+            <Toggle checked={keep} onChange={setKeep} disabled={saving} label={L.keepConversations} description={L.keepConversationsHint} />
+            <InlineError message={keeping.error} />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setEditing(false)} disabled={saving}>
@@ -489,12 +511,18 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
     setError(null);
     try {
       const created = await serve.createKey(name, { rateLimit, expiresAt: expiresAt(validity, null) });
-      if (newPerson) await serve.setPerson(created.key.id, newPerson.id);
       setSecret(created.secret);
       setName("");
       setRate("");
       setValidity(DEFAULT_VALIDITY);
       setNewPerson(null);
+      if (newPerson) {
+        try {
+          await serve.setPerson(created.key.id, newPerson.id);
+        } catch (err) {
+          setError(L.keyMadePersonFailed(toBackendError(err).message));
+        }
+      }
     } catch (err) {
       setError(toBackendError(err).message);
     } finally {
@@ -644,7 +672,7 @@ export function ServerTab({ serve, onChooseModel }: { serve: ServeState; onChoos
             <LimitFields validity={validity} onValidity={setValidity} rate={rate} onRate={setRate} keep={false} disabled={creating} idPrefix="serve-new" />
             <div className="space-y-1">
               <span className="block text-[12px] font-medium text-foreground/85">{L.keyPerson}</span>
-              <PersonCombobox value={newPerson} onChange={setNewPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} disabled={creating} className="w-full" />
+              <PersonCombobox value={newPerson} onChange={setNewPerson} label={L.keyPerson} placeholder={L.keyPersonNone} noneLabel={L.keyPersonNone} noneIcon={<UserX />} disabled={creating} className="w-full" />
               <p className="text-[12px] leading-5 text-muted-foreground">{L.keyPersonHint}</p>
             </div>
             <div className="flex justify-end">
