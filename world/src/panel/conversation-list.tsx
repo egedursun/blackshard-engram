@@ -28,12 +28,22 @@ function groupOf(ms: number, now: number): Key {
   return "olderGroup";
 }
 
-const Row = memo(function Row({ c: conv, active, busy, queued }: { c: ConversationView; active: boolean; busy: boolean; queued: boolean }) {
+export function previewLine(conv: ConversationView, tr: (k: Key, v?: Record<string, string | number>) => string): string {
+  const p = conv.preview;
+  if (!p) return tr("previewNone");
+  if (p.role !== "person" && p.status === "silent") return tr("silent");
+  if (p.role !== "person" && p.status === "streaming" && !p.text) return tr("previewWriting");
+  if (p.role !== "person" && p.status === "error" && !p.text) return tr("previewFailed");
+  const files = p.files === 1 ? tr("previewFile") : p.files > 1 ? tr("previewFiles", { n: p.files }) : "";
+  const body = p.text || files;
+  return p.role === "person" ? tr("previewYou", { text: body }) : body;
+}
+
+const Row = memo(function Row({ c: conv, active, busy, queued, waiting }: { c: ConversationView; active: boolean; busy: boolean; queued: boolean; waiting: boolean }) {
   const c = useController();
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const id = conv.conversation_id;
-  const unread = usePanel((p) => p.ui.unread.includes(id));
   const menu = useMemo(
     () => [
       { icon: Pencil, label: tr("rename"), onSelect: () => c.startRename(id) },
@@ -53,7 +63,11 @@ const Row = memo(function Row({ c: conv, active, busy, queued }: { c: Conversati
       time={relative(lang, conv.updated_at, c.now())}
       timeIso={new Date(conv.updated_at).toISOString()}
       badge={queued ? tr("queued") : undefined}
-      unread={unread ? tr("unread") : undefined}
+      preview={previewLine(conv, tr)}
+      unread={conv.unread && !active}
+      unreadLabel={tr("unreadHint")}
+      waiting={waiting}
+      waitingLabel={tr("waitingHere")}
       onSelect={() => void c.select(id)}
       menuLabel={tr("options")}
       menu={menu}
@@ -122,6 +136,9 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
   }, [selected]);
 
   const queued = useMemo(() => new Set(chat.queued.map((m) => m.conversation_id)), [chat.queued]);
+  const approvals = usePanel((p) => p.state.approvals);
+  const unread = usePanel((p) => p.state.unread);
+  const waiting = useMemo(() => new Set(approvals.map((a) => a.conversation_id).filter((x): x is number => x != null)), [approvals]);
   const groups = useMemo(() => {
     const now = c.now();
     const out: [Key, ConversationView[]][] = [];
@@ -146,6 +163,11 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
           {tr("conversations")}
           {total > 0 && <span className="ml-1.5 text-[12px] font-normal text-muted-foreground tabular-nums">{total}</span>}
         </h2>
+        {unread > 0 && (
+          <span data-unread-count className="shrink-0 rounded-full bg-brand-pink/15 px-2 py-0.5 text-[11px] font-medium text-brand-pink ring-1 ring-inset ring-brand-pink/30 tabular-nums">
+            {unread === 1 ? tr("unreadOne") : tr("unreadMany", { n: unread })}
+          </span>
+        )}
         <NewChatButton
           label={tr("newChat")}
           keys={keysOf("newChat")}
@@ -183,7 +205,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
             {groups.map(([label, items]) => (
               <SessionGroup key={label} label={tr(label)}>
                 {items.map((conv) => (
-                  <Row key={conv.conversation_id} c={conv} active={conv.conversation_id === selected} busy={chat.answering?.conversation_id === conv.conversation_id} queued={queued.has(conv.conversation_id)} />
+                  <Row key={conv.conversation_id} c={conv} active={conv.conversation_id === selected} busy={chat.answering?.conversation_id === conv.conversation_id} queued={queued.has(conv.conversation_id)} waiting={waiting.has(conv.conversation_id)} />
                 ))}
               </SessionGroup>
             ))}

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, type ReactNode } from "react";
-import { Loader2, Sparkles, SquarePen } from "lucide-react";
+import { Hand, Loader2, Sparkles, SquarePen } from "lucide-react";
 
 import { cn } from "../utils";
 import { RowMenu, type RowMenuItem } from "../row-menu";
@@ -17,7 +17,11 @@ export const SessionItem = memo(function SessionItem({
   time,
   timeIso,
   badge,
-  unread,
+  preview,
+  unread = false,
+  unreadLabel = "",
+  waiting = false,
+  waitingLabel = "",
   onSelect,
   menuLabel,
   menu,
@@ -32,7 +36,11 @@ export const SessionItem = memo(function SessionItem({
   time: string;
   timeIso: string;
   badge?: string;
-  unread?: string;
+  preview?: string;
+  unread?: boolean;
+  unreadLabel?: string;
+  waiting?: boolean;
+  waitingLabel?: string;
   onSelect: () => void;
   menuLabel: string;
   menu: RowMenuItem[];
@@ -41,17 +49,36 @@ export const SessionItem = memo(function SessionItem({
     <li data-conversation={id} className={cn("group relative rounded-xl transition-colors [contain-intrinsic-size:auto_64px] [content-visibility:auto]", active ? "bg-accent" : "hover:bg-accent/50")}>
       <button type="button" onClick={onSelect} className="block w-full cursor-pointer rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-current={active ? "true" : undefined}>
         <span className="flex items-center gap-1.5 pr-7">
+          {unread && (
+            <span
+              data-unread
+              role="img"
+              aria-label={unreadLabel}
+              title={unreadLabel}
+              className="size-2 shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,color-mix(in_oklab,white_70%,var(--brand-pink))_0%,var(--brand-pink)_55%,color-mix(in_oklab,black_35%,var(--brand-pink))_100%)] shadow-[0_0_6px_color-mix(in_oklab,var(--brand-pink)_70%,transparent)]"
+            />
+          )}
           {selfStarted && (
             <Sparkles className="size-3 shrink-0 text-brand-lavender" role="img" aria-label={selfLabel}>
               <title>{selfLabel}</title>
             </Sparkles>
           )}
-          {busy && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-label={busyLabel} />}
-          <span data-title className={cn("truncate text-[13.5px] font-medium", unread ? "text-foreground" : "text-foreground/90")}>
+          {waiting ? (
+            <Hand data-waiting className="size-3 shrink-0 text-brand-lavender" role="img" aria-label={waitingLabel}>
+              <title>{waitingLabel}</title>
+            </Hand>
+          ) : (
+            busy && <Loader2 className="size-3 shrink-0 animate-spin text-brand-cyan" aria-label={busyLabel} />
+          )}
+          <span data-title className={cn("line-clamp-2 text-[13.5px] leading-5 [overflow-wrap:anywhere]", unread ? "font-semibold text-foreground" : "font-medium text-foreground/90")}>
             {title}
           </span>
-          {unread && <span data-unread role="img" aria-label={unread} className="size-2 shrink-0 rounded-full bg-brand-cyan shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand-cyan)_18%,transparent)]" />}
         </span>
+        {preview && (
+          <span data-preview className="mt-0.5 line-clamp-2 block text-[12px] leading-[18px] [overflow-wrap:anywhere] text-muted-foreground" title={preview}>
+            {preview}
+          </span>
+        )}
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground/80 tabular-nums">
           <time dateTime={timeIso}>{time}</time>
           {selfStarted && title !== selfLabel && (

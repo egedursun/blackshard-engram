@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { Check, ChevronDown, Lock, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Settings2, SquarePen, Trash2, UserRound, X } from "lucide-react";
 
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { IconButton, JumpToLatest, OlderButton } from "../ui/chat/controls";
 import { MediaProvider } from "../ui/chat/media";
+import { ArtifactSourceProvider, type ArtifactSource } from "../ui/chat/artifact";
+import { artifactUrl } from "./client";
 import { Suggestions } from "../ui/chat/suggestions";
 import { Input } from "../ui/input";
 import { useStickToBottom } from "../ui/chat/use-stick-to-bottom";
@@ -15,12 +17,12 @@ import { useUi } from "../ui/i18n";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { cn } from "../ui/utils";
-import { humanTool } from "../presence/human";
 import { Composer } from "./composer";
 import type { Row } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
 import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
+import { Approvals } from "./approvals";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
 
@@ -96,7 +98,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const keyPerson = usePanel((p) => p.ui.keyPerson);
   const editingSpeaker = usePanel((p) => p.ui.editingSpeaker && !p.ui.keyPerson);
   const S = useUi().speaker;
-  const unread = usePanel((p) => p.ui.unread.length > 0);
+  const unread = usePanel((p) => p.state.unread);
   const engram = useEngram();
   const engramName = usePanel(nameOf) || "Engram";
   const shown = title || tr("fresh");
@@ -114,10 +116,16 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-3">
       {!docked && (
-        <IconButton label={listOpen ? tr("hideList") : unread ? `${tr("showList")} · ${tr("unread")}` : tr("showList")} onClick={onToggleList} active={listOpen} className="relative size-8">
-          {listOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
-          {unread && !listOpen && <span data-list-unread aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full bg-brand-cyan ring-2 ring-background" />}
-        </IconButton>
+        <span className="relative">
+          <IconButton label={`${listOpen ? tr("hideList") : tr("showList")}${unread > 0 ? ` · ${unread === 1 ? tr("unreadOne") : tr("unreadMany", { n: unread })}` : ""}`} onClick={onToggleList} active={listOpen} className="size-8">
+            {listOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+          </IconButton>
+          {unread > 0 && (
+            <span data-unread-badge aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-pink px-1 text-[10px] leading-none font-semibold text-white shadow-[0_0_8px_color-mix(in_oklab,var(--brand-pink)_60%,transparent)] tabular-nums">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </span>
       )}
       {editingSpeaker ? (
         <SpeakerField speaker={speaker} onSave={c.setSpeaker} onDone={() => c.editSpeaker(false)} compact autoFocus className="min-w-0 flex-1" />
@@ -202,6 +210,7 @@ function DaySeparator({ at }: { at: number }) {
 function Messages() {
   const c = useController();
   const tr = useTr();
+  const source = useMemo<ArtifactSource>(() => ({ latest: (id, format) => c.api.artifact(id, format), exportUrl: (id, format) => artifactUrl(id, format, true) }), [c]);
   const rows = usePanel((p) => p.messageRows());
   const ids = usePanel((p) => p.messageIds());
   const selected = usePanel((p) => p.state.selected);
@@ -257,43 +266,17 @@ function Messages() {
           ) : selected === null && ids.length === 0 ? (
             <Fresh />
           ) : (
-            <MediaProvider>
-              <ol>
-                {rows.map((row: Row) => (row.kind === "day" ? <DaySeparator key={`d${row.key}`} at={row.at} /> : <MessageRow key={row.id} id={row.id} head={row.head} tail={row.tail} />))}
-              </ol>
-            </MediaProvider>
+            <ArtifactSourceProvider value={source}>
+              <MediaProvider>
+                <ol>
+                  {rows.map((row: Row) => (row.kind === "day" ? <DaySeparator key={`d${row.key}`} at={row.at} /> : <MessageRow key={row.id} id={row.id} head={row.head} tail={row.tail} />))}
+                </ol>
+              </MediaProvider>
+            </ArtifactSourceProvider>
           )}
         </div>
       </div>
       {!scroll.atBottom && ids.length > 0 && <JumpToLatest label={jumpLabel} unread={unread > 0} onClick={scroll.scrollToBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2" />}
-    </div>
-  );
-}
-
-function Approvals() {
-  const tr = useTr();
-  const lang = usePanel((p) => p.ui.lang);
-  const approvals = usePanel((p) => p.state.approvals);
-  if (!approvals.length) return null;
-  return (
-    <div role="alert" data-approval className="animate-result-in overflow-hidden rounded-xl bg-brand-violet/[0.07] ring-1 ring-inset ring-brand-violet/35 motion-reduce:animate-none">
-      <div className="flex items-start gap-3 px-3.5 py-3">
-        <span className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-brand-violet/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/30">
-          <Lock className="size-4" aria-hidden="true" />
-          <span className="absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-brand-violet motion-reduce:animate-none" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] leading-5 font-semibold text-foreground">{tr("approval")}</p>
-          <p className="mt-1 flex flex-wrap gap-1.5">
-            {approvals.map((a) => (
-              <span key={`${a.job_id}/${a.call_id ?? a.tool}`} data-approval-tool className="inline-flex items-center gap-1.5 rounded-md bg-background/60 px-2 py-0.5 text-[12px] text-foreground/90 ring-1 ring-inset ring-border/60">
-                {humanTool(a.tool, lang)}
-              </span>
-            ))}
-          </p>
-          <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">{tr("approvalHint")}</p>
-        </div>
-      </div>
     </div>
   );
 }

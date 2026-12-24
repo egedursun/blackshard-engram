@@ -91,21 +91,21 @@ describe("media in agent messages, ported from BlackShard's chat", () => {
   });
 
   it("counts sheets in rows and columns and humanises song titles", () => {
-    render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar,Sahibi\nCam,4200,Mert\nHarç,1850,Sen", language: null }} />);
+    render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar,Sahibi\nCam,4200,Mert\nHarç,1850,Sen", language: null, id: null, version: null, op: null, at: null }} />);
     expect(screen.getByRole("button", { name: /Bütçe/ }).textContent).toContain("Sheet · 2 rows · 3 columns");
     expect(humanTitle("lighthouse-at-dusk.mp3")).toBe("Lighthouse at dusk");
     expect(humanTitle("Deniz Feneri.mp3")).toBe("Deniz Feneri");
   });
 
   it("reads artifacts from artifact_create and previews documents, sheets, web pages and vector images safely", () => {
-    expect(artifactOf('{"title":"Not","kind":"document","content":"# Başlık"}')).toEqual({ title: "Not", kind: "document", content: "# Başlık", language: null });
+    expect(artifactOf('{"title":"Not","kind":"document","content":"# Başlık"}')).toEqual({ id: null, title: "Not", kind: "document", content: "# Başlık", language: null, version: null, op: "create", at: null });
     expect(artifactOf("{bozuk")).toBeNull();
     expect(rowsOf('a,b\n"x, y",2')).toEqual([["a", "b"], ["x, y", "2"]]);
-    const { rerender } = render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar\nCam,4200", language: null }} />);
+    const { rerender } = render(<ArtifactCard artifact={{ title: "Bütçe", kind: "sheet", content: "Kalem,Tutar\nCam,4200", language: null, id: null, version: null, op: null, at: null }} />);
     fireEvent.click(screen.getByRole("button", { name: /Bütçe/ }));
     expect(screen.getByRole("dialog").querySelector("tbody td")!.textContent).toBe("Cam");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    rerender(<ArtifactCard artifact={{ title: "Sayfa", kind: "html", content: "<script>alert(1)</script><h1>x</h1>", language: null }} />);
+    rerender(<ArtifactCard artifact={{ title: "Sayfa", kind: "html", content: "<script>alert(1)</script><h1>x</h1>", language: null, id: null, version: null, op: null, at: null }} />);
     fireEvent.click(screen.getByRole("button", { name: /Sayfa/ }));
     expect(document.querySelector("[data-html-preview]")!.getAttribute("sandbox")).toBe("");
   });

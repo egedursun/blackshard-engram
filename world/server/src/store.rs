@@ -2,7 +2,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::body::Settings;
 use crate::db::{now_ms, pack, read_text, stored_text, unpack};
-use crate::protocol::{Body, ConversationView, JobKind, MessageStatus, MessageView, Role, WalkMode};
+use crate::protocol::{Body, ConversationView, JobKind, MessageStatus, MessageView, PreviewView, Role, UsageView, WalkMode};
 use crate::rules::Rules;
 
 pub type Sql<T> = Result<T, rusqlite::Error>;
@@ -584,17 +584,101 @@ pub fn conversation_of(r: &Row) -> Sql<(i64, ConversationView)> {
             self_started: r.get::<_, i64>(3)? == 1,
             created_at: r.get(4)?,
             updated_at: r.get(5)?,
+            preview: None,
+            unread: false,
         },
     ))
 }
 
-pub fn conversation(conn: &Connection, id: i64) -> Sql<Option<(i64, ConversationView)>> {
-    conn.query_row(
-        &format!("SELECT {CONVERSATION_COLUMNS} FROM conversations WHERE id = ?1 AND deleted_at IS NULL"),
+pub fn job_conversation(conn: &Connection, job: &JobRow) -> Sql<Option<i64>> {
+    let mut current = Some(job.clone());
+    for _ in 0..4 {
+        let Some(row) = current else { return Ok(None) };
+        if let Some(id) = row.conversation_id {
+            return Ok(Some(id));
+        }
+        let found: Option<i64> = conn
+            .query_row("SELECT conversation_id FROM messages WHERE job_id = ?1 ORDER BY seq DESC LIMIT 1", [&row.id], |r| r.get(0))
+            .optional()?;
+        if found.is_some() {
+            return Ok(found);
+        }
+        current = match row.parent_job.as_deref() {
+            Some(parent) => self::job(conn, parent)?,
+            None => None,
+        };
+    }
+    Ok(None)
+}
+
+pub const PREVIEW_CHARS: usize = 200;
+
+pub fn preview_text(text: &str) -> String {
+    let plain: String = text
+        .replace(['*', '`', '#', '>', '|'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    plain.chars().take(PREVIEW_CHARS).collect()
+}
+
+pub fn decorate(conn: &Connection, view: &mut ConversationView) -> Sql<()> {
+    let id = view.conversation_id;
+    view.preview = conn
+        .query_row(
+            "SELECT role, text, status, (SELECT count(*) FROM attachments a WHERE a.message_id = m.id) + (SELECT count(*) FROM files f WHERE f.message_id = m.id) FROM messages m WHERE conversation_id = ?1 AND NOT (status = 'streaming' AND text = '') ORDER BY seq DESC LIMIT 1",
+            [id],
+            |r| {
+                let role: String = r.get(0)?;
+                let status: String = r.get(2)?;
+                Ok(PreviewView {
+                    role: role_of(&role),
+                    text: preview_text(&read_text(r, 1)?),
+                    status: status_of(&status),
+                    files: r.get(3)?,
+                })
+            },
+        )
+        .optional()?;
+    view.unread = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.conversation_id = ?1 AND m.role != 'person' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
         [id],
-        conversation_of,
+        |r| r.get(0),
+    )?;
+    Ok(())
+}
+
+pub fn mark_read(conn: &Connection, id: i64) -> Sql<bool> {
+    let changed = conn.execute(
+        "UPDATE conversations SET read_seq = coalesce((SELECT max(seq) FROM messages WHERE conversation_id = ?1 AND status NOT IN ('queued', 'streaming')), read_seq) WHERE id = ?1 AND read_seq < coalesce((SELECT max(seq) FROM messages WHERE conversation_id = ?1 AND status NOT IN ('queued', 'streaming')), 0)",
+        [id],
+    )?;
+    Ok(changed > 0)
+}
+
+pub fn unread_count(conn: &Connection, world_id: i64) -> Sql<i64> {
+    conn.query_row(
+        "SELECT count(*) FROM conversations c WHERE c.world_id = ?1 AND c.deleted_at IS NULL AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role != 'person' AND m.seq > c.read_seq AND m.status IN ('done', 'silent', 'partial', 'error'))",
+        [world_id],
+        |r| r.get(0),
     )
-    .optional()
+}
+
+pub fn conversation(conn: &Connection, id: i64) -> Sql<Option<(i64, ConversationView)>> {
+    let found = conn
+        .query_row(
+            &format!("SELECT {CONVERSATION_COLUMNS} FROM conversations WHERE id = ?1 AND deleted_at IS NULL"),
+            [id],
+            conversation_of,
+        )
+        .optional()?;
+    match found {
+        Some((world, mut view)) => {
+            decorate(conn, &mut view)?;
+            Ok(Some((world, view)))
+        }
+        None => Ok(None),
+    }
 }
 
 pub fn move_conversation(conn: &Connection, id: i64, world_id: i64) -> Sql<()> {
@@ -641,8 +725,8 @@ pub fn role_of(text: &str) -> Role {
 
 pub fn finish_message(conn: &Connection, id: i64, text: &str, status: MessageStatus, usage: Option<&str>) -> Sql<()> {
     conn.execute(
-        "UPDATE messages SET text = ?2, status = ?3, usage = ?4 WHERE id = ?1",
-        params![id, stored_text(text), status.as_str(), usage],
+        "UPDATE messages SET text = ?2, status = ?3, usage = ?4, ended_at = ?5 WHERE id = ?1",
+        params![id, stored_text(text), status.as_str(), usage, now_ms()],
     )?;
     crate::messages::index(conn, id, text)
 }
@@ -658,12 +742,25 @@ pub fn status_of(text: &str) -> MessageStatus {
     }
 }
 
-pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id, origin";
+pub const MESSAGE_COLUMNS: &str = "id, conversation_id, role, text, status, created_at, seq, error, job_id, origin, usage, ended_at";
+
+pub fn usage_of(text: Option<&str>) -> Option<UsageView> {
+    let v: serde_json::Value = serde_json::from_str(text?).ok()?;
+    let n = |k: &str| v.get(k).and_then(serde_json::Value::as_i64);
+    let prompt = n("prompt_tokens").unwrap_or(0);
+    let completion = n("completion_tokens").unwrap_or(0);
+    let total = n("total_tokens").unwrap_or(prompt + completion);
+    (total > 0).then_some(UsageView { prompt, completion, total })
+}
 
 pub fn message_of(r: &Row) -> Sql<MessageView> {
     let role: String = r.get(2)?;
     let status: String = r.get(4)?;
     let error: Option<String> = r.get(7)?;
+    let usage: Option<String> = r.get(10)?;
+    let ended: Option<i64> = r.get(11)?;
+    let created: i64 = r.get(5)?;
+    let agent = role == "agent";
     Ok(MessageView {
         message_id: r.get(0)?,
         conversation_id: r.get(1)?,
@@ -677,6 +774,8 @@ pub fn message_of(r: &Row) -> Sql<MessageView> {
         error: error.as_deref().and_then(crate::messages::error_of),
         job_id: r.get(8)?,
         origin: r.get(9)?,
+        usage: if agent { usage_of(usage.as_deref()) } else { None },
+        took_ms: ended.filter(|_| agent).map(|e| (e - created).max(0)),
     })
 }
 

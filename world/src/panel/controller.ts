@@ -5,8 +5,8 @@ import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
 import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Keys } from "./desktop";
-import { apply, fileProblem, fresh, limitsKnown, upsertMessage, type State } from "./store";
-import { detect, t, type Lang } from "./strings";
+import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
+import { detect, t, type Key, type Lang } from "./strings";
 
 export const SEARCH_DEBOUNCE_MS = 250;
 export const OFFLINE_RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
@@ -34,7 +34,9 @@ export type Deps = {
   frame?: Frame;
 };
 
-export type Pending = { key: number; name: string; size: number; view: AttachmentView | null; preview: string | null };
+export type Pending = { key: number; name: string; size: number; mime: string; view: AttachmentView | null; preview: string | null; error: Text | null };
+
+export type Draft = { text: string; pending: Pending[] };
 
 export type ToastInput = { tone?: ToastTone; title: string; body?: string; action?: ToastItem["action"]; ttl?: number };
 
@@ -62,7 +64,6 @@ export type Ui = {
   speaker: string | null;
   keyPerson: boolean;
   editingSpeaker: boolean;
-  unread: number[];
 };
 
 export function paired(list: MessageView[]): MessageView[] {
@@ -153,6 +154,7 @@ export class PanelController {
   private sendingTimer: ReturnType<typeof setTimeout> | null = null;
   private composer: HTMLTextAreaElement | null = null;
   private snapshots = 0;
+  private drafts = new Map<number | null, Draft>();
 
   constructor(deps: Deps) {
     this.deps = deps;
@@ -183,10 +185,12 @@ export class PanelController {
       speaker: null,
       keyPerson: false,
       editingSpeaker: false,
-      unread: [],
     };
     this.doc.documentElement.lang = this.ui.lang;
-    this.doc.addEventListener("visibilitychange", () => this.say({ type: "visibility", visible: !this.doc.hidden }));
+    this.doc.addEventListener("visibilitychange", () => {
+      this.say({ type: "visibility", visible: !this.doc.hidden });
+      if (!this.doc.hidden && this.state.selected !== null) this.markRead(this.state.selected);
+    });
     this.doc.defaultView?.addEventListener("pagehide", () => this.flushRemovals());
   }
 
@@ -358,7 +362,8 @@ export class PanelController {
     this.removals.clear();
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = null;
-    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false, unread: [] };
+    this.ui = { ...this.ui, activityOpen: false, pending: [], draft: "", renaming: null, listReady: false, listError: null, searching: false, loadingMessages: false, toasts: [], sending: false, speaker: null, keyPerson: false, editingSpeaker: false };
+    this.drafts.clear();
   }
 
   private moved(): void {
@@ -373,7 +378,8 @@ export class PanelController {
     this.chosen = false;
     for (const r of this.removals.values()) clearTimeout(r.timer);
     this.removals.clear();
-    this.ui = { ...this.ui, renaming: null, listReady: false, pending: [] };
+    this.ui = { ...this.ui, renaming: null, listReady: false, pending: [], draft: "" };
+    this.drafts.clear();
   }
 
   private async resync(): Promise<void> {
@@ -528,6 +534,7 @@ export class PanelController {
       }
       const fx = apply(this.state, env, this.doc.hidden);
       if (fx.snapshot) this.say({ type: "snapshot" });
+      if (fx.read !== undefined) this.say({ type: "read", conversation_id: fx.read });
       if (fx.moved) this.moved();
       if (fx.resync && (fx.moved || ++this.snapshots > 1)) void this.resync();
       if (fx.notify) {
@@ -543,7 +550,7 @@ export class PanelController {
       const e = env.event;
       if (e.type === "message" && e.role === "agent" && e.status === "done" && e.conversation_id !== this.state.selected && !this.told.has(e.message_id) && this.snapshots > 0) {
         this.told.add(e.message_id);
-        this.markUnread(e.conversation_id, e.text);
+        this.tellWrote(e.conversation_id, e.text);
         changed = true;
       }
       if (e.type === "conversation_gone") this.removals.delete(e.conversation_id);
@@ -585,6 +592,9 @@ export class PanelController {
       const page = await this.deps.api.conversations({ query: s.query || undefined, sort: s.sort, offset });
       s.conversations = more ? [...s.conversations, ...page.conversations.filter((c) => !s.conversations.some((k) => k.conversation_id === c.conversation_id))] : page.conversations;
       s.total = page.total;
+      if (!more) resetUnread(s, page.unread ?? 0, page.conversations);
+      else for (const c of page.conversations) if (!s.seenUnread.has(c.conversation_id)) s.seenUnread.set(c.conversation_id, c.unread);
+      if (s.selected !== null && !this.doc.hidden) this.markRead(s.selected, false);
       s.nextOffset = page.next_offset;
       this.ui = { ...this.ui, listReady: true, listError: null, searching: false };
       if (!more && s.selected === null && !s.query && page.conversations.length && !s.waitingFresh && s.messages.length === 0 && !this.chosen) {
@@ -609,8 +619,7 @@ export class PanelController {
     this.emit();
   }
 
-  private markUnread(conversation: number, text: string): void {
-    if (!this.ui.unread.includes(conversation)) this.ui = { ...this.ui, unread: [...this.ui.unread, conversation] };
+  private tellWrote(conversation: number, text: string): void {
     const own = this.state.conversations.find((x) => x.conversation_id === conversation)?.self_started ?? false;
     const preview = text.replace(/\s+/g, " ").trim();
     this.toast({
@@ -621,10 +630,39 @@ export class PanelController {
     });
   }
 
+  private swapDraft(from: number | null, to: number | null): void {
+    if (from === to) return;
+    const text = this.ui.draft;
+    const pending = this.ui.pending;
+    if (text.trim() || pending.length) this.drafts.set(from, { text, pending });
+    else this.drafts.delete(from);
+    const next = this.drafts.get(to) ?? { text: "", pending: [] };
+    this.drafts.delete(to);
+    this.ui = { ...this.ui, draft: next.text, pending: next.pending };
+  }
+
+  draftOf(id: number | null): Draft {
+    if (id === this.state.selected) return { text: this.ui.draft, pending: this.ui.pending };
+    return this.drafts.get(id) ?? { text: "", pending: [] };
+  }
+
+  private updatePending(owner: number | null, change: (list: Pending[]) => Pending[]): void {
+    if (owner === this.state.selected) {
+      this.patch({ pending: change(this.ui.pending) });
+      return;
+    }
+    const kept = this.drafts.get(owner);
+    if (!kept) return;
+    const pending = change(kept.pending);
+    if (!pending.length && !kept.text.trim()) this.drafts.delete(owner);
+    else this.drafts.set(owner, { ...kept, pending });
+    this.emit();
+  }
+
   async select(id: number | null): Promise<void> {
     const s = this.state;
     this.chosen = true;
-    if (id !== null && this.ui.unread.includes(id)) this.ui = { ...this.ui, unread: this.ui.unread.filter((x) => x !== id) };
+    this.swapDraft(s.selected, id);
     s.selected = id;
     s.messages = [];
     s.olderOffset = null;
@@ -639,11 +677,27 @@ export class PanelController {
       s.messages = list;
       s.olderOffset = page.next_offset;
       this.say({ type: "conversation_open", conversation_id: id });
+      this.markRead(id, false);
       this.patch({ loadingMessages: false });
     } catch (e) {
       this.ui = { ...this.ui, loadingMessages: false };
       this.fail(e);
     }
+  }
+
+  markRead(id: number, announce = true): void {
+    const s = this.state;
+    const at = s.conversations.findIndex((c) => c.conversation_id === id);
+    const unread = at >= 0 ? s.conversations[at].unread : s.seenUnread.get(id) === true;
+    if (!unread) return;
+    this.say({ type: "read", conversation_id: id });
+    if (at >= 0) s.conversations = s.conversations.map((c, i) => (i === at ? { ...c, unread: false } : c));
+    noteUnread(s, id, false);
+    if (announce) this.emit();
+  }
+
+  waitingIn(id: number): number {
+    return this.state.approvals.filter((a) => a.conversation_id === id).length;
   }
 
   async loadOlder(): Promise<void> {
@@ -809,22 +863,24 @@ export class PanelController {
       this.emit();
       return;
     }
-    const problem = fileProblem(this.state, [...this.ui.pending, ...files.map((f) => ({ size: f.size }))]);
+    const kept = this.ui.pending.filter((p) => !p.error);
+    const problem = fileProblem(this.state, [...kept, ...files.map((f) => ({ size: f.size }))]);
     if (problem) {
       this.state.notice = { code: problem.key === "tooMany" ? "too_many_files" : "files_too_large", tr: t("tr", problem.key, { n: problem.n }), en: t("en", problem.key, { n: problem.n }) };
       this.emit();
       return;
     }
-    const added = files.map((f) => ({ key: this.nextKey++, name: f.name, size: f.size, view: null as AttachmentView | null, preview: previewOf(this.doc, f), file: f }));
-    this.patch({ pending: [...this.ui.pending, ...added.map(({ key, name, size, view, preview }) => ({ key, name, size, view, preview }))] });
+    const owner = this.state.selected;
+    const added = files.map((f) => ({ key: this.nextKey++, name: f.name, size: f.size, mime: f.type, view: null as AttachmentView | null, preview: previewOf(this.doc, f), error: null as Text | null, file: f }));
+    this.patch({ pending: [...this.ui.pending, ...added.map(({ file, ...p }) => (void file, p))] });
     for (const p of added) {
       try {
         const view = await this.deps.api.upload(p.file);
-        this.patch({ pending: this.ui.pending.map((x) => (x.key === p.key ? { ...x, view } : x)) });
+        this.updatePending(owner, (list) => list.map((x) => (x.key === p.key ? { ...x, view } : x)));
       } catch (e) {
-        this.state.notice = e instanceof ApiError && e.text ? e.text : { code: "storage", tr: t("tr", "uploadFailed"), en: t("en", "uploadFailed") };
+        const error = e instanceof ApiError && e.text ? e.text : { code: "storage" as const, tr: t("tr", "uploadFailed"), en: t("en", "uploadFailed") };
         revoke(this.doc, p.preview);
-        this.patch({ pending: this.ui.pending.filter((x) => x.key !== p.key) });
+        this.updatePending(owner, (list) => list.map((x) => (x.key === p.key ? { ...x, preview: null, error } : x)));
       }
     }
   }
@@ -835,8 +891,17 @@ export class PanelController {
   }
 
   canSend(): boolean {
-    const uploading = this.ui.pending.some((p) => !p.view);
-    return this.state.socket === "open" && (this.ui.draft.trim().length > 0 || this.ui.pending.length > 0) && !uploading;
+    const uploading = this.ui.pending.some((p) => !p.view && !p.error);
+    const ready = this.ui.pending.some((p) => p.view);
+    return this.state.socket === "open" && (this.ui.draft.trim().length > 0 || ready) && !uploading;
+  }
+
+  sendBlock(): Key | null {
+    if (this.state.phase !== "open") return null;
+    if (this.state.socket !== "open") return this.state.socket === "connecting" ? "blockConnecting" : "blockOffline";
+    if (this.state.world && !this.state.world.open) return "blockClosed";
+    if (this.ui.pending.some((p) => !p.view && !p.error)) return "blockUploading";
+    return null;
   }
 
   send(now: boolean): boolean {
@@ -847,7 +912,7 @@ export class PanelController {
       (this.deps.askPermission ?? systemPermission(this.doc))();
     }
     const s = this.state;
-    const attachments = this.ui.pending.map((p) => p.view!.attachment_id);
+    const attachments = this.ui.pending.filter((p) => p.view).map((p) => p.view!.attachment_id);
     const message: ScreenMessage = {
       type: now && s.chat.answering ? "send_now" : "send",
       text,
@@ -859,7 +924,8 @@ export class PanelController {
     s.notice = null;
     if (this.sendingTimer) clearTimeout(this.sendingTimer);
     this.sendingTimer = setTimeout(() => this.doneSending(), SENDING_MS);
-    this.patch({ draft: "", pending: [], sending: true });
+    const failed = this.ui.pending.filter((p) => p.error);
+    this.patch({ draft: "", pending: failed, sending: true });
     return true;
   }
 

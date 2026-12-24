@@ -160,6 +160,7 @@ impl App {
             };
             let person = store::add_message(&db, conversation, Role::Person, text, MessageStatus::Queued, None).map_err(|_| Code::Storage)?;
             messages::link_attachments(&db, person, attachments).map_err(|_| Code::Storage)?;
+            store::mark_read(&db, conversation).map_err(|_| Code::Storage)?;
             let views = (
                 store::conversation(&db, conversation).ok().flatten().map(|(_, v)| v),
                 store::message(&db, person).ok().flatten(),

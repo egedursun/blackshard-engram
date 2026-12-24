@@ -80,7 +80,7 @@ describe("a message the agent writes on its own", () => {
     const toast = document.querySelector("[data-toast]")!;
     expect(toast.textContent).toContain("Ajan sana kendiliğinden yazdı");
     expect(toast.textContent).toContain("Günaydın!");
-    expect(r.c.ui.unread).toEqual([9]);
+    expect(r.c.state.conversations.find((x) => x.conversation_id === 9)?.unread).toBe(true);
     const row = document.querySelector('[data-conversation="9"]');
     if (row) {
       expect(row.querySelector("[data-unread]")).not.toBeNull();
@@ -89,7 +89,7 @@ describe("a message the agent writes on its own", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sohbeti aç" }));
     await settle();
     expect(r.c.state.selected).toBe(9);
-    expect(r.c.ui.unread).toEqual([]);
+    expect(r.c.state.conversations.find((x) => x.conversation_id === 9)?.unread).toBe(false);
   });
 });
 

@@ -330,6 +330,8 @@ impl App {
             error: None,
             job_id: None,
             origin: None,
+            usage: None,
+            took_ms: None,
         };
         request::messages(
             &earlier,

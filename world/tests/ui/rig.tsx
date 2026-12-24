@@ -7,11 +7,11 @@ import { mountPanel, type Mounted } from "../../src/panel/index";
 import { mounted as mounted_ } from "./setup";
 import type { ConversationView, EngramView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
 
-export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000 };
-export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000 };
+export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000, preview: null, unread: false };
+export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000, preview: null, unread: false };
 
 export function msg(over: Partial<MessageView>): MessageView {
-  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, origin: null, ...over };
+  return { message_id: 1, conversation_id: 1, seq: 1, role: "agent", text: "", status: "done", created_at: Date.now(), attachments: [], files: [], error: null, job_id: null, origin: null, usage: null, took_ms: null, ...over };
 }
 
 export const text = (code: string, tr: string): Text => ({ code: code as Text["code"], tr, en: tr });
@@ -79,7 +79,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     connections: vi.fn(async () => opts.connections ?? [{ connection_id: 7, name: "Ev" }]),
     login: vi.fn(async () => ({ world_id: 1, connection_id: 7 })),
     logout: vi.fn(async () => undefined),
-    conversations: vi.fn(async () => ({ conversations, total: conversations.length, next_offset: null })),
+    conversations: vi.fn(async () => ({ conversations, total: conversations.length, next_offset: null, unread: conversations.filter((x) => x.unread).length })),
     rename: vi.fn(async (id: number, title: string) => ({ ...C1, conversation_id: id, title })),
     remove: vi.fn(async () => undefined),
     messages: vi.fn(async () => ({ messages: opts.messages ?? [], total: (opts.messages ?? []).length, next_offset: null })),
@@ -101,6 +101,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     activity: vi.fn(async () => ({ total: 0, offset: 0, next_offset: null, hidden_idle: 0, records: [] })),
     record: vi.fn(),
     clearActivity: vi.fn(async () => ({ deleted: 0 })),
+    artifact: vi.fn(async () => "güncel içerik"),
   };
   const notified: [string, string][] = [];
   const frames: (() => void)[] = [];

@@ -266,6 +266,12 @@ ALTER TABLE connections ADD COLUMN mcp_seen INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE connections ADD COLUMN hook_protocol INTEGER;
 ";
 
+const SCHEMA_PARITY: &str = "
+ALTER TABLE conversations ADD COLUMN read_seq INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN ended_at INTEGER;
+UPDATE conversations SET read_seq = coalesce((SELECT max(seq) FROM messages WHERE messages.conversation_id = conversations.id), 0);
+";
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: SCHEMA_V1 },
     Migration { version: 2, sql: SCHEMA_CHAT },
@@ -284,6 +290,7 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: SCHEMA_SPEAKER,
     },
     Migration { version: 8, sql: SCHEMA_LINKS },
+    Migration { version: 9, sql: SCHEMA_PARITY },
 ];
 
 #[derive(Debug)]

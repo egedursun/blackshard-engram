@@ -247,7 +247,11 @@ pub fn list(conn: &Connection, world_id: i64, query: Option<&str>, sort: Sort, o
     let rows = stmt.query_map(params![world_id, words, matching, limit as i64, offset as i64], |r| {
         conversation_of(r).map(|(_, v)| v)
     })?;
-    Ok((rows.collect::<Sql<Vec<_>>>()?, total))
+    let mut all = rows.collect::<Sql<Vec<_>>>()?;
+    for view in all.iter_mut() {
+        crate::store::decorate(conn, view)?;
+    }
+    Ok((all, total))
 }
 
 pub fn page(conn: &Connection, conversation_id: i64, offset: usize, limit: usize) -> Sql<(Vec<MessageView>, i64)> {

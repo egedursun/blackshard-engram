@@ -1,9 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { ArrowUp, FileText, ListPlus, Loader2, Paperclip, Square, X, Zap } from "lucide-react";
+import { AlertTriangle, ArrowUp, ListPlus, Loader2, Paperclip, Square, X, Zap } from "lucide-react";
 
 import { cn } from "../utils";
 import { Keys } from "../kbd";
-import { ChatImage } from "./media";
+import { ChatImage, iconOf } from "./media";
 import { Tip } from "../tip";
 
 const iconButton =
@@ -11,10 +11,11 @@ const iconButton =
 
 export const MAX_HEIGHT = 240;
 
-export type ComposerFile = { key: number | string; name: string; note: string; ready: boolean; preview?: string | null };
+export type ComposerFile = { key: number | string; name: string; note: string; ready: boolean; preview?: string | null; mime?: string; failed?: boolean };
 
 export type ComposerLabels = {
   placeholder: string;
+  label?: string;
   attach: string;
   send: string;
   queue: string;
@@ -31,31 +32,38 @@ export type ComposerLabels = {
 export type ComposerHint = { keys: string[]; label: string };
 
 function Chip({ file, labels, onRemove }: { file: ComposerFile; labels: ComposerLabels; onRemove: (key: ComposerFile["key"]) => void }) {
+  const Icon = iconOf(file.name, file.mime ?? "");
+  const removable = file.ready || file.failed;
   return (
-    <li data-chip className="group relative flex max-w-[240px] animate-result-in items-center gap-2.5 rounded-xl bg-background/60 py-1.5 pr-1.5 pl-1.5 ring-1 ring-inset ring-border/70 motion-reduce:animate-none" title={file.name}>
-      {file.preview ? (
+    <li
+      data-chip
+      data-chip-failed={file.failed || undefined}
+      className={cn("group relative flex animate-result-in items-center gap-2.5 rounded-xl bg-background/60 py-1.5 pr-1.5 pl-1.5 ring-1 ring-inset motion-reduce:animate-none", file.failed ? "max-w-[300px] ring-destructive/40" : "max-w-[260px] ring-border/70")}
+      title={file.failed ? `${file.name} · ${file.note}` : file.name}
+    >
+      {file.preview && !file.failed ? (
         <ChatImage id={`pending-${file.key}`} url={file.preview} name={file.name} className="size-10 shrink-0 rounded-lg" imageClassName="size-10 object-cover" />
       ) : (
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-violet/12 text-brand-lavender ring-1 ring-inset ring-brand-violet/20">
-          <FileText className="size-4" aria-hidden="true" />
+        <span data-chip-icon className={cn("grid size-10 shrink-0 place-items-center rounded-lg ring-1 ring-inset", file.failed ? "bg-destructive/10 text-destructive ring-destructive/25" : "bg-brand-violet/12 text-brand-lavender ring-brand-violet/20")}>
+          {file.failed ? <AlertTriangle className="size-4" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span data-chip-name className="block truncate text-[12.5px] font-medium text-foreground/90">
+        <span data-chip-name className="block text-[12.5px] leading-4 font-medium [overflow-wrap:anywhere] text-foreground/90 line-clamp-2">
           {file.name}
         </span>
-        <span className="flex items-center gap-1 truncate text-[11px] text-muted-foreground tabular-nums">
-          {!file.ready && <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />}
-          {file.ready ? file.note : labels.preparing}
+        <span data-chip-note className={cn("mt-0.5 flex items-center gap-1 text-[11px] leading-4 tabular-nums", file.failed ? "text-destructive" : "text-muted-foreground")} role={file.failed ? "alert" : undefined}>
+          {!file.ready && !file.failed && <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" />}
+          <span className="min-w-0 [overflow-wrap:anywhere]">{file.ready || file.failed ? file.note : labels.preparing}</span>
         </span>
       </span>
       <button
         type="button"
         onClick={() => onRemove(file.key)}
-        disabled={!file.ready}
+        disabled={!removable}
         aria-label={`${labels.removeFile}: ${file.name}`}
         title={`${labels.removeFile}: ${file.name}`}
-        className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-40"
+        className="hit-44 relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-40"
       >
         <X className="size-3.5" aria-hidden="true" />
       </button>
@@ -177,7 +185,7 @@ export function Composer({
               }
             }}
             placeholder={labels.placeholder}
-            aria-label={labels.placeholder}
+            aria-label={labels.label ?? labels.placeholder}
             aria-describedby={hintId}
             className="max-h-60 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-[14.5px] leading-6 text-foreground outline-none scrollbar-thin placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground/80"
           />
@@ -229,7 +237,7 @@ export function Composer({
           {status}
         </span>
         <span id={hintId} data-hint className="flex shrink-0 items-center gap-3">
-          <span className="sr-only">{labels.hint}</span>
+          <span className="sr-only">{labels.label && labels.placeholder !== labels.label ? `${labels.placeholder}. ${labels.hint}` : labels.hint}</span>
           {hints?.map((h) => (
             <span key={h.label} aria-hidden="true" className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <Keys keys={h.keys} /> {h.label}

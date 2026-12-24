@@ -63,7 +63,12 @@ export type Api = {
   activity(q: ActivityQuery): Promise<ActivityPage>;
   record(id: number): Promise<ActivityRecord>;
   clearActivity(): Promise<Deleted>;
+  artifact(id: string, format: string): Promise<string>;
 };
+
+export function artifactUrl(id: string, format: string, download = false): string {
+  return `/api/artifacts/${encodeURIComponent(id)}?format=${encodeURIComponent(format)}${download ? "&download=1" : ""}`;
+}
 
 function unwrap<T>(answer: Answer<T>): T {
   if (answer.ok) return answer.value;
@@ -151,6 +156,11 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     activity: async (q) => unwrap(await life.activity(q)),
     record: async (id) => unwrap(await life.record(id)),
     clearActivity: async () => unwrap(await life.clear()),
+    async artifact(id, format) {
+      const r = await fetcher(base + artifactUrl(id, format), { credentials: "same-origin" });
+      if (!r.ok) throw await failure(r);
+      return await r.text();
+    },
   };
 }
 

@@ -1,4 +1,4 @@
-import type { ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
+import type { ApprovalView, ChatState, ConnectionView, ConversationView, Limits, MessageView, PreviewView, ServerEnvelope, Sort, Text, WorldView } from "../protocol";
 import type { SocketState } from "./client";
 
 export type Phase = "checking" | "login" | "open" | "missing";
@@ -24,6 +24,8 @@ export type State = {
   waitingFresh: boolean;
   notice: Text | null;
   loginError: Text | null;
+  unread: number;
+  seenUnread: Map<number, boolean>;
 };
 
 export const NO_LIMITS: Limits = { attachments_max: 0, attachments_total_bytes: 0 };
@@ -50,7 +52,33 @@ export function fresh(): State {
     waitingFresh: false,
     notice: null,
     loginError: null,
+    unread: 0,
+    seenUnread: new Map(),
   };
+}
+
+const FINAL = new Set(["done", "silent", "partial", "error"]);
+
+export function previewText(text: string): string {
+  return text.replace(/[*`#>|]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+}
+
+export function previewOf(m: MessageView): PreviewView {
+  return { role: m.role, text: previewText(m.text), status: m.status, files: m.attachments.length + m.files.length };
+}
+
+export function noteUnread(s: State, id: number, unread: boolean): void {
+  const before = s.seenUnread.get(id);
+  s.seenUnread.set(id, unread);
+  if (before === undefined) {
+    if (unread) s.unread += 1;
+  } else if (before !== unread) s.unread += unread ? 1 : -1;
+  s.unread = Math.max(0, s.unread);
+}
+
+export function resetUnread(s: State, total: number, list: ConversationView[]): void {
+  s.unread = total;
+  s.seenUnread = new Map(list.map((c) => [c.conversation_id, c.unread]));
 }
 
 export type Effects = {
@@ -59,6 +87,7 @@ export type Effects = {
   moved?: boolean;
   signOut?: Text | null;
   notify?: { kind: "approval" | "wrote"; body: string; conversation?: number };
+  read?: number;
   changed: Set<"status" | "list" | "messages" | "chat" | "approvals" | "notice">;
 };
 
@@ -117,10 +146,16 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       fx.changed.add("chat");
       break;
     case "conversation": {
+      const { type, ...view } = e;
+      void type;
       const known = s.conversations.some((c) => c.conversation_id === e.conversation_id);
       const matches = !s.query || known;
+      const here = s.selected === e.conversation_id && !hidden;
+      const conv = here && view.unread ? { ...view, unread: false } : view;
+      if (here && view.unread) fx.read = e.conversation_id;
+      noteUnread(s, conv.conversation_id, conv.unread);
       if (matches) {
-        s.conversations = sortList([...s.conversations.filter((c) => c.conversation_id !== e.conversation_id), e], s.sort);
+        s.conversations = sortList([...s.conversations.filter((c) => c.conversation_id !== e.conversation_id), conv], s.sort);
         if (!known) s.total += 1;
       }
       if (s.waitingFresh && s.selected === null && !known) {
@@ -135,6 +170,8 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
     }
     case "conversation_gone":
       if (s.conversations.some((c) => c.conversation_id === e.conversation_id)) s.total = Math.max(0, s.total - 1);
+      noteUnread(s, e.conversation_id, false);
+      s.seenUnread.delete(e.conversation_id);
       s.conversations = s.conversations.filter((c) => c.conversation_id !== e.conversation_id);
       if (s.selected === e.conversation_id) {
         s.selected = null;
@@ -152,6 +189,22 @@ export function apply(s: State, env: ServerEnvelope, hidden: boolean): Effects {
       }
       const self = s.conversations.find((c) => c.conversation_id === m.conversation_id)?.self_started ?? false;
       if (hidden && self && m.role === "agent" && m.status === "done") fx.notify = { kind: "wrote", body: m.text, conversation: m.conversation_id };
+      const final = FINAL.has(m.status);
+      const shown = !(m.status === "streaming" && !m.text);
+      const fresh = m.role !== "person" && final;
+      const here = m.conversation_id === s.selected && !hidden;
+      if (fresh && here) fx.read = m.conversation_id;
+      const at = s.conversations.findIndex((c) => c.conversation_id === m.conversation_id);
+      if (at >= 0 && shown) {
+        const c = s.conversations[at];
+        const unread = fresh && !here ? true : c.unread;
+        if (unread !== c.unread) noteUnread(s, c.conversation_id, unread);
+        s.conversations = sortList(
+          s.conversations.map((x, i) => (i === at ? { ...c, preview: previewOf(m), unread, updated_at: Math.max(c.updated_at, m.created_at) } : x)),
+          s.sort,
+        );
+        fx.changed.add("list");
+      } else if (at < 0 && fresh && !here) noteUnread(s, m.conversation_id, true);
       break;
     }
     case "chat_delta": {

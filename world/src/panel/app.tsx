@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { LangContext } from "../ui/i18n";
@@ -172,6 +172,23 @@ function Lang({ children }: { children: ReactNode }) {
   return <LangContext.Provider value={lang}>{children}</LangContext.Provider>;
 }
 
+export function useUnreadTitle(c: PanelController, unread: number): void {
+  const base = useRef<string | null>(null);
+  useEffect(() => {
+    if (base.current === null) base.current = c.doc.title.replace(/^\(\d+\+?\)\s*/, "");
+    const plain = base.current;
+    if (!plain) return;
+    c.doc.title = unread > 0 ? `(${unread > 99 ? "99+" : unread}) ${plain}` : plain;
+  }, [c, unread]);
+}
+
+function Title() {
+  const c = useController();
+  const unread = usePanel((p) => (p.state.phase === "open" ? p.state.unread : 0));
+  useUnreadTitle(c, unread);
+  return null;
+}
+
 export function PanelApp({ controller, presence }: { controller: PanelController; presence?: PresenceStore }) {
   useSounds(controller);
   const [help, setHelp] = useState(false);
@@ -186,6 +203,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
       <PresenceContext.Provider value={presence ?? null}>
       <Lang>
         <PanelHeader />
+        <Title />
         <Body />
         <Toasts />
         <Later />

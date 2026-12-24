@@ -737,6 +737,8 @@ mod tests {
             error: None,
             job_id: None,
             origin: None,
+            usage: None,
+            took_ms: None,
         }
     }
 
