@@ -17,7 +17,7 @@ export const BACK_RECLINE = 0.1;
 export const BACK_PIVOT = 0.03;
 export const STACK = { inset: 0.32, z: 0.21 };
 
-const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
+const NONE = new THREE.Matrix4().makeScale(1e-6, 1e-6, 1e-6);
 const CHAR_W = 0.0068;
 const LINE_STEP = 0.0145;
 const TRAVEL = STROKES_PER_LINE * CHAR_W;
@@ -464,7 +464,7 @@ export function buildTypewriter(item: Item, active = true): Typewriter {
   group.add(tw.machine);
 
   const { lamp, head: lampHead } = buildLamp(lampGlow);
-  lamp.position.set(-w / 2 + 0.22, DESK_HEIGHT, -d / 2 + 0.2);
+  lamp.position.set(-w / 2 + 0.12, DESK_HEIGHT, -d / 2 + 0.11);
   lamp.rotation.y = 0.55;
   lamp.scale.setScalar(1.25);
   group.add(lamp);
