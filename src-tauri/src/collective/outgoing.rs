@@ -80,6 +80,7 @@ fn emit<R: tauri::Runtime>(app: &AppHandle<R>, profile: &str) {
 }
 
 async fn pull<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) {
+    super::turns::resume(app, data);
     let Some(state) = app.try_state::<AppState>() else { return };
     let Ok(me) = Me::of(&state, data) else { return };
     let Ok(outbox) = talk::outbox(&me).await else { return };
