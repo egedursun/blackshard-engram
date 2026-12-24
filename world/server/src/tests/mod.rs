@@ -13,6 +13,7 @@ mod keepalive;
 mod liveness;
 mod load;
 mod login;
+mod low_net;
 mod made;
 mod media;
 mod mirror;

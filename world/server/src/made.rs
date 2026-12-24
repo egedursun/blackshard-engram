@@ -252,7 +252,7 @@ async fn listed(app: &App, reach: &Reach, kind: &str, offset: usize, limit: usiz
     if !response.status().is_success() {
         return None;
     }
-    let page: Value = response.json().await.ok()?;
+    let page: Value = crate::blackshard::json_of(response, app.rules.upstream_json_bytes).await?;
     let items = page["items"]
         .as_array()?
         .iter()
@@ -399,7 +399,8 @@ pub async fn made_file(
     if head {
         return (status, out).into_response();
     }
-    let body = ranged::window(Box::pin(upstream.bytes_stream()), skip, take);
+    let idle = Duration::from_millis(app.rules.file_idle_ms);
+    let body = ranged::window(Box::pin(blackshard::idle_bounded(upstream.bytes_stream(), idle)), skip, take);
     (status, out, Body::from_stream(body)).into_response()
 }
 
