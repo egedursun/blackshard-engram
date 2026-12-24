@@ -30,10 +30,14 @@ describe("body types and outfits", () => {
     expect(OUTFITS.female.top.color).not.toBe(OUTFITS.male.top.color);
     expect(PROPORTIONS.female.chest.w).toBeLessThan(PROPORTIONS.male.chest.w);
     expect(PROPORTIONS.female.shoulder.s).toBeLessThan(PROPORTIONS.male.shoulder.s);
-    const female = buildRig(lookFor("female"));
-    const hair = female.root.getObjectByName("body.hair.side") as THREE.Mesh;
-    const box = new THREE.Box3().setFromObject(hair);
-    expect(box.max.y - box.min.y).toBeGreaterThan(0.15);
+    const tall = (body: "male" | "female") => {
+      const box = new THREE.Box3();
+      buildRig(lookFor(body)).root.traverse((o) => {
+        if (/^body\.hair/.test(o.name) && (o as THREE.Mesh).isMesh) box.expandByObject(o);
+      });
+      return box.max.y - box.min.y;
+    };
+    expect(tall("female") - tall("male")).toBeGreaterThan(0.15);
   });
 
   it("takes the outfit colours from data", () => {

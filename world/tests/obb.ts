@@ -6,6 +6,16 @@ export function obbOf(mesh: THREE.Mesh): OBB {
   return obbFrom(mesh.geometry, mesh.matrixWorld);
 }
 
+export function partsOf(mesh: THREE.Mesh): OBB[] {
+  const boxes = mesh.userData.boxes as number[][] | undefined;
+  if (!Array.isArray(boxes)) return [obbOf(mesh)];
+  return boxes.map((b) => {
+    const g = new THREE.BufferGeometry();
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5]));
+    return obbFrom(g, mesh.matrixWorld);
+  });
+}
+
 export function obbFrom(g: THREE.BufferGeometry, m: THREE.Matrix4): OBB {
   if (!g.boundingBox) g.computeBoundingBox();
   const bb = g.boundingBox!;

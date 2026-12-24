@@ -1473,7 +1473,7 @@
    "text": "The screen is TypeScript with Three.js.",
    "impl": [
     {
-     "at": "package.json:38",
+     "at": "package.json:39",
      "has": "\"three\": \"0.187.0\""
     },
     {
@@ -13225,7 +13225,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:205",
+     "at": "src/character/rig.ts:245",
      "has": "export function buildRig"
     },
     {
