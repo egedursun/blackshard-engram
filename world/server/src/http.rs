@@ -397,7 +397,7 @@ async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let presented = headers.get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("");
     let admin = !presented.is_empty() && same(&digest(presented), app.admin_hash());
     if !admin {
-        return (status, Json(json!({ "ok": database, "database": database }))).into_response();
+        return (status, Json(json!({ "app": crate::rules::APP_ID, "ok": database, "database": database }))).into_response();
     }
     let links: Vec<serde_json::Value> = app
         .links()
@@ -406,7 +406,7 @@ async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
         .collect();
     (
         status,
-        Json(json!({ "ok": database, "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links, "metrics": app.metrics.counts() })),
+        Json(json!({ "app": crate::rules::APP_ID, "ok": database, "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links, "metrics": app.metrics.counts() })),
     )
         .into_response()
 }

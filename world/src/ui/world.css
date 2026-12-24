@@ -4,7 +4,7 @@
 @source "../";
 
 :root {
-  --panel-w: clamp(440px, 34vw, 580px);
+  --panel-w: clamp(400px, 34vw, 580px);
 }
 
 @media (min-width: 2560px) {

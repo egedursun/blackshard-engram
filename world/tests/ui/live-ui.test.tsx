@@ -116,7 +116,7 @@ describe("small things the live audit found", () => {
 
   it("caps the panel at a comfortable width on wide screens so the world keeps the room", () => {
     const css = readFileSync(join(root, "src", "ui", "world.css"), "utf8");
-    expect(css).toContain("--panel-w: clamp(440px, 34vw, 580px);");
+    expect(css).toContain("--panel-w: clamp(400px, 34vw, 580px);");
     expect(css).not.toContain("min-width: 1800px");
   });
 });

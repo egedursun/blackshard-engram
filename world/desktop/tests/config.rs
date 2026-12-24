@@ -12,8 +12,8 @@ fn the_window_is_a_desktop_window_named_engram_world() {
     let window = &config["app"]["windows"][0];
     assert_eq!(window["label"], "main");
     assert_eq!(window["title"], "Engram World");
-    assert_eq!((window["minWidth"].as_u64(), window["minHeight"].as_u64()), (Some(1280), Some(800)));
-    assert!(window["width"].as_u64() >= Some(1280) && window["height"].as_u64() >= Some(800));
+    assert_eq!((window["minWidth"].as_u64(), window["minHeight"].as_u64()), (Some(1040), Some(700)));
+    assert_eq!((window["width"].as_u64(), window["height"].as_u64()), (Some(1320), Some(860)));
     assert_eq!(window["create"], false);
     assert_eq!(window["visible"], false);
     assert_eq!(config["productName"], "Engram World");
@@ -73,4 +73,61 @@ fn download_words_exist_in_both_languages() {
         assert!(!lang.show_in_folder().is_empty() && !lang.ok().is_empty());
     }
     assert_ne!(Lang::Tr.saved("a"), Lang::En.saved("a"));
+}
+
+#[test]
+fn the_shell_speaks_both_languages_everywhere() {
+    use engram_world_desktop::server::Failure;
+    for lang in [Lang::Tr, Lang::En] {
+        let words = lang.menu().all();
+        assert!(words.iter().all(|w| !w.trim().is_empty()));
+        for failure in [
+            Failure::Port("x".into()),
+            Failure::Privileged(80),
+            Failure::Busy(7740),
+            Failure::Listen("e".into()),
+            Failure::Storage("e".into()),
+            Failure::Keychain("e".into()),
+        ] {
+            assert!(!lang.headline(&failure).is_empty());
+            assert_ne!(lang.headline(&failure), "Engram World");
+        }
+        assert!(lang.failure(&Failure::Privileged(80)).contains("1024"));
+        assert!(lang.already_running(7740).contains("7740"));
+        assert!(lang.quit_body(2).contains('2'));
+        assert!(lang.about_body("1.2.3").contains("1.2.3") && lang.about_body("1.2.3").contains("Apache"));
+        assert!(!lang.close_body(true).is_empty() && lang.close_body(true) != lang.close_body(false));
+        assert!(lang.status(1, 2).contains('2'));
+        for text in [
+            lang.open_running(),
+            lang.retry(),
+            lang.cancel(),
+            lang.quit_action(),
+            lang.about(),
+            lang.licences(),
+            lang.open_logs(),
+            lang.saved_title(),
+            lang.close_title(),
+            lang.quit_title(),
+        ] {
+            assert!(!text.is_empty());
+        }
+    }
+    assert_ne!(Lang::Tr.menu(), Lang::En.menu());
+    assert_eq!(Lang::Tr.menu().copy, "Kopyala");
+    assert_eq!(Lang::Tr.reveal(true), "Finder'da göster");
+    assert_eq!(Lang::Tr.reveal(false), "Klasörde göster");
+    assert_eq!(Lang::En.reveal(true), "Show in Finder");
+    assert_eq!(Lang::En.status(0, 0), "Server running, no world open");
+    assert_eq!(Lang::En.status(1, 0), "1 world open");
+    assert_eq!(Lang::En.status(2, 1), "2 worlds open, 1 job running");
+}
+
+#[test]
+fn the_language_follows_the_first_known_preferred_language() {
+    assert_eq!(Lang::from_locales(["de-DE", "tr-TR", "en-US"]), Lang::Tr);
+    assert_eq!(Lang::from_locales(["en-GB", "tr-TR"]), Lang::En);
+    assert_eq!(Lang::from_locales(["fr-FR"]), Lang::En);
+    assert_eq!(Lang::from_locales(["tr_TR.UTF-8"]), Lang::Tr);
+    assert_eq!(Lang::from_locales(std::iter::empty::<&str>()), Lang::En);
 }

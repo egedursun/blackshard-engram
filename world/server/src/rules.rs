@@ -373,6 +373,7 @@ pub const LEISURE_MS: [(&str, u64); 29] = [
 ];
 
 pub const COOKIE: &str = "engram_world";
+pub const APP_ID: &str = "engram-world";
 pub const MCP_PATH: &str = "/mcp";
 pub const KEYCHAIN_SERVICE: &str = "Engram World";
 pub const KEYCHAIN_USER: &str = "master-key";

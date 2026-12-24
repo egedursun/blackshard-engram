@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -45,26 +45,32 @@ fn clean_name(proposed: &Path) -> String {
     }
 }
 
-pub fn destination(downloads: &Path, proposed: &Path) -> PathBuf {
+pub fn destination(downloads: &Path, proposed: &Path, taken: &HashSet<PathBuf>) -> PathBuf {
     let name = clean_name(proposed);
     let first = downloads.join(&name);
-    if !first.exists() {
+    let free = |p: &PathBuf| !p.exists() && !taken.contains(p);
+    if free(&first) {
         return first;
     }
     let (stem, ext) = match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
         _ => (name.clone(), String::new()),
     };
-    (1..)
-        .map(|n| downloads.join(format!("{stem} ({n}){ext}")))
-        .find(|p| !p.exists())
-        .unwrap_or(first)
+    (1..).map(|n| downloads.join(format!("{stem} ({n}){ext}"))).find(free).unwrap_or(first)
 }
 
 #[derive(Default)]
 pub struct Downloads(Mutex<HashMap<String, PathBuf>>);
 
 impl Downloads {
+    pub fn reserve(&self, url: &Url, downloads: &Path, proposed: &Path) -> PathBuf {
+        let mut all = self.lock();
+        let taken: HashSet<PathBuf> = all.values().cloned().collect();
+        let path = destination(downloads, proposed, &taken);
+        all.insert(url.to_string(), path.clone());
+        path
+    }
+
     pub fn begin(&self, url: &Url, path: PathBuf) {
         self.lock().insert(url.to_string(), path);
     }
