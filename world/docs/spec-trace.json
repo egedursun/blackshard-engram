@@ -7427,11 +7427,11 @@
      "has": "let screened"
     },
     {
-     "at": "src/panel/conversation.tsx:366",
+     "at": "src/panel/conversation.tsx:368",
      "has": "const closed = usePanel((p) => (p.state.world && !p.state.world.open"
     },
     {
-     "at": "src/panel/conversation.tsx:361",
+     "at": "src/panel/conversation.tsx:363",
      "has": "function Warning"
     }
    ],
@@ -7809,7 +7809,7 @@
      "has": "export function ConversationList"
     },
     {
-     "at": "src/panel/conversation.tsx:405",
+     "at": "src/panel/conversation.tsx:407",
      "has": "export function Conversation"
     },
     {
@@ -7817,7 +7817,7 @@
      "has": "data-action=\"stop\""
     },
     {
-     "at": "src/panel/conversation.tsx:307",
+     "at": "src/panel/conversation.tsx:309",
      "has": "function Queue"
     },
     {
@@ -15188,7 +15188,7 @@
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "src/panel/conversation.tsx:361",
+     "at": "src/panel/conversation.tsx:363",
      "has": "function Warning"
     }
    ],
@@ -17736,7 +17736,7 @@
    "rust": [],
    "vitest": [
     "tests/gates-screen.test.ts::has no server route that edits a message or regenerates an answer; failed messages can only be retried",
-    "tests/gates-screen.test.ts::has no phone app and no voice chat in the screen, the desktop app or the server",
+    "tests/gates-screen.test.ts::has no phone app and no voice chat in the screen, the desktop app or the server; the microphone only dictates a clip into the composer",
     "tests/ui/gates-screen.test.tsx::never edits a sent message in place or regenerates an answer; edit again only copies the text into the composer"
    ],
    "status": "OK"
