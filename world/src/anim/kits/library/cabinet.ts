@@ -683,6 +683,7 @@ function cabinetFx(live: Live) {
 
 export const CABINET_KIT: Kit = {
   kind: "orb_cabinet",
+  face: 2,
   moves: [ListIndexTool, IndexMappingTool, SearchIndexTool, MsearchTool, CountTool],
   fx: cabinetFx,
 };

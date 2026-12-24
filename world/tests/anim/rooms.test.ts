@@ -95,4 +95,10 @@ describe("rooms at the obsidian round table", () => {
     expect(move("engram_room_ask").item).toBe("obsidian_table");
     expect(figures(none, 0.05).length).toBe(TABLE.room.guess);
   });
+
+  it("a room the server reports with nobody in it still shows the fallback silhouettes for open and ask", () => {
+    const empty: Seats = { people: 0, lit: [] };
+    expect(figures(room("engram_room_open", settled("engram_room_open"), empty), 0.5)).toHaveLength(TABLE.room.guess);
+    expect(figures(room("engram_room_ask", 2.4, empty), 0.05)).toHaveLength(TABLE.room.guess);
+  });
 });

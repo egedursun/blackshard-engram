@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { emptyPose, mix, type Pose, type Vec3 } from "../character/pose";
 import { JOINTS } from "../character/rig";
-import { aimHead, fk, palmPoint, solveArm, solveLeg, type Side, type Skeleton } from "./ik";
+import { aimHead, fk, NECK_SHARE, palmPoint, solveArm, solveLeg, type Side, type Skeleton } from "./ik";
+import { ISO } from "../scene/camera";
 import { angleLerp } from "./path";
 
 export const ELBOW_OUT = 0.45;
@@ -48,6 +49,7 @@ export type Frame = {
   rootY?: number;
   floor?: boolean;
   planted?: boolean;
+  face?: number;
 };
 
 export type Solved = {
@@ -226,6 +228,7 @@ export function blend(a: Frame, b: Frame, k: number): Frame {
     eyes: a.eyes === undefined && b.eyes === undefined ? undefined : (a.eyes ?? b.eyes ?? 1) + ((b.eyes ?? a.eyes ?? 1) - (a.eyes ?? b.eyes ?? 1)) * k,
     rootY: (a.rootY ?? 0) + ((b.rootY ?? 0) - (a.rootY ?? 0)) * k,
     lids: (a.lids ?? 0) + ((b.lids ?? 0) - (a.lids ?? 0)) * k,
+    face: a.face === undefined && b.face === undefined ? undefined : (a.face ?? 0) + ((b.face ?? 0) - (a.face ?? 0)) * k,
   };
 }
 
@@ -258,6 +261,38 @@ export function capNeck(pose: Pose): void {
   pose.joints.head[0] *= keep;
 }
 
+export const FACE = { max: (50 * Math.PI) / 180, reach: (50 * Math.PI) / 180, strong: (30 * Math.PI) / 180, yaw: (64 * Math.PI) / 180 };
+
+export function faceCamera(pose: Pose, heading: number, w: number): void {
+  const sk = fk(pose);
+  const ahead = new THREE.Vector3(0, 0, 1).transformDirection(sk.head);
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  const cam = new THREE.Vector3(ISO.x * c - ISO.z * s, ISO.y, ISO.x * s + ISO.z * c);
+  const gap = ahead.angleTo(cam);
+  const max = FACE.max - FACE.strong * Math.min(1, Math.max(0, w - 1));
+  if (gap <= max) return;
+  const axis = ahead.clone().cross(cam);
+  if (axis.lengthSq() < 1e-9) return;
+  const dir = ahead.clone().applyAxisAngle(axis.normalize(), Math.min(gap - max, FACE.reach + FACE.strong * Math.min(1, Math.max(0, w - 1))));
+  const inv = new THREE.Matrix4().extractRotation(sk.chest).invert();
+  const angles = (v: THREE.Vector3): [number, number] => {
+    const d = v.clone().applyMatrix4(inv);
+    return [-Math.atan2(d.y, Math.hypot(d.x, d.z)), Math.atan2(d.x, d.z)];
+  };
+  const [p0, y0] = angles(ahead);
+  const [p1, y1] = angles(dir);
+  const k = Math.min(1, w);
+  const dp = (p1 - p0) * k;
+  const neck = pose.joints.neck;
+  const head = pose.joints.head;
+  const yaw = neck[1] + head[1];
+  const want = yaw + Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0)) * k;
+  const dy = Math.abs(want) <= FACE.yaw ? want - yaw : Math.abs(yaw) >= FACE.yaw ? 0 : Math.sign(want) * FACE.yaw - yaw;
+  pose.joints.neck = [neck[0] + dp * NECK_SHARE, neck[1] + dy * NECK_SHARE, neck[2]];
+  pose.joints.head = [head[0] + dp * (1 - NECK_SHARE), head[1] + dy * (1 - NECK_SHARE), head[2]];
+}
+
 export function solve(f: Frame): Solved {
   const pose = clonePose(f.body);
   const hinge = capTorso(pose);
@@ -272,6 +307,10 @@ export function solve(f: Frame): Solved {
   if (f.look && f.look.w > 0) {
     const t = toRoot(f, f.look.p);
     aimHead(pose, sk, new THREE.Vector3(t[0], t[1], t[2]), f.look.w);
+    capNeck(pose);
+  }
+  if (f.face && f.face > 0) {
+    faceCamera(pose, f.heading, f.face);
     capNeck(pose);
   }
   const reach: Partial<Record<Side, number>> = {};

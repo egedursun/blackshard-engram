@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { room } from "../layout";
+import { ISO } from "./camera";
 import { useSmoothShadows } from "./shadows";
 import { spaceBackground } from "./stars";
 import { LIGHTS, QUALITY, QUALITY_PRESETS, RENDER, RIM_OFFSET as RIM, type Quality } from "./theme";
 
-export const ISO_DIRECTION = new THREE.Vector3(1, 1, 1).normalize();
+export const ISO_DIRECTION = ISO;
 export const ROOM_VIEW_HEIGHT = 12.6;
 export const DESK_VIEW_HEIGHT = 3.4;
 export const CLOSE_VIEW_HEIGHT = 1.85;

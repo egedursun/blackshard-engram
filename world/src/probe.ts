@@ -20,6 +20,7 @@ export type WorldProbe = {
   lit?: string[];
   flights?: number;
   scene?: Scene;
+  fx?: Record<string, number>;
 };
 
 declare global {

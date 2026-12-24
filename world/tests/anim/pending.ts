@@ -1,14 +1,52 @@
-import { MOVES } from "../../src/anim/kits";
-
-const DESKS = new Set(["hacker_station", "microfilm", "editing_desk", "obsidian_table"]);
-
-export const DESK_FACING = new Set(MOVES.filter((m) => m.item !== null && DESKS.has(m.item)).map((m) => m.id));
 
 export const ENCLOSED = new Set(["shower", "toilet", "cryo_in", "cryo_out"]);
 
 export const CROUCH = new Set(["laundry", "drawing_search", "exercise.jump_rope", "exercise.punch_bag", "exercise.treadmill", "exercise.pull_up"]);
 
 const LIST: [string, string][] = [
+  ["agent_run", "head"],
+  ["IndexMappingTool", "head"],
+  ["CountTool", "head"],
+  ["dna_overview", "head"],
+  ["dna_traits", "head"],
+  ["dna_health_risks", "head"],
+  ["dna_clinvar", "head"],
+  ["dna_drug_response", "head"],
+  ["dna_lookup", "head"],
+  ["file_send", "head"],
+  ["image_search", "head"],
+  ["image_list", "head"],
+  ["image_view", "head"],
+  ["external_mcp", "head"],
+  ["artifact_create.typewriter", "head"],
+  ["artifact_view.typewriter", "head"],
+  ["artifact_str_replace.typewriter", "head"],
+  ["artifact_insert.typewriter", "head"],
+  ["artifact_list.typewriter", "head"],
+  ["artifact_export.typewriter", "head"],
+  ["artifact_create.whiteboard", "head"],
+  ["artifact_view.whiteboard", "head"],
+  ["artifact_str_replace.whiteboard", "head"],
+  ["artifact_insert.whiteboard", "head"],
+  ["artifact_list.whiteboard", "head"],
+  ["artifact_export.whiteboard", "head"],
+  ["drawing_search", "head"],
+  ["puzzle", "head"],
+  ["stargaze", "head"],
+  ["plants", "head"],
+  ["handheld", "head"],
+  ["exercise.punch_bag", "head"],
+  ["laundry", "head"],
+  ["brush", "head"],
+  ["wardrobe", "head"],
+  ["aquarium", "head"],
+  ["telescope", "head"],
+  ["gallery", "head"],
+  ["showcase", "head"],
+  ["water_wall", "head"],
+  ["planet", "head"],
+  ["bench", "head"],
+  ["window_seat", "head"],
 ];
 
 export const PENDING = new Map<string, Set<string>>();

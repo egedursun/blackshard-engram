@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { animScript } from "../src/anim/scripts";
 import { sceneScript } from "../src/anim/scenes";
 import { pieces } from "../src/items/catalog";
-import { GHOSTING, Ghosting, coverage, framePoints, ownerParts, type OwnerParts } from "../src/scene/occlusion";
+import { GHOSTING, Ghosting, coverage, framePoints, keepOf, ownerParts, type OwnerParts } from "../src/scene/occlusion";
+import { buildWorld } from "../src/world";
 import { ISO } from "../src/scene/camera";
 import { buildBatches, type Batches } from "../src/scene/instancer";
 
@@ -117,6 +118,28 @@ describe("screen-space ghosting", () => {
         for (const o of s) expect(r.live[i].has(o), `${id} ${o} at ${r.times[i].toFixed(2)}`).toBe(false);
       });
     }
+  });
+
+  it("never ghosts the armchair the agent sits in, even when the walk in had ghosted it", () => {
+    const script = animScript({ id: "handheld", body: "male", stop: 10 });
+    const actor = script.cast[0].actor;
+    const world = buildWorld(null);
+    world.sync(script.cast);
+    const g = new Ghosting(index);
+    const seat = actor.at(3);
+    const behind = framePoints(seat).map((p) => p.clone().add(new THREE.Vector3(-0.7, -0.3, -0.7)));
+    expect(g.update(behind, { x: seat.x - 0.7, z: seat.y - 0.7 }, 0, new Set()).has("armchair_1")).toBe(true);
+    for (let t = 0.05; t <= 12; t += 1 / FPS) {
+      const frames = world.update(t);
+      const f = frames.get("agent")!;
+      const keep = keepOf(world.lives.values(), f);
+      if (f.items.some((i) => i.id === "armchair_1")) {
+        expect(keep.has("armchair_1"), `kept at ${t.toFixed(2)}`).toBe(true);
+        expect(g.update(framePoints(f), { x: f.x, z: f.y }, t, keep).has("armchair_1"), `ghosted at ${t.toFixed(2)}`).toBe(false);
+      } else g.update(framePoints(f), { x: f.x, z: f.y }, t, keep);
+    }
+    expect(keepOf([], { items: [{ id: "armchair_1" }] }).has("armchair_1")).toBe(true);
+    expect(keepOf([{ owners: ["sofa_1", "sofa_1.extra0"] }], null)).toEqual(new Set(["sofa_1", "sofa_1.extra0"]));
   });
 
   it("leaves neighbouring robot bays solid while a robot holds in its dock", () => {
