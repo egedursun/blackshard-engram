@@ -61,7 +61,7 @@ const toggle = (r: Awaited<ReturnType<typeof rig>>) => r.$("[data-background] > 
 describe("the background panel above the composer, as in BlackShard", () => {
   it("says when the background work can't be read and reads it again on retry", async () => {
     stub({});
-    const background = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue({ robots: [], jobs: [JOB] });
+    const background = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue({ robots: [], jobs: [JOB], tasks: [] });
     const r = await mounted(background);
     expect(r.$("[data-background]")).toBeNull();
     const alert = r.$$('[role="alert"]').find((a) => a.textContent!.includes("Arka plandaki işler şu an okunamadı."))!;
@@ -75,19 +75,18 @@ describe("the background panel above the composer, as in BlackShard", () => {
 
   it("keeps the work it has and shows the error under the header when the tasks can't be read", async () => {
     stub({ "GET /api/made": () => json({ error: null }, 503) });
-    const r = await mounted(vi.fn(async () => ({ robots: [], jobs: [JOB] })));
+    const r = await mounted(vi.fn(async () => ({ robots: [], jobs: [JOB], tasks: [] })));
     const panel = r.$("[data-background]")!;
     expect(within(panel).getByRole("alert").textContent).toContain("Arka plandaki işler şu an okunamadı.");
     expect(within(panel).getByRole("button", { name: /Yeniden dene/ })).toBeTruthy();
     expect(r.$('[data-background-job="running"]')).not.toBeNull();
   });
 
-  it("lists this world's tasks first, ticks one off, cancels after asking and opens all tasks", async () => {
+  it("lists the tasks made in this chat first, ticks one off, cancels after asking and opens all tasks", async () => {
     const tasks = [
       { id: "t1", title: "Deniz feneri raporunu bitir ve kaynakçayı ekle", details: "", status: "in_progress", due: "2026-12-30", updated_at: NOW - 60_000, own: true },
       { id: "t2", title: "Kaynakları topla", details: "", status: "done", due: null, updated_at: NOW - 30_000, own: true },
-      { id: "t3", title: "Başka uygulamanın görevi", details: "", status: "open", due: null, updated_at: NOW - 30_000, own: false },
-      { id: "t4", title: "Geçen haftanın işi", details: "", status: "done", due: null, updated_at: NOW - 7 * 24 * 3_600_000, own: true },
+      { id: "t3", title: "Başka sohbetin görevi", details: "", status: "open", due: null, updated_at: NOW - 30_000, own: true },
     ];
     const calls = stub({
       "GET /api/made": () => json({ kind: "tasks", items: tasks, total: tasks.length, next_offset: null }),
@@ -96,14 +95,14 @@ describe("the background panel above the composer, as in BlackShard", () => {
         return json({ task: tasks[0] });
       },
     });
-    const r = await mounted(vi.fn(async () => ({ robots: [ROBOT], jobs: [] })));
+    const r = await mounted(vi.fn(async () => ({ robots: [ROBOT], jobs: [], tasks: ["t1", "t2"] })));
     expect(r.$("[data-background-tasks]")!.textContent!.trim()).toBe("Görevler 1/2");
     if (toggle(r).getAttribute("aria-expanded") !== "true") act(() => fireEvent.click(toggle(r)));
     expect(r.$$("[data-background-task]").map((t) => t.getAttribute("data-background-task"))).toEqual(["in_progress", "done"]);
     expect(r.$('[data-background-task="in_progress"]')!.textContent).toContain("son gün");
     expect(r.$('[data-background-task="done"]')!.querySelector("[data-task-check]")).not.toBeNull();
-    expect(r.$("[data-background]")!.textContent).not.toContain("Başka uygulamanın görevi");
-    expect(r.$("[data-background]")!.textContent).not.toContain("Geçen haftanın işi");
+    expect(r.$("[data-background]")!.textContent).toContain("Bu sohbetin görevleri");
+    expect(r.$("[data-background]")!.textContent).not.toContain("Başka sohbetin görevi");
     expect(await seriousViolations(r.$("[data-background]")!)).toEqual([]);
     await act(async () => fireEvent.click(r.$('[data-background-task="in_progress"] [data-task-check]')!));
     await settle();
@@ -115,12 +114,24 @@ describe("the background panel above the composer, as in BlackShard", () => {
     expect(r.$("[data-tasks]") ?? r.$("[data-dialog-pending]")).not.toBeNull();
   });
 
+  it("reads the tasks again when this chat makes a new one", async () => {
+    const tasks: unknown[] = [];
+    stub({ "GET /api/made": () => json({ kind: "tasks", items: tasks, total: tasks.length, next_offset: null }) });
+    let view = { robots: [] as unknown[], jobs: [JOB] as unknown[], tasks: [] as string[] };
+    const r = await mounted(vi.fn(async () => view));
+    expect(r.$("[data-background-tasks]")).toBeNull();
+    tasks.push({ id: "t7", title: "Yeni görev", details: "", status: "open", due: null, updated_at: NOW, own: true });
+    view = { ...view, tasks: ["t7"] };
+    await refresh();
+    expect(r.$("[data-background-tasks]")!.textContent!.trim()).toBe("Görevler 0/1");
+  });
+
   it("stops a running robot and command from its row after asking", async () => {
     const calls = stub({
       "POST /api/helpers/run-1/0/stop": () => json({ stopped: 1 }),
       "POST /api/shells/job-1/stop": () => json({ stopped: true }),
     });
-    const r = await mounted(vi.fn(async () => ({ robots: [ROBOT], jobs: [JOB] })));
+    const r = await mounted(vi.fn(async () => ({ robots: [ROBOT], jobs: [JOB], tasks: [] })));
     if (toggle(r).getAttribute("aria-expanded") !== "true") act(() => fireEvent.click(toggle(r)));
     await act(async () => fireEvent.click(r.$('[aria-label="Durdur: Kaynak araştırması"]')!));
     expect(r.$("[data-confirm-stop=helper]")!.textContent).toContain("“Kaynak araştırması”");
@@ -136,20 +147,20 @@ describe("the background panel above the composer, as in BlackShard", () => {
 
   it("closes while an approval or a question is waiting and does not open over it when new work starts", async () => {
     stub({});
-    let view = { robots: [] as unknown[], jobs: [JOB] as unknown[] };
+    let view = { robots: [] as unknown[], jobs: [JOB] as unknown[], tasks: [] as string[] };
     const r = await mounted(vi.fn(async () => view));
     expect(toggle(r).getAttribute("aria-expanded")).toBe("true");
     act(() => r.push({ type: "approval", ...WAITING }));
     await settle();
     expect(toggle(r).getAttribute("aria-expanded")).toBe("false");
-    view = { robots: [ROBOT], jobs: [JOB, JOB2] };
+    view = { robots: [ROBOT], jobs: [JOB, JOB2], tasks: [] };
     await refresh();
     expect(r.$("[data-background-working]")!.textContent!.trim()).toBe("3 iş arka planda");
     expect(toggle(r).getAttribute("aria-expanded")).toBe("false");
     act(() => r.push({ type: "approval", ...WAITING, state: "allowed" }));
     await settle();
     expect(toggle(r).getAttribute("aria-expanded")).toBe("false");
-    view = { robots: [ROBOT], jobs: [JOB] };
+    view = { robots: [ROBOT], jobs: [JOB], tasks: [] };
     await refresh();
     expect(toggle(r).getAttribute("aria-expanded")).toBe("true");
     act(() =>

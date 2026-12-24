@@ -2,4 +2,4 @@
 import type { CrewView } from "./CrewView";
 import type { ShellJobView } from "./ShellJobView";
 
-export type BackgroundView = { robots: Array<CrewView>, jobs: Array<ShellJobView>, };
+export type BackgroundView = { robots: Array<CrewView>, jobs: Array<ShellJobView>, tasks: Array<string>, };

@@ -37,7 +37,6 @@ type Page = { items: TaskItem[]; total: number; next_offset: number | null };
 
 export const ACTIVE = ["open", "in_progress"];
 
-export const TASK_RECENT_MS = 10 * 60_000;
 export const TASK_ORDER: Record<string, number> = { in_progress: 0, open: 1, done: 2, cancelled: 3 };
 
 const TASK_PAGE = 100;

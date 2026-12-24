@@ -12,6 +12,7 @@ const en = (agent: string, named: boolean) => ({
   },
   activity: {
     tasks: (done: number, total: number) => `Tasks ${done}/${total}`,
+    tasksTitle: "Tasks in this chat",
     working: (n: number) => (n === 1 ? "1 job in the background" : `${n} jobs in the background`),
     finished: "Background work finished",
     backgroundTitle: "In the background",
@@ -140,6 +141,7 @@ const tr = (agent: string, named: boolean): Words => ({
   },
   activity: {
     tasks: (done: number, total: number) => `Görevler ${done}/${total}`,
+    tasksTitle: "Bu sohbetin görevleri",
     working: (n: number) => `${n} iş arka planda`,
     finished: "Arka plandaki işler bitti",
     backgroundTitle: "Arka planda",

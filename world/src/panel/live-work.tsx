@@ -18,7 +18,7 @@ import { agentOf } from "./engram";
 import { useController, usePanel, useTr } from "./hooks";
 import { problemOf, sayProblem } from "./library-api";
 import { TasksOpen } from "./made-buttons";
-import { ACTIVE, dueOf, loadTasks, TASK_ORDER, TASK_RECENT_MS, TaskCheck, type TaskItem } from "./task-parts";
+import { ACTIVE, dueOf, loadTasks, TASK_ORDER, TaskCheck, type TaskItem } from "./task-parts";
 import type { Key, Lang } from "./strings";
 
 type Tr = (k: Key, v?: Record<string, string | number>) => string;
@@ -158,6 +158,11 @@ function useBackground(): Background {
       on = false;
     };
   }, [round]);
+  const asked = view && view.at === selected ? view.view.tasks : undefined;
+  const missing = (asked ?? []).filter((id) => !tasks.some((t) => t.id === id)).join(",");
+  useEffect(() => {
+    if (missing) setRound((n) => n + 1);
+  }, [missing]);
   const retry = useCallback(() => {
     setTick((n) => n + 1);
     setRound((n) => n + 1);
@@ -202,7 +207,8 @@ export function BackgroundPanel() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [allTasks, setAllTasks] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
-  const shownTasks = useMemo(() => tasks.filter((t) => ACTIVE.includes(t.status) || t.updated_at > now - TASK_RECENT_MS).sort((a, b) => (TASK_ORDER[a.status] ?? 1) - (TASK_ORDER[b.status] ?? 1) || a.updated_at - b.updated_at), [tasks, now]);
+  const chatTasks = view?.tasks;
+  const shownTasks = useMemo(() => tasks.filter((t) => chatTasks?.includes(t.id)).sort((a, b) => (TASK_ORDER[a.status] ?? 1) - (TASK_ORDER[b.status] ?? 1) || a.updated_at - b.updated_at), [tasks, chatTasks]);
   const openTasks = shownTasks.filter((t) => ACTIVE.includes(t.status)).length;
   const doneTasks = shownTasks.length - openTasks;
   const seen = useRef("");
@@ -261,7 +267,7 @@ export function BackgroundPanel() {
           {shownTasks.length > 0 && (
             <section>
               <div className="flex items-center justify-between px-2 pb-1">
-                <h3 className="text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">{tr("tasksTitle")}</h3>
+                <h3 className="text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">{w.activity.tasksTitle}</h3>
                 <Button variant="ghost" size="sm" data-background-all-tasks onClick={() => setAllTasks(true)} className="h-auto gap-1 px-1 py-0 text-[11.5px] font-normal max-md:h-auto max-md:px-1 max-md:text-[11.5px]">
                   {tr("tasksAll")} <ExternalLink className="size-3" aria-hidden="true" />
                 </Button>
