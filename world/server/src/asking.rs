@@ -204,7 +204,7 @@ impl App {
 
     pub fn watch_question(self: &Arc<Self>, watch: Watch) {
         let app = Arc::clone(self);
-        tokio::spawn(async move {
+        crate::app::spawn_off(async move {
             let Some((base, key)) = app.reach_world(watch.job.world_id) else { return };
             let conversation_id = store::job_conversation(&app.db(), &watch.job).ok().flatten();
             let asked = first_asked(&watch.input);
@@ -273,7 +273,8 @@ impl App {
         if !complete(answer, &view.questions) {
             return Err(Code::BadRequest);
         }
-        let reach = self.reach(session).ok_or(Code::Unreachable)?;
+        let asked = session.clone();
+        let reach = self.blocking(move |app| app.reach(&asked)).await.ok_or(Code::Unreachable)?;
         let url = format!("{}{QUESTIONS}/{}/answer", reach.base_url.trim_end_matches('/'), urlencoding(id));
         let sent = self
             .http

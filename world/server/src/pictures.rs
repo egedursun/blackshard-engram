@@ -101,7 +101,8 @@ pub async fn tool_image(State(app): State<Arc<App>>, headers: HeaderMap, Path((r
         Ok((_, s)) => s,
         Err(refused) => return refused,
     };
-    let found = kept(&app.db(), session.world_id, record, n);
+    let world = session.world_id;
+    let found = app.db_async(move |conn| kept(conn, world, record, n)).await;
     let image = match found {
         Ok(Some(image)) => image,
         Ok(None) => return failure(Code::UnknownFile),
@@ -110,7 +111,7 @@ pub async fn tool_image(State(app): State<Arc<App>>, headers: HeaderMap, Path((r
     let Some(name) = file_name(&image.url) else {
         return failure(Code::UnknownFile);
     };
-    let Some(reach) = app.reach(&session) else {
+    let Some(reach) = app.blocking(move |app| app.reach(&session)).await else {
         return failure(Code::Unreachable);
     };
     let url = format!("{}{BLACKSHARD_FILES}{name}", reach.base_url.trim_end_matches('/'));
