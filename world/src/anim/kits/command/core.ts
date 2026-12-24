@@ -14,7 +14,7 @@ export const CORE = {
   enter: 1.0,
   loop: 3.3,
   exit: 0.9,
-  gap: 0.12,
+  gap: 0.25,
   palmZ: 0.45,
   palmY: 1.1,
   palmX: 0.12,
