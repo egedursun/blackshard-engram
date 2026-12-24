@@ -156,12 +156,12 @@ pub fn dev_sign_in(app: AppHandle) {
         };
         after_sign_in(&app, &state).await;
         if let Ok(target) = std::env::var("BLACKSHARD_DEV_INVITE") {
-            let (state, id) = (state.clone(), profile.id.clone());
+            let (state, id, name) = (state.clone(), profile.id.clone(), profile.display_name.clone());
             let mode = if std::env::var("BLACKSHARD_DEV_INVITE_MODE").is_ok_and(|m| m == "managed") { crate::mobile::Mode::Managed } else { crate::mobile::Mode::Local };
             tauri::async_runtime::spawn(async move {
                 loop {
                     if !crate::mobile::inviting(&id) {
-                        match crate::mobile::invite(&state, &id, mode).await {
+                        match crate::mobile::invite(&state, &id, &name, mode).await {
                             Ok(invitation) => {
                                 let _ = std::fs::write(&target, invitation.url);
                             }

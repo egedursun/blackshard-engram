@@ -70,9 +70,11 @@ describe("reading the pairing code from the camera", () => {
       const oldCode = symbol([[oldUrl(managed), "Byte"]], "M");
       const newCode = symbol([[`${PWA}#`, "Byte"], [managed ? MANAGED : LOCAL, "Numeric"]], "L");
       const was = await rate(oldCode, before);
+      const scannerOnly = await rate(oldCode, after(zxing));
       const now = await rate(newCode, after(zxing));
       const fallback = await rate(newCode, after(jsqrDecode));
-      rows.push(`${managed ? "managed" : "local"}: ${oldCode.size} → ${newCode.size} modules, read ${was}/${cells} before, ${now}/${cells} after (${fallback}/${cells} with the jsQR fallback)`);
+      rows.push(`${managed ? "managed" : "local"}: ${oldCode.size} → ${newCode.size} modules, read ${was}/${cells} before, ${scannerOnly}/${cells} with the new scanner and the old code, ${now}/${cells} with both (${fallback}/${cells} with the jsQR fallback)`);
+      expect(scannerOnly).toBeGreaterThan(was);
       expect(newCode.size).toBeLessThan(oldCode.size * 0.7);
       expect(now).toBeGreaterThanOrEqual(cells * 0.75);
       expect(now - was).toBeGreaterThanOrEqual(cells * 0.5);

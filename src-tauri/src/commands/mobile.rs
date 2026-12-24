@@ -19,8 +19,8 @@ pub async fn mobile_overview(state: State<'_, AppState>) -> AppResult<Overview> 
 
 #[crate::command]
 pub async fn mobile_invite(state: State<'_, AppState>, mode: Mode) -> AppResult<Invitation> {
-    let (profile, _) = owner(&state)?;
-    mobile::invite(&state, &profile, mode).await
+    let (profile, name) = owner(&state)?;
+    mobile::invite(&state, &profile, &name, mode).await
 }
 
 #[crate::command]

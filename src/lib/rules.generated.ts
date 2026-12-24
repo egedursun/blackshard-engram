@@ -253,6 +253,7 @@ export const LOCAL_RULES = {
   tunnelLogTailKb: 64,
   tunnelDnsSeconds: 5,
   mobileTokenBytes: 16,
+  mobileCompactCode: 0,
 } as const;
 
 export const MICRO_PER_CREDIT = 1000000;

@@ -605,7 +605,7 @@ pub const PWA_URL: &str = match option_env!("BLACKSHARD_MOBILE_URL") {
     None => "https://egedursun.github.io/blackshard-engram/m/",
 };
 
-pub async fn invite(state: &AppState, profile: &str, mode: Mode) -> AppResult<Invitation> {
+pub async fn invite(state: &AppState, profile: &str, name: &str, mode: Mode) -> AppResult<Invitation> {
     ensure(state, profile)?;
     set_mode(state, profile, mode)?;
     let secret = {
@@ -631,7 +631,7 @@ pub async fn invite(state: &AppState, profile: &str, mode: Mode) -> AppResult<In
         }
     };
     let route = if mode == Mode::Managed { managed_route(profile).await } else { None };
-    let code = ticket::encode(&ticket::Ticket {
+    let ticket = ticket::Ticket {
         peer: ticket::peer_bytes(&peer),
         certhash: ticket::certhash_bytes(&certhash).ok_or_else(|| AppError::Internal(crate::t!("core.mobile.not_running")))?,
         port,
@@ -642,7 +642,8 @@ pub async fn invite(state: &AppState, profile: &str, mode: Mode) -> AppResult<In
         stun: route.as_ref().map(|r| r.stun.clone()).unwrap_or_default(),
         collective: route.map(|r| r.collective),
         tunnel: dev_tunnel(port),
-    })?;
+    };
+    let code = if crate::rules::LOCAL.mobile_compact_code != 0 { ticket::encode(&ticket)? } else { ticket::legacy(&ticket, profile, name)? };
     let url = format!("{PWA_URL}#{code}");
     let svg = qr_svg(&url)?;
     Ok(Invitation { url, svg })
@@ -878,14 +879,23 @@ mod tests {
             let p = testkit::profile("mobile-launch");
             ensure(&p.state, &p.id).unwrap();
             ensure(&p.state, &p.id).unwrap();
-            let invitation = tokio::time::timeout(std::time::Duration::from_secs(20), invite(&p.state, &p.id, Mode::Local)).await.unwrap().unwrap();
-            assert!(invitation.url.starts_with(&format!("{PWA_URL}#{}", ticket::VERSION)));
+            let invitation = tokio::time::timeout(std::time::Duration::from_secs(20), invite(&p.state, &p.id, "Deniz Aksu", Mode::Local)).await.unwrap().unwrap();
             assert!(invitation.svg.starts_with("<?xml") || invitation.svg.contains("<svg"));
-            let code = ticket::decode(invitation.url.split('#').nth(1).unwrap()).unwrap();
             let (peer, certhash) = identity_of(&p.id).unwrap();
-            assert_eq!((code.peer, code.certhash, code.managed), (ticket::peer_bytes(&peer.parse().unwrap()), ticket::certhash_bytes(&certhash).unwrap(), false));
-            assert!(code.ips.contains(&std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)));
-            assert_eq!(code.token.len(), 16);
+            let fragment = invitation.url.split('#').nth(1).unwrap();
+            if crate::rules::LOCAL.mobile_compact_code != 0 {
+                assert!(invitation.url.starts_with(&format!("{PWA_URL}#{}", ticket::VERSION)));
+                let code = ticket::decode(fragment).unwrap();
+                assert_eq!((code.peer, code.certhash, code.managed), (ticket::peer_bytes(&peer.parse().unwrap()), ticket::certhash_bytes(&certhash).unwrap(), false));
+                assert!(code.ips.contains(&std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)));
+                assert_eq!(code.token.len(), 16);
+            } else {
+                assert!(invitation.url.starts_with(&format!("{PWA_URL}#p=")), "phones that read only the JSON code keep pairing");
+                let json: serde_json::Value = serde_json::from_slice(&base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, fragment.trim_start_matches("p=")).unwrap()).unwrap();
+                assert_eq!((json["v"].as_i64(), json["k"].as_str(), json["c"].as_str(), json["m"].as_str(), json["n"].as_str()), (Some(1), Some(peer.as_str()), Some(certhash.as_str()), Some("local"), Some("Deniz Aksu")));
+                assert!(json["i"].as_array().unwrap().iter().any(|ip| ip == "127.0.0.1"));
+                assert!(json["t"].as_str().is_some_and(|t| !t.is_empty()));
+            }
             assert!(inviting(&p.id));
             let saved = secrets::load(&p.state, &p.id).unwrap().unwrap().0;
             assert_eq!(saved.port, port_of(&p.id).unwrap(), "the node's port is saved for next time");

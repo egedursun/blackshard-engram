@@ -94,6 +94,49 @@ pub fn encode(ticket: &Ticket) -> AppResult<String> {
     Ok(format!("{VERSION}{}", digits(&bytes(ticket)?)))
 }
 
+#[derive(serde::Serialize)]
+struct Legacy<'a> {
+    v: u8,
+    p: &'a str,
+    n: &'a str,
+    k: String,
+    c: String,
+    o: u16,
+    i: Vec<String>,
+    t: String,
+    m: &'static str,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    r: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    s: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    x: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    w: Option<&'a str>,
+}
+
+pub fn legacy(ticket: &Ticket, profile: &str, name: &str) -> AppResult<String> {
+    let url_safe = |bytes: &[u8]| base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, bytes);
+    let peer = PeerId::from_bytes(&ticket.peer).map_err(|e| AppError::Internal(e.to_string()))?;
+    let code = Legacy {
+        v: 1,
+        p: profile,
+        n: name,
+        k: peer.to_string(),
+        c: format!("u{}", url_safe(&ticket.certhash)),
+        o: ticket.port,
+        i: ticket.ips.iter().map(ToString::to_string).collect(),
+        t: url_safe(&ticket.token),
+        m: if ticket.managed { "managed" } else { "local" },
+        r: ticket.relays.iter().filter_map(|raw| Multiaddr::try_from(raw.clone()).ok()).map(|address| address.to_string()).collect(),
+        s: ticket.stun.clone(),
+        x: ticket.collective.as_deref(),
+        w: ticket.tunnel.as_deref(),
+    };
+    let json = serde_json::to_vec(&code).map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(format!("p={}", url_safe(&json)))
+}
+
 #[cfg(test)]
 pub fn undigits(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
@@ -207,6 +250,24 @@ mod tests {
         let mut long = sample(true);
         long.tunnel = Some("x".repeat(300));
         assert!(encode(&long).is_err(), "a field longer than its length byte is refused");
+    }
+
+    #[test]
+    fn the_json_code_names_the_same_computer_for_phones_that_read_only_it() {
+        let ticket = sample(true);
+        let code = legacy(&ticket, "profile-id", "Deniz Aksu").unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, code.strip_prefix("p=").unwrap()).unwrap()).unwrap();
+        assert_eq!(json["v"], 1);
+        assert_eq!(json["k"], "12D3KooWBjWsBC6wBqeEMh8AWt23QrVF4v79hugxX7LV5cS44SRM");
+        assert_eq!(json["c"], "uEiBSNtN0x2gfVR4GhMNaimz0zZVnTNL5kQx_7rcu1-zcyg");
+        assert_eq!(json["o"], 60241);
+        assert_eq!(json["i"], serde_json::json!(["192.168.1.110", "fd00::1:2", "127.0.0.1"]));
+        assert_eq!(json["t"], "AAECAwQFBgcICQoLDA0ODw");
+        assert_eq!(json["m"], "managed");
+        assert_eq!(json["r"], serde_json::json!(["/ip4/192.168.1.110/udp/4002/webrtc-direct/certhash/uEiClPMp1kK7vozeNc8tUWS3ZDoiQMoHLYuW-gdnaQ8pafQ/p2p/12D3KooWCJM2CgDuY2Uo28UqrAQAKNiSpVH4ej2kGbjGSupvQs5E"]));
+        assert_eq!((json["s"][0].as_str(), json["x"].as_str(), json["w"].as_str(), json["n"].as_str(), json["p"].as_str()), (Some("stun:192.168.1.110:3478"), Some("https://collective.example.org"), Some("self-cooked-drew-spears.trycloudflare.com"), Some("Deniz Aksu"), Some("profile-id")));
+        let local: serde_json::Value = serde_json::from_slice(&base64::Engine::decode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, legacy(&sample(false), "p", "n").unwrap().strip_prefix("p=").unwrap()).unwrap()).unwrap();
+        assert!(local.get("r").is_none() && local.get("s").is_none() && local.get("x").is_none());
     }
 
     #[test]
