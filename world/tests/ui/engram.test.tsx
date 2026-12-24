@@ -1,5 +1,5 @@
 import { act, fireEvent } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { aboutEngram, ageOf } from "../../src/panel/engram";
 import { COACH_KEY } from "../../src/panel/status";
@@ -84,7 +84,7 @@ describe("the engram's identity", () => {
     r.push(signedIn(DENIZ));
     act(() => r.c.setLang("en"));
     await act(async () => r.c.openSettings("connections"));
-    await new Promise((done) => setTimeout(done, 50));
+    await vi.waitFor(() => expect(r.$("[data-connection]")).not.toBeNull(), { timeout: 5000 });
     const card = r.$("[data-connection]");
     expect(card?.textContent).toContain("1 world");
     expect(card?.textContent).not.toContain("1 worlds");
