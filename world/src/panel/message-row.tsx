@@ -7,9 +7,10 @@ import { CopyButton, IconButton } from "../ui/chat/controls";
 import { Markdown } from "../ui/chat/markdown";
 import { EngramAvatar } from "../ui/engram-avatar";
 import { engramOf, nameOf } from "./engram";
+import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
-import { say, when } from "./strings";
+import { say, when, type Key } from "./strings";
 import { AgentWork, SentFiles } from "./work";
 
 function Clock({ at }: { at: number }) {
@@ -96,6 +97,30 @@ function ErrorNote({ m, last }: { m: MessageView; last: boolean }) {
       )}
     </div>
   );
+}
+
+export function usageLine(m: MessageView, lang: string, tr: (k: Key, v?: Record<string, string | number>) => string): { line: string; tip: string | null } | null {
+  const locale = lang === "tr" ? "tr-TR" : "en-GB";
+  const ms = typeof m.took_ms === "number" && Number.isFinite(m.took_ms) ? m.took_ms : null;
+  const seconds = ms !== null ? (ms / 1000).toLocaleString(locale, { maximumFractionDigits: ms < 10_000 ? 1 : 0 }) : null;
+  const tokens = m.usage && Number.isFinite(m.usage.total) ? m.usage.total.toLocaleString(locale) : null;
+  if (seconds === null && tokens === null) return null;
+  const line = seconds !== null && tokens !== null ? tr("usage", { s: seconds, n: tokens }) : seconds !== null ? tr("usageSeconds", { s: seconds }) : tr("usageTokens", { n: tokens! });
+  const tip = m.usage ? tr("usageTip", { in: m.usage.prompt.toLocaleString(locale), out: m.usage.completion.toLocaleString(locale) }) : null;
+  return { line, tip };
+}
+
+function Usage({ m }: { m: MessageView }) {
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const u = usageLine(m, lang, tr);
+  if (!u) return null;
+  const body = (
+    <span data-usage tabIndex={u.tip ? 0 : undefined} aria-label={u.tip ? `${u.line} · ${u.tip}` : undefined} className="ml-1.5 rounded px-1 text-[11px] text-muted-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {u.line}
+    </span>
+  );
+  return u.tip ? <Tip content={u.tip}>{body}</Tip> : body;
 }
 
 function fullTime(lang: string, at: number): string {
@@ -224,6 +249,7 @@ function AgentMessage({ m, streaming, name, photo, head, tail }: { m: MessageVie
         {!live && m.text && (
           <Actions shown={tail && !silent} className={tail ? "-mt-1 -ml-1.5" : "absolute -top-3 right-0 z-10 rounded-lg bg-popover/95 p-0.5 shadow-[0_8px_20px_-10px_color-mix(in_oklab,var(--background)_95%,transparent)] ring-1 ring-inset ring-border/80 backdrop-blur-xl"}>
             <CopyButton text={m.text} />
+            <Usage m={m} />
           </Actions>
         )}
       </div>

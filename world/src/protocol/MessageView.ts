@@ -4,5 +4,6 @@ import type { FileView } from "./FileView";
 import type { MessageError } from "./MessageError";
 import type { MessageStatus } from "./MessageStatus";
 import type { Role } from "./Role";
+import type { UsageView } from "./UsageView";
 
-export type MessageView = { message_id: number, conversation_id: number, seq: number, role: Role, text: string, status: MessageStatus, created_at: number, attachments: Array<AttachmentView>, files: Array<FileView>, error: MessageError | null, job_id: string | null, origin: string | null, };
+export type MessageView = { message_id: number, conversation_id: number, seq: number, role: Role, text: string, status: MessageStatus, created_at: number, attachments: Array<AttachmentView>, files: Array<FileView>, error: MessageError | null, job_id: string | null, origin: string | null, usage: UsageView | null, took_ms: number | null, };

@@ -3,8 +3,8 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import { Brush, FilePen, FilePlus2, FileSearch, Globe, Library, MessageCircleQuestion, Music, Search, SquareTerminal, Users, type LucideIcon } from "lucide-react";
 
 import type { ActivityRecord, AttachmentView } from "../protocol";
-import { ArtifactCard, artifactOf, type Artifact } from "../ui/chat/artifact";
-import { ChatImage, FileCard } from "../ui/chat/media";
+import { ArtifactCard, artifactsOf, type ArtifactStep } from "../ui/chat/artifact";
+import { AudioPlayer, ChatImage, FileCard, VideoCard } from "../ui/chat/media";
 import { ReadableWords, Trace, type TraceStep } from "../ui/chat/trace";
 import { keyLabel, valueLabel } from "./words";
 import { cn } from "../ui/utils";
@@ -31,6 +31,15 @@ export function toolIcon(name: string): LucideIcon | undefined {
 
 const previews = new Map<number, string>();
 const IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
+const VIDEO = /^video\/(mp4|webm|ogg|quicktime)$/;
+const AUDIO = /^audio\//;
+
+export function sentKind(mime: string): "image" | "video" | "audio" | "file" {
+  if (IMAGE.test(mime)) return "image";
+  if (VIDEO.test(mime)) return "video";
+  if (AUDIO.test(mime)) return "audio";
+  return "file";
+}
 
 export function attachmentUrl(id: number): string {
   return `/api/attachments/${id}`;
@@ -46,10 +55,18 @@ export function SentFiles({ attachments }: { attachments: AttachmentView[] }) {
     <ul data-sent className="flex w-full max-w-[85%] flex-col items-end gap-2">
       {attachments.map((a) => {
         const url = attachmentUrl(a.attachment_id);
-        const image = IMAGE.test(a.mime);
+        const kind = sentKind(a.mime);
         return (
-          <li key={a.attachment_id} data-sent-file={image ? "image" : "file"} className={image ? "max-w-[320px]" : "w-full max-w-[320px]"}>
-            {image ? <ChatImage id={`a${a.attachment_id}`} url={previews.get(a.attachment_id) ?? url} name={a.name} size={a.size} className="ml-auto" imageClassName="max-h-56" /> : <FileCard url={url} name={a.name} size={a.size} mime={a.mime} className="my-0" />}
+          <li key={a.attachment_id} data-sent-file={kind} className={kind === "image" ? "max-w-[320px]" : "w-full max-w-[340px]"}>
+            {kind === "image" ? (
+              <ChatImage id={`a${a.attachment_id}`} url={previews.get(a.attachment_id) ?? url} name={a.name} size={a.size} className="ml-auto" imageClassName="max-h-56" />
+            ) : kind === "video" ? (
+              <VideoCard url={url} name={a.name} size={a.size} className="ml-auto" />
+            ) : kind === "audio" ? (
+              <AudioPlayer url={url} name={a.name} size={a.size} className="ml-auto" />
+            ) : (
+              <FileCard url={url} name={a.name} size={a.size} mime={a.mime} className="my-0" />
+            )}
           </li>
         );
       })}
@@ -84,22 +101,48 @@ function useSteps(job: string, live: boolean) {
   return { records, error };
 }
 
-function ArtifactFrom({ record }: { record: ActivityRecord }) {
+const ARTIFACT_TOOLS = ["artifact_create", "artifact_str_replace", "artifact_insert"];
+
+function useArtifactSteps(records: ActivityRecord[] | null): { steps: ArtifactStep[]; loading: boolean } {
   const c = useController();
-  const quick = useMemo(() => (record.shortened ? null : artifactOf(record.input)), [record]);
-  const [full, setFull] = useState<Artifact | null>(quick);
+  const mine = useMemo(() => (records ?? []).filter((r) => ARTIFACT_TOOLS.includes(r.name)), [records]);
+  const [full, setFull] = useState<Map<number, ActivityRecord>>(new Map());
+  const missing = mine.filter((r) => r.shortened && !full.has(r.id)).map((r) => r.id);
+  const wanted = missing.join(",");
   useEffect(() => {
-    if (quick || !record.shortened) return;
+    if (!wanted) return;
     let on = true;
-    c.api.record(record.id).then(
-      (r) => on && setFull(artifactOf(r.input)),
-      () => undefined,
-    );
+    for (const id of wanted.split(",").map(Number)) {
+      c.api.record(id).then(
+        (r) => on && setFull((m) => new Map(m).set(id, r)),
+        () => undefined,
+      );
+    }
     return () => {
       on = false;
     };
-  }, [c, record.id, record.shortened, quick]);
-  return <ArtifactCard artifact={full ?? quick} running={record.status === "running"} loading={record.shortened && !full} />;
+  }, [c, wanted]);
+  return useMemo(() => {
+    const steps = mine.map((r) => {
+      const f = full.get(r.id) ?? r;
+      return { name: r.name, input: f.input, result: r.result ?? f.result, status: r.status, at: r.ended_at ?? r.started_at };
+    });
+    return { steps, loading: missing.length > 0 };
+  }, [mine, full, missing.length]);
+}
+
+function Artifacts({ records }: { records: ActivityRecord[] | null }) {
+  const { steps, loading } = useArtifactSteps(records);
+  const made = useMemo(() => artifactsOf(steps), [steps]);
+  const running = (records ?? []).some((r) => ARTIFACT_TOOLS.includes(r.name) && r.status === "running");
+  if (!made.length) return loading ? <ArtifactCard artifact={null} loading /> : null;
+  return (
+    <div data-artifacts className={cn("flex flex-col gap-2")}>
+      {made.map((a, i) => (
+        <ArtifactCard key={a.id ?? `n${i}`} artifact={a} running={running && i === made.length - 1} />
+      ))}
+    </div>
+  );
 }
 
 export const AgentWork = memo(function AgentWork({ job, live, children }: { job: string; live: boolean; children?: ReactNode }) {
@@ -122,20 +165,13 @@ export const AgentWork = memo(function AgentWork({ job, live, children }: { job:
     [records, lang],
   );
   const load = useCallback((id: number) => c.api.record(id).then((r) => ({ input: r.input, result: r.result })), [c]);
-  const artifacts = (records ?? []).filter((r) => r.name === "artifact_create" && r.status !== "error" && r.status !== "denied");
   return (
     <>
       <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
         <Trace steps={steps} live={live} load={load} error={error && !records} />
       </ReadableWords>
       {children}
-      {artifacts.length > 0 && (
-        <div data-artifacts className={cn("flex flex-col gap-2")}>
-          {artifacts.map((r) => (
-            <ArtifactFrom key={r.id} record={r} />
-          ))}
-        </div>
-      )}
+      <Artifacts records={records} />
     </>
   );
 });

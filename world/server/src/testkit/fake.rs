@@ -686,10 +686,45 @@ impl Fake {
         .await
     }
 
+    pub fn write_artifact(&self, tool: &FakeTool) {
+        if !tool.name.starts_with("artifact_") {
+            return;
+        }
+        let result: Value = serde_json::from_str(&tool.result).unwrap_or(Value::Null);
+        let Some(id) = result["artifact"]["id"].as_str().or(tool.input["id"].as_str()).map(str::to_string) else { return };
+        let kind = tool.input["kind"].as_str().or(result["artifact"]["kind"].as_str()).unwrap_or("document");
+        let ext = match kind {
+            "sheet" => "csv",
+            "html" => "html",
+            "svg" => "svg",
+            "code" => "txt",
+            _ => "md",
+        };
+        let name = format!("{id}.{ext}");
+        let mut files = self.inner.files.lock().unwrap();
+        let before = files.get(&name).map(|(_, b)| String::from_utf8_lossy(b).to_string()).unwrap_or_default();
+        let after = match tool.name.as_str() {
+            "artifact_create" => tool.input["content"].as_str().unwrap_or("").to_string(),
+            "artifact_str_replace" => before.replacen(tool.input["old_str"].as_str().unwrap_or(""), tool.input["new_str"].as_str().unwrap_or(""), 1),
+            "artifact_insert" => {
+                let at = tool.input["insert_line"].as_u64().unwrap_or(0) as usize;
+                let mut lines: Vec<String> = before.lines().map(str::to_string).collect();
+                lines.insert(at.min(lines.len()), tool.input["text"].as_str().unwrap_or("").to_string());
+                lines.join("\n")
+            }
+            _ => return,
+        };
+        files.insert(name, ("text/plain".to_string(), after.into_bytes()));
+    }
+
     pub async fn approval(&self, job: &Value, call_id: &str, name: &str, state: &str) -> Result<Value, String> {
+        self.approval_of(job, call_id, name, &json!({}), state).await
+    }
+
+    pub async fn approval_of(&self, job: &Value, call_id: &str, name: &str, input: &Value, state: &str) -> Result<Value, String> {
         self.send(
             crate::hooks::APPROVAL,
-            event(job, json!({ "tool": { "call_id": call_id, "name": name, "input": {} }, "state": state })),
+            event(job, json!({ "tool": { "call_id": call_id, "name": name, "input": input }, "state": state })),
         )
         .await
     }
@@ -891,17 +926,17 @@ impl Fake {
             let run = match asked {
                 None => run,
                 Some(ask) => {
-                    let _ = self.approval(&job, &call_id, &tool.name, "waiting").await;
+                    let _ = self.approval_of(&job, &call_id, &tool.name, &tool.input, "waiting").await;
                     if let Some(gate) = &ask.gate {
                         tokio::select! {
                             _ = gate.notified() => {}
                             _ = tx.closed() => {
-                                let _ = self.approval(&job, &call_id, &tool.name, "cancelled").await;
+                                let _ = self.approval_of(&job, &call_id, &tool.name, &tool.input, "cancelled").await;
                                 return self.left(&job, &turn, hooked).await;
                             }
                         }
                     }
-                    let _ = self.approval(&job, &call_id, &tool.name, ask.state).await;
+                    let _ = self.approval_of(&job, &call_id, &tool.name, &tool.input, ask.state).await;
                     if ask.state != "allowed" {
                         let _ = self.tool_end(&job, &call_id, &tool.name, "cancelled", "").await;
                     }
@@ -922,6 +957,7 @@ impl Fake {
                         self.spawn_robot(&job, &run_id, index, robot);
                     }
                 }
+                self.write_artifact(tool);
                 if hooked {
                     let _ = self.tool_end(&job, &call_id, &tool.name, "done", &tool.result).await;
                 }

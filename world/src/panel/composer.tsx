@@ -1,32 +1,29 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { Loader2, WifiOff } from "lucide-react";
 
-import { Composer as ComposerView, type ComposerHint, type ComposerLabels } from "../ui/chat/composer";
-import { size } from "./controller";
+import { Composer as ComposerView, type ComposerFile, type ComposerHint, type ComposerLabels } from "../ui/chat/composer";
+import { extOf } from "../ui/chat/media";
+import { size, type Pending } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
 import { modKey, shiftKey } from "./keys";
+import { say, type Key, type Lang } from "./strings";
 import { rememberPreview } from "./work";
 
-const drafts = new Map<number | null, string>();
+const PACKAGES = ["zip", "gz", "tar", "7z", "rar", "tgz"];
 
-export function draftFor(id: number | null): string {
-  return drafts.get(id) ?? "";
+export function kindKey(name: string, mime: string): Key {
+  const ext = (extOf(name) ?? "").toLowerCase();
+  if (mime.startsWith("image/")) return "chipImage";
+  if (mime.startsWith("video/") || ["mp4", "mov", "webm", "mkv", "m4v"].includes(ext)) return "chipVideo";
+  if (mime.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a", "aac", "flac", "opus"].includes(ext)) return "chipAudio";
+  if (PACKAGES.includes(ext)) return "chipPackage";
+  if (mime.startsWith("text/") || mime === "application/pdf" || ["pdf", "doc", "docx", "md", "txt", "rtf", "odt", "csv", "xlsx", "pptx", "html", "json"].includes(ext)) return "chipDocument";
+  return "chipFile";
 }
 
-function useDrafts() {
-  const c = useController();
-  const selected = usePanel((p) => p.state.selected);
-  const shown = useRef<number | null>(selected);
-  useEffect(() => {
-    const before = shown.current;
-    if (before === selected) return;
-    shown.current = selected;
-    const text = c.ui.draft;
-    if (text.trim()) drafts.set(before, text);
-    else drafts.delete(before);
-    c.setDraft(drafts.get(selected) ?? "");
-    drafts.delete(selected);
-  }, [c, selected]);
+export function chipOf(p: Pending, lang: Lang, tr: (k: Key, v?: Record<string, string | number>) => string): ComposerFile {
+  const note = p.error ? say(lang, p.error) || tr("chipFailed") : `${tr(kindKey(p.name, p.mime))} · ${size(p.size)}`;
+  return { key: p.key, name: p.name, note, ready: p.view !== null, preview: p.preview, mime: p.mime, failed: p.error !== null };
 }
 
 function Status() {
@@ -35,7 +32,7 @@ function Status() {
   const answering = usePanel((p) => p.state.chat.answering);
   const here = usePanel((p) => p.state.chat.answering?.conversation_id === p.state.selected);
   const queued = usePanel((p) => p.state.chat.queued.length);
-  const uploading = usePanel((p) => p.ui.pending.some((x) => !x.view));
+  const uploading = usePanel((p) => p.ui.pending.some((x) => !x.view && !x.error));
   const offline = usePanel((p) => p.state.socket === "closed");
   if (offline)
     return (
@@ -73,12 +70,14 @@ export function Composer() {
   const answering = usePanel((p) => p.state.chat.answering);
   const selected = usePanel((p) => p.state.selected);
   const pending = usePanel((p) => p.ui.pending);
-  const files = useMemo(() => pending.map((p) => ({ key: p.key, name: p.name, note: size(p.size), ready: p.view !== null, preview: p.preview })), [pending]);
+  const lang = usePanel((p) => p.ui.lang);
+  const block = usePanel((p) => p.sendBlock());
+  const files = useMemo(() => pending.map((p) => chipOf(p, lang, tr)), [pending, lang, tr]);
   const running = answering !== null;
-  useDrafts();
   const labels: ComposerLabels = useMemo(
     () => ({
-      placeholder: tr("placeholder"),
+      placeholder: block ? tr(block) : tr("placeholder"),
+      label: tr("placeholder"),
       attach: tr("attach"),
       send: tr("send"),
       queue: tr("queueAdd"),
@@ -91,7 +90,7 @@ export function Composer() {
       hint: tr("newLineHint"),
       files: tr("attachedFiles"),
     }),
-    [tr],
+    [tr, block],
   );
   const hints: ComposerHint[] = useMemo(
     () =>

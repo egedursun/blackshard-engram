@@ -1126,6 +1126,14 @@ pub fn path_clearance(path: &[Point], boxes: &[crate::layout::Rect]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Asked {
+    pub input: Option<String>,
+    pub conversation_id: Option<i64>,
+    pub robot: Option<String>,
+}
+
 impl App {
     pub fn settings_of(&self, world: i64) -> Settings {
         crate::store::body_settings(&self.db(), world, &self.rules).unwrap_or_else(|_| Settings::defaults(&self.rules))
@@ -1274,7 +1282,7 @@ impl App {
         });
     }
 
-    pub fn body_approval(self: &Arc<Self>, world: i64, job: &str, call_id: Option<&str>, name: &str, state: ApprovalState) {
+    pub fn body_approval(self: &Arc<Self>, world: i64, job: &str, call_id: Option<&str>, name: &str, state: ApprovalState, asked: Asked) {
         if !self.is_open(world) {
             return;
         }
@@ -1290,6 +1298,9 @@ impl App {
                 tool: name.to_string(),
                 state,
                 item: copy.map(|c| st.copies[c].id.to_string()),
+                input: asked.input.clone(),
+                conversation_id: asked.conversation_id,
+                robot: asked.robot.clone(),
             };
             if state == ApprovalState::Waiting {
                 st.approvals.insert(key, view.clone());

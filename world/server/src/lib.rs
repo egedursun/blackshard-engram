@@ -17,6 +17,7 @@ pub mod http;
 pub mod layout;
 pub mod life;
 pub mod links;
+pub mod made;
 pub mod liveness;
 pub mod living;
 pub mod log;

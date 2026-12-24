@@ -280,7 +280,12 @@ impl App {
                 if let (Some(job), Some(part), Some(state)) = (&job, &part, state) {
                     self.waiting
                         .note(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, job.conversation_id);
-                    self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state);
+                    let asked = crate::body::Asked {
+                        input: Some(&part.input).filter(|v| !v.is_null()).map(Value::to_string),
+                        conversation_id: store::job_conversation(&self.db(), job)?,
+                        robot: (job.kind == JobKind::Helper).then(|| job.title.clone().unwrap_or_default()),
+                    };
+                    self.body_approval(job.world_id, &job.id, part.call_id.as_deref(), &part.name, state, asked);
                 }
                 Ok(json!({}))
             }

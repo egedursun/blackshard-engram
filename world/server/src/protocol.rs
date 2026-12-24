@@ -246,6 +246,9 @@ pub struct ApprovalView {
     pub tool: String,
     pub state: ApprovalState,
     pub item: Option<String>,
+    pub input: Option<String>,
+    pub conversation_id: Option<i64>,
+    pub robot: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -397,6 +400,23 @@ pub struct ConversationView {
     pub self_started: bool,
     pub created_at: i64,
     pub updated_at: i64,
+    pub preview: Option<PreviewView>,
+    pub unread: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct PreviewView {
+    pub role: Role,
+    pub text: String,
+    pub status: MessageStatus,
+    pub files: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct UsageView {
+    pub prompt: i64,
+    pub completion: i64,
+    pub total: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -465,6 +485,8 @@ pub struct MessageView {
     pub error: Option<MessageError>,
     pub job_id: Option<String>,
     pub origin: Option<String>,
+    pub usage: Option<UsageView>,
+    pub took_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -558,6 +580,9 @@ pub enum ScreenMessage {
         conversation_id: Option<i64>,
     },
     ConversationOpen {
+        conversation_id: i64,
+    },
+    Read {
         conversation_id: i64,
     },
     Snapshot,
@@ -923,6 +948,7 @@ pub struct ConversationPage {
     pub conversations: Vec<ConversationView>,
     pub total: i64,
     pub next_offset: Option<i64>,
+    pub unread: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

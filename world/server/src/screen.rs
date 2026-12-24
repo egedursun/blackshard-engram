@@ -6,6 +6,7 @@ use tokio::sync::mpsc;
 
 use crate::app::App;
 use crate::protocol::{Refusal, ScreenMessage, ServerEvent};
+use crate::store;
 use crate::text::{text, Code};
 
 pub async fn run(app: Arc<App>, token: String, socket: WebSocket) {
@@ -74,11 +75,32 @@ impl App {
                     self.conversation_open(screen, session.world_id, conversation_id);
                 }
             }
+            ScreenMessage::Read { conversation_id } => {
+                if let Some(session) = self.session(token) {
+                    self.read(session.world_id, conversation_id);
+                }
+            }
         }
     }
 }
 
 impl App {
+    pub fn read(&self, world: i64, conversation: i64) {
+        let view = {
+            let db = self.db();
+            match store::conversation(&db, conversation) {
+                Ok(Some((owner, _))) if owner == world => match store::mark_read(&db, conversation) {
+                    Ok(true) => store::conversation(&db, conversation).ok().flatten().map(|(_, v)| v),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        if let Some(view) = view {
+            self.emit(world, ServerEvent::Conversation(view));
+        }
+    }
+
     fn send_from(self: &Arc<Self>, token: &str, screen: u64, said: &str, conversation_id: Option<i64>, attachments: Option<Vec<i64>>, now: bool) {
         let result = match self.session(token) {
             Some(session) => self.send(&session, said, conversation_id, &attachments.unwrap_or_default(), now).map(|_| ()),

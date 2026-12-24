@@ -1,0 +1,127 @@
+use std::sync::Arc;
+
+use serde_json::{json, Value};
+use tokio::sync::Notify;
+
+use super::body::{paced, scene, Scene};
+use crate::testkit::{FakeApproval, FakeTool, Turn};
+
+async fn call(sc: &Scene, path: &str) -> (u16, Value, String) {
+    let response = sc.w.http.get(sc.w.url(path)).header("cookie", format!("engram_world={}", sc.cookie)).send().await.unwrap();
+    let status = response.status().as_u16();
+    let disposition = response.headers().get("content-disposition").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let text = response.text().await.unwrap_or_default();
+    (status, serde_json::from_str(&text).unwrap_or(Value::String(text)), disposition)
+}
+
+async fn after(sc: &mut Scene, from: usize, what: &str, check: impl Fn(&Value) -> bool) -> Value {
+    if let Some(found) = sc.s.seen.iter().skip(from).find(|v| check(v)).cloned() {
+        return found;
+    }
+    let deadline = tokio::time::Instant::now() + crate::testkit::LONG;
+    loop {
+        match sc.s.next_before(deadline).await {
+            Some(v) if check(&v) => return v,
+            Some(_) => {}
+            None => panic!("the screen went quiet before {what}"),
+        }
+    }
+}
+
+async fn asked(sc: &mut Scene, text: &str, conversation: Option<i64>) -> Value {
+    let mut said = json!({ "type": "send", "text": text });
+    if let Some(c) = conversation {
+        said["conversation_id"] = json!(c);
+    }
+    let from = sc.s.seen.len();
+    sc.s.say(said).await;
+    let person = after(sc, from, "the person's message", |v| v["event"]["type"] == "message" && v["event"]["role"] == "person" && v["event"]["text"] == text).await;
+    let c = person["event"]["conversation_id"].clone();
+    after(sc, from, "the answer", |v| {
+        v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["conversation_id"] == c && v["event"]["status"] != "streaming" && v["event"]["status"] != "queued"
+    })
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_carries_its_tokens_and_how_long_it_took() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn { answer: "Kısa cevap".into(), prompt_tokens: Some(40), ..Turn::default() });
+    let done = asked(&mut sc, "say", None).await;
+    assert_eq!(done["event"]["usage"], json!({ "prompt": 40, "completion": 2, "total": 42 }));
+    assert!(done["event"]["took_ms"].as_i64().unwrap() >= 0);
+    let c = done["event"]["conversation_id"].as_i64().unwrap();
+    let (_, page, _) = call(&sc, &format!("/api/conversations/{c}/messages?offset=0")).await;
+    let list = page["messages"].as_array().unwrap();
+    assert!(list[0]["usage"].is_null() && list[0]["took_ms"].is_null(), "the person's own message has no usage");
+    assert_eq!(list[1]["usage"]["total"], 42);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_list_shows_the_last_message_and_an_unread_answer_until_it_is_read() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn { answer: "Deniz **feneri** yanıyor".into(), ..Turn::default() });
+    let done = asked(&mut sc, "fener", None).await;
+    let c = done["event"]["conversation_id"].as_i64().unwrap();
+    let (_, page, _) = call(&sc, "/api/conversations").await;
+    let row = page["conversations"].as_array().unwrap().iter().find(|v| v["conversation_id"] == c).unwrap().clone();
+    assert_eq!(row["preview"], json!({ "role": "agent", "text": "Deniz feneri yanıyor", "status": "done", "files": 0 }));
+    assert_eq!(row["unread"], true);
+    assert!(page["unread"].as_i64().unwrap() >= 1);
+    let before = page["unread"].as_i64().unwrap();
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "read", "conversation_id": c })).await;
+    let read = after(&mut sc, from, "the read row", |v| v["event"]["type"] == "conversation" && v["event"]["conversation_id"] == c && v["event"]["preview"]["role"] == "agent").await;
+    assert_eq!(read["event"]["unread"], false);
+    let (_, page, _) = call(&sc, "/api/conversations").await;
+    assert_eq!(page["unread"].as_i64().unwrap(), before - 1);
+    sc.fake.turn(Turn { answer: "İkinci".into(), ..Turn::default() });
+    asked(&mut sc, "devam", Some(c)).await;
+    let (_, page, _) = call(&sc, "/api/conversations").await;
+    let row = page["conversations"].as_array().unwrap().iter().find(|v| v["conversation_id"] == c).unwrap().clone();
+    assert_eq!(row["unread"], true, "a new answer after the person wrote is unread again");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approval_names_the_command_and_the_conversation_it_waits_in() {
+    let mut sc = scene(paced(20)).await;
+    let gate = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Çalıştı".into(),
+        tools: vec![FakeTool { name: "shell_run".into(), input: json!({ "command": "ls -la /tmp" }), result: json!({ "output": "x", "exit_code": 0 }).to_string() }],
+        approvals: vec![FakeApproval { tool: 0, state: "allowed", gate: Some(gate.clone()) }],
+        ..Turn::default()
+    });
+    sc.s.say(json!({ "type": "send", "text": "komut" })).await;
+    let person = sc.s.until("the person's message", |v| v["event"]["type"] == "message" && v["event"]["text"] == "komut").await;
+    let waiting = sc.s.until("the approval", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "waiting").await;
+    let input: Value = serde_json::from_str(waiting["event"]["input"].as_str().unwrap()).unwrap();
+    assert_eq!(input["command"], "ls -la /tmp");
+    assert_eq!(waiting["event"]["conversation_id"], person["event"]["conversation_id"]);
+    assert!(waiting["event"]["robot"].is_null());
+    gate.notify_one();
+    sc.s.until("settled", |v| v["event"]["type"] == "approval" && v["event"]["state"] == "allowed").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_artifact_is_read_back_from_blackshard_at_its_latest_version() {
+    let mut sc = scene(paced(20)).await;
+    sc.fake.turn(Turn {
+        answer: "Yazdım".into(),
+        tools: vec![
+            FakeTool { name: "artifact_create".into(), input: json!({ "title": "Notlar", "kind": "document", "content": "ilk sürüm v1" }), result: json!({ "artifact": { "id": "a1", "title": "Notlar", "kind": "document", "version": 1 } }).to_string() },
+            FakeTool { name: "artifact_str_replace".into(), input: json!({ "id": "a1", "old_str": "v1", "new_str": "v2 düzeltildi" }), result: json!({ "artifact": { "id": "a1", "title": "Notlar", "kind": "document", "version": 2 } }).to_string() },
+        ],
+        ..Turn::default()
+    });
+    asked(&mut sc, "yaz", None).await;
+    let (status, body, disposition) = call(&sc, "/api/artifacts/a1?format=md").await;
+    assert_eq!(status, 200);
+    assert_eq!(body, Value::String("ilk sürüm v2 düzeltildi".into()));
+    assert!(disposition.starts_with("inline"));
+    let (_, _, disposition) = call(&sc, "/api/artifacts/a1?format=md&download=1").await;
+    assert!(disposition.starts_with("attachment"));
+    assert_eq!(call(&sc, "/api/artifacts/..%2Fx?format=md").await.0, 400);
+    assert_eq!(call(&sc, "/api/artifacts/a1?format=x%2Fy").await.0, 400);
+    assert_eq!(call(&sc, "/api/artifacts/zz?format=md").await.0, 404);
+}

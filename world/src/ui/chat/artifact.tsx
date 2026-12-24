@@ -1,33 +1,156 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Code2, Download, FileText, LayoutTemplate, Loader2, Presentation, Shapes, Sheet, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, FileText, LayoutTemplate, Loader2, Presentation, Shapes, Sheet, TriangleAlert, type LucideIcon } from "lucide-react";
 
-import { useUi } from "../i18n";
+import { useLang, useUi } from "../i18n";
 import { cn } from "../utils";
 import { Button } from "../button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog";
 import { Segmented } from "../segmented";
 import { CodeBlock } from "./code-block";
 import { Markdown } from "./markdown";
+import { useCopy } from "./use-copy";
 
 export type ArtifactKind = "document" | "code" | "html" | "svg" | "slides" | "sheet";
 
-export type Artifact = { title: string; kind: ArtifactKind; content: string; language: string | null };
+export type ArtifactOp = "create" | "rewrite" | "replace" | "insert";
+
+export type Artifact = { id: string | null; title: string; kind: ArtifactKind; content: string | null; language: string | null; version: number | null; op: ArtifactOp | null; at: number | null };
+
+export type ArtifactStep = { name: string; input: string; result: string | null; status: string; at: number | null };
+
+export type ArtifactSource = { latest: (id: string, format: string) => Promise<string>; exportUrl: (id: string, format: string) => string };
 
 const ICONS: Record<ArtifactKind, LucideIcon> = { document: FileText, code: Code2, html: LayoutTemplate, svg: Shapes, slides: Presentation, sheet: Sheet };
-const EXT: Record<ArtifactKind, string> = { document: "md", code: "txt", html: "html", svg: "svg", slides: "md", sheet: "csv" };
 const KINDS = Object.keys(ICONS) as ArtifactKind[];
+const EDITS = ["artifact_create", "artifact_str_replace", "artifact_insert"];
 
-export function artifactOf(input: string): Artifact | null {
+const LANGUAGE_EXT: Record<string, string> = {
+  python: "py",
+  py: "py",
+  javascript: "js",
+  js: "js",
+  typescript: "ts",
+  ts: "ts",
+  tsx: "tsx",
+  jsx: "jsx",
+  rust: "rs",
+  rs: "rs",
+  go: "go",
+  golang: "go",
+  java: "java",
+  kotlin: "kt",
+  swift: "swift",
+  c: "c",
+  cpp: "cpp",
+  "c++": "cpp",
+  csharp: "cs",
+  "c#": "cs",
+  ruby: "rb",
+  php: "php",
+  shell: "sh",
+  bash: "sh",
+  sh: "sh",
+  sql: "sql",
+  json: "json",
+  yaml: "yaml",
+  yml: "yaml",
+  toml: "toml",
+  css: "css",
+  scss: "scss",
+  html: "html",
+  xml: "xml",
+  markdown: "md",
+  md: "md",
+  lua: "lua",
+  r: "r",
+  dart: "dart",
+  scala: "scala",
+};
+
+const ArtifactSourceContext = createContext<ArtifactSource | null>(null);
+
+export const ArtifactSourceProvider = ArtifactSourceContext.Provider;
+
+function parse(text: string | null): Record<string, unknown> | null {
+  if (!text) return null;
   try {
-    const v = JSON.parse(input) as Record<string, unknown>;
-    const kind = KINDS.includes(v.kind as ArtifactKind) ? (v.kind as ArtifactKind) : "document";
-    const content = typeof v.content === "string" ? v.content : null;
-    const title = typeof v.title === "string" && v.title.trim() ? v.title.trim() : null;
-    if (content === null || title === null) return null;
-    return { title, kind, content, language: typeof v.language === "string" ? v.language : null };
+    const v = JSON.parse(text) as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch {
     return null;
   }
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
+export function sourceFormat(kind: ArtifactKind, language: string | null): string {
+  if (kind === "document" || kind === "slides") return "md";
+  if (kind === "sheet") return "csv";
+  if (kind === "html") return "html";
+  if (kind === "svg") return "svg";
+  return LANGUAGE_EXT[(language ?? "").toLowerCase()] ?? "txt";
+}
+
+export function exportFormats(kind: ArtifactKind, language: string | null): string[] {
+  if (kind === "slides") return ["pptx", "md"];
+  if (kind === "sheet") return ["xlsx", "csv"];
+  return [sourceFormat(kind, language)];
+}
+
+export function artifactOf(input: string): Artifact | null {
+  const v = parse(input);
+  if (!v) return null;
+  const kind = KINDS.includes(v.kind as ArtifactKind) ? (v.kind as ArtifactKind) : "document";
+  const content = str(v.content);
+  const title = str(v.title)?.trim() || null;
+  if (content === null || title === null) return null;
+  return { id: str(v.id), title, kind, content, language: str(v.language), version: null, op: "create", at: null };
+}
+
+export function replaceOnce(text: string, old: string, next: string): string {
+  if (!old) return text;
+  const at = text.indexOf(old);
+  return at < 0 ? text : text.slice(0, at) + next + text.slice(at + old.length);
+}
+
+export function insertAfter(text: string, line: number, added: string): string {
+  const lines = text === "" ? [] : text.split("\n");
+  const at = Math.max(0, Math.min(lines.length, Math.floor(line)));
+  return [...lines.slice(0, at), ...added.split("\n"), ...lines.slice(at)].join("\n");
+}
+
+export function artifactsOf(steps: ArtifactStep[]): Artifact[] {
+  const out = new Map<string, Artifact>();
+  let loose = 0;
+  for (const step of steps) {
+    if (!EDITS.includes(step.name) || step.status === "error" || step.status === "denied" || step.status === "cancelled") continue;
+    const input = parse(step.input) ?? {};
+    const made = (parse(step.result)?.artifact ?? null) as Record<string, unknown> | null;
+    const id = str(made?.id) ?? str(input.id);
+    const key = id ?? `loose-${loose++}`;
+    const before = out.get(key);
+    const kindOf = (v: unknown): ArtifactKind | null => (KINDS.includes(v as ArtifactKind) ? (v as ArtifactKind) : null);
+    const kind = kindOf(made?.kind) ?? kindOf(input.kind) ?? before?.kind ?? "document";
+    const title = (str(made?.title) ?? str(input.title) ?? before?.title ?? "").trim();
+    const language = str(made?.language) ?? str(input.language) ?? before?.language ?? null;
+    const version = typeof made?.version === "number" ? made.version : before?.version ?? null;
+    let content = before?.content ?? null;
+    let op: ArtifactOp = "create";
+    if (step.name === "artifact_create") {
+      op = before || str(input.id) ? "rewrite" : "create";
+      content = str(input.content) ?? content;
+    } else if (step.name === "artifact_str_replace") {
+      op = "replace";
+      content = content === null ? null : replaceOnce(content, str(input.old_str) ?? "", str(input.new_str) ?? "");
+    } else {
+      op = "insert";
+      const line = typeof input.insert_line === "number" ? input.insert_line : Number(input.insert_line ?? 0) || 0;
+      content = content === null ? null : insertAfter(content, line, str(input.text) ?? "");
+    }
+    out.set(key, { id, title: title || before?.title || "", kind, content, language, version, op, at: step.at });
+  }
+  return [...out.values()].filter((a) => a.title || a.id);
 }
 
 export function KindIcon({ kind, className }: { kind: ArtifactKind; className?: string }) {
@@ -43,7 +166,8 @@ function lineCount(text: string): number {
   return text ? text.split("\n").length : 0;
 }
 
-export function measure(a: Artifact, t: ReturnType<typeof useUi>): string {
+export function measure(a: Artifact, t: ReturnType<typeof useUi>): string | null {
+  if (a.content === null) return null;
   if (a.kind === "document") return t.artifacts.words(a.content.split(/\s+/).filter(Boolean).length);
   if (a.kind === "slides") return t.artifacts.slides(a.content.split(/\n\s*---+\s*\n/).filter((s) => s.trim()).length);
   if (a.kind === "sheet") {
@@ -51,6 +175,10 @@ export function measure(a: Artifact, t: ReturnType<typeof useUi>): string {
     return `${t.artifacts.rows(Math.max(0, rows.length - 1))} · ${t.artifacts.columns(Math.max(0, ...rows.map((r) => r.length)))}`;
   }
   return t.artifacts.lines(lineCount(a.content));
+}
+
+export function metaOf(a: Artifact, t: ReturnType<typeof useUi>): string {
+  return [t.artifacts.kinds[a.kind], a.kind === "code" ? a.language : null, measure(a, t), a.version !== null ? t.artifacts.version(a.version) : null].filter(Boolean).join(" · ");
 }
 
 export function rowsOf(content: string): string[][] {
@@ -84,15 +212,107 @@ export function rowsOf(content: string): string[][] {
   });
 }
 
-function download(a: Artifact) {
-  const ext = a.kind === "code" ? (a.language ?? "txt") : EXT[a.kind];
-  const blob = new Blob([a.content], { type: a.kind === "html" ? "text/html" : a.kind === "svg" ? "image/svg+xml" : "text/plain" });
+function saveBlob(a: Artifact, content: string) {
+  const ext = sourceFormat(a.kind, a.language);
+  const blob = new Blob([content], { type: a.kind === "html" ? "text/html" : a.kind === "svg" ? "image/svg+xml" : "text/plain" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = `${a.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "artifact"}.${ext}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function formatInfo(t: ReturnType<typeof useUi>, format: string): { title: string; note: string } {
+  return t.artifacts.formats[format] ?? { title: `${t.artifacts.formats.code.title} (.${format})`, note: t.artifacts.formats.code.note };
+}
+
+function Downloads({ a, content }: { a: Artifact; content: string | null }) {
+  const t = useUi();
+  const source = useContext(ArtifactSourceContext);
+  const formats = exportFormats(a.kind, a.language);
+  if (!a.id || !source) {
+    return (
+      <Button variant="outline" size="sm" disabled={content === null} onClick={() => content !== null && saveBlob(a, content)}>
+        <Download /> {t.artifacts.download}
+      </Button>
+    );
+  }
+  if (formats.length === 1) {
+    return (
+      <Button asChild variant="outline" size="sm">
+        <a data-artifact-download={formats[0]} href={source.exportUrl(a.id, formats[0])} download aria-label={`${t.artifacts.download} · ${formatInfo(t, formats[0]).title}`}>
+          <Download /> {t.artifacts.download}
+        </a>
+      </Button>
+    );
+  }
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger asChild>
+        <Button variant="outline" size="sm" data-artifact-downloads aria-label={t.artifacts.downloadAs}>
+          <Download /> {t.artifacts.download} <ChevronDown className="opacity-70" />
+        </Button>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[170] w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
+          <Menu.Label className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground">{t.artifacts.downloadAs}</Menu.Label>
+          {formats.map((f) => {
+            const info = formatInfo(t, f);
+            return (
+              <Menu.Item key={f} asChild>
+                <a data-artifact-download={f} href={source.exportUrl(a.id!, f)} download className="flex cursor-pointer flex-col gap-0.5 rounded-lg px-2.5 py-2 outline-none select-none data-[highlighted]:bg-accent max-md:min-h-11">
+                  <span className="text-[13px] font-medium text-foreground">{info.title}</span>
+                  <span className="text-[11.5px] leading-4 text-muted-foreground">{info.note}</span>
+                </a>
+              </Menu.Item>
+            );
+          })}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+function CopyContent({ content }: { content: string | null }) {
+  const t = useUi();
+  const [copied, copy, failed] = useCopy();
+  return (
+    <Button variant="ghost" size="sm" data-artifact-copy disabled={content === null} onClick={() => content !== null && copy(content)} aria-live="polite">
+      {copied ? <Check className="text-success" /> : <Copy />} {failed ? t.common.copyFailed : copied ? t.artifacts.copied : t.artifacts.copy}
+    </Button>
+  );
+}
+
+function useLatest(a: Artifact, open: boolean): { content: string | null; state: "local" | "loading" | "fresh" | "stale" | "missing" } {
+  const source = useContext(ArtifactSourceContext);
+  const [fetched, setFetched] = useState<{ key: string; content: string | null; failed: boolean } | null>(null);
+  const key = `${a.id}|${a.version}|${a.content?.length ?? -1}`;
+  useEffect(() => {
+    if (!open || !a.id || !source) return;
+    let on = true;
+    source.latest(a.id, sourceFormat(a.kind, a.language)).then(
+      (content) => on && setFetched({ key, content, failed: false }),
+      () => on && setFetched({ key, content: null, failed: true }),
+    );
+    return () => {
+      on = false;
+    };
+  }, [open, a.id, a.kind, a.language, source, key]);
+  if (!a.id || !source) return { content: a.content, state: "local" };
+  if (!fetched || fetched.key !== key) return { content: a.content, state: "loading" };
+  if (fetched.failed) return { content: a.content, state: a.content === null ? "missing" : "stale" };
+  return { content: fetched.content, state: "fresh" };
+}
+
+function relativeTime(lang: "tr" | "en", at: number): string {
+  const rtf = new Intl.RelativeTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", { numeric: "auto", style: "short" });
+  const s = Math.round((at - Date.now()) / 1000);
+  const abs = Math.abs(s);
+  if (abs < 45) return rtf.format(0, "second");
+  if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (abs < 86_400) return rtf.format(Math.round(s / 3600), "hour");
+  return new Date(at).toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", { day: "numeric", month: "short" });
 }
 
 function Slides({ content }: { content: string }) {
@@ -151,28 +371,34 @@ function SheetView({ content }: { content: string }) {
   );
 }
 
-function Preview({ a }: { a: Artifact }) {
-  if (a.kind === "document") return <Markdown text={a.content} />;
-  if (a.kind === "code") return <CodeBlock code={a.content} lang={a.language} />;
-  if (a.kind === "html") return <iframe data-html-preview title={a.title} sandbox="" srcDoc={a.content} className="h-[60vh] w-full rounded-xl bg-white ring-1 ring-inset ring-border/70" />;
-  if (a.kind === "svg") return <img data-svg-preview alt={a.title} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(a.content)}`} className="mx-auto max-h-[60vh] max-w-full rounded-xl bg-white/95 p-4 ring-1 ring-inset ring-border/70" />;
-  if (a.kind === "slides") return <Slides content={a.content} />;
-  return <SheetView content={a.content} />;
+function Preview({ a, content }: { a: Artifact; content: string }) {
+  if (a.kind === "document") return <Markdown text={content} />;
+  if (a.kind === "code") return <CodeBlock code={content} lang={a.language} />;
+  if (a.kind === "html") return <iframe data-html-preview title={a.title} sandbox="" srcDoc={content} className="h-[60vh] w-full rounded-xl bg-white ring-1 ring-inset ring-border/70" />;
+  if (a.kind === "svg") return <img data-svg-preview alt={a.title} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`} className="mx-auto max-h-[60vh] max-w-full rounded-xl bg-white/95 p-4 ring-1 ring-inset ring-border/70" />;
+  if (a.kind === "slides") return <Slides content={content} />;
+  return <SheetView content={content} />;
 }
 
 export function ArtifactViewer({ artifact, open, onClose }: { artifact: Artifact; open: boolean; onClose: () => void }) {
   const t = useUi();
+  const lang = useLang();
   const [view, setView] = useState<"preview" | "source">("preview");
   const sourceOnly = artifact.kind === "code";
+  const { content, state } = useLatest(artifact, open);
+  const shown = useMemo(() => ({ ...artifact, content }), [artifact, content]);
+  const meta = [metaOf(shown, t), artifact.op ? t.artifacts.ops[artifact.op] : null, artifact.at ? relativeTime(lang, artifact.at) : null].filter(Boolean).join(" · ");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[960px]">
-        <div data-artifact-viewer className="flex max-h-[86vh] min-h-0 flex-col">
-          <div className="flex items-center gap-3 border-b border-border/70 py-4 pr-16 pl-6">
+        <div data-artifact-viewer data-artifact-state={state} className="flex max-h-[86vh] min-h-0 flex-col">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 py-4 pr-16 pl-6">
             <KindIcon kind={artifact.kind} className="size-9" />
             <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate text-[15px]">{artifact.title}</DialogTitle>
-              <DialogDescription className="text-[12px]">{[t.artifacts.kinds[artifact.kind], artifact.language, measure(artifact, t)].filter(Boolean).join(" · ")}</DialogDescription>
+              <DialogTitle className="text-[15px] leading-6 [overflow-wrap:anywhere]">{artifact.title}</DialogTitle>
+              <DialogDescription data-artifact-meta className="text-[12px]">
+                {meta}
+              </DialogDescription>
             </div>
             {!sourceOnly && (
               <Segmented<"preview" | "source">
@@ -185,11 +411,36 @@ export function ArtifactViewer({ artifact, open, onClose }: { artifact: Artifact
                 ]}
               />
             )}
-            <Button variant="outline" size="sm" onClick={() => download(artifact)}>
-              <Download /> {t.artifacts.download}
-            </Button>
+            <CopyContent content={content} />
+            <Downloads a={artifact} content={content} />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">{view === "source" && !sourceOnly ? <CodeBlock code={artifact.content} lang={artifact.kind === "document" || artifact.kind === "slides" ? "markdown" : artifact.kind === "sheet" ? "csv" : artifact.kind} wrap /> : <Preview a={artifact} />}</div>
+          {state === "stale" && (
+            <p data-artifact-stale role="status" className="flex items-center gap-2 border-b border-border/60 bg-warning/[0.06] px-6 py-2 text-[12px] text-warning">
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" /> {t.artifacts.staleNote}
+            </p>
+          )}
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5 scrollbar-thin">
+            {state === "loading" && content !== null && (
+              <p role="status" className="mb-3 flex items-center gap-2 text-[12px] text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
+              </p>
+            )}
+            {content === null ? (
+              state === "missing" ? (
+                <p data-artifact-missing role="status" className="py-10 text-center text-[13px] text-muted-foreground">
+                  {t.artifacts.unavailable}
+                </p>
+              ) : (
+                <div role="status" className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t.artifacts.updating}
+                </div>
+              )
+            ) : view === "source" && !sourceOnly ? (
+              <CodeBlock code={content} lang={artifact.kind === "document" || artifact.kind === "slides" ? "markdown" : artifact.kind === "sheet" ? "csv" : artifact.kind} wrap />
+            ) : (
+              <Preview a={artifact} content={content} />
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -206,22 +457,23 @@ export function ArtifactCard({ artifact, running, loading }: { artifact: Artifac
       </div>
     ) : null;
   }
-  const meta = [t.artifacts.kinds[artifact.kind], artifact.kind === "code" ? artifact.language : null, measure(artifact, t)].filter(Boolean).join(" · ");
+  const meta = running ? t.artifacts.writing : metaOf(artifact, t);
   return (
     <>
       <button
         type="button"
         data-artifact={artifact.kind}
+        data-artifact-version={artifact.version ?? undefined}
         onClick={() => setOpen(true)}
         title={t.artifacts.open(artifact.title)}
         className="group flex w-full max-w-md cursor-pointer items-center gap-3 rounded-xl bg-background/40 px-3 py-2.5 text-left ring-1 ring-inset ring-border/70 outline-none transition-colors hover:bg-accent/40 hover:ring-brand-violet/35 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <KindIcon kind={artifact.kind} className="size-9" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] font-medium text-foreground/90">{artifact.title}</span>
+          <span className="block text-[13.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{artifact.title}</span>
           <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
             {running && <Loader2 className="size-3 animate-spin text-brand-cyan" aria-hidden="true" />}
-            <span className="truncate">{meta}</span>
+            <span data-artifact-meta className="[overflow-wrap:anywhere]">{meta}</span>
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />

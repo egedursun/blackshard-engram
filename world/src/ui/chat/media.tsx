@@ -192,7 +192,165 @@ export function DrawingCard({ id, url, name, size }: { id: string; url: string; 
   );
 }
 
-let playing: HTMLAudioElement | null = null;
+let playing: HTMLMediaElement | null = null;
+
+function exclusive(el: HTMLMediaElement): void {
+  if (playing && playing !== el) playing.pause();
+  playing = el;
+}
+
+export function AudioPlayer({ url, name, size, className }: { url: string; name: string; size?: number; className?: string }) {
+  const t = useUi();
+  const lang = useLang();
+  const ref = useRef<HTMLAudioElement>(null);
+  const [on, setOn] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const toggle = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.paused) void el.play().catch(() => setFailed(true));
+    else el.pause();
+  };
+  return (
+    <span data-audio-player data-attachment-card className={cn("block w-full max-w-md space-y-1.5 rounded-xl bg-background/40 px-3 py-2.5 ring-1 ring-inset ring-border/70", className)}>
+      <audio
+        ref={ref}
+        src={url}
+        preload="metadata"
+        onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
+        onPlay={(e) => {
+          exclusive(e.currentTarget);
+          setOn(true);
+        }}
+        onPause={() => setOn(false)}
+        onEnded={() => setOn(false)}
+        onError={() => setFailed(true)}
+      />
+      <span className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={failed}
+          aria-label={on ? t.media.pauseAudio(name) : t.media.playAudio(name)}
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-to-br from-brand-violet to-brand-cyan text-white outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+        >
+          {failed ? <VolumeX className="size-4" aria-hidden="true" /> : on ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4 translate-x-px" aria-hidden="true" />}
+        </button>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{name}</span>
+          <span className="block text-[11.5px] text-muted-foreground tabular-nums">{failed ? t.media.audioFailed : [t.media.recording, extOf(name), size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
+        </span>
+        <DownloadAction url={url} name={name} />
+      </span>
+      {!failed && (
+        <span className="flex items-center gap-2.5">
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(current, duration || 0)}
+            disabled={duration <= 0}
+            aria-label={t.media.audioSeek}
+            aria-valuetext={`${formatClock(current)} / ${formatClock(duration)}`}
+            onChange={(e) => {
+              const next = Number(e.currentTarget.value);
+              setCurrent(next);
+              if (ref.current) ref.current.currentTime = next;
+            }}
+            className="h-1 min-w-0 flex-1 cursor-pointer accent-[var(--brand-violet)] disabled:cursor-default"
+          />
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            {formatClock(current)} / {formatClock(duration)}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function VideoDialog({ url, name, onClose }: { url: string; name: string; onClose: () => void }) {
+  const t = useUi();
+  const [failed, setFailed] = useState(false);
+  return (
+    <LightboxShell
+      label={t.media.videoViewer}
+      onClose={onClose}
+      leading={
+        <p className="min-w-0 text-[14px] font-medium [overflow-wrap:anywhere] text-foreground" title={name}>
+          {name}
+        </p>
+      }
+      actions={
+        <Button asChild variant="outline" size="sm">
+          <a href={url} download={name} aria-label={t.media.downloadNamed(name)}>
+            <Download /> {t.media.download}
+          </a>
+        </Button>
+      }
+    >
+      <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-8">
+        {failed ? (
+          <p role="status" className="max-w-sm text-center text-[14px] leading-6 text-muted-foreground">
+            {t.media.videoFailed}
+          </p>
+        ) : (
+          <video
+            data-video-player
+            src={url}
+            controls
+            autoPlay
+            playsInline
+            onPlay={(e) => exclusive(e.currentTarget)}
+            onError={() => setFailed(true)}
+            className="max-h-[calc(100vh-9rem)] max-w-[min(1400px,calc(100vw-4rem))] rounded-xl bg-black shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        )}
+      </div>
+    </LightboxShell>
+  );
+}
+
+export function VideoCard({ url, name, size, className }: { url: string; name: string; size?: number; className?: string }) {
+  const t = useUi();
+  const lang = useLang();
+  const [open, setOpen] = useState(false);
+  const [thumb, setThumb] = useState(true);
+  return (
+    <span data-video-card data-attachment-card className={cn("block w-full max-w-sm space-y-1.5", className)}>
+      <span className="flex items-center gap-2 px-1">
+        <Film className="size-3.5 shrink-0 text-brand-lavender" aria-hidden="true" />
+        <span className="min-w-0 flex-1 text-[12.5px] leading-5 font-medium [overflow-wrap:anywhere] text-foreground/90">{name}</span>
+        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{[extOf(name), size ? formatBytes(size, lang) : null].filter(Boolean).join(" · ")}</span>
+        <DownloadAction url={url} name={name} className="size-7" />
+      </span>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t.media.playVideo(name)}
+        title={t.media.playVideo(name)}
+        className="group relative block aspect-video w-full cursor-pointer overflow-hidden rounded-xl bg-black/60 ring-1 ring-inset ring-border/70 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {thumb ? (
+          <video src={`${url}#t=0.1`} preload="metadata" muted playsInline onError={() => setThumb(false)} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+        ) : (
+          <span className="grid size-full place-items-center bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15">
+            <Film className="size-7 text-white/70" aria-hidden="true" />
+          </span>
+        )}
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="grid size-11 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/25 backdrop-blur-sm transition-transform group-hover:scale-110 motion-reduce:transition-none">
+            <Play className="size-4 translate-x-px" aria-hidden="true" />
+          </span>
+        </span>
+      </button>
+      {open && <VideoDialog url={url} name={name} onClose={() => setOpen(false)} />}
+    </span>
+  );
+}
 
 export function SongCard({ url, name, size }: { url: string; name: string; size?: number }) {
   const t = useUi();
@@ -219,8 +377,7 @@ export function SongCard({ url, name, size }: { url: string; name: string; size?
         onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
         onPlay={(e) => {
-          if (playing && playing !== e.currentTarget) playing.pause();
-          playing = e.currentTarget;
+          exclusive(e.currentTarget);
           setOn(true);
         }}
         onPause={() => setOn(false)}

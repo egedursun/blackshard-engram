@@ -78,10 +78,12 @@ pub async fn list(State(app): State<Arc<App>>, headers: HeaderMap, query: Result
     match found {
         Ok((conversations, total)) => {
             let next_offset = next_of(offset, conversations.len(), total);
+            let unread = store::unread_count(&app.db(), session.world_id).unwrap_or(0);
             Json(ConversationPage {
                 conversations,
                 total,
                 next_offset,
+                unread,
             })
             .into_response()
         }
@@ -256,7 +258,7 @@ pub async fn upload(
     }
 }
 
-fn encoded(name: &str) -> String {
+pub fn encoded(name: &str) -> String {
     name.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-' | b'_' => (b as char).to_string(),
@@ -273,6 +275,10 @@ fn shown_inline(kind: FileKind, mime: &str) -> bool {
     }
 }
 
+pub fn playable_video(mime: &str) -> bool {
+    matches!(mime, "video/mp4" | "video/webm" | "video/ogg" | "video/quicktime")
+}
+
 pub async fn attachment(State(app): State<Arc<App>>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
     let session = match session_of(&app, &headers) {
         Ok(s) => s,
@@ -284,7 +290,7 @@ pub async fn attachment(State(app): State<Arc<App>>, headers: HeaderMap, Path(id
     let Ok(bytes) = std::fs::read(&path) else {
         return failure(Code::UnknownFile);
     };
-    let inline = shown_inline(FileKind::Image, &mime);
+    let inline = shown_inline(FileKind::Image, &mime) || shown_inline(FileKind::Audio, &mime) || playable_video(&mime);
     let mime = if inline { mime } else { "application/octet-stream".to_string() };
     let disposition = format!("{}; filename*=UTF-8''{}", if inline { "inline" } else { "attachment" }, encoded(&name));
     (
@@ -341,5 +347,6 @@ mod tests {
         assert!(!shown_inline(FileKind::Document, "image/svg+xml"));
         assert!(!shown_inline(FileKind::Image, "image/svg+xml"));
         assert!(shown_inline(FileKind::Audio, "audio/mpeg"));
+        assert!(playable_video("video/mp4") && !playable_video("video/x-msvideo") && !playable_video("text/html"));
     }
 }
