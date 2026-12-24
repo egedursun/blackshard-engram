@@ -20,6 +20,7 @@ pub struct Session {
     pub unread: bool,
     pub thread: Option<String>,
     pub peer: Option<String>,
+    pub room: Option<Value>,
 }
 
 macro_rules! unread_sql {
@@ -39,8 +40,11 @@ const SESSION_COLUMNS: &str = concat!(
     "(NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in') AND ",
     unread_sql!(),
     "),
-    (SELECT t.kind FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in')),
-    (SELECT t.peer FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in'))"
+    (SELECT t.kind FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in') AND t.room IS NULL),
+    (SELECT t.peer FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in') AND t.room IS NULL),
+    COALESCE(
+        (SELECT json_object('id', r.id, 'side', 'out', 'people', (SELECT json_group_array(p.peer) FROM collective_room_people p WHERE p.room = r.id AND p.removed_at IS NULL)) FROM collective_rooms r WHERE r.session_id = s.id AND r.kind = 'h2a' ORDER BY r.created_at LIMIT 1),
+        (SELECT json_object('id', i.room, 'side', 'in', 'caller', i.caller, 'people', (SELECT json_group_array(json_extract(e.value, '$.id')) FROM json_each(i.people) e)) FROM collective_rooms_in i WHERE i.session_id = s.id))"
 );
 
 fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
@@ -59,6 +63,7 @@ fn map_session(r: &rusqlite::Row<'_>) -> rusqlite::Result<Session> {
         unread: r.get(10)?,
         thread: r.get(11)?,
         peer: r.get(12)?,
+        room: parse(r.get(13)?),
     })
 }
 
@@ -136,9 +141,9 @@ pub fn sessions_page(conn: &Connection, query: Option<&str>, offset: usize, limi
 
 fn tab_clause(tab: Option<&str>) -> &'static str {
     match tab {
-        Some("out") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'h2a' AND (EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) OR EXISTS (SELECT 1 FROM collective_people p WHERE p.peer = t.peer AND p.saved = 1) OR EXISTS (SELECT 1 FROM collective_threads o WHERE o.peer = t.peer AND o.direction = 'out' AND o.kind = 'a2a')))",
+        Some("out") => "(EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id AND r.kind = 'h2a') OR EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'h2a' AND (EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = s.id) OR EXISTS (SELECT 1 FROM collective_people p WHERE p.peer = t.peer AND p.saved = 1) OR EXISTS (SELECT 1 FROM collective_threads o WHERE o.peer = t.peer AND o.direction = 'out' AND o.kind = 'a2a'))))",
         Some("in") => "EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind = 'in')",
-        Some(_) => "NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in'))",
+        Some(_) => "NOT EXISTS (SELECT 1 FROM collective_threads t WHERE t.session_id = s.id AND t.kind IN ('h2a', 'in')) AND NOT EXISTS (SELECT 1 FROM collective_rooms r WHERE r.session_id = s.id AND r.kind = 'h2a')",
         None => "1 = 1",
     }
 }
@@ -222,7 +227,7 @@ pub fn get_session(conn: &Connection, id: &str) -> AppResult<Option<Session>> {
 pub fn create_session(conn: &Connection, title: &str, now: i64) -> AppResult<Session> {
     let id = new_id();
     conn.execute("INSERT INTO chat_sessions (id, title, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)", params![id, title, now])?;
-    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false, connection: false, unread: false, thread: None, peer: None })
+    Ok(Session { id, title: title.into(), created_at: now, updated_at: now, message_count: 0, preview: None, speaker: None, speaker_source: None, proactive: false, connection: false, unread: false, thread: None, peer: None, room: None })
 }
 
 pub fn rename_session(conn: &Connection, id: &str, title: &str, now: i64) -> AppResult<()> {

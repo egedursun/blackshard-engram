@@ -51,7 +51,7 @@ pub async fn collective_open_thread<R: tauri::Runtime>(app: AppHandle<R>, state:
 pub fn ensure_thread(conn: &rusqlite::Connection, peer: &str, name: &str, photo: Option<&str>, now: i64) -> AppResult<store::Session> {
     threads::remember(conn, peer, name, photo, now)?;
     let existing: Option<String> = conn
-        .query_row("SELECT session_id FROM collective_threads WHERE direction = 'out' AND kind = 'h2a' AND peer = ?1 ORDER BY created_at DESC LIMIT 1", [peer], |r| r.get(0))
+        .query_row("SELECT session_id FROM collective_threads WHERE direction = 'out' AND kind = 'h2a' AND peer = ?1 AND room IS NULL ORDER BY created_at DESC LIMIT 1", [peer], |r| r.get(0))
         .ok();
     if let Some(id) = existing {
         if let Some(found) = store::get_session(conn, &id)? {
@@ -68,7 +68,7 @@ pub fn unsave(conn: &rusqlite::Connection, peer: &str, now: i64) -> AppResult<()
     threads::set_saved(conn, peer, false, now)?;
     let empty: Vec<String> = {
         let mut stmt = conn.prepare(
-            "SELECT t.session_id FROM collective_threads t WHERE t.peer = ?1 AND t.kind = 'h2a' AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id) AND NOT EXISTS (SELECT 1 FROM collective_threads o WHERE o.peer = t.peer AND o.direction = 'out' AND o.kind = 'a2a')",
+            "SELECT t.session_id FROM collective_threads t WHERE t.peer = ?1 AND t.kind = 'h2a' AND t.room IS NULL AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.session_id = t.session_id) AND NOT EXISTS (SELECT 1 FROM collective_threads o WHERE o.peer = t.peer AND o.direction = 'out' AND o.kind = 'a2a')",
         )?;
         let rows = stmt.query_map([peer], |r| r.get(0))?;
         rows.collect::<Result<_, _>>()?
