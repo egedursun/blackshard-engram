@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "screen_key_status",
     "screen_open_link",
     "screen_language",
+    "screen_autostart",
 ];
 
 fn main() {

@@ -5,7 +5,7 @@ import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
 import { plain } from "./plain";
 import { agentOf, nameOf } from "./engram";
-import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type KeyTrouble, type Keys } from "./desktop";
+import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Autostart, type KeyTrouble, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, noteUnread, resetUnread, upsertMessage, type State } from "./store";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
@@ -36,6 +36,7 @@ export type Deps = {
   onKeyNotKept?: () => void;
   onKeyTrouble?: (trouble: KeyTrouble) => void;
   opener?: (url: string) => Promise<boolean>;
+  autostart?: (retry?: boolean) => Promise<Autostart | null>;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
 };
@@ -880,6 +881,10 @@ export class PanelController {
 
   toggleActivity(open = !this.ui.activityOpen): void {
     this.patch({ activityOpen: open });
+  }
+
+  async autostart(retry = false): Promise<Autostart | null> {
+    return (await this.deps.autostart?.(retry).catch(() => null)) ?? null;
   }
 
   async storedKey(connection_id: number): Promise<string | null> {
