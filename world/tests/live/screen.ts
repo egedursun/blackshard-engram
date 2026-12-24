@@ -52,7 +52,7 @@ export function watch(arrivals: readonly Arrival[], from: number, to: number, na
 export function snapshotOf(actors: ActorView[]): ServerEvent {
   return {
     type: "snapshot",
-    world: { world_id: 1, name: "Ev", open: true, reason: null },
+    world: { world_id: 1, name: "Ev", open: true, reason: null, key_person: true },
     connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors,
