@@ -813,17 +813,7 @@ impl App {
     }
 
     pub fn catch_up(&self, screen_id: u64) -> bool {
-        let behind = {
-            let mut live = lock(&self.live);
-            let mut behind = false;
-            for entry in live.values_mut() {
-                for screen in entry.screens.iter_mut().filter(|s| s.id == screen_id && s.behind) {
-                    behind = true;
-                    screen.behind = false;
-                }
-            }
-            behind
-        };
+        let behind = self.is_behind(screen_id);
         if behind {
             self.note("screen_caught_up", &[]);
             self.resend_snapshot(screen_id);
