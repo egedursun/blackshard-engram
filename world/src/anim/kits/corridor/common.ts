@@ -1,15 +1,17 @@
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../../layout";
-import { blend, frame, type Frame, type Hand } from "../../frame";
-import { angleLerp, makePath, sample } from "../../path";
+import { blend, type Frame, type Hand } from "../../frame";
+import { makePath, sample } from "../../path";
 import { smooth } from "../../sequence";
-import { nudge, seatFeet, walkBody } from "../../stance";
-import { clamp01, seated, standing, stepBetween, type Seat } from "../kit";
+import { nudge, seatFeet } from "../../stance";
+import { angleLerp, clamp01, easedSpeed, footPlants, seated, standing, stepBetween, walkAlong, type Seat } from "../kit";
 import { ANKLE } from "../../ik";
 import type { Origin, Spot } from "../types";
 
 export const MOVE = {
   stepMax: 0.5,
+  twoSteps: 0.75,
+  quickStride: 0.35,
   turnIn: 0.45,
   strideRamp: 0.35,
   sitTurn: 0.4,
@@ -48,34 +50,33 @@ export function posed(o: Origin, t: number): Frame {
   return standing(o.x, o.y, o.heading, t);
 }
 
-export function walkFrame(points: Point[], k: number, t: number, h0: number, h1: number): Frame {
-  const path = makePath(points);
-  const d = smooth(clamp01(k)) * path.length;
-  const s = sample(path, d);
-  const remaining = path.length - d;
-  const stride = Math.max(0, Math.min(1, d / MOVE.strideRamp, remaining / MOVE.strideRamp));
-  let heading = s.heading;
-  if (d < MOVE.turnIn) heading = angleLerp(h0, heading, smooth(d / MOVE.turnIn));
-  if (remaining < MOVE.turnIn) heading = angleLerp(heading, h1, smooth(1 - remaining / MOVE.turnIn));
-  return frame(s.x, s.y, heading, walkBody(d, stride, t));
-}
-
-export function travel(a: Origin, b: Origin, k: number, t: number, via: Point[] = []): Frame {
+export function travel(a: Origin, b: Origin, k: number, t: number, via: Point[] = [], seconds = 1, quick = false): Frame {
   const pts = [{ x: a.x, y: a.y }, ...via, { x: b.x, y: b.y }];
   const path = makePath(pts);
   if (path.length <= MOVE.stepMax && via.length === 0) return stepBetween(posed(a, t), posed(b, t), k);
   if (k <= 0) return posed(a, t);
   if (k >= 1) return posed(b, t);
-  const h0 = sample(path, 0.05).heading;
-  const h1 = sample(path, path.length - 0.05).heading;
+  if (path.length < MOVE.twoSteps && via.length === 0) {
+    const mid = origin((a.x + b.x) / 2, (a.y + b.y) / 2, angleLerp(a.heading, b.heading, 0.5));
+    return k < 0.5 ? stepBetween(posed(a, t), posed(mid, t), k * 2) : stepBetween(posed(mid, t), posed(b, t), k * 2 - 1);
+  }
+  const h0 = sample(path, Math.min(path.length, 0.05)).heading;
+  const h1 = sample(path, Math.max(0, path.length - 0.05)).heading;
+  if (quick) {
+    const d = path.length * clamp01(k);
+    const turn = MOVE.turnIn;
+    const heading = d < turn ? angleLerp(a.heading, sample(path, d).heading, smooth(d / turn)) : undefined;
+    const v = path.length / Math.max(0.1, seconds);
+    return walkAlong(path, d, t, b.heading, a.heading, heading, footPlants(posed(a, t)), { key: `even:${v.toFixed(3)}`, at: () => v * MOVE.quickStride });
+  }
   const ta = gap(a.heading, h0) > MOVE.turnGap ? MOVE.turnShare : 0;
   const tb = gap(b.heading, h1) > MOVE.turnGap ? MOVE.turnShare : 0;
-  if (k < ta) return stepBetween(posed(a, t), posed(origin(a.x, a.y, h0), t), k / ta);
-  if (k > 1 - tb) return stepBetween(posed(origin(b.x, b.y, h1), t), posed(b, t), (k - (1 - tb)) / tb);
-  const q = (k - ta) / (1 - ta - tb);
-  const w = walkFrame(pts, q, t, h0, h1);
-  const settle = Math.min(1, q / 0.1, (1 - q) / 0.1);
-  return blend(q < 0.5 ? posed(origin(a.x, a.y, h0), t) : posed(origin(b.x, b.y, h1), t), w, smooth(settle));
+  const a1 = origin(a.x, a.y, h0);
+  const b1 = origin(b.x, b.y, h1);
+  if (k < ta) return stepBetween(posed(a, t), posed(a1, t), k / ta);
+  if (k > 1 - tb) return stepBetween(posed(b1, t), posed(b, t), (k - (1 - tb)) / tb);
+  const q = smooth(clamp01((k - ta) / (1 - ta - tb)));
+  return walkAlong(path, path.length * q, t, tb > 0 ? h1 : b.heading, h0, undefined, footPlants(posed(a1, t)), easedSpeed(path.length, seconds * (1 - ta - tb)));
 }
 
 function gap(a: number, b: number): number {
@@ -137,20 +138,29 @@ export function reachTo(f: Frame, side: "L" | "R", p: Vec3, k: number, extra: Pa
 }
 
 export function sidestep(a: { x: number; y: number; heading: number }, b: { x: number; y: number; heading: number }, k: number, t: number): Frame {
-    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
   const steps = Math.max(1, Math.round(dist / MOVE.sidestep));
   const q = clamp01(k) * steps;
   const i = Math.min(steps - 1, Math.floor(q));
-  const local01 = q - i;
-  const kk = (i + smooth(local01)) / steps;
-  const f = posed(origin(a.x + (b.x - a.x) * kk, a.y + (b.y - a.y) * kk, a.heading), t);
-  const lift = Math.sin(local01 * Math.PI);
-  const lead = i % 2 === 0 ? "L" : "R";
-  const foot = f.feet[lead];
-  if (foot && k > 0 && k < 1) foot.p = [foot.p[0], ANKLE + 0.05 * lift, foot.p[2]];
+  const u = q - i;
+  const r = rightOf(a.heading);
+  const lateral = ((b.x - a.x) * r.x + (b.y - a.y) * r.y) / steps;
+  const s0 = i / steps;
+  const root = s0 + smooth(u) / steps;
+  const f = posed(origin(a.x + (b.x - a.x) * root, a.y + (b.y - a.y) * root, a.heading), t);
+  if (k <= 0 || k >= 1) return f;
+  const lead = lateral > 0 ? "R" : "L";
+  const trail = lead === "R" ? "L" : "R";
+  const moved = (w0: number) => smooth(clamp01((u - w0) / 0.6));
+  for (const [side, w0] of [[lead, 0], [trail, 0.4]] as const) {
+    const foot = f.feet[side];
+    if (!foot) continue;
+    const off = (moved(w0) - smooth(u)) * lateral;
+    const lift = Math.sin(Math.PI * clamp01((u - w0) / 0.6));
+    foot.p = [foot.p[0] - off, ANKLE + 0.045 * lift, foot.p[2]];
+  }
   return f;
 }
-
 
 export function carryHands(f: Frame, from: Frame | null, k: number): Frame {
   if (!from) return f;

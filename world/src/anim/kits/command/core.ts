@@ -22,7 +22,7 @@ export const CORE = {
   arms: 3,
   armSegments: 9,
   armJitter: 0.022,
-  armWidth: 0.008,
+  armWidth: 0.013,
   logo: 0.15,
   logoShade: 0.32,
   logoGlow: 0.6,
@@ -64,14 +64,23 @@ function reach(ctx: Ctx, f: Frame, t: number): Frame {
   const C = CORE;
   const pulse = Math.sin((t / C.loop) * Math.PI * 2 * 2);
   const drift = Math.sin((t / C.loop) * Math.PI * 2);
+  const core = M(ctx, 0, PLASMA.coreY, 0);
+  const s = spotOf(ctx);
+  const dx = s.pose.x - core[0];
+  const dz = s.pose.y - core[2];
+  const len = Math.max(1e-6, Math.hypot(dx, dz));
+  const ux = dx / len;
+  const uz = dz / len;
   for (const side of ["L", "R"] as const) {
-    const sx = side === "L" ? -1 : 1;
-    const p = M(ctx, sx * (C.palmX + 0.01 * drift), C.palmY + 0.02 * drift * sx, C.palmZ + C.breathe * pulse);
+    const sx = side === "L" ? 1 : -1;
+    const lat = sx * (C.palmX + 0.01 * drift);
+    const out = C.palmZ + C.breathe * pulse;
+    const p: Vec3 = [core[0] + ux * out - uz * lat, C.palmY + 0.02 * drift * sx, core[2] + uz * out + ux * lat];
     f.hands[side] = hand(p, 1, { elbow: [side === "L" ? 0.8 : -0.8, -0.8, -0.3], wrist: [-0.9, 0, side === "L" ? -0.9 : 0.9] });
   }
   nudge(f.body, "spine", 0.04 + 0.02 * pulse);
   nudge(f.body, "chest", -0.03 * pulse);
-  f.look = { p: M(ctx, 0, PLASMA.coreY, 0), w: 0.9 };
+  f.look = { p: core, w: 0.9 };
   return f;
 }
 

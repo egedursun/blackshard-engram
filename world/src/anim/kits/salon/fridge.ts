@@ -1,31 +1,37 @@
 import type { Vec3 } from "../../../character/pose";
 import { FRIDGE, fridgeFrame } from "../../../items/salon";
 import type { Frame } from "../../frame";
-import { add3, body, bump, held, lerp3, spotOf } from "../kit";
+import { forwardOf } from "../../../layout";
+import { add3, body, bump, held, lerp3, spotOf, standing } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
-import { bow, grip, mouth, showFace, sm, stepped } from "./common";
+import { bow, grip, mouth, pivot, posed, showFace, sm } from "./common";
 
 export const SNACK = {
   enter: 4.6,
   loop: 3.0,
   exit: 0.9,
-  step: 0.2,
+  step: 0.13,
   slide: 0.6,
-  shift: 0.38,
+  shift: 0.1,
   approach: { out: 0.2, up: 0.1 },
+  edge: 0.01,
+  edgeUp: 1.42,
   grab: 1.55,
   t: {
     reach: [0.0, 0.5],
     open: [0.5, 1.2],
-    letgo: [1.2, 1.6],
+    letgo: [0.82, 1.45],
     stepIn: [1.2, 1.7],
     take: [1.6, 2.3],
     lift: [2.3, 2.8],
     stepOut: [2.6, 3.1],
     regrab: [2.9, 3.3],
     close: [3.3, 4.0],
+    release: [3.55, 3.95],
     rest: [4.0, 4.6],
+    turn: [3.9, 4.55],
   } as Record<string, [number, number]>,
+  lean: 0.25,
   chest: { up: 1.16, out: 0.28, side: -0.06 },
 };
 
@@ -40,32 +46,48 @@ function handlePoint(s: Spot, slide: number): Vec3 {
   return s.model(FRIDGE.handle + slide, SNACK.grab, s.place.d / 2 - 0.016 + 0.03 + 0 * F.hx);
 }
 
+function edgePoint(s: Spot, slide: number): Vec3 {
+  const F = fridgeFrame(s.place);
+  return s.model(F.w / 2 - SNACK.edge + slide, SNACK.edgeUp, F.front + 0.06);
+}
+
 function snackPoint(s: Spot): Vec3 {
   return s.model(FRIDGE.snack.x, FRIDGE.split + FRIDGE.snack.y + 0.05, FRIDGE.snack.z);
 }
 
-function dirOut(s: Spot): Vec3 {
+function dirOut(s: Spot, k = 1): Vec3 {
   const a = s.model(0, 0, 0);
   const b = s.model(0, 0, 1);
-  return [(b[0] - a[0]) * SNACK.approach.out, SNACK.approach.up, (b[2] - a[2]) * SNACK.approach.out];
+  return [(b[0] - a[0]) * SNACK.approach.out * k, SNACK.approach.up * (k === 1 ? 1 : 0), (b[2] - a[2]) * SNACK.approach.out * k];
 }
 
 function chestHold(f: Frame): Vec3 {
   return body(f, [SNACK.chest.side, SNACK.chest.up, SNACK.chest.out]);
 }
 
+function workAt(s: Spot, d: number, side: number, heading: number, t: number): Frame {
+  const f = forwardOf(heading);
+  const a = s.model(0, 0, 0);
+  const b = s.model(-1, 0, 0);
+  return standing(s.pose.x + f.x * d + (b[0] - a[0]) * side, s.pose.y + f.y * d + (b[2] - a[2]) * side, heading, t);
+}
+
 function enterFrame(s: Spot, t: number): Frame {
   const T = SNACK.t;
   const d = SNACK.step * (sm(t, T.stepIn[0], T.stepIn[1]) - sm(t, T.stepOut[0], T.stepOut[1]));
-  const side = -SNACK.shift * (sm(t, T.open[0], T.open[1]) - sm(t, T.stepIn[0], T.stepIn[1]) + sm(t, T.stepOut[0], T.stepOut[1]) - sm(t, T.close[0], T.close[1]));
-  const f = stepped(s, d, t, side);
-  bow(f, 0.25 * bump(t, T.take[0], T.lift[1], 0.6));
+  const side = SNACK.shift * (sm(t, T.open[0], T.open[1]) - sm(t, T.stepIn[0], T.stepIn[1]) + sm(t, T.stepOut[0], T.stepOut[1]) - sm(t, T.close[0], T.close[1]));
+  const f = pivot(workAt(s, d, side, s.look, t), s.look, s.poseLook, sm(t, T.turn[0], T.turn[1]));
+  bow(f, SNACK.lean * bump(t, T.take[0], T.lift[1], 0.6));
   const slide = doorSlide("enter", t);
-  const restL = body(f, [0.2, 0.9, 0.05]);
-  const restR = body(f, [-0.2, 0.9, 0.05]);
+  const restL = body(f, [0.17, 0.92 + f.body.hips[1], 0.0]);
+  const restR = body(f, [-0.2, 0.9 + f.body.hips[1], 0.05]);
   const h = handlePoint(s, slide);
-  const onL = Math.max(sm(t, T.reach[0], T.reach[1]) * (1 - sm(t, T.letgo[0], T.letgo[1])), sm(t, T.regrab[0], T.regrab[1]) * (1 - sm(t, T.rest[0], T.rest[1])));
-  f.hands.L = grip(lerp3(restL, h, onL), { w: 1, elbow: [0.8, -0.8, -0.2], wrist: [0, 0, -0.4 * onL] });
+  const openHold = handlePoint(s, doorSlide("enter", Math.min(t, T.letgo[0])));
+  const closeHold = edgePoint(s, doorSlide("enter", Math.min(Math.max(t, T.regrab[0]), T.release[0])));
+  const onR = sm(t, T.reach[0], T.reach[1]) * (1 - sm(t, T.letgo[0], T.letgo[1]));
+  const onL = sm(t, T.regrab[0], T.regrab[1]) * (1 - sm(t, T.release[0], T.release[1]));
+  f.hands.L = grip(lerp3(restL, closeHold, onL), { w: 1, elbow: [0.8, -0.8, -0.2], wrist: [0, 0, -0.4 * onL] });
+  if (t < T.take[0]) f.hands.R = grip(lerp3(restR, openHold, onR), { w: 1, elbow: [-0.9, -0.6, -0.2], wrist: [0, 0, 0.4 * onR] });
   const snack = snackPoint(s);
   const take = sm(t, T.take[0], T.take[1]);
   const lift = sm(t, T.lift[0], T.lift[1]);
@@ -81,7 +103,7 @@ function enterFrame(s: Spot, t: number): Frame {
 }
 
 function loopFrame(s: Spot, t: number): Frame {
-  const f = stepped(s, 0, t);
+  const f = posed(s, s.poseLook, t);
   const bite = bump(t, 0.3, 1.6, 0.35);
   const chew = bump(t, 1.4, 2.8) * Math.sin(t * 14);
   showFace(f, bite);
@@ -98,7 +120,7 @@ function snackFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   if (phase === "enter") return enterFrame(s, t);
   if (phase === "loop") return loopFrame(s, t);
-  const f = stepped(s, 0, t);
+  const f = posed(s, s.poseLook, t);
   if (!info.cut) {
     const k = t / SNACK.exit;
     const rest = chestHold(f);
@@ -118,7 +140,7 @@ export const snack: MoveDef = {
   exit: SNACK.exit,
   facing: "pose",
   allow: [
-    { body: /^hand\.L$/, part: /^fridge\.(handle|mount)$/ },
+    { body: /^hand\.[LR]$/, part: /^fridge\.(handle|mount)$/ },
     { body: /^hand\.R$/, part: /^fridge\.(snack|floor)$/ },
   ],
   frame: snackFrame,

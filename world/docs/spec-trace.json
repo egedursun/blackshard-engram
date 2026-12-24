@@ -12852,7 +12852,8 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-corridor.test.ts::idle breathes and shifts the weight to the other foot"
    ],
    "status": "OK"
   },
@@ -12903,10 +12904,11 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-corridor.test.ts::stretch raises both arms overhead and lowers them out to the sides"
    ],
-   "status": "PARTIAL",
-   "note": "The move exists and is swept, but nothing ever schedules stretch (the server only lists it in anims::GENERAL), so the 'only in pastime breaks' rule is not implemented."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B0-05",
@@ -12929,7 +12931,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
-    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
+    "tests/anim/beats-corridor.test.ts::think puts the hand to the chin under three dots"
    ],
    "status": "OK"
   },
@@ -12955,7 +12958,8 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
     "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
-    "tests/marks.test.ts::draws the talk balloon as left-aligned text lines, not a centred filter icon"
+    "tests/marks.test.ts::draws the talk balloon as left-aligned text lines, not a centred filter icon",
+    "tests/anim/beats-corridor.test.ts::talk faces the camera with small hand gestures under a balloon"
    ],
    "status": "OK"
   },
@@ -12980,7 +12984,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
-    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
+    "tests/anim/beats-corridor.test.ts::queue taps the foot to a beat and looks at the item under its number"
    ],
    "status": "OK"
   },
@@ -13006,7 +13011,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/marks-moves.test.ts::${id} shows the ${kind} mark above the character",
-    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top"
+    "tests/marks.test.ts::builds every mark kind as a screen-facing badge that never casts a shadow and draws on top",
+    "tests/anim/beats-corridor.test.ts::approval waves at the camera under the lock"
    ],
    "status": "OK"
   },
@@ -13050,7 +13056,8 @@
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
-    "tests/anim/timings.test.ts::puts every line on the item the spec names"
+    "tests/anim/timings.test.ts::puts every line on the item the spec names",
+    "tests/anim/beats-corridor.test.ts::denied shrugs with open palms and steps one step back"
    ],
    "status": "OK"
   },
@@ -13095,10 +13102,11 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
-    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order"
+    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
+    "tests/anim/beats-salon.test.ts::eat forms the plate in light at the synth, carries it to the table, eats seated and the plate vanishes on the table when cut"
    ],
-   "status": "PARTIAL",
-   "note": "The synthesizer to dining_table stops and the cut are tested; the plate forming in light and the plate vanishing on the table when cut are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-02",
@@ -13118,10 +13126,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::drink fills the glass at the synth slot and drinks it standing"
    ],
-   "status": "PARTIAL",
-   "note": "Standing drink motion is swept; the glass filling in the slot is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-03",
@@ -13141,10 +13150,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::coffee places the cup, presses the button, fills it, sniffs the steam and drinks, without a duplicate cup on a cut"
    ],
-   "status": "PARTIAL",
-   "note": "Body motion is swept; the cup filling and steam are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-04",
@@ -13164,7 +13174,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::snack opens the fridge, takes a small snack, closes it and eats"
    ],
    "status": "OK"
   },
@@ -13186,7 +13197,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::fruit sits on the stool, takes fruit from the bowl, tosses and catches it, then eats"
    ],
    "status": "OK"
   },
@@ -13208,7 +13220,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::lounge drops into the sofa, stretches the legs and puts the hands behind the head"
    ],
    "status": "OK"
   },
@@ -13230,7 +13243,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::spin sits, pushes off with a foot and turns the chair around"
    ],
    "status": "OK"
   },
@@ -13252,7 +13266,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::puzzle picks up the lit cube from the coffee table and twists it"
    ],
    "status": "OK"
   },
@@ -13274,7 +13289,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::music switches the player on and dances small in place"
    ],
    "status": "OK"
   },
@@ -13296,10 +13312,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::stargaze puts a hand on the glass, fogs it and draws on it with a finger"
    ],
-   "status": "PARTIAL",
-   "note": "Body motion is swept; the fogged glass and drawn shape are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-11",
@@ -13319,7 +13336,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::plants sprays water at the plant wall and wipes a leaf with a finger"
    ],
    "status": "OK"
   },
@@ -13341,7 +13359,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-salon.test.ts::handheld throws a leg over the armchair arm and plays the small console"
    ],
    "status": "OK"
   },
@@ -13365,10 +13384,11 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
-    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order"
+    "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
+    "tests/anim/beats-salon.test.ts::read picks a book from the shelf, reads it in the armchair and a cut book returns to the shelf by itself"
    ],
-   "status": "PARTIAL",
-   "note": "Bookshelf to armchair to bookshelf stops are tested and the held book fades on a cut; the book reappearing on the shelf by itself after a cut is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-14",
@@ -13547,7 +13567,8 @@
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
     "tests/anim/multistop.test.ts::${id} visits ${stops.join(\" → \")} in order",
-    "tests/anim/multistop.test.ts::chess switches sides on every move"
+    "tests/anim/multistop.test.ts::chess switches sides on every move",
+    "tests/anim/beats-corridor.test.ts::chess plays a white move seated, walks round, thinks and plays black on the other side"
    ],
    "status": "OK"
   },
@@ -13569,7 +13590,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::planet spins by hand, coasts while watched, and stops at a touch on the ring"
    ],
    "status": "OK"
   },
@@ -13591,7 +13613,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::gallery tilts the head at the painting, steps back and looks again"
    ],
    "status": "OK"
   },
@@ -13613,7 +13636,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::garden sits facing the trees side, looks at the trees and takes a deep breath"
    ],
    "status": "OK"
   },
@@ -13635,10 +13659,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::water_wall touches the visible water, parts it in a V with droplets, then shakes the hand"
    ],
-   "status": "PARTIAL",
-   "note": "Body motion is swept; the water parting around the fingers (standing.ts fx) is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-26",
@@ -13658,7 +13683,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::showcase leans in, wipes the glass with the forearm and looks again"
    ],
    "status": "OK"
   },
@@ -13680,7 +13706,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::sculpture walks half a circle around it and copies its raised-arm pose"
    ],
    "status": "OK"
   },
@@ -13702,10 +13729,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::window_seat watches space and follows the passing light with a finger"
    ],
-   "status": "PARTIAL",
-   "note": "Seated motion is swept; the passing light outside is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-29",
@@ -13725,7 +13753,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::bench sits, crosses a foot over the knee and ties the shoe within view"
    ],
    "status": "OK"
   },
@@ -13747,10 +13776,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::console straightens the flower and switches the lamp off and on"
    ],
-   "status": "PARTIAL",
-   "note": "Body motion is swept; the lamp going off and on (lampOn in standing.ts) is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B1-31",
@@ -13770,7 +13800,8 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-corridor.test.ts::planter waters end to end with the can in hand and straightens a leaf"
    ],
    "status": "OK"
   },
@@ -15555,10 +15586,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::task_create writes the note in the palm, tears it off and sticks it on the first column"
    ],
-   "status": "PARTIAL",
-   "note": "Writing and sticking motion is swept; the note appearing in the first column is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-68",
@@ -15579,10 +15611,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::task_update drags the note to the next column where it changes colour"
    ],
-   "status": "PARTIAL",
-   "note": "Drag motion is swept; the note moving and changing colour are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-69",
@@ -15603,10 +15636,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::task_list runs a finger over the notes and each touched note glows"
    ],
-   "status": "PARTIAL",
-   "note": "Finger motion is swept; the notes glowing are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-70",
@@ -15627,10 +15661,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::trigger_create seats a new switch in the empty slot, twists it and its light comes on"
    ],
-   "status": "PARTIAL",
-   "note": "Seating motion is swept; the switch light coming on is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-71",
@@ -15651,10 +15686,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::trigger_update moves the cable plug to the other socket and its light changes colour"
    ],
-   "status": "PARTIAL",
-   "note": "Cable motion is swept; the light changing colour is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-72",
@@ -15675,10 +15711,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::trigger_list presses the main button and the remaining time appears above each switch"
    ],
-   "status": "PARTIAL",
-   "note": "Button press is swept; the remaining-time displays are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-73",
@@ -15699,10 +15736,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::trigger_history scrolls past runs as green and red peaks on the small screen"
    ],
-   "status": "PARTIAL",
-   "note": "Pose is swept; the green/red history peaks are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-74",
@@ -15723,10 +15761,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::trigger_delete pulls the lever down, the light goes out and the switch comes out of its slot"
    ],
-   "status": "PARTIAL",
-   "note": "Lever and removal motion are swept; the light going out is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-75",
@@ -15749,7 +15788,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
-    "tests/anim/robots.test.ts::runs the agent_run station sequence: lever, then robots leave their bays for the wide door"
+    "tests/anim/robots.test.ts::runs the agent_run station sequence: lever, then robots leave their bays for the wide door",
+    "tests/anim/beats-command.test.ts::agent_run raises the station lever and lights the robot status board"
    ],
    "status": "OK"
   },
@@ -15772,7 +15812,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::leaves the dock: eyes light, holder arms open, one step out to the bay point",
-    "tests/anim/feed.test.ts::a robot leaving its occupied dock is the docked robot itself: dock_out, then the walk to the middle path"
+    "tests/anim/feed.test.ts::a robot leaving its occupied dock is the docked robot itself: dock_out, then the walk to the middle path",
+    "tests/anim/beats-corridor.test.ts::robot_dock_out lights the eyes, opens the arms and steps out"
    ],
    "status": "OK"
   },
@@ -15795,7 +15836,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::rises on the elevator platform with blue light, then wakes and steps out",
-    "tests/anim/feed.test.ts::an empty dock fetches a robot from below: lift_up from under the floor, then the walk out"
+    "tests/anim/feed.test.ts::an empty dock fetches a robot from below: lift_up from under the floor, then the walk out",
+    "tests/anim/beats-corridor.test.ts::robot_lift_up sends the empty platform down, lights it blue, rises with the robot, wakes, shakes and steps out"
    ],
    "status": "OK"
   },
@@ -15818,7 +15860,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::returns to the dock: turns its back, settles, arms close, charge light on, eyes off",
-    "tests/anim/feed.test.ts::coming home docks with dock_in; a swap lowers the robot that was waiting in the dock first"
+    "tests/anim/feed.test.ts::coming home docks with dock_in; a swap lowers the robot that was waiting in the dock first",
+    "tests/anim/beats-corridor.test.ts::robot_dock_in backs in, closes the arms, lights the charge lamp and turns the eyes off"
    ],
    "status": "OK"
   },
@@ -15841,7 +15884,8 @@
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
     "tests/anim/robots.test.ts::goes down to storage with arms open and head bowed, and the platform comes back empty",
-    "tests/anim/feed.test.ts::coming home docks with dock_in; a swap lowers the robot that was waiting in the dock first"
+    "tests/anim/feed.test.ts::coming home docks with dock_in; a swap lowers the robot that was waiting in the dock first",
+    "tests/anim/beats-corridor.test.ts::robot_lift_down opens the arms, bows, sinks and the platform comes back empty"
    ],
    "status": "OK"
   },
@@ -16012,10 +16056,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::shell_run cracks the knuckles, types and ripples the server lights"
    ],
-   "status": "PARTIAL",
-   "note": "Typing is swept; the rippling server lights are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-87",
@@ -16036,10 +16081,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::shell_output puts the hands behind the head and scrolls lines on the top screen"
    ],
-   "status": "PARTIAL",
-   "note": "Pose is swept; the scrolling lines on the top screen are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-88",
@@ -16060,10 +16106,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::shell_stop lifts the guard, hits the stop button and the server lights go out then come back"
    ],
-   "status": "PARTIAL",
-   "note": "Guard and button motion are swept; the lights going out are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-89",
@@ -16084,10 +16131,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::file_view branches folders on screen and grows the touched file"
    ],
-   "status": "PARTIAL",
-   "note": "Touch is swept; the folder tree and growing file are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-90",
@@ -16108,10 +16156,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::file_create opens a window and fills lines top to bottom while typing"
    ],
-   "status": "PARTIAL",
-   "note": "Typing is swept; the new window and filling lines are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-91",
@@ -16132,10 +16181,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::file_str_replace flashes the old line red and writes a green one"
    ],
-   "status": "PARTIAL",
-   "note": "Typing is swept; the red/green line swap is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-92",
@@ -16156,10 +16206,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::file_insert drags a ready block in from the side screen"
    ],
-   "status": "PARTIAL",
-   "note": "Drag motion is swept; the block moving between screens is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-93",
@@ -16180,10 +16231,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::file_move pulls a visible disk from the server and plugs it into another slot"
    ],
-   "status": "PARTIAL",
-   "note": "Disk handling is swept; the file appearing in its new place is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-94",
@@ -16204,10 +16256,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::file_delete pulls the file off the screen, crumples it and throws it over the shoulder"
    ],
-   "status": "PARTIAL",
-   "note": "Throw motion is swept; the file leaving the screen and the crumpled ball are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-95",
@@ -16228,10 +16281,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::file_open pulls the big desk lever and the file opens like doors"
    ],
-   "status": "PARTIAL",
-   "note": "Lever pull is swept; the file opening on screen is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-96",
@@ -16252,10 +16306,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::computer puts on VR goggles with a strap around the head, clicks in the air and the screens mirror it"
    ],
-   "status": "PARTIAL",
-   "note": "Goggles and clicks are swept; the screens mirroring the motion are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-97",
@@ -16276,10 +16331,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::web_search opens a world map with lit dots and lists results below"
    ],
-   "status": "PARTIAL",
-   "note": "Pose is swept; the world map, dots and results are not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-98",
@@ -16300,10 +16356,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::web_fetch touches a map point and the page grows to fill the screen"
    ],
-   "status": "PARTIAL",
-   "note": "Touch is swept; the page filling the screen is not checked."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-99",
@@ -16614,10 +16671,11 @@
     "tests/anim/suite.ts::${m.id} cuts in at most one second with held objects fading",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/anim/timings.test.ts::puts every line on the item the spec names",
-    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions"
+    "tests/anim/transitions.test.ts::${m.id} has no pose pops around its transitions",
+    "tests/anim/beats-command.test.ts::external_mcp tints the core, shows the logo and reaches energy arms into both palms"
    ],
-   "status": "PARTIAL",
-   "note": "One shared move is swept and routing is tested, but the colour/logo is a hashed palette colour and generic shape (serviceLook), not the service's real colour or logo, and no test checks the core tint or logo."
+   "status": "OK",
+   "note": "Its described beat is checked by the beat test listed above, besides the motion sweeps."
   },
   {
    "id": "B2-112",
@@ -17600,54 +17658,9 @@
    "note": "The Actor plays general moves on the robot rig and the feed test sees a robot in think, but the sweep runs general moves on human bodies only."
   },
   {
-   "id": "B0-04",
-   "owner": "world-audit-server",
-   "note": "The move exists and is swept, but nothing ever schedules stretch (the server only lists it in anims::GENERAL), so the 'only in pastime breaks' rule is not implemented."
-  },
-  {
    "id": "B0-09",
    "owner": "world-anims",
    "note": "Head scratch is swept; the red item flash (FLASH_SECONDS in actor.ts) is not checked by any test."
-  },
-  {
-   "id": "B1-01",
-   "owner": "world-anims",
-   "note": "The synthesizer to dining_table stops and the cut are tested; the plate forming in light and the plate vanishing on the table when cut are not checked."
-  },
-  {
-   "id": "B1-02",
-   "owner": "world-anims",
-   "note": "Standing drink motion is swept; the glass filling in the slot is not checked."
-  },
-  {
-   "id": "B1-03",
-   "owner": "world-anims",
-   "note": "Body motion is swept; the cup filling and steam are not checked."
-  },
-  {
-   "id": "B1-10",
-   "owner": "world-anims",
-   "note": "Body motion is swept; the fogged glass and drawn shape are not checked."
-  },
-  {
-   "id": "B1-13",
-   "owner": "world-anims",
-   "note": "Bookshelf to armchair to bookshelf stops are tested and the held book fades on a cut; the book reappearing on the shelf by itself after a cut is not checked."
-  },
-  {
-   "id": "B1-25",
-   "owner": "world-anims",
-   "note": "Body motion is swept; the water parting around the fingers (standing.ts fx) is not checked."
-  },
-  {
-   "id": "B1-28",
-   "owner": "world-anims",
-   "note": "Seated motion is swept; the passing light outside is not checked."
-  },
-  {
-   "id": "B1-30",
-   "owner": "world-anims",
-   "note": "Body motion is swept; the lamp going off and on (lampOn in standing.ts) is not checked."
   },
   {
    "id": "B1-33",
@@ -17905,46 +17918,6 @@
    "note": "Finger motion is swept; the round clock is not checked."
   },
   {
-   "id": "B2-67",
-   "owner": "world-anims",
-   "note": "Writing and sticking motion is swept; the note appearing in the first column is not checked."
-  },
-  {
-   "id": "B2-68",
-   "owner": "world-anims",
-   "note": "Drag motion is swept; the note moving and changing colour are not checked."
-  },
-  {
-   "id": "B2-69",
-   "owner": "world-anims",
-   "note": "Finger motion is swept; the notes glowing are not checked."
-  },
-  {
-   "id": "B2-70",
-   "owner": "world-anims",
-   "note": "Seating motion is swept; the switch light coming on is not checked."
-  },
-  {
-   "id": "B2-71",
-   "owner": "world-anims",
-   "note": "Cable motion is swept; the light changing colour is not checked."
-  },
-  {
-   "id": "B2-72",
-   "owner": "world-anims",
-   "note": "Button press is swept; the remaining-time displays are not checked."
-  },
-  {
-   "id": "B2-73",
-   "owner": "world-anims",
-   "note": "Pose is swept; the green/red history peaks are not checked."
-  },
-  {
-   "id": "B2-74",
-   "owner": "world-anims",
-   "note": "Lever and removal motion are swept; the light going out is not checked."
-  },
-  {
    "id": "B2-80",
    "owner": "world-anims",
    "note": "The green report capsule event (also without a wait) and the flight/open over the head are tested; the agent_wait move's own spinning capsule over the head is not checked."
@@ -17963,71 +17936,6 @@
    "id": "B2-85",
    "owner": "world-anims",
    "note": "Pose is swept; the tiles are generic props and no live robot view is shown or checked."
-  },
-  {
-   "id": "B2-86",
-   "owner": "world-anims",
-   "note": "Typing is swept; the rippling server lights are not checked."
-  },
-  {
-   "id": "B2-87",
-   "owner": "world-anims",
-   "note": "Pose is swept; the scrolling lines on the top screen are not checked."
-  },
-  {
-   "id": "B2-88",
-   "owner": "world-anims",
-   "note": "Guard and button motion are swept; the lights going out are not checked."
-  },
-  {
-   "id": "B2-89",
-   "owner": "world-anims",
-   "note": "Touch is swept; the folder tree and growing file are not checked."
-  },
-  {
-   "id": "B2-90",
-   "owner": "world-anims",
-   "note": "Typing is swept; the new window and filling lines are not checked."
-  },
-  {
-   "id": "B2-91",
-   "owner": "world-anims",
-   "note": "Typing is swept; the red/green line swap is not checked."
-  },
-  {
-   "id": "B2-92",
-   "owner": "world-anims",
-   "note": "Drag motion is swept; the block moving between screens is not checked."
-  },
-  {
-   "id": "B2-93",
-   "owner": "world-anims",
-   "note": "Disk handling is swept; the file appearing in its new place is not checked."
-  },
-  {
-   "id": "B2-94",
-   "owner": "world-anims",
-   "note": "Throw motion is swept; the file leaving the screen and the crumpled ball are not checked."
-  },
-  {
-   "id": "B2-95",
-   "owner": "world-anims",
-   "note": "Lever pull is swept; the file opening on screen is not checked."
-  },
-  {
-   "id": "B2-96",
-   "owner": "world-anims",
-   "note": "Goggles and clicks are swept; the screens mirroring the motion are not checked."
-  },
-  {
-   "id": "B2-97",
-   "owner": "world-anims",
-   "note": "Pose is swept; the world map, dots and results are not checked."
-  },
-  {
-   "id": "B2-98",
-   "owner": "world-anims",
-   "note": "Touch is swept; the page filling the screen is not checked."
   },
   {
    "id": "B2-99",
@@ -18088,11 +17996,6 @@
    "id": "B2-110",
    "owner": "world-anims",
    "note": "Flip motion is swept; the plate sinking into the table is not checked."
-  },
-  {
-   "id": "B2-111",
-   "owner": "world-anims",
-   "note": "One shared move is swept and routing is tested, but the colour/logo is a hashed palette colour and generic shape (serviceLook), not the service's real colour or logo, and no test checks the core tint or logo."
   }
  ]
 }

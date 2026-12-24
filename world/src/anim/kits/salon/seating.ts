@@ -3,26 +3,30 @@ import type { Vec3 } from "../../../character/pose";
 import { extrasOf } from "../../../items/catalog";
 import { BAR_SEAT_HEIGHT } from "../../../items/furniture";
 import { COUNTER_H, FRUIT_BOWL, SOFA_SEAT } from "../../../items/salon";
-import { forwardOf, rightOf } from "../../../layout";
-import { blend, dirToWorld, type Frame } from "../../frame";
+import { forwardOf } from "../../../layout";
+import { blend, dirToWorld, restHands, toRoot, type Frame } from "../../frame";
 import { fk, jointPoint } from "../../ik";
 import { nudge, seatFeet } from "../../stance";
-import { add3, body, bump, held, lerp3, spotOf, vec, type Seat } from "../kit";
-import { chairNow, deskFrame, placeChair, type ChairPlan } from "../seat";
+import { add3, body, bump, held, lerp3, spotOf, type Seat } from "../kit";
+import { chairNow, deskFrame, DESK_SIT, placeChair, type ChairPlan } from "../seat";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Origin, Phase, Spot } from "../types";
 import { grip, seatedOn, show, sitDown, sm, standAt } from "./common";
 
 export const LOUNGE = {
-  enter: 2.2,
+  enter: 2.6,
   loop: 3.6,
-  exit: 1.8,
+  exit: 2.2,
   seat: 0.0,
   front: 0.52,
-  slide: 0.08,
-  recline: 0.32,
-  feet: 0.72,
   rest: 0.6,
+  sit: 0.5,
+  up: 0.42,
+  side: 0.04,
+  recline: { hips: -0.36, spine: -0.1, chest: -0.04, neck: 0.22, head: 0.16 },
+  feet: { fwd: 0.8, up: 0.075, spread: 0.1 },
+  swing: 0.18,
+  cutHands: [0.4, 0.8] as [number, number],
 };
 
 export const SPIN = {
@@ -39,13 +43,16 @@ export const SPIN = {
 };
 
 export const FRUIT = {
-  enter: 4.8,
+  enter: 6.0,
   loop: 3.6,
   exit: 3.0,
   extra: 1,
   work: 0.12,
-  out: 0.41,
-  side: 0.42,
+  rise: 0.32,
+  side: { fwd: 0.3, back: 0.15 },
+  cutWide: 0.25,
+  restL: { side: 0.33, fwd: 0.1 },
+  pick: { take: [0.0, 0.4] as [number, number], back: [0.42, 0.78] as [number, number], give: [0.78, 0.88] as [number, number] },
   toss: [
     [0.3, 1.2],
     [1.5, 2.4],
@@ -55,7 +62,8 @@ export const FRUIT = {
   hold: { up: 0.38, out: 0.3, side: -0.08 },
   feet: { fwd: 0.24, spread: 0.12, floor: 0.27 },
   reachLean: 0.6,
-  over: 0.12,
+  over: 0.06,
+  swivel: 0.8,
 };
 
 export const HANDHELD = {
@@ -65,9 +73,19 @@ export const HANDHELD = {
   seat: 0.18,
   front: 0.56,
   height: 0.43,
-  hold: { up: 0.33, out: 0.3 },
-  leg: { out: 0.78, up: 0.36, fwd: 0.22 },
+  hold: { up: 0.3, out: 0.3 },
   rest: 0.62,
+  sit: 0.5,
+};
+
+export const DRAPE = {
+  fwd: 0.26,
+  back: 0.04,
+  recline: { hips: -0.3, spine: -0.06, chest: -0.03, neck: 0.2, head: 0.16 },
+  feet: { fwd: 0.68, up: 0.24, spread: 0.08 },
+  knee: [0, 1, 0.6] as Vec3,
+  lift: 0.52,
+  reach: 0.1,
 };
 
 function seatAt(s: Spot, forward: number, height: number, feet?: number): Seat {
@@ -80,27 +98,53 @@ function headPoint(f: Frame, local: Vec3): Vec3 {
   return body(f, [p.x, p.y, p.z]);
 }
 
+function lieSeat(s: Spot): Seat {
+  const h = s.poseLook + Math.PI / 2;
+  const f = forwardOf(h);
+  const w = forwardOf(s.poseLook);
+  return { x: s.pose.x - f.x * LOUNGE.up + w.x * LOUNGE.side, y: s.pose.y - f.y * LOUNGE.up + w.y * LOUNGE.side, heading: h, height: SOFA_SEAT };
+}
+
 function loungePose(s: Spot, t: number): Frame {
   const L = LOUNGE;
-  const seat = seatAt(s, L.seat, SOFA_SEAT, L.rest);
-  const f = seatedOn(seat, t, 0, L.feet);
-  f.body.hips = [f.body.hips[0], f.body.hips[1], f.body.hips[2] + L.slide];
-  nudge(f.body, "hips", -L.recline * 0.5);
-  nudge(f.body, "spine", -L.recline * 0.5);
-  nudge(f.body, "chest", -L.recline * 0.3);
-  nudge(f.body, "neck", L.recline * 0.5);
-  nudge(f.body, "head", L.recline * 0.35 + 0.03 * Math.sin((t / L.loop) * Math.PI * 2));
-  for (const side of ["L", "R"] as const) {
-    const ft = f.feet[side]!;
-    ft.p = [ft.p[0] * 0.8, ft.p[1], ft.p[2]];
-    ft.toe = -0.3;
-  }
-  f.hands.L = grip(headPoint(f, [0.11, 0.13, -0.16]), { elbow: [1, 0.3, -0.1], wrist: [0, 0, -0.5] });
-  f.hands.R = grip(headPoint(f, [-0.11, 0.13, -0.16]), { elbow: [-1, 0.3, -0.1], wrist: [0, 0, 0.5] });
+  const R = L.recline;
+  const f = seatedOn(lieSeat(s), t);
+  const breath = Math.sin((t / L.loop) * Math.PI * 2);
+  nudge(f.body, "hips", R.hips);
+  nudge(f.body, "spine", R.spine + 0.01 * breath);
+  nudge(f.body, "chest", R.chest);
+  nudge(f.body, "neck", R.neck);
+  nudge(f.body, "head", R.head + 0.03 * breath);
+  f.feet = {
+    L: { p: [L.feet.spread, SOFA_SEAT + L.feet.up, L.feet.fwd], knee: [0.1, 1, 0.2], toe: -0.4 },
+    R: { p: [-L.feet.spread, SOFA_SEAT + L.feet.up + 0.02, L.feet.fwd - 0.06], knee: [-0.1, 1, 0.2], toe: -0.4 },
+  };
+  f.hands.L = grip(headPoint(f, [0.11, 0.13, -0.16]), { elbow: [1, 0, -0.2], wrist: [0, 0, -0.5] });
+  f.hands.R = grip(headPoint(f, [-0.11, 0.13, -0.16]), { elbow: [-1, 0, -0.2], wrist: [0, 0, 0.5] });
   return f;
 }
 
-function loungeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
+function settleIn(s: Spot, seat: Seat, k: number, t: number): Frame {
+  const a = seatedOn(seat, t);
+  const b = loungePose(s, 0);
+  const f = blend(a, b, sm(k, 0, 1));
+  const legs = Math.sin(Math.PI * sm(k, 0, 0.8));
+  for (const side of ["L", "R"] as const) {
+    const ft = f.feet[side];
+    if (ft) ft.p = [ft.p[0], ft.p[1] + LOUNGE.swing * legs, ft.p[2]];
+  }
+  const hq = sm(k, 0.3, 1);
+  for (const side of ["L", "R"] as const) {
+    const x = side === "L" ? 1 : -1;
+    const lift = body(f, [x * 0.32, 1.32, 0.12]);
+    const lap = body(f, toRoot(a, a.hands[side]!.p));
+    const p = hq < 0.55 ? lerp3(lap, lift, sm(hq, 0, 0.55)) : lerp3(lift, b.hands[side]!.p, sm(hq, 0.55, 1));
+    f.hands[side] = grip(p, { elbow: lerp3([0.6 * x, -1, -0.4], [x, 0, -0.2], sm(hq, 0.2, 0.7)), wrist: [0, 0, -0.5 * x * hq] });
+  }
+  return f;
+}
+
+function loungeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const L = LOUNGE;
   const seat = seatAt(s, L.seat, SOFA_SEAT, L.rest);
@@ -108,12 +152,26 @@ function loungeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
   const stand = standAt(s.stand, s.look, t);
   if (phase === "enter") {
     const k = t / L.enter;
-    if (k < 0.7) return sitDown(stand, seat, k / 0.7, t, L.front);
-    return blend(seatedOn(seat, t), loungePose(s, 0), sm(k, 0.7, 1));
+    if (k < L.sit) return sitDown(stand, seat, k / L.sit, t, L.front);
+    return settleIn(s, seat, (k - L.sit) / (1 - L.sit), t);
   }
   const k = t / L.exit;
-  if (k < 0.3) return blend(loungePose(s, L.loop), seatedOn(seat, t), sm(k, 0, 0.3));
-  return sitDown(stand, seat, 1 - (k - 0.3) / 0.7, t, L.front);
+  const back = 1 - L.sit;
+  const f = k < back ? settleIn(s, seat, 1 - k / back, t) : sitDown(stand, seat, 1 - (k - back) / (1 - back), t, L.front);
+  if (!info.cut || info.stopped?.phase === "enter") return f;
+  const lie = loungePose(s, 0);
+  const rest = restHands(f);
+  for (const side of ["L", "R"] as const) {
+    const x = side === "L" ? 1 : -1;
+    const head = body(f, toRoot(lie, lie.hands[side]!.p));
+    const up = body(f, [x * 0.32, 1.32, 0.12]);
+    const end = f.hands[side] ?? rest[side];
+    const u = sm(k, 0, L.cutHands[0]);
+    const v = sm(k, L.cutHands[0], L.cutHands[1]);
+    const p = k < L.cutHands[0] ? lerp3(head, up, u) : lerp3(up, end.p, v);
+    f.hands[side] = grip(p, { w: k < L.cutHands[0] ? 1 : 1 + (end.w - 1) * v, elbow: k < L.cutHands[0] ? [x, 0, -0.2] : lerp3([x, 0, -0.2], end.elbow ?? [0.6 * x, -1, -0.4], v), wrist: [0, 0, 0] });
+  }
+  return f;
 }
 
 export const lounge: MoveDef = {
@@ -124,9 +182,9 @@ export const lounge: MoveDef = {
   enter: LOUNGE.enter,
   loop: LOUNGE.loop,
   exit: LOUNGE.exit,
-  facing: "pose",
+  facing: "free",
   allow: [
-    { body: /^(hips|spine|chest|thigh\.[LR]|neck|head|hand\.[LR]|forearm\.[LR])$/, part: /^sofa\.(seat|backcushion|pillow)$/ },
+    { body: /^(hips|spine|chest|thigh\.[LR]|neck|head|hand\.[LR]|forearm\.[LR]|upperArm\.[LR]|shin\.[LR]|foot\.[LR])$/, part: /^sofa\.(seat|backcushion|pillow|sidecushion|throw)$/ },
     { body: /^shin\.[LR]$/, part: /^sofa\.(seat|base)$/ },
   ],
   frame: loungeFrame,
@@ -196,15 +254,26 @@ export function spinFx(live: Live) {
   };
 }
 
+function fruitSeat(s: Spot): { x: number; y: number } {
+  const n = forwardOf(s.look);
+  return { x: s.pose.x + n.x * FRUIT.work, y: s.pose.y + n.y * FRUIT.work };
+}
+
+function fruitSpot(s: Spot): Spot {
+  const c = fruitSeat(s);
+  const f = forwardOf(s.poseLook);
+  return { ...s, pose: { x: c.x + f.x * FRUIT.rise, y: c.y + f.y * FRUIT.rise } };
+}
+
 function fruitPlan(s: Spot): ChairPlan {
   const e = extrasOf(s.place)[FRUIT.extra];
   const heading = s.poseLook;
+  const c = fruitSeat(s);
   const f = forwardOf(heading);
-  const r = rightOf(heading);
-  const work: Origin = { x: s.pose.x + f.x * FRUIT.work, y: s.pose.y + f.y * FRUIT.work, heading };
-  const out: Origin = { x: s.pose.x - f.x * FRUIT.out, y: s.pose.y - f.y * FRUIT.out, heading };
-  const side: Origin = { x: s.pose.x - r.x * FRUIT.side, y: s.pose.y - r.y * FRUIT.side, heading };
-  return { tucked: { x: e.x, y: e.z, heading: e.yaw }, out, work, side, height: BAR_SEAT_HEIGHT };
+  const n = forwardOf(s.look);
+  const seat: Origin = { x: c.x, y: c.y, heading };
+  const side: Origin = { x: c.x + f.x * FRUIT.side.fwd - n.x * FRUIT.side.back, y: c.y + f.y * FRUIT.side.fwd - n.y * FRUIT.side.back, heading };
+  return { tucked: { x: e.x, y: e.z, heading: e.yaw }, out: seat, work: seat, side, height: BAR_SEAT_HEIGHT, cutSide: 1, cutWide: FRUIT.cutWide };
 }
 
 function bowlPoint(s: Spot): Vec3 {
@@ -239,7 +308,7 @@ function fruitWork(f: Frame, t: number): Frame {
   hand = lerp3(hand, m, bite);
   if (bite > 0) fruit = hand;
   f.hands.R = grip(hand, { elbow: [-0.8, -1, -0.2], wrist: [-0.5, 0, 0.2] });
-  f.hands.L = grip(body(f, [0.16, BAR_SEAT_HEIGHT + 0.124 + 0.26, 0.42]), { w: 0.7, elbow: [0.7, -1, -0.3] });
+  f.hands.L = grip(fruitRestL(f), { elbow: [0.7, -1, -0.3], wrist: [-0.3, 0, -0.3] });
   f.feet = seatFeet(FRUIT.feet.fwd, FRUIT.feet.spread, FRUIT.feet.floor);
   f.look = { p: fruit, w: 0.8 };
   f.held = [held("fruit", null, 1, { at: add3(fruit, [0, -0.04, 0]) })];
@@ -249,22 +318,39 @@ function fruitWork(f: Frame, t: number): Frame {
 function fruitFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const plan = fruitPlan(s);
-  const f = deskFrame(s, plan, phase, t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
+  const f = deskFrame(fruitSpot(s), plan, phase, t, FRUIT.enter, FRUIT.exit, info, (g, lt) => fruitWork(g, lt));
   if (phase === "enter") {
     const k = t / FRUIT.enter;
-    const sit = 0.72;
+    const sit = DESK_SIT.steps.sit;
     if (k >= sit) {
       const q = (k - sit) / (1 - sit);
+      const P = FRUIT.pick;
+      f.heading += fruitSwivel(t);
+      const up = seatFeet(FRUIT.feet.fwd, FRUIT.feet.spread, FRUIT.feet.floor);
+      const kf = sm(q, 0, 0.2);
+      for (const side of ["L", "R"] as const) {
+        const a = f.feet[side];
+        const b = up[side];
+        if (a && b) f.feet[side] = { ...b, p: lerp3(a.p, b.p, kf) };
+      }
       const bowl = bowlPoint(s);
-      const take = sm(q, 0.5, 0.84);
-      const back = sm(q, 0.86, 1);
       const hold = fruitHold(f);
-      const lap = body(f, [-0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
-      hunchInto(f, FRUIT.reachLean * bump(q, 0.4, 0.98, 0.2));
-      const over = lerp3(add3(bowl, [0, FRUIT.over, 0]), hold, 0.35);
-      const p = back > 0 ? (back < 0.5 ? lerp3(bowl, over, back * 2) : lerp3(over, hold, back * 2 - 1)) : take < 0.5 ? lerp3(lap, over, take * 2) : lerp3(over, bowl, take * 2 - 1);
-      f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [-0.5 * back, 0, 0.2 * back] });
-      if (q >= 0.84) f.held = [held("fruit", null, 1, { at: add3(p, [0, -0.04, 0]) })];
+      const lapL = body(f, [0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
+      const lapR = body(f, [-0.12, BAR_SEAT_HEIGHT + 0.124 + 0.1, 0.24]);
+      const pass = add3(hold, dirToWorld(f.heading, [0.08, 0.0, 0.08]));
+      const restL = fruitRestL(f);
+      hunchInto(f, FRUIT.reachLean * bump(q, P.take[0] - 0.1, P.back[1], 0.2));
+      nudge(f.body, "spine", 0, 0.18 * bump(q, P.take[0] - 0.1, P.back[1], 0.2), 0);
+      const take = sm(q, P.take[0], P.take[1]);
+      const back = sm(q, P.back[0], P.back[1]);
+      let pl = q < P.take[1] ? add3(lerp3(lapL, bowl, take), [0, FRUIT.over * Math.sin(Math.PI * take), 0]) : add3(lerp3(bowl, pass, back), [0, FRUIT.over * Math.sin(Math.PI * back), 0]);
+      if (q >= P.give[1]) pl = lerp3(pass, restL, sm(q, P.give[1], 1));
+      f.hands.L = grip(pl, { w: 1, elbow: [0.7, -1, -0.3], wrist: [-0.3, 0, -0.3] });
+      const pr = lerp3(lapR, hold, sm(q, P.back[0], P.give[0]));
+      f.hands.R = grip(pr, { elbow: [-0.8, -1, -0.2], wrist: [-0.5 * sm(q, P.give[0], 1), 0, 0.2] });
+      f.look = { p: q < P.take[1] ? bowl : hold, w: 0.8 };
+      if (q >= P.take[1]) f.held = [held("fruit", null, 1, { at: add3(q < P.give[1] ? pl : pr, [0, -0.04, 0]) })];
+      else f.held = [];
     }
   }
   if (phase === "exit" && !info.cut) {
@@ -273,6 +359,17 @@ function fruitFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     if (k < 0.3) f.held = [held("fruit", null, 1 - sm(k, 0, 0.3), { at: add3(fruitHold(f), [0, -0.04, 0]) })];
   }
   return f;
+}
+
+export function fruitSwivel(t: number): number {
+  const sit = DESK_SIT.steps.sit;
+  const q = (t / FRUIT.enter - sit) / (1 - sit);
+  if (q <= 0 || q >= 1) return 0;
+  return FRUIT.swivel * sm(q, 0.12, 0.32) * (1 - sm(q, 0.52, 0.9));
+}
+
+function fruitRestL(f: Frame): Vec3 {
+  return body(f, [FRUIT.restL.side, COUNTER_H + 0.06, FRUIT.restL.fwd]);
 }
 
 export const fruit: MoveDef = {
@@ -287,7 +384,7 @@ export const fruit: MoveDef = {
   facing: "pose",
   allow: [
     { body: /^(hips|thigh\.[LR])$/, part: /^stool\.(cushion|seat)$/ },
-    { body: /^(hand|forearm)\.R$/, part: /^island\.fruit$/ },
+    { body: /^(hand|forearm)\.[LR]$/, part: /^island\.(fruit|bowl)$/ },
   ],
   frame: fruitFrame,
 };
@@ -297,46 +394,64 @@ export function islandFx(live: Live) {
   const fruits = live.parts("island.fruit");
   const taken = fruits[4] ?? null;
   return (st: FxState) => {
-    placeChair(live, FRUIT.extra, chairNow(plan, st, FRUIT.enter, FRUIT.exit));
+    const c = chairNow(plan, st, FRUIT.enter, FRUIT.exit);
+    placeChair(live, FRUIT.extra, st.move === "fruit" && st.phase === "enter" ? { ...c, heading: c.heading + fruitSwivel(st.t) } : c);
     if (!taken) return;
     const active = st.move === "fruit";
-    const gone = active && ((st.phase === "enter" && st.t / FRUIT.enter > 0.72 + 0.28 * 0.84) || st.phase === "loop" || st.phase === "exit");
+    const gone = active && ((st.phase === "enter" && st.t / FRUIT.enter > DESK_SIT.steps.sit + (1 - DESK_SIT.steps.sit) * FRUIT.pick.take[1]) || st.phase === "loop" || st.phase === "exit");
     show(taken, !gone || (st.phase === "exit" && st.cut), st.phase === "exit" && st.cut ? st.k : 1);
   };
 }
 
+export function drapeSeat(s: Spot): Seat {
+  const D = DRAPE;
+  const h = s.poseLook - Math.PI / 2;
+  const f = forwardOf(s.poseLook);
+  const r = forwardOf(h);
+  return { x: s.pose.x + f.x * D.fwd - r.x * D.back, y: s.pose.y + f.y * D.fwd - r.y * D.back, heading: h, height: HANDHELD.height };
+}
+
+export function drape(s: Spot, t: number): Frame {
+  const D = DRAPE;
+  const R = D.recline;
+  const f = seatedOn(drapeSeat(s), t);
+  nudge(f.body, "hips", R.hips);
+  nudge(f.body, "spine", R.spine);
+  nudge(f.body, "chest", R.chest);
+  nudge(f.body, "neck", R.neck);
+  nudge(f.body, "head", R.head);
+  f.feet = {
+    L: { p: [D.feet.spread, D.feet.up, D.feet.fwd], knee: D.knee },
+    R: { p: [-D.feet.spread, D.feet.up - 0.03, D.feet.fwd - 0.04], knee: D.knee },
+  };
+  return f;
+}
+
+export function seatedFront(s: Spot, t: number): Frame {
+  return seatedOn(seatAt(s, HANDHELD.seat, HANDHELD.height, HANDHELD.rest), t);
+}
+
+export function swingIn(s: Spot, k: number, t: number, top: Frame): Frame {
+  const a = seatedFront(s, t);
+  const f = blend(a, top, sm(k, 0, 1));
+  const arc = Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
+  for (const side of ["L", "R"] as const) {
+    const ft = f.feet[side];
+    if (ft) ft.p = [ft.p[0], ft.p[1] + DRAPE.lift * arc, ft.p[2] + DRAPE.reach * arc];
+  }
+  return f;
+}
+
 function handheldPose(s: Spot, t: number): Frame {
   const H = HANDHELD;
-  const seat = seatAt(s, H.seat, H.height, H.rest);
-  const f = seatedOn(seat, t);
-  nudge(f.body, "hips", -0.08, 0, -0.06);
-  nudge(f.body, "spine", 0.12, 0, -0.05);
-  nudge(f.body, "head", 0.3, 0, 0);
-  const L = f.feet.L!;
-  L.p = [H.leg.out, H.leg.up, H.leg.fwd];
-  L.knee = [1, 0.8, 0.2];
-  const c = body(f, [0.02, H.height + 0.124 + H.hold.up, H.hold.out]);
+  const f = drape(s, t);
+  const c = body(f, [0.0, H.height + 0.124 + H.hold.up, H.hold.out]);
   const tap = Math.sin(t * 11) * 0.008;
   f.hands.L = grip(add3(c, dirToWorld(f.heading, [0.085, tap, 0])), { elbow: [0.9, -1, -0.3], wrist: [-0.9, 0, -0.5] });
   f.hands.R = grip(add3(c, dirToWorld(f.heading, [-0.085, -tap, 0])), { elbow: [-0.9, -1, -0.3], wrist: [-0.9, 0, 0.5] });
   f.look = { p: c, w: 0.9 };
   f.held = [held("handheld", null, 1, { at: add3(c, [0, 0.005, 0]), rot: [-0.9, 0, 0] })];
   return f;
-}
-
-const LEG_PATH: [number, Vec3][] = [
-  [0, [0.13, 0.062, 0.62]],
-  [0.3, [0.22, 0.86, 0.68]],
-  [0.65, [0.76, 0.9, 0.42]],
-  [1, [HANDHELD.leg.out, HANDHELD.leg.up, HANDHELD.leg.fwd]],
-];
-
-function legOver(f: Frame, k: number): void {
-  const L = f.feet.L;
-  if (!L) return;
-  const q = Math.min(1, Math.max(0, k));
-  L.p = vec(q, LEG_PATH);
-  L.knee = lerp3([0.15, 0.3, 1], [1, 0.8, 0.2], sm(q, 0, 0.5));
 }
 
 function handheldFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
@@ -347,24 +462,21 @@ function handheldFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const stand = standAt(s.stand, s.look, t);
   if (phase === "enter") {
     const k = t / H.enter;
-    if (k < 0.6) return sitDown(stand, seat, k / 0.6, t, H.front);
-    const f = blend(seatedOn(seat, t), handheldPose(s, 0), sm(k, 0.6, 1));
-    f.held = f.held.map((h) => ({ ...h, opacity: sm(k, 0.75, 1) }));
-    legOver(f, (k - 0.6) / 0.4);
+    if (k < H.sit) return sitDown(stand, seat, k / H.sit, t, H.front);
+    const f = swingIn(s, (k - H.sit) / (1 - H.sit), t, handheldPose(s, 0));
+    f.held = f.held.map((h) => ({ ...h, opacity: sm(k, 0.8, 1) }));
     return f;
   }
   const k = t / H.exit;
   const st = info.stopped;
-  if (info.cut && st?.phase === "enter" && st.t / H.enter < 0.6) return sitDown(stand, seat, (st.t / H.enter / 0.6) * (1 - k), t, H.front);
-  const had = !info.cut || !!info.from?.held.some((h) => h.kind === "handheld" && h.opacity > 0.01);
-  if (k < 0.4) {
-    const f = blend(handheldPose(s, H.loop), seatedOn(seat, t), sm(k, 0, 0.4));
-    f.held = f.held.map((h) => ({ ...h, opacity: 1 - sm(k, 0, 0.25) }));
-    legOver(f, 1 - k / 0.4);
-    if (!had) f.held = [];
+  if (info.cut && st?.phase === "enter" && st.t / H.enter < H.sit) return sitDown(stand, seat, (st.t / H.enter / H.sit) * (1 - k), t, H.front);
+  const back = 1 - H.sit;
+  if (k < back) {
+    const f = swingIn(s, 1 - k / back, t, handheldPose(s, H.loop));
+    f.held = info.cut ? [] : f.held.map((h) => ({ ...h, opacity: 1 - sm(k, 0, back * 0.6) }));
     return f;
   }
-  return sitDown(stand, seat, 1 - (k - 0.4) / 0.6, t, H.front);
+  return sitDown(stand, seat, 1 - (k - back) / (1 - back), t, H.front);
 }
 
 export const handheld: MoveDef = {
@@ -375,11 +487,11 @@ export const handheld: MoveDef = {
   enter: HANDHELD.enter,
   loop: HANDHELD.loop,
   exit: HANDHELD.exit,
-  facing: "pose",
+  facing: "free",
   allow: [
     { body: /^(hips|thigh\.[LR])$/, part: /^armchair\.(seat|arm)$/ },
     { body: /^shin\.[LR]$/, part: /^armchair\.(seat|base)$/ },
-    { body: /^(shin|foot)\.L$/, part: /^armchair\.arm$/ },
+    { body: /^(shin|foot|thigh)\.[LR]$/, part: /^armchair\.arm$/ },
   ],
   frame: handheldFrame,
 };

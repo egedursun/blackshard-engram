@@ -3,10 +3,12 @@ import type { Vec3 } from "../../../character/pose";
 import { fxMat } from "../../../fx/glow";
 import { DESK_HEIGHT } from "../../../items/furniture";
 import { HACKER } from "../../../items/command/komuta";
-import { restHands, toRoot, toWorld, type Frame } from "../../frame";
+import { restHands, rootMatrix, toRoot, toWorld, type Frame } from "../../frame";
+import { palmWorld } from "../../../fx/held";
 import { fk } from "../../ik";
 import { smooth } from "../../sequence";
 import { spot } from "../../spots";
+import { forwardOf } from "../../../layout";
 import { hunch, nudge } from "../../stance";
 import { body, bump, clamp01, hand, held, lerp3, num, ramp, spotOf, vec } from "../kit";
 import { chairNow, chairPlan, deskFrame, placeChair, DESK_SIT } from "../seat";
@@ -30,8 +32,8 @@ export const HACK = {
   towerW: HACKER.towerW,
   guard: { y: 1.176, z: HACKER.buttonZ, half: 0.06, open: -1.25 },
   button: { y: 1.205, press: 0.03 },
-  disk: { top: 0.95, step: 0.04, free: 0.83, front: 0.04, pull: 0.14 },
-  roll: { stop: 0.55, move: 0.7, open: 0.27 },
+  disk: { top: 0.95, step: 0.04, free: 0.83, front: 0.04, pull: 0.17, depth: 0.16 },
+  roll: { stop: 0.55, move: 0.55, moveBack: 0.3, open: 0.27 },
   lever: { rest: HACKER.leverTilt, pulled: 0.42 },
   visorUp: 0.06,
   lightRows: 9,
@@ -39,7 +41,7 @@ export const HACK = {
   turns: {
     shell_run: 3.0,
     shell_output: 3.8,
-    shell_stop: 3.1,
+    shell_stop: 3.5,
     file_view: 3.4,
     file_create: 2.6,
     file_str_replace: 2.8,
@@ -57,6 +59,7 @@ export const HACK = {
     code: "#a8ecf5",
     hot: "#34d399",
     red: "#ff5f7e",
+    warn: "#fbbf24",
     green: "#34d399",
     folder: "#fbbf24",
     window: "#dfe9f5",
@@ -189,6 +192,14 @@ function shellOutput(ctx: Ctx, f: Frame, t: number): Frame {
   }
   f.look = { p: M(ctx, HACKER.userX, HACKER.upperY, HACKER.screenZ), w: 0.9 };
   return f;
+}
+
+function rollShift(heading: number, id: string, r: number): { dx: number; dy: number } {
+  const d = sideways(heading, r);
+  if (id !== "file_move") return d;
+  const f = forwardOf(heading);
+  const back = (r * HACK.roll.moveBack) / HACK.roll.move;
+  return { dx: d.dx - f.x * back, dy: d.dy - f.y * back };
 }
 
 function rollOf(id: string, t: number): number {
@@ -327,6 +338,8 @@ function fileMove(ctx: Ctx, f: Frame, t: number, cycle: number): Frame {
   const front = spotOf(ctx).place.d / 2;
   const grip: Vec3 = [x, d.y, front + HACK.disk.front + HACK.disk.pull * d.out];
   const w = bump(t, 0.6, 2.15, 1.0);
+  nudge(f.body, "spine", 0.22 * w);
+  nudge(f.body, "chest", 0.1 * w, 0.12 * w, 0);
   const r = f.hands.R!;
   f.hands.R = hand(lerp3(r.p, M(ctx, grip[0], grip[1], grip[2]), w), 1, { elbow: [-0.5, -1, -0.4], wrist: [0.4 * w, 0, 0] });
   f.look = { p: M(ctx, x, 0.95, front), w: 0.8 * ramp(t, 0.4, 0.8) * (1 - ramp(t, 2.0, 2.4)) };
@@ -401,10 +414,6 @@ function headFront(f: Frame, forward: number, up: number): Vec3 {
   return toWorld(f, [p.x, p.y, p.z]);
 }
 
-function headPitch(f: Frame): number {
-  return f.body.joints.spine[0] + f.body.joints.chest[0] + f.body.joints.neck[0] + f.body.joints.head[0] + f.body.joints.hips[0];
-}
-
 export const HEAD_FACE = { y: 0.135, z: 0.146 };
 
 export const VR = { pick: [0.15, 0.55], lift: [0.55, 0.95], click: 0.38 };
@@ -433,13 +442,11 @@ function computer(ctx: Ctx, f: Frame, t: number, cycle: number): Frame {
     f.hands.L = hand(pl, 1, { elbow: [0.8, -1, -0.2], wrist: [0.3 * toFace, 0, 0] });
     const pr = lerp3(lerp3(f.hands.R!.p, body(f, [-0.09, 0, 0]).map((v, i) => (i === 1 ? face[1] : i === 0 ? face[0] + (v - f.x) : face[2] + (v - f.y))) as Vec3, toFace), airR, settle);
     f.hands.R = hand(pr, 1, { elbow: [-0.8, -1, -0.2] });
-    const inHand = t >= VR.pick[0] + 0.25 && t < VR.lift[1];
-    if (inHand) f.held = [held("vr_goggles", "L", 1, { rot: [0, Math.PI, 0] })];
   } else {
     f.hands.L = hand(airL, 1, { elbow: [0.8, -1, -0.2], wrist: [-0.3, 0, -0.2] });
     f.hands.R = hand(airR, 1, { elbow: [-0.8, -1, -0.2], wrist: [-0.3, 0, 0.2] });
   }
-  if (wearing) f.held = [held("vr_goggles", null, 1, { at: headFront(f, 0.0, -0.005), rot: [headPitch(f), 0, 0] })];
+  void wearing;
   nudge(f.body, "head", 0, 0.12 * Math.sin((t / L) * Math.PI * 2), 0);
   f.look = null;
   return f;
@@ -528,11 +535,11 @@ function hackerMove(id: string): MoveDef {
       const s = spotOf(ctx);
       const plan = chairPlan(s);
       const f = deskFrame(s, plan, phase, t, HACK.enter, HACK.exit, info, (g, lt) => {
-        const d = sideways(plan.work.heading, rollOf(id, phase === "loop" ? lt : 0));
+        const d = rollShift(plan.work.heading, id, rollOf(id, phase === "loop" ? lt : 0));
         return work(ctx, shift(g, d.dx, d.dy), lt, phase === "loop" ? info.cycle : 0);
       });
       if (phase === "exit") {
-        const d = sideways(plan.work.heading, rollAt(id, phase, t, HACK.exit, info.cut, info.stopped));
+        const d = rollShift(plan.work.heading, id, rollAt(id, phase, t, HACK.exit, info.cut, info.stopped));
         shift(f, d.dx, d.dy);
         unwind(f, info, t / HACK.exit);
       }
@@ -568,7 +575,17 @@ export const HACKER_IDS = Object.keys(HACK.turns);
 
 export const HACKER_MOVES: MoveDef[] = HACKER_IDS.map(hackerMove);
 
-type Lights = { meshes: THREE.Mesh[]; cover: THREE.Mesh };
+type Lights = { meshes: THREE.Mesh[]; rows: THREE.Mesh[] };
+
+export const DARK = { out: 0.025, fade: 0.14, back: 0.85, backStep: 0.05, backFade: 0.16 };
+
+export function rowDark(t: number, r: number): number {
+  const L = HACK.turns.shell_stop;
+  const D = DARK;
+  const a = STOP.press[0] + 0.1 + (HACK.lightRows - 1 - r) * D.out;
+  const b = L - D.back + r * D.backStep;
+  return ramp(t, a, a + D.fade) * (1 - ramp(t, b, b + D.backFade));
+}
 
 function serverLights(live: Live): Lights {
   const tx = live.place.w / 2 - HACK.towerW / 2;
@@ -581,9 +598,13 @@ function serverLights(live: Live): Lights {
       m.position.set(tx - 0.075 + c * 0.05, 0.26 + r * 0.075, d2 - 0.001);
       meshes.push(m);
     }
-  const cover = overlayMesh(live.overlay, new THREE.BoxGeometry(HACK.towerW - 0.08, HACKER.towerH - 0.22, 0.003), fxMat(HACK.colors.off, 0.05), "fx.server.off");
-  cover.position.set(tx, 0.1 + (HACKER.towerH - 0.2) / 2, d2 + 0.0005);
-  return { meshes, cover };
+  const rows: THREE.Mesh[] = [];
+  for (let r = 0; r < HACK.lightRows; r++) {
+    const m = overlayMesh(live.overlay, new THREE.BoxGeometry(HACK.towerW - 0.08, 0.062, 0.003), new THREE.MeshStandardMaterial({ color: HACK.colors.off, roughness: 0.6, transparent: true, opacity: 0 }), "fx.server.off");
+    m.position.set(tx, 0.2725 + r * 0.075, d2 + 0.0005);
+    rows.push(m);
+  }
+  return { meshes, rows };
 }
 
 function hackerFx(live: Live) {
@@ -595,6 +616,12 @@ function hackerFx(live: Live) {
   const button = live.part("server.button") as THREE.Mesh | null;
   const buttonBase = button ? button.position.clone() : null;
   const buttonMat = button ? (button.material as THREE.MeshStandardMaterial) : null;
+  const guardOpacity = guard ? (guard.material as THREE.MeshStandardMaterial).opacity : 0.38;
+  const ringMat = fxMat(HACK.colors.red, 2.6, 1);
+  ringMat.transparent = true;
+  const alarm = overlayMesh(live.overlay, new THREE.TorusGeometry(0.06, 0.007, 8, 32), ringMat, "fx.server.alarm");
+  alarm.rotation.x = Math.PI / 2;
+  if (buttonBase) alarm.position.set(buttonBase.x, buttonBase.y + 0.02, buttonBase.z);
   const lever = live.part("lever");
   const visor = live.parts("vr.visor").concat(live.parts("glow.vr"));
   const tx = live.place.w / 2 - HACK.towerW / 2;
@@ -602,8 +629,29 @@ function hackerFx(live: Live) {
   const disk: InstRef | null = instanceNear(live, "server.disk", [tx, diskSlot(0), d2 - 0.004]);
   const slot = overlayMesh(live.overlay, new THREE.BoxGeometry(0.2, 0.022, 0.01), fxMat("#0c121b", 0.1), "fx.server.slot");
   slot.position.set(tx, HACK.disk.free, d2 - 0.002);
+  const caddy = new THREE.Group();
+  caddy.name = "fx.disk";
+  caddy.visible = false;
+  live.overlay.add(caddy);
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.024, HACK.disk.depth), new THREE.MeshStandardMaterial({ color: "#1f2633", roughness: 0.45, metalness: 0.3 }));
+  shell.name = "fx.disk.body";
+  shell.position.z = -HACK.disk.depth / 2;
+  const ledMat = fxMat(HACK.colors.cursor, 2.4);
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.007, 0.004), ledMat);
+  led.name = "fx.disk.led";
+  led.position.set(0, 0, 0.006);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, HACK.disk.depth), fxMat(HACK.colors.cursor, 1.6));
+  rail.name = "fx.disk.rail";
+  const rail2 = rail.clone();
+  rail.position.set(-0.097, 0.009, -HACK.disk.depth / 2);
+  rail2.position.set(0.097, 0.009, -HACK.disk.depth / 2);
+  for (const m of [shell, led, rail, rail2]) {
+    m.castShadow = false;
+    caddy.add(m);
+  }
   const ring = overlayMesh(live.overlay, new THREE.TorusGeometry(0.03, 0.004, 8, 24), fxMat(HACK.colors.cursor, 2), "fx.cursor");
   const ring2 = overlayMesh(live.overlay, new THREE.TorusGeometry(0.03, 0.004, 8, 24), fxMat(HACK.colors.cursor, 2), "fx.cursor");
+  const goggles = vrSet(live.overlay);
   let plan: ReturnType<typeof chairPlan> | null = null;
   return (st: FxState) => {
     if (!plan) plan = chairPlan(spot(live.id));
@@ -612,11 +660,16 @@ function hackerFx(live: Live) {
     const t = st.t;
     const chair = chairNow(plan, st, HACK.enter, HACK.exit);
     const roll = rollAt(id, st.phase, t, HACK.exit, st.cut, st.stopped);
-    const d = sideways(plan.work.heading, roll);
+    const d = rollShift(plan.work.heading, id, roll);
     placeChair(live, 0, { x: chair.x + d.dx, y: chair.y + d.dy, heading: chair.heading });
     const stopping = id === "shell_stop" && loop;
-    const dark = stopping ? ramp(t, STOP.press[0] + 0.1, STOP.press[0] + 0.2) * (1 - ramp(t, HACK.turns.shell_stop - 0.35, HACK.turns.shell_stop)) : 0;
-    lights.cover.visible = dark > 0.01;
+    let dark = 0;
+    lights.rows.forEach((m, r) => {
+      const k = stopping ? rowDark(t, r) : 0;
+      dark = Math.max(dark, k);
+      m.visible = k > 0.01;
+      (m.material as THREE.MeshStandardMaterial).opacity = 0.96 * k;
+    });
     lights.meshes.forEach((m, i) => {
       const r = Math.floor(i / HACK.lightCols);
       const wave = loop && (id === "shell_run" || id === "codex") ? Math.max(0, Math.sin(t * 6 - r * 0.7)) : 0;
@@ -630,26 +683,43 @@ function hackerFx(live: Live) {
       const dz = guardBase.z - hz;
       const dy = guardBase.y - hy;
       guard.rotation.x = a;
+      const gm = guard.material as THREE.MeshStandardMaterial;
+      const lift = stopping ? guardOpen(t) : 0;
+      gm.opacity = guardOpacity + (0.7 - guardOpacity) * lift;
+      gm.emissive.set(HACK.colors.warn);
+      gm.emissiveIntensity = 0.9 * lift;
       guard.position.set(guardBase.x, hy + dy * Math.cos(a) - dz * Math.sin(a), hz + dy * Math.sin(a) + dz * Math.cos(a));
     }
     if (button && buttonBase && buttonMat) {
       const slam = stopping ? bump(t, STOP.press[0] + 0.08, STOP.press[2] + 0.1, 0.12) : 0;
-      button.position.y = buttonBase.y - 0.012 * slam;
+      button.position.y = buttonBase.y - 0.02 * slam;
+      const flash = stopping ? bump(t, STOP.press[0] + 0.1, STOP.press[2] + 0.4, 0.1) : 0;
+      alarm.visible = flash > 0.02;
+      ringMat.opacity = flash;
+      alarm.scale.setScalar(1 + 0.8 * (stopping ? ramp(t, STOP.press[0] + 0.1, STOP.press[2] + 0.4) : 0));
       buttonMat.emissiveIntensity = 0.25 + 2.5 * (stopping ? bump(t, STOP.press[0] + 0.08, STOP.close[1], 0.4) : 0);
     }
     if (lever) lever.rotation.x = id === "file_open" && loop ? leverAngle(t) : HACKER.leverTilt;
     const wearing = id === "computer" && loop && (st.cycle > 0 || t >= VR.pick[0] + 0.25);
     for (const v of visor) v.visible = !wearing;
+    placeGoggles(goggles, live, st, wearing);
     slot.visible = id === "file_move" && st.phase !== "idle";
+    caddy.visible = false;
     if (id === "file_move" && loop && disk) {
       const p = diskPath(st.cycle, t);
       placeInstance(disk, [tx, p.y, d2 - 0.004 + HACK.disk.pull * p.out]);
+      caddy.visible = true;
+      caddy.position.set(tx, p.y, d2 - 0.004 + HACK.disk.pull * p.out);
+      ledMat.emissiveIntensity = 1.2 + 1.8 * p.out + 0.6 * Math.max(0, Math.sin(t * 14));
       slot.position.y = st.cycle % 2 === 0 ? HACK.disk.free : diskSlot(0);
     } else if (id === "file_move" && st.phase === "exit" && disk && st.stopped && st.stopped.phase === "loop") {
       const p = diskPath(st.cycle, st.stopped.t);
       const target = p.y > (diskSlot(0) + HACK.disk.free) / 2 ? diskSlot(0) : HACK.disk.free;
       const k = smooth(clamp01(st.k * 2));
       placeInstance(disk, [tx, p.y + (target - p.y) * k, d2 - 0.004 + HACK.disk.pull * p.out * (1 - k)]);
+      caddy.visible = k < 0.999;
+      caddy.position.set(tx, p.y + (target - p.y) * k, d2 - 0.004 + HACK.disk.pull * p.out * (1 - k));
+      ledMat.emissiveIntensity = 2.4 * (1 - k);
     } else resetInstance(disk);
     drawScreens(lower, upper, id, st, live);
     const hands = palmLocal(live, st.actor, "L");
@@ -667,13 +737,90 @@ function hackerFx(live: Live) {
   };
 }
 
+export const VR_SET = { visor: [0.22, 0.08, 0.085] as Vec3, face: [0, 0.135, 0.17] as Vec3, band: { w: 0.31, d: 0.3, t: 0.012, h: 0.028, r: 0.035, y: 0.15, z: -0.004 }, hang: -1.25, hold: [0.02, -0.03, 0.06] as Vec3 };
+
+type Goggles = { root: THREE.Group; strap: THREE.Group; glow: THREE.MeshStandardMaterial };
+
+function roundRect(w: number, d: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const x = w / 2;
+  const z = d / 2;
+  s.moveTo(-x + r, -z);
+  s.lineTo(x - r, -z);
+  s.quadraticCurveTo(x, -z, x, -z + r);
+  s.lineTo(x, z - r);
+  s.quadraticCurveTo(x, z, x - r, z);
+  s.lineTo(-x + r, z);
+  s.quadraticCurveTo(-x, z, -x, z - r);
+  s.lineTo(-x, -z + r);
+  s.quadraticCurveTo(-x, -z, -x + r, -z);
+  return s;
+}
+
+function vrSet(parent: THREE.Object3D): Goggles {
+  const B = VR_SET.band;
+  const root = new THREE.Group();
+  root.name = "fx.vr";
+  root.visible = false;
+  parent.add(root);
+  const dark = new THREE.MeshStandardMaterial({ color: "#1f2633", roughness: 0.4 });
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(...VR_SET.visor), dark);
+  visor.name = "fx.vr.visor";
+  visor.position.set(...VR_SET.face);
+  const glow = fxMat(HACK.colors.cursor, 2.2);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(VR_SET.visor[0] - 0.04, 0.014, 0.004), glow);
+  strip.name = "fx.vr.glow";
+  strip.position.set(VR_SET.face[0], VR_SET.face[1] + 0.006, VR_SET.face[2] + VR_SET.visor[2] / 2 + 0.002);
+  const outer = roundRect(B.w + B.t * 2, B.d + B.t * 2, B.r + B.t);
+  outer.holes.push(roundRect(B.w, B.d, B.r));
+  const geo = new THREE.ExtrudeGeometry(outer, { depth: B.h, bevelEnabled: false, curveSegments: 6 });
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, B.h / 2, 0);
+  const strap = new THREE.Group();
+  strap.name = "fx.vr.strap";
+  strap.position.set(0, B.y, VR_SET.face[2] - VR_SET.visor[2] / 2);
+  const band = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: "#2a3142", roughness: 0.7 }));
+  band.name = "fx.vr.band";
+  band.position.set(0, 0, B.z - (VR_SET.face[2] - VR_SET.visor[2] / 2));
+  strap.add(band);
+  for (const m of [visor, strip, band]) m.castShadow = false;
+  root.add(visor, strip, strap);
+  return { root, strap, glow };
+}
+
+const goggleTmp = { head: new THREE.Matrix4(), hand: new THREE.Matrix4(), holder: new THREE.Matrix4(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), p1: new THREE.Vector3(), p2: new THREE.Vector3(), s: new THREE.Vector3() };
+
+function placeGoggles(g: Goggles, live: Live, st: FxState, wearing: boolean): void {
+  const a = st.actor;
+  g.root.visible = wearing && !!a;
+  if (!g.root.visible || !a) return;
+  const T = goggleTmp;
+  const t = st.t;
+  const on = st.cycle > 0 ? 1 : ramp(t, VR.lift[0] + 0.1, VR.lift[1]);
+  T.head.multiplyMatrices(rootMatrix(a.x, a.y, a.heading, a.rootY), a.skeleton.head);
+  const palm = palmWorld(a, "L");
+  const carry = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.35, a.heading, 0, "YXZ"));
+  const offset = new THREE.Vector3(VR_SET.hold[0] - VR_SET.face[0], VR_SET.hold[1] - VR_SET.face[1], VR_SET.hold[2] - VR_SET.face[2]).applyMatrix4(carry);
+  carry.setPosition(palm.x + offset.x, palm.y + offset.y, palm.z + offset.z);
+  T.head.decompose(T.p1, T.q1, T.s);
+  carry.decompose(T.p2, T.q2, T.s);
+  T.p2.lerp(T.p1, smooth(on));
+  T.q2.slerp(T.q1, smooth(on));
+  const world = new THREE.Matrix4().compose(T.p2, T.q2, new THREE.Vector3(1, 1, 1));
+  T.holder.makeRotationY(live.place.yaw).setPosition(live.place.x, 0, live.place.z);
+  const local = T.holder.clone().invert().multiply(world);
+  local.decompose(g.root.position, g.root.quaternion, g.root.scale);
+  g.strap.rotation.x = VR_SET.hang * (1 - smooth(on));
+  g.glow.emissiveIntensity = 1.2 + 1.4 * smooth(on);
+}
+
 function lines(sc: ReturnType<typeof screen>, count: number, top: number, step: number, seed: number, color: string, shown: number, x0 = -0.62, maxW = 0.7, opacity = 1): void {
   for (let i = 0; i < count; i++) {
     const vis = clamp01(shown - i);
     if (vis <= 0) continue;
     const indent = Math.floor(noise(seed + i * 3) * 4) * 0.05;
     const w = (0.12 + noise(seed + i * 7) * maxW) * vis;
-    sc.bar(x0 + indent + w / 2, top - i * step, w, 0.011, color, opacity);
+    sc.bar(x0 + indent + w / 2, top - i * step, w, 0.016, color, opacity);
   }
 }
 
@@ -703,7 +850,7 @@ function drawScreens(lower: ReturnType<typeof screen>, upper: ReturnType<typeof 
         const y = H - 0.02 - i * 0.026 + scroll;
         if (y > H || y < -H) continue;
         const w = (0.1 + noise(i * 5 + st.cycle * 31) * 0.55) * vis;
-        lower.bar(-0.68 + w / 2, y, w, 0.011, i % 5 === 4 ? C.hot : C.code);
+        lower.bar(-0.68 + w / 2, y, w, 0.016, i % 5 === 4 ? C.hot : C.code);
       }
       break;
     }
@@ -715,7 +862,7 @@ function drawScreens(lower: ReturnType<typeof screen>, upper: ReturnType<typeof 
         if (y > H || y < -H) continue;
         const row = i + Math.floor(off / 0.026) + st.cycle * 14;
         const w = 0.12 + noise(row * 3.3) * 0.9;
-        upper.bar(-0.7 + w / 2, y, w, 0.011, noise(row) > 0.85 ? C.hot : C.code, 0.9);
+        upper.bar(-0.7 + w / 2, y, w, 0.016, noise(row) > 0.85 ? C.hot : C.code, 0.9);
       }
       break;
     }
@@ -819,11 +966,11 @@ function drawScreens(lower: ReturnType<typeof screen>, upper: ReturnType<typeof 
         const on = bump(t, 1.3 + i * 0.12, L - 0.1, 0.4);
         const u = noise(i * 9.1) * 2 - 1;
         const v = noise(i * 4.7) * 2 - 1;
-        upper.bar(u * 0.6, 0.04 + v * 0.13, 0.025 + 0.02 * on, 0.025 + 0.02 * on, C.dot, on, 2.4);
+        upper.bar(u * 0.6, 0.04 + v * 0.13, 0.04 + 0.03 * on, 0.04 + 0.03 * on, C.dot, on, 2.6);
       }
       for (let i = 0; i < 5; i++) {
         const on = ramp(t, 2.0 + i * 0.18, 2.3 + i * 0.18) * (1 - ramp(t, L - 0.2, L));
-        lower.bar(-0.2, 0.06 - i * 0.05, 0.7 * on + 0.001, 0.03, C.window, on * 0.8, 0.8);
+        lower.bar(-0.2, 0.06 - i * 0.05, 0.7 * on + 0.001, 0.036, C.window, on * 0.9, 1.0);
       }
       break;
     }
@@ -848,7 +995,7 @@ function drawScreens(lower: ReturnType<typeof screen>, upper: ReturnType<typeof 
         const row = i + Math.floor(off / 0.026) + st.cycle * 7;
         const kind = noise(row * 2.3);
         const w = 0.15 + noise(row * 5.9) * 0.6;
-        lower.bar(-0.66 + w / 2, y, w, 0.011, kind > 0.8 ? C.green : kind > 0.65 ? C.red : C.codex, 0.95);
+        lower.bar(-0.66 + w / 2, y, w, 0.016, kind > 0.8 ? C.green : kind > 0.65 ? C.red : C.codex, 0.95);
       }
       break;
     }

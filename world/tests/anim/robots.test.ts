@@ -55,7 +55,7 @@ describe("robot dock, elevator and capsule sequences", () => {
       expect(a.rootY - PLATE_TOP).toBeCloseTo(b.pad, 5);
       if (a.rootY < -0.1) expect(b.shaft).toBeGreaterThan(0.99);
     }
-    expect(bayState({ move: m.id, phase: "loop", t: 0.3, cycle: 0 }).pad).toBeLessThan(-0.5);
+    expect(bayState({ move: m.id, phase: "loop", t: D.down[1], cycle: 0 }).pad).toBeLessThan(-0.5);
     const end = run.actor.at(m.loop - 0.01);
     expect(end.rootY).toBeCloseTo(PLATE_TOP, 5);
     expect(end.eyes).toBeGreaterThan(0.95);

@@ -2,7 +2,7 @@ import { roomBox, type Box } from "../house";
 import type { BodyType } from "../character/outfit";
 import { flightSeconds, type Flight } from "../fx/capsule";
 import type { Point } from "../layout";
-import { Actor } from "./actor";
+import { Actor, SEGMENT_BLEND } from "./actor";
 import { hasMove, move } from "./kits";
 import { pathOf, WALK } from "./kits/kit";
 import { BAYS, dockedAt } from "./bays";
@@ -75,10 +75,10 @@ export function sceneScript(name: string, bay: number, body: BodyType = "male"):
   } else if (name === "lift_up") {
     const r = new Actor({ robot: true, start: { x: s.pose.x, y: s.pose.y, heading: s.poseLook } });
     const m = move("robot_lift_up");
-    r.push({ type: "animation_start", start: 0, animation: m.id, item: id });
-    r.push({ type: "animation_stop", at: m.loop, animation: m.id });
+    r.push({ type: "animation_start", start: -SEGMENT_BLEND, animation: m.id, item: id });
+    r.push({ type: "animation_stop", at: m.loop - SEGMENT_BLEND, animation: m.id });
     const f = s.front(0, 0, 0.25);
-    length = walkTo(r, { x: f[0], y: f[2] }, SCENE.door, m.loop + m.exit) + SCENE.hold;
+    length = walkTo(r, { x: f[0], y: f[2] }, SCENE.door, m.loop - SEGMENT_BLEND + m.exit) + SCENE.hold;
     cast.push({ name: "robot", actor: r });
   } else if (name === "lift_down") {
     const r = robotIn(id);

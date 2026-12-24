@@ -1,24 +1,25 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
-import { LOUNGE_TABLE_H, PLANT_HOLDER, PLANT_WALL_H, PUZZLE_AT } from "../../../items/salon";
-import { dirToWorld, type Frame } from "../../frame";
+import { LOUNGE_TABLE_H, PLANT_WALL_H, PUZZLE_AT } from "../../../items/salon";
+import { clonePose, dirToWorld, type Frame } from "../../frame";
 import { nudge } from "../../stance";
 import { add3, body, bump, held, lerp3, spotOf, wave } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
-import { bow, crouchTo, grip, kneelTo, show, sm, stepped } from "./common";
+import { bow, grip, posed, show, sm, stepped, turned } from "./common";
 
 export const MUSIC = {
-  enter: 2.2,
+  enter: 2.4,
   loop: 2.8,
   exit: 1.0,
+  turn: [1.2, 1.95] as [number, number],
   beat: 0.7,
   step: 0.1,
   knob: { x: 0.33, y: 0.605, z: 0.15 },
   crouch: 0.75,
   lean: 0.6,
-  sway: 0.035,
-  bounce: 0.05,
+  sway: 0.028,
+  bounce: 0.004,
   notes: 4,
   noteSize: 1.8,
 };
@@ -28,22 +29,31 @@ export const STARGAZE = {
   loop: 4.4,
   exit: 1.2,
   glass: 0.031,
-  palm: { up: 1.46, side: 0.24 },
-  fog: { up: 1.5, side: 0.02, r: 0.17 },
+  palm: { up: 1.42, side: -0.16 },
+  fog: { up: 1.5, side: 0.16, r: 0.17 },
   star: 0.1,
-  gaze: 8,
+  gaze: { x: -8, side: 3.5 },
+  lean: { yaw: -0.12, roll: -0.1 },
 };
 
 export const PLANTS = {
   enter: 2.0,
   loop: 4.0,
   exit: 2.0,
-  step: 0.12,
-  crouch: 0,
-  lean: 0.3,
-  bottle: { x: PLANT_HOLDER.x, y: PLANT_HOLDER.y + 0.075 + 0.012, z: PLANT_HOLDER.z },
-  spray: { up: 1.3, out: 0.36, side: -0.12 },
-  leaf: { x: -0.32, y: 1.18, z: 0.15 },
+  lean: 0.22,
+  dip: 0.12,
+  bottle: { x: -1.305, y: 1.08, z: 0.11 },
+  grip: 0.02,
+  yaw: 0,
+  hold: { side: 0.1, up: 1.22, out: 0.3 },
+  reach: 0.08,
+  raise: 0.06,
+  sweep: 0.05,
+  squeeze: 0.45,
+  spray: [0, 1.9] as [number, number],
+  wipe: [2.0, 3.9] as [number, number],
+  leaf: { x: -1.1, y: 1.34, z: 0.12 },
+  stroke: 0.05,
   puffs: 6,
 };
 
@@ -51,23 +61,17 @@ export const PUZZLE = {
   enter: 2.4,
   loop: 3.2,
   exit: 2.2,
-  step: 0,
-  crouch: 1,
-  lean: 0.95,
+  step: 0.19,
   chest: { up: 1.08, out: 0.27 },
   half: 0.05,
   top: 0.05,
+  hinge: { hips: 1.2, spine: 0.16, chest: 0.12, head: -0.35, drop: 0.04, back: 0.16 },
+  t: { step: [0.02, 0.95], low: [0.08, 0.78], hold: 0.25, reach: [0.18, 0.4], grab: 0.42, lift: [0.45, 0.82] } as { step: [number, number]; low: [number, number]; hold: number; reach: [number, number]; grab: number; lift: [number, number] },
   twist: [
     [0.4, 1.2],
     [1.9, 2.7],
   ] as [number, number][],
 };
-
-function towards(s: Spot, d: number): Vec3 {
-  const a = s.model(0, 0, 0);
-  const b = s.model(0, 0, 1);
-  return [(b[0] - a[0]) * d, 0, (b[2] - a[2]) * d];
-}
 
 function musicDance(f: Frame, t: number): Frame {
   const M = MUSIC;
@@ -75,14 +79,14 @@ function musicDance(f: Frame, t: number): Frame {
   const sway = Math.sin(beat / 2);
   const bounce = Math.abs(Math.sin(beat / 2));
   f.body.hips = [f.body.hips[0] + M.sway * sway, f.body.hips[1] - M.bounce * bounce, f.body.hips[2]];
-  nudge(f.body, "hips", 0, 0.08 * sway, -0.06 * sway);
-  nudge(f.body, "spine", 0, -0.04 * sway, 0.07 * sway);
+  nudge(f.body, "hips", 0, 0.02 * sway, -0.015 * sway);
+  nudge(f.body, "spine", 0.03 * bounce, -0.05 * sway, 0.07 * sway);
   nudge(f.body, "chest", 0, -0.05 * sway, 0.04 * sway);
   nudge(f.body, "head", 0.08 * bounce, 0.06 * sway, -0.06 * sway);
   for (const side of ["L", "R"] as const) {
     const ft = f.feet[side];
     const lift = side === "L" ? Math.max(0, sway) : Math.max(0, -sway);
-    if (ft) ft.p = [ft.p[0], ft.p[1] + 0.03 * lift, ft.p[2]];
+    if (ft) ft.p = [ft.p[0], ft.p[1] + 0.004 * lift, ft.p[2]];
   }
   const swing = Math.sin(beat / 2 + 0.6);
   f.hands.L = grip(body(f, [0.2 + 0.03 * swing, 1.0 + 0.05 * Math.max(0, swing), 0.2]), { elbow: [0.9, -1, -0.2], wrist: [-0.4, 0, -0.3] });
@@ -93,24 +97,24 @@ function musicDance(f: Frame, t: number): Frame {
 function musicFrame(ctx: Ctx, phase: Phase, t: number): Frame {
   const s = spotOf(ctx);
   const M = MUSIC;
-  if (phase === "loop") return musicDance(stepped(s, 0, t), t);
+  if (phase === "loop") return musicDance(posed(s, s.poseLook, t), t);
   if (phase === "enter") {
-    const f = stepped(s, M.step * (sm(t, 0, 0.4) - sm(t, 1.1, 1.6)), t);
-    const point = bump(t, 0.25, 1.45, 0.5);
-    const snap = bump(t, 0.85, 1.0);
+    const f = turned(s, s.look, s.poseLook, sm(t, M.turn[0], M.turn[1]), t);
+    const point = bump(t, 0.2, 1.35, 0.45);
+    const snap = bump(t, 0.75, 0.9);
     const knob = s.model(M.knob.x, M.knob.y, M.knob.z);
-    const aim = body(f, [-0.16, 1.22, 0.42]);
+    const aim = body(posed(s, s.look, t), [-0.16, 1.22, 0.42]);
     f.hands.R = grip(add3(aim, [0, 0.02 * snap, 0]), { w: point, elbow: [-0.9, -0.8, -0.2], wrist: [0.3 - 0.5 * snap, 0, 0.2] });
     f.look = { p: knob, w: 0.7 * point };
-    if (t > 1.5) {
-      const k = sm(t, 1.5, M.enter);
-      const d = musicDance(stepped(s, 0, t), 0);
+    if (t > M.turn[1]) {
+      const k = sm(t, M.turn[1], M.enter);
+      const d = musicDance(posed(s, s.poseLook, t), 0);
       return k >= 1 ? d : blendFrames(f, d, k);
     }
     return f;
   }
-  const d = musicDance(stepped(s, 0, t), M.loop);
-  return blendFrames(d, stepped(s, 0, t), sm(t, 0, M.exit));
+  const d = musicDance(posed(s, s.poseLook, t), M.loop);
+  return blendFrames(d, posed(s, s.poseLook, t), sm(t, 0, M.exit));
 }
 
 function blendFrames(a: Frame, b: Frame, k: number): Frame {
@@ -210,18 +214,16 @@ function stargazeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
   const s = spotOf(ctx);
   const S = STARGAZE;
   const f = stepped(s, 0, t);
-  const out: Vec3 = [-S.gaze, 1.6, f.y - S.gaze * 0.3];
+  const out: Vec3 = [S.gaze.x, 1.6, f.y + S.gaze.side];
   const palm: Vec3 = [S.glass + 0.05, S.palm.up, f.y + S.palm.side];
-  const restL = body(f, [0.2, 0.9, 0.05]);
   const on = phase === "enter" ? sm(t, 0.2, S.enter) : phase === "exit" ? 1 - sm(t, 0, S.exit * 0.8) : 1;
-  void restL;
   let p = palm;
-  let wrist: Vec3 = [-0.9 * on, 0, -0.3 * on];
+  let wrist: Vec3 = [-0.9 * on, 0, 0.3 * on];
   f.look = { p: out, w: 0.8 * on };
   if (phase === "loop") {
     const near = bump(t, 0.7, 3.8, 0.9);
-    nudge(f.body, "spine", 0, 0.12 * near, 0.1 * near);
-    nudge(f.body, "chest", 0.06 * near, 0.1 * near, 0.06 * near);
+    nudge(f.body, "spine", 0, S.lean.yaw * near, S.lean.roll * near);
+    nudge(f.body, "chest", 0.04 * near, S.lean.yaw * near, S.lean.roll * 0.6 * near);
     const draw = bump(t, 1.6, 3.6, 1.6);
     const k = sm(t, 1.75, 3.35);
     const fc = fogCenter(f);
@@ -231,7 +233,7 @@ function stargazeFrame(ctx: Ctx, phase: Phase, t: number): Frame {
     wrist = lerp3(wrist, [-0.2, 0, 0], draw);
     f.look = { p: near > 0.3 ? fc : out, w: 0.9 };
   }
-  if (on > 0.001) f.hands.L = grip(p, { w: on, elbow: [0.6, -0.8, -0.4], wrist });
+  if (on > 0.001) f.hands.R = grip(p, { w: on, elbow: [-0.6, -0.8, -0.4], wrist });
   return f;
 }
 
@@ -285,58 +287,56 @@ export function stargazeFx(live: Live) {
   };
 }
 
-function plantsFrame(ctx: Ctx, phase: Phase, t: number): Frame {
-  const s = spotOf(ctx);
+function plantsLoop(s: Spot, t: number): Frame {
   const P = PLANTS;
-  const bottle = s.model(P.bottle.x, P.bottle.y, P.bottle.z);
-  const restR = (f: Frame) => body(f, [-0.2, 0.9, 0.05]);
-  const sprayAt = (f: Frame) => body(f, [P.spray.side, P.spray.up, P.spray.out]);
-  if (phase === "loop") {
-    const f = stepped(s, 0, t);
-    const aim = bump(t, 0, 1.9, 1.2);
-    const sweep = Math.sin(sm(t, 0.3, 1.6) * Math.PI * 2) * 0.16 * aim;
-    const p = add3(sprayAt(f), dirToWorld(f.heading, [-sweep, 0.08 * aim, 0.06 * aim]));
-    f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [-0.3 * aim, 0, 0] });
-    const wipe = bump(t, 2.0, 3.8, 1.0);
-    const leaf = s.model(P.leaf.x + 0.04 * Math.sin((t - 2.3) * 6) * (wipe > 0.9 ? 1 : 0), P.leaf.y, P.leaf.z + 0.02);
-    f.hands.L = grip(lerp3(body(f, [0.2, 0.9, 0.05]), leaf, wipe), { elbow: [0.8, -1, -0.2], wrist: [-0.6 * wipe, 0, 0] });
-    f.look = { p: wipe > 0.3 ? leaf : add3(p, towards(s, -0.4)), w: 0.8 };
-    f.held = [held("spray", null, 1, { at: add3(p, [0, 0.03, 0]), rot: [0.5 * aim, 0, 0] })];
-    return f;
-  }
-  if (phase === "enter") {
-    const f = stepped(s, P.step * (sm(t, 0, 0.5) - sm(t, 1.2, 1.7)), t);
-    const low = bump(t, 0.3, 1.5, 0.4);
-    crouchTo(f, P.crouch * low);
-    bow(f, P.lean * low);
-    const take = sm(t, 0.5, 0.9);
-    const lift = sm(t, 1.0, P.enter);
-    const end = sprayAt(stepped(s, 0, 0));
-    const p = lift > 0 ? lerp3(bottle, end, lift) : lerp3(restR(f), bottle, take);
-    f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2] });
-    f.look = { p: bottle, w: 0.8 * (1 - lift) };
-    f.held = [held("spray", null, 1, { at: add3(p, [0, 0.03, 0]) })];
-    return f;
-  }
-  if (phase === "exit") {
-    const f = stepped(s, P.step * (sm(t, 0, 0.5) - sm(t, 1.4, 1.9)), t);
-    const low = bump(t, 0.3, 1.6, 0.4);
-    crouchTo(f, P.crouch * low);
-    bow(f, P.lean * low);
-    const put = sm(t, 0.2, 1.0);
-    const off = sm(t, 1.0, 1.5);
-    const start = sprayAt(stepped(s, 0, 0));
-    const p = off > 0 ? lerp3(bottle, restR(f), off) : lerp3(start, bottle, put);
-    f.hands.R = grip(p, { w: 1 - off, elbow: [-0.8, -1, -0.2] });
-    f.held = [held("spray", null, 1, { at: off > 0 ? add3(bottle, [0, 0.03, 0]) : add3(p, [0, 0.03, 0]) })];
-    return f;
-  }
-  return stepped(s, 0, t);
+  const f = bow(stepped(s, 0, t), P.lean);
+  const aim = bump(t, P.spray[0], P.spray[1], 1.1);
+  const puff = Math.max(0, Math.sin(((t - P.spray[0]) / P.squeeze) * Math.PI * 2)) * aim;
+  const sweep = Math.sin(sm(t, P.spray[0] + 0.2, P.spray[1] - 0.2) * Math.PI * 2) * P.sweep * aim;
+  const hold = sprayHold(f);
+  const p = add3(hold, dirToWorld(f.heading, [sweep, P.raise * aim, P.reach * aim]));
+  f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [0, 0, -0.3 - 0.25 * puff] });
+  const wipe = bump(t, P.wipe[0], P.wipe[1], 1.0);
+  const stroke = sm(t, P.wipe[0] + 0.45, P.wipe[1] - 0.45);
+  const leaf = s.model(P.leaf.x + P.stroke * (stroke - 0.5) * 2 * (1 - Math.abs(stroke - 0.5)), P.leaf.y - 0.02 * Math.sin(stroke * Math.PI), P.leaf.z);
+  const restR = body(f, [-0.2, 0.9 + f.body.hips[1], 0.06]);
+  f.hands.R = grip(lerp3(restR, leaf, wipe), { w: wipe, elbow: [-0.8, -1, -0.2], wrist: [-0.4 * wipe, 0, 0] });
+  const front = s.model(P.leaf.x, P.leaf.y, P.leaf.z);
+  f.look = { p: wipe > 0.2 ? leaf : front, w: 0.8 * Math.max(aim, wipe, 0.4) };
+  f.held = [held("spray", null, 1, { at: add3(p, [0, P.grip, 0]), rot: [0.35 * aim, P.yaw, 0] })];
+  return f;
 }
 
-function plantsFrameCut(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
-  if (phase === "exit" && info.cut) return stepped(spotOf(ctx), 0, t);
-  return plantsFrame(ctx, phase, t);
+function sprayHold(f: Frame): Vec3 {
+  return body(f, [PLANTS.hold.side, PLANTS.hold.up + f.body.hips[1], PLANTS.hold.out]);
+}
+
+function plantsReach(s: Spot, t: number, k: number, toRack: boolean): Frame {
+  const P = PLANTS;
+  const f = bow(stepped(s, 0, t), P.lean + P.dip * Math.sin(Math.PI * k));
+  const rack = add3(s.model(P.bottle.x, P.bottle.y, P.bottle.z), [0, -P.grip, 0]);
+  const restL = body(f, [0.2, 0.9 + f.body.hips[1], 0.06]);
+  const hold = sprayHold(f);
+  const reach = toRack ? 1 - sm(k, 0.75, 1) : sm(k, 0, 0.3);
+  const carry = toRack ? 1 - sm(k, 0.05, 0.5) : sm(k, 0.45, 0.95);
+  const inHand = toRack ? k < 0.55 : k >= 0.4;
+  const p = inHand ? lerp3(rack, hold, carry) : lerp3(restL, rack, reach);
+  f.hands.L = grip(p, { w: inHand ? 1 : reach, elbow: [0.8, -1, -0.2], wrist: [0, 0, -0.3 * (inHand ? 1 : reach)] });
+  f.look = { p: rack, w: 0.7 * (inHand ? 1 - carry : reach) };
+  f.held = inHand ? [held("spray", null, 1, { at: add3(p, [0, P.grip, 0]), rot: [0, P.yaw * carry, 0] })] : [];
+  return f;
+}
+
+function plantsFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const s = spotOf(ctx);
+  const P = PLANTS;
+  if (phase === "loop") return plantsLoop(s, t);
+  if (phase === "enter") return plantsReach(s, t, t / P.enter, false);
+  if (info.cut) {
+    const f = bow(stepped(s, 0, t), P.lean * (1 - sm(t, 0, P.exit)));
+    return f;
+  }
+  return plantsReach(s, t, t / P.exit, true);
 }
 
 export const plants: MoveDef = {
@@ -348,11 +348,28 @@ export const plants: MoveDef = {
   loop: PLANTS.loop,
   exit: PLANTS.exit,
   facing: "pose",
-  allow: [{ body: /^hand\.[LR]$/, part: /^(plantwall\.(leaves|holder)|fx\.bottle)$/ }],
-  frame: plantsFrameCut,
+  allow: [
+    { body: /^hand\.R$/, part: /^plantwall\.(leaves|mat|post)$/ },
+    { body: /^hand\.L$/, part: /^(fx\.(bottle|hook)|plantwall\.post)$/ },
+  ],
+  frame: plantsFrame,
 };
 
 export function plantsFx(live: Live) {
+  const P = PLANTS;
+  const white = new THREE.MeshStandardMaterial({ color: "#f4f5f8", roughness: 0.5 });
+  const hook = new THREE.Group();
+  hook.name = "fx.hook";
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.1, 0.07), white);
+  plate.position.set(P.bottle.x + 0.049, P.bottle.y - 0.085, P.bottle.z);
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.01, 0.075), white);
+  shelf.position.set(P.bottle.x + 0.006, P.bottle.y - 0.08, P.bottle.z);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.024, 0.075), white);
+  lip.position.set(P.bottle.x - 0.035, P.bottle.y - 0.066, P.bottle.z);
+  hook.add(plate, shelf, lip);
+  for (const m of [plate, shelf, lip]) m.name = "fx.hook";
+  live.overlay.add(hook);
+  for (const m of [...live.parts("plantwall.holder"), ...live.parts("plantwall.holderpost")]) m.visible = false;
   const bottle = new THREE.Group();
   bottle.name = "fx.bottle";
   const body0 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 18), new THREE.MeshStandardMaterial({ color: "#7fb8ff", roughness: 0.3, transparent: true, opacity: 0.8 }));
@@ -360,10 +377,12 @@ export function plantsFx(live: Live) {
   cap.position.y = 0.09;
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.022, 0.04), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }));
   head.position.set(0, 0.115, 0.012);
+  for (const m of [body0, cap, head]) m.name = "fx.bottle";
   bottle.add(body0, cap, head);
-  bottle.position.set(PLANTS.bottle.x, PLANTS.bottle.y, PLANTS.bottle.z);
+  bottle.position.set(P.bottle.x, P.bottle.y, P.bottle.z);
+  bottle.rotation.y = -Math.PI / 2;
   live.overlay.add(bottle);
-  const puffs = Array.from({ length: PLANTS.puffs }, () => {
+  const puffs = Array.from({ length: P.puffs }, () => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), fxMat("#e8f6ff", 0.6, 0.4));
     m.name = "fx.mist";
     m.castShadow = false;
@@ -372,17 +391,18 @@ export function plantsFx(live: Live) {
   });
   return (st: FxState) => {
     const active = st.move === "plants" && st.phase !== "idle";
-    const inHand = active && (st.phase === "loop" || (st.phase === "enter" && st.t >= 0.9) || (st.phase === "exit" && (st.cut || st.t < 1.0)));
-    if (active && st.cut && st.phase === "exit") show(bottle, true, sm(st.k, 0.2, 1));
+    const inHand = active && (st.phase === "loop" || (st.phase === "enter" && st.t >= P.enter * 0.4) || (st.phase === "exit" && (st.cut || st.t < P.exit * 0.55)));
+    if (active && st.cut && st.phase === "exit") show(bottle, true, sm(st.k, 0.7, 1));
     else show(bottle, !inHand, 1);
     const spray = st.actor?.held.find((h) => h.kind === "spray" && h.at);
+    const on = active && st.phase === "loop" && st.t > P.spray[0] + 0.25 && st.t < P.spray[1] - 0.2 && !!spray;
     puffs.forEach((m, i) => {
-      const on = active && st.phase === "loop" && st.t > 0.3 && st.t < 1.7 && !!spray;
       m.visible = on;
       if (!on || !spray?.at) return;
-      const k = ((st.t * 2.5 + i / PLANTS.puffs) % 1 + 1) % 1;
-      const dir = dirToWorld(st.actor!.heading, [0.1 * Math.sin(i * 2.1), 0.05, 1]);
-      m.position.set(spray.at[0] + dir[0] * (0.08 + k * 0.32), spray.at[1] + 0.1 + dir[1] * k * 0.32, spray.at[2] + dir[2] * (0.08 + k * 0.32));
+      const k = ((st.t / P.squeeze + i / P.puffs) % 1 + 1) % 1;
+      const dir = dirToWorld(st.actor!.heading, [0.08 * Math.sin(i * 2.1), -0.05, 1]);
+      const d = 0.06 + k * 0.3;
+      m.position.set(spray.at[0] + dir[0] * d, spray.at[1] + 0.12 + dir[1] * d, spray.at[2] + dir[2] * d);
       m.scale.setScalar(0.2 + k * 1.1);
       fade(m, 0.6 * (1 - k));
     });
@@ -393,17 +413,24 @@ function puzzleHold(f: Frame): Vec3 {
   return body(f, [0, PUZZLE.chest.up + f.body.hips[1], PUZZLE.chest.out]);
 }
 
+function hinge(f: Frame, k: number): Frame {
+  const H = PUZZLE.hinge;
+  f.body = clonePose(f.body);
+  nudge(f.body, "hips", H.hips * k);
+  nudge(f.body, "spine", H.spine * k);
+  nudge(f.body, "chest", H.chest * k);
+  nudge(f.body, "head", H.head * k);
+  f.body.hips = [f.body.hips[0], f.body.hips[1] - H.drop * k, f.body.hips[2] - H.back * k];
+  return f;
+}
+
 function puzzleFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const P = PUZZLE;
   const cube = s.model(PUZZLE_AT.x, LOUNGE_TABLE_H + 0.016 + 0.045, PUZZLE_AT.z);
   const pair = (f: Frame, c: Vec3, twist: number, w = 1, wl = w) => {
     const side = dirToWorld(f.heading, [P.half, 0, 0]);
-    const restL = body(f, [0.2, 0.9, 0.05]);
-    const restR = body(f, [-0.2, 0.9, 0.05]);
     const up = dirToWorld(f.heading, [0, 0.02 * twist + PUZZLE.top * (1 - wl), 0]);
-    void restL;
-    void restR;
     f.hands.L = grip(add3(c, side), { w: wl, elbow: [0.9, -1, -0.3], wrist: [0, 0, -0.6 * wl] });
     f.hands.R = grip(add3(add3(c, [-side[0], -side[1], -side[2]]), up), { w, elbow: [-0.9, -1, -0.3], wrist: [0, 0.6 * twist, 0.6 * w] });
   };
@@ -421,21 +448,15 @@ function puzzleFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return f;
   }
   if (phase === "exit" && info.cut) return stepped(s, 0, t);
-  const enter = phase === "enter";
-  const span = enter ? P.enter : P.exit;
-  const k = t / span;
-  const stepK = enter ? sm(k, 0, 0.25) - sm(k, 0.6, 0.9) : sm(k, 0, 0.25) - sm(k, 0.7, 1);
-  const f = stepped(s, P.step * stepK, t);
-  const low = enter ? bump(k, 0.05, 0.98, 0.43) : bump(k, 0.0, 0.85, 0.4);
-  kneelTo(f, P.crouch * low);
-  bow(f, P.lean * low);
-  const toChest = enter ? sm(k, 0.45, 0.72) : 1 - sm(k, 0.12, 0.38);
-  const grabbed = enter ? k >= 0.4 : k < 0.6;
-  const reach = enter ? sm(k, 0.15, 0.4) : 1 - sm(k, 0.6, 0.85);
-  const chest = puzzleHold(f);
-  const c = grabbed ? lerp3(cube, chest, toChest) : cube;
-  pair(f, c, 0, reach, reach * (enter ? sm(k, 0.55, 0.9) : 1 - sm(k, 0.1, 0.4)));
-  f.held = pieces(grabbed ? c : cube, 0, 0);
+  const span = phase === "enter" ? P.enter : P.exit;
+  const k = phase === "enter" ? t / span : 1 - t / span;
+  const T = P.t;
+  const f = hinge(stepped(s, P.step * bump(k, T.step[0], T.step[1], 0.3), t), bump(k, T.low[0], T.low[1], T.hold));
+  const reach = sm(k, T.reach[0], T.reach[1]);
+  const grabbed = k >= T.grab;
+  const c = grabbed ? lerp3(cube, puzzleHold(f), sm(k, T.lift[0], T.lift[1])) : cube;
+  pair(f, c, 0, reach, reach);
+  if (grabbed) f.held = pieces(c, 0, 0);
   f.look = { p: c, w: 0.8 };
   return f;
 }
@@ -456,9 +477,19 @@ export const puzzle: MoveDef = {
 export function puzzleFx(live: Live) {
   const cubes = live.parts("puzzle.cube");
   return (st: FxState) => {
+    const P = PUZZLE;
     const active = st.move === "puzzle" && st.phase !== "idle";
-    const back = active && st.cut && st.phase === "exit" ? sm(st.k, 0.2, 1) : 1;
-    for (const c of cubes) show(c, !active || (st.cut && st.phase === "exit"), back);
+    const s = st.stopped;
+    const had = !s || s.phase === "loop" || (s.phase === "enter" ? s.t / P.enter >= P.t.grab : 1 - s.t / P.exit >= P.t.grab);
+    let shown = !active;
+    let o = 1;
+    if (active && st.phase === "enter") shown = st.t / P.enter < P.t.grab;
+    else if (active && st.phase === "exit" && !st.cut) shown = 1 - st.t / P.exit < P.t.grab;
+    else if (active && st.phase === "exit") {
+      shown = true;
+      o = had ? sm(st.k, 0.7, 1) : 1;
+    }
+    for (const c of cubes) show(c, shown, o);
   };
 }
 
