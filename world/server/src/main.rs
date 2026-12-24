@@ -45,6 +45,17 @@ async fn main() {
                 Err(code) => stop(code, None),
             }
         }
+        Some("connection-move") => {
+            let id: i64 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or_else(|| stop(Code::Usage, None));
+            let base_url = args.get(2).filter(|a| !a.starts_with("--")).cloned().unwrap_or_else(|| stop(Code::Usage, None));
+            match cli::move_to(&data, port, id, &base_url, value_of(&args, "--key").as_deref()).await {
+                Ok(moved) => println!("connection {}: {} -> {}", moved.id, moved.name, moved.base_url),
+                Err(said) => {
+                    eprintln!("{said}");
+                    std::process::exit(1)
+                }
+            }
+        }
         Some("connection-list") => match cli::list(&data, port).await {
             Ok(all) => {
                 for link in all {

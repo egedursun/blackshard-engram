@@ -143,6 +143,70 @@ pub fn may_listen(host: &str, tls: bool) -> Result<(), Code> {
     }
 }
 
+fn said(text: &crate::setup::SetupText) -> String {
+    format!("{} / {}", text.en, text.tr)
+}
+
+fn setup_said(code: crate::setup::SetupCode) -> String {
+    said(&crate::setup::setup_text(code))
+}
+
+pub async fn move_to(data_dir: &Path, port: u16, id: i64, base_url: &str, key: Option<&str>) -> Result<Listed, String> {
+    let fallback = || {
+        let t = crate::text::text(Code::Internal);
+        format!("{} / {}", t.en, t.tr)
+    };
+    if let Some((http, base, admin)) = running(data_dir, port).await {
+        let response = http
+            .patch(format!("{base}/api/setup/connections/{id}"))
+            .header("origin", &base)
+            .header(ADMIN_HEADER, admin)
+            .json(&json!({ "base_url": base_url, "api_key": key }))
+            .send()
+            .await
+            .map_err(|_| fallback())?;
+        let ok = response.status().is_success();
+        let answer: Value = response.json().await.map_err(|_| fallback())?;
+        if !ok {
+            let text: Option<crate::setup::SetupText> = serde_json::from_value(answer["error"].clone()).ok();
+            return Err(text.map(|t| said(&t)).unwrap_or_else(fallback));
+        }
+        return Ok(Listed {
+            id,
+            name: answer["name"].as_str().unwrap_or("").to_string(),
+            base_url: answer["base_url"].as_str().unwrap_or(base_url).to_string(),
+        });
+    }
+    let conn = crate::db::open(&data_dir.join(DB_FILE)).map_err(|_| setup_said(crate::setup::SetupCode::Storage))?;
+    let found = crate::store::connections(&conn)
+        .map_err(|_| setup_said(crate::setup::SetupCode::Storage))?
+        .into_iter()
+        .find(|c| c.id == id)
+        .ok_or_else(|| setup_said(crate::setup::SetupCode::UnknownConnection))?;
+    let base_url = crate::setup::clean_address(Some(base_url), &found.base_url).map_err(setup_said)?;
+    let worlds: i64 = conn
+        .query_row("SELECT COUNT(*) FROM worlds WHERE connection_id = ?1", [id], |r| r.get(0))
+        .map_err(|_| setup_said(crate::setup::SetupCode::Storage))?;
+    if base_url != found.base_url && worlds > 0 {
+        let key = key
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+            .ok_or_else(|| setup_said(crate::setup::SetupCode::KeyNeeded))?;
+        let known = crate::store::key_by_hash(&conn, id, &digest(key)).map_err(|_| setup_said(crate::setup::SetupCode::Storage))?;
+        let row = crate::setup::prove(&reqwest::Client::new(), known, &base_url, key, Duration::from_millis(RULES.login_check_ms))
+            .await
+            .map_err(setup_said)?;
+        crate::store::revive_key(&conn, row).map_err(|_| setup_said(crate::setup::SetupCode::Storage))?;
+    }
+    conn.execute("UPDATE connections SET base_url = ?2 WHERE id = ?1", rusqlite::params![id, base_url])
+        .map_err(|_| setup_said(crate::setup::SetupCode::Storage))?;
+    Ok(Listed {
+        id,
+        name: found.name,
+        base_url,
+    })
+}
+
 pub fn mcp_line(host: &str, port: u16, tls: bool) -> String {
     let scheme = if tls { "https" } else { "http" };
     format!("{scheme}://{host}:{port}{MCP_PATH}")

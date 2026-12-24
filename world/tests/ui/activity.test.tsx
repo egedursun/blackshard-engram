@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest";
 
 import type { ActivityPage, ActivityRecord } from "../../src/protocol";
+import { shownInput } from "../../src/panel/activity";
 import { rig, settle, snapshot } from "./rig";
 
 const rec = (id: number, over: Partial<ActivityRecord> = {}): ActivityRecord => ({
@@ -48,9 +49,9 @@ describe("the activity log window", () => {
     expect([...win.querySelectorAll("[data-record]")].map((e) => e.getAttribute("data-record"))).toEqual(["1", "2"]);
     expect(win.textContent).toContain("1–2 / 45");
     const first = win.querySelector('[data-record="1"]')!;
-    expect([first.querySelector("[data-title]")!.textContent, first.querySelector("[data-item]")!.textContent, first.querySelector("[data-tool-id]")]).toEqual(["Web araması", "Hacker istasyonu", null]);
+    expect([first.querySelector("[data-title]")!.textContent, first.querySelector("[data-item]")!.textContent, first.querySelector("[data-tool-id]")]).toEqual(["Web'de aradı: “deniz feneri”", "Hacker istasyonu", null]);
     const life = win.querySelector('[data-record="2"]')!;
-    expect([life.querySelector("[data-title]")!.textContent, life.querySelector("[data-item]")!.textContent, life.querySelector("[data-tool-id]")]).toEqual(["Yemek", "Yemek sentezleyici", null]);
+    expect([life.querySelector("[data-title]")!.textContent, life.querySelector("[data-item]")!.textContent, life.querySelector("[data-tool-id]")]).toEqual(["Yemek yedi", "Yemek sentezleyici", null]);
     expect(win.textContent).toContain("45 kayıt");
     expect(win.querySelector("[data-idle]")!.textContent).toContain("3 gizli");
     fireEvent.click(screen.getByRole("button", { name: "Aktivite kaydı" }));
@@ -88,7 +89,7 @@ describe("the activity log window", () => {
     await settle();
     const detail = win.querySelector('[data-detail="1"]') as HTMLElement;
     expect(r.api.record).toHaveBeenCalledWith(1);
-    expect(within(detail).getByRole("heading", { name: "Web araması" })).toBeTruthy();
+    expect(within(detail).getByRole("heading", { name: "Web'de aradı: “deniz feneri”" })).toBeTruthy();
     expect(detail.querySelector("[data-tool-id]")).toBeNull();
     expect(detail.textContent).not.toContain("web_search");
     expect(detail.textContent).not.toContain("job-1");
@@ -100,6 +101,33 @@ describe("the activity log window", () => {
     expect(detail.textContent).toContain("Hacker istasyonu");
     expect(detail.textContent).not.toContain("hacker_station");
     expect(detail.textContent).toContain("Sohbet");
+  });
+
+  it("groups the list under one heading per day, sums it up until a record is picked, and tells each record as a sentence", async () => {
+    const day = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
+    const recs = [
+      rec(1, { started_at: day(23, 10), ended_at: day(23, 10) + 4000 }),
+      rec(2, { kind: "life", name: "shower", item: "shower", status: "running", started_at: day(23, 9), ended_at: null, input: '{"type":"shower"}', result: null }),
+      rec(3, { name: "find_people", item: "hologram", actor: "robot", status: "denied", started_at: day(22, 21), ended_at: day(22, 21) + 2000, input: '{"query":"Ayşe"}' }),
+    ];
+    const { win } = await opened(pageOf(recs));
+    const days = [...win.querySelectorAll("[data-day]")];
+    expect(days.map((d) => d.querySelectorAll("[data-record]").length)).toEqual([2, 1]);
+    expect(days[0].querySelector("[data-day-header]")!.textContent).toContain("2 kayıt");
+    expect(win.querySelector('[data-record="2"] [data-title]')!.textContent).toBe("Duş alıyor");
+    expect(win.querySelector('[data-record="2"] [data-status-chip="running"]')).not.toBeNull();
+    expect(win.querySelector('[data-record="3"] [data-title]')!.textContent).toBe("Bir robot kişilerde aradı: “Ayşe”");
+    expect(win.querySelector('[data-record="3"] [data-status-chip="denied"]')!.textContent).toBe("Reddedildi");
+    expect(win.querySelector('[data-record="1"] [data-status-chip]')).toBeNull();
+    expect(win.querySelector('[data-record="1"]')!.textContent).toContain("Komuta");
+    const overview = win.querySelector("[data-overview]")!;
+    expect(overview.textContent).toContain("Bu listede");
+    expect(overview.textContent).toContain("1 hata ya da ret");
+  });
+
+  it("shows the input without index names and with nested queries read out as words", () => {
+    expect(JSON.parse(shownInput('{"index":"deniz-text","_source":["a"],"query":{"bool":{"must":[{"match":{"content":"Kapadokya balon"}}]}},"size":5}')!)).toEqual({ query: "Kapadokya balon", size: 5 });
+    expect(shownInput("düz metin")).toBe("düz metin");
   });
 
   it("says when there is nothing yet, and clears the log after asking", async () => {

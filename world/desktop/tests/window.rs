@@ -121,3 +121,97 @@ fn a_shown_window_is_not_navigated_again() {
     assert_eq!(window.url().unwrap(), handle.state::<Screen>().page);
     shell::stop(&handle);
 }
+
+#[test]
+fn the_first_close_explains_itself_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    assert!(shell::close_note_due(&data));
+    assert!(data.join(shell::CLOSE_NOTE).exists());
+    assert!(!shell::close_note_due(&data));
+}
+
+#[test]
+fn quitting_asks_only_while_work_runs() {
+    use engram_world_desktop::status::Status;
+    let idle = Status::default();
+    let busy = Status {
+        open_worlds: 1,
+        running_jobs: 2,
+    };
+    assert!(!shell::quit_needs_asking(idle, false));
+    assert!(shell::quit_needs_asking(busy, false));
+    assert!(!shell::quit_needs_asking(busy, true), "a confirmed quit is not asked again");
+}
+
+#[test]
+fn a_tray_counts_only_when_it_is_built_and_can_be_seen() {
+    assert!(shell::tray_usable(true, true));
+    assert!(!shell::tray_usable(true, false));
+    assert!(!shell::tray_usable(false, true));
+    if !cfg!(target_os = "linux") {
+        assert!(shell::tray_visible());
+    }
+}
+
+#[test]
+fn the_busy_port_dialog_maps_its_buttons() {
+    use engram_world_desktop::shell::{busy_choice, Busy};
+    use engram_world_desktop::words::Lang;
+    use tauri_plugin_dialog::MessageDialogResult as Answer;
+    for lang in [Lang::Tr, Lang::En] {
+        assert_eq!(busy_choice(&Answer::Yes, lang), Busy::Open);
+        assert_eq!(busy_choice(&Answer::No, lang), Busy::Retry);
+        assert_eq!(busy_choice(&Answer::Cancel, lang), Busy::Quit);
+        assert_eq!(busy_choice(&Answer::Custom(lang.open_running().into()), lang), Busy::Open);
+        assert_eq!(busy_choice(&Answer::Custom(lang.retry().into()), lang), Busy::Retry);
+        assert_eq!(busy_choice(&Answer::Custom(lang.quit().into()), lang), Busy::Quit);
+    }
+}
+
+#[test]
+fn same_origin_new_windows_open_as_titled_viewers() {
+    let first = shell::viewer_label();
+    let second = shell::viewer_label();
+    assert!(first.starts_with("viewer-") && second.starts_with("viewer-"));
+    assert_ne!(first, second);
+}
+
+#[test]
+fn closing_with_a_tray_writes_the_one_time_note() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+    let handle = app.handle().clone();
+    shell::launch(&handle, &place(dir.path(), 0, None), &Fixed).unwrap();
+    handle.state::<Tray>().set(true);
+    let window = shell::open_window(&handle, handle.state::<Screen>().url.clone()).unwrap();
+    let (ready, running) = mpsc::channel::<()>();
+    let (tx, rx) = mpsc::channel::<bool>();
+    let worker = handle.clone();
+    let marker = dir.path().join(shell::CLOSE_NOTE);
+    std::thread::spawn(move || {
+        running.recv_timeout(Duration::from_secs(10)).unwrap();
+        window.close().unwrap();
+        let noted = until(|| marker.exists());
+        worker.state::<Tray>().set(false);
+        tx.send(noted).unwrap();
+        worker.get_webview_window(MAIN).unwrap().close().unwrap();
+    });
+    app.run(move |app, event| {
+        if matches!(event, RunEvent::Ready) {
+            let _ = ready.send(());
+        }
+        shell::on_event(app, event)
+    });
+    assert!(rx.recv_timeout(Duration::from_secs(30)).unwrap());
+}
+
+#[test]
+fn the_window_appears_after_its_first_paint() {
+    let page: tauri::Url = "http://127.0.0.1:7740/".parse().unwrap();
+    let blank: tauri::Url = "about:blank".parse().unwrap();
+    assert!(shell::paints(true, &page));
+    assert!(!shell::paints(false, &page));
+    assert!(!shell::paints(true, &blank));
+    assert!(shell::FIRST_PAINT_WAIT <= Duration::from_secs(5));
+}

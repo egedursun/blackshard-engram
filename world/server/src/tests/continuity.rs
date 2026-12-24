@@ -377,10 +377,10 @@ async fn the_persona_share_is_the_first_tool_less_answers_prompt_tokens_minus_th
     ask(&mut sc, "bir daha", None).await;
     assert_eq!(sc.w.app.share_of(sc.world), 4_000, "only the first tool-less answer counts");
     let (_, got) = settings_call(&sc, reqwest::Method::GET, None).await;
-    assert_eq!(got["context_tokens"], 200_000);
+    assert_eq!(got["context_tokens"], 1_000_000);
     let (status, _) = settings_call(&sc, reqwest::Method::PATCH, Some(json!({ "context_tokens": 150_000 }))).await;
     assert_eq!(status, 400);
-    assert_eq!(patch(&sc, json!({ "context_tokens": 1_000_000 })).await["context_tokens"], 1_000_000);
+    assert_eq!(patch(&sc, json!({ "context_tokens": 200_000 })).await["context_tokens"], 200_000);
 }
 
 fn seed_conversation(sc: &Scene, messages: usize) -> i64 {
@@ -401,7 +401,15 @@ fn seed_conversation(sc: &Scene, messages: usize) -> i64 {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_21_a_three_hundred_message_chat_compacts_keeps_the_first_message_and_finds_old_messages_through_chat_history() {
-    let mut sc = open(Rules { summary_every: 50, ..steady() }, None).await;
+    let mut sc = open(
+        Rules {
+            summary_every: 50,
+            context_tokens: steady().context_tokens_min,
+            ..steady()
+        },
+        None,
+    )
+    .await;
     let c = seed_conversation(&sc, 298);
     let started = Arc::new(Notify::new());
     let hold = Arc::new(Notify::new());

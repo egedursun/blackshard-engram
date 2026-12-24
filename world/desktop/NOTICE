@@ -1,0 +1,18 @@
+Engram World
+Copyright 2026 Ege Dogan Dursun
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The app carries three parts, each with its own notice in this folder:
+
+- the Engram World desktop shell (this notice), built with Tauri;
+- the Engram World server (SERVER-NOTICE), with portions adapted from
+  BlackShard, Copyright 2026 Ege Dogan Dursun, Apache License 2.0;
+- the Engram World screen (SCREEN-NOTICE), whose design kit is copied from
+  BlackShard under the same license.
+
+The screen is built on open-source libraries, among them three.js (MIT),
+React (MIT), Radix UI (MIT), lucide (ISC), react-markdown and remark-gfm
+(MIT) and Tailwind CSS (MIT). The shell and the server are built on Rust
+crates such as Tauri, axum, tokio, rusqlite and rmcp (MIT or Apache-2.0).
+Each keeps its own copyright and license.

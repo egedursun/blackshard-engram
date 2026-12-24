@@ -70,6 +70,8 @@ pub enum Code {
     TlsFiles,
     KeychainLost,
     HooksVersion,
+    KeyExpired,
+    KeyRateLimited,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -82,22 +84,45 @@ pub struct Text {
 fn words(code: Code) -> (&'static str, &'static str) {
     match code {
         Code::BadRequest => ("İstek okunamadı.", "The request could not be read."),
-        Code::InvalidKey => ("Anahtar geçersiz, süresi dolmuş ya da iptal edilmiş.", "The key is invalid, expired or revoked."),
-        Code::KeyInvalidated => ("Anahtar artık geçersiz. Yeni bir anahtarla girin.", "The key is no longer valid. Sign in with a new key."),
-        Code::RateLimited => ("Çok fazla hatalı deneme. Biraz bekleyip yeniden deneyin.", "Too many failed attempts. Wait a moment and try again."),
+        Code::InvalidKey => (
+            "BlackShard bu anahtarı tanımıyor: anahtar yanlış kopyalanmış ya da iptal edilmiş.",
+            "BlackShard doesn't know this key: it was copied wrong or revoked.",
+        ),
+        Code::KeyInvalidated => (
+            "BlackShard bu anahtarı artık kabul etmiyor. Anahtar iptal edildiyse yeni bir anahtarla gir.",
+            "BlackShard no longer accepts this key. If it was revoked, sign in with a new key.",
+        ),
+        Code::KeyExpired => (
+            "Bu anahtarın süresi dolmuş. BlackShard'da yeni anahtar oluştur ve onunla gir.",
+            "This key has expired. Create a new key in BlackShard and sign in with it.",
+        ),
+        Code::KeyRateLimited => (
+            "Bu anahtarın dakikalık istek sınırı doldu. Bir dakika bekleyip yeniden dene ya da BlackShard'da anahtarın istek sınırını artır.",
+            "This key's per-minute request limit is used up. Wait a minute and try again, or raise the key's request limit in BlackShard.",
+        ),
+        Code::RateLimited => (
+            "Çok fazla hatalı deneme. Bir dakika bekleyip yeniden dene.",
+            "Too many failed attempts. Wait a minute and try again.",
+        ),
         Code::UnknownConnection => ("Bu bağlantı yok.", "There is no such connection."),
-        Code::Unreachable => ("BlackShard'a ulaşılamıyor. API sunucusunun açık olduğunu denetleyin.", "BlackShard can't be reached. Check that its API server is on."),
+        Code::Unreachable => (
+            "BlackShard'a ulaşılamıyor. BlackShard'ın açık olduğunu ve Sohbet ayarları → API ve MCP'de sunucunun açık olduğunu denetle.",
+            "BlackShard can't be reached. Check that BlackShard is open and its server is on in Chat settings → API & MCP.",
+        ),
         Code::NotSignedIn => ("Oturum açık değil.", "You are not signed in."),
         Code::OriginRefused => ("Bu kaynaktan gelen isteklere izin verilmiyor.", "Requests from this origin are not allowed."),
-        Code::McpUnauthorized => ("Gizli başlık yanlış.", "The secret header is wrong."),
+        Code::McpUnauthorized => (
+            "Gizli başlık yanlış. Engram World'de Ayarlar → Bağlantılar'dan yeni bir gizli başlık üretip BlackShard'daki servise yapıştır.",
+            "The secret header is wrong. Make a new secret header in Engram World under Settings → Connections and paste it into the service in BlackShard.",
+        ),
         Code::UnknownTool => ("Bu araç yok.", "There is no such tool."),
         Code::HooksSetup => (
-            "BlackShard iş ve araç adımlarını bildirmiyor. Evreni dış MCP sunucusu olarak ekleyin ve sunucu kartında \"İş ve araç adımlarını bildir\" iznini açın.",
-            "BlackShard isn't reporting job and tool steps. Add the world as an outside MCP server and turn on \"Report job and tool steps\" on its card.",
+            "BlackShard iş ve araç adımlarını bildirmiyor. Sohbet ayarları → Araçlar'da Engram World'ü servis olarak ekle ve kartındaki “İş ve araç adımlarını bildir”i aç.",
+            "BlackShard isn't reporting job and tool steps. Add Engram World as a service in Chat settings → Tools and turn on “Report job and tool steps” on its card.",
         ),
         Code::HooksReconnect => (
-            "BlackShard bu işi bildirmedi. BlackShard'da sunucuyu yeniden bağlayın.",
-            "BlackShard didn't report this job. Reconnect the server in BlackShard.",
+            "BlackShard bu işi bildirmedi. Sohbet ayarları → Araçlar'da “Engram World” kartındaki “İş ve araç adımlarını bildir” açık mı bak; açıksa kapatıp yeniden aç.",
+            "BlackShard didn't report this job. In Chat settings → Tools, check that “Report job and tool steps” is on for the “Engram World” card; if it is, turn it off and on again.",
         ),
         Code::WorldClosedUnreachable => ("BlackShard cevap vermiyor, evren kapalı.", "BlackShard isn't answering, so the world is closed."),
         Code::WorldClosedNoKey => ("Geçerli anahtar kalmadı, evren kapalı.", "No valid key is left, so the world is closed."),
@@ -110,8 +135,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::Storage => ("Veritabanına yazılamıyor.", "The database can't be written."),
         Code::Keychain => ("İşletim sisteminin anahtar deposuna ulaşılamadı.", "The system keychain could not be reached."),
         Code::Usage => (
-            "Kullanım: engram-world-server [serve | connection-add <ad> [adres] | connection-list] [--host <adres>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]",
-            "Usage: engram-world-server [serve | connection-add <name> [address] | connection-list] [--host <address>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]",
+            "Kullanım: engram-world-server [serve | connection-add <ad> [adres] | connection-list | connection-move <numara> <adres> [--key <anahtar>]] [--host <adres>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]",
+            "Usage: engram-world-server [serve | connection-add <name> [address] | connection-list | connection-move <number> <address> [--key <key>]] [--host <address>] [--port <port>] [--tls-cert <pem> --tls-key <pem>]",
         ),
         Code::Internal => ("Sunucuda bir hata oldu.", "Something went wrong on the server."),
         Code::DenyReachOut => (
@@ -128,14 +153,14 @@ fn words(code: Code) -> (&'static str, &'static str) {
         ),
         Code::JobGone => ("Bu iş bitti, araç çalıştırılmadı.", "This job has ended, so the tool was not run."),
         Code::PersonStopped => ("Kişi durdurdu.", "The person stopped it."),
-        Code::ChatModelError => ("Model bir hata verdi. Yeniden deneyebilirsiniz.", "The model returned an error. You can try again."),
+        Code::ChatModelError => ("Model bir hata verdi. Yeniden deneyebilirsin.", "The model returned an error. You can try again."),
         Code::ChatUnavailable => (
             "BlackShard şu an cevap veremiyor, birkaç kez yeniden denendi.",
             "BlackShard can't answer right now; it was tried again a few times.",
         ),
         Code::ChatRateLimited => (
-            "Anahtarın dakikalık istek sınırı doldu. Beklenip bir kez yeniden denendi, olmadı.",
-            "The key's request limit per minute was reached. It waited and tried once more, without luck.",
+            "Anahtarın dakikalık istek sınırı doldu. Beklenip bir kez yeniden denendi, olmadı. Biraz sonra yeniden dene ya da BlackShard'da anahtarın istek sınırını artır.",
+            "The key's request limit per minute was reached. It waited and tried once more, without luck. Try again shortly, or raise the key's request limit in BlackShard.",
         ),
         Code::StepLimit => (
             "Ajan bu işte adım sınırına ulaştı. Sınır BlackShard'ın ayarıdır: varsayılan 24, en fazla 100.",
@@ -226,8 +251,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "Robots can't use wake_settings. Writing on your own is set by the agent alone.",
         ),
         Code::TlsFiles => ("TLS sertifikası ya da anahtarı okunamadı. --tls-cert ve --tls-key PEM dosyalarını gösterin.", "The TLS certificate or key could not be read. Point --tls-cert and --tls-key at PEM files."),
-        Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükleyin ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşıyın.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
-        Code::HooksVersion => ("BlackShard'ın kanca sürümü {theirs}, bu evreninki {ours}. Sürümler uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelleyin.", "BlackShard's hook version is {theirs}, this world's is {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
+        Code::KeychainLost => ("Kayıtlı API anahtarlarını açan ana anahtar sistemin anahtar deposunda yok. Yeni bir anahtar yaratılmadı, çünkü eskileri açılamaz olurdu. Anahtar deposunu yedekten geri yükle ya da baştan başlamak için veri klasöründeki world.db dosyasını kenara taşı.", "The master key that opens the saved API keys is missing from the system keychain. No new key was made, since the old ones could no longer be opened. Restore the keychain from a backup, or move world.db in the data folder aside to start over."),
+        Code::HooksVersion => ("BlackShard kanca protokolü {theirs} ile, Engram World {ours} ile konuşuyor. Protokoller uymadığı için iş ve araç adımları bildirilmiyor. BlackShard'ı ya da Engram World'ü güncelle.", "BlackShard speaks hook protocol {theirs}, Engram World speaks {ours}. Since they don't match, job and tool steps aren't reported. Update BlackShard or Engram World."),
     }
 }
 
@@ -640,7 +665,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 66] = [
+    const ALL: [Code; 68] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -707,6 +732,8 @@ mod tests {
         Code::TlsFiles,
         Code::KeychainLost,
         Code::HooksVersion,
+        Code::KeyExpired,
+        Code::KeyRateLimited,
     ];
 
     #[test]

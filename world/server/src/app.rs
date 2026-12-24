@@ -40,6 +40,7 @@ pub struct Link {
     pub alive: bool,
     pub last_answer: Instant,
     pub linked: bool,
+    pub seen: bool,
     pub warning: Option<Code>,
     pub their_protocol: Option<u64>,
 }
@@ -120,7 +121,9 @@ pub struct App {
     admin: String,
     reloaded: Mutex<Option<Instant>>,
     tls: AtomicBool,
+    mcp_refused: Mutex<Option<Instant>>,
     pub metrics: crate::metrics::Metrics,
+    pub waiting: crate::waiting::Waiting,
 }
 
 impl App {
@@ -157,9 +160,10 @@ impl App {
                         token_hash: c.token_hash,
                         alive: true,
                         last_answer: now,
-                        linked: false,
+                        linked: c.linked,
+                        seen: c.seen,
                         warning: None,
-                        their_protocol: None,
+                        their_protocol: c.their_protocol,
                     },
                 )
             })
@@ -194,12 +198,18 @@ impl App {
             admin,
             reloaded: Mutex::new(None),
             tls: AtomicBool::new(false),
+            mcp_refused: Mutex::new(None),
             metrics: crate::metrics::Metrics::default(),
+            waiting: crate::waiting::Waiting::default(),
         }))
     }
 
     pub fn tls(&self) -> bool {
         self.tls.load(Ordering::SeqCst)
+    }
+
+    pub fn waiting_approvals(&self, world_id: i64) -> Vec<crate::waiting::WaitingApproval> {
+        self.waiting.of(world_id)
     }
 
     pub fn admin_hash(&self) -> &str {
@@ -228,6 +238,7 @@ impl App {
                 alive: true,
                 last_answer: Instant::now(),
                 linked: false,
+                seen: false,
                 warning: None,
                 their_protocol: None,
             },
@@ -291,7 +302,9 @@ impl App {
                 match links.get_mut(&c.id) {
                     Some(link) => {
                         if link.token_hash != c.token_hash {
-                            link.linked = false;
+                            link.linked = c.linked;
+                            link.seen = c.seen;
+                            link.their_protocol = c.their_protocol;
                             link.warning = None;
                         }
                         if (link.name.as_str(), link.base_url.as_str(), link.token_hash.as_str())
@@ -314,9 +327,10 @@ impl App {
                                 token_hash: c.token_hash,
                                 alive: true,
                                 last_answer: Instant::now(),
-                                linked: false,
+                                linked: c.linked,
+                                seen: c.seen,
                                 warning: None,
-                                their_protocol: None,
+                                their_protocol: c.their_protocol,
                             },
                         );
                     }
@@ -526,6 +540,7 @@ impl App {
                 alive: link.alive,
                 hooks: Self::hook_state(&link),
                 warning: link.warning.map(|code| self.warning_text(code, &link)),
+                engram: self.engram_view(connection_id),
             },
             None => ConnectionView {
                 connection_id,
@@ -533,6 +548,7 @@ impl App {
                 alive: false,
                 hooks: HookState::Unknown,
                 warning: None,
+                engram: None,
             },
         }
     }
@@ -648,6 +664,14 @@ impl App {
         entry.seq += 1;
         let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
         entry.screens.retain_mut(|s| s.push(&line));
+    }
+
+    pub fn announce_connection(&self, connection_id: i64) {
+        let worlds = store::worlds_of(&self.db(), connection_id).unwrap_or_default();
+        let view = self.connection_view(connection_id);
+        for world in worlds {
+            self.emit(world, ServerEvent::Connection(view.clone()));
+        }
     }
 
     pub fn broadcast_connection(&self, connection_id: i64) {
@@ -876,15 +900,50 @@ impl App {
             let mut links = lock(&self.links);
             let Some(link) = links.get_mut(&connection_id) else { return };
             let was = (link.linked, link.warning);
+            let first = !link.linked;
             link.linked = true;
             if event {
                 link.warning = None;
             }
-            was != (link.linked, link.warning)
+            if first {
+                link.seen = true;
+            }
+            (was != (link.linked, link.warning), first)
         };
-        if changed {
+        if changed.1 {
+            self.save_link(connection_id);
+        }
+        if changed.0 {
             self.broadcast_connection(connection_id);
         }
+    }
+
+    fn save_link(&self, connection_id: i64) {
+        let Some(link) = self.link(connection_id) else { return };
+        if store::save_link_state(&self.db(), connection_id, link.linked, link.seen, link.their_protocol).is_err() {
+            self.note("link_unsaved", &[("connection", Field::Num(connection_id))]);
+        }
+    }
+
+    pub fn mcp_seen(&self, connection_id: i64) {
+        let first = {
+            let mut links = lock(&self.links);
+            let Some(link) = links.get_mut(&connection_id) else { return };
+            let first = !link.seen;
+            link.seen = true;
+            first
+        };
+        if first {
+            self.save_link(connection_id);
+        }
+    }
+
+    pub fn mcp_refused(&self) {
+        *lock(&self.mcp_refused) = Some(Instant::now());
+    }
+
+    pub fn mcp_refused_within(&self, window: Duration) -> bool {
+        lock(&self.mcp_refused).is_some_and(|at| at.elapsed() < window)
     }
 
     fn warning_text(&self, code: Code, link: &Link) -> crate::text::Text {
@@ -915,6 +974,7 @@ impl App {
             was != (link.their_protocol, link.warning)
         };
         if changed {
+            self.save_link(connection_id);
             self.note(
                 "hook_version",
                 &[("connection", Field::Num(connection_id)), ("theirs", Field::Num(theirs.unwrap_or(0) as i64))],
@@ -1100,8 +1160,11 @@ impl App {
         if let Some(link) = lock(&self.links).get_mut(&id) {
             link.token_hash = token_hash.to_string();
             link.linked = false;
+            link.seen = false;
+            link.their_protocol = None;
             link.warning = None;
         }
+        self.save_link(id);
         self.broadcast_connection(id);
     }
 }

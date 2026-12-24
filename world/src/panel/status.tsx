@@ -7,6 +7,7 @@ import { phraseOf, robotsLine, STATES } from "../presence/phrases";
 import { EMPTY, PresenceStore, type Presence } from "../presence/store";
 import { useController, usePanel, useTr } from "./hooks";
 import type { Lang } from "./strings";
+import { aboutEngram, useEngram } from "./engram";
 
 export const COACH_KEY = "engram-world-coach-seen";
 const WAITING_TOOLS = new Set(["agent_wait", "agent_status"]);
@@ -90,15 +91,18 @@ export function StatusLayer() {
   const socket = usePanel((p) => p.state.socket);
   const presence = usePresence();
   const coach = useCoach();
+  const engram = useEngram();
   if (phase !== "open") return null;
   const doing = doingOf(presence, lang, socket);
   const meters = metersOf(presence, lang);
-  const name = presence.name || c.state.world?.name || tr("agent");
+  const name = engram?.name || presence.name || c.state.world?.name || tr("agent");
   return createPortal(
     <>
       <div className="pointer-events-none fixed top-4 left-4 z-[5]">
         <StatusCard
           name={name}
+          photo={engram?.photo}
+          about={engram ? aboutEngram(engram, lang, c.now()) : undefined}
           doing={doing.text}
           tone={doing.tone}
           waitingIcon={doing.robots ? "bot" : "lock"}

@@ -3,7 +3,8 @@ import { humanTool } from "../presence/human";
 import type { ToastItem, ToastTone } from "../ui/toast";
 import { character } from "../settings/character";
 import { ApiError, type Api, type Dial, type SocketState, type Wire } from "./client";
-import { FORGET_KEY_CODES, lastConnection, rememberConnection, type Keys } from "./desktop";
+import { plain } from "./plain";
+import { FORGET_KEY_CODES, forgetKept, lastConnection, rememberConnection, type Keys } from "./desktop";
 import { apply, fileProblem, fresh, limitsKnown, upsertMessage, type State } from "./store";
 import { detect, t, type Lang } from "./strings";
 
@@ -17,7 +18,7 @@ export const GROUP_MS = 5 * 60_000;
 
 export type Row = { kind: "day"; key: string; at: number } | { kind: "message"; id: number; head: boolean; tail: boolean };
 
-export type Notify = (title: string, body: string) => void;
+export type Notify = (title: string, body: string, conversation?: number) => void;
 export type Frame = (run: () => void) => void;
 
 export type Deps = {
@@ -28,6 +29,7 @@ export type Deps = {
   notify?: Notify;
   askPermission?: () => void;
   keys?: Keys;
+  onKeyNotKept?: () => void;
   onEvent?: (e: ServerEnvelope) => void;
   frame?: Frame;
 };
@@ -40,6 +42,7 @@ export type Ui = {
   lang: Lang;
   connections: ConnectionChoice[];
   busyLogin: boolean;
+  switching: boolean;
   pending: Pending[];
   setup: SetupView | null;
   local: boolean | null;
@@ -51,6 +54,7 @@ export type Ui = {
   settingsOpen: boolean;
   activityOpen: boolean;
   settingsTab: string | null;
+  setupFocus: number | null;
   draft: string;
   loadingMessages: boolean;
   toasts: ToastItem[];
@@ -159,6 +163,7 @@ export class PanelController {
       lang: deps.lang ?? storedLang(this.doc) ?? detect(this.doc.defaultView?.navigator),
       connections: [],
       busyLogin: false,
+      switching: false,
       pending: [],
       setup: null,
       local: null,
@@ -170,6 +175,7 @@ export class PanelController {
       settingsOpen: false,
       activityOpen: false,
       settingsTab: null,
+      setupFocus: null,
       draft: "",
       loadingMessages: false,
       toasts: [],
@@ -403,6 +409,17 @@ export class PanelController {
     }
   }
 
+  async signOut(switching = false): Promise<void> {
+    const connection_id = this.state.connection?.connection_id ?? lastConnection(this.doc.defaultView);
+    if (connection_id !== null) rememberConnection(this.doc.defaultView, connection_id);
+    await this.deps.api.logout().catch(() => {});
+    if (this.deps.keys) await forgetKept(this.doc.defaultView, this.deps.keys);
+    if (connection_id !== null) rememberConnection(this.doc.defaultView, connection_id);
+    await this.toLogin(null);
+    this.patch({ switching });
+    if (!switching) this.toast({ tone: "success", title: this.tr("signedOut") });
+  }
+
   async refreshConnections(): Promise<void> {
     try {
       const connections = await this.deps.api.connections();
@@ -419,8 +436,10 @@ export class PanelController {
     try {
       await this.deps.api.login({ connection_id, api_key: api_key.trim() });
       rememberConnection(this.doc.defaultView, connection_id);
-      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => {});
+      this.ui = { ...this.ui, switching: false };
+      void this.deps.keys?.store(connection_id, api_key.trim()).catch(() => this.deps.onKeyNotKept?.());
       this.patch({ busyLogin: false });
+      if (this.ui.local) void this.loadSetup();
       this.open();
     } catch (e) {
       this.state.loginError = e instanceof ApiError ? e.text : null;
@@ -514,7 +533,7 @@ export class PanelController {
       if (fx.notify) {
         const notify = this.deps.notify ?? systemNotify(this.doc);
         if (fx.notify.kind === "approval") notify("Engram World", this.tr("notifyApproval", { tool: toolLabel(fx.notify.body, this.ui.lang) }));
-        else notify(this.tr("notifyWrote"), fx.notify.body.slice(0, 160));
+        else notify(this.tr("notifyWrote"), plain(fx.notify.body), fx.notify.conversation);
       }
       if (fx.signOut !== undefined) {
         this.queue.length = 0;
@@ -755,12 +774,22 @@ export class PanelController {
     this.patch({ activityOpen: open });
   }
 
+  async storedKey(connection_id: number): Promise<string | null> {
+    return (await this.deps.keys?.read(connection_id).catch(() => null)) ?? null;
+  }
+
+  openSetup(connection_id: number | null): void {
+    this.patch({ setupFocus: connection_id });
+    this.openSettings("connections");
+  }
+
   openSettings(tab: string | null = null): void {
     this.patch({ settingsOpen: true, settingsTab: tab });
+    if (this.ui.local) void this.loadSetup();
   }
 
   closeSettings(): void {
-    this.patch({ settingsOpen: false });
+    this.patch({ settingsOpen: false, setupFocus: null });
     void this.refreshConnections();
     void this.loadSetup();
   }

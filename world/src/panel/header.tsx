@@ -8,6 +8,7 @@ import { HELP_EVENT, INFO_EVENT, keysOf } from "./shortcuts";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
+import { nameOf } from "./engram";
 
 type Tone = "ok" | "warn" | "bad" | "idle";
 
@@ -57,7 +58,7 @@ function Status() {
 export function PanelHeader() {
   const c = useController();
   const tr = useTr();
-  const world = usePanel((p) => p.state.world?.name ?? "");
+  const world = usePanel(nameOf);
   const local = usePanel((p) => p.ui.local);
   const phase = usePanel((p) => p.state.phase);
   const activity = usePanel((p) => p.ui.activityOpen);
@@ -68,8 +69,8 @@ export function PanelHeader() {
         <WorldMark className="h-7 w-auto" />
       </span>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[15px] leading-tight font-semibold tracking-[-0.01em] text-foreground">
-          Engram World{world && <span className="font-normal text-muted-foreground"> · {world}</span>}
+        <h1 data-world-title className="truncate text-[15px] leading-tight font-semibold tracking-[-0.01em] text-foreground">
+          Engram World{world && <span className="font-normal text-foreground/70"> · {world}</span>}
         </h1>
         <div className="mt-1 flex min-w-0">
           <Status />

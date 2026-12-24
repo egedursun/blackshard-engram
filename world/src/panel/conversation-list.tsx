@@ -1,10 +1,11 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, Pencil, Trash2 } from "lucide-react";
 
 import type { ConversationView, Sort } from "../protocol";
 import { InlineError } from "../ui/inline-error";
 import { LoadError } from "../ui/load-error";
 import { NoResults } from "../ui/no-results";
+import { RowMenu } from "../ui/row-menu";
 import { SearchField } from "../ui/search-field";
 import { Select } from "../ui/select";
 import { ListSkeleton } from "../ui/skeleton";
@@ -70,6 +71,33 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>): void {
   const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
   items[next].focus();
   items[next].scrollIntoView({ block: "nearest" });
+}
+
+function Account() {
+  const c = useController();
+  const tr = useTr();
+  const name = usePanel((p) => p.state.connection?.name ?? p.state.world?.name ?? "");
+  const items = useMemo(
+    () => [
+      { icon: KeyRound, label: tr("switchKey"), onSelect: () => void c.signOut(true) },
+      { icon: LogOut, label: tr("signOut"), onSelect: () => void c.signOut(false) },
+    ],
+    [c, tr],
+  );
+  return (
+    <div data-account className="flex items-center gap-2.5 border-t border-border/60 px-4 py-2.5">
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-foreground/[0.05] text-muted-foreground ring-1 ring-inset ring-border/70">
+        <KeyRound className="size-3.5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] leading-4 text-muted-foreground">{tr("signedInTo")}</span>
+        <span data-account-name className="block truncate text-[12.5px] leading-5 font-medium text-foreground/90">
+          {name}
+        </span>
+      </span>
+      <RowMenu label={tr("account")} items={items} />
+    </div>
+  );
 }
 
 export function ConversationList({ onPicked }: { onPicked?: () => void }) {
@@ -163,6 +191,7 @@ export function ConversationList({ onPicked }: { onPicked?: () => void }) {
           </div>
         )}
       </div>
+      <Account />
     </div>
   );
 }

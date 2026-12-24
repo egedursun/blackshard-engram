@@ -2,14 +2,16 @@
 
 ## Masaüstü uygulaması
 
-`world/desktop` bir Tauri 2 uygulamasıdır. Evren sunucusunu kendi içinde çalıştırır ve ekranı bir pencerede açar. Pencere kapanınca ekran da kapanır (sayfa boşaltılır, WebSocket kopar, 30 saniye sonra evren kapanır ve ajan kriyoya girer), sunucu menü çubuğundaki simgeyle çalışmayı sürdürür. Simgenin menüsündeki "Engram World'ü aç" ekranı yeniden kurar, Çık sunucuyu durdurur. Simge kurulamazsa pencereyi kapatmak uygulamadan çıkar ve uygulama menüsünde Çık bulunur. Öteki kişiler aynı ekranı tarayıcıdan `http://127.0.0.1:7740` adresinde açar.
+`world/desktop` bir Tauri 2 uygulamasıdır. Evren sunucusunu kendi içinde çalıştırır ve ekranı bir pencerede açar. Pencere kapanınca ekran da kapanır (sayfa boşaltılır, WebSocket kopar, 30 saniye sonra evren kapanır ve ajan kriyoya girer), sunucu menü çubuğundaki simgeyle çalışmayı sürdürür. İlk kapatışta bunu bir kez anlatan bir not çıkar. Simgenin menüsünde "Engram World'ü aç", sunucunun durumu (açık evrenler ve süren işler), Hakkında, Günlükleri göster ve Çık bulunur; iş sürerken Çık önce sorar. Simge kurulamazsa ya da Linux'ta görünmeyecekse (oturumda StatusNotifierWatcher yoksa) pencereyi kapatmak uygulamadan çıkar ve uygulama menüsünde Çık bulunur. macOS menüleri ve iletişim kutularının düğmeleri Türkçe ve İngilizcedir. Pencere en az 1040×700'dür. Öteki kişiler aynı ekranı tarayıcıdan `http://127.0.0.1:7740` adresinde açar.
 
 Uygulamanın penceresinde:
 
-- İndirmeler İndirilenler klasörüne, var olan dosyanın üstüne yazmadan kaydedilir. Bitince "Klasörde göster" düğmeli bir onay çıkar.
-- Evrenin kendi sayfaları pencerede kalır. Öteki bağlantılar (yeni sekmede açılanlar da) sistemin tarayıcısında açılır.
-- API anahtarı her bağlantı için işletim sisteminin anahtar deposunda ("Engram World" hizmeti) saklanır, uygulama açılınca ekran sessizce giriş yapar. Sunucu anahtarı reddederse anahtar silinir. Tarayıcıda anahtar yalnızca oturum boyunca (sessionStorage) tutulur.
-- Bildirimler (ajanın kendiliğinden yazdığı mesaj, tetikleyici cevabı, bekleyen onay) pencere görünmüyorken işletim sistemi bildirimiyle gelir, izin bir kez istenir. Tarayıcıda `Notification` kullanılır.
+- İndirmeler İndirilenler klasörüne, var olan dosyanın ve aynı anda süren başka bir indirmenin üstüne yazmadan kaydedilir. Bitince bir bildirim çıkar, yalnızca başarısız bir indirme bir iletişim kutusu açar.
+- Evrenin kendi sayfaları pencerede kalır, yeni sekmede açılanlar başlıklı ayrı bir pencerede açılır. Öteki bağlantılar sistemin tarayıcısında açılır.
+- Günlük, veri klasöründeki `logs/engram-world.log` dosyasına yazılır (1 MB'ta döner, üç dosya tutulur, içerik değil yalnızca olaylar yazılır).
+- Port doluysa iletişim kutusu yeniden denemeyi önerir; portta başka bir Engram World çalışıyorsa onu açmayı da önerir. 1024'ün altındaki portlar reddedilir.
+- API anahtarı her bağlantı için işletim sisteminin anahtar deposunda ("Engram World" hizmeti, veri klasörünün gerçek yoluna bağlı) saklanır, uygulama açılınca ekran sessizce giriş yapar. Sunucu anahtarı reddederse, bağlantı silinirse ya da kişi çıkış yaparsa anahtar silinir; depo anahtarı yazamazsa ekran bunu söyler. Linux'ta Secret Service yoksa anahtarlar yalnızca uygulama açıkken tutulur ve açılışta bir uyarı çıkar. Tarayıcıda anahtar yalnızca oturum boyunca (sessionStorage) tutulur.
+- Bildirimler (ajanın kendiliğinden yazdığı mesaj, tetikleyici cevabı, bekleyen onay) pencere görünmüyorken düz metin olarak işletim sistemi bildirimiyle gelir; tıklayınca pencere ilgili sohbetle açılır. Pencere kapalıyken de ekranın evrenindeki kendiliğinden mesajlar, tetikleyici cevapları ve bekleyen onaylar uygulamadan bildirilir. İzin bir kez istenir, gerçek izin durumu okunur ve kapalıysa ekran söyler. Tarayıcıda `Notification` kullanılır.
 - Kurulum uçlarının yönetici anahtarı veri klasöründeki `admin.token` dosyasından okunur ve yalnızca bu pencereye verilir.
 - macOS'ta sunucu çalıştığı sürece App Nap kapalıdır, gizli pencerede de saat yavaşlamaz. Elle denetim: uygulamayı açıp pencereyi kapat, Etkinlik Monitörü'nde "App Nap" sütunu "Hayır" göstermelidir.
 
@@ -18,18 +20,22 @@ Uygulamanın penceresinde:
 - `npm run desktop:dev`: Vite'ı 5400 portunda ve uygulamayı geliştirme kipinde başlatır. Gömülü sunucu 7741 portunu ve ayrı bir veri klasörünü (`engram-world-dev`) kullanır.
 - `npm run desktop:build`: imzasız `Engram World.app` üretir (`$CARGO_TARGET_DIR/release/bundle/macos/`, ya da `desktop/target/...`).
 
-Simgeler derlemede `desktop/icons/*.svg` dosyalarından üretilir (`npm run desktop:icons`), depoya girmez. Sunucu portu `ENGRAM_WORLD_PORT` (geçersiz bir değer açılışta bir uyarıyla reddedilir), veri klasörü `ENGRAM_WORLD_DATA` ile değişir. Bağlantılar ekrandaki kurulum bölümünden ya da `engram-world-server connection-add` ile eklenir, uygulama ve sunucu aynı veri klasörünü kullanır.
+- `npm run desktop:release`: imzalı paketleri ve (imza anahtarı varsa) güncelleme paketlerini üretir. `world-release.yml` bunu kullanır.
+
+Simgeler derlemede `build.rs` içinde `desktop/icons/*.svg` dosyalarından üretilir (`desktop/icons/gen`, depoya girmez), yeni bir klonda ek bir adım gerekmez. Ekranın `public/favicon.svg` dosyası küçük işaretin kopyasıdır. 32 pikselin altındaki boyutlar sade `icon-small.svg` işaretini, menü çubuğu simgesi 22 pt'lik kalıbın 1× ve 2× resmini kullanır. Sunucu portu `ENGRAM_WORLD_PORT` (geçersiz bir değer açılışta bir uyarıyla reddedilir), veri klasörü `ENGRAM_WORLD_DATA` ile değişir. Veri klasörü her kurulumda `engram-world` olarak kalır (macOS'ta `~/Library/Application Support/engram-world`): paket kimliğiyle adlandırılmış bir klasöre taşımak sahibin gerçek verisini, kasa ana anahtarını ve anahtar deposu kayıtlarını değiştireceği için yapılmadı; denetimde bu madde küçük bir not olarak değerlendirildi. Pencere ilk boyamadan sonra görünür. Bağlantılar ekrandaki kurulum bölümünden ya da `engram-world-server connection-add` ile eklenir, uygulama ve sunucu aynı veri klasörünü kullanır.
 
 ## Desktop app
 
-`world/desktop` is a Tauri 2 app. It runs the world server in-process and opens the screen in a window. Closing the window closes the screen too (the page is unloaded, the WebSocket drops, after 30 seconds the world closes and the agent goes into cryo), while the server keeps running behind the menu bar icon. "Open Engram World" in that icon's menu rebuilds the screen, Quit stops the server. If the icon cannot be installed, closing the window quits the app and the app menu carries Quit. Other people open the same screen in a browser at `http://127.0.0.1:7740`.
+`world/desktop` is a Tauri 2 app. It runs the world server in-process and opens the screen in a window. Closing the window closes the screen too (the page is unloaded, the WebSocket drops, after 30 seconds the world closes and the agent goes into cryo), while the server keeps running behind the menu bar icon. The first close explains this once. The icon's menu has "Open Engram World", the server's status (open worlds and running jobs), About, Show logs and Quit; Quit asks first while work is running. If the icon cannot be installed, or would be invisible on Linux (no StatusNotifierWatcher on the session bus), closing the window quits the app and the app menu carries Quit. The macOS menus and dialog buttons are in Turkish and English. The window is at least 1040×700. Other people open the same screen in a browser at `http://127.0.0.1:7740`.
 
 In the app's window:
 
-- Downloads are saved to the Downloads folder without overwriting an existing file. When one finishes, a confirmation with "Show in folder" appears.
-- The world's own pages stay in the window. Other links, including ones that open a new tab, open in the system browser.
-- The API key is kept per connection in the OS keychain (service "Engram World"), and the screen signs in quietly when the app opens. If the server refuses the key, it is removed. In a browser the key is kept only for the session (sessionStorage).
-- Notifications (a message the agent wrote on its own, a trigger's answer, a waiting approval) arrive as OS notifications while the window is not visible; permission is asked once. Browsers use `Notification`.
+- Downloads are saved to the Downloads folder without overwriting an existing file or another download running at the same time. A finished download shows a notification; only a failed one opens a dialog.
+- The world's own pages stay in the window, and the ones that open a new tab get their own titled window. Other links open in the system browser.
+- The log is written to `logs/engram-world.log` in the data folder (it rotates at 1 MB and keeps three files, and records events, never content).
+- If the port is taken, the dialog offers to try again, and to open the other Engram World when one runs on that port. Ports below 1024 are refused.
+- The API key is kept per connection in the OS keychain (service "Engram World", scoped to the data folder's real path), and the screen signs in quietly when the app opens. The key is removed when the server refuses it, when the connection is deleted or when the person signs out; if the keychain cannot write it, the screen says so. On Linux without Secret Service, keys are kept only while the app runs and a warning appears at start. In a browser the key is kept only for the session (sessionStorage).
+- Notifications (a message the agent wrote on its own, a trigger's answer, a waiting approval) arrive as plain-text OS notifications while the window is not visible; clicking one opens the window on that conversation. With the window closed, the app itself notifies the self-started messages, trigger answers and waiting approvals of the screen's world. Permission is asked once, the real permission state is read, and the screen says when notifications are off. Browsers use `Notification`.
 - The admin token for the setup API is read from `admin.token` in the data folder and handed only to this window.
 - On macOS App Nap is off while the server runs, so the clock does not slow down behind a hidden window. Manual check: open the app, close the window, and Activity Monitor's "App Nap" column should read "No".
 
@@ -38,4 +44,28 @@ From `world/`:
 - `npm run desktop:dev`: starts Vite on port 5400 and the app in dev mode. The embedded server uses port 7741 and a separate data folder (`engram-world-dev`).
 - `npm run desktop:build`: produces an unsigned `Engram World.app` (in `$CARGO_TARGET_DIR/release/bundle/macos/`, or `desktop/target/...`).
 
-Icons are generated from `desktop/icons/*.svg` at build time (`npm run desktop:icons`) and are not committed. `ENGRAM_WORLD_PORT` changes the server port (an invalid value is refused at start with a dialog) and `ENGRAM_WORLD_DATA` the data folder. Connections are added from the screen's setup section or with `engram-world-server connection-add`; the app and the server use the same data folder.
+- `npm run desktop:release`: builds signed bundles and, when the signing key is set, update packages. `world-release.yml` uses it.
+
+Icons are rendered from `desktop/icons/*.svg` by `build.rs` at build time (into `desktop/icons/gen`, not committed), so a fresh clone needs no extra step. The screen's `public/favicon.svg` is a copy of the small mark. Sizes up to 32 px use the simplified `icon-small.svg` mark, and the menu bar icon has a 1× and a 2× image of a 22 pt template. `ENGRAM_WORLD_PORT` changes the server port (an invalid value is refused at start with a dialog) and `ENGRAM_WORLD_DATA` the data folder. The data folder stays `engram-world` for every install (`~/Library/Application Support/engram-world` on macOS): moving it to a folder named after the bundle id would change the owner's real data, the vault master key and the keychain entries, so it was not done; the audit rated the item a nit. The window appears after its first paint. Connections are added from the screen's setup section or with `engram-world-server connection-add`; the app and the server use the same data folder.
+
+## Yayın
+
+`.github/workflows/world-release.yml` bir `world-v<sürüm>` etiketinde (`world/package.json` içindeki sürüm) ya da elle (hiçbir şey yayımlamayan bir deneme) çalışır. macOS (Apple Silicon), Linux ve Windows paketlerini üretir, macOS uygulamasını ve disk görüntüsünü imzalar ve noter onayından geçirir, güncelleme paketlerini imzalar, `world-v<sürüm>` yayınını "en son" işaretlemeden yayımlar (BlackShard'ın yayınları en son kalır) ve `latest.json` dosyasını `world-latest` yayınına yükler. Uygulama güncellemelerini yalnızca `https://github.com/<repo>/releases/download/world-latest/latest.json` adresinden okur, BlackShard'ın beslemesinden asla. Yerel paketler (`npm run desktop:build`) imzasız kalır ve güncellenmez.
+
+İlk yayından önce sahibin oluşturacakları:
+
+- bir güncelleme anahtar çifti: `npx tauri signer generate -w ~/.tauri/engram-world.key` (deponun dışında);
+- `engram-world.key.pub` içeriğini taşıyan `ENGRAM_WORLD_UPDATER_PUBKEY` depo değişkeni;
+- `ENGRAM_WORLD_UPDATER_PRIVATE_KEY` (`engram-world.key` içeriği) ve `ENGRAM_WORLD_UPDATER_PRIVATE_KEY_PASSWORD` (parolası) depo gizlileri;
+- henüz yoksa BlackShard'ın yayınının kullandığı Apple gizlileri: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` ve `APPLE_TEAM_ID`.
+
+## Release
+
+`.github/workflows/world-release.yml` runs on a `world-v<version>` tag (the version in `world/package.json`) or by hand (a check that publishes nothing). It builds macOS (Apple Silicon), Linux and Windows, signs and notarizes the macOS app and disk image, signs the update packages, publishes the `world-v<version>` release without marking it latest (BlackShard's releases stay the latest), and uploads `latest.json` to the `world-latest` release. The app reads its updates only from `https://github.com/<repo>/releases/download/world-latest/latest.json`, never from BlackShard's feed. Local builds (`npm run desktop:build`) stay unsigned and never update.
+
+Before the first release, the owner creates:
+
+- an updater key pair, with `npx tauri signer generate -w ~/.tauri/engram-world.key` (outside the repository);
+- the repository variable `ENGRAM_WORLD_UPDATER_PUBKEY`, holding the contents of `engram-world.key.pub`;
+- the repository secrets `ENGRAM_WORLD_UPDATER_PRIVATE_KEY` (the contents of `engram-world.key`) and `ENGRAM_WORLD_UPDATER_PRIVATE_KEY_PASSWORD` (its password);
+- the Apple secrets that BlackShard's release already uses, if they are not there yet: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`.

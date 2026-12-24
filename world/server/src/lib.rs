@@ -44,5 +44,6 @@ mod tests;
 pub mod text;
 pub mod tools;
 pub mod vault;
+pub mod waiting;
 pub mod wake;
 pub mod worlds;

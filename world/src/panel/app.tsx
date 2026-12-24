@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { LangContext } from "../ui/i18n";
 import { BrandLoader } from "../ui/brand-loader";
@@ -19,6 +20,7 @@ import type { InfoTab } from "./info-copy";
 import { PresenceContext, StatusLayer } from "./status";
 import type { PresenceStore } from "../presence/store";
 import { FirstRun } from "./setup";
+import { StageLabel } from "./stage";
 
 export const DOCK_QUERY = "(min-width: 2560px)";
 
@@ -78,7 +80,12 @@ function Toasts() {
   const c = useController();
   const tr = useTr();
   const items = usePanel((p) => p.ui.toasts);
-  return <Toaster items={items} onDismiss={c.dismissToast} label={tr("notifications")} className="absolute inset-x-4 top-[132px] z-30 mx-auto max-w-[420px]" />;
+  return createPortal(
+    <div data-toasts className="pointer-events-none fixed top-[132px] right-0 z-[60] flex w-[var(--panel-w)] justify-center px-4">
+      <Toaster items={items} onDismiss={c.dismissToast} label={tr("notifications")} className="w-full max-w-[420px]" />
+    </div>,
+    c.doc.body,
+  );
 }
 
 function Chat() {
@@ -185,6 +192,7 @@ export function PanelApp({ controller, presence }: { controller: PanelController
         <StatusLayer />
         <ShortcutSheet open={help} onOpenChange={setHelp} />
         <Info />
+        <StageLabel />
       </Lang>
       </PresenceContext.Provider>
     </ControllerContext.Provider>

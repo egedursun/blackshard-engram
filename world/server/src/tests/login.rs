@@ -12,7 +12,7 @@ async fn a_good_key_gets_an_http_only_strict_cookie_and_the_connections_are_list
     let listed: Value = w.http.get(w.url("/api/connections")).send().await.unwrap().json().await.unwrap();
     assert_eq!(
         listed,
-        json!([{ "connection_id": c, "name": "Ev profili" }, { "connection_id": d, "name": "İş profili" }])
+        json!([{ "connection_id": c, "name": "Ev profili", "engram": null }, { "connection_id": d, "name": "İş profili", "engram": null }])
     );
     let key = fake.key("k1", Some("p1"));
     let login = w.login(c, &key).await;

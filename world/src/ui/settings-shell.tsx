@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "./utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
 
-export type SettingsTab<K extends string> = { key: K; label: string; icon: LucideIcon; group: string; dot?: "muted" | "warning" | "success" };
+export type SettingsTab<K extends string> = { key: K; label: string; icon: LucideIcon; group: string; description?: string; dot?: "muted" | "warning" | "success" };
 
 const DOT = { muted: "bg-muted-foreground/60", warning: "bg-warning", success: "bg-success" };
 
@@ -35,13 +35,13 @@ export function SettingsShell<K extends string>({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-[900px]"
+        className="w-[min(94vw,980px)]"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           requestAnimationFrame(() => navRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true }));
         }}
       >
-        <div data-settings className="grid h-[min(660px,calc(100vh-6rem))] grid-cols-[208px_minmax(0,1fr)]">
+        <div data-settings className="grid h-[min(720px,calc(100vh-5rem))] grid-cols-[220px_minmax(0,1fr)]">
           <nav ref={navRef} className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-r border-border/70 bg-background/30 p-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,black_calc(100%-20px),transparent)] pb-6" aria-label={title}>
             <div className="px-2.5 pt-1 pb-3">
               <DialogTitle>{title}</DialogTitle>
@@ -79,13 +79,14 @@ export function SettingsShell<K extends string>({
             </div>
           </nav>
           <div className="flex min-h-0 flex-col">
-            <div className="flex h-[60px] shrink-0 items-center border-b border-border/70 pr-16 pl-7">
+            <div data-settings-head className="flex min-h-[68px] shrink-0 flex-col justify-center border-b border-border/70 py-3.5 pr-16 pl-7">
               <h2 className="truncate text-[15px] font-semibold text-foreground">{active?.label ?? ""}</h2>
+              {active?.description && <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{active.description}</p>}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-6 scrollbar-thin" role="tabpanel" aria-label={active?.label ?? ""}>
+            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-6 pb-8 scrollbar-thin" role="tabpanel" aria-label={active?.label ?? ""}>
               {children}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-7 py-4">{footer}</div>
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/70 bg-background/30 px-7 py-3.5">{footer}</div>
           </div>
         </div>
       </DialogContent>

@@ -26,7 +26,7 @@ function fakeDesktop(answers: Record<string, (args?: Record<string, unknown>) =>
     if (cmd === "screen_key_read") return store.get(args!.connection as number) ?? null;
     if (cmd === "screen_key_store") store.set(args!.connection as number, args!.key as string);
     if (cmd === "screen_key_clear") store.delete(args!.connection as number);
-    if (cmd === "screen_notify_permission") return true;
+    if (cmd === "screen_notify_permission") return "granted";
     if (cmd === "screen_admin") return null;
     return null;
   });
@@ -67,7 +67,7 @@ describe("the desktop shell", () => {
       ["screen_key_read", { connection: 3 }],
       ["screen_key_clear", { connection: 3 }],
       ["screen_key_read", { connection: 3 }],
-      ["screen_notify", { title: "Ajan yazdı", body: "Merhaba" }],
+      ["screen_notify", { title: "Ajan yazdı", body: "Merhaba", conversation: null }],
       ["screen_notify_permission", undefined],
       ["screen_admin", undefined],
     ]);
@@ -119,8 +119,8 @@ describe("the desktop shell", () => {
     r.c.send(false);
     await settle(1);
     expect(desktop.calls).toEqual([
-      ["screen_notify", { title: "Engram World", body: "Onay bekliyor: Komut çalıştırma" }],
-      ["screen_notify", { title: "Ajan yazdı", body: "Aklıma sen geldin." }],
+      ["screen_notify", { title: "Engram World", body: "Onay bekliyor: Komut çalıştırma", conversation: null }],
+      ["screen_notify", { title: "Ajan yazdı", body: "Aklıma sen geldin.", conversation: 2 }],
       ["screen_notify_permission", undefined],
     ]);
   });
@@ -224,5 +224,128 @@ describe("the admin token", () => {
       return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
     }).setup();
     expect(plain).toEqual(["{}"]);
+  });
+});
+
+describe("notifications that lead somewhere", () => {
+  it("turn markdown into short plain text", async () => {
+    const { plain, PLAIN_LIMIT } = await import("../../src/panel/plain");
+    expect(plain("# Başlık\n\n**Kalın** ve _eğik_ bir [bağlantı](https://x.y) ile `kod`.\n\n- madde bir\n- madde iki\n\n```js\nconst a = 1;\n```\n> alıntı")).toBe(
+      "Başlık Kalın ve eğik bir bağlantı ile kod. madde bir madde iki const a = 1; alıntı",
+    );
+    expect(plain("![resim](x.png) <b>html</b>")).toBe("resim html");
+    expect(plain("shell_run ve __kalın__ ile _eğik_ web_search_tool")).toBe("shell_run ve kalın ile eğik web_search_tool");
+    const long = plain("a ".repeat(400));
+    expect([...long].length).toBe(PLAIN_LIMIT);
+    expect(long.endsWith("\u2026")).toBe(true);
+  });
+
+  it("carry the conversation of a self-started message in plain text", async () => {
+    const seen: [string, string, number | undefined][] = [];
+    const r = await rig({ deps: { notify: (a, b, c) => seen.push([a, b, c]) } });
+    r.push(snapshot());
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    try {
+      r.push({ type: "message", ...msg({ message_id: 50, conversation_id: 2, text: "**Merhaba**, [bak](https://x.y)" }) });
+    } finally {
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    }
+    expect(seen).toEqual([["Ajan yazdı", "Merhaba, bak", 2]]);
+  });
+
+  it("report a denied permission and stay quiet otherwise", async () => {
+    const { desktopPermission } = await import("../../src/panel/desktop");
+    for (const [state, told] of [["denied", 1], ["granted", 0], ["default", 0], ["unknown", 0]] as const) {
+      const denied = vi.fn();
+      desktopPermission((async () => state) as unknown as Invoke, denied)();
+      await settle(1);
+      expect(denied).toHaveBeenCalledTimes(told);
+    }
+  });
+
+  it("tell the desktop which world this screen shows, once per change", async () => {
+    const { desktopWorld } = await import("../../src/panel/desktop");
+    const { worldOf } = await import("../../src/panel/index");
+    const calls: unknown[] = [];
+    const world = desktopWorld((async (cmd: string, args?: unknown) => void calls.push([cmd, args])) as unknown as Invoke);
+    world(3);
+    world(3);
+    world(null);
+    world(4);
+    await settle(1);
+    expect(calls).toEqual([
+      ["screen_world", { world: 3 }],
+      ["screen_world", { world: null }],
+      ["screen_world", { world: 4 }],
+    ]);
+    expect(worldOf({ seq: 1, server_time: 0, event: snapshot() } as never)).toBe(1);
+    expect(worldOf({ seq: 1, server_time: 0, event: { type: "world_state", world_id: 5, name: "", open: true, reason: null } } as never)).toBe(5);
+    expect(worldOf({ seq: 1, server_time: 0, event: { type: "chat_state", answering: null, queued: [] } } as never)).toBeUndefined();
+  });
+
+  it("open the asked conversation from the address or from the desktop, once signed in", async () => {
+    const { wireShell } = await import("../../src/panel/index");
+    const { OPEN_EVENT } = await import("../../src/panel/desktop");
+    const r = await rig({ signed: false });
+    const select = vi.spyOn(r.c, "select");
+    const worlds: (number | null)[] = [];
+    const stop = wireShell(window, r.mounted, (w) => worlds.push(w));
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { conversation: 2 } }));
+    expect(select).not.toHaveBeenCalled();
+    r.c.emit();
+    expect(worlds.at(-1)).toBeNull();
+    fireEvent.change(r.$("#login-key")!, { target: { value: "bsk_dogru" } });
+    fireEvent.submit(r.$("[data-login]")!);
+    await settle();
+    expect(select).toHaveBeenCalledWith(2);
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { conversation: 0 } }));
+    expect(select).toHaveBeenCalledTimes(1);
+    stop();
+    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { conversation: 1 } }));
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
+  it("read an asked conversation from the page address", async () => {
+    const { openRequests } = await import("../../src/panel/desktop");
+    const opened: number[] = [];
+    const fake = { location: { search: "?conversation=7" }, addEventListener: () => {}, removeEventListener: () => {} } as unknown as Window;
+    openRequests(fake, (id) => opened.push(id));
+    expect(opened).toEqual([7]);
+  });
+});
+
+describe("keys follow connections and sign-out", () => {
+  it("forget the key of a deleted connection, but not when the deletion fails", async () => {
+    const { withKeyCleanup } = await import("../../src/panel/desktop");
+    const keys = memoryKeys({ 3: "bsk_a", 4: "bsk_b" });
+    const base = { removeConnection: vi.fn(async (id: number) => { if (id === 4) throw new Error("no"); }) } as unknown as import("../../src/panel/client").Api;
+    const api = withKeyCleanup(base, keys);
+    await api.removeConnection(3);
+    await expect(api.removeConnection(4)).rejects.toThrow();
+    expect([...keys.kept.keys()]).toEqual([4]);
+  });
+
+  it("forget the kept key and the remembered connection on sign-out", async () => {
+    const { forgetKept } = await import("../../src/panel/desktop");
+    const keys = memoryKeys({ 7: "bsk_kept" });
+    localStorage.setItem(LAST_CONNECTION_KEY, "7");
+    await forgetKept(window, keys);
+    expect(keys.kept.size).toBe(0);
+    expect(localStorage.getItem(LAST_CONNECTION_KEY)).toBeNull();
+    await forgetKept(window, keys);
+  });
+
+  it("say when the keychain refuses a key", async () => {
+    const keys = memoryKeys();
+    keys.store = vi.fn(async () => {
+      throw new Error("locked");
+    });
+    const notKept = vi.fn();
+    const r = await rig({ signed: false, deps: { keys, onKeyNotKept: notKept } });
+    fireEvent.change(r.$("#login-key")!, { target: { value: "bsk_dogru" } });
+    fireEvent.submit(r.$("[data-login]")!);
+    await settle();
+    expect(notKept).toHaveBeenCalledTimes(1);
+    expect(r.c.state.phase).toBe("open");
   });
 });

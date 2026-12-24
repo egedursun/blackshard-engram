@@ -39,7 +39,7 @@ function snapshot(actors: ActorView[], over: Partial<Snapshot> = {}): ServerEven
   return {
     type: "snapshot",
     world: { world_id: 1, name: "Ev", open: true, reason: null },
-    connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null },
+    connection: { connection_id: 1, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors,
     items: [],

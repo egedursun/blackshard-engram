@@ -43,3 +43,13 @@ export function ShardAvatar({ seed, initial, className }: { seed: string; initia
     </span>
   );
 }
+
+export function ToiletIcon({ className }: { className?: string }) {
+  return (
+    <svg data-icon="toilet" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={cn("size-4", className)} aria-hidden="true">
+      <path d="M5 3h4a1 1 0 0 1 1 1v8H4V4a1 1 0 0 1 1-1z" />
+      <path d="M4 12h16a6 6 0 0 1-6 6H9a5 5 0 0 1-5-5z" />
+      <path d="M10 18l-1 3h7l-1-3" />
+    </svg>
+  );
+}

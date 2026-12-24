@@ -239,7 +239,7 @@ pub const RULES: Rules = Rules {
     compaction_percent: 80,
     compact_percent: 35,
     persona_tokens: 60_000,
-    context_tokens: 200_000,
+    context_tokens: 1_000_000,
     context_tokens_min: 200_000,
     context_tokens_max: 1_000_000,
     wake_every: 5,
@@ -373,6 +373,7 @@ pub const LEISURE_MS: [(&str, u64); 29] = [
 ];
 
 pub const COOKIE: &str = "engram_world";
+pub const APP_ID: &str = "engram-world";
 pub const MCP_PATH: &str = "/mcp";
 pub const KEYCHAIN_SERVICE: &str = "Engram World";
 pub const KEYCHAIN_USER: &str = "master-key";
@@ -399,6 +400,15 @@ pub const SPEAKER_MAX_CHARS: usize = 80;
 pub const SELF_SOURCE: &str = "self";
 pub const NONE_AFFECTED: &str = "none";
 pub const PROFILE_URI: &str = "blackshard://profile";
+pub const EXPIRED_KEY_CODE: &str = "expired_api_key";
+pub const BLOCKER_NO_MODEL: &str = "no_api_model";
+pub const API_SUFFIXES: [&str; 3] = ["/v1/models", "/v1", "/mcp"];
+pub const MCP_REFUSED_RECENT_MS: u64 = 60_000;
+pub const PROFILE_PHOTO_URI: &str = "blackshard://profile/photo";
+pub const ENGRAM_DIR: &str = "engram";
+pub const ENGRAM_ROUTE: &str = "/api/engram/";
+pub const PHOTO_MAX_BYTES: usize = 2 * 1024 * 1024;
+pub const PHOTO_CACHE_SECONDS: u64 = 300;
 pub const WAKE_UNIT: &str = "minute";
 pub const WAKE_UNITS: [(&str, u64); 5] = [
     ("minute", 60 * 1000),

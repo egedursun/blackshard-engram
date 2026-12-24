@@ -242,3 +242,30 @@ async fn keys_are_sealed_at_rest_and_neither_keys_inputs_nor_results_reach_the_l
         assert!(!logs.contains(secret), "{secret} reached the log");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_waiting_approval_is_listed_for_its_world_even_with_no_screen_open() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let k1 = fake.key("k1", Some("p1"));
+    let (cookie, w1) = w.signed_in(c, &k1).await;
+    let mut s = w.screen(&cookie).await;
+    answered(&mut s, "tanış").await;
+    drop(s);
+    let job = Fake::job("trigger", Fake::owner("k1", Some("p1")));
+    fake.tool_start(&job, "second", "shell_run", json!({ "command": "ls" })).await.unwrap();
+    fake.approval(&job, "second", "shell_run", "waiting").await.unwrap();
+    let waiting = w.app.waiting_approvals(w1);
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(
+        (waiting[0].tool.as_str(), waiting[0].call_id.as_deref(), waiting[0].world_id),
+        ("shell_run", Some("second"), w1)
+    );
+    assert!(w.app.waiting_approvals(w1 + 1000).is_empty());
+    fake.approval(&job, "second", "shell_run", "allowed").await.unwrap();
+    assert!(w.app.waiting_approvals(w1).is_empty());
+    fake.approval(&job, "second", "shell_run", "waiting").await.unwrap();
+    assert_eq!(w.app.waiting_approvals(w1).len(), 1);
+    fake.job_end(&job, "done", "").await.unwrap();
+    assert!(w.app.waiting_approvals(w1).is_empty(), "an ended job leaves nothing waiting");
+}

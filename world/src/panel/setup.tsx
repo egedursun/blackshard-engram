@@ -1,7 +1,7 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AlertTriangle, ArrowRight, Cable, Check, CheckCircle2, CircleDashed, Copy, KeyRound, Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
-import type { CheckState, ConnectionSecret, SetupChecks, SetupConnection, Text } from "../protocol";
+import type { ApiCheck, CheckState, ConnectionSecret, SetupChecks, SetupConnection, Text } from "../protocol";
 import { Alert } from "../ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
@@ -11,14 +11,43 @@ import { Disclosure } from "../ui/disclosure";
 import { WorldMark } from "../ui/icons";
 import { InlineError } from "../ui/inline-error";
 import { Input } from "../ui/input";
+import { PasswordInput } from "../ui/password-input";
 import { ShowMoreButton } from "../ui/show-more";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { ApiError } from "./client";
+import { EngramAvatar } from "../ui/engram-avatar";
 import { useController, usePanel, useTr } from "./hooks";
+import { aboutEngram } from "./engram";
 import { say, t, type Key } from "./strings";
 
 export const CHECK_EVERY_MS = 3_000;
+
+function EngramRow({ connection }: { connection: SetupConnection }) {
+  const tr = useTr();
+  const lang = usePanel((p) => p.ui.lang);
+  const e = connection.engram;
+  return (
+    <div data-setup-engram={e ? "known" : "later"} className="flex items-center gap-3 rounded-xl bg-background/40 px-3.5 py-3 ring-1 ring-inset ring-border/60">
+      {e ? (
+        <EngramAvatar name={e.name} photo={e.photo} className="size-10 rounded-xl text-[15px]" />
+      ) : (
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl border border-dashed border-border text-[15px] font-semibold text-muted-foreground">?</span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-[11.5px] text-muted-foreground">{tr("engramWho")}</p>
+        {e ? (
+          <p className="flex min-w-0 items-baseline gap-1.5">
+            <span className="truncate text-[13.5px] font-semibold text-foreground">{e.name}</span>
+            <span className="truncate text-[11.5px] text-muted-foreground">{aboutEngram(e, lang, Date.now())}</span>
+          </p>
+        ) : (
+          <p className="text-[12.5px] leading-5 text-foreground/80">{tr("engramLater")}</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function errorText(e: unknown): Text | null {
   return e instanceof ApiError ? e.text : null;
@@ -29,24 +58,37 @@ function useSay() {
   return (text: Text | null) => say(lang, text);
 }
 
-function ConnectionForm({ initial, submitLabel, onSubmit, onCancel, primary = false }: { initial?: { name: string; base_url: string }; submitLabel: string; onSubmit: (name: string, base_url: string) => Promise<void>; onCancel?: () => void; primary?: boolean }) {
+export const KEY_CODES: readonly string[] = ["key_needed", "key_refused", "key_expired"];
+
+function ConnectionForm({ initial, connectionId, submitLabel, onSubmit, onCancel, primary = false }: { initial?: { name: string; base_url: string }; connectionId?: number; submitLabel: string; onSubmit: (name: string, base_url: string, api_key?: string) => Promise<void>; onCancel?: () => void; primary?: boolean }) {
+  const c = useController();
   const tr = useTr();
   const speak = useSay();
   const fallback = usePanel((p) => p.ui.setup?.default_base_url ?? "http://127.0.0.1:7731");
   const [name, setName] = useState(initial?.name ?? "");
   const [address, setAddress] = useState(initial?.base_url ?? fallback);
+  const [key, setKey] = useState<string | null>(null);
+  const [stored, setStored] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Text | null>(null);
   const ids = useId();
+  const askKey = async () => {
+    if (key !== null || connectionId === undefined) return;
+    const saved = await c.storedKey(connectionId);
+    setStored(Boolean(saved));
+    setKey(saved ?? "");
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(name, address);
+      await onSubmit(name, address, key?.trim() || undefined);
     } catch (err) {
-      setError(errorText(err) ?? { code: "internal", tr: t("tr", "somethingWrong"), en: t("en", "somethingWrong") });
+      const said = errorText(err);
+      setError(said ?? { code: "internal", tr: t("tr", "somethingWrong"), en: t("en", "somethingWrong") });
+      if (said && KEY_CODES.includes(said.code)) await askKey();
     } finally {
       setBusy(false);
     }
@@ -71,6 +113,17 @@ function ConnectionForm({ initial, submitLabel, onSubmit, onCancel, primary = fa
           {tr("connectionAddressHint")}
         </p>
       </div>
+      {key !== null && (
+        <div data-connection-key className="space-y-1.5">
+          <label htmlFor={`${ids}-key`} className="block text-[12.5px] font-medium text-foreground/90">
+            {tr("editKey")}
+          </label>
+          <PasswordInput id={`${ids}-key`} value={key} onChange={(e) => setKey(e.target.value)} className="font-mono text-[13px]" spellCheck={false} autoComplete="off" name="api_key" autoFocus={!stored} aria-describedby={`${ids}-key-hint`} />
+          <p id={`${ids}-key-hint`} className="text-[12px] leading-5 text-muted-foreground">
+            {stored ? tr("editKeyStored") : tr("editKeyAsk")}
+          </p>
+        </div>
+      )}
       <InlineError message={error ? speak(error) : null} />
       <div className={cn("flex gap-2", primary ? "flex-col" : "justify-end")}>
         {onCancel && (
@@ -99,7 +152,7 @@ function hidden(value: string): string {
   return rest.length ? `${scheme} ${shown}` : shown;
 }
 
-export function SecretCard({ secret }: { secret: ConnectionSecret }) {
+export function SecretCard({ secret, renewed = false }: { secret: ConnectionSecret; renewed?: boolean }) {
   const tr = useTr();
   const [copied, copy, failed] = useCopy();
   const [once, setOnce] = useState(false);
@@ -116,7 +169,7 @@ export function SecretCard({ secret }: { secret: ConnectionSecret }) {
         </span>
         <div className="min-w-0">
           <h3 className="text-[13.5px] font-semibold text-foreground">{tr("secretTitle")}</h3>
-          <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{tr("secretWhere")}</p>
+          <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{renewed ? tr("secretRenewed") : tr("secretWhere")}</p>
         </div>
       </div>
       <Button type="button" data-copy-config onClick={() => copy(config)} className="h-10 w-full">
@@ -240,6 +293,25 @@ export function useChecks(id: number, address: string, enabled = true) {
   return { checks, at, failed, busy, again: () => setRound((n) => n + 1) };
 }
 
+const API_TEXT: Record<ApiCheck, Key> = {
+  ready: "apiReady",
+  on: "apiOn",
+  no_model: "apiNoModel",
+  signed_out: "apiSignedOut",
+  other_profile: "apiOtherProfile",
+  wrong_address: "apiWrongAddress",
+  unreachable: "apiUnreachable",
+};
+
+export function hooksDetail(checks: SetupChecks | null, tr: ReturnType<typeof useTr>): string {
+  if (!checks) return tr("stepHooksFix");
+  const theirs = checks.blackshard_hook_protocol;
+  if (theirs != null && theirs !== checks.hook_protocol) return tr("stepHooksMismatch", { theirs, ours: checks.hook_protocol });
+  if (checks.hook_state === "linked") return theirs == null ? tr("stepHooksUnsaid") : tr("stepHooksOk", { n: theirs });
+  if (checks.hook_state === "reconnect") return tr("stepHooksReconnect");
+  return tr("stepHooksFix");
+}
+
 export function Checklist({ connection, titled = true, live }: { connection: SetupConnection; titled?: boolean; live?: ReturnType<typeof useChecks> }) {
   const tr = useTr();
   const own = useChecks(connection.connection_id, connection.base_url, !live);
@@ -269,16 +341,10 @@ export function Checklist({ connection, titled = true, live }: { connection: Set
         </div>
       </div>
       <ol className="divide-y divide-border/60 overflow-hidden rounded-xl bg-background/40 ring-1 ring-inset ring-border/60">
-        <Step n={1} state={checks?.api ?? null} title={tr("stepApi")} detail={checks?.api === "ok" ? tr("stepApiOk", { url }) : tr("stepApiFix")} more={tr("stepApiMore", { url })} />
-        <Step n={2} state={checks?.mcp ?? null} title={tr("stepMcp")} detail={checks?.mcp === "ok" ? tr("stepMcpOk") : tr("stepMcpFix")} more={tr("stepMcpMore")} />
-        <Step
-          n={3}
-          state={checks?.hooks ?? null}
-          title={tr("stepHooks")}
-          detail={checks?.hooks === "ok" ? tr("stepHooksOk", { n: checks.hook_protocol }) : checks?.hook_state === "reconnect" ? tr("stepHooksReconnect") : tr("stepHooksFix")}
-          more={tr("stepHooksMore")}
-        />
-        <Step n={4} state={signedIn(checks)} title={tr("stepPerson")} detail={signedIn(checks) === "ok" ? tr("stepPersonOk") : tr("stepPersonFix")} more={tr("stepPersonMore")} />
+        <Step n={1} state={checks?.api ?? null} title={tr("stepApi")} detail={tr(API_TEXT[checks?.api_detail ?? "unreachable"], { url })} more={tr("stepApiMore", { url })} />
+        <Step n={2} state={checks?.mcp ?? null} title={tr("stepMcp")} detail={checks?.mcp === "ok" ? tr("stepMcpOk") : checks?.mcp_refused ? tr("stepMcpRefused") : tr("stepMcpFix")} more={tr("stepMcpMore")} />
+        <Step n={3} state={checks?.hooks ?? null} title={tr("stepHooks")} detail={hooksDetail(checks, tr)} more={tr("stepHooksMore")} />
+        <Step n={4} state={signedIn(checks)} title={tr("stepPerson")} detail={signedIn(checks) === "ok" ? (connection.engram ? tr("stepPersonOkNamed", { name: connection.engram.name }) : tr("stepPersonOk")) : tr("stepPersonFix")} more={tr("stepPersonMore")} />
       </ol>
     </section>
   );
@@ -308,10 +374,18 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
   const c = useController();
   const tr = useTr();
   const speak = useSay();
+  const focus = usePanel((p) => p.ui.setupFocus === connection.connection_id);
   const [editing, setEditing] = useState(false);
-  const [open, setOpen] = useState(fresh !== null);
+  const [open, setOpen] = useState(fresh !== null || focus);
   const [ask, setAsk] = useState<"secret" | "remove" | null>(null);
   const [secret, setSecret] = useState<ConnectionSecret | null>(fresh);
+  const [renewed, setRenewed] = useState(false);
+  const card = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(true);
+    card.current?.scrollIntoView?.({ block: "start" });
+  }, [focus]);
   const [error, setError] = useState<Text | null>(null);
   const inUse = connection.worlds > 0;
   const renew = async () => {
@@ -319,6 +393,7 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
     try {
       const next = await c.api.newSecret(connection.connection_id);
       setSecret(next);
+      setRenewed(true);
       setOpen(true);
       c.toast({ tone: "success", title: tr("secretMade") });
     } catch (e) {
@@ -336,17 +411,24 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
     }
   };
   return (
-    <li data-connection={connection.connection_id} className="rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
+    <li ref={card} data-connection={connection.connection_id} className="rounded-2xl bg-background/30 ring-1 ring-inset ring-border/70">
       <div className="flex items-start gap-3 px-4 pt-3.5 pb-2">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
-          <Cable className="size-4" aria-hidden="true" />
-        </span>
+        {connection.engram ? (
+          <EngramAvatar name={connection.engram.name} photo={connection.engram.photo} className="size-9 rounded-xl text-[14px]" />
+        ) : (
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-violet/30 to-brand-cyan/20 text-brand-lavender ring-1 ring-inset ring-white/10">
+            <Cable className="size-4" aria-hidden="true" />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] font-medium text-foreground">{connection.name}</p>
+          <p className="truncate text-[13.5px] font-medium text-foreground" title={connection.engram ? `${connection.name} · ${connection.engram.name}` : connection.name}>
+            {connection.name}
+            {connection.engram && <span data-connection-engram className="font-normal text-muted-foreground"> · {connection.engram.name}</span>}
+          </p>
           <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
             <code className="truncate font-mono">{connection.base_url}</code>
             <span aria-hidden="true">·</span>
-            <span className="shrink-0">{inUse ? tr("worldsOn", { n: connection.worlds }) : tr("noWorlds")}</span>
+            <span className="shrink-0">{inUse ? (connection.worlds === 1 ? tr("worldOn") : tr("worldsOn", { n: connection.worlds })) : tr("noWorlds")}</span>
           </p>
         </div>
       </div>
@@ -369,10 +451,11 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
         <div className="px-4 pb-4">
           <ConnectionForm
             initial={{ name: connection.name, base_url: connection.base_url }}
+            connectionId={connection.connection_id}
             submitLabel={tr("save")}
             onCancel={() => setEditing(false)}
-            onSubmit={async (name, base_url) => {
-              await c.api.editConnection(connection.connection_id, { name, base_url });
+            onSubmit={async (name, base_url, api_key) => {
+              await c.api.editConnection(connection.connection_id, api_key ? { name, base_url, api_key } : { name, base_url });
               setEditing(false);
               c.toast({ tone: "success", title: tr("connectionSaved") });
               onChanged();
@@ -386,7 +469,8 @@ function ConnectionCard({ connection, fresh, onChanged }: { connection: SetupCon
         </ShowMoreButton>
         {open && (
           <div className="space-y-5 px-4 pb-4">
-            {secret && <SecretCard secret={secret} />}
+            <EngramRow connection={connection} />
+            {secret && <SecretCard secret={secret} renewed={renewed} />}
             <Checklist connection={connection} titled={false} />
           </div>
         )}
@@ -470,6 +554,7 @@ function Connect({ secret, connection }: { secret: ConnectionSecret; connection:
   const ready = live.checks !== null && live.checks.api === "ok" && live.checks.mcp === "ok" && live.checks.hooks === "ok";
   return (
     <div className="space-y-6">
+      <EngramRow connection={connection} />
       <SecretCard secret={secret} />
       <Checklist connection={connection} live={live} />
       <div className={cn("space-y-3 rounded-2xl p-4 ring-1 ring-inset", ready ? "bg-success/[0.06] ring-success/25" : "bg-background/30 ring-border/60")}>
@@ -499,7 +584,8 @@ export function FirstRun() {
             </span>
           </span>
           <h2 className="mt-5 text-[21px] font-semibold tracking-tight text-foreground">{tr("setupTitle")}</h2>
-          <p className="mt-2 max-w-[400px] text-[13.5px] leading-6 text-muted-foreground text-balance">{tr("setupBody")}</p>
+          <p data-world-what className="mt-2 max-w-[420px] text-[14px] leading-6 text-foreground/85 text-balance">{tr("worldWhat")}</p>
+          <p className="mt-1.5 max-w-[400px] text-[13px] leading-6 text-muted-foreground text-balance">{tr("setupBody")}</p>
         </div>
         <div className="mt-7">
           <Stages at={secret ? 1 : 0} />

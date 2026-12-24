@@ -4,7 +4,7 @@
 @source "../";
 
 :root {
-  --panel-w: clamp(440px, 34vw, 580px);
+  --panel-w: clamp(400px, 34vw, 580px);
 }
 
 @media (min-width: 2560px) {
@@ -29,6 +29,15 @@ body {
 
 body.has-panel #world {
   width: calc(100% - var(--panel-w));
+}
+
+#world:focus {
+  outline: none;
+}
+
+#world:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 #hud {

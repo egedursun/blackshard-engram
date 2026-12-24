@@ -31,7 +31,7 @@ async fn acceptance_22_a_wrong_mcp_header_gets_401() {
         }
         let response = request.send().await.unwrap();
         assert_eq!(response.status(), 401, "{header:?}");
-        assert_eq!(response.headers().get("www-authenticate").unwrap(), "Bearer");
+        assert!(response.headers().get("www-authenticate").is_none(), "a plain 401 with no OAuth challenge");
         let body: Value = response.json().await.unwrap();
         assert_eq!(body["error"]["code"], "mcp_unauthorized");
         assert!(!body["error"]["tr"].as_str().unwrap().is_empty() && !body["error"]["en"].as_str().unwrap().is_empty());
@@ -97,6 +97,9 @@ async fn acceptance_22_a_revoked_key_cannot_open_a_world() {
     let mut s = w.screen(&cookie).await;
     assert_eq!(answered(&mut s, "iptal öncesi").await["event"]["status"], "done");
     fake.revoke("k1");
+    tokio::time::sleep(std::time::Duration::from_millis(crate::testkit::quick().liveness_every_ms * 3)).await;
+    assert!(w.app.session(&cookie).is_some(), "the liveness probe asks with no key, so it never drops one");
+    s.say(json!({ "type": "send", "text": "iptal sonrası" })).await;
     s.until("the key is dropped", |v| {
         v["event"]["type"] == "world_state" && v["event"]["reason"]["code"] == "key_invalidated"
     })

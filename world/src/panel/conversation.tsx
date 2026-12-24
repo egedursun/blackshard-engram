@@ -13,12 +13,13 @@ import { RowMenu } from "../ui/row-menu";
 import { KeyPersonNote, SpeakerField } from "../ui/chat/speaker-field";
 import { useUi } from "../ui/i18n";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
-import { ShardAvatar } from "../ui/icons";
+import { EngramAvatar } from "../ui/engram-avatar";
 import { cn } from "../ui/utils";
 import { humanTool } from "../presence/human";
 import { Composer } from "./composer";
 import type { Row } from "./controller";
 import { useController, usePanel, useTr } from "./hooks";
+import { aboutEngram, nameOf, useEngram } from "./engram";
 import { MessageRow } from "./message-row";
 import { keysOf } from "./shortcuts";
 import { relative, say, type Key, type Lang } from "./strings";
@@ -96,6 +97,8 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
   const editingSpeaker = usePanel((p) => p.ui.editingSpeaker && !p.ui.keyPerson);
   const S = useUi().speaker;
   const unread = usePanel((p) => p.ui.unread.length > 0);
+  const engram = useEngram();
+  const engramName = usePanel(nameOf) || "Engram";
   const shown = title || tr("fresh");
   const menu = useMemo(
     () =>
@@ -122,6 +125,7 @@ function Header({ docked, listOpen, onToggleList }: { docked: boolean; listOpen:
         <TitleEdit key={renaming} id={renaming} title={shown} />
       ) : (
         <>
+          <EngramAvatar name={engramName} photo={engram?.photo} className="ml-1 size-8 rounded-full text-[12px]" />
           <div className="min-w-0 flex-1 pl-1" onDoubleClick={() => selected !== null && c.startRename(selected)}>
             <h2 data-conversation-title className="truncate text-[14px] leading-5 font-semibold tracking-[-0.005em] text-foreground">
               {shown}
@@ -145,17 +149,21 @@ const STARTERS: Key[] = ["starter1", "starter2", "starter3"];
 function Fresh() {
   const c = useController();
   const tr = useTr();
-  const name = usePanel((p) => p.state.world?.name || p.tr("agent"));
+  const lang = usePanel((p) => p.ui.lang);
+  const engram = useEngram();
+  const name = usePanel(nameOf);
   const speaker = usePanel((p) => p.ui.speaker);
   const keyPerson = usePanel((p) => p.ui.keyPerson);
   return (
-    <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[12vh] text-center">
-      <span className="relative grid size-14 place-items-center">
-        <span className="absolute inset-0 rounded-2xl bg-gradient-to-br from-brand-violet/40 to-brand-cyan/30 blur-lg" />
-        <ShardAvatar seed="engram-world" initial={name.slice(0, 1).toLocaleUpperCase()} className="relative size-14 rounded-2xl text-[20px]" />
+    <div data-fresh className="mx-auto flex max-w-[440px] flex-col items-center pt-[10vh] text-center">
+      <span className="relative grid size-20 place-items-center">
+        <span className="absolute inset-0 rounded-[22px] bg-gradient-to-br from-brand-violet/45 to-brand-cyan/35 blur-xl" />
+        <EngramAvatar name={name || "Engram"} photo={engram?.photo} className="relative size-20 rounded-[22px] text-[26px]" />
       </span>
-      <h2 className="mt-5 text-[19px] font-semibold tracking-tight text-foreground">{tr("freshTitle")}</h2>
-      <p className="mt-2 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{tr("freshHint")}</p>
+      <h2 data-fresh-name className="mt-5 text-[20px] font-semibold tracking-tight text-foreground">{name || tr("freshTitle")}</h2>
+      {name && <p className="mt-1 text-[12.5px] font-medium text-brand-lavender">{aboutEngram(engram, lang, c.now())}</p>}
+      <p className="mt-3 max-w-[360px] text-[13px] leading-6 text-muted-foreground text-balance">{name ? tr("freshWrite") : tr("freshHint")}</p>
+      {name && <p className="mt-1 max-w-[360px] text-[12px] leading-5 text-muted-foreground/80 text-balance">{tr("freshHint")}</p>}
       {keyPerson ? <KeyPersonNote className="mt-6" /> : <SpeakerField speaker={speaker} onSave={c.setSpeaker} className="mt-6" />}
       <div className="mt-7 w-full">
         <Suggestions title={tr("starters")} items={STARTERS.map((k) => tr(k))} onPick={(text) => c.reuse(text)} />
@@ -349,15 +357,20 @@ function Warning() {
   const tr = useTr();
   const lang = usePanel((p) => p.ui.lang);
   const local = usePanel((p) => p.ui.local === true);
-  const warning = usePanel((p) => p.state.connection?.warning ?? (p.state.world && !p.state.world.open ? p.state.world.reason : null));
-  if (!warning) return null;
+  const closed = usePanel((p) => (p.state.world && !p.state.world.open ? p.state.world.reason : null));
+  const hooks = usePanel((p) => p.state.connection?.warning ?? null);
+  const connection = usePanel((p) => p.state.connection?.connection_id ?? null);
+  const shown = [closed, hooks].filter((w): w is NonNullable<typeof w> => w !== null && w !== undefined);
+  if (shown.length === 0) return null;
   return (
-    <div className="shrink-0 border-b border-border/60 px-4 py-3">
-      <Alert tone="warning" data-warning className="px-3.5 py-2.5 [&_[data-slot=alert-icon]]:size-4">
-        {say(lang, warning)}
-      </Alert>
+    <div className="shrink-0 space-y-1.5 border-b border-border/60 px-4 py-3">
+      {shown.map((w) => (
+        <Alert key={w.code} tone="warning" data-warning={w.code} className="px-3.5 py-2.5 [&_[data-slot=alert-icon]]:size-4">
+          {say(lang, w)}
+        </Alert>
+      ))}
       {local && (
-        <Button variant="ghost" size="sm" className="mt-1.5 -mb-1 h-7 gap-1.5 px-2 text-[12px] text-warning hover:bg-warning/10 hover:text-warning" onClick={() => c.openSettings("connections")}>
+        <Button variant="ghost" size="sm" className="-mb-1 h-7 gap-1.5 px-2 text-[12px] text-warning hover:bg-warning/10 hover:text-warning" onClick={() => c.openSetup(connection)}>
           <Settings2 className="size-3.5" /> {tr("openSetup")}
         </Button>
       )}

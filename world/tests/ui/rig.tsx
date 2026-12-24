@@ -5,7 +5,7 @@ import { ApiError, type Api, type Dial, type SocketState } from "../../src/panel
 import type { Deps, PanelController } from "../../src/panel/controller";
 import { mountPanel, type Mounted } from "../../src/panel/index";
 import { mounted as mounted_ } from "./setup";
-import type { ConversationView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
+import type { ConversationView, EngramView, MessageView, ServerEvent, SetupView, Text } from "../../src/protocol";
 
 export const C1: ConversationView = { conversation_id: 1, title: "Deniz feneri", self_started: false, created_at: 1, updated_at: Date.now() - 60_000 };
 export const C2: ConversationView = { conversation_id: 2, title: "Kendiliğinden", self_started: true, created_at: 1, updated_at: Date.now() - 120_000 };
@@ -40,7 +40,7 @@ export type Options = {
   signed?: boolean;
   messages?: MessageView[];
   conversations?: ConversationView[];
-  connections?: { connection_id: number; name: string }[];
+  connections?: { connection_id: number; name: string; engram?: EngramView | null }[];
   setup?: SetupView | null;
   session?: () => Promise<boolean>;
   manualFrames?: boolean;
@@ -67,8 +67,8 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     copies: 4,
     wake: { enabled: true, every: 5, unit: "minute", quiet_from: 22, quiet_to: 9 },
     summary_every: 5,
-    context_tokens: 200000,
-    continuity_limits: { summary_every_min: 1, summary_every_max: 50, context_tokens_min: 200000, context_tokens_max: 1000000, wake_every_max: 999, hour_max: 23 },
+    context_tokens: 1000000,
+    continuity_limits: { summary_every_min: 1, summary_every_max: 50, context_tokens_min: 200000, context_tokens_max: 1000000, wake_every_max: 999, hour_max: 23, compaction_percent: 80, compact_percent: 35, summary_idle_minutes: 15, wake_recent_days: 7 },
     gender: "other",
     body: null,
     shown_body: "male",
@@ -78,6 +78,7 @@ export async function rig(opts: Options = {}): Promise<Rig> {
     session: vi.fn(opts.session ?? (async () => opts.signed ?? true)),
     connections: vi.fn(async () => opts.connections ?? [{ connection_id: 7, name: "Ev" }]),
     login: vi.fn(async () => ({ world_id: 1, connection_id: 7 })),
+    logout: vi.fn(async () => undefined),
     conversations: vi.fn(async () => ({ conversations, total: conversations.length, next_offset: null })),
     rename: vi.fn(async (id: number, title: string) => ({ ...C1, conversation_id: id, title })),
     remove: vi.fn(async () => undefined),
@@ -150,7 +151,7 @@ export function snapshot(over: Record<string, unknown> = {}) {
   return {
     type: "snapshot",
     world: { world_id: 1, name: "", open: true, reason: null },
-    connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null },
+    connection: { connection_id: 7, name: "Ev", alive: true, hooks: "linked", warning: null, engram: null },
     jobs: [],
     actors: [],
     items: [],

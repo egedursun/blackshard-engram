@@ -3,6 +3,9 @@ mod audit;
 mod chat;
 mod cli;
 mod continuity;
+mod engram;
+mod gates_chat;
+mod gates_life;
 mod jobs;
 mod liveness;
 mod login;
@@ -33,6 +36,7 @@ pub async fn answered(screen: &mut Screen, text: &str) -> Value {
         .await
 }
 mod body;
+mod gates_body;
 mod layout;
 mod life;
 mod robots;
