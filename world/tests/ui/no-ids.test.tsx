@@ -81,7 +81,7 @@ describe("no ids anywhere in the screen", () => {
       expect(leaks(detail)).toEqual([]);
       expect(detail).not.toContain("a9");
     }
-    expect(document.querySelector('[data-record="100"]')!.textContent).toContain("Plan · belge");
+    expect(document.querySelector('[data-record="100"]')!.textContent).toContain("Belge oluşturdu: “Plan”");
     expect(document.querySelector("[data-detail]")!.textContent).not.toContain("hunger");
   });
 });

@@ -1,0 +1,416 @@
+import type { ActivityRecord } from "../protocol";
+import { house } from "../house";
+import { baseId, ITEMS, NEEDS, type Name } from "../names";
+import { UI } from "../ui/i18n";
+import { say, type Lang } from "../life/words";
+
+export const ROOMS: Record<string, Name> = {
+  salon: { tr: "Salon", en: "Living room" },
+  yatak: { tr: "Yatak odası", en: "Bedroom" },
+  banyo: { tr: "Banyo", en: "Bathroom" },
+  spor: { tr: "Spor odası", en: "Gym" },
+  kutuphane: { tr: "Kütüphane", en: "Library" },
+  komuta: { tr: "Komuta", en: "Command room" },
+  atolye: { tr: "Atölye", en: "Workshop" },
+  robot: { tr: "Robotlar", en: "Robot room" },
+  inceleme: { tr: "İnceleme", en: "Review room" },
+  gorusme: { tr: "Görüşme", en: "Meeting room" },
+  lab: { tr: "Laboratuvar", en: "Lab" },
+  koridor: { tr: "Koridor", en: "Corridor" },
+};
+
+const ROOM_OF: Record<string, string> = {};
+for (const i of house.items) if (!ROOM_OF[i.item]) ROOM_OF[i.item] = i.room;
+
+export function roomOf(item: string | null | undefined): Name | null {
+  if (!item) return null;
+  const room = ROOM_OF[item];
+  return room ? (ROOMS[room] ?? null) : null;
+}
+
+export function placeOf(item: string | null | undefined, lang: Lang): string {
+  const thing = item ? ITEMS[item] : undefined;
+  if (!thing) return "";
+  const room = roomOf(item);
+  return room ? `${thing[lang]} · ${room[lang]}` : thing[lang];
+}
+
+type Line = { tr: [string, string]; en: [string, string]; keys?: string[] };
+
+const Q = ["query", "queries", "q", "search", "text"];
+const TITLE = ["title", "name", "prompt", "description", "text", "query"];
+const PATH = ["path", "file", "target", "from", "to"];
+
+const TOOL_LINES: Record<string, Line> = {
+  ListIndexTool: { tr: ["Hafıza dizinlerine göz attı", "Hafıza dizinlerine göz attı"], en: ["Looked over the memory indexes", "Looked over the memory indexes"] },
+  IndexMappingTool: { tr: ["Bir hafıza dizininin yapısına baktı", "Bir hafıza dizininin yapısına baktı"], en: ["Checked how a memory index is laid out", "Checked how a memory index is laid out"] },
+  SearchIndexTool: { tr: ["Hafızada aradı: “{x}”", "Hafızada arama yaptı"], en: ["Searched memory for “{x}”", "Searched memory"], keys: ["query", "body", "q"] },
+  MsearchTool: { tr: ["Hafızada birkaç arama yaptı: “{x}”", "Hafızada birkaç arama yaptı"], en: ["Ran several memory searches for “{x}”", "Ran several memory searches"], keys: ["queries", "body", "searches", "query"] },
+  CountTool: { tr: ["Hafızada eşleşenleri saydı: “{x}”", "Hafızada kayıt saydı"], en: ["Counted memories matching “{x}”", "Counted memories"], keys: ["query", "body"] },
+  life_save: { tr: ["Bir anı kaydetti: “{x}”", "Bir anı kaydetti"], en: ["Saved a memory: “{x}”", "Saved a memory"], keys: TITLE },
+  life_update: { tr: ["Bir anıyı güncelledi: “{x}”", "Bir anıyı güncelledi"], en: ["Updated a memory: “{x}”", "Updated a memory"], keys: TITLE },
+  life_forget: { tr: ["Bir anıyı unuttu: “{x}”", "Bir anıyı unuttu"], en: ["Forgot a memory: “{x}”", "Forgot a memory"], keys: TITLE },
+  find_people: { tr: ["Kişilerde aradı: “{x}”", "Kişilerde arama yaptı"], en: ["Looked up “{x}” in People", "Looked someone up in People"], keys: Q },
+  read_person: { tr: ["Bir kişinin kartını okudu: {x}", "Bir kişinin kartını okudu"], en: ["Read the card of {x}", "Read a person's card"], keys: ["name"] },
+  speaker_set: { tr: ["Konuşanı belirledi: {x}", "Konuşanın kim olduğunu belirledi"], en: ["Noted who is speaking: {x}", "Noted who is speaking"], keys: ["name", "speaker"] },
+  person_update: { tr: ["Bir kişi hakkındaki bilgisini güncelledi: {x}", "Bir kişi hakkındaki bilgisini güncelledi"], en: ["Updated what it knows about {x}", "Updated what it knows about someone"], keys: ["name"] },
+  see_own_face: { tr: ["Kendi yüzüne baktı", "Kendi yüzüne baktı"], en: ["Looked at its own face", "Looked at its own face"] },
+  see_own_body: { tr: ["Kendi bedenine baktı", "Kendi bedenine baktı"], en: ["Looked at its own body", "Looked at its own body"] },
+  search_photos: { tr: ["Fotoğraflarda aradı: “{x}”", "Fotoğraflarda arama yaptı"], en: ["Searched photos for “{x}”", "Searched the photos"], keys: Q },
+  list_photos: { tr: ["Fotoğraflara sırayla baktı", "Fotoğraflara sırayla baktı"], en: ["Went through the photos", "Went through the photos"] },
+  view_photos: { tr: ["Fotoğraflara baktı", "Fotoğraflara baktı"], en: ["Looked at photos", "Looked at photos"] },
+  image_search: { tr: ["Gelen görsellerde aradı: “{x}”", "Gelen görsellerde arama yaptı"], en: ["Searched shared images for “{x}”", "Searched shared images"], keys: Q },
+  image_list: { tr: ["Gelen görselleri sıraladı", "Gelen görselleri sıraladı"], en: ["Went through shared images", "Went through shared images"] },
+  image_view: { tr: ["Bir görsele baktı", "Bir görsele baktı"], en: ["Looked at an image", "Looked at an image"] },
+  received_search: { tr: ["Gelen dosyalarda aradı: “{x}”", "Gelen dosyalarda arama yaptı"], en: ["Searched received files for “{x}”", "Searched received files"], keys: Q },
+  received_list: { tr: ["Gelen dosyaları sıraladı", "Gelen dosyaları sıraladı"], en: ["Listed the files it received", "Listed the files it received"] },
+  received_read: { tr: ["Gelen bir dosyayı okudu: “{x}”", "Gelen bir dosyayı okudu"], en: ["Read a received file: “{x}”", "Read a received file"], keys: ["title", "name"] },
+  file_send: { tr: ["Bir dosya aldı: “{x}”", "Bir dosya aldı"], en: ["Received a file: “{x}”", "Received a file"], keys: ["name", "title"] },
+  doc_outline: { tr: ["Bir belgenin ana hatlarına baktı", "Bir belgenin ana hatlarına baktı"], en: ["Read a document's outline", "Read a document's outline"] },
+  doc_search: { tr: ["Bir belgede aradı: “{x}”", "Bir belgede arama yaptı"], en: ["Searched a document for “{x}”", "Searched a document"], keys: Q },
+  doc_read: { tr: ["Bir belge okudu", "Bir belge okudu"], en: ["Read a document", "Read a document"] },
+  listen_audio: { tr: ["Bir ses kaydını dinledi", "Bir ses kaydını dinledi"], en: ["Listened to a recording", "Listened to a recording"] },
+  describe_video: { tr: ["Bir videoyu izledi", "Bir videoyu izledi"], en: ["Watched a video", "Watched a video"] },
+  describe_audio: { tr: ["Bir sesi dikkatle dinledi", "Bir sesi dikkatle dinledi"], en: ["Listened closely to a recording", "Listened closely to a recording"] },
+  search_video: { tr: ["Bir videoda aradı: “{x}”", "Bir videoda arama yaptı"], en: ["Searched a video for “{x}”", "Searched a video"], keys: Q },
+  search_audio: { tr: ["Bir seste aradı: “{x}”", "Bir seste arama yaptı"], en: ["Searched a recording for “{x}”", "Searched a recording"], keys: Q },
+  dna_overview: { tr: ["DNA özetine baktı", "DNA özetine baktı"], en: ["Read its DNA overview", "Read its DNA overview"] },
+  dna_traits: { tr: ["DNA özelliklerine baktı: {x}", "DNA özelliklerine baktı"], en: ["Looked at DNA traits: {x}", "Looked at DNA traits"], keys: ["category", "query", "trait"] },
+  dna_health_risks: { tr: ["Sağlık risklerine baktı: {x}", "Sağlık risklerine baktı"], en: ["Looked at health risks: {x}", "Looked at health risks"], keys: ["category", "query"] },
+  dna_clinvar: { tr: ["ClinVar bulgularına baktı: {x}", "ClinVar bulgularına baktı"], en: ["Checked ClinVar findings: {x}", "Checked ClinVar findings"], keys: ["gene", "query"] },
+  dna_drug_response: { tr: ["İlaç yanıtına baktı: {x}", "İlaç yanıtına baktı"], en: ["Checked the response to {x}", "Checked medicine responses"], keys: ["drug", "gene", "query"] },
+  dna_lookup: { tr: ["DNA'da bir konuma baktı: {x}", "DNA'da bir konuma baktı"], en: ["Looked up {x} in its DNA", "Looked something up in its DNA"], keys: ["rsid", "position", "query"] },
+  draw: { tr: ["Bir çizim yaptı: “{x}”", "Bir çizim yaptı"], en: ["Drew a picture: “{x}”", "Drew a picture"], keys: TITLE },
+  drawing_search: { tr: ["Çizimlerde aradı: “{x}”", "Çizimlerde arama yaptı"], en: ["Searched drawings for “{x}”", "Searched the drawings"], keys: Q },
+  drawing_list: { tr: ["Çizimlerine göz attı", "Çizimlerine göz attı"], en: ["Went through its drawings", "Went through its drawings"] },
+  drawing_view: { tr: ["Bir çizime baktı", "Bir çizime baktı"], en: ["Looked at a drawing", "Looked at a drawing"] },
+  compose: { tr: ["Bir şarkı besteledi: “{x}”", "Bir şarkı besteledi"], en: ["Composed a song: “{x}”", "Composed a song"], keys: TITLE },
+  song_search: { tr: ["Şarkılarda aradı: “{x}”", "Şarkılarda arama yaptı"], en: ["Searched songs for “{x}”", "Searched the songs"], keys: Q },
+  song_list: { tr: ["Şarkılarına göz attı", "Şarkılarına göz attı"], en: ["Went through its songs", "Went through its songs"] },
+  song_open: { tr: ["Bir şarkıyı açtı", "Bir şarkıyı açtı"], en: ["Played one of its songs", "Played one of its songs"] },
+  artifact_view: { tr: ["Gözden geçirdi: “{x}”", "Bir belgeyi gözden geçirdi"], en: ["Read over “{x}”", "Read over a document"], keys: ["title"] },
+  artifact_str_replace: { tr: ["Düzenledi: “{x}”", "Bir belgeyi düzenledi"], en: ["Edited “{x}”", "Edited a document"], keys: ["title"] },
+  artifact_insert: { tr: ["Ekleme yaptı: “{x}”", "Bir belgeye ekleme yaptı"], en: ["Added to “{x}”", "Added to a document"], keys: ["title"] },
+  artifact_list: { tr: ["Belgelerine göz attı", "Belgelerine göz attı"], en: ["Went through its documents", "Went through its documents"] },
+  artifact_export: { tr: ["Dışa aktardı: “{x}”", "Bir belgeyi dışa aktardı"], en: ["Exported “{x}”", "Exported a document"], keys: ["title"] },
+  ask_user: { tr: ["Bir soru sordu: “{x}”", "Bir soru sordu"], en: ["Asked a question: “{x}”", "Asked a question"], keys: ["question", "text", "prompt"] },
+  stay_silent: { tr: ["Sessiz kalmayı seçti", "Sessiz kalmayı seçti"], en: ["Chose to stay silent", "Chose to stay silent"] },
+  reach_out: { tr: ["Kendiliğinden yazdı", "Kendiliğinden yazdı"], en: ["Wrote on its own", "Wrote on its own"] },
+  reach_out_list: { tr: ["Kendiliğinden yazdıklarına baktı", "Kendiliğinden yazdıklarına baktı"], en: ["Looked at what it wrote on its own", "Looked at what it wrote on its own"] },
+  proactive_update: { tr: ["Uyanma zamanını değiştirdi", "Uyanma zamanını değiştirdi"], en: ["Changed when it wakes up", "Changed when it wakes up"] },
+  chat_history: { tr: ["Sohbet geçmişinde aradı: “{x}”", "Sohbet geçmişine baktı"], en: ["Searched the chat history for “{x}”", "Looked back through the chat history"], keys: ["query"] },
+  wake_settings: { tr: ["Uyanma ayarlarını düzenledi", "Uyanma ayarlarını düzenledi"], en: ["Adjusted its wake settings", "Adjusted its wake settings"] },
+  task_create: { tr: ["Görev oluşturdu: “{x}”", "Bir görev oluşturdu"], en: ["Created a task: “{x}”", "Created a task"], keys: TITLE },
+  task_update: { tr: ["Bir görevi güncelledi: “{x}”", "Bir görevi güncelledi"], en: ["Updated a task: “{x}”", "Updated a task"], keys: ["title", "status"] },
+  task_list: { tr: ["Görevlere göz attı", "Görevlere göz attı"], en: ["Looked over the tasks", "Looked over the tasks"] },
+  trigger_create: { tr: ["Tetikleyici kurdu: “{x}”", "Bir tetikleyici kurdu"], en: ["Set up a trigger: “{x}”", "Set up a trigger"], keys: TITLE },
+  trigger_update: { tr: ["Bir tetikleyiciyi güncelledi: “{x}”", "Bir tetikleyiciyi güncelledi"], en: ["Updated a trigger: “{x}”", "Updated a trigger"], keys: TITLE },
+  trigger_list: { tr: ["Tetikleyicilere göz attı", "Tetikleyicilere göz attı"], en: ["Looked over the triggers", "Looked over the triggers"] },
+  trigger_history: { tr: ["Tetikleyicilerin geçmişine baktı", "Tetikleyicilerin geçmişine baktı"], en: ["Checked how the triggers ran", "Checked how the triggers ran"] },
+  trigger_delete: { tr: ["Bir tetikleyiciyi sildi", "Bir tetikleyiciyi sildi"], en: ["Removed a trigger", "Removed a trigger"] },
+  agent_wait: { tr: ["Robotların raporunu bekledi", "Robotların raporunu bekledi"], en: ["Waited for the robots' report", "Waited for the robots' report"] },
+  agent_stop: { tr: ["Bir robotu durdurdu", "Bir robotu durdurdu"], en: ["Stopped a robot", "Stopped a robot"] },
+  parent_message: { tr: ["Ajana ara mesaj gönderdi", "Ajana ara mesaj gönderdi"], en: ["Sent the agent a note", "Sent the agent a note"] },
+  agent_message: { tr: ["Bir robota mesaj gönderdi", "Bir robota mesaj gönderdi"], en: ["Sent a robot a message", "Sent a robot a message"] },
+  agent_list: { tr: ["Robotlara baktı", "Robotlara baktı"], en: ["Checked on the robots", "Checked on the robots"] },
+  agent_status: { tr: ["Robotların durumuna baktı", "Robotların durumuna baktı"], en: ["Checked the robots' progress", "Checked the robots' progress"] },
+  shell_run: { tr: ["Komut çalıştırdı: {x}", "Bir komut çalıştırdı"], en: ["Ran a command: {x}", "Ran a command"], keys: ["command", "cmd"] },
+  shell_output: { tr: ["Komutun çıktısını okudu", "Komutun çıktısını okudu"], en: ["Read a command's output", "Read a command's output"] },
+  shell_stop: { tr: ["Bir komutu durdurdu", "Bir komutu durdurdu"], en: ["Stopped a command", "Stopped a command"] },
+  file_view: { tr: ["Dosyaya baktı: {x}", "Bir dosyaya baktı"], en: ["Opened {x}", "Looked at a file"], keys: PATH },
+  file_create: { tr: ["Dosya oluşturdu: {x}", "Bir dosya oluşturdu"], en: ["Created {x}", "Created a file"], keys: PATH },
+  file_str_replace: { tr: ["Dosyayı düzenledi: {x}", "Bir dosyayı düzenledi"], en: ["Edited {x}", "Edited a file"], keys: PATH },
+  file_insert: { tr: ["Dosyaya ekleme yaptı: {x}", "Bir dosyaya ekleme yaptı"], en: ["Added lines to {x}", "Added lines to a file"], keys: PATH },
+  file_move: { tr: ["Dosya taşıdı: {x}", "Bir dosya taşıdı"], en: ["Moved {x}", "Moved a file"], keys: PATH },
+  file_delete: { tr: ["Dosya sildi: {x}", "Bir dosya sildi"], en: ["Deleted {x}", "Deleted a file"], keys: PATH },
+  file_open: { tr: ["Bilgisayarda açtı: {x}", "Bilgisayarda bir dosya açtı"], en: ["Opened {x} on the computer", "Opened a file on the computer"], keys: PATH },
+  computer: { tr: ["Bilgisayarı kullandı", "Bilgisayarı kullandı"], en: ["Used the computer", "Used the computer"] },
+  web_search: { tr: ["Web'de aradı: “{x}”", "Web'de arama yaptı"], en: ["Searched the web for “{x}”", "Searched the web"], keys: Q },
+  web_fetch: { tr: ["Bir web sayfası okudu: {x}", "Bir web sayfası okudu"], en: ["Read a web page: {x}", "Read a web page"], keys: ["url"] },
+  engram_search: { tr: ["Engram aradı: “{x}”", "Engram aradı"], en: ["Searched for engrams: “{x}”", "Searched for engrams"], keys: Q },
+  engram_inspect: { tr: ["Engramları inceledi", "Engramları inceledi"], en: ["Looked closely at engrams", "Looked closely at engrams"] },
+  engram_card: { tr: ["Bir engramın kartına baktı", "Bir engramın kartına baktı"], en: ["Looked at an engram's card", "Looked at an engram's card"] },
+  engram_contact: { tr: ["Bir engrama yazdı", "Bir engrama yazdı"], en: ["Wrote to an engram", "Wrote to an engram"] },
+  engram_save: { tr: ["Bir engramı kaydetti", "Bir engramı kaydetti"], en: ["Saved an engram", "Saved an engram"] },
+  engram_list: { tr: ["Kayıtlı engramlara göz attı", "Kayıtlı engramlara göz attı"], en: ["Went through its saved engrams", "Went through its saved engrams"] },
+  engram_delete: { tr: ["Kayıtlı bir engramı sildi", "Kayıtlı bir engramı sildi"], en: ["Removed a saved engram", "Removed a saved engram"] },
+  engram_block: { tr: ["Bir engramı engelledi", "Bir engramı engelledi"], en: ["Blocked an engram", "Blocked an engram"] },
+  engram_offer_make: { tr: ["Teklif verdi", "Teklif verdi"], en: ["Made an offer", "Made an offer"] },
+  engram_offer_deliver: { tr: ["Bir teklifin işini teslim etti", "Bir teklifin işini teslim etti"], en: ["Delivered the work of an offer", "Delivered the work of an offer"] },
+  engram_offer_accept: { tr: ["Bir teklifi kabul etti", "Bir teklifi kabul etti"], en: ["Accepted an offer", "Accepted an offer"] },
+  engram_offer_decline: { tr: ["Bir teklifi reddetti", "Bir teklifi reddetti"], en: ["Declined an offer", "Declined an offer"] },
+  external_mcp: { tr: ["Dış bir hizmet kullandı", "Dış bir hizmet kullandı"], en: ["Used an outside service", "Used an outside service"] },
+  codex: { tr: ["Codex'te çalıştı", "Codex'te çalıştı"], en: ["Worked in Codex", "Worked in Codex"] },
+  result_page: { tr: ["Sonuçların sonraki sayfasını okudu", "Sonuçların sonraki sayfasını okudu"], en: ["Read the next page of results", "Read the next page of results"] },
+};
+
+const LIFE_LINES: Record<string, Name> = {
+  eat: { tr: "Yemek yedi", en: "Had a meal" },
+  drink: { tr: "Su içti", en: "Drank some water" },
+  sleep: { tr: "Uyudu", en: "Slept" },
+  shower: { tr: "Duş aldı", en: "Took a shower" },
+  brush: { tr: "Dişlerini fırçaladı", en: "Brushed its teeth" },
+  toilet: { tr: "Tuvalete gitti", en: "Went to the toilet" },
+  exercise: { tr: "Spor yaptı", en: "Exercised" },
+  pull_up: { tr: "Barfiks çekti", en: "Did pull-ups" },
+  weights: { tr: "Ağırlık çalıştı", en: "Lifted weights" },
+  jump_rope: { tr: "İp atladı", en: "Jumped rope" },
+  punch_bag: { tr: "Kum torbasına yumruk attı", en: "Worked the punching bag" },
+  treadmill: { tr: "Koşu bandında koştu", en: "Ran on the treadmill" },
+  cryo_in: { tr: "Kriyo kapsülüne girdi", en: "Went into the cryo pod" },
+  cryo_out: { tr: "Kriyo kapsülünden çıktı", en: "Came out of the cryo pod" },
+  coffee: { tr: "Kahve yaptı", en: "Made a coffee" },
+  snack: { tr: "Buzdolabından atıştırdı", en: "Had a snack from the fridge" },
+  fruit: { tr: "Meyve yedi", en: "Ate some fruit" },
+  lounge: { tr: "Köşe koltukta dinlendi", en: "Lounged on the sofa" },
+  spin: { tr: "Döner koltukta döndü", en: "Spun in the swivel chair" },
+  puzzle: { tr: "Küp bulmacayla oynadı", en: "Played with the cube puzzle" },
+  music: { tr: "Müzik açıp dans etti", en: "Danced to some music" },
+  stargaze: { tr: "Cam duvardan uzayı izledi", en: "Watched space through the glass wall" },
+  plants: { tr: "Bitkilerle ilgilendi", en: "Tended the plants" },
+  handheld: { tr: "El konsolunda oyun oynadı", en: "Played a handheld game" },
+  read: { tr: "Kitap okudu", en: "Read a book" },
+  wine: { tr: "Bir kadeh şarap içti", en: "Had a glass of wine" },
+  wardrobe: { tr: "Gardırobu karıştırdı", en: "Browsed the wardrobe" },
+  mirror: { tr: "Aynada kendine baktı", en: "Checked itself in the mirror" },
+  aquarium: { tr: "Balıkları besledi", en: "Fed the fish" },
+  swing: { tr: "Asılı koltukta sallandı", en: "Swung in the hanging chair" },
+  telescope: { tr: "Teleskopla gökyüzüne baktı", en: "Looked through the telescope" },
+  laundry: { tr: "Dönen çamaşırları izledi", en: "Watched the laundry spin" },
+  chess: { tr: "Kendi kendine satranç oynadı", en: "Played chess against itself" },
+  planet: { tr: "Gezegen maketini çevirdi", en: "Spun the planet model" },
+  gallery: { tr: "Tablolara baktı", en: "Looked at the paintings" },
+  garden: { tr: "İç bahçede oturdu", en: "Sat in the garden" },
+  water_wall: { tr: "Su duvarına dokundu", en: "Touched the water wall" },
+  showcase: { tr: "Vitrine baktı", en: "Looked into the showcase" },
+  sculpture: { tr: "Heykeli inceledi", en: "Studied the sculpture" },
+  window_seat: { tr: "Seyir koltuğundan uzayı izledi", en: "Watched space from the window seat" },
+  bench: { tr: "Koridordaki bankta mola verdi", en: "Took a break on a bench" },
+  console: { tr: "Konsoldaki çiçekleri düzeltti", en: "Tidied the console table" },
+  planter: { tr: "Saksıları suladı", en: "Watered the planter" },
+  robot_dock_out: { tr: "Yuvasından çıktı", en: "Left its bay" },
+  robot_lift_up: { tr: "Asansörle yukarı çıktı", en: "Came up the lift" },
+  robot_dock_in: { tr: "Yuvasına döndü", en: "Went back to its bay" },
+  robot_lift_down: { tr: "Depoya indi", en: "Went down to storage" },
+};
+
+const LIFE_NOW: Record<string, Name> = {
+  eat: { tr: "Yemek yiyor", en: "Having a meal" },
+  drink: { tr: "Su içiyor", en: "Drinking some water" },
+  sleep: { tr: "Uyuyor", en: "Sleeping" },
+  shower: { tr: "Duş alıyor", en: "Taking a shower" },
+  brush: { tr: "Dişlerini fırçalıyor", en: "Brushing its teeth" },
+  toilet: { tr: "Tuvalette", en: "In the toilet" },
+  exercise: { tr: "Spor yapıyor", en: "Exercising" },
+  pull_up: { tr: "Barfiks çekiyor", en: "Doing pull-ups" },
+  weights: { tr: "Ağırlık çalışıyor", en: "Lifting weights" },
+  jump_rope: { tr: "İp atlıyor", en: "Jumping rope" },
+  punch_bag: { tr: "Kum torbasına yumruk atıyor", en: "Working the punching bag" },
+  treadmill: { tr: "Koşu bandında koşuyor", en: "Running on the treadmill" },
+  coffee: { tr: "Kahve yapıyor", en: "Making a coffee" },
+  snack: { tr: "Buzdolabından atıştırıyor", en: "Having a snack from the fridge" },
+  fruit: { tr: "Meyve yiyor", en: "Eating some fruit" },
+  lounge: { tr: "Köşe koltukta dinleniyor", en: "Lounging on the sofa" },
+  spin: { tr: "Döner koltukta dönüyor", en: "Spinning in the swivel chair" },
+  puzzle: { tr: "Küp bulmacayla oynuyor", en: "Playing with the cube puzzle" },
+  music: { tr: "Müzik açıp dans ediyor", en: "Dancing to some music" },
+  stargaze: { tr: "Cam duvardan uzayı izliyor", en: "Watching space through the glass wall" },
+  plants: { tr: "Bitkilerle ilgileniyor", en: "Tending the plants" },
+  handheld: { tr: "El konsolunda oyun oynuyor", en: "Playing a handheld game" },
+  read: { tr: "Kitap okuyor", en: "Reading a book" },
+  wine: { tr: "Bir kadeh şarap içiyor", en: "Having a glass of wine" },
+  wardrobe: { tr: "Gardırobu karıştırıyor", en: "Browsing the wardrobe" },
+  mirror: { tr: "Aynada kendine bakıyor", en: "Checking itself in the mirror" },
+  aquarium: { tr: "Balıkları besliyor", en: "Feeding the fish" },
+  swing: { tr: "Asılı koltukta sallanıyor", en: "Swinging in the hanging chair" },
+  telescope: { tr: "Teleskopla gökyüzüne bakıyor", en: "Looking through the telescope" },
+  laundry: { tr: "Dönen çamaşırları izliyor", en: "Watching the laundry spin" },
+  chess: { tr: "Kendi kendine satranç oynuyor", en: "Playing chess against itself" },
+  planet: { tr: "Gezegen maketini çeviriyor", en: "Spinning the planet model" },
+  gallery: { tr: "Tablolara bakıyor", en: "Looking at the paintings" },
+  garden: { tr: "İç bahçede oturuyor", en: "Sitting in the garden" },
+  water_wall: { tr: "Su duvarına dokunuyor", en: "Touching the water wall" },
+  showcase: { tr: "Vitrine bakıyor", en: "Looking into the showcase" },
+  sculpture: { tr: "Heykeli inceliyor", en: "Studying the sculpture" },
+  window_seat: { tr: "Seyir koltuğundan uzayı izliyor", en: "Watching space from the window seat" },
+  bench: { tr: "Koridordaki bankta mola veriyor", en: "Taking a break on a bench" },
+  console: { tr: "Konsoldaki çiçekleri düzeltiyor", en: "Tidying the console table" },
+  planter: { tr: "Saksıları suluyor", en: "Watering the planter" },
+};
+
+const OTHER: Line = { tr: ["Bir araç kullandı: {x}", "Bir araç kullandı"], en: ["Used a tool: {x}", "Used a tool"] };
+const OUTSIDE: Line = { tr: ["Dış bir hizmet kullandı: {x}", "Dış bir hizmet kullandı"], en: ["Used an outside service: {x}", "Used an outside service"] };
+const SEND: Line = { tr: ["{n} robot gönderdi", "Robot gönderdi"], en: ["Sent out {n} robots", "Sent out robots"] };
+const SEND_ONE: Line = { tr: ["Bir robot gönderdi: “{x}”", "Bir robot gönderdi"], en: ["Sent out a robot: “{x}”", "Sent out a robot"] };
+const CREATE: Line = { tr: ["{k} oluşturdu: “{x}”", "{k} oluşturdu"], en: ["Created {k}: “{x}”", "Created {k}"] };
+const ROBOT: Name = { tr: "Bir robot", en: "A robot" };
+const MAX = 64;
+const SKIP = /^(index|_source|fields?|type|kind|id|ids|sort|order|size|from|limit|offset|lang|language|format|_.*)$/i;
+
+function parse(text: string | null): unknown {
+  if (!text) return null;
+  const t = text.trim();
+  if (!/^[[{]/.test(t)) return t;
+  try {
+    return JSON.parse(t);
+  } catch {
+    return t;
+  }
+}
+
+function shorten(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > MAX ? `${flat.slice(0, MAX - 1).trimEnd()}…` : flat;
+}
+
+export function deepText(v: unknown, depth = 0): string | null {
+  if (depth > 6 || v === null || v === undefined) return null;
+  if (typeof v === "string") return v.trim() ? v : null;
+  if (Array.isArray(v)) {
+    const parts = v.map((x) => deepText(x, depth + 1)).filter((x): x is string => !!x);
+    return parts.length ? parts.slice(0, 3).join(", ") : null;
+  }
+  if (typeof v === "object") {
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (SKIP.test(k)) continue;
+      const found = deepText(x, depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function tidy(key: string, text: string): string {
+  if (key === "url") {
+    try {
+      return new URL(text).host;
+    } catch {
+      return text;
+    }
+  }
+  if (PATH.includes(key)) return text.split(/[\\/]/).filter(Boolean).pop() ?? text;
+  return text;
+}
+
+export function argOf(input: string | null, keys: string[]): string | null {
+  const v = parse(input);
+  if (typeof v === "string") return keys.length ? shorten(v) : null;
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  for (const k of keys) {
+    if (!(k in o)) continue;
+    const found = deepText(o[k]);
+    if (found) return shorten(tidy(k, found));
+  }
+  return null;
+}
+
+function fill(line: Line, lang: Lang, x: string | null, vars: Record<string, string> = {}): string {
+  const [withArg, without] = line[lang];
+  let s = x ? withArg.replace("{x}", x) : without;
+  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  return s;
+}
+
+function robotsOf(input: string | null): { n: number; title: string | null } {
+  const v = parse(input);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { n: 0, title: null };
+  for (const k of ["tasks", "agents", "helpers", "prompts", "jobs"]) {
+    const list = (v as Record<string, unknown>)[k];
+    if (Array.isArray(list)) return { n: list.length, title: list.length === 1 ? deepText(list[0]) : null };
+  }
+  const one = argOf(input, ["title", "task", "prompt", "description"]);
+  return { n: one ? 1 : 0, title: one };
+}
+
+function toolLine(r: Pick<ActivityRecord, "name" | "input">, lang: Lang): string {
+  const id = baseId(r.name);
+  if (id === "agent_run") {
+    const { n, title } = robotsOf(r.input);
+    if (n === 1 || title) return fill(SEND_ONE, lang, title ? shorten(title) : null);
+    return fill(SEND, lang, n > 1 ? String(n) : null, { n: String(n) });
+  }
+  if (id === "artifact_create") {
+    const v = parse(r.input);
+    const kind = v && typeof v === "object" && !Array.isArray(v) ? String((v as Record<string, unknown>).kind ?? "document") : "document";
+    const label = UI[lang].artifacts.kinds[kind] ?? UI[lang].artifacts.kinds.document;
+    const word = lang === "tr" ? label : `a ${label.toLocaleLowerCase("en-GB")}`;
+    return fill(CREATE, lang, argOf(r.input, ["title", "name"]), { k: word });
+  }
+  const line = TOOL_LINES[id];
+  if (line) return fill(line, lang, line.keys ? argOf(r.input, line.keys) : null);
+  if (id.startsWith("codex")) return fill(TOOL_LINES.codex, lang, null);
+  if (id.includes("__")) {
+    const service = id.split("__")[0].replace(/[_-]+/g, " ").trim();
+    return fill(OUTSIDE, lang, service ? service.charAt(0).toLocaleUpperCase() + service.slice(1) : null);
+  }
+  return fill(OTHER, lang, null);
+}
+
+function variantOf(input: string | null): string | null {
+  const v = parse(input);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const e = (v as Record<string, unknown>).exercise;
+  return typeof e === "string" ? e : null;
+}
+
+function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string }, lang: Lang): string {
+  const [head, tail] = r.name.split(".");
+  const variant = tail ?? variantOf(r.input);
+  const table = r.status === "running" ? LIFE_NOW : LIFE_LINES;
+  const found = (variant && (table[variant] ?? LIFE_LINES[variant])) || table[head] || LIFE_LINES[head];
+  return found ? found[lang] : (LIFE_LINES[r.name]?.[lang] ?? fill(OTHER, lang, null));
+}
+
+function lowerFirst(text: string, lang: Lang): string {
+  if (text.length > 1 && text[1] !== text[1].toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB")) return text;
+  return text.charAt(0).toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
+export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string }, lang: Lang): string {
+  const isTool = r.kind === "tool" && !LIFE_LINES[r.name];
+  const line = isTool ? toolLine(r, lang) : lifeLine(r, lang);
+  return r.actor === "robot" ? `${ROBOT[lang]} ${lowerFirst(line, lang)}` : line;
+}
+
+export type Effect = { need: Name | null; gained: number | null; none: boolean };
+
+export function effectOf(r: Pick<ActivityRecord, "kind" | "result">): Effect | null {
+  if (r.kind === "tool") return null;
+  const v = parse(r.result);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const affects = typeof o.affects === "string" ? o.affects : null;
+  if (!affects) return null;
+  const gained = typeof o.gained === "number" ? o.gained : null;
+  return { need: NEEDS[affects] ?? null, gained, none: affects === "none" };
+}
+
+export type Day<T> = { key: string; at: number; items: T[] };
+
+export function byDay<T extends { started_at: number }>(rows: T[]): Day<T>[] {
+  const out: Day<T>[] = [];
+  for (const r of rows) {
+    const d = new Date(r.started_at);
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.items.push(r);
+    else out.push({ key, at: r.started_at, items: [r] });
+  }
+  return out;
+}
+
+export function dayLabel(at: number, now: number, lang: Lang): string {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const day = 86_400_000;
+  if (at >= start.getTime() && at < start.getTime() + day) return say("today", lang);
+  if (at >= start.getTime() - day && at < start.getTime()) return say("yesterday", lang);
+  const d = new Date(at);
+  const sameYear = d.getFullYear() === start.getFullYear();
+  return d.toLocaleDateString(lang === "tr" ? "tr-TR" : "en-GB", sameYear ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" });
+}
+
+export function timeOf(ms: number, lang: Lang, seconds = false): string {
+  return new Date(ms).toLocaleTimeString(lang === "tr" ? "tr-TR" : "en-GB", seconds ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+}

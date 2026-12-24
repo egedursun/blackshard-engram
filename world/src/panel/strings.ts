@@ -309,7 +309,7 @@ export const STRINGS = {
   connectionInUse: { tr: "Evreni olan bağlantı silinemez.", en: "A connection with worlds can't be removed." },
   somethingWrong: { tr: "Bir hata oldu.", en: "Something went wrong." },
   activityTitle: { tr: "Aktivite kaydı", en: "Activity log" },
-  activityHint: { tr: "Ajanın kullandığı araçlar, ihtiyaçları ve oyalanmaları", en: "The tools, needs and pastimes of your agent" },
+  activityHint: { tr: "Ajanın kullandığı araçlar, karşıladığı ihtiyaçlar ve oyalanmaları", en: "The tools your agent used, the needs it met and its pastimes" },
   hours: { tr: "{from}.00 – {to}.00", en: "{from}:00 – {to}:00" },
   needsTitle: { tr: "İhtiyaçlar", en: "Needs" },
   needsShow: { tr: "İhtiyaçları göster", en: "Show needs" },

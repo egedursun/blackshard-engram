@@ -113,7 +113,7 @@ describe("the activity window by keyboard", () => {
   it("filters by what the agent did and by item, never covers the chat panel and has no serious violations", async () => {
     const { r, win } = await activity();
     expect(win.closest("#panel")).toBeNull();
-    expect(win.querySelector('[data-record="1"] [data-peek]')!.textContent).toBe("bir");
+    expect(win.querySelector('[data-record="1"] [data-title]')!.textContent).toBe("Web'de aradı: “bir”");
     fireEvent.click(within(win).getByRole("button", { name: /Filtreler/ }));
     fireEvent.change(within(win).getByRole("combobox", { name: "Ne yaptı" }), { target: { value: "web_search" } });
     await settle();
