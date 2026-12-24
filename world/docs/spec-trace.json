@@ -8119,7 +8119,7 @@
      "has": "pub fn activity_delete"
     },
     {
-     "at": "server/src/activity.rs:627",
+     "at": "server/src/activity.rs:643",
      "has": "pub fn delete_all"
     }
    ],
@@ -10031,7 +10031,7 @@
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:564",
+     "at": "server/src/activity.rs:580",
      "has": "pub fn page"
     },
     {
@@ -10362,7 +10362,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:609",
+     "at": "server/src/activity.rs:625",
      "has": "pub fn record"
     }
    ],
@@ -10401,11 +10401,11 @@
    "text": "from/to filter on start time.",
    "impl": [
     {
-     "at": "server/src/activity.rs:528",
+     "at": "server/src/activity.rs:544",
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:535",
+     "at": "server/src/activity.rs:551",
      "has": "add(\"a.started_at <= ?\","
     }
    ],
@@ -10427,7 +10427,7 @@
      "has": "pub const KINDS"
     },
     {
-     "at": "server/src/activity.rs:528",
+     "at": "server/src/activity.rs:544",
      "has": "let Some"
     }
    ],
@@ -10444,7 +10444,7 @@
    "text": "names and items filter by tool/activity names and layout item ids.",
    "impl": [
     {
-     "at": "server/src/activity.rs:540",
+     "at": "server/src/activity.rs:556",
      "has": "for (column, list) in [(\"a.name\","
     }
    ],
@@ -10465,7 +10465,7 @@
      "has": "pub const ACTORS"
     },
     {
-     "at": "server/src/activity.rs:528",
+     "at": "server/src/activity.rs:544",
      "has": "let Some"
     }
    ],
@@ -10486,7 +10486,7 @@
      "has": "pub const SOURCES"
     },
     {
-     "at": "server/src/activity.rs:528",
+     "at": "server/src/activity.rs:544",
      "has": "let Some"
     }
    ],
@@ -10507,7 +10507,7 @@
      "has": "pub const STATUSES"
     },
     {
-     "at": "server/src/activity.rs:528",
+     "at": "server/src/activity.rs:544",
      "has": "let Some"
     }
    ],
@@ -10524,7 +10524,7 @@
    "text": "forced filter true/false.",
    "impl": [
     {
-     "at": "server/src/activity.rs:528",
+     "at": "server/src/activity.rs:544",
      "has": "let Some"
     }
    ],
@@ -10545,7 +10545,7 @@
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:585",
+     "at": "server/src/activity.rs:601",
      "has": "let order"
     },
     {
@@ -10567,11 +10567,11 @@
    "text": "Without kind and source engine pastimes are hidden and counted in hidden_idle.",
    "impl": [
     {
-     "at": "server/src/activity.rs:518",
+     "at": "server/src/activity.rs:534",
      "has": "pub const IDLE_ROW"
     },
     {
-     "at": "server/src/activity.rs:571",
+     "at": "server/src/activity.rs:587",
      "has": "let hides"
     }
    ],
@@ -10589,7 +10589,7 @@
    "text": "kind: leisure or source: self brings engine pastimes back.",
    "impl": [
     {
-     "at": "server/src/activity.rs:571",
+     "at": "server/src/activity.rs:587",
      "has": "let hides"
     }
    ],
@@ -10606,7 +10606,7 @@
    "text": "Forced activities always show.",
    "impl": [
     {
-     "at": "server/src/activity.rs:518",
+     "at": "server/src/activity.rs:534",
      "has": "pub const IDLE_ROW"
     }
    ],
@@ -16821,7 +16821,7 @@
    "text": "After 24 h of engine idling, the default activity call still shows tools and need activities with the right hidden count.",
    "impl": [
     {
-     "at": "server/src/activity.rs:572",
+     "at": "server/src/activity.rs:588",
      "has": "let hidden_idle"
     }
    ],
@@ -18048,7 +18048,7 @@
    "text": "Engine pastimes are hidden from the default activity list.",
    "impl": [
     {
-     "at": "server/src/activity.rs:572",
+     "at": "server/src/activity.rs:588",
      "has": "let hidden_idle"
     }
    ],

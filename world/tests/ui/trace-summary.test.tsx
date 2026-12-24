@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { describeStep, traceHeader } from "../../src/ui/chat/tool-describe";
 import { humanTool } from "../../src/presence/human";
+import { toolGroup } from "../../src/presence/phrases";
 import { msg, rig, settle, snapshot } from "./rig";
 
 const record = (over: Record<string, unknown>) => ({ id: 1, kind: "tool", name: "web_search", item: null, actor: "agent", source: "chat", status: "done", forced: false, job_id: "j9", started_at: 1_000, ended_at: 4_000, input: "{}", result: null, shortened: false, ...over });
@@ -71,6 +72,7 @@ describe("World's own tools", () => {
     expect(head).not.toMatch(/servis|engram adımı|Engram world/i);
     expect(humanTool("engram_world__chat_history", "tr")).toBe("Sohbet geçmişi");
     expect(humanTool("engram_world__live", "tr")).toBe("Evrende yaşama");
+    expect(["engram_world__chat_history", "engram_world__live", "engram_world__activity", "evren__wake_settings"].map(toolGroup)).toEqual(["history", "world", "world", "plans"]);
   });
 
   it("get their own titles in English too", async () => {
