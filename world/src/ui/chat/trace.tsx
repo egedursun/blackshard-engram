@@ -131,7 +131,7 @@ export function Section({ label, text, empty, result }: { label: string; text: s
   const summary = result ? summaryOf(value, t.trace.version) : null;
   return (
     <div className="space-y-1.5">
-      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      {label && <p className="text-[11px] font-medium text-muted-foreground">{label}</p>}
       {value === null || value === "" ? (
         <p className="text-[12px] text-muted-foreground italic">{empty}</p>
       ) : summary ? (

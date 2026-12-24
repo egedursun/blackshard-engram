@@ -26,11 +26,22 @@ export function Tip({ content, children, className, align = "end" }: { content: 
     setPlace({ top: above ? r.top - GAP : r.bottom + GAP, left, above });
   }, [align]);
   const hide = useCallback(() => setPlace(null), []);
+  const pressing = useRef(false);
 
   if (content === null || content === undefined || content === "") return <>{children}</>;
 
   return (
-    <span ref={anchor} className={cn("relative inline-flex", className)} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide} onPointerDown={hide}>
+    <span ref={anchor} className={cn("relative inline-flex", className)} onMouseEnter={show}
+      onMouseLeave={() => {
+        pressing.current = false;
+        hide();
+      }}
+      onFocus={() => !pressing.current && show()}
+      onBlur={hide}
+      onPointerDown={() => {
+        pressing.current = true;
+        hide();
+      }}>
       {children}
       {place &&
         createPortal(
