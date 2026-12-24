@@ -634,8 +634,9 @@ impl App {
         }
     }
 
-    fn notice(&self, world: i64, message_id: i64, code: Code, detail: Option<String>, at: i64) {
-        if let Some(mut view) = store::message(&self.db(), message_id).ok().flatten() {
+    pub(crate) fn notice(&self, world: i64, message_id: i64, code: Code, detail: Option<String>, at: i64) {
+        let found = store::message(&self.db(), message_id).ok().flatten();
+        if let Some(mut view) = found {
             view.error = Some(MessageError {
                 error: text(code),
                 detail,
