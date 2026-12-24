@@ -66,7 +66,7 @@ test.afterAll(async () => {
 test("logs in with a BlackShard key and opens the world", async () => {
   page = await openScreen();
   await expect(page.locator("form[data-login]")).toBeVisible({ timeout: 180_000 });
-  await expect(page.locator("#login-connection option")).toHaveText(["E2E"]);
+  await expect(page.locator("[data-login-connection], #login-connection option")).toHaveText(["E2E"]);
   await page.locator("#login-key").fill(world.key);
   await page.locator("form[data-login] button[type=submit]").click();
   await expect(page.locator("[data-composer] textarea")).toBeVisible();

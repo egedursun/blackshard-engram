@@ -31,8 +31,8 @@ fn chrome() -> Option<PathBuf> {
 fn mime(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
         "html" => "text/html; charset=utf-8",
-        "js" => "text/javascript",
-        "css" => "text/css",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
         "json" => "application/json",
         "svg" => "image/svg+xml",
         "png" => "image/png",
@@ -102,7 +102,7 @@ impl Cdp {
                 return v;
             }
             if Instant::now() >= deadline {
-                let seen = self.eval("JSON.stringify({ live: window.__world && window.__world.live, frames: window.__world && window.__world.frames, text: document.body.innerText.slice(0, 300) })").await;
+                let seen = self.eval("JSON.stringify({ live: window.__world && window.__world.live, frames: window.__world && window.__world.frames, text: (document.querySelector('#panel') || document.body).innerText.slice(0, 300), res: performance.getEntriesByType('resource').filter((r) => !r.name.includes('/assets/index')).slice(0, 12).map((r) => r.name.split('/').pop() + ':' + r.responseStatus) })").await;
                 panic!("the screen never showed {what}: {seen}");
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -219,14 +219,12 @@ async fn the_built_screen_follows_the_server_a_chat_with_two_tools_and_a_robot()
         "only the agent and docked robots before sign in: {names:?}"
     );
     assert_eq!(before["agent"]["move"], json!("cryo_in"), "with no world the agent sleeps in the cryo capsule");
-    let status = b
-        .cdp
+    b.cdp.until("the sign in form", "!!document.querySelector('form[data-login] #login-key')").await;
+    b.cdp
         .eval(&format!(
-            "fetch('/api/login', {{ method: 'POST', headers: {{ 'content-type': 'application/json' }}, body: JSON.stringify({{ connection_id: {c}, api_key: '{key}' }}) }}).then(r => r.status)"
+            "(() => {{ const i = document.querySelector('#login-key'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '{key}'); i.dispatchEvent(new Event('input', {{ bubbles: true }})); document.querySelector('form[data-login] button[type=submit]').click(); return true; }})()"
         ))
         .await;
-    assert_eq!(status, json!(200));
-    b.cdp.call("Page.reload", json!({})).await;
     b.cdp
         .until(
             "the snapshot",
