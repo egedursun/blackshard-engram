@@ -52,7 +52,7 @@ describe("the world view model for the status card", () => {
     const count = v.seen.length;
     v.push({ type: "chat_delta", conversation_id: 1, message_id: 1, text: "a" } as ServerEvent);
     expect(v.seen.length).toBe(count);
-    v.push({ type: "actor_move", actor: "agent", path: [{ x: 1, y: 1 }, { x: 5, y: 1 }], start: T, duration_ms: 2000, teleport: false });
+    v.push({ type: "actor_move", actor: "agent", path: [{ x: 1, y: 1 }, { x: 5, y: 1 }], start: T, duration_ms: 2000, hold_ms: 0, teleport: false });
     expect(v.m.get().agent.state).toBe("walking");
     v.push({ type: "animation_start", actor: "agent", animation: "web_search", item: "hacker_station_2", start: T + 2000, first_cycle_ms: 3000 });
     v.tick(T + 2001);

@@ -20,7 +20,7 @@ const target = spot("hacker_station_1").stand;
 
 function walk(T: number, from: { x: number; y: number }, hold: number): ServerEvent {
   const path = walkRoute(from, target);
-  return { type: "actor_move", actor: FEED.agent, path, start: T, duration_ms: hold + Math.round((pathOf(path).length / WALK) * 1000), teleport: false };
+  return { type: "actor_move", actor: FEED.agent, path, start: T, duration_ms: hold + Math.round((pathOf(path).length / WALK) * 1000), hold_ms: 0, teleport: false };
 }
 
 const stop = (animation: string, at: number, cut: boolean): ServerEvent => ({ type: "animation_stop", actor: FEED.agent, animation, at, cut });

@@ -100,7 +100,7 @@ describe("the server stream drives the world", () => {
     r.feed([snapshot([agent()])], S0);
     r.feed(
       [
-        { type: "actor_move", actor: FEED.agent, path: [A, B], start: S0 + 1000, duration_ms: 4000, teleport: false },
+        { type: "actor_move", actor: FEED.agent, path: [A, B], start: S0 + 1000, duration_ms: 4000, hold_ms: 0, teleport: false },
         { type: "animation_start", actor: FEED.agent, animation: "web_search", item: hacker.id, start: S0 + 5000, first_cycle_ms: 3000 },
       ],
       S0 + 1000,
@@ -118,7 +118,7 @@ describe("the server stream drives the world", () => {
 
   it("a snapshot mid-walk puts the agent at the right place on the whole path, not on a path from where it was sent", () => {
     const r = rig();
-    const walking = { actor: FEED.agent, path: [A, B], start: S0, duration_ms: 4000, teleport: false };
+    const walking = { actor: FEED.agent, path: [A, B], start: S0, duration_ms: 4000, hold_ms: 0, teleport: false };
     r.feed([snapshot([agent({ at: along([A, B], 0.5), walking })])], S0 + 2000);
     expect(near(pos(r, S0 + 2000), along([A, B], 0.5), 0.05)).toBe(true);
     expect(near(pos(r, S0 + 4500), B, 0.05)).toBe(true);
@@ -146,7 +146,7 @@ describe("the server stream drives the world", () => {
   it("a clock ten minutes ahead still shows the agent where the server has it", () => {
     const plain = rig();
     const skewed = rig(SKEW);
-    const events: ServerEvent[] = [{ type: "actor_move", actor: FEED.agent, path: [A, B], start: S0 + 1000, duration_ms: 4000, teleport: false }];
+    const events: ServerEvent[] = [{ type: "actor_move", actor: FEED.agent, path: [A, B], start: S0 + 1000, duration_ms: 4000, hold_ms: 0, teleport: false }];
     for (const r of [plain, skewed]) {
       r.feed([snapshot([agent()])], S0);
       r.feed(events, S0 + 1000);
@@ -175,7 +175,7 @@ describe("the server stream drives the world", () => {
     const s = spot(bay);
     r.feed(
       [
-        { type: "actor_move", actor: "robot:j1", path: [s.pose, s.lookAt], start: S0 + 100, duration_ms: 3000, teleport: false },
+        { type: "actor_move", actor: "robot:j1", path: [s.pose, s.lookAt], start: S0 + 100, duration_ms: 3000, hold_ms: 0, teleport: false },
         { type: "robot_state", dock: bay, index: 0, light: "on_duty", occupied: false, robots: ["robot:j1"], moves: [{ kind: "exit", actor: "robot:j1", start: S0 + 100, duration_ms: 3000, title: "Fener araştırması" }] },
       ],
       S0 + 100,
@@ -200,7 +200,7 @@ describe("the server stream drives the world", () => {
     r.feed([snapshot([agent({ at: B })])], S0);
     r.feed(
       [
-        { type: "actor_move", actor: FEED.agent, path: [B, pod.stand], start: S0 + 100, duration_ms: 8000, teleport: false },
+        { type: "actor_move", actor: FEED.agent, path: [B, pod.stand], start: S0 + 100, duration_ms: 8000, hold_ms: 0, teleport: false },
         { type: "animation_start", actor: FEED.agent, animation: LIVE.cryo, item: null, start: S0 + 8100, first_cycle_ms: 8400 },
       ],
       S0 + 100,
@@ -209,7 +209,7 @@ describe("the server stream drives the world", () => {
     r.feed(
       [
         { type: "animation_stop", actor: FEED.agent, animation: LIVE.cryo, at: S0 + 4000, cut: false },
-        { type: "actor_teleport", actor: FEED.agent, from: { x: mid.x, y: mid.y }, at: { x: mid.x, y: mid.y }, start: S0 + 4000, duration_ms: 0 },
+        { type: "actor_teleport", actor: FEED.agent, from: { x: mid.x, y: mid.y }, at: { x: mid.x, y: mid.y }, start: S0 + 4000, duration_ms: 0, hold_ms: 0 },
         { type: "animation_start", actor: FEED.agent, animation: "think", item: null, start: S0 + 4000, first_cycle_ms: 0 },
       ],
       S0 + 4000,

@@ -191,6 +191,7 @@ pub struct ActorMove {
     pub path: Vec<Point>,
     pub start: i64,
     pub duration_ms: i64,
+    pub hold_ms: i64,
     pub teleport: bool,
 }
 
@@ -201,6 +202,7 @@ pub struct ActorTeleport {
     pub at: Point,
     pub start: i64,
     pub duration_ms: i64,
+    pub hold_ms: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

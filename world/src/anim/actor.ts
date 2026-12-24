@@ -23,7 +23,7 @@ export const MIN_WALK = 0.2;
 
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
-  | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean }
+  | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
   | { type: "animation_start"; start: number; animation: string; item: string | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
@@ -48,6 +48,8 @@ export function buildCtx(m: MoveDef, item: string | null, origin: Origin, last: 
 }
 
 export const POSTURE_GAP = 0.15;
+export const COALESCE = 0.15;
+export const KEPT = ["denied", "error"];
 
 const postures = new Map<string, number>();
 
@@ -118,11 +120,11 @@ export class Actor {
         unstarted(e.start);
         const prev = segs[segs.length - 1].seg;
         const t1 = e.start + Math.max(e.duration, 1e-3);
-        let t0 = e.start;
+        let t0 = (e.hold ?? 0) > 0 ? Math.max(e.start, Math.min(e.start + (e.hold ?? 0), t1 - MIN_WALK)) : e.start;
         if (prev.kind === "play") {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true } };
           const cur = segs[segs.length - 1].seg as Extract<Segment, { kind: "play" }>;
-          t0 = Math.min(Math.max(e.start, playEnd(cur.play) ?? e.start), t1 - MIN_WALK);
+          t0 = Math.min(Math.max(t0, playEnd(cur.play) ?? t0), t1 - MIN_WALK);
         }
         let from = this.memo.get(i);
         if (!from) {
@@ -133,6 +135,8 @@ export class Actor {
         segs.push({ seg: { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: [{ x: from.x, y: from.y }, ...pts.slice(1)], teleport: !!e.teleport }, from });
       } else if (e.type === "animation_start") {
         unstarted(e.start);
+        const brief = segs[segs.length - 1].seg;
+        if (segs.length > 1 && brief.kind === "play" && brief.play.move.group === "general" && !KEPT.includes(brief.play.move.id) && e.start - brief.t0 < COALESCE && (brief.play.stop === null || brief.play.stop - brief.t0 < COALESCE)) segs.pop();
         const prev = segs[segs.length - 1].seg;
         const m = move(e.animation);
         const same = prev.kind === "play" && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);

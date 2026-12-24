@@ -251,11 +251,11 @@ export class Feed {
   }
 
   private shifted(q: Timed, lag: number): ActorEvent {
-    if (q.type === "actor_move") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: q.e.path, teleport: q.e.teleport };
+    if (q.type === "actor_move") return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: q.e.path, teleport: q.e.teleport, hold: (q.e.hold_ms ?? 0) / 1000 };
     if (q.type === "actor_teleport") {
       const halt = q.e.duration_ms === 0 && Math.hypot(q.e.at.x - q.e.from.x, q.e.at.y - q.e.from.y) < FEED.pathMatch;
       if (halt) return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: 0, path: [q.e.at] };
-      return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true };
+      return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true, hold: (q.e.hold_ms ?? 0) / 1000 };
     }
     if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item };
     return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation, cut: !!q.e.cut };

@@ -185,7 +185,7 @@ describe("the live screen plays what the server sends", () => {
       const moves: DockMove[] = [];
       if (fetched) moves.push({ kind: "fetch", actor: `robot:${n}`, start: at, duration_ms: LIFT, title: null });
       moves.push({ kind: "exit", actor: `robot:${n}`, start: at + (fetched ? LIFT : 0), duration_ms: 3000, title: null });
-      events.push({ type: "actor_move", actor: `robot:${n}`, path: [s.pose, s.lookAt], start: at + (fetched ? LIFT : 0), duration_ms: 3000, teleport: false });
+      events.push({ type: "actor_move", actor: `robot:${n}`, path: [s.pose, s.lookAt], start: at + (fetched ? LIFT : 0), duration_ms: 3000, hold_ms: 0, teleport: false });
       events.push({ type: "robot_state", dock: BAYS[i], index: i, light: "on_duty", occupied: false, robots: [`robot:${n}`], moves });
     }
     r.feed(events, S0 + 100);
@@ -211,7 +211,7 @@ describe("the live screen plays what the server sends", () => {
     const T = S0 + 1000;
     const here = r.frame(T).get(FEED.agent)!;
     r.feed([stop("read", T, true), start("think", null, T)], T);
-    r.feed([{ type: "actor_move", actor: FEED.agent, path: [{ x: here.x, y: here.y }, hacker.stand], start: T + 1000, duration_ms: 9000, teleport: false }], T + 1000);
+    r.feed([{ type: "actor_move", actor: FEED.agent, path: [{ x: here.x, y: here.y }, hacker.stand], start: T + 1000, duration_ms: 9000, hold_ms: 0, teleport: false }], T + 1000);
     const f = r.frame(T + 1000).get(FEED.agent)!;
     expect(f.held.every((h) => h.opacity < 0.05)).toBe(true);
     expect(r.frame(T + 1000 + 900).get(FEED.agent)!.phase).toBe("walking");
@@ -220,7 +220,7 @@ describe("the live screen plays what the server sends", () => {
   it("under ?probe the scene reports actors, item lit, lock and queue, docks with their robots and the closed world", () => {
     const r = rig();
     const items: ItemState[] = [{ kind: "orb_cabinet", copies: [{ item_id: "orb_cabinet_1", owner: FEED.agent, lit: true, lock: true, active: true }], queue: ["robot:q"] }];
-    r.feed([snapshot([agentAt(hacker.stand, { walking: { actor: FEED.agent, path: [hacker.stand, spot("orb_cabinet_1").stand], start: S0, duration_ms: 8000, teleport: false } })], { items })], S0);
+    r.feed([snapshot([agentAt(hacker.stand, { walking: { actor: FEED.agent, path: [hacker.stand, spot("orb_cabinet_1").stand], start: S0, duration_ms: 8000, hold_ms: 0, teleport: false } })], { items })], S0);
     let scene = sceneOf(r.live, r.frame(S0 + 3000), r.live.time());
     expect(scene.actors.agent.animation).toBe("walk");
     expect(Object.keys(scene.actors)).toEqual([FEED.agent]);

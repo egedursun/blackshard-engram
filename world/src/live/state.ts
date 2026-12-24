@@ -1,4 +1,5 @@
-import type { ActorFrame } from "../anim/actor";
+import { COALESCE, KEPT, type ActorFrame } from "../anim/actor";
+import { hasMove, move } from "../anim/kits";
 import { BAYS } from "../anim/bays";
 import { Feed, FEED } from "../anim/feed";
 import { copiesOf } from "../anim/spots";
@@ -8,7 +9,7 @@ import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
 
-export const LIVE = { late: 120, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10 };
+export const LIVE = { late: 120, squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT };
 
 export function restingDocks(): RobotState[] {
   return BAYS.map((dock, index) => ({ dock, index, light: "docked", occupied: true, robots: [], moves: [] }));
@@ -38,6 +39,7 @@ export class LiveState {
   readonly copies = new Map<string, { kind: string; lit: boolean; lock: boolean }>();
   readonly docks = new Map<string, { robots: string[]; light: string }>();
   private lost: number | null = null;
+  private dialing = false;
   private live = false;
 
   constructor(
@@ -61,7 +63,17 @@ export class LiveState {
   }
 
   apply(batch: readonly ServerEnvelope[]): void {
-    for (const env of batch) this.event(env.event);
+    const blips = new Set<ServerEvent>();
+    batch.forEach((env, i) => {
+      const e = env.event;
+      if (e.type !== "animation_start" || !hasMove(e.animation) || move(e.animation).group !== "general" || LIVE.kept.includes(e.animation)) return;
+      const next = batch.slice(i + 1).find((x) => x.event.type === "animation_start" && x.event.actor === e.actor);
+      if (next && next.event.type === "animation_start" && next.event.start - e.start < COALESCE * 1000) {
+        blips.add(e);
+        for (const x of batch.slice(i + 1)) if (x.event.type === "animation_stop" && x.event.actor === e.actor && x.event.animation === e.animation) blips.add(x.event);
+      }
+    });
+    for (const env of batch) if (!blips.has(env.event)) this.event(env.event);
   }
 
   event(e: ServerEvent): void {
@@ -81,7 +93,13 @@ export class LiveState {
         if (this.live) this.feed.event(e.at < now - LIVE.late ? { ...e, at: now } : e);
         break;
       }
-      case "actor_move":
+      case "actor_move": {
+        const now = this.clock.now();
+        const end = e.start + e.duration_ms;
+        const late = e.start < now - LIVE.late && end > now;
+        if (this.live) this.feed.event(late ? { ...e, start: now, duration_ms: Math.max(end - now, e.duration_ms * LIVE.squeeze), hold_ms: Math.max(0, e.start + (e.hold_ms ?? 0) - now) } : e);
+        break;
+      }
       case "actor_teleport":
       case "animation_start":
       case "capsule":
@@ -97,6 +115,7 @@ export class LiveState {
   }
 
   connection(s: BusState): void {
+    this.dialing = s === "connecting" || s === "open";
     if (s === "open") this.lost = null;
     else if (s === "idle") this.rest();
     else if (this.lost === null) this.lost = this.clock.local();
@@ -126,7 +145,7 @@ export class LiveState {
     const t = this.time();
     const keep = this.feed.flights.filter((f) => t < f.start + f.duration + LIVE.flightKeep);
     if (keep.length !== this.feed.flights.length) this.feed.flights.splice(0, this.feed.flights.length, ...keep);
-    world.sync(this.feed.visible(t));
+    world.sync(this.feed.visible(t).filter((c) => this.live || !this.dialing || c.name !== FEED.agent));
     world.flights.splice(0, world.flights.length, ...this.feed.flights);
     return world.update(t, this.cues());
   }
@@ -155,7 +174,7 @@ export class LiveState {
     for (const i of s.items) this.item(i);
     for (const d of s.docks) this.docks.set(d.dock, { robots: [...d.robots], light: d.light });
     const agent = s.actors.find((a) => a.actor === FEED.agent);
-    const asleep = !s.world.open && (!agent || (!agent.animation && !agent.walking));
+    const asleep = !agent || (!s.world.open && !agent.animation && !agent.walking);
     const actors = asleep ? [...s.actors.filter((a) => a.actor !== FEED.agent), cryoAgent(this.clock.now() - LIVE.asleep)] : s.actors;
     f.snapshot({ docks: s.docks, actors });
     this.world = s.world;

@@ -46,6 +46,7 @@ struct Copy {
     id: &'static str,
     kind: &'static str,
     stand: Point,
+    look: Point,
     rank: usize,
     owner: Option<String>,
     lock: bool,
@@ -118,6 +119,7 @@ struct Actor {
     title: Option<String>,
     stopped_until: i64,
     talk_due: Option<String>,
+    facing: Option<f64>,
 }
 
 pub struct Stage {
@@ -159,7 +161,25 @@ pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
 pub fn view_in(stages: &HashMap<i64, Stage>, world: i64) -> View {
     match stages.get(&world) {
         Some(st) => st.view(now_ms()),
-        None => (Vec::new(), Vec::new(), Vec::new(), robots_at_rest()),
+        None => (vec![asleep_agent(now_ms())], Vec::new(), Vec::new(), robots_at_rest()),
+    }
+}
+
+pub fn asleep_agent(now: i64) -> ActorView {
+    ActorView {
+        actor: AGENT.to_string(),
+        robot: false,
+        job_id: None,
+        at: home_of(AGENT_HOME, 0),
+        walking: None,
+        animation: Some(AnimationStart {
+            actor: AGENT.to_string(),
+            animation: crate::life::CRYO_IN.to_string(),
+            item: house().copies_of(AGENT_HOME).next().map(|i| i.id.clone()),
+            start: now - 3_600_000,
+            first_cycle_ms: 0,
+        }),
+        title: None,
     }
 }
 
@@ -192,6 +212,23 @@ pub fn robots_at_rest() -> Vec<crate::protocol::RobotState> {
     Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES)).dock_views(0)
 }
 
+pub(crate) fn heading_of(a: Point, b: Point) -> Option<f64> {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    (dx.hypot(dy) > 1e-6).then(|| dx.atan2(dy))
+}
+
+fn last_heading(path: &[Point]) -> Option<f64> {
+    path.windows(2).rev().find_map(|w| heading_of(w[0], w[1]))
+}
+
+pub(crate) fn turns_around(facing: Option<f64>, path: &[Point], limit_deg: u64) -> bool {
+    let (Some(f), Some(first)) = (facing, path.windows(2).find_map(|w| heading_of(w[0], w[1]))) else {
+        return false;
+    };
+    let d = (first - f).sin().atan2((first - f).cos()).abs();
+    d > (limit_deg as f64).to_radians()
+}
+
 fn home_of(kind: &str, n: usize) -> Point {
     let all: Vec<_> = house().copies_of(kind).collect();
     all.get(n % all.len().max(1)).map(|i| point(i.stand)).unwrap_or(Point { x: 0.0, y: 0.0 })
@@ -221,6 +258,7 @@ impl Actor {
             title: None,
             stopped_until: 0,
             talk_due: None,
+            facing: None,
         }
     }
 
@@ -261,6 +299,7 @@ impl Stage {
                     id: item.id.as_str(),
                     kind,
                     stand: point(item.stand),
+                    look: point(item.look),
                     rank,
                     owner: None,
                     lock: false,
@@ -324,6 +363,7 @@ impl Stage {
                 path: w.path.clone(),
                 start: w.start,
                 duration_ms: w.duration,
+                hold_ms: w.hold,
                 teleport: w.jump,
             }),
             animation: a.playing.as_ref().map(|p| self.start_event(id, p)),
@@ -403,6 +443,10 @@ impl Stage {
         if let Some(c) = copy {
             self.copies[c].lit = tool;
             out.kinds.push(self.copies[c].kind);
+            let facing = heading_of(self.copies[c].stand, self.copies[c].look);
+            if let (Some(f), Some(a)) = (facing, self.actors.get_mut(aid)) {
+                a.facing = Some(f);
+            }
         }
         out.events.push(ServerEvent::AnimationStart(self.start_event(aid, &playing)));
     }
@@ -458,6 +502,9 @@ impl Stage {
     fn exit_hold(&self, a: &Actor, now: i64) -> i64 {
         match &a.playing {
             Some(p) if p.id == crate::life::CRYO_OUT && p.told => (p.first_end + self.scaled(anims::timing(&p.id).exit_ms) - now).max(0),
+            Some(p) if p.id == DENIED => {
+                (p.start + self.scaled(anims::SHRUG_MS) - now).max(0) + self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64))
+            }
             Some(p) if anims::general(&p.id) && p.id != IDLE && a.stopped_until > now => a.stopped_until - now,
             Some(p) if anims::general(&p.id) && p.id != IDLE => self.scaled(anims::cut_ms(&p.id, self.rules.exit_cut_ms as i64)),
             Some(p) if p.id != IDLE => 0,
@@ -500,6 +547,11 @@ impl Stage {
         }
         let Some(a) = self.actors.get(aid) else { return now };
         let hold = if moving == 0 { 0 } else { self.exit_hold(a, now) };
+        let moving = if moving > 0 && !teleport && turns_around(a.facing, &path, self.rules.turn_allow_deg) {
+            moving + self.scaled(self.rules.turn_allow_ms as i64)
+        } else {
+            moving
+        };
         if moving > 0 {
             self.tell_turn_end(aid, now, out);
         }
@@ -507,6 +559,9 @@ impl Stage {
         let Some(actor) = self.actors.get_mut(aid) else { return now };
         let Some(end) = path.last().copied() else { return now };
         actor.at = end;
+        if let Some(f) = last_heading(&path) {
+            actor.facing = Some(f);
+        }
         if duration == 0 {
             actor.walk = None;
             return now;
@@ -525,6 +580,7 @@ impl Stage {
                 at: end,
                 start: now,
                 duration_ms: duration,
+                hold_ms: hold,
             })
         } else {
             ServerEvent::ActorMove(ActorMove {
@@ -532,6 +588,7 @@ impl Stage {
                 path,
                 start: now,
                 duration_ms: duration,
+                hold_ms: hold,
                 teleport: false,
             })
         });
@@ -550,6 +607,7 @@ impl Stage {
             at,
             start: now,
             duration_ms: 0,
+            hold_ms: 0,
         }));
     }
 
@@ -942,6 +1000,10 @@ impl Stage {
             }
             return self.rest(aid, now, hold, out);
         }
+        let shrug = p.start + self.scaled(anims::SHRUG_MS);
+        if p.id == DENIED && now < shrug {
+            return Next::Sleep(if hold { p.first_end.max(shrug) } else { shrug }, wake);
+        }
         if (p.id == ERROR || p.id == DENIED) && (!hold || now >= p.first_end) {
             if voiced {
                 if let Some(a) = self.actors.get_mut(aid) {
@@ -1013,12 +1075,12 @@ impl Stage {
         if living {
             return;
         }
-        let turn = self
-            .actors
-            .get(aid)
-            .and_then(|a| a.playing.as_ref())
-            .filter(|p| p.tool && anim == Some(IDLE))
-            .map_or(now, |p| p.first_end.max(now));
+        let shrug = self.scaled(anims::SHRUG_MS);
+        let turn = match self.actors.get(aid).and_then(|a| a.playing.as_ref()) {
+            Some(p) if p.tool && anim == Some(IDLE) => p.first_end.max(now),
+            Some(p) if p.id == DENIED => (p.start + shrug).max(now),
+            _ => now,
+        };
         match anim {
             Some(IDLE) if voiced => {
                 self.play(aid, TALK, None, None, turn, out);
@@ -1416,7 +1478,9 @@ impl App {
                 .get(AGENT)
                 .is_some_and(|a| a.job.is_none() && a.last_job.as_deref() == Some(job) && a.playing.as_ref().is_some_and(|p| p.id == TALK));
             if done {
-                st.play(AGENT, IDLE, None, None, now_ms(), out);
+                let now = now_ms();
+                let at = st.actors.get(AGENT).and_then(|a| a.playing.as_ref()).map_or(now, |p| p.first_end.max(now));
+                st.play(AGENT, IDLE, None, None, at, out);
             }
         });
     }

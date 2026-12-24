@@ -70,6 +70,19 @@ impl Stage {
         }
     }
 
+    fn lever_at(&self, hold: bool) -> i64 {
+        if !hold {
+            return 0;
+        }
+        self.actors
+            .values()
+            .filter_map(|a| a.playing.as_ref())
+            .filter(|p| p.id == crate::robots::AGENT_RUN)
+            .filter_map(|p| anims::beat_ms(&p.id, "lever").map(|b| p.start + self.scaled(b)))
+            .max()
+            .unwrap_or(0)
+    }
+
     pub(crate) fn pick_dock(&self, now: i64) -> Option<(usize, bool)> {
         if let Some(d) = self.docks.iter().position(|d| d.occupied && d.ready_at <= now) {
             return Some((d, false));
@@ -135,7 +148,7 @@ impl Stage {
             return None;
         }
         let (d, fetched) = self.pick_dock(now)?;
-        let start = now.max(self.docks[d].free_at);
+        let start = now.max(self.docks[d].free_at).max(self.lever_at(hold));
         let lift = if fetched { self.lift_cost(hold) } else { 0 };
         let exit = self.exit_cost(d, fetched, hold);
         let leave = start + lift + exit;
@@ -170,6 +183,7 @@ impl Stage {
             path: vec![stand, middle],
             start: start + lift,
             duration_ms: exit,
+            hold_ms: (exit - self.stride_ms(&[stand, middle])).max(0),
             teleport: false,
         }));
         self.play(aid, THINK, None, None, leave, out);
@@ -332,6 +346,27 @@ mod tests {
             assert!(house().grid.route(d.out, st.docks[9].out).is_some(), "{} reaches the middle path", d.id);
         }
         assert!(st.docks.iter().all(|d| d.occupied), "every dock starts with a robot in it");
+    }
+
+    #[test]
+    fn a_walk_that_turns_around_gets_its_turn_allowance_for_agents_and_robots_alike() {
+        let mut st = stage(RULES);
+        let mut out = Out::default();
+        let p = |x: f64, y: f64| Point { x, y };
+        for aid in [crate::rules::AGENT, "robot:t"] {
+            if !st.actors.contains_key(aid) {
+                st.actors.insert(aid.to_string(), super::super::Actor::new(true, p(20.0, 16.6)));
+            }
+            st.actors.get_mut(aid).unwrap().at = p(20.0, 16.6);
+            st.actors.get_mut(aid).unwrap().facing = Some(0.0);
+            let stride = st.stride_ms(&[p(20.0, 16.6), p(20.0, 14.4)]);
+            let back = st.walk(aid, vec![p(20.0, 16.6), p(20.0, 14.4)], 0, &mut out);
+            assert_eq!(back, stride + RULES.turn_allow_ms as i64, "{aid}: a 180 degree turn reads calm");
+            st.actors.get_mut(aid).unwrap().walk = None;
+            let ahead = st.walk(aid, vec![p(20.0, 14.4), p(20.0, 12.2)], 0, &mut out);
+            assert_eq!(ahead, stride, "{aid}: walking on in the same direction adds nothing");
+            st.actors.get_mut(aid).unwrap().walk = None;
+        }
     }
 
     #[test]

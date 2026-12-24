@@ -495,7 +495,13 @@ async fn acceptance_35_a_screen_with_a_clock_ten_minutes_ahead_puts_the_characte
         .round() as i64
         * sc.w.app.rules.pace_permille as i64
         / 1000;
-    let hold = walk["event"]["duration_ms"].as_i64().unwrap() - stride;
+    let hold = walk["event"]["hold_ms"].as_i64().unwrap();
+    let turn = sc.w.app.rules.turn_allow_ms as i64 * sc.w.app.rules.pace_permille as i64 / 1000;
+    let walking = walk["event"]["duration_ms"].as_i64().unwrap() - hold;
+    assert!(
+        (walking - stride).abs() <= 1 || (walking - stride - turn).abs() <= 1,
+        "the walk says when walking starts: {walking} ms for a {stride} ms stride"
+    );
     let cut = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) * sc.w.app.rules.pace_permille as i64 / 1000;
     let longest = crate::anims::all().iter().map(|a| crate::anims::timing(&a.id).exit_ms).max().unwrap_or(0) * sc.w.app.rules.pace_permille as i64 / 1000;
     assert!(hold > 0 && hold <= cut.max(longest), "the walk waits for the exit before it: {hold} ms");
@@ -815,7 +821,8 @@ async fn walk_mode_speed_and_copy_count_come_from_the_persons_settings() {
             .await;
     let pace = sc.w.app.rules.pace_permille;
     let cut = crate::anims::cut_ms(crate::anims::THINK, sc.w.app.rules.exit_cut_ms as i64) as u64 * pace / 1000;
-    let hold = jump["event"]["duration_ms"].as_u64().unwrap() - sc.w.app.rules.teleport_ms * pace / 1000;
+    let hold = jump["event"]["hold_ms"].as_u64().unwrap();
+    assert_eq!(jump["event"]["duration_ms"].as_u64().unwrap(), sc.w.app.rules.teleport_ms * pace / 1000 + hold);
     let longest = crate::anims::all().iter().map(|a| crate::anims::timing(&a.id).exit_ms).max().unwrap_or(0) as u64 * pace / 1000;
     assert!(hold > 0 && hold <= cut.max(longest), "the teleport waits for the exit before it: {hold} ms");
     let state =
