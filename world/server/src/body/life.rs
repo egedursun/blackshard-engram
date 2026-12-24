@@ -102,6 +102,8 @@ pub struct Life {
     pub used: Vec<(&'static str, i64)>,
     pub visits: VecDeque<Visit>,
     pub left: Option<Point>,
+    pub wide: bool,
+    pub widened: u64,
     pub moved_at: i64,
     pub spot_at: i64,
     pub offset_ms: i64,
@@ -125,10 +127,12 @@ enum Plan {
 }
 
 const SETTLED_M: f64 = 0.35;
+const SPECK_M: f64 = 0.05;
 const SHIFTS_M: [f64; 4] = [0.0, 0.4, 0.8, 1.2];
 const TURN_MAX: f64 = 2.0 * std::f64::consts::FRAC_PI_3;
 const TRIES: usize = 4;
 const WINDOW_TRIES: usize = 10;
+const IDLE_WALK_M: f64 = 25.0;
 const FAR_POOL: usize = 8;
 const HOOK_M: f64 = 0.9;
 const WINDOW_IN_M: f64 = 0.9;
@@ -230,6 +234,11 @@ fn window_points() -> &'static [Point] {
         }
         all
     })
+}
+
+fn last_leg(path: &[Point]) -> Option<f64> {
+    let w = path.windows(2).rev().find(|w| distance(w[0], w[1]) >= SPECK_M)?;
+    super::heading_of(w[0], w[1])
 }
 
 pub(crate) fn settled_heading(path: &[Point]) -> Option<f64> {
@@ -394,9 +403,8 @@ impl Stage {
 
     fn approach(&self, here: Point, p: Point, q: Point, g: f64) -> Option<Vec<Point>> {
         let grid = &house().grid;
-        let into = |path: &[Point]| path.windows(2).rev().find_map(|w| super::heading_of(w[0], w[1]));
         let mut path = grid.route(here, p)?;
-        let a = into(&path);
+        let a = last_leg(&path);
         if a.is_none_or(|a| wrap(g - a).abs() <= TURN_MAX) {
             path.push(q);
             return Some(path);
@@ -409,7 +417,7 @@ impl Stage {
                 continue;
             }
             let Some(mut path) = grid.route(here, w) else { continue };
-            if into(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
+            if last_leg(&path).is_some_and(|b| wrap(m - b).abs() > TURN_MAX) {
                 continue;
             }
             path.extend([p, q]);
@@ -457,7 +465,7 @@ impl Stage {
         None
     }
 
-    fn wander_path(&mut self, here: Point, pleasant: bool, now: i64) -> Option<(Vec<Point>, &'static Item)> {
+    fn wander_path(&mut self, here: Point, pleasant: bool, reach: f64, now: i64) -> Option<(Vec<Point>, &'static Item)> {
         let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
         let open = |st: &Self, i: &&'static Item| {
             let p = point(i.stand);
@@ -485,7 +493,7 @@ impl Stage {
                 }
                 let item = pool.swap_remove(self.life.rng.below(pool.len()));
                 let Some((path, q)) = self.face_path(here, point(item.stand)) else { continue };
-                if distance(q, here) > least && self.may_visit(q, Some(item), now) {
+                if distance(q, here) > least && length(&path) <= reach && self.may_visit(q, Some(item), now) {
                     return Some((path, item));
                 }
             }
@@ -493,7 +501,7 @@ impl Stage {
         None
     }
 
-    fn window_spot(&mut self, here: Point, now: i64) -> Option<Vec<Point>> {
+    fn window_spot(&mut self, here: Point, reach: f64, now: i64) -> Option<Vec<Point>> {
         let (least, most) = (self.rules.wander_min_mm as f64 / 1000.0, self.rules.wander_near_mm as f64 / 1000.0);
         let mut spots: Vec<Point> = window_points()
             .iter()
@@ -506,7 +514,7 @@ impl Stage {
             }
             let to = spots.swap_remove(self.life.rng.below(spots.len()));
             if let Some((path, q)) = self.face_path(here, to) {
-                if near_window(q, &self.rules) && self.may_visit(q, None, now) {
+                if near_window(q, &self.rules) && length(&path) <= reach && self.may_visit(q, None, now) {
                     return Some(path);
                 }
             }
@@ -514,14 +522,14 @@ impl Stage {
         None
     }
 
-    fn seat_for(&self, kind: &str, here: Point, now: i64) -> Option<(&'static Item, Vec<Point>)> {
+    fn seat_for(&self, kind: &str, here: Point, reach: f64, now: i64) -> Option<(&'static Item, Vec<Point>)> {
         let copies: Vec<&'static Item> = life::copies(kind)
             .into_iter()
             .filter(|c| self.may_visit(point(c.stand), Some(c), now))
             .collect();
         let stands: Vec<Point> = copies.iter().map(|c| point(c.stand)).collect();
         let (k, path) = house().grid.nearest(here, &stands)?;
-        Some((copies[k], path))
+        (length(&path) <= reach).then_some((copies[k], path))
     }
 
     fn beat_walk(&mut self, path: Vec<Point>, now: i64, out: &mut Out) {
@@ -539,26 +547,39 @@ impl Stage {
         self.life.moved_at = at;
     }
 
+    fn fits(&self, id: &str, now: i64) -> bool {
+        now + self.scaled(anims::whole_ms(id)) <= self.life.spot_at + self.spot_max()
+    }
+
+    fn reach(&self, here: Point) -> f64 {
+        if !self.life.wide && self.faced(here) {
+            IDLE_WALK_M
+        } else {
+            f64::INFINITY
+        }
+    }
+
     fn plan_beat(&mut self, beat: &'static str, here: Point, tired: bool, now: i64) -> Option<Plan> {
+        let reach = self.reach(here);
         match beat {
             "stay" => return (!tired).then_some(Plan::Stay),
             "wander" => {
                 let pleasant = tired && self.faced(here);
-                let (path, item) = self.wander_path(here, pleasant, now)?;
+                let (path, item) = self.wander_path(here, pleasant, reach, now)?;
                 return Some(Plan::Walk(path, None, None, Some(item)));
             }
             _ => {}
         }
         if let Some(kind) = anims::seat_of(beat) {
-            let (seat, path) = self.seat_for(kind, here, now)?;
+            let (seat, path) = self.seat_for(kind, here, reach, now)?;
             let there = distance(here, point(seat.stand)) <= self.rules.at_copy_mm as f64 / 1000.0;
-            return (!tired || !there).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
+            return (!there || (!tired && self.fits(beat, now))).then_some(Plan::Walk(path, Some(beat), Some(seat), Some(seat)));
         }
         if beat == POCKETS && !near_window(here, &self.rules) {
-            let path = self.window_spot(here, now)?;
+            let path = self.window_spot(here, reach, now)?;
             return Some(Plan::Walk(path, Some(beat), None, None));
         }
-        (!tired && anims::get(beat).is_some()).then_some(Plan::Play(beat))
+        (!tired && anims::get(beat).is_some() && self.fits(beat, now)).then_some(Plan::Play(beat))
     }
 
     fn pick_beat(&mut self, now: i64, here: Point, tired: bool) -> Option<(&'static str, Plan)> {
@@ -639,21 +660,51 @@ impl Stage {
             None if tired => self.pick_beat(now, here, false),
             None => None,
         };
+        let moves = |p: &Plan| matches!(p, Plan::Walk(..)) || (faced && !(tired && matches!(p, Plan::Stay)));
         match picked {
-            Some((beat, plan)) if faced || matches!(plan, Plan::Walk(..)) => self.beat_start(beat, plan, now, out),
-            _ if !faced => {
-                let walk = match self.wander_path(here, false, now) {
-                    Some((path, item)) => Some((path, Some(item))),
-                    None => self.step_out(here).map(|path| (path, None)),
-                };
-                if let Some((path, item)) = walk {
-                    self.leave(here, path.last().copied().unwrap_or(here), item, now);
-                    self.beat_walk(path, now, out);
-                }
-            }
+            Some((beat, plan)) if moves(&plan) => self.beat_start(beat, plan, now, out),
+            _ if !faced || tired => self.walk_off(here, faced, now, out),
             _ => {}
         }
         out.kicks.push(AGENT.to_string());
+    }
+
+    fn walk_off(&mut self, here: Point, faced: bool, now: i64, out: &mut Out) {
+        let reach = self.reach(here);
+        let near = match self.wander_path(here, false, reach, now) {
+            Some((path, item)) => Some((path, Some(item))),
+            None => self.step_out(here).map(|path| (path, None)),
+        };
+        if let Some((path, item)) = near {
+            self.leave(here, path.last().copied().unwrap_or(here), item, now);
+            self.beat_walk(path, now, out);
+            return;
+        }
+        if faced {
+            self.life.wide = true;
+            let wide = self.pick_beat(now, here, true);
+            self.life.wide = false;
+            if let Some((beat, plan)) = wide {
+                self.life.widened += 1;
+                self.beat_start(beat, plan, now, out);
+                return;
+            }
+        }
+        if reach.is_finite() {
+            if let Some((path, item)) = self.wander_path(here, false, f64::INFINITY, now) {
+                self.life.widened += 1;
+                self.leave(here, path.last().copied().unwrap_or(here), Some(item), now);
+                self.beat_walk(path, now, out);
+            }
+        }
+    }
+
+    fn beat_walking(&self, now: i64) -> bool {
+        self.life.settle_at.is_some_and(|at| now < at)
+            && self
+                .actors
+                .get(AGENT)
+                .is_some_and(|a| a.walk.as_ref().is_some_and(|w| now < w.start + w.duration))
     }
 
     fn leave(&mut self, here: Point, to: Point, item: Option<&'static Item>, now: i64) {
@@ -1225,7 +1276,7 @@ impl Stage {
                 self.life.moved_at = now;
                 self.life.spot_at = now;
             }
-            Some(at) if now >= at => self.start_idle(now, hold, out),
+            Some(at) if now >= at && !self.beat_walking(now) => self.start_idle(now, hold, out),
             Some(_) => self.idle_beat(now, hold, out),
         }
     }
@@ -2323,12 +2374,26 @@ mod tests {
         assert_ne!(names(&a), names(&seed), "another seed gives other moves");
     }
 
+    fn turns(path: &[Point]) -> f64 {
+        let mut pts: Vec<Point> = Vec::new();
+        for p in path {
+            if pts.last().is_none_or(|q| distance(*q, *p) >= SPECK_M) {
+                pts.push(*p);
+            }
+        }
+        pts.windows(3)
+            .filter_map(|w| Some(wrap(super::super::heading_of(w[1], w[2])? - super::super::heading_of(w[0], w[1])?).abs()))
+            .fold(0.0, f64::max)
+    }
+
     struct Hour {
         beats: Vec<(i64, &'static str)>,
         visits: Vec<Visit>,
         moves: Vec<(i64, Vec<Point>)>,
         items: Vec<(i64, String)>,
         standing: i64,
+        spot: i64,
+        spot_at: Option<(i64, Point)>,
         wrong: i64,
         wrong_at: Option<(i64, Point, Option<f64>)>,
         headings: Vec<f64>,
@@ -2345,15 +2410,25 @@ mod tests {
             moves: Vec::new(),
             items: Vec::new(),
             standing: 0,
+            spot: 0,
+            spot_at: None,
             wrong: 0,
             wrong_at: None,
             headings: Vec::new(),
         };
-        let (mut still, mut bad, mut fresh) = (0, 0, false);
+        let (mut still, mut bad, mut fresh, mut walked) = (0, 0, false, 0);
+        let (mut rooted, mut last) = (0, None::<Point>);
         let mut t = 0;
         while t <= 3_600_000 {
             let mut out = Out::default();
+            let before = st.actors[AGENT].position(t);
+            let capped = st.life.running.is_none() && st.reach(before).is_finite();
+            let widened = st.life.widened;
             st.life_tick(&held(t, None), &mut out);
+            let pastime = out
+                .events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::ActivityState(a) if a.status == LifeStatus::Walking));
             if st.life.beats > h.beats.len() as u64 {
                 h.beats.push((t, st.life.last_beat.expect("a counted move has a name")));
             }
@@ -2361,6 +2436,17 @@ mod tests {
             for e in out.events {
                 match e {
                     ServerEvent::ActorMove(m) if m.actor == AGENT => {
+                        assert!(
+                            !capped || pastime || st.life.widened > widened || length(&m.path) < IDLE_WALK_M,
+                            "world {world}: facing the room at {t}, the agent still walked {:.1} m",
+                            length(&m.path)
+                        );
+                        assert!(
+                            m.start >= walked,
+                            "world {world}: a walk at {} cuts into the walk still running until {walked}",
+                            m.start
+                        );
+                        walked = m.start + m.duration_ms;
                         let need = st.stride_ms(&m.path) + st.scaled(st.rules.turn_allow_ms as i64);
                         assert!(
                             m.duration_ms - m.hold_ms <= need + 1,
@@ -2386,6 +2472,17 @@ mod tests {
                 st.life.running.is_none() && !walking && idle && st.life.settle_at.is_none() && t >= st.life.free_at && t >= a.stopped_until && t > 60_000;
             still = if stands { still + 1_000 } else { 0 };
             h.standing = h.standing.max(still);
+            let free = st.life.running.is_none();
+            rooted = if free && last.is_some_and(|p| distance(p, here) < 1e-6) {
+                rooted + 1_000
+            } else {
+                0
+            };
+            if rooted > h.spot {
+                h.spot = rooted;
+                h.spot_at = Some((t, here));
+            }
+            last = free.then_some(here);
             let facing = a.facing.filter(|f| faces_room(here, *f, &st.rules));
             bad = if stands && facing.is_none() { bad + 1_000 } else { 0 };
             if bad > h.wrong {
@@ -2439,19 +2536,14 @@ mod tests {
                 );
             }
             let least = st.rules.wander_min_mm as f64 / 1000.0;
-            let corner = h
-                .moves
-                .iter()
-                .flat_map(|(_, p)| {
-                    p.windows(3)
-                        .filter_map(|w| Some(wrap(super::super::heading_of(w[1], w[2])? - super::super::heading_of(w[0], w[1])?).abs()))
-                })
-                .fold(0.0, f64::max);
-            assert!(
-                corner <= 140f64.to_radians(),
-                "world {world}: a walk turns back on itself by {:.0} deg",
-                corner.to_degrees()
-            );
+            for (at, p) in &h.moves {
+                let corner = turns(p);
+                assert!(
+                    corner <= 140f64.to_radians(),
+                    "world {world}: the walk at {at} turns back on itself by {:.0} deg: {p:?}",
+                    corner.to_degrees()
+                );
+            }
             for w in h.moves.windows(2) {
                 let (from, to) = (w[0].1[0], *w[1].1.last().unwrap());
                 assert!(
@@ -2465,6 +2557,12 @@ mod tests {
                 h.standing <= st.rest_ms(st.rules.idle_static_max_ms) + 1_000,
                 "world {world}: the agent stood for {} ms",
                 h.standing
+            );
+            assert!(
+                h.spot <= st.spot_max() + 1_000,
+                "world {world}: the agent stayed rooted to one spot for {} ms, moves in place included: {:?}",
+                h.spot,
+                h.spot_at
             );
             assert!(
                 h.wrong <= st.rest_ms(st.rules.face_wait_ms) + 1_000,
@@ -2512,6 +2610,7 @@ mod tests {
             if id == POCKETS {
                 st.actors.get_mut(AGENT).unwrap().at = window_points()[0];
             }
+            st.life.spot_at = t;
             let here = st.actors[AGENT].position(t);
             let plan = st.plan_beat(id, here, false, t).unwrap_or_else(|| panic!("{id} has no plan"));
             st.beat_start(id, plan, t, &mut Out::default());
