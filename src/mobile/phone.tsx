@@ -135,7 +135,7 @@ function AccountAvatar({ account }: { account: Pick<Account, "name" | "photo" | 
   for (const c of account.profile) hue = (hue * 31 + c.charCodeAt(0)) % 360;
   if (account.photo) return <img src={account.photo} alt="" className="size-12 shrink-0 rounded-2xl object-cover ring-1 ring-white/15" />;
   return (
-    <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-[18px] font-semibold text-white ring-1 ring-white/15" style={{ background: `linear-gradient(140deg, oklch(0.6 0.15 ${hue}), oklch(0.4 0.12 ${(hue + 50) % 360}))` }}>
+    <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-[18px] font-semibold text-white ring-1 ring-white/15" style={{ background: `linear-gradient(140deg, oklch(0.5 0.15 ${hue}), oklch(0.4 0.12 ${(hue + 50) % 360}))` }}>
       {initialOf(account.name)}
     </span>
   );

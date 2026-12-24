@@ -57,7 +57,7 @@ function LiveRecording({ elapsedMs, wave, stopping, onStop, onCancel }: { elapse
     <div className="space-y-6">
       <div className="flex items-center gap-5">
         <RingProgress value={percent} size={76} stroke={5} className="shrink-0">
-          <span className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-destructive to-brand-pink text-white shadow-[0_0_24px_-4px_var(--destructive)]">
+          <span className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-destructive-deep to-brand-pink-deep text-white shadow-[0_0_24px_-4px_var(--destructive)]">
             <Mic className="size-5" />
           </span>
         </RingProgress>

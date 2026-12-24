@@ -10,6 +10,7 @@ mod jobs;
 mod liveness;
 mod login;
 mod made;
+mod media;
 mod parity;
 mod protocol;
 mod restart;

@@ -389,7 +389,7 @@ export function TriggersPanel({ triggers, failed = null, act, onOpenChat, onChan
           <AlertDialogFooter>
             <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive-deep text-white hover:bg-destructive-deep/90"
               onClick={() => {
                 if (deleting) void act(() => api.triggerDelete(deleting.id));
                 setDeleting(null);

@@ -3,10 +3,15 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PLATFORMS = [
-  { key: "darwin-aarch64", match: (name) => name.endsWith(".app.tar.gz") },
-  { key: "linux-x86_64", match: (name) => name.endsWith(".AppImage") },
-  { key: "windows-x86_64", match: (name) => name.endsWith("-setup.exe") },
+  { keys: ["darwin-aarch64-app", "darwin-aarch64"], match: (name) => name.endsWith(".app.tar.gz") },
+  { keys: ["linux-x86_64-appimage", "linux-x86_64"], match: (name) => name.endsWith(".AppImage") },
+  { keys: ["linux-x86_64-deb"], match: (name) => name.endsWith(".deb") },
+  { keys: ["linux-x86_64-rpm"], match: (name) => name.endsWith(".rpm") },
+  { keys: ["windows-x86_64-nsis", "windows-x86_64"], match: (name) => name.endsWith("-setup.exe") },
+  { keys: ["windows-x86_64-msi"], match: (name) => name.endsWith(".msi") },
 ];
+
+export const REQUIRED = ["darwin-aarch64-app", "darwin-aarch64", "linux-x86_64-appimage", "linux-x86_64", "windows-x86_64-nsis", "windows-x86_64"];
 
 export const LATEST_TAG = "world-latest";
 
@@ -33,8 +38,10 @@ export function platforms(files, { repo, tag, readSignature }) {
     if (!platform) continue;
     const signature = readSignature(file);
     if (!signature) continue;
-    if (found[platform.key]) throw new Error(`two update packages for ${platform.key}: ${found[platform.key].name} and ${name}`);
-    found[platform.key] = { name, signature: signature.trim(), url: assetUrl(repo, tag, name) };
+    for (const key of platform.keys) {
+      if (found[key]) throw new Error(`two update packages for ${key}: ${found[key].name} and ${name}`);
+      found[key] = { name, signature: signature.trim(), url: assetUrl(repo, tag, name) };
+    }
   }
   return found;
 }
@@ -46,6 +53,25 @@ export function manifest({ version, notes, date, found, require = [] }) {
   const out = {};
   for (const [key, { signature, url }] of Object.entries(found)) out[key] = { signature, url };
   return { version, notes: notes ?? "", pub_date: date.toISOString(), platforms: out };
+}
+
+export function changelogSection(text, version) {
+  const lines = String(text).replace(/\r/g, "").split("\n");
+  const head = new RegExp(`^##\\s*\\[?${version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]?(\\s|$)`);
+  const start = lines.findIndex((l) => head.test(l));
+  if (start < 0) return "";
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((l) => /^##\s/.test(l));
+  return (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
+}
+
+export const WINDOWS_NOTE =
+  "Windows installers are not code-signed yet, so Windows SmartScreen may warn the first time; choose More info, then Run anyway. / Windows paketleri henüz imzalı değil; SmartScreen ilk açılışta uyarabilir, Ek bilgi ve ardından Yine de çalıştır'ı seç.";
+
+export function releaseNotes(text, version) {
+  const section = changelogSection(text, version);
+  if (!section) throw new Error(`world/CHANGELOG.md has no section for ${version}`);
+  return `${section}\n\n${WINDOWS_NOTE}`;
 }
 
 export function tagFor(version) {
@@ -64,7 +90,8 @@ export function main(args = process.argv.slice(2)) {
   const out = argument(args, "out", "latest.json");
   const tag = argument(args, "tag", tagFor(version));
   const require = (argument(args, "require", "") || "").split(",").filter(Boolean);
-  const notes = argument(args, "notes", "");
+  const changelog = argument(args, "changelog");
+  const notes = changelog ? changelogSection(readFileSync(changelog, "utf8"), version) : argument(args, "notes", "");
   const files = walk(dir);
   const readSignature = (file) => {
     try {
@@ -79,4 +106,13 @@ export function main(args = process.argv.slice(2)) {
   return written;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+export function notesMain(args = process.argv.slice(3)) {
+  const version = argument(args, "version");
+  const changelog = argument(args, "changelog");
+  process.stdout.write(releaseNotes(readFileSync(changelog, "utf8"), version));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === "notes") notesMain();
+  else main();
+}

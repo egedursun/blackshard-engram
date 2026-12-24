@@ -1,6 +1,7 @@
-import { AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Clapperboard, Contact, Database, ExternalLink, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Ghost, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, AudioLines, BookHeart, BookOpenText, Brush, Clapperboard, Contact, Database, ExternalLink, Eye, FilePen, FilePlus2, FileSearch, FileText, FolderInput, Ghost, Globe, History, ImageIcon, Library, ListChecks, ListTree, MessageCircleQuestion, MessageSquareOff, MessagesSquare, MonitorSmartphone, Music, NotebookPen, PersonStanding, Plug, ScanFace, Search, Send, SquareTerminal, Trash2, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
 
-import { toolName } from "../../names";
+import { activityName, toolName, worldTool } from "../../names";
+import type { StepSummary } from "../../protocol";
 import type { Lang } from "../i18n";
 import { agentHits, fetched, host, imageHits, inputQueries, isSearchTool, parseJson, passages, photoHits, searchHits, webHits } from "./tool-results";
 import { formatCount, locale, TOOL_WORDS } from "./tool-words";
@@ -10,6 +11,8 @@ export interface TraceStepLike {
   status: string;
   input: string;
   result: string | null;
+  shortened?: boolean;
+  summary?: StepSummary | null;
 }
 
 export interface StepLook {
@@ -44,12 +47,16 @@ export function isWorkTool(name: string): boolean {
   return name === "computer" || WORK_PREFIXES.some((p) => name.startsWith(p));
 }
 
+export function isWorldTool(name: string): boolean {
+  return worldTool(name) !== null;
+}
+
 export function isServiceTool(name: string): boolean {
-  return name.includes("__");
+  return name.includes("__") && !isWorldTool(name);
 }
 
 export function isCollectiveTool(name: string): boolean {
-  return name.startsWith("engram_");
+  return name.startsWith("engram_") && !name.includes("__");
 }
 
 export function isPhotoTool(name: string): boolean {
@@ -92,6 +99,7 @@ export function toolTone(name: string): string {
   if (isArtifactTool(name)) return "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25";
   if (isWorkTool(name)) return "bg-brand-pink/10 text-brand-pink ring-brand-pink/25";
   if (isServiceTool(name)) return "bg-brand-pink/12 text-brand-pink ring-brand-pink/25";
+  if (isWorldTool(name)) return "bg-success/12 text-success ring-success/25";
   return "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25";
 }
 
@@ -138,10 +146,15 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
   const input = inputObject(step);
   const { name } = step;
   const done = (base: string, extra?: string | null) => (failed ? L.failed(base) : extra ? `${base} · ${extra}` : base);
+  const tally = (parsed: () => number): number | null => {
+    const known = step.summary?.count;
+    if (typeof known === "number") return known;
+    return step.shortened ? null : parsed();
+  };
   const look = (icon: LucideIcon, title: string): StepLook => ({ icon, title, tone: failed ? FAILED_TONE : toolTone(name) });
   switch (name) {
     case "web_search": {
-      const count = webHits(name, step.input, step.result).length;
+      const count = tally(() => webHits(name, step.input, step.result).length);
       return look(Globe, running ? L.searchingWeb : done(L.searchedWeb, count ? L.results(count) : null));
     }
     case "web_fetch": {
@@ -152,7 +165,7 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
     case "doc_outline":
       return look(ListTree, running ? L.outlining : done(L.outlined));
     case "doc_search": {
-      const count = passages(name, step.input, step.result).length;
+      const count = tally(() => passages(name, step.input, step.result).length);
       return look(FileSearch, running ? L.docSearching : done(L.docSearched, count ? L.sections(count) : null));
     }
     case "doc_read": {
@@ -160,16 +173,20 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
       return look(FileText, running ? L.docReading : done(L.docRead, from > 0 ? L.fromChar(formatCount(from, lang)) : null));
     }
     case "memory_search":
-    case "received_search":
-      return look(History, running ? L.agentSearching : done(L.agentSearched, L.results(agentHits(name, step.input, step.result).length)));
+    case "received_search": {
+      const count = tally(() => agentHits(name, step.input, step.result).length);
+      return look(History, running ? L.agentSearching : done(L.agentSearched, count === null ? null : L.results(count)));
+    }
     case "memory_list":
     case "received_list": {
-      const count = agentHits(name, step.input, step.result).length;
+      const count = tally(() => agentHits(name, step.input, step.result).length);
       return look(BookHeart, running ? L.agentListing : done(L.agentListed, count ? L.records(count) : null));
     }
     case "memory_read":
-    case "received_read":
-      return look(BookOpenText, running ? L.agentReading : failed ? L.failed(L.agentReading) : L.agentRead(agentHits(name, step.input, step.result).length));
+    case "received_read": {
+      const count = tally(() => agentHits(name, step.input, step.result).length);
+      return look(BookOpenText, running ? L.agentReading : failed ? L.failed(L.agentReading) : count === null ? L.agentRecalled : L.agentRead(count));
+    }
     case "memory_store":
     case "life_save":
     case "person_update":
@@ -198,7 +215,7 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
       return look(Library, running ? L.artifactListing : done(L.artifactListed));
     case "shell_run": {
       const command = firstLine(input.command);
-      const code = resultField(step, ["exit_code"]);
+      const code = step.summary?.exit_code ?? resultField(step, ["exit_code"]);
       const exit = typeof code === "number" && code !== 0 ? L.exitCode(code) : null;
       if (input.background === true) return look(SquareTerminal, running ? L.shellStarting : done([L.shellStarted, command].filter(Boolean).join(" · ")));
       return look(SquareTerminal, running ? `${L.shellRunning}${command ? ` · ${command}` : ""}` : done([L.shellRan, command].filter(Boolean).join(" · "), exit));
@@ -271,11 +288,15 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
     case "stay_silent":
       return look(MessageSquareOff, L.keptSilent);
     case "image_list":
-      return look(ImageIcon, running ? L.imageListing : done(L.imageListed, L.images(imageHits(name, step.input, step.result).length)));
-    case "image_search":
-      return look(ImageIcon, running ? L.imageSearching : done(L.imageSearched, L.images(imageHits(name, step.input, step.result).length)));
-    case "image_view":
-      return look(Eye, running ? L.imageViewing : failed ? L.failed(L.imageViewing) : L.imageViewed(imageHits(name, step.input, step.result).length));
+    case "image_search": {
+      const count = tally(() => imageHits(name, step.input, step.result).length);
+      const shown = count === null ? null : L.images(count);
+      return look(ImageIcon, name === "image_list" ? (running ? L.imageListing : done(L.imageListed, shown)) : running ? L.imageSearching : done(L.imageSearched, shown));
+    }
+    case "image_view": {
+      const count = tally(() => imageHits(name, step.input, step.result).length);
+      return look(Eye, running ? L.imageViewing : failed ? L.failed(L.imageViewing) : count === null ? L.imagesViewed : L.imageViewed(count));
+    }
     case "IndexMappingTool":
       return look(ListTree, running ? L.mapping : done(L.mapped));
     case "ListIndexTool":
@@ -285,11 +306,15 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
     case "ExplainTool":
       return look(Database, running ? L.explaining : done(L.explained));
     case "search_photos":
-      return look(ImageIcon, running ? L.photoSearching : done(L.photoSearched, L.photos(photoHits(name, step.input, step.result).length)));
-    case "list_photos":
-      return look(ImageIcon, running ? L.photoListing : done(L.photoListed, L.photos(photoHits(name, step.input, step.result).length)));
-    case "view_photos":
-      return look(Eye, running ? L.photoViewing : done(L.photoViewed(photoHits(name, step.input, step.result).length)));
+    case "list_photos": {
+      const count = tally(() => photoHits(name, step.input, step.result).length);
+      const shown = count === null ? null : L.photos(count);
+      return look(ImageIcon, name === "search_photos" ? (running ? L.photoSearching : done(L.photoSearched, shown)) : running ? L.photoListing : done(L.photoListed, shown));
+    }
+    case "view_photos": {
+      const count = tally(() => photoHits(name, step.input, step.result).length);
+      return look(Eye, running ? L.photoViewing : done(count === null ? L.photosViewed : L.photoViewed(count)));
+    }
     case "see_own_face":
       return look(ScanFace, running ? L.faceViewing : done(L.faceViewed));
     case "see_own_body": {
@@ -298,7 +323,7 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
     }
     case "find_people": {
       const query = text(input.query) ?? "";
-      const count = resultField(step, ["count"]);
+      const count = step.summary?.count ?? resultField(step, ["count"]);
       return look(Contact, running ? L.peopleFinding(query) : done(L.peopleFound(query), typeof count === "number" ? L.people(count) : null));
     }
     case "read_person": {
@@ -336,9 +361,27 @@ export function describeStep(step: TraceStepLike, lang: Lang): StepLook {
       const queries = inputQueries(name, step.input);
       const isRead = queries.length > 0 && queries.every((q) => /^(answer|memory|writing|experience|person|anecdote):/.test(q));
       if (isRead) return look(BookOpenText, running ? L.recordReading : done(L.recordRead));
-      return look(Search, running ? L.memorySearching(queries.length) : done(L.memorySearched(queries.length), L.results(searchHits(name, step.input, step.result).length)));
+      const count = tally(() => searchHits(name, step.input, step.result).length);
+      return look(Search, running ? L.memorySearching(queries.length) : done(L.memorySearched(queries.length), count === null ? null : L.results(count)));
     }
     default: {
+      const own = worldTool(name);
+      if (own === "live") {
+        const stop = input.stop === true;
+        const doing = (Array.isArray(input.activities) ? input.activities : [])
+          .map((a) => (a && typeof a === "object" ? text((a as Record<string, unknown>).type) : null))
+          .map((type) => (type ? (activityName(type)?.[lang] ?? null) : null))
+          .filter((n): n is string => Boolean(n))
+          .join(", ");
+        if (stop) return look(Activity, running ? L.livingStopping : done(L.livingStopped));
+        return look(Activity, running ? [L.livingStarting, doing].filter(Boolean).join(" · ") : done(L.livingStarted, doing || null));
+      }
+      if (own === "activity") return look(History, running ? L.worldActivityReading : done(L.worldActivityRead));
+      if (own === "chat_history") return look(MessagesSquare, running ? L.worldChatsReading : done(L.worldChatsRead));
+      if (own === "wake_settings") {
+        const changes = ["enabled", "every", "unit", "quiet_from", "quiet_to"].some((k) => k in input);
+        return look(AlarmClock, changes ? (running ? L.wakeChanging : done(L.wakeChanged)) : running ? L.wakeReading : done(L.wakeRead));
+      }
       if (isCollectiveTool(name)) {
         const section = name === "engram_card" ? text(input.section) : null;
         return look(Ghost, running ? (live[name] ?? toolLabel(name, lang)) : done(toolLabel(name, lang), section));
@@ -398,7 +441,8 @@ export function traceHeader(steps: readonly { name: string; status: string }[], 
   const workSteps = count(isWorkTool);
   const serviceSteps = count(isServiceTool);
   const collectiveSteps = count(isCollectiveTool);
-  const memorySteps = steps.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps - collectiveSteps;
+  const worldSteps = count(isWorldTool);
+  const memorySteps = steps.length - webSteps - docSteps - serviceSteps - agentSteps - artifactSteps - workSteps - collectiveSteps - worldSteps;
   const summary = [
     searches > 0 ? L.searches(searches) : null,
     looked > 0 ? L.photoSteps(looked) : null,
@@ -408,14 +452,15 @@ export function traceHeader(steps: readonly { name: string; status: string }[], 
     docSteps > 0 ? L.docSteps(docSteps) : null,
     webSteps > 0 ? L.webSteps(webSteps) : null,
     collectiveSteps > 0 ? L.collectiveSteps(collectiveSteps) : null,
+    worldSteps > 0 ? L.worldSteps(worldSteps) : null,
     serviceSteps > 0 ? L.serviceSteps(serviceSteps) : null,
   ]
     .filter(Boolean)
     .join(" · ");
   const only = (n: number) => n > 0 && n === steps.length;
-  const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : L.done;
+  const doneTitle = only(webSteps) ? L.doneWeb : only(docSteps) ? L.doneDoc : only(memorySteps) ? L.doneMemory : only(agentSteps) ? L.doneAgent : only(artifactSteps) ? L.doneArtifact : only(workSteps) ? L.doneWork : only(collectiveSteps) ? L.doneCollective : only(worldSteps) ? L.doneWorld : L.done;
   const service = running && isServiceTool(running.name) ? serviceParts(running.name, lang) : null;
-  const title = running ? (liveTitle[running.name] ?? (service ? L.usingService(service.server) : L.researching)) : live ? L.recalling : ran > 0 || !steps.length ? doneTitle : denied > 0 ? L.notRun : L.stoppedAll;
+  const title = running ? (liveTitle[worldTool(running.name) ?? running.name] ?? (service ? L.usingService(service.server) : L.researching)) : live ? L.recalling : ran > 0 || !steps.length ? doneTitle : denied > 0 ? L.notRun : L.stoppedAll;
   const detail = [L.steps(steps.length), summary, failed > 0 ? L.errors(failed) : "", denied > 0 ? L.denied(denied) : ""].filter(Boolean).join(" · ");
   return { title, detail };
 }

@@ -49,6 +49,10 @@ Example: `http://localhost:1420/?user=1&lang=en&page=chat`.
 
 The preview and its mock data exist only in development; production builds contain none of it.
 
+## Phone over a development tunnel
+
+Development builds also listen for the phone on a local WebSocket and, when `cloudflared` is installed, open a Cloudflare quick tunnel to it, so a phone can reach the computer from any network even when UDP is blocked. Its state is in the system temporary folder (`blackshard-devtunnel-<port>.json` and `.log`). The pairing code carries the tunnel's address only once the name resolves. Every 20 seconds the app checks each tunnel: when Cloudflare has dropped it ("Tunnel not found" in the log), its name no longer resolves or its `cloudflared` has exited, the app stops that `cloudflared`, starts a new tunnel and shows a new code; extra `cloudflared` processes for the same port and tunnels for ports no profile uses any more are stopped. Release builds have no tunnel.
+
 ## Conventions
 
 - **No comments in code.** Names, types and small functions carry the meaning. Documentation lives in `docs/`.

@@ -5,6 +5,7 @@ import { C, G, M, blooms, block, foliage, group, mat, planterPot, put, type V3 }
 import { localSize, obstacleYaw, toLocal } from "./place";
 import type { Extra, ModelSpec, Placement } from "./spec";
 import { TONES } from "../scene/theme";
+import { GLASS_PANEL, band } from "./command/parts";
 
 export const COUNTER_H = 0.9;
 export const COUNTER_TOP = 0.04;
@@ -210,8 +211,8 @@ function coffeeMachine(s: { w: number; d: number }): THREE.Group {
   block(g, 0.36, 0.4, 0.34, body, [0, y, -0.1], { name: "coffee.body" });
   block(g, 0.36, 0.05, 0.18, body, [0, y + 0.35, 0.12], { name: "coffee.hood" });
   block(g, 0.3, 0.012, 0.2, dark, [0, y, 0.12], { name: "coffee.tray" });
-  block(g, 0.28, 0.008, 0.18, M.steel(), [0, y + 0.012, 0.12], { name: "coffee.grate" });
-  block(g, 0.364, 0.006, 0.344, M.steel(), [0, y + 0.4, -0.1], { name: "coffee.warmer", sharp: true });
+  block(g, 0.28, 0.008, 0.18, M.trim(), [0, y + 0.012, 0.12], { name: "coffee.grate" });
+  block(g, 0.364, 0.006, 0.344, mat(C.dark, { rough: 0.6 }), [0, y + 0.4, -0.1], { name: "coffee.warmer", sharp: true });
   block(g, 0.23, 0.09, 0.004, dark, [0, y + 0.225, 0.07], { name: "coffee.bezel" });
   block(g, 0.2, 0.004, 0.002, P.glow(), [0, y + 0.347, 0.12], { name: "glow.cup", sharp: true });
   put(g, G.cyl(0.04, 0.036, 0.05, 20), chrome, [0, y + 0.31, 0.13], { name: "coffee.group" });
@@ -229,21 +230,21 @@ function coffeeMachine(s: { w: number; d: number }): THREE.Group {
   put(g, G.cyl(0.006, 0.006, 0.16, 8), chrome, [0.15, y + 0.2, 0.1], { rot: [0.25, 0, 0.15], name: "coffee.wand" });
   put(g, G.plane(0.2, 0.07), P.screen(), [0, y + 0.27, 0.0761], { name: "screen.coffee" });
   for (let k = 0; k < 3; k++) put(g, G.bev(0.024, 0.012, 0.006, 0.002), (k === 1 ? M.glow(SALON.bloom[1], 1.1) : P.glow()), [-0.05 + k * 0.05, y + 0.2, 0.077], { name: "coffee.button" });
-  block(g, 0.13, 0.11, 0.13, M.glass(), [0.07, y + 0.406, -0.15], { name: "coffee.hopper" });
+  block(g, 0.13, 0.11, 0.13, GLASS_PANEL(), [0.07, y + 0.406, -0.15], { name: "coffee.hopper" });
+  block(g, 0.134, 0.005, 0.134, M.glow(C.glow, 1.2), [0.07, y + 0.511, -0.15], { name: "glow.hopper", sharp: true });
   block(g, 0.11, 0.09, 0.11, M.dark(), [0.07, y + 0.408, -0.15], { name: "coffee.beans" });
   block(g, 0.136, 0.016, 0.136, body, [0.07, y + 0.516, -0.15], { name: "coffee.lid" });
   return g;
-}
-
-function nxHead(w: number): number {
-  return (-w / 2 + 0.05 + (w / 2 - 0.315)) / 2;
 }
 
 function foodSynth(s: { w: number; d: number }): THREE.Group {
   const g = new THREE.Group();
   baseCabinet(g, s.w, s.d);
   const shell = M.shell();
-  const inner = M.screen();
+  const H = TONES.holo;
+  const cavity = mat(H.backdrop, { rough: 0.9 });
+  const glass = mat(H.backdrop, { rough: 0.4 });
+  const edge = M.glow(H.slice, 1.2);
   const y = COUNTER_H;
   const w = s.w - 0.02;
   const back = -s.d / 2 + 0.02;
@@ -251,17 +252,21 @@ function foodSynth(s: { w: number; d: number }): THREE.Group {
   const depth = front - back;
   const zc = (front + back) / 2;
   const top = SYNTH_H;
+  const open = 1.5 - y - 0.08;
   block(g, w, 0.08, depth, shell, [0, y, zc], { name: "synth.sill" });
   block(g, w, top - 1.5, depth, shell, [0, 1.5, zc], { name: "synth.head" });
-  block(g, 0.38, 0.13, 0.004, M.dark(), [nxHead(w), 1.575, front + 0.002], { name: "synth.bezel" });
-  block(g, w - 0.04, 0.004, 0.004, P.glow(), [0, 1.5 + 0.012, front + 0.002], { name: "glow.head", sharp: true });
-  block(g, 0.05, 1.5 - y - 0.08, depth, shell, [-w / 2 + 0.025, y + 0.08, zc], { name: "synth.side" });
-  block(g, 0.05, 1.5 - y - 0.08, depth, shell, [w / 2 - 0.025, y + 0.08, zc], { name: "synth.side" });
-  block(g, 0.05, 1.5 - y - 0.08, depth, shell, [w / 2 - 0.29, y + 0.08, zc], { name: "synth.divider" });
-  block(g, w - 0.1, 1.5 - y - 0.08, 0.02, inner, [0, y + 0.08, back + 0.01], { name: "synth.back" });
-  block(g, w - 0.1, 0.004, depth - 0.03, inner, [0, y + 0.08, zc - 0.01], { name: "synth.floor" });
+  block(g, w - 0.04, top - 1.5 - 0.05, 0.006, glass, [0, 1.525, front + 0.002], { name: "synth.bezel" });
+  block(g, w - 0.04, 0.006, 0.006, edge, [0, 1.5 + 0.012, front + 0.004], { name: "glow.head", sharp: true });
+  block(g, 0.05, open, depth, shell, [-w / 2 + 0.025, y + 0.08, zc], { name: "synth.side" });
+  block(g, 0.05, open, depth, shell, [w / 2 - 0.025, y + 0.08, zc], { name: "synth.side" });
+  block(g, 0.05, open, depth, cavity, [w / 2 - 0.29, y + 0.08, zc], { name: "synth.divider" });
+  for (const sx of [-1, 1]) block(g, 0.004, open, depth - 0.02, cavity, [sx * (w / 2 - 0.052), y + 0.08, zc - 0.01], { name: "synth.side" });
+  block(g, w - 0.1, open, 0.02, cavity, [0, y + 0.08, back + 0.01], { name: "synth.back" });
+  block(g, w - 0.1, 0.004, depth - 0.03, cavity, [0, y + 0.08, zc - 0.01], { name: "synth.floor" });
+  for (const x of [-w / 2 + 0.053, w / 2 - 0.318, w / 2 - 0.262, w / 2 - 0.053]) block(g, 0.006, open - 0.02, 0.006, edge, [x, y + 0.09, front + 0.003], { name: "glow.frame" });
   const nx = (-w / 2 + 0.05 + (w / 2 - 0.315)) / 2;
-  put(g, G.torus(0.13, 0.008, 32), P.glow(), [nx, y + 0.09, zc + 0.02], { rot: [Math.PI / 2, 0, 0], name: "glow.ring" });
+  put(g, band(0.13, 0.006, 0.014, 40), edge, [nx, y + 0.087, zc + 0.02], { name: "glow.ring" });
+  put(g, band(0.15, 0.004, 0.006, 40), M.glow(H.accent, 1.2), [nx, y + 0.085, zc + 0.02], { name: "glow.ring.outer" });
   put(g, G.lathe("salon.plate", [
     [0, 0],
     [0.1, 0],
@@ -269,14 +274,22 @@ function foodSynth(s: { w: number; d: number }): THREE.Group {
     [0.115, 0.016],
     [0, 0.008],
   ], 24), M.white(), [nx, y + 0.085, zc + 0.02], { name: "synth.plate" });
-  put(g, G.bev(0.09, 0.045, 0.09, 0.006), P.sand(), [nx, y + 0.1205, zc + 0.02], { name: "synth.food" });
-  put(g, G.bev(0.094, 0.014, 0.094, 0.005), mat(SALON.bloom[0], { rough: 0.6 }), [nx, y + 0.149, zc + 0.02], { name: "synth.food" });
-  put(g, G.bev(0.024, 0.02, 0.024, 0.005), P.fruit(2), [nx + 0.01, y + 0.166, zc + 0.012], { name: "synth.food" });
-  put(g, G.circle(0.16, 24), P.glow(), [nx, 1.5 - 0.002, zc + 0.02], { rot: [Math.PI / 2, 0, 0], name: "glow.lamp" });
+  put(g, G.bev(0.09, 0.045, 0.09, 0.006), mat(C.amber, { rough: 0.6 }), [nx, y + 0.1205, zc + 0.02], { name: "synth.food" });
+  put(g, G.bev(0.094, 0.014, 0.094, 0.005), mat(C.rose, { rough: 0.5 }), [nx, y + 0.149, zc + 0.02], { name: "synth.food" });
+  put(g, G.bev(0.024, 0.02, 0.024, 0.005), mat(C.lime, { rough: 0.45 }), [nx + 0.01, y + 0.166, zc + 0.012], { name: "synth.food" });
+  put(g, G.bev(0.2, 0.006, 0.05, 0.002), M.glow(C.warm, 1.2), [nx, 1.5 - 0.004, zc + 0.02], { name: "glow.lamp" });
   const gx = w / 2 - 0.16;
   const gz = front - 0.06;
-  put(g, G.cyl(0.05, 0.05, 0.008, 24), P.glow(), [gx, y + 0.084, gz], { name: "glow.coaster" });
-  put(g, G.cyl(0.04, 0.034, 0.13, 18), M.glass(), [gx, y + 0.153, gz], { name: "synth.glass" });
+  put(g, G.cyl(0.05, 0.05, 0.008, 24), cavity, [gx, y + 0.084, gz], { name: "synth.coaster" });
+  put(g, band(0.046, 0.004, 0.008, 24), edge, [gx, y + 0.089, gz], { name: "glow.coaster" });
+  put(g, G.lathe("salon.synth.glass", [
+    [0, 0],
+    [0.034, 0],
+    [0.04, 0.13],
+    [0.036, 0.13],
+    [0.031, 0.012],
+    [0, 0.012],
+  ], 18), mat(H.edge, { rough: 0.08, opacity: 0.45 }), [gx, y + 0.088, gz], { name: "synth.glass" });
   put(g, G.cyl(0.035, 0.031, 0.085, 18), P.glow(), [gx, y + 0.131, gz], { name: "synth.water" });
   put(g, G.cyl(0.008, 0.008, 0.05, 10), M.chrome(), [gx, 1.5 - 0.025, gz], { name: "synth.tap" });
   put(g, G.circle(0.05, 20), P.glow(), [gx, 1.5 - 0.002, gz - 0.02], { rot: [Math.PI / 2, 0, 0], name: "glow.tap" });
@@ -287,7 +300,8 @@ function foodSynth(s: { w: number; d: number }): THREE.Group {
     [-0.022, 0.17],
   ])
     put(g, G.plane(len, 0.008), P.glow(), [nx - 0.15 + len / 2, 1.64 + dy, front + 0.0072], { name: "glow.menu" });
-  for (let k = 0; k < 3; k++) put(g, G.bev(0.03, 0.014, 0.006, 0.002), (k ? P.glow() : M.glow(SALON.bloom[1], 1.1)), [gx - 0.05 + k * 0.05, 1.64, front + 0.003], { name: "synth.button" });
+  for (let k = 0; k < 3; k++) put(g, G.bev(0.03, 0.014, 0.006, 0.002), M.glow([H.pick, H.slice, H.accent][k], 1.2), [gx - 0.05 + k * 0.05, 1.64, front + 0.006], { name: "synth.button" });
+  for (let k = 0; k < 4; k++) put(g, G.bev(0.012, 0.012, 0.004, 0.002), M.glow([C.green, H.slice, H.slice, H.accent][k], 1.2), [gx - 0.06 + k * 0.04, 1.705, front + 0.006], { name: "glow.status" });
   return g;
 }
 

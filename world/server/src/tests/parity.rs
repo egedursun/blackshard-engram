@@ -315,6 +315,70 @@ async fn a_drawing_in_progress_pushes_its_stage_and_percent_from_blackshards_fee
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn old_progress_in_blackshards_feed_and_progress_from_nowhere_never_reach_the_screen() {
+    let mut sc = scene(paced(20)).await;
+    for i in 0..300 {
+        let conversation = if i % 6 == 0 { None } else { Some("work-k1") };
+        sc.fake.feed(
+            "tool.progress",
+            conversation,
+            json!({ "job": "old", "tool": "draw", "stage": "save", "progress": 0.99 }),
+        );
+    }
+    let hold = Arc::new(Notify::new());
+    sc.fake.turn(Turn {
+        answer: "Çizdim".into(),
+        tools: vec![FakeTool {
+            name: "draw".into(),
+            input: json!({ "title": "Fener", "prompt": "gece" }),
+            result: json!({ "drawing_id": "d1", "title": "Fener" }).to_string(),
+        }],
+        progress: vec![("load".into(), 0.1), ("draw".into(), 0.4)],
+        progress_hold: Some(hold.clone()),
+        ..Turn::default()
+    });
+    let from = sc.s.seen.len();
+    sc.s.say(json!({ "type": "send", "text": "çiz" })).await;
+    after(&mut sc, from, "the live progress", |v| {
+        v["event"]["type"] == "progress" && v["event"]["progress"] == 0.4
+    })
+    .await;
+    sc.fake.feed(
+        "tool.progress",
+        None,
+        json!({ "job": "gen-9", "tool": "draw", "stage": "elsewhere", "progress": 0.7 }),
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    sc.fake.feed(
+        "tool.progress",
+        Some("work-k1"),
+        json!({ "job": "gen-1", "tool": "draw", "stage": "draw", "progress": 0.6 }),
+    );
+    after(&mut sc, from, "the progress after the stray one", |v| {
+        v["event"]["type"] == "progress" && v["event"]["progress"] == 0.6
+    })
+    .await;
+    let shown: Vec<(Value, Value)> = sc.s.seen[from..]
+        .iter()
+        .filter(|v| v["event"]["type"] == "progress")
+        .map(|v| (v["event"]["stage"].clone(), v["event"]["progress"].clone()))
+        .collect();
+    let live = [(json!("load"), json!(0.1)), (json!("draw"), json!(0.4)), (json!("draw"), json!(0.6))];
+    assert!(shown.iter().all(|p| live.contains(p)), "{shown:?}");
+    assert_eq!(shown.last(), Some(&live[2]), "{shown:?}");
+    let asks = sc.fake.feed_asks();
+    assert!(
+        !asks.is_empty() && asks.iter().all(|q| q.get("conversation").map(String::as_str) == Some("work-k1")),
+        "{asks:?}"
+    );
+    hold.notify_one();
+    after(&mut sc, from, "the answer", |v| {
+        v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["status"] == "done"
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn notification_kinds_can_be_turned_off_one_by_one() {
     let sc = scene(paced(20)).await;
     let r =
