@@ -220,16 +220,18 @@ describe("the needs icons", () => {
 });
 
 describe("the main button", () => {
-  it("keeps white text at 4.5:1 or more across its gradient and darkens on hover", () => {
+  it("keeps BlackShard's exact gradient and hover, and the audit records its measured contrast", () => {
+    const world = readFileSync(join(ROOT, "src/ui/button.tsx"), "utf8");
+    const look = "bg-gradient-to-br from-brand-violet to-[color-mix(in_oklab,var(--brand-violet),var(--brand-cyan))] text-primary-foreground";
+    expect(world).toContain(look);
+    expect(world).toContain("hover:brightness-110");
     const theme = readFileSync(join(ROOT, "src/ui/theme.css"), "utf8");
-    const token = (name: string) => theme.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1];
-    expect(token("primary-foreground")).toBe("#ffffff");
-    for (const name of ["primary-from", "primary-to"]) expect(contrast("#ffffff", token(name)), name).toBeGreaterThanOrEqual(4.5);
-    for (const file of ["src/ui/button.tsx", "src/ui/chat/session-list.tsx"]) {
-      const source = readFileSync(join(ROOT, file), "utf8");
-      expect(source, file).toContain("from-(--primary-from) to-(--primary-to)");
-      expect(source, file).toContain("hover:brightness-90");
-      expect(source, file).not.toMatch(/hover:brightness-1\d\d/);
-    }
+    expect(theme).toContain("--brand-violet: #8b6cff;");
+    expect(theme).toContain("--brand-cyan: #22d3ee;");
+    expect(contrast("#ffffff", "#8b6cff")).toBeCloseTo(3.69, 1);
+    expect(contrast("#ffffff", "#70a3f8")).toBeCloseTo(2.53, 1);
+    const audit = readFileSync(join(ROOT, "docs/ux-audit.md"), "utf8");
+    expect(audit).toContain("3.69:1");
+    expect(audit).toContain("one decision");
   });
 });

@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-gradient-to-br from-(--primary-from) to-(--primary-to) text-primary-foreground shadow-[0_8px_24px_-10px_var(--brand-violet)] hover:brightness-90 active:scale-[0.98] disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
+          "bg-gradient-to-br from-brand-violet to-[color-mix(in_oklab,var(--brand-violet),var(--brand-cyan))] text-primary-foreground shadow-[0_8px_24px_-10px_var(--brand-violet)] hover:brightness-110 active:scale-[0.98] disabled:bg-none disabled:bg-accent disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
         secondary:
           "bg-secondary text-secondary-foreground ring-1 ring-inset ring-border hover:bg-accent active:scale-[0.98]",
         outline:
