@@ -6,6 +6,8 @@ const PAGES = ["overview", "chat", "automation", "archive", "collective", "quest
 const HEIGHT = 780;
 const SETTLE_MS = 400;
 const UNREACHABLE = { tr: "Kodu yeniden okut", en: "Scan the code again" } as const;
+const AFTER_CLONE = { tr: "Klondan sonra", en: "After the clone" } as const;
+const QUESTION = { tr: "Soru 1", en: "Question 1" } as const;
 
 const app = (page: string, lang: string) => `/?remote&user&page=${page}&lang=${lang}`;
 
@@ -87,7 +89,14 @@ for (const lang of LANGS) {
           await expect(page.locator("#main-content")).toBeVisible();
           await check(page, key, failures);
         }
-        await page.goto(app("overview", lang));
+        await page.goto(app("memories", lang));
+      await page.getByRole("radio", { name: AFTER_CLONE[lang] }).click();
+      await page.getByText("Ayşe").first().click();
+      await check(page, "a memory from a chat, after the clone", failures);
+      await page.goto(app("questions", lang));
+      await page.locator("#main-content button").filter({ hasText: QUESTION[lang] }).first().click();
+      await check(page, "an open question", failures);
+      await page.goto(app("overview", lang));
         await page.locator("#main-content ~ nav li:nth-child(3) button").click();
         await expect(page.getByRole("dialog")).toBeVisible();
         await check(page, "engram sheet", failures);
