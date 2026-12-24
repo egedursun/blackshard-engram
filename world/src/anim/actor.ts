@@ -1,13 +1,15 @@
 import type { Point } from "../layout";
 import type { BodyType } from "../character/outfit";
+import type { Vec3 } from "../character/pose";
 import { blend, solve, toRoot, toWorld, type Frame, type Solved } from "./frame";
+import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
 import { move } from "./kits";
 import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
-import { trapezoid, trapezoidSpeed } from "./gait";
+import { carried, carryAt, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
 import { floorAt, nearestOf, spot } from "./spots";
 import { standBody } from "./stance";
 import { CRYO } from "./kits/private/cryo";
@@ -20,6 +22,7 @@ export const TELEPORT_FADE = 0.5;
 export const FLASH_SECONDS = 0.9;
 export const AFTER_LIVE = 1.2;
 export const MIN_WALK = 0.2;
+export const TURN_MIN = 0.02;
 
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
@@ -33,8 +36,8 @@ export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; 
 
 type Segment =
   | { kind: "idle"; t0: number; origin: Origin }
-  | { kind: "walk"; t0: number; t1: number; points: Point[]; teleport: boolean }
-  | { kind: "play"; t0: number; play: Play; spot: Spot | null };
+  | { kind: "walk"; t0: number; t1: number; points: Point[]; teleport: boolean; carry: Carry | null }
+  | { kind: "play"; t0: number; play: Play; spot: Spot | null; turn: Turn };
 
 function eventTime(e: ActorEvent): number {
   return e.type === "place" ? e.at : e.type === "animation_stop" ? e.at : e.start;
@@ -92,6 +95,105 @@ function settle(from: Frame, out: Frame, target: Frame, dt: number): Frame {
   return { ...out, feet };
 }
 
+type Turn = { by: number; lead: 0 | 1 };
+
+type Walk = Extract<Segment, { kind: "walk" }>;
+
+function plan(seg: Walk): { path: ReturnType<typeof pathOf>; speed: Speed; at(k: number): number } {
+  const path = pathOf(seg.points);
+  const total = seg.t1 - seg.t0;
+  const kept = seg.carry ? carried(total, path.length, seg.carry.speed, seg.carry.pivot) : null;
+  return { path, speed: kept ? kept.speed : trapezoidSpeed(total, path.length), at: (k) => (kept ? kept.at(k) : trapezoid(k, total, path.length)) * path.length };
+}
+
+export const CARRY = { speed: 0.05, reach: 0.35, sharp: -0.2, brake: 0.6, decel: 4, edge: 1e-4, fast: 1.2, halt: 0.05 };
+
+type Replan = { carry: Carry; stop: Walk | null; halt: boolean };
+
+function carryOf(seg: Walk, from: Frame | null, t: number, next: Walk): Replan | null {
+  if (seg.teleport || next.teleport || t <= seg.t0 || t >= seg.t1) return null;
+  const p = plan(seg);
+  const d = p.at((t - seg.t0) / (seg.t1 - seg.t0));
+  const v = p.speed.at(d);
+  if (v < CARRY.speed) return null;
+  const track = pathTrack(p.path, undefined, from ? from.heading : undefined, seg.carry ? undefined : from ? footPlants(from) : undefined, seg.carry ?? undefined);
+  const map = phaseMap(track.length, 0, p.speed, seg.carry?.phase, seg.carry?.pivot);
+  const reach = Math.min(CARRY.reach, d + (seg.carry?.reach ?? 0));
+  const ahead = pathOf(next.points);
+  const h = track.at(d).heading;
+  const halt = ahead.length < CARRY.halt;
+  const cos = halt ? -1 : Math.cos(h - pathTrack(ahead).at(0).heading);
+  if (cos < CARRY.sharp && (halt || v >= CARRY.fast)) {
+    const b = Math.min(CARRY.brake, (v * v) / (2 * CARRY.decel));
+    const ts = (2 * b) / v;
+    const at = next.points[0];
+    const rest = p.path.length - d;
+    const points = rest >= b ? slice(p.path, d, d + b).map((q, i) => (i === 0 ? at : q)) : [at, { x: at.x + Math.sin(h) * b, y: at.y + Math.cos(h) * b }];
+    const stop: Walk = { kind: "walk", t0: next.t0, t1: next.t0 + ts, points, teleport: false, carry: carryAt(track, map, d, v, reach, 0) };
+    if ((halt || next.t1 - stop.t1 >= MIN_WALK) && carried(ts, pathOf(points).length, v)) return { carry: stop.carry!, stop, halt };
+  }
+  if (halt) return null;
+  const c = carryAt(track, map, d, v * Math.max(0, cos), reach, (1 - cos) / 2);
+  return carried(next.t1 - next.t0, ahead.length, c.speed, c.pivot) ? { carry: c, stop: null, halt } : null;
+}
+
+function feetApart(a: Frame, b: Frame): [number, number] {
+  return (["L", "R"] as const).map((side) => {
+    const p = a.feet[side];
+    const q = b.feet[side];
+    if (!p || !q) return 0;
+    const u = toWorld(a, p.p);
+    const v = toWorld(b, q.p);
+    return Math.hypot(v[0] - u[0], v[2] - u[2]);
+  }) as [number, number];
+}
+
+function turnOf(from: Frame, first: Frame): Turn {
+  const [l, r] = feetApart(from, first);
+  return { by: wrap(first.heading - from.heading), lead: l >= r ? 0 : 1 };
+}
+
+function lagged(f: Frame, by: number): Frame {
+  const to = { ...f, heading: f.heading - by };
+  const move = (p: Vec3) => toWorld(to, toRoot(f, p));
+  const hands: Frame["hands"] = {};
+  for (const side of ["L", "R"] as const) {
+    const h = f.hands[side];
+    if (h) hands[side] = { ...h, p: move(h.p) };
+  }
+  return { ...to, hands, look: f.look ? { ...f.look, p: move(f.look.p) } : null };
+}
+
+function wrap(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+function turnFeet(from: Frame, out: Frame, target: Frame, dt: number, lead: 0 | 1): Frame {
+  const q = dt / SETTLE.seconds;
+  const start = (["L", "R"] as const).map((side) => (from.feet[side] ? toWorld(from, from.feet[side]!.p) : null));
+  const goal = (["L", "R"] as const).map((side) => (target.feet[side] ? toWorld(target, target.feet[side]!.p) : null));
+  const far = (i: number) => (start[i] && goal[i] ? Math.hypot(goal[i]![0] - start[i]![0], goal[i]![2] - start[i]![2]) : 0);
+  const feet = { ...out.feet };
+  (["L", "R"] as const).forEach((side, i) => {
+    const foot = target.feet[side];
+    const g = goal[i];
+    if (!foot || !g) return;
+    const gy = target.heading + (foot.yaw ?? 0);
+    const a = start[i];
+    if (!a || q >= 1) {
+      feet[side] = { ...foot, p: toRoot(out, g), yaw: wrap(gy - out.heading) };
+      return;
+    }
+    const w = lead === i ? SETTLE.first : SETTLE.second;
+    const k = Math.min(1, Math.max(0, (q - w[0]) / (w[1] - w[0])));
+    const u = smooth(Math.min(1, k / SETTLE.glide));
+    const lift = SETTLE.lift * Math.sin(Math.PI * k) * Math.min(1, far(i) / SETTLE.reach);
+    const ay = from.heading + (from.feet[side]!.yaw ?? 0);
+    feet[side] = { ...foot, p: toRoot(out, [a[0] + (g[0] - a[0]) * u, a[1] + (g[1] - a[1]) * smooth(k) + lift, a[2] + (g[2] - a[2]) * u]), yaw: wrap(angleLerp(ay, gy, u) - out.heading) };
+  });
+  return { ...out, feet };
+}
+
 export type ActorOptions = { robot?: boolean; start?: Origin; body?: BodyType };
 
 export class Actor {
@@ -112,12 +214,16 @@ export class Actor {
       if (ahead >= 0) {
         this.events.splice(ahead, 1);
         this.memo.clear();
+        this.turns.clear();
+        this.carries.clear();
         return;
       }
     }
     this.events.push(e);
     this.events.sort((a, b) => eventTime(a) - eventTime(b));
     this.memo.clear();
+    this.turns.clear();
+    this.carries.clear();
   }
 
   list(): readonly ActorEvent[] {
@@ -125,6 +231,8 @@ export class Actor {
   }
 
   private memo = new Map<number, Frame>();
+  private turns = new Map<number, Turn>();
+  private carries = new Map<number, Replan | null>();
 
   private segments(upTo: number): { segs: { seg: Segment; from: Frame | null }[]; lastSpot: Spot | null } {
     const segs: { seg: Segment; from: Frame | null }[] = [{ seg: { kind: "idle", t0: -Infinity, origin: this.origin }, from: null }];
@@ -157,14 +265,34 @@ export class Actor {
           this.memo.set(i, from);
         }
         const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
-        segs.push({ seg: { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: [{ x: from.x, y: from.y }, ...pts.slice(1)], teleport: !!e.teleport }, from });
+        const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: [{ x: from.x, y: from.y }, ...pts.slice(1)], teleport: !!e.teleport, carry: null };
+        let r: Replan | null = null;
+        if (prev.kind === "walk") {
+          const c = this.carries.get(i);
+          r = c === undefined ? carryOf(prev, segs[segs.length - 1].from, t0, walk) : c;
+          this.carries.set(i, r);
+        }
+        if (r?.stop && r.halt) {
+          segs.push({ seg: r.stop, from });
+        } else if (r?.stop) {
+          segs.push({ seg: r.stop, from });
+          let after = this.memo.get(-1 - i);
+          if (!after) {
+            after = this.rawFrame(segs[segs.length - 1], r.stop.t1 - CARRY.edge);
+            this.memo.set(-1 - i, after);
+          }
+          segs.push({ seg: { ...walk, t0: r.stop.t1, points: [{ x: after.x, y: after.y }, ...pts.slice(1)] }, from: after });
+        } else {
+          walk.carry = r?.carry ?? null;
+          segs.push({ seg: walk, from });
+        }
       } else if (e.type === "animation_start") {
         unstarted(e.start);
         const brief = segs[segs.length - 1].seg;
         if (segs.length > 1 && brief.kind === "play" && brief.play.move.group === "general" && !KEPT.includes(brief.play.move.id) && e.start - brief.t0 < COALESCE && (brief.play.stop === null || brief.play.stop - brief.t0 < COALESCE)) segs.pop();
         const prev = segs[segs.length - 1].seg;
         const m = move(e.animation);
-        const same = prev.kind === "play" && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
+        const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = HANDOFF[m.id];
         const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - 1e-6);
         let t0 = e.start;
@@ -183,7 +311,13 @@ export class Actor {
         const ctx = buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot);
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        segs.push({ seg: { kind: "play", t0, play: { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null }, spot: ctx.spot }, from: fresh ? null : from });
+        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null };
+        let turn = this.turns.get(i);
+        if (turn === undefined) {
+          turn = fresh ? { by: 0, lead: 0 } : turnOf(from, playAt(play, t0).frame);
+          this.turns.set(i, turn);
+        }
+        segs.push({ seg: { kind: "play", t0, play, spot: ctx.spot, turn }, from: fresh ? null : from });
       } else {
         const cur = segs[segs.length - 1];
         if (cur.seg.kind === "play" && cur.seg.play.move.id === e.animation && cur.seg.play.stop === null) {
@@ -207,7 +341,8 @@ export class Actor {
       const o = from ? { x: from.x, y: from.y, heading: from.heading } : seg.origin;
       f = standing(o.x, o.y, o.heading, t, standBody(t));
     } else if (seg.kind === "walk") {
-      const path = pathOf(seg.points);
+      const p = plan(seg);
+      const path = p.path;
       const k = Math.min(1, Math.max(0, (t - seg.t0) / (seg.t1 - seg.t0)));
       if (seg.teleport) {
         const end = seg.points[seg.points.length - 1];
@@ -222,24 +357,40 @@ export class Actor {
       if (k >= 1) {
         const end = walkAlong(path, path.length, t);
         f = standing(end.x, end.y, end.heading, t, standBody(t));
+        if (seg.carry && t - seg.t1 < SEGMENT_BLEND) {
+          const g = walkAlong(path, path.length, t, undefined, h0, undefined, undefined, p.speed, seg.carry);
+          f = { ...blend(g, f, smooth((t - seg.t1) / SEGMENT_BLEND)), x: f.x, y: f.y, heading: f.heading };
+        }
       } else {
-        const d = trapezoid(k, seg.t1 - seg.t0, path.length) * path.length;
-        const speed = trapezoidSpeed(seg.t1 - seg.t0, path.length);
+        const d = p.at(k);
+        const speed = p.speed;
         const free = walkAlong(path, d, t);
         let heading: number | undefined;
         if (h0 !== undefined) {
           const ref = pathTrack(path).at(0).heading;
-          const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
           let first = wrap(ref - h0);
           if (first < -Math.PI + 0.05) first += Math.PI * 2;
           const delta = first + wrap(free.heading - ref);
-          const span = SEGMENT_BLEND + TURN_PER_RAD * Math.abs(delta);
+          const span = Math.min(SEGMENT_BLEND + TURN_PER_RAD * Math.abs(delta), seg.t1 - seg.t0);
           if (t - seg.t0 < span) heading = h0 + delta * smooth((t - seg.t0) / span);
         }
-        f = walkAlong(path, d, t, undefined, h0, heading, from ? footPlants(from) : undefined, speed);
+        f = walkAlong(path, d, t, undefined, h0, heading, seg.carry ? undefined : from ? footPlants(from) : undefined, speed, seg.carry ?? undefined);
       }
     } else {
       f = playAt(seg.play, t).frame;
+      if (from && from.opacity >= 1 && Math.abs(seg.turn.by) > TURN_MIN) {
+        const dt = t - seg.t0;
+        const span = SEGMENT_BLEND + TURN_PER_RAD * Math.abs(seg.turn.by);
+        if (dt >= Math.max(span, SETTLE.seconds)) return f;
+        const g = lagged(f, seg.turn.by * (1 - smooth(Math.min(1, dt / span))));
+        const out = { ...(dt < SEGMENT_BLEND ? blend(from, g, smooth(dt / SEGMENT_BLEND)) : g) };
+        if (f.planted) {
+          out.x = f.x;
+          out.y = f.y;
+        }
+        out.heading = g.heading;
+        return turnFeet(from, out, f, dt, seg.turn.lead);
+      }
     }
     if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport)) {
       const b = from.opacity < 1 ? 1 : smooth((t - seg.t0) / SEGMENT_BLEND);

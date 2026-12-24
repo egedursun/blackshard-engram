@@ -1,6 +1,5 @@
-import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { Actor, type ActorFrame } from "../../src/anim/actor";
+import { Actor } from "../../src/anim/actor";
 import { BAYS, dockedAt } from "../../src/anim/bays";
 import { Feed, FEED } from "../../src/anim/feed";
 import { MOVES, move } from "../../src/anim/kits";
@@ -9,78 +8,17 @@ import { spot, walkRoute } from "../../src/anim/spots";
 import { sceneScript, SCENES } from "../../src/anim/scenes";
 import type { DockMove, ServerEvent, Snapshot } from "../../src/protocol";
 import type { MoveDef } from "../../src/anim/kits/types";
-import { heldLayer } from "../../src/fx/held";
-import { JOINTS } from "../../src/character/rig";
+import { IN_PLACE } from "../../src/anim/ekb";
 import { bodiesFor, itemsFor, runFor } from "./harness";
 import { pending } from "./pending";
-
-export const SNAP = { fps: 60, root: 0.08, rootSpeed: 3, joint: 0.12, jointSpeed: 7, heading: (17 * Math.PI) / 180, alpha: 0.25, slip: 0.002, contact: 0.004 };
+import { actorProblems } from "./snap";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
-const POINTS = [-0.06, 0.045, 0.15];
 const ENTER_STOPS = [0.2, 0.5, 0.8];
 
-function place(f: ActorFrame): THREE.Matrix4 {
-  return new THREE.Matrix4().compose(new THREE.Vector3(f.x, f.rootY, f.y), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.heading), new THREE.Vector3(1, 1, 1));
-}
-
-function joints(f: ActorFrame): THREE.Vector3[] {
-  const m = place(f);
-  return JOINTS.map((j) => new THREE.Vector3().setFromMatrixPosition(f.skeleton[j]).applyMatrix4(m));
-}
-
-function soles(f: ActorFrame): THREE.Vector3[] {
-  const m = place(f);
-  return (["L", "R"] as const).flatMap((s) => POINTS.map((z) => new THREE.Vector3(0, -0.061, z).applyMatrix4(f.skeleton[`foot.${s}`]).applyMatrix4(m)));
-}
-
-export function snapProblems(m: MoveDef, item: string | null, body: "male" | "female", opts: { stop?: number; cut?: boolean; robot?: boolean }): string[] {
+function snapProblems(m: MoveDef, item: string | null, body: "male" | "female", opts: { stop?: number; cut?: boolean; robot?: boolean }): string[] {
   const run = runFor(m, item, { body, loops: 2, ...opts });
   return actorProblems(run.actor, run.end);
-}
-
-export function actorProblems(actor: Actor, end: number, from = 0): string[] {
-  const run = { actor, end };
-  const held = heldLayer();
-  const dt = 1 / SNAP.fps;
-  const out: string[] = [];
-  const once = (key: string, msg: string) => {
-    if (!out.some((x) => x.startsWith(key))) out.push(`${key} ${msg}`);
-  };
-  let prev: { f: ActorFrame; j: THREE.Vector3[]; s: THREE.Vector3[]; a: Map<string, number> } | null = null;
-  const n = Math.ceil(run.end * SNAP.fps);
-  for (let i = Math.floor(from * SNAP.fps); i <= n; i++) {
-    const t = i * dt;
-    const f = run.actor.at(t);
-    held.update(f);
-    const a = new Map<string, number>();
-    for (const h of held.shown()) a.set(h.kind, Math.max(a.get(h.kind) ?? 0, h.opacity));
-    const j = joints(f);
-    const s = soles(f);
-    if (prev && f.opacity > 0.99 && prev.f.opacity > 0.99) {
-      const rd = Math.hypot(f.x - prev.f.x, f.y - prev.f.y, f.rootY - prev.f.rootY);
-      if (rd > Math.max(SNAP.root, SNAP.rootSpeed * dt)) once("root", `${rd.toFixed(3)} m at ${t.toFixed(3)} (${f.phase})`);
-      j.forEach((p, k) => {
-        const d = p.distanceTo(prev!.j[k]);
-        if (d > Math.max(SNAP.joint, SNAP.jointSpeed * dt)) once(`joint ${JOINTS[k]}`, `${d.toFixed(3)} m at ${t.toFixed(3)} (${f.phase})`);
-      });
-      const turn = Math.abs(Math.atan2(Math.sin(f.heading - prev.f.heading), Math.cos(f.heading - prev.f.heading)));
-      if (turn > SNAP.heading) once("heading", `${((turn * 180) / Math.PI).toFixed(0)}° at ${t.toFixed(3)} (${f.phase})`);
-      for (const k of new Set([...a.keys(), ...prev.a.keys()])) {
-        const d = Math.abs((a.get(k) ?? 0) - (prev.a.get(k) ?? 0));
-        if (d > SNAP.alpha) once(`prop ${k}`, `alpha jumps ${d.toFixed(2)} at ${t.toFixed(3)} (${f.phase})`);
-      }
-      if ((f.phase === "loop" && prev.f.phase === "loop") || (f.phase === "walking" && prev.f.phase === "walking"))
-        s.forEach((p, k) => {
-          const q = prev!.s[k];
-          if (p.y > SNAP.contact || q.y > SNAP.contact) return;
-          const d = Math.hypot(p.x - q.x, p.z - q.z);
-          if (d > SNAP.slip) once("slip", `${(d * 1000).toFixed(1)} mm at ${t.toFixed(3)}`);
-        });
-    }
-    prev = { f, j, s, a };
-  }
-  return out;
 }
 
 const WALKS: { name: string; path: { x: number; y: number }[]; heading: number; seconds: number }[] = [
@@ -109,6 +47,61 @@ describe("walks on the human and the robot rig: straight, corners, turning back,
     }
 });
 
+export const REPLAN = {
+  from: { x: 22, y: 16 },
+  to: { x: 22, y: 21 },
+  next: [
+    { to: { x: 22, y: 24 }, at: [0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 25.5, y: 19 }, at: [0.45, 1.1, 1.2, 1.3] },
+    { to: { x: 19.5, y: 12 }, at: [1.1, 1.2, 1.3] },
+  ],
+  around: { deg: 120, seconds: 0.3 },
+};
+
+describe("a walk re-planned mid-stride by a second walk on the human and the robot rig", () => {
+  for (const robot of [false, true])
+    for (const { to, at: times } of REPLAN.next)
+      for (const at of times)
+        it(`${robot ? "robot" : "agent"} re-planned ${at} s in toward ${to.x},${to.y} keeps its feet and gait without snaps or sliding`, () => {
+          const first = [REPLAN.from, REPLAN.to];
+          const actor = new Actor({ robot, start: { ...REPLAN.from, heading: 0 } });
+          actor.push({ type: "actor_move", start: 0.3, duration: pathOf(first).length / WALK, path: first });
+          const here = actor.frameAt(0.3 + at);
+          const second = walkRoute({ x: here.x, y: here.y }, to);
+          const turn = Math.abs(Math.atan2(second[1].x - second[0].x, second[1].y - second[0].y));
+          const seconds = pathOf(second).length / WALK + (turn > (REPLAN.around.deg * Math.PI) / 180 ? REPLAN.around.seconds : 0);
+          actor.push({ type: "actor_move", start: 0.3 + at, duration: seconds, path: second });
+          expect(actorProblems(actor, 0.3 + at + seconds + 1)).toEqual([]);
+        });
+  for (const robot of [false, true])
+    for (const at of REPLAN.next[2].at)
+      it(`${robot ? "robot" : "agent"} halted by the server ${at} s in brakes to a stop without snaps or sliding`, () => {
+        const first = [REPLAN.from, REPLAN.to];
+        const actor = new Actor({ robot, start: { ...REPLAN.from, heading: 0 } });
+        actor.push({ type: "actor_move", start: 0.3, duration: pathOf(first).length / WALK, path: first });
+        const here = actor.frameAt(0.3 + at);
+        actor.push({ type: "actor_move", start: 0.3 + at, duration: 0, path: [{ x: here.x, y: here.y }] });
+        expect(actorProblems(actor, 0.3 + at + 2)).toEqual([]);
+      });
+});
+
+export const AGAIN = { item: "obsidian_table_3", first: "engram_room_open", second: "engram_room_ask", gaps: [0, 0.4, 1.6, 3] };
+
+describe.skipIf(!!pick && !pick.has(AGAIN.first) && !pick.has(AGAIN.second))("a second tool at the same seat, straight after the first, while it stands up and after", () => {
+  for (const gap of AGAIN.gaps)
+    it(`${AGAIN.second} ${gap} s after ${AGAIN.first} stopped sits down again without snaps or sliding feet`, () => {
+      const s = spot(AGAIN.item);
+      const a = move(AGAIN.first);
+      const b = move(AGAIN.second);
+      const actor = new Actor({ start: { x: s.stand.x, y: s.stand.y, heading: s.look } });
+      actor.push({ type: "animation_start", start: 0, animation: a.id, item: AGAIN.item });
+      const stop = a.enter + a.loop;
+      actor.push({ type: "animation_stop", at: stop, animation: a.id });
+      actor.push({ type: "animation_start", start: stop + gap, animation: b.id, item: AGAIN.item });
+      expect(actorProblems(actor, stop + gap + a.exit + b.enter + b.loop, stop - 0.5)).toEqual([]);
+    });
+});
+
 describe("no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut", () => {
   for (const m of MOVES.filter((x) => (!pick || pick.has(x.id)))) {
     it.skipIf(pending(m.id, "snaps"))(`${m.id} moves without snaps, prop pops or sliding feet`, () => {
@@ -125,6 +118,32 @@ describe("no snaps, pops or foot slips at 60 fps through enter, loop, exit and c
         problems.push(...snapProblems(m, item, "male", { robot: true }).map((p) => `robot: ${p}`));
         problems.push(...snapProblems(m, item, "male", { robot: true, stop: m.enter + m.loop * 0.5, cut: true }).map((p) => `robot cut: ${p}`));
       }
+      expect(problems).toEqual([]);
+    });
+  }
+});
+
+export const APPROACH = { metres: 2, sides: [0, 90, -90, 150], loop: 1.5 };
+
+function approachProblems(m: MoveDef, item: string, side: number): string[] {
+  const s = spot(item);
+  const end = m.startAt ? m.startAt(s) : { x: s.stand.x, y: s.stand.y, heading: s.look };
+  const h = end.heading + (side * Math.PI) / 180;
+  const from = { x: end.x - Math.sin(h) * APPROACH.metres, y: end.y - Math.cos(h) * APPROACH.metres };
+  const actor = new Actor({ start: { ...from, heading: h } });
+  const arrive = 0.3 + APPROACH.metres / WALK;
+  actor.push({ type: "actor_move", start: 0.3, duration: arrive - 0.3, path: [from, { x: end.x, y: end.y }] });
+  actor.push({ type: "animation_start", start: arrive, animation: m.id, item });
+  return actorProblems(actor, arrive + m.enter + Math.min(m.loop, APPROACH.loop), arrive - 0.5);
+}
+
+const ARRIVING = MOVES.filter((x) => (!pick || pick.has(x.id)) && x.item !== null && x.item !== IN_PLACE && x.group !== "robot");
+
+describe.skipIf(ARRIVING.length === 0)("every move at an item after a real walk into its stand point, from the front, both sides and behind", () => {
+  for (const m of ARRIVING) {
+    it.skipIf(pending(m.id, "snaps"))(`${m.id} turns in from the walk without snaps or sliding feet`, () => {
+      const item = itemsFor(m)[0]!;
+      const problems = APPROACH.sides.flatMap((side) => approachProblems(m, item, side).map((p) => `${side}°: ${p}`));
       expect(problems).toEqual([]);
     });
   }
