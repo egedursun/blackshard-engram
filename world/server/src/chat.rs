@@ -891,10 +891,13 @@ impl App {
         if found.is_empty() {
             return text;
         }
-        let Some(world) = self.world_of_job(world_job) else { return text };
+        let note = self.lang(link.id).pick(crate::text::file_missing());
+        let Some(world) = self.world_of_job(world_job) else {
+            return found.iter().fold(text, |t, f| crate::links::unlink(&t, f, note));
+        };
         let dir = self.data_dir.join(FILES_DIR);
         if crate::db::private_dir(&dir).is_err() {
-            return text;
+            return found.iter().fold(text, |t, f| crate::links::unlink(&t, f, note));
         }
         for f in found {
             let Some(fetched) = blackshard::fetch_file(
@@ -907,11 +910,13 @@ impl App {
             .await
             else {
                 self.note("file_missed", &[("job", Field::Id(world_job))]);
+                text = crate::links::unlink(&text, &f, note);
                 continue;
             };
             let id = uuid::Uuid::new_v4().simple().to_string();
             let path = dir.join(&id);
             if crate::db::private_file(&path).is_err() || std::fs::write(&path, &fetched.bytes).is_err() {
+                text = crate::links::unlink(&text, &f, note);
                 continue;
             }
             let label = if f.label.trim().is_empty() { id.clone() } else { f.label.trim().to_string() };
@@ -928,6 +933,9 @@ impl App {
             if messages::add_file(&self.db(), &stored).is_ok() {
                 let view: FileView = messages::file_view(&stored);
                 text = text.replace(&f.url, &view.url);
+            } else {
+                let _ = std::fs::remove_file(&path);
+                text = crate::links::unlink(&text, &f, note);
             }
         }
         text

@@ -66,10 +66,11 @@ pub fn after(w: &WakeSettings, from: i64, rules: &Rules) -> i64 {
 }
 
 pub fn gap_ms(w: &WakeSettings, from: i64, errors: u32, rules: &Rules) -> i64 {
+    let usual = after(w, from, rules) - from;
     let real = if errors >= rules.wake_errors {
-        rules.wake_backoff_ms as i64
+        usual.max(rules.wake_backoff_ms as i64)
     } else {
-        after(w, from, rules) - from
+        usual
     };
     (real.saturating_mul(rules.wake_pace_permille as i64) / 1000).max(1)
 }
@@ -588,6 +589,15 @@ mod tests {
         assert_eq!(gap_ms(&w, 0, 2, &RULES), 5 * 60_000);
         assert_eq!(gap_ms(&w, 0, 3, &RULES), 30 * 60_000);
         assert_eq!(gap_ms(&w, 0, 9, &RULES), 30 * 60_000);
+        assert_eq!(RULES.wake_backoff_ms, 30 * 60_000);
+        let daily = every(1, WakeUnit::Day);
+        assert_eq!(gap_ms(&daily, 0, 3, &RULES), 24 * 60 * 60_000, "errors never bring a daily wake closer");
+        let hourly = every(2, WakeUnit::Hour);
+        assert_eq!(gap_ms(&hourly, 0, 5, &RULES), 2 * 60 * 60_000);
+        let weekly = every(1, WakeUnit::Week);
+        assert_eq!(gap_ms(&weekly, 0, 3, &RULES), 7 * 24 * 60 * 60_000);
+        let half_hour = every(30, WakeUnit::Minute);
+        assert_eq!(gap_ms(&half_hour, 0, 3, &RULES), 30 * 60_000);
         let paced = Rules {
             wake_pace_permille: 1,
             ..RULES

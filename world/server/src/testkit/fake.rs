@@ -132,6 +132,7 @@ struct Inner {
     turns: Mutex<VecDeque<Turn>>,
     hooked: Mutex<Option<Arc<Hooked>>>,
     silent_models: AtomicBool,
+    lost_files: AtomicBool,
     calls: Mutex<Vec<(String, Value, Value)>>,
     answers: Mutex<Vec<(String, Value, i64)>>,
     chats: Mutex<Vec<(Value, Value)>>,
@@ -206,7 +207,10 @@ async fn file(
     if !signed && inner.key_of(&headers).is_none() {
         return unauthorized();
     }
-    match inner.files.lock().unwrap().get(&name).cloned() {
+    let kept = (!inner.lost_files.load(Ordering::SeqCst))
+        .then(|| inner.files.lock().unwrap().get(&name).cloned())
+        .flatten();
+    match kept {
         Some((mime, bytes)) => ([("content-type", mime)], bytes).into_response(),
         None => (
             StatusCode::NOT_FOUND,
@@ -323,6 +327,7 @@ impl Fake {
             turns: Mutex::new(VecDeque::new()),
             hooked: Mutex::new(None),
             silent_models: AtomicBool::new(false),
+            lost_files: AtomicBool::new(false),
             calls: Mutex::new(Vec::new()),
             answers: Mutex::new(Vec::new()),
             chats: Mutex::new(Vec::new()),
@@ -386,6 +391,10 @@ impl Fake {
 
     pub fn silence_models(&self, silent: bool) {
         self.inner.silent_models.store(silent, Ordering::SeqCst);
+    }
+
+    pub fn lose_files(&self, lost: bool) {
+        self.inner.lost_files.store(lost, Ordering::SeqCst);
     }
 
     pub fn turn(&self, turn: Turn) {

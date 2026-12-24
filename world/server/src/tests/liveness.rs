@@ -1,7 +1,5 @@
 use std::time::Duration;
 
-use serde_json::Value;
-
 use crate::testkit::{eventually, of_type, start};
 use crate::text::Code;
 
@@ -31,7 +29,7 @@ async fn a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_
     assert_eq!(w.app.world_state(w1).reason.unwrap().code, Code::WorldClosedUnreachable);
     assert!(w.app.is_open(w2), "the other profile's world stays open");
     assert!(!t.seen.iter().any(|v| v["event"]["type"] == "world_state" && v["event"]["open"] == false));
-    let health: Value = w.http.get(w.url("/health")).send().await.unwrap().json().await.unwrap();
+    let health = w.health().await;
     assert_eq!(health["database"], true);
     assert_eq!(health["hook_protocol"], 1);
     assert_eq!(health["connections"][0]["api"], false);

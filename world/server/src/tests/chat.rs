@@ -807,6 +807,29 @@ async fn a_broken_stream_is_kept_as_partial_and_a_step_limit_shows_its_text() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_file_blackshard_cannot_give_leaves_its_label_and_a_note_and_never_the_blackshard_address() {
+    let mut sc = scene(rules(20)).await;
+    sc.fake.lose_files(true);
+    sc.fake.turn(Turn {
+        answer: "Çizdim.".into(),
+        files: vec![FakeFile {
+            ext: "png".into(),
+            mime: "image/png".into(),
+            label: "Deniz feneri".into(),
+            bytes: vec![137, 80, 78, 71],
+        }],
+        ..Turn::default()
+    });
+    let done = ask(&mut sc, "çiz", None).await;
+    let text = done["event"]["text"].as_str().unwrap();
+    assert!(!text.contains(&sc.fake.base_url) && !text.contains("/v1/files/"), "{text}");
+    assert_eq!(text, "Çizdim.\n\nDeniz feneri (dosya alınamadı)");
+    assert!(done["event"]["files"].as_array().is_none_or(|f| f.is_empty()));
+    let stored = crate::store::messages(&sc.w.app.db(), done["event"]["conversation_id"].as_i64().unwrap()).unwrap();
+    assert!(stored.iter().all(|m| !m.text.contains("/v1/files/")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn blackshard_drawings_songs_and_documents_are_kept_here_and_their_links_point_here() {
     let mut sc = scene(rules(20)).await;
     let png = vec![137, 80, 78, 71, 9, 9];
@@ -1117,6 +1140,11 @@ fn slow(_: &crate::app::App, _: &store::JobRow) -> Option<crate::note::Said> {
     Some(crate::note::Said::text("yavaş"))
 }
 
+fn stuck(_: &crate::app::App, _: &store::JobRow) -> Option<crate::note::Said> {
+    std::thread::sleep(Duration::from_millis(4_000));
+    Some(crate::note::Said::text("takıldı"))
+}
+
 fn fast(_: &crate::app::App, _: &store::JobRow) -> Option<crate::note::Said> {
     Some(crate::note::Said::text("hızlı"))
 }
@@ -1127,16 +1155,26 @@ async fn a_note_is_ready_within_a_second_and_skips_what_is_late() {
     let job = sc.w.jobs(sc.world).into_iter().next().unwrap();
     let started = Instant::now();
     let note = sc.w.app.note_with(&job, &[fast, slow, slow, fast]);
-    let late_part = Duration::from_millis(600);
+    let second = Duration::from_millis(sc.w.app.rules.note_ms);
+    assert_eq!(second, Duration::from_secs(1));
     assert!(
-        started.elapsed() < Duration::from_millis(sc.w.app.rules.note_ms) + late_part * 2,
-        "only the part under way when the second runs out is waited for: {:?}",
+        started.elapsed() < second + Duration::from_millis(150),
+        "the note never waits past the second, not even for the part under way: {:?}",
         started.elapsed()
     );
     assert!(note.starts_with(&crate::text::say(Code::NoteHeader, crate::text::Lang::Tr)));
     assert_eq!(note.matches("hızlı").count(), 1, "{note}");
     assert_eq!(note.matches("yavaş").count(), 1, "{note}");
     assert!(sc.w.logs.all().contains("note_cut"));
+    let started = Instant::now();
+    let stuck = sc.w.app.note_with(&job, &[fast, stuck]);
+    assert!(
+        started.elapsed() < second + Duration::from_millis(150),
+        "a part stuck for seconds is cut at the second: {:?}",
+        started.elapsed()
+    );
+    assert_eq!(stuck.matches("hızlı").count(), 1, "{stuck}");
+    assert!(!stuck.contains("takıldı"), "{stuck}");
     let summary = store::JobRow { kind: JobKind::Summary, ..job };
     assert_eq!(sc.w.app.note_with(&summary, &[fast]), "");
 }

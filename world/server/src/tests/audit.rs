@@ -274,7 +274,7 @@ async fn a_blackshard_with_another_hook_version_gets_the_warning_with_both_versi
     assert!(warning.en.contains("version is 2, this world's is 1"), "{}", warning.en);
     assert!(warning.tr.contains("sürümü 2, bu evreninki 1"), "{}", warning.tr);
     assert_eq!(view.hooks, crate::protocol::HookState::Setup);
-    let health: Value = w.http.get(w.url("/health")).send().await.unwrap().json().await.unwrap();
+    let health = w.health().await;
     assert_eq!(health["connections"][0]["blackshard_hook_protocol"], 2);
     let checks = crate::setup::checks_of(&w.app, c).await.unwrap();
     assert_eq!((checks.hook_protocol, checks.blackshard_hook_protocol), (1, Some(2)));
@@ -307,11 +307,45 @@ async fn health_counts_hold_time_api_errors_wake_results_queue_length_and_tokens
     });
     answered(&mut sc.s, "hata").await;
     sc.w.app.run_wake(sc.world).await;
-    let health: Value = sc.w.http.get(sc.w.url("/health")).send().await.unwrap().json().await.unwrap();
+    let health = sc.w.health().await;
     let m = &health["metrics"];
     assert!(m["holds"].as_i64().unwrap() >= 1 && m["held_ms"].as_i64().unwrap() > 0, "{m}");
     assert_eq!(m["api_errors"]["chat_refused"], 1, "{m}");
     assert_eq!(m["wakes"]["silent"], 1, "{m}");
     assert!(m["queue"][sc.world.to_string()].as_i64().unwrap() >= 1, "{m}");
     assert!(m["tokens"]["p1"]["prompt"].as_i64().unwrap() >= 50, "{m}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_public_health_says_only_whether_the_server_lives_and_the_details_need_the_admin_token() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let k1 = fake.key("k1", Some("p1"));
+    let (cookie, _) = w.signed_in(c, &k1).await;
+    let public = w.http.get(w.url("/health")).send().await.unwrap();
+    assert_eq!(public.status(), 200);
+    let public: Value = public.json().await.unwrap();
+    assert_eq!(public, json!({ "ok": true, "database": true }));
+    let forged: Value = w
+        .http
+        .get(w.url("/health"))
+        .header(crate::rules::ADMIN_HEADER, "0".repeat(64))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(forged, public, "a wrong admin token sees only liveness");
+    let full = w.health().await;
+    assert_eq!(full["connections"][0]["name"], "ev");
+    assert_eq!(full["hook_protocol"], 1);
+    assert!(full["metrics"].is_object());
+    fake.job_start(&Fake::job("trigger", Fake::owner("k1", Some("p1")))).await.unwrap();
+    assert_eq!(w.health().await["connections"][0]["hooks"], "linked", "a hook call shows the link");
+    let (_, _, cleared) = call(&w, &cookie, reqwest::Method::POST, "/api/logout", None).await;
+    assert!(
+        cleared.contains("Max-Age=0") && !cleared.contains("Secure"),
+        "plain HTTP keeps the cookie usable: {cleared}"
+    );
 }

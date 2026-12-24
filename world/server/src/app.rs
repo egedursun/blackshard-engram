@@ -198,6 +198,10 @@ impl App {
         }))
     }
 
+    pub fn tls(&self) -> bool {
+        self.tls.load(Ordering::SeqCst)
+    }
+
     pub fn admin_hash(&self) -> &str {
         &self.admin
     }

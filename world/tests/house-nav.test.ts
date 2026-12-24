@@ -3,7 +3,7 @@ import { findPath, isFree } from "../src/anim/planner";
 import { house } from "../src/house";
 import { houseGrid, snapToFree, stops } from "../src/nav";
 
-const SNAPPED = ["wine_corner_1/alt", "chess_table_1/stand"];
+const SNAPPED: string[] = [];
 const WALK_IN_STANDS = ["jump_rope", "robot_bay"];
 
 describe("whole-house navigation (spec 20 test 4, layout part)", () => {

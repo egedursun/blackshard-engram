@@ -607,6 +607,10 @@ pub const MONTHS: [(&str, &str); 12] = [
     ("Aralık", "December"),
 ];
 
+pub fn file_missing() -> (&'static str, &'static str) {
+    ("(dosya alınamadı)", "(the file couldn't be fetched)")
+}
+
 pub fn long_date(lang: Lang, day: u32, month: u32, year: i32) -> String {
     let name = MONTHS.get(month.saturating_sub(1) as usize).map(|m| lang.pick(*m)).unwrap_or("");
     match lang {

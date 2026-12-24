@@ -1,3 +1,5 @@
+use std::sync::mpsc::RecvTimeoutError;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::app::App;
@@ -57,27 +59,41 @@ pub fn wants_note(kind: JobKind) -> bool {
 }
 
 impl App {
-    pub fn note_for(&self, job: &JobRow) -> String {
+    pub fn note_for(self: &Arc<Self>, job: &JobRow) -> String {
         self.note_with(job, PARTS)
     }
 
-    pub fn note_with(&self, job: &JobRow, parts: &[Part]) -> String {
+    pub fn note_with(self: &Arc<Self>, job: &JobRow, parts: &[Part]) -> String {
         if !wants_note(job.kind) {
             return String::new();
         }
-        let started = Instant::now();
-        let budget = Duration::from_millis(self.rules.note_ms);
-        let mut found = Vec::new();
-        for part in parts {
-            if started.elapsed() >= budget {
-                self.note("note_cut", &[("job", Field::Id(&job.id))]);
-                break;
+        let deadline = Instant::now() + Duration::from_millis(self.rules.note_ms);
+        let (tx, rx) = std::sync::mpsc::channel::<Option<Said>>();
+        let (app, row, list) = (Arc::clone(self), job.clone(), parts.to_vec());
+        std::thread::spawn(move || {
+            for part in list {
+                if Instant::now() >= deadline {
+                    break;
+                }
+                let said = part(&app, &row).filter(|t| !t.text.trim().is_empty());
+                if tx.send(said).is_err() {
+                    break;
+                }
             }
-            if let Some(said) = part(self, job).filter(|t| !t.text.trim().is_empty()) {
-                if started.elapsed() < budget {
+        });
+        let mut found = Vec::new();
+        loop {
+            match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                Ok(Some(said)) if Instant::now() < deadline => {
                     self.life_told(job.world_id, &said.told);
                     found.push(said.text);
                 }
+                Ok(None) => {}
+                Ok(Some(_)) | Err(RecvTimeoutError::Timeout) => {
+                    self.note("note_cut", &[("job", Field::Id(&job.id))]);
+                    break;
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
             }
         }
         if found.is_empty() {

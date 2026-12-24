@@ -184,6 +184,18 @@ async fn over_tls(port: u16, request: String) -> String {
     answer
 }
 
+#[test]
+fn only_this_computer_is_listened_on_without_a_certificate_and_any_other_address_needs_tls() {
+    assert_eq!(crate::rules::RULES.listen_host, "127.0.0.1");
+    for host in ["127.0.0.1", "localhost", "::1", "127.0.0.2"] {
+        assert_eq!(cli::may_listen(host, false), Ok(()), "{host}");
+    }
+    for host in ["0.0.0.0", "192.168.1.20", "::", "ev.local", "10.0.0.2"] {
+        assert_eq!(cli::may_listen(host, false), Err(Code::ListenNeedsTls), "{host}");
+        assert_eq!(cli::may_listen(host, true), Ok(()), "{host} with a certificate");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_server_listens_over_tls_with_the_configured_certificate_and_takes_its_own_https_origin() {
     let dir = tempfile::tempdir().unwrap();
@@ -193,11 +205,25 @@ async fn the_server_listens_over_tls_with_the_configured_certificate_and_takes_i
     let (listener, app) = cli::open_server("127.0.0.1", 0, dir.path(), &crate::vault::Memory::fresh(), quick(), logs)
         .await
         .unwrap();
+    let tls_app = Arc::clone(&app);
     let addr = crate::http::serve_tls(app, listener, acceptor).await.unwrap();
     let port = addr.port();
     let health = over_tls(port, format!("GET /health HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n")).await;
     assert!(health.starts_with("HTTP/1.1 200"), "{health}");
-    assert!(health.contains("\"hook_protocol\":1"));
+    assert!(health.contains("\"ok\":true"), "{health}");
+    assert!(!health.contains("connections") && !health.contains("metrics"), "{health}");
+    let logout = over_tls(
+        port,
+        format!("POST /api/logout HTTP/1.1\r\nHost: localhost:{port}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+    )
+    .await;
+    let cookie = logout
+        .lines()
+        .find(|l| l.to_ascii_lowercase().starts_with("set-cookie:"))
+        .unwrap_or_default()
+        .to_string();
+    assert!(cookie.contains("Max-Age=0") && cookie.ends_with("; Secure"), "{logout}");
+    assert!(crate::http::session_cookie(&tls_app, Some("t")).ends_with("Path=/; Secure"));
     let own = over_tls(
         port,
         format!("GET /api/connections HTTP/1.1\r\nHost: localhost:{port}\r\nOrigin: https://localhost:{port}\r\nConnection: close\r\n\r\n"),

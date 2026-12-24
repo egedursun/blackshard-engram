@@ -19,9 +19,10 @@ use crate::blackshard::{self, Check};
 use crate::conversations;
 use crate::hooks::{ConnectionId, Mcp};
 use crate::protocol::{ActivityQuery, ConnectionChoice, Deleted, ErrorAnswer, LoginAnswer, LoginRequest, PersonSettings, SettingsPatch};
-use crate::rules::{COOKIE as COOKIE_NAME, MCP_PATH};
+use crate::rules::{ADMIN_HEADER, COOKIE as COOKIE_NAME, MCP_PATH};
 use crate::store;
 use crate::text::{text, Code};
+use crate::vault::{digest, same};
 
 pub fn refuse(status: StatusCode, code: Code) -> Response {
     (status, Json(ErrorAnswer { error: text(code) })).into_response()
@@ -59,13 +60,21 @@ pub fn cookie_of(headers: &HeaderMap) -> Option<String> {
         })
 }
 
+pub fn session_cookie(app: &App, token: Option<&str>) -> String {
+    let secure = if app.tls() { "; Secure" } else { "" };
+    match token {
+        Some(token) => format!("{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/{secure}"),
+        None => format!("{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0{secure}"),
+    }
+}
+
 pub fn signed_in(app: &App, headers: &HeaderMap) -> Result<(String, Session), Response> {
     let token = cookie_of(headers).ok_or_else(|| failure(Code::NotSignedIn))?;
     match app.session(&token) {
         Some(session) => Ok((token, session)),
         None => Err((
             StatusCode::UNAUTHORIZED,
-            [(SET_COOKIE, format!("{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"))],
+            [(SET_COOKIE, session_cookie(app, None))],
             Json(ErrorAnswer {
                 error: text(Code::NotSignedIn),
             }),
@@ -155,23 +164,14 @@ async fn login(
     let reader = Arc::clone(&app);
     let (connection, secret) = (link.id, key.to_string());
     tokio::spawn(async move { reader.refresh_profile(connection, &secret).await });
-    (
-        StatusCode::OK,
-        [(SET_COOKIE, format!("{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/"))],
-        Json(answer),
-    )
-        .into_response()
+    (StatusCode::OK, [(SET_COOKIE, session_cookie(&app, Some(&token)))], Json(answer)).into_response()
 }
 
 async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     if let Some(world) = cookie_of(&headers).and_then(|token| app.end_session(&token)) {
         app.emit_state(world);
     }
-    (
-        StatusCode::NO_CONTENT,
-        [(SET_COOKIE, format!("{COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"))],
-    )
-        .into_response()
+    (StatusCode::NO_CONTENT, [(SET_COOKIE, session_cookie(&app, None))]).into_response()
 }
 
 async fn connections(State(app): State<Arc<App>>) -> Response {
@@ -372,17 +372,22 @@ async fn screen(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: WebSoc
     upgrade.on_upgrade(move |socket| crate::screen::run(app, token, socket))
 }
 
-async fn health(State(app): State<Arc<App>>) -> Response {
+async fn health(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     let database = app.db().query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok();
+    let status = if database { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
+    let presented = headers.get(ADMIN_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("");
+    let admin = !presented.is_empty() && same(&digest(presented), app.admin_hash());
+    if !admin {
+        return (status, Json(json!({ "ok": database, "database": database }))).into_response();
+    }
     let links: Vec<serde_json::Value> = app
         .links()
         .into_iter()
         .map(|l| json!({ "connection_id": l.id, "name": l.name, "api": l.alive, "hooks": App::hook_state(&l), "blackshard_hook_protocol": l.their_protocol }))
         .collect();
-    let status = if database { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
     (
         status,
-        Json(json!({ "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links, "metrics": app.metrics.counts() })),
+        Json(json!({ "ok": database, "database": database, "hook_protocol": app.rules.hook_protocol, "connections": links, "metrics": app.metrics.counts() })),
     )
         .into_response()
 }
