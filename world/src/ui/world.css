@@ -52,6 +52,11 @@ body.has-panel #world {
   -webkit-font-smoothing: antialiased;
 }
 
+#hud[hidden],
+#hud:empty {
+  display: none;
+}
+
 #hud::first-line {
   color: var(--foreground);
   font-size: 13px;
