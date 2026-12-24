@@ -15,6 +15,7 @@ import { Segmented } from "../ui/segmented";
 import { SettingsShell, type SettingsTab } from "../ui/settings-shell";
 import { cn } from "../ui/utils";
 import { band, lifePatch, needStep, shortDuration } from "../life/settings";
+import { Progress, TONE } from "../ui/progress";
 import { label as lifeLabel } from "../life/words";
 import { character } from "../settings/character";
 import { ApiError } from "./client";
@@ -146,22 +147,16 @@ function diff<T extends object>(before: T, after: T): Partial<T> {
   return out;
 }
 
-const METER = { ok: "bg-gradient-to-r from-brand-violet to-brand-cyan", mid: "bg-warning", low: "bg-destructive" };
-const METER_TEXT = { ok: "text-muted-foreground", mid: "text-warning", low: "text-destructive" };
-
 function NeedRow({ label, value, now, rate, children }: { label: string; value: number; now: string; rate: string; children: ReactNode }) {
   const tone = band(value);
-  const pct = Math.max(0, Math.min(100, value));
   return (
     <div data-stepper data-need-row className="grid grid-cols-[132px_minmax(0,1fr)_164px] items-center gap-x-6 px-4 py-3">
       <div className="min-w-0">
         <p className="truncate text-[13px] font-medium text-foreground/90">{label}</p>
-        <p className={cn("text-[11.5px] tabular-nums", METER_TEXT[tone])}>{now}</p>
+        <p className={cn("text-[11.5px] tabular-nums", TONE[tone].text)}>{now}</p>
       </div>
       <div className="min-w-0">
-        <div data-need-meter={tone} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} className="h-1.5 overflow-hidden rounded-full bg-muted">
-          <div className={cn("h-full rounded-full transition-[width] duration-500 ease-out", METER[tone])} style={{ width: `${pct}%` }} />
-        </div>
+        <Progress data-need-meter={tone} role="meter" aria-label={label} value={value} tone={tone} />
         <p data-effect className="mt-1.5 text-[11.5px] text-muted-foreground tabular-nums">{rate}</p>
       </div>
       {children}

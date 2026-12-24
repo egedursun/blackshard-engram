@@ -8031,7 +8031,7 @@
    "text": "The activity log is a separate window over the world; the chat panel stays open.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:611",
+     "at": "src/panel/activity.tsx:598",
      "has": "export function ActivityWindow"
     }
    ],
@@ -8048,7 +8048,7 @@
    "text": "The activity window offers the same search, filters, sorting and paging as the activity tool.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:611",
+     "at": "src/panel/activity.tsx:605",
      "has": "function Activity"
     },
     {
@@ -8075,11 +8075,11 @@
    "text": "Engine-chosen pastimes are hidden by default and shown with a toggle.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:746",
+     "at": "src/panel/activity.tsx:733",
      "has": "const hidden"
     },
     {
-     "at": "src/panel/activity.tsx:864",
+     "at": "src/panel/activity.tsx:851",
      "has": "<div data-idle className=\"flex"
     }
    ],
@@ -8099,7 +8099,7 @@
    "text": "Clicking a record opens its whole input and result.",
    "impl": [
     {
-     "at": "src/panel/activity.tsx:501",
+     "at": "src/panel/activity.tsx:489",
      "has": "function Detail"
     },
     {
@@ -8192,7 +8192,7 @@
      "has": "this.tr(\"removedNote\")"
     },
     {
-     "at": "src/panel/activity.tsx:963",
+     "at": "src/panel/activity.tsx:949",
      "has": "<AlertDialogDescription>{say(\"removeAsk\""
     },
     {
@@ -9884,7 +9884,7 @@
      "has": "context_tokens:"
     },
     {
-     "at": "src/panel/settings.tsx:81",
+     "at": "src/panel/settings.tsx:82",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -11364,7 +11364,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:355",
+     "at": "src/panel/settings.tsx:350",
      "has": "data-database-bytes"
     }
    ],
@@ -13070,7 +13070,7 @@
      "has": "async fn settings"
     },
     {
-     "at": "src/panel/settings.tsx:152",
+     "at": "src/panel/settings.tsx:150",
      "has": "function NeedRow("
     }
    ],
@@ -13094,7 +13094,7 @@
      "has": "function NeedIcon"
     },
     {
-     "at": "src/ui/status-card.tsx:48",
+     "at": "src/ui/status-card.tsx:37",
      "has": "export function Needs"
     },
     {
@@ -13534,7 +13534,7 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:380",
+     "at": "src/panel/settings.tsx:375",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -15203,7 +15203,7 @@
      "has": "let Some"
     },
     {
-     "at": "src/panel/settings.tsx:81",
+     "at": "src/panel/settings.tsx:82",
      "has": "context_tokens: 1_000_000"
     }
    ],
@@ -15274,7 +15274,7 @@
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:380",
+     "at": "src/panel/settings.tsx:375",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -15971,7 +15971,7 @@
      "has": "Some(\"connection-add\") => {"
     },
     {
-     "at": "src/panel/setup.tsx:183",
+     "at": "src/panel/setup.tsx:185",
      "has": "export function SecretCard"
     }
    ],
@@ -16162,7 +16162,7 @@
      "has": "pub async fn checks_of"
     },
     {
-     "at": "src/panel/setup.tsx:367",
+     "at": "src/panel/setup.tsx:373",
      "has": "export function Checklist"
     },
     {
@@ -16170,11 +16170,11 @@
      "has": "HookState::Linked if link.their_protocol"
     },
     {
-     "at": "src/panel/setup.tsx:332",
+     "at": "src/panel/setup.tsx:338",
      "has": "const API_TEXT: Record<ApiCheck, Key>"
     },
     {
-     "at": "src/panel/setup.tsx:358",
+     "at": "src/panel/setup.tsx:364",
      "has": "export function hooksDetail"
     },
     {

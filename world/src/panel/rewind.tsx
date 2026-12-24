@@ -3,6 +3,7 @@ import { FileText, Loader2, Undo2 } from "lucide-react";
 
 import type { MessageView } from "../protocol";
 import { Button } from "../ui/button";
+import { ShowMoreButton } from "../ui/show-more";
 import { Choice } from "../ui/fields";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { InlineError } from "../ui/inline-error";
@@ -35,9 +36,9 @@ function FileList({ files }: { files: string[] }) {
       ))}
       {files.length > shown.length && (
         <li>
-          <Button variant="link" size="sm" data-rewind-more onClick={() => setAll(true)} className="h-auto px-1.5 text-[11.5px]">
+          <ShowMoreButton data-rewind-more expanded={false} onClick={() => setAll(true)} className="px-1.5">
             {w.more(files.length - shown.length)}
-          </Button>
+          </ShowMoreButton>
         </li>
       )}
     </ul>

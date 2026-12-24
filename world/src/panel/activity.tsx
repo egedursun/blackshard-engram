@@ -60,7 +60,8 @@ import { Markdown } from "../ui/chat/markdown";
 import { FloatingLayerContext } from "../ui/floating-layer";
 import { Button } from "../ui/button";
 import { LoadError } from "../ui/load-error";
-import { DetailPending, EmptyState, ListControls, ListFooter, ListPending, ListRow, MasterDetail, SPLIT_MAX, SPLIT_MIN, type Picker } from "../ui/master-detail";
+import { EmptyState } from "../ui/empty-state";
+import { DetailPending, ListControls, ListFooter, ListPending, ListRow, MasterDetail, SPLIT_MAX, SPLIT_MIN, type Picker } from "../ui/master-detail";
 import { RowMenu } from "../ui/row-menu";
 import { Badge } from "../ui/badge";
 import { ShowMoreButton } from "../ui/show-more";
@@ -76,11 +77,10 @@ import { blank, PAGE, pageLabel, pretty, queryOf, span, type Filters } from "../
 import { byDay, dayLabel, deepText, effectOf, roomOf, storyOf, timeOf } from "./story";
 import { label, options, say, type Lang } from "../life/words";
 import { ApiError } from "./client";
-import { useController, usePanel } from "./hooks";
+import { useController, useNow, usePanel } from "./hooks";
 import { relative, say as sayText, t } from "./strings";
 
 export const SEARCH_DEBOUNCE_MS = 250;
-const TICK_MS = 1_000;
 const HIT_PREVIEW = 4;
 const SNIPPET = 220;
 const HEAD_KEYS = ["name", "title", "label", "subject"];
@@ -169,8 +169,8 @@ function Tile({ r, large = false }: { r: Pick<ActivityRecord, "kind" | "name" | 
     <span data-tile={r.kind} className={cn("relative grid shrink-0 place-items-center ring-1 ring-inset", large ? "size-12 rounded-2xl" : "size-9 rounded-xl", TONE[r.kind] ?? TONE.tool)}>
       <Icon className={large ? "size-5" : "size-4"} aria-hidden="true" />
       {r.actor === "robot" && (
-        <span className={cn("absolute -right-1 -bottom-1 grid place-items-center rounded-full bg-popover text-amber-200 ring-1 ring-amber-300/40", large ? "size-5" : "size-4")}>
-          <Bot className={large ? "size-3" : "size-2.5"} aria-hidden="true" />
+        <span data-robot-mark className={cn("absolute -right-1 -bottom-1 grid place-items-center rounded-full bg-popover text-brand-pink ring-1 ring-brand-pink/40", large ? "size-5" : "size-4")}>
+          <Users className={large ? "size-3" : "size-2.5"} aria-hidden="true" />
         </span>
       )}
     </span>
@@ -194,17 +194,6 @@ function Chip({ children, tone = "muted" }: { children: ReactNode; tone?: "muted
       {children}
     </Badge>
   );
-}
-
-function useNow(on: boolean, clock: { now(): number }): number {
-  const [at, setAt] = useState(() => clock.now());
-  useEffect(() => {
-    setAt(clock.now());
-    if (!on) return;
-    const id = setInterval(() => setAt(clock.now()), TICK_MS);
-    return () => clearInterval(id);
-  }, [on, clock]);
-  return at;
 }
 
 function lasted(r: Pick<ActivityRecord, "started_at" | "ended_at">, now: number, lang: Lang): string {
@@ -448,8 +437,7 @@ function Stat({ icon: Icon, label: name, value, sub, live }: { icon: LucideIcon;
 }
 
 function Overview({ rows, lang }: { rows: ActivityRecord[]; lang: Lang }) {
-  const c = useController();
-  const now = useNow(false, c);
+  const now = useNow(false);
   const count = (kind: string) => rows.filter((r) => r.kind === kind).length;
   const time = rows.reduce((sum, r) => sum + Math.max(0, (r.ended_at ?? now) - r.started_at), 0);
   const failed = rows.filter((r) => r.status === "error" || r.status === "denied").length;
@@ -465,9 +453,9 @@ function Overview({ rows, lang }: { rows: ActivityRecord[]; lang: Lang }) {
             <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">{say("pick", lang)}</p>
           </div>
         </div>
-        <section aria-label={say("overview", lang)} className="overflow-hidden rounded-xl ring-1 ring-inset ring-border/60">
+        <section data-overview-stats aria-label={say("overview", lang)} className="@container overflow-hidden rounded-xl ring-1 ring-inset ring-border/60">
           <h3 className="border-b border-border/50 bg-popover px-4 py-2 text-[12px] font-medium text-foreground/80">{say("overview", lang)}</h3>
-          <div className="grid grid-cols-2 gap-px bg-border/50">
+          <div className="grid grid-cols-1 gap-px bg-border/50 @[19rem]:grid-cols-2">
             <Stat icon={Zap} label={say("statTools", lang)} value={count("tool").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} sub={failed ? say("statFailed", lang).replace("{n}", String(failed)) : undefined} />
             <Stat icon={Utensils} label={say("statLife", lang)} value={count("life").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
             <Stat icon={Coffee} label={say("statLeisure", lang)} value={count("leisure").toLocaleString(lang === "tr" ? "tr-TR" : "en-GB")} />
@@ -499,9 +487,8 @@ function Effect({ record, lang }: { record: ActivityRecord; lang: Lang }) {
 }
 
 function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
-  const c = useController();
   const live = record.ended_at === null;
-  const now = useNow(live, c);
+  const now = useNow(live);
   const item = itemName(record.item ?? "in_place") ?? ITEMS.in_place;
   const room = roomOf(record.item);
   const day = dayLabel(record.started_at, now, lang);
@@ -518,8 +505,8 @@ function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
               <StatusChip status={record.status} lang={lang} size="md" />
               <Badge variant="outline" className="text-[12px]">{label("kind", record.kind, lang)}</Badge>
               {record.actor === "robot" && (
-                <Badge variant="warning" className="gap-1 bg-amber-300/10 text-[12px] text-amber-200 ring-amber-300/25">
-                  <Bot className="size-3.5" aria-hidden="true" />
+                <Badge data-robot-badge variant="outline" className="gap-1 bg-brand-pink/10 text-[12px] text-brand-pink ring-brand-pink/30">
+                  <Users className="size-3.5" aria-hidden="true" />
                   {say("byRobot", lang)}
                 </Badge>
               )}
@@ -533,7 +520,7 @@ function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
           <Stat icon={Clock} label={say("whenTitle", lang)} value={range} sub={`${day} · ${relative(lang, record.started_at, now)}`} />
           <Stat icon={Hourglass} label={say("took", lang)} value={lasted(record, now, lang)} sub={live ? label("status", "running", lang) : undefined} live={live} />
           <Stat icon={MapPin} label={say("where", lang)} value={item[lang]} sub={room?.[lang]} />
-          <Stat icon={record.actor === "robot" ? Bot : History} label={say("how", lang)} value={label("source", record.source, lang)} sub={label("actor", record.actor, lang)} />
+          <Stat icon={record.actor === "robot" ? Users : History} label={say("how", lang)} value={label("source", record.source, lang)} sub={label("actor", record.actor, lang)} />
         </div>
         <Effect record={record} lang={lang} />
         <ReadableWords keyLabel={keyLabel(lang)} valueLabel={valueLabel(lang)}>
@@ -747,7 +734,7 @@ function Activity({ onClose }: { onClose: () => void }) {
   const rows = useMemo(() => page?.records ?? [], [page]);
   const days = useMemo(() => byDay(rows), [rows]);
   const grouped = !filters.sort || filters.sort === "newest" || filters.sort === "oldest";
-  const now = useNow(rows.some((r) => r.ended_at === null), c);
+  const now = useNow(rows.some((r) => r.ended_at === null));
 
   const step = (delta: number, edge?: "first" | "last") => {
     if (!rows.length) return;
@@ -905,7 +892,19 @@ function Activity({ onClose }: { onClose: () => void }) {
               ) : !page ? (
                 <ListPending lead />
               ) : rows.length === 0 ? (
-                <EmptyState icon={ScrollText} title={active || filters.idle ? say("noMatch", lang) : say("none", lang)} body={active ? undefined : say("noneBody", lang)} />
+                <EmptyState
+                  data-list-empty
+                  icon={ScrollText}
+                  title={active || filters.idle ? say("noMatch", lang) : say("none", lang)}
+                  body={active || filters.idle ? say("nothingBody", lang) : say("noneBody", lang)}
+                  action={
+                    active ? (
+                      <Button variant="secondary" size="sm" onClick={reset}>
+                        <RotateCcw /> {ui.filters.clear}
+                      </Button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 <ul className="space-y-1" ref={listRef} onKeyDown={onListKey} aria-label={say("activityTitle", lang)}>
                   {grouped
@@ -926,21 +925,8 @@ function Activity({ onClose }: { onClose: () => void }) {
             footer={page && page.total > 0 ? <ListFooter range={pageLabel(page)} page={current} pageCount={pageCount} onPage={(n) => setFilters((f) => ({ ...f, offset: (n - 1) * PAGE }))} /> : undefined}
             detail={
               chosen === null ? (
-                rows.length ? (
+                page ? (
                   <Overview rows={rows} lang={lang} />
-                ) : page && (active || filters.idle) ? (
-                  <EmptyState
-                    icon={ScrollText}
-                    title={say("nothingTitle", lang)}
-                    body={say("nothingBody", lang)}
-                    action={
-                      active ? (
-                        <Button variant="secondary" size="sm" onClick={reset}>
-                          <RotateCcw /> {ui.filters.clear}
-                        </Button>
-                      ) : undefined
-                    }
-                  />
                 ) : (
                   <EmptyState icon={ScrollText} title={say("pickTitle", lang)} body={say("pick", lang)} />
                 )

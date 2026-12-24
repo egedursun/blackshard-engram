@@ -178,3 +178,22 @@ export async function setHidden(page: Page, hidden: boolean): Promise<void> {
     document.dispatchEvent(new Event("visibilitychange"));
   }, hidden);
 }
+
+export async function clipped(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluate((host) => {
+    const out: string[] = [];
+    for (const el of [host, ...host.querySelectorAll("*")]) {
+      if (!(el instanceof HTMLElement) || el.closest("[hidden], .hidden, .sr-only")) continue;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) continue;
+      const style = getComputedStyle(el);
+      if (style.display === "inline" || style.display === "none" || style.visibility === "hidden") continue;
+      if (style.textOverflow === "ellipsis" || ["auto", "scroll"].includes(style.overflowX)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 1 || rect.height <= 1) continue;
+      const clips = ["hidden", "clip"].includes(style.overflowX);
+      const text = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
+      if ((clips || text) && el.scrollWidth > el.clientWidth + 1) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 3).join(".")} ${el.clientWidth}px < ${el.scrollWidth}px: ${(el.textContent ?? "").trim().slice(0, 40)}`);
+    }
+    return out;
+  });
+}

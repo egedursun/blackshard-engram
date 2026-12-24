@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../dialog
 import { FloatingLayerContext } from "../floating-layer";
 import { announceInset } from "../scene-inset";
 import { Segmented } from "../segmented";
+import { IconTile } from "../icon-tile";
 import { BlockSkeleton, Delayed } from "../skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../alert-dialog";
 import { CodeBlock } from "./code-block";
@@ -211,12 +212,7 @@ export function artifactsOf(steps: ArtifactStep[]): Artifact[] {
 }
 
 export function KindIcon({ kind, className }: { kind: ArtifactKind; className?: string }) {
-  const Icon = ICONS[kind] ?? FileText;
-  return (
-    <span className={cn("grid shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand-violet/25 to-brand-cyan/15 text-brand-lavender ring-1 ring-inset ring-brand-violet/25", className)}>
-      <Icon className="size-[55%]" aria-hidden="true" />
-    </span>
-  );
+  return <IconTile icon={ICONS[kind] ?? FileText} className={className} />;
 }
 
 function lineCount(text: string): number {
