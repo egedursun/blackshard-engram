@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::blackshard::{self, Probe};
 
 pub fn watch(app: Arc<App>, connection_id: i64) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.liveness_every_ms);
         while let Some(link) = app.link(connection_id) {
             let started = Instant::now();
@@ -19,7 +19,7 @@ pub fn watch(app: Arc<App>, connection_id: i64) {
 }
 
 pub fn sweep(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.body_sweep_every_ms);
         loop {
             tokio::time::sleep(every).await;
@@ -29,7 +29,7 @@ pub fn sweep(app: Arc<App>) {
 }
 
 pub fn maintain(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.hook_events_prune_every_ms);
         loop {
             app.prune_events();

@@ -682,7 +682,7 @@ impl App {
 
     pub fn after_turn(self: &Arc<Self>, conversation: i64) {
         let app = Arc::clone(self);
-        tokio::spawn(async move { app.keep_memory(conversation).await });
+        crate::app::spawn_off(async move { app.keep_memory(conversation).await });
     }
 
     pub async fn memory_sweep(self: &Arc<Self>) {
@@ -709,7 +709,7 @@ impl App {
 }
 
 pub fn sweep(app: Arc<App>) {
-    tokio::spawn(async move {
+    crate::app::spawn_off(async move {
         let every = Duration::from_millis(app.rules.summary_sweep_ms);
         loop {
             tokio::time::sleep(every).await;

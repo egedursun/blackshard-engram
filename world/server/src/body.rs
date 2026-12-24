@@ -1170,7 +1170,7 @@ impl App {
                 } else {
                     actor.driving = true;
                     let app = Arc::clone(self);
-                    tokio::spawn(async move { app.drive(world, aid).await });
+                    crate::app::spawn_off(async move { app.drive(world, aid).await });
                 }
             }
         }

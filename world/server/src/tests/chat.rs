@@ -1267,7 +1267,8 @@ async fn a_job_start_answers_within_the_second_while_the_database_is_held_and_th
         let own = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         own.block_on(async {
             let started = Instant::now();
-            let answer = app.job_start(connection, &asked).await.unwrap();
+            let deadline = tokio::time::Instant::now() + Duration::from_millis(app.rules.note_ms);
+            let answer = app.job_start(connection, &asked, deadline).await.unwrap();
             (answer, started.elapsed())
         })
     })
