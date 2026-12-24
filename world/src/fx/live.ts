@@ -45,12 +45,27 @@ export function buildLive(place: Placement): Live {
   floor.position.set(place.x, 0.006, place.z);
   root.add(floor);
   const byName = new Map<string, THREE.Object3D[]>();
-  root.traverse((o) => {
-    if (!o.name) return;
-    const list = byName.get(o.name) ?? [];
-    list.push(o);
-    byName.set(o.name, list);
-  });
+  let seen = -1;
+  const grown = () => {
+    let n = 0;
+    overlay.traverse(() => n++);
+    for (const e of extras) e.traverse(() => n++);
+    return n;
+  };
+  const index = () => {
+    const n = grown();
+    if (n === seen) return;
+    seen = n;
+    byName.clear();
+    root.traverse((o) => {
+      if (!o.name) return;
+      const list = byName.get(o.name) ?? [];
+      list.push(o);
+      byName.set(o.name, list);
+    });
+  };
+  index();
+  const find = (prefix: string) => [...byName.entries()].filter(([n]) => n.startsWith(prefix)).flatMap(([, l]) => l);
   const live: Live = {
     id: place.id,
     kind: place.kind,
@@ -60,8 +75,16 @@ export function buildLive(place: Placement): Live {
     overlay,
     extras,
     owners: [place.id, ...(custom?.owners ?? [])],
-    part: (name) => byName.get(name)?.[0] ?? null,
-    parts: (prefix) => [...byName.entries()].filter(([n]) => n.startsWith(prefix)).flatMap(([, l]) => l),
+    part: (name) => {
+      if (!byName.has(name)) index();
+      return byName.get(name)?.[0] ?? null;
+    },
+    parts: (prefix) => {
+      const hit = find(prefix);
+      if (hit.length) return hit;
+      index();
+      return find(prefix);
+    },
     update: () => {},
   };
   const own: FxUpdate | null = kit?.fx ? kit.fx(live) : null;
