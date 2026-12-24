@@ -52,6 +52,8 @@ Icons are rendered from `desktop/icons/*.svg` by `build.rs` at build time (into 
 
 `.github/workflows/world-release.yml` bir `world-v<sürüm>` etiketinde (`world/package.json` içindeki sürüm) ya da elle (hiçbir şey yayımlamayan bir deneme) çalışır. macOS (Apple Silicon), Linux ve Windows paketlerini üretir, macOS uygulamasını ve disk görüntüsünü imzalar ve noter onayından geçirir, güncelleme paketlerini imzalar, `world-v<sürüm>` yayınını "en son" işaretlemeden yayımlar (BlackShard'ın yayınları en son kalır) ve `latest.json` dosyasını `world-latest` yayınına yükler. Uygulama güncellemelerini yalnızca `https://github.com/<repo>/releases/download/world-latest/latest.json` adresinden okur, BlackShard'ın beslemesinden asla. Yerel paketler (`npm run desktop:build`) imzasız kalır ve güncellenmez.
 
+Yayın iş akışı önce World CI'yi (ekran, sunucu, masaüstü; macOS, Linux ve Windows) çalıştırır; gizli anahtarlar yalnızca onları kullanan adımlara verilir. Güncelleme özel anahtarının açık anahtarla eşleştiği bir deneme imzasıyla, her güncelleme paketi de yayımlanmadan önce açık anahtarla denetlenir. Sürüm notları `world/CHANGELOG.md` dosyasındaki sürüm bölümünden gelir (bölüm yoksa yayın durur). Besleme her kurulum türüne ayrı bir kayıt verir; deb, rpm ve msi kurulumları yalnızca kendi imzalı paketlerini ister, yoksa güncelleme önermez. Üçüncü taraf lisansları `npm run desktop:licences` ile `desktop/THIRD_PARTY_NOTICES.md` dosyasına üretilir ve pakete girer; bir test eksik bir bileşeni yakalar.
+
 İlk yayından önce sahibin oluşturacakları:
 
 - bir güncelleme anahtar çifti: `npx tauri signer generate -w ~/.tauri/engram-world.key` (deponun dışında);
@@ -62,6 +64,8 @@ Icons are rendered from `desktop/icons/*.svg` by `build.rs` at build time (into 
 ## Release
 
 `.github/workflows/world-release.yml` runs on a `world-v<version>` tag (the version in `world/package.json`) or by hand (a check that publishes nothing). It builds macOS (Apple Silicon), Linux and Windows, signs and notarizes the macOS app and disk image, signs the update packages, publishes the `world-v<version>` release without marking it latest (BlackShard's releases stay the latest), and uploads `latest.json` to the `world-latest` release. The app reads its updates only from `https://github.com/<repo>/releases/download/world-latest/latest.json`, never from BlackShard's feed. Local builds (`npm run desktop:build`) stay unsigned and never update.
+
+The release workflow runs World CI first (screen, server and desktop, on macOS, Linux and Windows), and secrets reach only the steps that use them. A probe signature proves the updater private key matches the public key, and every update package is checked against the public key before it is published. Release notes come from the version's section in `world/CHANGELOG.md` (the release stops without one). The feed has an entry per installer type; deb, rpm and msi installs ask only for their own signed package and offer no update without one. Third-party licences are generated into `desktop/THIRD_PARTY_NOTICES.md` by `npm run desktop:licences` and ship in the bundle; a test catches a missing component.
 
 Before the first release, the owner creates:
 

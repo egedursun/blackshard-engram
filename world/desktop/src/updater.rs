@@ -36,6 +36,17 @@ pub fn pubkey() -> Option<String> {
     pubkey_from(option_env!("ENGRAM_WORLD_UPDATER_PUBKEY"))
 }
 
+pub fn exact_target(bundle: Option<tauri::utils::config::BundleType>, arch: &str) -> Option<String> {
+    use tauri::utils::config::BundleType;
+    let (os, installer) = match bundle? {
+        BundleType::Deb => ("linux", "deb"),
+        BundleType::Rpm => ("linux", "rpm"),
+        BundleType::Msi => ("windows", "msi"),
+        _ => return None,
+    };
+    Some(format!("{os}-{arch}-{installer}"))
+}
+
 pub fn enabled(dev: bool, pubkey: Option<&str>, endpoint: Option<&Url>) -> bool {
     !dev && pubkey.is_some() && endpoint.is_some()
 }
@@ -67,12 +78,11 @@ pub fn schedule<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
 }
 
 async fn check<R: Runtime>(app: &AppHandle<R>, lang: Lang, key: &str, url: &Url) -> bool {
-    let built = app
-        .updater_builder()
-        .pubkey(key)
-        .timeout(TIMEOUT)
-        .endpoints(vec![url.clone()])
-        .and_then(|b| b.build());
+    let mut builder = app.updater_builder().pubkey(key).timeout(TIMEOUT);
+    if let Some(target) = exact_target(tauri::utils::platform::bundle_type(), std::env::consts::ARCH) {
+        builder = builder.target(target);
+    }
+    let built = builder.endpoints(vec![url.clone()]).and_then(|b| b.build());
     let updater = match built {
         Ok(updater) => updater,
         Err(e) => {
