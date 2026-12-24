@@ -159,8 +159,8 @@ export const UserMessage = memo(function UserMessage({ message, onOpenArtifact, 
       )}
       {message.content.room && <RoomTo to={message.content.room.to} />}
       {text && (
-        <div className="max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-brand-violet/[0.2] to-brand-violet/[0.1] px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
-          {text}
+        <div className="max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-brand-violet/[0.2] to-brand-violet/[0.1] px-4 py-2.5 text-foreground ring-1 ring-inset ring-brand-violet/25 [overflow-wrap:anywhere]">
+          <Markdown text={text} breaks className="text-[14.5px] leading-[1.65] text-foreground" />
         </div>
       )}
       {message.content.room?.refused && message.content.room.refused.length > 0 && <RoomRefused refused={message.content.room.refused} />}

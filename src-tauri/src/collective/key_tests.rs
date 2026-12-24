@@ -1045,3 +1045,16 @@ async fn waiting_deliveries_survive_a_restart_and_run_once_each_in_order() {
     let texts: Vec<String> = sent_in(&chat).iter().map(|s| s.text.clone()).collect();
     assert_eq!(texts, vec!["Birinci".to_string(), "İkinci".into(), "Üçüncü".into()], "replayed in order, each once, however often the app resumes");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_reads_a_persons_public_name_and_photo_and_never_its_own_or_an_unknown_one() {
+    let w = world("keys-person").await;
+    let (a, _) = key(&w, "Dünya A");
+    let mine = access(&w, &a);
+    let app = w.app.handle();
+    let found = crate::serve::collective::person(app, &mine, &w.owner.id.to_uppercase()).await.unwrap();
+    assert_eq!(found, json!({ "id": w.owner.id, "name": "Selin Uzman", "photo": null }));
+    for wrong in ["not-an-id".to_string(), w.caller_id.clone(), hex(990)] {
+        assert_eq!(refused(crate::serve::collective::person(app, &mine, &wrong).await), 404, "{wrong}");
+    }
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, FileText, Folder, Library, ListX, Loader2, MessageSquare, X } from "lucide-react";
+import { ExternalLink, FileText, Folder, Library, ListX, Loader2, MessageSquare } from "lucide-react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 export { LibraryButton } from "./made-buttons";
@@ -14,6 +14,7 @@ import { SearchField } from "../ui/search-field";
 import { Segmented } from "../ui/segmented";
 import { Delayed, ListSkeleton } from "../ui/skeleton";
 import { cn } from "../ui/utils";
+import { CopyButton } from "../ui/chat/controls";
 import { ArtifactSourceProvider, ArtifactViewer, KindIcon, kindOf, sourceFormat, type Artifact, type ArtifactSource } from "../ui/chat/artifact";
 import { ChatImage, Details, formatClock, MediaProvider, SongCard, type MadeMeta } from "../ui/chat/media";
 import { artifactUrl } from "./client";
@@ -56,10 +57,7 @@ const WORDS = {
     loading: "Yükleniyor…",
     open: "Aç",
     openNamed: (title: string) => `Aç: ${title}`,
-    copy: "Kopyala",
     copyNamed: (title: string) => `Kopyala: ${title}`,
-    copied: "Kopyalandı",
-    copyFailed: "Kopyalanamadı",
     goToChat: "Sohbete git",
     goToChatNamed: (title: string) => `Sohbete git: ${title}`,
     finding: "Sohbet aranıyor…",
@@ -101,10 +99,7 @@ const WORDS = {
     loading: "Loading…",
     open: "Open",
     openNamed: (title: string) => `Open: ${title}`,
-    copy: "Copy",
     copyNamed: (title: string) => `Copy: ${title}`,
-    copied: "Copied",
-    copyFailed: "Couldn't copy",
     goToChat: "Go to chat",
     goToChatNamed: (title: string) => `Go to chat: ${title}`,
     finding: "Finding the chat…",
@@ -364,38 +359,6 @@ function GoToChat({ id, title, onGone }: { id: string; title: string; onGone: ()
   );
 }
 
-function CopySource({ item }: { item: MadeArtifact }) {
-  const w = useWords();
-  const [state, setState] = useState<"idle" | "busy" | "copied" | "failed">("idle");
-  const timer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-  const show = (next: "copied" | "failed") => {
-    setState(next);
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState("idle"), 1400);
-  };
-  const copy = () => {
-    setState("busy");
-    madeSource(artifactUrl(item.id, sourceFormat(item.kind, item.language)))
-      .then((text) => navigator.clipboard.writeText(text))
-      .then(
-        () => show("copied"),
-        () => show("failed"),
-      );
-  };
-  return (
-    <Button data-library-copy variant="ghost" size="sm" disabled={state === "busy"} onClick={copy} aria-label={w.copyNamed(item.title)} aria-live="polite">
-      {state === "copied" ? <Check className="text-success" aria-hidden="true" /> : state === "failed" ? <X className="text-destructive" aria-hidden="true" /> : <Copy aria-hidden="true" />}
-      {state === "copied" ? w.copied : state === "failed" ? w.copyFailed : w.copy}
-    </Button>
-  );
-}
-
 function ArtifactRow({ item, onGone, onDeleted }: { item: MadeArtifact; onGone: () => void; onDeleted: () => void }) {
   const w = useWords();
   const t = useUi();
@@ -414,7 +377,7 @@ function ArtifactRow({ item, onGone, onDeleted }: { item: MadeArtifact; onGone: 
           <Button data-library-open variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={w.openNamed(item.title)}>
             <ExternalLink aria-hidden="true" /> {w.open}
           </Button>
-          <CopySource item={item} />
+          <CopyButton variant="label" data-library-copy text={() => madeSource(artifactUrl(item.id, sourceFormat(item.kind, item.language)))} label={w.copyNamed(item.title)} />
           <GoToChat id={item.id} title={item.title} onGone={onGone} />
         </div>
       </div>

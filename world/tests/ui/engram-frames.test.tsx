@@ -59,6 +59,18 @@ describe("Collective search and inspection frames read like BlackShard's", () =>
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it("shows each person's Collective photo in the search and the inspection, and no photo for someone not found", async () => {
+    const r = await opened([search, inspect]);
+    const people = r.$$("[data-search-person]");
+    expect(people.map((p) => p.querySelector("[data-engram-photo] img")?.getAttribute("src"))).toEqual([`/api/collective-photos/${PEER}`, `/api/collective-photos/${OTHER}`, "/api/collective-photos/0011223344556677889900aabbccddee"]);
+    const seen = r.$$("[data-inspect-person]");
+    expect(seen[0].querySelector("[data-engram-photo] img")!.getAttribute("src")).toBe(`/api/collective-photos/${PEER}`);
+    expect(seen[1].querySelector("[data-engram-photo]")).toBeNull();
+    act(() => fireEvent.error(people[0].querySelector("[data-engram-photo] img")!));
+    expect(people[0].querySelector("[data-engram-photo]")).toBeNull();
+    expect(people[0].textContent).toContain("Elif Aksoy");
+  });
+
   it("speaks English in an English panel", async () => {
     const r = await opened([search, inspect], "en");
     expect(r.$('[data-engram-frame="search"]')!.textContent).toContain("About 5 people");

@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useState, type MouseEvent } from "react";
-import { AlertTriangle } from "lucide-react";
 
 import { useUi } from "../i18n";
 import { cn } from "../utils";
@@ -36,8 +35,7 @@ export function LinkFailed({ show, className }: { show: boolean; className?: str
   const t = useUi();
   if (!show) return null;
   return (
-    <span role="alert" data-link-failed className={cn("inline-flex items-center gap-1 text-[11.5px] font-normal text-warning", className)}>
-      <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+    <span role="alert" data-link-failed className={cn("text-[11.5px] font-normal text-destructive", className)}>
       {t.links.failed}
     </span>
   );

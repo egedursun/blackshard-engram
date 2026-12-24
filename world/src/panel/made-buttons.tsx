@@ -69,11 +69,16 @@ export function TasksButton() {
       <IconButton label={tr("tasksTitle")} onClick={() => setOpen(true)} active={open} className="size-8">
         <ListChecks className="size-4" aria-hidden="true" />
       </IconButton>
-      {open && (
-        <Suspense fallback={<DialogPending title={tr("tasksTitle")} onClose={() => setOpen(false)} />}>
-          <TasksDialog onClose={() => setOpen(false)} />
-        </Suspense>
-      )}
+      {open && <TasksOpen onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+export function TasksOpen({ onClose }: { onClose: () => void }) {
+  const tr = useTr();
+  return (
+    <Suspense fallback={<DialogPending title={tr("tasksTitle")} onClose={onClose} />}>
+      <TasksDialog onClose={onClose} />
+    </Suspense>
   );
 }

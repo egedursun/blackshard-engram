@@ -205,6 +205,7 @@ struct Inner {
     feed_asks: Mutex<Vec<HashMap<String, String>>>,
     engram: Mutex<HashMap<String, FakeChat>>,
     collective_calls: Mutex<Vec<(String, String, Value)>>,
+    people: Mutex<HashMap<String, Value>>,
     message_reads: AtomicUsize,
     engram_files: Mutex<HashMap<String, KeptFile>>,
     file_reads: Mutex<Vec<String>>,
@@ -437,6 +438,15 @@ async fn collective_block(
         .unwrap()
         .push((key.key_id, format!("people/{peer}/block"), body.clone()));
     Json(json!({ "peer": peer, "blocked": body["blocked"].as_bool().unwrap_or(true) })).into_response()
+}
+
+async fn collective_person(State(inner): State<Arc<Inner>>, headers: HeaderMap, axum::extract::Path(peer): axum::extract::Path<String>) -> Response {
+    let Some(key) = inner.key_of(&headers) else { return unauthorized() };
+    inner.collective_calls.lock().unwrap().push((key.key_id, format!("people/{peer}"), Value::Null));
+    match inner.people.lock().unwrap().get(&peer) {
+        Some(found) => Json(found.clone()).into_response(),
+        None => (StatusCode::NOT_FOUND, Json(json!({ "error": { "message": "not found" } }))).into_response(),
+    }
 }
 
 async fn collective_settings(State(inner): State<Arc<Inner>>, headers: HeaderMap) -> Response {
@@ -883,6 +893,7 @@ impl Fake {
             feed_asks: Mutex::new(Vec::new()),
             engram: Mutex::new(HashMap::new()),
             collective_calls: Mutex::new(Vec::new()),
+            people: Mutex::new(HashMap::new()),
             message_reads: AtomicUsize::new(0),
             engram_files: Mutex::new(HashMap::new()),
             file_reads: Mutex::new(Vec::new()),
@@ -913,6 +924,7 @@ impl Fake {
             .route("/v1/collective/messages/{id}/{verb}", post(collective_message))
             .route("/v1/collective/report", post(collective_report))
             .route("/v1/collective/letters/{id}", get(collective_letters))
+            .route("/v1/collective/people/{peer}", get(collective_person))
             .route("/v1/collective/people/{peer}/block", post(collective_block))
             .route("/v1/collective/settings", get(collective_settings))
             .route("/v1/audio/transcriptions", axum::routing::post(transcriptions))
@@ -1006,6 +1018,15 @@ impl Fake {
 
     pub fn engram_job(chat_id: &str, key_id: &str, person: Option<&str>) -> Value {
         json!({ "id": uuid::Uuid::new_v4().to_string(), "source": "chat", "owner": Fake::owner(key_id, person), "conversation_id": chat_id })
+    }
+
+    pub fn collective_person(&self, peer: &str, name: &str, photo: Option<&[u8]>) {
+        let photo = photo.map(|b| base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b));
+        self.inner
+            .people
+            .lock()
+            .unwrap()
+            .insert(peer.to_string(), json!({ "id": peer, "name": name, "photo": photo }));
     }
 
     pub fn collective_calls(&self) -> Vec<(String, String, Value)> {

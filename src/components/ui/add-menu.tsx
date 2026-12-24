@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useOpenDetail } from "@/components/layout/page";
+import { useRoomBelow } from "@/components/ui/floating-layer";
 
 export interface AddMenuItem {
   key: string;
@@ -22,6 +23,7 @@ export function AddMenu({ items, label = t.common.add, busy = false, disabled = 
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const openDetail = useOpenDetail();
+  const room = useRoomBelow(trigger, open);
 
   useEffect(() => {
     if (!open) return;
@@ -55,7 +57,7 @@ export function AddMenu({ items, label = t.common.add, busy = false, disabled = 
         <ChevronDown className={cn("size-3.5 opacity-70 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </Button>
       {open && (
-        <div id={menuId} role="menu" aria-label={label} className="absolute top-full right-0 z-40 mt-1.5 w-64 overflow-hidden rounded-xl bg-popover p-1 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.8)] ring-1 ring-border/70">
+        <div id={menuId} role="menu" aria-label={label} style={{ maxHeight: room }} className="absolute top-full right-0 z-40 mt-1.5 w-64 overflow-y-auto overscroll-contain scrollbar-thin rounded-xl bg-popover p-1 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.8)] ring-1 ring-border/70">
           {items.map((item) => (
             <button
               key={item.key}

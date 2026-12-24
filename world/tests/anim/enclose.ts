@@ -16,7 +16,7 @@ import { CRYO_CEILING, CRYO_LINER, POD_OPEN, POD_SEAT, POD_SIDES, POD_START, pod
 import { BAY_STAND_Z, CHARGER_TOWER } from "../../src/items/robots";
 import type { Placement } from "../../src/items/spec";
 import { shrink } from "../models";
-import { corners, obbOf } from "../obb";
+import { corners, partsOf } from "../obb";
 import { BODY_SHRINK, runFor } from "./harness";
 
 export const ENCLOSE = { fps: 60, margin: 0.02, axis: 0.03, deep: 0.06, still: 0.4, drift: 0.004, alpha: 0.01 };
@@ -180,7 +180,7 @@ export function probe(m: MoveDef, item: string, body: BodyType, opts: { stop?: n
       let shown = true;
       for (let q: THREE.Object3D | null = mesh; q; q = q.parent) if (!q.visible) shown = false;
       if (!shown) continue;
-      for (const c of corners(shrink(obbOf(mesh), BODY_SHRINK))) at(c, `mesh ${mesh.name || mesh.parent?.name || "body"}`);
+      for (const c of partsOf(mesh).flatMap((o) => corners(shrink(o, BODY_SHRINK)))) at(c, `mesh ${mesh.name || mesh.parent?.name || "body"}`);
     }
     const hips = new THREE.Vector3().setFromMatrixPosition(f.skeleton.hips).applyMatrix4(place);
     const hq = toItem(hips);

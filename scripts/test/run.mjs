@@ -343,7 +343,7 @@ async function frontendRun(kind, tag) {
   let argv;
   const env = { ...tmp.env };
   if (kind === "unit") argv = ["run", "--project", "unit"];
-  else if (kind === "integration") argv = ["run", "--project", "integration", "--passWithNoTests"];
+  else if (kind === "integration") argv = ["run", "--project", "integration", "--project", "layout", "--passWithNoTests"];
   else if (kind === "unit-integration") argv = ["run", "--passWithNoTests"];
   else if (kind === "coverage") {
     const dir = path.join(coverageRoot, "frontend");

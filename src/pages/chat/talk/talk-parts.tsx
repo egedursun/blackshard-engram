@@ -19,10 +19,13 @@ import { PersonPicker } from "@/components/chat/collective/person-picker";
 import { formatScore } from "@/components/chat/collective/rating";
 import { SpecterPanel } from "@/components/chat/collective/inspect-frame";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { Markdown } from "@/components/chat/markdown";
+import { CopyButton } from "@/pages/chat/controls";
 import { MICRO_PER_CREDIT } from "@/lib/rules.generated";
 import { Bar, Delayed, ListSkeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/ui/segmented";
 import { Avatar, photoSrc } from "@/components/ui/avatar";
+import { MenuContent, MenuHeader } from "@/components/ui/menu-content";
 
 export function priceText(micro: number): string {
   return micro <= 0 ? t.chat.talk.free : t.collective.credits(formatCredits(micro));
@@ -77,7 +80,7 @@ export function NewThread({ known, onOpen, onClose }: { known: Set<string>; onOp
   );
 }
 
-function PersonAvatar({ person, peer, online }: { person: TalkPerson | null; peer: string; online?: boolean }) {
+export function PersonAvatar({ person, peer, online }: { person: TalkPerson | null; peer: string; online?: boolean }) {
   const name = displayName(person?.name);
   return (
     <span className="relative shrink-0">
@@ -87,22 +90,22 @@ function PersonAvatar({ person, peer, online }: { person: TalkPerson | null; pee
   );
 }
 
-export function ThreadTitle({ kind, person, peer, online, sub, badge }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; online?: boolean; sub: string; badge?: ReactNode }) {
+export function ThreadTitle({ kind, person, peer, online, sub, badge, avatar, title }: { kind: "h2a" | "in"; person: TalkPerson | null; peer: string; online?: boolean; sub: ReactNode; badge?: ReactNode; avatar?: ReactNode; title?: string }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2.5">
-      <PersonAvatar person={person} peer={peer} online={kind === "h2a" ? online : undefined} />
+      {avatar ?? <PersonAvatar person={person} peer={peer} online={kind === "h2a" ? online : undefined} />}
       <div className="min-w-0 leading-tight">
         <p className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[14px] font-semibold text-foreground">{displayName(person?.name)}</span>
+          <span className="truncate text-[14px] font-semibold text-foreground">{title ?? displayName(person?.name)}</span>
           {badge && <span className="shrink-0 text-[11.5px] font-normal text-muted-foreground">{badge}</span>}
         </p>
-        <p className="truncate text-[11.5px] text-muted-foreground">{sub}</p>
+        <div className="truncate text-[11.5px] text-muted-foreground">{sub}</div>
       </div>
     </div>
   );
 }
 
-export function BlockButton({ name, blocked, onBlock }: { name: string; blocked: boolean; onBlock: (blocked: boolean) => Promise<void> }) {
+export function BlockButton({ name, blocked, onBlock, className }: { name: string; blocked: boolean; onBlock: (blocked: boolean) => Promise<void>; className?: string }) {
   const T = t.chat.talk;
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -117,7 +120,7 @@ export function BlockButton({ name, blocked, onBlock }: { name: string; blocked:
   };
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} aria-label={blocked ? T.unblock : T.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px] max-md:w-8 max-md:px-0", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive")}>
+      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => (blocked ? void run(false) : setAsking(true))} aria-label={blocked ? T.unblock : T.block} className={cn("h-8 shrink-0 gap-1.5 text-[12px] max-md:w-8 max-md:px-0", blocked ? "text-muted-foreground" : "text-destructive/85 hover:text-destructive", className)}>
         {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Ban className="size-4 md:size-3.5" />}
         <span className="max-md:sr-only">{blocked ? T.unblock : T.block}</span>
       </Button>
@@ -137,7 +140,7 @@ export function BlockButton({ name, blocked, onBlock }: { name: string; blocked:
   );
 }
 
-function SpecterMeta({ specter }: { specter: InspectedSpecter }) {
+export function SpecterMeta({ specter }: { specter: InspectedSpecter }) {
   const free = specter.price_micro <= 0;
   return (
     <span className="flex shrink-0 items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums" title={specter.prestige ? t.chat.collective.prestigeHint(formatInteger(specter.prestige.raters)) : undefined}>
@@ -155,7 +158,7 @@ function SpecterMeta({ specter }: { specter: InspectedSpecter }) {
   );
 }
 
-export function SpecterPicker({ specters, chosen, onChoose }: { specters: InspectedSpecter[] | null; chosen: string[]; onChoose: (ids: string[]) => void }) {
+export function SpecterPicker({ specters, chosen, onChoose, compact = false }: { specters: InspectedSpecter[] | null; chosen: string[]; onChoose: (ids: string[]) => void; compact?: boolean }) {
   const T = t.chat.talk;
   const container = useFloatingContainer();
   if (specters === null) {
@@ -180,7 +183,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
   const toggle = (id: string) => onChoose(chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {none ? (
+      {compact ? null : none ? (
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[12.5px] font-medium text-brand-lavender max-md:hidden">
           <MousePointerClick className="size-3.5 shrink-0" />
           <span className="truncate">{T.pickPrompt}</span>
@@ -199,14 +202,14 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
       )}
       <Menu.Root modal={false}>
         <Menu.Trigger asChild>
-          <Button type="button" size="sm" variant={none ? "default" : "outline"} className={cn("h-8 shrink-0 gap-1.5 px-3 text-[12.5px] max-md:h-11", none && "max-md:flex-1 max-md:text-[13.5px]")}>
+          <Button type="button" size="sm" variant={none ? "default" : "outline"} className={cn("h-8 shrink-0 gap-1.5 px-3 text-[12.5px] max-md:h-11", none && !compact && "max-md:flex-1 max-md:text-[13.5px]", compact && "px-2.5")}>
             {none ? T.pickButton(specters.length) : T.changeButton}
             <ChevronDown className="size-3.5" />
           </Button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
-          <Menu.Content align="end" sideOffset={6} collisionPadding={12} className="z-[150] w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-1.5 shadow-lg ring-1 ring-border/70 outline-none">
-            <p className="px-2 pt-1 pb-1.5 text-[11.5px] leading-4 text-muted-foreground">{T.pickHint}</p>
+          <MenuContent align="end" sideOffset={6} className="w-[26rem] max-w-[calc(100vw-2rem)] p-1.5">
+            <MenuHeader className="-top-1.5 -mx-1.5 -mt-1.5 px-3.5 pt-2.5 pb-1.5 text-[11.5px] leading-4 text-muted-foreground">{T.pickHint}</MenuHeader>
             {specters.map((s) => {
               const on = chosen.includes(s.id);
               return (
@@ -231,7 +234,7 @@ export function SpecterPicker({ specters, chosen, onChoose }: { specters: Inspec
                 </Menu.CheckboxItem>
               );
             })}
-          </Menu.Content>
+          </MenuContent>
         </Menu.Portal>
       </Menu.Root>
     </div>
@@ -316,6 +319,14 @@ export function ClipSwitches({ name, voice, face, onChange }: { name: string; vo
   );
 }
 
+export function PeerBubble({ text, compact = false }: { text: string; compact?: boolean }) {
+  return (
+    <div className={cn("w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]", compact ? "px-3.5 py-2" : "px-4 py-2.5")}>
+      <Markdown text={text} breaks className={compact ? "text-[13.5px] leading-[1.6]" : undefined} />
+    </div>
+  );
+}
+
 export function PeerMessage({ message, peer, name, person, specters, badge, children }: { message: ChatMessage; peer: string; name: string; person?: TalkPerson; specters: string[]; badge?: ReactNode; children?: ReactNode }) {
   const shown = displayName(person?.name, name);
   const text = typeof message.content.text === "string" ? message.content.text.trim() : "";
@@ -336,7 +347,12 @@ export function PeerMessage({ message, peer, name, person, specters, badge, chil
         </div>
         {badge}
         {files.length > 0 && <ReceivedFiles items={files} at={message.createdAt} />}
-        {text && text !== "…" && <div className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-card/70 px-4 py-2.5 text-[14.5px] leading-[1.65] whitespace-pre-wrap text-foreground ring-1 ring-inset ring-border/70 [overflow-wrap:anywhere]">{text}</div>}
+        {text && text !== "…" && <PeerBubble text={text} />}
+        {text && text !== "…" && (
+          <div className="-ml-1 flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            <CopyButton text={text} />
+          </div>
+        )}
         {children}
       </div>
     </li>

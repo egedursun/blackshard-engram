@@ -6,6 +6,7 @@ import { cn } from "./utils";
 import { Tip } from "./tip";
 import { useFloatingContainer } from "./floating-layer";
 import { LANGUAGES, useLang, useUi, type Lang } from "./i18n";
+import { MenuContent } from "./menu-content";
 
 export function HeaderButton({ icon: Icon, label, hint, onClick, pressed, showLabel = false, className, ...rest }: { icon: LucideIcon; label: string; hint?: ReactNode; onClick: () => void; pressed?: boolean; showLabel?: boolean; className?: string; "data-action"?: string }) {
   return (
@@ -59,7 +60,7 @@ export function HeaderMenu({ items, onLang }: { items: HeaderMenuItem[]; onLang:
         </Menu.Trigger>
       </Tip>
       <Menu.Portal container={container}>
-        <Menu.Content data-header-more align="end" sideOffset={6} collisionPadding={12} className="z-[150] min-w-[14rem] max-w-[18rem] rounded-xl bg-popover p-1 shadow-lg ring-1 ring-border/70 outline-none">
+        <MenuContent data-header-more align="end" sideOffset={6} className="min-w-[14rem] max-w-[18rem] p-1">
           {items.map((item) => (
             <Menu.Item key={item.action} className={MENU_ITEM} onSelect={item.onSelect} data-action={item.action}>
               <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -80,7 +81,7 @@ export function HeaderMenu({ items, onLang }: { items: HeaderMenuItem[]; onLang:
               </Menu.RadioItem>
             ))}
           </Menu.RadioGroup>
-        </Menu.Content>
+        </MenuContent>
       </Menu.Portal>
     </Menu.Root>
   );

@@ -3,11 +3,13 @@ import { RotateCcw } from "lucide-react";
 import { useUi } from "./i18n";
 import { cn } from "./utils";
 
-export function InlineError({ message, onRetry, className }: { message: string | null | undefined; onRetry?: () => void; className?: string }) {
+type DataProps = { [key: `data-${string}`]: string | boolean | undefined };
+
+export function InlineError({ message, onRetry, className, ...data }: { message: string | null | undefined; onRetry?: () => void; className?: string } & DataProps) {
   const t = useUi();
   if (!message) return null;
   return (
-    <p role="alert" className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12.5px] leading-5 text-destructive", className)}>
+    <p {...data} role="alert" className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12.5px] leading-5 text-destructive", className)}>
       <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
       {onRetry && (
         <button

@@ -522,6 +522,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/collective/{chat}/letters", get(crate::collective::letters))
         .route("/api/collective/{chat}/block", post(crate::collective::block))
         .route("/api/engram-files/{id}/{index}", get(crate::collective::file))
+        .route("/api/collective-photos/{peer}", get(crate::collective::photo))
         .route(
             "/api/artifacts/{id}",
             get(crate::made::artifact)
