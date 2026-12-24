@@ -1,10 +1,10 @@
-import { History, Keyboard, Settings2 } from "lucide-react";
+import { History, Info, Keyboard, Settings2 } from "lucide-react";
 
 import { WorldMark } from "../ui/icons";
 import { LanguageSelect } from "../ui/language-select";
 import { HeaderButton } from "../ui/header-button";
 import { TipLabel } from "../ui/kbd";
-import { HELP_EVENT, keysOf } from "./shortcuts";
+import { HELP_EVENT, INFO_EVENT, keysOf } from "./shortcuts";
 import { Tip } from "../ui/tip";
 import { cn } from "../ui/utils";
 import { useController, usePanel, useTr } from "./hooks";
@@ -30,17 +30,25 @@ function Status() {
       </p>
     );
   const socketKey = socket === "open" ? "socketOpen" : socket === "connecting" ? "socketConnecting" : "socketClosed";
+  const shortKey = socket === "open" ? "socketOpenShort" : socket === "connecting" ? "socketConnectingShort" : "socketClosedShort";
   const alive = connection?.alive ?? false;
   const hooks = connection?.hooks ?? "unknown";
   const tone: Tone = socket !== "open" ? (socket === "connecting" ? "idle" : "bad") : !connection ? "idle" : !alive ? "bad" : hooks === "linked" ? "ok" : "warn";
-  const state = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr("offline")) : tr(socketKey);
+  const state = connection && socket === "open" ? (alive ? (hooks === "unknown" ? tr("hooksUnknown") : tr("online")) : tr("offline")) : tr(shortKey);
+  const full = connection && socket === "open" ? state : tr(socketKey);
   return (
     <Tip content={connection ? tr("statusTip", { conn: connection.name, state: tr(socketKey) }) : tr(socketKey)} align="start" className="min-w-0 max-w-full">
       <p data-status role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-[11.5px] leading-tight text-muted-foreground">
         <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} />
-        <span className={cn("shrink-0 font-medium", tone === "ok" ? "text-foreground/85" : tone === "bad" ? "text-destructive" : tone === "warn" ? "text-warning" : "")}>{state}</span>
-        {connection && socket === "open" && <span className="min-w-0 truncate">· {connection.name}</span>}
-        <span className="sr-only">{tr(socketKey)}</span>
+        <span aria-hidden="true" className={cn("min-w-0 truncate font-medium", tone === "ok" ? "text-foreground/85" : tone === "bad" ? "text-destructive" : tone === "warn" ? "text-warning" : "")}>
+          {state}
+        </span>
+        {connection && socket === "open" && (
+          <span aria-hidden="true" className="min-w-0 shrink-[2] truncate">
+            · {connection.name}
+          </span>
+        )}
+        <span className="sr-only">{connection && socket === "open" ? `${full} · ${connection.name}` : full}</span>
       </p>
     </Tip>
   );
@@ -71,6 +79,7 @@ export function PanelHeader() {
         {phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={<TipLabel label={tr("activityHint")} keys={keysOf("activity")} />} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
         {canSettings && <HeaderButton icon={Settings2} label={tr("settings")} hint={<TipLabel label={tr("settings")} keys={keysOf("settings")} />} onClick={() => c.openSettings()} data-action="settings" />}
         {phase === "open" && <HeaderButton icon={Keyboard} label={tr("shortcutsButton")} hint={<TipLabel label={tr("shortcutsButton")} keys={["?"]} />} onClick={() => c.doc.dispatchEvent(new Event(HELP_EVENT))} data-action="shortcuts" />}
+        <HeaderButton icon={Info} label={tr("infoButton")} onClick={() => c.doc.dispatchEvent(new CustomEvent(INFO_EVENT))} data-action="info" />
         <LanguageSelect compact short onChange={(lang) => c.setLang(lang)} className="shrink-0" />
       </div>
       <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-brand-violet/30 to-transparent" />

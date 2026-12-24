@@ -2371,10 +2371,14 @@ mod integration {
         client.cancel().await.unwrap();
         let view = |hub: &crate::tools::Hub| hub.views(&data).unwrap().into_iter().find(|v| v.id == id).unwrap();
         assert_eq!(view(&hub).hook_issue, None);
+        assert!(view(&hub).hook_linked, "a matching protocol says the steps are reported");
+        let told = universe.called(INFO);
+        assert!(!told.is_empty() && told.iter().all(|args| *args == json!({ "protocol": crate::tools::hook::PROTOCOL })), "hook_info carries BlackShard's own protocol: {told:?}");
         *universe.protocol.lock().unwrap() = json!(2);
         hub.set_hook(&data, &id, false).await.unwrap();
         hub.set_hook(&data, &id, true).await.unwrap();
         assert_eq!(view(&hub).hook_issue, Some(crate::t!("core.tools.hook.protocol_other", found = 2, wanted = crate::tools::hook::PROTOCOL)), "a wrong major version is shown on the card");
+        assert!(!view(&hub).hook_linked, "a wrong protocol is not reported as linked");
         let session = crate::chat::store::create_session(&data.conn().unwrap(), "Sürüm", 1).unwrap().id;
         let _turn = s.t.state().chat.begin(&session, &s.profile()).unwrap();
         let before = universe.hooked();

@@ -91,7 +91,7 @@ describe("first run and setup", () => {
     });
     await settle();
     expect(r.$$("[data-step]").map((s) => s.getAttribute("data-state"))).toEqual(["ok", "ok", "ok", "ok"]);
-    expect(r.$('[data-step="3"]')!.textContent).toContain("Kanca protokolü 1 uyuyor");
+    expect(r.$('[data-step="3"]')!.textContent).toContain("BlackShard her işi ve aracı evrene bildiriyor.");
     expect(r.$('[data-step="4"] [data-step-detail]')!.textContent).toBe("Bir anahtarla giriş yapıldı.");
   });
 

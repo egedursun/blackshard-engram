@@ -131,6 +131,7 @@ export const STATES = {
   robotsWait: { tr: "Robotlardan rapor bekliyor", en: "Waiting for the robots to report" },
   closed: { tr: "Kriyo kapsülünde, evren kapalı", en: "In the cryo pod while the world is closed" },
   connecting: { tr: "Bağlanıyor…", en: "Connecting…" },
+  offline: { tr: "Bağlantı yok", en: "No connection" },
   working: { tr: "Çalışıyor", en: "Working" },
 } satisfies Record<string, Phrase>;
 

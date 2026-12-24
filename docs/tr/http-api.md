@@ -54,6 +54,8 @@ Sunucunun sunduğu tek modeli döndürür.
 { "object": "list", "data": [{ "id": "blackshard", "object": "model", "created": 1764900000, "owned_by": "blackshard" }] }
 ```
 
+Motor API iken Model sekmesinde bir API modeli seçilmemişse listede ayrıca `"blocker": "no_api_model"` bulunur: sohbet istekleri model seçilene kadar reddedilir.
+
 ### `POST /v1/chat/completions`
 
 Bir OpenAI Chat Completions isteğini alır ve dijital ikizin olarak cevap verir.
@@ -305,7 +307,7 @@ BlackShard'a dış MCP sunucusu olarak bağlanan bir uygulama (örneğin klonun 
 
 | Araç | Ne zaman | Bekler | Cevap |
 |---|---|---|---|
-| `hook_info` | İzin açılınca ve sunucu bağlanınca | – | `{ "protocol": 1 }`. Ana sürüm 1 değilse (ya da araç yoksa) kancalar kapalı kalır ve sunucu kartı bunu söyler. |
+| `hook_info` | İzin açılınca ve sunucu bağlanınca | – | BlackShard kendi protokolünü girdide gönderir (`{ "protocol": 1 }`), sunucu kendininkiyle cevap verir: `{ "protocol": 1 }`. Sunucu ikisini karşılaştırabilir. Ana sürüm 1 değilse (ya da araç yoksa) kancalar kapalı kalır ve sunucu kartı bunu söyler. |
 | `hook_job_start` | Bir iş başlarken: uygulama sohbet turu, /v1 isteği, uyanış, yardımcı, tetikleyici çalışması | her sunucu için ayrı ayrı en fazla 5 sn (`hook_job_start_seconds`); geç kalan sunucu not eklemez, diğerlerinin notları kalır | `{ "note": "…" }` ya da boş not. Not, işin gizli notunun sonuna eklenir. Yardımcı işleri not almaz. |
 | `hook_tool_start` | Her araçtan önce, bellek araması ve web araması dahil | süre sınırı yok | `{ "decision": "run" }` ya da `{ "decision": "deny", "reason": "…" }` |
 | `hook_approval` | Bir onay beklemeye başlayınca ve sonuçlanınca | hayır | `{}` |
@@ -367,7 +369,7 @@ from mcp.server.fastmcp import FastMCP
 world = FastMCP("universe")
 
 @world.tool()
-async def hook_info() -> dict:
+async def hook_info(protocol: int | None = None) -> dict:
     return {"protocol": 1}
 
 @world.tool()

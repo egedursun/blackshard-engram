@@ -80,6 +80,9 @@ const en = {
   trace: {
     steps: (n: number) => (n === 1 ? "1 step" : `${n} steps`),
     errors: (n: number) => (n === 1 ? "1 error" : `${n} errors`),
+    deniedCount: (n: number) => `${n} denied`,
+    notRun: "Not run",
+    stoppedAll: "Stopped",
     working: "Working",
     worked: "Worked",
     input: "Input",
@@ -187,6 +190,9 @@ const tr: typeof en = {
   trace: {
     steps: (n: number) => `${n} adım`,
     errors: (n: number) => `${n} hata`,
+    deniedCount: (n: number) => `${n} reddedildi`,
+    notRun: "Çalışmadı",
+    stoppedAll: "Durduruldu",
     working: "Çalışıyor",
     worked: "Çalıştı",
     input: "Girdi",

@@ -110,23 +110,23 @@ export function StatusCard({ name, doing, tone = "calm", waitingIcon = "lock", r
           <span aria-hidden="true" className={cn("absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-card", tone === "busy" ? "bg-brand-cyan" : tone === "waiting" ? "bg-warning" : tone === "quiet" ? "bg-muted-foreground" : "bg-success")} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] leading-5 font-semibold text-foreground">{name}</p>
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-[13.5px] leading-5 font-semibold text-foreground">{name}</p>
+            {robots && (
+              <Tip content={robotTitles?.length ? robotTitles.join(" · ") : null} align="end">
+                <span data-robots-chip tabIndex={0} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-cyan/10 px-1.5 py-px text-[11px] leading-4 font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Bot className="size-3" aria-hidden="true" />
+                  {robots}
+                </span>
+              </Tip>
+            )}
+          </div>
           <p role="status" aria-live="polite" title={doing} className="flex min-w-0 items-center gap-1.5 text-[12.5px] leading-5 text-foreground/80">
             {tone === "waiting" && (waitingIcon === "bot" ? <Bot className="size-3 shrink-0 text-brand-cyan" aria-hidden="true" /> : <Lock className="size-3 shrink-0 text-warning" aria-hidden="true" />)}
             <span data-doing className="truncate">{doing}</span>
           </p>
         </div>
       </div>
-      {robots && (
-        <div className="mt-2.5">
-          <Tip content={robotTitles?.length ? robotTitles.join(" · ") : null} align="start">
-            <span data-robots-chip tabIndex={0} className="inline-flex items-center gap-1.5 rounded-full bg-brand-cyan/10 px-2 py-0.5 text-[11.5px] font-medium text-brand-cyan ring-1 ring-inset ring-brand-cyan/25 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Bot className="size-3.5" aria-hidden="true" />
-              {robots}
-            </span>
-          </Tip>
-        </div>
-      )}
       {needs && <div className="mt-2.5">{needs}</div>}
     </section>
   );
