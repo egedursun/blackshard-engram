@@ -118,6 +118,12 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
         }
     }
     let Some(tracked) = tracked else { return Ok(()) };
+    let done = happen(app, state, data, me, event, &tracked, now).await;
+    super::changed_in(data, &[&tracked.session_id]);
+    done
+}
+
+async fn happen<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, me: &Me, event: &Event, tracked: &threads::Tracked, now: i64) -> AppResult<()> {
     let thread = threads::thread(&*data.conn()?, "out", &tracked.peer, &tracked.conversation)?;
     match &event.happened {
         Happened::Started | Happened::Began { .. } => threads::set_state(&*data.conn()?, &tracked.id, "processing", None, now)?,
@@ -131,9 +137,11 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 }
                 return Ok(());
             }
-            threads::keep_letter(&*data.conn()?, reply, &tracked.id, &tracked.peer, &letter, now)?;
+            let first = threads::keep_letter(&*data.conn()?, reply, &tracked.id, &tracked.peer, &letter, now)?;
             let (letter, offered) = super::offers::take_letter(&letter);
-            threads::add_answered(&*data.conn()?, &tracked.id, &letter.head.text)?;
+            if first {
+                threads::add_answered(&*data.conn()?, &tracked.id, &letter.head.text)?;
+            }
             let mut offer = None;
             let chain = threads::chain_of(&*data.conn()?, &tracked.id);
             for found in &offered {
@@ -170,7 +178,9 @@ async fn handle<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
                 };
                 let chain = threads::chain_of(&*data.conn()?, &tracked.id);
                 if super::incoming::wake(app, data, &thread.session_id, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
-                    let _ = super::turns::send(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), Some(origin)).await;
+                    if let Err(e) = super::turns::deliver(app, state, Arc::clone(data), thread.session_id.clone(), text, Vec::new(), Some(origin)).await {
+                        eprintln!("collective dropped notice {}: {e}", thread.session_id);
+                    }
                 }
             }
             let refused = match reason {
@@ -192,6 +202,9 @@ struct Arrival<'a> {
 }
 
 async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &Arc<UserData>, thread: &Thread, tracked: &threads::Tracked, letter: &Letter, arrival: Arrival<'_>) -> AppResult<()> {
+    if arrived(&*data.conn()?, &thread.session_id, arrival.reply) {
+        return Ok(());
+    }
     let name = threads::name_of(&*data.conn()?, &tracked.peer).unwrap_or_default();
     let text = letter.head.text.clone();
     let files = super::cards::stage(data, &thread.session_id, letter).await;
@@ -210,7 +223,7 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
         if let Some(done) = super::incoming::wake(app, data, &thread.session_id, text.clone(), files.clone(), origin.clone(), chain).await {
             return done;
         }
-        super::turns::send(app, state, Arc::clone(data), thread.session_id.clone(), if text.trim().is_empty() && files.is_empty() { "…".into() } else { text }, files, Some(origin)).await?;
+        super::turns::deliver(app, state, Arc::clone(data), thread.session_id.clone(), text, files, Some(origin)).await?;
         return Ok(());
     }
     let attachments = if files.is_empty() { json!([]) } else { crate::chat::prepare_turn(data, &thread.session_id, "", &files, None)?.0["attachments"].take() };
@@ -233,6 +246,10 @@ async fn arrive<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &
     conn.execute("UPDATE chat_sessions SET read_at = NULL WHERE id = ?1 AND read_at IS NOT NULL AND read_at < ?2", rusqlite::params![thread.session_id, now])?;
     crate::chat::emit(app, &data.profile_id, &stored);
     Ok(())
+}
+
+fn arrived(conn: &rusqlite::Connection, session: &str, reply: &str) -> bool {
+    conn.query_row("SELECT EXISTS (SELECT 1 FROM chat_messages WHERE session_id = ?1 AND json_extract(content, '$.origin.reply') = ?2)", rusqlite::params![session, reply], |r| r.get::<_, bool>(0)).unwrap_or(false)
 }
 
 pub fn reply_turn_notice(conn: &rusqlite::Connection, session: &str, status: &str, reply: &str) -> Option<String> {
@@ -327,7 +344,11 @@ pub async fn send(state: &AppState, data: &UserData, message: Message<'_>) -> Ap
 pub async fn cancel(state: &AppState, data: &UserData, id: &str) -> AppResult<()> {
     let me = Me::of(state, data)?;
     talk::cancel(&me, id).await.map_err(talk::failure)?;
-    threads::set_state(&*data.conn()?, id, "cancelled", Some("cancelled"), crate::commands::now_ms())
+    threads::set_state(&*data.conn()?, id, "cancelled", Some("cancelled"), crate::commands::now_ms())?;
+    if let Some(tracked) = threads::tracked(&*data.conn()?, id)? {
+        super::changed_in(data, &[&tracked.session_id]);
+    }
+    Ok(())
 }
 
 pub(super) fn retried(fail: &super::client::Fail) -> bool {

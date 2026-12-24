@@ -534,6 +534,8 @@ pub async fn sync<R: tauri::Runtime>(app: &AppHandle<R>, data: &Arc<UserData>) -
     }
     if !changed.is_empty() {
         crate::alerts::emit_for(app, &data.profile_id, super::incoming::CHANGED_EVENT, ());
+        let sessions: Vec<String> = data.conn().map(|c| changed.iter().filter_map(|(o, _)| get(&c, &o.id).ok().flatten().and_then(|k| k.session_id)).collect()).unwrap_or_default();
+        super::changed_in(data, &sessions.iter().map(String::as_str).collect::<Vec<_>>());
     }
     Ok(changed.len())
 }
@@ -617,7 +619,9 @@ async fn react<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, data: &A
     };
     let origin = json!({ "kind": "collective_offer", "peer": offer.owner, "name": name, "conversation": offer.conversation, "offer": offer.id, "state": state_name(offer.state), "cause": cause });
     if super::incoming::wake(app, data, &session, text.clone(), Vec::new(), origin.clone(), chain).await.is_none() {
-        let _ = super::turns::send(app, state, Arc::clone(data), session, text, Vec::new(), Some(origin)).await;
+        if let Err(e) = super::turns::deliver(app, state, Arc::clone(data), session.clone(), text, Vec::new(), Some(origin)).await {
+            eprintln!("collective offer notice {session}: {e}");
+        }
     }
 }
 
@@ -897,6 +901,7 @@ pub async fn accept<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, dat
     }
     let _ = refresh(app, data, ask.id).await;
     crate::alerts::emit_for(app, &data.profile_id, super::incoming::CHANGED_EVENT, ());
+    super::changed_in(data, &[kept.session_id.as_deref().unwrap_or_default()]);
     get(&*data.conn()?, ask.id)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.offers.errors.unknown")))
 }
 
@@ -917,6 +922,7 @@ pub async fn decline<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, da
     }
     let _ = refresh(app, data, id).await;
     crate::alerts::emit_for(app, &data.profile_id, super::incoming::CHANGED_EVENT, ());
+    super::changed_in(data, &[kept.session_id.as_deref().unwrap_or_default()]);
     get(&*data.conn()?, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.offers.errors.unknown")))
 }
 
@@ -933,6 +939,7 @@ pub async fn withdraw<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, d
     data.conn()?.execute("UPDATE collective_offers SET state = 'withdrawn', closed_at = COALESCE(closed_at, ?2) WHERE id = ?1 AND state = 'open'", params![id, crate::commands::now_ms()])?;
     let _ = refresh(app, data, id).await;
     crate::alerts::emit_for(app, &data.profile_id, super::incoming::CHANGED_EVENT, ());
+    super::changed_in(data, &[kept.session_id.as_deref().unwrap_or_default()]);
     get(&*data.conn()?, id)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.offers.errors.unknown")))
 }
 
