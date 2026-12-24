@@ -10,5 +10,5 @@ files at the root of this repository.
 
 Changes: BlackShard's Tauri and i18n dependencies were replaced with Engram
 World's own Turkish and English strings; the brand colour pairs in the avatar
-use the shared theme tokens; the markdown renderer only shows images, songs
+use the shared theme tokens (the BlackShard avatar now does too); the markdown renderer only shows images, songs
 and documents that come from the world server's own file route.
