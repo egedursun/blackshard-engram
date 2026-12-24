@@ -4,7 +4,7 @@ import { idlePose } from "../../character/pose";
 import { blend, type Frame } from "../frame";
 import { ANKLE } from "../ik";
 import { headingOf } from "../path";
-import { angleLerp, body, bump, CAMERA_HEADING, mark, ramp, standing, vec, WALK, walkTrack, wave } from "./kit";
+import { angleLerp, body, bump, CAMERA_HEADING, clamp01, lerp3, mark, ramp, standing, stepBetween, vec, WALK, walkTrack, wave } from "./kit";
 import { nudge } from "../stance";
 import { phaseMap, type Track } from "../gait";
 import { smooth } from "../sequence";
@@ -20,7 +20,7 @@ export const GENERAL = {
   denied: { enter: 0.2, loop: 1.4, exit: 0.4 },
   stopped: { enter: 0.5, loop: 2.0, exit: 0.4 },
   idleExit: 0.3,
-  stepBack: 0.32,
+  stepBack: 0.28,
   turnShuffle: 0.5,
   walkRadius: 1.15,
   walkEnter: 0.6,
@@ -123,6 +123,73 @@ const walk: MoveDef = {
   },
 };
 
+const STRETCH = {
+  low: [0.2, 0.86, 0.03] as Vec3,
+  front: [0.13, 1.42, 0.36] as Vec3,
+  up: [0.17, 2.0, 0.0] as Vec3,
+  side: [0.62, 1.52, 0.06] as Vec3,
+  raise: [0.3, 0.75, 1.15] as const,
+  lower: [2.2, 2.65, 3.0] as const,
+};
+
+function mirror(v: Vec3, sign: number): Vec3 {
+  return [v[0] * sign, v[1], v[2]];
+}
+
+function stretchHand(lt: number): { p: Vec3; elbow: Vec3 } {
+  const S = STRETCH;
+  const p = vec(lt, [
+    [S.raise[0], S.low],
+    [S.raise[1], S.front],
+    [S.raise[2], S.up],
+    [S.lower[0], S.up],
+    [S.lower[1], S.side],
+    [S.lower[2], S.low],
+  ]);
+  const elbow = vec(lt, [
+    [S.raise[0], [1, -1, -0.3]],
+    [S.raise[1], [0.7, -1, -0.5]],
+    [S.raise[2], [1, 0.5, -0.1]],
+    [S.lower[0], [1, 0.5, -0.1]],
+    [S.lower[1], [1, -0.1, -0.5]],
+    [S.lower[2], [1, -1, -0.3]],
+  ]);
+  return { p, elbow };
+}
+
+function stretchPose(ctx: Ctx, lt: number): Frame {
+  const f = origin(ctx, lt);
+  const S = STRETCH;
+  const up = ramp(lt, S.raise[1], S.raise[2]) * (1 - ramp(lt, S.lower[0], S.lower[1]));
+  const sway = Math.sin(((lt - S.raise[2]) / (S.lower[0] - S.raise[2])) * Math.PI * 2) * up;
+  nudge(f.body, "spine", -0.07 * up, 0, 0.07 * sway);
+  nudge(f.body, "chest", -0.06 * up, 0, 0.06 * sway);
+  nudge(f.body, "head", -0.2 * up, 0, 0.04 * sway);
+  f.body.hips = [f.body.hips[0] - 0.01 * sway, f.body.hips[1] + 0.035 * up, f.body.hips[2]];
+  for (const ft of Object.values(f.feet)) if (ft) {
+    ft.toe = 0.3 * up;
+    ft.p = [ft.p[0], ft.p[1] + 0.035 * up, ft.p[2] - 0.02 * up];
+  }
+  const h = stretchHand(lt);
+  for (const [side, sign] of [["L", 1], ["R", -1]] as const) {
+    const p = mirror(h.p, sign);
+    f.hands[side] = { p: body(f, [p[0] + 0.03 * sway * up, p[1], p[2]]), w: 1, elbow: mirror(h.elbow, sign), wrist: [0.2 * up, 0, -0.5 * sign * up] };
+  }
+  return f;
+}
+
+function lowerSideways(f: Frame, from: Frame, k: number): Frame {
+  const S = STRETCH;
+  const y = Math.max(from.hands.L?.p[1] ?? 0, from.hands.R?.p[1] ?? 0);
+  const lift = clamp01((y - 1.15) / 0.75);
+  if (lift <= 0) return f;
+  const out = lerp3(S.low, S.side, lift);
+  const p = lerp3(out, S.low, ramp(k, 0.3, 0.9));
+  const e: Vec3 = lerp3([1, -0.1, -0.5], [1, -1, -0.3], ramp(k, 0.3, 0.9));
+  for (const [side, sign] of [["L", 1], ["R", -1]] as const) f.hands[side] = { p: body(f, mirror(p, sign)), w: 1, elbow: mirror(e, sign) };
+  return f;
+}
+
 const stretch: MoveDef = {
   id: "stretch",
   group: "general",
@@ -131,27 +198,15 @@ const stretch: MoveDef = {
   ...GENERAL.stretch,
   placed: "origin",
   facing: "free",
-  frame(ctx, phase, t) {
-    return phased(ctx, phase, t, GENERAL.stretch, ctx.origin.heading, (lt) => {
-      const f = origin(ctx, lt);
-      const up = bump(lt, 0.0, GENERAL.stretch.loop, 1.4);
-      const sway = Math.sin((lt / GENERAL.stretch.loop) * Math.PI * 2) * up;
-      nudge(f.body, "spine", -0.12 * up, 0, 0.08 * sway);
-      nudge(f.body, "chest", -0.1 * up, 0, 0.06 * sway);
-      nudge(f.body, "head", -0.22 * up);
-      f.body.hips = [f.body.hips[0], f.body.hips[1] + 0.03 * up, f.body.hips[2]];
-      for (const ft of Object.values(f.feet)) if (ft) ft.toe = 0.25 * up;
-      for (const ft of Object.values(f.feet)) if (ft) ft.p = [ft.p[0], ft.p[1] + 0.03 * up, ft.p[2] - 0.02 * up];
-      const lift = 0.42 * Math.sin(Math.PI * up);
-      f.hands.L = { p: body(f, [0.2 - 0.04 * up + 0.05 * sway, 0.86 + 1.1 * up, 0.08 + lift]), w: 1, elbow: [1, -1 + up, -0.2] };
-      f.hands.R = { p: body(f, [-0.2 + 0.04 * up + 0.05 * sway, 0.86 + 1.1 * up, 0.08 + lift]), w: 1, elbow: [-1, -1 + up, -0.2] };
-      return f;
-    });
+  frame(ctx, phase, t, info) {
+    const f = phased(ctx, phase, t, GENERAL.stretch, ctx.origin.heading, (lt) => stretchPose(ctx, lt));
+    if (phase === "exit" && info.from) return lowerSideways(f, info.from, t / GENERAL.stretch.exit);
+    return f;
   },
 };
 
 function chin(f: Frame, lt: number): Vec3 {
-  return body(f, [-0.02, 1.565 + 0.01 * Math.sin(lt * 2), 0.13]);
+  return body(f, [-0.015, 1.515 + 0.006 * Math.sin(lt * 2), 0.135]);
 }
 
 const think: MoveDef = {
@@ -166,16 +221,23 @@ const think: MoveDef = {
     return phased(ctx, phase, t, GENERAL.think, ctx.origin.heading, (lt) => {
       const f = origin(ctx, lt);
       const tilt = wave(lt, GENERAL.think.loop);
-      nudge(f.body, "head", 0.06, 0.12 * tilt, 0.08 * tilt);
+      nudge(f.body, "head", 0.05, 0.14 * tilt, 0.1 * tilt);
       nudge(f.body, "chest", 0.02, 0.04 * tilt);
-      const tap = bump(lt % 1.2, 0.0, 0.25);
-      f.hands.R = { p: chin(f, lt), w: 1, elbow: [-0.3, -1, 0.2], wrist: [0.5 + 0.25 * tap, 0, 0.35] };
-      f.hands.L = { p: body(f, [0.06, 1.12, 0.16]), w: 1, elbow: [1, -0.6, -0.2], wrist: [0.2, 0, -0.4] };
+      const tap = bump(lt % 1.2, 0.0, 0.3);
+      f.hands.R = { p: chin(f, lt), w: 1, elbow: [-0.15, -1, 0.25], wrist: [0.55 + 0.2 * tap, 0, 0.3], twist: 0.4 };
+      f.hands.L = { p: body(f, [-0.04, 1.11, 0.17]), w: 1, elbow: [1, -0.7, -0.1], wrist: [0.1, 0, -0.6] };
+      f.look = { p: body(f, [0.5 * tilt, 1.9, 2]), w: 0.5 };
       f.marks = [mark("think", 1)];
       return f;
     });
   },
 };
+
+const TALK = { beat: GENERAL.talk.loop / 2 };
+
+function gesture(lt: number, phase: number): number {
+  return bump(((lt / TALK.beat + phase) % 1 + 1) % 1, 0.08, 0.62, 0.12);
+}
 
 const talk: MoveDef = {
   id: "talk",
@@ -189,31 +251,22 @@ const talk: MoveDef = {
     return phased(ctx, phase, t, GENERAL.talk, ctx.origin.heading, (lt) => {
       const f = standing(ctx.origin.x, ctx.origin.y, CAMERA_HEADING, lt);
       const L = GENERAL.talk.loop;
-      const a = vec(lt, [
-        [0, [0.2, 1.08, 0.22]],
-        [0.5, [0.26, 1.18, 0.3]],
-        [1.1, [0.16, 1.12, 0.26]],
-        [1.7, [0.28, 1.2, 0.24]],
-        [2.3, [0.22, 1.1, 0.28]],
-        [L, [0.2, 1.08, 0.22]],
-      ]);
-      const b = vec(lt, [
-        [0, [-0.2, 1.1, 0.24]],
-        [0.4, [-0.24, 1.16, 0.26]],
-        [0.9, [-0.3, 1.22, 0.3]],
-        [1.5, [-0.18, 1.1, 0.22]],
-        [2.2, [-0.26, 1.18, 0.3]],
-        [L, [-0.2, 1.1, 0.24]],
-      ]);
-      f.hands.L = { p: body(f, a), w: 1, elbow: [1, -1, -0.3], wrist: [-0.3, 0, -0.5] };
-      f.hands.R = { p: body(f, b), w: 1, elbow: [-1, -1, -0.3], wrist: [-0.3, 0, 0.5] };
-      nudge(f.body, "head", 0.04 * wave(lt, 1.4), 0.08 * wave(lt, L), 0);
+      const k = (Math.PI * 2) / L;
+      const a = gesture(lt, 0);
+      const b = gesture(lt, 0.5);
+      const roll = Math.sin(lt * k * 2) * 0.015;
+      f.hands.L = { p: body(f, [0.17 + 0.16 * a, 1.16 + 0.16 * a + roll, 0.26 - 0.04 * a]), w: 1, elbow: [0.3, -1, -0.2], twist: -1.1 * a - 0.4, wrist: [-0.35 * a, 0, -0.25 * a] };
+      f.hands.R = { p: body(f, [-0.17 - 0.16 * b, 1.16 + 0.16 * b - roll, 0.26 - 0.04 * b]), w: 1, elbow: [-0.3, -1, -0.2], twist: 1.1 * b + 0.4, wrist: [-0.35 * b, 0, 0.25 * b] };
+      nudge(f.body, "head", 0.05 * Math.sin(lt * k * 4), 0.06 * Math.sin(lt * k), 0.03 * Math.sin(lt * k * 2));
+      nudge(f.body, "chest", 0, 0.04 * (a - b), 0);
       f.look = { p: camera(ctx), w: 0.9 };
       f.marks = [mark("talk", 1)];
       return f;
     });
   },
 };
+
+const QUEUE = { beat: 0.6 };
 
 const queue: MoveDef = {
   id: "queue",
@@ -227,21 +280,25 @@ const queue: MoveDef = {
     const h = itemHeading(ctx);
     return phased(ctx, phase, t, GENERAL.queue, ctx.origin.heading, (lt) => {
       const f = standing(ctx.origin.x, ctx.origin.y, angleLerp(ctx.origin.heading, h, 1), lt);
-      const beat = (lt % 0.6) / 0.6;
-      const tap = bump(beat, 0, 0.45);
+      const beat = (((lt / QUEUE.beat) % 1) + 1) % 1;
+      const tap = bump(beat, 0, 0.5);
       const foot = f.feet.R;
       if (foot) {
-        foot.toe = -0.32 * tap;
-        foot.p = [foot.p[0], ANKLE + 0.02 * tap, foot.p[2] + 0.02];
+        foot.toe = -0.42 * tap;
+        foot.p = [foot.p[0] - 0.02, ANKLE + 0.004 * tap, foot.p[2] + 0.06];
       }
-      f.hands.L = { p: body(f, [0.16, 0.98, -0.07]), w: 1, elbow: [1, -1, -0.5] };
-      f.hands.R = { p: body(f, [-0.16, 0.98, -0.07]), w: 1, elbow: [-1, -1, -0.5] };
+      f.body.hips = [f.body.hips[0] + 0.012, f.body.hips[1], f.body.hips[2]];
+      nudge(f.body, "head", 0.04 * tap, 0, 0);
+      f.hands.L = { p: body(f, [0.035, 0.93, 0.15]), w: 1, elbow: [0.6, -1, -0.2], wrist: [0, 0, -0.3] };
+      f.hands.R = { p: body(f, [-0.035, 0.915, 0.16]), w: 1, elbow: [-0.6, -1, -0.2], wrist: [0, 0, 0.3] };
       if (ctx.spot) f.look = { p: [(ctx.spot.box[0] + ctx.spot.box[2]) / 2, 1.0, (ctx.spot.box[1] + ctx.spot.box[3]) / 2], w: 0.8 };
       f.marks = [mark("queue", 1, ctx.copy + 1)];
       return f;
     });
   },
 };
+
+const APPROVAL = { wave: 0.65 };
 
 const approval: MoveDef = {
   id: "approval",
@@ -254,10 +311,12 @@ const approval: MoveDef = {
   frame(ctx, phase, t) {
     return phased(ctx, phase, t, GENERAL.approval, ctx.origin.heading, (lt) => {
       const f = standing(ctx.origin.x, ctx.origin.y, CAMERA_HEADING, lt);
-      const sway = Math.sin((lt / 0.65) * Math.PI * 2);
-      f.hands.R = { p: body(f, [-0.3 - 0.1 * sway, 1.78, 0.12]), w: 1, elbow: [-1, -0.3, 0.1], wrist: [0, 0, 0.25 * sway] };
-      f.hands.L = { p: body(f, [0.17, 0.92, 0.05]), w: 0.4 };
-      nudge(f.body, "chest", 0, 0, 0.04 * sway);
+      const n = Math.round(GENERAL.approval.loop / APPROVAL.wave);
+      const sway = Math.sin((lt / GENERAL.approval.loop) * n * Math.PI * 2);
+      f.hands.R = { p: body(f, [-0.36 - 0.07 * sway, 1.8 - 0.02 * Math.abs(sway), 0.14]), w: 1, elbow: [-1, -0.7, 0.1], twist: 0.2, wrist: [0, 0, 0.4 * sway] };
+      f.hands.L = { p: body(f, [0.2, 0.86, 0.03]), w: 1, elbow: [1, -1, -0.3] };
+      nudge(f.body, "chest", 0, 0, 0.03 * sway);
+      nudge(f.body, "head", 0, 0, -0.04);
       f.look = { p: camera(ctx), w: 1 };
       f.marks = [mark("lock", 1)];
       return f;
@@ -276,16 +335,19 @@ const error: MoveDef = {
   frame(ctx, phase, t) {
     return phased(ctx, phase, t, GENERAL.error, ctx.origin.heading, (lt) => {
       const f = origin(ctx, lt);
-      const scratch = Math.sin(lt * 18);
-      nudge(f.body, "head", 0.1, -0.12, -0.16);
-      nudge(f.body, "neck", 0.04, -0.05, -0.06);
-      f.hands.R = { p: body(f, [-0.1 + 0.015 * scratch, 1.79 + 0.01 * scratch, 0.0]), w: 1, elbow: [-1, -0.3, 0.1], wrist: [0.6, 0, 0] };
-      f.hands.L = { p: body(f, [0.18, 0.95, 0.04]), w: 0.3 };
+      const n = Math.round(GENERAL.error.loop / 0.2);
+      const scratch = Math.sin((lt / GENERAL.error.loop) * n * Math.PI * 2);
+      nudge(f.body, "head", 0.08, -0.14, -0.14);
+      nudge(f.body, "neck", 0.03, -0.05, -0.05);
+      f.hands.R = { p: body(f, [-0.09 + 0.012 * scratch, 1.77 + 0.012 * scratch, 0.02]), w: 1, elbow: [-1, 0.1, 0.3], wrist: [0.9, 0, 0.2], twist: 0.6 };
+      f.hands.L = { p: body(f, [0.2, 0.86, 0.03]), w: 1, elbow: [1, -1, -0.3] };
       if (ctx.spot) f.look = { p: [(ctx.spot.box[0] + ctx.spot.box[2]) / 2, 0.9, (ctx.spot.box[1] + ctx.spot.box[3]) / 2], w: 0.6 };
       return f;
     });
   },
 };
+
+const DENIED = { up: [0.05, 0.85] as const, step: [0.75, 1.3] as const };
 
 const denied: MoveDef = {
   id: "denied",
@@ -297,27 +359,28 @@ const denied: MoveDef = {
   facing: "free",
   frame(ctx, phase, t, info) {
     const h = ctx.origin.heading;
-    const back = (k: number) => ({ x: ctx.origin.x - Math.sin(h) * GENERAL.stepBack * k, y: ctx.origin.y - Math.cos(h) * GENERAL.stepBack * k });
-    const shrugAt = (lt: number, step: number): Frame => {
-      const p = back(step);
-      const f = standing(p.x, p.y, h, lt);
-      const up = bump(lt, 0.05, 0.85, 0.25);
+    const p = { x: ctx.origin.x - Math.sin(h) * GENERAL.stepBack, y: ctx.origin.y - Math.cos(h) * GENERAL.stepBack };
+    const shrugAt = (lt: number, k: number): Frame => {
+      const f = stepBetween(origin(ctx, lt), standing(p.x, p.y, h, lt), k);
+      const up = bump(lt, DENIED.up[0], DENIED.up[1], 0.25);
       nudge(f.body, "chest", -0.03 * up);
-      nudge(f.body, "head", 0.05 * up, 0, 0.12 * up);
-      f.hands.L = { p: body(f, [0.36, 1.02 + 0.06 * up, 0.18]), w: up, elbow: [1, -1, -0.2], wrist: [-0.9, 0, -0.6] };
-      f.hands.R = { p: body(f, [-0.36, 1.02 + 0.06 * up, 0.18]), w: up, elbow: [-1, -1, -0.2], wrist: [-0.9, 0, 0.6] };
-      for (const side of ["upperArm.L", "upperArm.R"] as const) nudge(f.body, side, 0, 0, side.endsWith("L") ? 0.12 * up : -0.12 * up);
-      const stepK = Math.max(0, Math.min(1, (lt - 0.7) / 0.6));
-      const lift = Math.sin(stepK * Math.PI) * (step < 1 ? 1 : 0);
-      if (f.feet.L) f.feet.L.p = [f.feet.L.p[0], f.feet.L.p[1] + 0.06 * lift, f.feet.L.p[2]];
+      nudge(f.body, "neck", 0.02 * up);
+      nudge(f.body, "head", 0.06 * up, 0, 0.14 * up);
+      f.body.hips = [f.body.hips[0], f.body.hips[1] + 0.01 * up, f.body.hips[2]];
+      const down = (sign: number) => ({ p: body(f, [0.2 * sign, 0.86, 0.03]), w: 1, elbow: [sign, -1, -0.3] as Vec3 });
+      const open = (sign: number) => ({ p: body(f, [0.46 * sign, 1.12, 0.12]), w: 1, elbow: [0.3 * sign, -1, -0.5] as Vec3, twist: -1.4 * sign, wrist: [-0.5, 0, -0.35 * sign] as Vec3 });
+      for (const [side, sign] of [["L", 1], ["R", -1]] as const) {
+        const a = down(sign);
+        const b = open(sign);
+        f.hands[side] = { p: lerp3(a.p, b.p, up), w: 1, elbow: lerp3(a.elbow, b.elbow, up), twist: b.twist * up, wrist: [b.wrist[0] * up, 0, b.wrist[2] * up] };
+      }
       return f;
     };
     if (phase === "enter") return blend(origin(ctx, t), shrugAt(0, 0), smooth(t / GENERAL.denied.enter));
     if (phase === "loop") {
       if (info.cycle > 0) return shrugAt(GENERAL.denied.loop, 1);
-      return shrugAt(t, ramp(t, 0.7, 1.3));
+      return shrugAt(t, ramp(t, DENIED.step[0], DENIED.step[1]));
     }
-    const p = back(1);
     return blend(shrugAt(GENERAL.denied.loop, 1), standing(p.x, p.y, h, t), smooth(t / GENERAL.denied.exit));
   },
 };

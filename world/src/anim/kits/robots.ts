@@ -19,7 +19,7 @@ export const DOCK = {
   open: ARM_OPEN,
   out: { loop: 2.0, exit: 0.4, eyes: [0, 0.5] as const, arms: [0.3, 0.9] as const, step: [0.95, 1.9] as const },
   into: { loop: 2.6, exit: 0.4, turn: [0, 0.9] as const, back: [0.9, 1.6] as const, arms: [1.6, 2.1] as const, eyes: [2.0, 2.5] as const },
-  liftUp: { loop: 3.4, exit: 1.6, rise: [0.6, 2.2] as const, eyes: [2.0, 2.4] as const, shake: [2.4, 2.9] as const, step: [2.9, 3.35] as const, step0: 0.25 },
+  liftUp: { loop: 4.6, exit: 1.6, down: [0.3, 1.1] as const, rise: [1.5, 3.1] as const, eyes: [3.1, 3.5] as const, shake: [3.5, 4.0] as const, step: [4.0, 4.5] as const, step0: 0.25 },
   liftDown: { loop: 3.6, exit: 1.6, arms: [0, 0.5] as const, step: [0.4, 1.2] as const, bow: [1.2, 1.6] as const, sink: [1.6, 3.0] as const, back: [3.0, 3.6] as const },
   depth: 2.4,
   shaft: 0.46,
@@ -57,6 +57,13 @@ function once(info: { cycle: number }, t: number, span: number): number {
   return info.cycle > 0 ? span : t;
 }
 
+function walkIn(a: Origin, b: Origin, k: number, t: number, eyes: number): Frame {
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, heading: a.heading };
+  const f = k < 0.5 ? stepBetween(robotAt(a, t, eyes), robotAt(mid, t, eyes), k * 2) : stepBetween(robotAt(mid, t, eyes), robotAt(b, t, eyes), k * 2 - 1);
+  f.eyes = eyes;
+  return f;
+}
+
 const dockOut: MoveDef = {
   id: "robot_dock_out",
   group: "robot",
@@ -76,8 +83,7 @@ const dockOut: MoveDef = {
     if (phase === "exit") return robotAt(to, t, 1);
     const lt = phase === "loop" ? once(info, t, D.loop) : 0;
     const eyes = ramp(lt, D.eyes[0], D.eyes[1]);
-    const f = stepBetween(robotAt(from, lt, eyes), robotAt(to, lt, eyes), ramp(lt, D.step[0], D.step[1]));
-    f.eyes = eyes;
+    const f = walkIn(from, to, clamp01((lt - D.step[0]) / (D.step[1] - D.step[0])), lt, eyes);
     const wake = bump(lt, D.eyes[0], D.eyes[1] + 0.3);
     nudge(f.body, "head", -0.08 * wake);
     return f;
@@ -111,8 +117,7 @@ const dockIn: MoveDef = {
       f.eyes = eyes;
       return f;
     }
-    const f = stepBetween(robotAt(turned, lt, eyes), robotAt(home, lt, eyes), ramp(lt, D.back[0], D.back[1]));
-    f.eyes = eyes;
+    const f = walkIn(turned, home, clamp01((lt - D.back[0]) / (D.back[1] - D.back[0])), lt, eyes);
     const settle = bump(lt, D.arms[0], D.eyes[1]);
     nudge(f.body, "head", 0.06 * settle);
     return f;
@@ -127,6 +132,7 @@ const liftUp: MoveDef = {
   enter: 0,
   loop: DOCK.liftUp.loop,
   exit: DOCK.liftUp.exit,
+  exitBlend: 0.01,
   facing: "pose",
   placed: "item",
   allow: [{ body: /./, part: /^(floor|bay\.|lift\.)/ }],
@@ -191,7 +197,7 @@ const liftDown: MoveDef = {
       return f;
     }
     const lt = phase === "loop" ? once(info, t, D.loop) : phase === "exit" ? D.loop : 0;
-    const f = stepBetween(robotAt(home, lt, 0), robotAt(pad, lt, 0), ramp(lt, D.step[0], D.step[1]));
+    const f = walkIn(home, pad, clamp01((lt - D.step[0]) / (D.step[1] - D.step[0])), lt, 0);
     const bow = ramp(lt, D.bow[0], D.bow[1]);
     nudge(f.body, "neck", 0.4 * DOCK.bow * bow);
     nudge(f.body, "head", 0.6 * DOCK.bow * bow);
@@ -216,7 +222,7 @@ function padY(move: string | null, phase: Phase | "idle", t: number, cycle: numb
   const lt = phase === "loop" ? (cycle > 0 ? Infinity : t) : phase === "exit" ? Infinity : 0;
   if (move === "robot_lift_up") {
     const D = DOCK.liftUp;
-    const down = -DOCK.depth * ramp(lt, 0, D.rise[0]);
+    const down = -DOCK.depth * ramp(lt, D.down[0], D.down[1]);
     return lt < D.rise[0] ? down : liftY(Math.min(lt, D.loop));
   }
   if (move === "robot_lift_down") {

@@ -172,3 +172,50 @@ export function show(o: THREE.Object3D, visible: boolean, opacity = 1): void {
   o.visible = visible && opacity > 0.01;
 }
 
+
+export function facingTo(from: Point, to: Vec3 | Point): number {
+  const x = Array.isArray(to) ? to[0] : to.x;
+  const z = Array.isArray(to) ? to[2] : to.y;
+  return Math.atan2(x - from.x, z - from.y);
+}
+
+export function posed(s: Spot, heading: number, t: number): Frame {
+  return standing(s.pose.x, s.pose.y, heading, t);
+}
+
+export function pivot(f: Frame, from: number, to: number, k: number): Frame {
+  const q = clamp01(k);
+  f.heading = angleLerp(from, to, smooth(q));
+  const turn = Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from)));
+  if (turn < 0.05 || q <= 0 || q >= 1) return f;
+  const lift = Math.sin(q * Math.PI * 2);
+  const foot = f.feet[lift > 0 ? "L" : "R"];
+  const a = Math.min(1, turn / 0.6) * Math.abs(lift);
+  if (foot) foot.p = [foot.p[0], foot.p[1] + 0.045 * a, foot.p[2] - 0.01 * a];
+  return f;
+}
+
+export function turned(s: Spot, from: number, to: number, k: number, t: number): Frame {
+  return pivot(posed(s, from, t), from, to, k);
+}
+
+export function inStep(s: Spot, dir: number, d: number, heading: number, t: number, moving = 0, back = 0): Frame {
+  const fw = forwardOf(dir);
+  const f = standing(s.pose.x + fw.x * d, s.pose.y + fw.y * d, heading, t);
+  const q = clamp01(moving);
+  if (q <= 0 || q >= 1) return f;
+  const lift = Math.sin(q * Math.PI * 2);
+  const foot = f.feet[(lift > 0) !== back > 0 ? "L" : "R"];
+  if (foot) foot.p = [foot.p[0], foot.p[1] + 0.06 * Math.abs(lift), foot.p[2] - 0.06 * back * Math.abs(lift)];
+  return f;
+}
+
+export function stepTrack(t: number, spans: [number, number, number][]): { d: number; moving: number; back: number } {
+  let d = 0;
+  for (const [a, b, to] of spans) {
+    if (t <= a) return { d, moving: 0, back: 0 };
+    if (t < b) return { d: d + (to - d) * smooth((t - a) / (b - a)), moving: (t - a) / (b - a), back: to < d ? 1 : 0 };
+    d = to;
+  }
+  return { d, moving: 0, back: 0 };
+}

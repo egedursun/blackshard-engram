@@ -23,14 +23,7 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.ico(0.022, 0), mat("#e9ecef", { rough: 0.9 }), [0.015, 0.05, 0.01]);
     return o;
   },
-  vr_goggles: () => {
-    const o = g("vr_goggles");
-    put(o, G.rbox(0.24, 0.085, 0.09, 0.025), M.dark(), [0, 0, 0.045]);
-    put(o, G.box(0.2, 0.016, 0.004), mat(C.glow, { rough: 0.4, glow: 1.8 }), [0, 0.006, 0.092], { name: "glow.vr" });
-    for (const sx of [-1, 1]) put(o, G.box(0.014, 0.032, 0.3), M.ink(), [sx * 0.156, 0, -0.14]);
-    put(o, G.box(0.326, 0.032, 0.014), M.ink(), [0, 0, -0.29]);
-    return o;
-  },
+
   note_pad: () => {
     const o = g("note_pad");
     put(o, G.box(0.11, 0.025, 0.11), mat(NOTE_COLORS[0], { rough: 0.7 }), [0, 0.0125, 0]);

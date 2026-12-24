@@ -7,21 +7,32 @@ import { SEAT_HEIGHT } from "../../../items/furniture";
 import { COUNTER_H, READ_BOOK, TABLE_H } from "../../../items/salon";
 import type { Placement } from "../../../items/spec";
 import { forwardOf, type Point } from "../../../layout";
-import { blend, dirToWorld, type Frame } from "../../frame";
+import { dirToWorld, type Frame } from "../../frame";
 import { fk, jointPoint } from "../../ik";
 import { copiesOf, walkRoute } from "../../spots";
-import { add3, body, bump, held, lerp3, pathOf, walkAlong, walkSeconds, type Seat } from "../kit";
+import { add3, body, bump, easedWalk, held, lerp3, pathOf, walkSeconds, type Seat } from "../kit";
 import { chairAt, chairPlan, deskFrame, type ChairPlan } from "../seat";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
-import { show, grip, mouth, seatedOn, sitDown, sm, standAt, stepped } from "./common";
+import { facingTo, show, grip, inStep, mouth, pivot, sitDown, sm, standAt, stepped } from "./common";
+import { drape, HANDHELD, swingIn } from "./seating";
 
 const synthSpot = () => copiesOf("synthesizer_food")[0];
 const tableSpot = () => copiesOf("dining_table")[0];
 const shelfSpot = () => copiesOf("bookshelf")[0];
 const chairSpot = () => copiesOf("armchair")[0];
 
-const EAT_WALK = walkSeconds(walkRoute(synthSpot().stand, tableSpot().stand));
-const READ_WALK = walkSeconds(walkRoute(shelfSpot().stand, chairSpot().stand));
+const EASE = 1.7;
+const islandSpot = () => copiesOf("kitchen_island")[0];
+
+function eatPath(): Point[] {
+  const b = islandSpot().box;
+  const x = b[2] + EAT_CLEAR;
+  return [synthSpot().stand, { x, y: b[1] - EAT_CLEAR * 0.5 }, { x, y: b[3] + EAT_CLEAR * 0.5 }, tableSpot().stand];
+}
+
+const EAT_CLEAR = 0.45;
+const EAT_WALK = walkSeconds(eatPath()) * EASE;
+const READ_WALK = walkSeconds(walkRoute(shelfSpot().stand, chairSpot().stand)) * EASE;
 
 export const EAT = {
   synth: 3.4,
@@ -29,8 +40,8 @@ export const EAT = {
   dine: 4.0,
   loop: 3.2,
   leave: 3.0,
-  step: 0.22,
-  press: 0.1,
+  step: 0.05,
+  press: 0.03,
   button: { x: 0.18, y: 1.64, z: 0.29 },
   plate: { x: -0.1325, z: 0.25, form: [0.7, 1.7] as [number, number], slide: [1.5, 2.0] as [number, number] },
   t: { press: [0.15, 0.7], take: [1.9, 2.5], out: [2.4, 3.0], turn: [2.9, 3.4] } as Record<string, [number, number]>,
@@ -42,38 +53,30 @@ export const EAT = {
   pinch: 0.03,
 };
 
-export const SETTLE = 0.3;
-export const READ_BLEND = 0.3;
+export const READ_BLEND = 0.04;
 
 export const EAT_ENTER = EAT.synth + EAT.walk + EAT.dine;
 
 export const READ = {
   pull: 2.2,
+  turn: 0.5,
   walk: READ_WALK,
-  sit: 2.4,
+  sit: 3.0,
   loop: 4.0,
-  rise: 1.6,
+  rise: 2.0,
   back: 2.0,
   step: 0.14,
-  seat: 0.18,
-  front: 0.56,
-  feet: 0.62,
-  height: 0.43,
-  hold: { up: 0.37, out: 0.3 },
+  hold: { up: 0.3, out: 0.3 },
   carry: { up: 0.98, out: 0.08, side: -0.22 },
   flip: [2.5, 3.7] as [number, number],
   t: { reach: [0.2, 0.8], slide: [0.8, 1.4], lift: [1.4, 1.9], back: [1.7, 2.2] } as Record<string, [number, number]>,
 };
 
-export const READ_ENTER = READ.pull + READ.walk + READ.sit;
-export const READ_EXIT = READ.rise + READ.walk + READ.back;
+export const READ_ENTER = READ.pull + READ.turn + READ.walk + READ.sit;
+export const READ_EXIT = READ.rise + READ.turn + READ.walk + READ.back;
 
 function lerpPt(a: Point, b: Point, k: number): Point {
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
-}
-
-function walkFrame(points: Point[], d: number, t: number, endHeading: number): Frame {
-  return walkAlong(pathOf(points), d, t, endHeading);
 }
 
 function eatPlan(): ChairPlan {
@@ -104,9 +107,17 @@ function rim(f: Pick<Frame, "heading">): Vec3 {
   return add3(dirToWorld(f.heading, [EAT.rim, 0, 0]), [0, EAT.pinch, 0]);
 }
 
+function eatHeading(s: Spot): number {
+  const b = s.model(EAT.button.x, EAT.button.y, EAT.button.z);
+  const p = platePoint(s, 1);
+  return facingTo(s.pose, [(b[0] + p[0]) / 2, 0, (b[2] + p[2]) / 2]);
+}
+
 function synthStage(s: Spot, t: number): Frame {
   const T = EAT.t;
-  const f = stepped(s, EAT.step * (sm(t, 0.6, 1.4) - sm(t, T.out[0], T.out[1])) + EAT.press * (sm(t, 0, 0.4) - sm(t, 0.6, 1.4)), t);
+  const h = eatHeading(s);
+  const d = EAT.step * (sm(t, 0.6, 1.4) - sm(t, T.out[0], T.out[1])) + EAT.press * (sm(t, 0, 0.4) - sm(t, 0.6, 1.4));
+  const f = pivot(inStep(s, h, d, s.look, t), s.look, h, sm(t, 0, 0.5));
   const press = bump(t, T.press[0], T.press[1] + 0.3, 0.2);
   const button = s.model(EAT.button.x, EAT.button.y, EAT.button.z);
   f.hands.R = grip(button, { w: press, elbow: [-0.9, -0.6, -0.2], wrist: [-0.4, 0, 0] });
@@ -122,7 +133,7 @@ function synthStage(s: Spot, t: number): Frame {
   if (t >= T.take[1]) f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
   if (t >= T.turn[0]) {
     const turn = sm(t, T.turn[0], T.turn[1]);
-    const path = walkRoute(s.stand, tableSpot().stand);
+    const path = eatPath();
     const a = pathOf(path);
     const h0 = Math.atan2(a.points[1].x - a.points[0].x, a.points[1].y - a.points[0].y);
     f.heading = f.heading + ((((h0 - f.heading + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * turn;
@@ -132,20 +143,9 @@ function synthStage(s: Spot, t: number): Frame {
   return f;
 }
 
-function settled(path: Point[], d: number, t: number, heading: number, left: number): Frame {
-  const f = walkFrame(path, d, t, heading);
-  if (left >= SETTLE) return f;
-  const end = path[path.length - 1];
-  const b = blend(f, standAt(end, heading, t), sm(SETTLE - left, 0, SETTLE));
-  b.x = f.x;
-  b.y = f.y;
-  b.heading = f.heading;
-  return b;
-}
-
 function walkStage(t: number): Frame {
-  const path = walkRoute(synthSpot().stand, tableSpot().stand);
-  const f = settled(path, t * 2, t + EAT.synth, tableSpot().look, EAT.walk - t);
+  const path = eatPath();
+  const f = easedWalk(pathOf(path), t / EAT.walk, EAT.walk, t + EAT.synth, tableSpot().look);
   const p = carryPoint(f);
   f.hands.L = grip(p, { elbow: [0.8, -1, -0.2], wrist: [-0.2, 0, -0.6] });
   f.held = [held("meal", null, 1, { at: sub3(p, rim(f)) })];
@@ -322,18 +322,17 @@ function bookPoint(s: Spot, out: number): Vec3 {
   return s.model(READ_BOOK.x, 1.22 + READ_BOOK.h / 2, 0.21 - READ_BOOK.d / 2 - READ_BOOK.inset + out);
 }
 
-function readSeat(): Seat {
-  const s = chairSpot();
-  const f = forwardOf(s.poseLook);
-  return { x: s.pose.x + f.x * READ.seat, y: s.pose.y + f.y * READ.seat, heading: s.poseLook, height: READ.height, feet: READ.feet };
-}
-
-function readHold(f: Frame): Vec3 {
-  return body(f, [0, READ.height + 0.124 + READ.hold.up, READ.hold.out]);
-}
+const BOOK_DROP = READ_BOOK.h / 2 - 0.03;
 
 function bookCarry(f: Frame): Vec3 {
   return body(f, [READ.carry.side, READ.carry.up + f.body.hips[1], READ.carry.out]);
+}
+
+function carrying(f: Frame): Frame {
+  const p = bookCarry(f);
+  f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [0.2, 0, 0] });
+  f.held = [held("book", null, 1, { at: add3(p, [0, -BOOK_DROP, 0]) })];
+  return f;
 }
 
 function shelfStage(s: Spot, t: number, reverse: boolean): Frame {
@@ -343,29 +342,34 @@ function shelfStage(s: Spot, t: number, reverse: boolean): Frame {
   const reach = sm(k, T.reach[0], T.reach[1]);
   const slide = sm(k, T.slide[0], T.slide[1]);
   const lift = sm(k, T.lift[0], T.lift[1]);
-  const spine = add3(bookPoint(s, 0.16 * slide), [0, READ_BOOK.h / 2 - 0.03, 0]);
+  const spine = add3(bookPoint(s, 0.16 * slide), [0, BOOK_DROP, 0]);
   const p = lift > 0 ? lerp3(spine, bookCarry(f), lift) : spine;
   f.hands.R = grip(p, { w: Math.max(reach, lift > 0 ? 1 : 0), elbow: [-0.8, -0.8, -0.2], wrist: [0.4, 0, 0] });
   f.look = { p: bookPoint(s, 0), w: 0.7 * (1 - lift) };
-  if (k >= T.reach[1]) f.held = [held("book", null, 1, { at: add3(p, [0, -(READ_BOOK.h / 2 - 0.03), 0]) })];
+  if (k >= T.reach[1]) f.held = [held("book", null, 1, { at: add3(p, [0, -BOOK_DROP, 0]) })];
   return f;
 }
 
-function readWalk(d: number, t: number, back: boolean): Frame {
+function readTurn(t: number, back: boolean): Frame {
+  const from = back ? chairSpot() : shelfSpot();
   const path = back ? walkRoute(chairSpot().stand, shelfSpot().stand) : walkRoute(shelfSpot().stand, chairSpot().stand);
-  const total = pathOf(path).length;
-  const f = settled(path, d, t, back ? shelfSpot().look : chairSpot().look, (total - d) / 2);
-  const p = bookCarry(f);
-  f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [0.2, 0, 0] });
-  f.held = [held("book", null, 1, { at: add3(p, [0, -(READ_BOOK.h / 2 - 0.03), 0]) })];
-  return f;
+  const a = pathOf(path);
+  const h0 = Math.atan2(a.points[1].x - a.points[0].x, a.points[1].y - a.points[0].y);
+  return carrying(pivot(standAt(from.stand, from.look, t), from.look, h0, t / READ.turn));
+}
+
+function readWalk(q: number, t: number, back: boolean): Frame {
+  const path = back ? walkRoute(chairSpot().stand, shelfSpot().stand) : walkRoute(shelfSpot().stand, chairSpot().stand);
+  return carrying(easedWalk(pathOf(path), q, READ.walk, t, back ? shelfSpot().look : chairSpot().look));
+}
+
+function readHold(f: Frame): Vec3 {
+  return body(f, [0, HANDHELD.height + 0.124 + READ.hold.up, READ.hold.out]);
 }
 
 function readPose(t: number, open: number): Frame {
-  const seat = readSeat();
-  const f = seatedOn(seat, t, 0, READ.feet);
-  f.body.joints.spine[0] += 0.1;
-  f.body.joints.head[0] += 0.28;
+  const f = drape(chairSpot(), t);
+  f.body.joints.head[0] += 0.1;
   f.body.joints.head[1] += 0.05 * Math.sin((t / READ.loop) * Math.PI * 4);
   const c = readHold(f);
   const half = 0.08 * open + 0.02;
@@ -376,20 +380,47 @@ function readPose(t: number, open: number): Frame {
   return f;
 }
 
+function readSit(q: number, t: number): Frame {
+  const chair = chairSpot();
+  const stand = standAt(chair.stand, chair.look, t);
+  const seat = readSeat();
+  const H = HANDHELD;
+  if (q < H.sit) return carrying(sitDown(stand, seat, q / H.sit, t, H.front));
+  const k = (q - H.sit) / (1 - H.sit);
+  const top = readPose(t, sm(k, 0.7, 1));
+  const f = swingIn(chair, k, t, top);
+  const from = bookCarry(f);
+  const to = readHold(top);
+  const hb = sm(k, 0.2, 0.75);
+  if (k < 0.75) {
+    const p = lerp3(from, add3(to, dirToWorld(top.heading, [-0.02, -0.01, 0])), hb);
+    f.hands.R = grip(p, { elbow: [-0.8, -1, -0.3], wrist: [-0.7 * hb, 0, 0.4 * hb] });
+    f.hands.L = grip(lerp3(body(f, [0.12, HANDHELD.height + 0.124 + 0.1, 0.24]), add3(to, dirToWorld(top.heading, [0.02, -0.01, 0])), sm(k, 0.45, 0.75)), { elbow: [0.8, -1, -0.3], wrist: [-0.7, 0, -0.4] });
+    f.held = [held("book", null, 1, { at: hb > 0.5 ? lerp3(add3(p, [0, -BOOK_DROP, 0]), to, sm(hb, 0.5, 1)) : add3(p, [0, -BOOK_DROP, 0]), rot: hb > 0.5 ? [0.75, 0, Math.PI / 2] : [0, 0, 0] })];
+  }
+  return f;
+}
+
+function readSeat(): Seat {
+  const s = chairSpot();
+  const f = forwardOf(s.poseLook);
+  return { x: s.pose.x + f.x * HANDHELD.seat, y: s.pose.y + f.y * HANDHELD.seat, heading: s.poseLook, height: HANDHELD.height, feet: HANDHELD.rest };
+}
+
 function readFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const shelf = ctx.stops[0] ?? shelfSpot();
-  const chair = chairSpot();
-  const seat = readSeat();
+  const R = READ;
+  const toChair = R.pull + R.turn + R.walk;
   if (phase === "loop") {
     const f = readPose(t, 1);
-    const [f0, f1] = READ.flip;
+    const [f0, f1] = R.flip;
     const turnEnd = f0 + (f1 - f0) * 0.6;
     if (t > f0 && t < f1) {
       const c = readHold(f);
       const flip = sm(t, f0, turnEnd);
       const a = 0.12 + (Math.PI - 0.24) * flip;
       if (t < turnEnd + 0.05) f.held.push(held("page", null, 1, { at: add3(c, [0, 0.006, 0]), rot: [0.75, 0, a] }));
-      const arc = add3(c, dirToWorld(f.heading, [-Math.cos(a) * 0.12, Math.sin(a) * 0.1, 0]));
+      const arc = add3(c, dirToWorld(f.heading, [-Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0]));
       const home = f.hands.R!.p;
       const p = t < turnEnd ? lerp3(home, arc, sm(t, f0, f0 + 0.15)) : lerp3(arc, home, sm(t, turnEnd, f1));
       f.hands.R = grip(p, { elbow: [-0.8, -1, -0.3], wrist: [-0.7, 0, 0.4] });
@@ -397,51 +428,35 @@ function readFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
     return f;
   }
   if (phase === "enter") {
-    if (t < READ.pull) return shelfStage(shelf, t, false);
-    if (t < READ.pull + READ.walk) return readWalk((t - READ.pull) * 2, t, false);
-    const k = (t - READ.pull - READ.walk) / READ.sit;
-    const stand = standAt(chair.stand, chair.look, t);
-    if (k < 0.7) {
-      const f = sitDown(stand, seat, k / 0.7, t, READ.front);
-      const p = bookCarry(f);
-      f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [0.2, 0, 0] });
-      f.held = [held("book", null, 1, { at: add3(p, [0, -(READ_BOOK.h / 2 - 0.03), 0]) })];
-      return f;
-    }
-    const q = sm(k, 0.7, 1);
-    return q < 0.5 ? blend(readSeatedCarry(t, 1 - q * 2), readPose(t, 0), q * 2) : blend(readPose(t, 0), readPose(t, 1), q * 2 - 1);
+    if (t < R.pull) return shelfStage(shelf, t, false);
+    if (t < R.pull + R.turn) return readTurn(t - R.pull, false);
+    if (t < toChair) return readWalk((t - R.pull - R.turn) / R.walk, t, false);
+    return readSit((t - toChair) / R.sit, t);
   }
   const st = info.stopped;
   if (info.cut) {
-    const seatedNow = !st || st.phase !== "enter" || st.t >= READ.pull + READ.walk + READ.sit * 0.7;
-    if (!seatedNow) {
+    const sitting = !st || st.phase !== "enter" || st.t >= toChair;
+    if (!sitting) {
       const from = info.from;
-      return standAt(from ? { x: from.x, y: from.y } : shelf.stand, from ? from.heading : shelf.look, t);
+      const f = standAt(from ? { x: from.x, y: from.y } : shelf.stand, from ? from.heading : shelf.look, t);
+      const k = sm(t / READ_EXIT, 0, 1);
+      const hand = from?.hands.R;
+      if (hand) f.hands.R = grip(hand.p, { w: hand.w * (1 - k), elbow: hand.elbow ?? [-0.8, -1, -0.2], wrist: hand.wrist ?? [0, 0, 0] });
+      return f;
     }
-    const stand = standAt(chair.stand, chair.look, t);
-    return sitDown(stand, seat, 1 - t / READ_EXIT, t, READ.front);
-  }
-  if (t < READ.rise) {
-    const k = t / READ.rise;
-    if (k < 0.35) return blend(readPose(t, 1), readSeatedCarry(t, sm(k, 0.15, 0.35)), sm(k, 0, 0.2));
-    const stand = standAt(chair.stand, chair.look, t);
-    const f = sitDown(stand, seat, 1 - (k - 0.35) / 0.65, t, READ.front);
-    const p = bookCarry(f);
-    f.hands.R = grip(p, { elbow: [-0.8, -1, -0.2], wrist: [0.2, 0, 0] });
-    f.held = [held("book", null, 1, { at: add3(p, [0, -(READ_BOOK.h / 2 - 0.03), 0]) })];
+    const q = st && st.phase === "enter" ? (st.t - toChair) / R.sit : 1;
+    const k = t / READ_EXIT;
+    const f = readSit(q * (1 - k), t);
+    f.held = [];
     return f;
   }
-  if (t < READ.rise + READ.walk) return readWalk((t - READ.rise) * 2, t, true);
-  return shelfStage(shelf, t - READ.rise - READ.walk, true);
-}
-
-function readSeatedCarry(t: number, side: number): Frame {
-  const f = seatedOn(readSeat(), t, 0, READ.feet);
-  const c = readHold(f);
-  const p = lerp3(add3(c, dirToWorld(f.heading, [-0.02, -0.01, 0])), bookCarry(f), side);
-  f.hands.R = grip(p, { elbow: [-0.8, -1, -0.3], wrist: [-0.7 * (1 - side), 0, 0.4 * (1 - side)] });
-  f.held = [held("book", null, 1, { at: side > 0.5 ? add3(p, [0, -(READ_BOOK.h / 2 - 0.03), 0]) : c, rot: side > 0.5 ? [0, 0, 0] : [0.75, 0, Math.PI / 2] })];
-  return f;
+  if (t < R.rise) {
+    const f = readSit(1 - t / R.rise, t);
+    return f;
+  }
+  if (t < R.rise + R.turn) return readTurn(t - R.rise, true);
+  if (t < R.rise + R.turn + R.walk) return readWalk((t - R.rise - R.turn) / R.walk, t, true);
+  return shelfStage(shelf, t - R.rise - R.turn - R.walk, true);
 }
 
 export const read: MoveDef = {
@@ -456,8 +471,9 @@ export const read: MoveDef = {
   stops: ["bookshelf", "armchair", "bookshelf"],
   facing: "free",
   allow: [
-    { body: /^(hips|thigh\.[LR])$/, part: /^armchair\.seat$/ },
+    { body: /^(hips|thigh\.[LR])$/, part: /^armchair\.(seat|arm)$/ },
     { body: /^shin\.[LR]$/, part: /^armchair\.(seat|base)$/ },
+    { body: /^(shin|foot|thigh)\.[LR]$/, part: /^armchair\.arm$/ },
     { body: /^(hand|forearm)\.R$/, part: /^shelf\.(pick|books)/ },
   ],
   frame: readFrame,
@@ -471,8 +487,9 @@ export function readFx(live: Live) {
     let out = false;
     if (active && st.phase === "enter") out = st.t >= READ.t.reach[1];
     else if (active && st.phase === "loop") out = true;
-    else if (active && st.phase === "exit") out = st.cut ? true : st.t < READ.rise + READ.walk + (READ.pull - READ.t.reach[1]);
-    show(pick, !out || (st.cut && st.phase === "exit"), st.cut && st.phase === "exit" ? st.k : 1);
+    else if (active && st.phase === "exit") out = st.cut ? true : st.t < READ.rise + READ.turn + READ.walk + (READ.pull - READ.t.reach[1]);
+    const cut = active && st.cut && st.phase === "exit";
+    show(pick, !out || cut, cut ? sm(st.k, 0.7, 1) : 1);
   };
 }
 

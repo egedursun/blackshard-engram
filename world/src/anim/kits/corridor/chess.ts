@@ -8,7 +8,7 @@ import { SEAT_HEIGHT } from "../../../items/furniture";
 import { forwardOf, type Point } from "../../../layout";
 import type { Frame } from "../../frame";
 import { hunch } from "../../stance";
-import { body, bump, held, seated, smooth, spotOf } from "../kit";
+import { body, bump, held, lerp3, seated, smooth, spotOf, stepBetween } from "../kit";
 import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { carryHands, origin, posed, reachTo, sidestep, sitDown, travel } from "./common";
@@ -36,10 +36,13 @@ export const CHESS = {
   grip: 0.066,
   after: 0.8,
   handBlend: 0.45,
+  cutRise: 0.85,
+  cutAside: 0.55,
+  cutHands: 0.3,
   bow: 0.14,
   arcUp: 0.18,
   scoot: 0.1,
-  squares: { white: [[6, 7], [3, 6]] as [number, number][], black: [[1, 0], [4, 1]] as [number, number][] },
+  squares: { white: [[6, 7], [3, 6]] as [number, number][], black: [[1, 0], [2, 1]] as [number, number][] },
   beckonHand: { up: 1.1, out: 0.38, ahead: -0.04 },
 };
 
@@ -82,11 +85,11 @@ function around(s: Spot, from: Side, to: Side, u: number, t: number): Frame {
   if (u < C.slide) return sidestep(from.front, outA, u / C.slide, t);
   u -= C.slide;
   if (u < C.stroll) {
-    const f = u < C.stroll * 0.25 ? travel(outA, start, u / (C.stroll * 0.25), t) : travel(start, leg, (u - C.stroll * 0.25) / (C.stroll * 0.75), t);
+    const f = u < C.stroll * 0.25 ? travel(outA, start, u / (C.stroll * 0.25), t, [], C.stroll * 0.25) : travel(start, leg, (u - C.stroll * 0.25) / (C.stroll * 0.75), t, [], C.stroll * 0.75);
     return f;
   }
   u -= C.stroll;
-  if (u < C.turn) return travel(leg, outB, u / C.turn, t);
+  if (u < C.turn) return travel(leg, outB, u / C.turn, t, [], C.turn);
   u -= C.turn;
   return sidestep(outB, to.front, u / C.slide, t);
 }
@@ -137,7 +140,8 @@ function play(s: Spot, f: Frame, m: MoveIndex, k: number): Frame {
   const reach = bump(k, 0, 1, 0.55);
   const carry = smooth((k - 0.35) / 0.3);
   const lift = Math.sin(Math.min(1, Math.max(0, (k - 0.3) / 0.4)) * Math.PI) * C.lift;
-  const p: Vec3 = [a[0] + (b[0] - a[0]) * carry, a[1] + lift + C.arcUp * (1 - reach), a[2] + (b[2] - a[2]) * carry];
+  const over: Vec3 = [a[0] + (b[0] - a[0]) * carry, a[1] + lift, a[2] + (b[2] - a[2]) * carry];
+  const p = lerp3(body(f, [-0.14, 0.98, 0.3]), over, reach);
   f.body = hunch(f.body, C.lean * reach);
   f.body.hips = [f.body.hips[0], f.body.hips[1], f.body.hips[2] + C.scoot * reach];
   reachTo(f, "R", p, reach, { elbow: [-0.7, -1, -0.1], wrist: [0.5, 0, 0] });
@@ -186,7 +190,7 @@ function chessEnter(s: Spot, t: number): Frame {
   const C = CHESS;
   const a = sideOf(s, false);
   let u = t;
-  if (u < C.enterStep) return travel(a.stand, a.front, u / C.enterStep, t);
+  if (u < C.enterStep) return travel(a.stand, a.front, u / C.enterStep, t, [], C.enterStep);
   u -= C.enterStep;
   if (u < C.beckon) return beckon(posed(a.front, t), a, bump(u, 0, C.beckon, 0.4), t);
   u -= C.beckon;
@@ -230,14 +234,15 @@ function chessExit(s: Spot, t: number, info: Info): Frame {
       return from ? posed(origin(from.x, from.y, from.heading), t) : posed(a.stand, t);
     }
     const sd = stopSide(s, info.stopped);
-    return carryHands(sitDown(posed(sd.front, t), seatOfSide(sd), C.front, 1 - k, t), info.from, k / C.handBlend);
+    if (k < C.cutRise) return carryHands(sitDown(posed(sd.front, t), seatOfSide(sd), C.front, 1 - k / C.cutRise, t), info.from, k / C.cutHands);
+    return stepBetween(posed(sd.front, t), posed(sd.stand, t), (k - C.cutRise) / (1 - C.cutRise));
   }
   let u = t;
   if (u < C.rise) return carryHands(sitDown(posed(a.front, t), seatOfSide(a), C.front, 1 - u / C.rise, t), info.from, u / C.rise / C.handBlend);
   u -= C.rise;
   if (u < C.beckon) return beckon(posed(a.front, t), a, bump(u, 0, C.beckon, 0.4), t);
   u -= C.beckon;
-  return travel(a.front, a.stand, Math.min(1, u / C.exitStep), t);
+  return travel(a.front, a.stand, Math.min(1, u / C.exitStep), t, [], C.exitStep);
 }
 
 export const CHESS_LOOP = HALF * 2;
@@ -283,7 +288,7 @@ export function stoolAt(s: Spot, which: 0 | 1, st: Pick<FxState, "phase" | "t" |
   if (st.phase === "enter" || st.phase === "loop") return run(st.phase, st.t, st.cycle);
   const stop = st.stopped;
   const at = stop ? (stop.phase === "exit" ? sd.stoolAside : run(stop.phase, stop.t, st.cycle)) : sd.stoolSeat;
-  if (st.cut) return st.phase === "exit" ? at : lerp(at, sd.stoolAside, st.after / C.after);
+  if (st.cut) return st.phase === "exit" ? lerp(at, sd.stoolAside, (st.t / CHESS_EXIT - C.cutAside) / (C.cutRise - C.cutAside)) : sd.stoolAside;
   if (st.phase === "exit") return lerp(at, sd.stoolAside, (st.t - C.rise) / C.beckon);
   return sd.stoolAside;
 }

@@ -3,11 +3,12 @@ import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
 import { BENCH_SEAT } from "../../../items/corridor";
 import { house } from "../../../house";
+import { forwardOf } from "../../../layout";
 import { spot } from "../../spots";
 import type { Frame } from "../../frame";
 import { hunch, nudge, seatHips } from "../../stance";
 import { DIM } from "../../../character/rig";
-import { body, bump, num, seated, smooth, spotOf, vec, type Seat } from "../kit";
+import { body, bump, CAMERA_HEADING, clamp01, num, seated, smooth, spotOf, vec, type Seat } from "../kit";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Stopped } from "../types";
 import { local, posed, reachTo, sitDown, stand } from "./common";
 
@@ -37,7 +38,7 @@ export const WINDOW_MOVE = {
   handBlend: 0.3,
   exitBlend: 0.01,
 };
-export const GARDEN_MOVE = { enter: 2.2, loop: 8.0, exit: 2.2, breath: 0.07, treeY: 1.5 };
+export const GARDEN_MOVE = { enter: 2.2, loop: 8.0, exit: 2.2, breath: 0.07, treeY: 1.5, treeInset: 0.55 };
 
 const SEAT_ALLOW = [{ body: /^(hips|thigh\.[LR]|spine)$/, part: /^(bench\.(cushion|seat|slat)|seat\.cushion)$/ }];
 
@@ -54,24 +55,68 @@ function wrap(a: number): number {
   return x;
 }
 
+function modelYaw(s: Spot): number {
+  const o = s.model(0, 0, 0);
+  const z = s.model(0, 0, 1);
+  return Math.atan2(z[0] - o[0], z[2] - o[2]);
+}
+
+export const TURN = { max: (39 * Math.PI) / 180, limit: (95 * Math.PI) / 180, pivot: 0.78, edge: 0.16, slide: 0.14, room: 0.95 };
+
+export function camTurn(s: Spot): number {
+  if (s.kind === "bench" && s.place.w < SEATS.narrow) return 0;
+  const g = wrap(s.poseLook - CAMERA_HEADING);
+  if (Math.abs(g) <= TURN.limit) return 0;
+  const turn = -Math.sign(g) * TURN.max;
+  const f = forwardOf(s.poseLook + turn);
+  for (let d = 0; d < TURN.room; d += 0.02) {
+    const x = s.pose.x + f.x * d;
+    const y = s.pose.y + f.y * d;
+    if (house.walls.some((w) => x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3])) return 0;
+  }
+  return turn;
+}
+
+export function chairTurn(s: Spot): number {
+  return s.kind === "window_seat" ? wrap(s.poseLook + camTurn(s) - modelYaw(s)) : 0;
+}
+
 export function swivelSeat(s: Spot, phi: number): Seat {
   const k = seatFor(s);
-  const p = s.model(k.z * Math.sin(phi), 0, k.z * Math.cos(phi));
-  return { x: p[0], y: p[2], heading: s.poseLook + phi, height: k.height, feet: k.feet };
+  const a = phi + chairTurn(s);
+  const turned = s.kind === "window_seat" ? 0 : Math.abs(camTurn(s)) / TURN.max;
+  const z = k.z + TURN.edge * turned;
+  const o = s.model(0, 0, 0);
+  const ex = s.model(1, 0, 0);
+  const fw = forwardOf(s.poseLook + camTurn(s));
+  const side = -Math.sign(fw.x * (ex[0] - o[0]) + fw.y * (ex[2] - o[2])) * TURN.slide * turned;
+  const p = s.model(z * Math.sin(a) + side, 0, z * Math.cos(a));
+  return { x: p[0], y: p[2], heading: s.poseLook + camTurn(s) + phi, height: k.height, feet: k.feet };
 }
 
 export function seatSpot(s: Spot): Seat {
   return swivelSeat(s, 0);
 }
 
-function seatedFrame(ctx: Ctx, phase: Phase, t: number, spans: { enter: number; exit: number }, loop: (s: Spot, f: Frame, t: number) => Frame): Frame {
-  const s = spotOf(ctx);
+function pivoted(s: Spot, k: number, t: number): Frame {
+  const seat = seatSpot(s);
+  return seated({ ...seat, heading: seat.heading - camTurn(s) * (1 - smooth(clamp01(k))) }, t);
+}
+
+function settle(s: Spot, st: Frame, k: number, t: number): Frame {
   const seat = seatSpot(s);
   const front = seatFor(s).front;
-  if (phase === "loop") return loop(s, seated(seat, t), t);
+  if (!camTurn(s)) return sitDown(st, seat, front, k, t);
+  if (k < TURN.pivot) return sitDown(st, { ...seat, heading: seat.heading - camTurn(s) }, front, k / TURN.pivot, t);
+  return pivoted(s, (k - TURN.pivot) / (1 - TURN.pivot), t);
+}
+
+function seatedFrame(ctx: Ctx, phase: Phase, t: number, spans: { enter: number; exit: number }, loop: (s: Spot, f: Frame, t: number) => Frame): Frame {
+  const s = spotOf(ctx);
+  if (phase === "loop") return loop(s, seated(seatSpot(s), t), t);
   const st = posed(stand(s), t);
-  if (phase === "enter") return sitDown(st, seat, front, spans.enter > 0 ? t / spans.enter : 1, t);
-  return sitDown(st, seat, front, 1 - (spans.exit > 0 ? t / spans.exit : 1), t);
+  if (phase === "enter") return settle(s, st, spans.enter > 0 ? t / spans.enter : 1, t);
+  return settle(s, st, 1 - (spans.exit > 0 ? t / spans.exit : 1), t);
 }
 
 function seatMove(id: string, item: string, spans: { enter: number; loop: number; exit: number }, loop: (s: Spot, f: Frame, t: number) => Frame, extra: Partial<MoveDef> = {}): MoveDef {
@@ -83,7 +128,7 @@ function seatMove(id: string, item: string, spans: { enter: number; loop: number
     enter: spans.enter,
     loop: spans.loop,
     exit: spans.exit,
-    facing: "pose",
+    facing: "item",
     allow: SEAT_ALLOW,
     frame: (ctx: Ctx, phase: Phase, t: number) => seatedFrame(ctx, phase, t, spans, loop),
     ...extra,
@@ -121,7 +166,8 @@ function benchLoop(s: Spot, f: Frame, t: number): Frame {
 export const bench = seatMove("bench", "bench", BENCH_MOVE, benchLoop);
 
 export function windowDepth(s: Spot): number {
-  const f = { x: Math.sin(s.poseLook), y: Math.cos(s.poseLook) };
+  const h = modelYaw(s);
+  const f = { x: Math.sin(h), y: Math.cos(h) };
   const c = { x: (s.box[0] + s.box[2]) / 2, y: (s.box[1] + s.box[3]) / 2 };
   for (let d = 0; d < WINDOW_MOVE.probe; d += 0.01) {
     const x = c.x + f.x * d;
@@ -155,7 +201,7 @@ function windowLoop(s: Spot, f: Frame, t: number): Frame {
 }
 
 export function windowTurn(s: Spot): number {
-  return wrap(Math.atan2(s.stand.x - s.pose.x, s.stand.y - s.pose.y) - s.poseLook);
+  return wrap(Math.atan2(s.stand.x - s.pose.x, s.stand.y - s.pose.y) - s.poseLook - camTurn(s));
 }
 
 function seatedAtStop(st: Stopped | null): boolean {
@@ -168,13 +214,14 @@ function seatedAtStop(st: Stopped | null): boolean {
 
 export function windowAngle(s: Spot, phase: Phase | "idle", t: number, cut: boolean, stopped: Stopped | null, after = 0): number {
   const W = WINDOW_MOVE;
-  const d = windowTurn(s);
-  if (phase === "loop") return 0;
+  const c = chairTurn(s);
+  const d = windowTurn(s) + c;
+  if (phase === "loop") return c;
   if (phase === "enter") {
     const k = t / W.enter;
     if (k < W.inSteps.out) return d * smooth(k / W.inSteps.out);
     if (k < W.inSteps.sit) return d;
-    return d * (1 - smooth((k - W.inSteps.sit) / (1 - W.inSteps.sit)));
+    return d + (c - d) * smooth((k - W.inSteps.sit) / (1 - W.inSteps.sit));
   }
   const at = stopped ? windowAngle(s, stopped.phase, stopped.t, false, null) : 0;
   const early = !!stopped && stopped.phase === "enter" && stopped.t / W.enter < W.inSteps.out;
@@ -184,7 +231,7 @@ export function windowAngle(s: Spot, phase: Phase | "idle", t: number, cut: bool
     if (early) return at * (1 - smooth(k));
     return at + (d - at) * smooth(Math.min(1, k / W.cut));
   }
-  if (k < W.outSteps.turn) return d * smooth(k / W.outSteps.turn);
+  if (k < W.outSteps.turn) return c + (d - c) * smooth(k / W.outSteps.turn);
   if (k < W.outSteps.rise) return d;
   return d * (1 - smooth((k - W.outSteps.rise) / (1 - W.outSteps.rise)));
 }
@@ -208,7 +255,7 @@ function windowBase(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const front = SEATS.window.front;
   const d = windowTurn(s);
   const st = posed(stand(s), t);
-  const phi = windowAngle(s, phase, t, info.cut, info.stopped);
+  const phi = windowAngle(s, phase, t, info.cut, info.stopped) - chairTurn(s);
   if (phase === "loop") return windowLoop(s, seated(swivelSeat(s, 0), t), t);
   if (phase === "enter") {
     const k = t / W.enter;
@@ -240,7 +287,7 @@ export const windowSeat: MoveDef = {
   enter: WINDOW_MOVE.enter,
   loop: WINDOW_MOVE.loop,
   exit: WINDOW_MOVE.exit,
-  facing: "pose",
+  facing: "item",
   exitBlend: WINDOW_MOVE.exitBlend,
   allow: SEAT_ALLOW,
   frame: windowFrame,
@@ -269,13 +316,23 @@ function windowFx(live: Live) {
 }
 
 function trees(s: Spot): Vec3[] {
-  const out: Vec3[] = [];
+  const out: { p: Vec3; d: number }[] = [];
+  const f = forwardOf(s.poseLook + camTurn(s));
   for (const o of house.obstacles) {
     if (o.name !== "bahce") continue;
+    const w = o.box[2] - o.box[0];
+    const d = o.box[3] - o.box[1];
     const c = { x: (o.box[0] + o.box[2]) / 2, y: (o.box[1] + o.box[3]) / 2 };
-    if (Math.hypot(c.x - s.pose.x, c.y - s.pose.y) < 4.5) out.push([c.x, GARDEN_MOVE.treeY, c.y]);
+    const span = Math.max(w, d) / 2 - GARDEN_MOVE.treeInset;
+    for (const k of [-1, 1]) {
+      const p = { x: c.x + (w > d ? k * span : 0), y: c.y + (w > d ? 0 : k * span) };
+      const dx = p.x - s.pose.x;
+      const dy = p.y - s.pose.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4.5 && dx * f.x + dy * f.y > -0.2 * dist) out.push({ p: [p.x, GARDEN_MOVE.treeY, p.y], d: dist });
+    }
   }
-  return out;
+  return out.sort((a, b) => a.d - b.d).map((x) => x.p);
 }
 
 function gardenLoop(s: Spot, f: Frame, t: number): Frame {

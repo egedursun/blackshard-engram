@@ -21,6 +21,8 @@ export const QUALITY = {
   face: 0.1,
   facing: (100 * Math.PI) / 180,
   seam: 0.035,
+  settle: 0.1,
+  rising: 0.3,
 };
 
 export type Quality = { limits: string[]; squats: string[]; facing: number; occluded: number; frames: number; seam: number };
@@ -62,7 +64,9 @@ export function quality(m: MoveDef, item: string | null, body: BodyType): Qualit
     out.frames++;
     gaps.push(angleGap(af.heading, CAMERA_HEADING));
     const j = af.pose.joints;
-    const standing = af.pose.hips[1] > QUALITY.standing;
+    const near = run.actor.at(t + QUALITY.settle);
+    const moving = Math.abs(near.pose.hips[1] - af.pose.hips[1]) / QUALITY.settle > QUALITY.rising;
+    const standing = af.pose.hips[1] > QUALITY.standing && !moving;
     const curl = j.spine[0] + j.chest[0];
     if (standing && curl > QUALITY.curl && !out.limits.some((x) => x.startsWith("curl"))) out.limits.push(`curl ${(curl * D).toFixed(0)}° at ${t.toFixed(1)}`);
     for (const side of ["L", "R"] as const) {
@@ -71,7 +75,7 @@ export function quality(m: MoveDef, item: string | null, body: BodyType): Qualit
       const knee = j[`shin.${side}`][0];
       if (standing && planted && knee > QUALITY.knee && !out.limits.some((x) => x.startsWith("knee"))) out.limits.push(`knee ${(knee * D).toFixed(0)}° standing at ${t.toFixed(1)}`);
     }
-    if (af.pose.hips[1] < QUALITY.squat) {
+    if (af.pose.hips[1] < QUALITY.squat && !moving) {
       const pelvis = new THREE.Vector3().setFromMatrixPosition(rig.joints.hips.matrixWorld);
       pelvis.y -= 0.1;
       const dyn: THREE.Box3[] = [];
