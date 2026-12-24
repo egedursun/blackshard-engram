@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Box } from "../house";
 
 export const ISO = new THREE.Vector3(1, 1, 1).normalize();
+export const VIEW_HEADING = Math.atan2(ISO.x, ISO.z);
 export const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 export const SCREEN_UP = new THREE.Vector3(-1, 2, -1).normalize();
 export const FOLLOW_WIDTH = 14;

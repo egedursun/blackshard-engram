@@ -82,6 +82,22 @@ test("logs in with a BlackShard key and opens the world", async () => {
   expect(keys[0].n).toBe(1);
 });
 
+test("the obsidian table raises the room silhouettes in the live view, even for a room the server reports empty", async () => {
+  const since = await lastSeq(page);
+  await control.turn({ answer: "Oda hazır.", tools: [{ name: "engram_room_open", input: { query: "oda" }, result: "{}" }], holds: [{ tool: 0, gate: "room-open" }] });
+  await send(page, "Bir oda aç");
+  await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "engram_room_open" && a.event.item?.startsWith("obsidian_table")), { timeout: 90_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__world?.actors?.agent?.phase === "loop" && window.__world?.actors?.agent?.move === "engram_room_open"), { timeout: 90_000 }).toBe(true);
+  let most = 0;
+  for (let i = 0; i < 30; i++) {
+    most = Math.max(most, await page.evaluate(() => window.__world?.fx?.["fx.figure"] ?? 0));
+    await page.waitForTimeout(100);
+  }
+  expect(most, "visible room silhouettes on the table").toBeGreaterThanOrEqual(3);
+  await control.release("room-open");
+  await answered(page, "Oda hazır.");
+});
+
 test("a chat with two tools on different items: one approved after arrival, one denied, plus a world-denied write", async () => {
   marks.chat = Date.now();
   const since = await lastSeq(page);

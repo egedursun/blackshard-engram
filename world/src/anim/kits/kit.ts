@@ -6,9 +6,10 @@ import { smooth } from "../sequence";
 import { phaseMap, trackGait, type PhaseMap, type Speed, type Track } from "../gait";
 import { calmBody, leanBody, nudge, plantedFeet, seatBody, seatFeet, seatHips, walkBody } from "../stance";
 import { DIM } from "../../character/rig";
+import { VIEW_HEADING } from "../../scene/camera";
 import type { Ctx, Phase, Spot } from "./types";
 
-export const CAMERA_HEADING = Math.PI / 4;
+export const CAMERA_HEADING = VIEW_HEADING;
 export const STEP_SECONDS = 0.55;
 export const EYE_HEIGHT = 1.62;
 export const SETTLE = 0.45;

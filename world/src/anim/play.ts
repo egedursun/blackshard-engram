@@ -57,15 +57,20 @@ function seamless(a: Frame, b: Frame): boolean {
   return true;
 }
 
+function faced(m: MoveDef, f: Frame, w: number): Frame {
+  if (m.face) f.face = w * m.face;
+  return f;
+}
+
 function running(play: Play, rel: number): PlayFrame {
   const m = play.move;
   const t = Math.max(0, rel) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
   const lit = smooth(t / LIT_RAMP);
-  if (t < m.enter) return { frame: m.frame(play.ctx, "enter", t, { cycle: 0, cut: false, from: null, stopped: null }), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };
+  if (t < m.enter) return { frame: faced(m, m.frame(play.ctx, "enter", t, { cycle: 0, cut: false, from: null, stopped: null }), smooth(t / m.enter)), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };
   const lt = t - m.enter;
   const cycle = Math.floor(lt / m.loop);
   const ct = lt - cycle * m.loop;
-  return { frame: loopFrame(play, ct, cycle), phase: "loop", t: ct, cycle, k: ct / m.loop, cut: false, lit, stopped: null, after: 0 };
+  return { frame: faced(m, loopFrame(play, ct, cycle), 1), phase: "loop", t: ct, cycle, k: ct / m.loop, cut: false, lit, stopped: null, after: 0 };
 }
 
 export function playAt(play: Play, time: number): PlayFrame {

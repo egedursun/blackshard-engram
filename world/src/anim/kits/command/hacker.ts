@@ -397,7 +397,8 @@ function fileOpen(ctx: Ctx, f: Frame, t: number): Frame {
   const L = HACK.turns.file_open;
   toLap(ctx, f, lap, ramp(t, 0, 0.35) * (1 - ramp(t, L - 0.32, L)));
   const knob = leverKnob(ctx, leverAngle(t));
-  const above: Vec3 = [knob[0], knob[1] + 0.12, knob[2] + 0.08];
+  const lp = leverLocal(leverAngle(t));
+  const above = M(ctx, lp[0], lp[1] + 0.12, lp[2] + 0.08);
   const grip = bump(t, 0.55, 2.4, 1.3);
   const hold = bump(t, 0.7, 2.25, 1.1);
   const r = f.hands.R!;
@@ -1017,6 +1018,6 @@ function drawScreens(lower: ReturnType<typeof screen>, upper: ReturnType<typeof 
   upper.end();
 }
 
-export const HACKER_KIT: Kit = { kind: "hacker_station", moves: HACKER_MOVES, fx: hackerFx };
+export const HACKER_KIT: Kit = { kind: "hacker_station", face: 1, moves: HACKER_MOVES, fx: hackerFx };
 
 void pose;

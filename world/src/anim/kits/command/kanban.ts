@@ -319,4 +319,4 @@ function kanbanFx(live: Live) {
   };
 }
 
-export const KANBAN_KIT: Kit = { kind: "kanban", moves: Object.keys(KANBAN.turns).map(kanbanMove), fx: kanbanFx };
+export const KANBAN_KIT: Kit = { kind: "kanban", face: 2, moves: Object.keys(KANBAN.turns).map(kanbanMove), fx: kanbanFx };

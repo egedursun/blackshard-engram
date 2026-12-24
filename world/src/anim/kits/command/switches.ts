@@ -575,5 +575,5 @@ function panelFx(live: Live) {
   };
 }
 
-export const SWITCH_KIT: Kit = { kind: "switch_panel", moves: Object.keys(PANEL.turns).map(panelMove), fx: panelFx };
+export const SWITCH_KIT: Kit = { kind: "switch_panel", face: 2, moves: Object.keys(PANEL.turns).map(panelMove), fx: panelFx };
 

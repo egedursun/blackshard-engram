@@ -167,6 +167,13 @@ export function holds(parts: OwnerParts, x: number, z: number): boolean {
   return x > b.min.x + k && x < b.max.x - k && z > b.min.z + k && z < b.max.z - k;
 }
 
+export function keepOf(lives: Iterable<{ owners: readonly string[] }>, frame: { items: readonly { id: string }[] } | null = null): Set<string> {
+  const out = new Set<string>();
+  for (const l of lives) for (const o of l.owners) out.add(o);
+  if (frame) for (const i of frame.items) out.add(i.id);
+  return out;
+}
+
 export class Ghosting {
   private readonly since = new Map<string, number>();
   readonly shown = new Set<string>();

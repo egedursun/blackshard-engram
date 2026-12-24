@@ -13,6 +13,7 @@ export type TurnSpec = {
   answer?: string;
   tools?: Tool[];
   approvals?: { tool: number; state: "allowed" | "denied" | "cancelled"; gate?: string }[];
+  holds?: { tool: number; gate: string }[];
   hold?: string;
   pause?: string;
   image?: string;
