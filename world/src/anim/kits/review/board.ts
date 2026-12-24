@@ -7,6 +7,7 @@ import type { Ctx, FxState, Kit, Live, Spot } from "../types";
 import { named, pivot, standMove, workPoint } from "./common";
 
 export const BOARD_MOVES = {
+  at: { search: [0.078, -0.132], list: [-0.079, -0.306], view: [0.28, 0.1] } as Record<string, [number, number]>,
   inward: 0.2,
   pinch: 0.04,
   cardW: 0.24,
@@ -14,10 +15,9 @@ export const BOARD_MOVES = {
   face: 0.019,
   stack: { x: 0.36, y: 1.45, n: 3, dx: 0.03, dy: -0.035, dz: 0.0025 },
   view: { x: 0.68, y: 1.5 },
-  viewSide: 0.32,
   viewTwist: -0.45,
   search: { loop: 3.7, lift: 1.75 },
-  list: { loop: 3.7, scatter: { x: 0.07, y: 0.05, rot: 0.32 }, sweepY: 1.5, sweepZ: 0.1, from: -0.3, to: 0.55 },
+  list: { loop: 3.7, scatter: { x: 0.07, y: 0.05, rot: 0.32 }, sweepY: 1.5, sweepZ: 0.1, from: -0.42, to: 0.32 },
   viewMove: { loop: 2.5, hold: { side: -0.1, up: 1.47, ahead: 0.3 }, tilt: -0.35 },
   cards: [
     [-0.72, 1.55, 1],
@@ -133,27 +133,29 @@ function viewWork(ctx: Ctx, f: Frame, t: number): Frame {
   f.body.joints.chest = [f.body.joints.chest[0], f.body.joints.chest[1] + tw * 0.55, f.body.joints.chest[2]];
   const { center } = viewPlan(s, f, t);
   const on = ramp(t, 0.0, 0.4) - ramp(t, 2.05, 2.45);
+  const o = s.model(0, 0, 0);
+  const mx = s.model(1, 0, 0);
+  const mz = s.model(0, 0, 1);
   const side = (sign: number): Vec3 => {
-    const hd = f.heading + tw;
-    const r = { x: -Math.cos(hd), y: Math.sin(hd) };
-    const f2 = { x: Math.sin(hd), y: Math.cos(hd) };
-    return [center[0] + r.x * sign * (BOARD_MOVES.cardW / 2 + 0.005) - f2.x * BOARD_MOVES.pinch, center[1] - 0.02, center[2] + r.y * sign * (BOARD_MOVES.cardW / 2 + 0.005) - f2.y * BOARD_MOVES.pinch];
+    const k = sign * 0.05;
+    return [center[0] + (mx[0] - o[0]) * k + (mz[0] - o[0]) * 0.04, center[1] - BOARD_MOVES.cardH / 2 - 0.01, center[2] + (mx[2] - o[2]) * k + (mz[2] - o[2]) * 0.04];
   };
   const restL = body(f, [0.19, 0.92, 0.08]);
   const restR = body(f, [-0.19, 0.92, 0.08]);
-  f.hands.L = { p: lerp3(restL, side(-1), on), w: 1, elbow: [0.9, -0.7, -0.2], wrist: [0, 0, -0.9 * on] };
+  f.hands.L = { p: restL, w: 1, elbow: [0.6, -1, -0.3] };
   f.hands.R = { p: lerp3(restR, side(1), on), w: 1, elbow: [-0.9, -0.7, -0.2], wrist: [0, 0, 0.9 * on] };
   f.look = { p: center, w: 0.95 };
   return f;
 }
 
-const image_search = standMove("image_search", "magnet_board", BOARD_MOVES.search.loop, BOARD_MOVES.inward, (ctx, f, t) => searchWork(ctx, f, t), {
+const A = BOARD_MOVES.at;
+const image_search = standMove("image_search", "magnet_board", BOARD_MOVES.search.loop, A.search[0], (ctx, f, t) => searchWork(ctx, f, t), {
   allow: [{ body: /^hand\.R$/, part: /^face\.(card|image|sun)$/ }],
-});
-const image_list = standMove("image_list", "magnet_board", BOARD_MOVES.list.loop, BOARD_MOVES.inward, (ctx, f, t) => listWork(ctx, f, t));
-const image_view = standMove("image_view", "magnet_board", BOARD_MOVES.viewMove.loop, BOARD_MOVES.inward, (ctx, f, t) => viewWork(ctx, f, t), {
+}, A.search[1]);
+const image_list = standMove("image_list", "magnet_board", BOARD_MOVES.list.loop, A.list[0], (ctx, f, t) => listWork(ctx, f, t), {}, A.list[1]);
+const image_view = standMove("image_view", "magnet_board", BOARD_MOVES.viewMove.loop, A.view[0], (ctx, f, t) => viewWork(ctx, f, t), {
   allow: [{ body: /^hand\.[LR]$/, part: /^face\.(card|image|sun)$/ }],
-}, BOARD_MOVES.viewSide);
+}, A.view[1]);
 
 type Card = { group: THREE.Group; x: number; y: number };
 
@@ -212,7 +214,7 @@ function boardFx(live: Live) {
       });
     }
     if (id === "image_view" && st.phase === "loop") {
-      const w = workPoint(s, BOARD_MOVES.inward, BOARD_MOVES.viewSide);
+      const w = workPoint(s, A.view[0], A.view[1]);
       const f = standing(w.x, w.y, w.heading, 0);
       const { center, tilt } = viewPlan(s, f, st.t);
       live.model.updateWorldMatrix(true, false);

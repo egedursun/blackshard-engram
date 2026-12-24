@@ -359,7 +359,7 @@ function lightTable(s: Size): THREE.Group {
   return g;
 }
 
-export const MAIL = { plateX: 0.24, plateLift: 0.13, dialY: 0.43, dialZ: 0.04, slotX: 0.22, slotZ: 0.08, slotPitch: 0.1, slotRow: 0.12, holeY: 0.111, tubeX: -0.24, tubeZ: 0.05, chamberLift: 0.04, chamberH: 0.3, capsuleY: 0.16, pipeR: 0.075, bend: 0.13, bend2: 0.1, ceiling: 2.92 };
+export const MAIL = { plateX: 0.4, plateLift: TUBE_CABINET + 0.04, plateW: 0.18, plateH: 0.2, tilt: Math.PI / 4, dialX: 0, dialY: 0.1, dialZ: 0.036, screenX: 0.2, screenY: 0.8, slotX: 0.12, slotW: 0.38, slotZ: 0.08, slotPitch: 0.1, slotRow: 0.12, holeY: 0.111, tubeX: -0.24, tubeZ: 0.05, chamberLift: 0.04, chamberH: 0.3, capsuleY: 0.16, pipeR: 0.075, bend: 0.13, bend2: 0.1, ceiling: 2.92 };
 
 export const READER = { shift: 0.08, crankX: 0.24, crankArm: 0.11, crankY: 0.16, gateZ: -0.03, lensY: 0.37, lensZ: -0.07, headY: 0.62, headZ: -0.17, headTilt: -0.12, reelX: 0.24 };
 
@@ -381,24 +381,34 @@ function mailTube(s: Size): THREE.Group {
   put(g, G.rbox(W, 0.04, D - 0.01, 0.015), M.panel(), [0, H + 0.02, -0.005], { name: "tube.top" });
   put(g, G.rbox(0.44, 0.62, 0.016, 0.012), shade, [-0.24, 0.47, front + 0.008], { name: "tube.door" });
   put(g, G.bev(0.014, 0.16, 0.014, 0.003), M.chrome(), [-0.06, 0.55, front + 0.023], { name: "tube.pull" });
+  put(g, G.rbox(0.44, 0.5, 0.016, 0.012), shade, [0.24, 0.41, front + 0.008], { name: "tube.door" });
+  put(g, G.bev(0.014, 0.12, 0.014, 0.003), M.chrome(), [0.06, 0.5, front + 0.023], { name: "tube.pull" });
   put(g, G.bev(0.16, 0.04, 0.006, 0.002), M.trim(), [-0.24, 0.84, front + 0.003], { name: "tube.badge" });
   put(g, G.box(0.1, 0.006, 0.002), M.glow(C.glowSoft), [-0.24, 0.84, front + 0.0065], { name: "glow.badge" });
   const plate = group(g, [MAIL.plateX, MAIL.plateLift, front], 0, "tube.controls");
-  put(plate, G.rbox(0.4, 0.62, 0.016, 0.012), M.panel(), [0, 0.47, 0.008], { name: "tube.plate" });
-  put(plate, G.plane(0.3, 0.09), P.screen(), [0, 0.68, 0.0175], { name: "screen.mail" });
-  for (const [x, w] of [[-0.08, 0.1], [0.04, 0.08], [-0.05, 0.14]] as const) put(plate, G.box(w, 0.008, 0.002), M.glow(), [x, 0.68 + (w === 0.14 ? -0.022 : w === 0.08 ? 0.0 : 0.022), 0.019], { name: "glow.text" });
-  put(plate, G.cyl(0.085, 0.085, 0.02, 32), M.trim(), [0, 0.43, 0.026], { rot: [Math.PI / 2, 0, 0], name: "tube.dialbase" });
-  put(plate, G.cyl(0.06, 0.065, 0.035, 32), shell, [0, 0.43, 0.04], { rot: [Math.PI / 2, 0, 0], name: "tube.dial" });
-  put(plate, G.bev(0.012, 0.05, 0.006, 0.002), M.dark(), [0, 0.455, 0.0605], { name: "tube.pointer" });
-  put(plate, G.torus(0.078, 0.004, 32), M.glow(), [0, 0.43, 0.038], { name: "glow.dial" });
+  plate.rotation.x = -MAIL.tilt;
+  const pw = MAIL.plateW;
+  const ph = MAIL.plateH;
+  const dx = MAIL.dialX;
+  const dy = MAIL.dialY;
+  put(plate, G.rbox(pw, ph - 0.02, 0.06, 0.012), shell, [0, (ph - 0.02) / 2, -0.03], { name: "tube.console" });
+  put(plate, G.rbox(pw, ph, 0.016, 0.012), M.panel(), [0, ph / 2, 0.008], { name: "tube.plate" });
+  const sp = group(g, [MAIL.screenX, MAIL.screenY, front], 0, "tube.screenplate");
+  put(sp, G.rbox(0.36, 0.16, 0.016, 0.012), M.panel(), [0, 0, 0.008], { name: "tube.screenpanel" });
+  put(sp, G.plane(0.3, 0.09), P.screen(), [0, 0, 0.0175], { name: "screen.mail" });
+  for (const [x, w] of [[-0.08, 0.1], [0.04, 0.08], [-0.05, 0.14]] as const) put(sp, G.box(w, 0.008, 0.002), M.glow(), [x, w === 0.14 ? -0.022 : w === 0.08 ? 0.0 : 0.022, 0.019], { name: "glow.text" });
+  put(plate, G.cyl(0.07, 0.07, 0.02, 32), M.trim(), [dx, dy, 0.026], { rot: [Math.PI / 2, 0, 0], name: "tube.dialbase" });
+  put(plate, G.cyl(0.05, 0.055, 0.032, 32), shell, [dx, dy, MAIL.dialZ], { rot: [Math.PI / 2, 0, 0], name: "tube.dial" });
+  put(plate, G.bev(0.011, 0.042, 0.006, 0.002), M.dark(), [dx, dy + 0.021, MAIL.dialZ + 0.019], { name: "tube.pointer" });
+  put(plate, G.torus(0.064, 0.004, 32), M.glow(), [dx, dy, 0.037], { name: "glow.dial" });
   const tickList: Xf[] = [];
   for (let k = 0; k < 10; k++) {
     const a = -Math.PI * 0.75 + (k / 9) * Math.PI * 1.5;
-    tickList.push({ p: [Math.sin(a) * 0.1, 0.43 + Math.cos(a) * 0.1, 0.018], r: [0, 0, -a], s: [0.006, 0.018, 0.003] });
+    tickList.push({ p: [dx + Math.sin(a) * 0.08, dy + Math.cos(a) * 0.08, 0.018], r: [0, 0, -a], s: [0.005, 0.014, 0.003] });
   }
   inst(plate, G.box(1, 1, 1), M.dark(), tickList, "tube.ticks");
   const sx = MAIL.slotX;
-  put(g, G.rbox(0.42, 0.07, 0.3, 0.02), shade, [sx, H + 0.04 + 0.035, MAIL.slotZ], { name: "tube.slots" });
+  put(g, G.rbox(MAIL.slotW, 0.07, 0.3, 0.02), shade, [sx, H + 0.04 + 0.035, MAIL.slotZ], { name: "tube.slots" });
   const holes: Xf[] = [];
   const caps: Xf[] = [];
   for (let r = 0; r < 2; r++)
