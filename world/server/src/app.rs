@@ -158,7 +158,7 @@ pub struct App {
     admin: String,
     reloaded: Mutex<Option<Instant>>,
     tls: AtomicBool,
-    mcp_refused: Mutex<Option<Instant>>,
+    pub setup: crate::setup::SetupState,
     pub metrics: crate::metrics::Metrics,
     pub waiting: crate::waiting::Waiting,
 }
@@ -235,7 +235,7 @@ impl App {
             admin,
             reloaded: Mutex::new(None),
             tls: AtomicBool::new(false),
-            mcp_refused: Mutex::new(None),
+            setup: crate::setup::SetupState::default(),
             metrics: crate::metrics::Metrics::default(),
             waiting: crate::waiting::Waiting::default(),
         }))
@@ -885,7 +885,7 @@ impl App {
         }
     }
 
-    pub fn end_key_sessions(&self, key_row: i64) -> Vec<i64> {
+    pub fn end_key_sessions(&self, key_row: i64, reason: Code) -> Vec<i64> {
         let ended: Vec<(String, i64)> = {
             let mut sessions = lock(&self.sessions);
             let gone: Vec<(String, i64)> = sessions
@@ -916,7 +916,7 @@ impl App {
                     world_id: *world,
                     name: names.get(world).cloned().unwrap_or_default(),
                     open: false,
-                    reason: Some(text(Code::KeyInvalidated)),
+                    reason: Some(text(reason)),
                 };
                 let line = Self::envelope(entry.seq, ServerEvent::WorldState(view));
                 let before = entry.screens.len();
@@ -936,13 +936,17 @@ impl App {
     }
 
     pub fn invalidate_key(&self, key_row: i64) {
+        self.invalidate_key_for(key_row, Code::KeyInvalidated);
+    }
+
+    pub fn invalidate_key_for(&self, key_row: i64, reason: Code) {
         let world = {
             let db = self.db();
             let _ = store::invalidate_key(&db, key_row);
             store::key(&db, key_row).ok().flatten().map(|k| k.world_id)
         };
         self.note("key_invalid", &[("key_row", Field::Num(key_row))]);
-        self.end_key_sessions(key_row);
+        self.end_key_sessions(key_row, reason);
         if let Some(world) = world {
             self.emit_state(world);
         }
@@ -989,14 +993,6 @@ impl App {
         if first {
             self.save_link(connection_id);
         }
-    }
-
-    pub fn mcp_refused(&self) {
-        *lock(&self.mcp_refused) = Some(Instant::now());
-    }
-
-    pub fn mcp_refused_within(&self, window: Duration) -> bool {
-        lock(&self.mcp_refused).is_some_and(|at| at.elapsed() < window)
     }
 
     fn warning_text(&self, code: Code, link: &Link) -> crate::text::Text {

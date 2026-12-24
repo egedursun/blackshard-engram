@@ -296,13 +296,12 @@ pub fn revive_key(conn: &Connection, id: i64) -> Sql<()> {
     conn.execute("UPDATE world_keys SET invalid_at = NULL WHERE id = ?1", [id]).map(|_| ())
 }
 
-pub fn check_key_of(conn: &Connection, connection_id: i64) -> Sql<Option<(i64, Vec<u8>)>> {
-    conn.query_row(
-        "SELECT k.id, k.api_key FROM world_keys k JOIN worlds w ON w.id = k.world_id WHERE w.connection_id = ?1 ORDER BY k.invalid_at IS NOT NULL, k.added_at DESC LIMIT 1",
-        [connection_id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )
-    .optional()
+pub fn sealed_keys(conn: &Connection, connection_id: i64, most: usize) -> Sql<Vec<(KeyRow, String, Vec<u8>)>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {KEY_COLUMNS}, k.key_hash, k.api_key FROM world_keys k JOIN worlds w ON w.id = k.world_id WHERE w.connection_id = ?1 ORDER BY k.invalid_at IS NOT NULL, k.added_at DESC, k.id DESC LIMIT ?2"
+    ))?;
+    let rows = stmt.query_map(params![connection_id, most as i64], |r| Ok((key_of(r)?, r.get(4)?, r.get(5)?)))?;
+    rows.collect()
 }
 
 pub fn key_secret(conn: &Connection, id: i64) -> Sql<Option<Vec<u8>>> {

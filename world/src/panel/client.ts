@@ -56,7 +56,7 @@ export type Api = {
   editConnection(id: number, draft: ConnectionDraft): Promise<SetupConnection>;
   removeConnection(id: number): Promise<void>;
   newSecret(id: number): Promise<ConnectionSecret>;
-  checks(id: number): Promise<SetupChecks>;
+  checks(id: number, now?: boolean): Promise<SetupChecks>;
   settings(): Promise<PersonSettings>;
   changeSettings(patch: SettingsPatch): Promise<PersonSettings>;
   preferences(): Promise<Preferences>;
@@ -150,7 +150,7 @@ export function httpApi(fetcher: Fetch = (i, init) => fetch(i, init), base = "",
     editConnection: (id, draft) => call<SetupConnection>("PATCH", `/api/setup/connections/${id}`, draft),
     removeConnection: (id) => call<void>("DELETE", `/api/setup/connections/${id}`),
     newSecret: (id) => call<ConnectionSecret>("POST", `/api/setup/connections/${id}/secret`),
-    checks: (id) => call<SetupChecks>("GET", `/api/setup/connections/${id}/checks`),
+    checks: (id, now = false) => call<SetupChecks>("GET", `/api/setup/connections/${id}/checks${now ? "?now=true" : ""}`),
     settings: () => call<PersonSettings>("GET", "/api/settings"),
     changeSettings: (patch) => call<PersonSettings>("PATCH", "/api/settings", patch),
     preferences: () => call<Preferences>("GET", "/api/preferences"),

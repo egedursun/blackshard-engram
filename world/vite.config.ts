@@ -56,7 +56,7 @@ export default defineConfig({
     testTimeout: 180000,
     projects: [
       { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], environment: "node" } },
-      { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/setup.ts"] } },
+      { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
     ],
   },
 });
