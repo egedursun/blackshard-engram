@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 const MIN_REQUIREMENTS: usize = 967;
-const MAX_OPEN: usize = 255;
+const MAX_OPEN: usize = 210;
 const ACCEPTANCE: usize = 40;
 const STATUSES: [&str; 5] = ["OK", "MISSING", "WRONG", "UNTESTED", "PARTIAL"];
 const OWNERS: [&str; 8] = [
@@ -156,18 +156,37 @@ fn problems(trace: &Value) -> Vec<String> {
         if !STATUSES.contains(&status.as_str()) {
             out.push(format!("{id}: unknown status {status}"));
         }
-        let (implementing, rust, vitest) = (strings(r, "impl"), strings(r, "rust"), strings(r, "vitest"));
+        let implementing: Vec<(String, String)> = r["impl"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|c| (c["at"].as_str().unwrap_or("").to_string(), c["has"].as_str().unwrap_or("").to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let (rust, vitest) = (strings(r, "rust"), strings(r, "vitest"));
         if status == "OK" && rust.is_empty() && vitest.is_empty() {
             out.push(format!("{id}: OK without a covering test"));
         }
         if status == "OK" && implementing.is_empty() {
             out.push(format!("{id}: OK without an implementing location"));
         }
-        for at in &implementing {
+        if let Some(decision) = r.get("decision") {
+            if decision.as_str().is_none_or(|d| d.trim().is_empty()) {
+                out.push(format!("{id}: an owner decision needs its text"));
+            }
+        }
+        for (at, has) in &implementing {
             match at.rsplit_once(':').and_then(|(p, l)| l.parse::<usize>().ok().map(|l| (p, l))) {
                 Some((path, line)) => match read(path) {
-                    Some(source) if line >= 1 && line <= source.split('\n').count() => {}
-                    Some(_) => out.push(format!("{id}: line out of range: {at}")),
+                    Some(source) => match source.split('\n').nth(line.wrapping_sub(1)) {
+                        Some(text) if line >= 1 => {
+                            if has.trim().is_empty() || !text.contains(has.as_str()) {
+                                out.push(format!("{id}: {at} no longer holds {}", serde_json::Value::from(has.as_str())));
+                            }
+                        }
+                        _ => out.push(format!("{id}: line out of range: {at}")),
+                    },
                     None => out.push(format!("{id}: implementing file missing: {at}")),
                 },
                 None => out.push(format!("{id}: implementing file missing: {at}")),
@@ -242,7 +261,7 @@ fn every_requirement_is_ok_or_open_with_an_owner_note_and_every_listed_test_stil
 }
 
 #[test]
-fn the_trace_gate_fails_on_an_unlisted_gap_a_stale_entry_a_vanished_test_and_a_growing_list() {
+fn the_trace_gate_fails_on_an_unlisted_gap_a_stale_entry_a_vanished_test_a_stale_citation_and_a_growing_list() {
     let base = trace();
     let requirements = base["requirements"].as_array().unwrap();
     let gap = requirements.iter().position(|r| r["status"] != "OK").unwrap();
@@ -265,6 +284,15 @@ fn the_trace_gate_fails_on_an_unlisted_gap_a_stale_entry_a_vanished_test_and_a_g
     assert!(problems(&vanished).contains(&format!(
         "{ok_id}: Rust test no longer exists: server/src/tests/body.rs::a_test_that_was_never_written"
     )));
+
+    let mut decided = base.clone();
+    decided["requirements"][gap]["decision"] = " ".into();
+    assert!(problems(&decided).contains(&format!("{gap_id}: an owner decision needs its text")));
+
+    let mut cited = base.clone();
+    cited["requirements"][ok]["impl"][0]["has"] = "a snippet that no source line holds".into();
+    let at = cited["requirements"][ok]["impl"][0]["at"].as_str().unwrap().to_string();
+    assert!(problems(&cited).contains(&format!("{ok_id}: {at} no longer holds \"a snippet that no source line holds\"")));
 
     let mut grown = base.clone();
     for _ in 0..400 {

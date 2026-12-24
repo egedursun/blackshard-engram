@@ -7,7 +7,7 @@ export type Status = (typeof STATUSES)[number];
 export const OWNERS = ["world-live", "world-ux", "world-audit-server", "world-audit-desktop", "world-anims", "world-gates", "blackshard", "manual"] as const;
 
 export const MIN_REQUIREMENTS = 967;
-export const MAX_OPEN = 255;
+export const MAX_OPEN = 210;
 export const ACCEPTANCE = 40;
 
 export type Requirement = {
@@ -15,12 +15,15 @@ export type Requirement = {
   section: string;
   quote: string;
   text: string;
-  impl: string[];
+  impl: Cite[];
   rust: string[];
   vitest: string[];
   status: Status;
   note?: string;
+  decision?: string;
 };
+
+export type Cite = { at: string; has: string };
 
 export type Open = { id: string; owner: string; note: string };
 
@@ -84,11 +87,14 @@ export function problems(trace: Trace, root: string): string[] {
     if (!r.text?.trim() || !r.quote?.trim()) out.push(`${r.id}: needs a quote and a paraphrase`);
     if (r.status === "OK" && r.rust.length + r.vitest.length === 0) out.push(`${r.id}: OK without a covering test`);
     if (r.status === "OK" && r.impl.length === 0) out.push(`${r.id}: OK without an implementing location`);
-    for (const at of r.impl) {
+    if (r.decision !== undefined && !r.decision.trim()) out.push(`${r.id}: an owner decision needs its text`);
+    for (const { at, has } of r.impl) {
       const m = /^(.+):(\d+)$/.exec(at);
       const source = m ? read(root, m[1]) : null;
+      const lines = source?.split("\n") ?? [];
       if (!m || source === null) out.push(`${r.id}: implementing file missing: ${at}`);
-      else if (Number(m[2]) < 1 || Number(m[2]) > source.split("\n").length) out.push(`${r.id}: line out of range: ${at}`);
+      else if (Number(m[2]) < 1 || Number(m[2]) > lines.length) out.push(`${r.id}: line out of range: ${at}`);
+      else if (!has?.trim() || !lines[Number(m[2]) - 1].includes(has)) out.push(`${r.id}: ${at} no longer holds ${JSON.stringify(has ?? "")}`);
     }
     for (const ref of r.rust) {
       const parts = split(ref);
@@ -121,6 +127,25 @@ export function problems(trace: Trace, root: string): string[] {
   return out;
 }
 
+export function refit(trace: Trace, root: string): number {
+  let moved = 0;
+  for (const r of trace.requirements)
+    r.impl = r.impl.map((c) => {
+      const m = /^(.+):(\d+)$/.exec(c.at);
+      const source = m ? read(root, m[1]) : null;
+      if (!m || source === null || !c.has) return c;
+      const lines = source.split("\n");
+      const n = Number(m[2]);
+      if (lines[n - 1]?.includes(c.has)) return c;
+      const hits = lines.flatMap((l, i) => (l.includes(c.has) ? [i + 1] : []));
+      if (!hits.length) return c;
+      const best = hits.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+      moved++;
+      return { at: `${m[1]}:${best}`, has: c.has };
+    });
+  return moved;
+}
+
 function cell(text: string): string {
   return text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 }
@@ -140,7 +165,7 @@ export function render(trace: Trace): string {
     "",
     `Generated from \`docs/spec-trace.json\` by \`npm run trace\`. Do not edit by hand. Spec: ${trace.spec} ${trace.version}. Traced against ${trace.base}.`,
     "",
-    "`tests/trace.test.ts` and `server/src/tests/trace.rs` fail when a requirement is not OK and is missing from the open list, when an open entry is stale, when a listed test no longer exists, or when the open list grows past its limit.",
+    "`tests/trace.test.ts` and `server/src/tests/trace.rs` fail when a requirement is not OK and is missing from the open list, when an open entry is stale, when a listed test no longer exists, when a cited line no longer holds its cited snippet, or when the open list grows past its limit. `npm run trace` moves a citation whose snippet only moved within its file to the nearest line that holds it; a snippet that is gone must be cited again by hand.",
     "",
     "## Counts",
     "",
@@ -163,8 +188,9 @@ export function render(trace: Trace): string {
       lines.push("", `### ${section === "20" ? "20. Acceptance tests" : section === "EkA" ? "Ek A" : section}`, "", "| Id | Requirement | Implementation | Tests | Status |", "|---|---|---|---|---|");
     }
     const o = open.get(r.id);
-    const status = r.status === "OK" ? "OK" : `**${r.status}** (${o?.owner ?? "?"}): ${cell(o?.note ?? r.note ?? "")}`;
-    lines.push(`| ${r.id} | ${cell(r.text)}<br>_${cell(r.quote)}_ | ${refs(r.impl)} | ${refs([...r.rust, ...r.vitest])} | ${status} |`);
+    const decided = r.decision ? ` Owner decision: ${cell(r.decision)}` : "";
+    const status = (r.status === "OK" ? "OK" : `**${r.status}** (${o?.owner ?? "?"}): ${cell(o?.note ?? r.note ?? "")}`) + decided;
+    lines.push(`| ${r.id} | ${cell(r.text)}<br>_${cell(r.quote)}_ | ${refs(r.impl.map((c) => c.at))} | ${refs([...r.rust, ...r.vitest])} | ${status} |`);
   }
   return lines.join("\n") + "\n";
 }
