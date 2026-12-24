@@ -710,7 +710,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 77] = [
+    const ALL: [Code; 80] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,

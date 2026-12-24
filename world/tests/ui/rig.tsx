@@ -48,7 +48,23 @@ export type Options = {
   deps?: Partial<Deps>;
 };
 
+export function quietBackground(): void {
+  if (vi.isMockFunction(globalThis.fetch)) return;
+  const before = globalThis.fetch;
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(String(input), "http://world.test").pathname;
+      if (path === "/api/background") return json({ helpers: [], jobs: [] });
+      if (path === "/api/background/wait") return json({ cursor: "0", changed: false, tasks: false });
+      return before(input, init);
+    }),
+  );
+}
+
 export async function rig(opts: Options = {}): Promise<Rig> {
+  quietBackground();
   const sent: unknown[] = [];
   let onEnvelope: (e: { seq: number; server_time: number; event: ServerEvent }) => void = () => {};
   let onState: (s: SocketState) => void = () => {};

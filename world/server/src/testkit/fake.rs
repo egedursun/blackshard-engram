@@ -1637,7 +1637,7 @@ fn key_id(inner: &Inner, headers: &HeaderMap) -> Option<String> {
     inner.key_of(headers).map(|k| k.key_id)
 }
 
-fn missing() -> Response {
+fn not_own() -> Response {
     (StatusCode::NOT_FOUND, Json(json!({ "error": { "message": "There is no such item, or it isn't this key's own work.", "type": "invalid_request_error", "param": null, "code": "not_found" } }))).into_response()
 }
 
@@ -1649,9 +1649,9 @@ type Inn = State<Arc<Inner>>;
 type Id = axum::extract::Path<String>;
 type Pair = axum::extract::Path<(String, String)>;
 type Q = axum::extract::Query<HashMap<String, String>>;
-type Body = Option<Json<Value>>;
+type Sent = Option<Json<Value>>;
 
-fn body(b: Body) -> Value {
+fn body(b: Sent) -> Value {
     b.map(|Json(v)| v).unwrap_or_else(|| json!({}))
 }
 
@@ -1684,7 +1684,7 @@ async fn shell_output(State(inner): Inn, headers: HeaderMap, axum::extract::Path
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let since = q.get("since").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
     let c = inner.controls.lock().unwrap();
-    let Some((job, out, _)) = c.jobs.iter().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return missing() };
+    let Some((job, out, _)) = c.jobs.iter().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return not_own() };
     let from = since.min(out.len());
     Json(json!({ "job": job, "output": &out[from..], "offset": out.len(), "more": false })).into_response()
 }
@@ -1693,7 +1693,7 @@ async fn shell_stop(State(inner): Inn, headers: HeaderMap, axum::extract::Path(i
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     noted(&inner, "POST", format!("/v1/shells/{id}/stop"), json!({}));
     let mut c = inner.controls.lock().unwrap();
-    let Some((job, _, _)) = c.jobs.iter_mut().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return missing() };
+    let Some((job, _, _)) = c.jobs.iter_mut().find(|(j, _, owner)| *owner == me && j["id"] == id.as_str()) else { return not_own() };
     let running = job["status"] == "running";
     if running {
         job["status"] = json!("stopped");
@@ -1716,17 +1716,17 @@ fn run_of(c: &mut Controls, me: &str, run: &str, index: &str) -> Option<usize> {
 async fn helper_transcript(State(inner): Inn, headers: HeaderMap, axum::extract::Path((run, index)): Pair) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let mut c = inner.controls.lock().unwrap();
-    let Some(at) = run_of(&mut c, &me, &run, &index) else { return missing() };
+    let Some(at) = run_of(&mut c, &me, &run, &index) else { return not_own() };
     let (helper, blocks, _) = &c.runs[at];
     Json(json!({ "helper": helper, "blocks": blocks })).into_response()
 }
 
-async fn helper_message(State(inner): Inn, headers: HeaderMap, axum::extract::Path((run, index)): Pair, b: Body) -> Response {
+async fn helper_message(State(inner): Inn, headers: HeaderMap, axum::extract::Path((run, index)): Pair, b: Sent) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let b = body(b);
     noted(&inner, "POST", format!("/v1/helpers/{run}/{index}/message"), b.clone());
     let mut c = inner.controls.lock().unwrap();
-    let Some(at) = run_of(&mut c, &me, &run, &index) else { return missing() };
+    let Some(at) = run_of(&mut c, &me, &run, &index) else { return not_own() };
     let (helper, blocks, _) = &mut c.runs[at];
     let state = if helper["status"] == "running" { "running" } else { "resumed" };
     helper["status"] = json!("running");
@@ -1740,7 +1740,7 @@ async fn helper_stop(State(inner): Inn, headers: HeaderMap, axum::extract::Path(
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     noted(&inner, "POST", format!("/v1/helpers/{run}/{index}/stop"), json!({}));
     let mut c = inner.controls.lock().unwrap();
-    let Some(at) = run_of(&mut c, &me, &run, &index) else { return missing() };
+    let Some(at) = run_of(&mut c, &me, &run, &index) else { return not_own() };
     let helper = &mut c.runs[at].0;
     let running = helper["status"] == "running";
     if running {
@@ -1753,11 +1753,11 @@ fn own_made(inner: &Inner, me: &str, kind: &str, id: &str) -> Option<usize> {
     inner.made.lock().unwrap().iter().position(|(k, v)| k == kind && v["id"] == id && v["ownerKey"].as_str() == Some(me))
 }
 
-async fn task_status(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Body) -> Response {
+async fn task_status(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let b = body(b);
     noted(&inner, "POST", format!("/v1/tasks/{id}/status"), b.clone());
-    let Some(at) = own_made(&inner, &me, "tasks", &id) else { return missing() };
+    let Some(at) = own_made(&inner, &me, "tasks", &id) else { return not_own() };
     let mut made = inner.made.lock().unwrap();
     made[at].1["status"] = b["status"].clone();
     made[at].1["updatedAt"] = json!(crate::db::now_ms());
@@ -1773,7 +1773,7 @@ async fn rewind_preview(State(inner): Inn, headers: HeaderMap, axum::extract::Qu
     Json(json!({ "files": files, "messages": 0 })).into_response()
 }
 
-async fn rewind(State(inner): Inn, headers: HeaderMap, b: Body) -> Response {
+async fn rewind(State(inner): Inn, headers: HeaderMap, b: Sent) -> Response {
     if key_id(&inner, &headers).is_none() {
         return unauthorized();
     }
@@ -1824,23 +1824,23 @@ fn piece(inner: &Inner, id: &str, content: String) -> Value {
     json!({ "artifact": artifact, "version": version, "content": content, "versions": [] })
 }
 
-async fn artifact_save(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Body) -> Response {
+async fn artifact_save(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let b = body(b);
     noted(&inner, "POST", format!("/v1/artifacts/{id}"), b.clone());
     if own_made(&inner, &me, "artifacts", &id).is_none() {
-        return missing();
+        return not_own();
     }
     let Some(content) = b["content"].as_str() else { return (StatusCode::BAD_REQUEST, Json(json!({}))).into_response() };
     Json(piece(&inner, &id, content.to_string())).into_response()
 }
 
-async fn artifact_cell(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Body) -> Response {
+async fn artifact_cell(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id, b: Sent) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     let b = body(b);
     noted(&inner, "POST", format!("/v1/artifacts/{id}/cell"), b.clone());
     if own_made(&inner, &me, "artifacts", &id).is_none() {
-        return missing();
+        return not_own();
     }
     let current = file_of(&inner, &id).and_then(|n| inner.files.lock().unwrap().get(&n).map(|(_, b)| String::from_utf8_lossy(b).to_string())).unwrap_or_default();
     let (row, col) = (b["row"].as_u64().unwrap_or(0) as usize, b["col"].as_u64().unwrap_or(0) as usize);
@@ -1862,7 +1862,7 @@ async fn artifact_cell(State(inner): Inn, headers: HeaderMap, axum::extract::Pat
 async fn artifact_delete(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     noted(&inner, "DELETE", format!("/v1/artifacts/{id}"), json!({}));
-    let Some(at) = own_made(&inner, &me, "artifacts", &id) else { return missing() };
+    let Some(at) = own_made(&inner, &me, "artifacts", &id) else { return not_own() };
     inner.made.lock().unwrap().remove(at);
     Json(json!({ "deleted": true })).into_response()
 }
@@ -1881,7 +1881,7 @@ async fn written(State(inner): Inn, headers: HeaderMap, axum::extract::Query(q):
 async fn forget(State(inner): Inn, headers: HeaderMap, axum::extract::Path(id): Id) -> Response {
     let Some(me) = key_id(&inner, &headers) else { return unauthorized() };
     noted(&inner, "POST", format!("/v1/made/{id}/forget"), json!({}));
-    let Some(at) = own_made(&inner, &me, "written", &id) else { return missing() };
+    let Some(at) = own_made(&inner, &me, "written", &id) else { return not_own() };
     inner.made.lock().unwrap().remove(at);
     Json(json!({ "forgotten": true })).into_response()
 }

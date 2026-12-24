@@ -135,7 +135,9 @@ async fn going_back_from_a_message_drops_the_chat_after_it_and_puts_back_the_fil
     let mut sc = scene(paced(20)).await;
     let asked = super::answered(&mut sc.s, "Notu değiştir").await;
     let conversation = asked["event"]["conversation_id"].as_i64().unwrap();
-    super::answered(&mut sc.s, "Bir de başlık koy").await;
+    sc.s.say(json!({ "type": "send", "text": "Bir de başlık koy", "conversation_id": conversation })).await;
+    sc.s.until("the second answer", |v| v["event"]["type"] == "message" && v["event"]["role"] == "agent" && v["event"]["conversation_id"] == conversation && v["event"]["status"] != "streaming" && v["event"]["seq"].as_i64().unwrap_or(0) > 2)
+        .await;
     let messages = crate::store::messages(&sc.w.app.db(), conversation).unwrap();
     let person = messages.iter().find(|m| m.text == "Notu değiştir").unwrap().clone();
     let later = messages.iter().find(|m| m.text == "Bir de başlık koy").unwrap().clone();
@@ -196,6 +198,9 @@ async fn writing_this_world_made_is_edited_filled_and_deleted_and_others_answer_
     sc.fake.turn(Turn { answer: "Tablo hazır".into(), tools: vec![piece("a1")], ..Turn::default() });
     super::answered(&mut sc.s, "tablo yap").await;
     sc.fake.add_made("artifacts", json!({ "id": "a-app", "title": "Uygulamanın", "kind": "document", "version": 1, "createdAt": 1, "updatedAt": 1, "ownerKey": "" }));
+    sc.fake.add_file("a-app.md", "# Uygulama");
+    let (status, read) = call(&sc, Method::GET, "/api/artifacts/a-app?format=md", None).await;
+    assert_eq!((status, read), (200, Value::Null), "what the key may see stays readable, only not changeable");
     let (_, page) = call(&sc, Method::GET, "/api/made?kind=artifacts", None).await;
     let own: Vec<(Value, Value)> = page["items"].as_array().unwrap().iter().map(|a| (a["id"].clone(), a["own"].clone())).collect();
     assert!(own.contains(&(json!("a1"), json!(true))) && own.contains(&(json!("a-app"), json!(false))), "{page}");

@@ -648,7 +648,7 @@ export function ArtifactViewer({ artifact, open, onClose, running = false, edita
         <div data-artifact-viewer data-artifact-state={gone ? "gone" : state} data-artifact-editing={editing || undefined} className="flex max-h-[86vh] min-h-0 flex-col">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 py-4 pr-16 pl-6">
             <KindIcon kind={artifact.kind} className="size-9" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[14rem] flex-[1_1_14rem]">
               <DialogTitle className="text-[15px] leading-6 [overflow-wrap:anywhere]">{artifact.title}</DialogTitle>
               <DialogDescription data-artifact-meta className={cn("text-[12px]", dirty && "text-warning")}>
                 {gone ? t.artifacts.gone : meta}
