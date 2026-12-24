@@ -1091,6 +1091,15 @@ impl Stage {
                 }
             }
             self.play(AGENT, CRYO_OUT, None, None, now, out);
+            if let Some(p) = self.actors.get_mut(AGENT).and_then(|a| a.playing.as_mut()) {
+                p.told = true;
+                out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
+                    actor: AGENT.to_string(),
+                    animation: CRYO_OUT.to_string(),
+                    at: p.first_end,
+                    cut: false,
+                }));
+            }
         }
         self.life.leisure_at = Some(now + self.gap_ms());
         self.life.moved_at = now;
@@ -1736,10 +1745,20 @@ mod tests {
         let mut out = Out::default();
         st.life_tick(&tick(31_000 + 8 * 3_600_000 + 100, None), &mut out);
         assert!(st.life.open);
-        assert!(out
+        let woke = out
             .events
             .iter()
-            .any(|e| matches!(e, ServerEvent::AnimationStart(a) if a.animation == CRYO_OUT)));
+            .find_map(|e| match e {
+                ServerEvent::AnimationStart(a) if a.animation == CRYO_OUT => Some((a.start, a.first_cycle_ms)),
+                _ => None,
+            })
+            .expect("the agent steps out of the pod");
+        assert!(
+            out.events
+                .iter()
+                .any(|e| matches!(e, ServerEvent::AnimationStop(s) if s.animation == CRYO_OUT && s.at == woke.0 + woke.1 && !s.cut)),
+            "cryo_out plays once: its stop is told with the start"
+        );
         let reopened = st.life_values(31_000 + 8 * 3_600_000 + 100);
         for n in 0..COUNT {
             assert!((reopened[n] - frozen[n]).abs() < 0.01, "time restarts at the opening");

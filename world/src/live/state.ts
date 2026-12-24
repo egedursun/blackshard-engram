@@ -8,7 +8,7 @@ import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
 
-export const LIVE = { grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10 };
+export const LIVE = { late: 120, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10 };
 
 export function restingDocks(): RobotState[] {
   return BAYS.map((dock, index) => ({ dock, index, light: "docked", occupied: true, robots: [], moves: [] }));
@@ -76,10 +76,14 @@ export class LiveState {
       case "world_state":
         this.world = e;
         break;
+      case "animation_stop": {
+        const now = this.clock.now();
+        if (this.live) this.feed.event(e.at < now - LIVE.late ? { ...e, at: now } : e);
+        break;
+      }
       case "actor_move":
       case "actor_teleport":
       case "animation_start":
-      case "animation_stop":
       case "capsule":
         if (this.live) this.feed.event(e);
         break;
