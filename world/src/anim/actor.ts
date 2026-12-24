@@ -110,15 +110,16 @@ function plan(seg: Walk): { path: ReturnType<typeof pathOf>; speed: Speed; at(k:
 
 export const PIVOT = { slack: 0.35, least: 0.6, early: 0.5 };
 
-export const CARRY = { speed: 0.05, reach: 0.35, sharp: -0.2, brake: 0.6, decel: 4, edge: 1e-4, fast: 1.2, halt: 0.05, stop: 0.45 };
+export const CARRY = { speed: 0.05, reach: 0.35, sharp: -0.2, brake: 0.6, decel: 4, edge: 1e-4, fast: 1.2, halt: 0.05, stop: 0.45, finish: 0.9, pace: 2.2 };
 
-type Replan = { carry: Carry | null; stop: Walk | Extract<Segment, { kind: "turn" }> | null; halt: boolean };
+type Replan = { carry: Carry | null; stop: Walk | Extract<Segment, { kind: "turn" }> | null; halt: boolean; finish?: number };
 
 function carryOf(seg: Walk, from: Frame | null, t: number, next: Walk, now: Frame): Replan | null {
   if (seg.teleport || next.teleport || t <= seg.t0 || t >= seg.t1) return null;
+  const halt = pathOf(next.points).length < CARRY.halt;
+  if (seg.t1 - t < CARRY.finish) return halt || (next.t1 - seg.t1 >= MIN_WALK && pathOf(next.points).length / (next.t1 - seg.t1) <= CARRY.pace) ? { carry: null, stop: null, halt, finish: seg.t1 } : null;
   if (t - seg.t0 < PIVOT.early) {
     const ahead = pathOf(next.points);
-    const halt = ahead.length < CARRY.halt;
     const heading = halt ? now.heading : pathTrack(ahead).at(0).heading;
     const by = wrap(heading - now.heading);
     const span = SETTLE.seconds;
@@ -134,7 +135,6 @@ function carryOf(seg: Walk, from: Frame | null, t: number, next: Walk, now: Fram
   const reach = Math.min(CARRY.reach, d + (seg.carry?.reach ?? 0));
   const ahead = pathOf(next.points);
   const h = track.at(d).heading;
-  const halt = ahead.length < CARRY.halt;
   const cos = halt ? -1 : Math.cos(h - pathTrack(ahead).at(0).heading);
   if (cos < CARRY.sharp && (halt || v >= CARRY.fast)) {
     const at = next.points[0];
@@ -307,7 +307,16 @@ export class Actor {
           r = c === undefined ? carryOf(prev, segs[segs.length - 1].from, t0, walk, from) : c;
           this.carries.set(i, r);
         }
-        if (r?.stop && r.halt) {
+        if (r?.finish !== undefined) {
+          if (!r.halt) {
+            let after = this.memo.get(-1 - i);
+            if (!after) {
+              after = this.rawFrame(segs[segs.length - 1], r.finish - CARRY.edge);
+              this.memo.set(-1 - i, after);
+            }
+            segs.push({ seg: { ...walk, t0: r.finish, points: [{ x: after.x, y: after.y }, ...pts.slice(1)] }, from: after });
+          }
+        } else if (r?.stop && r.halt) {
           segs.push({ seg: r.stop, from });
         } else if (r?.stop) {
           segs.push({ seg: r.stop, from });

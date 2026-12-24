@@ -74,7 +74,7 @@ describe("a walk re-planned mid-stride by a second walk on the human and the rob
           expect(actorProblems(actor, 0.3 + at + seconds + 1)).toEqual([]);
         });
   for (const robot of [false, true])
-    for (const at of REPLAN.next[0].at)
+    for (const at of [...REPLAN.next[0].at, 1.7, 2.0, 2.3])
       it(`${robot ? "robot" : "agent"} halted by the server ${at} s in brakes to a stop without snaps or sliding`, () => {
         const first = [REPLAN.from, REPLAN.to];
         const actor = new Actor({ robot, start: { ...REPLAN.from, heading: 0 } });
